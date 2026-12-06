@@ -15,8 +15,6 @@ export type Generated<T> = T extends ColumnType<infer S, infer I, infer U>
 
 export type Int8 = ColumnType<string, bigint | number | string, bigint | number | string>;
 
-export type IssueStatus = "done" | "open";
-
 export type Json = JsonValue;
 
 export type JsonArray = JsonValue[];
@@ -35,6 +33,12 @@ export type NotificationLevel = "all" | "mentions" | "none";
 
 export type NotificationType = "channel_message" | "direct_message" | "mention" | "reminder" | "thread_reply" | "thread_resolved";
 
+export type ProjectEventCause = "due_moved" | "item_overdue" | "item_reopened" | "items_done" | "no_items" | "project_overdue" | "project_window" | "stage_closed" | "stage_overdue" | "stage_window";
+
+export type ProjectEventHealth = "at_risk" | "done" | "empty" | "late" | "on_track";
+
+export type ProjectEventKind = "archived" | "due_moved" | "finished" | "health_changed" | "item_due_moved" | "reopened" | "restored" | "stage_due_moved";
+
 export type SavedState = "archived" | "completed" | "in_progress";
 
 export type ScheduledMessageState = "failed" | "pending" | "sent";
@@ -42,6 +46,14 @@ export type ScheduledMessageState = "failed" | "pending" | "sent";
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
 export type UserRole = "admin" | "member" | "owner";
+
+export type WorkItemCommentKind = "comment" | "override_reason";
+
+export type WorkItemLinkKind = "blocks" | "relates";
+
+export type WorkItemPriority = "high" | "low" | "medium" | "none" | "urgent";
+
+export type WorkItemState = "done" | "open";
 
 export interface Accounts {
   access_token: string | null;
@@ -417,18 +429,6 @@ export interface InvitationPassports {
   kind: string;
 }
 
-export interface Issues {
-  assignee_id: string | null;
-  body: Generated<string>;
-  created_at: Generated<Timestamp>;
-  created_by: string | null;
-  id: string;
-  status: Generated<IssueStatus>;
-  title: string;
-  updated_at: Generated<Timestamp>;
-  workspace_id: string;
-}
-
 export interface JobRuns {
   consecutive_failures: Generated<number>;
   job_name: string;
@@ -648,6 +648,103 @@ export interface PinnedMessages {
   message_id: string;
   pinned_at: Generated<Timestamp>;
   pinned_by: string | null;
+  workspace_id: string;
+}
+
+export interface ProjectEvents {
+  actor_id: string | null;
+  cause: ProjectEventCause | null;
+  cause_ref: string | null;
+  dedupe_key: string | null;
+  from_date: Timestamp | null;
+  from_health: ProjectEventHealth | null;
+  id: string;
+  kind: ProjectEventKind;
+  occurred_at: Timestamp;
+  project_id: string;
+  subject_number: number | null;
+  to_date: Timestamp | null;
+  to_health: ProjectEventHealth | null;
+  workspace_id: string;
+}
+
+export interface ProjectEventsSince {
+  one: Generated<boolean>;
+  recorded_since: Generated<Timestamp>;
+}
+
+export interface Projects {
+  archived_at: Timestamp | null;
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  default_kind: string | null;
+  default_view_id: string | null;
+  description: Generated<string>;
+  due_on: Timestamp | null;
+  id: string;
+  key: string;
+  last_item_number: Generated<number>;
+  lead_id: string | null;
+  name: string;
+  starts_on: Timestamp | null;
+  template_name: string | null;
+  updated_at: Generated<Timestamp>;
+  workspace_id: string;
+}
+
+export interface ProjectSavedViews {
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  definition: Json;
+  id: string;
+  kind: string;
+  name: string;
+  name_key: string;
+  owner_id: string | null;
+  position: number;
+  project_id: string;
+  updated_at: Generated<Timestamp>;
+  visibility: string;
+  workspace_id: string;
+}
+
+export interface ProjectStatuses {
+  category: WorkItemState;
+  glyph: Generated<string>;
+  id: string;
+  name: string;
+  position: number;
+  project_id: string;
+  tone: Generated<string>;
+  workspace_id: string;
+}
+
+export interface ProjectTemplates {
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  definition: Json;
+  id: string;
+  name: string;
+  updated_at: Generated<Timestamp>;
+  workspace_id: string;
+}
+
+export interface ProjectTypes {
+  contains: Generated<boolean>;
+  glyph: string;
+  id: string;
+  name: string;
+  position: number;
+  project_id: string;
+  workspace_id: string;
+}
+
+export interface ProjectViewPrefs {
+  default_kind: string | null;
+  default_view_id: string | null;
+  project_id: string;
+  updated_at: Generated<Timestamp>;
+  user_id: string;
   workspace_id: string;
 }
 
@@ -999,6 +1096,62 @@ export interface WebhookDeliveryAttempts {
   error: string | null;
   id: string;
   status: number | null;
+}
+
+export interface WorkItemComments {
+  author_id: string | null;
+  body: string;
+  created_at: Generated<Timestamp>;
+  edited_at: Timestamp | null;
+  id: string;
+  item_id: string;
+  kind: Generated<WorkItemCommentKind>;
+  workspace_id: string;
+}
+
+export interface WorkItemFollowers {
+  created_at: Generated<Timestamp>;
+  item_id: string;
+  user_id: string;
+  workspace_id: string;
+}
+
+export interface WorkItemLinks {
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  id: string;
+  kind: WorkItemLinkKind;
+  source_id: string;
+  target_id: string;
+  workspace_id: string;
+}
+
+export interface WorkItems {
+  assignee_id: string | null;
+  body: Generated<string>;
+  comment_count: Generated<number>;
+  completed_at: Timestamp | null;
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  depth: Generated<number>;
+  due_on: Timestamp | null;
+  estimate_minutes: number | null;
+  id: string;
+  number: number | null;
+  parent_depth: number | null;
+  parent_id: string | null;
+  priority: Generated<WorkItemPriority>;
+  project_id: string | null;
+  rank: string | null;
+  remaining_minutes: number | null;
+  starts_on: Timestamp | null;
+  state: Generated<WorkItemState>;
+  status_id: string | null;
+  title: string;
+  type_id: string | null;
+  updated_at: Generated<Timestamp>;
+  updated_by: string | null;
+  workspace_id: string;
 }
 
 export interface WorkspaceAccessGroupMembers {
@@ -1484,6 +1637,7 @@ export interface Workspaces {
   slug: string;
   storage_quota_bytes: Generated<Int8>;
   storage_used_bytes: Generated<Int8>;
+  time_zone: string | null;
   updated_at: Generated<Timestamp>;
   urgent_messages_enabled: Generated<boolean>;
 }
@@ -1543,7 +1697,6 @@ export interface DB {
   incidents: Incidents;
   incoming_webhooks: IncomingWebhooks;
   invitation_passports: InvitationPassports;
-  issues: Issues;
   job_runs: JobRuns;
   link_previews: LinkPreviews;
   mentions: Mentions;
@@ -1564,6 +1717,14 @@ export interface DB {
   outgoing_webhooks: OutgoingWebhooks;
   personal_exports: PersonalExports;
   pinned_messages: PinnedMessages;
+  project_events: ProjectEvents;
+  project_events_since: ProjectEventsSince;
+  project_saved_views: ProjectSavedViews;
+  project_statuses: ProjectStatuses;
+  project_templates: ProjectTemplates;
+  project_types: ProjectTypes;
+  project_view_prefs: ProjectViewPrefs;
+  projects: Projects;
   push_deliveries: PushDeliveries;
   push_intents: PushIntents;
   push_notice_budgets: PushNoticeBudgets;
@@ -1590,6 +1751,10 @@ export interface DB {
   verifications: Verifications;
   webhook_deliveries: WebhookDeliveries;
   webhook_delivery_attempts: WebhookDeliveryAttempts;
+  work_item_comments: WorkItemComments;
+  work_item_followers: WorkItemFollowers;
+  work_item_links: WorkItemLinks;
+  work_items: WorkItems;
   workspace_access_group_members: WorkspaceAccessGroupMembers;
   workspace_access_groups: WorkspaceAccessGroups;
   workspace_access_policies: WorkspaceAccessPolicies;

@@ -1,7 +1,7 @@
 /**
- * Two workspaces of one server, one granted chat and issues and one chat alone (D-289, D-292), in a real browser against
- * the real API: the operator withholds issues from a workspace in the administration console, and a member who has that
- * workspace open loses the Issues place without reloading, its address answers as a page nobody has, the session lists the
+ * Two workspaces of one server, one granted chat and projects and one chat alone (D-289, D-292), in a real browser against
+ * the real API: the operator withholds projects from a workspace in the administration console, and a member who has that
+ * workspace open loses the Projects place without reloading, its address answers as a page nobody has, the session lists the
  * grant per workspace, and the other workspace keeps everything. Granting it again brings the place back.
  *
  * As newcomers (`fixtures.ts`): the operator is made a server administrator in the scratch database, as the first person
@@ -56,8 +56,8 @@ const grantsInSession = async (page: Page): Promise<Record<string, readonly stri
 const statusOf = async (page: Page, path: string): Promise<number> =>
   await page.evaluate(async (target) => (await fetch(target)).status, path);
 
-/** Opens the console's module dialog of one workspace, sets issues, saves, and waits for the dialog to close. */
-const setIssues = async (
+/** Opens the console's module dialog of one workspace, sets projects, saves, and waits for the dialog to close. */
+const setProjects = async (
   page: Page,
   workspaceName: string,
   state: 'Granted' | 'Withheld' | 'The server’s default',
@@ -69,7 +69,7 @@ const setIssues = async (
   const card = page.getByRole('region', { name: workspaceName });
   await card.getByRole('button', { name: 'Modules' }).click();
   const dialog = page.getByRole('dialog', { name: 'Modules' });
-  await dialog.getByLabel('issues').selectOption({ label: state });
+  await dialog.getByLabel('projects').selectOption({ label: state });
   await dialog.getByRole('button', { name: 'Save modules' }).click();
   await expect(dialog).toHaveCount(0);
 };
@@ -96,44 +96,50 @@ test.describe('a workspace is granted the modules it may use', () => {
     const memberPage = await member.page();
     await memberPage.goto(`/w/${chatOnly.slug}`);
     await shellReady(memberPage);
-    const issuesPlace = await railLink(memberPage, 'Issues');
-    await expect(issuesPlace).toBeVisible();
+    const projectsPlace = await railLink(memberPage, 'Projects');
+    await expect(projectsPlace).toBeVisible();
     expect(await grantsInSession(memberPage)).toMatchObject({
-      [full.slug]: ['chat', 'issues'],
-      [chatOnly.slug]: ['chat', 'issues'],
+      [full.slug]: ['chat', 'projects'],
+      [chatOnly.slug]: ['chat', 'projects'],
     });
 
-    // The operator withholds issues from one workspace, through the console.
+    // The operator withholds projects from one workspace, through the console.
     const operatorPage = await operator.page();
-    await setIssues(operatorPage, chatOnly.name, 'Withheld');
+    await setProjects(operatorPage, chatOnly.name, 'Withheld');
 
-    // The member's open page is told (WORKSPACE_UPDATED) and draws no Issues place, without a reload.
-    await expect(issuesPlace).toHaveCount(0);
+    // The member's open page is told (WORKSPACE_UPDATED) and draws no Projects place, without a reload.
+    await expect(projectsPlace).toHaveCount(0);
     expect(await grantsInSession(memberPage)).toMatchObject({
-      [full.slug]: ['chat', 'issues'],
+      [full.slug]: ['chat', 'projects'],
       [chatOnly.slug]: ['chat'],
     });
 
     // Its address is a page nobody has, and the API answers as for a path nobody has; the other workspace is served.
-    await memberPage.goto(`/w/${chatOnly.slug}/issues`);
+    await memberPage.goto(`/w/${chatOnly.slug}/projects/none`);
     await expect(memberPage.getByRole('heading', { level: 1, name: 'Nothing here' })).toBeVisible();
-    expect(await statusOf(memberPage, `/api/workspaces/${chatOnly.id}/issues`)).toBe(404);
-    expect(await statusOf(memberPage, `/api/workspaces/${full.id}/issues`)).toBe(200);
-    await memberPage.goto(`/w/${full.slug}/issues`);
-    await expect(memberPage.getByRole('heading', { level: 1, name: 'Issues' })).toBeVisible();
-    await expect(await railLink(memberPage, 'Issues')).toBeVisible();
+    expect(
+      await statusOf(memberPage, `/api/workspaces/${chatOnly.id}/work-items?project=none`),
+    ).toBe(404);
+    expect(await statusOf(memberPage, `/api/workspaces/${full.id}/work-items?project=none`)).toBe(
+      200,
+    );
+    await memberPage.goto(`/w/${full.slug}/projects/none`);
+    await expect(memberPage.getByRole('heading', { level: 1, name: 'No project' })).toBeVisible();
+    await expect(await railLink(memberPage, 'Projects')).toBeVisible();
 
-    // Chat, which is not a grant, is still there in the workspace that lost issues.
+    // Chat, which is not a grant, is still there in the workspace that lost projects.
     await memberPage.goto(`/w/${chatOnly.slug}`);
     await shellReady(memberPage);
     await expect(await railLink(memberPage, 'Search')).toBeVisible();
 
     // A grant given back brings the place back, to the page that is open.
-    await setIssues(operatorPage, chatOnly.name, 'The server’s default');
-    await expect(await railLink(memberPage, 'Issues')).toBeVisible();
-    expect(await statusOf(memberPage, `/api/workspaces/${chatOnly.id}/issues`)).toBe(200);
+    await setProjects(operatorPage, chatOnly.name, 'The server’s default');
+    await expect(await railLink(memberPage, 'Projects')).toBeVisible();
+    expect(
+      await statusOf(memberPage, `/api/workspaces/${chatOnly.id}/work-items?project=none`),
+    ).toBe(200);
     expect(await grantsInSession(memberPage)).toMatchObject({
-      [chatOnly.slug]: ['chat', 'issues'],
+      [chatOnly.slug]: ['chat', 'projects'],
     });
   });
 });

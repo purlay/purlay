@@ -22,6 +22,14 @@ describe('string formats', () => {
     expect(check?.('')).toBe(false);
   });
 
+  test('date is a calendar day that exists, written in full', () => {
+    const check = FormatRegistry.Get('date');
+    expect(check?.('2028-02-29')).toBe(true);
+    expect(check?.('2026-02-30')).toBe(false);
+    expect(check?.('2026-1-1')).toBe(false);
+    expect(check?.('2026-12-01T00:00:00Z')).toBe(false);
+  });
+
   /** Ids are compared as text everywhere (read position, dm_key, topics): one spelling (H-API 2). */
   test('uuid is lower-case only, because every comparison of one is a text comparison', () => {
     const check = FormatRegistry.Get('uuid');

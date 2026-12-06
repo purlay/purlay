@@ -86,7 +86,7 @@ describe('the doors name no module’s files outside its routes and the composit
   test('it sees an import in each way one is written, and nothing in a comment or a path', () => {
     for (const named of [
       "import { x } from '../features/chat/sweeps';",
-      "import type { T } from '../../features/issues/budget';",
+      "import type { T } from '../../features/projects/budget';",
       "export { x } from '../features/chat/jobs';",
       "const later = await import('../features/chat/jobs');",
       "import '../features/chat/jobs';",
@@ -154,7 +154,7 @@ describe('the doors name no module’s files outside its routes and the composit
  * every connection of the one database `createApp` hands the handlers, so what would get round it is another handle:
  * the raw one the application was given, used a second time, or a pool a module opened for itself. Neither exists today,
  * and this holds both to that. The rest, that a request of a module is noted as its own and held, is
- * `features/issues/http/budget.integration.test.ts` and `ingress/http/chat-budget.integration.test.ts`, and the mutation
+ * `features/projects/http/budget.integration.test.ts` and `ingress/http/chat-budget.integration.test.ts`, and the mutation
  * `application-database-not-leased`.
  */
 const APP_FILE = join('ingress', 'http', 'app.ts');

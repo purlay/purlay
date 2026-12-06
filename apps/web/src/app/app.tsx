@@ -19,6 +19,7 @@ import { useRoute } from '../router/router-provider';
 import { NarrowPortContext, useNarrow } from '../features/shell/narrow';
 import { MAIN_ID, MainFocus, takeFocus } from '../ui/main';
 import { SkipLink } from '../ui/skip-link';
+import { useMe } from '../data/queries';
 import { Confetti } from '../ui/confetti';
 import { Toaster } from '../ui/toast';
 import { Outlet } from './outlet';
@@ -28,6 +29,8 @@ import { AppSkeleton } from './skeleton';
 const Frame = (): React.JSX.Element => {
   const { t } = useI18n();
   const { pathname, match } = useRoute();
+  // The frame is drawn above the session, so it reads the server's modules from the identity everything else reads.
+  const chat = useMe().data?.modules.includes('chat') ?? false;
   // The address focus was last decided for. A navigation is the address differing from it — not
   // the effect running a second time, which React may do for one address (StrictMode runs every
   // effect, its cleanup, and the effect again).
@@ -47,9 +50,9 @@ const Frame = (): React.JSX.Element => {
 
   return (
     <>
-      {/* The conversation is what a channel's page holds; every other page holds its content. */}
+      {/* The conversation is what a channel's page holds where chat runs; every other page holds its content. */}
       <SkipLink target={MAIN_ID}>
-        {t(match.name === 'channel' ? 'app.skip' : 'app.skipContent')}
+        {t(match.name === 'channel' && chat ? 'app.skip' : 'app.skipContent')}
       </SkipLink>
       <MainFocus.Provider value={focus}>
         <Outlet />

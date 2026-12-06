@@ -116,7 +116,8 @@ DEPLOY_ROOT=/srv/purlay IMAGE_REPOSITORY=ghcr.io/<owner>/<repo>-api scripts/depl
 `ENV_FILE` optionally names the environment file (default: `$DEPLOY_ROOT/production.env`), and
 `COMPOSE_OVERRIDES` optionally lists space-separated absolute override paths. The script verifies the
 image revision, smoke-tests, backs up before switching and checks running revisions and health.
-It restores its backup and previous release on a failed switch. The operator must verify the commit's
+It stops the old scheduler before the new API starts, so that no job of the old release runs beside
+the new one's migration. It restores its backup and previous release on a failed switch. The operator must verify the commit's
 CI results before invoking it; the script does not query Actions. Retain the previous image when
 managing the host's Docker cache.
 
@@ -170,7 +171,8 @@ not Nginx Proxy Manager's or Cloudflare's.
 
 The `release-image` workflow promotes the tested image to `:release` and `:vX.Y.Z` (D-262).
 Existing Dockhand stacks that follow `:release` can keep their `*/15 * * * *` per-container
-schedule for API and scheduler. Keep `storage-init` excluded with its `dockhand.update=false`
+schedule for API and scheduler, except for the upgrade from a release that ran issues, which needs a
+backup and the old scheduler stopped first ([Modules](#modules-operator-runbook)): turn the schedule off for it. Keep `storage-init` excluded with its `dockhand.update=false`
 label. Per-container updates can leave the initializer in `created`, and Docker can report
 exit code 0 in that state before the command has run. Verify completion by exact digest
 before recording the rollout. Use the staged command below for a release whose initializer
@@ -328,9 +330,9 @@ Purlay is a core and modules, and `MODULES` says which a process runs. What a mo
 [MODULES.md](MODULES.md); this is what an operator does. The variable is in [CONFIG.md](CONFIG.md); the decisions are
 D-250, D-254 and D-255.
 
-**The values.** Unset or blank is every module the build carries (`chat`, `issues`). `none` is the core alone: sign-in,
+**The values.** Unset or blank is every module the build carries (`chat`, `projects`). `none` is the core alone: sign-in,
 workspaces, members, invitations, exports and the trail. Otherwise a comma-separated list of ids, `MODULES=chat` or
-`MODULES=chat,issues`, with no empty item and no repeat. Put it in `production.env`; every node of a cluster runs the same
+`MODULES=chat,projects`, with no empty item and no repeat. Put it in `production.env`; every node of a cluster runs the same
 value.
 
 **Check what a node runs.**
@@ -340,7 +342,7 @@ value.
 - `/metrics` (behind `METRICS_TOKEN`) carries `purlay_modules_info{module="<id>"} 1` for each running module, and every HTTP request and scheduled-job series carries the `module` that owns its route or job;
 - signed in, `GET /api/me` answers `modules`, the ids this server runs (the page draws the screens of those only);
 - a path of a module that is off answers the plain `404` of any unknown path, for example
-  `GET /api/workspaces/<id>/issues` with a session on a node that does not run `issues`; the public `GET /api/client`
+  `GET /api/workspaces/<id>/work-items` with a session on a node that does not run `projects`; the public `GET /api/client`
   lists no module, though `capabilities` (`scheduledMessages`, `messageReminders`, `personalMessageDeletion`) are
   true only when chat runs, and a caller with no session gets `401` from a route of a module that runs and `404`
   from one that does not (`MODULES.md` §3);
@@ -357,9 +359,50 @@ first; a node that runs a module whose set is not applied is not ready (below). 
 first channel for a workspace that was made while chat was off: a member sees "Choose one from the list, or create the
 first", and the new-channel button makes it.
 
-**Adding issues later.** Set `MODULES` to include `issues` (or unset it, if it already named everything) and restart; the
-set `issues/0001_issues` applies and the screen appears for every workspace on the instance, unless the server administrator
+**Adding projects later.** Set `MODULES` to include `projects` (or unset it, if it already named everything) and restart; the
+set `projects/0001_projects` applies and the screen appears for every workspace on the instance, unless the server administrator
 withholds it from a workspace (below, *Workspaces and modules*).
+
+**Upgrading from a release that ran issues.** The issues module became the projects module (D-364). On a database that
+applied the `issues` set, the projects set is applied on the next migration whatever `MODULES` names, and renames the
+`issues` table to `work_items` in place: no row is copied or lost, every issue becomes a work item with no project, and
+the `issues/…` rows of the history are reported dormant. Going back is restoring the backup taken before the upgrade (D-86).
+This upgrade is the one exception to the rolling upgrade of [ARCHITECTURE.md](ARCHITECTURE.md#11-deployment) (“Upgrading and
+rolling back”, step 2), where the new container migrates while the old one drains:
+
+1. **Take the backup first; it is required**, not advised: it is the only way back (step 1 there, and check it as a restore
+   would).
+2. **Stop every API node of the old release, and its scheduler, before the new one migrates** (`docker compose -f
+   docker-compose.production.yml --env-file production.env stop api scheduler`, then change `PURLAY_IMAGE` and `up -d
+   --wait`, which starts both on the new image). An old node or job still running while the migration runs writes rows
+   under the old name after core migration `0138_projects_absorb_issues` has renamed its kind of row — a workspace's grant
+   turned off, a notice, a guest's access — and they keep the name `issues` for good: nothing reads that name any more, so the
+   module opens for a workspace that turned it off, the notice is never shown and the guest's access does nothing. Once
+   `projects/0001_projects`, applied after the core's files, has renamed the table, its issues requests fail. The site is
+   down from the stop until the new node is ready; the migration renames in place and rewrites only the rows that name the
+   module.
+
+The release that first carries projects applies the whole chain in that one step: `0138_projects_absorb_issues` in the core,
+`projects/0001` to `0024`, then the core's `0139_workspace_time_zone`. Only `projects/0001` is the exception above. The
+others add tables, columns, indexes and constraints (the time zone is one nullable column, the saved views, the events and the
+item links each a table of their own), and `projects/0017` ranks the items of projects (none yet on this upgrade) and then adds its constraint; with every
+old node stopped none of them meets an old writer. `projects/0020` to `0022` change tables that this release made, so on a
+database upgraded from the issues release they act on no row. A release after this one upgrades as [ARCHITECTURE.md](ARCHITECTURE.md#11-deployment)
+describes, the old container draining while the new one migrates, with no exception needed.
+
+How each way of upgrading meets these two steps:
+
+- **`scripts/deploy.sh`** ([Manual updates](#manual-updates-and-recovery)) takes the backup and stops the old scheduler
+  itself before the new API starts, and its stack's one API is replaced before the new one migrates. An API node outside
+  that stack (a second node behind the same load balancer) is not the script's to stop: stop it by hand first.
+- **The staged Dockhand release** (`scripts/stage-dockhand-release.sh`, run by hand or by the
+  [timer](#schedule-staged-releases-every-15-minutes)) checks a dump, or takes one under the timer, and stops the old
+  scheduler before it starts the new API.
+- **Dockhand's own per-container updates** of a stack that follows `:release` (the `*/15 * * * *` schedule,
+  [above](#on-a-server-managed-with-dockhand)) take no backup and replace the API and the scheduler each on its own, so
+  nothing stops the old scheduler while the new API migrates, and no script can. For this upgrade, turn those schedules off
+  for the API and the scheduler before the release is published, then use the staged release, or take a backup and stop
+  `api` and `scheduler` in Dockhand before updating them by hand; turn the schedules back on once both run the new release.
 
 **A fresh install under `MODULES=none`, then adding chat.** The install works with the core alone. The core's own
 migrations also create chat's original tables, which stay empty and inert; chat's own set (`chat/0001` to `chat/0004`) is
@@ -529,7 +572,7 @@ there, and a module that is off leaves them inert.
 - `migrating on start failed at <file>` (exit `1`; the cause is attached): a migration of the core or of a module's set
   failed. The node does not serve half a schema; compose restarts it and it fails the same way until the cause is fixed.
 - `/health/ready` is `503` and the log says why: `migrations not applied: <files>` (for example
-  `issues/0001_issues`: this node runs a module whose set is not applied, run `bun run db:migrate` or start with
+  `projects/0001_projects`: this node runs a module whose set is not applied, run `bun run db:migrate` or start with
   `MIGRATE_ON_START=true`), or a history that does not match the files, or columns that must compare byte-wise do not
   (D-40), or the sign-in library cannot find its tables. A node that does not migrate logs `waiting for the migrations
   before reading the settings` once per kind of reason and waits for another node or `db:migrate` to finish.
@@ -543,7 +586,7 @@ use of it, by `POST /api/server/workspaces/:workspaceId/modules`. `WORKSPACE_MOD
 gets: `open` (the default; a server you run yourself has every module it runs) or `managed` (only what is granted, for a server that
 sells modules). A workspace that may not use a module answers its paths as a module that is not run, shows no rail place, search
 result or inbox line for it, and keeps every row, which is still exported, erased and purged. Granting it back brings everything
-back. The only module that can be withheld from a workspace today is `issues`: chat is part of every workspace that runs it (`entitlement: 'always'`). A file of editions applies the grants of many workspaces at once (below). Turn on `managed`, or withdraw a module, only after every node runs a release that has the table: a
+back. The only module that can be withheld from a workspace today is `projects`: chat is part of every workspace that runs it (`entitlement: 'always'`). A file of editions applies the grants of many workspaces at once (below). Turn on `managed`, or withdraw a module, only after every node runs a release that has the table: a
 node that predates it serves the module to every workspace, and rolling back lifts every restriction (data is not lost).
 
 **Editions: selling modules per workspace.** An edition is a name in a file you keep (nothing stores it); the database holds only the
@@ -551,7 +594,7 @@ grants it expands to. The file is JSON and is checked whole before anything is w
 
 ```json
 {
-  "editions": { "team": ["chat", "issues"], "starter": ["chat"] },
+  "editions": { "team": ["chat", "projects"], "starter": ["chat"] },
   "workspaces": {
     "acme": { "edition": "team", "validUntil": "2026-12-31T00:00:00Z" },
     "globex": { "edition": "starter" }
@@ -596,7 +639,7 @@ module for every workspace and every node, with the reason, in about two seconds
 and nothing is deleted.
 
 1. **Stop it.** `bun run module:suspend <id> --reason "<why>"` on any host that reads the deployment's configuration (in the container,
-   `docker compose -f "$DEPLOY_ROOT/current/docker-compose.production.yml" --env-file "$DEPLOY_ROOT/production.env" exec api bun run module:suspend issues --reason "leaks rows between tickets"`),
+   `docker compose -f "$DEPLOY_ROOT/current/docker-compose.production.yml" --env-file "$DEPLOY_ROOT/production.env" exec api bun run module:suspend projects --reason "leaks rows between tickets"`),
    or as the administrator in Administration → Modules (`/server/modules`, D-323), which is `POST /api/server/modules/<id>/suspension`
    with `{"state":"suspended","reason":"…"}` (`API.md`). Chat is not exempt, and stopping it takes the product down: it needs `--force` (`"force": true`), as does a stop that
    takes a module that is always granted down with it. A module that requires the one you stop stops with it and comes back with it;
@@ -725,7 +768,7 @@ buys a little and raising it is a decision for the number of nodes times the poo
 included; that cost was measured and is accepted, not cached, because a cache would delay a revoked
 session taking effect.
 
-**Many modules in one pool.** A module's share of the pool (D-266, D-281: a third for issues, the rest for chat)
+**Many modules in one pool.** A module's share of the pool (D-266, D-281: a third for projects, the rest for chat)
 is a cap on the connections it holds at once, not a reservation, so the shares may add up to more than the
 pool and that is by design. What the pool promises is that no module is left without a connection, and that
 holds while every module can hold one at the same time. The core keeps a fifth of the pool (at least one, none

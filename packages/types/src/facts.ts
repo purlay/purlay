@@ -15,6 +15,7 @@ import {
   defineFact,
   type FactDeclaration,
 } from './fact-declaration';
+import { PROJECTS_FACTS } from './projects';
 import { Uuid } from './models';
 
 /** Why a person stopped being a member: they left, an owner or an admin removed them, or their provisioned access ended. */
@@ -41,7 +42,7 @@ export type MemberLeftReason = (typeof MEMBER_LEFT_REASONS)[number];
 export const CORE_FACTS: readonly FactDeclaration[] = [CORE_MEMBER_LEFT];
 
 /** Every fact type of the build: the core's and, as a module gets some, each module's `<ID>_FACTS`. */
-export const FACTS: readonly FactDeclaration[] = [...CORE_FACTS];
+export const FACTS: readonly FactDeclaration[] = [...CORE_FACTS, ...PROJECTS_FACTS];
 
 const isHoldDays = (days: number): boolean =>
   Number.isInteger(days) && days >= 1 && days <= FACT_HOLD_DAYS_MAX;

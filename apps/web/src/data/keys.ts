@@ -142,6 +142,8 @@ export const keys = {
       ? (['search', workspaceId, words, channelId, authorId] as const)
       : (['search', workspaceId, words, channelId, authorId, filters] as const),
   savedSearches: (workspaceId: string) => ['saved-searches', workspaceId] as const,
+  /** The workspace-wide find for some words (D-285), as the palette asks it. */
+  find: (workspaceId: string, words: string) => ['find', workspaceId, words] as const,
   invitation: (token: string) => ['invitation', token] as const,
   invitationRecipients: (workspaceId: string, filter?: InvitationRecipientQuery) =>
     filter === undefined
@@ -179,8 +181,27 @@ export const keys = {
   savedIds: (workspaceId: string) => ['saved', workspaceId, 'ids'] as const,
   /** The caller's pending message reminders in a workspace, as the server lists them. */
   reminders: (workspaceId: string) => ['reminders', workspaceId] as const,
-  /** A workspace's issues, every page of every status (D-254). */
-  issues: (workspaceId: string) => ['issues', workspaceId] as const,
+  /** A workspace's work items, every page of every list (D-364). */
+  workItems: (workspaceId: string) => ['work-items', workspaceId] as const,
+  /**
+   * The projects' overview against the viewer's day, and the archived projects: in the items' family, so a change to any
+   * item reads a project's health and the sidebar's counts again.
+   */
+  projectOverview: (workspaceId: string, today: string) =>
+    ['work-items', workspaceId, 'overview', today] as const,
+  archivedProjects: (workspaceId: string) => ['work-items', workspaceId, 'archived'] as const,
+  /** The Overview's dashboard, in the items' family too: a change to any item reads it again. */
+  projectDashboard: (workspaceId: string, today: string, zone: string) =>
+    ['work-items', workspaceId, 'dashboard', today, zone] as const,
+  /** The recorded week (D-375), in the items' family too: a change to any item may have written a line. */
+  projectEvents: (workspaceId: string, today: string, zone: string) =>
+    ['work-items', workspaceId, 'events', today, zone] as const,
+  /** A project's saved views and its defaults (D-377): not in the items' family, as no change to an item touches them. */
+  projectViews: (workspaceId: string, projectId: string) =>
+    ['project-views', workspaceId, projectId] as const,
+  /** A list behind one of the dashboard's numbers. */
+  projectDashboardItems: (workspaceId: string, today: string, drill: string) =>
+    ['work-items', workspaceId, 'dashboard-items', today, drill] as const,
   /** A channel's files, every page (D-129). */
   files: (channelId: string) => ['files', channelId] as const,
   /** A channel's pins: the list, and the ids that mark them (D-130). */

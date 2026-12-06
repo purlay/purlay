@@ -21,14 +21,14 @@ import type { MeResponse } from '@purlay/types';
 import { useApi } from '../../data/api-provider';
 import { useDescribeFailure } from '../../data/failure';
 import { keys } from '../../data/keys';
-import { Icon } from '../../components/icon';
 import { useI18n } from '../../i18n/i18n-provider';
 import { LOCALES } from '../../i18n/types';
 import { THEME_CHOICES } from '../../theme/theme';
 import { useTheme } from '../../theme/theme-provider';
 import { href } from '../../router/routes';
 import { useRoute } from '../../router/router-provider';
-import { Avatar } from '../../ui/avatar';
+import { Avatar, initialsOf, tintOf } from '../../ui/avatar';
+import { cn } from '../../ui/cn';
 import { useToast } from '../../ui/toast';
 import {
   Menu,
@@ -180,6 +180,16 @@ const AwayItem = ({ chosen }: { readonly chosen: boolean }): React.JSX.Element =
   );
 };
 
+const FACE_TINTS = [
+  'bg-face-1',
+  'bg-face-2',
+  'bg-face-3',
+  'bg-face-4',
+  'bg-face-5',
+  'bg-face-6',
+] as const;
+
+/** The person's own menu at the foot of the rail (approved design, 2026-11-30): a round 32px face, the menu opening beside it. */
 export const AccountMenu = (): React.JSX.Element => {
   const { t } = useI18n();
   const { user, awayChosen, isServerAdmin } = useSession();
@@ -192,35 +202,43 @@ export const AccountMenu = (): React.JSX.Element => {
 
   return (
     <Menu
-      side="top"
-      align="start"
+      side="right"
+      align="end"
       trigger={
+        // In the phone drawer the button is a finger wide (UX.md §2) and the 32px face sits in its middle; beside a pointer
+        // the button is the face.
         <button
           type="button"
-          // 48px, two lines of words with room around them; open is the same selected tone as the workspace's door.
-          className="flex h-12 w-full items-center gap-2 rounded-lg px-2 text-left transition-colors duration-hover ease-standard hover:bg-nav-hover data-[state=open]:bg-nav-selected"
+          className="inline-grid size-face-lg shrink-0 place-items-center rounded-pill max-narrow:size-touch"
         >
-          {/* Named by what it shows, with what it is said before it: the name holds the visible text,
-              so a person who says what they see reaches it (WCAG 2.5.3, label in name). */}
-          <VisuallyHidden>{t('user.menuFor')}</VisuallyHidden>
-          <Avatar size="md" name={user.displayName} username={user.username} presence={presence} />
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-label font-semibold text-nav-ink">
-              {user.displayName}
-            </span>
-            <span className="block truncate font-mono text-caption text-nav-ink-muted">
-              {`@${user.username}`}
-            </span>
+          <VisuallyHidden>{`${t('user.menuFor')} ${user.displayName} @${user.username}`}</VisuallyHidden>
+          <span
+            aria-hidden="true"
+            className={cn(
+              'relative inline-grid size-face-lg place-items-center rounded-pill text-initials-lg text-face-ink',
+              FACE_TINTS[tintOf(user.username)],
+            )}
+          >
+            {initialsOf(user.displayName)}
+            {/* Your own presence (D-136, D-257), the one mark the design's face gains: a dot when here, a ring when away. */}
+            {presence === 'active' && (
+              <span
+                data-online=""
+                className="absolute -right-0-5 -bottom-0-5 size-dot rounded-pill border-marker border-nav-rail bg-success"
+              />
+            )}
+            {presence === 'away' && (
+              <span
+                data-away=""
+                className="absolute -right-0-5 -bottom-0-5 size-dot rounded-pill border-marker border-ink-muted bg-nav-rail"
+              />
+            )}
           </span>
-          {/* The dot and ring are decorative; this is what it says (D-136). */}
           {presence !== undefined ? (
             <VisuallyHidden>
               {`, ${t(presence === 'away' ? 'presence.away' : 'presence.online')}`}
             </VisuallyHidden>
           ) : null}
-          <span className="text-nav-ink-muted">
-            <Icon name="switch" />
-          </span>
         </button>
       }
     >

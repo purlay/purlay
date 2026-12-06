@@ -1,0 +1,175 @@
+/**
+ * More filters… (addendum A2) and the finished hidden said in the summary (addendum A3): a popover anchored on Filter, in the
+ * menu's look, whose choices apply at once and are kept in the address; its footer clears them and says how many items are shown.
+ */
+import { afterEach, describe, expect, test } from 'bun:test';
+import { fireEvent, within } from '@testing-library/react';
+import { installDom } from '../../../testing/dom';
+import { IDS } from '../../../testing/fixtures';
+import { person } from '../../../testing/user';
+import {
+  DOING,
+  ITEMS,
+  PROJECT,
+  clearToasts,
+  id,
+  item,
+  leave,
+  open,
+  rowOf,
+  settle,
+  tallViewports,
+  type World,
+} from '../testing/project-world';
+
+installDom();
+tallViewports();
+
+const BUG = id(903);
+
+afterEach(async () => {
+  await clearToasts();
+});
+
+const moreFilters = async (world: World): Promise<HTMLElement> => {
+  await person().click(within(world.main()).getByRole('button', { name: /^Filter/ }));
+  await person().click(await world.view.findByRole('menuitem', { name: 'More filters…' }));
+  return await world.view.findByRole('dialog', { name: 'More filters' });
+};
+
+const shownRows = (world: World): string[] =>
+  [...world.main().querySelectorAll('[data-item-row]')].map((row) => row.textContent);
+
+describe('More filters… (addendum A2)', () => {
+  test('opens from the Filter menu after Hide finished: Status, Assignee with Nobody first, Priority, Type and Due', async () => {
+    const world = await open();
+    await person().click(within(world.main()).getByRole('button', { name: 'Filter' }));
+    const menu = await world.view.findByRole('menu');
+    const entries = [...menu.querySelectorAll('[role^="menuitem"]')].map(
+      (each) => each.textContent,
+    );
+    expect(entries.at(-1)).toBe('More filters…');
+    expect(entries.indexOf('More filters…')).toBe(entries.indexOf('Hide finished') + 1);
+    await person().click(within(menu).getByRole('menuitem', { name: 'More filters…' }));
+    const panel = await world.view.findByRole('dialog', { name: 'More filters' });
+    expect(
+      [...panel.querySelectorAll('[data-filter-section]')].map((section) =>
+        section.getAttribute('aria-label'),
+      ),
+      // One type of work (Task; a stage is never what a filter finds): no Type.
+    ).toEqual(['Status', 'Assignee', 'Priority', 'Due']);
+    const people = within(
+      panel.querySelector<HTMLElement>('[data-filter-section][aria-label="Assignee"]') ??
+        document.body,
+    )
+      .getAllByRole('checkbox')
+      .map((each) => each.textContent);
+    expect(people[0]).toBe('—Nobody');
+    // Four priorities: an item with none is found by not filtering on it.
+    expect(
+      within(
+        panel.querySelector<HTMLElement>('[data-filter-section][aria-label="Priority"]') ??
+          document.body,
+      )
+        .getAllByRole('checkbox')
+        .map((each) => each.textContent),
+    ).toEqual(['!Urgent', 'High', 'Medium', 'Low']);
+    expect(within(panel).getByText('4 items shown')).toBeDefined();
+    await leave(world);
+  });
+
+  test('a choice applies at once and is kept in the address; the count follows; Clear lets the choices go', async () => {
+    const world = await open();
+    const panel = await moreFilters(world);
+    await person().click(within(panel).getByRole('checkbox', { name: 'In progress' }));
+    await settle();
+    expect(world.here()).toContain(`status=${DOING}`);
+    expect(shownRows(world)).toEqual([
+      expect.stringContaining('Tadilat firması seçimi') as unknown as string,
+    ]);
+    expect(within(panel).getByText('1 of 4 items shown')).toBeDefined();
+    expect(
+      within(panel).getByRole('checkbox', { name: 'In progress' }).getAttribute('aria-checked'),
+    ).toBe('true');
+    await person().click(within(panel).getByRole('checkbox', { name: 'Nobody' }));
+    await settle();
+    expect(world.here()).toContain('assignee=none');
+    expect(within(world.main()).getByRole('button', { name: /^Filter/ }).textContent).toBe(
+      'Filter2',
+    );
+    await person().click(within(panel).getByRole('button', { name: 'Clear' }));
+    await settle();
+    expect(world.here()).not.toContain('status=');
+    expect(world.here()).not.toContain('assignee=');
+    expect(within(panel).getByText('4 items shown')).toBeDefined();
+    await leave(world);
+  });
+
+  test('Before… opens the date field; a day set narrows to the items due before it; No due date is a choice of its own', async () => {
+    const world = await open();
+    const panel = await moreFilters(world);
+    await person().click(within(panel).getByRole('button', { name: 'Before…' }));
+    const field = await within(panel).findByLabelText('Due before', { selector: 'input' });
+    fireEvent.change(field, { target: { value: '2026-11-22' } });
+    // Taken when the field is left, as the panel's own date field takes it.
+    fireEvent.blur(field);
+    await settle();
+    expect(world.here()).toContain('due=before%3A2026-11-22');
+    expect(shownRows(world)).toEqual([expect.stringContaining('Raf montajı') as unknown as string]);
+    await person().click(within(panel).getByRole('checkbox', { name: 'No due date' }));
+    await settle();
+    expect(world.here()).toContain('due=none');
+    await leave(world);
+  });
+
+  test('Type is offered where the project has more than one type of work, its stages never among them', async () => {
+    const bug = { id: BUG, name: 'Bug', position: 2, glyph: 'bug' as const, contains: false };
+    const world = await open({
+      project: { ...PROJECT, types: [...PROJECT.types, bug] },
+      items: [
+        ...ITEMS,
+        item(7, { parentId: ITEMS[0]?.id ?? null, depth: 2, typeId: BUG, title: 'Kapı kilidi' }),
+      ],
+    });
+    const panel = await moreFilters(world);
+    const types = panel.querySelector<HTMLElement>('[data-filter-section][aria-label="Type"]');
+    expect(
+      within(types ?? document.body)
+        .getAllByRole('checkbox')
+        .map((each) => each.textContent),
+    ).toEqual(['Task', 'Bug']);
+    await person().click(within(panel).getByRole('checkbox', { name: 'Bug' }));
+    await settle();
+    expect(shownRows(world)).toEqual([expect.stringContaining('Kapı kilidi') as unknown as string]);
+    await leave(world);
+  });
+});
+
+describe('the finished hidden, said in the summary (addendum A3)', () => {
+  test('says how many finished items are hidden, and Show brings them back', async () => {
+    const world = await open({ path: '?done=hide' });
+    const summary = within(world.main()).getByRole('group', { name: 'Project in numbers' });
+    expect(summary.textContent).toContain('1 finished hidden');
+    await person().click(within(summary).getByRole('button', { name: 'Show' }));
+    await settle();
+    expect(world.here()).not.toContain('done=');
+    expect(rowOf(world, 'Kira sözleşmesi')).toBeDefined();
+    expect(
+      within(world.main()).getByRole('group', { name: 'Project in numbers' }).textContent,
+    ).not.toContain('finished hidden');
+    await leave(world);
+  });
+
+  test('nothing is said while nothing finished is hidden', async () => {
+    const world = await open({
+      path: '?done=hide',
+      items: ITEMS.map((each) =>
+        each.state === 'done' ? { ...each, state: 'open' as const, assigneeId: IDS.me } : each,
+      ),
+    });
+    expect(
+      within(world.main()).getByRole('group', { name: 'Project in numbers' }).textContent,
+    ).not.toContain('finished hidden');
+    await leave(world);
+  });
+});

@@ -1,6 +1,6 @@
 /**
  * Workspace erasure must finish the push journal and yield to a subscription cascade.
- * @needs-modules chat, issues
+ * @needs-modules chat, projects
  */
 import { afterAll, describe, expect, test } from 'bun:test';
 import { cloneIntegrationDatabase, closeIntegrationDatabase } from '@purlay/db';

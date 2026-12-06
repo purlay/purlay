@@ -49,7 +49,7 @@ type View = Awaited<ReturnType<typeof renderApp>>;
 
 const visit = async (
   api: Partial<Api>,
-  options: { path?: string; locale?: 'tr'; modules?: ('chat' | 'issues')[] } = {},
+  options: { path?: string; locale?: 'tr'; modules?: ('chat' | 'projects')[] } = {},
 ): Promise<View> => {
   const view = await renderApp(
     <FeedPortsContext.Provider value={feedWorld().ports}>
@@ -259,7 +259,7 @@ describe('where the server does not remind', () => {
           throw new Error('no reminders were to be asked for');
         },
       },
-      { modules: ['issues'], path: '/w/acme/saved?state=reminders' },
+      { modules: ['projects'], path: '/w/acme/saved?state=reminders' },
     );
     expect(view.queryByRole('button', { name: /^Reminders/ })).toBeNull();
     expect(view.queryByRole('button', { name: /^Hatırlatmalar/ })).toBeNull();

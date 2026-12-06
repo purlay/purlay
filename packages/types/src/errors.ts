@@ -105,8 +105,12 @@ export const ErrorCode = Type.Union([
   Type.Literal('MESSAGE_VERSION_NOT_FOUND'),
   /** An incident that is not there, or not this channel's (D-137). */
   Type.Literal('INCIDENT_NOT_FOUND'),
-  /** An issue that is not there, or not this workspace's (D-254, D-21). */
-  Type.Literal('ISSUE_NOT_FOUND'),
+  /** A work item that is not there, or not this workspace's (D-364, D-21). */
+  Type.Literal('WORK_ITEM_NOT_FOUND'),
+  /** A project that is not there, or not this workspace's (D-364, D-21). */
+  Type.Literal('PROJECT_NOT_FOUND'),
+  /** A template a project is made from that is not there: no shipped one has the key, and the workspace has none by it. */
+  Type.Literal('TEMPLATE_NOT_FOUND'),
   /** A module granted to a workspace that is not granted one it requires (D-289): grant that one first. */
   Type.Literal('MODULE_REQUIRES'),
   /** A restriction of a workspace's modules while a node of the cluster does not yet read them (D-292): finish the rollout first. */
@@ -124,8 +128,63 @@ export const ErrorCode = Type.Union([
   Type.Literal('KNOWLEDGE_CONFLICT'),
   Type.Literal('SAVED_SEARCH_NOT_FOUND'),
   Type.Literal('SAVED_SEARCH_LIMIT'),
-  /** A workspace already holds as many issues as it may (D-254). */
-  Type.Literal('ISSUES_LIMIT'),
+  /** A workspace already holds as many work items as it may (D-364). */
+  Type.Literal('WORK_ITEMS_LIMIT'),
+  /** A workspace already holds as many projects as it may, archived ones counted (D-364). */
+  Type.Literal('PROJECTS_LIMIT'),
+  /** A project already holds as many items as a board and a gate's count are bounded to (D-364). */
+  Type.Literal('PROJECT_ITEMS_LIMIT'),
+  /** A project would hold more types, or more statuses, than a board has columns for (D-364). */
+  Type.Literal('PROJECT_SHAPE_LIMIT'),
+  /** A type an item has cannot be removed, nor can whether it contains others change (D-364). */
+  Type.Literal('TYPE_IN_USE'),
+  /** A status an item has cannot be removed, nor can its category change (D-364). */
+  Type.Literal('STATUS_IN_USE'),
+  /** A container closed while some of its items are still open: a gate is passed once they are done (D-364). */
+  Type.Literal('STAGE_HAS_OPEN_ITEMS'),
+  /** An item put in, or reopened in, a container that is done: the container is reopened first (D-364). */
+  Type.Literal('CONTAINER_DONE'),
+  /** A make or a move that would put an item deeper than three levels (D-366): the height of the branch is said. */
+  Type.Literal('DEPTH_LIMIT'),
+  /** A change of an item made against an older reading of it (`expectedUpdatedAt`): somebody changed it since (design §6.25). */
+  Type.Literal('WORK_ITEM_CHANGED'),
+  /**
+   * A write of an archived project — of its items, their comments, who follows them, or of the project itself other than its
+   * restore — refused before its body is read (D-371): the project is restored first.
+   */
+  Type.Literal('PROJECT_ARCHIVED'),
+  /** A comment of an item that is not there, or not in this workspace (D-366). */
+  Type.Literal('COMMENT_NOT_FOUND'),
+  /** A saved view that is not there, not this project's, or somebody else's personal view, which nobody else reads (D-377). */
+  Type.Literal('SAVED_VIEW_NOT_FOUND'),
+  /** A project already has as many shared views, or the person as many personal views on it, as it may (D-377). */
+  Type.Literal('SAVED_VIEWS_LIMIT'),
+  /** Another view of the same part (the project's shared views, or the person's own) is already called that (D-377). */
+  Type.Literal('SAVED_VIEW_NAME_TAKEN'),
+  /** A view changed against an older reading of it (`expectedUpdatedAt`), or an order that is not the part as it stands (D-377). */
+  Type.Literal('SAVED_VIEW_CHANGED'),
+  /** A link between items that is not there, or not in this workspace (plan G2). */
+  Type.Literal('LINK_NOT_FOUND'),
+  /** The two items are already linked, in either direction and of either kind; `details.link` is that link (plan G2). */
+  Type.Literal('LINK_EXISTS'),
+  /** The link would close a cycle in the wait graph; `details.path` names the items round it (plan G2, design §6.12). */
+  Type.Literal('LINK_CYCLE'),
+  /** The wait graph is too large to check a link against; some links are removed first (plan G2, design §6.12). */
+  Type.Literal('WAIT_GRAPH_TOO_LARGE'),
+  /** An item, or the workspace, already has as many links as it may (plan G2). */
+  Type.Literal('LINKS_LIMIT'),
+  /** An item finishes while something that blocks it is open; `details.blockers` names them (plan G2, design §6.12). */
+  Type.Literal('BLOCKED_BY_OPEN_ITEM'),
+  /**
+   * A change that would undo what a block holds (D-378, 2026-12-05): reopening an item a done one waits on, moving one that holds
+   * open work back out of its project, deleting one that holds open work back, or removing a link that a block's say holds. `details.act` says which, `details.leadless`
+   * whether only an owner or an admin can (a project of the say has no lead, or the item is in none).
+   */
+  Type.Literal('BLOCKING_LEAD_REQUIRED'),
+  /** An item already holds as many comments as it may (D-366). */
+  Type.Literal('COMMENTS_LIMIT'),
+  /** An item already has as many followers as it may (D-366). */
+  Type.Literal('FOLLOWERS_LIMIT'),
   /**
    * Resolving a message that cannot be resolved: a reply (only roots resolve), or a
    * root nobody has replied to (a resolved thread has at least one reply, I-8).
@@ -361,7 +420,9 @@ export const ERROR_STATUS: Record<ErrorCode, HttpStatus> = {
   BOOKMARK_NOT_FOUND: 404,
   MESSAGE_VERSION_NOT_FOUND: 404,
   INCIDENT_NOT_FOUND: 404,
-  ISSUE_NOT_FOUND: 404,
+  WORK_ITEM_NOT_FOUND: 404,
+  PROJECT_NOT_FOUND: 404,
+  TEMPLATE_NOT_FOUND: 404,
   MODULE_REQUIRES: 409,
   PEERS_BEHIND: 409,
   USER_NOT_FOUND: 404,
@@ -375,7 +436,31 @@ export const ERROR_STATUS: Record<ErrorCode, HttpStatus> = {
   KNOWLEDGE_CONFLICT: 409,
   SAVED_SEARCH_NOT_FOUND: 404,
   SAVED_SEARCH_LIMIT: 409,
-  ISSUES_LIMIT: 409,
+  WORK_ITEMS_LIMIT: 409,
+  PROJECTS_LIMIT: 409,
+  PROJECT_ITEMS_LIMIT: 409,
+  PROJECT_SHAPE_LIMIT: 409,
+  TYPE_IN_USE: 409,
+  STATUS_IN_USE: 409,
+  STAGE_HAS_OPEN_ITEMS: 409,
+  CONTAINER_DONE: 409,
+  DEPTH_LIMIT: 409,
+  WORK_ITEM_CHANGED: 409,
+  PROJECT_ARCHIVED: 409,
+  COMMENT_NOT_FOUND: 404,
+  SAVED_VIEW_NOT_FOUND: 404,
+  SAVED_VIEWS_LIMIT: 409,
+  SAVED_VIEW_NAME_TAKEN: 409,
+  SAVED_VIEW_CHANGED: 409,
+  LINK_NOT_FOUND: 404,
+  LINK_EXISTS: 409,
+  LINK_CYCLE: 409,
+  WAIT_GRAPH_TOO_LARGE: 409,
+  LINKS_LIMIT: 409,
+  BLOCKED_BY_OPEN_ITEM: 409,
+  BLOCKING_LEAD_REQUIRED: 403,
+  COMMENTS_LIMIT: 409,
+  FOLLOWERS_LIMIT: 409,
   THREAD_NOT_RESOLVABLE: 409,
   ACCOUNT_EMAIL_CONFLICT: 409,
   GITHUB_ACCOUNT_TAKEN: 409,
@@ -546,6 +631,97 @@ export const PasswordRejectedDetails = Type.Object({
 });
 export type PasswordRejectedDetails = Static<typeof PasswordRejectedDetails>;
 
+/**
+ * How many items under a parent are still open, at both levels below it, when its finish was refused (`409
+ * STAGE_HAS_OPEN_ITEMS`), and whether the parent is a container (a stage's words) or a task with sub-items (D-366).
+ */
+export const StageHasOpenItemsDetails = Type.Object({
+  open: Type.Integer({ minimum: 1 }),
+  container: Type.Boolean(),
+  /**
+   * Whether the project has a second done status (a "Not needed"), so its words may advise marking items not needed; absent
+   * from an older server.
+   */
+  notNeeded: Type.Optional(Type.Boolean()),
+});
+export type StageHasOpenItemsDetails = Static<typeof StageHasOpenItemsDetails>;
+
+/**
+ * Where a refused make or move would have put the item, and how many levels its branch is (itself and what it holds), when the
+ * two together pass three (`409 DEPTH_LIMIT`): the depth its parent would give it, and the branch's height.
+ */
+export const DepthLimitDetails = Type.Object({
+  depth: Type.Integer({ minimum: 1 }),
+  height: Type.Integer({ minimum: 1 }),
+});
+export type DepthLimitDetails = Static<typeof DepthLimitDetails>;
+
+/** Whether the done parent an item was put under, or reopened under, is a container or a task (`409 CONTAINER_DONE`, D-366). */
+export const ContainerDoneDetails = Type.Object({
+  container: Type.Boolean(),
+});
+export type ContainerDoneDetails = Static<typeof ContainerDoneDetails>;
+
+/** An item a refusal names (plan G2): by its key (`null` in no project) and title. */
+const RefusalItem = Type.Object({
+  id: Uuid,
+  key: Type.Union([Type.String(), Type.Null()]),
+  title: Type.String(),
+});
+
+/** The link two items already have, in either direction and of either kind (`409 LINK_EXISTS`, plan G2). */
+export const LinkExistsDetails = Type.Object({
+  link: Type.Object({
+    id: Uuid,
+    kind: Type.Union([Type.Literal('blocks'), Type.Literal('relates')]),
+    sourceId: Uuid,
+    targetId: Uuid,
+  }),
+});
+export type LinkExistsDetails = Static<typeof LinkExistsDetails>;
+
+/**
+ * The items round the cycle a link would close (`409 LINK_CYCLE`, design §6.12): from the link's target, through what it waits
+ * on, to the link's source; at most `LINK_CYCLE_PATH_MAX`.
+ */
+export const LinkCycleDetails = Type.Object({ path: Type.Array(RefusalItem) });
+export type LinkCycleDetails = Static<typeof LinkCycleDetails>;
+
+/**
+ * What blocks an item that was to finish (`409 BLOCKED_BY_OPEN_ITEM`, design §6.12): the first `BLOCKERS_NAMED_MAX` open
+ * blockers by due date with their project and whether it is archived, how many there are in all, and whether the caller may
+ * finish it anyway with a reason (`override`): its project's lead, or whoever holds `projects.override-block`.
+ */
+export const BlockedByOpenItemDetails = Type.Object({
+  blockers: Type.Array(
+    Type.Object({
+      ...RefusalItem.properties,
+      projectId: Type.Union([Uuid, Type.Null()]),
+      archived: Type.Boolean(),
+    }),
+  ),
+  count: Type.Integer({ minimum: 1 }),
+  mayOverride: Type.Boolean(),
+});
+export type BlockedByOpenItemDetails = Static<typeof BlockedByOpenItemDetails>;
+
+/**
+ * Which change a block's say refused (`403 BLOCKING_LEAD_REQUIRED`, D-378): a reopen of an item a done one waits on, a move of
+ * one that holds open work back out of its project, or a delete of one (or of a project holding one); and whether nobody but an
+ * owner or an admin can make it, because a project whose say it is has no lead, or the item is in none. `unlink` is the
+ * removal of a `blocks` link across projects, or of one whose two ends are open.
+ */
+export const BlockingLeadRequiredDetails = Type.Object({
+  act: Type.Union([
+    Type.Literal('reopen'),
+    Type.Literal('move'),
+    Type.Literal('delete'),
+    Type.Literal('unlink'),
+  ]),
+  leadless: Type.Boolean(),
+});
+export type BlockingLeadRequiredDetails = Static<typeof BlockingLeadRequiredDetails>;
+
 export const AppErrorBody = Type.Union([
   Type.Object({
     code: Type.Literal('WORKSPACE_ACCESS_REQUIRED'),
@@ -594,6 +770,41 @@ export const AppErrorBody = Type.Union([
     details: PasswordRejectedDetails,
   }),
   Type.Object({
+    code: Type.Literal('STAGE_HAS_OPEN_ITEMS'),
+    message: Type.String(),
+    details: StageHasOpenItemsDetails,
+  }),
+  Type.Object({
+    code: Type.Literal('DEPTH_LIMIT'),
+    message: Type.String(),
+    details: DepthLimitDetails,
+  }),
+  Type.Object({
+    code: Type.Literal('CONTAINER_DONE'),
+    message: Type.String(),
+    details: ContainerDoneDetails,
+  }),
+  Type.Object({
+    code: Type.Literal('LINK_EXISTS'),
+    message: Type.String(),
+    details: LinkExistsDetails,
+  }),
+  Type.Object({
+    code: Type.Literal('LINK_CYCLE'),
+    message: Type.String(),
+    details: LinkCycleDetails,
+  }),
+  Type.Object({
+    code: Type.Literal('BLOCKED_BY_OPEN_ITEM'),
+    message: Type.String(),
+    details: BlockedByOpenItemDetails,
+  }),
+  Type.Object({
+    code: Type.Literal('BLOCKING_LEAD_REQUIRED'),
+    message: Type.String(),
+    details: BlockingLeadRequiredDetails,
+  }),
+  Type.Object({
     // Derived, so the codes are listed once. A new code lands here automatically
     // rather than in a second list somebody has to remember to update.
     code: Type.Exclude(
@@ -608,6 +819,13 @@ export const AppErrorBody = Type.Union([
         Type.Literal('SERVER_CHANGE_REFUSED'),
         Type.Literal('CLIENT_TOO_OLD'),
         Type.Literal('PASSWORD_REJECTED'),
+        Type.Literal('STAGE_HAS_OPEN_ITEMS'),
+        Type.Literal('DEPTH_LIMIT'),
+        Type.Literal('CONTAINER_DONE'),
+        Type.Literal('LINK_EXISTS'),
+        Type.Literal('LINK_CYCLE'),
+        Type.Literal('BLOCKED_BY_OPEN_ITEM'),
+        Type.Literal('BLOCKING_LEAD_REQUIRED'),
       ]),
     ),
     message: Type.String(),

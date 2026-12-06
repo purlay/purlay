@@ -23,7 +23,7 @@ type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 interface Named {
   readonly manifest: { readonly id: 'named' };
   readonly export: {
-    readonly tables: readonly [{ readonly name: 'issues' }];
+    readonly tables: readonly [{ readonly name: 'work_items' }];
     readonly excluded: { readonly sessions: string };
   };
 }
@@ -48,7 +48,7 @@ describe('the contributions the export check sums', () => {
   });
 
   test('read a module that says its tables as exactly those, and one that says none as writing none', () => {
-    const written: Same<WrittenBy<'export', Named>, 'issues'> = true;
+    const written: Same<WrittenBy<'export', Named>, 'work_items'> = true;
     const left: Same<ExcludedBy<'export', Named>, 'sessions'> = true;
     const none: Same<WrittenBy<'export', Empty>, never> = true;
     const noneVague: Same<VagueContribution<'export', Empty>, never> = true;

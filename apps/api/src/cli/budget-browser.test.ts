@@ -39,6 +39,35 @@ describe('what the browser tests measured', () => {
     });
   });
 
+  test("reads the projects' 5 000-item figures: the middle of each run at 4× CPU, the first openings at 1×", async () => {
+    const folder = folderWith({
+      'projects-list-cpu4-chromium-light.json': {
+        scroll: { frames: { p50: 16.7 } },
+        branch: { toFrame: { p50: 55 } },
+        status: { toFrame: { p50: 48 } },
+        panel: { toFrame: { p50: 60 } },
+      },
+      'projects-list-cpu1-chromium-light.json': { panel: { firstToFrame: 148 } },
+      'projects-board-cpu4-chromium-light.json': {
+        columnScroll: { frames: { p50: 16.7 } },
+        drag: { frames: { p50: 16.7 } },
+        viewSwitch: { cachedToFrame: { p50: 50 } },
+      },
+      'projects-board-cpu1-chromium-light.json': { viewSwitch: { firstToFrame: 44 } },
+    });
+    expect(await measured(folder, 'chromium-light')).toEqual({
+      'projects List scroll at 4× CPU, frame median': 16.7,
+      'projects branch at 4× CPU, to the frame, median': 55,
+      'projects status change at 4× CPU, to the frame, median': 48,
+      'projects panel at 4× CPU, to the frame, median': 60,
+      'projects first panel at 1× CPU': 148,
+      'projects Board column scroll at 4× CPU, frame median': 16.7,
+      'projects card drag at 4× CPU, frame median': 16.7,
+      'projects cached view switch at 4× CPU, median': 50,
+      'projects first Board at 1× CPU': 44,
+    });
+  });
+
   test('refuses a file that is not the measurement it is named for', async () => {
     const folder = folderWith({ 'cold-load-chromium-dark.json': { took: 400 } });
     let refused: unknown;

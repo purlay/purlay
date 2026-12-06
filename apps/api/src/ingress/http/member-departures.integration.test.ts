@@ -4,7 +4,7 @@
  * whose transaction rolls back leaves neither the departure nor the fact. Committed for real, on a database of its own, so a
  * rollback is a rollback.
  *
- * @needs-modules chat, issues
+ * @needs-modules chat, projects
  */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import {
@@ -108,7 +108,7 @@ describe('integration: the modules are told who left a workspace (D-355)', () =>
     expect((await call('DELETE', `/api/workspaces/${w.id}/membership`, bob)).status).toBe(204);
     expect(await isMember(w.id, bob.userId)).toBe(false);
     expect(await factsOf(w.id)).toEqual([
-      { consumer: 'issues', producer: 'core', payload: { userId: bob.userId, reason: 'left' } },
+      { consumer: 'projects', producer: 'core', payload: { userId: bob.userId, reason: 'left' } },
     ]);
   });
 
@@ -119,7 +119,11 @@ describe('integration: the modules are told who left a workspace (D-355)', () =>
       (await call('DELETE', `/api/workspaces/${w.id}/members/${bob.userId}`, who(w, 'ada'))).status,
     ).toBe(204);
     expect(await factsOf(w.id)).toEqual([
-      { consumer: 'issues', producer: 'core', payload: { userId: bob.userId, reason: 'removed' } },
+      {
+        consumer: 'projects',
+        producer: 'core',
+        payload: { userId: bob.userId, reason: 'removed' },
+      },
     ]);
   });
 

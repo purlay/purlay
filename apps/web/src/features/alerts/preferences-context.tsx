@@ -1,4 +1,12 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { AlertPreferences } from '@purlay/types';
 import { isClaimedBy, noteStorageFailure } from '../../data/browser-storage';
 import { useClientStorage } from '../../data/storage-provider';
@@ -53,22 +61,41 @@ export const AlertPreferencesProvider = ({
     [storage, userId],
   );
   const [audio, setAudio] = useState<Choices['audio']>(chime === null ? 'unavailable' : 'locked');
-  useEffect(() => (): void => chime?.dispose(), [chime]);
+  // Whether this provider and its chime are still here: a press's unlock is waited for past the press, so it is cancelled by
+  // the provider leaving, never by what the press itself changed (the press that turns the sound off is still a press).
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return (): void => {
+      mounted.current = false;
+      chime?.dispose();
+    };
+  }, [chime]);
   useEffect(() => {
     if (!preferences.sound) {
       chime?.stop();
       return;
     }
-    let live = true;
+    let asked = false;
+    // Made after the press's own frame, not inside it: making an audio context is a long task (measured about 120 ms on a
+    // slowed CPU), and the press must be answered and painted first. The page has its user's activation by then, which is what
+    // a browser asks before it lets the sound start; presses in a row ask once.
     const unlock = (): void => {
-      void chime?.unlock().then((ready) => {
-        if (live) setAudio(ready ? 'ready' : 'locked');
+      if (asked) return;
+      asked = true;
+      requestAnimationFrame(() => {
+        setTimeout(() => {
+          asked = false;
+          if (!mounted.current) return;
+          void chime?.unlock().then((ready) => {
+            if (mounted.current) setAudio(ready ? 'ready' : 'locked');
+          });
+        }, 0);
       });
     };
     window.addEventListener('pointerdown', unlock, { capture: true });
     window.addEventListener('keydown', unlock, { capture: true });
     return (): void => {
-      live = false;
       window.removeEventListener('pointerdown', unlock, { capture: true });
       window.removeEventListener('keydown', unlock, { capture: true });
     };

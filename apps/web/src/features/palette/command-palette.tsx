@@ -24,7 +24,8 @@
  */
 import { useDescribeFailure } from '../../data/failure';
 import * as RadixDialog from '@radix-ui/react-dialog';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { SEARCH_QUERY_MAX } from '@purlay/types';
 import { Icon } from '../../components/icon';
 import { Avatar } from '../../ui/avatar';
 import { GroupFace } from '../../ui/group-face';
@@ -35,8 +36,12 @@ import { VisuallyHidden } from '../../ui/visually-hidden';
 import { searchHref } from '../../router/routes';
 import { useRoute } from '../../router/router-provider';
 import { useSearchOperators } from '../chat/search/use-operators';
-import { useRuns } from '../session/session';
+import { useModules, useRuns } from '../session/session';
+import { running, type ModuleManifestOf } from '../../modules/registry';
+import type { PaletteSource } from '../../modules/manifest';
 import { useWorkspace } from '../shell/workspace';
+import { RenderBoundary } from '../shell/failure-boundary';
+import { foundItems, useFind } from './find';
 import { GROUPS, rank, type PaletteGroup, type PaletteItem, type Shown } from './rank';
 import { usePaletteItems } from './use-palette-items';
 
@@ -81,11 +86,37 @@ const Emphasised = ({
 
 const GROUP_LABEL = {
   views: 'palette.group.views',
+  // Each module's places are a section headed by the module (`section`); this one is never drawn as one.
+  places: 'palette.group.views',
   channels: 'palette.group.channels',
   people: 'palette.group.people',
   settings: 'palette.group.settings',
+  // Each source the find answered is a section with its own heading (`find.ts`); this one is never drawn as one.
+  found: 'palette.group.search',
   search: 'palette.group.search',
 } as const satisfies Record<PaletteGroup, string>;
+
+/** The sections a group is drawn in: one for most groups, one for each source in the find's and each module's places. */
+const sectionsOf = (
+  group: PaletteGroup,
+  entries: readonly Shown[],
+  heading: string,
+): readonly {
+  readonly id: string;
+  readonly heading: string;
+  readonly entries: readonly Shown[];
+}[] => {
+  if (group !== 'found' && group !== 'places') return [{ id: group, heading, entries }];
+  const sections: { id: string; heading: string; entries: Shown[] }[] = [];
+  for (const entry of entries) {
+    const section = entry.item.section ?? { id: 'found', label: heading };
+    const known = sections.find((candidate) => candidate.id === section.id);
+    if (known === undefined)
+      sections.push({ id: section.id, heading: section.label, entries: [entry] });
+    else known.entries.push(entry);
+  }
+  return sections;
+};
 
 /**
  * The most of a query the empty message quotes, in characters. Shortened in the words, not by the line's
@@ -103,10 +134,58 @@ const quoted = (query: string): string => {
     .trimEnd()}…`;
 };
 
+// One component per module's source, made once: a new one on each draw would load and mount it again.
+const sources = new Map<string, React.LazyExoticComponent<PaletteSource>>();
+const sourceOf = (module: ModuleManifestOf): React.LazyExoticComponent<PaletteSource> | null => {
+  const source = 'paletteSource' in module ? module.paletteSource : undefined;
+  if (source === undefined) return null;
+  const known = sources.get(module.id);
+  if (known !== undefined) return known;
+  const made = lazy(source.load);
+  sources.set(module.id, made);
+  return made;
+};
+
+/**
+ * The rows the modules the server runs offer from their own data (a project by its name), each loaded from the module's
+ * chunk when the palette opens; nothing waits for them, and a module whose source fails to load offers its fixed places.
+ */
+const ModuleSources = ({
+  onItems,
+}: {
+  readonly onItems: React.Dispatch<
+    React.SetStateAction<Readonly<Record<string, readonly PaletteItem[]>>>
+  >;
+}): React.JSX.Element => {
+  const modules = useModules();
+  return (
+    <>
+      {running(modules).map((module) => {
+        const Source = sourceOf(module);
+        return Source === null ? null : (
+          <RenderBoundary key={module.id} fallback={null}>
+            <Suspense fallback={null}>
+              <Source
+                onItems={(items) => {
+                  onItems((was) =>
+                    was[module.id] === items ? was : { ...was, [module.id]: items },
+                  );
+                }}
+              />
+            </Suspense>
+          </RenderBoundary>
+        );
+      })}
+    </>
+  );
+};
+
 const Body = ({ onClose }: { readonly onClose: () => void }): React.JSX.Element => {
   const { t } = useI18n();
   const describe = useDescribeFailure();
-  const items = usePaletteItems();
+  const core = usePaletteItems();
+  const [sourced, setSourced] = useState<Readonly<Record<string, readonly PaletteItem[]>>>({});
+  const items = useMemo(() => [...core, ...Object.values(sourced).flat()], [core, sourced]);
   const base = useId();
   const listId = `${base}-list`;
   const [query, setQuery] = useState('');
@@ -118,15 +197,28 @@ const Body = ({ onClose }: { readonly onClose: () => void }): React.JSX.Element 
   const { navigate } = useRoute();
   const { workspace } = useWorkspace();
   const operators = useSearchOperators();
+  const found = useFind(query);
+  const findFailure = found.failure === null ? null : describe(found.failure);
   // Searching the messages is chat's: a server without it offers no such last row.
   const chat = useRuns('chat');
   // Whatever was typed can always be searched for in the messages: the last row, never the only
   // way to find a channel, but the way to find what somebody said (`PRD.md` §4.6) — its operators
   // read as the search field reads them (D-224).
   const matched = useMemo(() => rank(items, query), [items, query]);
+  const offered = useMemo(() => new Set(matched.map((entry) => entry.item.id)), [matched]);
   const shown = useMemo((): readonly Shown[] => {
     const words = query.trim();
-    if (words === '' || !chat) return matched;
+    const withFound = [
+      ...matched,
+      ...foundItems(found.groups, { t, slug: workspace.slug, navigate, words: query.trim() })
+        // A project a module already offers by its name is not offered a second time by the find.
+        .filter((item) => !offered.has(item.id.replace(/^find:projects:/, 'project:')))
+        .map((item) => ({
+          item,
+          positions: [],
+        })),
+    ];
+    if (words === '' || !chat) return withFound;
     const searching: PaletteItem = {
       id: 'search:messages',
       group: 'search',
@@ -146,8 +238,8 @@ const Body = ({ onClose }: { readonly onClose: () => void }): React.JSX.Element 
         );
       },
     };
-    return [...matched, { item: searching, positions: [] }];
-  }, [matched, query, t, navigate, workspace.slug, operators, chat]);
+    return [...withFound, { item: searching, positions: [] }];
+  }, [matched, offered, query, t, navigate, workspace, operators, chat, found.groups]);
   const current = shown[selected];
   const optionId = (index: number): string => `${base}-option-${String(index)}`;
 
@@ -214,15 +306,17 @@ const Body = ({ onClose }: { readonly onClose: () => void }): React.JSX.Element 
   };
 
   const typed = query.trim() !== '';
+  const listed = shown.filter((entry) => entry.item.group !== 'search').length;
   const announcement = !typed
     ? ''
-    : matched.length === 0
+    : listed === 0
       ? t('palette.empty', { query: query.trim() })
-      : t('palette.results', { count: matched.length });
+      : t('palette.results', { count: listed });
 
   let index = -1;
   return (
     <>
+      <ModuleSources onItems={setSourced} />
       {/* The field's edge is the rows' edge below it, and its glyph sits in the rows' glyph column. */}
       <div className="p-2">
         <div className="flex h-control max-narrow:h-touch items-center gap-3 rounded-lg border-hairline border-border-subtle bg-surface-050 px-3 text-ink-subtle focus-within:outline-focus focus-within:outline-focus-ring focus-within:outline-offset-focus">
@@ -242,7 +336,7 @@ const Body = ({ onClose }: { readonly onClose: () => void }): React.JSX.Element 
             aria-activedescendant={current === undefined ? undefined : optionId(selected)}
             autoComplete="off"
             spellCheck={false}
-            placeholder={t('palette.placeholder')}
+            placeholder={t(chat ? 'palette.placeholder' : 'palette.placeholder.noChat')}
             value={query}
             onChange={(event) => {
               setQuery(event.target.value);
@@ -255,7 +349,7 @@ const Body = ({ onClose }: { readonly onClose: () => void }): React.JSX.Element 
         </div>
       </div>
 
-      {typed && matched.length === 0 && (
+      {typed && listed === 0 && (
         // A long query is shortened in the words (`quoted`); the clamp only guards a narrow screen. Margins,
         // not padding, so a clamped third line is not drawn into them.
         <p className="mx-5 my-2 line-clamp-2 text-body text-ink-muted wrap-anywhere">
@@ -273,18 +367,23 @@ const Body = ({ onClose }: { readonly onClose: () => void }): React.JSX.Element 
           }}
           className="max-h-palette-list scroll-py-2 overflow-y-auto px-2 pb-2"
         >
-          {GROUPS.map((group) => {
-            const entries = shown.filter((entry) => entry.item.group === group);
+          {GROUPS.flatMap((group) =>
+            sectionsOf(
+              group,
+              shown.filter((entry) => entry.item.group === group),
+              t(GROUP_LABEL[group]),
+            ),
+          ).map(({ id: section, heading, entries }) => {
             if (entries.length === 0) return null;
-            const headingId = `${base}-group-${group}`;
+            const headingId = `${base}-group-${section}`;
             return (
-              <div key={group} role="group" aria-labelledby={headingId}>
+              <div key={section} role="group" aria-labelledby={headingId}>
                 <div
                   id={headingId}
                   role="presentation"
                   className="px-3 pb-1 pt-2 text-label text-ink-muted"
                 >
-                  {t(GROUP_LABEL[group])}
+                  {heading}
                 </div>
                 {entries.map((entry) => {
                   index += 1;
@@ -348,9 +447,17 @@ const Body = ({ onClose }: { readonly onClose: () => void }): React.JSX.Element 
         </div>
       )}
 
-      {failed !== null && (
+      {found.tooLong && (
+        <p className="px-5 pb-2 text-caption text-ink-muted">
+          {t('palette.findTooLong', { max: SEARCH_QUERY_MAX })}
+        </p>
+      )}
+      {found.partial && (
+        <p className="px-5 pb-2 text-caption text-ink-muted">{t('palette.findPartial')}</p>
+      )}
+      {(failed ?? findFailure) !== null && (
         <p role="alert" className="px-5 pb-2 text-label text-danger-text">
-          {`${t('palette.error')} ${failed}`}
+          {`${t(failed === null ? 'palette.findError' : 'palette.error')} ${failed ?? findFailure ?? ''}`}
         </p>
       )}
       <VisuallyHidden role="status" aria-live="polite">
@@ -378,6 +485,7 @@ const Body = ({ onClose }: { readonly onClose: () => void }): React.JSX.Element 
 
 export const CommandPalette = ({ open, onOpenChange }: CommandPaletteProps): React.JSX.Element => {
   const { t } = useI18n();
+  const chat = useRuns('chat');
   const returnTo = useRef<HTMLElement | null>(null);
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
@@ -399,7 +507,9 @@ export const CommandPalette = ({ open, onOpenChange }: CommandPaletteProps): Rea
             <RadixDialog.Title>{t('palette.title')}</RadixDialog.Title>
           </VisuallyHidden>
           <VisuallyHidden asChild>
-            <RadixDialog.Description>{t('palette.description')}</RadixDialog.Description>
+            <RadixDialog.Description>
+              {t(chat ? 'palette.description' : 'palette.description.noChat')}
+            </RadixDialog.Description>
           </VisuallyHidden>
           <Body
             onClose={() => {

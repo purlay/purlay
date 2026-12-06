@@ -78,6 +78,7 @@ export const CORE_ROUTES: readonly string[] = [
   '/api/workspaces',
   '/api/workspaces/:workspaceId',
   '/api/workspaces/:workspaceId/urgent-messages',
+  '/api/workspaces/:workspaceId/time-zone',
   '/api/workspaces/:workspaceId/audit',
   '/api/workspaces/:workspaceId/audit/export',
   '/api/workspaces/:workspaceId/access/people',

@@ -55,7 +55,20 @@ interface Shape {
   readonly enums: readonly string[];
 }
 
-const shapeAfter = async (sets: readonly MigrationSet[]): Promise<Shape> => {
+/**
+ * The retired issues set as the last release shipped it (`testing/retired-issues-set/`): a database whose history holds it
+ * is one the successor rule applies projects' set to, whatever `MODULES` says (`RETIRED_SETS`, D-364).
+ */
+const RETIRED_ISSUES: MigrationSet = {
+  id: 'issues',
+  directory: join(import.meta.dir, 'testing/retired-issues-set'),
+};
+
+/** `history`, when given, is migrated first: the sets a database was left with by an earlier release. */
+const shapeAfter = async (
+  sets: readonly MigrationSet[],
+  history?: readonly MigrationSet[],
+): Promise<Shape> => {
   const name = `cells_${crypto.randomUUID().replaceAll('-', '').slice(0, 12)}`;
   const admin = open('postgres');
   try {
@@ -66,6 +79,10 @@ const shapeAfter = async (sets: readonly MigrationSet[]): Promise<Shape> => {
   databases.push(name);
   const db = open(name);
   try {
+    if (history !== undefined) {
+      const earlier = await migrateToLatest(db, undefined, { modules: history });
+      expect(earlier.error).toBeUndefined();
+    }
     const { error } = await migrateToLatest(db, undefined, { modules: sets });
     expect(error).toBeUndefined();
     const { rows } = await sql<{ name: string }>`
@@ -97,9 +114,10 @@ const shapeAfter = async (sets: readonly MigrationSet[]): Promise<Shape> => {
   }
 };
 
-const tablesAfter = async (sets: readonly MigrationSet[]): Promise<string[]> => [
-  ...(await shapeAfter(sets)).tables,
-];
+const tablesAfter = async (
+  sets: readonly MigrationSet[],
+  history?: readonly MigrationSet[],
+): Promise<string[]> => [...(await shapeAfter(sets, history)).tables];
 
 /**
  * The columns of the core's tables that a set changed: one that is not in the cell with the set, or one that is
@@ -153,13 +171,30 @@ describe('integration: the cells of the matrix, migrated', () => {
   );
 
   test(
-    'issues has a table only where its set was applied: not on the core alone, not beside chat alone',
+    'projects has a table only where its set was applied: not on the core alone, not beside chat alone',
     async () => {
-      expect(await tablesAfter(setsNamedBy('none'))).not.toContain('issues');
-      expect(await tablesAfter(setsNamedBy('chat'))).not.toContain('issues');
-      const alone = await tablesAfter(setsNamedBy('issues'));
-      expect(alone).toContain('issues');
+      expect(await tablesAfter(setsNamedBy('none'))).not.toContain('work_items');
+      expect(await tablesAfter(setsNamedBy('chat'))).not.toContain('work_items');
+      const alone = await tablesAfter(setsNamedBy('projects'));
+      expect(alone).toContain('work_items');
       expect(alone).not.toContain('scheduled_messages');
+    },
+    MIGRATING_MS,
+  );
+
+  test(
+    'a database with the issues history, migrated without projects, has the projects set’s tables beside the cell’s own',
+    async () => {
+      const chat = await tablesAfter(setsNamedBy('chat'));
+      const upgraded = await tablesAfter(setsNamedBy('chat'), [
+        ...setsNamedBy('chat'),
+        RETIRED_ISSUES,
+      ]);
+      const ofProjects = Object.entries(TABLE_OWNERS)
+        .filter(([, owner]) => owner === 'projects')
+        .map(([table]) => table);
+      expect(ofProjects.length).toBeGreaterThan(0);
+      expect(upgraded).toEqual([...chat, ...ofProjects].sort());
     },
     MIGRATING_MS,
   );

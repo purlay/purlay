@@ -87,7 +87,7 @@ test.describe('a server with no module', () => {
       'Search',
       'Open questions',
       'Followed conversations',
-      'Issues',
+      'Projects',
     ]) {
       await expect(rail.getByRole('link', { name })).toHaveCount(0);
       await expect(sidebar.getByRole('link', { name })).toHaveCount(0);
@@ -95,7 +95,12 @@ test.describe('a server with no module', () => {
     await expect(
       sidebar.getByRole('link', { name: /^(unread )?(api|deploys|incidents)/ }),
     ).toHaveCount(0);
-    await expect(rail.getByRole('link', { name: 'Settings' })).toBeVisible();
+    // The shell's own door to Settings stands with no module: the person at the rail's foot, whose menu holds it (the rail
+    // has no gear of its own since the approved left menu, UX.md §2), and it opens the page.
+    await expectNoAxe();
+    await rail.getByRole('button', { name: /^Account: / }).click();
+    await page.getByRole('menuitem', { name: /^Settings/ }).click();
+    await expect(main.getByRole('heading', { level: 1, name: 'Profile' })).toBeVisible();
     await expectNoAxe();
 
     // The address of a screen of chat.
@@ -105,7 +110,9 @@ test.describe('a server with no module', () => {
     await page.goto(`/w/${slug}/followed`);
     await expect(page.getByRole('heading', { level: 1, name: 'Nothing here' })).toBeVisible();
     await expectNoAxe();
-    // And of issues, which is a module of its own.
+    // And of projects, which is a module of its own, at its address and at the one the issues screen had.
+    await page.goto(`/w/${slug}/projects/none`);
+    await expect(page.getByRole('heading', { level: 1, name: 'Nothing here' })).toBeVisible();
     await page.goto(`/w/${slug}/issues`);
     await expect(page.getByRole('heading', { level: 1, name: 'Nothing here' })).toBeVisible();
     await page.goto(`/w/${slug}/inbox`);
@@ -120,7 +127,7 @@ test.describe('a server with no module', () => {
     const palette = page.getByRole('dialog', { name: 'Command palette' });
     await expect(palette).toBeVisible();
     await expect(
-      palette.getByRole('option', { name: /#|Inbox|Saved|Drafts|Search|channel|Issues/i }),
+      palette.getByRole('option', { name: /#|Inbox|Saved|Drafts|Search|channel|Projects/i }),
     ).toHaveCount(0);
     await expectNoAxe(palette);
     await page.keyboard.press('Escape');

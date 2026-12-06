@@ -53,7 +53,7 @@ const probedRun = async (modules: string | undefined): Promise<{ code: number; s
 };
 
 describe('integration: the preload', () => {
-  test.each([['none'], ['chat'], ['issues'], [undefined]])(
+  test.each([['none'], ['chat'], ['projects'], [undefined]])(
     'with MODULES %p it migrates the core and the sets that setting names, and no others',
     async (modules) => {
       expect(await probedRun(modules)).toEqual({ code: 0, said: '' });

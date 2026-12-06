@@ -1,6 +1,6 @@
 /** The real workspace catalogue: upload, visible/private source authority, live edits and a thread reply. */
 import { expect, test } from './fixtures';
-import { railLink, shellReady } from './support';
+import { openNav, shellReady } from './support';
 
 test('Shared finds files and links in conversations and follows their live source', async ({
   page,
@@ -44,7 +44,8 @@ test('Shared finds files and links in conversations and follows their live sourc
       .locator('[data-message-row]')
       .getByRole('link', { name: new RegExp(`Download ${filename}`) }),
   ).toBeVisible();
-  await (await railLink(page, 'Shared')).click();
+  // Shared is a row at the top of chat's sidebar; the rail holds the design's four places (owner, 2026-12-01).
+  await (await openNav(page)).getByRole('link', { name: 'Shared', exact: true }).click();
   await shellReady(page);
   await expect(page.getByRole('heading', { name: 'Shared', level: 1 })).toBeVisible();
   const search = page.getByRole('search').getByLabel('Search shared items');

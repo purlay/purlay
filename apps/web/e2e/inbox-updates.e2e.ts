@@ -1,6 +1,6 @@
 /**
- * The inbox's Updates section, end to end (D-286): somebody assigns an issue through the API, the assignee's inbox carries a dot
- * and lists it under Updates in the person's words, opening it reads it on the server and goes to issues, and a second assignment
+ * The inbox's Updates section, end to end (D-286): somebody assigns a work item through the API, the assignee's inbox carries a dot
+ * and lists it under Updates in the person's words, opening it reads it on the server and goes to the items with no project, and a second assignment
  * reaches the open page live. The real routes, the real database, the real page, on every engine the suite runs.
  *
  * The people are newcomers in a workspace of their own, so the dot is not on the seeded people's inbox for the other specs.
@@ -13,21 +13,21 @@ interface InboxCount {
 }
 
 test.describe('the inbox’s Updates', () => {
-  test('an assignment is listed, opening it reads it and goes to issues, and the next one arrives live', async ({
+  test('an assignment is listed, opening it reads it and goes to the items with no project, and the next one arrives live', async ({
     newcomer,
     expectNoAxe,
   }) => {
     const owner = await newcomer('assigns');
     const reader = await newcomer('assigned');
     const workspace = await workspaceFor(owner, reader);
-    const issues = `/api/workspaces/${workspace.id}/issues`;
-    await owner.api.post(issues, { title: 'Ship the bus', assigneeId: reader.userId });
+    const workItems = `/api/workspaces/${workspace.id}/work-items`;
+    await owner.api.post(workItems, { title: 'Ship the bus', assigneeId: reader.userId });
 
     const page = await reader.page();
     await page.goto(`/w/${workspace.slug}`);
     await shellReady(page);
 
-    // The dot says it, in words, before anything is opened.
+    // The inbox's count says it before anything is opened.
     const unread = async (): Promise<number> =>
       (
         await reader.api.get<InboxCount>(
@@ -39,36 +39,42 @@ test.describe('the inbox’s Updates', () => {
       page.getByRole('navigation', { name: 'Places' }).getByRole('link', { name: /^Inbox/ });
     if (!isNarrow(page)) {
       await openNav(page);
-      await expect(inbox()).toContainText('unread');
+      await expect(inbox()).toContainText('1');
     }
     await (await railLink(page, 'Inbox')).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Inbox' })).toBeVisible();
-    await page.getByRole('button', { name: 'Updates' }).click();
+    // All holds the conversations; it says where the waiting update is rather than that nothing waits.
+    await expect(
+      page.getByRole('button', { name: '1 unread update is under Updates' }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Updates', exact: true }).click();
 
-    const row = page.getByRole('button', { name: /assigned an issue to you/ });
+    const row = page.getByRole('button', { name: /assigned you “Ship the bus”/ });
     await expect(row).toContainText('unread');
-    // The sentence names who, never the title.
-    await expect(row).not.toContainText('Ship the bus');
     await expectNoAxe(page.getByRole('list', { name: 'Updates' }));
 
     await row.click();
-    await expect(page).toHaveURL(new RegExp(`/w/${workspace.slug}/issues$`));
+    // The notice opens its item in the panel, beside the List of the items with no project.
+    await expect(page).toHaveURL(
+      new RegExp(`/w/${workspace.slug}/projects/none\\?item=[0-9a-f-]{36}$`),
+    );
+    await expect(page.locator('[data-item-panel]')).toContainText('Ship the bus');
     // Read on the server, not only on this screen.
     await expect.poll(unread).toBe(0);
     if (!isNarrow(page)) {
-      await expect(inbox()).not.toContainText('unread');
+      await expect(inbox()).not.toContainText('1');
     }
 
-    // A second assignment, to the open page: told live, the dot is back with no reload.
-    await owner.api.post(issues, { title: 'Ship the second', assigneeId: reader.userId });
+    // A second assignment, to the open page: told live, the count is back with no reload.
+    await owner.api.post(workItems, { title: 'Ship the second', assigneeId: reader.userId });
     await expect.poll(unread).toBe(1);
     if (!isNarrow(page)) {
-      await expect(inbox()).toContainText('unread');
+      await expect(inbox()).toContainText('1');
     } else {
       await openNav(page);
       await expect(
         page.getByRole('navigation', { name: 'Places' }).getByRole('link', { name: /^Inbox/ }),
-      ).toContainText('unread');
+      ).toContainText('1');
     }
   });
 });

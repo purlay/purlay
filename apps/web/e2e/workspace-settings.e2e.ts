@@ -31,7 +31,7 @@ test.describe('workspace settings', () => {
     expect(new URL(here.url()).pathname).toBe(`/w/${workspace.slug}/settings/general`);
     await expect(main).toContainText(`/w/${workspace.slug}`);
     await main.getByLabel('Name').fill(renamed);
-    await main.getByRole('button', { name: 'Save' }).click();
+    await main.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(main.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible();
     // The settings' navigation leads back to the workspace by its new name.
     await expect(

@@ -10,7 +10,13 @@
  * - `MALFORMED` — a response that is not what the contract says. A server frame
  *   or body that fails the schema is never trusted partially (D-82).
  */
-import type { ErrorCode } from '@purlay/types';
+import type {
+  BlockedByOpenItemDetails,
+  BlockingLeadRequiredDetails,
+  ErrorCode,
+  LinkCycleDetails,
+  LinkExistsDetails,
+} from '@purlay/types';
 
 export type ApiErrorCode = ErrorCode | 'NETWORK' | 'MALFORMED';
 
@@ -29,6 +35,24 @@ export class ApiError extends Error {
   readonly reason: string | null;
   /** `Retry-After` in seconds on a refusal that carried one (a `429`); else null. */
   readonly retryAfter: number | null;
+  /** How many items under a parent are open when its finish was refused (`STAGE_HAS_OPEN_ITEMS`, D-366); else null. */
+  readonly openItems: number | null;
+  /**
+   * The `x-request-id` the server answered with, which names the request in its log: what a person quotes when they report the
+   * failure (design §6.34). Null where no answer carried one (the network's failures).
+   */
+  readonly requestId: string | null;
+  /**
+   * Which change a block's say refused and whether only an owner or an admin can make it (`BLOCKING_LEAD_REQUIRED`, D-378); else
+   * null.
+   */
+  readonly blockingLead: BlockingLeadRequiredDetails | null;
+  /** What holds a refused finish back and whether the caller may finish it anyway (`BLOCKED_BY_OPEN_ITEM`, D-378); else null. */
+  readonly blocked: BlockedByOpenItemDetails | null;
+  /** The loop a refused link would close, from its target round to its source (`LINK_CYCLE`); else null. */
+  readonly cycle: LinkCycleDetails['path'] | null;
+  /** The link two items already have (`LINK_EXISTS`); else null. */
+  readonly existingLink: LinkExistsDetails['link'] | null;
 
   constructor(
     status: number,
@@ -41,6 +65,12 @@ export class ApiError extends Error {
     workspaceId: string | null = null,
     reason: string | null = null,
     retryAfter: number | null = null,
+    openItems: number | null = null,
+    requestId: string | null = null,
+    blockingLead: BlockingLeadRequiredDetails | null = null,
+    blocked: BlockedByOpenItemDetails | null = null,
+    cycle: LinkCycleDetails['path'] | null = null,
+    existingLink: LinkExistsDetails['link'] | null = null,
   ) {
     super(message, cause === undefined ? undefined : { cause });
     this.name = 'ApiError';
@@ -52,6 +82,12 @@ export class ApiError extends Error {
     this.workspaceId = workspaceId;
     this.reason = reason;
     this.retryAfter = retryAfter;
+    this.requestId = requestId;
+    this.openItems = openItems;
+    this.blockingLead = blockingLead;
+    this.blocked = blocked;
+    this.cycle = cycle;
+    this.existingLink = existingLink;
   }
 }
 

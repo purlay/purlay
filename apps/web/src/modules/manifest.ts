@@ -9,8 +9,10 @@
  */
 import type { AuditAction } from '@purlay/types';
 import type { GlyphName } from '../components/icon';
+import type { PaletteItem } from '../features/palette/rank';
 import type { KeyLabels } from '../features/shortcuts/platform';
-import type { NamedKey, PlainKey } from '../i18n/types';
+import type { NamedKey, PlainKey, TitledKey } from '../i18n/types';
+import type { NavDeclaration, NavSource } from './navigation';
 
 /** A route of a module is inside a workspace, so the shell around it is `Shell` and its params carry the slug. */
 type ModuleRoutePath = `/w/:slug/${string}`;
@@ -34,13 +36,32 @@ interface ModuleLink {
   readonly route: string;
   readonly glyph: GlyphName;
   readonly label: PlainKey;
+  /** The query the place opens its route with (`category=mentions`): a view of a page, a place of its own on the rail. */
+  readonly search?: string;
+  /**
+   * The module's product door (design §6.10): drawn first on the rail, with its name under its glyph, and marked while any
+   * screen of the module is open. At most one entry of a module's rail is its door.
+   */
+  readonly door?: true;
+  /**
+   * On another module's screens the place opens the command palette, not its page (design §6.34): the rail's Search is the
+   * palette ("Search ⌘K") there, which finds every module's things, where chat's search page finds messages alone.
+   */
+  readonly paletteElsewhere?: true;
 }
+
+/** A module's palette rows, handed up whenever they change (the palette's own `PaletteItem` rows). */
+export type PaletteSource = React.ComponentType<{
+  readonly onItems: (items: readonly PaletteItem[]) => void;
+}>;
 
 /** One row of the shortcuts reference, in the group it names, after the row it names (or last). */
 export interface ModuleShortcut {
   readonly group: PlainKey;
   readonly label: PlainKey;
   readonly after?: PlainKey;
+  /** Where the keys do this, said under the row: the same keys do something else elsewhere (Alt+↑ on a List row, in chat). */
+  readonly scope?: PlainKey;
   /** Alternatives; each is the keys pressed together, in order. */
   readonly keys: (k: KeyLabels) => readonly (readonly string[])[];
 }
@@ -66,11 +87,25 @@ export interface ModuleChunk {
 
 /**
  * How the Updates section of the inbox says and opens one kind of notice the module writes (D-286): the sentence, which takes
- * who did it, and the place in the workspace it opens (a route of the module, without the slash).
+ * who did it; the sentence that also names the subject, said when the notice carries its title (`params.title`); and the place
+ * in the workspace the subject opens at (a route of the module with its query, without the slash), by the subject's id.
  */
 export interface ModuleNotice {
   readonly words: NamedKey;
-  readonly path: string;
+  readonly titled?: TitledKey;
+  readonly path: (subjectId: string) => string;
+  /** The person was named in it: the inbox's Mentions lists it beside the conversations' mentions (G0 M5, D-372). */
+  readonly mention?: true;
+  /**
+   * Sentences by one of the notice's `params`, where one kind says several things (a finish or a reopen, D-372): the value's
+   * own words, else `words` and `titled` (an older server sends no such value).
+   */
+  readonly byParam?: {
+    readonly param: string;
+    readonly values: Readonly<
+      Record<string, { readonly words: NamedKey; readonly titled?: TitledKey }>
+    >;
+  };
 }
 
 export interface ModuleManifest {
@@ -84,8 +119,26 @@ export interface ModuleManifest {
   readonly waiting: 'bar' | 'plain';
   readonly routes: Readonly<Record<string, ModuleRoutePath>>;
   readonly rail: readonly ModuleLink[];
+  /**
+   * The module's own sidebar (design §6.10, left menu v1, D-376), drawn by the shell between the workspace's band and the
+   * account row while a screen of the module is open, and on a core screen where the workspace has no chat. Declared, not
+   * drawn: the sections and pages are data here (`modules/navigation.ts`), and what only the module's data knows (the projects
+   * by name, a count) comes from `source`, a component of its own chunk that hands it up,
+   * as `paletteSource` does. A module without one leaves the column to chat's lists.
+   */
+  readonly sidebar?: {
+    readonly levels: NavDeclaration;
+    readonly source: () => Promise<{ readonly default: NavSource }>;
+    /** What the module adds to the band at the column's head, beside the workspace's name (Projects' New item). */
+    readonly head?: () => Promise<{ readonly default: React.ComponentType }>;
+  };
   /** The places the palette lists; its id is `view:<route>`. */
   readonly palette: readonly ModuleLink[];
+  /**
+   * What the palette offers that only the module's data knows (a project by its name, New item on a project's screen): a
+   * component of its own chunk, loaded when the palette opens, that hands its rows up. The shell carries only the import.
+   */
+  readonly paletteSource?: { readonly load: () => Promise<{ readonly default: PaletteSource }> };
   readonly shortcuts: readonly ModuleShortcut[];
   readonly settings: readonly ModuleSettingsPage[];
   /**
@@ -98,6 +151,11 @@ export interface ModuleManifest {
    * this client does not know is drawn plainly and opens nothing, so a newer server never breaks an older page.
    */
   readonly notices: Readonly<Record<string, ModuleNotice>>;
+  /**
+   * Its screens never open the release notes after an update (G0c UX-M5): a work screen is not where a product's changes are
+   * read, and the notes stay due for the next screen of a module that does not keep them quiet.
+   */
+  readonly quietReleaseNotes?: true;
 }
 
 /** A shortcut row, its group and label by key, and the row it sits after; the keys are a function of the platform's names. */
@@ -106,7 +164,14 @@ export const shortcut = (
   label: PlainKey,
   keys: ModuleShortcut['keys'],
   after?: PlainKey,
-): ModuleShortcut => ({ group, label, keys, ...(after === undefined ? {} : { after }) });
+  scope?: PlainKey,
+): ModuleShortcut => ({
+  group,
+  label,
+  keys,
+  ...(after === undefined ? {} : { after }),
+  ...(scope === undefined ? {} : { scope }),
+});
 
 /** Says what a manifest must be and keeps what it is: the literal routes and ids, which the types are made of. */
 export const defineModule = <const M extends ModuleManifest>(manifest: M): M => manifest;

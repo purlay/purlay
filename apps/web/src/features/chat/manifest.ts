@@ -29,14 +29,19 @@ export const chat = defineModule({
   waiting: 'bar',
   routes,
   rail: [
-    // The conversations: the workspace's front door, which opens the channel you were last in.
-    { route: 'workspace', glyph: 'channels', label: 'sidebar.channels' },
+    // Chat's door: the workspace's front door, which opens the channel you were last in.
+    { route: 'workspace', glyph: 'channels', label: 'rail.chat', door: true },
+    // Under the hairline, the approved design's four places, the same whichever product is open (owner, 2026-12-01): the
+    // inbox, search, the inbox's mentions and saved. Open questions, Shared and Drafts are rows at the top of chat's sidebar.
     { route: 'inbox', glyph: 'inbox', label: 'inbox.title' },
-    { route: 'questions', glyph: 'open-question', label: 'sidebar.questions' },
-    { route: 'search', glyph: 'search', label: 'search.title' },
-    { route: 'shared', glyph: 'file', label: 'shared.title' },
+    { route: 'search', glyph: 'search', label: 'search.title', paletteElsewhere: true },
+    {
+      route: 'inbox',
+      glyph: 'mention',
+      label: 'inbox.category.mentions',
+      search: 'category=mentions',
+    },
     { route: 'saved', glyph: 'saved', label: 'saved.title' },
-    { route: 'drafts', glyph: 'edit', label: 'drafts.title' },
   ],
   palette: [
     { route: 'questions', glyph: 'open-question', label: 'questions.title' },
@@ -57,6 +62,8 @@ export const chat = defineModule({
         [k.alt, '↓'],
       ],
       'shortcuts.close',
+      // On a focused List row of Projects the same keys move the row (addendum A5).
+      'shortcuts.channelsScope',
     ),
     shortcut(
       'shortcuts.group.navigation',

@@ -169,6 +169,12 @@ export const CreateWorkspaceRequest = FromClient({
     maxLength: WORKSPACE_SLUG_MAX,
     pattern: '^[a-z0-9][a-z0-9-]*$',
   }),
+  /**
+   * The creator's zone where they are now, an IANA name (D-375): stored as the workspace's own setting when the creator's
+   * profile names none, so its days never shift when a profile changes later. Optional: left out, and with no profile zone,
+   * the workspace starts with none and its days are read in UTC.
+   */
+  timeZone: Type.Optional(Type.String({ minLength: 1, maxLength: 64 })),
 });
 export type CreateWorkspaceRequest = Static<typeof CreateWorkspaceRequest>;
 
@@ -193,6 +199,23 @@ export const UrgentMessagesSetting = Type.Object({ enabled: Type.Boolean() });
 export type UrgentMessagesSetting = Static<typeof UrgentMessagesSetting>;
 export const SetUrgentMessagesRequest = FromClient({ enabled: Type.Boolean() });
 export type SetUrgentMessagesRequest = Static<typeof SetUrgentMessagesRequest>;
+
+/**
+ * `PUT /api/workspaces/:workspaceId/time-zone` — an owner or admin sets the zone the workspace's days are read in (D-375): the day
+ * a project's change is recorded on and a finish is late by. An IANA name the server's runtime knows, answered as the runtime
+ * spells it; `null` clears it, and the days are read in UTC (`zoneOfDays`). The answer carries the zone the days are now read
+ * in, as the server resolved it, so a client never works it out itself.
+ */
+export const WorkspaceTimeZoneSetting = Type.Object({
+  timeZone: Type.Union([Type.String({ minLength: 1, maxLength: 64 }), Type.Null()]),
+  /** The zone the days are read in: the setting, else UTC. An older server omits it. */
+  effectiveTimeZone: Type.Optional(Type.String({ minLength: 1, maxLength: 64 })),
+});
+export type WorkspaceTimeZoneSetting = Static<typeof WorkspaceTimeZoneSetting>;
+export const SetWorkspaceTimeZoneRequest = FromClient({
+  timeZone: Type.Union([Type.String({ minLength: 1, maxLength: 64 }), Type.Null()]),
+});
+export type SetWorkspaceTimeZoneRequest = Static<typeof SetWorkspaceTimeZoneRequest>;
 
 /**
  * How long a workspace whose deletion was asked for waits before its content is erased (D-242): any owner
@@ -917,6 +940,7 @@ export const AUDIT_ACTIONS = [
   'message.removed_by_moderator',
   'workspace.renamed',
   'workspace.urgent_messages_changed',
+  'workspace.time_zone_changed',
   'workspace.mfa.enrolled',
   'workspace.mfa.rotated',
   'workspace.mfa.revoked',
@@ -959,11 +983,64 @@ export const AUDIT_ACTIONS = [
   'audit.exported',
   'workspace.deletion_requested',
   'workspace.deletion_cancelled',
-  /** An issue made, finished or opened again, given to somebody or taken back, or deleted: by id, never by its words (D-254). */
+  /**
+   * An issue made, finished or opened again, given to somebody or taken back, or deleted: by id, never by its words (D-254).
+   * History since D-364: read on the trail as it was written, never written again.
+   */
   'issue.created',
   'issue.status_changed',
   'issue.assigned',
   'issue.deleted',
+  /**
+   * A work item made, given another status or state (`from`, `to`: states; `fromStatus`, `toStatus`: status ids, empty for none,
+   * where it is or was in a project), given to somebody or taken back, moved to another project or parent (`fromProject`,
+   * `toProject`, `fromParent`, `toParent`: ids, empty for none), given another priority (`from`, `to`: priorities, design
+   * §6.26), or deleted: by id, never by its words (D-364).
+   */
+  'work_item.created',
+  'work_item.status_changed',
+  'work_item.assigned',
+  'work_item.moved',
+  'work_item.priority_changed',
+  'work_item.deleted',
+  /** A comment of an item deleted by somebody other than its author: by id, never by its words (D-366, design §6.21). */
+  'comment.deleted',
+  /**
+   * A project made or deleted, put away or brought back (`from`, `to`: `true` or `false`), or given another lead (`from`,
+   * `to`: user ids, empty for nobody) (D-364). A deleted project is named on its entry, with its key and how many items went
+   * with it (`name`, `key`, `items`, `open`), since its id then names nothing (D-373).
+   */
+  'project.created',
+  'project.deleted',
+  'project.archived',
+  'project.lead_changed',
+  /**
+   * A project's name, key, statuses or types changed (D-373): `from` and `to`, the names as they were and became, a list's
+   * names joined by a comma and a space in their order. A project's own words, as a channel's rename is recorded.
+   */
+  'project.renamed',
+  'project.key_changed',
+  'project.statuses_changed',
+  'project.types_changed',
+  /**
+   * A project's shared view made, saved again or renamed, shared or made personal (`to`: `true` or `false`), or deleted
+   * (D-377): `view` its id and `name` its name, the project's words. A personal view is nobody else's and is never recorded.
+   */
+  'saved_view.created',
+  'saved_view.updated',
+  'saved_view.shared',
+  'saved_view.deleted',
+  /**
+   * A link between two items made or removed (plan G2): the target is one end, `linkId` the link, `other` the other end's id, `kind` the link's
+   * (`blocks`, `relates`) and `role` which end the target is (`source`, `target`).
+   */
+  'work_item.link_added',
+  'work_item.link_removed',
+  /**
+   * An item finished over an open blocker by the lead's word (plan G2, design §6.12): `blockers`, the open blockers' ids joined
+   * by `,`, and `comment`, the id of the reason posted on the item.
+   */
+  'work_item.block_overridden',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -995,6 +1072,7 @@ export const CORE_AUDIT_ACTIONS = [
   'invitation.revoked',
   'workspace.renamed',
   'workspace.urgent_messages_changed',
+  'workspace.time_zone_changed',
   'workspace.mfa.enrolled',
   'workspace.mfa.rotated',
   'workspace.mfa.revoked',
@@ -1062,7 +1140,36 @@ export const CHAT_AUDIT_ACTIONS = [
   'retention.purged',
 ] as const satisfies readonly AuditAction[];
 
-export const ISSUES_AUDIT_ACTIONS = [
+/**
+ * Projects' actions (D-364). The issues module's `issue.*`, which it absorbed, are its history: read under the same
+ * permission (`PROJECTS_HISTORICAL_AUDIT_ACTIONS`), never written again.
+ */
+export const PROJECTS_AUDIT_ACTIONS = [
+  'work_item.created',
+  'work_item.status_changed',
+  'work_item.assigned',
+  'work_item.moved',
+  'work_item.priority_changed',
+  'work_item.deleted',
+  'comment.deleted',
+  'project.created',
+  'project.deleted',
+  'project.archived',
+  'project.lead_changed',
+  'project.renamed',
+  'project.key_changed',
+  'project.statuses_changed',
+  'project.types_changed',
+  'saved_view.created',
+  'saved_view.updated',
+  'saved_view.shared',
+  'saved_view.deleted',
+  'work_item.link_added',
+  'work_item.link_removed',
+  'work_item.block_overridden',
+] as const satisfies readonly AuditAction[];
+
+export const PROJECTS_HISTORICAL_AUDIT_ACTIONS = [
   'issue.created',
   'issue.status_changed',
   'issue.assigned',

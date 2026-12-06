@@ -359,16 +359,16 @@ describe('a worker of a module the administrator has stopped (D-296)', () => {
         }),
         aWorker(
           async () => {
-            ran.push('issues');
+            ran.push('tickets');
             await Promise.resolve();
           },
-          { module: 'issues', name: 'sweep:issues' },
+          { module: 'tickets', name: 'sweep:tickets' },
         ),
       ],
       () => Promise.resolve(new Set(['chat'])),
     );
     await settle();
-    expect(ran).toEqual(['issues']);
+    expect(ran).toEqual(['tickets']);
     expect(run.failures).toEqual([]);
     await run.stop();
   });

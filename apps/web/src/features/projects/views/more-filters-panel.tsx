@@ -1,0 +1,379 @@
+/**
+ * More filters… (addendum A2): a popover anchored on Filter, in the menu's look — Status, Assignee (Nobody first, four people then
+ * "N more"), Priority, Type and Due — each choice applied at once and kept in the address (`more-filters.ts`); its footer clears
+ * the choices and says how many items are shown. A section with one choice or none is left out. Not a side sheet: the right side
+ * is the item panel's.
+ */
+import * as Popover from '@radix-ui/react-popover';
+import { useState } from 'react';
+import type { DueClause, ItemFilter, ProjectDetail, User, WorkItemPriority } from '@purlay/types';
+import { useI18n } from '../../../i18n/i18n-provider';
+import { cn } from '../../../ui/cn';
+import { VisuallyHidden } from '../../../ui/visually-hidden';
+import { shortDay } from '../health-words';
+import { Face } from '../parts/face';
+import {
+  PRIORITIES_MOST_FIRST,
+  PriorityMark,
+  StatusGlyph,
+  hueOfTone,
+  pillLook,
+} from '../parts/pill';
+import { WorkButton } from '../parts/work-button';
+import { WorkGlyph } from '../parts/work-glyph';
+import {
+  CheckMark,
+  workMenuContentClasses,
+  workMenuLabelClasses,
+  workMenuSeparatorClasses,
+} from '../parts/work-menu';
+
+/** What the choices are made of: the project's statuses and work types, and the people an item can be given to. */
+export interface FilterChoices {
+  readonly statuses: ProjectDetail['statuses'];
+  /** The types of work, not the containers: a stage is only ever kept above what a filter finds. */
+  readonly types: ProjectDetail['types'];
+  readonly people: readonly User[];
+}
+
+/** People shown before "N more" (addendum A2). */
+const PEOPLE_AT_FIRST = 4;
+/** An item with no priority is found by not filtering on priority: the four the design draws. */
+const PRIORITIES: readonly WorkItemPriority[] = PRIORITIES_MOST_FIRST.filter(
+  (priority) => priority !== 'none',
+);
+
+/** A row of the popover: the menu's 32px item, its focus drawn inside it. */
+const rowClasses =
+  'flex h-control w-full cursor-pointer items-center gap-2-5 rounded-md px-2-5 text-left text-control font-normal text-ink transition-colors duration-hover ease-standard hover:bg-table-hover focus-visible:-outline-offset-focus max-narrow:h-touch';
+
+const toggled = <Value,>(values: readonly Value[] | undefined, value: Value): Value[] => {
+  const was = values ?? [];
+  return was.includes(value) ? was.filter((each) => each !== value) : [...was, value];
+};
+
+/** The filter with one clause set anew; an emptied list is left out, as the address leaves it. */
+const withClause = <Key extends keyof ItemFilter>(
+  filter: ItemFilter,
+  key: Key,
+  value: ItemFilter[Key] | undefined,
+): ItemFilter => {
+  const rest = Object.fromEntries(Object.entries(filter).filter(([name]) => name !== key));
+  const empty = value === undefined || (Array.isArray(value) && value.length === 0);
+  return empty ? rest : { ...rest, [key]: value };
+};
+
+const Check = ({
+  checked,
+  onToggle,
+  children,
+}: {
+  readonly checked: boolean;
+  readonly onToggle: () => void;
+  readonly children: React.ReactNode;
+}): React.JSX.Element => (
+  <button
+    type="button"
+    role="checkbox"
+    aria-checked={checked}
+    data-filter-choice=""
+    onClick={onToggle}
+    className={rowClasses}
+  >
+    <CheckMark checked={checked} />
+    {children}
+  </button>
+);
+
+const Section = ({
+  label,
+  first,
+  children,
+}: {
+  readonly label: string;
+  readonly first: boolean;
+  readonly children: React.ReactNode;
+}): React.JSX.Element => (
+  <div role="group" aria-label={label} data-filter-section="">
+    {first ? null : <div aria-hidden="true" className={workMenuSeparatorClasses} />}
+    <div aria-hidden="true" className={workMenuLabelClasses}>
+      {label}
+    </div>
+    {children}
+  </div>
+);
+
+/**
+ * The day field a Before… or Between… opens, the panel's own: a day is taken on Enter or when the field is left, as the panel
+ * takes it, never while it is typed (a browser's date field says a half-typed day as it pleases).
+ */
+const DayInput = ({
+  label,
+  day,
+  onDay,
+}: {
+  readonly label: string;
+  readonly day: string;
+  readonly onDay: (day: string) => void;
+}): React.JSX.Element => (
+  <label className="flex min-w-0 flex-1">
+    <VisuallyHidden>{label}</VisuallyHidden>
+    <input
+      type="date"
+      defaultValue={day}
+      onBlur={(event) => {
+        if (event.currentTarget.value !== day) onDay(event.currentTarget.value);
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== 'Enter') return;
+        event.preventDefault();
+        if (event.currentTarget.value !== day) onDay(event.currentTarget.value);
+      }}
+      className="h-small w-full min-w-0 rounded-md border-hairline border-table-border bg-field px-2 text-control font-normal text-ink outline-none focus:border-accent focus:bg-table-surface focus:shadow-input-focus"
+    />
+  </label>
+);
+
+export const MoreFiltersPanel = ({
+  choices,
+  filter,
+  onFilter,
+  shown,
+  total,
+  onCloseAutoFocus,
+}: {
+  readonly choices: FilterChoices;
+  readonly filter: ItemFilter;
+  readonly onFilter: (filter: ItemFilter) => void;
+  readonly shown: number;
+  readonly total: number;
+  readonly onCloseAutoFocus: (event: Event) => void;
+}): React.JSX.Element => {
+  const { t, locale } = useI18n();
+  const [allPeople, setAllPeople] = useState(false);
+  // Which day field is open: the one asked for, or the clause the address holds.
+  const [asking, setAsking] = useState<'before' | 'between' | null>(null);
+  const due = filter.due;
+  const dayOpen = asking ?? (due === undefined || due.kind === 'none' ? null : due.kind);
+  const [from, setFrom] = useState(due?.kind === 'between' ? due.from : '');
+  const [to, setTo] = useState(due?.kind === 'between' ? due.to : '');
+  const setDue = (next: DueClause | undefined): void => {
+    onFilter(withClause(filter, 'due', next));
+  };
+  const chosenPeople = new Set(filter.assignees ?? []);
+  const people = allPeople
+    ? choices.people
+    : choices.people.filter((person, at) => at < PEOPLE_AT_FIRST || chosenPeople.has(person.id));
+  const morePeople = choices.people.length - people.length;
+  // Nobody and the people: a section of one choice or none is left out.
+  const showPeople = choices.people.length > 0;
+  const showTypes = choices.types.length > 1;
+  const filtering = shown !== total;
+  const dayWords = (kind: 'before' | 'between'): string => {
+    if (due?.kind === 'before' && kind === 'before')
+      return t('projects.filter.beforeDay', { date: shortDay(locale, due.day) });
+    if (due?.kind === 'between' && kind === 'between')
+      return t('projects.filter.betweenDays', {
+        from: shortDay(locale, due.from),
+        to: shortDay(locale, due.to),
+      });
+    return t(kind === 'before' ? 'projects.filter.before' : 'projects.filter.between');
+  };
+  const dayRow = (kind: 'before' | 'between'): React.JSX.Element => (
+    <button
+      type="button"
+      data-filter-choice=""
+      aria-expanded={dayOpen === kind}
+      onClick={() => {
+        setAsking(kind);
+      }}
+      className={rowClasses}
+    >
+      <WorkGlyph name="calendar" size="sm" className="text-ink-tertiary" />
+      <span className="min-w-0 flex-1 truncate">{dayWords(kind)}</span>
+      {due?.kind === kind ? <WorkGlyph name="check" className="ml-auto text-accent-text" /> : null}
+    </button>
+  );
+  return (
+    <Popover.Portal>
+      <Popover.Content
+        align="end"
+        sideOffset={4}
+        collisionPadding={8}
+        aria-label={t('projects.filter.more')}
+        onCloseAutoFocus={onCloseAutoFocus}
+        onKeyDown={(event) => {
+          // ↑ and ↓ walk the choices, as a menu's do; Tab goes on to the footer.
+          if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+          const rows = [
+            ...event.currentTarget.querySelectorAll<HTMLElement>('[data-filter-choice]'),
+          ];
+          const at = rows.indexOf(document.activeElement as HTMLElement);
+          if (at === -1) return;
+          event.preventDefault();
+          rows[(at + (event.key === 'ArrowDown' ? 1 : rows.length - 1)) % rows.length]?.focus();
+        }}
+        className={cn(
+          workMenuContentClasses,
+          'flex max-h-popover-room w-filter-panel flex-col overflow-y-auto',
+        )}
+      >
+        <Section label={t('projects.list.column.status')} first>
+          {choices.statuses.map((status) => (
+            <Check
+              key={status.id}
+              checked={filter.statuses?.includes(status.id) === true}
+              onToggle={() => {
+                onFilter(withClause(filter, 'statuses', toggled(filter.statuses, status.id)));
+              }}
+            >
+              <span className={pillLook(hueOfTone(status.tone), 'sm')}>
+                <StatusGlyph shape={status.glyph} size="sm" />
+                {status.name}
+              </span>
+            </Check>
+          ))}
+        </Section>
+        {showPeople ? (
+          <Section label={t('projects.list.column.assignee')} first={false}>
+            <Check
+              checked={chosenPeople.has(null)}
+              onToggle={() => {
+                onFilter(withClause(filter, 'assignees', toggled(filter.assignees, null)));
+              }}
+            >
+              <span
+                aria-hidden="true"
+                className="inline-grid size-face-xs shrink-0 place-items-center rounded-pill bg-surface-well text-initials-xs text-ink-tertiary"
+              >
+                —
+              </span>
+              <span className="min-w-0 flex-1 truncate">{t('projects.filter.nobody')}</span>
+            </Check>
+            {people.map((person) => (
+              <Check
+                key={person.id}
+                checked={chosenPeople.has(person.id)}
+                onToggle={() => {
+                  onFilter(withClause(filter, 'assignees', toggled(filter.assignees, person.id)));
+                }}
+              >
+                <Face name={person.displayName} username={person.username} size="xs" />
+                <span className="min-w-0 flex-1 truncate">{person.displayName}</span>
+              </Check>
+            ))}
+            {morePeople > 0 ? (
+              <button
+                type="button"
+                data-filter-choice=""
+                onClick={() => {
+                  setAllPeople(true);
+                }}
+                className={cn(rowClasses, 'text-ink-tertiary')}
+              >
+                <WorkGlyph name="plus" size="sm" />
+                {t('projects.filter.morePeople', { count: morePeople })}
+              </button>
+            ) : null}
+          </Section>
+        ) : null}
+        <Section label={t('projects.list.column.priority')} first={false}>
+          {PRIORITIES.map((priority) => (
+            <Check
+              key={priority}
+              checked={filter.priorities?.includes(priority) === true}
+              onToggle={() => {
+                onFilter(withClause(filter, 'priorities', toggled(filter.priorities, priority)));
+              }}
+            >
+              <PriorityMark priority={priority} label={t(`projects.priority.${priority}`)} />
+            </Check>
+          ))}
+        </Section>
+        {showTypes ? (
+          <Section label={t('projects.filter.type')} first={false}>
+            {choices.types.map((type) => (
+              <Check
+                key={type.id}
+                checked={filter.types?.includes(type.id) === true}
+                onToggle={() => {
+                  onFilter(withClause(filter, 'types', toggled(filter.types, type.id)));
+                }}
+              >
+                <WorkGlyph name="task" size="sm" className="text-ink-tertiary" />
+                <span className="min-w-0 flex-1 truncate">{type.name}</span>
+              </Check>
+            ))}
+          </Section>
+        ) : null}
+        <Section label={t('projects.list.column.due')} first={false}>
+          {dayRow('before')}
+          {dayOpen === 'before' ? (
+            <div className="flex px-2-5 pt-0-5 pb-1-5">
+              <DayInput
+                label={t('projects.filter.dueBefore')}
+                day={due?.kind === 'before' ? due.day : ''}
+                onDay={(day) => {
+                  setDue(day === '' ? undefined : { kind: 'before', day });
+                }}
+              />
+            </div>
+          ) : null}
+          {dayRow('between')}
+          {dayOpen === 'between' ? (
+            <div className="flex gap-2 px-2-5 pt-0-5 pb-1-5">
+              <DayInput
+                label={t('projects.filter.dueFrom')}
+                day={from}
+                onDay={(day) => {
+                  setFrom(day);
+                  if (day !== '' && to !== '' && day <= to)
+                    setDue({ kind: 'between', from: day, to });
+                }}
+              />
+              <DayInput
+                label={t('projects.filter.dueTo')}
+                day={to}
+                onDay={(day) => {
+                  setTo(day);
+                  if (from !== '' && day !== '' && from <= day)
+                    setDue({ kind: 'between', from, to: day });
+                }}
+              />
+            </div>
+          ) : null}
+          <Check
+            checked={due?.kind === 'none'}
+            onToggle={() => {
+              setAsking(null);
+              setDue(due?.kind === 'none' ? undefined : { kind: 'none' });
+            }}
+          >
+            <span className="min-w-0 flex-1 truncate">{t('projects.filter.noDue')}</span>
+          </Check>
+        </Section>
+        {/* On the panel's bottom edge, over its padding (`-bottom-1 -mb-1`, the padding moved inside): a sticky box stops at the
+            scroller's padding, and a choice scrolled under it showed half cut in that strip (r5 M2). */}
+        <div className="sticky -bottom-1 -mb-1 mt-1 flex items-center justify-between border-t-hairline border-table-divider bg-table-surface pt-2 pr-1-5 pb-2 pl-0-5 text-fine-loose text-ink-tertiary tabular-nums">
+          <WorkButton
+            tier="ghost"
+            height="small"
+            onClick={() => {
+              setAsking(null);
+              setFrom('');
+              setTo('');
+              onFilter(filter.hideFinished === true ? { hideFinished: true } : {});
+            }}
+          >
+            {t('projects.filter.clear')}
+          </WorkButton>
+          <span role="status">
+            {filtering
+              ? t('projects.filter.shown', { shown, count: total })
+              : t('projects.filter.allShown', { count: total })}
+          </span>
+        </div>
+      </Popover.Content>
+    </Popover.Portal>
+  );
+};

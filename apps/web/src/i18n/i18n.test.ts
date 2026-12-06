@@ -162,6 +162,14 @@ describe('looking a message up', () => {
   });
 });
 
+describe('a share', () => {
+  test('is a percentage as each language writes it: 43% in English, %43 in Turkish', () => {
+    expect(createFormatters('en', 'UTC').percent(43)).toBe('43%');
+    expect(createFormatters('tr', 'UTC').percent(43)).toBe('%43');
+    expect(createFormatters('tr', 'UTC').percent(100)).toBe('%100');
+  });
+});
+
 describe('timestamps', () => {
   const now = new Date('2026-10-10T14:40:00Z');
   const f = createFormatters('en', 'UTC');

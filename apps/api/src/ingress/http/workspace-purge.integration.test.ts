@@ -8,7 +8,7 @@ import { requireWorkspaceMembership } from '../../platform/tenancy';
  * next, and a run after that doing nothing; a file the store refuses left for `sweep:deletions`, and said.
  * And the catalogue: every table that refers to a workspace is one the erasure empties or the trail keeps.
  *
- * @needs-modules chat, issues
+ * @needs-modules chat, projects
  */
 import { afterAll, describe, expect, test } from 'bun:test';
 import { closeIntegrationDatabase, sql, withRollback, type Executor } from '@purlay/db';
@@ -194,10 +194,26 @@ const aLivedInWorkspace = async (
     name: 'mine',
     query: { q: 'question' },
   });
-  await call('POST', `/api/workspaces/${workspaceId}/issues`, owner, {
+  await call('POST', `/api/workspaces/${workspaceId}/work-items`, owner, {
     title: 'Fix the runbook',
     assigneeId: member.userId,
   });
+  // A project with its type and status, and a template the workspace saved, which no route makes yet.
+  await call('POST', `/api/workspaces/${workspaceId}/projects`, owner, {
+    templateId: 'simple-list',
+    name: 'Runbooks',
+    leadId: member.userId,
+  });
+  await db
+    .insertInto('project_templates')
+    .values({
+      id: anId(),
+      workspace_id: workspaceId,
+      name: 'Runbook review',
+      definition: JSON.stringify({ version: 1, types: [], statuses: [], items: [] }),
+      created_by: owner.userId,
+    })
+    .execute();
   await atomicallyOn(db)(async (tx) => {
     await makeAndMailInvitation(
       tx,
@@ -384,7 +400,6 @@ describe('integration: the workspace purge', () => {
           'github_integrations',
           'inbox_entries',
           'incidents',
-          'issues',
           'mentions',
           'message_shared_jobs',
           'messages',
@@ -392,9 +407,16 @@ describe('integration: the workspace purge', () => {
           'outbox',
           'push_intents',
           'pinned_messages',
+          'project_statuses',
+          'project_templates',
+          'project_types',
+          'projects',
           'saved_messages',
           'saved_searches',
           'thread_follows',
+          // Its maker follows an item made through the routes (D-366).
+          'work_item_followers',
+          'work_items',
           'workspace_exports',
           'workspace_invitations',
           'workspace_invitation_recipients',

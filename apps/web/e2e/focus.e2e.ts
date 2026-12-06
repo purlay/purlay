@@ -8,7 +8,14 @@
  */
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { onEngine, shellReady, WEBKIT_TAB } from './support';
+import {
+  onEngine,
+  openNav,
+  RING_OFFSET_OF,
+  shellReady,
+  shellRingOfFocused,
+  WEBKIT_TAB,
+} from './support';
 
 /** What the focused element shows, measured in the page: a ring on it or on one of its two parents. */
 const ringOfFocused = async (
@@ -157,8 +164,18 @@ test.describe('focus', () => {
             'a[href], button, input, textarea, select, [tabindex]',
           ),
         ];
+        // The ring's own colour where the element sits: Projects' surfaces, the rail and the left menu among them, name
+        // their own (`work-type`), so each element is held to the ring of the place it is in.
+        const ringWhere = (element: HTMLElement): string => {
+          const place = document.createElement('span');
+          place.style.color = 'var(--focus-ring)';
+          (element.parentElement ?? document.body).append(place);
+          const colour = getComputedStyle(place).color;
+          place.remove();
+          return colour;
+        };
         const stray = stops
-          .filter((element) => getComputedStyle(element).outlineColor !== expected)
+          .filter((element) => getComputedStyle(element).outlineColor !== ringWhere(element))
           .map(
             (element) =>
               `${element.tagName.toLowerCase()} ${getComputedStyle(element).outlineColor}`,
@@ -283,5 +300,52 @@ test.describe('focus', () => {
     const [opened] = await Promise.all([page.waitForEvent('popup'), link.click()]);
     expect(opened.url()).toContain('example.com/newest');
     await opened.close();
+  });
+
+  test('in chat the shell’s rail and sidebar head draw the ring on each control, and chat’s own rows keep theirs inward', async ({
+    page,
+    signIn,
+    room,
+  }) => {
+    const made = await room({ members: ['dogancan', 'alice'] });
+    await signIn();
+    await page.goto(made.path);
+    await shellReady(page);
+    const sidebar = await openNav(page);
+    // The rail is shell chrome Chat shares with Projects (owner, 2026-12-04): every place a lone control, offset 0, whole.
+    await page
+      .getByRole('navigation', { name: 'Places' })
+      .getByRole('link', { name: 'Chat' })
+      .focus();
+    const rail: string[] = [];
+    for (let step = 0; step < 20; step++) {
+      const ring = await shellRingOfFocused(page);
+      if (ring?.stop !== 'rail') break;
+      expect(ring.offset, `the rail's “${ring.name}”`).toBe(RING_OFFSET_OF.rail);
+      expect(ring.cut, `the rail's “${ring.name}”: nothing cuts it`).toEqual([]);
+      rail.push(ring.name);
+      await page.keyboard.press('Tab');
+    }
+    expect(rail.length, `the rail's stops: ${rail.join(', ')}`).toBeGreaterThan(3);
+    // The head band: the workspace's name, Hide sidebar (or Close navigation in the drawer), Sidebar options.
+    await sidebar.getByRole('button', { name: /Switch workspace$/ }).focus();
+    const head: string[] = [];
+    for (let step = 0; step < 6; step++) {
+      const ring = await shellRingOfFocused(page);
+      if (ring?.stop !== 'head') break;
+      expect(ring.offset, `the head's “${ring.name}”`).toBe(RING_OFFSET_OF.head);
+      expect(ring.cut, `the head's “${ring.name}”: nothing cuts it`).toEqual([]);
+      head.push(ring.name);
+      await page.keyboard.press('Tab');
+    }
+    expect(head.length, `the head's stops: ${head.join(', ')}`).toBe(3);
+    // Chat's channel list is its own and unchanged until its redesign: a channel's row draws the ring 2px inward.
+    await sidebar
+      .getByRole('navigation', { name: 'Channels', exact: true })
+      .getByRole('link', { name: new RegExp(made.name) })
+      .focus();
+    const channel = await shellRingOfFocused(page);
+    expect(channel?.offset, 'a channel row').toBe('-2px');
+    expect(channel?.cut, 'a channel row: nothing cuts it').toEqual([]);
   });
 });

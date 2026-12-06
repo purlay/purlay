@@ -4,7 +4,7 @@ import type { Mutation } from '../mutate';
 export const WEB_FEATURES_SETTINGS: readonly Mutation[] = [
   {
     id: 'audit-filter-lists-every-action-whatever-runs',
-    why: 'the audit page offers every action of every module the client knows, so a server that does not run issues invites a filter that can match nothing it does now (D-265)',
+    why: 'the audit page offers every action of every module the client knows, so a server that does not run projects invites a filter that can match nothing it does now (D-265)',
     file: 'apps/web/src/features/settings/pages/audit.tsx',
     find: '{auditActionsOf(modules).map((action) => (',
     replace: '{AUDIT_ACTIONS.map((action) => (',

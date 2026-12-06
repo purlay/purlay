@@ -10,7 +10,7 @@ import type { Api } from '../../data/api';
 import { ApiError } from '../../data/errors';
 import { keys } from '../../data/keys';
 import { installDom } from '../../testing/dom';
-import { IDS, aChannel, aSignedInApi } from '../../testing/fixtures';
+import { IDS, aChannel, aSession, aSignedInApi } from '../../testing/fixtures';
 import { renderApp } from '../../testing/render';
 import { person } from '../../testing/user';
 import { Toaster } from '../../ui/toast';
@@ -489,6 +489,17 @@ describe('Shift+Esc (D-238)', () => {
     const request = held();
     await mount(channels(), undefined, undefined, request.api);
     expect(press({ key: 'Escape', shiftKey: true, ...more })).toBe(true);
+    await settle();
+    expect(request.asked()).toBe(0);
+  });
+
+  test('where chat is not run, asks nothing and leaves the key to the page: there are no channels to mark', async () => {
+    const request = held();
+    await mount(channels(), '/w/acme/projects', undefined, {
+      ...request.api,
+      me: () => Promise.resolve({ ...aSession(), modules: ['projects'] }),
+    });
+    expect(press({ key: 'Escape', shiftKey: true })).toBe(true);
     await settle();
     expect(request.asked()).toBe(0);
   });

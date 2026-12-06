@@ -3,13 +3,14 @@
  * `modules/quotas/command.ts`'s; this reads the configuration, opens the database and prints.
  */
 import { createDatabase } from '@purlay/db';
-import { ISSUES_PER_WORKSPACE_MAX } from '@purlay/types';
+import { WORK_ITEMS_PER_WORKSPACE_MAX } from '@purlay/types';
 import { runQuota } from '../modules/quotas/command';
 import { sendAuditLinesTo } from '../modules/audit/lines';
 import { systemClock } from '../platform/clock';
 import { loadConfig } from '../platform/config';
 import { databaseConnection } from '../platform/database';
 import { createLogger } from '../platform/logging';
+import { SERVER_VERSION } from '../platform/server-version';
 import { atomicallyOn } from '../platform/transactions';
 
 const config = loadConfig(process.env);
@@ -21,9 +22,10 @@ try {
   const run = await runQuota(argv, {
     atomically: async (work) => await atomicallyOn(database)(async (tx) => await work(tx)),
     clock: systemClock,
+    version: SERVER_VERSION,
     defaults: {
       deliveries_per_minute: config.WORKSPACE_DELIVERIES_PER_MINUTE ?? null,
-      'issues:rows': ISSUES_PER_WORKSPACE_MAX,
+      'projects:items': WORK_ITEMS_PER_WORKSPACE_MAX,
     },
   });
   process.stdout.write(run.out);

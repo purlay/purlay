@@ -1,0 +1,1279 @@
+/**
+ * The item panel (approved design, 2026-11-30): a change is sent against the item as the panel showed it, so somebody
+ * else's write is never overwritten unseen — their value is shown, "Changed by …" sits on each field they changed, the toast
+ * names those fields, and Use mine sends the person's value again; the start and the estimate are changed in place, the
+ * estimate typed as "1h 30m"; the add line gives focus back to Add sub-item; a guest sees the item but nothing to change it.
+ */
+import { afterEach, describe, expect, test } from 'bun:test';
+import { act, fireEvent, waitFor, within } from '@testing-library/react';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import {
+  WORK_ITEM_BODY_MAX,
+  type OverviewRow,
+  type ChangedWorkItem,
+  type MeResponse,
+  type ProjectDetail,
+  type SnapshotItem,
+  type UpdateWorkItemRequest,
+  type WorkItem,
+  type WorkspaceMember,
+} from '@purlay/types';
+import type { Api } from '../../data/api';
+import type { ClientStorage } from '../../data/browser-storage';
+import { ApiError } from '../../data/errors';
+import { installDom } from '../../testing/dom';
+import { expectFocusOn } from '../../testing/focus';
+import { IDS, NO_PROFILE, WHEN, aSession, aSignedInApi, aUser } from '../../testing/fixtures';
+import { memoryStorage } from '../../testing/fakes';
+import { renderApp } from '../../testing/render';
+import { person } from '../../testing/user';
+import { SessionGate } from '../session/session';
+import { WorkspaceScopeProvider, useWorkspace } from '../shell/workspace';
+import { forgetUnsavedCommentDrafts } from './comment-drafts';
+import ItemPanel from './item-panel';
+import { WorkToaster } from './parts/work-toast';
+import { useOptimisticChanges } from './optimistic-change';
+import { projectSnapshotKey } from './project-store';
+import { blockingLeadRefusal } from './testing/project-world';
+import type { ProjectWork, WorkActions } from './views/project-views';
+
+installDom();
+
+/** The Projects toasts live in one store for the whole run: each said here is taken away, so the next file starts with none. */
+const clearToasts = async (): Promise<void> => {
+  for (const toast of document.querySelectorAll('[aria-live="polite"] > div'))
+    fireEvent.keyDown(toast, { key: 'Escape' });
+  await settle();
+};
+
+const settle = async (): Promise<void> => {
+  for (let turn = 0; turn < 8; turn += 1)
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+};
+
+const id = (n: number): string => `0199155c-${(0x9000 + n).toString(16)}-7b7f-8c11-2a4d3f9e1b70`;
+const TASK_TYPE = id(901);
+const STAGE_TYPE = id(900);
+const TODO = id(800);
+const DONE = id(802);
+const SEEN_AT = '2026-11-30T09:00:00.000Z';
+const THEIRS_AT = '2026-11-30T09:30:00.000Z';
+const AYSE = { ...aUser('ayse', IDS.alice), displayName: 'Ayşe Yılmaz' };
+/** A member a guest's members list leaves out: the project's answer tells her name. */
+const ZEYNEP = { ...aUser('zeynep', IDS.bob), displayName: 'Zeynep Kaya' };
+
+const PROJECT: ProjectDetail = {
+  id: id(700),
+  name: 'Yeni şube açılışı',
+  key: 'IZM',
+  description: '',
+  leadId: null,
+  startsOn: null,
+  dueOn: null,
+  archivedAt: null,
+  templateName: null,
+  createdBy: null,
+  createdAt: '2026-11-01T09:00:00.000Z',
+  updatedAt: '2026-11-01T09:00:00.000Z',
+  types: [
+    { id: TASK_TYPE, name: 'Task', position: 0, glyph: 'task', contains: false },
+    { id: STAGE_TYPE, name: 'Stage', position: 1, glyph: 'stage', contains: true },
+  ],
+  statuses: [
+    { id: TODO, name: 'To do', position: 0, category: 'open', tone: 'neutral', glyph: 'dashed' },
+    { id: DONE, name: 'Done', position: 1, category: 'done', tone: 'green', glyph: 'check' },
+  ],
+  itemCounts: { total: 1, open: 1, done: 0, finishedAt: null },
+  people: [ZEYNEP],
+};
+
+const ROW: SnapshotItem = {
+  id: id(14),
+  number: 14,
+  rank: 'V',
+  priority: 'none',
+  commentCount: 0,
+  parentId: null,
+  depth: 1,
+  typeId: TASK_TYPE,
+  title: 'Tadilat firması seçimi',
+  state: 'open',
+  statusId: TODO,
+  assigneeId: ZEYNEP.id,
+  startsOn: null,
+  dueOn: '2026-12-10',
+  estimateMinutes: null,
+  remainingMinutes: null,
+  completedAt: null,
+  updatedAt: SEEN_AT,
+  updatedBy: null,
+  createdBy: null,
+};
+
+const recordOf = (row: SnapshotItem, over: Partial<WorkItem> = {}): WorkItem => ({
+  ...row,
+  body: '',
+  createdBy: IDS.me,
+  createdAt: '2026-11-30T08:00:00.000Z',
+  projectId: PROJECT.id,
+  ...over,
+});
+
+const MEMBERS: readonly WorkspaceMember[] = [
+  { user: AYSE, role: 'member', joinedAt: WHEN, profile: NO_PROFILE },
+];
+
+/** The panel over a snapshot held where the project's screen holds it, so a change shows on its row as it does there. */
+const Harness = ({
+  onClose,
+  guest,
+  items,
+  openId,
+  onScreen,
+  onOpen,
+}: {
+  readonly onClose: () => void;
+  readonly onOpen: (itemId: string) => void;
+  readonly guest: boolean;
+  readonly items: readonly SnapshotItem[];
+  readonly openId: string;
+  /** The rows the view draws, which take focus when asked; one folded away is not among them. */
+  readonly onScreen: readonly string[];
+}): React.JSX.Element => {
+  const { workspace } = useWorkspace();
+  // Closed, the panel goes, as the screen takes it away.
+  const [open, setOpen] = useState(true);
+  const snapshot = useQuery({
+    queryKey: projectSnapshotKey(workspace.id, PROJECT.id),
+    queryFn: () => Promise.resolve({ projectId: PROJECT.id, items }),
+    initialData: { projectId: PROJECT.id, items },
+    staleTime: Infinity,
+  });
+  // The screen's one way of changing items, which the panel shares (as the screen's views do).
+  const changes = useOptimisticChanges(PROJECT.id, () => undefined);
+  const work: Omit<ProjectWork, 'rights'> = {
+    project: PROJECT,
+    items: snapshot.data.items,
+    members: MEMBERS,
+    today: '2026-11-30',
+    notes: new Map(),
+    movingBack: new Set(),
+    changes,
+    blockedBy: new Map(),
+    links: [],
+    linkedItems: [],
+    blocks: new Map(),
+  };
+  const actions: WorkActions = {
+    open: onOpen,
+    openLinked: () => undefined,
+    finishAnyway: () => undefined,
+    change: () => undefined,
+    movedBack: () => undefined,
+    dismissNote: () => undefined,
+    focusItem: {
+      current: (itemId) => {
+        document.querySelector<HTMLElement>(`[data-row="${itemId}"]`)?.focus();
+      },
+    },
+  };
+  // What the screen says the viewer may change, beside the rest (the panel reads a guest from the session itself).
+  const rights = { rights: { edit: !guest, containers: false } };
+  return (
+    <>
+      <div data-screen="project">
+        {onScreen.map((id, at) => (
+          <div key={id} role="row" data-row={id} tabIndex={at === 0 ? 0 : -1}>
+            {items.find((each) => each.id === id)?.title}
+          </div>
+        ))}
+      </div>
+      {open && (
+        <ItemPanel
+          itemId={openId}
+          work={{ ...work, ...rights }}
+          actions={actions}
+          order="ready"
+          onClose={() => {
+            setOpen(false);
+            onClose();
+          }}
+        />
+      )}
+    </>
+  );
+};
+
+const draw = async ({
+  update = (): Promise<ChangedWorkItem> => Promise.reject(new Error('not asked')),
+  current = recordOf(ROW),
+  guest = false,
+  items = [ROW],
+  openId = ROW.id,
+  onScreen = [],
+  onClose = (): void => undefined,
+  onOpen = (): void => undefined,
+  api = {},
+  storage,
+}: {
+  /** The browser's storage, when a test draws the page again over the same one (as after a reload). */
+  readonly storage?: ClientStorage;
+  readonly onOpen?: (itemId: string) => void;
+  /** Endpoints the test answers itself, over the ones every panel asks. */
+  readonly api?: Partial<Api>;
+  readonly update?: (request: UpdateWorkItemRequest) => Promise<ChangedWorkItem>;
+  readonly current?: WorkItem;
+  readonly guest?: boolean;
+  readonly items?: readonly SnapshotItem[];
+  readonly openId?: string;
+  readonly onScreen?: readonly string[];
+  readonly onClose?: () => void;
+} = {}): Promise<{
+  view: Awaited<ReturnType<typeof renderApp>>;
+  asked: UpdateWorkItemRequest[];
+}> => {
+  const asked: UpdateWorkItemRequest[] = [];
+  let reads = 0;
+  const session = aSession();
+  const me: MeResponse = {
+    ...session,
+    modules: ['chat', 'projects'],
+    memberships: session.memberships.map((membership) =>
+      guest
+        ? {
+            ...membership,
+            role: 'member',
+            access: { kind: 'guest', historySince: WHEN, expiresAt: null },
+          }
+        : membership,
+    ),
+  };
+  const view = await renderApp(
+    <SessionGate>
+      <WorkspaceScopeProvider slug="acme" notFound={<p>missing</p>}>
+        <Harness
+          onClose={onClose}
+          guest={guest}
+          items={items}
+          openId={openId}
+          onScreen={onScreen}
+          onOpen={onOpen}
+        />
+        <WorkToaster />
+      </WorkspaceScopeProvider>
+    </SessionGate>,
+    {
+      api: aSignedInApi({
+        me: () => Promise.resolve(me),
+        // The first read is the panel's own; any later one is after a refusal, and finds the item as it is now.
+        workItem: () => {
+          reads += 1;
+          const opened = items.find((each) => each.id === openId) ?? ROW;
+          return Promise.resolve(reads === 1 ? recordOf(opened) : current);
+        },
+        updateWorkItem: (_workspace, _item, request) => {
+          asked.push(request);
+          return update(request);
+        },
+        itemComments: () => Promise.resolve({ data: [], nextCursor: null }),
+        itemFollow: () => Promise.resolve({ following: false }),
+        deleteWorkItem: () => Promise.resolve(),
+        projectOverview: () => Promise.resolve({ rows: [], noProjectCount: 0, myOpenCount: 0 }),
+        ...api,
+      }),
+      ...(storage === undefined ? {} : { storage }),
+    },
+  );
+  await settle();
+  return { view, asked };
+};
+
+const panelOf = (view: Awaited<ReturnType<typeof renderApp>>): HTMLElement =>
+  view.container.querySelector<HTMLElement>('[data-item-panel]') ?? document.body;
+
+const STALE = new ApiError(409, 'WORK_ITEM_CHANGED', 'changed');
+const answerOf = (row: SnapshotItem, updatedAt: string): ChangedWorkItem => ({
+  ...recordOf(row),
+  updatedAt,
+  previousUpdatedBy: null,
+});
+
+describe('somebody else’s change', () => {
+  test('a title both changed: theirs is shown, said on the title, named in the toast, and Use mine sends mine again', async () => {
+    const theirs = recordOf(
+      { ...ROW, title: 'Ayşe’in başlığı', dueOn: '2026-12-20' },
+      { updatedAt: THEIRS_AT, updatedBy: AYSE.id },
+    );
+    let calls = 0;
+    const { view, asked } = await draw({
+      current: theirs,
+      update: (request) => {
+        calls += 1;
+        return calls === 1
+          ? Promise.reject(STALE)
+          : Promise.resolve(
+              answerOf(
+                { ...ROW, title: request.title ?? '', dueOn: '2026-12-20' },
+                '2026-11-30T10:00:00.000Z',
+              ),
+            );
+      },
+    });
+    const panel = within(panelOf(view));
+    const title = panel.getByRole<HTMLTextAreaElement>('textbox', { name: 'Title' });
+    await person().clear(title);
+    await person().type(title, 'Benim başlığım{Enter}');
+    await settle();
+    expect(asked[0]).toEqual({ title: 'Benim başlığım', expectedUpdatedAt: SEEN_AT });
+    // Nothing of theirs is overwritten: their title and due date are what the panel shows.
+    expect(title.value).toBe('Ayşe’in başlığı');
+    expect(panel.getByRole('button', { name: /^Due: Dec 20/ })).toBeDefined();
+    expect(panel.getAllByText('Changed by Ayşe Yılmaz')).toHaveLength(2);
+    const toast = view.getByText(
+      'Ayşe Yılmaz changed the title and due date while you were editing. Showing theirs.',
+    );
+    expect(toast).toBeDefined();
+    await person().click(view.getByRole('button', { name: 'Use mine' }));
+    await settle();
+    expect(asked[1]).toEqual({ title: 'Benim başlığım', expectedUpdatedAt: THEIRS_AT });
+    expect(title.value).toBe('Benim başlığım');
+  });
+
+  test('a field only they changed is theirs; the person’s own change is sent again at once, with no Use mine', async () => {
+    const theirs = recordOf(
+      { ...ROW, title: 'Ayşe’in başlığı' },
+      { updatedAt: THEIRS_AT, updatedBy: AYSE.id },
+    );
+    let calls = 0;
+    const { view, asked } = await draw({
+      current: theirs,
+      update: () => {
+        calls += 1;
+        return calls === 1
+          ? Promise.reject(STALE)
+          : Promise.resolve(
+              answerOf(
+                { ...ROW, title: 'Ayşe’in başlığı', priority: 'high' },
+                '2026-11-30T10:00:00.000Z',
+              ),
+            );
+      },
+    });
+    const panel = within(panelOf(view));
+    await person().click(panel.getByRole('button', { name: /No priority/ }));
+    await person().click(view.getByRole('menuitemradio', { name: 'High' }));
+    await settle();
+    expect(asked).toEqual([
+      { priority: 'high', expectedUpdatedAt: SEEN_AT },
+      { priority: 'high', expectedUpdatedAt: THEIRS_AT },
+    ]);
+    expect(
+      view.getByText('Ayşe Yılmaz changed the title while you were editing. Showing theirs.'),
+    ).toBeDefined();
+    expect(view.queryByRole('button', { name: 'Use mine' })).toBeNull();
+    expect(panel.getByRole<HTMLTextAreaElement>('textbox', { name: 'Title' }).value).toBe(
+      'Ayşe’in başlığı',
+    );
+    await clearToasts();
+  });
+});
+
+describe('the description', () => {
+  test('a write between that left it alone is no conflict: it is saved again against the item as it is, unsaid', async () => {
+    // The person's own estimate moved the item's time; the description the panel read is still the one on the server.
+    const moved = recordOf({ ...ROW, estimateMinutes: 90 }, { updatedAt: THEIRS_AT });
+    let calls = 0;
+    const { view, asked } = await draw({
+      current: moved,
+      update: () => {
+        calls += 1;
+        return calls === 1
+          ? Promise.reject(STALE)
+          : Promise.resolve(answerOf(ROW, '2026-11-30T10:00:00.000Z'));
+      },
+    });
+    const panel = within(panelOf(view));
+    await person().type(panel.getByRole('textbox', { name: 'Description' }), 'Üç teklif');
+    await person().click(panel.getByRole('button', { name: 'Save' }));
+    await settle();
+    expect(asked).toEqual([
+      { body: 'Üç teklif', expectedUpdatedAt: SEEN_AT },
+      { body: 'Üç teklif', expectedUpdatedAt: THEIRS_AT },
+    ]);
+    expect(view.queryByText(/while you were editing/)).toBeNull();
+  });
+
+  test('changed by somebody else, theirs is shown and named, and Use mine saves the person’s text again', async () => {
+    const theirs = recordOf(ROW, {
+      body: 'Ayşe’nin açıklaması',
+      updatedAt: THEIRS_AT,
+      updatedBy: AYSE.id,
+    });
+    let calls = 0;
+    const { view, asked } = await draw({
+      current: theirs,
+      update: () => {
+        calls += 1;
+        return calls === 1
+          ? Promise.reject(STALE)
+          : Promise.resolve(answerOf(ROW, '2026-11-30T10:00:00.000Z'));
+      },
+    });
+    const panel = within(panelOf(view));
+    await person().type(panel.getByRole('textbox', { name: 'Description' }), 'Üç teklif');
+    await person().click(panel.getByRole('button', { name: 'Save' }));
+    await settle();
+    expect(asked).toEqual([{ body: 'Üç teklif', expectedUpdatedAt: SEEN_AT }]);
+    expect(panel.getByRole<HTMLTextAreaElement>('textbox', { name: 'Description' }).value).toBe(
+      'Ayşe’nin açıklaması',
+    );
+    expect(
+      view.getByText('Ayşe Yılmaz changed the description while you were editing. Showing theirs.'),
+    ).toBeDefined();
+    await person().click(view.getByRole('button', { name: 'Use mine' }));
+    await settle();
+    expect(asked[1]).toEqual({ body: 'Üç teklif', expectedUpdatedAt: THEIRS_AT });
+    await clearToasts();
+  });
+});
+
+describe('the start and the estimate', () => {
+  test('the estimate is typed as the design writes it and sent in minutes; what cannot be read is said', async () => {
+    const { view, asked } = await draw({
+      update: (request) =>
+        Promise.resolve(
+          answerOf({ ...ROW, estimateMinutes: request.estimateMinutes ?? null }, THEIRS_AT),
+        ),
+    });
+    const panel = within(panelOf(view));
+    await person().click(panel.getByRole('button', { name: 'Estimate: —' }));
+    const field = panel.getByRole<HTMLInputElement>('textbox', { name: 'Estimate' });
+    await person().type(field, 'yarım gün{Enter}');
+    expect(panel.getByRole('alert').textContent).toBe(
+      'Write it in hours and minutes, like 6h or 1h 30m.',
+    );
+    expect(asked).toEqual([]);
+    await person().clear(field);
+    await person().type(field, '1h 30m{Enter}');
+    await settle();
+    expect(asked).toEqual([{ estimateMinutes: 90, expectedUpdatedAt: SEEN_AT }]);
+    const button = panel.getByRole('button', { name: 'Estimate: 1h 30m' });
+    // The field went with its focus: the value it was opened from has it back.
+    expectFocusOn(button);
+  });
+
+  test('the start is a date chosen in place, and a start after the due date is said, not sent', async () => {
+    const { view, asked } = await draw({
+      update: (request) =>
+        Promise.resolve(answerOf({ ...ROW, startsOn: request.startsOn ?? null }, THEIRS_AT)),
+    });
+    const panel = within(panelOf(view));
+    await person().click(panel.getByRole('button', { name: 'Start: —' }));
+    const late = panel.getByLabelText<HTMLInputElement>('Start');
+    await person().type(late, '2026-12-24{Enter}');
+    await settle();
+    expect(asked).toEqual([]);
+    expect(panel.getByRole('alert').textContent).toBe('The start can’t be after the due date.');
+    await person().click(panel.getByRole('button', { name: 'Start: —' }));
+    await person().type(panel.getByLabelText('Start'), '2026-12-01{Enter}');
+    await settle();
+    expect(asked).toEqual([{ startsOn: '2026-12-01', expectedUpdatedAt: SEEN_AT }]);
+    expect(panel.getByRole('button', { name: 'Start: Dec 1' })).toBeDefined();
+  });
+});
+
+describe('the Add sub-item line', () => {
+  test('says why a title cannot be added, under it, and keeps the words (G0a B2)', async () => {
+    const { view } = await draw();
+    const panel = within(panelOf(view));
+    await person().click(panel.getByRole('button', { name: 'Add sub-item' }));
+    const field = panel.getByPlaceholderText('Title of the sub-item');
+    await person().keyboard('   {Enter}');
+    await settle();
+    const alert = panel.getByRole('alert');
+    expect(alert.textContent).toBe('This title is only spaces. Write something people can see.');
+    expect((field as HTMLInputElement).value).toBe('   ');
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect(field.getAttribute('aria-describedby')).toBe(alert.id);
+  });
+});
+
+describe('focus', () => {
+  test('Escape in the Add sub-item line gives focus back to Add sub-item', async () => {
+    const { view } = await draw();
+    const panel = within(panelOf(view));
+    const add = panel.getByRole('button', { name: 'Add sub-item' });
+    await person().click(add);
+    expect(document.activeElement?.tagName).toBe('INPUT');
+    await person().keyboard('{Escape}');
+    expectFocusOn(add);
+  });
+});
+
+describe('focus when the panel closes', () => {
+  const SUB = { ...ROW, id: id(15), number: 15, parentId: ROW.id, depth: 2, title: 'Üç teklif' };
+
+  test('Escape with the item’s row folded away gives focus to the nearest row above it that is drawn', async () => {
+    let closed = 0;
+    const { view } = await draw({
+      items: [ROW, SUB],
+      openId: SUB.id,
+      onScreen: [ROW.id],
+      onClose: () => {
+        closed += 1;
+      },
+    });
+    await person().keyboard('{Escape}');
+    // The panel slides out, and closes when its slide ends.
+    fireEvent.animationEnd(panelOf(view));
+    expect(closed).toBe(1);
+    await waitFor(() => {
+      expectFocusOn(view.getByRole('row', { name: ROW.title }));
+    });
+  });
+
+  test('a deleted item gives focus to the row after it', async () => {
+    const NEXT = { ...ROW, id: id(16), number: 16, title: 'Elektrik projesi' };
+    const { view } = await draw({
+      items: [ROW, NEXT],
+      onScreen: [NEXT.id],
+    });
+    // Deleting answers 204 and the panel closes; the row after it takes the focus.
+    await person().click(within(panelOf(view)).getByRole('button', { name: 'More' }));
+    await person().click(view.getByRole('menuitem', { name: 'Delete' }));
+    await person().click(within(view.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
+    // Focus is given a frame after the panel closes: waited for, not guessed at.
+    await waitFor(() => {
+      expectFocusOn(view.getByRole('row', { name: NEXT.title }));
+    });
+  });
+});
+
+describe('a guest', () => {
+  test('sees the item but nothing that changes it', async () => {
+    const { view } = await draw({ guest: true });
+    const panel = within(panelOf(view));
+    expect(panel.getByText('Tadilat firması seçimi', { selector: 'p' })).toBeDefined();
+    expect(panel.queryByRole('combobox', { name: 'Comment' })).toBeNull();
+    expect(panel.queryByRole('textbox', { name: 'Title' })).toBeNull();
+    expect(panel.queryByRole('button', { name: /^Due:/ })).toBeNull();
+    expect(panel.queryByRole('button', { name: /^Start:/ })).toBeNull();
+    expect(panel.queryByRole('button', { name: /^Estimate:/ })).toBeNull();
+    expect(panel.queryByRole('button', { name: 'Add sub-item' })).toBeNull();
+    expect(panel.queryByRole('button', { name: /^Status of/ })).toBeNull();
+    expect(panel.getByText('To do')).toBeDefined();
+    // Not "Former member": the project tells who she is.
+    expect(panel.getByText('Zeynep Kaya')).toBeDefined();
+    await person().click(panel.getByRole('button', { name: 'More' }));
+    expect(view.queryByRole('menuitem', { name: 'Delete' })).toBeNull();
+    expect(view.getByRole('menuitem', { name: 'Copy link' })).toBeDefined();
+  });
+});
+
+/** An answer for any change: the row as asked, at a later time. */
+const settles =
+  (row: SnapshotItem) =>
+  (request: UpdateWorkItemRequest): Promise<ChangedWorkItem> =>
+    Promise.resolve(
+      answerOf(
+        {
+          ...row,
+          ...(request.title === undefined ? {} : { title: request.title }),
+          ...(request.priority === undefined ? {} : { priority: request.priority }),
+          ...(request.assigneeId === undefined ? {} : { assigneeId: request.assigneeId }),
+          ...(request.status === undefined ? {} : { statusId: request.status }),
+          ...(request.parentId === undefined ? {} : { parentId: request.parentId }),
+        },
+        THEIRS_AT,
+      ),
+    );
+
+const STAGE: SnapshotItem = {
+  ...ROW,
+  id: id(1),
+  number: 1,
+  typeId: STAGE_TYPE,
+  title: 'Kira ve tadilat',
+  assigneeId: null,
+};
+const TASK: SnapshotItem = {
+  ...ROW,
+  id: id(20),
+  number: 20,
+  parentId: STAGE.id,
+  depth: 2,
+  title: 'Elektrik projesi',
+  estimateMinutes: 360,
+  assigneeId: null,
+};
+const SUB_DONE: SnapshotItem = {
+  ...ROW,
+  id: id(21),
+  number: 21,
+  parentId: TASK.id,
+  depth: 3,
+  title: 'Keşif',
+  state: 'done',
+  statusId: DONE,
+  estimateMinutes: 30,
+  dueOn: '2026-11-20',
+  assigneeId: AYSE.id,
+};
+const SUB_LATE: SnapshotItem = {
+  ...ROW,
+  id: id(22),
+  number: 22,
+  parentId: TASK.id,
+  depth: 3,
+  title: 'Pano siparişi',
+  estimateMinutes: 90,
+  dueOn: '2026-11-25',
+  assigneeId: null,
+};
+const PLACE = [STAGE, TASK, SUB_DONE, SUB_LATE];
+
+describe('where the item is and what is under it', () => {
+  test('its stage leads back, its sub-items say how many are done and what their estimates add to, and each opens', async () => {
+    const opened: string[] = [];
+    const { view } = await draw({
+      items: PLACE,
+      openId: TASK.id,
+      onOpen: (itemId) => opened.push(itemId),
+    });
+    const panel = within(panelOf(view));
+    expect(panel.getByRole('button', { name: 'Estimate: 6h' })).toBeDefined();
+    expect(panel.getByText('sub-items add to 2h')).toBeDefined();
+    expect(panel.getByText('1 of 2 done')).toBeDefined();
+    await person().click(panel.getByRole('button', { name: 'Kira ve tadilat' }));
+    await person().click(panel.getByRole('button', { name: /Keşif/ }));
+    expect(opened).toEqual([STAGE.id, SUB_DONE.id]);
+  });
+
+  test('a sub-item leads back to the item it is under', async () => {
+    const opened: string[] = [];
+    const { view } = await draw({
+      items: PLACE,
+      openId: SUB_LATE.id,
+      onOpen: (itemId) => opened.push(itemId),
+    });
+    await person().click(within(panelOf(view)).getByRole('button', { name: 'IZM-20' }));
+    expect(opened).toEqual([TASK.id]);
+  });
+
+  test('a sub-item is added under it; a refused one is said', async () => {
+    const made: string[] = [];
+    let refuse = false;
+    const { view } = await draw({
+      api: {
+        createWorkItem: (_workspace, input) => {
+          made.push(input.title);
+          return refuse
+            ? Promise.reject(new ApiError(0, 'NETWORK', 'offline'))
+            : Promise.resolve(
+                recordOf({
+                  ...ROW,
+                  id: id(30),
+                  number: 30,
+                  parentId: ROW.id,
+                  depth: 2,
+                  title: input.title,
+                }),
+              );
+        },
+      },
+    });
+    const panel = within(panelOf(view));
+    await person().click(panel.getByRole('button', { name: 'Add sub-item' }));
+    await person().keyboard('Keşif yap{Enter}');
+    await settle();
+    expect(made).toEqual(['Keşif yap']);
+    expect(panel.getByRole('button', { name: /Keşif yap/ })).toBeDefined();
+    refuse = true;
+    await person().keyboard('Teklif al{Enter}');
+    await settle();
+    expect(view.getByText(/^The item was not added\./)).toBeDefined();
+    await clearToasts();
+  });
+
+  test('what is typed while a sub-item saves is kept, and sent with the next Enter (G0c CO-P1)', async () => {
+    const made: string[] = [];
+    const answers: (() => void)[] = [];
+    const { view } = await draw({
+      api: {
+        createWorkItem: (_workspace, input) => {
+          made.push(input.title);
+          const record = recordOf({
+            ...ROW,
+            id: id(30 + made.length),
+            number: 30 + made.length,
+            parentId: ROW.id,
+            depth: 2,
+            title: input.title,
+          });
+          // The server answers only when the test says: a slow network.
+          return new Promise((resolve) => {
+            answers.push(() => {
+              resolve(record);
+            });
+          });
+        },
+      },
+    });
+    const panel = within(panelOf(view));
+    await person().click(panel.getByRole('button', { name: 'Add sub-item' }));
+    const field = panel.getByRole('textbox', { name: 'Add sub-item' });
+    await person().keyboard('Keşif yap{Enter}Teklif al');
+    await settle();
+    expect((field as HTMLInputElement).value).toBe('Teklif al');
+    // The next Enter is not swallowed by the save still on its way.
+    await person().keyboard('{Enter}Usta bul');
+    await settle();
+    expect(made).toEqual(['Keşif yap', 'Teklif al']);
+    await act(async () => {
+      for (const answer of answers) answer();
+      await Promise.resolve();
+    });
+    await settle();
+    expect((field as HTMLInputElement).value).toBe('Usta bul');
+  });
+});
+
+describe('its properties', () => {
+  test('status by a number key or a choice, assignee, and a refused change said in the panel', async () => {
+    let refuse = false;
+    const { view, asked } = await draw({
+      update: (request) =>
+        refuse ? Promise.reject(new ApiError(403, 'FORBIDDEN', 'no')) : settles(ROW)(request),
+    });
+    const panel = within(panelOf(view));
+    // Opened by a click, its choices answer their number keys.
+    await person().click(panel.getByRole('button', { name: /^Status of/ }));
+    await person().keyboard('2');
+    await settle();
+    await person().click(panel.getByRole('button', { name: /^Status of/ }));
+    await person().click(view.getByRole('menuitemradio', { name: /To do/ }));
+    await settle();
+    await person().click(panel.getByRole('button', { name: /Zeynep Kaya/ }));
+    await person().click(await view.findByRole('option', { name: 'Nobody' }));
+    await settle();
+    await person().click(panel.getByRole('button', { name: 'Nobody' }));
+    // The picker finds by typed letters, Turkish i's alike, and Enter takes the first found.
+    await view.findByRole('combobox', { name: 'Assignee' });
+    await person().keyboard('ayş{Enter}');
+    await settle();
+    expect(asked).toEqual([
+      { status: DONE, expectedUpdatedAt: SEEN_AT },
+      { status: TODO, expectedUpdatedAt: THEIRS_AT },
+      { assigneeId: null, expectedUpdatedAt: THEIRS_AT },
+      { assigneeId: AYSE.id, expectedUpdatedAt: THEIRS_AT },
+    ]);
+    refuse = true;
+    await person().click(panel.getByRole('button', { name: /No priority/ }));
+    await person().click(view.getByRole('menuitemradio', { name: 'Low' }));
+    await settle();
+    expect(panel.getByRole('alert')).toBeDefined();
+  });
+
+  test('Escape puts back a title, a day or an estimate being typed; a title of only spaces is put back', async () => {
+    const { view, asked } = await draw({ update: settles(ROW) });
+    const panel = within(panelOf(view));
+    const title = panel.getByRole<HTMLTextAreaElement>('textbox', { name: 'Title' });
+    await person().type(title, ' yeni');
+    await person().keyboard('{Escape}');
+    expect(title.value).toBe('Tadilat firması seçimi');
+    title.setSelectionRange(0, title.value.length);
+    await person().keyboard('   ');
+    await person().click(panel.getByRole('button', { name: /^Due:/ }));
+    expect(title.value).toBe('Tadilat firması seçimi');
+    await person().keyboard('{Escape}');
+    expect(panel.getByRole('button', { name: 'Due: Dec 10' })).toBeDefined();
+    await person().click(panel.getByRole('button', { name: 'Start: —' }));
+    await person().keyboard('{Escape}');
+    await person().click(panel.getByRole('button', { name: 'Estimate: —' }));
+    await person().keyboard('2h{Escape}');
+    expect(panel.getByRole('button', { name: 'Estimate: —' })).toBeDefined();
+    expect(asked).toEqual([]);
+  });
+
+  test('a due date before the start is said, not sent; an estimate over 999 hours is said; leaving the field saves it', async () => {
+    const { view, asked } = await draw({
+      items: [{ ...ROW, startsOn: '2026-12-05' }],
+      update: settles(ROW),
+    });
+    const panel = within(panelOf(view));
+    await person().click(panel.getByRole('button', { name: /^Due:/ }));
+    await person().clear(panel.getByLabelText('Due'));
+    await person().type(panel.getByLabelText('Due'), '2026-12-01{Enter}');
+    await settle();
+    expect(panel.getByRole('alert').textContent).toBe('The start can’t be after the due date.');
+    await person().click(panel.getByRole('button', { name: 'Estimate: —' }));
+    await person().keyboard('1000h{Enter}');
+    expect(panel.getByText('An estimate can be at most 999 hours.')).toBeDefined();
+    await person().clear(panel.getByRole('textbox', { name: 'Estimate' }));
+    await person().keyboard('2h');
+    await person().tab();
+    await settle();
+    expect(asked).toEqual([{ estimateMinutes: 120, expectedUpdatedAt: SEEN_AT }]);
+  });
+
+  test('an assignee no longer a member is said as one', async () => {
+    const { view } = await draw({
+      items: [{ ...ROW, assigneeId: '00000000-0000-4000-8000-0000000000f9' }],
+    });
+    expect(within(panelOf(view)).getByText('Assigned to a former member')).toBeDefined();
+  });
+});
+
+describe('the description, left unsaved (G0c UX-H1)', () => {
+  test('is saved when the panel is closed with ✕', async () => {
+    const { view, asked } = await draw({ update: settles(ROW) });
+    const panel = within(panelOf(view));
+    await person().type(panel.getByRole('textbox', { name: 'Description' }), 'Üç teklif');
+    await person().click(panel.getAllByRole('button', { name: 'Close' })[0] ?? document.body);
+    await settle();
+    expect(asked).toEqual([{ body: 'Üç teklif', expectedUpdatedAt: SEEN_AT }]);
+  });
+
+  test('is saved when the focus leaves it, once, and Save after is not a second write', async () => {
+    const { view, asked } = await draw({ update: settles(ROW) });
+    const panel = within(panelOf(view));
+    await person().type(panel.getByRole('textbox', { name: 'Description' }), 'Üç teklif');
+    await person().click(panel.getByRole('button', { name: 'Save' }));
+    await settle();
+    expect(asked).toEqual([{ body: 'Üç teklif', expectedUpdatedAt: SEEN_AT }]);
+  });
+
+  test('one that cannot be saved as the panel closes is kept, and is there when the item opens again', async () => {
+    const { view, asked } = await draw({
+      update: () => Promise.reject(new ApiError(0, 'NETWORK', 'offline')),
+    });
+    const panel = within(panelOf(view));
+    await person().type(panel.getByRole('textbox', { name: 'Description' }), 'Taslak');
+    await person().click(panel.getAllByRole('button', { name: 'Close' })[0] ?? document.body);
+    await settle();
+    expect(asked).toHaveLength(1);
+    expect(view.getByText(/^The change was not saved\./)).toBeDefined();
+    await clearToasts();
+    view.unmount();
+    const again = await draw({ update: settles(ROW) });
+    expect(
+      within(panelOf(again.view)).getByRole<HTMLTextAreaElement>('textbox', {
+        name: 'Description',
+      }).value,
+    ).toBe('Taslak');
+    again.view.unmount();
+  });
+});
+
+describe('a description kept from an earlier opening (G0c UX-H1)', () => {
+  test('is saved against the item as it was when it was written: a change by somebody else since is shown, never overwritten', async () => {
+    const first = await draw({
+      update: () => Promise.reject(new ApiError(0, 'NETWORK', 'offline')),
+    });
+    await person().type(
+      within(panelOf(first.view)).getByRole('textbox', { name: 'Description' }),
+      'Benim taslağım',
+    );
+    await person().click(
+      within(panelOf(first.view)).getAllByRole('button', { name: 'Close' })[0] ?? document.body,
+    );
+    await settle();
+    await clearToasts();
+    first.view.unmount();
+    // Ayşe wrote a description meanwhile; the person opens the item again and leaves it.
+    const theirs = recordOf(ROW, {
+      body: 'Ayşe’nin açıklaması',
+      updatedAt: THEIRS_AT,
+      updatedBy: AYSE.id,
+    });
+    const again = await draw({
+      update: () => Promise.reject(STALE),
+      api: { workItem: () => Promise.resolve(theirs) },
+    });
+    const panel = within(panelOf(again.view));
+    expect(panel.getByRole<HTMLTextAreaElement>('textbox', { name: 'Description' }).value).toBe(
+      'Benim taslağım',
+    );
+    await person().click(panel.getAllByRole('button', { name: 'Close' })[0] ?? document.body);
+    // The panel leaves once its slide out ends (the field never had the focus, so no blur saved it first).
+    fireEvent.animationEnd(panelOf(again.view));
+    await settle();
+    expect(again.asked).toEqual([{ body: 'Benim taslağım', expectedUpdatedAt: SEEN_AT }]);
+    expect(
+      again.view.getByText(
+        'Ayşe Yılmaz changed the description while you were editing. Showing theirs.',
+      ),
+    ).toBeDefined();
+    await clearToasts();
+    again.view.unmount();
+  });
+});
+
+describe('the description, when it cannot be saved', () => {
+  test('one too long is said under it and cannot be saved', async () => {
+    const { view } = await draw({
+      api: {
+        workItem: () => Promise.resolve(recordOf(ROW, { body: 'a'.repeat(WORK_ITEM_BODY_MAX) })),
+      },
+    });
+    const panel = within(panelOf(view));
+    await person().type(panel.getByRole('textbox', { name: 'Description' }), 'b');
+    expect(panel.getByRole('alert').textContent).toMatch(/^The details are at most/);
+    expect(panel.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(true);
+    // Put back as it was, it leaves nothing kept for the next opening.
+    await person().keyboard('{Backspace}');
+  });
+
+  test('a refusal, an item that cannot be read again, and a save that never settles are each said', async () => {
+    const refused = (failure: ApiError) => (): Promise<ChangedWorkItem> => Promise.reject(failure);
+    for (const [update, current] of [
+      [refused(new ApiError(0, 'NETWORK', 'offline')), recordOf(ROW)],
+      [refused(STALE), null],
+      [refused(STALE), recordOf(ROW, { updatedAt: THEIRS_AT })],
+    ] as const) {
+      let reads = 0;
+      const { view } = await draw({
+        update,
+        api: {
+          workItem: () => {
+            reads += 1;
+            return reads === 1 || current !== null
+              ? Promise.resolve(current ?? recordOf(ROW))
+              : Promise.reject(new ApiError(0, 'NETWORK', 'offline'));
+          },
+        },
+      });
+      const panel = within(panelOf(view));
+      await person().type(panel.getByRole('textbox', { name: 'Description' }), 'Not');
+      await person().click(panel.getByRole('button', { name: 'Save' }));
+      await settle();
+      expect(view.getByText(/^The change was not saved\./)).toBeDefined();
+      await clearToasts();
+      view.unmount();
+    }
+  });
+});
+
+describe('what More does', () => {
+  test('Move under… lists No stage, then the stages in the plan’s order with what is under them; typing finds one (G0c)', async () => {
+    const plan = { ...STAGE, id: id(2), number: 2, title: 'Planlama' };
+    const handover = { ...STAGE, id: id(5), number: 5, title: 'Teslim' };
+    const trial = { ...STAGE, id: id(4), number: 4, title: 'Deneme' };
+    const prepare = { ...STAGE, id: id(3), number: 3, title: 'Hazırlık' };
+    const inTrial = {
+      ...ROW,
+      id: id(30),
+      number: 30,
+      parentId: trial.id,
+      depth: 2,
+      title: 'Pilot',
+    };
+    // Made in one instant, the stages' ids are in no order the plan has: the numbers are the plan's.
+    const { view, asked } = await draw({
+      items: [handover, trial, plan, inTrial, prepare, ROW],
+      update: settles(ROW),
+    });
+    await person().click(within(panelOf(view)).getByRole('button', { name: 'More' }));
+    await person().click(view.getByRole('menuitem', { name: 'Move under…' }));
+    const list = await view.findByRole('listbox', { name: 'Move under…' });
+    expect(
+      within(list)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['No stage', 'Planlama', 'Hazırlık', 'Deneme', 'Pilot', 'Teslim']);
+    await person().keyboard('tes{Enter}');
+    await settle();
+    expect(asked.map(({ parentId }) => parentId)).toEqual([handover.id]);
+    expect(view.getByText('Moved IZM-14 to Teslim')).toBeDefined();
+    // The focus goes back to More, which opened it.
+    expectFocusOn(within(panelOf(view)).getByRole('button', { name: 'More' }));
+    await clearToasts();
+  });
+
+  test('its Stage is a choice of the stages, in the plan’s order (G0c PM-6)', async () => {
+    const plan = { ...STAGE, id: id(2), number: 2, title: 'Planlama' };
+    const handover = { ...STAGE, id: id(5), number: 5, title: 'Teslim' };
+    const { view, asked } = await draw({ items: [handover, plan, ROW], update: settles(ROW) });
+    await person().click(within(panelOf(view)).getByRole('button', { name: 'Stage: none' }));
+    const list = await view.findByRole('listbox', { name: 'Stage' });
+    expect(
+      within(list)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['No stage', 'Planlama', 'Teslim']);
+    await person().click(within(list).getByRole('option', { name: 'Planlama' }));
+    await settle();
+    expect(asked.map(({ parentId }) => parentId)).toEqual([plan.id]);
+    await clearToasts();
+  });
+
+  test('moves the item under a container, says so with Undo, which moves it back', async () => {
+    const { view, asked } = await draw({ items: [STAGE, ROW], update: settles(ROW) });
+    await person().click(within(panelOf(view)).getByRole('button', { name: 'More' }));
+    await person().click(view.getByRole('menuitem', { name: 'Move under…' }));
+    await person().click(await view.findByRole('option', { name: 'Kira ve tadilat' }));
+    await settle();
+    expect(view.getByText('Moved IZM-14 to Kira ve tadilat')).toBeDefined();
+    await person().click(view.getByRole('button', { name: 'Undo' }));
+    await settle();
+    expect(asked.map(({ parentId }) => parentId)).toEqual([STAGE.id, null]);
+    await clearToasts();
+  });
+
+  test('Move under… sets a deeper place in by its indent, not by dots in its name (G0a audit B7c)', async () => {
+    const task = { ...ROW, id: id(16), number: 16, parentId: STAGE.id, depth: 2, title: 'Ölçüm' };
+    const { view } = await draw({ items: [STAGE, task, ROW], update: settles(ROW) });
+    await person().click(within(panelOf(view)).getByRole('button', { name: 'More' }));
+    await person().click(view.getByRole('menuitem', { name: 'Move under…' }));
+    const under = await view.findByRole('option', { name: 'Ölçüm' });
+    expect(under.textContent).toBe('Ölçüm');
+    expect(under.className).toContain('pl-6');
+    expect(view.getByRole('option', { name: 'Kira ve tadilat' }).className).not.toContain('pl-6');
+    await person().keyboard('{Escape}');
+    await clearToasts();
+  });
+
+  test('a move the server refuses is never said as made: no Moved, no Undo, only the refusal (G0 M3)', async () => {
+    const { view } = await draw({
+      items: [STAGE, ROW],
+      update: () => Promise.reject(new ApiError(409, 'CONTAINER_DONE', 'done')),
+    });
+    await person().click(within(panelOf(view)).getByRole('button', { name: 'More' }));
+    await person().click(view.getByRole('menuitem', { name: 'Move under…' }));
+    await person().click(await view.findByRole('option', { name: 'Kira ve tadilat' }));
+    await settle();
+    expect(view.queryByText(/^Moved IZM-14/)).toBeNull();
+    expect(view.queryByRole('button', { name: 'Undo' })).toBeNull();
+    expect(panelOf(view).textContent).toContain('What it is under is done. Reopen that first.');
+    await clearToasts();
+  });
+
+  test('moves a task back to the top of the project, and says so', async () => {
+    const { view, asked } = await draw({ items: PLACE, openId: TASK.id, update: settles(TASK) });
+    await person().click(within(panelOf(view)).getByRole('button', { name: 'More' }));
+    await person().click(view.getByRole('menuitem', { name: 'Move under…' }));
+    await person().click(await view.findByRole('option', { name: 'No stage' }));
+    await settle();
+    expect(asked.map(({ parentId }) => parentId)).toEqual([null]);
+    expect(view.getByText('Moved IZM-20 to No stage')).toBeDefined();
+    await clearToasts();
+  });
+
+  test('moves the item to another project and says where it went, with a way there; a refusal is said', async () => {
+    const other = { projectId: id(701), name: 'Ofis taşıma' } as OverviewRow;
+    let refuse = false;
+    const { view } = await draw({
+      api: {
+        projectOverview: () =>
+          Promise.resolve({ rows: [other], noProjectCount: 0, myOpenCount: 0 }),
+        updateWorkItem: () =>
+          refuse
+            ? Promise.reject(new ApiError(0, 'NETWORK', 'offline'))
+            : Promise.resolve({
+                ...answerOf(ROW, THEIRS_AT),
+                projectId: other.projectId,
+                typeId: id(911),
+                statusId: id(811),
+              }),
+        project: () =>
+          Promise.resolve({
+            ...PROJECT,
+            id: other.projectId,
+            name: other.name,
+            types: [{ id: id(911), name: 'İş', position: 0, glyph: 'task', contains: false }],
+            statuses: [
+              {
+                id: id(811),
+                name: 'Yapılacak',
+                position: 0,
+                category: 'open',
+                tone: 'neutral',
+                glyph: 'dashed',
+              },
+            ],
+          }),
+      },
+    });
+    refuse = true;
+    await person().click(within(panelOf(view)).getByRole('button', { name: 'More' }));
+    await person().click(view.getByRole('menuitem', { name: 'Move to project…' }));
+    await person().click(view.getByRole('menuitem', { name: 'Ofis taşıma' }));
+    await settle();
+    expect(view.getByText(/^The change was not saved\./)).toBeDefined();
+    await clearToasts();
+    refuse = false;
+    await person().click(within(panelOf(view)).getByRole('button', { name: 'More' }));
+    await person().click(view.getByRole('menuitem', { name: 'Move to project…' }));
+    await person().click(view.getByRole('menuitem', { name: 'Ofis taşıma' }));
+    await settle();
+    const panel = within(panelOf(view));
+    expect(panel.getByText('Moved to Ofis taşıma, as İş in Yapılacak.')).toBeDefined();
+    expect(panel.getByRole('link', { name: 'Open Ofis taşıma' })).toBeDefined();
+  });
+
+  test('a blocked item’s move refused to a member, in a project with no lead, names an owner or an admin alone, once; the item stays here and the panel open', async () => {
+    const other = { projectId: id(702), name: 'Depo' } as OverviewRow;
+    const { view } = await draw({
+      api: {
+        projectOverview: () =>
+          Promise.resolve({ rows: [other], noProjectCount: 0, myOpenCount: 0 }),
+        updateWorkItem: () => Promise.reject(new ApiError(403, 'FORBIDDEN', 'blocked')),
+      },
+    });
+    await person().click(within(panelOf(view)).getByRole('button', { name: 'More' }));
+    await person().click(view.getByRole('menuitem', { name: 'Move to project…' }));
+    await person().click(view.getByRole('menuitem', { name: 'Depo' }));
+    await settle();
+    const words =
+      'The change was not saved. Only an owner or an admin can move an item that is blocked.';
+    expect(view.getAllByText(words)).toHaveLength(1);
+    expect(panelOf(view)).toBeDefined();
+    expect(within(panelOf(view)).queryByText(/^Moved to/)).toBeNull();
+    await clearToasts();
+  });
+
+  test('a delete refused because the item holds back open work says who may delete it (D-378)', async () => {
+    const { view } = await draw({
+      api: { deleteWorkItem: () => Promise.reject(blockingLeadRefusal('delete')) },
+    });
+    await person().click(within(panelOf(view)).getByRole('button', { name: 'More' }));
+    await person().click(view.getByRole('menuitem', { name: 'Delete' }));
+    await person().click(within(view.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
+    await settle();
+    expect(
+      view.getByText(
+        'The item was not deleted. This holds back open work. Only the lead of each project involved, an owner or an admin can delete it.',
+      ),
+    ).toBeDefined();
+    expect(panelOf(view)).toBeDefined();
+    await clearToasts();
+  });
+
+  test('a move refused because the item holds back open work, in a project with no lead, names an owner or an admin alone (D-378)', async () => {
+    const other = { projectId: id(702), name: 'Depo' } as OverviewRow;
+    const { view } = await draw({
+      api: {
+        projectOverview: () =>
+          Promise.resolve({ rows: [other], noProjectCount: 0, myOpenCount: 0 }),
+        updateWorkItem: () => Promise.reject(blockingLeadRefusal('move', true)),
+      },
+    });
+    await person().click(within(panelOf(view)).getByRole('button', { name: 'More' }));
+    await person().click(view.getByRole('menuitem', { name: 'Move to project…' }));
+    await person().click(view.getByRole('menuitem', { name: 'Depo' }));
+    await settle();
+    // Said in G2's words: it stays in its project, and with no lead only an owner or an admin may move it out.
+    expect(
+      view.getAllByText(
+        /^The change was not saved\. IZM-\d+ holds open work back, so it stays in .+\. Only an owner or an admin can move it out\.$/,
+      ),
+    ).toHaveLength(1);
+    await clearToasts();
+  });
+
+  test('a delete that fails is said, and the item stays open', async () => {
+    const { view } = await draw({
+      api: { deleteWorkItem: () => Promise.reject(new ApiError(0, 'NETWORK', 'offline')) },
+    });
+    await person().click(within(panelOf(view)).getByRole('button', { name: 'More' }));
+    await person().click(view.getByRole('menuitem', { name: 'Delete' }));
+    await person().click(within(view.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
+    await settle();
+    expect(view.getByText(/^The item was not deleted\./)).toBeDefined();
+    expect(panelOf(view)).toBeDefined();
+    await clearToasts();
+  });
+});
+
+describe('an item that cannot be shown', () => {
+  test('one no longer there says so', async () => {
+    const { view } = await draw({
+      items: [],
+      api: { workItem: () => Promise.reject(new ApiError(404, 'WORK_ITEM_NOT_FOUND', 'gone')) },
+    });
+    expect(within(panelOf(view)).getByRole('status').textContent).toMatch(
+      /^This item is no longer available\./,
+    );
+  });
+
+  test('one whose details could not be read says why where its description goes', async () => {
+    const { view } = await draw({
+      api: { workItem: () => Promise.reject(new ApiError(0, 'NETWORK', 'offline')) },
+    });
+    const panel = within(panelOf(view));
+    expect(panel.getByRole('textbox', { name: 'Title' })).toBeDefined();
+    expect(panel.queryByRole('textbox', { name: 'Description' })).toBeNull();
+  });
+});
+
+describe('a comment being written (r2 M2)', () => {
+  // One browser storage for each test, the same across its draws: the comment is kept there.
+  let storage = memoryStorage();
+  afterEach(() => {
+    storage = memoryStorage();
+    forgetUnsavedCommentDrafts();
+  });
+  const OTHER: SnapshotItem = { ...ROW, id: id(15), number: 15, title: 'Kira sözleşmesi' };
+  const commentOf = (view: Awaited<ReturnType<typeof renderApp>>): Promise<HTMLTextAreaElement> =>
+    within(panelOf(view)).findByRole<HTMLTextAreaElement>('combobox', { name: 'Comment' });
+
+  test('Escape leaves a box that holds words, not the panel, focus staying in it; the next Escape closes it', async () => {
+    let closed = 0;
+    const { view } = await draw({
+      onClose: () => {
+        closed += 1;
+      },
+    });
+    const field = await commentOf(view);
+    await person().type(field, 'Işıl, VIP misafirleri ayrı sekmeye al');
+    await person().keyboard('{Escape}');
+    // A panel that closes slides out, and closes when its slide ends.
+    fireEvent.animationEnd(panelOf(view));
+    await settle();
+    expect(closed).toBe(0);
+    expect(field.value).toBe('Işıl, VIP misafirleri ayrı sekmeye al');
+    expect(document.activeElement === field).toBe(false);
+    expect(panelOf(view).contains(document.activeElement)).toBe(true);
+    await person().keyboard('{Escape}');
+    fireEvent.animationEnd(panelOf(view));
+    await settle();
+    expect(closed).toBe(1);
+    view.unmount();
+  });
+
+  test('Escape in an empty box closes the panel, as anywhere in it', async () => {
+    let closed = 0;
+    const { view } = await draw({
+      onClose: () => {
+        closed += 1;
+      },
+    });
+    await person().click(await commentOf(view));
+    await person().keyboard('{Escape}');
+    fireEvent.animationEnd(panelOf(view));
+    await settle();
+    expect(closed).toBe(1);
+    view.unmount();
+  });
+
+  test('closed with ✕, or left for another item, it is there when the item opens again, and only there', async () => {
+    const first = await draw({ items: [ROW, OTHER], storage });
+    await person().type(await commentOf(first.view), 'Üç teklifi cumaya kadar topla');
+    await person().click(
+      within(panelOf(first.view)).getAllByRole('button', { name: 'Close' })[0] ?? document.body,
+    );
+    await settle();
+    first.view.unmount();
+
+    const other = await draw({ items: [ROW, OTHER], openId: OTHER.id, storage });
+    expect((await commentOf(other.view)).value).toBe('');
+    other.view.unmount();
+
+    const back = await draw({ items: [ROW, OTHER], storage });
+    expect((await commentOf(back.view)).value).toBe('Üç teklifi cumaya kadar topla');
+    back.view.unmount();
+  });
+});

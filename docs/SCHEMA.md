@@ -961,6 +961,9 @@ CREATE TABLE workspaces (
     -- Monotonic retained marker: deleting a policy row cannot make a previously governed workspace implicit off (D-310).
     access_policy_epoch BIGINT NOT NULL DEFAULT 0,
     urgent_messages_enabled BOOLEAN NOT NULL DEFAULT TRUE,  -- new Urgent sends (D-337)
+    -- The zone its days are read in, an IANA name an owner or admin set or its creator's kept at creation (0139, D-375);
+    -- NULL: UTC. The server sends the result with each membership (`effectiveTimeZone`).
+    time_zone   VARCHAR(64) CONSTRAINT workspaces_time_zone_named CHECK (time_zone IS NULL OR btrim(time_zone) <> ''),
 
     created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -3076,35 +3079,410 @@ CREATE INDEX idx_hidden_messages_channel   ON hidden_messages (channel_id, works
 CREATE INDEX idx_hidden_messages_changes   ON hidden_messages (user_id, channel_id, hidden_at, message_id);
 ```
 
-### 7.12. `issues`
+### 7.12. `work_items`
 
-A workspace's issue (the issues module's set, `issues/0001`): a title, a markdown body, open or done, who it is
-assigned to and who made it. Both people outlive their rows as `NULL`, as a channel's creator does. That the
+A workspace's work item (the projects module's set, `projects/0001`; D-364): a title, a markdown body, open or done, who
+it is assigned to and who made it. Both people outlive their rows as `NULL`, as a channel's creator does. That the
 assignee is a member of the workspace is the service's check and not a key; a member who leaves is taken off
-the open issues by the module, told through the outbox (D-355). The keys run to the core only (D-250): the table exists where the module's set was applied, and
-a database that never ran it has none.
+the open items by the module, told through the outbox (D-355). The keys run to the core only (D-250): the table exists where the module's set was applied, and
+a database that never ran it has none. It was the issues module's `issues`: on a database that applied the retired
+issues set, `projects/0001` renames the table, its type, its `status` column, its indexes and its constraints in place,
+and the set is applied there whatever `MODULES` names (`RETIRED_SETS`); elsewhere it makes the table in this shape.
+
+**Projects, their types and statuses, and templates.** An item may sit in a **project** (`projects/0003`–`0005`, design §6.2): then it has the project's type and status, and
+optionally a parent of the same project; outside one it has none of the four, and only its state. A project's types and
+statuses are its own rows, copied from a template, so a change in one project never reaches another. Composite keys make a
+mismatch unrepresentable: a type, a status or a parent is named with its project, so an item cannot hold another
+project's. Deleting a project deletes its items, types and statuses; the type and status keys take the default action, so
+that cascade passes, and the service refuses to remove a type or a status an item uses. A status's category is what every
+derived rule reads; that an item's `state` equals its status's category, that a parent's type `contains` and a child's
+does not, and that a done container has no open child are the service's invariants, not checks. Positions are unique in a
+project at the end of the transaction (`DEFERRABLE INITIALLY DEFERRED`), because the list is replaced whole in its new
+order and two rows swap their positions on the way. A template is one JSONB document the contract validates, only ever
+read whole and copied whole. Every table keys to its workspace and is emptied by name in the purge, as `work_items` is;
+the people a row names outlive their rows as `NULL`.
+
+**Three levels, dates and estimates** (`projects/0006`–`0008`, D-366, design §6.11, §6.13, §6.18). An item has a `depth`: 1
+with no parent, its parent's plus one otherwise, at most 3. `parent_depth` is written beside `parent_id`, and a key from
+`(project_id, parent_id, parent_depth)` to the parent's `(project_id, id, depth)`, checked at the commit, holds a child to its
+parent's depth plus one, so no row is at depth 4 and a move that rewrites a branch's depths in one statement is judged whole.
+The service refuses first (`409 DEPTH_LIMIT`); the key is the backstop. An item may have a start (`starts_on`, not after its
+due day), an estimate and a remaining in whole minutes (at most 999 hours each; a `NULL` remaining is derived), and the moment
+it reached done (`completed_at`): items done before `0006` carry their `updated_at` there, which is approximate (`DATA.md`).
+Upgrading was batched: the columns with no check, then the backfill a batch at a time, then the checks NOT VALID and
+validated, so a write to a child row during the upgrade never meets a check its row does not yet satisfy. An image older than
+`0006` can read the table but cannot write a sub-item, as it writes no `depth` (design §6.18).
+
+**Who last changed an item** (`projects/0010`, D-366, design §6.25). `updated_by` is written with `updated_at` by every change a
+person makes, so a view can say who changed an item. It is `NULL` for an item last changed before `0010` (not backfilled:
+`created_by` would be a guess) and for one the server changed itself (a departure's fact taking an assignee off). It keys to
+`users` as `created_by` does: an erased account is anonymised and its row stays, so the item goes on naming it. An image older
+than `0010` writes no `updated_by`; an item it changes keeps naming its earlier changer until the next write by a newer one.
+
+**Keys, priority, comments counted, a status's look** (`projects/0011`–`0014`, design §6.26). A project has a `key`
+(`IZM`: capitals and digits, a letter first, two to ten), unique in its workspace, archived projects included; an item in a
+project has a `number` there, so it reads `IZM-14`, and an item in no project has none (`work_items_number_in_project`).
+`last_item_number` is the last number the project gave: a make or a move into the project raises it under the project's row
+locked for no key update, taken before any item (`lock-order.ts`), in the write's own transaction, so a refused write gives
+none back and no number is given twice, a deleted item's included. `0011` gave every project made before it the key its name
+makes (`projectKeyFrom`: accents off, the dotless ı an i, the first letters of up to three words that start with a Latin
+letter, else three letters of the one, else `PRJ`), the later of two alike the next free with a number from 2, and numbered
+every project's items in the order they were made, a project at a time under its row, each committed. `priority` is `none`
+until a person sets another (`work_item_priority`, lowest first). `comment_count` is the item's comments a person wrote,
+written by every comment made or deleted under the item's row the write holds, so the snapshot's hash of its rows' columns
+sees a comment (`0013` backfilled it in batches by item); it is no change of the item, whose `updated_at` stays. A status's
+`tone` and `glyph` are what the views draw (`0014` gave each existing status the look its place gives: the first open
+neutral and dashed, the last of three open or more violet at three quarters, any other open blue at half, done green with a
+check). The four ship in the release that brings projects, as `0006`–`0010` do: an image older than `0011` cannot make an item
+in a project (it writes no number), and one older than `0013` would leave a comment uncounted. `rank` is an item's place among
+its siblings — the items of its project under the same parent — in the manual order (design §6.28): a key of base-62 digits,
+compared byte by byte (`COLLATE "C"`), ties by id, made by `packages/types/src/projects-rank.ts`; an item in no project has none
+(`work_items_rank_in_project`). A make and a move to another parent or project write it last there; a reorder writes the moved
+row alone, under the project's row, and leaves `updated_at` as it was. `0017`
+gave each sibling set evenly spaced keys in the order the project numbered it (its `number`, then its id), a project at a time
+under its row, each committed; an image older than it cannot make an item in a project (it writes no rank).
 
 ```sql
-CREATE TYPE issue_status AS ENUM ('open', 'done');
+CREATE TYPE work_item_state AS ENUM ('open', 'done');
+-- projects/0012: lowest first, so a sort by priority is the type's own
+CREATE TYPE work_item_priority AS ENUM ('none', 'low', 'medium', 'high', 'urgent');
 
-CREATE TABLE issues (
+CREATE TABLE work_items (
     id           UUID PRIMARY KEY,                       -- UUIDv7 made by the application: the page's cursor
     workspace_id UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
     title        TEXT NOT NULL CHECK (char_length(title) BETWEEN 1 AND 200),
     body         TEXT NOT NULL DEFAULT '' CHECK (char_length(body) <= 10000),
-    status       issue_status NOT NULL DEFAULT 'open',
+    state        work_item_state NOT NULL DEFAULT 'open',
     assignee_id  UUID REFERENCES users(id) ON DELETE SET NULL,
+    created_by   UUID REFERENCES users(id) ON DELETE SET NULL,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    -- projects/0003: an item's place, NULL for every item made before it
+    project_id   UUID,
+    type_id      UUID,
+    status_id    UUID,
+    parent_id    UUID,
+    due_on       DATE,
+    -- projects/0006: three levels, a start, an estimate, a remaining and the finish, outside a transaction
+    depth             SMALLINT NOT NULL DEFAULT 1,
+    parent_depth      SMALLINT,
+    completed_at      TIMESTAMPTZ,
+    starts_on         DATE,
+    estimate_minutes  INTEGER,
+    remaining_minutes INTEGER,
+    -- projects/0010: who last changed it; NULL for nobody known (an item changed before it, or by the server itself)
+    updated_by        UUID,
+    -- projects/0011: its number in its project, NULL in none; the backfill numbered each project's items by id
+    number            INTEGER,
+    -- projects/0012: a constant default, recorded once and not written into each row
+    priority          work_item_priority NOT NULL DEFAULT 'none',
+    -- projects/0013: the comments a person wrote on it, finishing reasons not counted; backfilled in batches
+    comment_count     INTEGER NOT NULL DEFAULT 0,
+    -- projects/0017: its place among its siblings in the manual order, NULL in no project; backfilled a project at a time
+    rank              TEXT COLLATE "C",
+    -- added NOT VALID in projects/0003, validated in projects/0005 outside a transaction
+    CONSTRAINT work_items_project_shape
+        CHECK ((project_id IS NULL AND type_id IS NULL AND status_id IS NULL AND parent_id IS NULL)
+            OR (project_id IS NOT NULL AND type_id IS NOT NULL AND status_id IS NOT NULL)),
+    -- projects/0005: added NOT VALID, then validated, outside a transaction
+    CONSTRAINT work_items_project_id_fkey
+        FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
+    CONSTRAINT work_items_project_id_type_id_fkey
+        FOREIGN KEY (project_id, type_id) REFERENCES project_types(project_id, id),
+    CONSTRAINT work_items_project_id_status_id_fkey
+        FOREIGN KEY (project_id, status_id) REFERENCES project_statuses(project_id, id),
+    CONSTRAINT work_items_project_id_parent_id_fkey
+        FOREIGN KEY (project_id, parent_id) REFERENCES work_items(project_id, id) ON DELETE CASCADE,
+    -- projects/0006: added NOT VALID after the backfill, then validated
+    CONSTRAINT work_items_depth_range CHECK (depth BETWEEN 1 AND 3),
+    CONSTRAINT work_items_depth_root CHECK ((parent_id IS NULL) = (depth = 1)),
+    CONSTRAINT work_items_parent_depth_given CHECK ((parent_id IS NULL) = (parent_depth IS NULL)),
+    CONSTRAINT work_items_parent_depth_above CHECK (parent_depth IS NULL OR parent_depth = depth - 1),
+    CONSTRAINT work_items_dates_in_order CHECK (starts_on IS NULL OR due_on IS NULL OR due_on >= starts_on),
+    CONSTRAINT work_items_estimate_range CHECK (estimate_minutes IS NULL OR estimate_minutes BETWEEN 0 AND 59940),
+    CONSTRAINT work_items_remaining_range CHECK (remaining_minutes IS NULL OR remaining_minutes BETWEEN 0 AND 59940),
+    -- projects/0008: a child's depth is its parent's plus one, checked at the commit
+    CONSTRAINT work_items_parent_depth_fkey
+        FOREIGN KEY (project_id, parent_id, parent_depth) REFERENCES work_items(project_id, id, depth)
+        DEFERRABLE INITIALLY DEFERRED,
+    -- projects/0010: added NOT VALID, then validated, outside a transaction
+    CONSTRAINT work_items_updated_by_fkey
+        FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL,
+    -- projects/0011 and 0013: added NOT VALID after their backfills, then validated
+    CONSTRAINT work_items_number_in_project
+        CHECK ((project_id IS NULL) = (number IS NULL) AND (number IS NULL OR number > 0)),
+    CONSTRAINT work_items_comment_count_range CHECK (comment_count >= 0),
+    -- projects/0017: added NOT VALID after the backfill, then validated
+    CONSTRAINT work_items_rank_in_project CHECK ((project_id IS NULL) = (rank IS NULL)),
+    CONSTRAINT work_items_rank_shape CHECK (rank ~ '^[0-9A-Za-z]{1,48}$')
+);
+CREATE INDEX idx_work_items_workspace  ON work_items (workspace_id, id DESC);
+CREATE INDEX idx_work_items_assignee   ON work_items (assignee_id) WHERE assignee_id IS NOT NULL;
+CREATE INDEX idx_work_items_created_by ON work_items (created_by) WHERE created_by IS NOT NULL;
+-- projects/0018, the sibling reads of manual order (a make's last key, a reorder's neighbours, a renumber's set); CONCURRENTLY
+CREATE INDEX idx_work_items_sibling_rank ON work_items (project_id, parent_id, rank, id) WHERE project_id IS NOT NULL;
+-- projects/0015, what the workspace-wide find reads (D-285, G0a B4): the trigram index of the folded text, in a workspace, with
+-- the marks folded away as a project's own search folds them (`purlay_fold_bare`: `purlay_fold`, §7, then NFD and no combining
+-- mark, so "igdir" finds "Iğdır"); built CONCURRENTLY. The indexes of `purlay_fold` that projects/0002 made went in 0016.
+CREATE FUNCTION purlay_fold_bare(value text) RETURNS text
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+    RETURN regexp_replace(normalize(purlay_fold(value), NFD), '[\u0300-\u036f]', '', 'g') COLLATE "C";
+CREATE INDEX idx_work_items_search_title_bare ON work_items USING gin (workspace_id, purlay_fold_bare(title) gin_trgm_ops);
+CREATE INDEX idx_work_items_search_body_bare  ON work_items USING gin (workspace_id, purlay_fold_bare(body) gin_trgm_ops);
+-- projects/0004, built CONCURRENTLY: the unique index the parent's key names; My work; the overview and the board; the
+-- calendar; a container's children; a type or a status in use
+CREATE UNIQUE INDEX idx_work_items_project_item ON work_items (project_id, id);
+CREATE INDEX idx_work_items_my_work       ON work_items (workspace_id, assignee_id, state, due_on, id);
+CREATE INDEX idx_work_items_project_state ON work_items (project_id, state, due_on) WHERE project_id IS NOT NULL;
+CREATE INDEX idx_work_items_project_due   ON work_items (project_id, due_on, id) WHERE project_id IS NOT NULL;
+CREATE INDEX idx_work_items_parent        ON work_items (parent_id) WHERE parent_id IS NOT NULL;
+CREATE INDEX idx_work_items_type          ON work_items (type_id) WHERE type_id IS NOT NULL;
+CREATE INDEX idx_work_items_status        ON work_items (status_id) WHERE status_id IS NOT NULL;
+-- projects/0007, built CONCURRENTLY: the unique index the depth key names; the item's workspace for every row that hangs
+-- off an item (the old (workspace_id, id DESC) stays: the list of items with no project pages by it); the board
+CREATE UNIQUE INDEX idx_work_items_project_item_depth ON work_items (project_id, id, depth);
+CREATE UNIQUE INDEX idx_work_items_workspace_item     ON work_items (workspace_id, id);
+CREATE INDEX idx_work_items_project_status_due        ON work_items (project_id, status_id, due_on, id)
+    WHERE project_id IS NOT NULL;
+-- projects/0010, built CONCURRENTLY: the key's own, as `created_by` has
+CREATE INDEX idx_work_items_updated_by ON work_items (updated_by) WHERE updated_by IS NOT NULL;
+-- projects/0011, built CONCURRENTLY: one number in a project, which also finds an item by its key
+CREATE UNIQUE INDEX idx_work_items_project_number ON work_items (project_id, number) WHERE number IS NOT NULL;
+
+CREATE TABLE projects (
+    id            UUID PRIMARY KEY,                      -- UUIDv7 made by the application: the page's cursor
+    workspace_id  UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    name          TEXT NOT NULL CHECK (char_length(name) BETWEEN 1 AND 120),
+    description   TEXT NOT NULL DEFAULT '' CHECK (char_length(description) <= 10000),
+    lead_id       UUID REFERENCES users(id) ON DELETE SET NULL,
+    starts_on     DATE,
+    due_on        DATE,
+    archived_at   TIMESTAMPTZ,
+    template_name TEXT CHECK (char_length(template_name) <= 120),  -- the template's name when copied: words, not a key
+    created_by    UUID REFERENCES users(id) ON DELETE SET NULL,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    -- projects/0011: its key, backfilled from its name, then NOT NULL; the last number it gave an item
+    key              TEXT NOT NULL,
+    last_item_number INTEGER NOT NULL DEFAULT 0,
+    CONSTRAINT projects_dates_in_order CHECK (starts_on IS NULL OR due_on IS NULL OR due_on >= starts_on),
+    -- projects/0011: added NOT VALID after the backfill, then validated
+    CONSTRAINT projects_key_shape CHECK (key ~ '^[A-Z][A-Z0-9]{1,9}$'),
+    CONSTRAINT projects_last_item_number_range CHECK (last_item_number >= 0),
+    -- projects/0023 (D-377): the view the project opens on, its lead's or an admin's choice; both NULL is List. A saved view is
+    -- held to this project by the composite key, and its delete clears it. Checks and key added NOT VALID, then validated
+    default_kind    TEXT,
+    default_view_id UUID,
+    CONSTRAINT projects_default_kind_known CHECK (default_kind IN ('list', 'board', 'timeline', 'calendar', 'workload')),
+    CONSTRAINT projects_one_default CHECK (default_kind IS NULL OR default_view_id IS NULL),
+    CONSTRAINT projects_default_view_fkey FOREIGN KEY (id, default_view_id)
+        REFERENCES project_saved_views(project_id, id) ON DELETE SET NULL (default_view_id)
+);
+CREATE INDEX idx_projects_workspace  ON projects (workspace_id, id DESC);
+CREATE INDEX idx_projects_lead       ON projects (lead_id) WHERE lead_id IS NOT NULL;
+CREATE INDEX idx_projects_created_by ON projects (created_by) WHERE created_by IS NOT NULL;
+-- projects/0015: the find reads a project's name as it reads an item's title, its marks folded away (G0a B4); the index of
+-- `purlay_fold` that projects/0004 made went in 0016
+CREATE INDEX idx_projects_search_name_bare ON projects USING gin (workspace_id, purlay_fold_bare(name) gin_trgm_ops);
+-- projects/0011, built CONCURRENTLY: one key in a workspace
+CREATE UNIQUE INDEX idx_projects_workspace_key ON projects (workspace_id, key);
+
+CREATE TABLE project_types (
+    id           UUID PRIMARY KEY,
+    workspace_id UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    project_id   UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    name         TEXT NOT NULL CHECK (char_length(name) BETWEEN 1 AND 40),
+    position     SMALLINT NOT NULL,
+    glyph        TEXT NOT NULL,                          -- one of the contract's WORK_ITEM_GLYPHS
+    contains     BOOLEAN NOT NULL DEFAULT false,         -- may contain other items, and so is a gate
+    CONSTRAINT project_types_glyph_known                 -- widened with 'epic' by projects/0006
+        CHECK (glyph IN ('item', 'task', 'bug', 'milestone', 'stage', 'document', 'epic')),
+    UNIQUE (project_id, id),
+    UNIQUE (project_id, position) DEFERRABLE INITIALLY DEFERRED
+);
+CREATE INDEX idx_project_types_workspace ON project_types (workspace_id);
+
+CREATE TABLE project_statuses (
+    id           UUID PRIMARY KEY,
+    workspace_id UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    project_id   UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    name         TEXT NOT NULL CHECK (char_length(name) BETWEEN 1 AND 40),
+    position     SMALLINT NOT NULL,
+    category     work_item_state NOT NULL,
+    -- projects/0014: its look, each existing status given its place's; the defaults are the first open's
+    tone         TEXT NOT NULL DEFAULT 'neutral',
+    glyph        TEXT NOT NULL DEFAULT 'dashed',
+    CONSTRAINT project_statuses_tone_known
+        CHECK (tone IN ('neutral', 'blue', 'violet', 'green', 'amber', 'red')),
+    CONSTRAINT project_statuses_glyph_known
+        CHECK (glyph IN ('dashed', 'half', 'three_quarters', 'check')),
+    UNIQUE (project_id, id),
+    UNIQUE (project_id, position) DEFERRABLE INITIALLY DEFERRED
+);
+CREATE INDEX idx_project_statuses_workspace ON project_statuses (workspace_id);
+
+CREATE TABLE project_templates (
+    id           UUID PRIMARY KEY,
+    workspace_id UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    name         TEXT NOT NULL CHECK (char_length(name) BETWEEN 1 AND 120),
+    definition   JSONB NOT NULL CHECK (octet_length(definition::text) <= 65536),
     created_by   UUID REFERENCES users(id) ON DELETE SET NULL,
     created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-CREATE INDEX idx_issues_workspace  ON issues (workspace_id, id DESC);
-CREATE INDEX idx_issues_assignee   ON issues (assignee_id) WHERE assignee_id IS NOT NULL;
-CREATE INDEX idx_issues_created_by ON issues (created_by) WHERE created_by IS NOT NULL;
--- issues/0002, for the workspace-wide find (D-285): the trigram index of the folded text, in a workspace, as messages have
--- (`purlay_fold`, §7); built CONCURRENTLY, outside the migrator's transaction
-CREATE INDEX idx_issues_search_title ON issues USING gin (workspace_id, purlay_fold(title) gin_trgm_ops);
-CREATE INDEX idx_issues_search_body  ON issues USING gin (workspace_id, purlay_fold(body) gin_trgm_ops);
+CREATE INDEX idx_project_templates_workspace  ON project_templates (workspace_id, id DESC);
+CREATE INDEX idx_project_templates_created_by ON project_templates (created_by) WHERE created_by IS NOT NULL;
+
+-- projects/0009 (D-366, design §6.16): an item's comments and its followers, each naming its item with the item's workspace
+CREATE TYPE work_item_comment_kind AS ENUM ('comment', 'override_reason');   -- a finishing reason is never edited alone
+
+CREATE TABLE work_item_comments (
+    id           UUID PRIMARY KEY,                      -- UUIDv7 made by the application: the page's cursor
+    workspace_id UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    item_id      UUID NOT NULL,
+    kind         work_item_comment_kind NOT NULL DEFAULT 'comment',
+    author_id    UUID REFERENCES users(id) ON DELETE SET NULL,
+    body         TEXT NOT NULL CHECK (char_length(body) BETWEEN 1 AND 10000),
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    edited_at    TIMESTAMPTZ,
+    CONSTRAINT work_item_comments_item_fkey
+        FOREIGN KEY (workspace_id, item_id) REFERENCES work_items(workspace_id, id) ON DELETE CASCADE
+);
+CREATE INDEX idx_work_item_comments_item      ON work_item_comments (item_id, id);
+CREATE INDEX idx_work_item_comments_workspace ON work_item_comments (workspace_id);
+CREATE INDEX idx_work_item_comments_author    ON work_item_comments (author_id) WHERE author_id IS NOT NULL;
+
+CREATE TABLE work_item_followers (
+    workspace_id UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    item_id      UUID NOT NULL,
+    user_id      UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,   -- a live wish to be told, not a record
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (item_id, user_id),
+    CONSTRAINT work_item_followers_item_fkey
+        FOREIGN KEY (workspace_id, item_id) REFERENCES work_items(workspace_id, id) ON DELETE CASCADE
+);
+CREATE INDEX idx_work_item_followers_user      ON work_item_followers (user_id);
+CREATE INDEX idx_work_item_followers_workspace ON work_item_followers (workspace_id);
+
+-- projects/0019 (D-375, dashboard v1.7 §1.2): what happened to a project, as it happened; append-only, never backfilled
+CREATE TYPE project_event_kind AS ENUM (
+    'health_changed', 'finished', 'reopened', 'due_moved', 'stage_due_moved', 'archived', 'restored',
+    'item_due_moved'                                    -- projects/0021
+);
+CREATE TYPE project_event_health AS ENUM ('late', 'at_risk', 'on_track', 'empty', 'done');
+CREATE TYPE project_event_cause AS ENUM (
+    'item_overdue', 'stage_window', 'stage_overdue', 'project_window', 'project_overdue',
+    'stage_closed', 'items_done', 'item_reopened', 'due_moved', 'no_items'
+);
+
+CREATE TABLE project_events (
+    id           UUID PRIMARY KEY,                      -- UUIDv7 made by the application: time-ordered, the page's cursor
+    workspace_id UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    project_id   UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    occurred_at  TIMESTAMPTZ NOT NULL,
+    kind         project_event_kind NOT NULL,
+    from_health  project_event_health,
+    to_health    project_event_health,                  -- what the health was recorded as after the change
+    cause        project_event_cause,
+    cause_ref    UUID,                                  -- the item or stage it names; no key, a deleted one leaves the line
+    from_date    DATE,
+    to_date      DATE,                                  -- a finish: the project's due date when it was finished
+    actor_id     UUID REFERENCES users(id) ON DELETE SET NULL,   -- NULL: the daily date check
+    dedupe_key   TEXT UNIQUE CHECK (char_length(dedupe_key) <= 120),   -- project:date_check:day
+    -- projects/0020 (r4 F3): the number of the item cause_ref names, so with the project's key a deleted one is still named;
+    -- NULL with no item, and on a line older than 0020 whose item was deleted before it ran. projects/0022 (r5 F4) dropped the
+    -- title 0020 kept beside it: a line never brings back what a person renamed an item to remove
+    subject_number INTEGER CHECK (subject_number IS NULL OR subject_number > 0),
+    CONSTRAINT project_events_health_shape CHECK (
+        (kind IN ('health_changed', 'finished', 'reopened')) = (to_health IS NOT NULL)
+    ),
+    -- projects/0021: a task's moved date is a kind of its own; the kinds are named as text, as a new enum value cannot be
+    -- used in the transaction that adds it
+    CONSTRAINT project_events_dates_shape CHECK (
+        kind::text NOT IN ('due_moved', 'stage_due_moved', 'item_due_moved') OR from_date IS NOT NULL OR to_date IS NOT NULL
+    )
+);
+CREATE INDEX idx_project_events_workspace ON project_events (workspace_id, occurred_at DESC);
+CREATE INDEX idx_project_events_project   ON project_events (project_id, occurred_at DESC);
+CREATE INDEX idx_project_events_actor     ON project_events (actor_id) WHERE actor_id IS NOT NULL;
+
+CREATE TABLE project_events_since (
+    one            BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (one),   -- one row
+    recorded_since TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- projects/0023 (D-377, plan G1.V): saved views, personal (owner_id: whose; nobody else reads it, admins included) or shared
+-- with the project (owner_id NULL), and each person's default view on a project. The standard views are stored nowhere.
+-- `kind` and `default_kind` name every view type a project may ever show; the API stores only the ones built, `list` and
+-- `board` (`BUILT_PROJECT_VIEW_KINDS`), so the others need no migration the day a stage ships them.
+CREATE TABLE project_saved_views (
+    id           UUID PRIMARY KEY,                      -- UUIDv7 made by the client: a repeated create, an undone delete
+    workspace_id UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    project_id   UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    visibility   TEXT NOT NULL CHECK (visibility IN ('personal', 'shared')),
+    owner_id     UUID REFERENCES users(id) ON DELETE CASCADE,       -- personal only; the erasure hook deletes these
+    created_by   UUID REFERENCES users(id) ON DELETE SET NULL,      -- "shared by"; an erased account stays, anonymised
+    name         TEXT NOT NULL CHECK (char_length(name) BETWEEN 1 AND 60),
+    name_key     TEXT NOT NULL CHECK (char_length(name_key) BETWEEN 1 AND 240),   -- savedViewNameKey: one folding for all
+    kind         TEXT NOT NULL CHECK (kind IN ('list', 'board', 'timeline', 'calendar', 'workload')),
+    definition   JSONB NOT NULL CHECK (jsonb_typeof(definition) = 'object' AND octet_length(definition::text) <= 8192),
+    position     INTEGER NOT NULL CHECK (position >= 0),  -- its place in its part: the shared views, or its owner's
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT project_saved_views_owner_shape CHECK ((visibility = 'personal') = (owner_id IS NOT NULL)),
+    CONSTRAINT project_saved_views_project_view UNIQUE (project_id, id)
+);
+CREATE INDEX idx_project_saved_views_workspace  ON project_saved_views (workspace_id);
+CREATE INDEX idx_project_saved_views_shared     ON project_saved_views (project_id, position) WHERE visibility = 'shared';
+CREATE INDEX idx_project_saved_views_owner      ON project_saved_views (owner_id, project_id, position)
+    WHERE owner_id IS NOT NULL;
+CREATE INDEX idx_project_saved_views_created_by ON project_saved_views (created_by) WHERE created_by IS NOT NULL;
+CREATE UNIQUE INDEX uq_project_saved_views_shared_name   ON project_saved_views (project_id, name_key)
+    WHERE visibility = 'shared';
+CREATE UNIQUE INDEX uq_project_saved_views_personal_name ON project_saved_views (project_id, owner_id, name_key)
+    WHERE owner_id IS NOT NULL;
+
+CREATE TABLE project_view_prefs (
+    workspace_id    UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    project_id      UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    user_id         UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    default_kind    TEXT CHECK (default_kind IN ('list', 'board', 'timeline', 'calendar', 'workload')),
+    default_view_id UUID,
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (project_id, user_id),
+    CONSTRAINT project_view_prefs_one_default CHECK (default_kind IS NULL OR default_view_id IS NULL),
+    CONSTRAINT project_view_prefs_default_view_fkey FOREIGN KEY (project_id, default_view_id)
+        REFERENCES project_saved_views(project_id, id) ON DELETE SET NULL (default_view_id)
+);
+CREATE INDEX idx_project_view_prefs_workspace ON project_view_prefs (workspace_id);
+CREATE INDEX idx_project_view_prefs_user      ON project_view_prefs (user_id);
+
+-- projects/0024 (plan G2, design §6.12, §6.29): links between items. `blocks`: source blocks target, which cannot reach done
+-- while the source is open (the API's rule, with the lead's recorded override); `relates`: a pair, stored smaller id first.
+-- One link per pair whatever the kind or direction; never across workspaces (both ends carry the workspace); no cycle in the
+-- wait graph (blocks edges plus child → parent), held by the API under the workspace's row.
+CREATE TYPE work_item_link_kind AS ENUM ('blocks', 'relates');
+CREATE TABLE work_item_links (
+    id           UUID PRIMARY KEY,                      -- UUIDv7 made by the application
+    workspace_id UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    kind         work_item_link_kind NOT NULL,
+    source_id    UUID NOT NULL,
+    target_id    UUID NOT NULL,
+    created_by   UUID REFERENCES users(id) ON DELETE SET NULL,   -- an erased account stays, anonymised
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT work_item_links_not_self CHECK (source_id <> target_id),
+    CONSTRAINT work_item_links_related_ordered CHECK (kind = 'blocks' OR source_id < target_id),
+    CONSTRAINT work_item_links_source_fkey
+        FOREIGN KEY (workspace_id, source_id) REFERENCES work_items(workspace_id, id) ON DELETE CASCADE,
+    CONSTRAINT work_item_links_target_fkey
+        FOREIGN KEY (workspace_id, target_id) REFERENCES work_items(workspace_id, id) ON DELETE CASCADE
+);
+CREATE UNIQUE INDEX uq_work_item_links_pair
+    ON work_item_links (LEAST(source_id, target_id), GREATEST(source_id, target_id));
+CREATE INDEX idx_work_item_links_source     ON work_item_links (source_id, kind);   -- the walk, an item's Blocks
+CREATE INDEX idx_work_item_links_target     ON work_item_links (target_id, kind);   -- an item's Blocked by, blocked rows
+CREATE INDEX idx_work_item_links_workspace  ON work_item_links (workspace_id);      -- the workspace count, the purge
+CREATE INDEX idx_work_item_links_created_by ON work_item_links (created_by) WHERE created_by IS NOT NULL;
 ```
 
 ## 8. GitHub Integration
@@ -4647,6 +5025,8 @@ file that leaves its transaction runs statement by statement and must be safe to
 0135_server_legal_addresses.sql  Nullable server_settings privacy and terms addresses (D-357)
 0136_push_repeat_source.sql  push_intents.repeat_notification_id and a slot check for repeat delivery (D-358)
 0137_validate_push_repeat_source.sql  validates the repeat source check after releasing the column-add lock (D-358)
+0138_projects_absorb_issues.sql  the stored id issues becomes projects in grants, suspensions, guests' modules, undelivered facts, notices, push intents and budgets, and the quota kind `projects:items`; history and GitHub's issues untouched  (D-364)
+0139_workspace_time_zone.sql  workspaces.time_zone: the zone the workspace's days are read in, its creator's when made since D-375's r5 amendment, else NULL (UTC) until an owner or admin sets it  (D-375)
 chat/0001_message_attachments.sql  chat's set: message_attachments, the link of a file to its message  (D-250)
 chat/0002_scheduled_messages.sql  scheduled_messages, scheduled_message_attachments: durable personal scheduled messages and the files they reserve
 chat/0003_message_reminders.sql   message_reminders; notification_type gains reminder
@@ -4669,8 +5049,30 @@ chat/0019_webhooks.sql             outgoing_webhooks, webhook_deliveries, webhoo
 chat/0020_webhook_retention_indexes.sql  indexes by attempt and completion age (D-312)
 chat/0021_channel_level_timers.sql channel_level_timers: a notification level for a while, its end and the level it gives way to (D-329)
 chat/0022_urgent_message_repeats.sql urgent_message_repeats: the next slot for an original Urgent notification (D-358)
-issues/0001_issues.sql             issues: a workspace's issues, the issues module's set  (D-250)
-issues/0002_issues_search.sql      issues: the trigram indexes of the folded title and body, for the workspace-wide find  (D-285)
+projects/0001_projects.sql         work_items: the projects module's set; renames the retired issues set's `issues` in place, or makes it  (D-364)
+projects/0002_projects_search.sql  work_items: the trigram indexes of the folded title and body, for the workspace-wide find  (D-285, D-364)
+projects/0003_projects_tables.sql  projects, project_types, project_statuses, project_templates; work_items gains its place and the shape check, NOT VALID  (D-364)
+projects/0004_projects_indexes.sql work_items: the unique (project_id, id) and the indexes of My work, the overview, the calendar and a place; projects: the trigram index of the name; CONCURRENTLY  (D-364)
+projects/0005_projects_keys.sql    work_items: the keys to its project, type, status and parent, NOT VALID then validated, and the shape check validated; outside a transaction  (D-364)
+projects/0006_projects_depth.sql   work_items: depth, parent_depth, completed_at, starts_on, estimate_minutes, remaining_minutes; the batched backfill; their checks NOT VALID then validated; project_types' glyphs gain epic; outside a transaction  (D-366)
+projects/0007_projects_depth_indexes.sql  work_items: the unique (project_id, id, depth) and (workspace_id, id), and the board's (project_id, status_id, due_on, id); CONCURRENTLY  (D-366)
+projects/0008_projects_depth_key.sql      work_items: the deferred key from (project_id, parent_id, parent_depth) to the parent's depth, NOT VALID then validated  (D-366)
+projects/0009_projects_comments.sql       work_item_comments and work_item_followers, each keyed to its item by (workspace_id, id); the kind of a comment, a finishing reason among them  (D-366)
+projects/0010_projects_updated_by.sql     work_items: updated_by, who last changed an item, no backfill; its key to users NOT VALID then validated, its index CONCURRENTLY; outside a transaction  (D-366)
+projects/0011_projects_item_keys.sql      projects: key and last_item_number; work_items: number; keys made from names and items numbered by id, a project at a time; checks NOT VALID then validated; unique indexes CONCURRENTLY; outside a transaction  (design §6.26)
+projects/0012_projects_priority.sql       work_items: priority, the type work_item_priority, a constant default and no rewrite; outside a transaction  (design §6.26)
+projects/0013_projects_comment_count.sql  work_items: comment_count, backfilled in batches by item, its check NOT VALID then validated; outside a transaction  (design §6.26)
+projects/0014_projects_status_looks.sql   project_statuses: tone and glyph, each status given the look its place gives  (design §6.26)
+projects/0015_projects_search_bare.sql    purlay_fold_bare and the trigram indexes of the title, the body and the name with their marks folded away; CONCURRENTLY  (G0a B4)
+projects/0016_projects_search_drop_folded.sql  drops the three trigram indexes of purlay_fold of 0002 and 0004, which nothing reads since 0015; CONCURRENTLY
+projects/0017_projects_item_rank.sql      work_items: rank, each sibling set given evenly spaced keys in the order it was numbered, a project at a time; its two checks NOT VALID then validated; outside a transaction  (design §6.28)
+projects/0018_projects_item_rank_index.sql  work_items: the sibling index (project_id, parent_id, rank, id); CONCURRENTLY  (design §6.28)
+projects/0019_projects_events.sql          project_events, append-only, a line per change of a project's health, moved due date, archive or restore, with its types; project_events_since, one row, when recording began; no backfill  (D-375)
+projects/0020_projects_events_subject.sql  project_events: subject_number and subject_title, the named item as it was called, the lines written so far given their item's where it exists  (D-375)
+projects/0021_projects_events_item_due.sql  project_event_kind gains item_due_moved: a task's moved date is a line of its own whatever the health did; the dates check names the kinds as text; no backfill  (D-375)
+projects/0022_projects_events_keep_key_only.sql  project_events: subject_title and its titles dropped, a line keeps the item's number alone; the lines that wrote a first due date as a move deleted  (D-375)
+projects/0023_projects_saved_views.sql    project_saved_views and project_view_prefs; projects: default_kind and default_view_id, the checks and the composite key NOT VALID then validated; no backfill, no rewrite; the way back in its header  (D-377)
+projects/0024_projects_links.sql           work_item_link_kind and work_item_links, its pair key and indexes; a new table, no backfill; the way back in its header  (plan G2)
 ```
 
 Unapplied numbers have moved several times: up by one when the administration migration was inserted,

@@ -12,7 +12,7 @@ import json, os, re, pathlib, collections, sys
 
 # A person's own tooling lives in directories no clone has and no commit carries (`.git/info/exclude`
 # names them on one machine). Reading them would fail the check here for a file CI never sees.
-PERSONAL = {'.agents', '.claude', '.superpowers', '.superdesign', '.swarm'}
+PERSONAL = {'.agents', '.claude', '.superpowers', '.superdesign', '.swarm', '.tmp'}
 _PRUNE = {'.git', 'node_modules', '.tsbuild', 'dist', 'coverage'} | PERSONAL
 
 
@@ -204,7 +204,7 @@ def is_changelog(f):
 figure_re = re.compile(r'(?<![\w.,/-])\d{7,}(?!\w)')
 figure_homes = collections.defaultdict(set)
 for f, s in docs.items():
-    if is_record(f) or is_changelog(f) or f.startswith(('docs/spikes/', 'docs/superpowers/')):
+    if is_record(f) or is_changelog(f) or f.startswith(('docs/spikes/', 'docs/specs/', 'docs/plans/')):
         continue
     for figure in figure_re.findall(s):
         figure_homes[figure].add(f)
@@ -216,7 +216,7 @@ for figure, homes in sorted(figure_homes.items()):
 # nowhere (the audit found `ingress/http/messages.ts` and `issues-budget.integration.test.ts` named long after they moved).
 # History keeps what was true on its date, and the module guide's `acme` is an example, so both are left out; the few
 # paths below are named on purpose as what is not there (a build output, a rejected directory, the file a decision removed).
-PATH_HISTORY_PREFIXES = ('docs/changelog/', 'docs/spikes/', 'docs/superpowers/', '.')
+PATH_HISTORY_PREFIXES = ('docs/changelog/', 'docs/spikes/', 'docs/specs/', 'docs/plans/', '.')
 PATH_ABSENT_ON_PURPOSE = {'.github/dependabot.yml', 'apps/macos', 'apps/desktop', 'apps/web/dist'}
 path_re = re.compile(r'`((?:apps|packages|scripts|docs|docker)/[A-Za-z0-9_./@-]+?)(?::\d+)?`')
 for f, s in docs.items():
@@ -410,7 +410,7 @@ RETIRED_CLAIMS = [
     (r'Nothing holds either', set(),
      'the README'"'"'s decision count is held by `check:docs`; the changelog entry is the only one a reviewer reads (MODULES.md §9 item 7)'),
     (r'isolation by budget is intent|no process takes it|nothing outside its tests imports it', set(),
-     'the module budget is wired for issues, and `budget:latency` holds chat against starvation (D-255 §9)'),
+     'the module budget is wired for projects, and `budget:latency` holds chat against starvation (D-255 §9)'),
 ]
 for _f, _body in docs.items():
     if is_changelog(_f):

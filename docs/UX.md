@@ -37,29 +37,35 @@ for no benefit at this size; what the person arranges about the sidebar is what 
 
 ```
  ┌────┬──────────────────┬────────────────────────────────────────────────┬─────────┐
- │    │                  │ # api  Backend API…     (Feed)(Questions 3) ⍟ │         │
- │ ▢  │ AE Acme Eng…   ⌄ │────────────────────────────────────────────────│ members │
- │    │ ⌕ Search… ⌘K     │ Today ──────────────────────────────           │ (opt.)  │
- │    │ Channels         │ (SC) Sarah Chen  09:14                         │         │
- │ ✉• │  # api           │      Here's the updated session hook…          │  200px  │
- │ ?3 │  # deploys    2  │      ┌ ts · 14 lines ──────────── Copy ┐       │         │
- │ ⌕  │ People           │      └─────────────────────────────────┘       │         │
- │    │  (SC) Sarah Chen │ ┌──────────────────────────────────────┐       │         │
- │    │ (DÖ) you       ⚙ │ └────────────────────────────────── ➤ ┘       │         │
+ │ ▢  │ AE Acme Eng…   ⌄ │ # api  Backend API…     (Feed)(Questions 3) ⍟ │         │
+ │ ▤  │ ⌕ Search… ⌘K     │────────────────────────────────────────────────│ members │
+ │ ── │ ? Open questions3│ Today ──────────────────────────────           │ (opt.)  │
+ │ ✉3 │ ⇪ Shared         │ (SC) Sarah Chen  09:14                         │         │
+ │ ⌕  │ ✎ Drafts         │      Here's the updated session hook…          │  200px  │
+ │ @  │ Channels         │      ┌ ts · 14 lines ──────────── Copy ┐       │         │
+ │ ★  │  # api           │      └─────────────────────────────────┘       │         │
+ │    │  # deploys    2  │ ┌──────────────────────────────────────┐       │         │
+ │(DÖ)│ People           │ └────────────────────────────────── ➤ ┘       │         │
  └────┴──────────────────┴────────────────────────────────────────────────┴─────────┘
 ```
 
-- **Rail (56px)** — not the workspace, which heads the sidebar beside it (D-206); channels, the
-  inbox (a dot while anything needs you — the same fact as the mention badges, D-106, so in Deep Work
-  it is not drawn, as they are not, D-15), open
-  questions (a neutral count: they are the team's, not a summons), search, and **saved** — the
-  messages you kept to come back to, in three tabs, In progress, Archived and Completed — chosen
-  above the list as the inbox's All and Unread are (D-158) — each moved or let go from its row
-  (D-128), and a fourth, **Reminders**, with its count, where the server reminds (D-315) — and **drafts and sent** (D-215): what the person started and has not sent, on this device,
-  each opening its composer, deleted with Undo, what they sent, newest first, and what is **scheduled** to be sent
-  later (D-316). A tab carries a count only when it lists what is *waiting for a moment* — Reminders and Scheduled — and not for what is kept or done (Drafts, Sent, Saved's In progress, Archived and Completed): a count there would be a number to keep at zero. Every entry is a route
-  or a menu that exists without the rail; it adds no destination. At its foot a gear opens
-  **Settings** (D-146). Its first place sits in the same top band as the sidebar's workspace row and the screen's header (D-317).
+- **Rail (72px)** — not the workspace, which heads the sidebar beside it (D-206). As the approved Projects design draws it
+  (`docs/specs/2026-11-30-projects-approved-design.md`; the owner, 2026-12-01), and the same whichever product is open: the
+  product doors, **Chat** and **Projects** (each where the server runs it); a hairline; then four places. The **inbox**,
+  with how many wait — the channels' unread mentions added up, the same fact as their badges (D-106), and the updates a
+  module wrote (D-286) waiting unread, 99+ past that; in Deep Work it draws no count, as the badges draw none (D-15).
+  **Search**. **Mentions**, the inbox on its mentions (`?category=mentions`), current only there. And **saved** — the
+  messages you kept to come back to, in three tabs, In progress, Archived and Completed — chosen above the list as the
+  inbox's All and Unread are (D-158) — each moved or let go from its row (D-128), and a fourth, **Reminders**, with its
+  count, where the server reminds (D-315). Chat's other pages are rows at the top of chat's sidebar, in the shape of All
+  unreads beside them, so none is lost: **Open questions** (a neutral count: they are the team's, not a summons),
+  **Shared**, and **Drafts and sent** (D-215): what the person started and has not sent, on this device, each opening its
+  composer, deleted with Undo, what they sent, newest first, and what is **scheduled** to be sent later (D-316). A tab
+  carries a count only when it lists what is *waiting for a moment* — Reminders and Scheduled — and not for what is kept or
+  done (Drafts, Sent, Saved's In progress, Archived and Completed): a count there would be a number to keep at zero. Every
+  entry is a route or a menu that exists without the rail; it adds no destination. At its foot the person's face opens the
+  account menu, which holds **Settings** (D-146) with its shortcut, the theme and signing out; the rail has no gear of its
+  own. Its first place sits in the same top band as the sidebar's workspace row and the screen's header (D-317).
 - **Sidebar (264px)** — a band as tall as the header, ending on the same line (D-317), holds the workspace's row (D-209): one line, a control tall, of its mark, its name and a chevron, your role and how many
   are in it heading the menu it opens (D-347) — the one door to the **workspace menu** (the workspaces to switch to, as
   radios with their marks, the current one checked, **Create workspace…**, **Copy workspace link**, **Mark all
@@ -91,6 +97,42 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
   hollow ring of the same size in the muted ink — a transparent middle, a thin border — said as "away"
   ("uzakta"); it never says since when, or whether it was chosen (D-257). Offline and not known are the same: no dot — a presence that failed to load draws nothing,
   never a team gone offline.
+- **A module's sidebar** (left menu v1, D-376, D-379) — a module that declares its sidebar (Projects) is drawn by the shell
+  at one level, the workspace's: Overview, No project with its count, the projects in use (a fold, `+` New project), the
+  archived ones (folded, with their count). A project's row is a link to its screen; while that project is open (its List
+  or Board, with or without an item open in the panel) its row is the **current place**, as a page is on its own screen. A
+  project's views are the screen's own: the bar above its tasks (the views-v1 spec), not the sidebar's; a page appears in
+  the release that builds it, never as "soon". The list is **one Tab stop**: ↑ ↓ walk, Home and End jump, → unfolds and ←
+  folds a section; no type-ahead. **Hide sidebar** (⌘\ or Ctrl \, remembered on the device) leaves the rail; the open
+  module's door or the key brings it back. A module switch, a fold, the hiding and the page a choice opens move on
+  `transform` and `opacity` alone, interruptible; the phone's drawer slides in with its scrim fading in, and both leave the
+  same way. **Under reduced motion** each of these is a plain 120 ms fade (`duration-calm`, the one length reduced motion
+  keeps, D-376): what arrives fades in at its place, what leaves fades out there, nothing slides, and the page itself is
+  drawn at its new place at once. The current place keeps the approved polish's tint (`work-nav-selected`) and semibold
+  label; the left menu v1 prototype draws a lighter tint at medium weight, and the product differs from it on purpose, so
+  every module's current row reads the same. A **My work** row is added at the workspace level in the release that builds
+  its page; the prototype draws one, and until that page exists it is not offered.
+- **A project's views bar** (views v1, plan G1.V, D-377, D-379) — one row of tabs under the project's head, above its
+  tasks, at every width: the standard views (List, Board; Timeline, Calendar and Workload join the day their stage ships,
+  never as "soon"), a hairline, the project's **shared** views in its lead's order, then the person's own (**personal** by
+  default). Each tab is a link (`?view=list|board|<saved id>`; with none, the person's default, then the project's, then
+  List); the current one is the page, its glyph in the accent and an accent line under it, with a chevron that opens its
+  menu (whose view it is; Rename F2, Duplicate, Copy link, Set as my default, Set as project default for the lead or an
+  admin, Share with the project or Make personal for its maker, Move left/right, Delete with Undo in the toast, about twelve seconds; another change to the project's views in that
+  time, or signing out, sends the delete first and ends the Undo). What does
+  not fit goes to **N more**, labels first: the Modified cluster tightens, saved views leave from the end, then standard
+  views not current show their glyph alone; the current view never leaves and no tab is cut. **+** opens New view (a
+  name, a type, who sees it, whether it starts from what is on screen), with a once-only hint beside it. A change of
+  filter, grouping or sort is the person's own until saved: a dot on the tab and **Modified · Reset · Save view** (Save as
+  new view… where the person may not change the view), held in the address as what differs from the view (an empty value
+  clears a clause the view has). A guest reads every view and keeps none of their own: no +, no Save, no default, Reset
+  only. Saved views that fail to load say so with Retry beside the standard views, which keep working; a link to a view the
+  person cannot open opens the default and says so once. The bar is **one Tab stop** (→ ← Home End, Enter or Space opens,
+  Shift F10 or the ContextMenu key opens a view's menu). Choosing a view slides the line from where it is drawn and moves
+  the content: the old view fades out a few pixels away (90 ms), the new one comes a little further from its tab's side (200 ms, 60 ms later; the distances are in `view-motion.ts`);
+  transform and opacity only, interruptible; under reduced motion a 120 ms fade and the line jumps. On a phone the bar is a
+  strip that scrolls sideways, its edge fading while more waits, the current tab in its middle, and Modified · Reset · Save
+  view take a line of their own under the controls; the phone's bar title is the section, "Projects".
 - **Sidebar options and folding** (D-195) — the column is the person's to arrange, by **what is shown**, never by how
   tightly (D-118 §6). Each section's heading is a button that folds it; a folded section keeps listed what is unread,
   what mentions the person, a channel with an incident open and the open row, so a fold never hides what is waiting or
@@ -209,7 +251,11 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
     for this device — then the same notice reaches the device (D-126). Without push, the inbox has it
     all when they come back.
 
-**Below 900px** the rail and the sidebar become one overlay and the channel fills the window. An
+**Below 900px** the rail and the sidebar become one overlay and the channel fills the window. It opens with focus on the
+sidebar's first stop, the workspace's name (a screen that sends focus somewhere in it sends it there), with no tip open over
+it; a screen reader hears what the column holds — chat's lists, or a module's own column (Projects') and the core's places.
+Every control in it is a finger wide (the touch minimum): the account's smaller face sits in the middle of that button. Choosing a page
+or a project closes it at once (D-379). An
 open thread, or the files, covers the channel — header and composer included — and its close control is the way
 back; what it covers is hidden from a screen reader and from Tab until it closes.
 Purlay is not a mobile product in Phase 1 (`PRD.md` §4), but it must not be broken on a narrow
@@ -407,8 +453,8 @@ server lets make one (`WORKSPACE_CREATORS`, D-155) — opens the form `/` shows 
 they were. **A new workspace starts with `#general`** (D-174), its maker in it, and that is where the
 form leaves them — from `/` or from the menu — never on the welcome step, which is an invited person's.
 
-**Settings** (D-146). A page, `/w/<slug>/settings/<section>`, opened from the rail's gear, the
-account menu, the workspace menu's **Workspace settings** and the palette. The sidebar's place holds
+**Settings** (D-146). A page, `/w/<slug>/settings/<section>`, opened from the account menu (the person's face
+at the rail's foot), the workspace menu's **Workspace settings** and the palette. The sidebar's place holds
 its navigation: **Back to <workspace>**, then **Account** — Profile, Preferences, Notifications,
 Keyboard shortcuts, Sessions & account, About — and, for an owner or an admin, **Workspace** — General,
 Members, Invitations, Integrations, Audit log, Data & retention. The current page is marked as the
@@ -1068,11 +1114,137 @@ Apple's order, and Ctrl, Shift, Alt, Enter elsewhere, a cap per key (D-344). The
 | `Cmd/Ctrl+Shift+D` | Toggle Deep Work — on for an hour; another while is the account menu's or the palette's |
 | `Shift+Esc` | Mark all channels read — every channel of the workspace the person is in, each to its newest message; an answer waiting in a thread still waits (D-147). Anywhere in the page, the composer included, but inside a dialog or a menu, whose Escape is its own; also **Mark all channels read** in the palette and the workspace menu (D-238) |
 
+**Projects' single keys** (design §6.34, `apps/web/src/features/projects/keys.ts`): one layer for the module, never while a
+field, a menu or a dialog (the item panel excepted) has the focus, never with a modifier, never a key chat binds on a message.
+
+| Key | Where | What |
+|---|---|---|
+| `I` | A focused row or card, the open panel | Assign the item to me (a Turkish layout's `ı` too) |
+| `D` | A focused row or card, the open panel | Open the item in the panel with its due date's field open |
+| `C` | Anywhere in Projects | New item: the current stage's add line on a project's screen, No project's own there, and the **New item dialog** over the Overview anywhere else (Title, Project — No project to begin with —, Type, Create; ⌘/Ctrl Enter makes it and keeps the dialog open; a title closed unmade is back, with its project and type, when the dialog opens again; an item made in no project is said so in its toast). A pasted text of more than one line is refused with a reason under the field; one item per line is bulk create's (G8b) |
+| `1`…`9` | A focused row or card | Set the status at that place in the project's order, said with Undo |
+| `J` `K` | The open panel | The next / previous item in the view's order |
+| `Space`, `Shift+Space`, `Ctrl/⌘ A`, `Esc` | A List row | Choose it, choose the rows from the last one chosen, choose every row shown, let them go |
+| `Alt+↑` `Alt+↓` (`⌥` on macOS) | A focused List row, or a control in it | Move it up or down among its siblings in the manual order (design §6.28), the row keeping the focus; the row takes the chord, so chat's Previous / next unread channel is not run from there (the shortcuts sheet says each chord's scope). Also **Move up** / **Move down** in the item menu |
+
+**Order and filters of a project's List**: *Manual order* is the default sort (absent from the address), then Due, Priority
+(urgent first, none last, ties in manual order), Start, Title and Created; the Board's columns follow the List's sort. Filter
+offers Assigned to me, Overdue and **Hide finished** (`done=hide`, also said in the summary line as "18 finished hidden · Show");
+**More filters…** opens a popover on Filter (status, assignee with Nobody, priority, types of work, due before / between / none;
+each choice applied at once, Clear and the live count in its footer). Its clauses live in the address (`status=`, `assignee=`,
+`priority=`, `type=`, `due=`), counted on the Filter button, and one naming what the project no longer holds is dropped and said.
+A search or a filter shows what it finds inside folded stages and parents. In Manual order, ungrouped and unfiltered, a row is
+**dragged** among its siblings of its kind: the rows part as it is carried — it and its open branch leave the List, its place (the
+row, faint, its branch folded) stands in the gap with a 2px line in the focus colour on its top edge, the rows moving by the
+layout FLIP (240 ms; under reduced motion at once, the place arriving by the 120 ms calm fade); the drop is one change said with
+one Undo, Escape puts it back; otherwise the Sort menu says why. A **Board column collapses** from its menu to a
+44px strip of its status and count, kept per person and project on the device; a click or Enter opens it again. The strip is a
+lone control: its ring sits on it (offset 0), and the board gives its controls 2px of room so the ring is never cut. The bulk bar
+sets **Priority** too (keys 1–4, 0), hidden on a phone with Due date and Move.
+
+`T` binds nothing. **What a change says**: a status, a stage move, a bulk change, Follow and a
+new item are each said in the Projects toast once the server took them, with Undo (or Open for a new item); a refusal is said in
+a toast as well as beside its row; a failed request's state and toast say "Request ID" and its first nine characters, and the
+state's copies the whole id. On a phone, with the item panel over the page, Tab goes round the panel and the toasts, so a toast's
+Undo is reached by the keyboard.
+
 Focus is **always visible** — a 2px ring, never `outline: none`. This is a keyboard-first
 product; an invisible focus ring is a broken product, not a style choice. (`PRD.md` §5) The ring is the
 `focus-ring` colour from its first frame, in both themes: the colour is set on every element, so switching the
 ring on changes only its style and width and never fades it in from the text's own colour
-(`apps/web/e2e/focus.e2e.ts` holds it).
+(`apps/web/e2e/focus.e2e.ts` holds it). A **tip** opens on keyboard focus and on the pointer's hover, never on focus the
+keyboard did not bring — a screen placing it, a touch (`:focus-visible` tells them apart): a tip opened then stayed over the
+content beside it and named a key on a phone.
+
+**Projects' focus** (owner, 2026-12-01), set once in `apps/web/src/index.css` for everything under `work-type` (the
+Projects screens, the item panel, their dialogs, menus and toasts, the rail and the left menu), never by a component:
+
+- **What is pressed** — buttons, links, tabs, segmented switches, checkboxes, chips — shows a crisp solid 2px outline
+  sitting on it (no gap, `outline-offset: 0`), following its own corners, in `work-focus` (light `#2563eb`, dark
+  `#6f8fe8`, each at least 3:1 on its surface), only for the keyboard (`:focus-visible`; after a click or a touch, none).
+  Never a blur, a soft spread or a glow shadow. What is one of many in a list — rows, menu items, cells, options, legend
+  rows, and the navigation column's rows (a page, a project, a fold) — draws it 2px inward,
+  where outside it would land on a neighbour or be cut.
+- **The shell's lone controls are not rows** (owner, 2026-12-04): every place on the rail (the products' doors, the places,
+  the account), everything in the sidebar's head band (the workspace's name and its switch, Hide sidebar or Close
+  navigation, New item, chat's Sidebar options) and an icon or a lone button among the column's rows (a section's add,
+  Retry, Show more) draw the ring on themselves, offset 0, as every standalone control does. The rail and the head band are
+  shell chrome Chat shares, so this holds there too; Chat's own lists and screens keep their rings until its redesign.
+- The tests hold the exact value per kind, 0 or −2px, never merely "not outside": `left-menu.e2e.ts` classes each stop of the
+  rail, the head band and the list, at 1440, 1280 and in the phone drawer, by what it is and not by the rule that draws
+  it, and `focus.e2e.ts` holds the rail and head band at 0 in Chat with a channel's row at −2px.
+- **Room for the ring** (owner, 2026-12-03): the ring stays on the control and is never moved inward to escape a box that
+  clips. A control the keyboard scrolls into view stops 8px short of its scroller's top or bottom (`scroll-margin-block`: the
+  page, a dialog's body); a box that clips while not scrolled — a sideways row of chips, a line clipped for its ellipsis —
+  gives its controls 2px of room inside its edge (padding, cancelled by a negative margin so nothing moves).
+- **A place to type** — inputs, textareas, selects, search fields, contenteditable, the comment box — draws no outer ring:
+  its own border turns `work-focus` and an inset of one more pixel thickens it (1px at rest, 2px focused), so nothing
+  shifts. A borderless field (an item's title, the inline add line) draws a 2px inset edge instead. An invalid field
+  does the same in the error red. The `shadow-*-focus` tokens are these inset edges, with no blur.
+- **Forced colours**: shadows are not drawn there, so a focused field takes a real 2px `Highlight` outline, inset.
+
+`apps/web/e2e/projects-focus.e2e.ts` holds it in light and dark: the outline on keyboard focus and none after a click,
+the field's border and its unblurred inset edge, 3:1 for both, a filled button's ring on it with no gap
+and the toolbar's one height; and a Tab walk of the Overview, its export dialog and its Table at 1440, 1280 and 390 that
+fails when any box that clips cuts a ring.
+
+A filled control — the primary, a destructive button, a checked checkbox, a status bar's segment, a calendar day — takes
+the outline on it too, with no gap (owner, 2026-12-03: "on the control, no gap, and never spilling onto a neighbour or
+clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the line is `focus-on-inverse`, the light blue that reads on it.
+
+**Projects' finish** (polish v5.2, approved by the owner 2026-12-01; the archive's `v5.2-20261201-2307.html` and
+`polish-spec-20261201-1945.md`), in the tokens and nowhere else:
+
+- **Lines in three tiers**, translucent ink a step firmer: a row's divider (`table-divider`), a surface's or a field's edge
+  (`table-border`, a step firmer under the pointer, `edge-strong`), and a secondary button's edge (`control-edge`). A
+  chosen row (`table-selected`) differs from the pointer's (`table-hover`) by hue and by step; the current place in the
+  left menu is `work-nav-selected` in semibold, and the Projects screens' navigation edges are `work-nav-border`. Chat keeps
+  `nav-selected` and `nav-border`: the rail and the sidebar's frame take the Projects edge only while a module's own column
+  is drawn beside them.
+- **Pills** are a richer tint with a 1px inner edge of their words' colour (`shadow-pill-edge`), a shape and not a stain.
+  A bar's empty part is `progress-track`.
+- **One type ladder**: 12 for captions (keys, counts, card lines), 13 for labels and column values, 14 for body and rows;
+  an item panel's section heading is 14/600. No half pixel outside a glyph's initials.
+- **Buttons are one height each**, chosen, never two classes for the stylesheet to settle: a page head's primary 36, a
+  toolbar's 32 (its primary too), a dialog's footer 36 for both, a small one 28, and 40 on a phone, where an icon button is
+  44. A disabled primary is grey like every other disabled tier (`disabled-bg`, `disabled-ink`, the words kept legible); this reverses the G0a audit's light-tone decision B7a on 2026-12-05 (owner), since the light tone read as enabled.
+- **Glyphs** draw a 1.75 line at 14–20px and 2 at 12 (`stroke-work-icon`, `stroke-work-icon-sm`); chat keeps 1.5.
+  Icons come in four sizes, each a token: 12 beside a caption (`size-icon-sm`), 14 beside a control's or a row's
+  13–14px words (`size-icon-compact`), 16 a row's default (`size-icon-md`) and 20 beside a title (`size-icon-lg`). The 14 is
+  the approved design's small icon (`.i-sm`, 2026-11-30): the chevron after the workspace's name heading the sidebar, the
+  work glyphs' and the status marks' small size, drawn with `size-icon-compact` and not the 14px spacing step;
+  `tokens.e2e.ts` checks the sidebar's first icon against the tokens' scale as the page computes it.
+- **Depth**: crisp contact shadows (`shadow-control`, `shadow-primary`, `shadow-work-card`, `shadow-work-segment`), and in
+  the dark theme a hairline of light along a raised surface's top edge.
+- **Targets**: nothing smaller than 24 takes a press smaller than 24 at a desk — a row's checkbox presses at 26, a chevron
+  at 28, a crumb at 28, a toast's action at 32 — by a pseudo-element, so nothing moves.
+- **Light words keep their weight**: in the light theme the Projects surfaces draw with the system's own smoothing
+  (`work-surface`); light on dark stays thin.
+- **An empty project** offers its search and its empty state's one New item, nothing to filter, group or sort.
+
+**Projects' buttons** (buttons v1, option A "calm fill", chosen by the owner 2026-12-04; D-380):
+
+- **The primary** is a calm fill a step deeper than the accent (`primary`), its words at 500 like every tier, a control's
+  corners at every height and a crisp inner edge for a shadow, no gloss. A filled button's keyboard ring is
+  `focus-on-fill` (ink in light, near-white in dark), on it with no gap, so it shows on the fill and on the page; the blue ring
+  vanished on the blue fill. While it shows, the button keeps its resting fill when hovered or held (both parts of a split
+  too), since the light ring is under 3:1 on the darker hover and press tones; a press still sinks it. The Overview's New project sits at the head row's control height, beside Export. A disabled
+  primary is grey (owner, 2026-12-05).
+- **A button that waits on the server** (Create, Save) shows its own cycle and never moves the focus: nothing for a short
+  grace, then a turning ring and *Creating…* only if the answer is slow, held long enough not to flicker; then solid green
+  *Created* for a moment, or *Try again* in the red tint, its reason said where the screen says it. While it works it is
+  busy and not pressable, but still focusable; a second press asks nothing twice. Its name is always its words at rest, and
+  a polite line says *Creating…* once it shows, then *Created* or the failure, each once; where a toast says the work was
+  made, *Created* is the toast's alone. It never changes width. In a dialog or form that ends on success the green holds
+  for a moment (600 ms, shorter under reduced motion) before it closes or the route changes, so *Created* is read; Escape and
+  Cancel still close at once. Under reduced motion its words cross in the calm fade and
+  the ring stands still. A button that only opens something (New item, New project) only sinks as it is pressed.
+- **New item is a split** where a project offers two kinds or more: the main part keeps its plus and opens the add row on the
+  default kind, named in its tooltip and description, and the chevron's menu offers every kind with its digit. A choice becomes the default for that person in
+  that project, kept in this browser; C and the palette follow it. The split is one Tab stop, the arrows move between its
+  parts, Alt+↓ opens the menu, and each part draws its own ring above its neighbour. A project with one kind keeps the plain
+  button. The sidebar's New item is a plus.
+- Chat keeps its own buttons until its redesign.
 
 ---
 
@@ -1171,16 +1343,50 @@ and Turkish addresses the person as *siz*, with a control's command left as the 
   to carry meaning: resolved, failed and unread each pair colour with a glyph or weight, for contrast
   and colour-blindness both.
 - **Contrast:** WCAG AA minimum, including code syntax tokens, which are the usual casualty.
-- **Motion:** quiet. Hover and focus ease in 120ms, the palette opens in 150ms, the thread folds
-  on resolve (§4.3) and the reconnect bar slides. What opens from a control — a menu, a submenu, a
-  tip — grows out of the control in 150ms and leaves in 100ms; a dialog's backdrop
-  fades as the dialog opens like the palette; a toast rises into its corner (D-211), above the sidebar's account row and not over it (D-322). No message entry
-  animation — at conversational speed it reads as lag. The selected tab of a side-by-side group, and of every list's filter, slides to
-  its new place in 200ms. What the person adds to a list — an issue, a bookmark, a reaction — rises into its
-  place in 200ms over a fill of the accent that fades in four times that, so the eye finds it without a toast;
-  a message never does. The one longer motion is a celebration: a new release's notes opening throws
-  confetti over the screen (about 3.6s, never looping, the token gate's single exception; sending 🎉 sets off nothing, D-361). Everything
-  is instant under reduced motion, and the confetti is not drawn.
+- **Motion:** a system, not an absence (the owner's requirement of 2026-11-30, which replaced "Motion: quiet"; recorded in D-366;
+  the durations and curves are the tokens `duration-feedback`, `duration-opening`, `duration-panel`, `duration-layout`,
+  `easing-enter`, `easing-exit` and `easing-spring` beside the older ones, and the primitives are `ui/motion.ts` and
+  `ui/flip.ts`). The interface moves so a person sees **where things went and what caused it**, and it
+  stays fast: motion follows the change, never delays it.
+  - **What moves, and how long.** Feedback on the control itself — hover, focus, a press — in 80–120ms. What opens from a
+    control — a menu, a submenu, a tip — grows out of it in 150ms and leaves in 100ms (D-211); the palette and a dialog in
+    150ms with the backdrop fading alongside; a toast rises into its corner (D-211), above the sidebar's account row and not
+    over it (D-322). A panel that slides in beside a list (an item, a thread) in 200–240ms. **Layout moves** — a row or a
+    card changing place after a drag, a sort, a filter or an arrival; a tree branch opening or closing; a bar on a timeline
+    settling after it is let go — in 200–280ms by FLIP (measure first and last, animate the difference with `transform`),
+    so a thousand rows never animate their layout. The selected tab of a side-by-side group, and of every list's filter,
+    slides to its new place in 200ms. What the person adds to a list — a work item, a bookmark, a reaction — rises into its
+    place in 200ms over a fill of the accent that fades in four times that. Nothing but a celebration lasts longer than
+    300ms: a new release's notes opening throws confetti (about 3.6s, never looping, the token gate's exception;
+    sending 🎉 sets off nothing, D-361). The one other is a chart drawing itself in on the Overview's dashboard (approved
+    v1.5, `duration-reveal-*`, at most 1s; the owner kept the exception on 2026-12-02): once a session, when its data first
+    lands, never on a return from the Table, a filter or a refetch; a change of the trend range redraws the burn-up alone. The
+    numbers are readable from the first frame, so it delays nothing; its counters count up once with it.
+  - **Curves.** One family of easings in tokens: *standard* (in place), *enter* (decelerating, for what arrives), *exit*
+    (accelerating, for what leaves) and *spring* (a slight overshoot for what settles after a drag), each a CSS
+    `cubic-bezier` or `linear()` curve, so springs are CSS and need no script.
+  - **The chat feed moves too** (the owner's decision of 2026-11-30). A message that arrives or is sent while the person is
+    following the bottom of the feed rises into place in 160ms (`opacity` and a short `transform`), a reaction and an edit settle
+    in 120ms, and a day's separator and an unread line fade in. It never delays reading or sending: the movement follows the
+    change, a sent message is shown at once, scroll anchoring holds, and a burst of messages (a history page, a reconnect's
+    catch-up, a channel just opened, a person scrolled up) is drawn without movement. Rows are windowed as long lists are, and the
+    frame budget below holds in a channel of ten thousand messages.
+  - **What does not move.** Text being typed, counts and numbers, a feed being filled in bulk, and anything a person did not
+    cause or is not looking at. Nothing loops but a progress indicator.
+  - **Only compositor properties** — `transform` and `opacity` — animate; never width, height, top or left. Reads and writes of
+    layout happen in separate frames; rows carry `contain`; a dragged element moves by `transform` only.
+  - **Waiting is shown, not hidden.** A view loads behind a skeleton of its own shape (a tree's indentation, a board's columns, a
+    timeline's bar lanes) so nothing shifts when the data arrives; a person's change is shown at once (optimistic, as the
+    projects design §6.25 specifies) and a refusal moves it back with the reason.
+  - **Measured, in a real browser.** Scrolling, dragging and opening hold a frame budget (p95 ≤ 16.7ms, no long task over
+    50ms) on the performance profile, at the largest data the module allows; the projects plan's performance gate runs it each
+    milestone.
+  - **Reduced motion is honoured entirely.** Under `prefers-reduced-motion: reduce` every duration is 0ms, nothing slides,
+    grows, springs or throws confetti, and a position changes at once (`ui/reduced-motion.ts`); a test asserts each moving
+    component draws no movement class under it. The one exception is the left menu's transitions (§2), which fade over
+    `duration-calm` (120 ms) on opacity alone, so a change of module is still seen (D-376).
+- **Dark first.** Screens are designed in the dark theme first and checked in all three — light, dark and midnight — with
+  computed contrast and a visual snapshot each; the light theme is not the one that is right by default.
 - **Radius / elevation:** 8px for a control, 10px for a row, 12px for a card, 14px for the composer
   and an overlay. The interface is flat: regions are told apart by tone, and only what sits above
   something — an overlay, the hover controls, the composer, a card inside a message — has a shadow.
@@ -1375,7 +1581,7 @@ to check their email.
 
 **Motion.** A step enters from the right and the screen under it rises into place; a finished step's
 mark settles; an error nudges its field once. Each lasts 0.2 second, from the motion
-tokens (`duration-step`, `duration-mark`, `duration-nudge` — the token gate allows none longer than 200 ms, §9), and none loops. Under `prefers-reduced-motion: reduce` **nothing animates**: the step simply
+tokens (`duration-step`, `duration-mark`, `duration-nudge`, within the token gate of §9), and none loops. Under `prefers-reduced-motion: reduce` **nothing animates**: the step simply
 changes. A test asserts it, since a rule left to taste is skipped.
 
 **Sign-in, as it changes.** Under the one card — *Sign in to Purlay*, *Continue to your workspace* — the
@@ -1570,3 +1776,87 @@ Loading, no files/links yet, no matches, older links being added, initial error 
 stale/offline list all explain the next action. Load more is bounded. Source edits and reconnect refresh
 the list; hidden/deleted sources disappear at once, and removed content cannot remain in an open
 preview. Access changes clear cached content and old in-flight reads before another grant is observed.
+
+## 13. Projects
+
+Purlay Projects is the second product beside chat (D-364). This section is its map: what each screen holds and how it
+behaves, in the order a person meets them. Where a rule is shared with the rest of the product it is written once
+elsewhere and named here: the rail and the module's sidebar and views bar (§2), the single keys and the focus (§7), the
+required states (§8), motion, buttons and finish (§9). What is **not in this release** is not drawn, never as "soon": time
+tracking, a My work page, the Timeline, Calendar and Workload views, a project's health reason, the Chat link and
+templates, settings, backup and import.
+
+**Doors.** The rail's **Projects** door (each where the server runs the module) opens the Overview. The module's sidebar
+lists Overview, No project with its count, the projects in use (a fold, `+` New project) and the archived ones. The
+addresses are `/w/:slug/projects` (Overview), `projects/none`, `projects/new`, `projects/p/:projectId` (a project) and
+`projects/i/:itemId` (an item opened in its panel). The old `/w/:slug/issues` address redirects to No project, where every
+issue of an earlier release now is an item.
+
+**Overview** (dashboard v1.7, D-375). The head names the workspace's projects, filters them (lead, type, health) and
+switches between the **Dashboard** and the **Table**, to the **Weekly review** and to **Export**; New project sits in the
+same row. The dashboard reads from the top: Portfolio health (a ring and a legend whose rows filter the page), the work
+numbers (overdue, due in the next 7 days, finished in the last 7 days, each opening the list of exactly what it counts),
+**Needs attention** (late and at-risk projects, worst first), the blocked items, and the recorded week, **What changed**: a
+project's changes of health, finishes and moved dates, each written when it happened and never rebuilt. A week that begins
+before recording did says it was recorded in part, and a workspace whose time zone is not set reads its days in UTC and tells
+its owners and admins once; the zone is set in Settings → General (D-375). The **Table** sorts by its headers (health, worst
+first and grouped, by default), says how many projects it shows and in which order, and offers the filter that would show
+more when nothing matches. The **Weekly review** walks the late and at-risk projects in meeting order: each is marked
+discussed and takes a note that stays on this device only. **Export** writes what is on screen as a spreadsheet (separator
+chosen, columns chosen), Markdown, a summary copied as plain text, or a print or PDF of the dashboard. Every figure that
+is a count of projects or items opens the drill list behind it, each listing exactly what its number counts. A chart draws
+itself in once and never again on the same data; under reduced motion it is drawn at once.
+
+**A project's screen.** The head holds the name and key, breadcrumb (Active or Archived), lead, due date, current stage,
+progress (by items done), the people, Share (copy the project's link), and Edit. Under it the views bar (§2) chooses the
+**List**, the **Board** or a saved view, and above the tasks sits **Project in numbers**. The List is a tree: stages and
+items to the depth the project's types allow, each row with its status, assignee, priority and due day, folded or opened,
+in **Manual order** by default (dragging, **Alt+↑** and **Alt+↓**, Move up and Move down), or sorted, filtered and grouped
+as §7 lists. Sorted, filtered or grouped, none of those changes the manual order the List no longer shows: Move up and Move
+down are off with the reason under them, and Alt+↑ or Alt+↓ moves nothing and says the same reason aloud (the Board's cards
+likewise). The Board has a column for each status in the project's order, cards drag between columns and collapse to a
+strip. Choosing rows opens the **bulk bar** (status, assignee, due date, priority, move, delete), which says what it changed
+and what it refused, with one Undo. An empty project offers only its search and its one **New item**; **New item** is a
+split where the project has two types or more. **No project** is the same List for the items that belong to none, with its
+own add line; an item moved into a project lands as the destination's first plain type (a container as its first container type), in its first status of the item's open or done kind, with no parent; the toast names both.
+
+**The item panel** opens beside the List or Board (over the page on a phone) and is its own address. It holds the title,
+Type, Status, Assignee, Priority, Start, Due, Estimate, Stage and the project's place for it (Move to project, Move
+under…), its description in markdown, **Sub-items** with their progress, **Dependencies**, **Activity** and **Comments**,
+with **Follow** at its head. A field saves where it is changed; a change someone else made while it was being edited is
+shown with **Use mine**. **J** and **K** walk the view's order. A comment mentions people (at most twenty), may be edited by its
+author and is deleted for good; a follower is told of comments and of the item being finished or reopened. The item's
+**Discuss** thread is not in this release.
+
+**Dependencies** (D-378). Three lists, **Blocked by**, **Blocks** and **Related**, across projects and for items in no project;
+**Add link** finds an item by its key or title among this project's items and, in other projects, by an exact key or among the
+newest items of the workspace (it has no search across every title of another project: a no-match line says where it looked
+and asks for the key), and says why a candidate cannot be linked (itself, already linked, holds or is under it). A link that
+would close a circle is refused with the circle named, item by item, each holding up the next and the last the first. An item
+whose blocker is open wears the **Blocked** chip (naming the blocker, and how many more), is filtered by **Blocked only**
+(kept in the address as `?blocked=1` and in a saved view), and **cannot be finished**: the refusal says which item waits. Only
+the lead of the project it is in, an owner or an admin can **Finish anyway**, with a reason of up to 500 characters; the refusal
+offers "or remove the link" only to who may remove every blocking link involved, the lead of each project it joins, an owner
+or an admin. Whose say it is does not change when the item is moved, and moving a blocked open item to another project belongs
+to its own project's lead, an owner or an admin (the toast says who may, and when nobody does). Removing a blocking link
+belongs to the lead of each project it joins (one lead when both ends are in one project), an owner or an admin; a member who
+may not sees a lock on the link that says who may, and sends nothing. A related link stays any member's. A guest reads
+dependencies and changes none. On the Overview, **Blocked work** counts the open tasks that wait, by project, and its drill
+lists them due first, a hundred at a time, saying how many of the total it shows until **Load more** has reached them all.
+
+**New project** offers a template (**Staged delivery**, **Software team**, **Simple list** or **Blank**, each said in a line, as
+`new-project-dialog.tsx` draws them), a name, a lead and dates, in one dialog; the key is made from the name, and **Edit
+project** changes the name, key, lead, dates and the list's types and statuses. A template the workspace saved itself is not
+offered yet. An archived project is read, never changed, until restored.
+
+**Buttons and states.** A primary action that takes more than a moment shows its wait after 200 ms, turns green with what it
+made for a moment and offers *Try again* on a refusal (D-380); a disabled primary is grey. Loading shows a skeleton of the
+screen's own shape (a tree's indentation, a board's columns, the dashboard's cards); nothing shifts when data arrives. An
+error says what failed with **Retry**, and a failed request names its *Request ID*. Empty is said once with its one action.
+
+**Keyboard.** One Tab stop for each list (the sidebar, the views bar, the List, the Board's columns); the single keys are
+§7's. Every pointer action has a key; drag has Alt+arrows and the item menu's Move up and Move down.
+
+**Narrow.** On a phone the sidebar is a drawer, the views bar a strip that scrolls sideways, the panel covers the page and
+its Back returns to it, the bulk bar hides Due date and Move, controls take the touch height and the Overview shows its
+short labels (*Review*, *Last 7 days*). Nothing needs a hover.

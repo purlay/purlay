@@ -10,12 +10,13 @@
  * drawn, the title does not count either.
  */
 import { nameOf } from '../../lib/author';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import type { Channel } from '@purlay/types';
 import { useChannels } from '../../data/queries';
 import { useI18n } from '../../i18n/i18n-provider';
 import type { Translate } from '../../i18n/types';
 import { useRoute } from '../../router/router-provider';
+import { isModuleMatch, moduleOf } from '../../router/routes';
 import { useModules, useRuns, useSession } from '../session/session';
 import {
   useIsServerAdmin,
@@ -23,6 +24,7 @@ import {
   useWorkspaceCapabilities,
   useWorkspaceChannelCapabilities,
 } from '../settings/role';
+import { noticesOf } from '../../modules/registry';
 import { FIRST_SECTION, sectionFor } from '../settings/sections';
 import { useDeepWork } from './deep-work';
 import { useQuietHoursNow } from './quiet-hours';
@@ -58,6 +60,30 @@ export const tabTitle = (
   return waiting > 0 ? t('app.tab.waiting', { count: waiting, title }) : title;
 };
 
+// The place a screen names itself by, when its address cannot (a project's name is data, not a route): one at a time.
+let screenPlace: string | null = null;
+const placeListeners = new Set<() => void>();
+const subscribePlace = (listener: () => void): (() => void) => {
+  placeListeners.add(listener);
+  return (): void => {
+    placeListeners.delete(listener);
+  };
+};
+const setScreenPlace = (place: string | null): void => {
+  screenPlace = place;
+  for (const listener of placeListeners) listener();
+};
+
+/** Says the screen's own name in the tab while it is drawn (a project's), in place of what its address would say. */
+export const useTabPlace = (place: string | null): void => {
+  useEffect(() => {
+    setScreenPlace(place);
+    return (): void => {
+      setScreenPlace(null);
+    };
+  }, [place]);
+};
+
 /** Sets the title while the shell is up; leaving it puts back what the page had. */
 export const TabTitle = (): null => {
   const { t } = useI18n();
@@ -73,14 +99,35 @@ export const TabTitle = (): null => {
   const serverAdmin = useIsServerAdmin();
   const capabilities = useWorkspaceCapabilities();
   const channelCapabilities = useWorkspaceChannelCapabilities();
+  const [named, setNamed] = useState(screenPlace);
+  useEffect(() => {
+    // What a screen said before this listened is read too, so no place is missed between the two.
+    const read = (): void => {
+      setNamed(screenPlace);
+    };
+    read();
+    return subscribePlace(read);
+  }, []);
 
   let place: string | null = null;
-  if (match.name === 'inbox') place = t('inbox.title');
+  // An address of a module that is not run here is the not-found page, and its tab says so, not the module's place.
+  const owner = isModuleMatch(match) ? moduleOf(match.name) : null;
+  if (owner !== null && !modules.includes(owner)) place = t('app.notFound.title');
+  else if (named !== null) place = named;
+  else if (match.name === 'inbox') place = t('inbox.title');
   else if (match.name === 'search') place = t('search.title');
   else if (match.name === 'shared') place = t('shared.title');
   else if (match.name === 'saved') place = t('saved.title');
   else if (match.name === 'welcome') place = t('welcome.title');
   else if (match.name === 'questions') place = t('questions.title');
+  else if (match.name === 'projectsOverview') place = t('projects.overview.title');
+  else if (match.name === 'projectsNone') place = t('projects.none.title');
+  else if (match.name === 'updates')
+    // Not found where no running module writes notices, as the screen says.
+    place =
+      Object.keys(noticesOf(modules)).length > 0
+        ? t('inbox.category.updates')
+        : t('app.notFound.title');
   else if (match.name === 'settings' || match.name === 'settingsHome') {
     // The page, as the navigation names it; one this person may not open is only *Settings*.
     const section = sectionFor(

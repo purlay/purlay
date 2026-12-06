@@ -42,6 +42,51 @@ describe('the error contract', () => {
     expect(statusFor('WORKSPACE_MFA_LOCKED')).toBe(429);
   });
 
+  test('the refusals of work items: absent is 404, past the limit is 409', () => {
+    expect(statusFor('WORK_ITEM_NOT_FOUND')).toBe(404);
+    expect(statusFor('WORK_ITEMS_LIMIT')).toBe(409);
+  });
+
+  test('the refusals of projects: absent is 404; past a limit, or a type or status in use, is 409', () => {
+    expect(statusFor('PROJECT_NOT_FOUND')).toBe(404);
+    expect(statusFor('TEMPLATE_NOT_FOUND')).toBe(404);
+    expect(statusFor('PROJECTS_LIMIT')).toBe(409);
+    expect(statusFor('PROJECT_ITEMS_LIMIT')).toBe(409);
+    expect(statusFor('PROJECT_SHAPE_LIMIT')).toBe(409);
+    expect(statusFor('TYPE_IN_USE')).toBe(409);
+    expect(statusFor('STATUS_IN_USE')).toBe(409);
+  });
+
+  test('a write of an archived project is a conflict, not a body that broke the contract (D-371)', () => {
+    expect(statusFor('PROJECT_ARCHIVED')).toBe(409);
+  });
+
+  test('the refusals of a gate are 409, and a stage with open items says how many', () => {
+    expect(statusFor('STAGE_HAS_OPEN_ITEMS')).toBe(409);
+    expect(statusFor('CONTAINER_DONE')).toBe(409);
+    const body = {
+      code: 'STAGE_HAS_OPEN_ITEMS',
+      message: 'Open items.',
+      details: { open: 2, container: false },
+    };
+    expect(Value.Check(AppErrorBody, body)).toBe(true);
+    expect(Value.Check(AppErrorBody, { ...body, details: { open: 0, container: true } })).toBe(
+      false,
+    );
+    // Whether the parent is a stage or a task is said, so the words can differ (D-366).
+    expect(Value.Check(AppErrorBody, { ...body, details: { open: 2 } })).toBe(false);
+    expect(statusFor('DEPTH_LIMIT')).toBe(409);
+    const deep = { code: 'DEPTH_LIMIT', message: 'Too deep.', details: { depth: 4, height: 2 } };
+    expect(Value.Check(AppErrorBody, deep)).toBe(true);
+    expect(Value.Check(AppErrorBody, { ...deep, details: { depth: 4 } })).toBe(false);
+    const done = { code: 'CONTAINER_DONE', message: 'Done.', details: { container: true } };
+    expect(Value.Check(AppErrorBody, done)).toBe(true);
+    expect(Value.Check(AppErrorBody, { code: 'CONTAINER_DONE', message: 'Done.' })).toBe(false);
+    expect(Value.Check(AppErrorBody, { code: 'STAGE_HAS_OPEN_ITEMS', message: 'Open.' })).toBe(
+      false,
+    );
+  });
+
   test('every code has a status, and it is one API.md allows', () => {
     expect(codes.length).toBeGreaterThan(0);
     // The table was read: a pattern that matched nothing would allow nothing and

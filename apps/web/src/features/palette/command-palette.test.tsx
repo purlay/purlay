@@ -63,6 +63,8 @@ const apiWith = (over: Partial<Api> = {}): Api =>
   aSignedInApi({
     members: () => Promise.resolve(members()),
     channels: () => Promise.resolve(withDm()),
+    // The workspace-wide find, which three characters typed ask: nothing found unless a test says otherwise.
+    find: () => Promise.resolve({ groups: [], skipped: [], partial: false }),
     ...over,
   });
 
@@ -266,23 +268,20 @@ describe('on a server that runs no chat', () => {
   });
 });
 
-describe('issues, a module of its own', () => {
-  test('is offered where the server runs it, beside chat or alone, and takes the person to the screen', async () => {
-    for (const modules of [['chat', 'issues'], ['issues']] satisfies ModuleId[][]) {
+describe('projects, a module of its own', () => {
+  test('its places are offered where the server runs it, beside chat or alone', async () => {
+    for (const modules of [['chat', 'projects'], ['projects']] satisfies ModuleId[][]) {
       const where = apiWith({ me: () => Promise.resolve({ ...aSession(), modules }) });
-      const { options, view } = await mount(where, '/w/acme');
-      const row = view
-        .queryAllByRole('option')
-        .find((option) => option.textContent.startsWith('Issues'));
-      expect(row).toBeDefined();
-      expect(options().filter((text) => text.startsWith('Issues'))).toHaveLength(1);
+      const { options } = await mount(where, '/w/acme');
+      expect(options().filter((text) => text === 'Overview')).toHaveLength(1);
+      expect(options().filter((text) => text === 'No project')).toHaveLength(1);
     }
   });
 
-  test('is listed after the places of chat, in the order of the client’s modules, whichever order the server names them in', async () => {
+  test('are listed after the places of chat, in the order of the client’s modules, whichever order the server names them in', async () => {
     for (const modules of [
-      ['chat', 'issues'],
-      ['issues', 'chat'],
+      ['chat', 'projects'],
+      ['projects', 'chat'],
     ] satisfies ModuleId[][]) {
       const where = apiWith({ me: () => Promise.resolve({ ...aSession(), modules }) });
       const { options } = await mount(where, '/w/acme');
@@ -294,7 +293,8 @@ describe('issues, a module of its own', () => {
           'Drafts and sent',
           'All unreads',
           'Search',
-          'Issues',
+          'Overview',
+          'No project',
         ].includes(text),
       );
       expect(views).toEqual([
@@ -304,23 +304,415 @@ describe('issues, a module of its own', () => {
         'Drafts and sent',
         'All unreads',
         'Search',
-        'Issues',
+        'Overview',
+        'No project',
       ]);
     }
   });
 
-  test('choosing it goes to the issues screen of the workspace', async () => {
-    const where = apiWith({ me: () => Promise.resolve({ ...aSession(), modules: ['issues'] }) });
-    const { input, here } = await mount(where, '/w/acme');
-    await person().type(input(), 'issues');
+  test('choosing one goes to its screen', async () => {
+    const where = apiWith({ me: () => Promise.resolve({ ...aSession(), modules: ['projects'] }) });
+    const overview = await mount(where, '/w/acme');
+    await person().type(overview.input(), 'overview');
     await person().keyboard('{Enter}');
     await settle();
-    expect(here()).toBe('/w/acme/issues');
+    expect(overview.here()).toBe('/w/acme/projects');
+    overview.view.unmount();
+    const none = await mount(where, '/w/acme');
+    await person().type(none.input(), 'no project');
+    await person().keyboard('{Enter}');
+    await settle();
+    expect(none.here()).toBe('/w/acme/projects/none');
   });
 
-  test('is not offered where the server does not run it', async () => {
+  test('are not offered where the server does not run it', async () => {
     const { options } = await mount(apiWith(), '/w/acme');
-    expect(options().some((text) => text.startsWith('Issues'))).toBe(false);
+    expect(options().some((text) => text === 'Overview' || text === 'No project')).toBe(false);
+  });
+
+  const IZMIR = '00000000-0000-4000-8000-0000000000a1';
+  const OFFICE = '00000000-0000-4000-8000-0000000000a2';
+  const withProjects = (): Api =>
+    apiWith({
+      me: () => Promise.resolve({ ...aSession(), modules: ['chat', 'projects'] }),
+      projectOverview: () =>
+        Promise.resolve({
+          rows: [
+            { projectId: IZMIR, name: 'Yeni şube açılışı — İzmir' },
+            { projectId: OFFICE, name: 'Ofis taşıma' },
+          ] as unknown as Awaited<ReturnType<Api['projectOverview']>>['rows'],
+          noProjectCount: 0,
+          myOpenCount: 0,
+        }),
+    });
+
+  test('each project is offered by its name, under Projects, and opens on its own screen', async () => {
+    const { view, input, options, here } = await mount(withProjects(), '/w/acme');
+    expect(options()).toContain('Ofis taşıma');
+    expect(view.getByRole('group', { name: 'Projects' })).toBeDefined();
+    // Found by the words as they are typed, marks and all or none.
+    await person().type(input(), 'izmir');
+    await settle();
+    expect(options()[0]).toBe('Yeni şube açılışı — İzmir');
+    await person().keyboard('{Enter}');
+    await settle();
+    expect(here()).toBe(`/w/acme/projects/p/${IZMIR}`);
+  });
+
+  test('a project the find also answers is offered once', async () => {
+    const { input, options } = await mount(
+      apiWith({
+        ...withProjects(),
+        find: () =>
+          Promise.resolve({
+            groups: [
+              {
+                source: 'projects',
+                hits: [
+                  {
+                    id: OFFICE,
+                    title: 'Ofis taşıma',
+                    excerpt: null,
+                    at: '2026-11-19T08:00:00.000Z',
+                    target: { type: 'project', projectId: OFFICE },
+                  },
+                ],
+                more: false,
+              },
+            ],
+            skipped: [],
+            partial: false,
+          }),
+      }),
+      '/w/acme',
+    );
+    await person().type(input(), 'ofis');
+    await settle();
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    await settle();
+    expect(options().filter((text) => text.startsWith('Ofis taşıma'))).toHaveLength(1);
+  });
+
+  test('New item is offered on a project’s screen and opens its add row there; elsewhere it is not', async () => {
+    const elsewhere = await mount(withProjects(), '/w/acme');
+    expect(elsewhere.options()).not.toContain('New item');
+    elsewhere.view.unmount();
+    const on = await mount(withProjects(), `/w/acme/projects/p/${IZMIR}?view=board`);
+    await person().type(on.input(), 'new item');
+    await settle();
+    expect(on.selected()).toBe('New item');
+    await person().keyboard('{Enter}');
+    await settle();
+    expect(on.here()).toBe(`/w/acme/projects/p/${IZMIR}?view=board&new=item`);
+  });
+});
+
+describe('the workspace-wide find (D-285)', () => {
+  const ITEM = '0199155c-8100-7b7f-8c11-2a4d3f9e1b80';
+  const PROJECT = '0199155c-8100-7b7f-8c11-2a4d3f9e1b81';
+  const answer: Awaited<ReturnType<Api['find']>> = {
+    groups: [
+      {
+        source: 'projects',
+        hits: [
+          {
+            id: PROJECT,
+            title: 'Yıl sonu işleri',
+            excerpt: null,
+            at: '2026-11-19T08:00:00.000Z',
+            target: { type: 'project', projectId: PROJECT },
+          },
+        ],
+        more: false,
+      },
+      {
+        source: 'work_items',
+        hits: [
+          {
+            id: ITEM,
+            title: 'İşler listesini güncelle',
+            excerpt: 'haftalık işler',
+            at: '2026-11-20T08:00:00.000Z',
+            target: { type: 'work_item', itemId: ITEM },
+            within: 'Yıl sonu işleri',
+          },
+        ],
+        more: false,
+      },
+    ],
+    skipped: [{ source: 'messages', reason: 'off' }],
+    partial: false,
+  };
+  const projectsOnly = (over: Partial<Api> = {}): Api =>
+    apiWith({
+      me: () => Promise.resolve({ ...aSession(), modules: ['projects'] }),
+      find: () => Promise.resolve(answer),
+      ...over,
+    });
+  /** The headings of the sections drawn, in order. */
+  const headings = (view: Mounted['view']): string[] =>
+    view.queryAllByRole('group').map((group) => {
+      const id = group.getAttribute('aria-labelledby') ?? '';
+      return document.getElementById(id)?.textContent ?? '';
+    });
+
+  test('three characters ask it, and each source that found something is a section of its own after the places', async () => {
+    const asked: string[] = [];
+    const { view, input } = await mount(
+      projectsOnly({
+        find: (_workspace, q) => {
+          asked.push(q);
+          return Promise.resolve(answer);
+        },
+      }),
+      '/w/acme',
+    );
+    await person().type(input(), 'işler');
+    expect(await view.findByRole('option', { name: /İşler listesini güncelle/ })).toBeDefined();
+    // One request for the word typed letter by letter, once the typing rested.
+    expect(asked).toEqual(['işler']);
+    expect(headings(view)).toContain('Projects');
+    expect(view.getByRole('option', { name: /^Yıl sonu işleri/ })).toBeDefined();
+    // A source that is not run here is not drawn.
+    expect(headings(view)).not.toContain('Messages');
+    await expectNoAxeViolations(view.getByRole('dialog'));
+  });
+
+  test('two characters ask nothing', async () => {
+    let asked = 0;
+    const { input } = await mount(
+      projectsOnly({
+        find: () => {
+          asked += 1;
+          return Promise.resolve(answer);
+        },
+      }),
+      '/w/acme',
+    );
+    await person().type(input(), 'iş');
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    });
+    expect(asked).toBe(0);
+  });
+
+  test('a source with more than it shows says so by its count', async () => {
+    const { view, input } = await mount(
+      projectsOnly({
+        find: () =>
+          Promise.resolve({
+            ...answer,
+            groups: answer.groups.map((group) => ({
+              ...group,
+              more: group.source === 'work_items',
+            })),
+          }),
+      }),
+      '/w/acme',
+    );
+    await person().type(input(), 'işler');
+    await view.findByRole('option', { name: /İşler listesini güncelle/ });
+    expect(headings(view)).toContain('Items · 1+');
+    expect(headings(view)).toContain('Projects');
+  });
+
+  test('projects and items are sections of their own, projects first, and an item says which project it is in', async () => {
+    const { view, input } = await mount(projectsOnly(), '/w/acme');
+    await person().type(input(), 'işler');
+    const item = await view.findByRole('option', { name: /İşler listesini güncelle/ });
+    expect(headings(view)).toEqual(['Projects', 'Items']);
+    expect(spoken(item)).toContain('Project: Yıl sonu işleri');
+    expect(spoken(item)).toContain('haftalık işler');
+  });
+
+  test('a project’s exact name is what Enter opens, never a setting whose letters are scattered through its name, nor a newer name that only holds the word', async () => {
+    const OFFICE = '0199155c-8100-7b7f-8c11-2a4d3f9e1b82';
+    const { view, input, selected, here } = await mount(
+      apiWith({
+        me: () => Promise.resolve({ ...aSession(), modules: ['chat', 'projects'] }),
+        find: () =>
+          Promise.resolve({
+            groups: [
+              {
+                source: 'projects',
+                hits: [
+                  // Newer, and holding the word only inside its name: the find's order is the newest first.
+                  {
+                    id: '0199155c-8100-7b7f-8c11-2a4d3f9e1b83',
+                    title: 'Merkez ofis, İzmir ve Iğdır depoları için ortak çalışma düzeni',
+                    excerpt: null,
+                    at: '2026-11-20T08:00:00.000Z',
+                    target: { type: 'project', projectId: '0199155c-8100-7b7f-8c11-2a4d3f9e1b83' },
+                  },
+                  {
+                    id: OFFICE,
+                    title: 'Ofis taşıma',
+                    excerpt: null,
+                    at: '2026-11-19T08:00:00.000Z',
+                    target: { type: 'project', projectId: OFFICE },
+                  },
+                ],
+                more: false,
+              },
+            ],
+            skipped: [],
+            partial: false,
+          }),
+      }),
+      '/w/acme',
+    );
+    await person().type(input(), 'Ofis');
+    await view.findByRole('option', { name: /Ofis taşıma/ });
+    expect(selected()).toContain('Ofis taşıma');
+    await person().keyboard('{Enter}');
+    await settle();
+    expect(here()).toBe(`/w/acme/projects/p/${OFFICE}`);
+  });
+
+  test('an answer a slow source left out says that what is shown is what finished in time', async () => {
+    const { view, input } = await mount(
+      projectsOnly({
+        find: () =>
+          Promise.resolve({
+            ...answer,
+            skipped: [{ source: 'messages', reason: 'slow' }],
+            partial: true,
+          }),
+      }),
+      '/w/acme',
+    );
+    await person().type(input(), 'işler');
+    await view.findByRole('option', { name: /İşler listesini güncelle/ });
+    expect(view.getByText(/did not answer in time/)).toBeDefined();
+  });
+
+  test('words longer than the find takes are not asked, and the limit is said, not a refusal', async () => {
+    let asked = 0;
+    const { view, input, options } = await mount(
+      projectsOnly({
+        find: () => {
+          asked += 1;
+          return Promise.resolve(answer);
+        },
+      }),
+      '/w/acme',
+    );
+    await person().type(input(), `overview ${'ş'.repeat(200)}`);
+    await settle();
+    expect(asked).toBe(0);
+    expect(await view.findByText(/The find takes at most 200 characters/)).toBeDefined();
+    expect(view.queryByRole('alert')).toBeNull();
+    expect(options()).toEqual([]);
+  });
+
+  test('a find that fails says so on the palette’s error line, and the places stay', async () => {
+    const { view, input, options } = await mount(
+      projectsOnly({
+        find: () => Promise.reject(new ApiError(400, 'VALIDATION_FAILED', 'too long')),
+      }),
+      '/w/acme',
+    );
+    await person().type(input(), 'overview');
+    expect((await view.findByRole('alert')).textContent).toContain('The find did not answer.');
+    expect(options()).toContain('Overview');
+  });
+
+  test('an item opens by its id above the items with no project, wherever it stands; a project opens on its own screen', async () => {
+    const item = await mount(
+      projectsOnly({
+        // The palette asks for nothing before it goes: the screen it opens asks for the item.
+        workItem: () => {
+          throw new Error('the palette asked for the item');
+        },
+      }),
+      '/w/acme',
+    );
+    await person().type(item.input(), 'işler');
+    await person().click(
+      await item.view.findByRole('option', { name: /İşler listesini güncelle/ }),
+    );
+    await settle();
+    expect(item.here()).toBe(`/w/acme/projects/none?item=${ITEM}`);
+    item.view.unmount();
+
+    const project = await mount(projectsOnly(), '/w/acme');
+    await person().type(project.input(), 'işler');
+    await person().click(await project.view.findByRole('option', { name: /^Yıl sonu işleri/ }));
+    await settle();
+    expect(project.here()).toBe(`/w/acme/projects/p/${PROJECT}`);
+  });
+
+  test('a message it found opens in its channel, at that message', async () => {
+    const MESSAGE = '0199155c-8100-7b7f-8c11-2a4d3f9e1b83';
+    const { view, input, here } = await mount(
+      apiWith({
+        me: () => Promise.resolve({ ...aSession(), modules: ['chat', 'projects'] }),
+        find: () =>
+          Promise.resolve({
+            groups: [
+              {
+                source: 'messages',
+                hits: [
+                  {
+                    id: MESSAGE,
+                    title: 'Kurulum işleri bitti mi?',
+                    excerpt: null,
+                    at: '2026-11-21T08:00:00.000Z',
+                    target: { type: 'message', channelId: IDS.api, messageId: MESSAGE },
+                  },
+                ],
+                more: false,
+              },
+            ],
+            skipped: [],
+            partial: false,
+          }),
+      }),
+      '/w/acme',
+    );
+    await person().type(input(), 'kurulum');
+    await person().click(await view.findByRole('option', { name: /Kurulum işleri bitti mi/ }));
+    await settle();
+    expect(here()).toBe(`/w/acme/c/${IDS.api}?message=${MESSAGE}`);
+  });
+
+  test('beside chat, the palette says it finds things too, not only channels, people and views', async () => {
+    const both = await mount(
+      apiWith({ me: () => Promise.resolve({ ...aSession(), modules: ['chat', 'projects'] }) }),
+      '/w/acme',
+    );
+    expect(both.input().getAttribute('placeholder')).toBe(
+      'Jump to a channel, person or view, or find something…',
+    );
+  });
+
+  test('with projects alone, the palette speaks of no channel', async () => {
+    const alone = await mount(projectsOnly(), '/w/acme');
+    expect(alone.input().getAttribute('placeholder')).toBe('Jump to a place or find something…');
+    expect(alone.view.getByRole('dialog').textContent).not.toMatch(/channel/i);
+  });
+
+  test('with projects alone, the words are asked as typed: no operator of chat’s search is read', async () => {
+    const asked: string[] = [];
+    let channels = 0;
+    const { view, input } = await mount(
+      projectsOnly({
+        find: (_workspace, q) => {
+          asked.push(q);
+          return Promise.resolve(answer);
+        },
+        channels: () => {
+          channels += 1;
+          return Promise.resolve(withDm());
+        },
+      }),
+      '/w/acme',
+    );
+    await person().type(input(), 'in:#api işler');
+    await view.findByRole('option', { name: /İşler listesini güncelle/ });
+    expect(asked).toEqual(['in:#api işler']);
+    expect(channels).toBe(0);
+    expect(view.queryByRole('option', { name: /Search messages/ })).toBeNull();
   });
 });
 
@@ -792,7 +1184,9 @@ describe('focus', () => {
 describe('in Turkish', () => {
   test('every word is Turkish, and the groups keep their order', async () => {
     const { view, input } = await mount(apiWith(), `/w/acme/c/${IDS.api}`, 'tr');
-    expect(input().placeholder).toBe('Bir kanala, kişiye ya da görünüme gidin…');
+    expect(input().placeholder).toBe(
+      'Bir kanala, kişiye ya da görünüme gidin ya da bir şey bulun…',
+    );
     expect(view.getByText('Görünümler')).toBeDefined();
     expect(view.getByText('Ayarlar')).toBeDefined();
     await person().type(input(), 'zzz');

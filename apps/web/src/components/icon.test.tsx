@@ -6,6 +6,7 @@
 import { installDom } from '../testing/dom';
 import { describe, expect, test } from 'bun:test';
 import { render } from '@testing-library/react';
+import { WORK_ITEM_GLYPHS } from '@purlay/types';
 import { Icon, glyphNames } from './icon';
 
 installDom();
@@ -53,6 +54,10 @@ describe('Icon', () => {
   test('defaults to the medium size, the one that sits on a line of body text', () => {
     const { container } = render(<Icon name="search" />);
     expect(container.querySelector('svg')?.getAttribute('class')).toContain('size-icon-md');
+  });
+
+  test('has a glyph for each glyph a work item’s type may have (D-364)', () => {
+    for (const glyph of WORK_ITEM_GLYPHS) expect(glyphNames).toContain(`item-${glyph}`);
   });
 
   test('draws every glyph in the vocabulary', () => {

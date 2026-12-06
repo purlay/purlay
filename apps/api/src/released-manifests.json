@@ -90,5 +90,11 @@
       }
     }
   ],
-  "exceptions": []
+  "exceptions": [
+    {
+      "change": "module 'issues' is no longer in the build, or its id changed: operators name it in MODULES",
+      "on": "2026-11-29",
+      "reason": "D-364: projects absorbs issues"
+    }
+  ]
 }

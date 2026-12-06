@@ -14,6 +14,7 @@ import {
 import { bundledModules, registry } from './composition';
 import { CORE_CLAIMS } from './platform/module-kit/core-claims';
 import { moduleRegistry } from './platform/module-kit/registry';
+import { SERVER_VERSION } from './platform/server-version';
 import { moduleCells } from './testing/module-cells';
 
 const migrateRefuses = (setting: string | undefined): boolean => {
@@ -27,7 +28,7 @@ const migrateRefuses = (setting: string | undefined): boolean => {
 
 const apiRefuses = (setting: string | undefined): boolean => {
   try {
-    registry.resolve(setting);
+    registry.resolve(setting, SERVER_VERSION);
     return false;
   } catch {
     return true;
@@ -42,10 +43,10 @@ const ACCEPTED: readonly (string | undefined)[] = [
   ' none ',
   'chat',
   ' chat ',
-  'issues',
-  'chat,issues',
-  'issues, chat',
-  ' chat , issues ',
+  'projects',
+  'chat,projects',
+  'projects, chat',
+  ' chat , projects ',
 ];
 
 const REFUSED: readonly string[] = [
@@ -53,8 +54,8 @@ const REFUSED: readonly string[] = [
   'Chat',
   'None',
   'NONE',
-  'chat;issues',
-  'chat issues',
+  'chat;projects',
+  'chat projects',
   'chat,calendar',
   'calendar',
   'chat,chat',
@@ -66,10 +67,10 @@ const REFUSED: readonly string[] = [
   ',',
   ',,',
   ' , ',
-  'chat,,issues',
+  'chat,,projects',
   '1chat',
   '-chat',
-  'chat_issues',
+  'chat_projects',
   'çhat',
   'a'.repeat(33),
 ];
@@ -108,17 +109,19 @@ describe('db:migrate and the API read MODULES alike', () => {
       }
       let api: readonly string[] = [];
       try {
-        registry.resolve(setting);
+        registry.resolve(setting, SERVER_VERSION);
       } catch (error) {
         api = (error as { problems: readonly string[] }).problems;
       }
+      // Each refuses with a reason: two empty lists would agree about nothing.
+      expect({ setting, refused: migrate.length > 0 }).toEqual({ setting, refused: true });
       expect(api).toEqual(migrate);
     }
   });
 
   test('the sets migrated are the modules the API starts that keep a set', () => {
     for (const setting of ACCEPTED) {
-      const started = new Set(registry.resolve(setting).map((module) => module.id));
+      const started = new Set(registry.resolve(setting, SERVER_VERSION).map((module) => module.id));
       const migrated = setsNamedBy(setting).map((set) => set.id);
       expect(migrated).toEqual(
         PRODUCT_MIGRATION_SETS.filter((set) => started.has(set.id)).map((set) => set.id),
@@ -165,12 +168,55 @@ describe('db:migrate and the API read MODULES alike', () => {
       'none',
       undefined,
     ]) {
-      expect(problemsOf(() => setsNamedBy(setting, requires))).toEqual(
-        problemsOf(() => needing.resolve(setting)),
+      expect(problemsOf(() => setsNamedBy(setting, { requires }))).toEqual(
+        problemsOf(() => needing.resolve(setting, SERVER_VERSION)),
       );
     }
-    expect(problemsOf(() => setsNamedBy(second!.id, requires))).toEqual([
+    expect(problemsOf(() => setsNamedBy(second!.id, { requires }))).toEqual([
       `"${second!.id}" requires "${first!.id}", which MODULES does not enable`,
     ]);
+  });
+});
+
+describe('db:migrate and the API read a retired id alike (D-364)', () => {
+  const readBy = (
+    read: (setting: string, version: string, onWarning: (warning: string) => void) => unknown,
+    setting: string,
+    version: string,
+  ): { readonly warnings: readonly string[]; readonly problems: readonly string[] } => {
+    const warnings: string[] = [];
+    try {
+      read(setting, version, (warning) => {
+        warnings.push(warning);
+      });
+    } catch (error) {
+      return { warnings, problems: (error as { problems: readonly string[] }).problems };
+    }
+    return { warnings, problems: [] };
+  };
+
+  test.each([
+    ['chat,issues', '0.10.0'],
+    ['issues', '0.9.1'],
+    ['issues,projects', '0.10.0'],
+    ['chat,issues', '0.11.0'],
+  ])('%p at %s: the same modules, warnings and reasons', (setting, version) => {
+    const migrate = readBy(
+      (named, at, onWarning) => setsNamedBy(named, { version: at, onWarning }),
+      setting,
+      version,
+    );
+    const api = readBy(
+      (named, at, onWarning) => registry.resolve(named, at, onWarning),
+      setting,
+      version,
+    );
+    expect(api).toEqual(migrate);
+    expect(migrate.warnings.length + migrate.problems.length).toBe(1);
+  });
+
+  test('the sets migrated are the modules the API starts', () => {
+    const started = registry.resolve('chat,issues', '0.10.0').map((module) => module.id);
+    expect(setsNamedBy('chat,issues', { version: '0.10.0' }).map((set) => set.id)).toEqual(started);
   });
 });

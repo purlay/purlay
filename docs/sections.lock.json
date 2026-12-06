@@ -197,7 +197,7 @@
     "7.1": "`reactions`",
     "7.10": "`message_reminders`",
     "7.11": "`hidden_messages`",
-    "7.12": "`issues`",
+    "7.12": "`work_items`",
     "7.2": "`attachments`",
     "7.3": "`mentions`",
     "7.4": "`notifications`",
@@ -234,6 +234,7 @@
     "10": "Not in Phase 1",
     "11": "Setting up a server and making an account",
     "12": "The native client",
+    "13": "Projects",
     "2": "Layout",
     "3": "The message row",
     "3.1": "Delivery state",
@@ -267,7 +268,7 @@
   "docs/spikes/resources.md": {},
   "docs/spikes/web-client.md": {},
   "docs/spikes/web-push.md": {},
-  "docs/superpowers/plans/2026-11-02-google-sign-in.md": {},
-  "docs/superpowers/specs/2026-11-02-google-sign-in-design.md": {},
+  "docs/plans/2026-11-02-google-sign-in.md": {},
+  "docs/specs/2026-11-02-google-sign-in-design.md": {},
   "packages/tokens/README.md": {}
 }

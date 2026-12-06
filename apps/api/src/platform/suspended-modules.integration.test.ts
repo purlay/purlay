@@ -60,9 +60,9 @@ describe('integration: the stopped modules are read from the table', () => {
   test('are exactly the rows, and none where the table is empty', async () => {
     await withRollback(async (tx) => {
       expect((await readSuspended(tx)).size).toBe(0);
-      await stop(tx, 'issues');
+      await stop(tx, 'projects');
       await stop(tx, 'chat');
-      expect([...(await readSuspended(tx))].sort()).toEqual(['chat', 'issues']);
+      expect([...(await readSuspended(tx))].sort()).toEqual(['chat', 'projects']);
     }, cloned.db);
   });
 
@@ -74,7 +74,7 @@ describe('integration: the stopped modules are read from the table', () => {
       const refused = await refusalOf(
         tx
           .insertInto('suspended_modules')
-          .values({ module: 'issues', reason: '', source: 'test', suspended_at: NOW })
+          .values({ module: 'projects', reason: '', source: 'test', suspended_at: NOW })
           .execute(),
       );
       expect(refused).toBeInstanceOf(Error);

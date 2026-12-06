@@ -322,11 +322,37 @@ const uploadRefusal = (
     case 'REAUTHENTICATION_REQUIRED':
     case 'ROUTE_NOT_FOUND':
     case 'SAVED_LIMIT':
-    case 'ISSUES_LIMIT':
     case 'SIGN_IN_LINK_NOT_FOUND':
     case 'PASSWORD_RESET_NOT_FOUND':
     case 'THREAD_NOT_RESOLVABLE':
-    case 'ISSUE_NOT_FOUND':
+    case 'WORK_ITEM_NOT_FOUND':
+    case 'WORK_ITEMS_LIMIT':
+    case 'PROJECT_NOT_FOUND':
+    case 'TEMPLATE_NOT_FOUND':
+    case 'PROJECTS_LIMIT':
+    case 'PROJECT_ITEMS_LIMIT':
+    case 'PROJECT_SHAPE_LIMIT':
+    case 'TYPE_IN_USE':
+    case 'STATUS_IN_USE':
+    case 'STAGE_HAS_OPEN_ITEMS':
+    case 'CONTAINER_DONE':
+    case 'DEPTH_LIMIT':
+    case 'WORK_ITEM_CHANGED':
+    case 'PROJECT_ARCHIVED':
+    case 'COMMENT_NOT_FOUND':
+    case 'SAVED_VIEW_NOT_FOUND':
+    case 'SAVED_VIEWS_LIMIT':
+    case 'SAVED_VIEW_NAME_TAKEN':
+    case 'SAVED_VIEW_CHANGED':
+    case 'LINK_NOT_FOUND':
+    case 'LINK_EXISTS':
+    case 'LINK_CYCLE':
+    case 'WAIT_GRAPH_TOO_LARGE':
+    case 'LINKS_LIMIT':
+    case 'BLOCKED_BY_OPEN_ITEM':
+    case 'BLOCKING_LEAD_REQUIRED':
+    case 'COMMENTS_LIMIT':
+    case 'FOLLOWERS_LIMIT':
     case 'USER_NOT_FOUND':
     case 'VALIDATION_FAILED':
     case 'WEBHOOK_SIGNATURE_INVALID':

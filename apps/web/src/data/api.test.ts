@@ -4,16 +4,17 @@
  * is exercised too: an endpoint wired to the wrong schema fails here.
  */
 import { NO_PROFILE, aMessage } from '../testing/fixtures';
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, spyOn, test } from 'bun:test';
 import type {
   Attachment,
   CreatedGuestInvitation,
   CreateGuestInvitationRequest,
   DeviceSession,
+  FindResponse,
   ScheduledMessage,
   SharedPage,
 } from '@purlay/types';
-import { createApi, type Api } from './api';
+import { createApi, type ShellApi } from './api';
 import { ApiError } from './errors';
 import { createHttp, type UploadRequest } from './http';
 
@@ -62,7 +63,7 @@ interface Call {
   body: unknown;
 }
 
-const harness = (body: unknown): { api: Api; calls: Call[] } => {
+const harness = (body: unknown): { api: ShellApi; calls: Call[] } => {
   const calls: Call[] = [];
   const fetchFn = ((url: string, init: RequestInit) => {
     calls.push({
@@ -222,70 +223,6 @@ describe('the endpoints', () => {
     expect(remove.calls[0]?.method).toBe('DELETE');
     expect(remove.calls[0]?.url).toBe(`/api/workspaces/${ID}/saved-searches/${ID}`);
   });
-  test('the issues module’s four endpoints, each at its path with its method and body, decoded and refused', async () => {
-    const issue = {
-      id: ID,
-      title: 'Fix it',
-      body: '',
-      status: 'open' as const,
-      assigneeId: null,
-      createdBy: ID,
-      createdAt: WHEN,
-      updatedAt: WHEN,
-    };
-    const list = harness({ data: [issue], nextCursor: ID });
-    expect((await list.api.issues(ID)).data).toEqual([issue]);
-    expect(list.calls[0]).toMatchObject({ method: 'GET', url: `/api/workspaces/${ID}/issues` });
-    const narrowed = harness({ data: [], nextCursor: null });
-    await narrowed.api.issues(ID, { status: 'done', before: ID });
-    expect(narrowed.calls[0]?.url).toBe(`/api/workspaces/${ID}/issues?status=done&before=${ID}`);
-
-    const make = harness(issue);
-    expect(await make.api.createIssue(ID, { title: 'Fix it' })).toEqual(issue);
-    expect(make.calls[0]).toEqual({
-      method: 'POST',
-      url: `/api/workspaces/${ID}/issues`,
-      body: { title: 'Fix it' },
-    });
-    const change = harness({ ...issue, status: 'done' });
-    expect((await change.api.updateIssue(ID, ID, { status: 'done' })).status).toBe('done');
-    expect(change.calls[0]).toEqual({
-      method: 'PATCH',
-      url: `/api/workspaces/${ID}/issues/${ID}`,
-      body: { status: 'done' },
-    });
-    const remove = harness(null);
-    await remove.api.deleteIssue(ID, ID);
-    expect(remove.calls[0]).toMatchObject({
-      method: 'DELETE',
-      url: `/api/workspaces/${ID}/issues/${ID}`,
-    });
-
-    // A refusal is an ApiError carrying the server's code, and a body that is no issue is refused too.
-    const refusing = createApi(
-      createHttp(() =>
-        Promise.resolve(
-          new Response(
-            JSON.stringify({ error: { code: 'ISSUES_LIMIT', message: 'full', details: {} } }),
-            { status: 409 },
-          ),
-        ),
-      ),
-    );
-    const failure = await refusing.createIssue(ID, { title: 'x' }).then(
-      () => null,
-      (error: unknown) => error,
-    );
-    expect(failure).toBeInstanceOf(ApiError);
-    expect((failure as ApiError).code).toBe('ISSUES_LIMIT');
-    const malformed = harness({ id: ID });
-    expect(
-      await malformed.api.updateIssue(ID, ID, { title: 'x' }).then(
-        () => 'taken',
-        () => 'refused',
-      ),
-    ).toBe('refused');
-  });
   test('identity and workspaces', async () => {
     const me = harness({
       user: { ...user, email: 'a@example.test' },
@@ -306,13 +243,30 @@ describe('the endpoints', () => {
     expect(await list.api.workspaces()).toHaveLength(1);
     expect(list.calls[0]?.url).toBe('/api/workspaces');
 
+    // The creator's zone goes with a new workspace, which keeps it as its own (D-375).
     const created = harness(workspace);
     await created.api.createWorkspace({ name: 'acme', slug: 'acme' });
-    expect(created.calls[0]).toMatchObject({
+    expect(created.calls[0]).toEqual({
       method: 'POST',
       url: '/api/workspaces',
-      body: { name: 'acme', slug: 'acme' },
+      body: {
+        name: 'acme',
+        slug: 'acme',
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      },
     });
+    // A zone the browser names that no server keeps is left out, so the workspace is still made, with none.
+    const odd = spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({
+      ...new Intl.DateTimeFormat().resolvedOptions(),
+      timeZone: 'Etc/Unknown',
+    });
+    try {
+      const unknown = harness(workspace);
+      await unknown.api.createWorkspace({ name: 'acme', slug: 'acme' });
+      expect(unknown.calls[0]?.body).toEqual({ name: 'acme', slug: 'acme' });
+    } finally {
+      odd.mockRestore();
+    }
 
     const members = harness([{ user, role: 'member', joinedAt: WHEN, profile: NO_PROFILE }]);
     await members.api.members(ID);
@@ -334,6 +288,24 @@ describe('the endpoints', () => {
     const malformed = harness({ enabled: 'false' });
     expect(
       await malformed.api.setUrgentMessages(ID, false).then(
+        () => 'accepted',
+        (error: unknown) => (error instanceof ApiError ? error.code : 'unexpected'),
+      ),
+    ).toBe('MALFORMED');
+  });
+
+  test('sets or clears the workspace time zone and validates the saved result', async () => {
+    for (const timeZone of ['Europe/Istanbul', null]) {
+      const answer = { timeZone, effectiveTimeZone: timeZone ?? 'UTC' };
+      const saved = harness(answer);
+      expect(await saved.api.setWorkspaceTimeZone(ID, timeZone)).toEqual(answer);
+      expect(saved.calls).toEqual([
+        { method: 'PUT', url: `/api/workspaces/${ID}/time-zone`, body: { timeZone } },
+      ]);
+    }
+    const malformed = harness({ timeZone: 3 });
+    expect(
+      await malformed.api.setWorkspaceTimeZone(ID, 'UTC').then(
         () => 'accepted',
         (error: unknown) => (error instanceof ApiError ? error.code : 'unexpected'),
       ),
@@ -781,10 +753,10 @@ describe('the endpoints', () => {
   test('the core’s inbox (D-286): the workspace in the path, the page in the query, reading in the body, and the answer read against the contract', async () => {
     const entry = {
       id: ID,
-      module: 'issues',
-      kind: 'issue_assigned',
+      module: 'projects',
+      kind: 'work_item_assigned',
       actorId: null,
-      subject: { type: 'issue', id: ID },
+      subject: { type: 'work_item', id: ID },
       params: {},
       readAt: null,
       createdAt: WHEN,
@@ -1068,6 +1040,33 @@ describe('the endpoints', () => {
     expect(found.calls.map((c) => c.url)).toEqual([
       `/api/workspaces/${ID}/search?q=a+b%26c`,
       `/api/workspaces/${ID}/search?q=deploy&before=b`,
+    ]);
+  });
+
+  test('the workspace find: the words in the query, the groups decoded', async () => {
+    const answer: FindResponse = {
+      groups: [
+        {
+          source: 'projects',
+          hits: [
+            {
+              id: ID,
+              title: 'İş planı',
+              excerpt: null,
+              at: WHEN,
+              target: { type: 'work_item', itemId: ID },
+            },
+          ],
+          more: false,
+        },
+      ],
+      skipped: [{ source: 'messages', reason: 'off' }],
+      partial: false,
+    };
+    const found = harness(answer);
+    expect(await found.api.find(ID, 'iş planı')).toEqual(answer);
+    expect(found.calls.map((c) => c.url)).toEqual([
+      `/api/workspaces/${ID}/find?q=i%C5%9F+plan%C4%B1`,
     ]);
   });
 

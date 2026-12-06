@@ -36,6 +36,44 @@ their platform does. The word is the same.
 | Channel topic | Topic | Açıklama | *Kanal açıklaması*; never *konu*, which is a thread (product owner, 2026-11-29) |
 | Thread | Thread | Konu | *Konuyu aç*, *konuda yanıtla*, *Konular*; never *Thread* in Turkish (product owner, 2026-11-29; replaces D-348's *Thread*) |
 | Deep Work | Deep Work | Odak Modu | *Odak Modunu başlat*, *Odak Modu açık*; never *Derin Çalışma* nor *Deep Work* in Turkish (product owner, 2026-11-29; replaces D-348's *Deep Work*) |
-| Issues | Issues | Sorunlar | A finished issue is *Bitti*, never *Biten* (D-348) |
+| Projects (rail door) | Projects | Projeler | The product name stays *Purlay Projects* |
+| Work item | Item | İş | *Yeni iş*. Never *görev*. A finished item is *Bitti*, never *Biten* (D-348) |
+| No project | No project | Projesiz | The items that belong to no project |
+| Project, template | Project, Template | Proje, Şablon | *Şablon olarak kaydet* |
+| Blank (template) | Blank | Boş | The template of one type and four statuses, nothing ready-made (design §6.33) |
+| Stage | Stage | Aşama | The Overview's word for a container; a template may name its type otherwise |
+| Overview | Overview | Genel bakış | The Projects sidebar's first entry and the Overview's title |
+| Hide sidebar | Hide sidebar; Hide or show the sidebar; Close navigation | Kenar çubuğunu gizle; Kenar çubuğunu gizle ya da göster; Gezinmeyi kapat | ⌘\ or Ctrl \ on a wide window; on a phone the drawer's own Close (left menu v1, decision 7) |
+| Lead (of a project), due date | Lead, Due | Proje sorumlusu, Son tarih | *Proje sorumlusu* as a label (a filter, a column, a field), so it is never read as the person doing an item; *Sorumlu* only inside a sentence about the project. Never *Bitiş* for a due date |
+| Assignee (of an item) | Assignee | Atanan kişi | Who an item is given to. Never *Sorumlu*, which is the project's lead |
+| Status (of an item) | Status | Durum | Set by a person |
+| Key (of a project, an item) | Key | Anahtar | `IZM`, `IZM-14`: capitals and digits, the same in both languages (design §6.26) |
+| Priority | Priority: Urgent, High, Medium, Low, None | Öncelik: Acil, Yüksek, Orta, Düşük, Yok | Set by a person; *None* is every item's until then (design §6.26) |
+| Manual order | Manual order, Move up, Move down | Elle sıralama, Yukarı taşı, Aşağı taşı | The order a person sets by dragging rows or by the keyboard, a rank per item among its siblings (design §6.28); the List's default sort |
+| Hide finished, More filters | Hide finished, More filters… | Bitti olanları gizle, Diğer filtreler… | The List's Filter menu: the finished items left out; the other clauses of a filter (design §6.34) |
+| Health (of a project) | Health | Gidişat | Derived; never *Durum* |
+| What changed (the recorded week) | What changed, as recorded; Got worse, Back on track, Finished, Dates moved | Ne değişti, kayda göre; Kötüleşen, Yoluna dönen, Biten, Tarihi değişen | A project's changes of health, finishes and moved dates, each written when it happened and never rebuilt (D-375) |
+| No history yet (the hero's note) | No history yet, nothing compared with last week; *No history yet* where narrow | Henüz geçmiş yok, geçen haftayla karşılaştırılmıyor; *Henüz geçmiş yok* where narrow | At the right of Portfolio health's title row, its whole sentence in the tip; a phone's line under the figures says *No history yet: nothing is compared with last week* (v1.7 §5) |
+| Weekly review (the head's switch) | Weekly review; *Review* at 860 px or less | Haftalık değerlendirme; *Değerlendirme* at 860 px or less | The Overview head's switch; the title in review mode keeps the long name (v1.7 §6) |
+| Daily date check | Daily date check | Günlük tarih kontrolü | The server's daily pass that records what the calendar moved: a date passed, a stage came within 7 days (D-375) |
+| Delivered (a project) | Delivered, On time, N days late | Teslim edildi, Zamanında, N gün geç | A project finished, against the due date it had then |
+| The Overview's lists of finished and due work | Finished, last 7 days; Projects delivered; Items finished; Done this month; Stages closed; Due in the next 7 days | Son 7 günde biten; Teslim edilen projeler; Biten işler; Bu ay biten; Kapanan aşamalar; 7 gün içinde son günü gelen | The drill lists behind the hero's figures and the legend's Done row: each lists exactly what its number counts (dashboard v1.7 §2) |
+| The Table's order and its line | Sorted by Due date, soonest first; Health, worst first, grouped; Group by health; Showing 2 of 20 projects; No lead | Sıralama: Son gün, en yakını önce; Gidişat, en kötüsü önce, gruplu; Gidişata göre grupla; 20 projeden 2 gösteriliyor; Sorumlu yok | The Table's headers sort it, health worst first and grouped by default; the line under its tabs says how many projects are shown and in which order; *Sorumlu yok* is the Lead filter's value for a project nobody leads (dashboard v1.7 §3) |
+| A filter that keeps nothing | No project matches these filters; Closest: Without Type: 2 projects; Every health; Show every health | Bu filtrelere uyan proje yok; En yakın: Tür olmadan: 2 proje; Tüm gidişatlar; Tüm gidişatları göster | One card in place of a page of zeros, on the Dashboard and in the Table: it says why in one sentence, shows each filter as a chip, and *En yakın* offers the result with one filter taken away (dashboard v1.7 §4) |
+| A project in numbers (the summary above its List and Board) | Project in numbers; 34 open, 6 overdue, 4 due this week, 2 of 4 stages, 18 of 52 items done | Sayılarla proje; 34 açık, 6 gecikmiş, 4 bu hafta son günü gelen, 2/4 aşama, 18 / 52 iş bitti | Counts items, as the head's progress does; *this week* runs from today to the week's Sunday, overdue work not in it; the stage is the head's current one among the stages by number (dashboard v1.7 §8) |
+| Needs attention | Needs attention | Dikkat isteyenler | The Overview's late and at-risk projects; never *İlgi bekleyenler* |
+| Items due (on a day) | Items due | Son tarihi gelen işler | Counted by due date; never *bitecek işler*, which forecasts a finish |
+| Late, At risk, On track, Done | Late, At risk, On track, Done | Gecikmiş, Riskte, Yolunda, Bitti | A project's health |
+| Board, List | Board, List | Pano, Liste | A project's views |
+| Discuss, Archive | Discuss, Archive | Konuş, Arşivle | *Konuş* opens or starts the item's thread |
+| Sub-item | Sub-item | Alt iş | An item under an item; the template's type name is shown when it has one |
+| Request ID | Request ID | İstek kimliği | The id the server gave a failed request, shown by its first nine characters for a person to quote (design §6.34) |
+| Undo | Undo | Geri al | A toast's way back from the change it says |
+| Blocks, Blocked by, Related | Blocks, Blocked by, Related | Engelledikleri, Engelleyenler, İlgili | The three lists of an item's Dependencies; the chips on a row say *Engellendi* (blocked) and *Engelliyor* (blocks), and the Overview's count of such items is *Engellenen işler*. Never *Engelli*, which means disabled (a person) |
+| Finish anyway | Finish anyway | Yine de bitir | Finishing a blocked item, by the lead or an admin, with a reason (D-366) |
+| Start, Estimate | Start, Estimate | Başlangıç, Tahmin | An item's start day and its estimate, typed as *6h* or *6 sa* and read back as *1 sa 30 dk* |
+| Progress | Progress | İlerleme | Of a parent, a stage, a project |
+| Comment, Follow | Comment, Follow | Yorum, Takip et | |
+| Saved view | Saved view | Kayıtlı görünüm | A view type with its filters, grouping and sort kept under a name (D-377) |
 | Saved items | Saved | Kaydedilenler | |
 | Guest | Guest | Misafir | |

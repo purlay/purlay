@@ -117,6 +117,10 @@ export const AuditPage = (): React.JSX.Element => {
     }
   };
 
+  /** A work item's state as the sentence says it: done, or open for anything else. */
+  const stateWord = (state: string | undefined): string =>
+    t(state === 'done' ? 'projects.items.state.done' : 'projects.items.state.open').toLowerCase();
+
   const sentence = (entry: AuditEntry): string => {
     const actor = entry.actor?.displayName ?? t('audit.someone');
     const action = known(entry.action);
@@ -337,6 +341,13 @@ export const AuditPage = (): React.JSX.Element => {
           return t('audit.action.workspace.urgent_messages_disabled', { actor });
         return t('audit.action.workspace.urgent_messages_changed', { actor });
       }
+      case 'workspace.time_zone_changed': {
+        // A side left out is no zone: the change set one, or cleared it.
+        const to = entry.metadata['to'];
+        return to === undefined
+          ? t('audit.action.workspace.time_zone_cleared', { actor })
+          : t('audit.action.workspace.time_zone_set', { actor, to });
+      }
       case 'retention.changed':
         return t('audit.action.retention.changed', {
           actor,
@@ -425,20 +436,88 @@ export const AuditPage = (): React.JSX.Element => {
       }
       case 'workspace.deletion_cancelled':
         return t('audit.action.workspace.deletion_cancelled', { actor });
-      // By id, never by words (D-254): who, and for a change of status, to what.
+      // By id, never by words (D-254, D-364): who, and for a change of state or archive, to what. `issue.*` is the history the
+      // issues module wrote before projects absorbed it, read as it was written.
       case 'issue.created':
         return t('audit.action.issue.created', { actor });
       case 'issue.status_changed':
         return t('audit.action.issue.status_changed', {
           actor,
-          to: t(
-            entry.metadata['to'] === 'done' ? 'issues.status.done' : 'issues.status.open',
-          ).toLowerCase(),
+          to: stateWord(entry.metadata['to']),
         });
       case 'issue.assigned':
         return t('audit.action.issue.assigned', { actor });
       case 'issue.deleted':
         return t('audit.action.issue.deleted', { actor });
+      case 'work_item.created':
+        return t('audit.action.work_item.created', { actor });
+      case 'work_item.status_changed':
+        return t('audit.action.work_item.status_changed', {
+          actor,
+          to: stateWord(entry.metadata['to']),
+        });
+      case 'work_item.assigned':
+        return t('audit.action.work_item.assigned', { actor });
+      case 'work_item.moved':
+        return t('audit.action.work_item.moved', { actor });
+      case 'work_item.priority_changed':
+        return t('audit.action.work_item.priority_changed', { actor });
+      case 'work_item.deleted':
+        return t('audit.action.work_item.deleted', { actor });
+      // Links between items (plan G2): who linked or unlinked, and who finished an item over an open blocker.
+      case 'work_item.link_added':
+      case 'work_item.link_removed':
+      case 'work_item.block_overridden':
+        return t(`audit.action.${action}`, { actor });
+      case 'comment.deleted':
+        return t('audit.action.comment.deleted', { actor });
+      case 'project.created':
+        return t('audit.action.project.created', { actor });
+      case 'project.deleted':
+        // Named since D-373; an older entry carries nothing and is said as before.
+        return entry.metadata['name'] === undefined
+          ? t('audit.action.project.deleted', { actor })
+          : t('audit.action.project.deletedNamed', {
+              actor,
+              name: entry.metadata['name'],
+              key: entry.metadata['key'] ?? '',
+              items: Number(entry.metadata['items'] ?? 0),
+              open: Number(entry.metadata['open'] ?? 0),
+            });
+      case 'project.archived':
+        return entry.metadata['to'] === 'false'
+          ? t('audit.action.project.restored', { actor })
+          : t('audit.action.project.archived', { actor });
+      case 'project.lead_changed':
+        return t('audit.action.project.lead_changed', { actor });
+      case 'project.renamed':
+      case 'project.key_changed':
+      case 'project.statuses_changed':
+      case 'project.types_changed':
+        return t(`audit.action.${action}`, {
+          actor,
+          from: entry.metadata['from'] ?? '',
+          to: entry.metadata['to'] ?? '',
+        });
+      // A project's shared view (D-377), named by the project's own words; a personal view is never recorded.
+      case 'saved_view.created':
+      case 'saved_view.deleted':
+        return t(`audit.action.${action}`, { actor, name: entry.metadata['name'] ?? '' });
+      case 'saved_view.updated':
+        return entry.metadata['from'] === undefined
+          ? t('audit.action.saved_view.updated', { actor, name: entry.metadata['name'] ?? '' })
+          : t('audit.action.saved_view.renamed', {
+              actor,
+              name: entry.metadata['name'] ?? '',
+              from: entry.metadata['from'],
+            });
+      case 'saved_view.shared':
+        return t(
+          entry.metadata['to'] === 'false'
+            ? 'audit.action.saved_view.unshared'
+            : 'audit.action.saved_view.shared',
+          { actor, name: entry.metadata['name'] ?? '' },
+        );
       case undefined:
         return t('audit.unknown', { actor, action: entry.action });
     }

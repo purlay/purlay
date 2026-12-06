@@ -7,21 +7,69 @@
  * (`docs/spikes/elysia.md`). This produces the envelope `API.md` §1 specifies,
  * whose `details` name the fields and nothing else.
  *
- * `Value.Check` narrows, so nothing here needs a cast to believe the answer.
+ * `Value.Check` narrows, so only one answer needs a cast to be believed: a body whose every issue is a length that fits once
+ * counted in characters, for a route that asks for that measure.
  */
 import { Value } from '@sinclair/typebox/value';
+import { ValueErrorType, type ValueError } from '@sinclair/typebox/errors';
 import type { Static, TSchema } from '@sinclair/typebox';
 import { AppError } from '../../platform/errors';
 
-export const validated = <T extends TSchema>(schema: T, body: unknown): Static<T> => {
+/** How a request's text is measured: `codePoints` counts a string's `maxLength` in characters, as JSON Schema does. */
+export interface Measure {
+  readonly codePoints?: boolean;
+}
+
+/**
+ * The measure of a route whose limits are characters, as the tables' checks count them (`char_length`), not UTF-16 units. A
+ * route that takes it stores every `name` field trimmed, as that field is counted.
+ */
+export const IN_CHARACTERS: Measure = { codePoints: true };
+
+/**
+ * Whether the issue is a `maxLength` the string keeps once it is counted in code points: TypeBox counts UTF-16 units, so a
+ * character outside the basic plane (an emoji, a rare ideograph) counts twice there, and once in JSON Schema's own definition
+ * of a string's length and in PostgreSQL's `char_length`, which the tables' checks use. A `name` is counted without the
+ * spaces at its edges, which the routes of such a measure trim before they store it, so padding never pushes a name over.
+ */
+const fitsInCodePoints = (issue: ValueError): boolean =>
+  issue.type === ValueErrorType.StringMaxLength &&
+  typeof issue.value === 'string' &&
+  typeof issue.schema['maxLength'] === 'number' &&
+  Array.from(issue.schema['format'] === 'name' ? issue.value.trim() : issue.value).length <=
+    issue.schema['maxLength'];
+
+/** A field's refusal in words a person reads: the rule it broke, never the schema's own vocabulary. */
+const wordsFor = (issue: ValueError): string => {
+  if (
+    issue.type === ValueErrorType.StringMaxLength &&
+    typeof issue.schema['maxLength'] === 'number'
+  )
+    return `At most ${String(issue.schema['maxLength'])} characters.`;
+  if (issue.type === ValueErrorType.StringFormat && issue.schema['format'] === 'name')
+    return 'One line of visible text, without line breaks, control characters or text-direction overrides.';
+  return issue.message;
+};
+
+export const validated = <T extends TSchema>(
+  schema: T,
+  body: unknown,
+  measure: Measure = {},
+): Static<T> => {
   if (Value.Check(schema, body)) return body;
 
+  const issues = [...Value.Errors(schema, body)].filter(
+    (issue) => !(measure.codePoints === true && fitsInCodePoints(issue)),
+  );
+  // Every issue was a length that fits once counted in characters: the body is what the contract describes. TypeBox has no
+  // way to count a length in code points, so its narrowing is restated here, on that one ground.
+  if (issues.length === 0) return body;
   const fields: Record<string, string> = {};
-  for (const issue of Value.Errors(schema, body)) {
+  for (const issue of issues) {
     const field = issue.path.replace(/^\//, '') || 'body';
     // The first problem per field. A list of every way one value is wrong is
     // noise to a person and a schema description to a prober.
-    fields[field] ??= issue.message;
+    fields[field] ??= wordsFor(issue);
   }
   throw new AppError({
     code: 'VALIDATION_FAILED',
@@ -61,4 +109,41 @@ export const queryOf = (
     if (value === 'true' || value === 'false') query[key] = value === 'true';
   }
   return query;
+};
+
+const STRICT_UTF8 = new TextDecoder('utf-8', { fatal: true });
+
+/**
+ * A JSON body read as UTF-8 that refuses a byte sequence it cannot decode, where the framework's own reading replaces each with
+ * U+FFFD and stores what nobody sent. Given to a route group as its parse hook (`onParse`): the framework then reads every
+ * body of that group through it, so a group whose routes read their own bytes (a webhook, an upload) must not take it, and
+ * it is not the whole application's for that reason. A body
+ * of no other type is left to the framework; an empty one is `null`, for the route's schema to judge if it reads one. A
+ * refusal thrown here reaches the error hook as the cause of the framework's parse error (`errors.ts`).
+ */
+export const strictJsonBody = async (
+  { request }: { readonly request: Request },
+  contentType: string,
+): Promise<unknown> => {
+  if (contentType !== 'application/json') return undefined;
+  let text: string;
+  try {
+    text = STRICT_UTF8.decode(await request.arrayBuffer());
+  } catch {
+    throw new AppError({
+      code: 'VALIDATION_FAILED',
+      message: 'The request body is not valid UTF-8.',
+      details: { fields: { body: 'is not valid UTF-8' } },
+    });
+  }
+  if (text === '') return null;
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    throw new AppError({
+      code: 'VALIDATION_FAILED',
+      message: 'The request body is not valid JSON.',
+      details: { fields: { body: 'is not valid JSON' } },
+    });
+  }
 };

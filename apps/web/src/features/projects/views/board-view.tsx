@@ -1,0 +1,1115 @@
+/**
+ * A project's Board (design §6.17, §6.25; D-366), as the approved design draws it (2026-11-30): a column per status in the
+ * project's order, 240–320px wide, headed by the status's pill and count, its cards by due date; a stage is the List's
+ * grouping and has no card here. A card moves to another status by dragging it (it lifts under the pointer, its place stays
+ * faint, a dashed place opens where it would land, it settles there on the spring), by its menu, or from the keyboard: the
+ * arrows walk the cards, a number key moves the focused card to that status, Enter opens it. A refused move slides back
+ * and says why. A column of thousands is drawn in windows. On a phone the columns are 280px and snap as they scroll.
+ */
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { ProjectStatus, SnapshotItem } from '@purlay/types';
+import { itemKeyOf, itemOrder } from '@purlay/types';
+import { useDescribeFailure } from '../../../data/failure';
+import { useI18n } from '../../../i18n/i18n-provider';
+import { cn } from '../../../ui/cn';
+import { captureBoxes, layoutMotion, playFlip, type Boxes } from '../../../ui/flip';
+import { movementClass } from '../../../ui/motion';
+import { useReducedMotion } from '../../../ui/reduced-motion';
+import { useWorkToast, requestDetail } from '../parts/work-toast';
+import { VisuallyHidden } from '../../../ui/visually-hidden';
+import { WINDOW_ALL_BELOW, WindowedRows, type WindowedRowsHandle } from '../../../ui/windowed-rows';
+import { useDensity } from '../parts/density';
+import { BoardCard, type CardFacts } from '../parts/board-card';
+import { StatusGlyph, pillLook } from '../parts/pill';
+import { WorkIconButton } from '../parts/work-button';
+import { WorkGlyph } from '../parts/work-glyph';
+import {
+  ITEM_MENU_TRIGGER,
+  ItemMenu,
+  isMenuKey,
+  openItemMenu,
+  useCopyItemLink,
+} from '../parts/item-menu';
+import {
+  WorkMenu,
+  WorkMenuChoice,
+  WorkMenuItem,
+  WorkMenuLabel,
+  WorkMenuSeparator,
+} from '../parts/work-menu';
+import {
+  branchOf,
+  currentStageOf,
+  deleteRefusalWords,
+  isContainer,
+  linksOf,
+} from '../project-work';
+import { screenParentChange, useMoveUnder } from '../item-moves';
+import { useStatusMove } from '../status-moves';
+import { itemKeyFrom, pressOf } from '../keys';
+import { removeFromSnapshot } from '../project-store';
+import { revealFocused } from '../reveal';
+import { useProjectsApi } from '../projects-api';
+import { WorkConfirmDialog } from '../parts/work-dialog';
+import { keys } from '../../../data/keys';
+import { useSession } from '../../session/session';
+import { useWorkspace } from '../../shell/workspace';
+import { useQueryClient } from '@tanstack/react-query';
+import { useNewTitle, useCreateItem } from '../item-change';
+import { FieldError } from '../parts/work-field';
+import { listDrag, type ListDrag } from './manual-order';
+import type { ProjectViewProps, ProjectWork, WorkActions } from './project-views';
+import { RefusalActions, lookOf, refusalToastAction, useRowHeight } from './row-parts';
+import { blockedProps } from '../blocking';
+import { BlockedTip } from '../parts/blocked-chip';
+import { useCollapsedColumns } from './collapsed-columns';
+
+/** Cards by due day, the undated last, then in the order they were made. */
+const byDue = (a: SnapshotItem, b: SnapshotItem): number => {
+  if (a.dueOn !== b.dueOn) {
+    if (a.dueOn === null) return 1;
+    if (b.dueOn === null) return -1;
+    return a.dueOn < b.dueOn ? -1 : 1;
+  }
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+};
+
+/** How far the pointer must travel before a press becomes a drag: a click that wobbles stays a click. */
+const DRAG_SLOP = 6;
+/** The lifted card, as the design draws it: turned a little and a little larger. */
+const LIFT = 'rotate(1.6deg) scale(1.02)';
+/** The card's own place while it is carried: faint, so the column keeps its shape. */
+const LEFT_BEHIND = 0.35;
+
+interface Drag {
+  readonly itemId: string;
+  readonly from: string;
+  readonly dx: number;
+  readonly dy: number;
+  readonly width: number;
+  readonly height: number;
+  readonly x: number;
+  readonly y: number;
+  /** The status column under the pointer, and the place among its cards the card would take. */
+  readonly over: string | null;
+  readonly at: number;
+}
+
+/** What a card says beyond its own fields: its key, what it is in, its sub-items, its assignee. */
+const useFacts = (work: ProjectWork): ((item: SnapshotItem) => CardFacts) => {
+  const { t } = useI18n();
+  return useMemo(() => {
+    const byId = new Map(work.items.map((item) => [item.id, item]));
+    const children = new Map<string, SnapshotItem[]>();
+    for (const item of work.items) {
+      if (item.parentId === null) continue;
+      const list = children.get(item.parentId) ?? [];
+      list.push(item);
+      children.set(item.parentId, list);
+    }
+    const keyOf = (item: SnapshotItem): string => itemKeyOf(work.project.key, item.number);
+    return (item) => {
+      const parent = item.parentId === null ? undefined : byId.get(item.parentId);
+      const sub = parent !== undefined && !isContainer(work.project, parent);
+      let stage: SnapshotItem | undefined = parent;
+      while (stage !== undefined && !isContainer(work.project, stage)) {
+        stage = stage.parentId === null ? undefined : byId.get(stage.parentId);
+      }
+      const kids = children.get(item.id) ?? [];
+      const person =
+        item.assigneeId === null
+          ? undefined
+          : work.members.find((member) => member.user.id === item.assigneeId)?.user;
+      return {
+        key: keyOf(item),
+        within:
+          parent === undefined
+            ? null
+            : sub
+              ? t('projects.board.under', { key: keyOf(parent), title: parent.title })
+              : (stage?.title ?? null),
+        subItems:
+          kids.length === 0
+            ? null
+            : { done: kids.filter((kid) => kid.state === 'done').length, total: kids.length },
+        sub,
+        assignee:
+          person === undefined ? null : { name: person.displayName, username: person.username },
+      };
+    };
+  }, [work.items, work.members, work.project, t]);
+};
+
+/**
+ * A card's menu: the item's one menu (`item-menu.tsx`), then the statuses it can move to, each with its number key — how touch
+ * moves a card, the Board's drag being the pointer's.
+ */
+const CardMenu = ({
+  work,
+  actions,
+  item,
+  facts,
+  me,
+  onMove,
+  onMoveUnder,
+  onDelete,
+  order,
+}: {
+  readonly work: ProjectWork;
+  readonly actions: WorkActions;
+  readonly item: SnapshotItem;
+  readonly facts: CardFacts;
+  readonly me: string;
+  /** Whether the cards stand in their manual order, which Move up and Move down change (`listDrag`). */
+  readonly order: ListDrag;
+  readonly onMove: (to: ProjectStatus) => void;
+  readonly onMoveUnder: (parent: SnapshotItem | null) => void;
+  readonly onDelete: () => void;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const copyLink = useCopyItemLink(work.project.id);
+  return (
+    <ItemMenu
+      work={work}
+      actions={actions}
+      item={item}
+      place="card"
+      me={me}
+      order={order}
+      label={t('projects.board.cardMenu', { key: facts.key })}
+      trigger={
+        <WorkIconButton
+          glyph="more"
+          size="xs"
+          className="opacity-0 transition-opacity duration-hover ease-standard group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
+          label={t('projects.board.cardMenu', { key: facts.key })}
+          tabIndex={-1}
+          {...ITEM_MENU_TRIGGER}
+          onPointerDown={(event) => {
+            event.stopPropagation();
+          }}
+          onClick={(event) => {
+            event.stopPropagation();
+          }}
+        />
+      }
+      onCopyLink={() => {
+        copyLink(item.id);
+      }}
+      onMove={onMoveUnder}
+      onDelete={onDelete}
+    >
+      {!work.rights.edit ? null : <WorkMenuSeparator />}
+      {!work.rights.edit ? null : <WorkMenuLabel>{t('projects.board.moveTo')}</WorkMenuLabel>}
+      {(work.rights.edit ? work.project.statuses : []).map((status, index) => {
+        const look = lookOf(work, status.id);
+        return (
+          <WorkMenuChoice
+            key={status.id}
+            checked={status.id === item.statusId}
+            {...(index < 9 ? { shortcut: String(index + 1) } : {})}
+            mark={<StatusGlyph shape={look.shape} size="sm" className={DOT[look.hue]} />}
+            onSelect={() => {
+              if (status.id !== item.statusId) onMove(status);
+            }}
+          >
+            {status.name}
+          </WorkMenuChoice>
+        );
+      })}
+    </ItemMenu>
+  );
+};
+
+const DOT = {
+  red: 'text-pill-red-dot',
+  amber: 'text-pill-amber-dot',
+  green: 'text-pill-green-dot',
+  blue: 'text-pill-blue-dot',
+  violet: 'text-pill-violet-dot',
+  neutral: 'text-pill-neutral-dot',
+} as const;
+
+/** The new item a column's Add item opens: a title and Enter, made in this status; Escape lets it go. */
+const AddCard = ({
+  work,
+  status,
+  onDone,
+}: {
+  readonly work: ProjectWork;
+  readonly status: ProjectStatus;
+  readonly onDone: () => void;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const describe = useDescribeFailure();
+  const title = useNewTitle(t);
+  const reasonId = useId();
+  // A card lands in the project's current stage, as New item's task does (G0c).
+  const stage = currentStageOf(work.project, work.allItems ?? work.items);
+  // How many of its cards are on their way: the line stays open to the next title meanwhile.
+  const { saving, create } = useCreateItem(title);
+  const said = title.reason !== null;
+  return (
+    <div>
+      <form
+        className={cn(
+          'flex h-9 items-center gap-1-5 rounded-md bg-table-surface px-2',
+          said ? 'shadow-title-error-inset' : 'shadow-title-focus-inset',
+        )}
+        onSubmit={(event) => {
+          event.preventDefault();
+          create(
+            (asked) => ({
+              title: asked,
+              projectId: work.project.id,
+              statusId: status.id,
+              ...(stage === undefined ? {} : { parentId: stage.id }),
+            }),
+            {
+              failed: (failure) => ({
+                message: `${t('projects.board.addFailed')} ${describe(failure)}`,
+                ...requestDetail(t, failure),
+              }),
+            },
+          );
+        }}
+      >
+        <WorkGlyph name="task" className="text-ink-tertiary" />
+        <label className="min-w-0 flex-1">
+          <VisuallyHidden>{t('projects.board.addTitle')}</VisuallyHidden>
+          <input
+            ref={(input) => {
+              // A field that opens on the person's own press takes the focus it was opened for.
+              input?.focus();
+            }}
+            value={title.title}
+            autoComplete="off"
+            aria-busy={saving > 0}
+            placeholder={t('projects.board.addPlaceholder')}
+            {...(said ? { 'aria-invalid': true, 'aria-describedby': reasonId } : {})}
+            onChange={(event) => {
+              title.change(event.target.value);
+            }}
+            onPaste={title.paste}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                event.preventDefault();
+                onDone();
+              }
+            }}
+            onBlur={() => {
+              // Kept open while a card is on its way, so a refused title has its field to come back to.
+              if (title.title.trim() === '' && saving === 0) onDone();
+            }}
+            className="h-sub-row w-full bg-transparent text-row text-ink outline-none placeholder:text-ink-tertiary"
+          />
+        </label>
+      </form>
+      {title.reason === null ? null : <FieldError id={reasonId}>{title.reason}</FieldError>}
+    </div>
+  );
+};
+
+interface ColumnProps {
+  readonly work: ProjectWork;
+  readonly status: ProjectStatus;
+  readonly cards: readonly SnapshotItem[];
+  readonly drag: Drag | null;
+  readonly body: (element: HTMLElement | null) => void;
+  readonly renderCard: (card: SnapshotItem, fixed: boolean) => React.ReactNode;
+  readonly handle: (element: WindowedRowsHandle | null) => void;
+  /** Folded to a strip of its name and count (addendum Q5). */
+  readonly collapsed: boolean;
+  readonly onCollapsed: (collapsed: boolean) => void;
+  /** The column's outer element, a section or its strip: what slides when a column folds, and what takes the focus. */
+  readonly element: (element: HTMLElement | null) => void;
+}
+
+const Column = ({
+  work,
+  status,
+  cards,
+  drag,
+  body,
+  renderCard,
+  handle,
+  collapsed,
+  onCollapsed,
+  element,
+}: ColumnProps): React.JSX.Element => {
+  const { t, format } = useI18n();
+  const compact = useDensity() === 'compact';
+  // A windowed row is the card and the gap under it, so the density's air is the same as in a column that is not windowed.
+  const cardRow = compact ? '--size-card-row-compact' : '--size-card-row';
+  const rowHeight = useRowHeight(cardRow, cardRow);
+  const [adding, setAdding] = useState(false);
+  // Add item here was chosen: the field opens once the menu has gone, in place of the menu's return of focus to its button,
+  // which at the end of the menu's exit motion took the focus from the new field, and its leaving empty closed it (r3 M1).
+  const addNext = useRef(false);
+  // Collapse column was chosen: the column folds once the menu has gone, as Add item here opens its field then.
+  const collapseNext = useRef(false);
+  const look = lookOf(work, status.id);
+  const label = t('projects.board.column', { status: status.name, count: cards.length });
+  const over = drag !== null && drag.over === status.id && drag.from !== status.id;
+  if (collapsed) {
+    return (
+      // A 44px strip, the status's pill on its side and the count under it; a click or Enter opens the column again. A card
+      // dropped on it moves to its status, as on the column. Its ring is drawn inside it: the board's scroller clips its edges.
+      <button
+        type="button"
+        ref={(strip) => {
+          element(strip);
+          body(strip);
+        }}
+        data-board-column={status.id}
+        data-board-strip=""
+        aria-label={t('projects.board.expandColumn', { status: status.name, count: cards.length })}
+        onClick={() => {
+          onCollapsed(false);
+        }}
+        className={cn(
+          'flex w-11 shrink-0 cursor-pointer flex-col items-center gap-2-5 self-stretch max-phone:snap-start rounded-xl border-hairline border-table-divider bg-surface-raised-2 py-3 text-ink-secondary transition-colors duration-hover ease-standard hover:bg-table-hover',
+          over && 'bg-accent-soft',
+        )}
+      >
+        <span className={pillLook(look.hue, 'side')}>
+          <StatusGlyph shape={look.shape} />
+          {status.name}
+        </span>
+        <span className="text-fine-loose font-semibold text-ink-tertiary tabular-nums">
+          {format.number(cards.length)}
+        </span>
+      </button>
+    );
+  }
+  const windowed = cards.length >= WINDOW_ALL_BELOW;
+  const placeholder =
+    over && !windowed ? (
+      <div
+        key="placeholder"
+        aria-hidden="true"
+        style={{ height: drag.height }}
+        className="shrink-0 rounded-xl border-check border-dashed border-drop-edge bg-accent-soft"
+      />
+    ) : null;
+  return (
+    <section
+      ref={element}
+      aria-label={label}
+      data-board-column={status.id}
+      className="flex max-w-board-column-max min-w-board-column flex-1 shrink-0 flex-col rounded-xl max-phone:w-board-column-narrow max-phone:max-w-none max-phone:min-w-0 max-phone:flex-none max-phone:snap-start"
+    >
+      {/* On a phone its buttons are 44 to the touch: 48 tall, so their 2px ring is whole inside the board's scroller (r3 M12). */}
+      <header className="flex h-10 items-center gap-2 pr-1 pl-0-5 max-phone:h-12">
+        <span className={pillLook(look.hue, 'md')}>
+          <StatusGlyph shape={look.shape} />
+          {status.name}
+        </span>
+        <span className="text-fine-loose font-medium text-ink-tertiary tabular-nums">
+          {format.number(cards.length)}
+        </span>
+        {!work.rights.edit ? null : (
+          <WorkIconButton
+            glyph="plus"
+            size="sm"
+            className="ml-auto"
+            label={t('projects.board.addTo', { status: status.name })}
+            onClick={() => {
+              setAdding(true);
+            }}
+          />
+        )}
+        {/* The column's menu (design §6.34, addendum Q5): Add item here, Collapse column. A reader may fold a column too: a view
+            choice kept on their device, no write (triage C12), so theirs holds Collapse column alone. */}
+        <WorkMenu
+          align="end"
+          label={t('projects.board.columnMenu', { status: status.name })}
+          onCloseAutoFocus={(event) => {
+            if (collapseNext.current) {
+              collapseNext.current = false;
+              event.preventDefault();
+              onCollapsed(true);
+              return;
+            }
+            if (!addNext.current) return;
+            addNext.current = false;
+            event.preventDefault();
+            setAdding(true);
+          }}
+          trigger={
+            <WorkIconButton
+              glyph="more"
+              size="sm"
+              data-column-menu=""
+              className={work.rights.edit ? undefined : 'ml-auto'}
+              label={t('projects.board.columnMenu', { status: status.name })}
+            />
+          }
+        >
+          {!work.rights.edit ? null : (
+            <WorkMenuItem
+              glyph="plus"
+              onSelect={() => {
+                addNext.current = true;
+              }}
+            >
+              {t('projects.board.addHere')}
+            </WorkMenuItem>
+          )}
+          <WorkMenuItem
+            glyph="chevron-left"
+            onSelect={() => {
+              collapseNext.current = true;
+            }}
+          >
+            {t('projects.board.collapse')}
+          </WorkMenuItem>
+        </WorkMenu>
+      </header>
+      <div
+        ref={body}
+        className={cn(
+          'flex min-h-30 flex-col gap-2 rounded-xl px-0-5 pt-1 pb-3 transition-colors duration-hover ease-standard',
+          over && 'bg-accent-soft',
+        )}
+      >
+        {windowed ? (
+          <div className="h-board-window">
+            <WindowedRows
+              label={label}
+              rows={cards}
+              rowHeight={rowHeight}
+              handle={handle}
+              rowKey={(card) => card.id}
+              renderRow={(card, attributes) => (
+                <div
+                  {...attributes}
+                  role="row"
+                  className={cn(attributes.className, compact ? 'pb-2' : 'pb-3')}
+                >
+                  {renderCard(card, true)}
+                </div>
+              )}
+            />
+          </div>
+        ) : (
+          // 12 between cards when comfortable, 8 when compact (G1.density, spec v1.7 §8).
+          <div
+            role="list"
+            aria-label={label}
+            className={cn('flex flex-col', compact ? 'gap-2' : 'gap-3')}
+          >
+            {cards.map((card, index) => [
+              drag !== null && over && drag.at === index ? placeholder : null,
+              renderCard(card, false),
+            ])}
+            {over && drag.at >= cards.length ? placeholder : null}
+          </div>
+        )}
+        {!work.rights.edit ? null : adding ? (
+          <AddCard
+            work={work}
+            status={status}
+            onDone={() => {
+              setAdding(false);
+            }}
+          />
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              setAdding(true);
+            }}
+            className="flex h-9 items-center gap-1-5 rounded-md px-2 text-control font-normal text-ink-tertiary transition-colors max-phone:h-10 duration-hover ease-standard hover:bg-table-hover hover:text-ink"
+          >
+            <WorkGlyph name="plus" />
+            {t('projects.board.addItem')}
+          </button>
+        )}
+      </div>
+    </section>
+  );
+};
+
+const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.Element => {
+  const { t, locale } = useI18n();
+  const collator = useMemo(() => new Intl.Collator(locale), [locale]);
+  const { show } = useWorkToast();
+  const { user } = useSession();
+  const { workspace } = useWorkspace();
+  const api = useProjectsApi();
+  const client = useQueryClient();
+  const describe = useDescribeFailure();
+  const moveUnder = useMoveUnder(work, actions, screenParentChange(actions));
+  const moveStatus = useStatusMove(work, actions);
+  // Cards sorted or narrowed do not show the manual order a card's Move up or Move down changes (G9.6 W2).
+  const order = listDrag({
+    sort: view.sort,
+    grouping: null,
+    narrowed: work.allItems !== undefined && work.items !== work.allItems,
+    edit: work.rights.edit && work.noProject === undefined,
+  });
+  // The items as the last drawing has them, for a handle called later than the drawing that set it.
+  const latestWork = useRef(work);
+  latestWork.current = work;
+  // The card whose Delete is being asked about.
+  const [deleting, setDeleting] = useState<SnapshotItem | null>(null);
+  const reduced = useReducedMotion();
+  const density = useDensity();
+  const facts = useFacts(work);
+  const statuses = work.project.statuses;
+  const { collapsed, setCollapsed } = useCollapsedColumns(user.id, work.project.id);
+  // The columns whose cards are drawn: what the arrows, J and K and the first tab stop walk; a collapsed one is passed by.
+  const open = useMemo(
+    () => statuses.filter((status) => !collapsed.has(status.id)),
+    [statuses, collapsed],
+  );
+  const columns = useMemo(() => {
+    const by = new Map<string, SnapshotItem[]>(statuses.map((status) => [status.id, []]));
+    for (const item of work.items) {
+      // A stage is the List's grouping, closed at its gate: it has no card here.
+      if (isContainer(work.project, item)) continue;
+      by.get(item.statusId)?.push(item);
+    }
+    // In the List's chosen order (design §6.28), manual by default; by due date, the undated last, as the Board always was.
+    const order = view.sort === 'due' ? byDue : itemOrder(work.items, view.sort, collator.compare);
+    for (const cards of by.values()) cards.sort(order);
+    return by;
+  }, [work.items, work.project, statuses, view.sort, collator]);
+
+  const cards = useRef(new Map<string, HTMLElement>());
+  // The board's sideways scroller: a card the keyboard reaches partly past its edge is brought whole into it (r5 M1).
+  const boardRef = useRef<HTMLDivElement>(null);
+  // Each column's outer element by status, a section or its strip: measured before a fold, the others slide into the space.
+  const columnElements = useRef(new Map<string, HTMLElement>());
+  const folding = useRef<{ readonly boxes: Boxes; readonly statusId: string } | null>(null);
+  const fold = (statusId: string, to: boolean): void => {
+    folding.current = { boxes: captureBoxes(columnElements.current.values()), statusId };
+    setCollapsed(statusId, to);
+  };
+  useLayoutEffect(() => {
+    const done = folding.current;
+    if (done === null) return;
+    folding.current = null;
+    playFlip(
+      new Map([...done.boxes].filter(([element]) => element.isConnected)),
+      layoutMotion(reduced),
+    );
+    // The focus goes to what now stands for the column: its strip, or the menu that folds it again.
+    const column = columnElements.current.get(done.statusId);
+    const target = column?.matches('[data-board-strip]')
+      ? column
+      : column?.querySelector<HTMLElement>('[data-column-menu]');
+    target?.focus({ preventScroll: true });
+    // Brought whole into the board's view: on a phone the columns snap, and a strip left past the edge has its ring cut.
+    target?.scrollIntoView({
+      block: 'nearest',
+      inline: 'nearest',
+      behavior: reduced ? 'instant' : 'smooth',
+    });
+  });
+  const bodies = useRef(new Map<string, HTMLElement>());
+  const handles = useRef(new Map<string, WindowedRowsHandle>());
+  const [focused, setFocused] = useState<string | null>(null);
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const [settling, setSettling] = useState<string | null>(null);
+  const press = useRef<{ itemId: string; x: number; y: number; box: DOMRect } | null>(null);
+  const dragged = useRef(false);
+  // The box a card left from, played to where it lands once it is drawn there.
+  const from = useRef<{ readonly itemId: string; readonly box: DOMRect } | null>(null);
+  useLayoutEffect(() => {
+    const leaving = from.current;
+    if (leaving === null) return;
+    const element = cards.current.get(leaving.itemId);
+    if (!element?.isConnected) return;
+    from.current = null;
+    playFlip(new Map([[element, leaving.box]]), layoutMotion(reduced));
+  });
+
+  // A refusal is said in a toast once, as the List says it: from its note, whether or not a card slides back, since with less
+  // motion the screen plays no move back at all (`useOptimisticChanges`).
+  // A blocked finish standing when the view is drawn (it stays until dismissed) was said already: a switch of view does not
+  // say it again.
+  const told = useRef(
+    new Set(
+      [...work.notes].flatMap(([itemId, note]) => (note.blocked === undefined ? [] : [itemId])),
+    ),
+  );
+  useEffect(() => {
+    for (const [itemId, note] of work.notes) {
+      if (!note.refused || told.current.has(itemId)) continue;
+      told.current.add(itemId);
+      show({
+        tone: 'error',
+        message: note.words,
+        ...(note.more === undefined ? {} : { detail: note.more }),
+        ...refusalToastAction(t, note, itemId, actions),
+      });
+    }
+    for (const itemId of told.current)
+      if (work.notes.get(itemId)?.refused !== true) told.current.delete(itemId);
+  }, [work.notes, show, t, actions]);
+  // With less motion there is no slide to wait for: a card asked back is back at once.
+  useEffect(() => {
+    if (!reduced) return;
+    for (const itemId of work.movingBack) actions.movedBack(itemId);
+  }, [work.movingBack, reduced, actions]);
+
+  const remember = (itemId: string, box?: DOMRect): void => {
+    const element = cards.current.get(itemId);
+    const at = box ?? element?.getBoundingClientRect();
+    if (at !== undefined) from.current = { itemId, box: at };
+  };
+
+  const move = (item: SnapshotItem, to: ProjectStatus, box?: DOMRect): void => {
+    remember(item.id, box);
+    setSettling(item.id);
+    moveStatus(item, to, (end) => {
+      const fromKeys = keyed.current === item.id;
+      if (fromKeys) keyed.current = null;
+      if (end === 'accepted') return;
+      // Refused: the card is back where it was. One moved from the keys, whose focus went with it and has not gone elsewhere
+      // since, takes it back there, so the keys carry on from it (a card drawn anew leaves the focus on the page); any other
+      // keeps the focus where the person has it.
+      const active = document.activeElement;
+      const lost =
+        active === null ||
+        active === document.body ||
+        (cards.current.get(item.id)?.contains(active) ?? false);
+      if (!(fromKeys && lost)) {
+        if (following.current?.itemId === item.id) following.current = null;
+        return;
+      }
+      // Already drawn back where it was: focused now; else by the render that draws it there.
+      const now = latestWork.current.items.find((each) => each.id === item.id);
+      if (now?.statusId === item.statusId && cards.current.get(item.id)?.isConnected === true) {
+        following.current = null;
+        actions.focusItem.current?.(item.id);
+      } else following.current = { itemId: item.id, statusId: item.statusId };
+    });
+  };
+
+  // The screen's handle to this view, set once it is drawn: focus a card as the panel closes.
+  useLayoutEffect(() => {
+    if (actions.showItem !== undefined) {
+      actions.showItem.current = (itemId): void => {
+        const item = latestWork.current.items.find((each) => each.id === itemId);
+        if (item === undefined) return;
+        const column = columns.get(item.statusId) ?? [];
+        if (column.length >= WINDOW_ALL_BELOW) {
+          // A column of thousands draws a window: the card is its row there.
+          handles.current.get(item.statusId)?.showRow(column.indexOf(item));
+          return;
+        }
+        cards.current.get(itemId)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      };
+    }
+    if (actions.stepItem !== undefined) {
+      // J and K in the panel: the next or the previous card, down a column and on into the next.
+      actions.stepItem.current = (itemId, by): string | null => {
+        const order = open.flatMap((status) => columns.get(status.id) ?? []);
+        const at = order.findIndex((card) => card.id === itemId);
+        return at === -1 ? null : (order[at + by]?.id ?? null);
+      };
+    }
+    actions.focusItem.current = (itemId): void => {
+      const item = work.items.find((each) => each.id === itemId);
+      if (item === undefined) return;
+      if (collapsed.has(item.statusId)) {
+        // Its column is folded: the strip stands for the card.
+        columnElements.current.get(item.statusId)?.focus();
+        return;
+      }
+      const column = columns.get(item.statusId) ?? [];
+      if (column.length >= WINDOW_ALL_BELOW) {
+        handles.current.get(item.statusId)?.focusRow(column.indexOf(item));
+        return;
+      }
+      setFocused(itemId);
+      cards.current.get(itemId)?.focus();
+    };
+  });
+
+  // A card moved from the keyboard is drawn anew in its new column: the focus follows it there, so the keys carry on from it.
+  // Held until a render draws it in that column: one drawn before the move reaches the board must not spend it.
+  const following = useRef<{ readonly itemId: string; readonly statusId: string } | null>(null);
+  /** The card last moved from the keys, until its move is answered: a refusal takes the focus back with it. */
+  const keyed = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const moved = following.current;
+    if (moved === null) return;
+    if (collapsed.has(moved.statusId)) {
+      // Into a folded column: the card is not drawn there, so the focus stays with the strip that stands for it.
+      following.current = null;
+      columnElements.current.get(moved.statusId)?.focus();
+      return;
+    }
+    const drawn = columns.get(moved.statusId)?.some((card) => card.id === moved.itemId) ?? false;
+    if (!drawn) return;
+    following.current = null;
+    actions.focusItem.current?.(moved.itemId);
+  });
+
+  // The roving tab stop: the focused card, or the first card of the board.
+  const firstCard = open
+    .map((status) => columns.get(status.id)?.[0])
+    .find((card) => card !== undefined);
+  // A focused card in a column folded since is not drawn: the stop goes back to the first card shown.
+  const tabStop =
+    focused !== null &&
+    work.items.some((item) => item.id === focused && !collapsed.has(item.statusId))
+      ? focused
+      : (firstCard?.id ?? null);
+
+  const focusAt = (statusIndex: number, index: number): void => {
+    const status = open[statusIndex];
+    if (status === undefined) return;
+    const column = columns.get(status.id) ?? [];
+    const card = column[Math.min(index, column.length - 1)];
+    if (card === undefined) return;
+    setFocused(card.id);
+    const element = cards.current.get(card.id);
+    element?.focus({ preventScroll: true });
+    // The whole card is brought into view: on a phone a focus alone left the next column's card mostly past the screen's edge,
+    // its ring a sliver (r2 M7). The columns snap, so the scroller settles on the card's column.
+    element?.scrollIntoView({
+      block: 'nearest',
+      inline: 'nearest',
+      behavior: reduced ? 'instant' : 'smooth',
+    });
+  };
+
+  const onKey = (event: React.KeyboardEvent<HTMLElement>, item: SnapshotItem): void => {
+    if (event.target !== event.currentTarget) return;
+    const statusIndex = open.findIndex((status) => status.id === item.statusId);
+    const index = (columns.get(item.statusId) ?? []).indexOf(item);
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      actions.open(item.id);
+      return;
+    }
+    if (isMenuKey(event) && openItemMenu(event.currentTarget)) {
+      event.preventDefault();
+      return;
+    }
+    const step: Readonly<Record<string, () => void>> = {
+      ArrowDown: () => {
+        focusAt(statusIndex, index + 1);
+      },
+      ArrowUp: () => {
+        focusAt(statusIndex, Math.max(0, index - 1));
+      },
+      ArrowRight: () => {
+        focusAt(statusIndex + 1, index);
+      },
+      ArrowLeft: () => {
+        focusAt(statusIndex - 1, index);
+      },
+    };
+    const go = step[event.key];
+    if (go !== undefined) {
+      event.preventDefault();
+      go();
+      return;
+    }
+    // A number moves the card to that status, as its menu's keys say: the module's one layer of keys reads it (`keys.ts`).
+    const asked = itemKeyFrom(pressOf(event), 'card');
+    const to = work.rights.edit && asked?.kind === 'status' ? statuses[asked.index] : undefined;
+    if (to !== undefined) {
+      if (to.id === item.statusId) return;
+      event.preventDefault();
+      following.current = { itemId: item.id, statusId: to.id };
+      keyed.current = item.id;
+      move(item, to);
+    }
+  };
+
+  /** Where the pointer is over the board: the column under it, and the place among its cards. */
+  const placeAt = (x: number, y: number, itemId: string): { over: string | null; at: number } => {
+    for (const [statusId, element] of bodies.current) {
+      const box = element.getBoundingClientRect();
+      if (x < box.left || x > box.right) continue;
+      const column = (columns.get(statusId) ?? []).filter((card) => card.id !== itemId);
+      const at = column.findIndex((card) => {
+        const cardBox = cards.current.get(card.id)?.getBoundingClientRect();
+        return cardBox !== undefined && y < cardBox.top + cardBox.height / 2;
+      });
+      return { over: statusId, at: at === -1 ? column.length : at };
+    }
+    return { over: null, at: 0 };
+  };
+
+  // While a press may become a drag, the window's pointer is followed: a drag goes where the pointer goes, off the card too.
+  useEffect(() => {
+    const onMove = (event: PointerEvent): void => {
+      const pressed = press.current;
+      if (pressed === null) return;
+      if (drag === null) {
+        if (Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) < DRAG_SLOP) return;
+        const item = work.items.find((each) => each.id === pressed.itemId);
+        if (item === undefined) return;
+        dragged.current = true;
+        setDrag({
+          itemId: item.id,
+          from: item.statusId,
+          dx: pressed.x - pressed.box.left,
+          dy: pressed.y - pressed.box.top,
+          width: pressed.box.width,
+          height: pressed.box.height,
+          x: event.clientX,
+          y: event.clientY,
+          ...placeAt(event.clientX, event.clientY, item.id),
+        });
+        return;
+      }
+      setDrag({
+        ...drag,
+        x: event.clientX,
+        y: event.clientY,
+        ...placeAt(event.clientX, event.clientY, drag.itemId),
+      });
+    };
+    const onUp = (): void => {
+      press.current = null;
+      if (drag === null) return;
+      const item = work.items.find((each) => each.id === drag.itemId);
+      const to = statuses.find((status) => status.id === drag.over);
+      setDrag(null);
+      if (item === undefined) return;
+      if (to === undefined || to.id === item.statusId) {
+        // Let go where it came from, or off the board: it settles back into its place.
+        remember(item.id, new DOMRect(drag.x - drag.dx, drag.y - drag.dy, drag.width, drag.height));
+        setSettling(item.id);
+        return;
+      }
+      move(item, to, new DOMRect(drag.x - drag.dx, drag.y - drag.dy, drag.width, drag.height));
+    };
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape' || drag === null) return;
+      press.current = null;
+      setDrag(null);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+    window.addEventListener('keydown', onKeyDown);
+    return (): void => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  });
+
+  const renderCard = (card: SnapshotItem, fixed: boolean): React.ReactNode => {
+    const cardFacts = facts(card);
+    const refusal = work.notes.get(card.id)?.blocked;
+    const movingBack = work.movingBack.has(card.id);
+    return (
+      <BoardCard
+        key={card.id}
+        ref={(element) => {
+          if (element === null) cards.current.delete(card.id);
+          else cards.current.set(card.id, element);
+        }}
+        role={fixed ? 'gridcell' : 'listitem'}
+        data-item-id={card.id}
+        data-board-card=""
+        aria-label={t('projects.board.card', { key: cardFacts.key, title: card.title })}
+        tabIndex={card.id === tabStop ? 0 : -1}
+        item={card}
+        facts={cardFacts}
+        today={work.today}
+        fixed={fixed}
+        compact={density === 'compact'}
+        chosen={view.openId === card.id}
+        note={work.notes.get(card.id)}
+        {...(refusal === undefined || fixed
+          ? {}
+          : {
+              refusalActions: (
+                <RefusalActions
+                  itemId={card.id}
+                  refusal={refusal}
+                  actions={actions}
+                  onDismiss={() => {
+                    actions.dismissNote(card.id);
+                  }}
+                />
+              ),
+            })}
+        {...blockedProps(work, card.id)}
+        {...(drag?.itemId === card.id ? { style: { opacity: LEFT_BEHIND } } : {})}
+        onFocus={(event) => {
+          setFocused(card.id);
+          if (boardRef.current !== null) revealFocused(boardRef.current, event.currentTarget);
+        }}
+        onKeyDown={(event) => {
+          onKey(event, card);
+        }}
+        onPointerDown={(event) => {
+          // Touch scrolls the board; on touch the card's menu moves it. A press on a control inside is the control's, and so is
+          // one in the card's menu, which is drawn elsewhere in the page but bubbles here.
+          if (event.button !== 0 || event.pointerType === 'touch' || !work.rights.edit) return;
+          if (!event.currentTarget.contains(event.target as Node)) return;
+          if (event.target instanceof Element && event.target.closest('button') !== null) return;
+          dragged.current = false;
+          press.current = {
+            itemId: card.id,
+            x: event.clientX,
+            y: event.clientY,
+            box: event.currentTarget.getBoundingClientRect(),
+          };
+        }}
+        onClick={(event) => {
+          // A choice in the card's menu bubbles here too: it is not a click on the card.
+          if (!event.currentTarget.contains(event.target as Node)) return;
+          if (dragged.current) {
+            dragged.current = false;
+            return;
+          }
+          actions.open(card.id);
+        }}
+        onAnimationEnd={() => {
+          if (movingBack) actions.movedBack(card.id);
+          if (settling === card.id) setSettling(null);
+        }}
+        className={cn(
+          movingBack
+            ? movementClass('card-reject', reduced)
+            : settling === card.id && drag === null && movementClass('card-settle', reduced),
+        )}
+        menu={
+          <CardMenu
+            work={work}
+            actions={actions}
+            item={card}
+            facts={cardFacts}
+            me={user.id}
+            order={order}
+            onMove={(to) => {
+              // As from the keys: the card is drawn anew in its column, and the focus the menu held goes with it.
+              if (to.id !== card.statusId) {
+                following.current = { itemId: card.id, statusId: to.id };
+                keyed.current = card.id;
+              }
+              move(card, to);
+            }}
+            onMoveUnder={(parent) => {
+              moveUnder(card, parent);
+            }}
+            onDelete={() => {
+              setDeleting(card);
+            }}
+          />
+        }
+      />
+    );
+  };
+
+  const lifted = drag === null ? undefined : work.items.find((item) => item.id === drag.itemId);
+  // What a card's Delete takes with it: its sub-items, named in the question where it has any.
+  const deletingUnder =
+    deleting === null ? 0 : branchOf(work.allItems ?? work.items, deleting.id).size - 1;
+
+  return (
+    <div
+      ref={boardRef}
+      role="region"
+      aria-label={label}
+      className={cn(
+        // 20 between columns when comfortable (G1.density, spec v1.7 §8), 12 when compact: at 1440 four columns of 240 and three
+        // gaps of 16 ran past the toolbar's right edge (polish v5.2). The board clips sideways, so it gives a collapsed column's
+        // strip, a button at its edge, 2px of room for the ring on it, cancelled by a margin so nothing moves, and on a phone snaps
+        // the columns that far in (UX §7).
+        'relative -mx-0-5 -mt-0-5 flex min-h-board-min items-start overflow-x-auto px-0-5 pt-0-5 pb-4 max-phone:-mr-4 max-phone:scroll-pl-0-5 max-phone:snap-x max-phone:snap-mandatory max-phone:pr-4',
+        density === 'compact' ? 'gap-3' : 'gap-5',
+        drag !== null && 'cursor-grabbing select-none',
+      )}
+    >
+      <BlockedTip root={boardRef} entryOf={(itemId) => work.blockedBy.get(itemId)} />
+      {statuses.map((status) => (
+        <Column
+          key={status.id}
+          work={work}
+          status={status}
+          cards={columns.get(status.id) ?? []}
+          drag={drag}
+          body={(element) => {
+            if (element === null) bodies.current.delete(status.id);
+            else bodies.current.set(status.id, element);
+          }}
+          handle={(element) => {
+            if (element === null) handles.current.delete(status.id);
+            else handles.current.set(status.id, element);
+          }}
+          renderCard={renderCard}
+          collapsed={collapsed.has(status.id)}
+          onCollapsed={(to) => {
+            fold(status.id, to);
+          }}
+          element={(element) => {
+            if (element === null) columnElements.current.delete(status.id);
+            else columnElements.current.set(status.id, element);
+          }}
+        />
+      ))}
+      {drag !== null && lifted !== undefined ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed top-0 left-0 z-popover"
+          style={{
+            width: drag.width,
+            transform: `translate(${String(drag.x - drag.dx)}px, ${String(drag.y - drag.dy)}px)${reduced ? '' : ` ${LIFT}`}`,
+          }}
+        >
+          <BoardCard
+            item={lifted}
+            facts={facts(lifted)}
+            today={work.today}
+            compact={density === 'compact'}
+            menu={null}
+            className="cursor-grabbing border-table-border shadow-lift"
+          />
+        </div>
+      ) : null}
+      <WorkConfirmDialog
+        open={deleting !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleting(null);
+        }}
+        title={t('projects.items.deleteTitle')}
+        description={
+          deletingUnder === 0
+            ? t('projects.items.deleteBody', { title: deleting?.title ?? '' })
+            : t('projects.panel.deleteBranch', {
+                title: deleting?.title ?? '',
+                count: deletingUnder,
+              })
+        }
+        confirmLabel={t('projects.items.delete')}
+        confirmGlyph="trash"
+        onConfirm={() => {
+          if (deleting === null) return;
+          const gone = [...branchOf(work.allItems ?? work.items, deleting.id)];
+          void api
+            .deleteWorkItem(workspace.id, deleting.id)
+            .then(async () => {
+              for (const id of gone) removeFromSnapshot(client, workspace.id, work.project.id, id);
+              await client.invalidateQueries({
+                queryKey: [...keys.workItems(workspace.id), 'overview'],
+              });
+            })
+            .catch((failure: unknown) => {
+              show({
+                message: `${t('projects.items.deleteFailed')} ${deleteRefusalWords(t, describe, failure, work.project, deleting, linksOf(work))}`,
+                ...requestDetail(t, failure),
+              });
+            });
+        }}
+      />
+    </div>
+  );
+};
+
+export default BoardView;

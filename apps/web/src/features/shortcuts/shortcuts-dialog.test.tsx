@@ -158,4 +158,43 @@ describe('the platform', () => {
     expect(queryByText(en['shortcuts.group.composer'])).toBeNull();
     expect(queryByText(en['shortcuts.group.messages'])).toBeNull();
   });
+
+  test('lists the keys of a project’s List, Board and panel where the server runs projects', async () => {
+    const { getByRole } = await renderApp(
+      <ShortcutsDialog open mac={false} modules={['projects']} onOpenChange={() => undefined} />,
+    );
+    const group = getByRole('region', { name: en['shortcuts.group.projects'] });
+    const rows = [...group.querySelectorAll('li')].map((row) => [
+      row.querySelector('[data-shortcut-label]')?.textContent,
+      capsIn(row),
+    ]);
+    expect(rows).toEqual([
+      [en['shortcuts.projects.walk'], ['↑', '↓']],
+      [en['shortcuts.projects.branch'], ['←', '→']],
+      [en['shortcuts.projects.open'], ['Enter']],
+      [en['shortcuts.projects.choose'], ['Space']],
+      [en['shortcuts.projects.range'], ['Shift', 'Space']],
+      [en['shortcuts.projects.all'], ['Ctrl', 'A']],
+      [en['shortcuts.projects.status'], ['1…9']],
+      [en['shortcuts.projects.assignMe'], ['I']],
+      [en['shortcuts.projects.due'], ['D']],
+      [en['shortcuts.projects.newItem'], ['C']],
+      [en['shortcuts.projects.step'], ['J', 'K']],
+      [en['shortcuts.projects.reorder'], ['Alt', '↑', 'Alt', '↓']],
+      [en['shortcuts.projects.close'], ['Esc']],
+    ]);
+  });
+
+  test('Alt+↑ / Alt+↓ say where each does what, a List row’s and chat’s (addendum A5)', async () => {
+    const { getByText } = await renderApp(
+      <ShortcutsDialog
+        open
+        mac={false}
+        modules={['chat', 'projects']}
+        onOpenChange={() => undefined}
+      />,
+    );
+    expect(getByText(en['shortcuts.projects.reorderScope'])).toBeDefined();
+    expect(getByText(en['shortcuts.channelsScope'])).toBeDefined();
+  });
 });

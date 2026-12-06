@@ -1,0 +1,219 @@
+/**
+ * The ways one project is seen (D-366, design §6.17): every view draws from the project's snapshot, which the screen holds, so a
+ * view is given the items and the work around them — the project's shape, the people, the change that is shown at once, what
+ * is open in the panel — and derives its own shape (a tree, columns) in the browser. As the item views (`item-views.ts`), a
+ * view is one file of its own, loaded the first time it is chosen, named here, its choice in the address (`?view=`).
+ */
+import type { ProjectViewKind, TreeGrouping, TreeSort } from '@purlay/types';
+import type { PlainKey } from '../../../i18n/types';
+import type { WorkGlyphName } from '../parts/work-glyph';
+import type { OptimisticChanges } from '../optimistic-change';
+import type { Only, WorkRights } from '../project-work';
+import type {
+  BlockedByOpenItemDetails,
+  LinkedItem,
+  WorkItemLink,
+  ProjectDetail,
+  SnapshotItem,
+  UpdateWorkItemRequest,
+  WorkspaceMember,
+} from '@purlay/types';
+import type { ItemView } from './item-views';
+import type { BlockedEntry } from '../blocking';
+
+/** How a change ended for the view that asked: taken by the server, or not (refused, or another person's write kept). */
+export type ChangeEnd = 'accepted' | 'refused';
+
+/**
+ * A change a view asks for: what the row shows at once, and what is sent; `then` hears how it ended, so what says a change
+ * was made (a toast with Undo) waits for the server to take it, and a refusal is never first told as a success.
+ */
+export type ItemChange = (
+  item: SnapshotItem,
+  shown: Partial<
+    Pick<
+      SnapshotItem,
+      'title' | 'statusId' | 'state' | 'assigneeId' | 'priority' | 'dueOn' | 'parentId' | 'rank'
+    >
+  >,
+  request: UpdateWorkItemRequest,
+  then?: (end: ChangeEnd) => void,
+) => void;
+
+/**
+ * A finish refused over open blockers (`409 BLOCKED_BY_OPEN_ITEM`, D-378): what holds it back, whether the person may finish it
+ * anyway, and the change they asked for, which Finish anyway sends again with a reason.
+ */
+export interface BlockedRefusal {
+  readonly blockers: BlockedByOpenItemDetails['blockers'];
+  readonly count: number;
+  readonly mayOverride: boolean;
+  readonly shown: Parameters<ItemChange>[1];
+  readonly request: UpdateWorkItemRequest;
+}
+
+/** A note beside an item: its words, a second line under them where there is one, and whether it is a refusal. */
+export interface Note {
+  readonly words: string;
+  readonly more?: string | undefined;
+  readonly refused: boolean;
+  /** A refused finish over open blockers: kept until dismissed or the row's next change, with its line under the row. */
+  readonly blocked?: BlockedRefusal | undefined;
+}
+
+/** The project's items and what is drawn around them, from the screen: what every view of a project draws from. */
+export interface ProjectWork {
+  readonly project: ProjectDetail;
+  readonly items: readonly SnapshotItem[];
+  /**
+   * Every item of the project, whatever the search or the filter leaves in `items`: what a stage's progress is counted over,
+   * so a filtered stage never reads as one with nothing done. Absent, or the same list as `items`, while nothing is filtered.
+   */
+  readonly allItems?: readonly SnapshotItem[];
+  /**
+   * Whether a search, Mine, Overdue or a clause of More filters narrows `items`: then the List shows what was found inside folded
+   * branches. Hiding the finished alone narrows without finding, and leaves the person's folds as they are.
+   */
+  readonly finding?: boolean;
+  readonly members: readonly WorkspaceMember[];
+  /** What the viewer may change here: a guest and an archived project see the views without their edit controls. */
+  readonly rights: WorkRights;
+  /** The viewer's own day, which overdue is judged against. */
+  readonly today: string;
+  /**
+   * What is said beside an item's row: why a change of it was refused, or that somebody changed it meanwhile; a container's
+   * refusal has a second line, what to do then.
+   */
+  readonly notes: ReadonlyMap<string, Note>;
+  /** Items whose refused change is moving back now: a view plays `move-back` on their row once. */
+  readonly movingBack: ReadonlySet<string>;
+  /**
+   * The screen's one way of changing its items at once (`optimistic-change.ts`): the views and the panel share it, so one
+   * person's changes to an item go one after another, each against the item as their own last write left it, and are never
+   * refused as somebody else's.
+   */
+  readonly changes: OptimisticChanges;
+  /**
+   * The items in no project, drawn as a project (`no-project.ts`): nothing sits under another, and the panel sends its changes
+   * through `changes`, which speak to the server as it takes them for those items. Absent for a project.
+   */
+  readonly noProject?: { readonly changes: OptimisticChanges };
+  /**
+   * What blocks what (`blocking.ts`, plan G2.6): each open item with an open blocker, and how many open items each holds back.
+   * Rows read primitives out of them, so a row is drawn again only when its own count or first blocker changes.
+   */
+  readonly blockedBy: ReadonlyMap<string, BlockedEntry>;
+  readonly blocks: ReadonlyMap<string, number>;
+  /** The snapshot's links and the items at their far ends, which a block's refusal names its items from (D-378). */
+  readonly links: readonly WorkItemLink[];
+  readonly linkedItems: readonly LinkedItem[];
+}
+
+/** How the address asks a view to show the items: grouped, sorted, and the item open in the panel. */
+export interface WorkView {
+  readonly grouping: TreeGrouping | null;
+  readonly sort: TreeSort;
+  /** The item open in the panel, if one is. */
+  readonly openId: string | null;
+}
+
+/**
+ * What a view and the panel do to the project's items, through the screen: one object for as long as the screen shows the
+ * project, so a row that holds it is never drawn again because of it.
+ */
+/** What the panel opens on, asked for with the item: its due date's field (D), or its add line for a sub-item. */
+export type PanelAsk = 'due' | 'sub-item';
+
+export interface WorkActions {
+  /** Opens the item in the panel, with `ask` open there where it is given. */
+  readonly open: (itemId: string, ask?: PanelAsk) => void;
+  /** Opens an item a link names: in this project's panel, or on its own project's screen (`null`: in no project). */
+  readonly openLinked: (itemId: string, projectId: string | null) => void;
+  /** Opens Finish anyway for an item whose finish was refused over open blockers (the lead's, an owner's, an admin's). */
+  readonly finishAnyway: (itemId: string, refusal: BlockedRefusal) => void;
+  readonly change: ItemChange;
+  readonly movedBack: (itemId: string) => void;
+  /** Takes away what is said beside an item: a refusal the person has read and dismissed. */
+  readonly dismissNote: (itemId: string) => void;
+  /** Opens the add row at the project's top for its stage (the design's Add stage); absent where the viewer may not add one. */
+  readonly addContainer?: () => void;
+  /** Where the view puts focus on an item's row or card when the panel closes; set by the view once it is drawn. */
+  readonly focusItem: { current: ((itemId: string) => void) | null };
+  /** Opens the view down to an item that moved, without taking the focus (the List unfolds its stage); set by the view. */
+  readonly revealItem?: { current: ((itemId: string) => void) | null };
+  /**
+   * The item after (`1`) or before (`-1`) this one in the view's order, as it is drawn — what J and K open in the panel; `null`
+   * at an end. Set by the view.
+   */
+  readonly stepItem?: { current: ((itemId: string, by: 1 | -1) => string | null) | null };
+  /**
+   * Brings an item into sight where the view draws it, opening what holds it (from `parentId`, as the item may be newer than
+   * the view's last drawing), without taking the focus: an item just made elsewhere (New item) is shown where it landed. Set
+   * by the view.
+   */
+  readonly showItem?: {
+    current: ((itemId: string, parentId: string | null) => void) | null;
+  };
+}
+
+export interface ProjectViewProps {
+  readonly work: ProjectWork;
+  readonly view: WorkView;
+  readonly actions: WorkActions;
+  /** The same items as `work.items`: what tells the switch these are a view's props. */
+  readonly items: readonly SnapshotItem[];
+  /** What the view is, for a screen reader: the project's name. */
+  readonly label: string;
+}
+
+/**
+ * A standard view (views spec §3): fixed for every project, in the bar's order. A stage that builds one (Timeline, Calendar,
+ * Workload) declares it here and in `BUILT_PROJECT_VIEW_KINDS`; the bar and the New view form list exactly what is declared,
+ * so nothing ever says "soon".
+ */
+export interface StandardView {
+  readonly id: ProjectViewKind;
+  readonly label: PlainKey;
+  readonly glyph: WorkGlyphName;
+  readonly load: ItemView<ProjectViewProps>['load'];
+}
+
+export const PROJECT_VIEWS: readonly [StandardView, ...StandardView[]] = [
+  { id: 'list', label: 'projects.view.list', glyph: 'list', load: () => import('./tree-view') },
+  { id: 'board', label: 'projects.view.board', glyph: 'board', load: () => import('./board-view') },
+];
+
+/** The standard view of that kind. */
+export const standardView = (kind: ProjectViewKind): StandardView =>
+  PROJECT_VIEWS.find((view) => view.id === kind) ?? PROJECT_VIEWS[0];
+
+export const GROUPINGS: readonly TreeGrouping[] = ['status', 'assignee', 'stage'];
+// The design's three first — Manual order (the default, design §6.28), Due date, Priority — then the extras. What is left
+// (`remaining`) is not offered: nothing in the product sets it yet, so it would sort by nothing (QC m3e M3).
+export const SORTS: readonly TreeSort[] = [
+  'manual',
+  'due',
+  'priority',
+  'start',
+  'title',
+  'created',
+];
+
+/** The grouping an address names (`?group=`), none for anything else. */
+export const groupingIn = (search: string): TreeGrouping | null => {
+  const named = new URLSearchParams(search).get('group');
+  return GROUPINGS.find((grouping) => grouping === named) ?? null;
+};
+
+/** The sort an address names (`?sort=`), manual order for anything else; an old address's `sort=created` still opens. */
+export const sortIn = (search: string): TreeSort => {
+  const named = new URLSearchParams(search).get('sort');
+  return SORTS.find((sort) => sort === named) ?? 'manual';
+};
+
+/** The filter in the address (`?only=mine|overdue`), or none. */
+const ONLY_PARAM = 'only';
+export const onlyIn = (search: string): Only | null => {
+  const named = new URLSearchParams(search).get(ONLY_PARAM);
+  return named === 'mine' || named === 'overdue' ? named : null;
+};

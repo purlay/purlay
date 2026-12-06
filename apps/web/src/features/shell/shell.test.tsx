@@ -201,9 +201,12 @@ describe('the frame', () => {
     const rail = view.getByRole('navigation', { name: 'Places' });
     const side = view.getByRole('complementary', { name: 'Workspace' });
     const main = view.getByRole('main');
-    const frame = side.parentElement;
-    expect(rail.parentElement).toBe(frame);
-    expect(main.parentElement?.parentElement).toBe(frame);
+    // The rail and the sidebar stand side by side in one slot (the sidebar can be hidden beside the rail, D-376), and the
+    // slot beside the main column's.
+    const frame = main.parentElement?.parentElement;
+    const slot = rail.parentElement;
+    expect(slot?.parentElement).toBe(frame);
+    expect(slot?.contains(side)).toBe(true);
     expect(frame?.className).toContain('bg-surface-100');
     for (const region of [rail, side, frame]) {
       expect(region?.className).not.toContain('shadow-card');

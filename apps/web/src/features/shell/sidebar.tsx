@@ -1,6 +1,7 @@
 /**
  * The sidebar (`UX.md` §2, D-110): the workspace's name, which opens the workspace menu, the way into the palette, the channels,
- * the people, and — at the foot — who you are, which opens the account menu (D-124).
+ * the people, and — at the foot — who you are, which opens the account menu (D-124). While a screen of a module with a sidebar of
+ * its own is open (Projects), the column between the band and the account row is that module's (design §6.10).
  *
  * Flat, `w-sidebar` wide, in the navigation tone it shares with the rail, and divided from the
  * conversation by one hairline. Sections scroll together when there are more channels than the
@@ -13,18 +14,23 @@ import { useI18n } from '../../i18n/i18n-provider';
 import { cn } from '../../ui/cn';
 import { ChannelSections } from '../chat/sidebar/channel-list';
 import { UnreadsRow } from '../chat/unreads/unreads-row';
+import { ChatPlaceRows } from './chat-place-rows';
 import { FollowedRow } from './followed-row';
 import { ConversationList } from '../chat/sidebar/conversation-list';
 import { JumpField } from '../chat/sidebar/jump-field';
 import { PeopleList } from '../chat/sidebar/people-list';
 import { SidebarOptions } from '../chat/sidebar/sidebar-options';
 import { SidebarPreferencesProvider } from '../chat/sidebar/preferences-context';
-import { useSession } from '../session/session';
+import { useModules, useSession } from '../session/session';
 import { useWorkspace } from './workspace';
 import { WorkspaceMenu } from '../chat/sidebar/workspace-menu';
 import { useRoute } from '../../router/router-provider';
+import { isModuleMatch, moduleOf } from '../../router/routes';
+import { sidebarModule } from '../../modules/registry';
+import { ModuleSidebarHead } from './module-sidebar';
+import { ModuleNav } from './module-nav';
+import { SidebarHeadButtons, useModuleArrival } from './sidebar-head';
 import { LazySettingsNav } from '../settings/load';
-import { AccountMenu } from './account-menu';
 import { WhenRun } from './module-gate';
 
 interface SidebarProps {
@@ -37,18 +43,49 @@ export const Sidebar = ({ overlay = false }: SidebarProps): React.JSX.Element =>
   const { match } = useRoute();
   const { user } = useSession();
   const { workspace } = useWorkspace();
+  const modules = useModules();
   // While a settings page is open, the column lists the settings' pages instead (D-146).
   const settings = match.name === 'settings' || match.name === 'settingsHome';
+  // A module's screen draws the module's own sidebar where it has one (design §6.10).
+  const own = settings
+    ? null
+    : sidebarModule(isModuleMatch(match) ? moduleOf(match.name) : null, modules);
+  // Another module's column comes in from the side its door is on (left menu v1 §7).
+  const arrival = useModuleArrival(settings ? 'settings' : (own?.id ?? null));
   return (
     <aside
       aria-label={t('sidebar.label')}
+      data-shell="sidebar"
       className={cn(
-        'flex w-sidebar shrink-0 flex-col bg-nav-surface',
-        overlay ? 'h-full' : 'border-r-hairline border-nav-border',
+        // The work face (the variable cut) down the whole column, as on the rail and Projects' sidebar (QC m3e minor 21).
+        'work-type flex w-sidebar shrink-0 flex-col bg-nav-surface',
+        // A module's own column (Projects') draws its edge a step firmer, as its screens do (polish v5.2); chat's stays as it was.
+        overlay
+          ? 'h-full'
+          : own === null
+            ? 'border-r-hairline border-nav-border'
+            : 'border-r-hairline border-work-nav-border',
       )}
     >
       {settings ? (
         <LazySettingsNav />
+      ) : own !== null ? (
+        <>
+          <div
+            data-ring-on
+            className="work-type flex h-header shrink-0 items-center gap-0-5 pr-3 pl-4"
+          >
+            <div className="mr-auto flex min-w-0 items-center">
+              <WorkspaceMenu />
+            </div>
+            <SidebarHeadButtons />
+            <ModuleSidebarHead module={own} />
+          </div>
+          <div ref={arrival} className="flex min-h-0 flex-1 flex-col">
+            {/* Remounted for each person and workspace, so one's folds are never drawn or written in another (D-195). */}
+            <ModuleNav key={`${own.id}.${user.id}.${workspace.id}`} module={own} />
+          </div>
+        </>
       ) : (
         // Remounted for each person and workspace, so one's folds are never drawn in another (D-195).
         <SidebarPreferencesProvider
@@ -58,8 +95,14 @@ export const Sidebar = ({ overlay = false }: SidebarProps): React.JSX.Element =>
         >
           {/* The workspace's band is as tall as the header beside it and ends on the same line, so the
               first row of the sidebar and the first row of the screen read as one. */}
-          <div className="flex h-header shrink-0 items-center gap-1 border-b-hairline border-nav-border px-2">
-            <WorkspaceMenu />
+          <div
+            data-ring-on
+            className="work-type flex h-header shrink-0 items-center gap-0-5 pr-3 pl-4"
+          >
+            <div className="mr-auto flex min-w-0 items-center">
+              <WorkspaceMenu />
+            </div>
+            <SidebarHeadButtons />
             <SidebarOptions />
           </div>
           <WhenRun module="chat">
@@ -67,12 +110,16 @@ export const Sidebar = ({ overlay = false }: SidebarProps): React.JSX.Element =>
               <JumpField />
             </div>
           </WhenRun>
-          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pb-4">
+          <div
+            ref={arrival}
+            className="relative flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pb-4"
+          >
             <WhenRun module="chat">
               {/* One rhythm down the column: rows 4px apart inside a group, 12px between groups, so a section's
                   name sits nearer its own rows than the rows above it. */}
               <div className="flex flex-col gap-3 pt-1 pb-3">
                 <div className="flex flex-col gap-1">
+                  <ChatPlaceRows />
                   <UnreadsRow />
                   <FollowedRow />
                 </div>
@@ -89,10 +136,6 @@ export const Sidebar = ({ overlay = false }: SidebarProps): React.JSX.Element =>
           </div>
         </SidebarPreferencesProvider>
       )}
-      {/* Inset as the rows above it are, so the avatar stands in the column of their glyphs. */}
-      <footer className="shrink-0 border-t-hairline border-nav-border p-2">
-        <AccountMenu />
-      </footer>
     </aside>
   );
 };

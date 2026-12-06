@@ -63,8 +63,8 @@ export const API_MODULES_AUDIT: readonly Mutation[] = [
     id: 'audit-trail-not-append-only',
     why: 'a service rewrites the audit trail, which is then no record of what happened (I-9)',
     file: 'apps/api/src/modules/audit/audit.ts',
-    find: "    .insertInto('audit_log')\n",
-    replace: "    .deleteFrom('audit_log')\n",
+    find: "      .insertInto('audit_log')\n",
+    replace: "      .deleteFrom('audit_log')\n",
     tests: ['apps/api/src/modules/audit/append-only.test.ts'],
   },
   {

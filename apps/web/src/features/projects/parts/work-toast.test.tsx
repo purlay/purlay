@@ -1,0 +1,251 @@
+/**
+ * The Projects toast (approved design, 2026-11-30): bottom centre and apart from chat's, its glyph or face, its words, a
+ * quieter line and one action; an error said at once; at most three, the oldest sinking away when a fourth comes.
+ */
+import { afterEach, describe, expect, jest, mock, test } from 'bun:test';
+import { act, fireEvent, render } from '@testing-library/react';
+import { installDom } from '../../../testing/dom';
+import { ToastProvider, Toaster } from '../../../ui/toast';
+import { TooltipProvider } from '../../../ui/tooltip';
+import { useWorkToast, WorkToaster, type WorkToast } from './work-toast';
+
+installDom();
+
+const mount = (
+  hoverHoldMs?: number,
+): { readonly container: HTMLElement; readonly toast: () => WorkToast } => {
+  let toast: WorkToast | null = null;
+  const Grab = (): null => {
+    toast = useWorkToast();
+    return null;
+  };
+  const { container } = render(
+    <TooltipProvider>
+      <ToastProvider>
+        <Grab />
+        <Toaster dismissLabel="Dismiss" />
+        <WorkToaster {...(hoverHoldMs === undefined ? {} : { hoverHoldMs })} />
+      </ToastProvider>
+    </TooltipProvider>,
+  );
+  return {
+    container,
+    toast: (): WorkToast => {
+      if (toast === null) throw new Error('not mounted');
+      return toast;
+    },
+  };
+};
+
+const stack = (container: HTMLElement): Element[] => [
+  ...(container.querySelector('[aria-live="polite"]')?.children ?? []),
+];
+
+describe('the Projects toast', () => {
+  test('stands apart from chat’s: a face, its words, a quieter line and one action', () => {
+    const { container, toast } = mount();
+    const useMine = mock(() => undefined);
+    act(() => {
+      toast().show({
+        face: { name: 'Ayşe Kaya', username: 'ayse' },
+        message: 'Ayşe Kaya changed the due date while you were editing.',
+        detail: 'Showing her value, Nov 20.',
+        actionLabel: 'Use mine',
+        onAction: useMine,
+      });
+    });
+    const [only] = stack(container);
+    expect(only?.textContent).toBe(
+      'AKAyşe Kaya changed the due date while you were editing.Showing her value, Nov 20.Use mine',
+    );
+    expect(only?.firstElementChild?.getAttribute('aria-hidden')).toBe('true');
+    expect(container.querySelector('[role="status"]')?.textContent).toBe('');
+    fireEvent.click(only?.querySelector('button') ?? container);
+    expect(useMine).toHaveBeenCalledTimes(1);
+  });
+
+  test('whenGone is called once the toast has gone, after its action, and at once for one already gone (G9.6 V2)', () => {
+    const { container, toast } = mount();
+    const order: string[] = [];
+    let id = 0;
+    act(() => {
+      id = toast().show({
+        message: 'View deleted',
+        actionLabel: 'Undo',
+        onAction: () => order.push('undo'),
+      });
+    });
+    toast().whenGone(id, () => order.push('gone'));
+    expect(order).toEqual([]);
+    act(() => {
+      fireEvent.click(stack(container)[0]?.querySelector('button') ?? container);
+    });
+    expect(order).toEqual(['undo', 'gone']);
+    toast().whenGone(id, () => order.push('late'));
+    expect(order).toEqual(['undo', 'gone', 'late']);
+    act(() => {
+      toast().dismiss(id);
+    });
+    expect(order).toEqual(['undo', 'gone', 'late']);
+  });
+
+  test('an error is said at once; a fourth takes the oldest away, which sinks before it is gone', async () => {
+    const { container, toast } = mount();
+    act(() => {
+      toast().show({ tone: 'error', message: 'Couldn’t save the status.' });
+    });
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain('Couldn’t save');
+    act(() => {
+      for (const n of [2, 3, 4]) toast().show({ message: `Toast ${String(n)}` });
+    });
+    expect(stack(container)).toHaveLength(4);
+    expect(stack(container)[0]?.className).toContain('animate-work-toast-out');
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    });
+    expect(stack(container).map((each) => each.textContent)).toEqual([
+      'Toast 2',
+      'Toast 3',
+      'Toast 4',
+    ]);
+  });
+
+  test('stays while the pointer or the focus is on it, goes once both have left, and Escape closes it', async () => {
+    const { container, toast } = mount();
+    const wait = async (ms: number): Promise<void> => {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, ms));
+      });
+    };
+    const shownWith = (words: string): Element | undefined =>
+      stack(container).find(
+        (each) => each.textContent === words && !each.className.includes('-out'),
+      );
+    act(() => {
+      toast().show({ message: 'Hovered', glyph: 'check', durationMs: 60 });
+    });
+    const hovered = shownWith('Hovered');
+    fireEvent.pointerEnter(hovered ?? container);
+    await wait(150);
+    expect(shownWith('Hovered')).toBeDefined();
+    fireEvent.pointerLeave(hovered ?? container);
+    await wait(150);
+    expect(shownWith('Hovered')).toBeUndefined();
+
+    act(() => {
+      toast().show({
+        message: 'Focused',
+        actionLabel: 'Undo',
+        onAction: () => undefined,
+        durationMs: 60,
+      });
+    });
+    const button = shownWith('FocusedUndo')?.querySelector('button');
+    act(() => {
+      button?.focus();
+    });
+    await wait(150);
+    expect(shownWith('FocusedUndo')).toBeDefined();
+    act(() => {
+      button?.blur();
+    });
+    await wait(150);
+    expect(shownWith('FocusedUndo')).toBeUndefined();
+
+    act(() => {
+      toast().show({ message: 'Closed by a key' });
+    });
+    fireEvent.keyDown(shownWith('Closed by a key') ?? container, { key: 'Escape' });
+    expect(shownWith('Closed by a key')).toBeUndefined();
+  });
+
+  test('a pointer resting on it holds it a while, never for ever: a toast over the next control goes by itself (r3 M2)', async () => {
+    const { container, toast } = mount(200);
+    const wait = async (ms: number): Promise<void> => {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, ms));
+      });
+    };
+    const shown = (): Element | undefined =>
+      stack(container).find(
+        (each) => each.textContent === 'Rested on' && !each.className.includes('-out'),
+      );
+    act(() => {
+      toast().show({ message: 'Rested on', glyph: 'check', durationMs: 60 });
+    });
+    fireEvent.pointerEnter(shown() ?? container);
+    await wait(150);
+    expect(shown()).toBeDefined();
+    // The pointer never leaves: past the hold, the toast's own time runs again.
+    await wait(300);
+    expect(shown()).toBeUndefined();
+  });
+
+  describe('with its own time', () => {
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+    const shownNow = (container: HTMLElement, words: string): boolean =>
+      stack(container).some(
+        (each) => each.textContent === words && !each.className.includes('-out'),
+      );
+    const tick = async (ms: number): Promise<void> => {
+      await act(async () => {
+        jest.advanceTimersByTime(ms);
+        await Promise.resolve();
+      });
+    };
+
+    test('a toast that offers an action outlasts a plain one, long enough to reach Undo, then goes by itself', async () => {
+      jest.useFakeTimers();
+      const { container, toast } = mount();
+      act(() => {
+        toast().show({ message: 'Moved', actionLabel: 'Undo', onAction: () => undefined });
+        toast().show({ message: 'Said' });
+      });
+      await tick(6_500);
+      expect(shownNow(container, 'Said')).toBe(false);
+      expect(shownNow(container, 'MovedUndo')).toBe(true);
+      await tick(8_000);
+      expect(shownNow(container, 'MovedUndo')).toBe(false);
+    });
+
+    test('a toast with an action given a time of its own keeps it', async () => {
+      jest.useFakeTimers();
+      const { container, toast } = mount();
+      act(() => {
+        toast().show({
+          message: 'Brief',
+          actionLabel: 'Undo',
+          onAction: () => undefined,
+          durationMs: 1_000,
+        });
+      });
+      await tick(1_500);
+      expect(shownNow(container, 'BriefUndo')).toBe(false);
+    });
+
+    test('the keyboard focus in an action toast holds it past its time, and it runs again from the full time once focus leaves', async () => {
+      jest.useFakeTimers();
+      const { container, toast } = mount();
+      act(() => {
+        toast().show({ message: 'Moved', actionLabel: 'Undo', onAction: () => undefined });
+      });
+      const button = stack(container)
+        .find((each) => each.textContent === 'MovedUndo')
+        ?.querySelector('button');
+      act(() => {
+        button?.focus();
+      });
+      await tick(60_000);
+      expect(shownNow(container, 'MovedUndo')).toBe(true);
+      act(() => {
+        button?.blur();
+      });
+      await tick(6_500);
+      expect(shownNow(container, 'MovedUndo')).toBe(true);
+      await tick(8_000);
+      expect(shownNow(container, 'MovedUndo')).toBe(false);
+    });
+  });
+});

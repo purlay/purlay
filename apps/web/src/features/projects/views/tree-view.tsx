@@ -1,0 +1,1401 @@
+/**
+ * A project's List (design §6.17, §6.25; D-366), as the approved design draws it (2026-11-30): its stages as headings with
+ * their progress, due date and lateness, their tasks and sub-tasks beneath them, indented with guides, each parent opened
+ * and closed (kept per project on this device) — or grouped across levels by status or assignee; sorted by due, start,
+ * creation, title or what is left. Derived in the browser from the snapshot, drawn in windows, so 5 000 items scroll as 50 do.
+ *
+ * - **The keyboard walks the tree** (`UX.md` §7, the tree pattern): ↑ ↓ move between visible rows, → opens a parent or goes
+ *   to its first child, ← closes it or goes to its parent, Enter opens the item in the panel.
+ * - **Rows that change place move** (FLIP, `ui/flip.ts`): re-sorted, regrouped, a branch opened or closed, only the rows in
+ *   the window, on `transform`; under reduced motion they jump.
+ * - **Selection**: a row's checkbox (shown on hover, on focus, and while anything is chosen) chooses it; the bar at the foot
+ *   changes the status or the assignee of every chosen item, or deletes them after asking.
+ * - **Each stage adds in place**: its last line adds an item to it; Close stage asks the server, whose refusal is said under it.
+ *
+ * Not drawn, for want of data (M4): the Logged / est. column, the Blocked chip, the timer among the quick actions.
+ */
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { buildTree, itemKeyOf, type ItemTree, type SnapshotItem, updateTree } from '@purlay/types';
+import { useDescribeFailure } from '../../../data/failure';
+import { keys } from '../../../data/keys';
+import { useI18n } from '../../../i18n/i18n-provider';
+import { cn } from '../../../ui/cn';
+import { captureBoxes, layoutMotion, playFlip, type Boxes } from '../../../ui/flip';
+import { parseDuration } from '../../../ui/motion';
+import { useReducedMotion } from '../../../ui/reduced-motion';
+import { screenParentChange, useMoveUnder } from '../item-moves';
+import { itemKeyFrom, pressOf } from '../keys';
+import { useStatusMove } from '../status-moves';
+import { isMenuKey, openItemMenu, useCopyItemLink } from '../parts/item-menu';
+import { useWorkToast, requestDetail } from '../parts/work-toast';
+import { WindowedRows, type WindowedRowsHandle } from '../../../ui/windowed-rows';
+import { useSession } from '../../session/session';
+import { useWorkspace } from '../../shell/workspace';
+import { useDensity } from '../parts/density';
+import { StatusGlyph, pillLook } from '../parts/pill';
+import { WorkIconButton } from '../parts/work-button';
+import { WorkGlyph } from '../parts/work-glyph';
+import {
+  addContainerWords,
+  noContainerWords,
+  isContainer,
+  stageProgress,
+  stageType,
+  useExpanded,
+  deleteRefusalWords,
+  linksOf,
+} from '../project-work';
+import { rowChangesBetween } from '../project-store';
+import { blockedProps } from '../blocking';
+import { BlockedTip } from '../parts/blocked-chip';
+import { useProjectsApi } from '../projects-api';
+import type { ItemChange, ProjectViewProps, ProjectWork } from './project-views';
+import { RefusalActions, lookOf, refusalToastAction, tokenPixels } from './row-parts';
+import { WorkConfirmDialog } from '../parts/work-dialog';
+import { CloseStageDialog } from './close-stage-dialog';
+import { BulkBar } from './bulk-bar';
+import { outermostChosen, usePacedRun } from './bulk-changes';
+import { StageCell, type StageActions } from './stage-cell';
+import { AddItem } from './tree-add-item';
+import {
+  carriedLines,
+  inPlanOrder,
+  keyOfLine,
+  linesOf,
+  patchedLines,
+  stageCount,
+  type Drawn,
+  type Line,
+} from './tree-lines';
+import {
+  listDrag,
+  placeAfter,
+  reorderKeyFrom,
+  siblingBefore,
+  stepItem,
+  stepRefusal,
+} from './manual-order';
+import { useListDrag, type ListDragState } from './list-drag';
+import { useRevealed } from './revealed';
+import { COL, LiftedRow, NO_ITEMS, RowBody, chooseBoxClasses, type RowContext } from './tree-row';
+
+/** How many changes of a stage's close go at once, and how often a batch may start: the server's ten writes a second. */
+const WRITES_PER_BATCH = 10;
+const BATCH_EVERY_MS = 1_000;
+
+/** At most this many items, a project never opened here starts with its top level open. */
+const OPEN_AT_FIRST_UP_TO = 300;
+/** The row left in its place while it is carried: faint, so the List keeps its shape (as the Board's card). */
+const LEFT_BEHIND = 0.35;
+/** How long rows measured before a change wait for it to be drawn: longer, and the move would start from where they no longer are. */
+const FLIP_KEPT_MS = 1_000;
+/** How long a new row's tint shows, fading as it goes (addendum Q8, left menu spec §11). */
+const NEW_ROW_TINT_MS = 1_200;
+/** The carried copy, as drawn: a little see-through, turned a little. */
+const LIFTED_OPACITY = 0.96;
+const LIFTED_TURN = 'rotate(-0.6deg)';
+
+const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.Element => {
+  const { t, locale, format } = useI18n();
+  const { workspace } = useWorkspace();
+  const { user } = useSession();
+  const api = useProjectsApi();
+  const client = useQueryClient();
+  const { show } = useWorkToast();
+  const describe = useDescribeFailure();
+  const pacedRun = usePacedRun();
+  const copyLink = useCopyItemLink(work.project.id);
+  const reduced = useReducedMotion();
+  const density = useDensity();
+  const phone = usePhone();
+  // Whether the List shows its manual order: what a drag, Move up and Move down, and Alt+↑/↓ all ask (addendum A4, G9.6 W2).
+  const order = listDrag({
+    sort: view.sort,
+    grouping: view.grouping,
+    narrowed: work.allItems !== undefined && work.items !== work.allItems,
+    edit: work.rights.edit && work.noProject === undefined,
+  });
+  const collator = useMemo(() => new Intl.Collator(locale), [locale]);
+  // The tree after a change is the last one with the changed items swapped in, where nothing moved (`updateTree`): a status
+  // change at 5 000 items sorts nothing again. Kept beside the items it was built from, for the next change to compare with.
+  const built = useRef<{
+    readonly items: readonly SnapshotItem[];
+    readonly sort: typeof view.sort;
+    readonly compare: Intl.Collator['compare'];
+    readonly tree: ItemTree;
+  } | null>(null);
+  const tree = useMemo(() => {
+    const was = built.current;
+    const next =
+      was !== null && was.sort === view.sort && was.compare === collator.compare
+        ? updateTree(
+            was,
+            work.items,
+            view.sort,
+            collator.compare,
+            rowChangesBetween(was.items, work.items),
+          )
+        : buildTree(work.items, view.sort, collator.compare);
+    built.current = { items: work.items, sort: view.sort, compare: collator.compare, tree: next };
+    // Under manual order the stages are where people put them (design §6.28); under any other sort, in the plan's order.
+    return view.sort === 'manual'
+      ? next
+      : inPlanOrder(next, (item) => isContainer(work.project, item));
+  }, [work.items, view.sort, collator, work.project]);
+  // A stage's numbers count every item of the project, so a search or a filter never makes a stage read as one with nothing
+  // done (G0 minor 3); with nothing filtered the tree holds them all and is counted as it is drawn.
+  const filteredProgress = useMemo(
+    () =>
+      work.allItems === undefined || work.items === work.allItems
+        ? null
+        : stageProgress(work.project, work.allItems),
+    [work.items, work.allItems, work.project],
+  );
+  const stored = useExpanded(work.project.id, () =>
+    work.items.length > OPEN_AT_FIRST_UP_TO
+      ? []
+      : tree.roots.filter((root) => tree.children.has(root.id)).map((root) => root.id),
+  );
+  // While a search or a filter narrows the List, what it found is shown inside folded branches too; hiding the finished alone
+  // keeps the person's folds.
+  const { expanded, toggle } = useRevealed(
+    stored,
+    tree,
+    work.finding === true && work.allItems !== undefined && work.items !== work.allItems,
+  );
+  // The rows, drawn again only from what they are drawn from: an item opened in the panel or a note beside another row leaves
+  // them as they were, and a change of a few items that moves nothing swaps those rows in (`patchedLines`) — 5 000 rows are not
+  // walked again for one status (D-369).
+  const drawn = useRef<Drawn | null>(null);
+  const { lines, index: lineIndex } = useMemo(() => {
+    const shape = [
+      view.grouping,
+      view.sort,
+      work.project,
+      work.members,
+      work.rights,
+      work.today,
+      work.notes,
+      actions.addContainer === undefined,
+      collator,
+      t,
+      user.id,
+    ];
+    const was = drawn.current;
+    const sameShape =
+      was !== null &&
+      was.expanded === expanded &&
+      was.shape.length === shape.length &&
+      was.shape.every((each, at) => each === shape[at]);
+    if (sameShape && was.tree === tree) return was;
+    const patched = sameShape
+      ? patchedLines(was, tree, work.items, work, view, rowChangesBetween(was.items, work.items))
+      : null;
+    const next =
+      patched ??
+      linesOf(
+        work,
+        { grouping: view.grouping, sort: view.sort, addStage: actions.addContainer !== undefined },
+        tree,
+        expanded,
+        collator.compare,
+        {
+          nobody: t('projects.items.nobody'),
+          noStage: noContainerWords(t, locale, stageType(work.project)),
+        },
+        work.rights.edit,
+        user.id,
+      );
+    const index =
+      patched !== null && was !== null
+        ? was.index
+        : new Map(
+            next.flatMap((line, at) =>
+              line.kind === 'item' || line.kind === 'stage' ? [[line.item.id, at] as const] : [],
+            ),
+          );
+    drawn.current = { tree, items: work.items, expanded, shape, lines: next, index };
+    return drawn.current;
+  }, [work, view, actions, tree, expanded, collator, t, locale, user.id]);
+  // The heights are the tokens', read once: the window's arithmetic needs them in pixels (design §3, sizes row/stage/refusal).
+  const sizes = useMemo(
+    () => ({
+      row: tokenPixels('--size-row-comfortable'),
+      compact: tokenPixels('--size-row-compact'),
+      // Two lines of title at most, then its date and face (G0c UX-H2): a longer title is cut, never drawn over the next row.
+      phoneRow: tokenPixels('--size-row-phone'),
+      // Every heading has 24 above it, the first too: the design's `.tgroup:first-of-type` never matches, the head row being
+      // an earlier div of the same list (QC m3e minor 1).
+      stage: tokenPixels('--size-stage-head'),
+      stageComfortable: tokenPixels('--size-stage-head-comfortable'),
+      // On a phone a heading's progress and date wrap under its pill (G0c UX-H2): a windowed List gives it that line.
+      stagePhone: tokenPixels('--size-stage-head-phone'),
+      group:
+        tokenPixels('--size-stage-head') -
+        tokenPixels('--size-control') +
+        tokenPixels('--size-group-pill'),
+      groupPhone:
+        tokenPixels('--size-stage-head') -
+        tokenPixels('--size-control') +
+        tokenPixels('--size-group-pill') -
+        tokenPixels('--space-1'),
+      refusal: tokenPixels('--size-refusal'),
+      // One more line of the refusal's 18: its second sentence wraps once at a phone's width.
+      phoneRefusalMore: tokenPixels('--space-4-5'),
+      // A blocked finish's line on a phone: its words wrap three more times, and its actions take a 44 row of their own.
+      phoneBlockedMore:
+        3 * tokenPixels('--space-4-5') + tokenPixels('--size-touch') + tokenPixels('--space-2'),
+    }),
+    [],
+  );
+  const rowHeight = phone ? sizes.phoneRow : density === 'compact' ? sizes.compact : sizes.row;
+  // The stage whose add line is being typed in, and how tall the reason under it is (G0a B2).
+  const [addingTo, setAddingTo] = useState<string | null>(null);
+  const [addReason, setAddReason] = useState(0);
+  const heightOf = useCallback(
+    (drawn: Line): number => {
+      // A carried row's place is as tall as the row it stands for.
+      const line = drawn.kind === 'place' ? drawn.line : drawn;
+      // A heading has 4 more above it when comfortable (G1.density, spec v1.7 §8).
+      const airier = density === 'compact' ? 0 : sizes.stageComfortable - sizes.stage;
+      if (line.kind === 'stage') return phone ? sizes.stagePhone : sizes.stage + airier;
+      if (line.kind === 'group') return phone ? sizes.groupPhone : sizes.group + airier;
+      // A refusal is two lines; on a phone its second wraps once more.
+      if (line.kind === 'refusal')
+        return phone
+          ? sizes.refusal +
+              (line.blocked === undefined ? sizes.phoneRefusalMore : sizes.phoneBlockedMore)
+          : sizes.refusal;
+      if (line.kind === 'add' || line.kind === 'add-stage')
+        return (
+          (density === 'compact' ? sizes.compact : sizes.row) +
+          (line.kind === 'add' && line.stage.id === addingTo ? addReason : 0)
+        );
+      return rowHeight;
+    },
+    [rowHeight, density, phone, sizes, addingTo, addReason],
+  );
+
+  // Selection: the chosen items, by id, kept only while they are still shown.
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
+  // Read through the tree's map of the shown items, so a change of one item does not set apart five thousand ids again.
+  const selected = useMemo(
+    () => new Set([...chosen].filter((id) => tree.byId.has(id))),
+    [chosen, tree],
+  );
+  /** An item as the tree holds it now: a row's line may be older than a change of it that moved nothing. */
+  const rowNow = (item: SnapshotItem): SnapshotItem => tree.byId.get(item.id) ?? item;
+  /**
+   * Alt+↑ / Alt+↓ on a focused row (Option on macOS): its place among its siblings (design §6.28), the row keeping the focus.
+   * Taken here, by the row, and kept from the page: the same chord elsewhere is chat's next unread conversation.
+   */
+  const reorderByKey = (
+    event: React.KeyboardEvent,
+    item: SnapshotItem,
+    governs: boolean,
+  ): boolean => {
+    const step = reorderKeyFrom(pressOf(event), 'row');
+    if (step === null) return false;
+    event.preventDefault();
+    event.stopPropagation();
+    if (work.rights.edit && governs && work.noProject === undefined) {
+      // Sorted, grouped or narrowed, the step would change an order nobody sees: nothing is sent, and the reason is said.
+      const refusal = stepRefusal(order);
+      if (refusal !== null) {
+        // One toast however long the chord is held: each repeat replaces it.
+        show({ message: t(refusal), tag: 'step-refused' });
+        return true;
+      }
+      // The two rows trade places by the List's FLIP, as a drag's do; at the edge nothing moves, and nothing is kept measured.
+      measure();
+      if (!stepItem(actions.change, work.allItems ?? work.items, item, step))
+        pending.current = null;
+    }
+    return true;
+  };
+  // The row a range is chosen from: the last one chosen by itself.
+  const anchor = useRef<string | null>(null);
+  /** Chooses a row, or with `range` (Shift) every row between the last one chosen and it, in the List's order. */
+  const choose = (id: string, range = false): void => {
+    const from = anchor.current;
+    const fromAt = from === null ? undefined : lineIndex.get(from);
+    const toAt = lineIndex.get(id);
+    if (range && fromAt !== undefined && toAt !== undefined) {
+      const between = lines
+        .slice(Math.min(fromAt, toAt), Math.max(fromAt, toAt) + 1)
+        .flatMap((line) => (line.kind === 'item' ? [line.item.id] : []));
+      setChosen((was) => new Set([...was, ...between]));
+      return;
+    }
+    anchor.current = id;
+    setChosen((was) => {
+      const next = new Set(was);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+  /** The rows shown, by item: what Ctrl or ⌘ A and the head's box choose. */
+  const shownItemIds = (): string[] =>
+    lines.flatMap((line) => (line.kind === 'item' ? [line.item.id] : []));
+  // Walked only while something is chosen: a status change at five thousand rows does not pay for the head's box.
+  const allChosen = selected.size > 0 && shownItemIds().every((id) => selected.has(id));
+  /** Every row shown chosen (Ctrl or ⌘ A on a row, the head's box). */
+  const chooseAll = (): void => {
+    setChosen(new Set(shownItemIds()));
+  };
+
+  // A refusal is said in a toast as well as beside its row (design §6.34), once: the row may be far down the List, or folded.
+  // A blocked finish standing when the view is drawn (it stays until dismissed) was said already: a switch of view does not
+  // say it again.
+  const toldRefusals = useRef(
+    new Set(
+      [...work.notes].flatMap(([itemId, note]) => (note.blocked === undefined ? [] : [itemId])),
+    ),
+  );
+  useEffect(() => {
+    for (const [itemId, note] of work.notes) {
+      if (!note.refused || toldRefusals.current.has(itemId)) continue;
+      toldRefusals.current.add(itemId);
+      show({
+        tone: 'error',
+        message: note.words,
+        ...(note.more === undefined ? {} : { detail: note.more }),
+        ...refusalToastAction(t, note, itemId, actions),
+      });
+    }
+    for (const itemId of toldRefusals.current)
+      if (work.notes.get(itemId)?.refused !== true) toldRefusals.current.delete(itemId);
+  }, [work.notes, show, t, actions]);
+
+  // The rows' inner boxes, by item, for FLIP: measured before a change that moves them, played once the rows drawn change — a
+  // render in between that draws the same rows (a focus, a toast) keeps them, as the item store's change is drawn a task later.
+  // Boxes no change followed are let go, never played late.
+  const inner = useRef(new Map<string, HTMLElement>());
+  const pending = useRef<{
+    readonly boxes: Boxes;
+    readonly rows: readonly Line[];
+    readonly at: number;
+  } | null>(null);
+  // The rows the window is given in this render, and those it was given in the last one committed.
+  const rowsNow = useRef<readonly Line[]>([]);
+  const rowsDrawn = useRef<readonly Line[]>([]);
+  const measure = (): void => {
+    pending.current = {
+      boxes: captureBoxes(inner.current.values()),
+      rows: rowsDrawn.current,
+      at: performance.now(),
+    };
+  };
+  /** A heading's, a refusal's or an add line's inner box, by its line's key: it moves with the rows as they part or settle. */
+  const innerBox =
+    (key: string) =>
+    (element: HTMLElement | null): void => {
+      if (element === null) inner.current.delete(key);
+      else inner.current.set(key, element);
+    };
+  /** Measures the rows before a drag moves them; with the copy's box, the carried row settles from there, not from its place. */
+  const measureFrom = (itemId: string, copy: DOMRect | null): void => {
+    measure();
+    const row = inner.current.get(itemId);
+    const measured = pending.current;
+    if (copy === null || row === undefined || measured === null) return;
+    pending.current = { ...measured, boxes: new Map([...measured.boxes, [row, copy]]) };
+  };
+  useLayoutEffect(() => {
+    const now = rowsNow.current;
+    const first = pending.current;
+    rowsDrawn.current = now;
+    if (first === null || first.rows === now) return;
+    pending.current = null;
+    if (performance.now() - first.at > FLIP_KEPT_MS) return;
+    const still = new Map([...first.boxes].filter(([element]) => element.isConnected));
+    playFlip(still, layoutMotion(reduced));
+  });
+  const shownAs = `${view.grouping ?? ''}:${view.sort}`;
+  const lastShownAs = useRef(shownAs);
+  if (lastShownAs.current !== shownAs) {
+    lastShownAs.current = shownAs;
+    if (pending.current === null) measure();
+  }
+
+  const handle = useRef<WindowedRowsHandle>(null);
+  const indexOf = useRef<ReadonlyMap<string, number>>(lineIndex);
+  indexOf.current = lineIndex;
+  // The screen's handles to this view, set once it is drawn: focus a row as the panel closes, and unfold down to an item that
+  // moved (G0c CO-P7).
+  useLayoutEffect(() => {
+    actions.focusItem.current = (itemId): void => {
+      const at = indexOf.current.get(itemId);
+      if (at !== undefined) handle.current?.focusRow(at);
+    };
+    if (actions.stepItem !== undefined) {
+      // J and K in the panel: the next or the previous row drawn, a stage's heading among them.
+      actions.stepItem.current = (itemId, by): string | null => {
+        const at = indexOf.current.get(itemId);
+        if (at === undefined) return null;
+        for (let next = at + by; next >= 0 && next < lines.length; next += by) {
+          const line = lines[next];
+          if (line?.kind === 'item' || line?.kind === 'stage') return line.item.id;
+        }
+        return null;
+      };
+    }
+    if (actions.showItem !== undefined) {
+      actions.showItem.current = (itemId, parentId): void => {
+        // Its branch opened from the parent it was made under: the item itself may not be drawn yet.
+        const all = work.allItems ?? work.items;
+        const closed: string[] = [];
+        for (let at: string | null = parentId; at !== null;) {
+          if (!expanded.has(at)) closed.push(at);
+          const id: string = at;
+          at = all.find((each) => each.id === id)?.parentId ?? null;
+        }
+        if (closed.length > 0) {
+          measure();
+          for (const id of closed) toggle(id, true);
+        }
+        // Drawn once the items read again are and its branch is open: the row is scrolled to two frames later, its focus
+        // left where it is (in the add line, for the next title).
+        window.requestAnimationFrame(() => {
+          window.requestAnimationFrame(() => {
+            const at = indexOf.current.get(itemId);
+            if (at !== undefined) handle.current?.showRow(at);
+          });
+        });
+      };
+    }
+    if (actions.revealItem === undefined) return;
+    // An item moved elsewhere is shown where it went: every branch above it opens.
+    actions.revealItem.current = (itemId): void => {
+      const all = work.allItems ?? work.items;
+      let parentId = all.find((each) => each.id === itemId)?.parentId ?? null;
+      const closed: string[] = [];
+      while (parentId !== null) {
+        if (!expanded.has(parentId)) closed.push(parentId);
+        const id: string = parentId;
+        parentId = all.find((each) => each.id === id)?.parentId ?? null;
+      }
+      if (closed.length === 0) return;
+      measure();
+      for (const id of closed) toggle(id, true);
+    };
+  });
+
+  const open = (line: Line & { kind: 'item' | 'stage' }, to: boolean): void => {
+    if (!line.hasChildren || line.expanded === to) return;
+    measure();
+    toggle(line.item.id, to);
+  };
+  const doneStatus = work.project.statuses.find((status) => status.category === 'done');
+  // A stage reopened starts again at the first open status, as a new item does.
+  const reopenStatus = work.project.statuses.find((status) => status.category === 'open');
+  const [closing, setClosing] = useState<{
+    readonly stage: SnapshotItem;
+    readonly open: number;
+  } | null>(null);
+  // A project's second way of being done (its "Not needed"), the last of its done statuses after the first: what the rest of
+  // a stage can be marked with before it closes (G0c). The same rule the refusal's words follow (`refusalOf`).
+  const doneStatuses = work.project.statuses.filter((status) => status.category === 'done');
+  const restStatus = doneStatuses.length > 1 ? doneStatuses.at(-1) : undefined;
+  /**
+   * A stage closed or reopened (G0 M1): shown at once, said with its Undo once the server takes it — the gate is the lead's or
+   * an admin's, so a refusal is said under the heading instead, and nothing claims it changed.
+   */
+  const setStage = (stage: SnapshotItem, to: 'done' | 'open'): void => {
+    const status = to === 'done' ? doneStatus : reopenStatus;
+    const back = to === 'done' ? reopenStatus : doneStatus;
+    if (status === undefined) return;
+    actions.change(stage, { statusId: status.id, state: to }, { status: status.id }, (end) => {
+      if (end !== 'accepted') return;
+      show({
+        glyph: to === 'done' ? 'check' : 'refresh',
+        message: t(to === 'done' ? 'projects.list.stageClosed' : 'projects.list.stageReopened', {
+          stage: stage.title,
+        }),
+        ...(back === undefined
+          ? {}
+          : {
+              actionLabel: t('projects.board.undo'),
+              onAction: (): void => {
+                const now = (latest.current.work.allItems ?? latest.current.work.items).find(
+                  (each) => each.id === stage.id,
+                );
+                actions.change(
+                  now ?? { ...stage, statusId: status.id, state: to },
+                  { statusId: back.id, state: back.category },
+                  { status: back.id },
+                );
+              },
+            }),
+      });
+    });
+  };
+  const reopen = (stage: SnapshotItem): void => {
+    setStage(stage, 'open');
+  };
+  /** The stage after this one in the plan's order that is still open: where its open items can go. */
+  const nextStageOf = (stage: SnapshotItem): SnapshotItem | undefined => {
+    const stages = tree.roots.filter((root) => isContainer(work.project, root));
+    return stages.slice(stages.indexOf(stage) + 1).find((each) => each.state === 'open');
+  };
+  /** A change, as a promise of whether the server took it. */
+  const changed = (
+    item: SnapshotItem,
+    shown: Parameters<ItemChange>[1],
+    request: Parameters<ItemChange>[2],
+  ): Promise<boolean> =>
+    new Promise((resolve) => {
+      actions.change(item, shown, request, (end) => {
+        resolve(end === 'accepted');
+      });
+    });
+  /** Every open item under the stage, at any depth, in the project as it is now (a filter hides none of them). */
+  const openUnderStage = (stage: SnapshotItem): SnapshotItem[] => {
+    const all = work.allItems ?? work.items;
+    const under = new Set([stage.id]);
+    const found: SnapshotItem[] = [];
+    // Parents come before their children in no order the snapshot promises: walked until nothing more is found.
+    for (let grew = true; grew;) {
+      grew = false;
+      for (const item of all) {
+        if (item.parentId === null || under.has(item.id) || !under.has(item.parentId)) continue;
+        under.add(item.id);
+        grew = true;
+        if (item.state === 'open') found.push(item);
+      }
+    }
+    return found;
+  };
+  /**
+   * Changes sent ten at a time, a batch a second at most: the server takes ten writes a second from a person after a burst
+   * (`WRITE_BUDGET`), and a stage of fifty open items sent at once was refused past the burst, half marked. Whether every one
+   * was taken; the first batch with a refusal stops it.
+   */
+  const pacedChanges = async (
+    items: readonly SnapshotItem[],
+    send: (item: SnapshotItem) => Promise<boolean>,
+  ): Promise<boolean> => {
+    for (let at = 0; at < items.length; at += WRITES_PER_BATCH) {
+      // The next batch's turn, counted from this one's start.
+      const turn = new Promise((resolve) => window.setTimeout(resolve, BATCH_EVERY_MS));
+      const taken = await Promise.all(items.slice(at, at + WRITES_PER_BATCH).map(send));
+      if (taken.includes(false)) return false;
+      if (at + WRITES_PER_BATCH < items.length) await turn;
+    }
+    return true;
+  };
+  /**
+   * The rest marked with the project's second done status, deepest first (a task cannot be done while a sub-task under it is
+   * open), each level once the one below it is taken; then the stage closes. A refusal stops it, said beside its row.
+   */
+  const markRestAndClose = async (stage: SnapshotItem): Promise<void> => {
+    if (restStatus === undefined) return;
+    const open = openUnderStage(stage);
+    const depths = [...new Set(open.map((item) => item.depth))].toSorted((a, b) => b - a);
+    for (const depth of depths) {
+      const taken = await pacedChanges(
+        open.filter((item) => item.depth === depth),
+        (item) =>
+          changed(item, { statusId: restStatus.id, state: 'done' }, { status: restStatus.id }),
+      );
+      if (!taken) return;
+    }
+    setStage(stage, 'done');
+  };
+  /** Its open items one level under it moved to the next stage, with what is under them; then the stage closes. */
+  const moveRestAndClose = async (stage: SnapshotItem, next: SnapshotItem): Promise<void> => {
+    const open = openUnderStage(stage).filter((item) => item.parentId === stage.id);
+    const taken = await pacedChanges(open, (item) =>
+      changed(item, { parentId: next.id }, { parentId: next.id }),
+    );
+    if (!taken) return;
+    setStage(stage, 'done');
+  };
+  /** The stage opened down to every open item in it, the first of them in view. */
+  const showOpen = (stage: SnapshotItem): void => {
+    const open = openUnderStage(stage);
+    measure();
+    for (const id of new Set([stage.id, ...open.map((item) => item.parentId ?? stage.id)]))
+      toggle(id, true);
+    const first = open[0];
+    if (first !== undefined) {
+      window.requestAnimationFrame(() => {
+        actions.focusItem.current?.(first.id);
+      });
+    }
+  };
+  const container = stageType(work.project);
+  const addStageLabel = container === undefined ? '' : addContainerWords(t, locale, container);
+  // An epic's or a milestone's heading says Close epic, not Close stage (G0c PM-10); null for the shipped stage's own words.
+  const containerNoun =
+    container === undefined || container.glyph === 'stage'
+      ? null
+      : locale.startsWith('en')
+        ? container.name.toLocaleLowerCase('en')
+        : container.name;
+
+  // The rows' shared context: its functions read the latest closures through a ref, so the context only changes with the data
+  // every row draws alike — the project's shape, the people, the day, the rights. What one row shows of its own (its note, its
+  // move back, its children) is given to that row, so a change of one item draws that row again and not the window's every row.
+  const moveUnder = useMoveUnder(work, actions, screenParentChange(actions));
+  const moveStatus = useStatusMove(work, actions);
+  const latest = useRef({ choose, open, measure, copyLink, work, moveUnder, moveStatus });
+  latest.current = { choose, open, measure, copyLink, work, moveUnder, moveStatus };
+  const stageLatest = useRef({ open, reopen, measure, toggle });
+  stageLatest.current = { open, reopen, measure, toggle };
+  const stageActions = useMemo(
+    (): StageActions => ({
+      toggle: (line, to): void => {
+        stageLatest.current.open(line, to);
+      },
+      reopen: (stage): void => {
+        stageLatest.current.reopen(stage);
+      },
+      close: (stage, open): void => {
+        setClosing({ stage, open });
+      },
+      add: (line): void => {
+        // An empty stage has nothing to open, but its add line is drawn only while it is open.
+        if (!line.expanded) {
+          stageLatest.current.measure();
+          stageLatest.current.toggle(line.item.id, true);
+        }
+        setAddingTo(line.item.id);
+      },
+    }),
+    [],
+  );
+  // What a row reads of the work, and nothing else, draws the rows again.
+  const rowWork = useMemo(
+    (): ProjectWork => latest.current.work,
+    [work.project, work.members, work.today, work.rights],
+  );
+  const rowContext = useMemo(
+    (): RowContext => ({
+      work: rowWork,
+      actions,
+      grouping: view.grouping,
+      workspaceId: workspace.id,
+      reduced,
+      me: user.id,
+      inner: inner,
+      choose: (id, range): void => {
+        latest.current.choose(id, range);
+      },
+      open: (line, to): void => {
+        latest.current.open(line, to);
+      },
+      measure: (): void => {
+        latest.current.measure();
+      },
+      copyLink: (item): void => {
+        latest.current.copyLink(item.id);
+      },
+      keyOf: (item) => itemKeyOf(rowWork.project.key, item.number),
+      askDelete: (id): void => {
+        setChosen(new Set([id]));
+        setDeleting(true);
+      },
+      moveUnder: (item, parent): void => {
+        latest.current.moveUnder(item, parent);
+      },
+      moveStatus: (item, to): void => {
+        latest.current.moveStatus(item, to);
+      },
+      itemsNow: () => latest.current.work.allItems ?? latest.current.work.items,
+      order,
+    }),
+    [rowWork, actions, view.grouping, workspace.id, reduced, user.id, order],
+  );
+
+  const [deleting, setDeleting] = useState(false);
+  const refresh = async (): Promise<void> => {
+    await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
+  };
+
+  // A row dragged among its siblings (addendum A4): offered as the Sort menu says, one change and one Undo for a drop.
+  const listBox = useRef<HTMLDivElement>(null);
+  const blockedEntryOf = (itemId: string): ReturnType<typeof work.blockedBy.get> =>
+    work.blockedBy.get(itemId);
+  const draggable = order === 'ready' && !phone;
+  const drag = useListDrag({
+    enabled: draggable,
+    box: listBox,
+    lines,
+    heightOf,
+    allItems: work.allItems ?? work.items,
+    isContainer: (item) => isContainer(work.project, item),
+    beforeShift: (copy) => {
+      const carrying = drag.state?.itemId;
+      if (carrying === undefined) measure();
+      else measureFrom(carrying, copy);
+    },
+    onDrop: (item, after) => {
+      const all = latest.current.work.allItems ?? latest.current.work.items;
+      // Where it was, for its Undo: after the sibling it followed.
+      const before = siblingBefore(all, item);
+      const place = placeAfter(all, item.id, item.parentId, after);
+      actions.change(item, place.rank === null ? {} : { rank: place.rank }, { after }, (end) => {
+        if (end !== 'accepted') return;
+        show({
+          glyph: 'check',
+          message: t('projects.list.reordered', { key: itemKeyOf(work.project.key, item.number) }),
+          actionLabel: t('projects.board.undo'),
+          onAction: (): void => {
+            const now = latest.current.work.allItems ?? latest.current.work.items;
+            const moved = now.find((each) => each.id === item.id);
+            if (moved === undefined) return;
+            const back = placeAfter(now, item.id, item.parentId, before);
+            // The sibling it followed has left: there is no place to put it back to, and "first" would be a new move.
+            if (back.after === undefined) return;
+            measure();
+            actions.change(moved, back.rank === null ? {} : { rank: back.rank }, {
+              after: back.after,
+            });
+          },
+        });
+      });
+      // With a key known the row is shown in its new place at once; without one the server places it and the rows go back.
+      return place.rank === null ? 'asked' : 'at-once';
+    },
+  });
+  // While a row is carried the List draws its place among the rows, its block taken out (`carriedLines`); once the List's own
+  // lines change (a drop shown, a read of the items) they are drawn again, the rows measured first so they move from where
+  // they were drawn, and a dropped row from its copy.
+  const carrying = drag.state !== null && drag.state.lines === lines ? drag.state : null;
+  const shown = useMemo(
+    () => (carrying === null ? lines : carriedLines(lines, carrying.block, carrying.gap)),
+    [lines, carrying],
+  );
+  const settled = useRef<ListDragState | null>(null);
+  if (drag.state !== null && carrying === null && settled.current !== drag.state) {
+    settled.current = drag.state;
+    measureFrom(
+      drag.state.itemId,
+      drag.state.dropped ? (drag.lifted.current?.getBoundingClientRect() ?? null) : null,
+    );
+  }
+  rowsNow.current = shown;
+  // A row this person just made is tinted once, the tint fading over 1.2 s; under reduced motion it shows as long and goes at
+  // once (addendum Q8). Items read on the first draw, made by others, or shown again as a search or a filter lets go, are not
+  // new: they are counted among every item of the project, not the ones shown.
+  const everyItem = work.allItems ?? work.items;
+  const knownIds = useRef<{
+    readonly from: readonly SnapshotItem[];
+    readonly ids: ReadonlySet<string>;
+  } | null>(null);
+  useLayoutEffect(() => {
+    const known = knownIds.current;
+    if (known?.from === everyItem) return;
+    // As many items as before (a status change, a move): none is new, and five thousand ids are not walked for it.
+    if (known !== null && known.ids.size === everyItem.length) {
+      knownIds.current = { ...known, from: everyItem };
+      return;
+    }
+    knownIds.current = { from: everyItem, ids: new Set(everyItem.map((item) => item.id)) };
+    if (known === null) return;
+    const was = known.ids;
+    for (const item of everyItem) {
+      const row = inner.current.get(item.id);
+      if (was.has(item.id) || item.createdBy !== user.id || typeof row?.animate !== 'function')
+        continue;
+      row.animate(reduced ? [{ opacity: 1 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }], {
+        duration: NEW_ROW_TINT_MS,
+        easing: 'ease-out',
+        pseudoElement: '::after',
+      });
+    }
+  });
+  // The focus a carried row had comes back to it once the drag is over: its place was inert while it was carried.
+  const lastDrag = useRef<ListDragState | null>(null);
+  useLayoutEffect(() => {
+    const was = lastDrag.current;
+    lastDrag.current = drag.state;
+    if (was === null || drag.state !== null || !was.focused) return;
+    const at = indexOf.current.get(was.itemId);
+    if (at !== undefined) handle.current?.focusRow(at);
+  });
+  // Under reduced motion the rows part at once, and the place arrives by the calm fade where it stands (`duration-calm`).
+  const placeId = carrying?.itemId ?? null;
+  const placeGap = carrying?.gap ?? null;
+  useLayoutEffect(() => {
+    if (!reduced || placeId === null) return;
+    inner.current.get(placeId)?.animate([{ opacity: 0 }, { opacity: 1 }], {
+      duration: parseDuration(
+        getComputedStyle(document.documentElement).getPropertyValue('--duration-calm'),
+      ),
+      easing: 'ease-out',
+    });
+  }, [reduced, placeId, placeGap]);
+
+  return (
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      <div className="flex h-9 shrink-0 items-center border-b-hairline border-table-border text-fine-loose font-medium whitespace-nowrap text-ink-secondary max-phone:hidden">
+        <div className={cn(COL.check, 'flex h-full items-center px-2')}>
+          {/* Every row shown chosen, or let go: empty, mixed while some are, checked (addendum Q2). */}
+          {!work.rights.edit || !lines.some((line) => line.kind === 'item') ? null : (
+            <button
+              type="button"
+              role="checkbox"
+              aria-checked={allChosen ? true : selected.size > 0 ? 'mixed' : false}
+              aria-label={t('projects.list.selectAll')}
+              onClick={() => {
+                if (allChosen) setChosen(new Set());
+                else chooseAll();
+              }}
+              className={chooseBoxClasses(selected.size > 0)}
+            >
+              {allChosen ? (
+                <WorkGlyph name="check" size="xs" />
+              ) : selected.size > 0 ? (
+                <span aria-hidden="true" className="block h-0-5 w-2 rounded-hair bg-current" />
+              ) : null}
+            </button>
+          )}
+        </div>
+        <div aria-hidden="true" className="min-w-0 flex-1 pl-9">
+          {t('projects.list.column.item')}
+        </div>
+        <div aria-hidden="true" className={cn(COL.status, 'px-2')}>
+          {t('projects.list.column.status')}
+        </div>
+        <div aria-hidden="true" className={cn(COL.who, 'px-2')}>
+          <span className="max-desk:hidden">{t('projects.list.column.assignee')}</span>
+        </div>
+        <div aria-hidden="true" className={cn(COL.due, 'px-2')}>
+          {t('projects.list.column.due')}
+        </div>
+        <div aria-hidden="true" className={cn(COL.prio, 'px-2')}>
+          {t('projects.list.column.priority')}
+        </div>
+      </div>
+      <div
+        ref={listBox}
+        className={cn(
+          'relative min-h-0 flex-1',
+          // While a row is carried the rows under it do not answer the pointer: no hover, no quick actions under the copy.
+          drag.state !== null && 'cursor-grabbing select-none *:pointer-events-none',
+        )}
+      >
+        <BlockedTip root={listBox} entryOf={blockedEntryOf} />
+        <WindowedRows
+          role={view.grouping === null ? 'treegrid' : 'grid'}
+          label={label}
+          rows={shown}
+          rowHeight={rowHeight}
+          heightOf={heightOf}
+          flowWhenShort={phone}
+          handle={handle}
+          rowKey={keyOfLine}
+          moveFrom={(key, at) => {
+            const line = shown[at];
+            if ((line?.kind !== 'item' && line?.kind !== 'stage') || view.grouping !== null)
+              return null;
+            if (key === 'ArrowRight') {
+              if (!line.hasChildren) return null;
+              if (!line.expanded) {
+                open(line, true);
+                return at;
+              }
+              return at + 1;
+            }
+            if (key === 'ArrowLeft') {
+              if (line.expanded) {
+                open(line, false);
+                return at;
+              }
+              const parent =
+                line.item.parentId === null ? undefined : indexOf.current.get(line.item.parentId);
+              return parent ?? null;
+            }
+            return null;
+          }}
+          renderRow={(drawn, attributes) => {
+            // A carried row's place is that row, faint and inert, its branch folded, with the drop line on its top edge: kept
+            // by the row's key, it becomes the row again on a drop. Not a row to assistive technology, and no tab stop.
+            const place = drawn.kind === 'place';
+            const line = place ? drawn.line : drawn;
+            const placed = place
+              ? ({
+                  'aria-rowindex': undefined,
+                  'aria-hidden': true,
+                  tabIndex: -1,
+                  inert: true,
+                  style: { ...attributes.style, opacity: LEFT_BEHIND },
+                } as const)
+              : {};
+            const dropLine = place ? (
+              // Where the carried row lands: a 2px line in the focus colour across the title column (addendum A4).
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0 right-0 left-11 h-0-5 -translate-y-1/2 rounded-hair bg-focus-ring"
+              />
+            ) : null;
+            if (line.kind === 'group') {
+              return (
+                <div
+                  {...attributes}
+                  role="row"
+                  aria-level={1}
+                  className={cn(attributes.className, 'focus-visible:-outline-offset-focus')}
+                >
+                  <div
+                    ref={innerBox(line.key)}
+                    role="gridcell"
+                    className={cn(
+                      'flex h-full items-end gap-3 border-b-hairline border-table-divider pb-2 pl-2',
+                      density === 'compact' ? 'pt-7' : 'pt-8',
+                    )}
+                  >
+                    {line.statusId === null && line.glyph === null ? (
+                      // The heading of items in no stage lines its pill up with the stages' pills, which follow a chevron.
+                      <span aria-hidden="true" className="w-2-5 shrink-0" />
+                    ) : null}
+                    <span className={cn(pillLook(line.hue, 'group'), 'gap-1-75')}>
+                      {line.statusId !== null ? (
+                        <StatusGlyph shape={lookOf(work, line.statusId).shape} />
+                      ) : line.glyph === null ? null : (
+                        <WorkGlyph name={line.glyph} size="xs" />
+                      )}
+                      <span className="truncate">{line.title}</span>
+                      <span className="tabular-nums">{format.number(line.count)}</span>
+                    </span>
+                  </div>
+                </div>
+              );
+            }
+            if (line.kind === 'refusal') {
+              return (
+                <div
+                  {...attributes}
+                  role="row"
+                  className={cn(attributes.className, 'focus-visible:-outline-offset-focus')}
+                >
+                  <div ref={innerBox(line.key)} role="gridcell" className="h-full pt-2 pb-1 pl-2">
+                    <div
+                      {...(line.blocked === undefined
+                        ? { role: 'alert' }
+                        : { 'data-refusal-line': line.stage.id })}
+                      className="flex items-start gap-2-5 rounded-lg bg-pill-red-bg px-3 py-2-5 text-note text-pill-red-ink max-phone:flex-wrap"
+                    >
+                      <WorkGlyph name="lock" className="mt-hair" />
+                      <div className="min-w-0 flex-1">
+                        <b className="font-semibold">{line.words}</b>
+                        {line.more === undefined ? null : (
+                          <div className="text-ink-secondary">{line.more}</div>
+                        )}
+                      </div>
+                      {line.blocked === undefined ? null : (
+                        <RefusalActions
+                          itemId={line.stage.id}
+                          refusal={line.blocked}
+                          actions={actions}
+                        />
+                      )}
+                      <WorkIconButton
+                        glyph="close"
+                        size="sm"
+                        label={t('common.close')}
+                        className="text-pill-red-ink hover:bg-refusal-hover hover:text-pill-red-ink"
+                        onClick={() => {
+                          actions.dismissNote(line.stage.id);
+                        }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              );
+            }
+            if (line.kind === 'add-stage') {
+              const addStage = actions.addContainer;
+              return (
+                <div
+                  {...attributes}
+                  role="row"
+                  onKeyDown={(event) => {
+                    if (event.target !== event.currentTarget || event.key !== 'Enter') return;
+                    event.preventDefault();
+                    addStage?.();
+                  }}
+                  className={cn(attributes.className, 'focus-visible:-outline-offset-focus')}
+                >
+                  <div ref={innerBox(line.key)} role="gridcell" className="h-full">
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      onClick={() => {
+                        addStage?.();
+                      }}
+                      className="flex h-full w-full items-center gap-2 border-b-hairline border-table-divider max-phone:min-h-touch pl-2 text-left text-control font-normal text-ink-tertiary transition-colors duration-hover ease-standard hover:bg-table-hover hover:text-accent-text"
+                    >
+                      <WorkGlyph name="flag" />
+                      {addStageLabel}
+                    </button>
+                  </div>
+                </div>
+              );
+            }
+            if (line.kind === 'add') {
+              const editing = addingTo === line.stage.id;
+              return (
+                <div
+                  {...attributes}
+                  role="row"
+                  onKeyDown={(event) => {
+                    if (event.target !== event.currentTarget || event.key !== 'Enter') return;
+                    event.preventDefault();
+                    setAddingTo(line.stage.id);
+                  }}
+                  className={cn(attributes.className, 'focus-visible:-outline-offset-focus')}
+                >
+                  <div ref={innerBox(line.key)} role="gridcell" className="h-full">
+                    {editing ? (
+                      <AddItem
+                        stage={line.stage}
+                        projectId={work.project.id}
+                        onSaid={setAddReason}
+                        onClose={() => {
+                          setAddingTo(null);
+                          // Back to the line it was opened from, so the keyboard carries on from where it was.
+                          const at = shown.indexOf(line);
+                          if (at !== -1) handle.current?.focusRow(at);
+                        }}
+                      />
+                    ) : (
+                      <button
+                        type="button"
+                        tabIndex={-1}
+                        onClick={() => {
+                          setAddingTo(line.stage.id);
+                        }}
+                        className="flex h-full w-full items-center gap-2 border-b-hairline border-table-divider max-phone:min-h-touch pl-11 text-left text-control font-normal text-ink-tertiary transition-colors duration-hover ease-standard hover:bg-table-hover hover:text-accent-text"
+                      >
+                        <WorkGlyph name="plus" />
+                        {t('projects.list.addTo', { stage: line.stage.title })}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            }
+            if (line.kind === 'stage') {
+              const { item } = line;
+              const count = filteredProgress?.get(item.id) ?? stageCount(tree, item.id);
+              return (
+                <div
+                  {...attributes}
+                  role="row"
+                  aria-level={1}
+                  aria-expanded={line.hasChildren ? line.expanded : undefined}
+                  data-stage-row=""
+                  {...placed}
+                  onPointerDown={(event) => {
+                    if (work.rights.containers) drag.pointerDown(event, item);
+                  }}
+                  onClickCapture={(event) => {
+                    // The end of a drag is not a click on the heading's controls.
+                    if (drag.consumeClick()) event.stopPropagation();
+                  }}
+                  onKeyDown={(event) => {
+                    if (
+                      event.target instanceof Node &&
+                      event.currentTarget.contains(event.target) &&
+                      reorderByKey(event, item, work.rights.containers)
+                    )
+                      return;
+                    if (event.target !== event.currentTarget) return;
+                    // Enter on a stage's heading opens the stage in the panel, as on any item's row.
+                    if (event.key !== 'Enter') return;
+                    event.preventDefault();
+                    actions.open(item.id);
+                  }}
+                  className={cn(attributes.className, 'group focus-visible:-outline-offset-focus')}
+                >
+                  <StageCell
+                    inner={inner}
+                    line={line}
+                    total={count.total}
+                    done={count.done}
+                    share={count.share}
+                    today={work.today}
+                    edit={work.rights.edit}
+                    containers={work.rights.containers}
+                    canClose={doneStatus !== undefined}
+                    canReopen={reopenStatus !== undefined}
+                    noun={containerNoun}
+                    stop={attributes.tabIndex}
+                    actions={stageActions}
+                  />
+                  {dropLine}
+                </div>
+              );
+            }
+            const { item } = line;
+            const opened = view.openId === item.id;
+            const isChosen = selected.has(item.id);
+            const stop = attributes.tabIndex;
+            return (
+              <div
+                {...attributes}
+                role="row"
+                aria-level={line.level}
+                aria-expanded={line.hasChildren ? line.expanded : undefined}
+                aria-selected={opened}
+                data-item-row=""
+                data-item-id={item.id}
+                onPointerDown={(event) => {
+                  drag.pointerDown(event, rowNow(item));
+                }}
+                onClick={(event) => {
+                  // A choice in the row's menus is drawn elsewhere in the page but bubbles here: not a click on the row.
+                  if (!event.currentTarget.contains(event.target as Node)) return;
+                  // The end of a drag is not a click on the row.
+                  if (drag.consumeClick()) return;
+                  actions.open(item.id);
+                }}
+                onKeyDown={(event) => {
+                  // From the row's box, where a click leaves the focus, Escape lets the chosen rows go too (r3 S3).
+                  if (
+                    event.key === 'Escape' &&
+                    selected.size > 0 &&
+                    event.target instanceof HTMLElement &&
+                    event.target.getAttribute('role') === 'checkbox' &&
+                    event.currentTarget.contains(event.target)
+                  ) {
+                    event.preventDefault();
+                    setChosen(new Set());
+                    // The box fades with nothing chosen: the focus goes to its row, where the keyboard goes on.
+                    event.currentTarget.focus();
+                    return;
+                  }
+                  // Alt+↑ / Alt+↓ are the row's from any control of it (its box, a button), never from a menu it opened, which is
+                  // drawn elsewhere in the page: chat's same chord must not take the page away (addendum A5).
+                  if (
+                    event.target instanceof Node &&
+                    event.currentTarget.contains(event.target) &&
+                    reorderByKey(event, rowNow(item), true)
+                  )
+                    return;
+                  if (event.target !== event.currentTarget) return;
+                  if (event.key === 'Enter') {
+                    event.preventDefault();
+                    actions.open(item.id);
+                  } else if (isMenuKey(event) && openItemMenu(event.currentTarget)) {
+                    event.preventDefault();
+                  } else if (event.key === ' ' && work.rights.edit) {
+                    event.preventDefault();
+                    choose(item.id, event.shiftKey);
+                  } else if (
+                    event.key.toLowerCase() === 'a' &&
+                    (event.metaKey || event.ctrlKey) &&
+                    !event.altKey &&
+                    work.rights.edit
+                  ) {
+                    event.preventDefault();
+                    chooseAll();
+                  } else if (event.key === 'Escape' && selected.size > 0) {
+                    // The chosen rows go first; a second Escape is the page's again.
+                    event.preventDefault();
+                    setChosen(new Set());
+                  } else {
+                    // A number sets the row's status, as its menu shows and as a card's does (`keys.ts`).
+                    const asked = itemKeyFrom(pressOf(event), 'row');
+                    const to =
+                      asked?.kind === 'status' && work.rights.edit
+                        ? work.project.statuses[asked.index]
+                        : undefined;
+                    if (to === undefined) return;
+                    event.preventDefault();
+                    const now = rowNow(item);
+                    if (now.statusId === to.id) return;
+                    if (view.grouping === 'status') measure();
+                    moveStatus(now, to);
+                  }
+                }}
+                className={cn(
+                  attributes.className,
+                  'group focus-visible:-outline-offset-focus',
+                  // A row that can be carried says so under the pointer (addendum A4).
+                  draggable ? 'cursor-grab' : 'cursor-default',
+                )}
+                {...placed}
+              >
+                <RowBody
+                  line={line}
+                  under={tree.children.get(item.id) ?? NO_ITEMS}
+                  noted={work.notes.get(item.id)}
+                  movingBack={work.movingBack.has(item.id)}
+                  opened={opened}
+                  isChosen={isChosen}
+                  anySelected={selected.size > 0}
+                  stop={stop}
+                  {...blockedProps(work, item.id)}
+                  ctx={rowContext}
+                />
+                {dropLine}
+              </div>
+            );
+          }}
+        />
+      </div>
+      {carrying === null ? null : (
+        <DraggedCopy
+          state={carrying}
+          lifted={drag.lifted}
+          reduced={reduced}
+          item={tree.byId.get(carrying.itemId)}
+          work={work}
+        />
+      )}
+      {selected.size > 0 && work.rights.edit && (
+        <BulkBar
+          work={work}
+          actions={actions}
+          selected={selected}
+          onClear={() => {
+            setChosen(new Set());
+          }}
+          onDelete={() => {
+            setDeleting(true);
+          }}
+        />
+      )}
+      {closing === null ? null : (
+        <CloseStageDialog
+          choice={{
+            stage: closing.stage.title,
+            open: closing.open,
+            rest: restStatus?.name ?? null,
+            next: nextStageOf(closing.stage)?.title ?? null,
+          }}
+          onCancel={() => {
+            setClosing(null);
+          }}
+          onClose={() => {
+            setClosing(null);
+            setStage(closing.stage, 'done');
+          }}
+          onShow={() => {
+            setClosing(null);
+            showOpen(closing.stage);
+          }}
+          onMarkRest={() => {
+            setClosing(null);
+            void markRestAndClose(closing.stage);
+          }}
+          onMoveToNext={() => {
+            const next = nextStageOf(closing.stage);
+            setClosing(null);
+            if (next !== undefined) void moveRestAndClose(closing.stage, next);
+          }}
+        />
+      )}
+      <WorkConfirmDialog
+        open={deleting}
+        onOpenChange={setDeleting}
+        title={t('projects.list.deleteMany', { count: selected.size })}
+        // Their sub-items are named only where one of them has any (G0 minor 9).
+        description={t(
+          [...selected].some((each) => (tree.children.get(each)?.length ?? 0) > 0)
+            ? 'projects.list.deleteManyBody'
+            : 'projects.list.deleteManyBodyPlain',
+        )}
+        confirmLabel={t('projects.list.delete')}
+        confirmGlyph="trash"
+        onConfirm={() => {
+          // A sub-item goes with its chosen parent: sent alone too, it would be gone already and said as a failure (r3 M16).
+          const ids = outermostChosen(work.allItems ?? work.items, selected).map((each) => each.id);
+          // Focus goes to the first row after the deleted ones that stays, else the last before them (G0 minor 9): never to the
+          // page's start.
+          const gone = (line: Line): boolean =>
+            (line.kind === 'item' || line.kind === 'stage') &&
+            (selected.has(line.item.id) ||
+              (line.item.parentId !== null && selected.has(line.item.parentId)));
+          const at = lines.findIndex(gone);
+          const stays = (line: Line | undefined): line is Line & { kind: 'item' | 'stage' } =>
+            line !== undefined && (line.kind === 'item' || line.kind === 'stage') && !gone(line);
+          const next =
+            lines.slice(at + 1).find(stays) ?? lines.slice(0, Math.max(at, 0)).findLast(stays);
+          // At the server's pace, as every change of many is (`bulk-changes.ts`); the first failure is said.
+          let failure: { readonly reason: unknown; readonly id: string } | null = null;
+          void pacedRun(
+            ids,
+            (id) =>
+              api.deleteWorkItem(workspace.id, id).then(
+                () => true,
+                (reason: unknown) => {
+                  failure ??= { reason, id };
+                  return false;
+                },
+              ),
+            { doing: 'delete' },
+          ).then(async () => {
+            if (failure !== null) {
+              show({
+                message: `${t('projects.list.deleteFailed')} ${deleteRefusalWords(t, describe, failure.reason, work.project, tree.byId.get(failure.id), linksOf(work))}`,
+                ...requestDetail(t, failure.reason),
+              });
+            }
+            setChosen(new Set());
+            await refresh();
+            if (next !== undefined) actions.focusItem.current?.(next.item.id);
+          });
+        }}
+      />
+    </div>
+  );
+};
+
+/** The carried row under the pointer: placed by the drag as the pointer moves, turned a little unless motion is reduced. */
+const DraggedCopy = ({
+  state,
+  lifted,
+  reduced,
+  item,
+  work,
+}: {
+  readonly state: ListDragState;
+  readonly lifted: React.RefObject<HTMLDivElement | null>;
+  readonly reduced: boolean;
+  readonly item: SnapshotItem | undefined;
+  readonly work: ProjectWork;
+}): React.JSX.Element | null =>
+  item === undefined ? null : (
+    <div
+      ref={lifted}
+      aria-hidden="true"
+      className="pointer-events-none fixed top-0 left-0 z-popover"
+      style={{
+        width: state.width,
+        opacity: LIFTED_OPACITY,
+        transform: `translate(${String(state.left)}px, ${String(state.top)}px)`,
+      }}
+    >
+      <div style={reduced ? {} : { transform: LIFTED_TURN }}>
+        <LiftedRow item={item} itemKey={itemKeyOf(work.project.key, item.number)} work={work} />
+      </div>
+    </div>
+  );
+
+/** Whether the window is a phone's (≤720px), where a row is two lines: its title, then its due date and face. */
+const usePhone = (): boolean => {
+  const query = '(max-width: 720px)';
+  const [phone, setPhone] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia(query).matches,
+  );
+  useEffect(() => {
+    const media = window.matchMedia(query);
+    const changed = (): void => {
+      setPhone(media.matches);
+    };
+    media.addEventListener('change', changed);
+    return (): void => {
+      media.removeEventListener('change', changed);
+    };
+  }, []);
+  return phone;
+};
+
+export default TreeView;

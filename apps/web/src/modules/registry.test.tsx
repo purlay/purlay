@@ -8,20 +8,29 @@ import { describe, expect, test } from 'bun:test';
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { en } from '../i18n/catalogue/en';
+import { tr } from '../i18n/catalogue/tr';
 import { matchRoute, moduleOf, spell, type RouteName } from '../router/routes';
 import { sectionsFor } from '../features/settings/sections';
 import { installDom } from '../testing/dom';
 import { renderApp } from '../testing/render';
 import { ShortcutList } from '../features/shortcuts/shortcuts-dialog';
-import type { ModuleSettingsPage, ModuleShortcut } from './manifest';
-import { AUDIT_ACTIONS, CORE_AUDIT_ACTIONS, ISSUES_NOTIFICATION_KINDS } from '@purlay/types';
-import { MODULES, auditActionsOf, noticesOf, running } from './registry';
+import type { ModuleManifest, ModuleNotice, ModuleSettingsPage, ModuleShortcut } from './manifest';
+import { AUDIT_ACTIONS, CORE_AUDIT_ACTIONS, PROJECTS_NOTIFICATION_KINDS } from '@purlay/types';
+import { MODULES, auditActionsOf, noticesOf, running, sidebarModule } from './registry';
+import { NAV_GLYPHS } from '../components/drawn-glyphs';
+import { pagesOf } from './navigation';
 
 installDom();
 
 /** An address for a route, every param the client has given a value. */
 const addressOf = (name: string): string =>
-  spell(name as RouteName, { slug: 'x', channelId: 'x', section: 'x' });
+  spell(name as RouteName, {
+    slug: 'x',
+    channelId: 'x',
+    section: 'x',
+    projectId: 'x',
+    itemId: 'x',
+  });
 
 const allIds = MODULES.map((module) => module.id);
 
@@ -54,6 +63,48 @@ describe('every module’s rail entries', () => {
   });
 });
 
+/** What makes a manifest's doors wrong: more than one, or one that opens another module's route. */
+const doorProblems = (module: {
+  readonly id: string;
+  readonly rail: readonly { readonly route: string; readonly door?: true }[];
+}): string[] => {
+  const doors = module.rail.filter((entry) => entry.door === true);
+  const problems = doors.length > 1 ? [`${module.id} has ${String(doors.length)} doors`] : [];
+  for (const door of doors) {
+    const owner = moduleOf(door.route as RouteName);
+    if (owner !== null && owner !== module.id) {
+      problems.push(`${module.id}'s door opens ${door.route}, a route of ${owner}`);
+    }
+  }
+  return problems;
+};
+
+describe('every module’s product door (design §6.10)', () => {
+  test('is one at most, and opens a route of its own module or the core’s front door', () => {
+    for (const module of MODULES) expect(doorProblems(module)).toEqual([]);
+    // Chat and Projects are products with a door each; a module made later may have none until it is one.
+    for (const id of ['chat', 'projects']) {
+      const module = MODULES.find((candidate) => candidate.id === id);
+      expect(module?.rail.filter((entry) => 'door' in entry)).toHaveLength(1);
+    }
+  });
+
+  test('the rule refuses two doors, and a door to another module’s screen', () => {
+    expect(
+      doorProblems({
+        id: 'projects',
+        rail: [
+          { route: 'projectsNone', door: true },
+          { route: 'issuesRedirect', door: true },
+        ],
+      }),
+    ).toEqual(['projects has 2 doors']);
+    expect(doorProblems({ id: 'projects', rail: [{ route: 'inbox', door: true }] })).toEqual([
+      "projects's door opens inbox, a route of chat",
+    ]);
+  });
+});
+
 describe('every module’s palette places', () => {
   test('are the module’s own routes, so the module’s gate is the one that offers them', () => {
     for (const module of MODULES) {
@@ -81,7 +132,9 @@ describe('where a module’s pages and keys sit', () => {
     const view = await renderApp(<ShortcutList mac={false} modules={allIds} />);
     const groups = [...view.container.querySelectorAll('section')].map((section) => ({
       title: section.querySelector('h3')?.textContent,
-      rows: [...section.querySelectorAll('li')].map((row) => row.firstElementChild?.textContent),
+      rows: [...section.querySelectorAll('li')].map(
+        (row) => row.querySelector('[data-shortcut-label]')?.textContent,
+      ),
     }));
     for (const module of MODULES) {
       for (const row of module.shortcuts as readonly ModuleShortcut[]) {
@@ -118,10 +171,89 @@ describe('the registry', () => {
 describe('the modules a server runs', () => {
   test('are the registry’s that its list names, in the registry’s order', () => {
     expect(running([]).map((module) => module.id)).toEqual([]);
-    expect(running(['issues', 'chat', 'unknown']).map((module) => module.id)).toEqual([
+    expect(running(['projects', 'chat', 'unknown']).map((module) => module.id)).toEqual([
       'chat',
-      'issues',
+      'projects',
     ]);
+  });
+});
+
+describe('whose sidebar the column draws (design §6.10)', () => {
+  test('a module’s screen draws its own where it has one; chat has none, so its lists stay', () => {
+    expect(sidebarModule('projects', ['chat', 'projects'])?.id).toBe('projects');
+    expect(sidebarModule('chat', ['chat', 'projects'])).toBeNull();
+  });
+
+  test('an address of a module the server does not run is drawn beside what it does run, never beside chat’s lists', () => {
+    expect(sidebarModule('chat', ['projects'])?.id).toBe('projects');
+    expect(sidebarModule('projects', ['chat'])).toBeNull();
+    expect(sidebarModule('chat', [])).toBeNull();
+  });
+
+  test('a core screen draws chat’s lists where chat runs, else the sidebar of the first door’s module', () => {
+    expect(sidebarModule(null, ['chat', 'projects'])).toBeNull();
+    expect(sidebarModule(null, ['chat'])).toBeNull();
+    expect(sidebarModule(null, ['projects'])?.id).toBe('projects');
+    expect(sidebarModule(null, [])).toBeNull();
+  });
+});
+
+describe('every module’s sidebar declaration (D-376)', () => {
+  const declared = (MODULES as readonly ModuleManifest[]).flatMap((module) =>
+    module.sidebar === undefined
+      ? []
+      : [
+          {
+            id: module.id,
+            levels: module.sidebar.levels,
+            routes: module.routes,
+          },
+        ],
+  );
+
+  test('Projects declares its sidebar; chat keeps its own lists', () => {
+    expect(declared.map((module) => module.id)).toEqual(['projects']);
+  });
+
+  test('names only routes the module owns, with words in both languages and glyphs the shell draws', () => {
+    for (const module of declared) {
+      const { root } = module.levels;
+      const routes = [
+        ...pagesOf(root).flatMap((page) => [page.route, ...(page.alsoOn ?? [])]),
+        ...root.sections.flatMap((section) =>
+          section.action === undefined ? [] : [section.action.route],
+        ),
+      ];
+      for (const route of routes) expect(Object.keys(module.routes)).toContain(route);
+      const words = [
+        ...pagesOf(root).map((page) => page.label),
+        ...root.sections.flatMap((section) => [section.label, section.action?.label]),
+      ].filter((key) => key !== undefined);
+      for (const key of words) {
+        expect(en[key]).toBeDefined();
+        expect(tr[key]).toBeDefined();
+      }
+      const glyphs = [
+        ...pagesOf(root).map((page) => page.glyph),
+        ...root.sections.flatMap((section) =>
+          section.action === undefined ? [] : [section.action.glyph],
+        ),
+      ];
+      for (const glyph of glyphs) expect(Object.keys(NAV_GLYPHS)).toContain(glyph);
+    }
+  });
+
+  test('its section ids are one each', () => {
+    for (const module of declared) {
+      const ids = module.levels.root.sections.map((section) => section.id);
+      expect(new Set(ids).size).toBe(ids.length);
+    }
+  });
+
+  test('a page is declared once it is built: no page is a placeholder', () => {
+    for (const module of declared) {
+      for (const page of pagesOf(module.levels.root)) expect(page.label).not.toMatch(/soon/i);
+    }
   });
 });
 
@@ -137,9 +269,9 @@ describe('the audit actions a server offers to filter by (D-265)', () => {
 
   test('are the core’s and the running modules’, in the wire’s order', () => {
     expect(auditActionsOf(allIds)).toEqual(AUDIT_ACTIONS);
-    const withoutIssues = auditActionsOf(['chat']);
-    expect(withoutIssues).toContain('channel.created');
-    expect(withoutIssues).not.toContain('issue.created');
+    const withoutProjects = auditActionsOf(['chat']);
+    expect(withoutProjects).toContain('channel.created');
+    expect(withoutProjects).not.toContain('work_item.created');
     const core = auditActionsOf([]);
     expect(core).toEqual(
       AUDIT_ACTIONS.filter((action) => CORE_AUDIT_ACTIONS.includes(action as never)),
@@ -158,21 +290,36 @@ describe('the audit actions a server offers to filter by (D-265)', () => {
 describe('every module’s notices (D-286)', () => {
   test('open a place of the module’s own, in words both languages have', () => {
     for (const module of MODULES) {
-      for (const [kind, notice] of Object.entries(module.notices)) {
+      const notices: Readonly<Record<string, ModuleNotice>> = module.notices;
+      for (const [kind, notice] of Object.entries(notices)) {
         const routes: readonly string[] = Object.values(module.routes);
-        expect(routes, `${kind} opens ${notice.path}`).toContain(`/w/:slug/${notice.path}`);
+        const place = notice.path('0199155c-8100-7b7f-8c11-2a4d3f9e1b80');
+        // A route of the module's own, which may name the subject in its query.
+        expect(routes, `${kind} opens ${place}`).toContain(`/w/:slug/${place.split('?')[0] ?? ''}`);
+        expect(place, kind).toContain('0199155c-8100-7b7f-8c11-2a4d3f9e1b80');
         expect(en[notice.words], kind).toContain('{name}');
+        if (notice.titled !== undefined) {
+          expect(en[notice.titled], kind).toContain('{title}');
+          expect(tr[notice.titled], kind).toContain('{title}');
+        }
       }
     }
   });
 
   test('are the kinds the server’s manifest declares for the module, and only where it runs', () => {
-    const issues = MODULES.find((module) => module.id === 'issues');
-    expect(Object.keys(issues?.notices ?? {})).toEqual(
-      ISSUES_NOTIFICATION_KINDS.map((kind) => kind.type),
+    const projects = MODULES.find((module) => module.id === 'projects');
+    expect(Object.keys(projects?.notices ?? {})).toEqual(
+      PROJECTS_NOTIFICATION_KINDS.map((kind) => kind.type),
     );
     expect(Object.keys(noticesOf(['chat']))).toEqual([]);
-    expect(Object.keys(noticesOf(['chat', 'issues']))).toEqual(['issue_assigned']);
+    expect(Object.keys(noticesOf(['chat', 'projects']))).toEqual([
+      'work_item_assigned',
+      'work_item_mentioned',
+      'work_item_commented',
+      'work_item_status_changed',
+      'project_due_changed',
+      'work_item_unblocked',
+    ]);
     expect(Object.keys(noticesOf([]))).toEqual([]);
   });
 });

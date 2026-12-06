@@ -61,6 +61,9 @@ export const useSession = (): MeResponse => {
   return session;
 };
 
+/** `useSession` for a part also drawn where there is no session (a screen in a test of its own): null there. */
+export const useSessionIfAny = (): MeResponse | null => useContext(SessionContext);
+
 /**
  * The modules of the workspace the part is drawn in, when it is drawn in one (`WorkspaceScopeProvider`, D-289); null outside.
  */

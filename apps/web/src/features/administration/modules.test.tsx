@@ -29,10 +29,10 @@ const status = (over: Partial<ServerModuleStatus> & { module: string }): ServerM
   ...over,
 });
 const CHAT = status({ module: 'chat', stopNeedsForce: true });
-const ISSUES = status({ module: 'issues', stopsWith: ['tasks'] });
+const PROJECTS = status({ module: 'projects', stopsWith: ['tasks'] });
 const TASKS = status({ module: 'tasks' });
-const STOPPED_ISSUES = status({
-  module: 'issues',
+const STOPPED_PROJECTS = status({
+  module: 'projects',
   state: 'suspended',
   reason: 'leaks rows between tickets',
   suspendedAt: ADMIN_STAMP,
@@ -59,7 +59,7 @@ const serverOf = (
     answer: (call): Response | undefined => {
       if (isList(call))
         return adminJson({
-          data: stopped ? [CHAT, STOPPED_ISSUES, BLOCKED_TASKS] : [CHAT, ISSUES, TASKS],
+          data: stopped ? [CHAT, STOPPED_PROJECTS, BLOCKED_TASKS] : [CHAT, PROJECTS, TASKS],
         });
       if (!isWrite(call)) return undefined;
       writes.push(call);
@@ -69,7 +69,7 @@ const serverOf = (
       const changed = (body.state === 'suspended') !== stopped;
       stopped = body.state === 'suspended';
       return adminJson({
-        module: 'issues',
+        module: 'projects',
         state: body.state,
         changed,
         alsoAffected: changed ? ['tasks'] : [],
@@ -82,9 +82,9 @@ describe('stopping and resuming a module (D-296, D-323)', () => {
   test('lists each module with its state, what a stop takes with it, and the stop’s reason', async () => {
     const server = serverOf();
     const view = await renderAdministration('modules', server.answer);
-    const issues = within(await view.findByRole('region', { name: 'issues' }));
-    expect(issues.getByText('Running')).toBeDefined();
-    expect(issues.getByText('tasks')).toBeDefined();
+    const projects = within(await view.findByRole('region', { name: 'projects' }));
+    expect(projects.getByText('Running')).toBeDefined();
+    expect(projects.getByText('tasks')).toBeDefined();
     expect(
       within(view.getByRole('region', { name: 'tasks' })).getByText('Nothing else'),
     ).toBeDefined();
@@ -109,9 +109,9 @@ describe('stopping and resuming a module (D-296, D-323)', () => {
         : undefined,
     );
     const view = await renderAdministration('modules', server.answer);
-    const issues = within(await view.findByRole('region', { name: 'issues' }));
-    await person().click(issues.getByRole('button', { name: 'Stop…' }));
-    const dialog = within(view.getByRole('dialog', { name: 'Stop issues' }));
+    const projects = within(await view.findByRole('region', { name: 'projects' }));
+    await person().click(projects.getByRole('button', { name: 'Stop…' }));
+    const dialog = within(view.getByRole('dialog', { name: 'Stop projects' }));
     expect(dialog.getByText('Also stops, because it requires this one: tasks')).toBeDefined();
     // Not a schema copied into the client: the server refuses, and the field says so.
     await person().click(dialog.getByRole('button', { name: 'Stop module' }));
@@ -125,14 +125,14 @@ describe('stopping and resuming a module (D-296, D-323)', () => {
       { state: 'suspended', reason: '' },
       { state: 'suspended', reason: 'Kayıtlar arası sızıntı — <b>öğrenci</b>' },
     ]);
-    expect(server.writes[1]?.path).toBe('/api/server/modules/issues/suspension');
+    expect(server.writes[1]?.path).toBe('/api/server/modules/projects/suspension');
     expect(
       await view.findByText(
-        'issues is stopped. Every node stops serving it within two seconds. Stopped with it: tasks.',
+        'projects is stopped. Every node stops serving it within two seconds. Stopped with it: tasks.',
       ),
     ).toBeDefined();
     // The list is read again: the stop and its reason, and the module out because of it.
-    const stopped = within(await view.findByRole('region', { name: 'issues' }));
+    const stopped = within(await view.findByRole('region', { name: 'projects' }));
     expect(await stopped.findByText('Stopped for every workspace')).toBeDefined();
     expect(stopped.getByText('leaks rows between tickets')).toBeDefined();
     expect(
@@ -181,7 +181,7 @@ describe('stopping and resuming a module (D-296, D-323)', () => {
               error: {
                 code: 'VALIDATION_FAILED',
                 message: 'The stop is not valid.',
-                details: { fields: { force: 'Stopping issues takes chat down.' } },
+                details: { fields: { force: 'Stopping projects takes chat down.' } },
               },
             },
             400,
@@ -189,7 +189,7 @@ describe('stopping and resuming a module (D-296, D-323)', () => {
     );
     const view = await renderAdministration('modules', server.answer);
     await person().click(
-      within(await view.findByRole('region', { name: 'issues' })).getByRole('button', {
+      within(await view.findByRole('region', { name: 'projects' })).getByRole('button', {
         name: 'Stop…',
       }),
     );
@@ -221,7 +221,7 @@ describe('stopping and resuming a module (D-296, D-323)', () => {
     );
     const view = await renderAdministration('modules', server.answer);
     await person().click(
-      within(await view.findByRole('region', { name: 'issues' })).getByRole('button', {
+      within(await view.findByRole('region', { name: 'projects' })).getByRole('button', {
         name: 'Stop…',
       }),
     );
@@ -230,7 +230,7 @@ describe('stopping and resuming a module (D-296, D-323)', () => {
     await person().click(dialog.getByRole('button', { name: 'Stop module' }));
     expect(
       await dialog.findByText(
-        'A node of this cluster does not read stopped modules yet, so it would go on serving issues. Finish the rollout, then stop it.',
+        'A node of this cluster does not read stopped modules yet, so it would go on serving projects. Finish the rollout, then stop it.',
       ),
     ).toBeDefined();
     expect(view.getByRole('dialog')).toBeDefined();
@@ -242,17 +242,17 @@ describe('stopping and resuming a module (D-296, D-323)', () => {
     const server = serverOf();
     const view = await renderAdministration('modules', server.answer);
     await person().click(
-      within(await view.findByRole('region', { name: 'issues' })).getByRole('button', {
+      within(await view.findByRole('region', { name: 'projects' })).getByRole('button', {
         name: 'Stop…',
       }),
     );
     const dialog = within(view.getByRole('dialog'));
     await person().type(dialog.getByLabelText('Reason'), 'incident');
     await person().click(dialog.getByRole('button', { name: 'Stop module' }));
-    const stopped = within(await view.findByRole('region', { name: 'issues' }));
+    const stopped = within(await view.findByRole('region', { name: 'projects' }));
     await person().click(await stopped.findByRole('button', { name: 'Let it run again' }));
     expect(
-      await view.findByText('issues is running again. Running again with it: tasks.'),
+      await view.findByText('projects is running again. Running again with it: tasks.'),
     ).toBeDefined();
     expect(server.writes.at(-1)?.body).toEqual({ state: 'running' });
     view.unmount();
@@ -263,18 +263,18 @@ describe('stopping and resuming a module (D-296, D-323)', () => {
     const view = await renderAdministration('modules', (call) => {
       if (isList(call))
         return adminJson({
-          data: [ISSUES, status({ module: 'tasks', state: 'suspended', reason: null })],
+          data: [PROJECTS, status({ module: 'tasks', state: 'suspended', reason: null })],
         });
       if (!isWrite(call)) return undefined;
       writes.push(call);
       return adminJson({ module: 'tasks', state: 'running', changed: false, alsoAffected: [] });
     });
-    const issues = within(await view.findByRole('region', { name: 'issues' }));
-    await person().click(issues.getByRole('button', { name: 'Stop…' }));
+    const projects = within(await view.findByRole('region', { name: 'projects' }));
+    await person().click(projects.getByRole('button', { name: 'Stop…' }));
     expect(view.getByRole('dialog')).toBeDefined();
     await person().keyboard('{Escape}');
     expect(view.queryByRole('dialog')).toBeNull();
-    await person().click(issues.getByRole('button', { name: 'Stop…' }));
+    await person().click(projects.getByRole('button', { name: 'Stop…' }));
     await person().click(within(view.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
     expect(view.queryByRole('dialog')).toBeNull();
     expect(writes).toEqual([]);
@@ -289,15 +289,15 @@ describe('stopping and resuming a module (D-296, D-323)', () => {
   test('a failed resume is said on the card, and the stop stays', async () => {
     const view = await renderAdministration('modules', (call) =>
       isList(call)
-        ? adminJson({ data: [CHAT, STOPPED_ISSUES, BLOCKED_TASKS] })
+        ? adminJson({ data: [CHAT, STOPPED_PROJECTS, BLOCKED_TASKS] })
         : isWrite(call)
           ? adminError()
           : undefined,
     );
-    const issues = within(await view.findByRole('region', { name: 'issues' }));
-    await person().click(issues.getByRole('button', { name: 'Let it run again' }));
-    expect(await issues.findByRole('alert')).toBeDefined();
-    expect(issues.getByText('Stopped for every workspace')).toBeDefined();
+    const projects = within(await view.findByRole('region', { name: 'projects' }));
+    await person().click(projects.getByRole('button', { name: 'Let it run again' }));
+    expect(await projects.findByRole('alert')).toBeDefined();
+    expect(projects.getByText('Stopped for every workspace')).toBeDefined();
     view.unmount();
   });
 

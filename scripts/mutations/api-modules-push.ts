@@ -234,7 +234,7 @@ export const API_MODULES_PUSH: readonly Mutation[] = [
   },
   {
     id: 'push-inbox-failure-counted-under-the-senders-owner',
-    why: 'a push of issues’ notice the service did not take is counted under chat, so the module whose notifications fail is not the one the page names (D-250 rule 7)',
+    why: 'a push of projects’ notice the service did not take is counted under chat, so the module whose notifications fail is not the one the page names (D-250 rule 7)',
     file: 'apps/api/src/modules/push/delivery.ts',
     find: "failed('not_taken', 1, device.module);",
     replace: "failed('not_taken', 1);",

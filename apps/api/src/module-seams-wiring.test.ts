@@ -5,7 +5,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 import { compose } from './composition';
-import { issuesModule } from './features/issues/module';
+import { projectsModule } from './features/projects/module';
 import { createMetricsRegistry } from './platform/metrics';
 import { type moduleSeams } from './platform/ports/module-seams';
 import { mintTurn } from './platform/workspace-turn';
@@ -31,7 +31,7 @@ const factCounter = (name: string): ReturnType<typeof registry.counter<'module' 
   registry.counter(name, name, ['module', 'fact']);
 
 const inputs = {
-  composition: compose([issuesModule], [issuesModule]),
+  composition: compose([projectsModule], [projectsModule]),
   clock: fixedClock(new Date('2026-01-01T00:00:00Z')),
   bus,
   log: aRecordingLogger().log,
@@ -55,14 +55,14 @@ const failureOf = async (work: Promise<unknown>): Promise<string> =>
 describe('the seams of a module in the running build', () => {
   const turn = mintTurn({ workspaceId: 'w', modules: null });
   const bound = (): ReturnType<ReturnType<typeof moduleSeams>['bind']> =>
-    seamsFor('issues').bind(aTransactionThatMustNotBeTouched(), turn);
+    seamsFor('projects').bind(aTransactionThatMustNotBeTouched(), turn);
 
   test('refuse a kind of notice the running modules do not declare, before a database is used', async () => {
     const message = await failureOf(
       bound().seam.notify({
         kind: 'unheard_of',
         recipientId: 'r',
-        subject: { type: 'issue', id: 'i' },
+        subject: { type: 'work_item', id: 'i' },
         params: {},
       }),
     );
@@ -70,10 +70,10 @@ describe('the seams of a module in the running build', () => {
   });
 
   test('refuse a fact in no transaction, and the announce of nothing is nothing', async () => {
-    const seams = seamsFor('issues');
+    const seams = seamsFor('projects');
     const outside = seams.bind(aDatabaseThatMustNotBeTouched() as never, turn);
     expect(
-      await failureOf(outside.seam.publishFact({ type: 'issues.none' } as never, {} as never)),
+      await failureOf(outside.seam.publishFact({ type: 'projects.none' } as never, {} as never)),
     ).toMatch(/not in a transaction|not its publisher|publish/);
     await seams.announce([]);
     expect(bound().written()).toEqual([]);

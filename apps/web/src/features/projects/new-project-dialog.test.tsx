@@ -1,0 +1,405 @@
+/**
+ * The New project dialog as the approved design draws it (2026-11-30): the templates as cards, the staged one chosen; a key
+ * made from the name until the person writes their own; Create waiting for a valid name, key and dates; and what is made
+ * sent whole.
+ */
+import { describe, expect, test } from 'bun:test';
+import { act, within } from '@testing-library/react';
+import {
+  PROJECT_NAME_MAX,
+  projectKeyFrom,
+  type CreateProjectRequest,
+  type MeResponse,
+  type ProjectDetail,
+} from '@purlay/types';
+import { Outlet } from '../../app/outlet';
+import { ApiError } from '../../data/errors';
+import type { Api } from '../../data/api';
+import { expectNoAxeViolations } from '../../testing/axe';
+import { installDom } from '../../testing/dom';
+import { expectFocusOn } from '../../testing/focus';
+import { aSession, aSignedInApi } from '../../testing/fixtures';
+import { renderApp } from '../../testing/render';
+import { monthsAfter } from './new-project-dialog';
+import { settleHold } from './testing/settle-hold';
+import { person } from '../../testing/user';
+
+installDom();
+
+const settle = async (): Promise<void> => {
+  for (let turn = 0; turn < 6; turn++) {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+  }
+};
+
+const open = async (
+  asked: CreateProjectRequest[] = [],
+  refusal: Error | ProjectDetail | Promise<ProjectDetail> = new Error('stop here'),
+  locale: 'en' | 'tr' = 'en',
+  guest = false,
+  takenKeys: readonly string[] = [],
+): Promise<Awaited<ReturnType<typeof renderApp>>> => {
+  const session = aSession();
+  const api: Api = aSignedInApi({
+    me: (): Promise<MeResponse> =>
+      Promise.resolve({
+        ...session,
+        modules: ['chat', 'projects'],
+        ...(guest
+          ? {
+              memberships: session.memberships.map((membership) => ({
+                ...membership,
+                role: 'member' as const,
+                access: {
+                  kind: 'guest' as const,
+                  historySince: '2026-11-01T08:00:00.000Z',
+                  expiresAt: null,
+                },
+              })),
+            }
+          : {}),
+      }),
+    projectOverview: () =>
+      Promise.resolve({ rows: [], noProjectCount: 0, myOpenCount: 0, takenKeys: [...takenKeys] }),
+    projects: () => Promise.resolve({ data: [], nextCursor: null }),
+    createProject: (_workspace, input) => {
+      asked.push(input);
+      if (refusal instanceof Promise) return refusal;
+      return refusal instanceof Error ? Promise.reject(refusal) : Promise.resolve(refusal);
+    },
+  });
+  const view = await renderApp(<Outlet />, { path: '/w/acme/projects/new', api, locale });
+  await settle();
+  return view;
+};
+
+const dialogOf = (view: Awaited<ReturnType<typeof open>>): HTMLElement =>
+  view.getByRole('dialog', { name: 'New project' });
+
+describe('the New project dialog', () => {
+  test('Create project shows it is working without dropping the focus, and a second press asks once (buttons v1)', async () => {
+    const asked: CreateProjectRequest[] = [];
+    const view = await open(asked, new Promise<ProjectDetail>(() => undefined));
+    const dialog = within(dialogOf(view));
+    await person().type(dialog.getByLabelText('Name'), 'Ofis taşıma');
+    const create = dialog.getByRole('button', { name: 'Create project' });
+    await person().click(create);
+    await person().click(create);
+    await settle();
+    expect(asked).toHaveLength(1);
+    expect(create.getAttribute('aria-busy')).toBe('true');
+    expect(create.getAttribute('aria-disabled')).toBe('true');
+    expect(create.hasAttribute('disabled')).toBe(false);
+    expectFocusOn(create);
+  });
+
+  test('a refused Create project says Try again on itself and, politely, that nothing was made', async () => {
+    const view = await open([], new Error('stop here'));
+    const dialog = within(dialogOf(view));
+    await person().type(dialog.getByLabelText('Name'), 'Ofis taşıma');
+    const create = dialog.getByRole('button', { name: 'Create project' });
+    await person().click(create);
+    await settle();
+    expect(create.dataset['phase']).toBe('failed');
+    expect(dialog.getByText('Not created. Try again.')).toBeDefined();
+  });
+
+  test('a guest, who only reads projects, is offered no New project and told why at its address', async () => {
+    const view = await open([], new Error('stop here'), 'en', true);
+    const dialog = within(dialogOf(view));
+    expect(
+      dialog.getByText(
+        'Guests can see projects but can’t create them. Ask a member of the workspace to create one.',
+      ),
+    ).toBeDefined();
+    expect(dialog.queryByRole('button', { name: 'Create project' })).toBeNull();
+    expect(dialog.queryByRole('textbox')).toBeNull();
+    await person().click(dialog.getByRole('button', { name: 'Back to projects' }));
+    await settle();
+    expect(view.queryByRole('dialog', { name: 'New project' })).toBeNull();
+    // The Overview it closes to offers no New project either.
+    expect(view.queryByRole('link', { name: 'New project' })).toBeNull();
+  });
+
+  test('offers the templates as cards, the staged one chosen, and says what each makes', async () => {
+    const view = await open();
+    const dialog = within(dialogOf(view));
+    const cards = dialog.getAllByRole('radio');
+    expect(cards.map((card) => card.getAttribute('aria-checked'))).toEqual([
+      'true',
+      'false',
+      'false',
+      'false',
+    ]);
+    expect(dialog.getByText(/^Creates 5 stages:/)).toBeDefined();
+    expect(dialog.getByText('Handover')).toBeDefined();
+    await person().click(cards[1] ?? document.body);
+    expect(dialog.getByText(/^Creates 6 statuses:/)).toBeDefined();
+    await person().click(cards[2] ?? document.body);
+    expect(dialog.getByText('Creates an empty list with To do and Done.')).toBeDefined();
+    await person().click(cards[3] ?? document.body);
+    expect(cards[3]?.textContent).toContain('Blank');
+    expect(cards[3]?.textContent).toContain('Four statuses and nothing else.');
+    expect(
+      dialog.getByText('Creates an empty project with To do, In progress, In review and Done.'),
+    ).toBeDefined();
+    await expectNoAxeViolations(dialogOf(view));
+  });
+
+  test('four cards to a row, two by two on a narrower screen (design §6.33)', async () => {
+    const view = await open();
+    const group = within(dialogOf(view)).getByRole('radiogroup');
+    expect(group.className).toContain('grid-cols-4');
+    expect(group.className).toContain('max-laptop:grid-cols-2');
+    for (const card of within(group).getAllByRole('radio'))
+      expect(card.className).not.toContain('col-span');
+  });
+
+  test('Blank is sent as its key', async () => {
+    const asked: CreateProjectRequest[] = [];
+    const view = await open(asked);
+    const dialog = within(dialogOf(view));
+    await person().click(dialog.getByRole('radio', { name: /Blank/ }));
+    await person().type(dialog.getByLabelText('Name'), 'Boş başlangıç');
+    await person().click(dialog.getByRole('button', { name: 'Create project' }));
+    await settle();
+    expect(asked[0]).toMatchObject({ templateId: 'blank', name: 'Boş başlangıç' });
+  });
+
+  test('makes the key from the name until one is written, and waits for a valid name, key and dates', async () => {
+    const view = await open();
+    const dialog = within(dialogOf(view));
+    const create = dialog.getByRole('button', { name: 'Create project' });
+    expect(create.hasAttribute('disabled')).toBe(true);
+    await person().type(dialog.getByLabelText('Name'), 'Yeni şube açılışı');
+    const key = dialog.getByLabelText<HTMLInputElement>('Key');
+    expect(key.value).toBe(projectKeyFrom('Yeni şube açılışı'));
+    expect(create.hasAttribute('disabled')).toBe(false);
+    await person().clear(key);
+    await person().type(key, 'iz');
+    expect(key.value).toBe('IZ');
+    await person().type(dialog.getByLabelText('Name'), ' İzmir');
+    // Written by the person, the key no longer follows the name.
+    expect(key.value).toBe('IZ');
+    await person().type(key, '!');
+    expect(
+      dialog.getByText('A key is 2 to 10 capital letters or digits, a letter first.'),
+    ).toBeDefined();
+    expect(create.hasAttribute('disabled')).toBe(true);
+    await person().clear(key);
+    await person().type(key, 'IZM');
+    await person().clear(dialog.getByLabelText('Start'));
+    await person().type(dialog.getByLabelText('Start'), '2026-12-10');
+    await person().clear(dialog.getByLabelText('Due'));
+    await person().type(dialog.getByLabelText('Due'), '2026-12-01');
+    expect(dialog.getByText('Due must be on or after the start date.')).toBeDefined();
+    expect(create.hasAttribute('disabled')).toBe(true);
+  });
+
+  test('says when Staged delivery’s stages would fall after the due date, and how many (G0c UX-H3)', async () => {
+    const view = await open();
+    const dialog = within(dialogOf(view));
+    await person().clear(dialog.getByLabelText('Start'));
+    await person().type(dialog.getByLabelText('Start'), '2026-12-02');
+    await person().clear(dialog.getByLabelText('Due'));
+    await person().type(dialog.getByLabelText('Due'), '2027-02-15');
+    // Stages fall due 14, 42, 70, 84 and 98 days from the start: Feb 24 and Mar 10 pass Feb 15.
+    expect(
+      dialog.getByText(
+        '2 stages would be due after the project’s due date, the last on Mar 10. Move the due date, or the stages’ dates once it is made.',
+      ),
+    ).toBeDefined();
+    await person().clear(dialog.getByLabelText('Due'));
+    await person().type(dialog.getByLabelText('Due'), '2027-03-10');
+    expect(dialog.queryByText(/would be due after the project’s due date/)).toBeNull();
+  });
+
+  test('sends the template, the name and the lead; the key only when the person wrote it', async () => {
+    const asked: CreateProjectRequest[] = [];
+    const view = await open(asked);
+    const dialog = within(dialogOf(view));
+    await person().type(dialog.getByLabelText('Name'), 'Ofis taşıma');
+    // The key the dialog suggests is shown, not sent: the server makes one no other project holds.
+    expect(dialog.getByLabelText<HTMLInputElement>('Key').value).toBe(
+      projectKeyFrom('Ofis taşıma'),
+    );
+    await person().click(dialog.getByRole('button', { name: 'Create project' }));
+    await settle();
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toMatchObject({ templateId: 'staged-delivery', name: 'Ofis taşıma' });
+    expect(asked[0] !== undefined && 'key' in asked[0]).toBe(false);
+    const key = dialog.getByLabelText('Key');
+    await person().clear(key);
+    await person().type(key, 'OFT');
+    await person().click(dialog.getByRole('button', { name: 'Create project' }));
+    await settle();
+    expect(asked[1]).toMatchObject({ name: 'Ofis taşıma', key: 'OFT' });
+  });
+
+  test('suggests a key no project holds, archived ones too, as the server would make it; a taken one typed is said at once', async () => {
+    const base = projectKeyFrom('Ofis taşıma');
+    const view = await open([], new Error('stop here'), 'en', false, [base, `${base}2`]);
+    const dialog = within(dialogOf(view));
+    await person().type(dialog.getByLabelText('Name'), 'Ofis taşıma');
+    expect(dialog.getByLabelText<HTMLInputElement>('Key').value).toBe(`${base}3`);
+    const key = dialog.getByLabelText('Key');
+    await person().clear(key);
+    await person().type(key, base);
+    expect(
+      dialog.getByText('Another project of this workspace has this key: choose another.'),
+    ).toBeDefined();
+    expect(dialog.getByRole('button', { name: 'Create project' }).hasAttribute('disabled')).toBe(
+      true,
+    );
+  });
+
+  test('opens with today as the start and a due date four months on, both the person’s to change', async () => {
+    const asked: CreateProjectRequest[] = [];
+    const view = await open(asked);
+    const dialog = within(dialogOf(view));
+    const start = dialog.getByLabelText<HTMLInputElement>('Start').value;
+    expect(start).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(dialog.getByLabelText<HTMLInputElement>('Due').value).toBe(monthsAfter(start, 4));
+    await person().type(dialog.getByLabelText('Name'), 'Ofis taşıma');
+    await person().clear(dialog.getByLabelText('Due'));
+    await person().type(dialog.getByLabelText('Due'), '2027-06-30');
+    await person().click(dialog.getByRole('button', { name: 'Create project' }));
+    await settle();
+    expect(asked[0]).toMatchObject({ startsOn: start, dueOn: '2027-06-30' });
+  });
+
+  test('a key another project holds is said under the key, in the words of the screen’s language', async () => {
+    const taken = new ApiError(400, 'VALIDATION_FAILED', 'Invalid request', {
+      key: 'Another project of this workspace has this key: choose another.',
+    });
+    for (const [locale, words, create] of [
+      ['en', 'Another project of this workspace has this key: choose another.', 'Create project'],
+      [
+        'tr',
+        'Bu çalışma alanındaki başka bir projenin anahtarı bu: başka bir anahtar seçin.',
+        'Projeyi oluştur',
+      ],
+    ] as const) {
+      const view = await open([], taken, locale);
+      const dialog = within(view.getByRole('dialog'));
+      await person().type(dialog.getAllByRole('textbox')[0] ?? document.body, 'İzmir şubesi');
+      const typed = dialog.getByDisplayValue(projectKeyFrom('İzmir şubesi'));
+      await person().clear(typed);
+      await person().type(typed, 'IZM');
+      await person().click(dialog.getByRole('button', { name: create }));
+      await settle();
+      const said = dialog.getByText(words);
+      const key = dialog.getByDisplayValue('IZM');
+      expect(key.getAttribute('aria-invalid')).toBe('true');
+      expect(key.getAttribute('aria-describedby')).toBe(said.id);
+      view.unmount();
+    }
+  });
+});
+
+describe('what the New project dialog is told and says', () => {
+  test('a name too long, or holding what a name may not, is said as it is typed', async () => {
+    const view = await open();
+    const dialog = within(dialogOf(view));
+    const name = dialog.getByLabelText('Name');
+    await person().click(name);
+    await person().type(name, 'a'.repeat(PROJECT_NAME_MAX + 1));
+    expect(
+      dialog.getByText(
+        `A name is at most ${String(PROJECT_NAME_MAX)} characters; this one has 121.`,
+      ),
+    ).toBeDefined();
+    (name as HTMLInputElement).setSelectionRange(0, PROJECT_NAME_MAX + 1);
+    await person().keyboard('{Backspace}');
+    await person().type(name, 'Şube\u202eaçılışı');
+    expect(dialog.getByRole('button', { name: 'Create project' }).hasAttribute('disabled')).toBe(
+      true,
+    );
+    expect(name.getAttribute('aria-invalid')).toBe('true');
+  });
+
+  test('a key the server refuses for another reason is said as the rule a key follows', async () => {
+    const refused = new ApiError(400, 'VALIDATION_FAILED', 'Invalid request', {
+      key: 'must match pattern',
+    });
+    const view = await open([], refused);
+    const dialog = within(dialogOf(view));
+    await person().type(dialog.getByLabelText('Name'), 'Ofis');
+    const key = dialog.getByLabelText('Key');
+    await person().clear(key);
+    await person().type(key, 'OFX');
+    // Enter in a field makes the project, as the footer's button does.
+    await person().keyboard('{Enter}');
+    await settle();
+    expect(
+      dialog.getByText('A key is 2 to 10 capital letters or digits, a letter first.'),
+    ).toBeDefined();
+  });
+
+  test('a due date the server refuses is said under the due date', async () => {
+    const refused = new ApiError(400, 'VALIDATION_FAILED', 'Invalid request', {
+      dueOn: 'must be on or after the start',
+    });
+    const view = await open([], refused);
+    const dialog = within(dialogOf(view));
+    await person().type(dialog.getByLabelText('Name'), 'Ofis');
+    await person().click(dialog.getByRole('button', { name: 'Create project' }));
+    await settle();
+    expect(dialog.getByLabelText('Due').getAttribute('aria-invalid')).toBe('true');
+  });
+
+  test('made with no lead, it opens the project', async () => {
+    const asked: CreateProjectRequest[] = [];
+    const made = { id: '0199155c-9700-7b7f-8c11-2a4d3f9e1b70' } as ProjectDetail;
+    const view = await open(asked, made);
+    const dialog = within(dialogOf(view));
+    await person().type(dialog.getByLabelText('Name'), 'Ofis');
+    await person().click(dialog.getByRole('button', { name: /^Lead:/ }));
+    await person().click(view.getByRole('menuitemradio', { name: 'No lead' }));
+    await person().click(dialog.getByRole('button', { name: 'Create project' }));
+    await settle();
+    expect(asked[0]).toMatchObject({ name: 'Ofis', leadId: null });
+    // Created shows for its hold before the dialog goes.
+    await settleHold();
+    expect(view.queryByRole('dialog', { name: 'New project' })).toBeNull();
+  });
+});
+
+describe('a project made', () => {
+  test('goes back to the Overview and says so: its name, its stages from the start to the due date, and Open', async () => {
+    const asked: CreateProjectRequest[] = [];
+    const made = { id: '0199155c-9700-7b7f-8c11-2a4d3f9e1b70', name: 'Ofis' } as ProjectDetail;
+    const view = await open(asked, made);
+    const dialog = within(dialogOf(view));
+    await person().type(dialog.getByLabelText('Name'), 'Ofis');
+    await person().clear(dialog.getByLabelText('Start'));
+    await person().type(dialog.getByLabelText('Start'), '2026-12-01');
+    await person().click(dialog.getByRole('button', { name: 'Create project' }));
+    await settle();
+    // Heard once: the toast says Created Ofis, and the button's polite line does not say Created besides.
+    const heard = [...document.querySelectorAll('[role="status"], [aria-live]')].map((region) =>
+      region.textContent.trim(),
+    );
+    expect(heard.some((said) => said.includes('Created Ofis'))).toBe(true);
+    expect(heard.filter((said) => said === 'Created')).toEqual([]);
+    await settleHold();
+    expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects');
+    // The Projects toasts outlive a screen: an earlier test's may still be there, and this one is the newest.
+    const toast = (await view.findAllByText('Created Ofis')).at(-1)?.parentElement;
+    expect(toast?.textContent).toContain('5 stages from Dec 1 to the due date');
+    await person().click(view.getAllByRole('button', { name: 'Open' }).at(-1) ?? document.body);
+    await settle();
+    expect(view.world.history.stack.at(-1)).toBe(`/w/acme/projects/p/${made.id}`);
+  });
+});
+
+describe('a due date months after a start', () => {
+  test('keeps the day, or the month’s last day when the month is shorter', () => {
+    expect(monthsAfter('2026-12-01', 4)).toBe('2027-04-01');
+    expect(monthsAfter('2026-10-31', 4)).toBe('2027-02-28');
+    expect(monthsAfter('2027-10-31', 4)).toBe('2028-02-29');
+    expect(monthsAfter('2026-08-15', 4)).toBe('2026-12-15');
+  });
+});

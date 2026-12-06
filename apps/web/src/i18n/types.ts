@@ -75,4 +75,15 @@ export type NamedKey = {
       : never;
 }[MessageKey];
 
+/** The keys whose message takes exactly a `{name}` and a `{title}`: a notice's sentence that names its subject. */
+export type TitledKey = {
+  readonly [K in MessageKey]: IsPlural<K> extends true
+    ? never
+    : [keyof ParamsOf<K>] extends ['name' | 'title']
+      ? [Exclude<'name' | 'title', keyof ParamsOf<K>>] extends [never]
+        ? K
+        : never
+      : never;
+}[MessageKey];
+
 export type Translate = <K extends MessageKey>(key: K, ...args: TranslateArgs<K>) => string;

@@ -1,0 +1,1532 @@
+/**
+ * A project (design §6.10, §6.17, §6.25; D-366): its header — name, health in words with the reason, lead, dates, current stage
+ * and a menu to edit, archive or delete it — and its views over the project's snapshot, List as a tree and Board, with an item
+ * open in the panel beside them (`?item=`), so opening and closing an item never leaves the screen or its scroll.
+ *
+ * - **A change is shown at once** (`item-change.ts`): the row moves in the frame of the click, the server's answer settles
+ *   it, and a refusal moves it back with the reason beside it; somebody else's write landing between is said, with their name.
+ * - **Waiting has the screen's shape**: the header and a skeleton of indented rows, so nothing moves when the data lands.
+ * - **Gone is not found**: a project of another workspace, or deleted, says so with the way back to the overview.
+ *
+ * A chunk of its own, loaded by the project's address; each view, the panel and the dialogs are chunks of theirs.
+ */
+import {
+  lazy,
+  memo,
+  Suspense,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { useQueryClient, type UseQueryResult } from '@tanstack/react-query';
+import {
+  filterClauses,
+  itemKeyOf,
+  type ItemFilter,
+  type ProjectDetail,
+  type ProjectSnapshot,
+  type SnapshotItem,
+  type UpdateWorkItemRequest,
+  type WorkItem,
+  type WorkspaceMember,
+} from '@purlay/types';
+import { isApiError } from '../../data/errors';
+import { codeOf, failureKey, useDescribeFailure } from '../../data/failure';
+import { keys } from '../../data/keys';
+import { useMembers } from '../../data/queries';
+import { useI18n } from '../../i18n/i18n-provider';
+import type { PlainKey } from '../../i18n/types';
+import { itemInSearch, projectItemHref } from '../../router/project-addresses';
+import { href } from '../../router/routes';
+import { Link, useRoute } from '../../router/router-provider';
+import { useWorkToast, requestDetail } from './parts/work-toast';
+import { VisuallyHidden } from '../../ui/visually-hidden';
+import { useSession } from '../session/session';
+import { useTabPlace } from '../shell/tab-title';
+import { useWorkspace } from '../shell/workspace';
+import { conflictOf } from './conflict';
+import { useOptimisticChanges } from './optimistic-change';
+import { useScreenKeys } from './screen-keys';
+import { WorkGlyph } from './parts/work-glyph';
+import {
+  WorkMenu,
+  WorkMenuChoice,
+  WorkMenuItem,
+  WorkMenuLabel,
+  WorkMenuSeparator,
+} from './parts/work-menu';
+import { WorkPage, pageTitleClasses } from './parts/work-page';
+import { SkeletonRows, WorkError, WorkState } from './parts/work-states';
+import { WorkButton } from './parts/work-button';
+import {
+  ProjectCrumbs,
+  ProjectHead,
+  ViewRow,
+  useAssigneeIds,
+  useProgress,
+  type Toolbar,
+} from './project-head';
+import { projectSnapshotKey, rowChangesBetween, useProjectSnapshot } from './project-store';
+import { NO_LINKED, NO_LINKS, blockingOf, type Blocking } from './blocking';
+import {
+  NO_PROJECT_ID,
+  noProjectDetail,
+  useNoProjectChanges,
+  useNoProjectSnapshot,
+} from './no-project';
+import { NoProjectHead } from './no-project-head';
+import {
+  addContainerWords,
+  containerLabel,
+  currentStageOf,
+  isContainer,
+  isWork,
+  itemsShown,
+  overdueCountOf,
+  type OverdueCount,
+  refusalLines,
+  useUnlinkRights,
+  stageType,
+  typesToAdd,
+  useCanGovernProject,
+  useProject,
+  workCountOf,
+  useLeadsProject,
+  useWorkRights,
+} from './project-work';
+import {
+  knownPeople,
+  useCanEditProjects,
+  useDescribeWorkFailure,
+  useProjectsApi,
+} from './projects-api';
+import { useToday } from './today';
+import { useNewTitle, useCreateItem } from './item-change';
+import { fallbackOrder, kindGlyph, newItemContext, newItemKindOptions } from './new-item-kinds';
+import { useRememberedChoice } from './parts/remembered-choice';
+import { FieldError } from './parts/work-field';
+import { cn } from '../../ui/cn';
+import type { KnownValues } from './views/more-filters';
+import type { FilterChoices } from './views/more-filters-panel';
+import { listDrag } from './views/manual-order';
+import { NEW_PARAM, asksNewItem } from './new-item';
+import {
+  PROJECT_VIEWS,
+  standardView,
+  type BlockedRefusal,
+  type ItemChange,
+  type Note,
+  type PanelAsk,
+  type ProjectViewProps,
+  type ProjectWork,
+  type WorkActions,
+  type WorkView,
+} from './views/project-views';
+import { componentOf, preloadView } from './views/view-chunks';
+import { ChangedCluster, ViewBar } from './views/view-bar';
+import { useViewBar } from './views/use-view-bar';
+import { useViewArrival, useViewMotion } from './views/view-motion';
+import { preloadable, usePreloadWhenIdle } from './parts/preloadable';
+import { WorkConfirmDialog } from './parts/work-dialog';
+import { FinishAnywayDialog } from './finish-anyway-dialog';
+import { SummaryStrip } from './parts/summary-strip';
+
+const { Component: ItemPanel, preload: preloadItemPanel } = preloadable(
+  () => import('./item-panel'),
+);
+/** What a person opens next from a project: its other views and an item's panel, fetched once the screen is idle (D-369). */
+const NEXT_CHUNKS = [
+  preloadItemPanel,
+  ...PROJECT_VIEWS.map((view) => (): Promise<unknown> => preloadView(view)),
+];
+const EditProjectDialog = lazy(() => import('./edit-project-dialog'));
+
+const ITEM_PARAM = 'item';
+/** No members yet, one array for every render, so what is memoised over them is not drawn again for nothing. */
+const NO_MEMBERS: readonly WorkspaceMember[] = [];
+const NO_ITEMS: readonly SnapshotItem[] = [];
+
+/** The filter with Blocked only chosen, or without it: left out rather than `false`, so a plain view's state stays plain. */
+const withBlocked = (filter: ItemFilter, blocked: boolean): ItemFilter =>
+  Object.fromEntries(
+    Object.entries({ ...filter, blocked: blocked || undefined }).filter(
+      ([, value]) => value !== undefined,
+    ),
+  );
+
+/** The ids of the people a project's screen knows, `null` until the members are read. */
+const idsOf = (
+  people: readonly { readonly id: string }[] | undefined,
+): ReadonlySet<string> | null =>
+  people === undefined ? null : new Set(people.map((person) => person.id));
+
+/** How long a note stays beside a row: long enough to read twice, not so long that it is stale. */
+const NOTE_MS = 10_000;
+
+/** The words for a field another person changed meanwhile, as `changedElsewhere` names it. */
+const FIELD_WORDS: Readonly<Record<string, PlainKey>> = {
+  title: 'projects.work.field.title',
+  state: 'projects.work.field.status',
+  statusId: 'projects.work.field.status',
+  assigneeId: 'projects.work.field.assignee',
+  parentId: 'projects.work.field.place',
+  startsOn: 'projects.work.field.start',
+  dueOn: 'projects.work.field.due',
+  estimateMinutes: 'projects.work.field.estimate',
+  remainingMinutes: 'projects.work.field.remaining',
+  priority: 'projects.work.field.priority',
+};
+
+/** The project screen's address with what changed in it: the view, grouping, sort and open item. */
+const addressWith = (
+  path: string,
+  search: string,
+  changes: Readonly<Record<string, string | null>>,
+): string => {
+  const params = new URLSearchParams(search);
+  for (const [name, value] of Object.entries(changes)) {
+    if (value === null) params.delete(name);
+    else params.set(name, value);
+  }
+  const query = params.toString();
+  return query === '' ? path : `${path}?${query}`;
+};
+
+/** What the screen looks like while the project comes: its header's lines and indented rows, so nothing moves. */
+/** A project's screen while it loads: the List's rows in their shape (the approved design's skeleton). */
+const ProjectSkeleton = (): React.JSX.Element => {
+  const { t } = useI18n();
+  return <SkeletonRows label={t('projects.work.loading')} rows={8} />;
+};
+
+/**
+ * The head of a project that could not be read (addendum Q11): its crumb back to Projects, and the title's place left empty —
+ * no skeleton bars over an error, which would say something is still coming. The error and Retry are the view's.
+ */
+const FailedHead = (): React.JSX.Element => (
+  <div data-head-place="">
+    <ProjectCrumbs />
+    {/* The title's height, empty, so the view switch and the error stand where they will. */}
+    <div aria-hidden="true" className={cn(pageTitleClasses, 'invisible')}>
+      {'\u00a0'}
+    </div>
+  </div>
+);
+
+interface HeaderProps {
+  readonly project: ProjectDetail;
+  /** How many of its tasks are done, of how many, as its items are now. */
+  readonly done: number;
+  readonly total: number;
+  /** The people with items in the project, the same list while nobody's items changed hands. */
+  readonly assigneeIds: readonly string[];
+  readonly members: readonly WorkspaceMember[];
+  readonly onEdit: () => void;
+  /** The project's items as they are now, read only when the delete asks what goes with the project. */
+  readonly itemsNow: () => readonly SnapshotItem[];
+}
+
+/**
+ * The project's head with its menu: edit, archive or bring back, and delete after asking with what goes with it. Memoised, and
+ * given no items: a status change at 5 000 items leaves it as it is (D-369).
+ */
+const ProjectHeader = memo(function ProjectHeader({
+  project,
+  done,
+  total,
+  assigneeIds,
+  members,
+  onEdit,
+  itemsNow,
+}: HeaderProps): React.JSX.Element {
+  const { t } = useI18n();
+  const { workspace } = useWorkspace();
+  const api = useProjectsApi();
+  const client = useQueryClient();
+  const { navigate } = useRoute();
+  const { show } = useWorkToast();
+  // A refusal here is of the person's right, said as one, never as the project being gone while it is on the screen.
+  const describe = useDescribeWorkFailure();
+  const [asking, setAsking] = useState(false);
+  const canEdit = useCanEditProjects();
+  const canGovern = useCanGovernProject(project);
+  const archived = project.archivedAt !== null;
+  // Counted when the delete asks, not on every change of 5 000 items for a dialog that is closed; kept while the dialog leaves,
+  // so its words do not change under it.
+  const counted = useRef<ReturnType<typeof workCountOf> | null>(null);
+  const work = useMemo(() => {
+    if (asking) counted.current = workCountOf(project, itemsNow());
+    return counted.current;
+  }, [asking, project, itemsNow]);
+
+  const refresh = async (): Promise<void> => {
+    await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
+  };
+
+  return (
+    <>
+      <ProjectHead
+        project={project}
+        progress={{ done, total }}
+        assigneeIds={assigneeIds}
+        members={members}
+        menu={
+          // A guest sees the project and changes nothing in it: no menu to edit, archive or delete it.
+          !canEdit ? null : (
+            <>
+              <WorkMenuItem glyph="edit" onSelect={onEdit}>
+                {t('projects.work.edit')}
+              </WorkMenuItem>
+              {canGovern && <WorkMenuSeparator />}
+              {canGovern && (
+                <WorkMenuItem
+                  glyph="archive"
+                  onSelect={() => {
+                    void api
+                      .updateProject(workspace.id, project.id, { archived: !archived })
+                      .then(refresh)
+                      .catch((failure: unknown) => {
+                        show({
+                          message: `${t('projects.work.archiveFailed')} ${describe(failure)}`,
+                          ...requestDetail(t, failure),
+                        });
+                      });
+                  }}
+                >
+                  {t(archived ? 'projects.work.unarchive' : 'projects.work.archive')}
+                </WorkMenuItem>
+              )}
+              {canGovern && (
+                <WorkMenuItem
+                  glyph="trash"
+                  danger
+                  onSelect={() => {
+                    setAsking(true);
+                  }}
+                >
+                  {t('projects.work.delete')}
+                </WorkMenuItem>
+              )}
+            </>
+          )
+        }
+      />
+      {archived && (
+        <p className="mt-4 flex items-center gap-2 rounded-lg bg-pill-amber-bg px-3 py-2 text-note text-pill-amber-ink">
+          <WorkGlyph name="archive" size="sm" />
+          {t('projects.work.archived')}
+        </p>
+      )}
+      <WorkConfirmDialog
+        open={asking}
+        onOpenChange={setAsking}
+        title={t('projects.work.deleteTitle')}
+        description={
+          work === null || work.tasks + work.subTasks === 0
+            ? t('projects.work.deleteBodyNoWork', { name: project.name })
+            : work.subTasks === 0
+              ? t('projects.work.deleteBodyTasks', {
+                  name: project.name,
+                  items: t('projects.work.deleteItems', { count: work.tasks }),
+                })
+              : t('projects.work.deleteBody', {
+                  name: project.name,
+                  items: t('projects.work.deleteItems', { count: work.tasks }),
+                  sub: t('projects.work.deleteSub', { count: work.subTasks }),
+                })
+        }
+        confirmLabel={t('projects.work.delete')}
+        confirmGlyph="trash"
+        onConfirm={() => {
+          void api
+            .deleteProject(workspace.id, project.id)
+            .then(async () => {
+              navigate(href('projectsOverview', { slug: workspace.slug }), { replace: true });
+              await refresh();
+            })
+            .catch((failure: unknown) => {
+              show({
+                message: `${t('projects.work.deleteFailed')} ${describe(failure)}`,
+                ...requestDetail(t, failure),
+              });
+            });
+        }}
+      />
+    </>
+  );
+});
+
+/**
+ * A new item at the project's top (approved design's add row, editing): a type, a title and Enter, the row appearing when the
+ * server has made it; Escape closes it. The type is chosen at its start where the person may make more than one (a task, a
+ * bug; a stage or an epic for the lead or an admin), and is what is sent.
+ */
+const NewItem = ({
+  projectId,
+  stage,
+  types,
+  typeId,
+  onType,
+  onClose,
+  onMade,
+}: {
+  /** None for an item in no project, which is sent with no project and no type. */
+  readonly projectId: string | null;
+  /** The current stage, where a task is put (G0c UX-H4); none in a project without an open stage. */
+  readonly stage: SnapshotItem | undefined;
+  /** The types the person may make here, in the project's order. */
+  readonly types: ProjectDetail['types'];
+  readonly typeId: string;
+  readonly onType: (typeId: string) => void;
+  readonly onClose: () => void;
+  /** What follows a made item: the items read again, the item shown where it landed and said. */
+  readonly onMade: (item: WorkItem) => Promise<void>;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const describe = useDescribeFailure();
+  const title = useNewTitle(t);
+  const reasonId = useId();
+  // How many of its items are on their way: the row stays open to the next title meanwhile.
+  const { saving, create } = useCreateItem(title);
+  const input = useRef<HTMLInputElement>(null);
+  // Where the focus was as the row opened (New item's button, a List row C was pressed on): Escape gives it back, as the row's
+  // field going takes it from the page otherwise.
+  const [opener] = useState(() => document.activeElement);
+  const type = types.find((each) => each.id === typeId);
+  const glyph = type === undefined ? 'task' : kindGlyph(type);
+  // A stage goes at the top; anything else into the current stage, said at the row's end.
+  const into = type?.contains === true ? undefined : stage;
+  const said = title.reason !== null;
+  return (
+    <div className="mt-4">
+      <form
+        className={cn(
+          'flex h-row-comfortable items-center gap-2 rounded-md bg-table-surface pl-3',
+          said ? 'shadow-title-error-inset' : 'shadow-title-focus-inset',
+        )}
+        onSubmit={(event) => {
+          event.preventDefault();
+          create(
+            (asked) =>
+              projectId === null
+                ? { title: asked }
+                : {
+                    title: asked,
+                    projectId,
+                    typeId,
+                    ...(into === undefined ? {} : { parentId: into.id }),
+                  },
+            {
+              failed: (failure) => ({
+                tone: 'error',
+                message: `${t('projects.items.new.failed')} ${describe(failure)}`,
+                ...requestDetail(t, failure),
+              }),
+              made: onMade,
+            },
+          );
+        }}
+      >
+        {types.length > 1 ? (
+          <WorkMenu
+            align="start"
+            label={t('projects.work.newItem.type')}
+            trigger={
+              <WorkButton
+                tier="ghost"
+                height="small"
+                glyph={glyph}
+                aria-label={`${t('projects.work.newItem.type')}: ${type?.name ?? ''}`}
+              >
+                {type?.name}
+                <WorkGlyph name="chevron" size="xs" className="text-ink-tertiary" />
+              </WorkButton>
+            }
+          >
+            <WorkMenuLabel>{t('projects.work.newItem.type')}</WorkMenuLabel>
+            {types.map((each) => (
+              <WorkMenuChoice
+                key={each.id}
+                checked={each.id === typeId}
+                mark={<WorkGlyph name={kindGlyph(each)} className="text-ink-tertiary" />}
+                onSelect={() => {
+                  onType(each.id);
+                  input.current?.focus();
+                }}
+              >
+                {each.name}
+              </WorkMenuChoice>
+            ))}
+          </WorkMenu>
+        ) : (
+          <WorkGlyph name={glyph} className="ml-5 text-ink-tertiary" />
+        )}
+        <label className="min-w-0 flex-1">
+          <VisuallyHidden>{t('projects.items.new.title')}</VisuallyHidden>
+          <input
+            ref={input}
+            // The add row opens to be typed in: the person asked for it with New item or Add stage.
+            autoFocus
+            value={title.title}
+            autoComplete="off"
+            aria-busy={saving > 0}
+            placeholder={t('projects.work.newItem.placeholder')}
+            {...(said ? { 'aria-invalid': true, 'aria-describedby': reasonId } : {})}
+            onChange={(event) => {
+              title.change(event.target.value);
+            }}
+            onPaste={title.paste}
+            onKeyDown={(event) => {
+              if (event.key !== 'Escape') return;
+              onClose();
+              if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+            }}
+            className="h-sub-row w-full bg-transparent text-row text-ink outline-none placeholder:text-ink-tertiary"
+          />
+        </label>
+        {into === undefined ? null : (
+          <span className="max-w-1/3 shrink-0 truncate pr-3 text-fine-loose text-ink-tertiary">
+            {t('projects.work.newItem.inStage', { stage: into.title })}
+          </span>
+        )}
+      </form>
+      {title.reason === null ? null : <FieldError id={reasonId}>{title.reason}</FieldError>}
+    </div>
+  );
+};
+
+/** What a project's screen draws from: the project, as its route answers it or as the items in no project are drawn. */
+interface ProjectRead extends Pick<UseQueryResult<ProjectDetail>, 'data' | 'error' | 'isError'> {
+  readonly refetch: () => Promise<unknown>;
+}
+
+interface ProjectSource {
+  readonly project: ProjectRead;
+  readonly snapshot: UseQueryResult<ProjectSnapshot>;
+}
+
+/**
+ * A project's screen over what it is given: a project of the server's, or the items in no project drawn as one (`noProject`),
+ * which has no head of a project's (no lead, health or menu) and makes an item with no project.
+ */
+const WorkScreen = ({
+  projectId,
+  useSource,
+  noProject = false,
+}: {
+  readonly projectId: string;
+  /**
+   * Reads the project and its snapshot: called here, in the screen itself, as the screen read them before it drew the items in
+   * no project too, so the snapshot and the screen's own state (a note, a move back) are one component's and render together.
+   */
+  readonly useSource: (projectId: string) => ProjectSource;
+  readonly noProject?: boolean;
+}): React.JSX.Element => {
+  const { t, locale } = useI18n();
+  const { project, snapshot } = useSource(projectId);
+  const { workspace } = useWorkspace();
+  const { navigate, search, pathname } = useRoute();
+  const { show } = useWorkToast();
+  const describe = useDescribeFailure();
+  const client = useQueryClient();
+  const today = useToday();
+  usePreloadWhenIdle(NEXT_CHUNKS);
+  const members = useMembers(workspace.id).data;
+  const openId = new URLSearchParams(search).get(ITEM_PARAM);
+  const [query, setQuery] = useState('');
+  // The type the add row makes, while it is open: a task from New item, a stage from Add stage.
+  const [adding, setAdding] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [notes, setNotes] = useState<ReadonlyMap<string, Note>>(new Map());
+  // The item whose refused finish Finish anyway is open for (G2 design §3.4).
+  const [overriding, setOverriding] = useState<{
+    readonly itemId: string;
+    readonly refusal: BlockedRefusal;
+  } | null>(null);
+  const [movingBack, setMovingBack] = useState<ReadonlySet<string>>(new Set());
+  // What the panel was asked to open on with its item (the item menu's Change due date, Add sub-item; D), and when.
+  const [ask, setAsk] = useState<{ readonly what: PanelAsk; readonly at: number } | null>(null);
+  const asks = useRef(0);
+  const [said, setSaid] = useState('');
+  const focusItem = useRef<((itemId: string) => void) | null>(null);
+  const revealItem = useRef<((itemId: string) => void) | null>(null);
+  const stepItem = useRef<((itemId: string, by: 1 | -1) => string | null) | null>(null);
+  const showItem = useRef<((itemId: string, parentId: string | null) => void) | null>(null);
+  const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  // The notes that say a change was lost to the connection: when it comes back they are no longer true, and go (G0a B6).
+  const offlineNotes = useRef(new Set<string>());
+  useEffect(() => {
+    const held = timers.current;
+    return (): void => {
+      for (const timer of held.values()) clearTimeout(timer);
+    };
+  }, []);
+
+  const go = useCallback(
+    (changes: Readonly<Record<string, string | null>>, replace = false): void => {
+      navigate(addressWith(pathname, search, changes), { replace });
+    },
+    [navigate, pathname, search],
+  );
+
+  const note = useCallback(
+    (
+      itemId: string,
+      words: string | null,
+      refused = false,
+      more?: string,
+      blocked?: BlockedRefusal,
+    ): void => {
+      offlineNotes.current.delete(itemId);
+      const held = timers.current.get(itemId);
+      if (held !== undefined) clearTimeout(held);
+      setNotes((was) => {
+        // Every change clears its item's note first; with none to clear the map stays the same object, so the List's rows
+        // are not drawn again from scratch for a status change (D-369).
+        if (words === null && !was.has(itemId)) return was;
+        const next = new Map(was);
+        if (words === null) next.delete(itemId);
+        else next.set(itemId, { words, more, refused, blocked });
+        return next;
+      });
+      if (words === null) return;
+      // A refusal is said by its error toast, which the List and the Board raise from this note: said here too, it was heard twice.
+      if (!refused) setSaid(more === undefined ? words : `${words} ${more}`);
+      // A refused finish over a blocker stays until it is dismissed or its row changes again (G2 design §3.1).
+      if (blocked !== undefined) return;
+      timers.current.set(
+        itemId,
+        setTimeout(() => {
+          note(itemId, null);
+        }, NOTE_MS),
+      );
+    },
+    [],
+  );
+
+  useEffect(() => {
+    const back = (): void => {
+      for (const itemId of offlineNotes.current) note(itemId, null);
+      offlineNotes.current.clear();
+    };
+    window.addEventListener('online', back);
+    return (): void => {
+      window.removeEventListener('online', back);
+    };
+  }, [note]);
+
+  const startMoveBack = useCallback((itemId: string): void => {
+    setMovingBack((was) => new Set(was).add(itemId));
+  }, []);
+  const projectChanges = useOptimisticChanges(projectId, startMoveBack);
+  const noProjectChanges = useNoProjectChanges(startMoveBack);
+  const changes = noProject ? noProjectChanges : projectChanges;
+
+  const allItems = snapshot.data?.items;
+  const shape = project.data;
+  const { user } = useSession();
+  const unlink = useUnlinkRights();
+  const rights = useWorkRights(shape);
+  const leads = useLeadsProject(shape);
+  // What the project holds now, which a view's filter is read against (design §6.34).
+  const known = useMemo(
+    (): KnownValues | null =>
+      shape === undefined
+        ? null
+        : {
+            statuses: new Set(shape.statuses.map((status) => status.id)),
+            types: new Set(shape.types.map((type) => type.id)),
+            // The members and the people the project names: a guest's members list holds only their conversations' people.
+            people: idsOf(knownPeople(members, shape.people)),
+          },
+    [shape, members],
+  );
+  const nameOfPerson = useCallback(
+    (userId: string): string | null =>
+      knownPeople(members, shape?.people)?.find((person) => person.id === userId)?.displayName ??
+      null,
+    [members, shape],
+  );
+  // The views bar (plan G1.V): which view the address opens and what it shows, the filter, grouping and sort among it.
+  const motion = useViewMotion();
+  const views = useViewBar({
+    projectId,
+    noProject,
+    write: rights.edit,
+    leads,
+    search,
+    pathname,
+    navigate,
+    known,
+    nameOfPerson,
+    onLeave: motion.leave,
+  });
+  useViewArrival(motion, views.currentId);
+  const view = standardView(views.kind);
+  const { filter, only, sort } = views.state;
+  const grouping = view.id === 'list' ? views.state.grouping : null;
+  // What blocks what, from the last answer where a patch touched no linked item (plan G2.6): one pass, never per row.
+  const blockingKept = useRef<Blocking | null>(null);
+  const links = snapshot.data?.links ?? NO_LINKS;
+  const linkedItems = snapshot.data?.linkedItems ?? NO_LINKED;
+  const blocking = useMemo(() => {
+    const items = allItems ?? NO_ITEMS;
+    blockingKept.current = blockingOf(
+      blockingKept.current,
+      items,
+      links,
+      linkedItems,
+      shape?.key ?? '',
+      rowChangesBetween(blockingKept.current?.items, items),
+    );
+    return blockingKept.current;
+  }, [allItems, links, linkedItems, shape?.key]);
+  const { blockedBy, blocks } = blocking;
+  // What the search and the filter leave: the items that match, with every container above them, so the tree still reads.
+  const items = useMemo(
+    () =>
+      allItems === undefined || shape === undefined
+        ? allItems
+        : itemsShown(allItems, {
+            query,
+            only,
+            filter,
+            me: user.id,
+            today,
+            keyOf: (item) => itemKeyOf(shape.key, item.number),
+            isWork: (item) => isWork(shape, item),
+            blocked: blockedBy,
+          }),
+    // The blocked set narrows only while Blocked only is chosen: a status change does not filter again for it otherwise.
+    [
+      allItems,
+      shape,
+      query,
+      only,
+      filter,
+      user.id,
+      today,
+      filter.blocked === true ? blockedBy : null,
+    ],
+  );
+  // Blocked only's count: the chips of the work in this project (G2 design §3.3), counted when what is blocked changes.
+  const blockedCount = useMemo(
+    () =>
+      shape === undefined
+        ? 0
+        : (allItems ?? NO_ITEMS).filter((item) => blockedBy.has(item.id) && isWork(shape, item))
+            .length,
+    [blockedBy, shape],
+  );
+  const finding =
+    query.trim() !== '' || only !== null || filterClauses({ ...filter, hideFinished: false }) > 0;
+  // Counted from the last count on a change, where only the changed rows are weighed again (D-369).
+  const overdueKept = useRef<OverdueCount | null>(null);
+  const overdueCount = useMemo(() => {
+    if (shape === undefined) return 0;
+    const items = allItems ?? NO_ITEMS;
+    overdueKept.current = overdueCountOf(
+      overdueKept.current,
+      shape,
+      items,
+      today,
+      rowChangesBetween(overdueKept.current?.items, items),
+    );
+    return overdueKept.current.count;
+  }, [shape, allItems, today]);
+  const change: ItemChange = useCallback(
+    (item, shown, request: UpdateWorkItemRequest, then) => {
+      if (shape === undefined) return;
+      note(item.id, null);
+      const fieldWords = (fields: readonly string[]): string =>
+        [
+          ...new Set(fields.map((field) => t(FIELD_WORDS[field] ?? 'projects.work.field.title'))),
+        ].join(', ');
+      // A reorder alone is the item's place, not its content (design §6.28): no write of its words makes it stale.
+      const reorder = request.after !== undefined && Object.keys(request).length === 1;
+      void changes.change(item.id, shown, request, !reorder).then((outcome) => {
+        if (outcome.kind === 'settled') then?.('accepted');
+        // The server's key differs from the one shown when it renumbered the siblings to make room: they are read again.
+        if (
+          request.after !== undefined &&
+          (outcome.kind !== 'settled' || outcome.item.rank !== shown.rank)
+        )
+          void client.invalidateQueries({
+            queryKey: projectSnapshotKey(workspace.id, projectId),
+          });
+        if (outcome.kind === 'refused') {
+          then?.('refused');
+          const { words, more } = refusalLines(
+            t,
+            describe,
+            outcome.failure,
+            shape,
+            allItems ?? [],
+            item,
+            { items: allItems ?? [], links, linkedItems, unlink },
+          );
+          const blocked =
+            isApiError(outcome.failure) && outcome.failure.blocked !== null
+              ? { ...outcome.failure.blocked, shown, request }
+              : undefined;
+          note(item.id, words, true, more ?? undefined, blocked);
+          if (failureKey(codeOf(outcome.failure)) === 'failure.network')
+            offlineNotes.current.add(item.id);
+        } else if (outcome.kind === 'conflict') {
+          // Somebody else's write is never overwritten unseen: a change that touched none of their fields is sent again;
+          // one that did is left as theirs, and said beside the row.
+          const { theirs, both } = conflictOf(outcome.shown, outcome.current, request);
+          // Sent again, its end is the second send's; kept as theirs, it was not taken.
+          if (both.length === 0) change(outcome.current, shown, request, then);
+          else then?.('refused');
+          if (theirs.length > 0) {
+            const by = members?.find(
+              (member) => member.user.id === outcome.current.updatedBy,
+            )?.user;
+            note(
+              item.id,
+              by === undefined
+                ? t('projects.work.changedElsewhere', { fields: fieldWords(theirs) })
+                : t('projects.panel.conflict', {
+                    name: by.displayName,
+                    fields: fieldWords(theirs),
+                  }),
+            );
+          }
+        } else if (outcome.changedElsewhere.length > 0) {
+          const fields = fieldWords(outcome.changedElsewhere);
+          const by = members?.find((member) => member.user.id === outcome.changedBy)?.user;
+          note(
+            item.id,
+            by === undefined
+              ? t('projects.work.changedElsewhere', { fields })
+              : t('projects.work.changedBy', { name: by.displayName, fields }),
+          );
+        }
+        // A finish or a reopen can change the project's health: the overview, which the header and sidebar read, is asked again.
+        void client.invalidateQueries({
+          queryKey: [...keys.workItems(workspace.id), 'overview'],
+        });
+      });
+    },
+    [
+      changes,
+      client,
+      describe,
+      allItems,
+      links,
+      linkedItems,
+      unlink,
+      members,
+      note,
+      shape,
+      t,
+      workspace.id,
+      projectId,
+    ],
+  );
+
+  // The people the project names, as members: a guest's members list holds only the people of their conversations, and
+  // the project's answer names the rest (its leads and assignees), so they are read by name and not as former members.
+  const people = useMemo((): readonly WorkspaceMember[] | undefined => {
+    const known = knownPeople(members, shape?.people);
+    if (known === undefined || members === undefined) return undefined;
+    const told = known.slice(members.length);
+    return [
+      ...members,
+      ...told.map((user): WorkspaceMember => ({
+        user,
+        role: 'member',
+        joinedAt: shape?.createdAt ?? '',
+        profile: { title: null, timeZone: null, status: null },
+      })),
+    ];
+  }, [members, shape]);
+  const addTypes = useMemo(
+    () => (shape === undefined ? [] : typesToAdd(shape, rights)),
+    [shape, rights],
+  );
+  // New item makes the kind the person last chose in this project, else the first type that holds nothing (a task) (buttons v1
+  // §7); Add stage, the project's stage or other container.
+  const kindOrder = useMemo(() => fallbackOrder(addTypes), [addTypes]);
+  const [newItemId, chooseNewItem] = useRememberedChoice(
+    user.id,
+    newItemContext(projectId),
+    kindOrder,
+  );
+  const newItemType = addTypes.find((type) => type.id === newItemId);
+  const kindOptions = useMemo(() => newItemKindOptions(addTypes), [addTypes]);
+  const containerType =
+    shape === undefined ? undefined : addTypes.find((type) => type.id === stageType(shape)?.id);
+
+  const work: ProjectWork | null = useMemo(
+    () =>
+      shape === undefined || items === undefined
+        ? null
+        : {
+            project: shape,
+            items,
+            allItems: allItems ?? items,
+            finding,
+            members: people ?? [],
+            today,
+            rights,
+            notes,
+            movingBack,
+            changes,
+            ...(noProject ? { noProject: { changes } } : {}),
+            blockedBy,
+            blocks,
+            links,
+            linkedItems,
+          },
+    [
+      shape,
+      items,
+      allItems,
+      finding,
+      people,
+      today,
+      rights,
+      notes,
+      movingBack,
+      noProject,
+      changes,
+      blockedBy,
+      blocks,
+      links,
+      linkedItems,
+    ],
+  );
+  const shown: WorkView = useMemo(() => ({ grouping, sort, openId }), [grouping, sort, openId]);
+  // What the views and the panel do, one object while the screen shows the project: each reads the screen's latest state.
+  const latestActions = useRef({ go, change, containerType, navigate, slug: workspace.slug });
+  latestActions.current = { go, change, containerType, navigate, slug: workspace.slug };
+  const addsContainer = containerType !== undefined;
+  const actions: WorkActions = useMemo(
+    () => ({
+      open: (itemId, what): void => {
+        asks.current += 1;
+        setAsk(what === undefined ? null : { what, at: asks.current });
+        latestActions.current.go({ [ITEM_PARAM]: itemId });
+      },
+      change: (item, shownFields, request, then): void => {
+        latestActions.current.change(item, shownFields, request, then);
+      },
+      openLinked: (itemId, linkedProjectId): void => {
+        if (linkedProjectId === projectId) {
+          latestActions.current.go({ [ITEM_PARAM]: itemId });
+          return;
+        }
+        latestActions.current.navigate(
+          projectItemHref(latestActions.current.slug, linkedProjectId ?? NO_PROJECT_ID, itemId),
+        );
+      },
+      finishAnyway: (itemId, refusal): void => {
+        setOverriding({ itemId, refusal });
+      },
+      dismissNote: (itemId): void => {
+        note(itemId, null);
+      },
+      movedBack: (itemId): void => {
+        setMovingBack((was) => {
+          const next = new Set(was);
+          next.delete(itemId);
+          return next;
+        });
+      },
+      ...(addsContainer
+        ? {
+            addContainer: (): void => {
+              const type = latestActions.current.containerType;
+              if (type !== undefined) setAdding(type.id);
+            },
+          }
+        : {}),
+      focusItem,
+      revealItem,
+      stepItem,
+      showItem,
+    }),
+    [addsContainer, note, projectId],
+  );
+
+  useScreenKeys({
+    work,
+    actions,
+    openId,
+    me: user.id,
+    onNewItem:
+      rights.edit && newItemType !== undefined
+        ? (): void => {
+            setAdding(newItemType.id);
+          }
+        : undefined,
+  });
+
+  // The tab names the project (QC m3e minor 11), not only the workspace.
+  useTabPlace(shape?.name ?? null);
+  // The palette's New item lands here with `?new=item`: the add row opens, and the address forgets it (Back does not reopen it).
+  const asked = asksNewItem(search);
+  useEffect(() => {
+    if (!asked || shape === undefined) return;
+    go({ [NEW_PARAM]: null }, true);
+    if (newItemType !== undefined) setAdding(newItemType.id);
+  }, [asked, shape, newItemType, go]);
+
+  // An address naming an item this project does not hold, or a view it does not have, says so and is put right (G0 minor 16),
+  // rather than opening nothing and showing the List as if it had been asked for.
+  const absent =
+    openId !== null && allItems !== undefined && !allItems.some((each) => each.id === openId);
+  // A notice's link to an item lands on the items in no project whatever the item (`itemPath`): one that is in a project
+  // opens there; only one nowhere to be found is missing.
+  const askable = itemInSearch(search) !== null;
+  const elsewhere = useElsewhere(noProject && absent && askable ? openId : null);
+  const missing = absent && (!noProject || !askable || elsewhere === 'gone');
+  useEffect(() => {
+    if (!missing) return;
+    show({ tone: 'error', message: t('projects.work.itemMissing') });
+    go({ [ITEM_PARAM]: null }, true);
+  }, [missing, show, t, go]);
+
+  /**
+   * An item New item made (G1.4): the items read again, then the item shown where it landed — its stage opened, its row scrolled
+   * to, the focus left in the add line for the next title — and said, with Open, as a row far down a long stage is out of sight.
+   */
+  const madeHere = useCallback(
+    async (item: WorkItem): Promise<void> => {
+      await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
+      showItem.current?.(item.id, item.parentId);
+      show({
+        glyph: 'check',
+        message:
+          item.number === null || shape === undefined || noProject
+            ? t('projects.work.addedTitled', { title: item.title })
+            : t('projects.work.added', { key: itemKeyOf(shape.key, item.number) }),
+        actionLabel: t('projects.newProject.open'),
+        onAction: (): void => {
+          actions.open(item.id);
+        },
+      });
+    },
+    [client, workspace.id, show, t, shape, noProject, actions],
+  );
+
+  const closePanel = useCallback((): void => {
+    const was = openId;
+    // What the panel was asked to open on goes with it: Back to the item does not open its date field again.
+    setAsk(null);
+    go({ [ITEM_PARAM]: null });
+    if (was !== null) focusItem.current?.(was);
+  }, [go, openId]);
+
+  // What the header and the views' bar are given is kept the same while it is, so a status change at 5 000 items, which changes
+  // the items and nothing they show, does not draw them again (D-369).
+  const assigneeIds = useAssigneeIds(allItems ?? NO_ITEMS);
+  // Found again only where a change can move it: a stage at the top among the rows a patch replaced, or the items read anew.
+  const stageKept = useRef<{
+    readonly shape: ProjectDetail;
+    readonly items: readonly SnapshotItem[];
+    readonly stage: SnapshotItem | undefined;
+  } | null>(null);
+  const currentStage = useMemo(() => {
+    if (shape === undefined) return undefined;
+    const items = allItems ?? NO_ITEMS;
+    const was = stageKept.current;
+    const told = was?.shape === shape ? rowChangesBetween(was.items, items) : undefined;
+    const topStage = (item: SnapshotItem): boolean =>
+      item.parentId === null && isContainer(shape, item);
+    const stage =
+      was !== null &&
+      told?.every((change) => !topStage(change.was) && !topStage(change.now)) === true
+        ? was.stage
+        : currentStageOf(shape, items);
+    stageKept.current = { shape, items, stage };
+    return stage;
+  }, [shape, allItems]);
+  const progress = useProgress(shape, allItems ?? NO_ITEMS);
+  const editProject = useCallback((): void => {
+    setEditing(true);
+  }, []);
+  const latestItems = useRef(allItems ?? NO_ITEMS);
+  latestItems.current = allItems ?? NO_ITEMS;
+  const itemsNow = useCallback((): readonly SnapshotItem[] => latestItems.current, []);
+  const staged = shape !== undefined && stageType(shape) !== undefined;
+  const containerWord = shape === undefined ? '' : containerLabel(t, shape);
+  const empty = allItems?.length === 0;
+  // What More filters offers (addendum A2): the statuses, the types of work (a container is never what a filter finds) and the
+  // people an item can be given to.
+  const filterChoices = useMemo(
+    (): FilterChoices => ({
+      statuses: shape?.statuses ?? [],
+      types: shape?.types.filter((type) => !type.contains) ?? [],
+      people: knownPeople(members, shape?.people) ?? [],
+    }),
+    [shape, members],
+  );
+  // How many items the filters leave: counted only while something narrows the List.
+  const shownCount = useMemo(
+    () =>
+      items === undefined || items === allItems || shape === undefined
+        ? progress.total
+        : items.filter((each) => isWork(shape, each)).length,
+    [items, allItems, shape, progress.total],
+  );
+  const { change: changeView, state: viewState } = views;
+  const onFilter = useCallback(
+    (next: ItemFilter): void => {
+      changeView({ ...viewState, filter: next });
+    },
+    [changeView, viewState],
+  );
+  const showFinished = useCallback((): void => {
+    changeView({ ...viewState, filter: { ...viewState.filter, hideFinished: false } });
+    // Show leaves with what it said: the focus goes to the Filter button drawn here (a phone's options), never to the page.
+    window.requestAnimationFrame(() => {
+      [...document.querySelectorAll<HTMLElement>('[data-filter-button]')]
+        .find((button) => button.offsetParent !== null)
+        ?.focus();
+    });
+  }, [changeView, viewState]);
+  // A search or a filter keeps rows out: a dragged row would have hidden siblings (addendum A4).
+  const narrowed = items !== allItems;
+  // Whether the view shows its manual order: what a drag, the Sort menu's word and Move up/down all ask (G9.6 W2).
+  const order = listDrag({ sort, grouping, narrowed, edit: rights.edit && !noProject });
+  const toolbar = useMemo(
+    (): Toolbar => ({
+      view: view.id,
+      editable: rights.edit,
+      staged,
+      containerLabel: containerWord,
+      empty,
+      query,
+      onQuery: setQuery,
+      only,
+      overdueCount,
+      onOnly: (next): void => {
+        changeView({ ...viewState, only: next });
+      },
+      hideFinished: filter.hideFinished === true,
+      onHideFinished: (hide): void => {
+        changeView({ ...viewState, filter: { ...filter, hideFinished: hide } });
+      },
+      blocked: filter.blocked === true,
+      blockedCount,
+      onBlocked: (next): void => {
+        changeView({ ...viewState, filter: withBlocked(filter, next) });
+      },
+      filterCount: (only === null ? 0 : 1) + filterClauses(filter),
+      onClearFilters: (): void => {
+        changeView({ ...viewState, only: null, filter: {} });
+      },
+      filter,
+      onFilter,
+      filterChoices,
+      shownCount,
+      totalCount: progress.total,
+      grouping,
+      onGrouping: (next): void => {
+        changeView({ ...viewState, grouping: next });
+      },
+      sort,
+      drag: order,
+      onSort: (next): void => {
+        changeView({ ...viewState, sort: next });
+      },
+      ...(newItemType === undefined
+        ? {}
+        : {
+            onNewItem: (): void => {
+              setAdding(newItemType.id);
+            },
+            newItemKinds: {
+              options: kindOptions,
+              defaultId: newItemType.id,
+              onRun: setAdding,
+              onChoose: chooseNewItem,
+            },
+          }),
+    }),
+    [
+      view.id,
+      noProject,
+      rights.edit,
+      staged,
+      containerWord,
+      empty,
+      query,
+      only,
+      filter,
+      onFilter,
+      filterChoices,
+      shownCount,
+      progress.total,
+      overdueCount,
+      blockedCount,
+      grouping,
+      sort,
+      changeView,
+      viewState,
+      newItemType,
+      kindOptions,
+      chooseNewItem,
+      narrowed,
+    ],
+  );
+
+  const failure = project.error ?? snapshot.error;
+  if (failure !== null && failureKey(codeOf(failure)) === 'failure.gone') {
+    return (
+      <WorkPage title={t('projects.work.gone.title')}>
+        <div data-screen="project" className="flex flex-col items-start gap-3">
+          <h1 className={pageTitleClasses}>{t('projects.work.gone.title')}</h1>
+          <p className="text-row text-ink-secondary">{t('projects.work.gone.body')}</p>
+          <Link
+            to="projectsOverview"
+            params={{ slug: workspace.slug }}
+            className="text-control text-accent-text hover:underline"
+          >
+            {t('projects.work.backToOverview')}
+          </Link>
+        </div>
+      </WorkPage>
+    );
+  }
+  const retry = (): void => {
+    void project.refetch();
+    void snapshot.refetch();
+  };
+  // Without the project there is no head to draw, but its place is kept, and so is the views' bar: the failure takes the
+  // view's place, as the design's error keeps the view's frame (design §6.34), and Retry is where the items would be.
+  if (project.isError) {
+    return (
+      <WorkPage title={t('projects.title')}>
+        <div data-screen="project" className="flex min-h-0 flex-1 flex-col">
+          <FailedHead />
+          <ViewBar {...views.bar} />
+          <ViewRow toolbar={toolbar} />
+          <WorkError
+            className="mt-6"
+            title={t('projects.work.error.title')}
+            body={describe(project.error)}
+            failure={project.error}
+            retryLabel={t('common.retry')}
+            onRetry={retry}
+          />
+        </div>
+      </WorkPage>
+    );
+  }
+
+  if (shape === undefined || (work === null && !snapshot.isError)) {
+    return (
+      <WorkPage title={shape?.name ?? t('projects.title')}>
+        <div data-screen="project">
+          <ProjectSkeleton />
+        </div>
+      </WorkPage>
+    );
+  }
+
+  const View = componentOf<ProjectViewProps>(view);
+  const overriddenItem =
+    overriding === null ? undefined : allItems?.find((each) => each.id === overriding.itemId);
+  // The empty project's words name the container its button adds: a stage, or the epic or milestone it has instead (G0a O16).
+  const emptyBody = !rights.edit
+    ? t('projects.list.emptyBodyRead')
+    : containerType === undefined
+      ? t('projects.list.emptyBodyItems')
+      : containerType.glyph === 'stage'
+        ? t('projects.list.emptyBody')
+        : t('projects.list.emptyBodyContainer', {
+            // Lower-cased mid-sentence where the language writes it so, as the button's words are (`addContainerWords`).
+            type: locale.startsWith('en')
+              ? containerType.name.toLocaleLowerCase('en')
+              : containerType.name,
+          });
+  const addContainerLabel =
+    containerType === undefined ? null : addContainerWords(t, locale, containerType);
+
+  return (
+    <WorkPage
+      // The phone's bar names the section; the project's name is the title right under it and the strip shows the view, so
+      // nothing is said twice (views spec §2).
+      title={t('projects.title')}
+      fill
+      overlays={
+        <>
+          {openId !== null && work !== null && !absent && (
+            <Suspense fallback={null}>
+              <ItemPanel
+                key={openId}
+                itemId={openId}
+                work={work}
+                actions={actions}
+                onClose={closePanel}
+                order={order}
+                ask={ask}
+              />
+            </Suspense>
+          )}
+          {overriding !== null && overriddenItem !== undefined ? (
+            <FinishAnywayDialog
+              item={overriddenItem}
+              itemKey={itemKeyOf(shape.key, overriddenItem.number)}
+              refusal={overriding.refusal}
+              changes={changes}
+              onDone={() => {
+                note(overriddenItem.id, null);
+              }}
+              onClose={() => {
+                setOverriding(null);
+              }}
+              returnFocus={() => {
+                focusItem.current?.(overriddenItem.id);
+              }}
+            />
+          ) : null}
+          {editing && (
+            <Suspense fallback={null}>
+              <EditProjectDialog
+                project={shape}
+                onClose={() => {
+                  setEditing(false);
+                }}
+              />
+            </Suspense>
+          )}
+        </>
+      }
+    >
+      <div data-screen="project" className="flex min-h-0 flex-1 flex-col">
+        {noProject ? (
+          <NoProjectHead items={allItems ?? []} />
+        ) : (
+          <ProjectHeader
+            project={shape}
+            done={progress.done}
+            total={progress.total}
+            assigneeIds={assigneeIds}
+            members={people ?? NO_MEMBERS}
+            onEdit={editProject}
+            itemsNow={itemsNow}
+          />
+        )}
+        <ViewBar {...views.bar} />
+        <ViewRow toolbar={toolbar} />
+        {views.changes === null ? null : (
+          // On a phone Modified · Reset · Save view have a line of their own under the controls (views spec §2).
+          <ChangedCluster
+            changes={views.changes}
+            tight={false}
+            className="mt-2 mb-0 ml-0 self-start phone:hidden"
+          />
+        )}
+        {noProject || work === null || allItems === undefined || allItems.length === 0 ? null : (
+          <SummaryStrip
+            project={shape}
+            items={allItems}
+            today={today}
+            done={progress.done}
+            total={progress.total}
+            overdue={overdueCount}
+            currentStageId={currentStage?.id}
+            board={view.id === 'board'}
+            hiddenFinished={filter.hideFinished === true ? progress.done : 0}
+            onShowFinished={showFinished}
+          />
+        )}
+        {adding !== null && rights.edit && (
+          <NewItem
+            projectId={noProject ? null : projectId}
+            stage={noProject ? undefined : currentStage}
+            types={addTypes}
+            typeId={adding}
+            onType={setAdding}
+            onClose={() => {
+              setAdding(null);
+            }}
+            onMade={madeHere}
+          />
+        )}
+        <div className="relative mt-4 flex min-h-0 flex-1 flex-col">
+          {/* The leaving view's still copy, while the new one moves in (`view-motion.ts`); React never fills it. */}
+          <div
+            ref={motion.layer}
+            data-view-layer=""
+            aria-hidden="true"
+            inert
+            className="pointer-events-none absolute inset-x-0 top-0 z-raised"
+          />
+          <div ref={motion.content} data-view-content="" className="flex min-h-0 flex-1 flex-col">
+            {views.pending ? (
+              <ProjectSkeleton />
+            ) : snapshot.isError || work === null || allItems === undefined ? (
+              <WorkError
+                className="mt-6"
+                title={t('projects.work.error.title')}
+                body={describe(snapshot.error)}
+                failure={snapshot.error}
+                retryLabel={t('common.retry')}
+                onRetry={retry}
+              />
+            ) : allItems.length === 0 && adding === null ? (
+              <WorkState
+                className="mt-6"
+                glyph="projects"
+                title={
+                  noProject
+                    ? t('projects.items.empty.all')
+                    : t('projects.list.emptyTitle', { name: shape.name })
+                }
+                body={noProject && rights.edit ? t('projects.none.emptyBody') : emptyBody}
+                {...(newItemType === undefined
+                  ? {}
+                  : {
+                      actions: (
+                        <>
+                          <WorkButton
+                            tier="primary"
+                            glyph="plus"
+                            onClick={() => {
+                              setAdding(newItemType.id);
+                            }}
+                          >
+                            {t('projects.toolbar.newItem')}
+                          </WorkButton>
+                          {containerType === undefined || addContainerLabel === null ? null : (
+                            <WorkButton
+                              glyph="flag"
+                              onClick={() => {
+                                setAdding(containerType.id);
+                              }}
+                            >
+                              {addContainerLabel}
+                            </WorkButton>
+                          )}
+                        </>
+                      ),
+                    })}
+              />
+            ) : query.trim() !== '' && work.items.length === 0 ? (
+              <p className="px-2 py-12 text-center text-row text-ink-tertiary">
+                {t('projects.toolbar.noMatch', { query: query.trim() })}{' '}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuery('');
+                  }}
+                  className="font-medium text-accent-text hover:underline"
+                >
+                  {t('projects.toolbar.clearSearch')}
+                </button>
+              </p>
+            ) : toolbar.blocked && toolbar.filterCount === 1 && work.items.length === 0 ? (
+              // Blocked only, and nothing waits on open work (G2 design §3.3).
+              <p className="px-2 py-12 text-center text-row text-ink-tertiary">
+                {t('projects.filter.blockedEmpty')}{' '}
+                <button
+                  type="button"
+                  onClick={toolbar.onClearFilters}
+                  className="font-medium text-accent-text hover:underline"
+                >
+                  {t('projects.filter.showAll')}
+                </button>
+              </p>
+            ) : toolbar.filterCount > 0 && work.items.length === 0 ? (
+              // A filter that keeps nothing is said as a search that finds nothing, with the one-step clear (r5 Coord 8).
+              <p className="px-2 py-12 text-center text-row text-ink-tertiary">
+                {t('projects.toolbar.noFilterMatch')}{' '}
+                <button
+                  type="button"
+                  onClick={toolbar.onClearFilters}
+                  className="font-medium text-accent-text hover:underline"
+                >
+                  {t('projects.toolbar.clearFilter')}
+                </button>
+              </p>
+            ) : (
+              <Suspense fallback={<ProjectSkeleton />}>
+                <View
+                  work={work}
+                  view={shown}
+                  actions={actions}
+                  items={work.items}
+                  label={shape.name}
+                />
+              </Suspense>
+            )}
+          </div>
+        </div>
+        <VisuallyHidden>
+          <span role="status">{said}</span>
+        </VisuallyHidden>
+      </div>
+    </WorkPage>
+  );
+};
+
+/**
+ * Whether an item the address names, and the list here does not hold, is elsewhere: in a project, where it is opened instead
+ * of here (`replace`, so Back does not come back to a list without it), or gone. `null` asks nothing.
+ */
+const useElsewhere = (itemId: string | null): 'looking' | 'gone' => {
+  const api = useProjectsApi();
+  const { workspace } = useWorkspace();
+  const { navigate } = useRoute();
+  const [gone, setGone] = useState<string | null>(null);
+  useEffect(() => {
+    if (itemId === null) return;
+    let live = true;
+    api
+      .workItem(workspace.id, itemId)
+      .then((item) => {
+        if (!live) return;
+        if (item.projectId === null) setGone(itemId);
+        else navigate(projectItemHref(workspace.slug, item.projectId, itemId), { replace: true });
+      })
+      .catch(() => {
+        if (live) setGone(itemId);
+      });
+    return (): void => {
+      live = false;
+    };
+  }, [api, itemId, navigate, workspace.id, workspace.slug]);
+  return itemId !== null && gone === itemId ? 'gone' : 'looking';
+};
+
+/** A project of the server's, and its snapshot. */
+const useServerProject = (projectId: string): ProjectSource => ({
+  project: useProject(projectId),
+  snapshot: useProjectSnapshot(projectId),
+});
+
+/** The items in no project, and the project they are drawn as. */
+const useNoProject = (): ProjectSource => {
+  const { t } = useI18n();
+  const snapshot = useNoProjectSnapshot();
+  const items = snapshot.data?.items;
+  const data = useMemo(() => noProjectDetail(t, items), [t, items]);
+  const project = useMemo(
+    (): ProjectRead => ({ data, error: null, isError: false, refetch: snapshot.refetch }),
+    [data, snapshot.refetch],
+  );
+  return { project, snapshot };
+};
+
+/** A project of the server's, by the address's id. */
+const ProjectScreen = ({
+  params,
+}: {
+  readonly params: { readonly slug: string; readonly projectId: string };
+}): React.JSX.Element => <WorkScreen projectId={params.projectId} useSource={useServerProject} />;
+
+/** The items in no project, drawn as a project: the same List, Board and panel (G0 M7). */
+export const NoProjectWork = (): React.JSX.Element => (
+  <WorkScreen projectId={NO_PROJECT_ID} useSource={useNoProject} noProject />
+);
+
+export default ProjectScreen;

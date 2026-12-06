@@ -111,7 +111,7 @@ export const renderAdministration = async (
   // A promise is an answer still on its way: what a screen shows while it waits.
   answer: (call: AdministrationCall) => Response | Promise<Response> | undefined = () => undefined,
   options: {
-    readonly modules?: ('chat' | 'issues')[];
+    readonly modules?: ('chat' | 'projects')[];
     readonly api?: Partial<Api>;
     readonly settings?: ServerSettingsAnswer;
   } = {},

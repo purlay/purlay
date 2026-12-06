@@ -5,7 +5,13 @@ import { fileURLToPath } from 'node:url';
 import { sql, type Kysely, type QueryExecutorProvider } from 'kysely';
 import pg from 'pg';
 import type { DatabasePool } from './client';
-import { ModulesSettingError, parseModulesSetting, unmetRequirements } from './modules-setting';
+import manifest from '../../../package.json' with { type: 'json' };
+import {
+  ModulesSettingError,
+  RETIRED_MODULE_IDS,
+  parseModulesSetting,
+  unmetRequirements,
+} from './modules-setting';
 import { DEADLOCK_RETRY, retryOnDeadlock, type Retry, type RetryPolicy } from './retry';
 import { executableText, splitStatements } from './statements';
 
@@ -88,7 +94,7 @@ const SET_ID = /^[a-z][a-z0-9-]*$/;
  */
 export const PRODUCT_MIGRATION_SETS = [
   { id: 'chat', directory: join(MIGRATIONS_DIRECTORY, 'chat') },
-  { id: 'issues', directory: join(MIGRATIONS_DIRECTORY, 'issues') },
+  { id: 'projects', directory: join(MIGRATIONS_DIRECTORY, 'projects') },
 ] as const satisfies readonly MigrationSet[];
 
 /**
@@ -117,8 +123,23 @@ export const PRODUCT_MODULE_IDS: readonly string[] = [
  */
 export const PRODUCT_MODULE_REQUIRES: Readonly<Record<string, readonly string[]>> = {
   chat: [],
-  issues: [],
+  projects: [],
 };
+
+/**
+ * The version this build was made as: the root manifest's, its one home (D-185), read as the API reads it
+ * (`platform/server-version.ts`). `db:migrate` runs from the same image, beside the same file.
+ */
+const BUILD_VERSION: string = manifest.version;
+
+export interface SettingReading {
+  /** What each module requires of another, by id; the build's own unless a test says otherwise. */
+  readonly requires?: Readonly<Record<string, readonly string[]>>;
+  /** The version the setting is read at, for a retired id (`RETIRED_MODULE_IDS`); the build's unless a test says otherwise. */
+  readonly version?: string;
+  /** Told each warning of the reading, a retired id read as its successor, for the command to say. */
+  readonly onWarning?: (warning: string) => void;
+}
 
 /**
  * The sets a `MODULES` setting names, for the command that migrates before the API starts: unset or blank is every
@@ -129,14 +150,49 @@ export const PRODUCT_MODULE_REQUIRES: Readonly<Record<string, readonly string[]>
  */
 export const setsNamedBy = (
   setting: string | undefined,
-  requires: Readonly<Record<string, readonly string[]>> = PRODUCT_MODULE_REQUIRES,
+  {
+    requires = PRODUCT_MODULE_REQUIRES,
+    version = BUILD_VERSION,
+    onWarning = (): void => undefined,
+  }: SettingReading = {},
 ): readonly MigrationSet[] => {
-  const parsed = parseModulesSetting(setting, PRODUCT_MODULE_IDS);
+  const parsed = parseModulesSetting(setting, PRODUCT_MODULE_IDS, version);
   if (parsed.kind === 'all') return PRODUCT_MIGRATION_SETS;
   if (parsed.kind === 'none') return [];
   const unmet = unmetRequirements(parsed.ids, requires);
   if (unmet.length > 0) throw new ModulesSettingError(unmet);
+  for (const warning of parsed.warnings) onWarning(warning);
   return PRODUCT_MIGRATION_SETS.filter((set) => parsed.ids.includes(set.id));
+};
+
+/**
+ * A module that left the build, and the module whose set took its tables over (D-364), as `RETIRED_MODULE_IDS` says: one
+ * home for the retirement, which the setting's reading and the registry's reservation read too. The successor's set is
+ * applied on every database whose history holds the retired set's rows, whatever `MODULES` names, so a database that ran the
+ * retired module always has its tables renamed into the successor's and covered by the successor's hooks, which are held
+ * whether or not it runs (D-254 §4). The retired set's own rows then match no set and are dormant. This amends D-250 rule 5
+ * for the tables of a retired module only, and for good: what expires is the operator's word for the old id, not its history.
+ */
+const RETIRED_SETS: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.entries(RETIRED_MODULE_IDS).map(([id, { successor }]) => [id, successor]),
+);
+
+const prefixOf = (name: string): string => {
+  const slash = name.indexOf('/');
+  return slash === -1 ? '' : name.slice(0, slash);
+};
+
+/** The sets a run applies: the ones it was given, then the successor of each retired set the history holds and the run lacks. */
+const withSuccessors = (
+  modules: readonly MigrationSet[],
+  recorded: readonly string[],
+): readonly MigrationSet[] => {
+  const given = new Set(modules.map((set) => set.id));
+  const owed = new Set(recorded.flatMap((name) => RETIRED_SETS[prefixOf(name)] ?? []));
+  return [
+    ...modules,
+    ...PRODUCT_MIGRATION_SETS.filter((set) => owed.has(set.id) && !given.has(set.id)),
+  ];
 };
 
 export interface MigrationResult {
@@ -421,7 +477,6 @@ export const migrateToLatest = async (
   const lockTimeoutMilliseconds = options.lockTimeoutMilliseconds ?? LOCK_TIMEOUT_MILLISECONDS;
   const results: MigrationResult[] = [];
   try {
-    const sets = await loadSets(directory, options.modules ?? []);
     await db.connection().execute(async (conn) => {
       // One session for the whole run: the lock belongs to it, and ends with it if the
       // process dies. Released below on every path that gets past acquiring it.
@@ -434,8 +489,15 @@ export const migrateToLatest = async (
           conn,
         );
 
-        const files = sets.flatMap((set) => set.files);
         const recorded = await readRecorded(conn);
+        const sets = await loadSets(
+          directory,
+          withSuccessors(
+            options.modules ?? [],
+            recorded.map((row) => row.name),
+          ),
+        );
+        const files = sets.flatMap((set) => set.files);
         const { adopt, dormant } = verifySets(sets, recorded, options.commentOnlyEdits);
         if (dormant.length > 0) options.onDormant?.(dormant.map((row) => row.name));
         for (const row of adopt) {
@@ -494,7 +556,6 @@ export const migrationHistoryProblem = async (
                    where table_schema = current_schema() and table_name = ${TABLE}
                      and column_name = 'checksum') as checksum`.execute(db);
   if (present.rows[0]?.table !== true) return undefined;
-  const sets = await loadSets(directory, modules);
   // A database migrated before checksums existed has no column: every row is unchecked.
   const recorded = present.rows[0].checksum
     ? await readRecorded(db)
@@ -504,6 +565,13 @@ export const migrationHistoryProblem = async (
           db,
         )
       ).rows;
+  const sets = await loadSets(
+    directory,
+    withSuccessors(
+      modules,
+      recorded.map((row) => row.name),
+    ),
+  );
   try {
     verifySets(sets, recorded, commentOnlyEdits);
     return undefined;
@@ -523,11 +591,17 @@ export const pendingMigrations = async (
   directory = MIGRATIONS_DIRECTORY,
   modules: readonly MigrationSet[] = [],
 ): Promise<readonly string[]> => {
-  const files = (await loadSets(directory, modules)).flatMap((set) => set.files);
   const exists = await sql<{ present: boolean }>`
     select to_regclass(${TABLE}) is not null as present`.execute(db);
-  if (exists.rows[0]?.present !== true) return files.map((f) => f.name);
-  const { rows } = await sql<{ name: string }>`select name from ${sql.table(TABLE)}`.execute(db);
-  const done = new Set(rows.map((row) => row.name));
+  const recorded =
+    exists.rows[0]?.present === true
+      ? (await sql<{ name: string }>`select name from ${sql.table(TABLE)}`.execute(db)).rows.map(
+          (row) => row.name,
+        )
+      : [];
+  const files = (await loadSets(directory, withSuccessors(modules, recorded))).flatMap(
+    (set) => set.files,
+  );
+  const done = new Set(recorded);
   return files.filter((f) => !done.has(f.name)).map((f) => f.name);
 };

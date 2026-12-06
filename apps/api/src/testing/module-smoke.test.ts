@@ -18,12 +18,12 @@ const NOT_FOUND: Answer = { status: 404, body: '{"error":{"code":"ROUTE_NOT_FOUN
 const ASKS_WHO: Answer = { status: 401, body: '{"error":{"code":"UNAUTHENTICATED"}}' };
 
 /** The two modules the hand-built observations below are about; the commands are run over the whole bundle. */
-const CARRIED = ['chat', 'issues'];
+const CARRIED = ['chat', 'projects'];
 const BUNDLE = bundledModules.map(({ manifest }) => manifest.id);
 /** A path each module owns, as the real ones are asked; a module made later is asked for the one its id names. */
 const PATH_OF: Readonly<Record<string, string>> = {
   chat: '/api/notifications',
-  issues: '/api/workspaces/w/issues',
+  projects: '/api/workspaces/w/work-items',
 };
 const probe = (module: string, path: string, method: Probe['method'] = 'GET'): Probe => ({
   module,
@@ -46,8 +46,8 @@ const observed = (
 
 describe('the paths asked for', () => {
   test('a name becomes an id and a catch-all one segment, so a template is a path it matches', () => {
-    expect(concretePath('/api/workspaces/:workspaceId/issues/**')).toBe(
-      '/api/workspaces/00000000-0000-7000-8000-000000000000/issues/x',
+    expect(concretePath('/api/workspaces/:workspaceId/work-items/**')).toBe(
+      '/api/workspaces/00000000-0000-7000-8000-000000000000/work-items/x',
     );
     expect(concretePath('/api/notifications')).toBe('/api/notifications');
   });
@@ -99,7 +99,7 @@ describe('a cell that matches its MODULES', () => {
       answers: [
         { probe: probe('chat', '/api/notifications'), answer: ASKS_WHO },
         { probe: probe('chat', '/api/notifications', 'DELETE'), answer: NOT_FOUND },
-        { probe: probe('issues', '/api/workspaces/w/issues'), answer: ASKS_WHO },
+        { probe: probe('projects', '/api/workspaces/w/work-items'), answer: ASKS_WHO },
       ],
     };
     expect(problemsOf(CARRIED, CARRIED, seen)).toEqual([]);
@@ -114,8 +114,8 @@ describe('a cell that does not', () => {
       observed(() => ASKS_WHO),
     );
     expect(others).toEqual([]);
-    expect(problem).toContain('issues does not run');
-    expect(problem).toContain('GET /api/workspaces/w/issues');
+    expect(problem).toContain('projects does not run');
+    expect(problem).toContain('GET /api/workspaces/w/work-items');
     expect(problem).toContain('401');
   });
 
@@ -135,9 +135,9 @@ describe('a cell that does not', () => {
       problemsOf(
         CARRIED,
         CARRIED,
-        observed((module) => (module === 'issues' ? NOT_FOUND : ASKS_WHO)),
+        observed((module) => (module === 'projects' ? NOT_FOUND : ASKS_WHO)),
       ),
-    ).toEqual(['issues runs but every path it claims answers as a path nobody serves']);
+    ).toEqual(['projects runs but every path it claims answers as a path nobody serves']);
   });
 
   test('a module that claims no path shows nothing, which is not a pass', () => {

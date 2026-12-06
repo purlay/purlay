@@ -1,0 +1,113 @@
+/**
+ * A Board column of `WINDOW_ALL_BELOW` cards or more draws only the cards in sight, each in a row of one fixed height
+ * (`--size-card-row`, `ui/windowed-rows.tsx`). Its cards keep the density's air (G1.density, dashboard spec v1.7 §8): 16 px
+ * inside and 12 px apart when comfortable, 10 and 8 when compact, and the fullest card is whole, as tall as the same card in a
+ * column that is not windowed. Measured in the browser, both themes.
+ */
+import type { Locator, Page } from '@playwright/test';
+import { expect, test } from './fixtures';
+import { addItem, makeProject } from './projects-world';
+import { isNarrow, uniqueName } from './support';
+
+/** `WINDOW_ALL_BELOW` (`ui/windowed-rows.tsx`): the column of that many cards is windowed. */
+const WINDOWED = 200;
+/** How many items are made at once through the API. */
+const BATCH = 20;
+
+interface Measured {
+  readonly padding: string;
+  readonly height: number;
+  readonly clipped: number;
+}
+
+const measure = async (card: Locator): Promise<Measured> =>
+  await card.evaluate((element) => ({
+    padding: getComputedStyle(element).paddingTop,
+    height: element.getBoundingClientRect().height,
+    clipped: element.scrollHeight - element.clientHeight,
+  }));
+
+const gapBetween = async (first: Locator, second: Locator): Promise<number> => {
+  const a = await first.boundingBox();
+  const b = await second.boundingBox();
+  if (a === null || b === null) throw new Error('a card is not drawn');
+  return Math.round(b.y - (a.y + a.height));
+};
+
+const column = (page: Page, index: number): Locator =>
+  page.locator('[data-board-column]').nth(index);
+
+test.describe('a windowed Board column', () => {
+  test.skip(({ page }) => isNarrow(page), 'measured at a desk width');
+
+  test('keeps the density’s padding and gap, and its fullest card whole', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(180_000);
+    const owner = api('dogancan');
+    const name = uniqueName('Pencere');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
+    const [plan] = made.stages;
+    if (plan === undefined) throw new Error('Staged delivery made no stages');
+    const statusNamed = (status: string): string => {
+      const found = made.detail.statuses.find((each) => each.name === status);
+      if (found === undefined) throw new Error(`no status ${status}`);
+      return found.id;
+    };
+    // The fullest card a column draws: urgent, due, assigned, under a stage. One leads the windowed column, one stands alone.
+    const fullest = {
+      parentId: plan.id,
+      priority: 'urgent',
+      dueOn: '2020-01-06',
+      assigneeId: tenant.userIds.dogancan,
+    };
+    await addItem(owner, tenant.workspaceId, made.detail.id, 'Raf sistemi kurulumu — Iğdır', {
+      ...fullest,
+    });
+    await addItem(owner, tenant.workspaceId, made.detail.id, 'Yangın tüpü denetimi', {
+      ...fullest,
+      statusId: statusNamed('In progress'),
+    });
+    for (let from = 1; from < WINDOWED; from += BATCH) {
+      await Promise.all(
+        Array.from({ length: Math.min(BATCH, WINDOWED - from) }, (_, index) =>
+          addItem(owner, tenant.workspaceId, made.detail.id, `İş ${String(from + index)}`, {
+            parentId: plan.id,
+          }),
+        ),
+      );
+    }
+    await signIn();
+
+    const check = async (padding: string, gap: number): Promise<void> => {
+      await page.goto(`${made.path}?view=board`);
+      const windowed = column(page, 0).locator('[data-board-card]');
+      await expect(windowed.first()).toBeVisible();
+      // Windowed: its cards are cells of a grid's rows, not items of a list.
+      await expect(windowed.first()).toHaveAttribute('role', 'gridcell');
+      const alone = column(page, 1).locator('[data-board-card]').first();
+      await expect(alone).toHaveAttribute('role', 'listitem');
+      const lead = await measure(windowed.first());
+      const natural = await measure(alone);
+      expect({ padding: lead.padding, natural: natural.padding }).toEqual({
+        padding,
+        natural: padding,
+      });
+      expect(lead.clipped, 'the fullest windowed card is not cut off').toBeLessThanOrEqual(0);
+      expect(Math.round(lead.height), 'as tall as the fullest card left to its own height').toBe(
+        Math.round(natural.height),
+      );
+      expect(await gapBetween(windowed.nth(0), windowed.nth(1))).toBe(gap);
+      expect(await gapBetween(windowed.nth(1), windowed.nth(2))).toBe(gap);
+    };
+
+    await check('16px', 12);
+    await page.evaluate(() => {
+      localStorage.setItem('purlay.projects.density', 'compact');
+    });
+    await check('10px', 8);
+  });
+});

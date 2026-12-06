@@ -9,7 +9,10 @@
  * dismissed for good is worse than one that is missed. A server that does not say its version, a build with no
  * notes for it and notes that fail to load show nothing either — the app is never held up for them.
  */
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { isModuleMatch, moduleOf } from '../../router/routes';
+import { useRoute } from '../../router/router-provider';
+import { MODULES } from '../../modules/registry';
 import { useClientStorage } from '../../data/storage-provider';
 import { useLatestRelease } from '../../data/queries';
 import type { ClientStorage } from '../../data/browser-storage';
@@ -45,8 +48,36 @@ const remember = (storage: ClientStorage | null, version: string): void => {
   }
 };
 
+/** Whether a dialog other than the notes is open: one window over another hid each from assistive technology (G0c UX-M5). */
+const anotherDialogOpen = (): boolean =>
+  typeof document !== 'undefined' && document.querySelector('[role="dialog"]') !== null;
+
+/**
+ * Whether the notes may open now: never over another dialog (a New project opened by its address, say), but once it has
+ * gone. Watched from the page's own children, where every dialog's portal is put.
+ */
+const useNoDialogOpen = (): boolean => {
+  const [clear, setClear] = useState(() => !anotherDialogOpen());
+  useEffect(() => {
+    const look = (): void => {
+      setClear(!anotherDialogOpen());
+    };
+    look();
+    const watch = new MutationObserver(look);
+    watch.observe(document.body, { childList: true });
+    return (): void => {
+      watch.disconnect();
+    };
+  }, []);
+  return clear;
+};
+
 export const ReleaseNotesOnce = (): React.JSX.Element | null => {
   const storage = useClientStorage();
+  const { match } = useRoute();
+  const here = isModuleMatch(match) ? moduleOf(match.name) : null;
+  const quiet = MODULES.some((module) => module.id === here && 'quietReleaseNotes' in module);
+  const clear = useNoDialogOpen();
   const version = useLatestRelease().data?.current;
   // What was stored when this page began, and what has been shown since: read once, so closing the window
   // (which stores the version) is not what makes it disappear, and a re-render never reads storage again.
@@ -55,7 +86,13 @@ export const ReleaseNotesOnce = (): React.JSX.Element | null => {
 
   const due = seen.readable && version !== undefined && seen.version !== version && !closed;
   const notes = useReleaseNotes(version, due).data;
-  if (!due || notes === null || notes === undefined) return null;
+  // Once open, it stays open whatever opens over it; it only waits to open.
+  const [shown, setShown] = useState(false);
+  const may = shown || (!quiet && clear);
+  useEffect(() => {
+    if (due && may && notes != null) setShown(true);
+  }, [due, may, notes]);
+  if (!due || !may || notes === null || notes === undefined) return null;
   return (
     <RenderBoundary fallback={null}>
       <Suspense fallback={null}>

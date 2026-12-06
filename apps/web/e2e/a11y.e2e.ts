@@ -310,7 +310,13 @@ test.describe('the projects screens', () => {
     const { made, name } = await aProject({ signIn, api, tenant });
     const owner = api('dogancan');
     const under = { parentId: made.stages[0]?.id };
-    const blocker = await addItem(owner, tenant.workspaceId, made.detail.id, 'Belediye izni', under);
+    const blocker = await addItem(
+      owner,
+      tenant.workspaceId,
+      made.detail.id,
+      'Belediye izni',
+      under,
+    );
     const blocked = await addItem(owner, tenant.workspaceId, made.detail.id, 'Tabela', under);
     await owner.post(`/api/workspaces/${tenant.workspaceId}/work-items/${blocker.id}/links`, {
       kind: 'blocks',

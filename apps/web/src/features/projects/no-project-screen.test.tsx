@@ -631,4 +631,48 @@ describe('the module’s other addresses and the opened item’s ends', () => {
     expect(retried.getByRole('region', { name: /Opened item/ }).textContent).toContain('Eski iş');
     retried.unmount();
   });
+
+  test('on the Overview, the question before deleting the opened item names it, so the wrong one is not deleted', async () => {
+    const opened = anItem(8, { title: 'Kırşehir sevkiyatı' });
+    const view = await visit(
+      { workItem: () => Promise.resolve(opened) },
+      { path: `/w/acme/projects?item=${opened.id}` },
+    );
+    const section = view.getByRole('region', { name: /Opened item/ });
+    await person().click(
+      within(section).getByRole('button', { name: 'Delete Kırşehir sevkiyatı' }),
+    );
+    await settle();
+    expect(view.getByRole('dialog').textContent).toContain(
+      '“Kırşehir sevkiyatı” is deleted for everybody in the workspace and cannot be brought back.',
+    );
+    view.unmount();
+  });
+
+  test('on the Overview, a title of the opened item edited down to spaces is said as it is typed, before Save', async () => {
+    const opened = anItem(9, { title: 'Ölçüm' });
+    const updated: UpdateWorkItemRequest[] = [];
+    const view = await visit(
+      {
+        workItem: () => Promise.resolve(opened),
+        updateWorkItem: (_workspace, _itemId, request) => {
+          updated.push(request);
+          return Promise.resolve({ ...opened, previousUpdatedBy: null });
+        },
+      },
+      { path: `/w/acme/projects?item=${opened.id}` },
+    );
+    const section = view.getByRole('region', { name: /Opened item/ });
+    await person().click(within(section).getByRole('button', { name: 'Edit Ölçüm' }));
+    await settle();
+    const field = within(section).getByRole('textbox', { name: 'Title' });
+    await person().clear(field);
+    await person().type(field, '   ');
+    await settle();
+    expect(section.textContent).toContain(
+      'This title is only spaces. Write something people can see.',
+    );
+    expect(updated).toEqual([]);
+    view.unmount();
+  });
 });

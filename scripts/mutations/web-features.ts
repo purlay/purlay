@@ -987,7 +987,10 @@ export const WEB_FEATURES: readonly Mutation[] = [
     file: 'apps/web/src/features/projects/views/list-view.tsx',
     find: '          event.preventDefault();\n          rows[to]?.focus();',
     replace: '          event.preventDefault();',
-    tests: ['apps/web/src/features/projects/no-project-screen.test.tsx'],
+    tests: [
+      'apps/web/src/features/projects/views/list-view.test.tsx',
+      'apps/web/src/features/projects/no-project-screen.test.tsx',
+    ],
   },
   {
     id: 'projects-palette-offers-it-whatever-runs',

@@ -20,6 +20,7 @@ import type {
   SavedViewReceived,
   UpdateSavedViewRequest,
 } from '@purlay/types';
+import { holdWrite } from '../../../data/held-writes';
 import { keys } from '../../../data/keys';
 import type { ProjectsApi } from '../../../data/endpoints/projects';
 import { useProjectsApi } from '../projects-api';
@@ -140,7 +141,8 @@ export interface SavedViewWrites {
    * Takes a view out of the bar at once and holds its delete for its Undo (G9.6 V2): `undo` reads the views again from the
    * server, which still holds the view as it was, its maker, place and defaults included; `send` deletes it (`keepalive` as the
    * page goes). Whichever comes first is the one that counts. Any other write of the project sends it first, so the server
-   * holds what the bar shows; `sending` is told when the delete goes, by whichever way, and its Undo is over.
+   * holds what the bar shows; so does signing out, under the person who deleted it (`held-writes.ts`). `sending` is told
+   * when the delete goes, or is given up unsent as the person signs out, and its Undo is over.
    */
   readonly removeLater: (viewId: string, sending: () => void) => HeldDelete;
   readonly duplicate: (
@@ -215,43 +217,64 @@ export const useSavedViewWrites = (projectId: string): SavedViewWrites => {
       },
       removeLater: (viewId, sending): HeldDelete => {
         let delivery: Promise<void> | null = null;
+        // Sent as the person signs out (`held-writes.ts`): its failure is said to nobody, though the list is still read again.
+        let quiet = false;
+        // Undone, or given up as the person signs out: nothing sends it any more.
+        let ended = false;
         const send = (keepalive = false): Promise<void> => {
-          if (delivery !== null) return delivery;
-          delivery = api
-            .deleteSavedView(
-              workspace.id,
-              projectId,
-              viewId,
-              keepalive ? { keepalive: true } : undefined,
-            )
-            .then(
-              () => {
-                waiting.delete(viewId);
-              },
-              (failure: unknown) => {
-                // Out of the set first, then read again: the view comes back as the server still holds it.
-                waiting.delete(viewId);
-                void client.invalidateQueries({ queryKey: key });
-                throw failure;
-              },
-            );
-          // Told once the request is on its way: what it does (the toast's end) may ask to send again, and joins this one.
-          sending();
-          return delivery;
+          if (ended) return Promise.resolve();
+          if (delivery === null) {
+            delivery = api
+              .deleteSavedView(
+                workspace.id,
+                projectId,
+                viewId,
+                keepalive ? { keepalive: true } : undefined,
+              )
+              .then(
+                () => {
+                  waiting.delete(viewId);
+                  release();
+                },
+                (failure: unknown) => {
+                  // Out of the set first, then read again: the view comes back as the server still holds it.
+                  waiting.delete(viewId);
+                  release();
+                  void client.invalidateQueries({ queryKey: key });
+                  throw failure;
+                },
+              );
+            // Told once the request is on its way: what it does (the toast's end) may ask to send again, and joins this one.
+            sending();
+          }
+          return quiet ? delivery.catch(() => undefined) : delivery;
         };
-        waiting.set(viewId, { send });
+        const release = holdWrite(client, {
+          send: (): Promise<void> => {
+            quiet = true;
+            return send();
+          },
+          drop: (): void => {
+            release();
+            if (ended || delivery !== null) return;
+            ended = true;
+            waiting.delete(viewId);
+            sending();
+          },
+        });
+        waiting.set(viewId, { send: () => send() });
         // A read on its way would draw the view again; cancelled, it falls back to what is put here.
         void client.cancelQueries({ queryKey: key });
         put((was) => withoutView(was, viewId));
-        let undone = false;
         return {
           undo: (): void => {
-            if (undone || delivery !== null) return;
-            undone = true;
+            if (ended || delivery !== null) return;
+            ended = true;
             waiting.delete(viewId);
+            release();
             void client.invalidateQueries({ queryKey: key });
           },
-          send: (keepalive): Promise<void> => (undone ? Promise.resolve() : send(keepalive)),
+          send,
         };
       },
       duplicate: async (viewId, input): Promise<SavedViewReceived> => {

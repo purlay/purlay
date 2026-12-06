@@ -13,6 +13,7 @@ import {
   type UpdateSavedViewRequest,
 } from '@purlay/types';
 import { ApiError } from '../../../data/errors';
+import { settleHeldWrites } from '../../../data/held-writes';
 import { installDom } from '../../../testing/dom';
 import { expectFocusOn } from '../../../testing/focus';
 import { IDS } from '../../../testing/fixtures';
@@ -432,6 +433,37 @@ describe('the views bar (G1.V)', () => {
     expect(reads()).toBeGreaterThan(before);
     expect(tabsOf(world)).toEqual(['List', 'Board', 'Due soon, shared']);
     await leave(world);
+  });
+
+  test('a delete waiting on its Undo is sent as the person signs out, before it, and never again (G9.6 V2)', async () => {
+    const { world, deleted } = await deleting();
+    await act(async () => {
+      await settleHeldWrites(world.view.world.client);
+    });
+    expect(deleted).toEqual([{ id: MINE.id, keepalive: false }]);
+    // Its Undo is over: the toast is gone, and its end sends nothing more.
+    expect(world.view.queryByRole('button', { name: 'Undo' })).toBeNull();
+    await clearToasts();
+    await leave(world);
+    expect(deleted).toHaveLength(1);
+  });
+
+  test('a delete refused as the person signs out is said to nobody; the view comes back for a sign-out refused too (G9.6 V2)', async () => {
+    const { world, deleted } = await deleting(true);
+    await act(async () => {
+      await settleHeldWrites(world.view.world.client);
+    });
+    await settle();
+    expect(deleted).toHaveLength(1);
+    // Offline, the sign-out fails too and the person stays: the bar shows the view the server still holds.
+    expect(tabsOf(world)).toContain('Benim işlerim');
+    expect(
+      [...document.querySelectorAll('[aria-live="polite"] > div')]
+        .map((each) => each.textContent)
+        .join(' '),
+    ).not.toContain('went wrong');
+    await leave(world);
+    expect(deleted).toHaveLength(1);
   });
 
   test('a delete the server refuses when it is sent brings the view back and says so (G9.6 V2)', async () => {

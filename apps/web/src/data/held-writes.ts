@@ -1,0 +1,48 @@
+/**
+ * Writes a screen holds back while their Undo is offered (G9.6 V2: a saved view's delete), per query client. The session is the
+ * browser's cookie, so a held write sent after the person signs out would go under whoever signs in next on this page: each is
+ * sent before the person changes, and waited on for a bounded time; what is left is no longer waited on, and nothing sends it later. A
+ * failure here is said to nobody, as when the page is left: the next person at the screen is not the one it belongs to.
+ */
+import type { QueryClient } from '@tanstack/react-query';
+import { browserSchedule, type Schedule } from '../lib/schedule';
+
+export interface HeldWrite {
+  /** Sends it now; its failure is not said. */
+  readonly send: () => Promise<void>;
+  /** Gives it up: nothing sends it afterwards. */
+  readonly drop: () => void;
+}
+
+/** How long a change of person waits on its held writes: a stuck request never keeps the person signed in. */
+export const HELD_WRITES_WAIT_MS = 3_000;
+
+const heldByClient = new WeakMap<QueryClient, Set<HeldWrite>>();
+
+/** Holds a write until it is settled; the returned function lets it go once it is sent, undone or given up. */
+export const holdWrite = (client: QueryClient, write: HeldWrite): (() => void) => {
+  const held = heldByClient.get(client) ?? new Set<HeldWrite>();
+  heldByClient.set(client, held);
+  held.add(write);
+  return (): void => {
+    held.delete(write);
+  };
+};
+
+/** Sends every held write and waits on them, at most `waitMs`; then drops whatever is still held, sent or not. */
+export const settleHeldWrites = async (
+  client: QueryClient,
+  schedule: Schedule = browserSchedule,
+  waitMs: number = HELD_WRITES_WAIT_MS,
+): Promise<void> => {
+  const held = heldByClient.get(client);
+  if (held === undefined || held.size === 0) return;
+  let stopWaiting = (): void => undefined;
+  const waited = new Promise<void>((resolve) => {
+    stopWaiting = schedule(resolve, waitMs);
+  });
+  await Promise.race([Promise.allSettled([...held].map((write) => write.send())), waited]);
+  stopWaiting();
+  for (const write of [...held]) write.drop();
+  held.clear();
+};

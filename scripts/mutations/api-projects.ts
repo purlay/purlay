@@ -160,8 +160,8 @@ export const API_PROJECTS: readonly Mutation[] = [
   {
     id: 'projects-blocked-filter-counts-done-blockers',
     why: 'the Blocked filter keeps an item whose blockers are all done (plan G2, design §6.12)',
-    file: 'apps/api/src/features/projects/list.ts',
-    find: "          .where('blocker.state', '=', 'open'),\n",
+    file: 'apps/api/src/features/projects/blocked.ts',
+    find: "      .where('blocker.state', '=', 'open'),\n",
     replace: '',
     tests: ['apps/api/src/features/projects/http/blocked-reads.integration.test.ts'],
   },
@@ -307,9 +307,9 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'projects-delete-crosses-workspaces',
     why: 'an item is deleted through another workspace’s path by anybody who is an admin there (D-21, D-254)',
     file: 'apps/api/src/features/projects/work-items.ts',
-    find: "    .select(['created_by', 'type_id', 'project_id', 'state'])\n    .where('id', '=', itemId)\n    .where('workspace_id', '=', context.workspaceId)",
+    find: "    .select(['created_by', 'type_id', 'project_id', 'number', 'state'])\n    .where('id', '=', itemId)\n    .where('workspace_id', '=', context.workspaceId)",
     replace:
-      "    .select(['created_by', 'type_id', 'project_id', 'state'])\n    .where('id', '=', itemId)",
+      "    .select(['created_by', 'type_id', 'project_id', 'number', 'state'])\n    .where('id', '=', itemId)",
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
   },
   {

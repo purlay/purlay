@@ -15,6 +15,7 @@ import {
   UpdateSavedViewRequest,
   isStandardViewName,
   savedViewDefinitionBytes,
+  savedViewName,
   savedViewNameKey,
 } from './projects-views';
 
@@ -51,6 +52,21 @@ describe('a saved view’s name key', () => {
     expect(savedViewNameKey('ﬁli')).toBe('fili');
   });
 
+  test('drops the invisible format characters, so a zero-width space, a soft hyphen or a joiner never makes a name new', () => {
+    for (const same of [
+      'Ekip',
+      'Ek\u200Bip',
+      'E\u00ADkip',
+      'Ekip\u200C',
+      '\u2060Ek\u200Dip',
+      '\uFEFFEKİP',
+    ])
+      expect({ same, key: savedViewNameKey(same) }).toEqual({ same, key: 'ekip' });
+    expect(savedViewNameKey('Bu\u200B \u200Bhafta')).toBe('bu hafta');
+    for (const name of ['List\u200B', 'Li\u00ADst', 'Tak\u200Dvim'])
+      expect({ name, standard: isStandardViewName(name) }).toEqual({ name, standard: true });
+  });
+
   test('a standard view’s name, in English or Turkish, is one; another name is not', () => {
     for (const name of [
       'List',
@@ -65,6 +81,15 @@ describe('a saved view’s name key', () => {
       expect({ name, standard: isStandardViewName(name) }).toEqual({ name, standard: true });
     for (const name of ['Lists', 'Bu hafta', 'Gecikenler'])
       expect({ name, standard: isStandardViewName(name) }).toEqual({ name, standard: false });
+  });
+});
+
+describe('a saved view’s name as kept', () => {
+  test('loses the spaces and invisible format characters at its edges and keeps what is inside, Turkish letters and emoji joiners too', () => {
+    expect(savedViewName('\u200B Çalışma\u00AD ')).toBe('Çalışma');
+    expect(savedViewName('\uFEFFBu hafta\u2060')).toBe('Bu hafta');
+    expect(savedViewName('Aile 👨‍👩‍👧 ğüşöç')).toBe('Aile 👨‍👩‍👧 ğüşöç');
+    expect(savedViewName('İzmir')).toBe('İzmir');
   });
 });
 

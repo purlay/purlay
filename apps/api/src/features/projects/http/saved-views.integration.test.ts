@@ -822,6 +822,47 @@ describe('integration: the limits of a saved view (spec §4)', () => {
     });
   });
 
+  test('names: an invisible character (a zero-width space, a soft hyphen, a joiner) neither makes a name new nor stays at its edges', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const make = async (name: string): Promise<Answer> =>
+        await world.call('POST', world.views, world.mel, {
+          id: anId(),
+          name,
+          kind: 'list',
+          visibility: 'personal',
+          definition: { v: 1 },
+        });
+      for (const standard of ['List​', 'Li­st', '⁠Pano', 'Tak‍vim', '﻿Board'])
+        expect({ standard, ...outcome(await make(standard)) }).toEqual({
+          standard,
+          status: 409,
+          code: 'SAVED_VIEW_NAME_TAKEN',
+        });
+      expect((await make('Ekip')).status).toBe(201);
+      for (const same of ['Ek​ip', 'E­kip', 'Ekip‌', '​EKİP'])
+        expect({ same, ...outcome(await make(same)) }).toEqual({
+          same,
+          status: 409,
+          code: 'SAVED_VIEW_NAME_TAKEN',
+        });
+      const trimmed = await make('​ Çalışma­ ');
+      expect(trimmed.status).toBe(201);
+      expect((trimmed.body as SavedView).name).toBe('Çalışma');
+      const ankara = (await make('Ankara')).body as SavedView;
+      expect(
+        outcome(
+          await world.call('PATCH', `${world.views}/${ankara.id}`, world.mel, {
+            name: 'Ç​alışma',
+          }),
+        ),
+      ).toEqual({ status: 409, code: 'SAVED_VIEW_NAME_TAKEN' });
+      // Turkish letters and an emoji's joiner inside a name stay as written.
+      const family = await make('Aile 👨‍👩‍👧 ğüşöç');
+      expect((family.body as SavedView).name).toBe('Aile 👨‍👩‍👧 ğüşöç');
+    });
+  });
+
   test('a definition: version 1, nothing but its clauses, at most the bytes it is held to, stored at exactly that', async () => {
     await withRollback(async (db) => {
       const world = await aWorld(db);

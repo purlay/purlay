@@ -152,14 +152,30 @@ const SavedViewName = /* @__PURE__ */ Type.String({
   format: 'name',
 });
 
+/** The spaces and invisible format characters (a zero-width space, a soft hyphen, a joiner, a byte order mark) at a name's edges. */
+const NAME_EDGES = /^[\s\p{Cf}]+|[\s\p{Cf}]+$/gu;
+
+/**
+ * A saved view's name as it is kept: its edges trimmed of space and of the invisible format characters a name may hold
+ * inside, so "List" with a trailing zero-width space is kept as "List". What is inside stays as written, an emoji's joiner too.
+ */
+export const savedViewName = (name: string): string => name.replace(NAME_EDGES, '');
+
 /**
  * The one folding names are compared by, the same in every language, so the database's unique index and the API agree and
- * "Istanbul" never meets "istanbul" as a 500: the edges trimmed and inner runs of space made one, the Turkish dotted and dotless
- * i and the capital I made `i` after NFKC (so a decomposed İ is caught too) and before lower case, which a locale's own folding
- * would do differently.
+ * "Istanbul" never meets "istanbul" as a 500: the invisible format characters dropped wherever they are (so "Ek\u200Bip" is
+ * "Ekip" and "List\u200B" a standard view's name), the edges trimmed and inner runs of space made one, the Turkish dotted and
+ * dotless i and the capital I made `i` after NFKC (so a decomposed İ is caught too) and before lower case, which a locale's own
+ * folding would do differently.
  */
 export const savedViewNameKey = (name: string): string =>
-  name.trim().replace(/\s+/gu, ' ').normalize('NFKC').replace(/[İIı]/gu, 'i').toLowerCase();
+  name
+    .replace(/\p{Cf}/gu, '')
+    .trim()
+    .replace(/\s+/gu, ' ')
+    .normalize('NFKC')
+    .replace(/[İIı]/gu, 'i')
+    .toLowerCase();
 
 /**
  * The longest name key the table holds: NFKC spells some characters out (one ligature is eighteen letters), so a name of

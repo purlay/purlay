@@ -58,6 +58,7 @@ import {
   placesInPlanOrder,
   refusalWords,
   statusOfKey,
+  type Place,
 } from './project-work';
 import { PlacePicker } from './parts/place-picker';
 import {
@@ -155,6 +156,34 @@ const SubMenu = ({
     </RadixMenu.Portal>
   </RadixMenu.Sub>
 );
+
+const NO_PLACES: readonly Place[] = [];
+
+/** Where an item may go: the items it may go under, and the same as a picker lists them. */
+interface Placing {
+  readonly parents: readonly SnapshotItem[];
+  readonly places: readonly Place[];
+}
+
+/**
+ * More's Move under…, offered where the item may go under another item. A component of its own so the places are asked for
+ * only when the menu draws its entries, not every time the panel draws.
+ */
+const MoveUnderOpener = ({
+  anywhere,
+  onOpen,
+}: {
+  readonly anywhere: () => boolean;
+  readonly onOpen: () => void;
+}): React.JSX.Element | null => {
+  const { t } = useI18n();
+  if (!anywhere()) return null;
+  return (
+    <ItemMenuOpener glyph="sub" onOpen={onOpen}>
+      {t('projects.panel.moveUnder')}
+    </ItemMenuOpener>
+  );
+};
 
 /** What a change made in the panel shows on the item's row before its answer. */
 type Shown = Partial<
@@ -301,17 +330,20 @@ const ItemPanel = ({
     if (reduced) finish();
     else setLeaving(true);
   };
-  const parents = useMemo(
-    () =>
-      row === undefined || work.noProject !== undefined
-        ? []
-        : allowedParents(work.project, work.items, row),
-    [row, work.project, work.items, work.noProject],
-  );
-  const places = useMemo(
-    () => placesInPlanOrder(work.project, work.items, parents),
-    [work.project, work.items, parents],
-  );
+  // Where the item may go, worked out the first time something asks (a picker opening, More's Move under…), as the item menu and
+  // the bulk bar do: two walks of every item, done on each opening of the panel for pickers that were closed.
+  const placesOf = useMemo(() => {
+    let made: Placing | null = null;
+    return (): Placing => {
+      if (made !== null) return made;
+      const parents =
+        row === undefined || work.noProject !== undefined
+          ? []
+          : allowedParents(work.project, work.items, row);
+      made = { parents, places: placesInPlanOrder(work.project, work.items, parents) };
+      return made;
+    };
+  }, [row, work.project, work.items, work.noProject]);
   // A project with stages calls the way out of them No stage; one without, the top of the project.
   const staged = work.project.types.some((type) => type.contains);
   const outLabel = staged
@@ -322,8 +354,12 @@ const ItemPanel = ({
       )
     : t('projects.panel.parent.none');
   const [placing, setPlacing] = useState(false);
+  // Once a picker has opened, its places stay worked out: a list emptied as it closes would shrink during its closing motion.
+  const [placesAsked, setPlacesAsked] = useState(false);
+  if (placing && !placesAsked) setPlacesAsked(true);
+  const shownPlaces = placesAsked ? placesOf().places : NO_PLACES;
   const placeById = (id: string): SnapshotItem | undefined =>
-    places.find((place) => place.item.id === id)?.item;
+    placesOf().places.find((place) => place.item.id === id)?.item;
 
   /**
    * A change made here: shown at once and sent against the item as this panel showed it. A refusal is said in the panel. A
@@ -699,7 +735,10 @@ const ItemPanel = ({
               <PlacePicker
                 label={t('projects.panel.stage')}
                 projectKey={work.project.key}
-                places={places.filter((place) => place.stage)}
+                places={shownPlaces.filter((place) => place.stage)}
+                onOpenChange={(open) => {
+                  if (open) setPlacesAsked(true);
+                }}
                 outLabel={outLabel}
                 value={stage?.id ?? null}
                 onChange={(parentId) => {
@@ -956,7 +995,7 @@ const ItemPanel = ({
           <PlacePicker
             label={t('projects.panel.moveUnder')}
             projectKey={work.project.key}
-            places={places}
+            places={shownPlaces}
             outLabel={outLabel}
             value={row.parentId}
             open={placing}
@@ -984,15 +1023,13 @@ const ItemPanel = ({
                 }}
               >
                 {/* Under another item, where the shared Move to stage… lists the stages alone. */}
-                {canEdit && staged && parents.length > 0 && (
-                  <ItemMenuOpener
-                    glyph="sub"
+                {canEdit && staged && (
+                  <MoveUnderOpener
+                    anywhere={() => placesOf().parents.length > 0}
                     onOpen={() => {
                       setPlacing(true);
                     }}
-                  >
-                    {t('projects.panel.moveUnder')}
-                  </ItemMenuOpener>
+                  />
                 )}
                 {canEdit && !holds && others.length > 0 && (
                   <SubMenu glyph="arrow-right" label={t('projects.panel.moveToProjectMenu')}>

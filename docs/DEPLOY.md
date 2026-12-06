@@ -382,8 +382,8 @@ rolling back”, step 2), where the new container migrates while the old one dra
    down from the stop until the new node is ready; the migration renames in place and rewrites only the rows that name the
    module.
 
-The release that first carries projects applies the whole chain in that one step: `0138_projects_absorb_issues` in the core,
-`projects/0001` to `0024`, then the core's `0139_workspace_time_zone`. Only `projects/0001` is the exception above. The
+The release that first carries projects applies the whole chain in that one step: `0138_projects_absorb_issues` and then `0139_workspace_time_zone` in
+the core, then `projects/0001` to `0024`. Only `projects/0001` is the exception above. The
 others add tables, columns, indexes and constraints (the time zone is one nullable column, the saved views, the events and the
 item links each a table of their own), and `projects/0017` ranks the items of projects (none yet on this upgrade) and then adds its constraint; with every
 old node stopped none of them meets an old writer. `projects/0020` to `0022` change tables that this release made, so on a

@@ -130,6 +130,8 @@ export interface ProjectsApi {
     workspaceId: string,
     projectId: string,
     viewId: string,
+    /** `keepalive`: sent as the page goes, to outlive it (an Undo's wait cut short). */
+    sent?: { readonly keepalive?: boolean },
   ) => Promise<void>;
   /** A personal copy of a view the caller sees, under the name the client gives it in the person's language. */
   readonly duplicateSavedView: (
@@ -355,8 +357,12 @@ export const createProjectsApi = (http: Http): ProjectsApi => ({
       SavedViewReceived,
       options({ body: input }),
     ),
-  deleteSavedView: (workspaceId, projectId, viewId) =>
-    http.send('DELETE', `${viewsPath(workspaceId, projectId)}/${at(viewId)}`, options()),
+  deleteSavedView: (workspaceId, projectId, viewId, sent) =>
+    http.send(
+      'DELETE',
+      `${viewsPath(workspaceId, projectId)}/${at(viewId)}`,
+      options(sent?.keepalive === true ? { keepalive: true } : {}),
+    ),
   duplicateSavedView: (workspaceId, projectId, viewId, input) =>
     http.request(
       'POST',

@@ -37,8 +37,12 @@ shared views in the lead's manual order. This records how the API holds that (G1
   so the unique indexes and the API agree; a name whose key NFKC spells out past `SAVED_VIEW_NAME_KEY_MAX` (240) is `400`.
 - **Concurrency.** Every write holds the project's row for no key update (`lock-order.ts`, level 2) and touches no item, so two
   makes at a limit or of one name, two saves and a delete racing the project's delete take turns (tested with real commits). A save may carry `expectedUpdatedAt`, as an item's
-  change does: changed since, it is `409 SAVED_VIEW_CHANGED`. A make is idempotent by its client-made id, which an undone delete
-  reuses. The list carries a weak `ETag` of its own content, per caller, as the snapshot's does.
+  change does: changed since, it is `409 SAVED_VIEW_CHANGED`. A make is idempotent by its client-made id. **An Undo of a
+  delete makes nothing again** (amended 2026-12-06, G9.6 V2): the client takes the view out of the bar at once and holds the
+  `DELETE` while its Undo is offered, sending it when the toast goes or as the page is left (`keepalive`); an Undo then finds the
+  view on the server as it was. A make under the same id could not: it named the undoer as the maker, put the view last, and
+  could not bring back the defaults the delete had cleared by its keys, nor set the project's again for a member who does not
+  steer the project. Meanwhile others still see the view for the toast's few seconds. The list carries a weak `ETag` of its own content, per caller, as the snapshot's does.
 - **The write rule (D-371) holds**: a guest changes nothing of the views, their own default included, and nothing of an archived
   project's views changes (`409 PROJECT_ARCHIVED`); both are refused before the body is read. A guest and an archived
   project's readers still read the views.

@@ -30,6 +30,8 @@ export interface RequestOptions {
   readonly bytes?: Blob;
   /** Aborts the request — what TanStack Query hands a query function. */
   readonly signal?: AbortSignal;
+  /** Sent to outlive the page: a write made as the page goes (`pagehide`), which the browser would otherwise cancel. */
+  readonly keepalive?: boolean;
 }
 
 export interface Http {
@@ -286,6 +288,7 @@ export const createHttp = (
         },
         ...(sent === null ? {} : { body: sent.body }),
         ...(signal === undefined ? {} : { signal }),
+        ...(options.keepalive === true ? { keepalive: true } : {}),
       });
     } catch (cause) {
       throw new ApiError(0, 'NETWORK', 'The request did not reach the server.', {}, cause);

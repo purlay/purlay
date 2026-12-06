@@ -64,6 +64,31 @@ describe('the Projects toast', () => {
     expect(useMine).toHaveBeenCalledTimes(1);
   });
 
+  test('whenGone is called once the toast has gone, after its action, and at once for one already gone (G9.6 V2)', () => {
+    const { container, toast } = mount();
+    const order: string[] = [];
+    let id = 0;
+    act(() => {
+      id = toast().show({
+        message: 'View deleted',
+        actionLabel: 'Undo',
+        onAction: () => order.push('undo'),
+      });
+    });
+    toast().whenGone(id, () => order.push('gone'));
+    expect(order).toEqual([]);
+    act(() => {
+      fireEvent.click(stack(container)[0]?.querySelector('button') ?? container);
+    });
+    expect(order).toEqual(['undo', 'gone']);
+    toast().whenGone(id, () => order.push('late'));
+    expect(order).toEqual(['undo', 'gone', 'late']);
+    act(() => {
+      toast().dismiss(id);
+    });
+    expect(order).toEqual(['undo', 'gone', 'late']);
+  });
+
   test('an error is said at once; a fourth takes the oldest away, which sinks before it is gone', async () => {
     const { container, toast } = mount();
     act(() => {

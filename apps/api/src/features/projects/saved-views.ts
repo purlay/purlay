@@ -362,8 +362,8 @@ interface NewView {
 }
 
 /**
- * The view a make's id made before, when the caller sees it in this project (a repeated request, an undone delete that raced
- * its repeat), or null when the id is free; an id of anybody else's is refused on `id`, never answered.
+ * The view a make's id made before, when the caller sees it in this project (a repeated request), or null when the id is
+ * free; an id of anybody else's is refused on `id`, never answered.
  */
 const madeBefore = async (
   transaction: ProjectsTx,

@@ -96,11 +96,11 @@ export const API_CHAT: readonly Mutation[] = [
     tests: ['apps/api/src/module-compat.test.ts'],
   },
   {
-    id: 'chat-handler-records-an-issues-action',
-    why: 'a route handler of chat records an action issues owns, which no manifest lists for chat, and the sweep that held only a module’s folder never read the handler (D-265)',
+    id: 'chat-handler-records-a-projects-action',
+    why: 'a route handler of chat records an action projects owns, which no manifest lists for chat, and the sweep that held only a module’s folder never read the handler (D-265)',
     file: 'apps/api/src/features/chat/http/pins.ts',
     find: "import type { PinList } from '@purlay/types';",
-    replace: "import type { PinList } from '@purlay/types';\nvoid { action: 'issue.deleted' };",
+    replace: "import type { PinList } from '@purlay/types';\nvoid { action: 'work_item.deleted' };",
     tests: ['apps/api/src/audit-emissions.test.ts'],
   },
   {
@@ -169,7 +169,7 @@ export const API_CHAT: readonly Mutation[] = [
   },
   {
     id: 'chat-share-is-the-whole-pool',
-    why: 'chat may take every connection of the pool, so a busy chat queues the core’s reads and leaves issues none (D-269)',
+    why: 'chat may take every connection of the pool, so a busy chat queues the core’s reads and leaves projects none (D-269)',
     file: 'apps/api/src/features/chat/budget.ts',
     find: 'Math.max(1, poolMax - coreReserve(poolMax) - 1)',
     replace: 'poolMax',

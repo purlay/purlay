@@ -43,7 +43,7 @@ export const chatModule = {
     // not per workspace, so a downgrade could not close them (D-289).
     entitlement: 'always' as const,
     // What the modules may take of the pool together, less a connection for the next: the core keeps its own reserve
-    // (`budget.ts`, `MODULES.md` §7, `budget:latency` holds chat's p95 against a busy issues module).
+    // (`budget.ts`, `MODULES.md` §7, `budget:latency` holds chat's p95 against a busy projects module).
     budget: { poolShare: chatBudget },
     // Every route that is about channels, messages and what hangs off them. The ones that are the workspace's own
     // (its members, invitations, exports, retention window, deletion, uploads) and the account's are the core's, and

@@ -30,6 +30,7 @@ import { useSession } from '../../session/session';
 import { useWorkspace } from '../../shell/workspace';
 import { buildFeed, newestConfirmedId, type FeedItem } from './feed-model';
 import { FeedList } from './feed-list';
+import { useFeedMotion } from './feed-motion';
 import { useFeedPorts } from './feed-ports';
 import { dayStamp, useNowMinute } from './now-minute';
 import { useFeedPaging } from './use-feed-paging';
@@ -206,6 +207,16 @@ export const MessageFeed = ({
     meId: user.id,
     ports,
   });
+  const live = useFeedMotion({
+    content,
+    channelId,
+    items,
+    ready,
+    following: atBottom,
+    meId: user.id,
+    windowed,
+    ports,
+  });
   useMarkRead({
     channelId,
     member,
@@ -361,6 +372,7 @@ export const MessageFeed = ({
           onRetry={retry}
           onDiscard={discard}
           onFocusRow={setFocusedId}
+          live={live}
         />
         {/* A window's bottom row, one height whatever it says, like the top's (D-149). */}
         {windowed && (

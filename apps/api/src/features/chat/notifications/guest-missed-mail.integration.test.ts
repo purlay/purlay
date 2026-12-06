@@ -187,7 +187,7 @@ describe('integration: guest missed-mail authority', () => {
           floor:
             'update channel_members set joined_at = statement_timestamp() where user_id = new.user_id;',
           module:
-            "update workspace_members set guest_modules = array['issues']::text[] where user_id = new.user_id;",
+            "update workspace_members set guest_modules = array['projects']::text[] where user_id = new.user_id;",
           'opt-in-reset':
             'update users set missed_mail_since = statement_timestamp() where id = new.user_id;',
           reason: "update notifications set type = 'thread_reply' where user_id = new.user_id;",

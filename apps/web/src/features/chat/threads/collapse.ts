@@ -13,14 +13,7 @@
  * measured now, and a CSS class cannot transition to or from `auto`. Where an element
  * cannot animate (the test DOM) or the duration is zero, it resolves at once.
  */
-
-/** A CSS time, `120ms` or `0.12s`, in milliseconds; 0 for anything else. */
-export const parseDuration = (value: string): number => {
-  const match = /^\s*(\d*\.?\d+)(ms|s)\s*$/.exec(value);
-  if (match === null) return 0;
-  const [, amount = '0', unit = 'ms'] = match;
-  return Number(amount) * (unit === 's' ? 1000 : 1);
-};
+import { parseDuration } from '../../../ui/motion';
 
 const token = (name: string): string =>
   getComputedStyle(document.documentElement).getPropertyValue(name);

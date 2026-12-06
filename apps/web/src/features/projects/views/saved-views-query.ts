@@ -45,7 +45,7 @@ export const projectViewsQuery = (
   readonly queryFn: (context: { readonly signal: AbortSignal }) => Promise<ProjectViewsReceived>;
 } => ({
   queryKey: keys.projectViews(workspaceId, projectId),
-  queryFn: async ({ signal }) => {
+  queryFn: async ({ signal }): Promise<ProjectViewsReceived> => {
     const read = await api.projectViews(workspaceId, projectId, signal);
     // Read once the answer is in: a delete sent or undone meanwhile has left the set by then.
     return [...waitingIn(api, workspaceId, projectId)].reduce(withoutView, read);
@@ -127,7 +127,7 @@ export interface SavedViewWrites {
   readonly setDefault: (input: PutViewDefaultRequest) => Promise<void>;
 }
 
-export interface HeldDelete {
+interface HeldDelete {
   readonly undo: () => void;
   readonly send: (keepalive?: boolean) => Promise<void>;
 }

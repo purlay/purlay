@@ -209,7 +209,8 @@ const OverviewDashboard = ({
     setParams({ [PARAM.trend]: String(weeks) });
   };
 
-  const storeKey = `purlay.projects.review.${workspace.id}.${since}`;
+  // What a person wrote in the meeting: theirs, by their id, and forgotten when they sign out (D-126, `browser-storage.ts`).
+  const storeKey = `purlay.projects.review.${user.id}.${workspace.id}.${since}`;
   const [notes, setNotes] = useState<Record<string, string>>(() =>
     readStored(`${storeKey}.notes`, {}),
   );

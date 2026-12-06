@@ -20,6 +20,7 @@ import { dashboardExportEn } from '../../../i18n/catalogue/dashboard-export-en';
 import { dashboardExportTr } from '../../../i18n/catalogue/dashboard-export-tr';
 import { dashboardTr } from '../../../i18n/catalogue/dashboard-tr';
 import type { Api } from '../../../data/api';
+import { forgetPersonalData } from '../../../data/browser-storage';
 import { expectNoAxeViolations } from '../../../testing/axe';
 import { expectFocusOn } from '../../../testing/focus';
 import { installDom } from '../../../testing/dom';
@@ -1349,6 +1350,42 @@ describe('the words stay true under a filter and through the screen', () => {
     // The note is kept on this device: the next test starts without it.
     for (const key of Object.keys(localStorage))
       if (key.endsWith('.notes')) localStorage.removeItem(key);
+  });
+
+  test('a meeting note and its discussed marks are the writer’s: the next person signed in on this browser finds neither (D-126)', async () => {
+    const notesOf = (view: Awaited<ReturnType<typeof visit>>): HTMLTextAreaElement[] => [
+      ...view.container.querySelectorAll<HTMLTextAreaElement>('[data-d~="wr-side"] textarea'),
+    ];
+    const mine = await visit('/w/acme/projects?review=1');
+    const first = notesOf(mine)[0];
+    if (first === undefined) throw new Error('no note');
+    await person().type(first, 'Ayşe is behind');
+    expect(notesOf(mine)[0]?.value).toBe('Ayşe is behind');
+    mine.unmount();
+    // The same person back keeps what they wrote.
+    const again = await visit('/w/acme/projects?review=1');
+    expect(notesOf(again)[0]?.value).toBe('Ayşe is behind');
+    again.unmount();
+
+    const another = await visit(
+      '/w/acme/projects?review=1',
+      serving({
+        me: (): Promise<MeResponse> => {
+          const session = aSession();
+          return Promise.resolve({
+            ...session,
+            user: { ...session.user, id: IDS.alice },
+            modules: ['chat', 'projects'],
+          });
+        },
+      }),
+    );
+    expect(notesOf(another)[0]?.value).toBe('');
+    another.unmount();
+    // Signing out forgets it: back again, the writer finds the note empty too.
+    forgetPersonalData(localStorage);
+    const afterSignOut = await visit('/w/acme/projects?review=1');
+    expect(notesOf(afterSignOut)[0]?.value).toBe('');
   });
 
   test('the Weekly review’s Export starts with the meeting’s columns and is titled the review; the Overview’s is not', async () => {

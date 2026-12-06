@@ -8,7 +8,7 @@ import { itemKeyOf, type BlockedBy } from '@purlay/types';
 import type { ProjectsDb, ProjectsSchema } from './schema';
 
 // Its own builder, over the tables alone: the queries it is used in name the item's table each their own way (`item`, a join).
-const where = expressionBuilder<ProjectsSchema, never>();
+const where = expressionBuilder<ProjectsSchema>();
 
 /** Whether the item `item` names waits on open work: a `blocks` link to it from an open item. Its own state is the caller's. */
 export const hasOpenBlocker = (item: Expression<string>): Expression<SqlBool> =>

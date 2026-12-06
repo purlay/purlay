@@ -23,7 +23,13 @@ import { BoardCard, type CardFacts } from '../parts/board-card';
 import { StatusGlyph, pillLook } from '../parts/pill';
 import { WorkIconButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
-import { ItemMenu, useCopyItemLink } from '../parts/item-menu';
+import {
+  ITEM_MENU_TRIGGER,
+  ItemMenu,
+  isMenuKey,
+  openItemMenu,
+  useCopyItemLink,
+} from '../parts/item-menu';
 import {
   WorkMenu,
   WorkMenuChoice,
@@ -173,6 +179,7 @@ const CardMenu = ({
           className="opacity-0 transition-opacity duration-hover ease-standard group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
           label={t('projects.board.cardMenu', { key: facts.key })}
           tabIndex={-1}
+          {...ITEM_MENU_TRIGGER}
           onPointerDown={(event) => {
             event.stopPropagation();
           }}
@@ -769,6 +776,10 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
       actions.open(item.id);
       return;
     }
+    if (isMenuKey(event) && openItemMenu(event.currentTarget)) {
+      event.preventDefault();
+      return;
+    }
     const step: Readonly<Record<string, () => void>> = {
       ArrowDown: () => {
         focusAt(statusIndex, index + 1);
@@ -964,6 +975,11 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
             facts={cardFacts}
             me={user.id}
             onMove={(to) => {
+              // As from the keys: the card is drawn anew in its column, and the focus the menu held goes with it.
+              if (to.id !== card.statusId) {
+                following.current = { itemId: card.id, statusId: to.id };
+                keyed.current = card.id;
+              }
               move(card, to);
             }}
             onMoveUnder={(parent) => {

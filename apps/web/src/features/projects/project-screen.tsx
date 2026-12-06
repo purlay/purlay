@@ -392,6 +392,9 @@ const NewItem = ({
   // How many of its items are on their way: the row stays open to the next title meanwhile.
   const { saving, create } = useCreateItem(title);
   const input = useRef<HTMLInputElement>(null);
+  // Where the focus was as the row opened (New item's button, a List row C was pressed on): Escape gives it back, as the row's
+  // field going takes it from the page otherwise.
+  const [opener] = useState(() => document.activeElement);
   const type = types.find((each) => each.id === typeId);
   const glyph = type === undefined ? 'task' : kindGlyph(type);
   // A stage goes at the top; anything else into the current stage, said at the row's end.
@@ -477,7 +480,9 @@ const NewItem = ({
             }}
             onPaste={title.paste}
             onKeyDown={(event) => {
-              if (event.key === 'Escape') onClose();
+              if (event.key !== 'Escape') return;
+              onClose();
+              if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
             }}
             className="h-sub-row w-full bg-transparent text-row text-ink outline-none placeholder:text-ink-tertiary"
           />

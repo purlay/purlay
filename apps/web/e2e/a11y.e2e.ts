@@ -8,7 +8,15 @@
  * project that holds every state an item can be in, are audited as the approved design draws them.
  */
 import { expect, test } from './fixtures';
-import { itemRow, makeProject, populate, projectReady, type MadeProject } from './projects-world';
+import {
+  addItem,
+  itemRow,
+  makeProject,
+  populate,
+  projectReady,
+  saveViews,
+  type MadeProject,
+} from './projects-world';
 import { shellReady, uniqueName, type ApiClient, type Tenant } from './support';
 
 const RICH = [
@@ -241,5 +249,107 @@ test.describe('the projects screens', () => {
     await page.goto(`/w/${tenant.slug}/projects/new`);
     await expect(page.getByRole('dialog', { name: 'New project' })).toBeVisible();
     await expectNoAxe();
+  });
+
+  test('the Overview’s dashboard, and the list behind one of its figures', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+    expectNoAxe,
+  }) => {
+    await aProject({ signIn, api, tenant });
+    await page.goto(`/w/${tenant.slug}/projects?view=dashboard`);
+    await shellReady(page);
+    await expect(page.locator('#w-att')).toBeVisible();
+    await expect(page.locator('#w-burn')).toBeVisible();
+    await expectNoAxe();
+    await page
+      .locator('#w-health')
+      .getByRole('button', { name: /^Due in (the next )?7 days/ })
+      .click();
+    const sheet = page.locator('[data-d~="drill"][data-d~="on"]');
+    await expect(sheet).toBeVisible();
+    await expect(sheet.locator('[data-d~="drill-list"][aria-busy="true"]')).toHaveCount(0);
+    // A modal sheet hides the page behind it, which axe would read as the page's fault: the sheet itself is held.
+    await expectNoAxe(sheet);
+  });
+
+  test('the view bar with thirteen saved views, the sidebar with its project, and the palette’s find', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+    expectNoAxe,
+  }) => {
+    const { made, name } = await aProject({ signIn, api, tenant });
+    await saveViews(api('dogancan'), tenant.workspaceId, made.detail.id, 13);
+    await page.goto(made.path);
+    await projectReady(page, name);
+    await expect(
+      page.getByRole('main').getByRole('navigation', { name: 'Views' }).getByRole('link').nth(3),
+    ).toBeVisible();
+    await expectNoAxe();
+    await expectNoAxe(page.getByRole('complementary'));
+    await page.keyboard.press('ControlOrMeta+k');
+    const palette = page.getByRole('dialog', { name: 'Command palette' });
+    await expect(palette).toBeVisible();
+    await page.keyboard.type(name.slice(0, 12));
+    await expect(palette.getByRole('option', { name: new RegExp(name) })).toBeVisible();
+    await expectNoAxe(palette);
+  });
+
+  test('the panel’s Dependencies with a link, its Add link popover, and the Finish anyway dialog', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+    expectNoAxe,
+  }) => {
+    test.setTimeout(90_000);
+    const { made, name } = await aProject({ signIn, api, tenant });
+    const owner = api('dogancan');
+    const under = { parentId: made.stages[0]?.id };
+    const blocker = await addItem(
+      owner,
+      tenant.workspaceId,
+      made.detail.id,
+      'Belediye izni',
+      under,
+    );
+    const blocked = await addItem(owner, tenant.workspaceId, made.detail.id, 'Tabela', under);
+    await owner.post(`/api/workspaces/${tenant.workspaceId}/work-items/${blocker.id}/links`, {
+      kind: 'blocks',
+      otherId: blocked.id,
+    });
+    await page.goto(`${made.path}?item=${blocked.id}`);
+    await projectReady(page, name);
+    const deps = page.locator('[data-item-panel]').getByRole('region', { name: /^Dependencies/ });
+    await expect(deps).toContainText('Belediye izni');
+    await expectNoAxe();
+    await deps.getByRole('button', { name: 'Add link' }).click();
+    const popover = page.getByRole('dialog', { name: 'Add link' });
+    await expect(popover).toBeVisible();
+    await popover.getByRole('combobox', { name: /Find an item/ }).fill('Bel');
+    await expect(popover.getByRole('option').first()).toBeVisible();
+    await expectNoAxe(popover);
+    await page.keyboard.press('Escape');
+
+    await page.goto(made.path);
+    await projectReady(page, name);
+    await itemRow(page, 'Tabela')
+      .getByRole('button', { name: /^Status of Tabela/ })
+      .click();
+    await page
+      .getByRole('menu', { name: /^Status of Tabela/ })
+      .getByRole('menuitemradio', { name: /^Done/ })
+      .click();
+    await page
+      .locator(`[data-refusal-line="${blocked.id}"]`)
+      .getByRole('button', { name: 'Finish anyway…' })
+      .click();
+    const dialog = page.getByRole('dialog', { name: /anyway\?$/ });
+    await expect(dialog).toBeVisible();
+    await expectNoAxe(dialog);
   });
 });

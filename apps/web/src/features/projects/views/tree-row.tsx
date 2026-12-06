@@ -10,7 +10,7 @@ import { useSnapshotRow } from '../project-store';
 import { PriorityMark, StatusGlyph, hueOfTone, pillLook } from '../parts/pill';
 import { WorkIconButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
-import { ItemMenu } from '../parts/item-menu';
+import { ITEM_MENU_TRIGGER, ItemMenu } from '../parts/item-menu';
 import { BlockedChip, BlocksChip, blockedSentence, blocksSentence } from '../parts/blocked-chip';
 import type { Note, ProjectWork, WorkActions, WorkView } from './project-views';
 import { Assignee, StatusMenu } from './row-parts';
@@ -371,6 +371,7 @@ export const RowBody = memo(function RowBody({
                   glyph="more"
                   size="sm"
                   tabIndex={-1}
+                  {...ITEM_MENU_TRIGGER}
                   label={t('projects.list.moreFor', { key: ctx.keyOf(item) })}
                   onClick={(event) => {
                     event.stopPropagation();

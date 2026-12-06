@@ -1435,6 +1435,16 @@ describe('manual order (design §6.28)', () => {
     expect(pressed).toBe(false);
     const said = await world.view.findByText('Sort by Manual order to move up or down');
     expect(said.closest('[aria-live="polite"]')).not.toBeNull();
+    // Held, the chord repeats: still one toast, and still nothing sent.
+    for (let repeat = 0; repeat < 3; repeat++)
+      fireEvent.keyDown(rowOf(world, 'Kira sözleşmesi'), {
+        key: 'ArrowDown',
+        altKey: true,
+        repeat: true,
+      });
+    await settle();
+    expect(world.view.getAllByText('Sort by Manual order to move up or down')).toHaveLength(1);
+    expect(world.updated).toEqual([]);
     expectFocusOn(rowOf(world, 'Kira sözleşmesi'));
     await leave(world);
   });

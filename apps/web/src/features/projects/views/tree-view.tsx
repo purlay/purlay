@@ -303,7 +303,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       // Sorted, grouped or narrowed, the step would change an order nobody sees: nothing is sent, and the reason is said.
       const refusal = stepRefusal(order);
       if (refusal !== null) {
-        show({ message: t(refusal) });
+        // One toast however long the chord is held: each repeat replaces it.
+        show({ message: t(refusal), tag: 'step-refused' });
         return true;
       }
       // The two rows trade places by the List's FLIP, as a drag's do; at the edge nothing moves, and nothing is kept measured.

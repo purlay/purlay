@@ -366,6 +366,28 @@ describe('integration: what is blocked, as the reads say it (plan G2)', () => {
       expect(plainIds).toContain(stage.id);
       expect(plainIds).toContain(waiting.id);
       expect(plainIds.length).toBeGreaterThan(card ?? 0);
+
+      // A page at a time, as the drill asks: one row, then the next from its cursor, each with its blockers, none twice.
+      const second = await anItem(world, 'İkinci bekleyen', world.izmir);
+      await blocks(world, blocker, second);
+      const drillPage = async (after?: string): Promise<DashboardItemPage> => {
+        const answer = await world.call(
+          'GET',
+          `/api/workspaces/${world.workspace}/project-dashboard/items?today=2026-09-09&kind=blocked&limit=1${after === undefined ? '' : `&after=${after}`}`,
+          world.oz,
+        );
+        expect(answer.status).toBe(200);
+        return answer.body as DashboardItemPage;
+      };
+      const first = await drillPage();
+      expect(first.data).toHaveLength(1);
+      if (first.nextCursor === null) throw new Error('no next page');
+      const next = await drillPage(first.nextCursor);
+      expect(next.nextCursor).toBeNull();
+      const paged = [...first.data, ...next.data].map((row) => row.id);
+      expect(new Set(paged)).toEqual(new Set([waiting.id, second.id]));
+      for (const each of [first, next])
+        for (const row of each.data) expect(each.blocked?.[row.id]?.first.id).toBe(blocker.id);
     });
   });
 

@@ -1,5 +1,7 @@
 # D-196. The initial JavaScript is a backstop, not a ceiling for features — amends D-49, `PRD.md` §5
 
+*Amended by D-370: the backstop is gone; `budget:web` reports the sizes and holds only the first page's shape.*
+
 **Context.** `PRD.md` §5 fixes the initial bundle at 250 KB gzipped and D-49 makes it a blocking gate, as the one
 *deterministic* stand-in for what a person feels, which is time: cold load to an interactive channel (< 1.5 s), a
 channel switch (< 100 ms), a keystroke painted (< 16 ms) — each recorded per commit and failed on a regression. Over

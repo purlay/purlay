@@ -12,6 +12,7 @@
  */
 import * as RadixTooltip from '@radix-ui/react-tooltip';
 import { useRef, useState } from 'react';
+import { cn } from './cn';
 import { Kbd } from './kbd';
 
 /** Long enough that moving across a toolbar does not light every tip; short enough to feel answered. */
@@ -46,8 +47,18 @@ const behindADialog = (trigger: HTMLElement): boolean =>
     (dialog) => !dialog.contains(trigger),
   );
 
+/**
+ * Focus the keyboard did not bring — a screen placing it (a drawer opened by a tap focuses its first control), or a touch — is
+ * not asking what the control is: a tip opened then stayed over the content beside it, and named a key on a phone. The
+ * browser's own `:focus-visible` tells the two apart; the pointer resting on the trigger still opens the tip.
+ */
+const quietFocus = (trigger: HTMLElement): boolean =>
+  document.activeElement === trigger &&
+  !trigger.matches(':focus-visible') &&
+  !trigger.matches(':hover');
+
 const mayOpen = (trigger: HTMLElement | null): boolean =>
-  trigger !== null && !opensAMenu(trigger) && !behindADialog(trigger);
+  trigger !== null && !opensAMenu(trigger) && !behindADialog(trigger) && !quietFocus(trigger);
 
 interface TooltipProps {
   readonly content: string;
@@ -57,13 +68,28 @@ interface TooltipProps {
   readonly children: React.ReactElement;
   /** Where the tip opens; beside a control on the window's edge, it opens inward. */
   readonly side?: 'top' | 'right' | 'bottom' | 'left';
+  /**
+   * The Projects product's tip (approved design, 2026-11-30): a dark slip, 12px words, below its trigger. Chat keeps its
+   * raised card.
+   */
+  readonly look?: 'card' | 'slip';
+  /**
+   * The layer it opens in: over the page, or over a Projects dialog, whose scrim sits above the page's popovers; a tip of a
+   * control inside such a dialog would otherwise open under it, unseen.
+   */
+  readonly layer?: 'page' | 'dialog';
 }
+
+const slipClasses =
+  'work-type z-popover flex max-w-tip items-center gap-1-5 rounded-chip bg-toast-bg px-2 py-1-5 text-fine text-toast-ink animate-pop-in data-[state=closed]:animate-pop-out';
 
 export const Tooltip = ({
   content,
   shortcut,
   children,
   side = 'top',
+  look = 'card',
+  layer = 'page',
 }: TooltipProps): React.JSX.Element => {
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -87,13 +113,20 @@ export const Tooltip = ({
       </RadixTooltip.Trigger>
       <RadixTooltip.Portal>
         <RadixTooltip.Content
-          className={contentClasses}
+          className={cn(
+            look === 'slip' ? slipClasses : contentClasses,
+            layer === 'dialog' && 'z-toast',
+          )}
           side={side}
-          sideOffset={4}
+          sideOffset={look === 'slip' ? (side === 'right' ? 8 : 6) : 4}
           collisionPadding={8}
         >
           {content}
-          {shortcut === undefined ? null : <Kbd>{shortcut}</Kbd>}
+          {shortcut === undefined ? null : look === 'slip' ? (
+            <span className="text-toast-ink-muted">{shortcut}</span>
+          ) : (
+            <Kbd>{shortcut}</Kbd>
+          )}
         </RadixTooltip.Content>
       </RadixTooltip.Portal>
     </RadixTooltip.Root>

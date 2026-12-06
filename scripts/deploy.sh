@@ -18,7 +18,7 @@
 #    **A failure up to here changes nothing**: the running site, the env file and `current` are as
 #    they were, and nothing is restored — there is nothing to restore.
 # 4. Switches: the image gets its commit name, the env file's PURLAY_IMAGE and the `current` link
-#    change, `docker compose up -d --wait`. The migration runs as the API starts (D-86), so from here
+#    change, the old scheduler stops, `docker compose up -d --wait`. The migration runs as the API starts (D-86), so from here
 #    the database is no longer the one that was backed up. `--force-recreate` only when a file the
 #    services mount has changed (every service then: a service named on the command line would also
 #    start one that a profile switches off).
@@ -239,6 +239,10 @@ if ! { set_image "$IMAGE" \
   before_switch "the files could not be switched"
 fi
 
+# The old scheduler stops before the new API migrates, as the staged Dockhand release does: a job of the old
+# release must not write beside a migration that renames what it writes (docs/DEPLOY.md, issues to projects).
+# `up` starts the new one once the new API is healthy; a single stack's old API is replaced before the new one starts.
+compose stop scheduler || rollback "the old scheduler could not be stopped"
 # shellcheck disable=SC2086 # RECREATE is one flag or nothing
 compose up -d --wait --wait-timeout "$WAIT_TIMEOUT" $RECREATE || rollback "the stack did not start"
 

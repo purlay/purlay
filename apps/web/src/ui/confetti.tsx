@@ -9,7 +9,7 @@
  */
 import { prefersReducedMotion } from './reduced-motion';
 import { useEffect, useRef, useState } from 'react';
-import { onCelebrate } from './celebrate';
+import { onCelebrate, onCelebrationEnd } from './celebrate';
 
 const COLOURS = [
   'var(--accent-text)',
@@ -82,6 +82,14 @@ export const Confetti = ({ random = Math.random }: ConfettiProps): React.JSX.Ele
         setThrowing((previous) => ({ key: (previous?.key ?? 0) + 1, pieces: piecesFor(random) }));
       }),
     [random],
+  );
+  // The window it was thrown over has closed: the throw goes with it, never over the screen beneath.
+  useEffect(
+    () =>
+      onCelebrationEnd(() => {
+        setThrowing(null);
+      }),
+    [],
   );
 
   if (throwing === null) return null;

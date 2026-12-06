@@ -1,53 +1,26 @@
 /**
- * The initial-JavaScript budget, measured from the build and blocking (D-49, #140).
+ * The web build's sizes, reported, and the shape of its first page, held (D-370, which ends the byte limits of D-49, D-196, D-365 and D-367).
  *
- *   bun run budget:web          measure apps/web/dist; exit 1 above the budget
+ *   bun run budget:web          measure apps/web/dist; print every size; exit 1 only for a shape problem
  *
- * "Initial" is what the browser must download before the first screen can run: the
- * scripts `index.html` loads and the modules it preloads — nothing a route, a
- * dialog, a locale or a highlighter loads later. Measured gzipped, because that is
- * what crosses the wire and what `PRD.md` §5 budgets: 400 KB — a backstop against an accident, not a ceiling for
- * features (D-196).
+ * **Sizes are reported, never judged.** The owner set that there is no byte budget: what a person feels is how fast the
+ * product draws and answers, and that is held by the runtime gates (frame time, interaction latency, first render and
+ * load, API latency, memory: `budget:browser`, `budget:latency`, `budget:api`). So this prints, every run, the first page's
+ * JavaScript gzipped and raw, chunk by chunk, with the sources inside the largest when the build kept a source map
+ * (`bun run build:web:mapped`), each module's entry chunk, and every other chunk that holds a module's code — so a jump in
+ * size is seen and can be asked about, without a number to raise.
  *
- * **A failure says what grew, not only that something did**: the chunks, largest first,
- * and — when the build kept a source map (`bun run build:web:mapped`) — the
- * sources inside the largest one. A budget that only reports a number gets raised; one
- * that names the dependency that arrived gets a decision.
- *
- * It also judges the *shape* the budget exists to protect: no syntax-highlighting grammar
- * in the initial chunks (they load on first use, D-36), at most one locale catalogue
- * (the other is loaded only if asked for, D-41), the initial modules in one file and the
- * push worker in one of its own (D-163), and no module's screen among them: a module is a chunk of its own, so a
- * server that does not run it never asks for it (D-250). Each is cheap to break and invisible until the
- * number moves.
- *
- * **The shell holds no module's screen** (D-250, `docs/MODULES.md` §6): a module's screens are a chunk of their own,
- * which the shell asks for with `import()` and which is not initial — chat's `assets/chat-*.js`, issues'
- * `assets/issues-screen-*.js`. The modules and their entries are read from the manifests (`load: () => import('./x')`),
- * so a module added later is held without a line here, and its files are derived from its folder (`screenSources`, D-277); one with no bound in `MODULE_BYTES` fails. The check reads
- * the source maps of the initial chunks, so it needs `bun run build:web:mapped`, and fails — rather than passing
- * unproven — when there is none. A bound goes with each chunk, and one with the shell's, set from the measured build
- * with a margin for a feature or two: the shell's 261 KB (2026-11-03: 242.04 KB gzipped, set at 250; 2026-11-07: 250.07 KB with the find's and the inbox's shared contract types, so raised by 6; 2026-11-11: owned departure probes measured 256.58 KB and incoming webhook setup/test contracts bring the combined v0.6.4 build to 256.87 KB, within the one KB added; 2026-11-12: Shared contracts/copy/cache integration measure 257.24 KB versus 256.87 KB in v0.6.4, so D-306 adds one KB; 2026-11-19: v0.7.1 measures 258.00 KB, the settings menu's marks and the top band having used the margin, and the clock times of D-319 bring it to 258.01, so D-319 adds one KB; 2026-11-21: 258.99 KB with the timed mute of D-329, and the conversation's profile and heading drawing a status line's emoji and end (D-330) bring it to 259.26, so D-330 adds one KB; 2026-11-24: 260.15 KB with the account menu's theme and language choices and the screens' shared ground, so D-331 adds one KB) so the 400 KB
- * backstop above is no longer what catches a screen that crept back; chat's 56 KB (45.65 KB, initially set at 50; 2026-11-10: 50.12 KB, raised to 52 for the composer/feed split; 2026-11-17: 52.11 KB, raised to 53 for the owner's editable formatted default, native-command bridge and preserved Markdown source selection; 2026-11-18: 53.51 KB, raised to 54 for message reminders: the More menu's Remind me… and mark, the reminders list and its Saved tab, while the date dialog loads in the deferred chunk. The editor engine is a separate on-demand chunk; link details and the emoji grid load when opened. 2026-11-18: 55.35 KB with both, raised to 56 for Send later: its button and menu, the schedule request with its retry id and refusals, and the Scheduled tab's count; its date and time dialog and its Scheduled list with Cancel, Undo and Edit are chunks of their own, loaded when first wanted. Shell bounds are unchanged); issues' 3 KB
- * (2026-11-06: 2.70 KB, 11% above). They move up in a commit that says why, as the backstop does.
+ * **The shape is still held**, because it is not a size but what a server that does not run a module promises: no module's
+ * code in the first page (D-250, D-277: a module's screens are a chunk of their own, found from its folder and its
+ * manifest's `load`, and checked in the shell's source map, so a build without one fails rather than passing unproven), no
+ * syntax-highlighting grammar there (D-36), at most one locale catalogue (D-41), the first page's modules in one file and the
+ * push worker in one of its own (D-126, D-163).
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { CORE_IMPORTS_OF_MODULES } from './web-fences.mjs';
 import { staticClosure, webImports, type WebImport } from './web-imports';
-
-export const BUDGET_BYTES = 400 * 1024;
-/** The shell's own bound: the initial JavaScript with chat's screens in their own chunk. */
-export const SHELL_BYTES = 261 * 1024;
-/**
- * Each module's chunk, gzipped, by the id of its manifest: chat's is the screens, the composer, the feed and the threads.
- * A module without a bound fails the check, so a bound is chosen when a module is added, with a margin of about a tenth.
- */
-export const MODULE_BYTES: Readonly<Record<string, number>> = {
-  chat: 56 * 1024,
-  issues: 3 * 1024,
-};
 
 export interface Chunk {
   readonly file: string;
@@ -137,7 +110,7 @@ const MODULE_CHUNK = /^assets\/[^/]+\.js$/;
 /**
  * What a module's lazy screen carries that nothing else does, by the id in the module's manifest (`MODULES.md` §6,
  * D-254): found in an initial chunk, the module is no longer a chunk of its own. The word is not in the manifest, which
- * the shell does carry: it is in the screen's file, as `ISSUES_SCREEN` is, and a module with a manifest is
+ * the shell does carry: it is in the screen's file, as `PROJECTS_SCREEN` is, and a module with a manifest is
  * looked for without a line here. (Every file of a module is also looked for by its source, `screenSources`.)
  */
 const screenMarker = (moduleId: string): string => `screen-of-the-${moduleId}-module`;
@@ -198,7 +171,7 @@ export const screenSources = (
 /** The push worker, an entry of its own that must stay one file (D-126). */
 const WORKER = 'push-worker.js';
 
-/** What is wrong with the initial chunks beyond their size, one sentence each. */
+/** What is wrong with the shape of the first page's chunks, one sentence each. */
 export const shapeProblems = (dist: string, report: Report): string[] => {
   const problems: string[] = [];
   const locales = report.chunks.filter((chunk) => LOCALE_CHUNK.test(chunk.file));
@@ -243,10 +216,7 @@ export const shapeProblems = (dist: string, report: Report): string[] => {
   return problems;
 };
 
-/**
- * What is wrong with where each module's code is, and with the shell's size, one sentence each: a module's chunk and its
- * bound, and its sources in the shell.
- */
+/** What is wrong with where each module's code is, one sentence each: its chunk of its own, and its sources in the shell. */
 export const moduleProblems = (
   dist: string,
   report: Report,
@@ -261,37 +231,17 @@ export const moduleProblems = (
   let graph = imports;
   const lazyOnly: Record<string, string[]> = {};
   for (const module of modules) {
-    const bound = MODULE_BYTES[module.id];
-    if (bound === undefined) {
-      problems.push(
-        `the ${module.id} module has no bound for its chunk; add it to MODULE_BYTES, about a tenth above what the build measures`,
-      );
-    }
     if (module.entry === undefined) {
       problems.push(
         `the ${module.id} module's manifest does not load its screens with \`load: () => import('./…')\`, so its chunk cannot be found`,
       );
       continue;
     }
-    const base = module.entry.split('/')[1] ?? '';
-    const chunk = files.find((file) => new RegExp(`^${base}-[\\w-]+\\.js$`).test(file));
-    if (chunk === undefined) {
+    if (entryChunkOf(module, files) === undefined) {
       problems.push(
-        `the ${module.id} module's screens have no chunk of their own (assets/${base}-*.js); they are imported statically again, or the entry features/${module.entry} is gone (D-250)`,
-      );
-      continue;
-    }
-    const gzip = gzipSync(readFileSync(join(assets, chunk))).length;
-    if (bound !== undefined && gzip > bound) {
-      problems.push(
-        `assets/${chunk} is ${kb(gzip)} gzipped, over the ${module.id} module's ${kb(bound)} bound; raise it in a commit that says what ${module.id} gained`,
+        `the ${module.id} module's screens have no chunk of their own (assets/${entryName(module)}-*.js); they are imported statically again, or the entry features/${module.entry} is gone (D-250)`,
       );
     }
-  }
-  if (report.totalGzip > SHELL_BYTES) {
-    problems.push(
-      `the shell is ${kb(report.totalGzip)} gzipped, over its ${kb(SHELL_BYTES)} bound; a screen that used to load later, or something new, loads first`,
-    );
   }
   for (const { file } of report.chunks) {
     const sources = report.sources.get(file);
@@ -318,9 +268,78 @@ export const moduleProblems = (
   return problems;
 };
 
-export const describeReport = (report: Report, budget = BUDGET_BYTES): string => {
+/** The name the build gives a module's entry chunk: its entry file's, as the manifest's `load` imports it. */
+const entryName = (module: WebModule): string => module.entry?.split('/')[1] ?? '';
+
+const entryChunkOf = (module: WebModule, files: readonly string[]): string | undefined => {
+  const base = entryName(module);
+  return files.find((file) => new RegExp(`^${base}-[\\w-]+\\.js$`).test(file));
+};
+
+/** A chunk's name as the build gives it: the file before the eight characters of its hash. */
+const chunkName = (file: string): string | undefined => /^(.+)-[\w-]{8}\.js$/.exec(file)?.[1];
+
+/** A module's chunk and its size: its entry, or another chunk that holds its code. */
+export interface ModuleChunk {
+  readonly module: string;
+  readonly file: string;
+  readonly entry: boolean;
+  readonly gzip: number;
+  readonly raw: number;
+}
+
+/**
+ * Every chunk that is not in the first page and holds a module's code — its entry and the views, panels and primitives it
+ * loads with `import()` — found by the module's files in the chunk's source map, so a chunk is listed whatever the build
+ * calls it. Without source maps only the entries are found.
+ */
+export const moduleChunks = (
+  dist: string,
+  report: Report,
+  features = FEATURES,
+  imports?: readonly WebImport[],
+): ModuleChunk[] => {
+  const assets = join(dist, 'assets');
+  if (!existsSync(assets)) return [];
+  const files = readdirSync(assets).filter((name) => name.endsWith('.js'));
+  const initial = new Set(report.chunks.map((chunk) => chunk.file));
+  const modules = webModules(features);
+  let graph = imports;
+  const lazyOnly: Record<string, string[]> = {};
+  const sized = (module: WebModule, file: string, entry: boolean): ModuleChunk => {
+    const bytes = readFileSync(join(assets, file));
+    return {
+      module: module.id,
+      file: `assets/${file}`,
+      entry,
+      gzip: gzipSync(bytes).length,
+      raw: bytes.length,
+    };
+  };
+  const found: ModuleChunk[] = [];
+  for (const module of modules) {
+    const entry = entryChunkOf(module, files);
+    if (entry !== undefined) found.push(sized(module, entry, true));
+  }
+  for (const file of [...files].sort()) {
+    if (initial.has(`assets/${file}`)) continue;
+    const sources = sourcesOf(dist, `assets/${file}`);
+    const name = chunkName(file);
+    if (sources === null || name === undefined) continue;
+    for (const module of modules) {
+      if (name === entryName(module)) continue;
+      const own = (lazyOnly[module.id] ??= screenSources(module, (graph ??= webImports(SRC))));
+      if (own.some((only) => sources.some(({ source }) => source.includes(`/src/${only}`)))) {
+        found.push(sized(module, file, false));
+      }
+    }
+  }
+  return found;
+};
+
+export const describeReport = (report: Report, chunks: readonly ModuleChunk[] = []): string => {
   const lines = [
-    `initial JavaScript, gzipped: ${kb(report.totalGzip)} of ${kb(budget)} (${((report.totalGzip / budget) * 100).toFixed(0)}%)`,
+    `first page's JavaScript: ${kb(report.totalGzip)} gzipped, ${kb(report.totalRaw)} raw`,
     ...report.chunks.map(
       (chunk) =>
         `  ${kb(chunk.gzip).padStart(10)}  ${kb(chunk.raw).padStart(10)} raw  ${chunk.file}`,
@@ -333,25 +352,21 @@ export const describeReport = (report: Report, budget = BUDGET_BYTES): string =>
     for (const entry of inside.slice(0, 8))
       lines.push(`    ${kb(entry.bytes).padStart(10)}  ${entry.source}`);
   }
+  for (const module of new Set(chunks.map((chunk) => chunk.module))) {
+    const own = chunks.filter((chunk) => chunk.module === module);
+    const total = own.reduce((sum, chunk) => sum + chunk.gzip, 0);
+    lines.push(`the ${module} module's chunks: ${kb(total)} gzipped in ${String(own.length)}`);
+    for (const chunk of [...own].sort(
+      (x, y) => Number(y.entry) - Number(x.entry) || y.gzip - x.gzip,
+    ))
+      lines.push(
+        `  ${kb(chunk.gzip).padStart(10)}  ${kb(chunk.raw).padStart(10)} raw  ${chunk.file}${chunk.entry ? '  (entry)' : ''}`,
+      );
+  }
   return lines.join('\n');
 };
 
-/** Over budget: the reason, naming what to look at. */
-export const overBudget = (report: Report, budget = BUDGET_BYTES): string | null => {
-  if (report.totalGzip <= budget) return null;
-  const over = report.totalGzip - budget;
-  const largest = report.chunks[0];
-  return [
-    `the initial JavaScript is ${kb(report.totalGzip)} gzipped, ${kb(over)} over the ${kb(budget)} budget.`,
-    largest === undefined ? '' : `The largest chunk is ${largest.file} (${kb(largest.gzip)}).`,
-    'Something that used to load later, or something new, now loads first: a dependency imported at the top of a module the entry reaches, a route that is no longer split, a locale or grammar that is no longer lazy.',
-    'The table above lists every initial chunk; build with PURLAY_SOURCEMAP=1 for the sources inside the largest.',
-  ]
-    .filter((line) => line !== '')
-    .join('\n');
-};
-
-/** The command: what it prints, what it complains about, and whether it fails. */
+/** The command: every size on stdout, the shape's problems on stderr, and a failure only for those. */
 export const main = (
   dist: string,
   imports?: readonly WebImport[],
@@ -361,10 +376,8 @@ export const main = (
     ...shapeProblems(dist, report),
     ...moduleProblems(dist, report, FEATURES, imports),
   ];
-  const over = overBudget(report);
-  if (over !== null) problems.unshift(over);
   return {
-    out: `${describeReport(report)}\n`,
+    out: `${describeReport(report, moduleChunks(dist, report, FEATURES, imports))}\n`,
     err: problems.length === 0 ? '' : `\n${problems.join('\n\n')}\n`,
     code: problems.length === 0 ? 0 : 1,
   };

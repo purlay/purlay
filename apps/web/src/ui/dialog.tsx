@@ -92,7 +92,7 @@ interface DialogProps {
  * opened the dialog), and focus sent to a node that is gone falls to the page (`expectFocusOn`
  * caught it, #506). Radix labels a menu by its trigger, so the button is found from the menu.
  */
-const openerOf = (active: Element | null): HTMLElement | null => {
+export const openerOf = (active: Element | null): HTMLElement | null => {
   if (!(active instanceof HTMLElement) || active === document.body) return null;
   const trigger = active.closest('[role="menu"]')?.getAttribute('aria-labelledby');
   const button = trigger == null ? null : document.getElementById(trigger);
@@ -106,7 +106,7 @@ const openerOf = (active: Element | null): HTMLElement | null => {
  * What Radix would focus first: the first control a Tab would reach, in the tree's order — never a
  * link, which Radix's first focus skips (`removeLinks` in its focus scope).
  */
-const firstControl = (root: HTMLElement): Element | null =>
+export const firstControl = (root: HTMLElement): Element | null =>
   [...root.querySelectorAll(CONTROLS)].find(
     (element) => element instanceof HTMLElement && element.tabIndex >= 0 && !element.hidden,
   ) ?? null;
@@ -167,9 +167,12 @@ export const Dialog = ({
               opener.focus();
             }}
           >
-            <div className="flex flex-col gap-1 pr-8">
-              <RadixDialog.Title className="text-title text-ink">{title}</RadixDialog.Title>
-              <RadixDialog.Description className="text-body text-ink-muted">
+            {/* A word longer than the line (a title of emoji, a pasted address) breaks rather than widening the dialog. */}
+            <div className="flex min-w-0 flex-col gap-1 pr-8">
+              <RadixDialog.Title className="text-title text-ink wrap-anywhere">
+                {title}
+              </RadixDialog.Title>
+              <RadixDialog.Description className="text-body text-ink-muted wrap-anywhere">
                 {description}
               </RadixDialog.Description>
             </div>

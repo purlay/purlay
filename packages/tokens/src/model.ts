@@ -12,11 +12,13 @@
  * - **A colour in only some themes.** The design tool lets a missing theme inherit
  *   the first; this does not. Inheritance is how a light theme ships with one dark
  *   panel in it.
- * - **Spacing off the 4px grid.** The grid is the claim "nothing is sized by eye".
+ * - **Spacing off the 4px grid,** except below 24px: the grid is the claim "nothing is sized by eye", and the nudges
+ *   inside a control the approved Projects design measures (a pill's 9px start, a door's 5px foot, 2026-11-30) are
+ *   whole pixels taken from that design, not guesses.
  * - **A weight outside 400/500/600.** The system has no bold (`README` of the design
  *   system, `UX.md` §9); a 700 in the file is a 700 in the interface.
- * - **A motion longer than 200ms.** "Effectively none" (`UX.md` §9) needs a number
- *   to be checkable.
+ * - **A motion longer than 300ms.** Motion follows the change and never delays it (`UX.md` §9, D-366): a layout move
+ *   is the longest an interface transition may be; a celebration and a chart's reveal are the exceptions.
  * - **A name that is not in its family's namespace.** `space-`, `radius-`,
  *   `shadow-`, `size-`, `z-`, `stroke-`, `duration-`, `easing-` belong to their
  *   families; a colour may not use them. Every name becomes one CSS custom
@@ -44,8 +46,11 @@ const PREFIX = {
 /** A colour token may not take a name that belongs to another family, or to the type scale. */
 const RESERVED = [...Object.values(PREFIX), 'text-', 'font-'];
 
-/** Motion is "effectively none" (`UX.md` §9): the longest transition the system allows, in ms. */
-const MAX_DURATION_MS = 200;
+/**
+ * The longest transition the system allows, in ms: a layout move (`UX.md` §9's 200–280ms, D-366). It was 200 while motion was
+ * "effectively none"; a row or a card that changes place needs a little longer to be followed by the eye, and no more.
+ */
+const MAX_DURATION_MS = 300;
 
 /**
  * The motions allowed to run longer: a celebration is an event, not an interface transition (D-261). The family is
@@ -53,12 +58,34 @@ const MAX_DURATION_MS = 200;
  * confetti fits.
  */
 const CELEBRATION_TOKEN = 'duration-celebrate';
+/**
+ * The loops that show something is still on its way: a skeleton's shimmer and an action button's waiting ring (buttons v1).
+ * Slow on purpose; 0ms under reduced motion like every length but the calm fade, so the ring stands still and its words say it.
+ */
+const LOOP_TOKENS: ReadonlySet<string> = new Set(['duration-shimmer', 'duration-spin']);
+const MAX_LOOP_MS = 2000;
 const isCelebration = (name: string): boolean =>
   name === CELEBRATION_TOKEN || name.startsWith(`${CELEBRATION_TOKEN}-`);
 const MAX_CELEBRATION_MS = 5000;
+/**
+ * A chart drawing itself in once, when its data first lands or its range changes (the Overview's dashboard, approved v1.5):
+ * not a transition the person waits on, since the numbers are there from the first frame, and 0ms under reduced motion like
+ * every duration. `duration-reveal-` and what is named under it, under one cap.
+ */
+const REVEAL_FAMILY = 'duration-reveal-';
+const MAX_REVEAL_MS = 1000;
+
+/**
+ * The one length that stays under reduced motion: the plain fade that stands in for the left menu's moves there (left menu v1 §7,
+ * D-376), since a change of place the eye is not shown at all is harder to follow than one that fades. Opacity only, nothing
+ * slides.
+ */
+export const CALM_TOKEN = 'duration-calm';
 
 /** The spacing grid, in px. */
 const GRID = 4;
+/** Below this, a step may be any whole pixel: a nudge inside a control, measured from the approved design. */
+const FINE_BELOW = 24;
 
 /** The platform's `color-scheme` a theme is drawn in: Midnight is a dark theme. */
 export const schemeOf = (theme: string): 'light' | 'dark' => (theme === 'light' ? 'light' : 'dark');
@@ -99,7 +126,7 @@ export interface ThemedToken {
 export interface TextStyle {
   readonly name: string;
   readonly group: string;
-  readonly family: 'sans' | 'mono';
+  readonly family: 'sans' | 'mono' | 'work';
   readonly size: string;
   readonly leading: number;
   readonly weight: Weight;
@@ -122,7 +149,7 @@ export interface Model {
   readonly borderWidth: readonly PlainToken[];
   readonly duration: readonly PlainToken[];
   readonly easing: readonly PlainToken[];
-  readonly fonts: { readonly sans: string; readonly mono: string };
+  readonly fonts: { readonly sans: string; readonly mono: string; readonly work: string };
   readonly faces: readonly FontFace[];
   readonly text: readonly TextStyle[];
 }
@@ -141,16 +168,39 @@ export type Parsed =
 const HEX = /^#[0-9a-f]{6}([0-9a-f]{2})?$/;
 const RGBA = /^rgba\((\d{1,3}), (\d{1,3}), (\d{1,3}), (0|1|0?\.\d{1,3})\)$/;
 const ALIAS = /^\{([a-z][a-z0-9]*(?:-[a-z0-9]+)*)\}$/;
-const PX = /^(\d+)px$/;
+const PX = /^(\d+(?:\.\d+)?)px$/;
 const MS = /^(\d+)ms$/;
 const EM = /^-?\d*\.?\d+em$/;
-const LENGTH = '(?:0|-?\\d+px)';
-const SHADOW_LAYER = `(?:inset )?${LENGTH} ${LENGTH} ${LENGTH} ${LENGTH} (?:#[0-9a-f]{6,8}|rgba\\(\\d{1,3}, \\d{1,3}, \\d{1,3}, (?:0|1|0?\\.\\d{1,3})\\))`;
+const LENGTH = '(?:0|-?\\d+(?:\\.\\d+)?px)';
+/** A line in the colour of the words it surrounds, at a share of their strength: a pill's inner edge (Projects polish v5.2). */
+const CURRENT_SHARE = 'color-mix\\(in srgb, currentcolor \\d{1,2}%, transparent\\)';
+const SHADOW_LAYER = `(?:inset )?${LENGTH} ${LENGTH} ${LENGTH} ${LENGTH} (?:#[0-9a-f]{6,8}|currentcolor|${CURRENT_SHARE}|rgba\\(\\d{1,3}, \\d{1,3}, \\d{1,3}, (?:0|1|0?\\.\\d{1,3})\\))`;
 /** One layer, or several joined by ", ": a soft shadow is a contact line plus an ambient spread (D-362). */
 const SHADOW = new RegExp(`^${SHADOW_LAYER}(?:, ${SHADOW_LAYER})*$`);
 const BEZIER =
   /^cubic-bezier\((0|1|0?\.\d+), (-?\d+|-?\d*\.\d+), (0|1|0?\.\d+), (-?\d+|-?\d*\.\d+)\)$/;
 const STACK = /^[A-Za-z0-9 ,"_-]+$/;
+
+/**
+ * A CSS `linear()` easing (a spring drawn as points, `UX.md` §9): at least two points, each a number (the curve may overshoot
+ * past 1), each with at most one stop, a percentage between 0% and 100%, the stops never going back.
+ */
+const LINEAR_POINT = /^(-?\d*\.?\d+)(?: (\d*\.?\d+)%)?$/;
+const isLinearCurve = (value: string): boolean => {
+  const inner = /^linear\((.*)\)$/.exec(value)?.[1];
+  if (inner === undefined) return false;
+  const points = inner.split(',').map((point) => LINEAR_POINT.exec(point.trim()));
+  if (points.length < 2 || points.some((point) => point === null)) return false;
+  let last = 0;
+  for (const point of points) {
+    const stop = point?.[2];
+    if (stop === undefined) continue;
+    const at = Number(stop);
+    if (at < last || at > 100) return false;
+    last = at;
+  }
+  return true;
+};
 
 const isColorLiteral = (value: string): boolean => {
   if (HEX.test(value)) return true;
@@ -300,7 +350,10 @@ export const parseTokens = (raw: unknown): Parsed => {
     const n = px(value);
     // Zero is a step: `p-0`, `m-0` and `inset-0` exist only if the scale has one.
     if (n === undefined) return `"${value}" is not a px length`;
-    return n % GRID === 0 ? undefined : `${value} is off the ${String(GRID)}px grid`;
+    if (n % GRID === 0) return undefined;
+    return n < FINE_BELOW && Number.isInteger(n)
+      ? undefined
+      : `${value} is off the ${String(GRID)}px grid`;
   });
   const radius = plain('radius', file.radius.tokens, ({ name, value }) => {
     const n = px(value);
@@ -321,17 +374,22 @@ export const parseTokens = (raw: unknown): Parsed => {
     const { value } = token;
     const match = MS.exec(value);
     if (match === null) return `"${value}" is not a whole number of ms`;
-    const limit = isCelebration(token.name) ? MAX_CELEBRATION_MS : MAX_DURATION_MS;
+    const limit = isCelebration(token.name)
+      ? MAX_CELEBRATION_MS
+      : LOOP_TOKENS.has(token.name)
+        ? MAX_LOOP_MS
+        : token.name.startsWith(REVEAL_FAMILY)
+          ? MAX_REVEAL_MS
+          : MAX_DURATION_MS;
     return Number(match[1]) <= limit
       ? undefined
       : `${value} is longer than the ${String(limit)}ms motion allows (UX §9)`;
   });
-  const easing = plain('easing', file.easing.tokens, ({ value }) => {
-    const match = BEZIER.exec(value);
-    return match === null
-      ? `"${value}" is not cubic-bezier(x1, y1, x2, y2) with x in [0, 1]`
-      : undefined;
-  });
+  const easing = plain('easing', file.easing.tokens, ({ value }) =>
+    BEZIER.test(value) || isLinearCurve(value)
+      ? undefined
+      : `"${value}" is not cubic-bezier(x1, y1, x2, y2) with x in [0, 1], nor a linear(…) curve of numbers whose stops run in order from 0% to 100%`,
+  );
   const zIndex = plain('zIndex', file.zIndex.tokens, ({ value }) =>
     /^(0|[1-9]\d{0,3})$/.test(value) ? undefined : `"${value}" is not a whole number`,
   );
@@ -372,7 +430,7 @@ export const parseTokens = (raw: unknown): Parsed => {
   for (const [key, stack] of Object.entries(file.type.families)) {
     if (!STACK.test(stack))
       problem(`type.families.${key}: only letters, digits, spaces, commas and quotes`);
-    const generic = key === 'sans' ? 'sans-serif' : 'monospace';
+    const generic = key === 'mono' ? 'monospace' : 'sans-serif';
     if (!stack.endsWith(generic))
       problem(`type.families.${key}: must end with the generic ${generic}`);
     if ((stack.match(/"/g) ?? []).length % 2 !== 0)
@@ -389,8 +447,12 @@ export const parseTokens = (raw: unknown): Parsed => {
       if (colorNames.has(style.name))
         problem(`type style "${style.name}": the same name as a colour`);
       const size = px(style.fontSize);
-      if (size === undefined || size < 11 || size > 32) {
-        problem(`type style "${style.name}": font size "${style.fontSize}" is not 11px to 32px`);
+      // Below 11px only a figure that is never read as a sentence: the rail badge's count and a small face's initials
+      // (approved design, 2026-11-30).
+      if (size === undefined || size < 8 || size > 32 || (size * 2) % 1 !== 0) {
+        problem(
+          `type style "${style.name}": font size "${style.fontSize}" is not 8px to 32px in half pixels`,
+        );
       }
       if (style.lineHeight < 1.2 || style.lineHeight > 1.7) {
         problem(

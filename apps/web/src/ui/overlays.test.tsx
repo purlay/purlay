@@ -44,6 +44,25 @@ describe('Tooltip', () => {
     expect(tip.textContent).toContain('Ctrl+K');
   });
 
+  test('stays shut on focus the keyboard did not bring, a script’s or a touch’s', async () => {
+    const { getByRole, queryByRole } = await renderApp(
+      <Tooltip content="Search" shortcut="Mod+K">
+        <button type="button">s</button>
+      </Tooltip>,
+    );
+    const trigger = getByRole('button');
+    // The browser does not match `:focus-visible` there; the test's DOM matches it on every focus.
+    const matches = trigger.matches.bind(trigger);
+    Object.defineProperty(trigger, 'matches', {
+      value: (selector: string): boolean => selector !== ':focus-visible' && matches(selector),
+    });
+    act(() => {
+      trigger.focus();
+    });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(queryByRole('tooltip')).toBeNull();
+  });
+
   test('without a shortcut it shows only the content', async () => {
     const { getByRole, findByRole } = await renderApp(
       <Tooltip content="Search">

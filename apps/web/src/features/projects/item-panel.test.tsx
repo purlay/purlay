@@ -1010,6 +1010,32 @@ describe('what More does', () => {
     await clearToasts();
   });
 
+  test('its Stage, closed and opened again, lists the stages again', async () => {
+    const plan = { ...STAGE, id: id(2), number: 2, title: 'Planlama' };
+    const { view } = await draw({ items: [plan, ROW] });
+    const stage = within(panelOf(view)).getByRole('button', { name: 'Stage: none' });
+    await person().click(stage);
+    expect(await view.findByRole('option', { name: 'Planlama' })).toBeDefined();
+    await person().keyboard('{Escape}');
+    await settle();
+    expect(view.queryByRole('listbox', { name: 'Stage' })).toBeNull();
+    await person().click(stage);
+    const list = await view.findByRole('listbox', { name: 'Stage' });
+    expect(
+      within(list)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['No stage', 'Planlama']);
+  });
+
+  test('Move under… is not offered where nothing may hold the item: a finished stage is no place', async () => {
+    const finished = { ...STAGE, state: 'done' as const, statusId: DONE };
+    const { view } = await draw({ items: [finished, ROW] });
+    await person().click(within(panelOf(view)).getByRole('button', { name: 'More' }));
+    expect(await view.findByRole('menuitem', { name: 'Copy link' })).toBeDefined();
+    expect(view.queryByRole('menuitem', { name: 'Move under…' })).toBeNull();
+  });
+
   test('moves the item under a container, says so with Undo, which moves it back', async () => {
     const { view, asked } = await draw({ items: [STAGE, ROW], update: settles(ROW) });
     await person().click(within(panelOf(view)).getByRole('button', { name: 'More' }));

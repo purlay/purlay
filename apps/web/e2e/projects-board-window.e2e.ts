@@ -6,13 +6,11 @@
  */
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { addItem, makeProject } from './projects-world';
+import { addItem, copiesOf, makeProject } from './projects-world';
 import { isNarrow, uniqueName } from './support';
 
 /** `WINDOW_ALL_BELOW` (`ui/windowed-rows.tsx`): the column of that many cards is windowed. */
 const WINDOWED = 200;
-/** How many items are made at once through the API. */
-const BATCH = 20;
 
 interface Measured {
   readonly padding: string;
@@ -45,6 +43,7 @@ test.describe('a windowed Board column', () => {
     signIn,
     api,
     tenant,
+    world,
   }) => {
     test.setTimeout(180_000);
     const owner = api('dogancan');
@@ -71,15 +70,11 @@ test.describe('a windowed Board column', () => {
       ...fullest,
       statusId: statusNamed('In progress'),
     });
-    for (let from = 1; from < WINDOWED; from += BATCH) {
-      await Promise.all(
-        Array.from({ length: Math.min(BATCH, WINDOWED - from) }, (_, index) =>
-          addItem(owner, tenant.workspaceId, made.detail.id, `İş ${String(from + index)}`, {
-            parentId: plan.id,
-          }),
-        ),
-      );
-    }
+    // The rest of the windowed column: one plain card made through the API, and copies of it written into the database.
+    const plain = await addItem(owner, tenant.workspaceId, made.detail.id, 'İş 1', {
+      parentId: plan.id,
+    });
+    copiesOf(world.database, plain, WINDOWED - 2, 'İş ', 2);
     await signIn();
 
     const check = async (padding: string, gap: number): Promise<void> => {

@@ -195,6 +195,62 @@ export const chooseView = async (page: Page, name: 'List' | 'Board'): Promise<vo
     .click();
 };
 
+/**
+ * `count` copies of `model`, an item made through the API, written into the scratch database in one statement: under the same
+ * parent, after it in number and in rank, titled `${prefix}${first}` onwards. For a spec that needs hundreds of items and is
+ * not about how they were made. Through the API they would be hundreds of makes, and every make in a workspace waits its turn
+ * for the workspace's row (`requireRoom`); sent twenty at once on a busy machine, the last of them waited past the projects
+ * module's share of the database and were answered 503 DATABASE_UNAVAILABLE, a pace no person and no screen of ours sends
+ * (the List's bulk changes go ten at a time, a batch a second, `bulk-changes.ts`).
+ */
+export const copiesOf = (
+  database: string,
+  model: WorkItem,
+  count: number,
+  prefix: string,
+  first: number,
+): void => {
+  const script = `
+    const { rankAfter } = await import('./packages/types/src/projects-rank.ts');
+    const sql = new Bun.SQL(process.env.DATABASE_URL);
+    const [modelId, count, prefix, first] = process.argv.slice(1);
+    const copies = Number(count);
+    await sql.begin(async (tx) => {
+      const [model] = await tx\`select project_id, parent_id from work_items where id = \${modelId}::uuid\`;
+      // The project's row first, as a make takes it to number (\`lock-order.ts\`).
+      const [project] = await tx\`
+        update projects set last_item_number = last_item_number + \${copies} where id = \${model.project_id}
+        returning last_item_number\`;
+      const [last] = await tx\`
+        select rank from work_items
+        where project_id = \${model.project_id} and parent_id is not distinct from \${model.parent_id}
+        order by rank desc, id desc limit 1\`;
+      // Keys of letters and digits only (\`projects-rank.ts\`), so a comma parts them.
+      const ranks = [];
+      for (let rank = last.rank; ranks.length < copies; ) ranks.push((rank = rankAfter(rank)));
+      await tx\`
+        insert into work_items (id, workspace_id, title, body, state, assignee_id, created_by, project_id, type_id, status_id,
+                                parent_id, due_on, depth, parent_depth, priority, updated_by, number, rank)
+        select gen_random_uuid(), workspace_id, \${prefix} || (\${Number(first)}::int + k - 1), body, state, assignee_id,
+               created_by, project_id, type_id, status_id, parent_id, due_on, depth, parent_depth, priority, updated_by,
+               \${project.last_item_number - copies}::int + k, (string_to_array(\${ranks.join(',')}, ','))[k]
+        from work_items, generate_series(1, \${copies}) as k
+        where id = \${modelId}::uuid\`;
+    });
+    await sql.close();
+  `;
+  const ran = spawnSync(
+    'bun',
+    ['--no-env-file', '-e', script, model.id, String(count), prefix, String(first)],
+    {
+      cwd: join(import.meta.dirname, '../../..'),
+      env: { ...process.env, DATABASE_URL: database },
+      encoding: 'utf8',
+    },
+  );
+  if (ran.status !== 0) throw new Error(`copying ${model.id} failed: ${ran.stdout}\n${ran.stderr}`);
+};
+
 /** The project's screen is drawn: its title, and its List or Board with rows or cards in it. */
 export const projectReady = async (page: Page, name: string): Promise<void> => {
   const main = page.getByRole('main');

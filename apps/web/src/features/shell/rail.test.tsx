@@ -3,8 +3,8 @@
  * Every entry is a place that already existed; what is checked is that each is reachable, named,
  * says where you are, and carries only the signal it is owed.
  */
-import { describe, expect, test } from 'bun:test';
-import { act, within } from '@testing-library/react';
+import { describe, expect, spyOn, test } from 'bun:test';
+import { act, fireEvent, within } from '@testing-library/react';
 import type { MeResponse, Message } from '@purlay/types';
 import { Outlet } from '../../app/outlet';
 import { keys } from '../../data/keys';
@@ -237,6 +237,88 @@ describe('the rail', () => {
       expect(door.getAttribute('href')).toBe('/w/acme/projects/none?view=board');
       await person().click(door);
       expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects/none?view=board');
+    });
+
+    test('a door pressed with a modifier or another button is left to the browser: the page does not move', async () => {
+      const view = await renderApp(<Outlet />, {
+        path: '/w/acme/projects/none?view=board',
+        api: serving(['chat', 'projects']),
+      });
+      const rail = await railOf(view);
+      await person().click(within(rail).getByRole('link', { name: 'Inbox' }));
+      await settle();
+      const door = within(rail).getByRole('link', { name: 'Projects' });
+      expect(door.getAttribute('href')).toBe('/w/acme/projects/none?view=board');
+      const where = view.world.history.stack.length;
+      for (const press of [
+        { ctrlKey: true },
+        { metaKey: true },
+        { shiftKey: true },
+        { altKey: true },
+        { button: 1 },
+      ]) {
+        act(() => {
+          fireEvent.click(door, press);
+        });
+      }
+      expect(view.world.history.stack.length).toBe(where);
+      expect(view.world.history.stack.at(-1)).toBe('/w/acme/inbox');
+    });
+
+    test('the current door’s tint slides from the door it was on to the one chosen', async () => {
+      // happy-dom lays nothing out: each door stands 48px under the one before it, as the rail draws them.
+      const offsetTop = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetTop');
+      Object.defineProperty(HTMLElement.prototype, 'offsetTop', {
+        configurable: true,
+        get(this: HTMLElement): number {
+          const parent = this.parentElement;
+          if (parent === null) return 0;
+          const stacked = [...parent.children].filter(
+            (each) => !each.hasAttribute('data-door-tint'),
+          );
+          return Math.max(0, stacked.indexOf(this)) * 48;
+        },
+      });
+      const played: { keyframes: Keyframe[]; tint: boolean }[] = [];
+      const animate = spyOn(HTMLElement.prototype, 'animate').mockImplementation(function (
+        this: HTMLElement,
+        keyframes,
+      ) {
+        played.push({
+          keyframes: keyframes as Keyframe[],
+          tint: this.hasAttribute('data-door-tint'),
+        });
+        return Object.assign(new EventTarget(), { cancel: (): void => undefined }) as Animation;
+      });
+      document.documentElement.style.setProperty('--duration-module', '200ms');
+      try {
+        const view = await renderApp(<Outlet />, {
+          path: '/w/acme/inbox',
+          api: serving(['chat', 'projects']),
+        });
+        const rail = await railOf(view);
+        const tint = (): HTMLElement | null => rail.querySelector<HTMLElement>('[data-door-tint]');
+        // Chat is the first door, at the top; Projects is the next one down.
+        const before = tint()?.style.top;
+        await person().click(within(rail).getByRole('link', { name: 'Projects' }));
+        await settle();
+        const after = tint()?.style.top;
+        expect([before, after]).toEqual(['0px', '48px']);
+        expect(played.filter((each) => each.tint)).toEqual([
+          {
+            keyframes: [
+              { transform: 'translateY(-48px)', opacity: 1 },
+              { transform: 'none', opacity: 1 },
+            ],
+            tint: true,
+          },
+        ]);
+      } finally {
+        animate.mockRestore();
+        document.documentElement.style.removeProperty('--duration-module');
+        if (offsetTop !== undefined)
+          Object.defineProperty(HTMLElement.prototype, 'offsetTop', offsetTop);
+      }
     });
 
     test('is not marked on another module’s page', async () => {

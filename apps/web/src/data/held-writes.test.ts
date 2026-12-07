@@ -86,4 +86,19 @@ describe('writes held for an Undo', () => {
     await settleHeldWrites(mine);
     expect(done).toEqual([]);
   });
+
+  test('writes that settle before the time is up stop the wait: no timer is left behind', async () => {
+    const client = new QueryClient();
+    const timers: { ms: number; stopped: boolean }[] = [];
+    const schedule: Schedule = (_fn, ms) => {
+      const timer = { ms, stopped: false };
+      timers.push(timer);
+      return (): void => {
+        timer.stopped = true;
+      };
+    };
+    holdWrite(client, { send: () => Promise.resolve(), drop: () => undefined });
+    await settleHeldWrites(client, schedule);
+    expect(timers).toEqual([{ ms: HELD_WRITES_WAIT_MS, stopped: true }]);
+  });
 });

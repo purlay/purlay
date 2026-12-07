@@ -401,11 +401,16 @@ export const openNavigation = async (page: Page): Promise<void> => {
 
 /**
  * Opens the sidebar if this width keeps it behind its toggle, and returns it. Safe to call when it is open:
- * the frame is waited for until it shows either the toggle or the open sidebar (never both), and only the
- * absence of the sidebar, once one of them is there, sends the person to the toggle.
+ * the frame is waited for until it shows either the toggle or the open sidebar, and only the absence of the
+ * sidebar, once one of them is there, sends the person to the toggle. A narrow drawer that has just closed
+ * stays drawn while it fades out (`animate-nav-drawer-out`, about 150 ms measured), the toggle already back
+ * beside it: it is waited out first, so the sidebar returned is never one about to go.
  */
 export const openNav = async (page: Page): Promise<Locator> => {
   const toggle = page.getByRole('button', { name: 'Open navigation' });
+  await expect(
+    page.getByRole('dialog', { name: 'Workspace' }).and(page.locator('[data-state="closed"]')),
+  ).toHaveCount(0);
   await expect(toggle.or(sidebarOf(page))).toBeVisible();
   if ((await sidebarOf(page).count()) === 0) await toggle.click();
   const sidebar = sidebarOf(page);

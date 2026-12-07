@@ -3,7 +3,15 @@
  * answers are real shapes, so the schema check of `http.ts` is exercised too: an endpoint wired to the wrong schema fails here.
  */
 import { describe, expect, test } from 'bun:test';
-import type { Project, ProjectOverview, ProjectSnapshot, WorkItem } from '@purlay/types';
+import type {
+  DashboardItemPage,
+  Project,
+  ProjectOverview,
+  ProjectSnapshot,
+  ProjectViewsReceived,
+  SavedViewReceived,
+  WorkItem,
+} from '@purlay/types';
 import { ApiError } from '../errors';
 import { createHttp } from '../http';
 import { createProjectsApi } from './projects';
@@ -448,5 +456,202 @@ describe('the recorded week’s page (D-375, review round 5 F1)', () => {
         () => 'refused',
       );
     expect(broken).toBe('refused');
+  });
+});
+
+describe('the dashboard and its drill lists', () => {
+  test('the dashboard is read with the viewer’s day and zone, and a drill list with only the parts of its query that are set', async () => {
+    const dashboard = {
+      today: '2026-12-07',
+      zone: 'Europe/Istanbul',
+      window: { from: '2026-11-09', since: '2026-12-01', dueTo: '2026-12-21' },
+      projects: [],
+      people: [],
+    };
+    const read = harness(dashboard);
+    expect(await read.api.projectDashboard(ID, '2026-12-07', 'Europe/Istanbul')).toEqual(dashboard);
+    expect(read.calls).toEqual([
+      {
+        method: 'GET',
+        url: `/api/workspaces/${ID}/project-dashboard?today=2026-12-07&zone=Europe%2FIstanbul`,
+        body: undefined,
+      },
+    ]);
+
+    const page: DashboardItemPage = {
+      data: [
+        {
+          id: ITEM,
+          projectId: ID,
+          key: 'KUR-3',
+          title: 'Çatı',
+          assigneeId: null,
+          status: 'Yapılacak',
+          kind: 'todo',
+          dueOn: '2026-12-01',
+          completedOn: null,
+        },
+      ],
+      nextCursor: null,
+      people: [],
+    };
+    const drill = harness(page);
+    expect(
+      await drill.api.projectDashboardItems(ID, {
+        today: '2026-12-07',
+        kind: 'person',
+        person: 'none',
+        after: `2026-12-01_${ITEM}`,
+        limit: 50,
+      }),
+    ).toEqual(page);
+    expect(drill.calls[0]?.url).toBe(
+      `/api/workspaces/${ID}/project-dashboard/items?today=2026-12-07&kind=person&person=none&after=2026-12-01_${ITEM}&limit=50`,
+    );
+
+    const every = harness(page);
+    await every.api.projectDashboardItems(ID, {
+      today: '2026-12-07',
+      kind: 'finished',
+      status: 'doing',
+      due: '2026-12-08',
+      zone: 'UTC',
+    });
+    expect(every.calls[0]?.url).toBe(
+      `/api/workspaces/${ID}/project-dashboard/items?today=2026-12-07&kind=finished&status=doing&due=2026-12-08&zone=UTC`,
+    );
+  });
+
+  test('a dashboard that breaks the contract is refused', async () => {
+    const outcome = await harness({ today: '2026-12-07' })
+      .api.projectDashboard(ID, '2026-12-07', 'UTC')
+      .then(
+        () => 'taken',
+        () => 'refused',
+      );
+    expect(outcome).toBe('refused');
+  });
+});
+
+describe('a project’s saved views', () => {
+  const VIEW = '0199155c-8100-7b7f-8c11-2a4d3f9e1b72';
+  const viewsPath = `/api/workspaces/${ID}/projects/${ITEM}/views`;
+  const view: SavedViewReceived = {
+    id: VIEW,
+    projectId: ITEM,
+    name: 'Gecikenler',
+    kind: 'list',
+    visibility: 'personal',
+    definition: { v: 1, only: 'overdue' },
+    createdBy: ID,
+    position: 0,
+    createdAt: '2026-12-01T09:00:00.000Z',
+    updatedAt: '2026-12-01T09:00:00.000Z',
+  };
+  const views: ProjectViewsReceived = {
+    views: [view],
+    defaults: { project: null, mine: { viewId: VIEW } },
+  };
+
+  test('the views are read from the project’s path, and a view of a kind this build does not know is still taken', async () => {
+    const later = { ...view, kind: 'gantt', definition: { v: 9 } };
+    const read = harness({ ...views, views: [view, later] });
+    expect((await read.api.projectViews(ID, ITEM)).views).toEqual([view, later]);
+    expect(read.calls).toEqual([{ method: 'GET', url: viewsPath, body: undefined }]);
+  });
+
+  test('a view is made with POST, changed with PATCH, duplicated, and deleted with DELETE at its own path', async () => {
+    const make = harness(view, 201);
+    const input = {
+      id: VIEW,
+      name: 'Gecikenler',
+      kind: 'list',
+      visibility: 'personal',
+      definition: { v: 1, only: 'overdue' },
+    } as const;
+    expect(await make.api.createSavedView(ID, ITEM, input)).toEqual(view);
+    expect(make.calls).toEqual([{ method: 'POST', url: viewsPath, body: input }]);
+
+    const change = harness({ ...view, name: 'Geç kalanlar' });
+    expect(
+      (
+        await change.api.updateSavedView(ID, ITEM, VIEW, {
+          name: 'Geç kalanlar',
+          expectedUpdatedAt: view.updatedAt,
+        })
+      ).name,
+    ).toBe('Geç kalanlar');
+    expect(change.calls).toEqual([
+      {
+        method: 'PATCH',
+        url: `${viewsPath}/${VIEW}`,
+        body: { name: 'Geç kalanlar', expectedUpdatedAt: view.updatedAt },
+      },
+    ]);
+
+    const COPY = '0199155c-8100-7b7f-8c11-2a4d3f9e1b73';
+    const copy = harness({ ...view, id: COPY, name: 'Gecikenler (kopya)' }, 201);
+    expect(
+      (await copy.api.duplicateSavedView(ID, ITEM, VIEW, { id: COPY, name: 'Gecikenler (kopya)' }))
+        .id,
+    ).toBe(COPY);
+    expect(copy.calls).toEqual([
+      {
+        method: 'POST',
+        url: `${viewsPath}/${VIEW}/duplicate`,
+        body: { id: COPY, name: 'Gecikenler (kopya)' },
+      },
+    ]);
+
+    const remove = harness(null, 204);
+    await remove.api.deleteSavedView(ID, ITEM, VIEW);
+    expect(remove.calls).toEqual([
+      { method: 'DELETE', url: `${viewsPath}/${VIEW}`, body: undefined },
+    ]);
+  });
+
+  test('a delete sent as the page goes away asks the browser to keep it alive, and an ordinary one does not', async () => {
+    const sent: (boolean | undefined)[] = [];
+    const fetchFn = ((_url: string, init: RequestInit) => {
+      sent.push(init.keepalive);
+      return Promise.resolve(new Response(null, { status: 204 }));
+    }) as unknown as typeof fetch;
+    const api = createProjectsApi(createHttp(fetchFn));
+    await api.deleteSavedView(ID, ITEM, VIEW, { keepalive: true });
+    await api.deleteSavedView(ID, ITEM, VIEW, { keepalive: false });
+    expect(sent).toEqual([true, undefined]);
+  });
+
+  test('sharing is PUT and unsharing DELETE on the view’s shared path, and order and defaults are PUT at theirs', async () => {
+    const share = harness(views);
+    expect(await share.api.shareSavedView(ID, ITEM, VIEW, true)).toEqual(views);
+    const unshare = harness(views);
+    await unshare.api.shareSavedView(ID, ITEM, VIEW, false);
+    expect([...share.calls, ...unshare.calls]).toEqual([
+      { method: 'PUT', url: `${viewsPath}/${VIEW}/shared`, body: undefined },
+      { method: 'DELETE', url: `${viewsPath}/${VIEW}/shared`, body: undefined },
+    ]);
+
+    const order = harness(views);
+    await order.api.reorderSavedViews(ID, ITEM, { visibility: 'personal', ids: [VIEW] });
+    expect(order.calls).toEqual([
+      { method: 'PUT', url: `${viewsPath}/order`, body: { visibility: 'personal', ids: [VIEW] } },
+    ]);
+
+    const choose = harness(views);
+    await choose.api.putViewDefault(ID, ITEM, { scope: 'me', viewId: VIEW });
+    expect(choose.calls).toEqual([
+      { method: 'PUT', url: `${viewsPath}/default`, body: { scope: 'me', viewId: VIEW } },
+    ]);
+  });
+
+  test('views whose envelope breaks the contract are refused', async () => {
+    const outcome = await harness({ views: [view] })
+      .api.projectViews(ID, ITEM)
+      .then(
+        () => 'taken',
+        () => 'refused',
+      );
+    expect(outcome).toBe('refused');
   });
 });

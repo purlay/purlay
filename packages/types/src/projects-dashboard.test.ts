@@ -4,6 +4,7 @@ import {
   DASHBOARD_HISTORY_WEEKS,
   DashboardQuery,
   dashboardWindow,
+  dayWithin,
   isTimeZone,
   statusKinds,
 } from './projects-dashboard';
@@ -108,6 +109,24 @@ describe('dashboardWindow', () => {
 
   test('on a Sunday the calendar still starts on its own Monday', () => {
     expect(dashboardWindow('2026-12-06').dueTo).toBe('2027-01-10');
+  });
+});
+
+describe('dayWithin', () => {
+  test('holds both ends of the window, across a month and a year', () => {
+    expect(dayWithin('2026-12-25', '2026-12-25', '2027-01-03')).toBe(true);
+    expect(dayWithin('2027-01-01', '2026-12-25', '2027-01-03')).toBe(true);
+    expect(dayWithin('2027-01-03', '2026-12-25', '2027-01-03')).toBe(true);
+  });
+
+  test('leaves out the day before the window and the day after it', () => {
+    expect(dayWithin('2026-12-24', '2026-12-25', '2027-01-03')).toBe(false);
+    expect(dayWithin('2027-01-04', '2026-12-25', '2027-01-03')).toBe(false);
+  });
+
+  test('takes no day that is not a calendar day, even between the ends', () => {
+    expect(dayWithin('2026-02-30', '2026-02-01', '2026-03-31')).toBe(false);
+    expect(dayWithin('2026-2-15', '2026-02-01', '2026-03-31')).toBe(false);
   });
 });
 

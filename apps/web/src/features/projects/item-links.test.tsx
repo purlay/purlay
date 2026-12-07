@@ -48,10 +48,13 @@ const LINKS: WorkItemLinks = {
   related: [{ linkId: id(603), item: linked(3, { title: 'Kira sözleşmesi', state: 'done' }) }],
 };
 
-const section = async (world: Awaited<ReturnType<typeof open>>): Promise<HTMLElement> =>
-  await within(
+/** The panel's Dependencies region, waited for: the first panel of a run can take longer than the screen to draw (coverage). */
+const section = async (world: Awaited<ReturnType<typeof open>>): Promise<HTMLElement> => {
+  const panel = await waitFor(() =>
     must(world.view.baseElement.querySelector<HTMLElement>('[data-item-panel]')),
-  ).findByRole('region', { name: /^Dependencies/ });
+  );
+  return await within(panel).findByRole('region', { name: /^Dependencies/ });
+};
 
 describe('Dependencies in the panel', () => {
   test('lists what blocks it, what it blocks and what it is related to, another project’s item named with its project', async () => {

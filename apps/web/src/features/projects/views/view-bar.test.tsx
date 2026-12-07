@@ -2,8 +2,8 @@
  * The views bar on a project's screen (plan G1.V, views spec §2–§4, D-377): the standard views, then the project's shared views
  * and the person's own; the address that names a view; a view's own state and its changes; the defaults; what a guest may do.
  */
-import { describe, expect, test } from 'bun:test';
-import { act, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import {
   PERSONAL_VIEWS_PER_PERSON_MAX,
   SHARED_VIEWS_PER_PROJECT_MAX,
@@ -32,6 +32,16 @@ import {
 
 installDom();
 tallViewports();
+
+/** Puts a property on an object for one test and returns what puts the original back, as it was defined. */
+const stub = (target: object, key: string, definition: PropertyDescriptor): (() => void) => {
+  const real = Object.getOwnPropertyDescriptor(target, key);
+  Object.defineProperty(target, key, { configurable: true, ...definition });
+  return (): void => {
+    if (real === undefined) Reflect.deleteProperty(target, key);
+    else Object.defineProperty(target, key, real);
+  };
+};
 
 const AYSE = id(611);
 const view = (n: number, over: Partial<SavedViewReceived> = {}): SavedViewReceived => ({
@@ -759,6 +769,249 @@ describe('the views bar (G1.V)', () => {
     await leave(world);
   });
 
+  test('Escape in a tab’s rename keeps the name as it was and writes nothing; leaving the field keeps a changed name, and an unchanged one writes nothing', async () => {
+    const renames: UpdateSavedViewRequest[] = [];
+    const world = await open({
+      path: `?view=${MINE.id}`,
+      over: {
+        projectViews: () => Promise.resolve(answer([MINE])),
+        updateSavedView: (_w, _p, _v, input) => {
+          renames.push(input);
+          return Promise.resolve({ ...MINE, name: input.name ?? MINE.name });
+        },
+      },
+    });
+    const current = (): HTMLElement | null =>
+      barOf(world).querySelector<HTMLElement>('[aria-current="page"]');
+    act(() => {
+      current()?.focus();
+    });
+    await person().keyboard('{F2}');
+    await person().type(within(barOf(world)).getByRole('textbox', { name: 'Rename' }), 'x');
+    await person().keyboard('{Escape}');
+    await settle();
+    expect(within(barOf(world)).queryByRole('textbox', { name: 'Rename' })).toBeNull();
+    expect(tabsOf(world).at(-1)).toBe('Benim işlerim');
+    expect(renames).toEqual([]);
+    // Left as it was: the name stays and nothing is written.
+    act(() => {
+      current()?.focus();
+    });
+    await person().keyboard('{F2}');
+    act(() => {
+      within(barOf(world)).getByRole('textbox', { name: 'Rename' }).blur();
+    });
+    await settle();
+    expect(renames).toEqual([]);
+    // Changed and left: the new name is kept.
+    act(() => {
+      current()?.focus();
+    });
+    await person().keyboard('{F2}');
+    await person().type(within(barOf(world)).getByRole('textbox', { name: 'Rename' }), 'ım');
+    act(() => {
+      within(barOf(world)).getByRole('textbox', { name: 'Rename' }).blur();
+    });
+    await settle();
+    expect(renames).toEqual([{ name: 'Benim işlerimım', expectedUpdatedAt: MINE.updatedAt }]);
+    await leave(world);
+  });
+
+  test('Space on a tab opens it; a held Ctrl keeps the click for the browser, and the current view’s own click opens nothing', async () => {
+    const world = await open({ over: { projectViews: () => Promise.resolve(answer([MINE])) } });
+    const board = within(barOf(world)).getByRole('link', { name: 'Board' });
+    const list = within(barOf(world)).getByRole('link', { name: 'List' });
+    // A Ctrl-click is the browser's (a new tab): the bar does not take it.
+    expect(fireEvent.click(board, { ctrlKey: true })).toBe(true);
+    expect(currentOf(world)).toBe('List');
+    // Clicking the view that is open is taken and does nothing.
+    expect(fireEvent.click(list)).toBe(false);
+    expect(currentOf(world)).toBe('List');
+    act(() => {
+      board.focus();
+    });
+    await person().keyboard(' ');
+    await settle();
+    expect(currentOf(world)).toBe('Board');
+    expect(world.here()).toContain('view=board');
+    await leave(world);
+  });
+
+  test('a right-click on a tab opens the view’s own menu, not the browser’s', async () => {
+    const world = await open({
+      path: `?view=${MINE.id}`,
+      over: { projectViews: () => Promise.resolve(answer([MINE])) },
+    });
+    const mine = must(barOf(world).querySelector<HTMLElement>('[aria-current="page"]'));
+    expect(fireEvent.contextMenu(mine)).toBe(false);
+    expect(
+      await world.view.findByRole('menu', { name: 'Benim işlerim: view options' }),
+    ).toBeDefined();
+    await person().keyboard('{Escape}');
+    await leave(world);
+  });
+
+  describe('a view’s menu and what the server refuses', () => {
+    const STRANGER = id(998);
+    const SHARED_BY_STRANGER = view(5, {
+      name: 'Haftalık',
+      visibility: 'shared',
+      createdBy: STRANGER,
+    });
+    const optionsOf = (world: World, name: string): HTMLElement =>
+      within(barOf(world)).getByRole('button', { name: `${name}: view options` });
+
+    test('a shared view of someone no longer on the project says only that it is shared; Copy link puts its address on the clipboard and says so', async () => {
+      const world = await open({
+        path: `?view=${SHARED_BY_STRANGER.id}`,
+        over: { projectViews: () => Promise.resolve(answer([SHARED_BY_STRANGER])) },
+      });
+      await person().click(optionsOf(world, 'Haftalık'));
+      const menu = await world.view.findByRole('menu', { name: 'Haftalık: view options' });
+      expect(within(menu).getByText('Shared with the project')).toBeDefined();
+      await person().click(within(menu).getByRole('menuitem', { name: 'Copy link' }));
+      await world.view.findByText('Link to the view copied');
+      expect(await navigator.clipboard.readText()).toContain(`view=${SHARED_BY_STRANGER.id}`);
+      await leave(world);
+    });
+
+    test('Set as project default and Move left are sent for the view they were chosen on', async () => {
+      const asked: string[] = [];
+      const first = view(6, { name: 'Birinci', visibility: 'shared', createdBy: IDS.me });
+      const next = view(7, {
+        name: 'İkinci',
+        visibility: 'shared',
+        createdBy: IDS.me,
+        position: 7,
+      });
+      const world = await open({
+        path: `?view=${next.id}`,
+        over: {
+          projectViews: () => Promise.resolve(answer([first, next])),
+          putViewDefault: (_w, _p, input) => {
+            asked.push(`default ${JSON.stringify(input)}`);
+            return Promise.resolve(
+              answer([first, next], { project: { viewId: next.id }, mine: null }),
+            );
+          },
+          reorderSavedViews: (_w, _p, input) => {
+            asked.push(`order ${input.visibility} ${input.ids.join(',')}`);
+            return Promise.resolve(answer([next, first]));
+          },
+        },
+      });
+      await person().click(optionsOf(world, 'İkinci'));
+      await person().click(
+        world.view.getByRole('menuitemcheckbox', { name: 'Set as project default' }),
+      );
+      await settle();
+      await person().click(optionsOf(world, 'İkinci'));
+      await person().click(world.view.getByRole('menuitem', { name: 'Move left' }));
+      await settle();
+      expect(asked).toEqual([
+        `default {"scope":"project","viewId":"${next.id}"}`,
+        `order shared ${next.id},${first.id}`,
+      ]);
+      await leave(world);
+    });
+
+    test('a save the server says someone else changed, or that the view is gone, is told in its own words', async () => {
+      let refusal: ApiError = new ApiError(409, 'SAVED_VIEW_CHANGED', 'changed');
+      const world = await open({
+        path: `?view=${MINE.id}&sort=due`,
+        over: {
+          projectViews: () => Promise.resolve(answer([MINE])),
+          updateSavedView: () => Promise.reject(refusal),
+        },
+      });
+      const save = must(within(world.main()).getAllByRole('button', { name: 'Save view' })[0]);
+      await person().click(save);
+      await world.view.findByText(
+        'Someone changed this view meanwhile. It now shows their version; save again to keep yours.',
+      );
+      await clearToasts();
+      refusal = new ApiError(404, 'SAVED_VIEW_NOT_FOUND', 'gone');
+      await person().click(save);
+      await world.view.findByText('That view was deleted meanwhile.');
+      await leave(world);
+    });
+
+    test('a name the server says is taken is refused in the form, for a personal view and for a shared one, in their own words', async () => {
+      const world = await open({
+        over: {
+          createSavedView: () =>
+            Promise.reject(new ApiError(409, 'SAVED_VIEW_NAME_TAKEN', 'taken')),
+        },
+      });
+      await person().click(within(barOf(world)).getByRole('button', { name: 'Add view' }));
+      const form = await world.view.findByRole('dialog', { name: 'New view' });
+      await person().type(within(form).getByRole('textbox', { name: /Name/ }), 'Pazartesi');
+      await person().click(within(form).getByRole('button', { name: 'Create view' }));
+      await settle();
+      expect(within(form).getByText('You already have a view with this name')).toBeDefined();
+      await person().click(must(within(form).getAllByRole('radio').at(-1)));
+      await person().click(within(form).getByRole('button', { name: 'Create view' }));
+      await settle();
+      expect(
+        within(form).getByText('This project already has a view with this name'),
+      ).toBeDefined();
+      await leave(world);
+    });
+
+    test('a standard view duplicated makes a personal copy of it, and the next copy takes the next number', async () => {
+      const made: CreateSavedViewRequest[] = [];
+      const world = await open({
+        over: {
+          projectViews: () => Promise.resolve(answer([view(8, { name: 'Board copy' })])),
+          createSavedView: (_w, _p, input) => {
+            made.push(input);
+            return Promise.resolve(view(9, { ...input, id: input.id }));
+          },
+        },
+      });
+      act(() => {
+        within(barOf(world)).getByRole('link', { name: 'Board' }).focus();
+      });
+      await person().keyboard('{Shift>}{F10}{/Shift}');
+      await person().click(await world.view.findByRole('menuitem', { name: 'Duplicate' }));
+      await settle();
+      expect(made).toMatchObject([
+        { name: 'Board copy 2', kind: 'board', visibility: 'personal', definition: { v: 1 } },
+      ]);
+      await leave(world);
+    });
+
+    test('Save as new view… on a changed standard view asks for the new view’s name', async () => {
+      const world = await open({ path: '?sort=due' });
+      await person().click(
+        must(within(world.main()).getAllByRole('button', { name: 'Save as new view…' })[0]),
+      );
+      expect(await world.view.findByRole('dialog', { name: 'Save as new view' })).toBeDefined();
+      await leave(world);
+    });
+  });
+
+  test('a browser that keeps nothing shows the first-use hint every time and does not fail when Got it cannot be kept', async () => {
+    const real = Object.getOwnPropertyDescriptor(window, 'localStorage');
+    const refuse = (): never => {
+      throw new Error('storage refused');
+    };
+    Object.defineProperty(window, 'localStorage', {
+      configurable: true,
+      value: { getItem: refuse, setItem: refuse, removeItem: refuse },
+    });
+    try {
+      const world = await open({ path: '?sort=due' });
+      await world.view.findByText('Make a view of your own');
+      await person().click(world.view.getByRole('button', { name: 'Got it' }));
+      await settle();
+      expect(world.view.queryByText('Make a view of your own')).toBeNull();
+      await leave(world);
+    } finally {
+      if (real !== undefined) Object.defineProperty(window, 'localStorage', real);
+    }
+  });
+
   test('Duplicate makes a personal copy, opens it and puts it in rename', async () => {
     const copies: { readonly from: string; readonly id: string; readonly name: string }[] = [];
     const world = await open({
@@ -896,6 +1149,212 @@ describe('the views bar (G1.V)', () => {
       expect(tabsOf(world).slice(2)).toEqual(['Benim işlerim', 'Second']);
     });
     await leave(world);
+  });
+
+  describe('a bar narrower than its views', () => {
+    // Every full tab is 100 wide, an icon-only one 30; the bar's own width is set by each test.
+    const WIDTHS: Readonly<Record<string, number>> = {
+      option: 20,
+      divider: 10,
+      more: 60,
+      add: 20,
+      cluster: 150,
+      'cluster-tight': 100,
+    };
+    let barWidth = 2000;
+    const watchers: (() => void)[] = [];
+    let putBack: (() => void)[] = [];
+    beforeEach(() => {
+      barWidth = 2000;
+      watchers.length = 0;
+      class FakeObserver {
+        constructor(callback: () => void) {
+          watchers.push(callback);
+        }
+        observe(): void {
+          // Nothing is watched: a test calls the callbacks itself.
+        }
+        disconnect(): void {
+          // Nothing to let go.
+        }
+        unobserve(): void {
+          // Nothing to let go.
+        }
+      }
+      putBack = [
+        stub(HTMLElement.prototype, 'clientWidth', {
+          get(this: Element) {
+            return this.getAttribute('aria-label') === 'Views' ? barWidth : 0;
+          },
+        }),
+        stub(Element.prototype, 'getBoundingClientRect', {
+          value: function box(this: Element): DOMRect {
+            if (this.hasAttribute('data-full')) return new DOMRect(0, 0, 100, 30);
+            if (this.hasAttribute('data-compact')) return new DOMRect(0, 0, 30, 30);
+            const measure = this.getAttribute('data-measure');
+            return measure === null ? new DOMRect() : new DOMRect(0, 0, WIDTHS[measure] ?? 0, 30);
+          },
+        }),
+        stub(globalThis, 'ResizeObserver', { value: FakeObserver }),
+      ];
+    });
+    afterEach(() => {
+      for (const restore of putBack) restore();
+    });
+
+    test('saved views that do not fit wait in “N more”, which opens them; the bar refits when its width changes', async () => {
+      barWidth = 350;
+      const world = await open({
+        over: { projectViews: () => Promise.resolve(answer([DUE_SOON, MINE])) },
+      });
+      expect(tabsOf(world)).toEqual(['List', 'Board']);
+      const more = within(barOf(world)).getByRole('button', { name: '2 more' });
+      await person().click(more);
+      const menu = await world.view.findByRole('menu');
+      expect(within(menu).getByText('Shared with the project')).toBeDefined();
+      expect(within(menu).getByText('Only you')).toBeDefined();
+      await person().click(within(menu).getByRole('menuitem', { name: 'Benim işlerim' }));
+      await settle();
+      expect(world.here()).toContain(`view=${MINE.id}`);
+      // The bar widens and its observer says so: every view has its place on the bar again.
+      barWidth = 2000;
+      act(() => {
+        for (const refit of watchers) refit();
+      });
+      expect(within(barOf(world)).queryByRole('button', { name: /more$/ })).toBeNull();
+      expect(tabsOf(world)).toEqual(['List', 'Board', 'Due soon, shared', 'Benim işlerim']);
+      await leave(world);
+    });
+
+    test('with less room the standard views that are not open show their icon alone, still named', async () => {
+      barWidth = 250;
+      const world = await open({ over: { projectViews: () => Promise.resolve(answer([MINE])) } });
+      const board = within(barOf(world)).getByRole('link', { name: 'Board' });
+      expect(board.textContent).toBe('');
+      const list = within(barOf(world)).getByRole('link', { name: 'List' });
+      expect(list.textContent).toBe('List');
+      await leave(world);
+    });
+  });
+
+  describe('dragging a tab', () => {
+    const TAB_WIDTH = 100;
+    let putBack: (() => void)[] = [];
+    beforeEach(() => {
+      putBack = [
+        // Every tab is one hundred pixels wide, side by side in the order the bar draws them.
+        stub(Element.prototype, 'getBoundingClientRect', {
+          value: function box(this: Element): DOMRect {
+            const bar = this.closest('nav');
+            const at = bar === null ? -1 : [...bar.querySelectorAll('[data-tab]')].indexOf(this);
+            return at === -1 ? new DOMRect() : new DOMRect(at * TAB_WIDTH, 0, TAB_WIDTH, 40);
+          },
+        }),
+        stub(Element.prototype, 'setPointerCapture', { value: (): void => undefined }),
+      ];
+    });
+    afterEach(() => {
+      for (const restore of putBack) restore();
+    });
+
+    const second = view(4, { name: 'Second' });
+    const tabOf = (world: World, name: string): HTMLElement =>
+      must(barOf(world).querySelector<HTMLElement>(`[data-tab][aria-label^="${name}"]`));
+
+    test('a tab carried past its neighbour hands the part’s new order up on drop, and the drop opens nothing', async () => {
+      const orders: string[] = [];
+      const world = await open({
+        over: {
+          projectViews: () => Promise.resolve(answer([MINE, second])),
+          reorderSavedViews: (_w, _p, input) => {
+            orders.push(`${input.visibility} ${input.ids.join(',')}`);
+            return Promise.resolve(answer([second, MINE]));
+          },
+        },
+      });
+      const mine = tabOf(world, 'Benim işlerim');
+      fireEvent.pointerDown(mine, { button: 0, pointerId: 1, clientX: 250 });
+      // A wobble under the slop is still a click; past it the tab follows the pointer.
+      fireEvent.pointerMove(window, { pointerId: 1, clientX: 252 });
+      expect(mine.style.transform).toBe('');
+      fireEvent.pointerMove(window, { pointerId: 1, clientX: 380 });
+      expect(mine.style.transform).toBe('translateX(130px)');
+      // The neighbour it passed makes way by one tab's width.
+      expect(tabOf(world, 'Second').style.transform).toBe(`translateX(-${String(TAB_WIDTH)}px)`);
+      fireEvent.pointerUp(window, { pointerId: 1, clientX: 380 });
+      // The click that ends a drag is swallowed: it opens nothing.
+      fireEvent.click(mine);
+      expect(currentOf(world)).toBe('List');
+      await settle();
+      expect(orders).toEqual([`personal ${second.id},${MINE.id}`]);
+      expect(tabsOf(world).slice(2)).toEqual(['Second', 'Benim işlerim']);
+      await leave(world);
+    });
+
+    test('a tab carried back before its neighbour makes it step aside the other way; Escape puts every tab back and writes nothing', async () => {
+      const orders: string[] = [];
+      const world = await open({
+        over: {
+          projectViews: () => Promise.resolve(answer([MINE, second])),
+          reorderSavedViews: (_w, _p, input) => {
+            orders.push(input.ids.join(','));
+            return Promise.resolve(answer([MINE, second]));
+          },
+        },
+      });
+      const later = tabOf(world, 'Second');
+      fireEvent.pointerDown(later, { button: 0, pointerId: 1, clientX: 350 });
+      fireEvent.pointerMove(window, { pointerId: 1, clientX: 200 });
+      expect(tabOf(world, 'Benim işlerim').style.transform).toBe(
+        `translateX(${String(TAB_WIDTH)}px)`,
+      );
+      fireEvent.keyDown(window, { key: 'Escape' });
+      fireEvent.pointerUp(window, { pointerId: 1, clientX: 200 });
+      await settle();
+      expect(tabOf(world, 'Benim işlerim').style.transform).toBe('');
+      expect(later.style.transform).toBe('');
+      expect(orders).toEqual([]);
+      expect(tabsOf(world).slice(2)).toEqual(['Benim işlerim', 'Second']);
+      await leave(world);
+    });
+
+    test('another pointer, a cancel, the right button and the standard views never move the order', async () => {
+      const orders: string[] = [];
+      const world = await open({
+        over: {
+          projectViews: () => Promise.resolve(answer([MINE, second])),
+          reorderSavedViews: (_w, _p, input) => {
+            orders.push(input.ids.join(','));
+            return Promise.resolve(answer([MINE, second]));
+          },
+        },
+      });
+      const mine = tabOf(world, 'Benim işlerim');
+      // A wobble, then let go: a click, not a drag.
+      fireEvent.pointerDown(mine, { button: 0, pointerId: 1, clientX: 250 });
+      fireEvent.pointerMove(window, { pointerId: 1, clientX: 253 });
+      fireEvent.pointerUp(window, { pointerId: 1, clientX: 253 });
+      // Another pointer's moves and release are not this drag's.
+      fireEvent.pointerDown(mine, { button: 0, pointerId: 1, clientX: 250 });
+      fireEvent.pointerMove(window, { pointerId: 2, clientX: 400 });
+      expect(mine.style.transform).toBe('');
+      fireEvent.pointerUp(window, { pointerId: 2, clientX: 400 });
+      fireEvent.pointerMove(window, { pointerId: 1, clientX: 400 });
+      expect(mine.style.transform).toBe('translateX(150px)');
+      // The browser taking the pointer back cancels the drag.
+      fireEvent.pointerCancel(window, { pointerId: 1 });
+      expect(mine.style.transform).toBe('');
+      // The right button and the standard views never start one.
+      fireEvent.pointerDown(mine, { button: 2, pointerId: 1, clientX: 250 });
+      fireEvent.pointerMove(window, { pointerId: 1, clientX: 400 });
+      expect(mine.style.transform).toBe('');
+      const list = within(barOf(world)).getByRole('link', { name: 'List' });
+      fireEvent.pointerDown(list, { button: 0, pointerId: 1, clientX: 50 });
+      fireEvent.pointerMove(window, { pointerId: 1, clientX: 400 });
+      expect(list.style.transform).toBe('');
+      expect(orders).toEqual([]);
+      await leave(world);
+    });
   });
 
   test('a default set while the project is open does not move the view on screen', async () => {

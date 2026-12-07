@@ -10,6 +10,7 @@ import { person } from '../../../testing/user';
 import { IDS } from '../../../testing/fixtures';
 import {
   ITEMS,
+  PROJECT,
   STAGE,
   clearToasts,
   id,
@@ -451,6 +452,103 @@ describe('the bar, round 3', () => {
     expect(
       await world.view.findByText('Nothing to change: the chosen items have that already'),
     ).toBeDefined();
+    await leave(world);
+  });
+});
+
+describe('the bar, items that already have what is asked', () => {
+  test('a priority the chosen item has already is left alone: only the others change, and the count says so', async () => {
+    const world = await open({
+      items: [
+        item(1, { typeId: STAGE, title: 'Plan' }),
+        item(10, { parentId: id(1), depth: 2, title: 'Alfa', priority: 'high' }),
+        item(11, { parentId: id(1), depth: 2, title: 'Beta' }),
+      ],
+    });
+    await person().click(box(world, 'Alfa'));
+    await person().click(box(world, 'Beta'));
+    await person().click(within(bar(world)).getByRole('button', { name: 'Priority' }));
+    await person().click(await world.view.findByRole('menuitemradio', { name: /^High/ }));
+    await settle();
+    expect(world.updated).toMatchObject([{ itemId: id(11), request: { priority: 'high' } }]);
+    expect(await world.view.findByText('Priority set to High on 1 item')).toBeDefined();
+    await leave(world);
+  });
+
+  test('a due day typed and sent with Enter skips the item that has it already; No due date takes it off the rest', async () => {
+    const world = await open();
+    // Raf montajı is due Nov 20 already; Tadilat firması seçimi is due Nov 25.
+    await person().click(box(world, 'Raf montajı'));
+    await person().click(box(world, 'Tadilat firması seçimi'));
+    await person().click(within(bar(world)).getByRole('button', { name: 'Due date' }));
+    const field = await world.view.findByLabelText('Due date', { selector: 'input' });
+    fireEvent.change(field, { target: { value: '2026-11-20' } });
+    await person().keyboard('{Enter}');
+    await settle();
+    expect(world.updated).toMatchObject([{ itemId: id(4), request: { dueOn: '2026-11-20' } }]);
+    expect(await world.view.findByText('Due date set to Nov 20 on 1 item')).toBeDefined();
+    await clearToasts();
+    await person().click(within(bar(world)).getByRole('button', { name: 'Due date' }));
+    await person().click(await world.view.findByRole('button', { name: 'No due date' }));
+    await settle();
+    expect(world.updated.filter((each) => each.request.dueOn === null)).toHaveLength(2);
+    expect(await world.view.findByText('Due date taken off 2 items')).toBeDefined();
+    await leave(world);
+  });
+});
+
+describe('the bar, its keys and its places', () => {
+  test('Escape lets the chosen go from a button on the bar itself', async () => {
+    const world = await open();
+    await person().click(box(world, 'Raf montajı'));
+    act(() => {
+      within(bar(world)).getByRole('button', { name: 'Status' }).focus();
+    });
+    await person().keyboard('{Escape}');
+    await settle();
+    expect(chosenCount(world)).toBeNull();
+    await leave(world);
+  });
+
+  test('moving an item under its own sub-item is refused and named; what can go there goes', async () => {
+    // No stages: Anne is at the top with Alt under it, Yan is at the top too.
+    const world = await open({
+      project: { ...PROJECT, types: PROJECT.types.filter((type) => !type.contains) },
+      items: [
+        item(10, { title: 'Anne' }),
+        item(11, { parentId: id(10), depth: 2, title: 'Alt' }),
+        item(12, { title: 'Yan' }),
+      ],
+    });
+    act(() => {
+      rowOf(world, 'Anne').focus();
+    });
+    await person().keyboard('{ArrowRight}');
+    await settle();
+    await person().click(box(world, 'Anne'));
+    await person().click(box(world, 'Yan'));
+    await person().click(within(bar(world)).getByRole('button', { name: 'Move' }));
+    const picker = await world.view.findByRole('listbox', { name: 'Move' });
+    await person().click(within(picker).getByRole('option', { name: 'Alt' }));
+    await settle();
+    expect(world.updated).toMatchObject([{ itemId: id(12), request: { parentId: id(11) } }]);
+    const said = await world.view.findByText('Moved 1 item to Alt');
+    expect(said.parentElement?.textContent).toContain('IZM-10 (that place is under it)');
+    await leave(world);
+  });
+
+  test('in a project with no stages the place to move out to is called the top of the project', async () => {
+    const world = await open({
+      project: {
+        ...PROJECT,
+        types: PROJECT.types.filter((type) => !type.contains),
+      },
+      items: [item(1, { title: 'Görev bir' }), item(2, { title: 'Görev iki' })],
+    });
+    await person().click(box(world, 'Görev bir'));
+    await person().click(within(bar(world)).getByRole('button', { name: 'Move' }));
+    const picker = await world.view.findByRole('listbox', { name: 'Move' });
+    expect(within(picker).queryByText('The top of the project')).not.toBeNull();
     await leave(world);
   });
 });

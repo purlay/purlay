@@ -5,7 +5,8 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { fireEvent, within } from '@testing-library/react';
 import { installDom } from '../../../testing/dom';
-import { IDS } from '../../../testing/fixtures';
+import { IDS, NO_PROFILE, aUser } from '../../../testing/fixtures';
+import { expectFocusOn } from '../../../testing/focus';
 import { person } from '../../../testing/user';
 import {
   DOING,
@@ -141,6 +142,124 @@ describe('More filters… (addendum A2)', () => {
     await person().click(within(panel).getByRole('checkbox', { name: 'Bug' }));
     await settle();
     expect(shownRows(world)).toEqual([expect.stringContaining('Kapı kilidi') as unknown as string]);
+    await leave(world);
+  });
+});
+
+describe('More filters… beyond its first choices', () => {
+  const NAMES = ['Ayşe', 'Barış', 'Çağla', 'Deniz', 'Ekin', 'Fatma'];
+  const SIX = NAMES.map((name, at) => ({
+    user: aUser(name.toLowerCase(), `00000000-0000-4000-8000-00000000f10${String(at)}`),
+    role: 'member' as const,
+    joinedAt: '2026-09-09T08:00:00.000Z',
+    profile: NO_PROFILE,
+  }));
+  const withSix = { members: (): Promise<typeof SIX> => Promise.resolve(SIX) };
+  const peopleOf = (panel: HTMLElement): string[] =>
+    within(
+      panel.querySelector<HTMLElement>('[data-filter-section][aria-label="Assignee"]') ??
+        document.body,
+    )
+      .getAllByRole('checkbox')
+      .map((each) => each.textContent.replace(/^[^\p{L}]+/u, ''));
+
+  test('only the first four people are listed with “2 more people”, which lists the rest; a person chosen is found by their address', async () => {
+    const world = await open({ over: withSix });
+    const panel = await moreFilters(world);
+    // Nobody first, then the first four.
+    expect(peopleOf(panel)).toHaveLength(5);
+    await person().click(within(panel).getByRole('button', { name: '2 more people' }));
+    expect(peopleOf(panel)).toHaveLength(7);
+    await person().click(within(panel).getByRole('checkbox', { name: 'Fatma' }));
+    await settle();
+    expect(world.here()).toContain(`assignee=${SIX[5]?.user.id ?? ''}`);
+    expect(
+      within(panel).getByRole('checkbox', { name: 'Fatma' }).getAttribute('aria-checked'),
+    ).toBe('true');
+    await leave(world);
+  });
+
+  test('a person beyond the first four who is already chosen is listed from the start', async () => {
+    const world = await open({ over: withSix, path: `?assignee=${SIX[5]?.user.id ?? ''}` });
+    const panel = await moreFilters(world);
+    expect(peopleOf(panel)).toHaveLength(6);
+    expect(
+      within(panel).getByRole('checkbox', { name: 'Fatma' }).getAttribute('aria-checked'),
+    ).toBe('true');
+    expect(within(panel).getByRole('button', { name: '1 more person' })).toBeDefined();
+    await leave(world);
+  });
+
+  test('a priority is a choice of its own, kept in the address and taken back by choosing it again', async () => {
+    const world = await open();
+    const panel = await moreFilters(world);
+    await person().click(within(panel).getByRole('checkbox', { name: 'High' }));
+    await settle();
+    expect(world.here()).toContain('priority=high');
+    await person().click(within(panel).getByRole('checkbox', { name: 'High' }));
+    await settle();
+    expect(world.here()).not.toContain('priority=');
+    await leave(world);
+  });
+
+  test('↓ and ↑ walk the choices, wrapping at both ends', async () => {
+    const world = await open();
+    const panel = await moreFilters(world);
+    const choices = [...panel.querySelectorAll<HTMLElement>('[data-filter-choice]')];
+    const first = choices[0];
+    const last = choices.at(-1);
+    if (first === undefined || last === undefined) throw new Error('no choices');
+    first.focus();
+    await person().keyboard('{ArrowDown}');
+    expectFocusOn(choices[1] ?? null);
+    await person().keyboard('{ArrowUp}');
+    expectFocusOn(first);
+    await person().keyboard('{ArrowUp}');
+    expectFocusOn(last);
+    await person().keyboard('{ArrowDown}');
+    expectFocusOn(first);
+    await leave(world);
+  });
+
+  const betweenDays = async (): Promise<{
+    readonly world: World;
+    readonly panel: HTMLElement;
+    readonly setDay: (label: string, day: string, how: 'blur' | 'enter') => Promise<void>;
+  }> => {
+    const world = await open();
+    const panel = await moreFilters(world);
+    await person().click(within(panel).getByRole('button', { name: 'Between…' }));
+    await within(panel).findByLabelText('Due from', { selector: 'input' });
+    const setDay = async (label: string, day: string, how: 'blur' | 'enter'): Promise<void> => {
+      const field = world.view.getByLabelText(label, { selector: 'input' });
+      fireEvent.change(field, { target: { value: day } });
+      if (how === 'blur') fireEvent.blur(field);
+      else {
+        field.focus();
+        await person().keyboard('{Enter}');
+      }
+      await settle();
+    };
+    return { world, panel, setDay };
+  };
+
+  test('Between… with a start after the end narrows nothing', async () => {
+    const { world, setDay } = await betweenDays();
+    await setDay('Due from', '2026-11-30', 'blur');
+    await setDay('Due until', '2026-11-10', 'blur');
+    expect(world.here()).not.toContain('due=');
+    await leave(world);
+  });
+
+  test('Between… takes both days, Enter taking one as the field’s own key, and says the range in its row', async () => {
+    const { world, panel, setDay } = await betweenDays();
+    await setDay('Due until', '2026-12-05', 'blur');
+    expect(world.here()).not.toContain('due=');
+    await setDay('Due from', '2026-11-30', 'enter');
+    expect(world.here()).toContain('due=between%3A2026-11-30..2026-12-05');
+    const row = within(panel).getByRole('button', { name: /–/, expanded: true });
+    expect(row.textContent).toContain('30');
+    expect(row.textContent).toContain('5');
     await leave(world);
   });
 });

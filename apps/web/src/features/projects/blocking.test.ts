@@ -71,6 +71,46 @@ describe('what blocks what, as every row draws it', () => {
     expect(after.blocks.has(a.id)).toBe(false);
   });
 
+  test('names the blocker due first, undated ones last, and the lower key first among equal dates', () => {
+    const target = item(1);
+    const late = item(2, { dueOn: '2026-12-20' });
+    const soon = item(3, { dueOn: '2026-12-01' });
+    const undated = item(4);
+    const alsoSoon = item(5, { dueOn: '2026-12-01' });
+    const everyone = [target, late, soon, undated, alsoSoon];
+    const links = [late, undated, soon, alsoSoon].map((from, n) => blocks(from, target, n + 1));
+    const found = blockingOf(null, everyone, links, NO_LINKED, keyOf);
+    expect(found.blockedBy.get(target.id)?.names.map((one) => one.key)).toEqual([
+      'IZM-3',
+      'IZM-5',
+      'IZM-2',
+    ]);
+    expect(found.blockedBy.get(target.id)?.count).toBe(4);
+  });
+
+  test('puts an undated blocker after a dated one whichever way the two are compared', () => {
+    const target = item(1);
+    const undated = item(2);
+    const dated = item(3, { dueOn: '2026-12-01' });
+    const everyone = [target, undated, dated];
+    const forward = blockingOf(
+      null,
+      everyone,
+      [blocks(undated, target, 1), blocks(dated, target, 2)],
+      NO_LINKED,
+      keyOf,
+    );
+    const backward = blockingOf(
+      null,
+      everyone,
+      [blocks(dated, target, 1), blocks(undated, target, 2)],
+      NO_LINKED,
+      keyOf,
+    );
+    expect(forward.blockedBy.get(target.id)?.first.key).toBe('IZM-3');
+    expect(backward.blockedBy.get(target.id)?.first.key).toBe('IZM-3');
+  });
+
   test('the project’s key read after the snapshot names its blockers anew, though nothing else changed', () => {
     const a = item(1);
     const b = item(2);

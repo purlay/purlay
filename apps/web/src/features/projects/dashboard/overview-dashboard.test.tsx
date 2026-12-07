@@ -3,7 +3,7 @@
  * languages; a legend row narrows every widget, is kept in the address and named in the head; what arrives later is said once;
  * a number opens the list it counts, kept in the history; and the Table is one switch away and remembered.
  */
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, beforeAll, beforeEach, describe, expect, setSystemTime, test } from 'bun:test';
 import { act, fireEvent, within } from '@testing-library/react';
 import type {
   DashboardItemPage,
@@ -27,8 +27,15 @@ import { IDS, aSession, aSignedInApi } from '../../../testing/fixtures';
 import { renderApp } from '../../../testing/render';
 import { createFormatters } from '../../../i18n/format';
 import { person } from '../../../testing/user';
+import { markMomentPlayed } from './moment';
 
 installDom();
+
+// The screen loads the dashboard when it is first shown; a cold load of it (slower under coverage) must not be what the
+// first test waits on.
+beforeAll(async () => {
+  await import('./overview-dashboard');
+});
 
 const settle = async (): Promise<void> => {
   for (let turn = 0; turn < 8; turn++) {
@@ -2069,5 +2076,804 @@ describe('the lists behind Finished, Done this month and Due in 7 days', () => {
     await settle();
     expect(within(sheetOf(view)).queryByText('Task 4')).toBeNull();
     expect(footOf(view)).toContain('0 items');
+  });
+});
+
+/**
+ * The widgets that draw from a width and from many dates: the burn-up, the due timeline and agenda, the calendar heat and the
+ * plan checks, on a day that is not a Monday (so the calendar has days behind today), in a box that has a size.
+ */
+describe('the dashboard’s charts, drawn with room and with many dates', () => {
+  const NOW = '2026-12-10';
+  const ahead = (n: number): string => {
+    const at = new Date(`${NOW}T00:00:00.000Z`);
+    at.setUTCDate(at.getUTCDate() + n);
+    return at.toISOString().slice(0, 10);
+  };
+  const stage = (
+    n: number,
+    title: string,
+    dueOn: string | null,
+    closedOn: string | null = null,
+  ): ProjectDashboard['projects'][number]['stages'][number] => ({
+    id: id(100 + n),
+    number: n,
+    title,
+    dueOn,
+    closedOn,
+    tasks: 2,
+    doneTasks: closedOn === null ? 0 : 2,
+    openTasks: closedOn === null ? 2 : 0,
+  });
+
+  const richRows: ProjectOverview['rows'] = [
+    {
+      ...rowAt(0),
+      dueOn: ahead(-2),
+      date: ahead(-2),
+      reason: { code: 'project_overdue', date: ahead(-2) },
+    },
+    { ...rowAt(1), dueOn: ahead(13), date: ahead(13) },
+  ];
+
+  const richDashboard = (): ProjectDashboard => ({
+    ...DASHBOARD,
+    today: NOW,
+    window: { from: ahead(-84), since: ahead(-6), dueTo: ahead(31) },
+    people: [{ id: IDS.alice, username: 'ayse', displayName: 'Ayşe Kaya', avatarUrl: null }],
+    projects: [
+      {
+        ...counts(id(1)),
+        // Done work in four of the last weeks, so the burn-up is a line.
+        finished: [
+          { day: ahead(-3), count: 1 },
+          { day: ahead(-10), count: 1 },
+          { day: ahead(-17), count: 1 },
+        ],
+        created: [{ day: ahead(-12), count: 2 }],
+        status: { todo: 3, doing: 1, review: 1 },
+        overdue: [{ assigneeId: IDS.alice, count: 2 }],
+        due: [
+          { day: ahead(1), count: 3 },
+          { day: ahead(2), count: 9 },
+        ],
+        noDue: 2,
+        stages: [
+          stage(1, 'Kira', ahead(-9), ahead(-9)),
+          stage(2, 'Tadilat', ahead(-1)),
+          stage(3, 'Ruhsat', ahead(1)),
+          stage(4, 'Boya', ahead(2)),
+          stage(5, 'Mobilya', ahead(3)),
+          stage(6, 'Tabela', ahead(4)),
+          stage(7, 'Açılış', ahead(5)),
+          stage(8, 'Denetim', ahead(0)),
+        ],
+        lateForStage: {
+          count: 3,
+          first: {
+            id: id(60),
+            key: 'IZM-60',
+            title: 'Tabela siparişi',
+            dueOn: ahead(9),
+            stage: 'Boya',
+            stageDueOn: ahead(2),
+          },
+        },
+      },
+      {
+        ...counts(id(2)),
+        status: { todo: 2, doing: 0, review: 0 },
+        noDue: 4,
+        stages: [stage(1, 'Tasarım', ahead(13))],
+        due: [{ day: ahead(20), count: 1 }],
+      },
+    ],
+  });
+
+  const api = (more: Partial<Api> = {}): Api =>
+    serving({
+      projectOverview: () => Promise.resolve({ rows: richRows, noProjectCount: 0, myOpenCount: 0 }),
+      projectDashboard: () => Promise.resolve(richDashboard()),
+      ...more,
+    });
+
+  // happy-dom lays nothing out: a figure that draws from its width is told one.
+  let sizeOf: PropertyDescriptor | undefined;
+  let heightOf: PropertyDescriptor | undefined;
+  let width = 900;
+  beforeEach(() => {
+    sizeOf = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth');
+    heightOf = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientHeight');
+    setSystemTime(new Date(`${NOW}T10:00:00.000Z`));
+    width = 900;
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+      configurable: true,
+      get(this: Element): number {
+        return this.getAttribute('data-d')?.includes('burn-fig') === true ? width : 0;
+      },
+    });
+    Object.defineProperty(HTMLElement.prototype, 'clientHeight', {
+      configurable: true,
+      get(this: Element): number {
+        return this.getAttribute('data-d')?.includes('burn-fig') === true ? 300 : 0;
+      },
+    });
+  });
+  afterEach(() => {
+    setSystemTime();
+    if (sizeOf !== undefined) Object.defineProperty(HTMLElement.prototype, 'clientWidth', sizeOf);
+    if (heightOf !== undefined)
+      Object.defineProperty(HTMLElement.prototype, 'clientHeight', heightOf);
+  });
+
+  const burn = (view: Awaited<ReturnType<typeof visit>>): HTMLElement => part(view, '#w-burn');
+
+  test('the burn-up draws its lines and end labels, and the pointer reads a week in its tip', async () => {
+    const view = await visit('/w/acme/projects', api());
+    const figureEl = part(view, '[data-d~="burn-fig"]');
+    expect(figureEl.querySelector('svg [data-d~="done"]')).not.toBeNull();
+    expect(figureEl.querySelector('svg [data-d~="scope"]')).not.toBeNull();
+    expect(figureEl.querySelector('svg [data-d="proj"]')).not.toBeNull();
+    const labels = [...figureEl.querySelectorAll('svg text')].map((each) => each.textContent);
+    expect(labels).toContain('12 scope');
+    expect(labels).toContain('5 done');
+    expect(labels.some((each) => /^~\d+ by /.test(each))).toBe(true);
+    // Nothing is under the pointer yet.
+    expect(figureEl.querySelector('[data-d="xh"]')).toBeNull();
+    // Far right: the week that ends today.
+    fireEvent.pointerMove(figureEl, { clientX: 5000 });
+    const tip = part(view, '[data-d="burn-tip"]');
+    expect(tip.textContent).toContain('Today, ');
+    expect(tip.textContent).toContain('5 of 12');
+    expect(figureEl.querySelector('[data-d="xh"]')).not.toBeNull();
+    // The tip keeps inside the card: it opens to the left of the last week.
+    expect(Number.parseFloat(tip.style.left)).toBeLessThan(900);
+    // Far left: the first week has nothing before it to change from.
+    fireEvent.pointerMove(figureEl, { clientX: 0 });
+    expect(tip.textContent).toContain('Week to ');
+    expect(tip.textContent).toContain('Scope change—');
+    fireEvent.pointerLeave(figureEl);
+    expect(tip.textContent).toBe('');
+  });
+
+  test('the burn-up is read by keyboard: arrows, Home and End move a week and say it aloud', async () => {
+    const view = await visit('/w/acme/projects', api());
+    const figureEl = part(view, '[data-d~="burn-fig"]');
+    const spoken = part(view, '[data-d="burn-sr"]');
+    expect(spoken.textContent).toBe('');
+    figureEl.focus();
+    fireEvent.keyDown(figureEl, { key: 'ArrowLeft' });
+    expect(spoken.textContent).not.toBe('');
+    expect(part(view, '[data-d="burn-tip"]').textContent).toContain('Week to ');
+    fireEvent.keyDown(figureEl, { key: 'Home' });
+    const atStart = spoken.textContent;
+    fireEvent.keyDown(figureEl, { key: 'ArrowLeft' });
+    // The first week is the end of the line: another step left stays on it.
+    expect(spoken.textContent).toBe(atStart);
+    fireEvent.keyDown(figureEl, { key: 'End' });
+    expect(part(view, '[data-d="burn-tip"]').textContent).toContain('Today, ');
+    fireEvent.keyDown(figureEl, { key: 'ArrowRight' });
+    expect(part(view, '[data-d="burn-tip"]').textContent).toContain('Today, ');
+    // Another key is left to the page.
+    expect(fireEvent.keyDown(figureEl, { key: 'a' })).toBe(true);
+    // Leaving the figure puts the tip away.
+    fireEvent.blur(figureEl);
+    expect(part(view, '[data-d="burn-tip"]').textContent).toBe('');
+  });
+
+  test('a narrow card keeps one end label and the chart is redrawn when the trend range changes', async () => {
+    width = 400;
+    const view = await visit('/w/acme/projects', api());
+    const figureEl = part(view, '[data-d~="burn-fig"]');
+    const labels = [...figureEl.querySelectorAll('svg text[data-d~="end-lbl"]')].map(
+      (each) => each.textContent,
+    );
+    expect(labels).toEqual(['5']);
+    await person().click(within(burn(view)).getByRole('button', { name: /^4 wk/ }));
+    await settle();
+    expect(figureEl.getAttribute('data-d')).toContain('redraw');
+    expect(figureEl.querySelectorAll('svg text').length).toBeGreaterThan(0);
+  });
+
+  test('every widget’s menu opens the table, copies its own link, says where its numbers come from, and hides it with an Undo', async () => {
+    const view = await visit('/w/acme/projects', api());
+    const menu = async (widget: string, item: RegExp): Promise<void> => {
+      await person().click(within(part(view, widget)).getByRole('button', { name: /: options$/ }));
+      await person().click(await view.findByRole('menuitem', { name: item }));
+      await settle();
+    };
+    await menu('#w-burn', /^Copy link to this widget/);
+    expect(await navigator.clipboard.readText()).toBe(
+      `${window.location.href.split('#')[0] ?? ''}#w-burn`,
+    );
+    expect(await view.findByText('Link to this widget copied')).toBeTruthy();
+
+    expect(within(part(view, '#w-heat')).queryByRole('note')).toBeNull();
+    await menu('#w-heat', /^Where these numbers come from/);
+    expect(within(part(view, '#w-heat')).getByRole('note').textContent).not.toBe('');
+    await menu('#w-heat', /^Where these numbers come from/);
+    expect(within(part(view, '#w-heat')).queryByRole('note')).toBeNull();
+
+    await menu('#w-heat', /^Hide from my dashboard/);
+    expect(view.container.querySelector('#w-heat')).toBeNull();
+    expect(await view.findByText(/is hidden from your dashboard/)).toBeTruthy();
+    await person().click(view.getByRole('button', { name: 'Undo' }));
+    await settle();
+    expect(view.container.querySelector('#w-heat')).not.toBeNull();
+
+    await menu('#w-burn', /^Open in the table/);
+    expect(headTab(view, 'Table').getAttribute('aria-selected')).toBe('true');
+  });
+
+  const drilled = (): { kinds: Record<string, unknown>[]; serve: Partial<Api> } => {
+    const kinds: Record<string, unknown>[] = [];
+    return {
+      kinds,
+      serve: {
+        projectDashboardItems: (_workspace, query): Promise<DashboardItemPage> => {
+          kinds.push({ ...query });
+          return Promise.resolve({ data: [], nextCursor: null, people: [] });
+        },
+      },
+    };
+  };
+  const projectAddress = (projectId: string): string => `/w/acme/projects/p/${projectId}`;
+
+  test('the timeline: a lane, an overdue mark and a date each open their project, the last date’s label runs to its left', async () => {
+    const opening = async (
+      pick: (due: HTMLElement) => HTMLElement | undefined,
+      projectId: string,
+    ): Promise<void> => {
+      const view = await visit('/w/acme/projects', api());
+      const target = pick(part(view, '#w-due'));
+      if (target === undefined) throw new Error('nothing to open');
+      fireEvent.click(target);
+      await settle();
+      expect(view.world.history.stack.at(-1)).toBe(projectAddress(projectId));
+      view.unmount();
+    };
+    const marks = (due: HTMLElement): HTMLElement[] => [
+      ...due.querySelectorAll<HTMLElement>('[data-d~="tl-ev"]'),
+    ];
+    await opening(
+      (due) => due.querySelector<HTMLElement>('[data-d~="tl-lane"]') ?? undefined,
+      id(1),
+    );
+    await opening(
+      (due) =>
+        marks(due).find((each) => (each.getAttribute('aria-label') ?? '').includes('days late')),
+      id(1),
+    );
+    // A date at the end of the range has no room to its right: its label runs to its left.
+    await opening((due) => {
+      const flipped = marks(due).filter(
+        (each) => each.getAttribute('data-d')?.includes('flip') === true,
+      );
+      expect(flipped.map((each) => each.getAttribute('aria-label'))).toEqual([
+        'Stage Tasarım, Wed, Dec 23: 2 open. On track.',
+        'Project, Wed, Dec 23: 2 open. On track.',
+      ]);
+      return flipped[0];
+    }, id(2));
+  });
+
+  test('the agenda says today, opens a date’s project, and shows every date on a press and fewer on another', async () => {
+    const view = await visit('/w/acme/projects', api());
+    const due = part(view, '#w-due');
+    const agenda = due.querySelector<HTMLElement>('[data-d~="agenda"]');
+    if (agenda === null) throw new Error('no agenda');
+    const heads = [...agenda.querySelectorAll('[data-d~="day"]')].map((each) => each.textContent);
+    expect(heads[0]).toBe('Overdue');
+    expect(heads).toContain('Today, Thu, Dec 10');
+    const all = within(due).getByRole('button', { name: /^Show all \d+ dates$/ });
+    expect(all.getAttribute('aria-expanded')).toBe('false');
+    expect(agenda.getAttribute('data-d')).not.toContain('all');
+    await person().click(all);
+    expect(agenda.getAttribute('data-d')).toContain('all');
+    const fewer = within(due).getByRole('button', { name: 'Show fewer dates' });
+    expect(fewer.getAttribute('aria-expanded')).toBe('true');
+    await person().click(fewer);
+    expect(agenda.getAttribute('data-d')).not.toContain('all');
+    const first = agenda.querySelector('li button');
+    if (first === null) throw new Error('no agenda date');
+    fireEvent.click(first);
+    await settle();
+    expect(view.world.history.stack.at(-1)).toBe(projectAddress(id(1)));
+  });
+
+  test('the calendar leaves the days behind today empty, opens a day’s list, and passes a key that is not an arrow by', async () => {
+    const asked = drilled();
+    const view = await visit('/w/acme/projects', api(asked.serve));
+    const heat = part(view, '#w-heat');
+    // Monday to Wednesday of this week are over: outlined, no button, nothing said of them.
+    const past = [...heat.querySelectorAll('[data-d~="past"]')];
+    expect(past).toHaveLength(3);
+    expect(past.every((each) => each.getAttribute('aria-hidden') === 'true')).toBe(true);
+    const days = within(heat).getAllByRole('button', { name: /items? due/ });
+    const [today, , soon] = days;
+    if (today === undefined || soon === undefined) throw new Error('no days');
+    expect(today.getAttribute('aria-label')).toBe('Thu, Dec 10, today: 0 items due');
+    expect(soon.getAttribute('aria-label')).toBe('Sat, Dec 12: 9 items due');
+    today.focus();
+    expect(fireEvent.keyDown(today, { key: 'x' })).toBe(true);
+    expectFocusOn(today);
+    fireEvent.click(soon);
+    await settle();
+    expect(asked.kinds.at(-1)).toMatchObject({ kind: 'due', due: ahead(2) });
+  });
+
+  test('the two tiles beside the calendar open what they count: the overdue items and the items with no date', async () => {
+    const asked = drilled();
+    const view = await visit('/w/acme/projects', api(asked.serve));
+    const tiles = part(view, '#w-tiles');
+    const tile = (name: string): HTMLElement => {
+      const found = within(tiles).getByText(name).closest('button');
+      if (found === null) throw new Error(`no tile ${name}`);
+      return found;
+    };
+    expect(tile('Overdue now').textContent).toContain('3');
+    fireEvent.click(tile('Overdue now'));
+    await settle();
+    expect(asked.kinds.at(-1)).toMatchObject({ kind: 'overdue' });
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await settle();
+    fireEvent.click(tile('No due date'));
+    await settle();
+    expect(asked.kinds.at(-1)).toMatchObject({ kind: 'no_due' });
+  });
+
+  test('Plan checks: the undated row opens its list, a check opens its project and says how many more of its kind', async () => {
+    const asked = drilled();
+    const view = await visit('/w/acme/projects', api(asked.serve));
+    const plan = part(view, '#w-plan');
+    const rows = within(plan).getAllByRole('button');
+    const undated = rows.find((each) => each.textContent.includes('no due date'));
+    if (undated === undefined) throw new Error('no undated row');
+    expect(undated.textContent).toContain('6');
+    fireEvent.click(undated);
+    await settle();
+    expect(asked.kinds.at(-1)).toMatchObject({ kind: 'no_due' });
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await settle();
+    const after = within(plan).getByRole('button', { name: /Stage after the project’s due date/ });
+    expect(after.textContent).toContain('And ');
+    const item = within(plan).getByRole('button', { name: /Item due after its stage/ });
+    expect(item.textContent).toContain('IZM-60 Tabela siparişi');
+    expect(item.textContent).toContain('And 2 more.');
+    fireEvent.click(after);
+    await settle();
+    expect(view.world.history.stack.at(-1)).toBe(projectAddress(id(1)));
+  });
+
+  test('a status in the bar and in its rows opens that status’s list', async () => {
+    const asked = drilled();
+    const view = await visit('/w/acme/projects', api(asked.serve));
+    const status = part(view, '#w-status');
+    const segment = within(status).getByRole('button', { name: 'To do 5. Show them' });
+    fireEvent.click(segment);
+    await settle();
+    expect(asked.kinds.at(-1)).toMatchObject({ kind: 'status', status: 'todo' });
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await settle();
+    const rows = status.querySelectorAll<HTMLElement>('[data-d="st-row"]');
+    const doing = rows[1];
+    if (doing === undefined) throw new Error('no row');
+    fireEvent.click(doing);
+    await settle();
+    expect(asked.kinds.at(-1)).toMatchObject({ kind: 'status', status: 'doing' });
+  });
+
+  test('the redraw after a trend change ends by itself', async () => {
+    const view = await visit('/w/acme/projects', api());
+    const figureEl = part(view, '[data-d~="burn-fig"]');
+    await person().click(within(burn(view)).getByRole('button', { name: /^12 wk/ }));
+    expect(figureEl.getAttribute('data-d')).toContain('redraw');
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+    });
+    expect(figureEl.getAttribute('data-d')).not.toContain('redraw');
+  });
+});
+
+describe('the chart tips', () => {
+  const waitFor = async (ms: number): Promise<void> => {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, ms));
+    });
+  };
+  const segmentOf = (view: Awaited<ReturnType<typeof visit>>): HTMLElement =>
+    within(part(view, '#w-status')).getByRole('button', { name: 'To do 5. Show them' });
+
+  test('a mark’s tip comes 60 ms after the pointer reaches it and goes with the pointer, a press or a scroll', async () => {
+    const view = await visit();
+    const segment = segmentOf(view);
+    expect(view.queryByRole('tooltip')).toBeNull();
+    fireEvent.pointerOver(segment);
+    // Not yet: the pointer may be passing through.
+    expect(view.queryByRole('tooltip')).toBeNull();
+    await waitFor(120);
+    expect(view.getByRole('tooltip').textContent).toBe('To do: 5 of 7 open (71%)');
+    fireEvent.pointerLeave(part(view, '.work-dash'));
+    expect(view.queryByRole('tooltip')).toBeNull();
+
+    fireEvent.pointerOver(segment);
+    await waitFor(120);
+    expect(view.getByRole('tooltip')).toBeTruthy();
+    fireEvent.pointerDown(segment);
+    expect(view.queryByRole('tooltip')).toBeNull();
+
+    fireEvent.pointerOver(segment);
+    await waitFor(120);
+    expect(view.getByRole('tooltip')).toBeTruthy();
+    fireEvent.scroll(window);
+    expect(view.queryByRole('tooltip')).toBeNull();
+  });
+
+  test('a pointer that moves off a mark before its time shows nothing; a note’s tip is slower, 400 ms', async () => {
+    const view = await visit();
+    const segment = segmentOf(view);
+    fireEvent.pointerOver(segment);
+    fireEvent.pointerOver(part(view, '#w-status h2'));
+    await waitFor(120);
+    expect(view.queryByRole('tooltip')).toBeNull();
+
+    const note = part(view, '[data-d="hnote"]');
+    fireEvent.pointerOver(note);
+    await waitFor(150);
+    expect(view.queryByRole('tooltip')).toBeNull();
+    await waitFor(350);
+    expect(view.getByRole('tooltip').textContent).toBe(
+      dashboardEn['projects.dashboard.hero.noteTip'],
+    );
+  });
+
+  test('on the keyboard’s focus the tip is at once, and gone when the focus leaves; a click’s focus shows none', async () => {
+    const view = await visit();
+    const segment = segmentOf(view);
+    const descriptor = Object.getOwnPropertyDescriptor(Element.prototype, 'matches');
+    const real: unknown = descriptor?.value;
+    if (typeof real !== 'function') throw new Error('no matches');
+    // What the engine answers for `:focus-visible`, every other selector as it always was.
+    const answering = (focusVisible: () => boolean): void => {
+      Object.defineProperty(Element.prototype, 'matches', {
+        configurable: true,
+        value(this: Element, selector: string): boolean {
+          return selector === ':focus-visible'
+            ? focusVisible()
+            : (Reflect.apply(real, this, [selector]) as boolean);
+        },
+      });
+    };
+    const focusSegment = async (): Promise<void> => {
+      await act(async () => {
+        segment.focus();
+        await Promise.resolve();
+      });
+    };
+    const blurSegment = async (): Promise<void> => {
+      await act(async () => {
+        segment.blur();
+        await Promise.resolve();
+      });
+    };
+    try {
+      // A click focuses a button without the keyboard's ring: `:focus-visible` is false then.
+      answering(() => false);
+      await focusSegment();
+      expect(view.queryByRole('tooltip')).toBeNull();
+      await blurSegment();
+      answering(() => true);
+      await focusSegment();
+      expect(view.getByRole('tooltip').textContent).toBe('To do: 5 of 7 open (71%)');
+      await blurSegment();
+      expect(view.queryByRole('tooltip')).toBeNull();
+      // An engine that does not know `:focus-visible` shows no tip rather than failing.
+      answering(() => {
+        throw new SyntaxError('not a selector');
+      });
+      await focusSegment();
+      expect(view.queryByRole('tooltip')).toBeNull();
+    } finally {
+      if (descriptor !== undefined) Object.defineProperty(Element.prototype, 'matches', descriptor);
+    }
+  });
+});
+
+describe('the health ring and This week, in the shapes the first fixture does not have', () => {
+  // The load moment counts the figures up from nothing, once: these tests read the figures as they stand.
+  beforeEach(() => {
+    markMomentPlayed(IDS.workspace);
+  });
+  const arcs = (view: Awaited<ReturnType<typeof visit>>): HTMLElement[] => [
+    ...part(view, '#w-health').querySelectorAll<HTMLElement>('[data-d~="seg"]'),
+  ];
+  const centre = (view: Awaited<ReturnType<typeof visit>>): string =>
+    part(view, '#w-health [data-d~="mid"]').textContent;
+
+  test('a pointer on an arc or a legend row names that health in the ring’s centre, and leaving gives the total back', async () => {
+    const view = await visit();
+    expect(centre(view)).toBe('2active');
+    const [late, onTrack] = arcs(view);
+    if (late === undefined || onTrack === undefined) throw new Error('no arcs');
+    fireEvent.pointerEnter(late);
+    expect(centre(view)).toBe('1late');
+    expect(late.getAttribute('data-d')).toContain('hot');
+    expect(legend(view, /^Late 1/).getAttribute('data-d')).toContain('hot');
+    fireEvent.pointerLeave(part(view, '#w-health [data-d="ring"]'));
+    expect(centre(view)).toBe('2active');
+    fireEvent.pointerEnter(legend(view, /^On track 1/));
+    expect(centre(view)).toBe('1on track');
+    fireEvent.pointerLeave(legend(view, /^On track 1/));
+    expect(centre(view)).toBe('2active');
+  });
+
+  test('pressing an arc narrows the dashboard to its health, and pressing it again lets it go', async () => {
+    const view = await visit();
+    const [late] = arcs(view);
+    if (late === undefined) throw new Error('no arc');
+    fireEvent.click(late);
+    await settle();
+    expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects?health=late');
+    expect(legend(view, /^Late 1/).getAttribute('aria-pressed')).toBe('true');
+    // The other health is dimmed, not gone.
+    expect(arcs(view).map((each) => each.getAttribute('data-d')?.includes('dim'))).toEqual([
+      false,
+      true,
+    ]);
+    const [again] = arcs(view);
+    if (again === undefined) throw new Error('no arc');
+    fireEvent.click(again);
+    await settle();
+    expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects');
+  });
+
+  test('when the counts change the arcs move from where they were to where they are; one new grows from nothing', async () => {
+    const moved: { keyframes: Keyframe[]; options: unknown }[] = [];
+    const proto = SVGElement.prototype as unknown as { animate?: unknown };
+    const original = Object.getOwnPropertyDescriptor(proto, 'animate');
+    Object.defineProperty(proto, 'animate', {
+      configurable: true,
+      value(this: Element, keyframes: Keyframe[], options: unknown): undefined {
+        moved.push({ keyframes, options });
+        return undefined;
+      },
+    });
+    try {
+      let rows: ProjectOverview['rows'] = [rowAt(0)];
+      const view = await visit(
+        '/w/acme/projects',
+        serving({
+          projectOverview: () => Promise.resolve({ rows, noProjectCount: 0, myOpenCount: 0 }),
+        }),
+      );
+      expect(moved).toEqual([]);
+      rows = ROWS;
+      window.dispatchEvent(new Event('focus'));
+      await settle();
+      expect(arcs(view)).toHaveLength(2);
+      expect(moved.length).toBeGreaterThan(0);
+      const first = moved[0]?.keyframes;
+      expect(first?.[0]).toHaveProperty('strokeDasharray');
+      expect(first?.[1]).toHaveProperty('strokeDashoffset');
+      // The new arc starts from a length of nothing.
+      expect(
+        moved.some((each) => String(each.keyframes[0]?.['strokeDasharray']).startsWith('0 ')),
+      ).toBe(true);
+    } finally {
+      if (original === undefined) delete proto.animate;
+      else Object.defineProperty(proto, 'animate', original);
+    }
+  });
+
+  test('more than six people with overdue work: six, then “Show N more” and “Show fewer”; a known person has a name', async () => {
+    const crowd = Array.from({ length: 8 }, (_, index) => id(300 + index));
+    const view = await visit(
+      '/w/acme/projects',
+      serving({
+        projectDashboard: () =>
+          Promise.resolve({
+            ...DASHBOARD,
+            people: crowd.map((personId, index) => ({
+              id: personId,
+              username: `kisi${String(index)}`,
+              displayName: `Kişi ${String(index)}`,
+              avatarUrl: null,
+            })),
+            projects: [
+              {
+                ...counts(id(1)),
+                overdue: crowd.map((assigneeId, index) => ({ assigneeId, count: 8 - index })),
+              },
+              counts(id(2)),
+            ],
+          }),
+      }),
+    );
+    const week = part(view, '#w-week');
+    const names = (): (string | null)[] =>
+      [...week.querySelectorAll('[data-d~="wk-person"] [data-d="nm"]')].map(
+        (each) => each.textContent,
+      );
+    expect(names()).toEqual(['Kişi 0', 'Kişi 1', 'Kişi 2', 'Kişi 3', 'Kişi 4', 'Kişi 5']);
+    expect(within(week).getByRole('button', { name: 'Kişi 0: 8 overdue. Show them' })).toBeTruthy();
+    const more = within(week).getByRole('button', { name: 'Show 2 more people' });
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    await person().click(more);
+    expect(names()).toHaveLength(8);
+    const fewer = within(week).getByRole('button', { name: /^Show fewer/ });
+    expect(fewer.getAttribute('aria-expanded')).toBe('true');
+    await person().click(fewer);
+    expect(names()).toHaveLength(6);
+  });
+
+  test('the next dates: each opens its project', async () => {
+    const view = await visit(
+      '/w/acme/projects',
+      serving({
+        projectDashboard: () =>
+          Promise.resolve({
+            ...DASHBOARD,
+            projects: [
+              {
+                ...counts(id(1)),
+                stages: [
+                  {
+                    id: id(70),
+                    number: 1,
+                    title: 'Kira ve tadilat',
+                    dueOn: daysAhead(3),
+                    closedOn: null,
+                    tasks: 2,
+                    doneTasks: 0,
+                    openTasks: 2,
+                  },
+                ],
+              },
+              counts(id(2)),
+            ],
+          }),
+      }),
+    );
+    const next = part(view, '#w-week [data-d="wk-next"]');
+    expect(next.textContent).toContain('Kira ve tadilat');
+    fireEvent.click(next);
+    await settle();
+    expect(view.world.history.stack.at(-1)).toBe(`/w/acme/projects/p/${id(1)}`);
+  });
+});
+
+describe('the overdue rows of This week', () => {
+  test('a person’s row opens the overdue list of that person, and Nobody’s row the list of what has no one', async () => {
+    const asked: Record<string, unknown>[] = [];
+    const view = await visit(
+      '/w/acme/projects',
+      serving({
+        projectDashboardItems: (_workspace, query) => {
+          asked.push({ ...query });
+          return Promise.resolve({ data: [], nextCursor: null, people: [] });
+        },
+      }),
+    );
+    const week = part(view, '#w-week');
+    fireEvent.click(within(week).getByRole('button', { name: /^Nobody: 1 overdue/ }));
+    await settle();
+    expect(asked.at(-1)).toMatchObject({ kind: 'person', person: 'none' });
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await settle();
+    const [alice] = [...week.querySelectorAll<HTMLElement>('[data-d~="wk-person"]')];
+    if (alice === undefined) throw new Error('no person row');
+    fireEvent.click(alice);
+    await settle();
+    expect(asked.at(-1)).toMatchObject({ kind: 'person', person: IDS.alice });
+  });
+});
+
+describe('a widget’s head with a line that does not fit beside its title', () => {
+  type Watch = () => void;
+  const watched = new Set<Watch>();
+  let fits = false;
+  const realObserver = Object.getOwnPropertyDescriptor(globalThis, 'ResizeObserver');
+  let scroll: PropertyDescriptor | undefined;
+  let client: PropertyDescriptor | undefined;
+
+  beforeEach(() => {
+    markMomentPlayed(IDS.workspace);
+    fits = false;
+    class FakeObserver {
+      readonly watch: Watch;
+      constructor(watch: Watch) {
+        this.watch = watch;
+      }
+      observe(): void {
+        watched.add(this.watch);
+      }
+      disconnect(): void {
+        watched.delete(this.watch);
+      }
+      unobserve(): void {
+        watched.delete(this.watch);
+      }
+    }
+    Object.defineProperty(globalThis, 'ResizeObserver', {
+      configurable: true,
+      value: FakeObserver,
+    });
+    scroll = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollWidth');
+    client = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth');
+    // A line is wider than the room it has until the test says the card is wide.
+    Object.defineProperty(HTMLElement.prototype, 'scrollWidth', {
+      configurable: true,
+      get(this: HTMLElement): number {
+        return this.getAttribute('data-d')?.includes('w-sub') === true && !fits ? 200 : 0;
+      },
+    });
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+      configurable: true,
+      get(this: HTMLElement): number {
+        return this.getAttribute('data-d')?.includes('w-sub') === true ? 100 : 0;
+      },
+    });
+  });
+  afterEach(() => {
+    watched.clear();
+    if (realObserver === undefined) Reflect.deleteProperty(globalThis, 'ResizeObserver');
+    else Object.defineProperty(globalThis, 'ResizeObserver', realObserver);
+    if (scroll !== undefined) Object.defineProperty(HTMLElement.prototype, 'scrollWidth', scroll);
+    if (client !== undefined) Object.defineProperty(HTMLElement.prototype, 'clientWidth', client);
+  });
+
+  test('it takes its own line under the title, and goes back beside it once the card is wide enough', async () => {
+    const view = await visit();
+    const head = part(view, '#w-status [data-d~="w-h"]');
+    expect(head.getAttribute('data-d')).toContain('sub-wrap');
+    expect(watched.size).toBeGreaterThan(0);
+    // The card grows: the head measures again, on its own line, and finds the line fits beside the title.
+    fits = true;
+    await act(async () => {
+      for (const watch of [...watched]) watch();
+      await Promise.resolve();
+    });
+    expect(head.getAttribute('data-d')).not.toContain('sub-wrap');
+    // Still wide: measuring again beside the title changes nothing.
+    await act(async () => {
+      for (const watch of [...watched]) watch();
+      await Promise.resolve();
+    });
+    expect(head.getAttribute('data-d')).not.toContain('sub-wrap');
+  });
+});
+
+describe('the widgets’ menus say where their numbers come from', () => {
+  const SOURCES = {
+    week: dashboardEn['projects.dashboard.source.week'],
+    att: dashboardEn['projects.dashboard.source.att'],
+    health: dashboardEn['projects.dashboard.source.health'],
+    burn: dashboardEn['projects.dashboard.source.burn'],
+    status: dashboardEn['projects.dashboard.source.status'],
+    due: dashboardEn['projects.dashboard.source.due'],
+    heat: dashboardEn['projects.dashboard.source.heat'],
+    plan: dashboardEn['projects.dashboard.source.plan'],
+    blocked: dashboardEn['projects.dashboard.source.blocked'],
+    stage: dashboardEn['projects.dashboard.source.stage'],
+  } as const;
+
+  test('each widget answers with its own sentence', async () => {
+    markMomentPlayed(IDS.workspace);
+    const view = await visit();
+    let asked = 0;
+    for (const [widget, sentence] of Object.entries(SOURCES)) {
+      const card = view.container.querySelector<HTMLElement>(`#w-${widget}`);
+      // A widget this screen does not draw for these counts has nothing to ask.
+      if (card === null) continue;
+      asked += 1;
+      await person().click(within(card).getByRole('button', { name: /: options$/ }));
+      await person().click(
+        await view.findByRole('menuitem', { name: /^Where these numbers come from/ }),
+      );
+      await settle();
+      expect(within(card).getByRole('note').textContent).toBe(sentence);
+    }
+    // The dashboard draws every one of these cards for the first fixture (the Weekly review's own card has its own screen).
+    expect(asked).toBe(Object.keys(SOURCES).length);
   });
 });

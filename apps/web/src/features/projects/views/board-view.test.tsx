@@ -4,7 +4,7 @@
  * sub-items done, its comments and its assignee; moved by its menu or a number key, walked by the arrows, opened by Enter.
  */
 import { describe, expect, test } from 'bun:test';
-import { act, within } from '@testing-library/react';
+import { act, waitFor, within } from '@testing-library/react';
 import type { ProjectDetail, SnapshotItem, UpdateWorkItemRequest } from '@purlay/types';
 import { installDom } from '../../../testing/dom';
 import { ALICE, IDS, aSignedInApi } from '../../../testing/fixtures';
@@ -16,7 +16,7 @@ import { WorkspaceScopeProvider } from '../../shell/workspace';
 import BoardView from './board-view';
 import type { Api } from '../../../data/api';
 import { ApiError } from '../../../data/errors';
-import type { ChangeEnd, ProjectWork, WorkActions } from './project-views';
+import type { ChangeEnd, ProjectViewProps, ProjectWork, WorkActions } from './project-views';
 
 installDom();
 
@@ -120,16 +120,24 @@ const ITEMS: readonly SnapshotItem[] = [
 const draw = async (
   over: Partial<ProjectWork> = {},
   api: Partial<Api> = {},
+  extra: Partial<WorkActions> = {},
+  sort: ProjectViewProps['view']['sort'] = 'created',
 ): Promise<{
   view: Awaited<ReturnType<typeof renderApp>>;
   changes: UpdateWorkItemRequest[];
   opened: string[];
+  /** The cards the screen was told are back in place. */
+  movedBack: string[];
+  /** The cards whose refusal line was closed. */
+  dismissed: string[];
   /** How each change ends, as the server will say: called by the test. */
   ends: ((end: ChangeEnd) => void)[];
 }> => {
   const changes: UpdateWorkItemRequest[] = [];
   const ends: ((end: ChangeEnd) => void)[] = [];
   const opened: string[] = [];
+  const movedBack: string[] = [];
+  const dismissed: string[] = [];
   const work: ProjectWork = {
     project: PROJECT,
     items: ITEMS,
@@ -157,18 +165,23 @@ const draw = async (
       changes.push(request);
       ends.push(then ?? ((): void => undefined));
     },
-    movedBack: () => undefined,
-    dismissNote: () => undefined,
+    movedBack: (itemId) => {
+      movedBack.push(itemId);
+    },
+    dismissNote: (itemId) => {
+      dismissed.push(itemId);
+    },
     openLinked: () => undefined,
     finishAnyway: () => undefined,
     focusItem: { current: null },
+    ...extra,
   };
   const view = await renderApp(
     <SessionGate>
       <WorkspaceScopeProvider slug="acme" notFound={<p>missing</p>}>
         <BoardView
           work={work}
-          view={{ grouping: null, sort: 'created', openId: null }}
+          view={{ grouping: null, sort, openId: null }}
           actions={actions}
           items={work.items}
           label="Yeni şube açılışı"
@@ -179,7 +192,7 @@ const draw = async (
     { api: aSignedInApi(api) },
   );
   await settle();
-  return { view, changes, opened, ends };
+  return { view, changes, opened, movedBack, dismissed, ends };
 };
 
 const columns = (view: Awaited<ReturnType<typeof renderApp>>): HTMLElement[] => [
@@ -514,5 +527,210 @@ describe('a collapsed column (addendum Q5)', () => {
     expect(card(view, 'IZM-14').tabIndex).toBe(0);
     view.unmount();
     localStorage.clear();
+  });
+});
+
+describe('the board, its order and its hand-offs to the screen', () => {
+  test('cards go by due day, an undated one last, and ties by the order they were made; a task outside any stage is not said to be in one', async () => {
+    const items = [
+      anItem(50, { title: 'Erken', dueOn: '2026-12-01' }),
+      anItem(41, { title: 'Aynı gün ikinci', dueOn: '2026-12-05' }),
+      anItem(40, { title: 'Aynı gün birinci', dueOn: '2026-12-05' }),
+      anItem(31, { title: 'Tarihsiz ikinci' }),
+      anItem(30, { title: 'Tarihsiz birinci' }),
+    ];
+    const { view } = await draw({ items, allItems: items }, {}, {}, 'due');
+    const [first] = columns(view);
+    if (first === undefined) throw new Error('no column');
+    expect(
+      within(first)
+        .getAllByRole('listitem')
+        .map((each) => each.getAttribute('aria-label')),
+    ).toEqual([
+      'IZM-50 Erken',
+      'IZM-40 Aynı gün birinci',
+      'IZM-41 Aynı gün ikinci',
+      'IZM-30 Tarihsiz birinci',
+      'IZM-31 Tarihsiz ikinci',
+    ]);
+    view.unmount();
+  });
+
+  test('the menu key on a card opens its menu', async () => {
+    const { view } = await draw();
+    act(() => {
+      card(view, 'IZM-14').focus();
+    });
+    await person().keyboard('{Shift>}{F10}{/Shift}');
+    expect(await view.findByRole('menuitemradio', { name: /^In progress/ })).toBeDefined();
+    await person().keyboard('{Escape}');
+    view.unmount();
+  });
+
+  test('the screen can bring a card into view, step to the next or the previous card across the columns, and focus one even in a folded column', async () => {
+    localStorage.clear();
+    const showItem: NonNullable<WorkActions['showItem']> = { current: null };
+    const stepItem: NonNullable<WorkActions['stepItem']> = { current: null };
+    const focusItem: WorkActions['focusItem'] = { current: null };
+    const { view } = await draw({}, {}, { showItem, stepItem, focusItem });
+    const shown: string[] = [];
+    const target = card(view, 'IZM-19');
+    target.scrollIntoView = (): void => {
+      shown.push('IZM-19');
+    };
+    showItem.current?.(id(19), id(1));
+    showItem.current?.(id(999), null);
+    expect(shown).toEqual(['IZM-19']);
+    // To do holds IZM-14 then IZM-19, In progress IZM-16, Done IZM-15: J and K walk them in that order and stop at the ends.
+    expect(stepItem.current?.(id(14), 1)).toBe(id(19));
+    expect(stepItem.current?.(id(19), 1)).toBe(id(16));
+    expect(stepItem.current?.(id(16), 1)).toBe(id(15));
+    expect(stepItem.current?.(id(15), 1)).toBeNull();
+    expect(stepItem.current?.(id(19), -1)).toBe(id(14));
+    expect(stepItem.current?.(id(14), -1)).toBeNull();
+    expect(stepItem.current?.(id(999), 1)).toBeNull();
+    act(() => {
+      focusItem.current?.(id(16));
+    });
+    expect(document.activeElement === card(view, 'IZM-16')).toBe(true);
+    const done = columns(view)[2];
+    if (done === undefined) throw new Error('no column');
+    await person().click(within(done).getByRole('button', { name: 'More for Done' }));
+    await person().click(await view.findByRole('menuitem', { name: 'Collapse column' }));
+    await settle();
+    act(() => {
+      focusItem.current?.(id(15));
+    });
+    expect(
+      document.activeElement ===
+        view.getByRole('button', { name: /^Done, 1 item\. Expand column$/ }),
+    ).toBe(true);
+    view.unmount();
+    localStorage.clear();
+  });
+
+  test('with less motion a card asked back is back at once: the screen is told, with no slide to wait for', async () => {
+    const real = Object.getOwnPropertyDescriptor(window, 'matchMedia');
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      writable: true,
+      value: (query: string): MediaQueryList =>
+        ({
+          matches: query === '(prefers-reduced-motion: reduce)',
+          media: query,
+          addEventListener: (): void => undefined,
+          removeEventListener: (): void => undefined,
+        }) as unknown as MediaQueryList,
+    });
+    try {
+      const { view, movedBack } = await draw({ movingBack: new Set([id(19)]) });
+      expect(movedBack).toEqual([id(19)]);
+      view.unmount();
+    } finally {
+      if (real === undefined) Reflect.deleteProperty(window, 'matchMedia');
+      else Object.defineProperty(window, 'matchMedia', real);
+    }
+  });
+
+  test('a refusal line on a card has a close of its own, and closing it tells the screen', async () => {
+    const { view, dismissed } = await draw({
+      notes: new Map([
+        [
+          id(19),
+          {
+            words: 'IZM-19 can’t be done yet: something it waits on is still open.',
+            refused: true,
+            blocked: {
+              blockers: [
+                {
+                  id: id(14),
+                  key: 'IZM-14',
+                  title: 'Tadilat firması seçimi',
+                  projectId: null,
+                  archived: false,
+                },
+              ],
+              count: 1,
+              mayOverride: false,
+              shown: { statusId: DONE },
+              request: { status: DONE },
+            },
+          },
+        ],
+      ]),
+    });
+    await person().click(within(card(view, 'IZM-19')).getByRole('button', { name: 'Close' }));
+    expect(dismissed).toEqual([id(19)]);
+    view.unmount();
+  });
+});
+
+describe('deleting a card', () => {
+  const deleteFrom = async (
+    view: Awaited<ReturnType<typeof renderApp>>,
+    key: string,
+  ): Promise<void> => {
+    await person().click(within(card(view, key)).getByRole('button', { name: `More for ${key}` }));
+    await person().click(await view.findByRole('menuitem', { name: 'Delete' }));
+  };
+
+  test('the menu’s Delete asks first, says what goes with a card that holds others, and leaves everything if it is given up', async () => {
+    const deleted: string[] = [];
+    const { view } = await draw(
+      {},
+      {
+        deleteWorkItem: (_workspace, itemId) => {
+          deleted.push(itemId);
+          return Promise.resolve();
+        },
+      },
+    );
+    await deleteFrom(view, 'IZM-14');
+    const dialog = await view.findByRole('dialog', { name: 'Delete this item?' });
+    expect(dialog.textContent).toContain(
+      '“Tadilat firması seçimi” and the 2 items under it are deleted for everybody and cannot be brought back.',
+    );
+    await person().keyboard('{Escape}');
+    await waitFor(() => {
+      expect(view.queryByRole('dialog', { name: 'Delete this item?' })).toBeNull();
+    });
+    expect(deleted).toEqual([]);
+    view.unmount();
+  });
+
+  test('a card with nothing under it is deleted on the confirm, by its own id', async () => {
+    const deleted: string[] = [];
+    const { view } = await draw(
+      {},
+      {
+        deleteWorkItem: (_workspace, itemId) => {
+          deleted.push(itemId);
+          return Promise.resolve();
+        },
+      },
+    );
+    await deleteFrom(view, 'IZM-19');
+    const dialog = await view.findByRole('dialog', { name: 'Delete this item?' });
+    expect(dialog.textContent).toContain(
+      '“Elektrik projesi” is deleted for everybody in the workspace and cannot be brought back.',
+    );
+    await person().click(within(dialog).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => {
+      expect(deleted).toEqual([id(19)]);
+    });
+    view.unmount();
+  });
+
+  test('a delete the server refuses is said in a toast, and the card stays', async () => {
+    const { view } = await draw(
+      {},
+      { deleteWorkItem: () => Promise.reject(new ApiError(500, 'INTERNAL', 'no')) },
+    );
+    await deleteFrom(view, 'IZM-19');
+    const dialog = await view.findByRole('dialog', { name: 'Delete this item?' });
+    await person().click(within(dialog).getByRole('button', { name: 'Delete' }));
+    expect(await view.findByText(/^The item was not deleted\./)).toBeDefined();
+    expect(card(view, 'IZM-19')).toBeDefined();
+    view.unmount();
   });
 });

@@ -927,3 +927,242 @@ describe('the Table’s order and its line (spec v1.7 §3)', () => {
     expect(exporter?.getAttribute('aria-label')).toBe('Export');
   });
 });
+
+describe('the Overview’s two views, its review switch and New item', () => {
+  const tab = (view: View, name: 'dashboard' | 'table'): HTMLElement => {
+    const found = view.container.querySelector<HTMLElement>(
+      `[role="tab"][data-view-tab="${name}"]`,
+    );
+    if (found === null) throw new Error(`no ${name} tab`);
+    return found;
+  };
+
+  /** A `startViewTransition` that runs the update at once and finishes when told. */
+  const withTransitions = async (
+    finished: Promise<unknown> | undefined,
+    body: (ran: () => number, root: DOMStringMap) => Promise<void>,
+  ): Promise<void> => {
+    const doc = document as unknown as { startViewTransition?: unknown };
+    let ran = 0;
+    doc.startViewTransition = (update: () => void): unknown => {
+      ran += 1;
+      update();
+      return finished === undefined ? undefined : { finished };
+    };
+    try {
+      await body(() => ran, document.documentElement.dataset);
+    } finally {
+      delete doc.startViewTransition;
+    }
+  };
+
+  test('the other tab is chosen by click, kept for the person, and gets the keyboard’s focus', async () => {
+    const view = await visit('/w/acme/projects', serving(), undefined, 'dashboard');
+    await person().click(tab(view, 'table'));
+    await settle();
+    expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects?view=table');
+    expect(JSON.parse(localStorage.getItem(VIEW_KEY) ?? '""')).toBe('table');
+    expect(tab(view, 'table').getAttribute('aria-selected')).toBe('true');
+    await act(async () => {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    });
+    expectFocusOn(tab(view, 'table'));
+  });
+
+  test('the arrows move between the two tabs, whichever has the keyboard', async () => {
+    const view = await visit('/w/acme/projects', serving(), undefined, 'dashboard');
+    act(() => {
+      tab(view, 'dashboard').focus();
+    });
+    await person().keyboard('{ArrowRight}');
+    await settle();
+    expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects?view=table');
+    act(() => {
+      tab(view, 'table').focus();
+    });
+    await person().keyboard('{ArrowLeft}');
+    await settle();
+    expect(view.world.history.stack.at(-1)).toContain('view=dashboard');
+    expect(tab(view, 'dashboard').getAttribute('aria-selected')).toBe('true');
+  });
+
+  test('the change of view is one view transition, the rail held still for its length', async () => {
+    const view = await visit('/w/acme/projects', serving(), undefined, 'dashboard');
+    let finish: () => void = () => undefined;
+    const finished = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    await withTransitions(finished, async (ran, root) => {
+      await person().click(tab(view, 'table'));
+      await settle();
+      expect(ran()).toBe(1);
+      expect(root['morph']).toBe('');
+      await act(async () => {
+        finish();
+        await finished;
+      });
+      expect(root['morph']).toBeUndefined();
+    });
+    expect(tab(view, 'table').getAttribute('aria-selected')).toBe('true');
+  });
+
+  test('a transition that gives nothing to wait on releases the rail at once', async () => {
+    const view = await visit('/w/acme/projects', serving(), undefined, 'dashboard');
+    await withTransitions(undefined, async (ran, root) => {
+      await person().click(tab(view, 'table'));
+      await settle();
+      expect(ran()).toBe(1);
+      expect(root['morph']).toBeUndefined();
+    });
+  });
+
+  test('with reduced motion the view changes at once, with no transition', async () => {
+    const view = await visit('/w/acme/projects', serving(), undefined, 'dashboard');
+    const real = window.matchMedia.bind(window);
+    window.matchMedia = (query: string): MediaQueryList =>
+      query.includes('prefers-reduced-motion')
+        ? ({ matches: true, media: query } as MediaQueryList)
+        : real(query);
+    try {
+      await withTransitions(undefined, async (ran) => {
+        await person().click(tab(view, 'table'));
+        await settle();
+        expect(ran()).toBe(0);
+        expect(tab(view, 'table').getAttribute('aria-selected')).toBe('true');
+      });
+    } finally {
+      window.matchMedia = real;
+    }
+  });
+
+  test('the Weekly review switch turns it on in the address and off again; a tab press closes it and keeps its view', async () => {
+    const view = await visit('/w/acme/projects', serving(), undefined, 'dashboard');
+    const review = within(view.getByRole('main')).getByRole('switch');
+    expect(review.getAttribute('aria-checked')).toBe('false');
+    await person().click(review);
+    await settle();
+    expect(view.world.history.stack.at(-1)).toContain('review=1');
+    expect(review.getAttribute('aria-checked')).toBe('true');
+    await person().click(review);
+    await settle();
+    expect(view.world.history.stack.at(-1)).not.toContain('review=1');
+    expect(review.getAttribute('aria-checked')).toBe('false');
+
+    await person().click(review);
+    await settle();
+    await person().click(tab(view, 'dashboard'));
+    await settle();
+    expect(view.world.history.stack.at(-1)).not.toContain('review=1');
+    expect(tab(view, 'dashboard').getAttribute('aria-selected')).toBe('true');
+  });
+
+  test('an address asking for New item opens its dialog, and closing it leaves the address without it', async () => {
+    const view = await visit('/w/acme/projects?new=item');
+    const dialog = await view.findByRole('dialog');
+    expect(dialog).toBeDefined();
+    await person().keyboard('{Escape}');
+    await settle();
+    expect(view.queryByRole('dialog')).toBeNull();
+    expect(view.world.history.stack.at(-1)).not.toContain('new=item');
+  });
+});
+
+describe('the Table’s overdue filter, clear and remembered columns', () => {
+  test('With overdue items keeps only the projects that have some, in the address, and pressed again lets them all back', async () => {
+    const view = await visit();
+    const toggle = within(view.getByRole('main')).getByRole('button', {
+      name: /^With overdue items/,
+    });
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    await person().click(toggle);
+    await settle();
+    expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects?overdue=1');
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    expect(namesOf(view)).toHaveLength(ROWS.filter((row) => row.overdueItems > 0).length);
+    await person().click(toggle);
+    await settle();
+    expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects');
+    expect(namesOf(view)).toHaveLength(6);
+  });
+
+  test('the Type chip takes only the Type away; Clear filters drops the rest together', async () => {
+    const view = await visit(
+      `/w/acme/projects?view=table&lead=${IDS.alice}&type=staged-delivery&health=late`,
+      serving({ projectDashboard: () => Promise.resolve(DASHBOARD) }),
+    );
+    await person().click(view.getByRole('button', { name: 'Remove the Type filter' }));
+    await settle();
+    expect(view.world.history.stack.at(-1)).toBe(
+      `/w/acme/projects?view=table&lead=${IDS.alice}&health=late`,
+    );
+    const line = view.container.querySelector<HTMLElement>('[data-d~="tline"]');
+    if (line === null) throw new Error('no filter line');
+    await person().click(within(line).getByRole('button', { name: 'Clear filters' }));
+    await settle();
+    expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects?view=table');
+    expect(namesOf(view)).toHaveLength(6);
+  });
+
+  test('the columns a person chose are the ones drawn on the next visit; what is not a column is let go', async () => {
+    localStorage.setItem(
+      `purlay.projects.overview.columns.${IDS.me}`,
+      JSON.stringify(['why', 'open', 'nonsense']),
+    );
+    const view = await visit();
+    const headers = within(tableOf(view))
+      .getAllByRole('columnheader')
+      .map((cell) => cell.textContent.trim());
+    expect(headers).toContain('Open items');
+    expect(headers).not.toContain('Progress');
+    expect(headers).not.toContain('Lead');
+  });
+
+  test('a focused row becomes the table’s one Tab stop once the rows are flat', async () => {
+    const view = await visit('/w/acme/projects?sort=due&dir=asc');
+    const rows = rowsOf(view);
+    act(() => {
+      nth(rows, 2).focus();
+    });
+    expect(rows.filter((row) => row.tabIndex === 0)).toEqual([nth(rows, 2)]);
+  });
+
+  test('a phone’s group heading folds its cards and opens them again', async () => {
+    const view = await visit();
+    const phone = view.container.querySelector<HTMLElement>('div.max-phone\\:block');
+    if (phone === null) throw new Error('no phone list');
+    const heading = within(phone)
+      .getAllByRole('button')
+      .find((button) => button.textContent.includes('Late'));
+    if (heading === undefined) throw new Error('no Late heading');
+    const before = phone.querySelectorAll('[data-project-card]').length;
+    await person().click(heading);
+    expect(heading.getAttribute('aria-expanded')).toBe('false');
+    expect(phone.querySelectorAll('[data-project-card]').length).toBeLessThan(before);
+    await person().click(heading);
+    expect(phone.querySelectorAll('[data-project-card]').length).toBe(before);
+  });
+
+  test('the health tabs fade where they scroll, with no ResizeObserver, and stop listening when the screen goes', async () => {
+    const real = globalThis.ResizeObserver;
+    Object.defineProperty(globalThis, 'ResizeObserver', { configurable: true, value: undefined });
+    try {
+      const view = await visit();
+      const scroller = [...view.container.querySelectorAll<HTMLElement>('div')].find((node) =>
+        node.className.includes('overflow-x-auto'),
+      );
+      if (scroller === undefined) throw new Error('no scroller');
+      Object.defineProperty(scroller, 'scrollWidth', { configurable: true, value: 900 });
+      Object.defineProperty(scroller, 'clientWidth', { configurable: true, value: 300 });
+      act(() => {
+        scroller.dispatchEvent(new Event('scroll'));
+      });
+      expect(scroller.hasAttribute('data-more')).toBe(true);
+      view.unmount();
+      Object.defineProperty(scroller, 'scrollWidth', { configurable: true, value: 100 });
+      scroller.dispatchEvent(new Event('scroll'));
+      expect(scroller.hasAttribute('data-more')).toBe(true);
+    } finally {
+      Object.defineProperty(globalThis, 'ResizeObserver', { configurable: true, value: real });
+    }
+  });
+});

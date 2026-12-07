@@ -131,6 +131,50 @@ describe('a single key on a project’s screen', () => {
     await leave(world);
   });
 
+  test('C pressed in the panel beside the page opens the add line, but not under the panel that covers a phone’s page', async () => {
+    const ADD_LINE = 'Add an item and press Enter';
+    const nextItem = (): HTMLElement => {
+      const panel = document.querySelector<HTMLElement>('[data-item-panel]');
+      if (panel === null) throw new Error('no panel');
+      return within(panel).getByRole('button', { name: /^Next item/ });
+    };
+
+    const beside = await open({ path: `?item=${id(3)}` });
+    act(() => {
+      nextItem().focus();
+    });
+    await person().keyboard('c');
+    await settle();
+    expect(document.activeElement?.getAttribute('placeholder')).toBe(ADD_LINE);
+    await leave(beside);
+
+    const real = window.matchMedia.bind(window);
+    document.documentElement.style.setProperty('--size-phone', '720px');
+    window.matchMedia = (query: string): MediaQueryList =>
+      query === '(width < 720px)'
+        ? ({
+            media: query,
+            matches: true,
+            addEventListener: (): void => undefined,
+            removeEventListener: (): void => undefined,
+          } as unknown as MediaQueryList)
+        : real(query);
+    try {
+      const covering = await open({ path: `?item=${id(3)}` });
+      expect(document.querySelector('[data-item-panel][aria-modal="true"]')).not.toBeNull();
+      act(() => {
+        nextItem().focus();
+      });
+      await person().keyboard('c');
+      await settle();
+      expect(document.querySelector(`[placeholder="${ADD_LINE}"]`)).toBeNull();
+      await leave(covering);
+    } finally {
+      window.matchMedia = real;
+      document.documentElement.style.removeProperty('--size-phone');
+    }
+  });
+
   test('no key fires while typing in a field: the search keeps its c, i and d', async () => {
     const world = await open();
     const search = within(world.main()).getByRole('searchbox');

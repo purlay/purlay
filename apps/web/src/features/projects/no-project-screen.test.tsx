@@ -21,6 +21,7 @@ import { Outlet } from '../../app/outlet';
 import type { Api } from '../../data/api';
 import { ApiError } from '../../data/errors';
 import { expectNoAxeViolations } from '../../testing/axe';
+import { expectFocusOn } from '../../testing/focus';
 import { installDom } from '../../testing/dom';
 import { IDS, WHEN, aSession, aSignedInApi } from '../../testing/fixtures';
 import { renderApp } from '../../testing/render';
@@ -343,6 +344,79 @@ describe('the items with no project, drawn as a project', () => {
     view.unmount();
   });
 
+  test('a change that is no status, a new title, is sent as it is, with nothing guarding it, and the row follows', async () => {
+    const here = world([anItem(1)]);
+    const view = await visit(here.api, { path: `/w/acme/projects/none?item=${anItem(1).id}` });
+    const panel = view.container.querySelector<HTMLElement>('[data-item-panel]');
+    if (panel === null) throw new Error('no panel');
+    const title = within(panel).getByRole('textbox', { name: 'Title' });
+    await person().clear(title);
+    await person().type(title, 'Kargo kutuları{Enter}');
+    await settle();
+    expect(here.updated).toEqual([{ itemId: anItem(1).id, request: { title: 'Kargo kutuları' } }]);
+    expect(rowOf(view, 'Kargo kutuları')).toBeDefined();
+    view.unmount();
+  });
+
+  test('an item the server answers as already in a project leaves the list, which holds only what has none', async () => {
+    let reads = 0;
+    const view = await visit({
+      // The list read again after the change is held, so only the answer can take the row away.
+      workItems: () =>
+        reads++ === 0
+          ? Promise.resolve(page([anItem(1), anItem(2)]))
+          : new Promise(() => undefined),
+      updateWorkItem: (_workspace, itemId) =>
+        Promise.resolve({
+          ...anItem(1, {
+            projectId: '0199155c-8100-7b7f-8c11-2a4d3f9e1b71',
+            typeId: '0199155c-9100-7b7f-8c11-2a4d3f9e1b70',
+            statusId: '0199155c-9200-7b7f-8c11-2a4d3f9e1b70',
+            number: 7,
+          }),
+          id: itemId,
+          previousUpdatedBy: null,
+        } satisfies ChangedWorkItem),
+    });
+    await person().click(
+      within(rowOf(view, 'Item 1')).getByRole('button', { name: /^Status of Item 1/ }),
+    );
+    await person().click(await view.findByRole('menuitemradio', { name: /Done/ }));
+    await settle();
+    const left = rows(view);
+    expect(left).toHaveLength(1);
+    expect(left[0]?.textContent).toContain('Item 2');
+    view.unmount();
+  });
+
+  test('a change met by a write of somebody else’s is read again as the list draws it, and sent again over what is there', async () => {
+    let asked = 0;
+    const view = await visit({
+      workItems: () => Promise.resolve(page([anItem(1)])),
+      workItem: () => Promise.resolve(anItem(1, { title: 'Başkasının başlığı' })),
+      updateWorkItem: () => {
+        asked += 1;
+        return asked === 1
+          ? Promise.reject(new ApiError(409, 'WORK_ITEM_CHANGED', 'changed'))
+          : Promise.resolve({
+              ...anItem(1, { title: 'Başkasının başlığı', state: 'done' }),
+              previousUpdatedBy: null,
+            } satisfies ChangedWorkItem);
+      },
+    });
+    await person().click(
+      within(rowOf(view, 'Item 1')).getByRole('button', { name: /^Status of Item 1/ }),
+    );
+    await person().click(await view.findByRole('menuitemradio', { name: /Done/ }));
+    await settle();
+    expect(asked).toBe(2);
+    const row = rowOf(view, 'Başkasının başlığı');
+    expect(
+      within(row).getByRole('button', { name: /^Status of Başkasının başlığı/ }).textContent,
+    ).toContain('Done');
+    view.unmount();
+  });
+
   test('a refused change moves the row back and says why beside it', async () => {
     const view = await visit({
       workItems: () => Promise.resolve(page([anItem(1)])),
@@ -630,6 +704,23 @@ describe('the module’s other addresses and the opened item’s ends', () => {
     expect(asked).toBe(2);
     expect(retried.getByRole('region', { name: /Opened item/ }).textContent).toContain('Eski iş');
     retried.unmount();
+  });
+
+  test('on the Overview, an opened item that is gone is said with focus on the words, and Close leaves the address without it', async () => {
+    const view = await visit(
+      { workItem: () => Promise.reject(new ApiError(404, 'WORK_ITEM_NOT_FOUND', 'gone')) },
+      { path: `/w/acme/projects?item=${anItem(7).id}` },
+    );
+    await settle();
+    const section = view.getByRole('region', { name: /Opened item/ });
+    const note = within(section).getByRole('status');
+    expect(note.textContent).toContain('This item is no longer available.');
+    expectFocusOn(note);
+    await person().click(within(note).getByRole('button', { name: 'Close' }));
+    await settle();
+    expect(view.queryByRole('region', { name: /Opened item/ })).toBeNull();
+    expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects');
+    view.unmount();
   });
 
   test('on the Overview, the question before deleting the opened item names it, so the wrong one is not deleted', async () => {

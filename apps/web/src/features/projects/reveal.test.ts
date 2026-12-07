@@ -89,8 +89,11 @@ describe('a control the keyboard focused inside a scroller', () => {
     const media = spyOn(globalThis, 'matchMedia').mockImplementation(
       (query: string) => ({ matches: query.includes('reduce') }) as MediaQueryList,
     );
-    revealFocused(scroller, control);
-    media.mockRestore();
+    try {
+      revealFocused(scroller, control);
+    } finally {
+      media.mockRestore();
+    }
     expect(scrolled).toHaveBeenCalledWith({ left: 24, behavior: 'auto' });
   });
 

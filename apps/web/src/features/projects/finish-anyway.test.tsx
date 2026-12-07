@@ -6,6 +6,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { fireEvent, waitFor, within } from '@testing-library/react';
 import type { UpdateWorkItemRequest } from '@purlay/types';
+import { ApiError } from '../../data/errors';
 import { installDom } from '../../testing/dom';
 import { expectFocusOn } from '../../testing/focus';
 import { person } from '../../testing/user';
@@ -145,6 +146,40 @@ describe('a finish refused over an open blocker', () => {
     );
     await settle();
     expectFocusOn(rowOf(world, 'Raf montajı'));
+    await leave(world);
+  });
+
+  test('names three blockers and counts the rest, and a finish the server then refuses to this person says who may, keeping the reason', async () => {
+    const more = [4, 7, 8, 9].map((n) => ({ ...blocker, id: id(n), key: `IZM-${String(n)}` }));
+    const world = await open({
+      links: [blocksLink(1, TADILAT, RAF)],
+      over: {
+        updateWorkItem: (_workspace, _itemId, request) =>
+          request.override === undefined
+            ? Promise.reject(blockedRefusal(more, 4, true))
+            : Promise.reject(new ApiError(403, 'FORBIDDEN', 'no')),
+      },
+    });
+    await finishRaf(world);
+    const line = must(world.main().querySelector<HTMLElement>('[data-refusal-line]'));
+    await person().click(within(line).getByRole('button', { name: 'Finish anyway…' }));
+    const dialog = await world.view.findByRole('dialog', { name: /anyway\?$/ });
+    expect(within(dialog).getAllByText(/^IZM-\d+ Tadilat firması seçimi$/)).toHaveLength(3);
+    expect(within(dialog).getByText('and 1 more')).toBeDefined();
+    const reason = within(dialog).getByRole<HTMLTextAreaElement>('textbox', {
+      name: /Why it can finish now/,
+    });
+    await person().type(reason, 'Tedarikçi sözlü onay verdi.');
+    await person().click(within(dialog).getByRole('button', { name: 'Finish anyway' }));
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert.textContent).toContain('You can’t finish it anyway any more');
+    expect(reason.value).toBe('Tedarikçi sözlü onay verdi.');
+    await settle();
+    expect(
+      within(dialog).getByRole<HTMLButtonElement>('button', {
+        name: /Finish anyway|try again/i,
+      }).disabled,
+    ).toBe(true);
     await leave(world);
   });
 });

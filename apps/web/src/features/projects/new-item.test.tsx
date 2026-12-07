@@ -4,18 +4,23 @@
  * neither.
  */
 import { afterEach, describe, expect, test } from 'bun:test';
-import { act, within } from '@testing-library/react';
+import { act, fireEvent, within } from '@testing-library/react';
+import type { OverviewRow } from '@purlay/types';
+import { ApiError } from '../../data/errors';
 import { installDom } from '../../testing/dom';
 import { person } from '../../testing/user';
 import { expectFocusOn } from '../../testing/focus';
 import {
   PROJECT,
   PROJECT_ID,
+  STAGE,
   TASK,
   clearToasts,
   id,
+  item,
   leave,
   open,
+  recordOf,
   settle,
   tallViewports,
   type World,
@@ -28,6 +33,25 @@ tallViewports();
 afterEach(async () => {
   await clearToasts();
 });
+
+const OTHER_ROW: OverviewRow = {
+  projectId: id(701),
+  name: 'Tedarik',
+  leadId: null,
+  health: 'on_track',
+  reason: null,
+  stage: null,
+  stageDueOn: null,
+  dueOn: null,
+  date: null,
+  daysOver: null,
+  openItems: 1,
+  overdueItems: 0,
+  totalItems: 1,
+  doneItems: 0,
+  containerItems: 0,
+  finishedAt: null,
+};
 
 describe('New item', () => {
   test('the sidebar head’s button opens the add line of the current stage', async () => {
@@ -190,6 +214,218 @@ describe('New item', () => {
     const world = await open({ guest: true });
     const sidebar = await world.view.findByRole('complementary', { name: 'Workspace' });
     expect(within(sidebar).queryByRole('button', { name: 'New item' })).toBeNull();
+    await leave(world);
+  });
+
+  const toDialog = async (world: World): Promise<HTMLElement> => {
+    await toOverview(world);
+    await person().keyboard('c');
+    return await world.view.findByRole('dialog', { name: 'New item' });
+  };
+
+  test('a title of only spaces is said under the field, marks it invalid, and sends nothing', async () => {
+    const world = await open();
+    const dialog = await toDialog(world);
+    await person().keyboard('   {Enter}');
+    await settle();
+    const title = within(dialog).getByRole('textbox', { name: 'Title' });
+    expect(title.getAttribute('aria-invalid')).toBe('true');
+    expect(dialog.textContent).toContain(
+      'This title is only spaces. Write something people can see.',
+    );
+    expect(world.created).toHaveLength(0);
+    await person().keyboard('{Escape}');
+    await leave(world);
+  });
+
+  test('Open in the toast of an item made goes to the item', async () => {
+    const world = await open();
+    await toDialog(world);
+    await person().keyboard('Tabela ölçüleri{Enter}');
+    await settle();
+    const said = await world.view.findByText('“Tabela ölçüleri” added to No project');
+    // The dialog shows Created for a moment and goes; the toast is reachable once it has.
+    await settleHold();
+    await person().click(
+      within(said.parentElement?.parentElement ?? document.body).getByRole('button', {
+        name: 'Open',
+      }),
+    );
+    await settle();
+    // It goes to the item's own address, which sends one that lives in a project on to its project.
+    expect(world.here()).toMatch(new RegExp(`^/w/acme/projects/(i/${id(41)}|p/${PROJECT_ID})`));
+    await leave(world);
+  });
+
+  test('the project chosen can be given up for No project, and its type with it', async () => {
+    const world = await open();
+    const dialog = await toDialog(world);
+    await person().click(within(dialog).getByRole('button', { name: 'Project: No project' }));
+    await person().click(await world.view.findByRole('menuitemradio', { name: PROJECT.name }));
+    await within(dialog).findByRole('button', { name: 'Type: Task' });
+    await person().click(within(dialog).getByRole('button', { name: `Project: ${PROJECT.name}` }));
+    await person().click(await world.view.findByRole('menuitemradio', { name: 'No project' }));
+    expect(within(dialog).getByRole('button', { name: 'Project: No project' })).toBeDefined();
+    expect(within(dialog).getByRole('button', { name: 'Type: Item' })).toBeDefined();
+    await person().keyboard('{Escape}');
+    await leave(world);
+  });
+
+  test('another type of the project can be chosen, and a stage is made at the top, in no stage', async () => {
+    const world = await open();
+    const dialog = await toDialog(world);
+    await person().click(within(dialog).getByRole('button', { name: 'Project: No project' }));
+    await person().click(await world.view.findByRole('menuitemradio', { name: PROJECT.name }));
+    await person().click(await within(dialog).findByRole('button', { name: 'Type: Task' }));
+    await person().click(await world.view.findByRole('menuitemradio', { name: 'Stage' }));
+    expect(within(dialog).getByRole('button', { name: 'Type: Stage' })).toBeDefined();
+    await person().click(within(dialog).getByRole('textbox', { name: 'Title' }));
+    await person().keyboard('Teslim{Enter}');
+    await settle();
+    expect(world.created.at(-1)).toEqual({ title: 'Teslim', projectId: PROJECT_ID, typeId: STAGE });
+    await settleHold();
+    await leave(world);
+  });
+
+  test('a project that cannot be read says so beside its choice, and Create waits for a project that can', async () => {
+    const world = await open({
+      over: {
+        projectOverview: () =>
+          Promise.resolve({
+            rows: [{ ...OTHER_ROW, projectId: PROJECT_ID, name: PROJECT.name }, OTHER_ROW],
+            noProjectCount: 0,
+            myOpenCount: 0,
+          }),
+        project: (_workspace, projectId) =>
+          projectId === OTHER_ROW.projectId
+            ? Promise.reject(new ApiError(0, 'NETWORK', 'offline'))
+            : Promise.resolve(PROJECT),
+      },
+    });
+    const dialog = await toDialog(world);
+    await person().click(within(dialog).getByRole('button', { name: 'Project: No project' }));
+    await person().click(await world.view.findByRole('menuitemradio', { name: 'Tedarik' }));
+    expect(
+      await within(dialog).findByText(
+        'This project couldn’t be read. Choose it again, or another.',
+      ),
+    ).toBeDefined();
+    expect(within(dialog).getByRole('button', { name: 'Create' }).hasAttribute('disabled')).toBe(
+      true,
+    );
+    await person().keyboard('{Escape}');
+    await leave(world);
+  });
+
+  test('where the project’s stage cannot be read, the failure is said and nothing is made', async () => {
+    const world = await open({
+      over: {
+        projectOverview: () =>
+          Promise.resolve({ rows: [OTHER_ROW], noProjectCount: 0, myOpenCount: 0 }),
+        project: () => Promise.resolve({ ...PROJECT, id: OTHER_ROW.projectId, name: 'Tedarik' }),
+        projectSnapshot: (_workspace, projectId) =>
+          projectId === OTHER_ROW.projectId
+            ? Promise.reject(new ApiError(0, 'NETWORK', 'offline'))
+            : Promise.resolve({ projectId, items: [] }),
+      },
+    });
+    const dialog = await toDialog(world);
+    await person().click(within(dialog).getByRole('button', { name: 'Project: No project' }));
+    await person().click(await world.view.findByRole('menuitemradio', { name: 'Tedarik' }));
+    await within(dialog).findByRole('button', { name: 'Type: Task' });
+    await person().click(within(dialog).getByRole('textbox', { name: 'Title' }));
+    await person().keyboard('Kapı ölçüsü{Enter}');
+    await settle();
+    expect(
+      await world.view.findByText(/^The item was not added\. Check your connection/),
+    ).toBeDefined();
+    expect(world.created).toHaveLength(0);
+    expect(within(dialog).getByRole<HTMLInputElement>('textbox', { name: 'Title' }).value).toBe(
+      'Kapı ölçüsü',
+    );
+    // Escape keeps a title begun as a draft: taken away by key, so the next test opens clean.
+    await person().click(within(dialog).getByRole('textbox', { name: 'Title' }));
+    await person().keyboard('{Backspace}'.repeat('Kapı ölçüsü'.length));
+    await person().keyboard('{Escape}');
+    await settle();
+    await leave(world);
+  });
+
+  test('an item the server refuses is said in a toast, the dialog stays and the title is given back', async () => {
+    const world = await open({
+      over: { createWorkItem: () => Promise.reject(new ApiError(0, 'NETWORK', 'offline')) },
+    });
+    const dialog = await toDialog(world);
+    await person().keyboard('Tabela ölçüleri{Enter}');
+    await settle();
+    expect(
+      await world.view.findByText(/^The item was not added\. Check your connection/),
+    ).toBeDefined();
+    expect(world.view.queryByRole('dialog', { name: 'New item' })).not.toBeNull();
+    expect(within(dialog).getByRole<HTMLInputElement>('textbox', { name: 'Title' }).value).toBe(
+      'Tabela ölçüleri',
+    );
+    // Escape keeps a title begun as a draft: taken away by key, so the next test opens clean.
+    await person().click(within(dialog).getByRole('textbox', { name: 'Title' }));
+    await person().keyboard('{Backspace}'.repeat('Tabela ölçüleri'.length));
+    await person().keyboard('{Escape}');
+    await settle();
+    await leave(world);
+  });
+
+  test('an item the server gives no number is said by its title', async () => {
+    const world = await open({
+      over: {
+        createWorkItem: (_workspace, input) =>
+          Promise.resolve({ ...recordOf(item(60, { title: input.title })), number: null }),
+      },
+    });
+    const dialog = await toDialog(world);
+    await person().click(within(dialog).getByRole('button', { name: 'Project: No project' }));
+    await person().click(await world.view.findByRole('menuitemradio', { name: PROJECT.name }));
+    await within(dialog).findByRole('button', { name: 'Type: Task' });
+    await person().click(within(dialog).getByRole('textbox', { name: 'Title' }));
+    await person().keyboard('Cam balkon{Enter}');
+    await settle();
+    expect(await world.view.findByText('“Cam balkon” added')).toBeDefined();
+    await settleHold();
+    await leave(world);
+  });
+
+  test('a title past the limit is said as it is typed, with its count, and is not sent', async () => {
+    const world = await open();
+    const dialog = await toDialog(world);
+    await person().type(within(dialog).getByRole('textbox', { name: 'Title' }), 'x'.repeat(201));
+    expect(dialog.textContent).toContain('A title is at most 200 characters; this one has 201.');
+    await person().keyboard('{Enter}');
+    await settle();
+    expect(world.created).toHaveLength(0);
+    await leave(world);
+  });
+
+  test('a paste of several lines is refused and counted, the field kept as it was; one line is pasted as it is', async () => {
+    const world = await open();
+    const dialog = await toDialog(world);
+    const title = within(dialog).getByRole<HTMLInputElement>('textbox', { name: 'Title' });
+    const paste = (text: string): boolean =>
+      fireEvent.paste(title, { clipboardData: { getData: () => text } });
+    expect(paste('Bir\nİki\nÜç')).toBe(false);
+    expect(
+      await within(dialog).findByText(
+        'That’s 3 lines, and a title is one. Paste the lines one at a time.',
+      ),
+    ).toBeDefined();
+    expect(title.value).toBe('');
+    expect(paste('Tek satır')).toBe(true);
+    await leave(world);
+  });
+
+  test('in no project the only type is Item, listed under Type and kept when chosen', async () => {
+    const world = await open();
+    const dialog = await toDialog(world);
+    await person().click(within(dialog).getByRole('button', { name: 'Type: Item' }));
+    await person().click(await world.view.findByRole('menuitemradio', { name: 'Item' }));
+    expect(within(dialog).getByRole('button', { name: 'Type: Item' })).toBeDefined();
     await leave(world);
   });
 });

@@ -217,6 +217,32 @@ describe('projects’ sidebar', () => {
     english.unmount();
   });
 
+  test('a project reached for with the keyboard is read ahead: its detail, snapshot and views are asked for, and a read that fails leaves the screen as it was', async () => {
+    const asked: string[] = [];
+    const failing =
+      (name: string) =>
+      (_workspaceId: string, projectId: string): Promise<never> => {
+        asked.push(`${name}:${projectId}`);
+        return Promise.reject(new ApiError(503, 'DATABASE_UNAVAILABLE', 'down'));
+      };
+    const view = await visit(
+      '/w/acme/projects',
+      serving(['chat', 'projects'], {
+        project: failing('project'),
+        projectSnapshot: failing('snapshot'),
+        projectViews: failing('views'),
+      }),
+    );
+    const link = within(sidebarOf(view)).getByRole('link', { name: /^ışık bakımı/ });
+    act(() => {
+      link.focus();
+    });
+    await settle();
+    expect([...asked].sort()).toEqual([`project:${id(2)}`, `snapshot:${id(2)}`, `views:${id(2)}`]);
+    expect(projectNames(view)).toHaveLength(5);
+    view.unmount();
+  });
+
   test('within one health, by name as the person’s language sorts them', async () => {
     const same = serving(['chat', 'projects'], {
       projectOverview: () =>

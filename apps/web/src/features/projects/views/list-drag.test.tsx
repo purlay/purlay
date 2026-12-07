@@ -54,6 +54,13 @@ afterEach(async () => {
 const rowTop = (world: World, title: string): number =>
   LIST_TOP + (Number(rowOf(world, title).getAttribute('aria-rowindex')) - 1) * ROW;
 
+/** The List's scroller: the nearest ancestor of a row that scrolls. */
+const scrollerOf = (world: World): HTMLElement => {
+  for (let at = rowOf(world, 'Kira sözleşmesi').parentElement; at !== null; at = at.parentElement)
+    if (/(^|\s)overflow-auto(\s|$)/.test(at.className)) return at;
+  throw new Error('no scroller');
+};
+
 /** Presses a row's title and carries it to a height, as a mouse does. */
 const carry = (world: World, title: string, toY: number): void => {
   const row = rowOf(world, title);
@@ -166,5 +173,70 @@ describe('dragging a List row (addendum A4)', () => {
     await ready.view.findByRole('menu');
     expect(ready.view.queryByText(/to drag/i)).toBeNull();
     await leave(ready);
+  });
+
+  test('a press cancelled by the system puts the row back and asks for nothing', async () => {
+    const world = await open();
+    carry(world, 'Kira sözleşmesi', rowTop(world, 'Tadilat firması seçimi') + ROW + 4);
+    await settle();
+    expect(rowOf(world, 'Kira sözleşmesi').style.opacity).toBe('0.35');
+    fireEvent.pointerCancel(window, { pointerType: 'mouse' });
+    await settle();
+    expect(rowOf(world, 'Kira sözleşmesi').style.opacity).toBe('');
+    expect(rowOf(world, 'Kira sözleşmesi').getAttribute('aria-hidden')).toBeNull();
+    expect(world.updated).toEqual([]);
+    await leave(world);
+  });
+
+  test('a row carried to the List’s lower edge scrolls it down, and to its upper edge back up, until it is let go', async () => {
+    const world = await open();
+    const scroller = scrollerOf(world);
+    const row = rowOf(world, 'Kira sözleşmesi');
+    const from = rowTop(world, 'Kira sözleşmesi') + ROW / 2;
+    fireEvent.pointerDown(within(row).getByText('Kira sözleşmesi'), {
+      button: 0,
+      pointerType: 'mouse',
+      clientX: 300,
+      clientY: from,
+    });
+    fireEvent.pointerMove(window, { pointerType: 'mouse', clientX: 300, clientY: from + 10 });
+    // The List's box is 600 tall from LIST_TOP: its last pixels are the lower edge.
+    fireEvent.pointerMove(window, { pointerType: 'mouse', clientX: 300, clientY: LIST_TOP + 598 });
+    await waitFor(() => {
+      expect(scroller.scrollTop).toBeGreaterThan(20);
+    });
+    const down = scroller.scrollTop;
+    fireEvent.pointerMove(window, { pointerType: 'mouse', clientX: 300, clientY: LIST_TOP + 2 });
+    await waitFor(() => {
+      expect(scroller.scrollTop).toBeLessThan(down);
+    });
+    // Let go in the middle: nothing scrolls on.
+    fireEvent.pointerMove(window, { pointerType: 'mouse', clientX: 300, clientY: LIST_TOP + 300 });
+    fireEvent.pointerUp(window, { pointerType: 'mouse', clientX: 300, clientY: LIST_TOP + 300 });
+    await settle();
+    const rested = scroller.scrollTop;
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(scroller.scrollTop).toBe(rested);
+    await leave(world);
+  });
+
+  test('the wheel under a carried row moves its place to what is now under the copy', async () => {
+    const world = await open();
+    const scroller = scrollerOf(world);
+    carry(world, 'Kira sözleşmesi', LIST_TOP + 2 * ROW);
+    // The frame the move asked for has run (the pointer is off the edges): the wheel is the only mover now.
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    const top = (): number =>
+      Number(
+        /translateY\((-?[\d.]+)px\)/.exec(rowOf(world, 'Kira sözleşmesi').style.transform)?.[1],
+      );
+    const was = top();
+    scroller.scrollTop += 3 * ROW;
+    fireEvent.scroll(scroller);
+    await settle();
+    expect(top()).not.toBe(was);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    fireEvent.pointerUp(window, { pointerType: 'mouse' });
+    await leave(world);
   });
 });

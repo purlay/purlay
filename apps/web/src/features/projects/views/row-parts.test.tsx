@@ -1,0 +1,112 @@
+/**
+ * What the List's rows and the Board's cards share (`row-parts.tsx`): the assignee of an item whose person left, and what a
+ * finish refused over an open blocker offers on its card and in its toast (G2 design §3.1, §3.4).
+ */
+import { afterEach, describe, expect, test } from 'bun:test';
+import { act, waitFor, within } from '@testing-library/react';
+import { person } from '../../../testing/user';
+import { installDom } from '../../../testing/dom';
+import {
+  ITEMS,
+  blockedRefusal,
+  blocksLink,
+  clearToasts,
+  id,
+  item,
+  leave,
+  must,
+  open,
+  rowOf,
+  settle,
+  tallViewports,
+  type World,
+} from '../testing/project-world';
+
+installDom();
+tallViewports();
+
+afterEach(async () => {
+  await clearToasts();
+});
+
+const RAF = id(6);
+const TADILAT = id(4);
+const blocker = {
+  id: TADILAT,
+  key: 'IZM-4',
+  title: 'Tadilat firması seçimi',
+  projectId: null,
+  archived: false,
+};
+
+const cardOf = (world: World, key: string): HTMLElement =>
+  world.view.getByRole('listitem', { name: new RegExp(`^${key} `) });
+
+/** Raf montajı (IZM-6) asked onto Done from its card, with the key that number stands for. */
+const finishRafOnBoard = async (world: World): Promise<void> => {
+  await settle();
+  act(() => {
+    cardOf(world, 'IZM-6').focus();
+  });
+  await person().keyboard('3');
+  await settle();
+};
+
+describe('the assignee of a row', () => {
+  test('a person no longer on the project is read as a former member, not as a blank', async () => {
+    const world = await open({
+      items: ITEMS.map((each) =>
+        each.id === RAF ? item(6, { ...each, assigneeId: id(997) }) : each,
+      ),
+    });
+    // The row draws the assignee in its narrow line and in its own column.
+    expect(within(rowOf(world, 'Raf montajı')).getAllByText('A former member').length).toBe(2);
+    await leave(world);
+  });
+});
+
+describe('a finish refused on the Board', () => {
+  test('its card offers to open the first blocker and to close the line; the toast offers the same blocker', async () => {
+    const world = await open({
+      path: '?view=board',
+      role: 'member',
+      links: [blocksLink(1, TADILAT, RAF)],
+      over: { updateWorkItem: () => Promise.reject(blockedRefusal([blocker], 1, false)) },
+    });
+    await finishRafOnBoard(world);
+    const card = cardOf(world, 'IZM-6');
+    const line = within(card).getByRole('button', { name: 'Open IZM-4' });
+    expect(line).toBeDefined();
+    // The toast says it once, with the same way in to the blocker.
+    const inToast = world.view
+      .getAllByRole('button', { name: 'Open IZM-4' })
+      .filter((button) => !card.contains(button));
+    expect(inToast).toHaveLength(1);
+    // The card's line has a close of its own, where the List's row has none: closing it takes the line away.
+    await person().click(within(card).getByRole('button', { name: 'Close' }));
+    await settle();
+    expect(within(cardOf(world, 'IZM-6')).queryByRole('button', { name: 'Open IZM-4' })).toBeNull();
+    await person().click(must(inToast[0]));
+    await waitFor(() => {
+      expect(world.here()).toContain(`item=${TADILAT}`);
+    });
+    await leave(world);
+  });
+
+  test('for the lead the toast offers Finish anyway…, which opens its question', async () => {
+    const world = await open({
+      path: '?view=board',
+      links: [blocksLink(1, TADILAT, RAF)],
+      over: { updateWorkItem: () => Promise.reject(blockedRefusal([blocker], 1, true)) },
+    });
+    await finishRafOnBoard(world);
+    const card = cardOf(world, 'IZM-6');
+    const inToast = world.view
+      .getAllByRole('button', { name: 'Finish anyway…' })
+      .filter((button) => !card.contains(button));
+    expect(inToast).toHaveLength(1);
+    await person().click(must(inToast[0]));
+    expect(await world.view.findByRole('dialog', { name: /anyway\?$/ })).toBeDefined();
+    await leave(world);
+  });
+});

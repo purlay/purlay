@@ -79,4 +79,50 @@ describe('Tab on a phone while the panel is open', () => {
     expect(tab(panel, last)).toBe(true);
     expectFocusOn(first);
   });
+
+  test('with no toast stack at all, the round is the panel alone', () => {
+    const { panel, first, last } = world();
+    document.querySelector('[data-work-toasts]')?.remove();
+    expect(tab(panel, last)).toBe(true);
+    expectFocusOn(first);
+    expect(tab(panel, first, true)).toBe(true);
+    expectFocusOn(last);
+  });
+
+  test('Shift+Tab from the panel’s heading, before every control, goes round to the last stop', () => {
+    const { panel, undo } = world();
+    const heading = document.createElement('h2');
+    heading.tabIndex = -1;
+    panel.prepend(heading);
+    expect(tab(panel, heading, true)).toBe(true);
+    expectFocusOn(undo);
+  });
+
+  test('from a heading with a control before it, or on Tab, the browser’s own order is kept', () => {
+    const { panel, first } = world();
+    const heading = document.createElement('h2');
+    heading.tabIndex = -1;
+    first.after(heading);
+    expect(tab(panel, heading, true)).toBe(false);
+    expect(tab(panel, heading)).toBe(false);
+  });
+
+  test('from a stop in the toasts that is not a control, Shift+Tab is left to the browser', () => {
+    const { panel } = world();
+    const note = document.createElement('p');
+    note.tabIndex = -1;
+    document.querySelector('[data-work-toasts]')?.append(note);
+    expect(tab(panel, note, true)).toBe(false);
+  });
+
+  test('a key that is not Tab, or from outside the panel and the toasts, is left to the browser', () => {
+    const { panel, last } = world();
+    const outside = document.createElement('button');
+    document.body.append(outside);
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+    Object.defineProperty(escape, 'target', { value: last });
+    tabRound(escape, panel);
+    expect(escape.defaultPrevented).toBe(false);
+    expect(tab(panel, outside)).toBe(false);
+  });
 });

@@ -122,6 +122,8 @@ const READ_PACE_MS = 50;
 /** Under the per-connection and per-user budgets of ten a second (`rate-limiter.ts`). */
 const PACE_MS = 125;
 const READY_WITHIN_MS = 60_000;
+/** How many ports the API is started on before the start is given up: each port another process holds costs one. */
+export const START_ATTEMPTS = 5;
 
 export interface Latency {
   readonly ackP95Ms: number;
@@ -272,10 +274,11 @@ export const judge = (
   return { regressed, lines: [...chat, ...loaded] };
 };
 
+/** A port nothing listens on now, asked of the system on every address, as the API listens (`app.listen`). */
 const freePort = async (): Promise<number> => {
   const server = createServer();
   await new Promise<void>((resolve) => {
-    server.listen(0, '127.0.0.1', resolve);
+    server.listen(0, resolve);
   });
   const address = server.address();
   server.close();
@@ -283,12 +286,16 @@ const freePort = async (): Promise<number> => {
   return address.port;
 };
 
-interface Person {
+export interface Person {
   readonly id: string;
   readonly cookie: string;
 }
 
-const aPerson = async (clone: ClonedDatabase, secret: string, name: string): Promise<Person> => {
+export const aPerson = async (
+  clone: ClonedDatabase,
+  secret: string,
+  name: string,
+): Promise<Person> => {
   const { id } = await clone.db
     .insertInto('users')
     .values({ email: `${name}@budget.test`, username: name, display_name: name })
@@ -394,41 +401,108 @@ interface Scene {
  * Starts the API against a fresh clone, as the image starts it, with a workspace of two people and a channel they
  * are both in, and takes everything down afterwards.
  */
+/** An API process this run started, and the address it answers on. */
+export interface StartedApi {
+  readonly origin: string;
+  /** Stops it and waits for it to be gone. */
+  readonly stop: () => Promise<void>;
+}
+
+/** How one start ended: the API answers for this run, or the port was somebody else's (the API exited, or another answered). */
+type StartOutcome = 'ours' | 'taken';
+
+/** What answers `url`, or nothing when nobody does. */
+const answerOf = async (url: string, init?: RequestInit): Promise<Response | undefined> =>
+  await fetch(url, init).catch(() => undefined);
+
+/**
+ * Waits for the API just started on `origin`. It is ours once `/api/me` there names `probe`, a person only this clone holds,
+ * signed with this run's key: another process's API on the same port says ready as well, and is never taken for this one.
+ */
+const startOutcome = async (
+  origin: string,
+  probe: Person,
+  exited: () => boolean,
+): Promise<StartOutcome> => {
+  const deadline = performance.now() + READY_WITHIN_MS;
+  for (;;) {
+    if (exited()) return 'taken';
+    if ((await answerOf(`${origin}/health/ready`))?.ok === true) {
+      const me = await answerOf(`${origin}/api/me`, { headers: { cookie: probe.cookie } });
+      const named =
+        me?.ok === true ? ((await me.json()) as { user?: { id?: string } }).user : undefined;
+      return named?.id === probe.id ? 'ours' : 'taken';
+    }
+    if (performance.now() > deadline) throw new Error('the API did not become ready');
+    await Bun.sleep(100);
+  }
+};
+
+/**
+ * Starts the API on `clone`, as the image starts it. A free port is only free when asked: the API takes it a few seconds
+ * later, and another process (the suite runs two files at a time, each starting servers) can take it between the two. The
+ * API then cannot listen and exits, or somebody else answers there; either way it is started again on another port, up to
+ * `START_ATTEMPTS` (as `migrate-on-start.integration.test.ts` does, #1236). `ports` is where the candidates come from.
+ */
+export const startedApi = async (
+  clone: ClonedDatabase,
+  key: string,
+  probe: Person,
+  ports: () => Promise<number> = freePort,
+): Promise<StartedApi> => {
+  const tried: number[] = [];
+  for (let attempt = 1; attempt <= START_ATTEMPTS; attempt += 1) {
+    const port = await ports();
+    tried.push(port);
+    const origin = `http://localhost:${String(port)}`;
+    const api = Bun.spawn(['bun', '--no-env-file', 'apps/api/src/index.ts'], {
+      env: {
+        ...process.env,
+        NODE_ENV: 'development',
+        PORT: String(port),
+        APP_URL: origin,
+        DATABASE_URL: clone.connectionString,
+        GITHUB_CLIENT_ID: 'budget',
+        GITHUB_CLIENT_SECRET: 'budget',
+        ENCRYPTION_KEY: key,
+        LOG_LEVEL: 'warn',
+      },
+      stdout: 'inherit',
+      stderr: 'inherit',
+    });
+    let gone = false;
+    void api.exited.then(() => {
+      gone = true;
+    });
+    const stop = async (): Promise<void> => {
+      api.kill('SIGTERM');
+      await api.exited;
+    };
+    let outcome: StartOutcome | undefined;
+    try {
+      outcome = await startOutcome(origin, probe, () => gone);
+    } finally {
+      // Taken, or never ready: this process is not the one to measure.
+      if (outcome !== 'ours') await stop();
+    }
+    if (outcome === 'ours') return { origin, stop };
+  }
+  throw new Error(
+    `the API could not take a port of its own in ${String(START_ATTEMPTS)} starts (tried ${tried.join(', ')})`,
+  );
+};
+
 const inAScene = async <Result>(body: (scene: Scene) => Promise<Result>): Promise<Result> => {
   const clone = await cloneIntegrationDatabase();
-  const port = await freePort();
-  const origin = `http://localhost:${String(port)}`;
   // The server's key, so the sessions made below are signed as it signs them (D-179).
   const key = randomBytes(32).toString('base64');
-  const api = Bun.spawn(['bun', '--no-env-file', 'apps/api/src/index.ts'], {
-    env: {
-      ...process.env,
-      NODE_ENV: 'development',
-      PORT: String(port),
-      APP_URL: origin,
-      DATABASE_URL: clone.connectionString,
-      GITHUB_CLIENT_ID: 'budget',
-      GITHUB_CLIENT_SECRET: 'budget',
-      ENCRYPTION_KEY: key,
-      LOG_LEVEL: 'warn',
-    },
-    stdout: 'inherit',
-    stderr: 'inherit',
-  });
+  const secret = deriveAuthSecret(key);
   const sockets: Socket[] = [];
+  let api: StartedApi | undefined;
   try {
-    const deadline = performance.now() + READY_WITHIN_MS;
-    for (;;) {
-      const ready = await fetch(`${origin}/health/ready`).then(
-        (response) => response.ok,
-        () => false,
-      );
-      if (ready) break;
-      if (performance.now() > deadline) throw new Error('the API did not become ready');
-      await Bun.sleep(100);
-    }
-    const secret = deriveAuthSecret(key);
     const sender = await aPerson(clone, secret, 'budget-sender');
+    api = await startedApi(clone, key, sender);
+    const { origin } = api;
     const listener = await aPerson(clone, secret, 'budget-listener');
     const call = async (who: Person, path: string, body: unknown): Promise<{ id: string }> => {
       const response = await fetch(`${origin}${path}`, {
@@ -472,8 +546,7 @@ const inAScene = async <Result>(body: (scene: Scene) => Promise<Result>): Promis
     });
   } finally {
     for (const socket of sockets) socket.close();
-    api.kill('SIGTERM');
-    await api.exited;
+    await api?.stop();
     await clone.drop();
   }
 };

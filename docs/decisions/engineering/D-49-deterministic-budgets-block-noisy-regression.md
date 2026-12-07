@@ -5,6 +5,8 @@
 
 *Amended by D-227: A budget regression is measured alone, and must happen twice.*
 
+*Amended by D-381: the API's idle memory bound is 128 MiB.*
+
 *Amended by D-267: The latency budget judges the lowest of its trials, with the spread of the floor allowed for.*
 
 `PRD.md` §5 lists seven performance budgets and calls every one CI-enforceable. **None was being

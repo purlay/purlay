@@ -283,7 +283,7 @@ Measured, not asserted. Every figure below is CI-enforceable. (D-17)
 | Cold load to interactive channel, warm cache | < 1.5 s |
 | Initial JS bundle, gzipped | reported on every build, not limited (D-370, which ends D-196's 400 KB backstop): what a person feels is time, which the rows above budget |
 | Channel switch, 50 cached messages | < 100 ms |
-| API idle RSS, single node | < 120 MB |
+| API idle RSS, single node | < 128 MB (D-381) |
 
 **Cloud service levels (Phase 2.5).** A published RPO and RTO, an uptime target measured by an
 external monitor against `/health/ready`, and a restore rehearsed on a schedule with the result

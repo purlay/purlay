@@ -983,6 +983,147 @@ describe('the audit log', () => {
     ]);
   });
 
+  test('the workspace’s own changes are said in words: who left, an owner made, a role this client does not know, a channel back, a zone set and cleared', async () => {
+    const view = await openPage({
+      audit: () =>
+        Promise.resolve(
+          page([
+            anEntry(9, { action: 'member.left', targetType: 'user', targetId: ME.id }),
+            anEntry(8, {
+              action: 'member.role_changed',
+              targetType: 'user',
+              targetId: ALICE.id,
+              metadata: { from: 'admin', to: 'owner' },
+            }),
+            anEntry(7, {
+              action: 'member.role_changed',
+              targetType: 'user',
+              targetId: BOB.id,
+              metadata: { from: 'member', to: 'steward' },
+            }),
+            anEntry(6, { action: 'channel.restored', metadata: { name: 'ops' } }),
+            anEntry(5, {
+              action: 'workspace.urgent_messages_changed',
+              targetType: 'workspace',
+              metadata: {},
+            }),
+            anEntry(4, {
+              action: 'workspace.time_zone_changed',
+              targetType: 'workspace',
+              metadata: { to: 'Europe/Istanbul' },
+            }),
+            anEntry(3, {
+              action: 'workspace.time_zone_changed',
+              targetType: 'workspace',
+              metadata: { from: 'Europe/Istanbul' },
+            }),
+            anEntry(2, {
+              action: 'channel.posting_changed',
+              targetId: entryId(99),
+              metadata: { from: 'admins', to: 'everyone' },
+            }),
+            anEntry(1, {
+              action: 'integration.feed_removed',
+              targetType: 'integration',
+              metadata: { repository: 'acme/api', channelId: IDS.api },
+            }),
+          ]),
+        ),
+    });
+    expect(lines(view)).toEqual([
+      `${ME.displayName} left the workspace`,
+      `${ME.displayName} changed ${ALICE.displayName}’s role from Admin to Owner`,
+      // A role a newer server knows is said by its own word, not dropped.
+      `${ME.displayName} changed ${BOB.displayName}’s role from Member to steward`,
+      `${ME.displayName} restored #ops`,
+      // Neither side said: the change is said without a direction.
+      `${ME.displayName} changed urgent message delivery`,
+      `${ME.displayName} set the workspace time zone to Europe/Istanbul`,
+      `${ME.displayName} cleared the workspace time zone`,
+      `${ME.displayName} let everyone post in a channel again`,
+      `${ME.displayName} disconnected acme/api from #api`,
+    ]);
+  });
+
+  test('a webhook’s secret renewed and an outgoing hook changed are said by who did them alone', async () => {
+    const view = await openPage({
+      audit: () =>
+        Promise.resolve(
+          page([
+            anEntry(2, { action: 'integration.webhook_rotated', targetType: 'integration' }),
+            anEntry(1, {
+              action: 'integration.outgoing_webhook_changed',
+              targetType: 'integration',
+            }),
+          ]),
+        ),
+    });
+    expect(lines(view)).toEqual([
+      `${ME.displayName}: Incoming webhook secret renewed`,
+      `${ME.displayName}: Outgoing webhook changed`,
+    ]);
+  });
+
+  test('an item’s priority, its links, a finish over a blocker and a comment deleted are said by who did them', async () => {
+    const item = { targetType: 'work_item' as const, targetId: entryId(60) };
+    const view = await openPage({
+      audit: () =>
+        Promise.resolve(
+          page([
+            anEntry(5, { action: 'work_item.priority_changed', ...item }),
+            anEntry(4, { action: 'work_item.link_added', ...item }),
+            anEntry(3, { action: 'work_item.link_removed', ...item }),
+            anEntry(2, { action: 'work_item.block_overridden', ...item }),
+            anEntry(1, { action: 'comment.deleted', targetType: 'comment', targetId: entryId(61) }),
+          ]),
+        ),
+    });
+    expect(lines(view)).toEqual([
+      `${ME.displayName} changed an item’s priority`,
+      `${ME.displayName} linked two items`,
+      `${ME.displayName} removed a link between two items`,
+      `${ME.displayName} finished an item while something blocking it was open`,
+      `${ME.displayName} deleted somebody else’s comment on an item`,
+    ]);
+  });
+
+  test('a project’s shared views made, changed, renamed, shared, made personal and deleted are named by their own words (D-377)', async () => {
+    const view = { targetType: 'saved_view' as const, targetId: entryId(70) };
+    const shown = await openPage({
+      audit: () =>
+        Promise.resolve(
+          page([
+            anEntry(6, { action: 'saved_view.created', ...view, metadata: { name: 'Gecikenler' } }),
+            anEntry(5, { action: 'saved_view.updated', ...view, metadata: { name: 'Gecikenler' } }),
+            anEntry(4, {
+              action: 'saved_view.updated',
+              ...view,
+              metadata: { name: 'Geç kalanlar', from: 'Gecikenler' },
+            }),
+            anEntry(3, {
+              action: 'saved_view.shared',
+              ...view,
+              metadata: { name: 'Geç kalanlar', to: 'true' },
+            }),
+            anEntry(2, {
+              action: 'saved_view.shared',
+              ...view,
+              metadata: { name: 'Geç kalanlar', to: 'false' },
+            }),
+            anEntry(1, { action: 'saved_view.deleted', ...view, metadata: {} }),
+          ]),
+        ),
+    });
+    expect(lines(shown)).toEqual([
+      `${ME.displayName} shared a new view with a project: “Gecikenler”`,
+      `${ME.displayName} changed a project’s shared view “Gecikenler”`,
+      `${ME.displayName} renamed a project’s shared view from “Gecikenler” to “Geç kalanlar”`,
+      `${ME.displayName} shared the view “Geç kalanlar” with a project`,
+      `${ME.displayName} made a project’s shared view “Geç kalanlar” personal`,
+      `${ME.displayName} deleted a project’s shared view “”`,
+    ]);
+  });
+
   test('an action this client does not know is said by its name; an erased actor or a gone channel is said as such', async () => {
     const view = await openPage({
       audit: () =>

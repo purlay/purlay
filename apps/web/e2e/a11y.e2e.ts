@@ -17,7 +17,7 @@ import {
   saveViews,
   type MadeProject,
 } from './projects-world';
-import { shellReady, uniqueName, type ApiClient, type Tenant } from './support';
+import { isNarrow, openNav, shellReady, uniqueName, type ApiClient, type Tenant } from './support';
 
 const RICH = [
   'Plain words with a **bold** claim and a link to https://example.com/a/very/long/path?with=query.',
@@ -290,7 +290,12 @@ test.describe('the projects screens', () => {
       page.getByRole('main').getByRole('navigation', { name: 'Views' }).getByRole('link').nth(3),
     ).toBeVisible();
     await expectNoAxe();
-    await expectNoAxe(page.getByRole('complementary'));
+    // On a narrow window the sidebar is behind its toggle, in the drawer: it is opened to be audited, and closed again.
+    await expectNoAxe(await openNav(page));
+    if (isNarrow(page)) {
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog', { name: 'Workspace' })).toHaveCount(0);
+    }
     await page.keyboard.press('ControlOrMeta+k');
     const palette = page.getByRole('dialog', { name: 'Command palette' });
     await expect(palette).toBeVisible();

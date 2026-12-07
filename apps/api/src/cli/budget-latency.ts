@@ -415,6 +415,15 @@ type StartOutcome = 'ours' | 'taken';
 const answerOf = async (url: string, init?: RequestInit): Promise<Response | undefined> =>
   await fetch(url, init).catch(() => undefined);
 
+/** The id of the person a `/api/me` body names, or nothing when the body is not one (another server's page, say). */
+const personNamed = (body: string): string | undefined => {
+  try {
+    return (JSON.parse(body) as { user?: { id?: string } }).user?.id;
+  } catch {
+    return undefined;
+  }
+};
+
 /**
  * Waits for the API just started on `origin`. It is ours once `/api/me` there names `probe`, a person only this clone holds,
  * signed with this run's key: another process's API on the same port says ready as well, and is never taken for this one.
@@ -429,9 +438,8 @@ const startOutcome = async (
     if (exited()) return 'taken';
     if ((await answerOf(`${origin}/health/ready`))?.ok === true) {
       const me = await answerOf(`${origin}/api/me`, { headers: { cookie: probe.cookie } });
-      const named =
-        me?.ok === true ? ((await me.json()) as { user?: { id?: string } }).user : undefined;
-      return named?.id === probe.id ? 'ours' : 'taken';
+      const named = me?.ok === true ? personNamed(await me.text()) : undefined;
+      return named === probe.id ? 'ours' : 'taken';
     }
     if (performance.now() > deadline) throw new Error('the API did not become ready');
     await Bun.sleep(100);

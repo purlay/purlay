@@ -27,51 +27,59 @@ describe('integration: starting the API to measure, on a port another process ho
   let clone: ClonedDatabase;
   let key: string;
   let probe: Person;
-  // Another process's server on the port the API is handed first: it says yes to everything, `/health/ready` included,
-  // as another test's API would, and answers `/api/me` for somebody else.
-  let squatter: ReturnType<typeof Bun.serve>;
+  // Other processes' servers on the port the API is handed first. One says yes to everything, `/health/ready` included, as
+  // another test's API would, and answers `/api/me` for somebody else; one answers every path with a page, as a preview
+  // server does; one refuses everything, so the API is the one to find the port taken: it cannot listen, and exits.
+  const squatters = {
+    'another API': (): Response => Response.json({ user: { id: 'somebody-else' } }),
+    'a page server': (): Response => new Response('<!doctype html>'),
+    'a server that is not ready': (): Response => new Response('', { status: 503 }),
+  } as const;
+  const listening: Record<string, ReturnType<typeof Bun.serve>> = {};
   beforeAll(async () => {
     clone = await cloneIntegrationDatabase();
     key = randomBytes(32).toString('base64');
     probe = await aPerson(clone, deriveAuthSecret(key), 'budget-probe');
-    squatter = Bun.serve({
-      port: 0,
-      fetch: () => Response.json({ user: { id: 'somebody-else' } }),
-    });
+    for (const [name, fetch] of Object.entries(squatters)) {
+      listening[name] = Bun.serve({ port: 0, fetch });
+    }
   }, CLONE_HOOK_MS);
   afterAll(async () => {
-    await squatter.stop(true);
+    for (const server of Object.values(listening)) await server.stop(true);
     await clone.drop();
   }, DROP_HOOK_MS);
 
-  const squatted = (): number => {
-    if (squatter.port === undefined) throw new Error('the squatter listens on no port');
-    return squatter.port;
+  const portOf = (name: keyof typeof squatters): number => {
+    const port = listening[name]?.port;
+    if (port === undefined) throw new Error(`${name} listens on no port`);
+    return port;
   };
 
-  test('is started again on another port, and answers there for this run', async () => {
-    const handed: number[] = [];
-    const api = await startedApi(clone, key, probe, async () => {
-      const port = handed.length === 0 ? squatted() : await freeNow();
-      handed.push(port);
-      return port;
-    });
-    try {
-      expect(handed).toHaveLength(2);
-      expect(handed[0]).toBe(squatted());
-      expect(api.origin).toBe(`http://localhost:${String(handed[1])}`);
-      const me = await fetch(`${api.origin}/api/me`, { headers: { cookie: probe.cookie } });
-      expect(((await me.json()) as { user: { id: string } }).user.id).toBe(probe.id);
-    } finally {
-      await api.stop();
-    }
-  }, 120_000);
+  for (const name of Object.keys(squatters) as (keyof typeof squatters)[]) {
+    test(`held by ${name}, is started again on another port, and answers there for this run`, async () => {
+      const handed: number[] = [];
+      const api = await startedApi(clone, key, probe, async () => {
+        const port = handed.length === 0 ? portOf(name) : await freeNow();
+        handed.push(port);
+        return port;
+      });
+      try {
+        expect(handed).toHaveLength(2);
+        expect(handed[0]).toBe(portOf(name));
+        expect(api.origin).toBe(`http://localhost:${String(handed[1])}`);
+        const me = await fetch(`${api.origin}/api/me`, { headers: { cookie: probe.cookie } });
+        expect(((await me.json()) as { user: { id: string } }).user.id).toBe(probe.id);
+      } finally {
+        await api.stop();
+      }
+    }, 120_000);
+  }
 
   test('gives up, saying so, when every port it is handed is held', async () => {
     let asked = 0;
     const start = startedApi(clone, key, probe, () => {
       asked += 1;
-      return Promise.resolve(squatted());
+      return Promise.resolve(portOf('another API'));
     });
     const failure = await start.then(
       () => 'started',

@@ -2331,18 +2331,20 @@ describe('integration: work items in projects (design §6.1, §6.6)', () => {
           (item) => item.id,
         ),
       ).toEqual([second.id]);
-      // Another workspace's IZM is its own.
-      await call('POST', `/api/workspaces/${other.id}/projects`, bob, {
-        templateId: 'simple-list',
-        name: 'Başka',
-        key: 'IZM',
-      });
-      expect(
-        (
-          (await call('GET', `/api/workspaces/${other.id}/work-items?key=IZM-2`, bob))
-            .body as WorkItemPage
-        ).data,
-      ).toEqual([]);
+      // Another workspace's IZM is its own. It holds an IZM-2 too: with no row of that number to test, the planner may never
+      // ask which project the key names, and a lookup across workspaces would go unseen.
+      const elsewhere = (
+        await call('POST', `/api/workspaces/${other.id}/projects`, bob, {
+          templateId: 'simple-list',
+          name: 'Başka',
+          key: 'IZM',
+        })
+      ).body as ProjectDetail;
+      await make(call, other, bob, { title: 'Bir', projectId: elsewhere.id });
+      const theirs = await make(call, other, bob, { title: 'İki', projectId: elsewhere.id });
+      const foundThere = await call('GET', `${other.path}?key=IZM-2`, bob);
+      expect(foundThere.status).toBe(200);
+      expect((foundThere.body as WorkItemPage).data.map((item) => item.id)).toEqual([theirs.id]);
     });
   });
 

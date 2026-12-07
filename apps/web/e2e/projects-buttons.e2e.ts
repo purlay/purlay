@@ -164,6 +164,11 @@ test.describe('the Projects buttons (buttons v1, option A)', () => {
     for (const theme of THEMES) {
       const say = (what: string): string => `${theme}: ${what}`;
       await setTheme(page, theme);
+      // The theme before ended with Escape on the add row, which gives the focus back to New item with its keyboard ring, and
+      // a ringed fill keeps its resting tone under a hover by design: let the focus go, so the hover below is the pointer's alone.
+      await page.evaluate(() => {
+        (document.activeElement as HTMLElement | null)?.blur();
+      });
       await page.mouse.move(0, 0);
       await page.waitForTimeout(250);
       const resting = await fillOf(newItem);

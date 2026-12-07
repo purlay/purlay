@@ -12,7 +12,7 @@ import { installDom } from '../../testing/dom';
 import { IDS, aChannel, aSignedInApi } from '../../testing/fixtures';
 import { renderApp } from '../../testing/render';
 import { person } from '../../testing/user';
-import { NavToggle } from './nav';
+import { NavToggle, focusWhenThere } from './nav';
 import { NarrowPortContext, browserNarrow, useNarrow, type NarrowPort } from './narrow';
 import { expectFocusOn } from '../../testing/focus';
 
@@ -241,5 +241,77 @@ describe('the browser port', () => {
     await renderApp(<Probe />);
     expect(seen.at(-1)).toBe(true);
     spy.mockRestore();
+  });
+});
+
+describe('focus a screen sends into the overlay', () => {
+  /** Frames and the clock as the test moves them: each `frame()` runs what was asked for the next one, `at` is now. */
+  const aClock = (): {
+    frame: () => void;
+    waiting: () => number;
+    at: { now: number };
+    restore: () => void;
+  } => {
+    let queued: FrameRequestCallback[] = [];
+    const at = { now: 1_000 };
+    const now = spyOn(performance, 'now').mockImplementation(() => at.now);
+    const frames = spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      queued.push(callback);
+      return queued.length;
+    });
+    return {
+      at,
+      restore: (): void => {
+        now.mockRestore();
+        frames.mockRestore();
+      },
+      waiting: () => queued.length,
+      frame: (): void => {
+        const due = queued;
+        queued = [];
+        for (const callback of due) callback(at.now);
+      },
+    };
+  };
+
+  test('lands on the element once a sidebar that loads late draws it', () => {
+    const clock = aClock();
+    try {
+      focusWhenThere('late-row');
+      expect(clock.waiting()).toBe(1);
+      clock.at.now += 16;
+      clock.frame();
+      expect(clock.waiting()).toBe(1);
+      const row = document.createElement('button');
+      row.id = 'late-row';
+      document.body.append(row);
+      clock.at.now += 16;
+      clock.frame();
+      expectFocusOn(row);
+      expect(clock.waiting()).toBe(0);
+      row.remove();
+    } finally {
+      clock.restore();
+    }
+  });
+
+  test('stops looking once the wait is over, and focus stays where it was', () => {
+    const clock = aClock();
+    try {
+      const before = document.createElement('button');
+      document.body.append(before);
+      before.focus();
+      focusWhenThere('never-drawn');
+      clock.at.now += 1_999;
+      clock.frame();
+      expect(clock.waiting()).toBe(1);
+      clock.at.now += 1;
+      clock.frame();
+      expect(clock.waiting()).toBe(0);
+      expectFocusOn(before);
+      before.remove();
+    } finally {
+      clock.restore();
+    }
   });
 });

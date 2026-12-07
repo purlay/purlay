@@ -338,8 +338,14 @@ describe('general', () => {
 
     test('an answer that comes after another person signed in on this page is not written into their session', async () => {
       let answer: (value: { timeZone: string | null }) => void = () => undefined;
+      const first = withZone(null).me;
+      let reads = 0;
       const view = await openPage({
-        ...withZone(null),
+        // The session's own read after the change never answers: what is left is what the card wrote, or did not.
+        me: () => {
+          reads += 1;
+          return reads > 1 || first === undefined ? new Promise(() => undefined) : first();
+        },
         setWorkspaceTimeZone: () =>
           new Promise((resolve) => {
             answer = resolve;
@@ -360,11 +366,9 @@ describe('general', () => {
         answer({ timeZone: 'Europe/Istanbul' });
         await Promise.resolve();
       });
-      expect(
-        view.world.client
-          .getQueryData<MeResponse>(keys.me)
-          ?.memberships.map((membership) => membership.timeZone),
-      ).toEqual([null]);
+      const after = view.world.client.getQueryData<MeResponse>(keys.me);
+      expect(after?.user.id).toBe(someoneElse.user.id);
+      expect(after?.memberships.map((membership) => membership.timeZone)).toEqual([null]);
       view.unmount();
     });
 

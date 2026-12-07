@@ -37,12 +37,14 @@ export const settleHeldWrites = async (
 ): Promise<void> => {
   const held = heldByClient.get(client);
   if (held === undefined || held.size === 0) return;
-  let stopWaiting = (): void => undefined;
-  const waited = new Promise<void>((resolve) => {
-    stopWaiting = schedule(resolve, waitMs);
+  // Whichever comes first ends the wait: every write settled (the timer is then stopped), or the time is up.
+  await new Promise<void>((resolve) => {
+    const stopWaiting = schedule(resolve, waitMs);
+    void Promise.allSettled([...held].map((write) => write.send())).then(() => {
+      stopWaiting();
+      resolve();
+    });
   });
-  await Promise.race([Promise.allSettled([...held].map((write) => write.send())), waited]);
-  stopWaiting();
   for (const write of [...held]) write.drop();
   held.clear();
 };

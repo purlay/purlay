@@ -6,13 +6,14 @@
 import { describe, expect, test } from 'bun:test';
 import { act, within } from '@testing-library/react';
 import type { BoundFunctions, queries } from '@testing-library/react';
-import type { UserRole } from '@purlay/types';
+import type { MeResponse, UserRole } from '@purlay/types';
 import { Outlet } from '../../../app/outlet';
 import type { Api } from '../../../data/api';
 import { ApiError } from '../../../data/errors';
+import { keys } from '../../../data/keys';
 import { expectNoAxeViolations } from '../../../testing/axe';
 import { installDom } from '../../../testing/dom';
-import { WORKSPACE, aSession, aSignedInApi } from '../../../testing/fixtures';
+import { WHEN, WORKSPACE, aSession, aSignedInApi } from '../../../testing/fixtures';
 import { renderApp } from '../../../testing/render';
 import { person } from '../../../testing/user';
 import { Toaster } from '../../../ui/toast';
@@ -289,6 +290,95 @@ describe('general', () => {
       expect(field(view).value).toBe('Pago');
       expect(field(view).getAttribute('aria-invalid')).toBe('true');
       expect(main(view).getByText('That is not a time zone we know.')).toBeDefined();
+      view.unmount();
+    });
+
+    test('this device’s zone is one press away, and the zone the server reads days in goes into this workspace’s membership alone at once', async () => {
+      const device = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const session = aSession();
+      const elsewhere: MeResponse['memberships'][number] = {
+        workspace: { ...WORKSPACE, id: '0199155c-8100-7b7f-8c11-2a4d3f9e1b7f', slug: 'other' },
+        role: 'owner',
+        joinedAt: WHEN,
+        deepWorkUntil: null,
+        timeZone: 'Asia/Tokyo',
+      };
+      let reads = 0;
+      const asked: (string | null)[] = [];
+      const view = await openPage({
+        me: () => {
+          reads += 1;
+          // The session's own read after the change never answers: what the tab shows is what the card wrote.
+          if (reads > 1) return new Promise(() => undefined);
+          return Promise.resolve({
+            ...session,
+            memberships: [
+              ...session.memberships.map((membership) => ({ ...membership, timeZone: null })),
+              elsewhere,
+            ],
+          });
+        },
+        setWorkspaceTimeZone: (_workspaceId, timeZone) => {
+          asked.push(timeZone);
+          return Promise.resolve({ timeZone, effectiveTimeZone: timeZone ?? 'UTC' });
+        },
+      });
+      await person().click(main(view).getByRole('button', { name: 'Use this device’s zone' }));
+      expect(field(view).value).toBe(device);
+      await person().click(main(view).getByRole('button', { name: 'Save time zone' }));
+      await settle();
+      expect(asked).toEqual([device]);
+      const memberships = view.world.client.getQueryData<MeResponse>(keys.me)?.memberships;
+      expect(memberships?.map((each) => [each.timeZone, each.effectiveTimeZone])).toEqual([
+        [device, device],
+        ['Asia/Tokyo', undefined],
+      ]);
+      view.unmount();
+    });
+
+    test('an answer that comes after another person signed in on this page is not written into their session', async () => {
+      let answer: (value: { timeZone: string | null }) => void = () => undefined;
+      const view = await openPage({
+        ...withZone(null),
+        setWorkspaceTimeZone: () =>
+          new Promise((resolve) => {
+            answer = resolve;
+          }),
+      });
+      await person().type(field(view), 'Europe/Istanbul');
+      await person().click(main(view).getByRole('button', { name: 'Save time zone' }));
+      const next = aSession();
+      const someoneElse: MeResponse = {
+        ...next,
+        user: { ...next.user, id: '0199155c-8100-7b7f-8c11-2a4d3f9e1b7e' },
+        memberships: next.memberships.map((membership) => ({ ...membership, timeZone: null })),
+      };
+      act(() => {
+        view.world.client.setQueryData(keys.me, someoneElse);
+      });
+      await act(async () => {
+        answer({ timeZone: 'Europe/Istanbul' });
+        await Promise.resolve();
+      });
+      expect(
+        view.world.client
+          .getQueryData<MeResponse>(keys.me)
+          ?.memberships.map((membership) => membership.timeZone),
+      ).toEqual([null]);
+      view.unmount();
+    });
+
+    test('a failure that is not about the zone says the change failed and why, and what was typed stays', async () => {
+      const view = await openPage({
+        ...withZone(null),
+        setWorkspaceTimeZone: () => Promise.reject(new ApiError(403, 'FORBIDDEN', 'Refused')),
+      });
+      await person().type(field(view), 'Europe/Istanbul');
+      await person().click(main(view).getByRole('button', { name: 'Save time zone' }));
+      await settle();
+      expect(field(view).value).toBe('Europe/Istanbul');
+      expect(field(view).getAttribute('aria-invalid')).not.toBe('true');
+      expect(main(view).getByText(/^Could not change the time zone\./)).toBeDefined();
       view.unmount();
     });
 

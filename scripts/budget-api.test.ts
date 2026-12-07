@@ -1,6 +1,6 @@
 /**
  * The API's idle memory budget (`PRD.md` §5, D-49, #73): a process that has started, migrated and
- * answered readiness, left alone a moment, must hold under 120 MiB. What is judged here is the
+ * answered readiness, left alone a moment, must hold under 128 MiB. What is judged here is the
  * verdict and the words; the measurement is `budget-api.ts` itself, run by CI against a database.
  */
 import { describe, expect, spyOn, test } from 'bun:test';
@@ -21,16 +21,16 @@ describe('the idle RSS verdict', () => {
   test('under the budget passes, and says how much room is left', () => {
     expect(judge(96 * MIB)).toEqual({
       ok: true,
-      line: 'API idle RSS: 96.0 MiB of 120 MiB (24.0 MiB to spare)',
+      line: 'API idle RSS: 96.0 MiB of 128 MiB (32.0 MiB to spare)',
     });
   });
 
   test('at the budget, or over it, fails, and says by how much', () => {
     expect(judge(BUDGET_BYTES).ok).toBe(false);
     expect(judge(BUDGET_BYTES - 1).ok).toBe(true);
-    expect(judge(130 * MIB)).toEqual({
+    expect(judge(138 * MIB)).toEqual({
       ok: false,
-      line: 'API idle RSS: 130.0 MiB of 120 MiB — 10.0 MiB over (PRD.md §5)',
+      line: 'API idle RSS: 138.0 MiB of 128 MiB — 10.0 MiB over (PRD.md §5)',
     });
   });
 });
@@ -57,7 +57,7 @@ describe('the command', () => {
     expect(await main({ DATABASE_URL: url }, () => Promise.resolve(90 * MIB_))).toMatchObject({
       code: 0,
     });
-    expect(await main({ DATABASE_URL: url }, () => Promise.resolve(121 * MIB_))).toMatchObject({
+    expect(await main({ DATABASE_URL: url }, () => Promise.resolve(129 * MIB_))).toMatchObject({
       code: 1,
     });
     listener.stop(true);

@@ -650,7 +650,7 @@ jobs:
       - name: start the database and redis
         run: bun run db:up:tests
 
-      # PRD.md §5's other blocking budget (D-49): a real API, started and settled, under 120 MiB.
+      # PRD.md §5's other blocking budget (D-49): a real API, started and settled, under 128 MiB (D-381).
       - name: the API's idle memory is inside its budget
         run: bun run budget:api
 

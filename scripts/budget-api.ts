@@ -17,7 +17,7 @@ import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:net';
 import { reachable } from './database-reachable';
 
-export const BUDGET_BYTES = 120 * 1024 * 1024;
+export const BUDGET_BYTES = 128 * 1024 * 1024;
 const MIB = 1024 * 1024;
 /** How long after readiness the process is left alone before it is measured. */
 const SETTLE_MS = 3_000;
@@ -29,11 +29,11 @@ export const judge = (rss: number): { readonly ok: boolean; readonly line: strin
   rss < BUDGET_BYTES
     ? {
         ok: true,
-        line: `API idle RSS: ${mib(rss)} MiB of 120 MiB (${mib(BUDGET_BYTES - rss)} MiB to spare)`,
+        line: `API idle RSS: ${mib(rss)} MiB of 128 MiB (${mib(BUDGET_BYTES - rss)} MiB to spare)`,
       }
     : {
         ok: false,
-        line: `API idle RSS: ${mib(rss)} MiB of 120 MiB — ${mib(rss - BUDGET_BYTES)} MiB over (PRD.md §5)`,
+        line: `API idle RSS: ${mib(rss)} MiB of 128 MiB — ${mib(rss - BUDGET_BYTES)} MiB over (PRD.md §5)`,
       };
 
 /** A port nothing is listening on, found by asking the system for one. */

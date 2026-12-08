@@ -536,12 +536,17 @@ describe('integration: making a project', () => {
                 select gen_random_uuid(), ${w.id}, 'Bağ ' || n from generate_series(1, 448) as n`.execute(
         db,
       );
+      // The links' three key checks, one trigger call each for every row, were four fifths of this insert (2.7 s of 3.5 s
+      // alone here, past the test's 5 s on a CI runner) for rows that hold by construction: the table has no trigger of its
+      // own, so `replica` skips only those checks, for this insert alone; the request under test runs with them back.
+      await sql`set local session_replication_role = replica`.execute(db);
       await sql`insert into work_item_links (id, workspace_id, kind, source_id, target_id)
                 select gen_random_uuid(), ${w.id}, 'relates', least(a.id, b.id), greatest(a.id, b.id)
                 from (select id, row_number() over (order by id) as n from work_items where workspace_id = ${w.id}) a
                 join (select id, row_number() over (order by id) as n from work_items where workspace_id = ${w.id}) b
                   on a.n < b.n
                 limit ${WORK_ITEM_LINKS_PER_WORKSPACE_MAX - 3}`.execute(db);
+      await sql`set local session_replication_role = origin`.execute(db);
       const refused = await call('POST', w.path, ada, {
         templateId: 'staged-delivery',
         name: 'Too many links',

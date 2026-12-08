@@ -179,6 +179,9 @@ export const DescriptionEditor = ({
   const { t } = useI18n();
   const input = useRef<RichInput | null>(null);
   const standIn = useRef<HTMLDivElement>(null);
+  // Set by a press or the focus on the stand-in: the person reached the field, so the editor made there takes the caret. A
+  // press is read as it begins, before its focus lands, which a module already fetched could otherwise outrun.
+  const reached = useRef(false);
   const [module, setModule] = useState<EditorModule | null>(null);
   // Wanted once the field is reached, or there is a draft to show in it. The page being idle only fetches the module, so a
   // press then finds it ready: making the editor costs a long task on a slow machine, paid by whoever edits, not by opening.
@@ -203,7 +206,9 @@ export const DescriptionEditor = ({
     let live = true;
     void loadEditor().then((made) => {
       if (!live) return;
-      setHandOn(standIn.current !== null && document.activeElement === standIn.current);
+      setHandOn(
+        reached.current || (standIn.current !== null && document.activeElement === standIn.current),
+      );
       setModule(made);
     });
     return (): void => {
@@ -278,9 +283,11 @@ export const DescriptionEditor = ({
         tabIndex={0}
         data-description-stand-in=""
         onFocus={() => {
+          reached.current = true;
           setWanted(true);
         }}
         onPointerDown={() => {
+          reached.current = true;
           setWanted(true);
         }}
         className={cn(

@@ -4,7 +4,7 @@
  * names those fields, and Use mine sends the person's value again; the start and the estimate are changed in place, the
  * estimate typed as "1h 30m"; the add line gives focus back to Add sub-item; a guest sees the item but nothing to change it.
  */
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterAll, afterEach, describe, expect, mock, test } from 'bun:test';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -39,6 +39,34 @@ import { blockingLeadRefusal } from './testing/project-world';
 import type { ProjectWork, WorkActions } from './views/project-views';
 
 installDom();
+
+/*
+ * The description's formatted surface needs a browser's contenteditable input to be typed into (as Chat's composer suite
+ * says): these tests type the description's text into a plain field that keeps the editor's contract; the formatted surface
+ * has its own tests (`description-editor.test.tsx`).
+ */
+const realEditor = await import('../content/editing/rich-editor');
+const PlainSurface = (
+  props: React.ComponentProps<typeof realEditor.RichEditor>,
+): React.JSX.Element => (
+  <textarea
+    aria-label={props.label}
+    value={props.value}
+    onChange={(event) => {
+      props.onChange(event.target.value, {
+        start: event.target.selectionStart,
+        end: event.target.selectionEnd,
+      });
+    }}
+  />
+);
+await mock.module('../content/editing/rich-editor', () => ({
+  ...realEditor,
+  RichEditor: PlainSurface,
+}));
+afterAll(async () => {
+  await mock.module('../content/editing/rich-editor', () => realEditor);
+});
 
 /** The Projects toasts live in one store for the whole run: each said here is taken away, so the next file starts with none. */
 const clearToasts = async (): Promise<void> => {
@@ -1058,6 +1086,35 @@ describe('a description kept from an earlier opening (G0c UX-H1)', () => {
     ).toBeDefined();
     await clearToasts();
     again.view.unmount();
+  });
+});
+
+describe('the description, read (D-382)', () => {
+  test('a guest reads it formatted, and a link that is not http, https or mailto is only words', async () => {
+    const body = 'Bkz. [şartname](https://example.com/a) ve [bu](javascript:alert(1)) **önemli**';
+    const { view } = await draw({
+      guest: true,
+      api: { workItem: () => Promise.resolve(recordOf(ROW, { body })) },
+    });
+    const panel = panelOf(view);
+    await waitFor(() => {
+      expect(panel.querySelector('[data-description-body] strong')?.textContent).toBe('önemli');
+    });
+    const links = [...panel.querySelectorAll('[data-description-body] a')];
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['https://example.com/a']);
+    expect(panel.querySelector('[data-description-body]')?.textContent).toContain('bu');
+    expect(within(panel).queryByRole('textbox', { name: 'Description' })).toBeNull();
+  });
+
+  test('plain words written before keep every character and their line breaks', async () => {
+    const body = 'Satır bir\nSatır iki';
+    const { view } = await draw({
+      guest: true,
+      api: { workItem: () => Promise.resolve(recordOf(ROW, { body })) },
+    });
+    await waitFor(() => {
+      expect(panelOf(view).querySelector('[data-description-body]')?.textContent).toBe(body);
+    });
   });
 });
 

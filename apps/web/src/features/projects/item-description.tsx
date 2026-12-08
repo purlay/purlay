@@ -1,11 +1,12 @@
-/** The item panel's description (`item-panel.tsx`): saved by its button and when the person leaves it. */
+/** The item panel's description (`item-panel.tsx`), written formatted (D-382): saved by its button and when the person leaves it. */
 import { useEffect, useId, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { WORK_ITEM_BODY_MAX, type User, type WorkItem } from '@purlay/types';
 import { isApiError } from '../../data/errors';
 import { keys } from '../../data/keys';
 import { useI18n } from '../../i18n/i18n-provider';
-import { cn } from '../../ui/cn';
+import { renderContent } from '../content/render-content';
+import { DescriptionEditor } from './description-editor';
 import { useWorkToast, requestDetail } from './parts/work-toast';
 import { useWorkspace } from '../shell/workspace';
 import { WorkButton } from './parts/work-button';
@@ -161,38 +162,38 @@ export const Description = ({
     },
     [],
   );
+  const heading = (
+    <h3 id={id} className="m-0 text-row font-semibold text-ink">
+      {t('projects.panel.description')}
+    </h3>
+  );
   return (
     <section aria-labelledby={id} className="mt-8">
-      <div className="mb-2-5 flex items-center gap-2">
-        <h3 id={id} className="m-0 text-row font-semibold text-ink">
-          {t('projects.panel.description')}
-        </h3>
-      </div>
       {readOnly ? (
-        <p
-          aria-labelledby={id}
-          className={cn(
-            'm-0 text-prose break-words whitespace-pre-wrap',
-            item.body === '' ? 'text-ink-tertiary' : 'text-ink-secondary',
+        <>
+          <div className="mb-2-5 flex min-h-control items-center gap-2">{heading}</div>
+          {item.body === '' ? (
+            <p aria-labelledby={id} className="m-0 text-prose text-ink-tertiary">
+              —
+            </p>
+          ) : (
+            // Drawn by the one renderer every written text goes through: no markup from the text, a link only to http,
+            // https or mailto (D-101).
+            <div data-description-body="" className="text-prose text-ink-secondary">
+              {renderContent(item.body)}
+            </div>
           )}
-        >
-          {item.body === '' ? '—' : item.body}
-        </p>
+        </>
       ) : (
-        <textarea
-          aria-labelledby={id}
+        <DescriptionEditor
+          heading={heading}
           value={body}
+          label={t('projects.panel.description')}
           placeholder={t('projects.panel.description.placeholder')}
-          aria-invalid={tooLong ? true : undefined}
-          aria-describedby={tooLong ? `${id}-hint` : undefined}
-          onChange={(event) => {
-            setBody(event.target.value);
-          }}
-          onBlur={leave}
-          className={cn(
-            '-mx-1-5 block field-sizing-content w-full resize-none rounded-md bg-transparent px-1-5 text-prose text-ink-secondary outline-none placeholder:text-ink-tertiary transition duration-hover ease-standard hover:bg-table-hover focus:bg-table-surface focus:shadow-title-focus',
-            tooLong && 'shadow-title-focus',
-          )}
+          invalid={tooLong}
+          describedBy={tooLong ? `${id}-hint` : undefined}
+          onChange={setBody}
+          onLeave={leave}
         />
       )}
       {tooLong && (

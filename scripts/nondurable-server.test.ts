@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { refusal } from './db-nondurable';
+import { refusal, tookSettings } from './nondurable-server';
 
 /**
  * `bun run db:nondurable` turns durability off for a whole server: a developer's, which holds their own data,
@@ -41,5 +41,18 @@ describe('db:nondurable refuses a server nobody declared throwaway', () => {
     });
     expect(result.exitCode).toBe(2);
     expect(result.stderr.toString()).toContain('a crash can then corrupt every database there');
+  });
+});
+
+describe('db:nondurable says the server took the settings', () => {
+  test('only when every one of them is off', () => {
+    expect(tookSettings({ fsync: 'off', synchronous_commit: 'off', full_page_writes: 'off' })).toBe(
+      true,
+    );
+    expect(tookSettings({ fsync: 'off', synchronous_commit: 'on', full_page_writes: 'off' })).toBe(
+      false,
+    );
+    // A reload not yet acted on, or a setting not read at all, is not taken.
+    expect(tookSettings({ fsync: 'off', synchronous_commit: 'off' })).toBe(false);
   });
 });

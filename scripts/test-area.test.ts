@@ -8,6 +8,7 @@ import {
   ownerOf,
   parseArea,
   readFloor,
+  runsAlone,
   testFilesOnDisk,
   withoutFloor,
 } from './test-area';
@@ -151,5 +152,24 @@ describe('the coverage floor, which bunfig.toml holds and nothing else does', ()
     expect(open).toContain('preload = ["./packages/db/src/testing-preload.ts"');
     expect(open).toContain('coveragePathIgnorePatterns = ["apps/*/src/testing/**"]');
     expect(open.split('\n').length).toBe(real.split('\n').length);
+  });
+});
+
+describe('which suites run alone, before the pool', () => {
+  test('a solo integration suite does, and no other test file', () => {
+    expect(runsAlone('packages/db/src/harness-cost.solo.integration.test.ts')).toBe(true);
+    for (const file of [
+      'packages/db/src/harness.integration.test.ts',
+      'packages/db/src/solo.test.ts',
+      'apps/api/src/a.redis.integration.test.ts',
+    ]) {
+      expect(runsAlone(file)).toBe(false);
+    }
+  });
+
+  test('the repository has one, the harness cost test', () => {
+    expect(testFilesOnDisk().filter(runsAlone)).toEqual([
+      'packages/db/src/harness-cost.solo.integration.test.ts',
+    ]);
   });
 });

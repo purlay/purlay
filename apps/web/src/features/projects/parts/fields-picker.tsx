@@ -1,7 +1,7 @@
 /**
  * The Fields button of a view's toolbar (notion-gap #1, the approved views design's Fields after Sort): a menu of the view's
- * fields, each a box that shows or hides it, the menu staying open so several are set in one visit; the count beside the name
- * says how many are hidden past the default. Any list of fields from `view-fields.ts` — the List's columns, a Board card's lines —
+ * fields, each a box that shows or hides it, the menu staying open so several are set in one visit, and a way back to the
+ * default set. Any list of fields from `view-fields.ts` — the List's columns, a Board card's lines —
  * so the List and the Board share one control. What it changes is the view's state, so a saved view keeps it and Modified
  * says it.
  */
@@ -21,8 +21,7 @@ export const FieldsPicker = ({
   readonly onHidden: (next: readonly string[]) => void;
   readonly className?: string;
 }): React.JSX.Element => {
-  const { t, format } = useI18n();
-  const shownCount = fields.filter((field) => !hidden.has(field.key)).length;
+  const { t } = useI18n();
   const isDefault = sameHidden([...hidden], DEFAULT_HIDDEN);
   return (
     <WorkMenu
@@ -31,9 +30,6 @@ export const FieldsPicker = ({
       trigger={
         <WorkButton glyph="eye" {...(className === undefined ? {} : { className })}>
           {t('projects.toolbar.fields')}
-          <span className="font-normal text-ink-tertiary tabular-nums">
-            {format.number(shownCount)}
-          </span>
         </WorkButton>
       }
     >

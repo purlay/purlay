@@ -1256,6 +1256,10 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
 - **The segmented switches slide**: the density switch and the Overview's Dashboard | Table move one raised key to the
   chosen segment (transform only, from where it is drawn), put in place at once under reduced motion. A view tab's line
   slides as it did.
+- **Fields** (after Sort, the approved views design) shows or hides the List's columns: Status, Assignee, Due, Priority,
+  and Created by, Last edited by and Last edited, which are hidden until a view shows them. The choice is the view's state
+  (`fields=` in the address, `-` for every column shown), so Modified says it and a saved view keeps it. A grouped List's
+  headings say beside their count how many items are late, their estimate and the share done (not under a status).
 - The List's tree and the Overview's table sit in one soft frame (`table-border`, a card's corners) on the page's ground.
 - Chat keeps its own buttons until its redesign.
 

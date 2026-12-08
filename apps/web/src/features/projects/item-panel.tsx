@@ -88,8 +88,8 @@ import {
   TitleField,
   focusFell,
   propButtonClasses,
-  timeWords,
 } from './item-fields';
+import { timeWords } from './estimate';
 import { SubItems, statusLook } from './item-sub-items';
 
 const ItemComments = lazy(() => import('./item-comments'));

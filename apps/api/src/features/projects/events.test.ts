@@ -3,7 +3,7 @@
  * the day an instant falls on in a zone, and a project's health judged on a day.
  */
 import { describe, expect, test } from 'bun:test';
-import type { ProjectFacts } from '@purlay/types';
+import { NO_WORK_LEFT, type ProjectFacts } from '@purlay/types';
 import { dateLines, healthLine, judge, type EventLine, type Judged } from './events';
 
 const ITEM = '0199155c-a001-7b7f-8c11-2a4d3f9e1b70';
@@ -36,6 +36,10 @@ const facts = (given: Partial<ProjectFacts>): ProjectFacts => ({
   openStages: [],
   firstOpenTask: null,
   lastCompletedAt: null,
+  work: NO_WORK_LEFT,
+  crossProjectBlockerDueDates: [],
+  firstCrossProjectBlocker: null,
+  blockedBy: [],
   ...given,
 });
 
@@ -207,6 +211,7 @@ describe('the day', () => {
       dueOn: '2026-09-08',
       createdAt: '2026-09-01T00:00:00.000Z',
       openChildren: 1,
+      work: NO_WORK_LEFT,
     };
     expect(judge(facts({ openStages: [stage] }), '2026-09-09')).toMatchObject({
       health: 'late',

@@ -4,7 +4,7 @@ import { type SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../i18n/i18n-provider';
 import { cn } from '../../ui/cn';
 import { VisuallyHidden } from '../../ui/visually-hidden';
-import { estimateParts, readEstimate } from './estimate';
+import { readEstimate, timeWords } from './estimate';
 import { Face } from './parts/face';
 import { WorkGlyph, type WorkGlyphName } from './parts/work-glyph';
 import { shortDay } from './health-words';
@@ -14,15 +14,6 @@ import { titleProblem } from './work-item-text';
 export const focusFell = (): boolean => {
   const held = document.activeElement;
   return held === null || held === document.body || !held.isConnected;
-};
-
-/** Minutes as the design writes them: 6h, 1h 30m, 45m. */
-export const timeWords = (t: ReturnType<typeof useI18n>['t'], total: number): string => {
-  const { hours, minutes: rest } = estimateParts(total);
-  if (hours === 0) return t('projects.panel.minutes', { minutes: rest });
-  return rest === 0
-    ? t('projects.panel.hours', { hours })
-    : t('projects.panel.hoursMinutes', { hours, minutes: rest });
 };
 
 /** A property's row: its name with its glyph in the 112px column, its value beside it. */

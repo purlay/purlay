@@ -3,6 +3,7 @@
  * `projectHealth`'s, the one rule the web reads too; this file only gathers what it reads and puts the answer in order.
  */
 import {
+  NO_WORK_LEFT,
   projectHealth,
   type DatedCount,
   type Health,
@@ -62,6 +63,14 @@ interface Tally {
   firstOpenTask: ProjectFacts['firstOpenTask'];
   lastCompletedAt: string | null;
 }
+
+/** The facts beyond §6.4's (design §6.15), none read: what the date rules alone judge by. */
+const DATES_ONLY = {
+  work: NO_WORK_LEFT,
+  crossProjectBlockerDueDates: [],
+  firstCrossProjectBlocker: null,
+  blockedBy: [],
+} as const satisfies Partial<ProjectFacts>;
 
 const emptyTally = (): Tally => ({
   items: 0,
@@ -201,6 +210,7 @@ const tallies = async (
       dueOn: dayOf(stage.due_on),
       createdAt: stage.created_at.toISOString(),
       openChildren: openUnderTop.get(stage.id) ?? 0,
+      work: NO_WORK_LEFT,
     });
   }
   return byProject;
@@ -216,6 +226,7 @@ export const projectFactsOf = async (
   project: { readonly id: string; readonly due_on: Date | null },
 ): Promise<ProjectFacts> => ({
   dueOn: dayOf(project.due_on),
+  ...DATES_ONLY,
   ...((await tallies(executor, workspaceId, project.id)).get(project.id) ?? emptyTally()),
 });
 
@@ -231,7 +242,11 @@ export const workspaceFactsOf = async (
   return new Map(
     projects.map((project) => [
       project.id,
-      { dueOn: dayOf(project.due_on), ...(byProject.get(project.id) ?? emptyTally()) },
+      {
+        dueOn: dayOf(project.due_on),
+        ...DATES_ONLY,
+        ...(byProject.get(project.id) ?? emptyTally()),
+      },
     ]),
   );
 };
@@ -329,6 +344,7 @@ export const overviewOf = async (
   const rows = projects.map((project): OverviewRow => {
     const facts = factsByProject.get(project.id) ?? {
       dueOn: dayOf(project.due_on),
+      ...DATES_ONLY,
       ...emptyTally(),
     };
     const health = projectHealth(facts, today);

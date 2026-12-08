@@ -4,7 +4,7 @@
  * case the screens must be seen with.
  */
 import { describe, expect, test } from 'bun:test';
-import { PROJECT_NAME_MAX, projectHealth, type ProjectFacts } from '@purlay/types';
+import { NO_WORK_LEFT, PROJECT_NAME_MAX, projectHealth, type ProjectFacts } from '@purlay/types';
 import { PROJECT_PLANS, dayFrom, type ProjectPlan } from './projects';
 
 const factsOf = (plan: ProjectPlan, today: string): ProjectFacts => {
@@ -27,6 +27,10 @@ const factsOf = (plan: ProjectPlan, today: string): ProjectFacts => {
   return {
     firstOpenTask: firstDue ?? null,
     lastCompletedAt: null,
+    work: NO_WORK_LEFT,
+    crossProjectBlockerDueDates: [],
+    firstCrossProjectBlocker: null,
+    blockedBy: [],
     dueOn: at(plan.due),
     items: tasks.length + stages.length,
     openItems: open.length + stages.filter((stage) => stage.done !== true).length,
@@ -42,6 +46,7 @@ const factsOf = (plan: ProjectPlan, today: string): ProjectFacts => {
         dueOn: at(stage.due),
         createdAt: `2026-01-01T00:00:0${String(index)}.000Z`,
         openChildren: stage.tasks.filter((task) => task.done !== true).length,
+        work: NO_WORK_LEFT,
       })),
   };
 };

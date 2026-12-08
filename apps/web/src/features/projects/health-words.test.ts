@@ -310,3 +310,109 @@ describe('a finished project, and dates near or past', () => {
     expect(days(-4)).toBe(EN('projects.overview.days.projectLeft', { count: 4 }));
   });
 });
+
+describe('what holds a project (design §6.15, §6.31)', () => {
+  const late = row({
+    health: 'at_risk',
+    reason: {
+      code: 'blocked_by_late',
+      item: 'Data import',
+      blocker: 'API credentials',
+      project: 'Security review',
+      archived: false,
+      days: 5,
+    },
+    openItems: 18,
+    totalItems: 33,
+  });
+
+  test('waiting on a late item: the pill says so, and Why names the item, its blocker, the blocker’s project and the days, in each language', () => {
+    expect(healthWords(EN, 'en', late, UTC_DAY)).toBe('Waiting on a late item');
+    expect(healthWords(TR, 'tr', late, UTC_DAY)).toBe('Geciken bir işi bekliyor');
+    expect(reasonWords(EN, 'en', late, UTC_DAY)).toBe(
+      'Data import waits on API credentials (Security review), 5 days late',
+    );
+    expect(reasonWords(TR, 'tr', late, UTC_DAY)).toBe(
+      'Data import, API credentials işini bekliyor (Security review), 5 gün gecikti',
+    );
+    expect(reasonIsQuiet(late)).toBe(false);
+  });
+
+  test('a blocker in no project, and one in an archived project, say so', () => {
+    const loose = row({
+      ...late,
+      reason: {
+        code: 'blocked_by_late',
+        item: 'Fit-out',
+        blocker: 'Insurance',
+        project: null,
+        archived: false,
+        days: 1,
+      },
+    });
+    expect(reasonWords(EN, 'en', loose, UTC_DAY)).toBe(
+      'Fit-out waits on Insurance (no project), 1 day late',
+    );
+    expect(reasonWords(TR, 'tr', loose, UTC_DAY)).toBe(
+      'Fit-out, Insurance işini bekliyor (projesiz), 1 gün gecikti',
+    );
+    const shelved = row({
+      ...late,
+      reason: {
+        code: 'blocked_by_late',
+        item: 'Fit-out',
+        blocker: 'Permit',
+        project: 'Iğdır',
+        archived: true,
+        days: 2,
+      },
+    });
+    expect(reasonWords(EN, 'en', shelved, UTC_DAY)).toBe(
+      'Fit-out waits on Permit (Iğdır, archived), 2 days late',
+    );
+    expect(reasonWords(TR, 'tr', shelved, UTC_DAY)).toBe(
+      'Fit-out, Permit işini bekliyor (Iğdır, arşivde), 2 gün gecikti',
+    );
+  });
+
+  test('short of time: the pill says so, and Why says the hours needed and left, and the items without an estimate', () => {
+    const short = row({
+      health: 'at_risk',
+      reason: {
+        code: 'short_of_time',
+        scope: 'stage',
+        stage: 'Beta',
+        needMinutes: 62 * 60,
+        haveMinutes: 40 * 60,
+        unestimated: 0,
+      },
+      openItems: 26,
+      totalItems: 64,
+    });
+    expect(healthWords(EN, 'en', short, UTC_DAY)).toBe('Short of time');
+    expect(healthWords(TR, 'tr', short, UTC_DAY)).toBe('Zaman yetmiyor');
+    expect(reasonWords(EN, 'en', short, UTC_DAY)).toBe(
+      'Stage “Beta” needs 62h of work and has 40h of working time left',
+    );
+    expect(reasonWords(TR, 'tr', short, UTC_DAY)).toBe(
+      '“Beta” aşamasında 62 sa iş var, 40 sa çalışma süresi kaldı',
+    );
+    const project = row({
+      ...short,
+      reason: {
+        code: 'short_of_time',
+        scope: 'project',
+        stage: null,
+        needMinutes: 90,
+        haveMinutes: 0,
+        unestimated: 4,
+      },
+    });
+    expect(reasonWords(EN, 'en', project, UTC_DAY)).toBe(
+      'The project needs 1h 30m of work and has 0m of working time left; 4 items without an estimate',
+    );
+    expect(reasonWords(TR, 'tr', project, UTC_DAY)).toBe(
+      'Projede 1 sa 30 dk iş var, 0 dk çalışma süresi kaldı; 4 işin tahmini yok',
+    );
+  });
+});

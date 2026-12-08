@@ -9,6 +9,8 @@ import {
   leftOutLines,
   main,
   partition,
+  runsOfCell,
+  SOLO_SUITE,
   SUITE_ROOTS,
   type Say,
 } from './module-suites';
@@ -122,6 +124,36 @@ describe('the suites of the repository', () => {
     const { runs, left } = partition(suites, needsReader(CARRIED), cell?.ids ?? []);
     expect(left.filter(({ file }) => file === search)).toEqual([]);
     expect(runs).toContain(search);
+  });
+});
+
+describe('the runs of one cell', () => {
+  test('a suite that times itself runs alone, before the two-at-a-time pool of the rest', () => {
+    expect(
+      runsOfCell([
+        'apps/api/src/a.integration.test.ts',
+        'packages/db/src/harness-cost.solo.integration.test.ts',
+        'packages/db/src/b.integration.test.ts',
+      ]),
+    ).toEqual([
+      { files: ['packages/db/src/harness-cost.solo.integration.test.ts'], pooled: false },
+      {
+        files: ['apps/api/src/a.integration.test.ts', 'packages/db/src/b.integration.test.ts'],
+        pooled: true,
+      },
+    ]);
+  });
+
+  test('with no such suite, the pool alone, as before', () => {
+    expect(runsOfCell(['apps/api/src/a.integration.test.ts'])).toEqual([
+      { files: ['apps/api/src/a.integration.test.ts'], pooled: true },
+    ]);
+  });
+
+  test('names the suffix the whole suite runs alone, so the two runs agree on which suites those are', () => {
+    expect(
+      readFileSync(join(import.meta.dir, '../../../../scripts/test-area.ts'), 'utf8'),
+    ).toContain(`export const SOLO_SUITE = '${SOLO_SUITE}';`);
   });
 });
 

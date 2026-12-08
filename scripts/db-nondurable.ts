@@ -1,8 +1,8 @@
 /**
- * `bun run db:nondurable`: the server `DATABASE_URL` names stops waiting on the disk for a commit (D-385): `fsync`,
+ * `bun run db:nondurable`: the server `DATABASE_URL` names stops waiting on the disk for a commit: `fsync`,
  * `synchronous_commit` and `full_page_writes` off, for the whole server, with `ALTER SYSTEM` and a reload, and the
- * values the server then runs with printed. CI's `schema-area` runs it on its own server, which is thrown away with the
- * runner, so that one test file building the template is not timed behind another's disk flushes.
+ * values the server then runs with printed. CI's `schema-area` and `module-suites` run it on their own servers, which
+ * go with the runner, so that the harness cost test's template build does not wait on the disk for every migration.
  *
  * A crash of a server left like this can corrupt every database on it. So it refuses unless
  * `PURLAY_ALLOW_NONDURABLE_ON` names exactly the database `DATABASE_URL` names: a statement that the server exists

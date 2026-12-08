@@ -246,6 +246,8 @@ jobs:
     env:
       DATABASE_URL: postgres://purlay:purlay@localhost:5432/purlay
       REDIS_URL: redis://localhost:6379
+      # The cell's server exists for nothing else and goes with the runner, as schema-area's does.
+      PURLAY_ALLOW_NONDURABLE_ON: purlay
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -258,6 +260,10 @@ jobs:
 
       - name: start the database and redis
         run: bun run db:up:tests
+
+      # As in schema-area, whose comment says why: the cells run the harness cost test too.
+      - name: the job's throwaway database does not wait on the disk
+        run: bun run db:nondurable
 
       - name: the suites that belong to no module, in this cell
         run: bun run modules:suites -- ${{ matrix.cell }}
@@ -537,7 +543,7 @@ jobs:
       REDIS_URL: ${{ matrix.area != 'web' && 'redis://localhost:6379' || '' }}
       # The job's own database, which exists for nothing else: db:check may migrate it.
       PURLAY_ALLOW_DB_CHECK_ON: purlay
-      # Its server, too, exists for nothing else and goes with the runner: db:nondurable may turn durability off (D-385).
+      # Its server, too, exists for nothing else and goes with the runner: db:nondurable may turn durability off.
       PURLAY_ALLOW_NONDURABLE_ON: purlay
       PURLAY_TEST_AREA: ${{ matrix.area }}
     steps:
@@ -562,10 +568,12 @@ jobs:
         if: matrix.area != 'web'
         run: bun run db:up:tests
 
-      # The cluster lives for this job and is thrown away with the runner, so no commit has to reach the disk (D-385).
-      # Durable, every commit waited on the runner's disk flush, and one file building the template (every migration,
-      # one transaction each) queued behind the other worker's volume test: 3.6 s against 1.5-2.3 s quiet, past the
-      # 2.5 s the harness cost test allows. Here only: the measuring jobs keep a production server's durability.
+      # The server lives for this job and goes with the runner, so no commit has to reach the disk. The harness cost
+      # test (packages/db, 2.5 s for a template of every migration, one transaction each) runs alone before the pool
+      # (`*.solo.integration.test.ts`); beside the other worker's volume test its lowest trial was 3.6 s durable and
+      # 2.5 s with this, against 1.7-2.3 s quiet. Only the jobs whose tests run it (here and module-suites) do this:
+      # the measuring jobs keep a production server's durability. No decision record, so as not to take a number
+      # beside the open D-383 and D-384 (#1684, #1687): CONTRIBUTING.md's `db:nondurable` row says the same.
       - name: the job's throwaway database does not wait on the disk
         if: matrix.area != 'web'
         run: bun run db:nondurable

@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { refusal } from './db-nondurable';
 
 /**
- * `bun run db:nondurable` turns durability off for a whole server (D-385): a developer's, which holds their own data,
+ * `bun run db:nondurable` turns durability off for a whole server: a developer's, which holds their own data,
  * must be refused before anything is touched. The guard runs first, so these need no database.
  */
 describe('db:nondurable refuses a server nobody declared throwaway', () => {

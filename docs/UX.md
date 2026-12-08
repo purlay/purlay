@@ -1855,8 +1855,11 @@ own add line; an item moved into a project lands as the destination's first plai
 
 **The item panel** opens beside the List or Board (over the page on a phone) and is its own address. It holds the title,
 Type, Status, Assignee, Priority, Start, Due, Estimate, Stage and the project's place for it (Move to project, Move
-under…), its description in markdown, **Sub-items** with their progress, **Dependencies**, **Activity** and **Comments**,
-with **Follow** at its head. A field saves where it is changed; a change someone else made while it was being edited is
+under…), its description in markdown, written formatted with Chat's editor and a toolbar while it is written (D-382),
+**Sub-items** with their progress, **Dependencies**, **Activity** and **Comments**, with **Follow** at its head. Escape or a
+click on the view's empty space closes it (a row or a card opens its item instead; an open add row takes that click first).
+A day (Due, Start) is picked from a month grid with Today, Tomorrow, Next week and No date, typed as 24.12, today marked,
+the days from start to due drawn, and a start after the due date refused in place. A field saves where it is changed; a change someone else made while it was being edited is
 shown with **Use mine**. **J** and **K** walk the view's order. A comment mentions people (at most twenty), may be edited by its
 author and is deleted for good; a follower is told of comments and of the item being finished or reopened. The item's
 **Discuss** thread is not in this release.

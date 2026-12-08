@@ -29,7 +29,6 @@ const facts = (given: Partial<ProjectFacts> = {}): ProjectFacts => ({
   firstOpenTask: null,
   lastCompletedAt: null,
   work: NO_WORK_LEFT,
-  crossProjectBlockerDueDates: [],
   firstCrossProjectBlocker: null,
   blockedBy: [],
   ...given,
@@ -456,7 +455,6 @@ describe('blocked by a late item of another project (design §6.15)', () => {
   test('an open item blocked by an overdue item of another project makes it at risk, naming both, the project and the days', () => {
     const health = projectHealth(
       open({
-        crossProjectBlockerDueDates: [{ dueOn: '2026-11-24', count: 1 }],
         firstCrossProjectBlocker: {
           item: { id: 'item-Data import', title: 'Data import' },
           blocker: credentials,
@@ -509,7 +507,6 @@ describe('blocked by a late item of another project (design §6.15)', () => {
     expect(
       projectHealth(
         open({
-          crossProjectBlockerDueDates: [{ dueOn: '2026-11-28', count: 1 }],
           firstCrossProjectBlocker: { item: { id: 'a', title: 'Fit-out' }, blocker: loose },
         }),
         TODAY,
@@ -531,7 +528,6 @@ describe('blocked by a late item of another project (design §6.15)', () => {
     expect(
       projectHealth(
         open({
-          crossProjectBlockerDueDates: [{ dueOn: '2026-11-27', count: 2 }],
           firstCrossProjectBlocker: { item: { id: 'a', title: 'Fit-out' }, blocker: shelved },
         }),
         TODAY,
@@ -542,7 +538,6 @@ describe('blocked by a late item of another project (design §6.15)', () => {
   test('a cross-project blocker due today or later is not late', () => {
     const health = projectHealth(
       open({
-        crossProjectBlockerDueDates: [{ dueOn: TODAY, count: 3 }],
         firstCrossProjectBlocker: {
           item: { id: 'a', title: 'Fit-out' },
           blocker: step({ title: 'Permit', dueOn: TODAY }),
@@ -553,7 +548,7 @@ describe('blocked by a late item of another project (design §6.15)', () => {
     expect(health.health).toBe('on_track');
   });
 
-  test('thirty blocked items, the overdue cross-project one past the twenty chains read, still read blocked_by_late: the rule reads the complete count', () => {
+  test('thirty blocked items, the overdue cross-project one past the twenty chains read, still read blocked_by_late: the rule reads the blocker due first of every link, never the chains', () => {
     const chains = Array.from({ length: 20 }, (_, n) =>
       chain(
         { title: `Item ${String(n)}` },
@@ -562,10 +557,6 @@ describe('blocked by a late item of another project (design §6.15)', () => {
     );
     const health = projectHealth(
       open({
-        crossProjectBlockerDueDates: [
-          { dueOn: '2026-11-20', count: 1 },
-          { dueOn: '2027-01-01', count: 29 },
-        ],
         firstCrossProjectBlocker: {
           item: { id: 'item-29', title: 'Item 29' },
           blocker: step({ title: 'Customs', dueOn: '2026-11-20' }),
@@ -579,7 +570,6 @@ describe('blocked by a late item of another project (design §6.15)', () => {
 
   test('a missed date still makes it late, and an overdue task of its own still comes first', () => {
     const blocked = {
-      crossProjectBlockerDueDates: [{ dueOn: '2026-11-24', count: 1 }],
       firstCrossProjectBlocker: { item: { id: 'a', title: 'Data import' }, blocker: credentials },
     };
     expect(projectHealth(open({ ...blocked, dueOn: '2026-11-28' }), TODAY).health).toBe('late');
@@ -661,7 +651,6 @@ describe('short of time (design §6.15)', () => {
       projectHealth(
         open({
           openStages: [beta],
-          crossProjectBlockerDueDates: [{ dueOn: '2026-11-24', count: 1 }],
           firstCrossProjectBlocker: {
             item: { id: 'a', title: 'Data import' },
             blocker: step({ title: 'API credentials', dueOn: '2026-11-24' }),

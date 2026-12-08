@@ -12,6 +12,7 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { Value } from '@sinclair/typebox/value';
 import { closeIntegrationDatabase, sql, withRollback, type Executor } from '@purlay/db';
 import {
+  BLOCKER_CHAIN_MAX,
   PROJECTS_PER_WORKSPACE_MAX,
   ProjectOverview,
   messageId,
@@ -350,15 +351,10 @@ const factsFromTheRows = async (
       if (target === undefined || blocker === undefined) return [];
       if (target.project_id !== project.id || target.state !== 'open') return [];
       if (blocker.state !== 'open' || blocker.project_id === project.id) return [];
+      // Only an overdue blocker is named (the read asks of no other).
+      if (blocker.due === null || blocker.due >= TODAY) return [];
       return [{ target, blocker }];
     });
-    const blockedPerDate = new Map<string, Set<string>>();
-    for (const { target, blocker } of crossing)
-      if (blocker.due !== null)
-        blockedPerDate.set(
-          blocker.due,
-          (blockedPerDate.get(blocker.due) ?? new Set()).add(target.id),
-        );
     const firstCrossing = crossing.toSorted(
       (a, b) =>
         (a.blocker.due ?? '9999').localeCompare(b.blocker.due ?? '9999') ||
@@ -385,10 +381,6 @@ const factsFromTheRows = async (
           firstOpen?.due == null ? null : { title: firstOpen.title, dueOn: firstOpen.due },
         lastCompletedAt: finishes[finishes.length - 1] ?? null,
         work: workLeft(own.map(nodeOf)),
-        crossProjectBlockerDueDates: [...blockedPerDate].map(([dueOn, targets]) => ({
-          dueOn,
-          count: targets.size,
-        })),
         firstCrossProjectBlocker:
           firstCrossing === undefined
             ? null
@@ -900,13 +892,13 @@ describe('integration: the overview', () => {
       const forFive = await statementsFor(small.id, person(small, 'sam').userId);
       expect(await statementsFor(w.id, ada.userId)).toBe(forFive);
       // The projects, the items counted, the open stages, the open work under each branch's top, the open item due first in
-      // each project, the work left, the items held across projects by date and the first of them, the work with no estimate
-      // where short of time is said, the reader’s language and the sidebar’s counts (design §6.15's first depth).
-      expect(forFive).toBe(11);
-      // And the chains, one statement more, whatever the number of projects.
+      // each project, the work left, the blocker due first of the items held across projects, the work with no estimate where
+      // short of time is said, the reader’s language and the sidebar’s counts (design §6.15's first depth).
+      expect(forFive).toBe(10);
+      // And the chains: the items chosen, then a statement a step, whatever the number of projects.
       const causesForFive = await statementsFor(small.id, person(small, 'sam').userId, 'cause');
       expect(await statementsFor(w.id, ada.userId, 'cause')).toBe(causesForFive);
-      expect(causesForFive).toBe(12);
+      expect(causesForFive).toBe(10 + 1 + BLOCKER_CHAIN_MAX);
     });
   });
 });

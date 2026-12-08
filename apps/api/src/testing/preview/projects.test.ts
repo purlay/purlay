@@ -28,7 +28,6 @@ const factsOf = (plan: ProjectPlan, today: string): ProjectFacts => {
     firstOpenTask: firstDue ?? null,
     lastCompletedAt: null,
     work: NO_WORK_LEFT,
-    crossProjectBlockerDueDates: [],
     firstCrossProjectBlocker: null,
     blockedBy: [],
     dueOn: at(plan.due),

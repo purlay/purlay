@@ -34,7 +34,7 @@ describe('db:nondurable refuses a server nobody declared throwaway', () => {
   });
 
   test('the command refuses with exit code 2 and touches nothing (the port is dead)', () => {
-    const result = Bun.spawnSync(['bun', 'scripts/db-nondurable.ts'], {
+    const result = Bun.spawnSync(['bun', '--no-env-file', 'scripts/db-nondurable.ts'], {
       env: { PATH: process.env['PATH'] ?? '', DATABASE_URL: dev },
       stderr: 'pipe',
       stdout: 'pipe',

@@ -5,6 +5,7 @@
 import {
   NO_WORK_LEFT,
   projectHealth,
+  type BlockedChain,
   type DatedCount,
   type Health,
   type OverviewRow,
@@ -14,8 +15,12 @@ import {
   type StageFacts,
   type User,
 } from '@purlay/types';
+import { createHash } from 'node:crypto';
+import type { AliasableExpression, Expression } from '@purlay/db';
+import manifest from '../../../../../package.json' with { type: 'json' };
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { dayOf } from './dates';
+import { blockerChainsOf, NOT_WIDENED, unestimatedOf, widenedFactsOf } from './overview-why';
 import { languageOf } from './projects';
 import type { ProjectsDb } from './schema';
 
@@ -217,8 +222,9 @@ const tallies = async (
 };
 
 /**
- * What `projectHealth` reads of one project in use, by the same statements as the overview's, narrowed to it: the one rule a
- * recorded change and the overview both read (`events.ts`).
+ * What `projectHealth` reads of one project in use, by the same statements as the overview's, narrowed to it: the dates and
+ * counts a recorded change is judged by (`events.ts`). The week records by dates alone (D-382): the widened facts are the
+ * overview's.
  */
 export const projectFactsOf = async (
   executor: ProjectsDb,
@@ -231,7 +237,8 @@ export const projectFactsOf = async (
 });
 
 /**
- * Every active project's facts in a workspace, by the overview's statements, for the daily date check (`events.ts`).
+ * Every active project's facts in a workspace, by the overview's statements, for the daily date check (`events.ts`): the dates
+ * alone, as `projectFactsOf`; the overview adds the widened facts to them.
  */
 export const workspaceFactsOf = async (
   executor: ProjectsDb,
@@ -323,14 +330,19 @@ const leadsOf = async (
     .execute();
 };
 
+/** How deep the overview reads (design §6.15): the health and its reason, or with each row's cause too. */
+export type OverviewDepth = 'health' | 'cause';
+
 /**
  * Every project in use with its health and why, against `today`, the viewer's own date (`today.ts`), in the overview's
- * order. A fixed number of statements, whatever the number of projects: the overview is one answer, not pages.
+ * order. A fixed number of statements, whatever the number of projects: the overview is one answer, not pages. Its health reads
+ * the widened facts (`widenedFactsOf`); at the `cause` depth each row also carries what one blocked item waits on.
  */
 export const overviewOf = async (
   executor: ProjectsDb,
   context: WorkspaceContext,
   today: string,
+  depth: OverviewDepth = 'health',
 ): Promise<ProjectOverview> => {
   // Every project, archived ones too, in one statement: those in use are the rows, and every one's key is held, so a new
   // project's dialog never offers a key the server would replace (G0 minor 6).
@@ -341,36 +353,186 @@ export const overviewOf = async (
     .execute();
   const projects = every.filter((project) => project.archived_at === null);
   const factsByProject = await workspaceFactsOf(executor, context.workspaceId, projects);
-  const rows = projects.map((project): OverviewRow => {
-    const facts = factsByProject.get(project.id) ?? {
+  const widened = await widenedFactsOf(executor, context.workspaceId);
+  const chains =
+    depth === 'cause'
+      ? await blockerChainsOf(executor, context.workspaceId)
+      : new Map<string, readonly BlockedChain[]>();
+  const factsOfProject = (project: (typeof projects)[number]): ProjectFacts => {
+    const dates = factsByProject.get(project.id) ?? {
       dueOn: dayOf(project.due_on),
       ...DATES_ONLY,
       ...emptyTally(),
     };
-    const health = projectHealth(facts, today);
     return {
-      projectId: project.id,
-      name: project.name,
-      leadId: project.lead_id,
-      health: health.health,
-      reason: health.reason,
-      stage: health.currentStage?.title ?? null,
-      stageDueOn: health.currentStage?.dueOn ?? null,
-      dueOn: facts.dueOn,
-      date: health.date,
-      daysOver: health.daysOver,
-      openItems: health.openItems,
-      overdueItems: health.overdueItems,
-      totalItems: facts.tasks,
-      doneItems: facts.tasks - facts.openTasks,
-      containerItems: facts.items - facts.tasks,
-      finishedAt: health.finishedAt,
+      ...dates,
+      ...(widened.projects.get(project.id) ?? NOT_WIDENED),
+      openStages: dates.openStages.map((stage) => ({
+        ...stage,
+        work: widened.workUnder.get(stage.id) ?? NO_WORK_LEFT,
+      })),
+      blockedBy: chains.get(project.id) ?? [],
     };
+  };
+  const firstJudged = projects.map((project) => {
+    const facts = factsOfProject(project);
+    return { project, facts, health: projectHealth(facts, today) };
   });
+  // The work with no estimate is counted only where `short_of_time` says it, and those judged again with it: the count is in the
+  // words alone, so the health stays what it was.
+  const unestimated = await unestimatedOf(
+    executor,
+    context.workspaceId,
+    firstJudged
+      .filter(({ health }) => health.reason?.code === 'short_of_time')
+      .map(({ project }) => project.id),
+  );
+  const judged = firstJudged.map((each) => {
+    if (each.health.reason?.code !== 'short_of_time') return each;
+    const facts: ProjectFacts = {
+      ...each.facts,
+      work: { ...each.facts.work, unestimatedOpen: unestimated.projects.get(each.project.id) ?? 0 },
+      openStages: each.facts.openStages.map((stage) => ({
+        ...stage,
+        work: { ...stage.work, unestimatedOpen: unestimated.tops.get(stage.id) ?? 0 },
+      })),
+    };
+    return { ...each, facts, health: projectHealth(facts, today) };
+  });
+  const rows = judged.map(({ project, facts, health }): OverviewRow => ({
+    projectId: project.id,
+    name: project.name,
+    leadId: project.lead_id,
+    health: health.health,
+    reason: health.reason,
+    stage: health.currentStage?.title ?? null,
+    stageDueOn: health.currentStage?.dueOn ?? null,
+    dueOn: facts.dueOn,
+    date: health.date,
+    daysOver: health.daysOver,
+    openItems: health.openItems,
+    overdueItems: health.overdueItems,
+    totalItems: facts.tasks,
+    doneItems: facts.tasks - facts.openTasks,
+    containerItems: facts.items - facts.tasks,
+    finishedAt: health.finishedAt,
+    ...(depth === 'cause' ? { cause: health.cause } : {}),
+  }));
   return {
     rows: orderOverview(rows, await languageOf(executor, context.userId)),
     ...(await sidebarCounts(executor, context)),
     people: await leadsOf(executor, context, projects),
     takenKeys: every.map((project) => project.key).toSorted(),
   };
+};
+
+/**
+ * The overview's validator, read before the answer as the dashboard's is (`dashboardVersion`): one statement over exactly what the
+ * answer is made of — the workspace's projects, types, items (with their estimates) and links, each row's hash of the columns read,
+ * summed with the count; its members' names; and the reader's own row, whose language orders the names and whose work is counted —
+ * with the reader, the day, the depth and the release's version. While none of it changed the reader's copy is the answer.
+ */
+export const overviewVersion = async (
+  executor: ProjectsDb,
+  context: WorkspaceContext,
+  today: string,
+  depth: OverviewDepth,
+): Promise<string> => {
+  const workspaceId = context.workspaceId;
+  const read = await executor
+    .selectNoFrom((eb) => {
+      const hashOf = (columns: readonly Expression<unknown>[]): AliasableExpression<string> =>
+        eb.fn<string>('concat', [
+          eb.fn.countAll(),
+          eb.cast(eb.val(':'), 'text'),
+          eb.fn.sum(eb.fn('hash_record_extended', [eb.fn('row', [...columns]), eb.lit(0)])),
+        ]);
+      return [
+        eb
+          .selectFrom('projects')
+          .select((inner) =>
+            hashOf([
+              inner.ref('id'),
+              inner.ref('name'),
+              inner.ref('key'),
+              inner.ref('lead_id'),
+              inner.ref('due_on'),
+              inner.ref('archived_at'),
+            ]).as('hash'),
+          )
+          .where('workspace_id', '=', workspaceId)
+          .as('projects'),
+        eb
+          .selectFrom('project_types')
+          .select((inner) => hashOf([inner.ref('id'), inner.ref('contains')]).as('hash'))
+          .where('workspace_id', '=', workspaceId)
+          .as('types'),
+        eb
+          .selectFrom('work_items')
+          .select((inner) =>
+            hashOf([
+              inner.ref('id'),
+              inner.ref('project_id'),
+              inner.ref('type_id'),
+              inner.ref('parent_id'),
+              inner.ref('number'),
+              inner.ref('title'),
+              inner.ref('state'),
+              inner.ref('assignee_id'),
+              inner.ref('due_on'),
+              inner.ref('estimate_minutes'),
+              inner.ref('remaining_minutes'),
+              inner.ref('completed_at'),
+              inner.ref('created_at'),
+            ]).as('hash'),
+          )
+          .where('workspace_id', '=', workspaceId)
+          .as('items'),
+        eb
+          .selectFrom('work_item_links')
+          .select((inner) =>
+            hashOf([
+              inner.ref('id'),
+              inner.ref('kind'),
+              inner.ref('source_id'),
+              inner.ref('target_id'),
+            ]).as('hash'),
+          )
+          .where('workspace_id', '=', workspaceId)
+          .as('links'),
+        eb
+          .selectFrom('workspace_members')
+          .innerJoin('users', 'users.id', 'workspace_members.user_id')
+          .select((inner) =>
+            hashOf([
+              inner.ref('users.id'),
+              inner.ref('users.username'),
+              inner.ref('users.display_name'),
+              inner.ref('users.avatar_url'),
+              inner.ref('users.deleted_at'),
+            ]).as('hash'),
+          )
+          .where('workspace_members.workspace_id', '=', workspaceId)
+          .as('people'),
+        eb.selectFrom('users').select('locale').where('id', '=', context.userId).as('locale'),
+      ];
+    })
+    .executeTakeFirstOrThrow();
+  return createHash('sha256')
+    .update(
+      JSON.stringify([
+        manifest.version,
+        context.userId,
+        today,
+        depth,
+        read.projects,
+        read.types,
+        read.items,
+        read.links,
+        read.people,
+        read.locale,
+      ]),
+    )
+    .digest('base64url')
+    .slice(0, 32);
 };

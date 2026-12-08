@@ -26,8 +26,10 @@
  *
  * **Every module's hot path, with the others busy** (D-250 rule 6): `HOT_PATHS` says, for each bundled module, how its hot
  * path is timed and how it is made busy, or why it has none. Chat's is the send above. Projects' is the list of a
- * workspace's items in no project through its route, timed while chat's senders hold chat's share of the pool, and is judged as the
- * quiet trials are: the lowest of three trials against the number recorded for it in the baseline file, by `limitOf`.
+ * workspace's items in no project through its route, with a project's snapshot, the dashboard, a link's write and the overview at
+ * both depths beside it (`overview`, `overviewCause` and its `304`, design §6.23, plan G5.2), timed while chat's senders hold
+ * chat's share of the pool, and is judged as the quiet trials are: the lowest of three trials against the number recorded for it
+ * in the baseline file, by `limitOf`.
  *
  * **A regression must happen twice** (D-227): a run that regressed is measured again, three more trials,
  * once, and fails only if that regresses too. `--record` keeps the run judged last; both are printed.
@@ -899,6 +901,12 @@ const timeWorkItemsList = async (scene: Scene): Promise<(count: number) => Promi
     'content-type': 'application/json',
   };
   const headers = { cookie: scene.listener.cookie, origin: scene.origin };
+  // The overview over the graph's workspace (design §6.23: 150 ms for health, 250 ms with the chains): fifty thousand items in
+  // ten projects, blocked through layered chains, read by its owner at both depths, and the second asked again with its
+  // validator, as an Overview left open asks on every return to the window (plan G5.2).
+  const overviewPath = `${scene.origin}/api/workspaces/${graph.workspaceId}/project-overview?today=${today}`;
+  const overviewCausePath = `${overviewPath}&detail=cause`;
+  const owner = { cookie: scene.sender.cookie, origin: scene.origin };
   return async (count) => {
     const timed: number[] = [];
     const whole: number[] = [];
@@ -906,9 +914,13 @@ const timeWorkItemsList = async (scene: Scene): Promise<(count: number) => Promi
     const dashboard: number[] = [];
     const dashboardUnchanged: number[] = [];
     const linkWrite: number[] = [];
+    const overview: number[] = [];
+    const overviewCause: number[] = [];
+    const overviewUnchanged: number[] = [];
     const tally = { answered: 0, refused: 0 };
     let etag = '';
     let dashboardTag = '';
+    let overviewTag = '';
     for (let n = 0; n < count; n += 1) {
       const started = performance.now();
       const response = await fetch(
@@ -951,6 +963,30 @@ const timeWorkItemsList = async (scene: Scene): Promise<(count: number) => Promi
       dashboardUnchanged.push(performance.now() - again);
       if (kept.status !== 304)
         throw new Error(`an unchanged dashboard answered ${String(kept.status)}`);
+      // Both depths one read in four, as the dashboard; the second's 304 every read. Before the link's write, which is taken
+      // away again, so the graph is the one the validator was read from.
+      if (n % 4 === 0) {
+        for (const [path, samples] of [
+          [overviewPath, overview],
+          [overviewCausePath, overviewCause],
+        ] as const) {
+          const read = performance.now();
+          const answer = await fetch(path, { headers: owner });
+          await answer.arrayBuffer();
+          samples.push(performance.now() - read);
+          if (answer.status !== 200)
+            throw new Error(`the overview answered ${String(answer.status)}`);
+          if (path === overviewCausePath) overviewTag = answer.headers.get('etag') ?? '';
+        }
+      }
+      const asked304 = performance.now();
+      const same304 = await fetch(overviewCausePath, {
+        headers: { ...owner, 'if-none-match': overviewTag },
+      });
+      await same304.arrayBuffer();
+      overviewUnchanged.push(performance.now() - asked304);
+      if (same304.status !== 304)
+        throw new Error(`an unchanged overview answered ${String(same304.status)}`);
       const writing = performance.now();
       const linked = await fetch(linkPath, {
         method: 'POST',
@@ -973,6 +1009,9 @@ const timeWorkItemsList = async (scene: Scene): Promise<(count: number) => Promi
         dashboard,
         dashboardUnchanged,
         linkWrite,
+        overview,
+        overviewCause,
+        overviewUnchanged,
       },
     };
   };

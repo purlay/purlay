@@ -12,7 +12,6 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { Value } from '@sinclair/typebox/value';
 import { closeIntegrationDatabase, sql, withRollback, type Executor } from '@purlay/db';
 import {
-  NO_WORK_LEFT,
   PROJECTS_PER_WORKSPACE_MAX,
   ProjectOverview,
   messageId,
@@ -21,8 +20,11 @@ import {
   type OverviewRow,
   type ProjectDetail,
   type ProjectFacts,
+  type BlockerStep,
   type StageFacts,
   type UserRole,
+  type WorkNode,
+  workLeft,
 } from '@purlay/types';
 import { composition } from '../../../composition';
 import { fixedClock } from '../../../platform/clock';
@@ -169,6 +171,8 @@ interface ItemSpec {
   /** Under a parent: 2 under a stage (the default), 3 under a stage's task. */
   readonly level?: 2 | 3;
   readonly assigneeId?: string;
+  readonly estimateMinutes?: number;
+  readonly remainingMinutes?: number;
 }
 
 /** An item of the project, written by hand; one made later than the last, so stages tie on their date by creation. */
@@ -203,6 +207,8 @@ const anItem = async (
       depth: spec.parentId === undefined ? 1 : (spec.level ?? 2),
       parent_depth: spec.parentId === undefined ? null : (spec.level ?? 2) - 1,
       assignee_id: spec.assigneeId ?? null,
+      estimate_minutes: spec.estimateMinutes ?? null,
+      remaining_minutes: spec.remainingMinutes ?? null,
       created_at: now,
       completed_at: spec.done === true ? now : null,
     })
@@ -241,15 +247,22 @@ const factsFromTheRows = async (
     { readonly row: { name: string; leadId: string | null }; readonly facts: ProjectFacts }
   >
 > => {
-  const projects = await db
+  const every = await db
     .selectFrom('projects')
-    .select(['id', 'name', 'lead_id', sql<string | null>`to_char(due_on, 'YYYY-MM-DD')`.as('due')])
+    .select([
+      'id',
+      'name',
+      'lead_id',
+      'archived_at',
+      sql<string | null>`to_char(due_on, 'YYYY-MM-DD')`.as('due'),
+    ])
     .where('workspace_id', '=', workspaceId)
-    .where('archived_at', 'is', null)
     .execute();
+  const projects = every.filter((project) => project.archived_at === null);
+  // Every item of the workspace, those in no project too: a blocker may be one.
   const items = await db
     .selectFrom('work_items')
-    .innerJoin('project_types', 'project_types.id', 'work_items.type_id')
+    .leftJoin('project_types', 'project_types.id', 'work_items.type_id')
     .select([
       'work_items.id',
       'work_items.project_id',
@@ -259,11 +272,42 @@ const factsFromTheRows = async (
       'work_items.state',
       'work_items.created_at',
       'work_items.completed_at',
-      'project_types.contains',
+      'work_items.estimate_minutes',
+      'work_items.remaining_minutes',
+      'work_items.assignee_id',
+      sql<boolean>`coalesce(project_types.contains, false)`.as('contains'),
       sql<string | null>`to_char(work_items.due_on, 'YYYY-MM-DD')`.as('due'),
     ])
     .where('work_items.workspace_id', '=', workspaceId)
     .execute();
+  const links = await db
+    .selectFrom('work_item_links')
+    .select(['source_id', 'target_id'])
+    .where('workspace_id', '=', workspaceId)
+    .where('kind', '=', 'blocks')
+    .execute();
+  const itemById = new Map(items.map((item) => [item.id, item]));
+  const projectById = new Map(every.map((project) => [project.id, project]));
+  const nodeOf = (item: (typeof items)[number]): WorkNode => ({
+    id: item.id,
+    parentId: item.parent_id,
+    container: item.contains,
+    state: item.state,
+    estimateMinutes: item.estimate_minutes,
+    remainingMinutes: item.remaining_minutes,
+    assigneeId: item.assignee_id,
+  });
+  const stepOf = (item: (typeof items)[number]): BlockerStep => {
+    const project = item.project_id === null ? undefined : projectById.get(item.project_id);
+    return {
+      id: item.id,
+      title: item.title,
+      projectId: item.project_id,
+      projectName: project?.name ?? null,
+      projectArchived: project !== undefined && project.archived_at !== null,
+      dueOn: item.due,
+    };
+  };
   const facts = new Map<
     string,
     { row: { name: string; leadId: string | null }; facts: ProjectFacts }
@@ -289,8 +333,37 @@ const factsFromTheRows = async (
             item.parent_id === stage.id ||
             own.find((parent) => parent.id === item.parent_id)?.parent_id === stage.id,
         ).length,
-        work: NO_WORK_LEFT,
+        work: workLeft(
+          own
+            .filter(
+              (item) =>
+                item.parent_id === stage.id ||
+                own.find((parent) => parent.id === item.parent_id)?.parent_id === stage.id,
+            )
+            .map(nodeOf),
+        ),
       }));
+    // Its open items held by an open item of another project, of none, or of an archived one: by link, read one by one.
+    const crossing = links.flatMap((link) => {
+      const target = itemById.get(link.target_id);
+      const blocker = itemById.get(link.source_id);
+      if (target === undefined || blocker === undefined) return [];
+      if (target.project_id !== project.id || target.state !== 'open') return [];
+      if (blocker.state !== 'open' || blocker.project_id === project.id) return [];
+      return [{ target, blocker }];
+    });
+    const blockedPerDate = new Map<string, Set<string>>();
+    for (const { target, blocker } of crossing)
+      if (blocker.due !== null)
+        blockedPerDate.set(
+          blocker.due,
+          (blockedPerDate.get(blocker.due) ?? new Set()).add(target.id),
+        );
+    const firstCrossing = crossing.toSorted(
+      (a, b) =>
+        (a.blocker.due ?? '9999').localeCompare(b.blocker.due ?? '9999') ||
+        a.blocker.id.localeCompare(b.blocker.id),
+    )[0];
     const firstOpen = open
       .filter((item) => !item.contains && item.due !== null)
       .sort((a, b) => (a.due ?? '').localeCompare(b.due ?? '') || a.id.localeCompare(b.id))[0];
@@ -311,9 +384,18 @@ const factsFromTheRows = async (
         firstOpenTask:
           firstOpen?.due == null ? null : { title: firstOpen.title, dueOn: firstOpen.due },
         lastCompletedAt: finishes[finishes.length - 1] ?? null,
-        work: NO_WORK_LEFT,
-        crossProjectBlockerDueDates: [],
-        firstCrossProjectBlocker: null,
+        work: workLeft(own.map(nodeOf)),
+        crossProjectBlockerDueDates: [...blockedPerDate].map(([dueOn, targets]) => ({
+          dueOn,
+          count: targets.size,
+        })),
+        firstCrossProjectBlocker:
+          firstCrossing === undefined
+            ? null
+            : {
+                item: { id: firstCrossing.target.id, title: firstCrossing.target.title },
+                blocker: stepOf(firstCrossing.blocker),
+              },
         blockedBy: [],
       },
     });
@@ -798,7 +880,11 @@ describe('integration: the overview', () => {
       );
 
       // No statement per project: as many for five hundred as for five.
-      const statementsFor = async (workspaceId: string, userId: string): Promise<number> => {
+      const statementsFor = async (
+        workspaceId: string,
+        userId: string,
+        depth: 'health' | 'cause' = 'health',
+      ): Promise<number> => {
         let statements = 0;
         const counted = db.withPlugin({
           transformQuery: (args) => args.node,
@@ -808,14 +894,340 @@ describe('integration: the overview', () => {
           },
         });
         const context = await requireWorkspaceMembership(db, userId, workspaceId);
-        await overviewOf(counted, context, TODAY);
+        await overviewOf(counted, context, TODAY, depth);
         return statements;
       };
       const forFive = await statementsFor(small.id, person(small, 'sam').userId);
       expect(await statementsFor(w.id, ada.userId)).toBe(forFive);
       // The projects, the items counted, the open stages, the open work under each branch's top, the open item due first in
-      // each project, the reader’s language and the sidebar’s counts.
-      expect(forFive).toBe(7);
+      // each project, the work left, the items held across projects by date and the first of them, the work with no estimate
+      // where short of time is said, the reader’s language and the sidebar’s counts (design §6.15's first depth).
+      expect(forFive).toBe(11);
+      // And the chains, one statement more, whatever the number of projects.
+      const causesForFive = await statementsFor(small.id, person(small, 'sam').userId, 'cause');
+      expect(await statementsFor(w.id, ada.userId, 'cause')).toBe(causesForFive);
+      expect(causesForFive).toBe(12);
+    });
+  });
+});
+
+/** A call that sends headers and reads the validator back. */
+const conditional =
+  (db: Executor) =>
+  async (
+    path: string,
+    who: SignedInUser,
+    held?: string,
+  ): Promise<Answer & { readonly etag: string | null; readonly cache: string | null }> => {
+    const app = createApp(testDependencies({ database: db, clock: nextClock(), composition }));
+    const response = await app.handle(
+      new Request(`${ORIGIN}${path}`, {
+        headers: { cookie: who.cookie, ...(held === undefined ? {} : { 'if-none-match': held }) },
+      }),
+    );
+    const text = await response.text();
+    return {
+      status: response.status,
+      body: text === '' ? null : (JSON.parse(text) as unknown),
+      etag: response.headers.get('etag'),
+      cache: response.headers.get('cache-control'),
+    };
+  };
+
+const causePath = (workspace: Workspace, today: string = TODAY): string =>
+  `${overviewPath(workspace, today)}&detail=cause`;
+
+/** A `blocks` link: `source` blocks `target`. */
+const aLink = async (
+  db: Executor,
+  workspace: Workspace,
+  source: string,
+  target: string,
+): Promise<void> => {
+  await db
+    .insertInto('work_item_links')
+    .values({
+      id: messageId(nextClock().now()),
+      workspace_id: workspace.id,
+      kind: 'blocks',
+      source_id: source,
+      target_id: target,
+    })
+    .execute();
+};
+
+/** An open item in no project, with a title and a date. */
+const aLooseBlocker = async (
+  db: Executor,
+  workspace: Workspace,
+  title: string,
+  dueOn: string,
+): Promise<string> => {
+  const id = messageId(nextClock().now());
+  await db
+    .insertInto('work_items')
+    .values({ id, workspace_id: workspace.id, title, state: 'open', due_on: dueOn })
+    .execute();
+  return id;
+};
+
+/**
+ * Plan G5's world, on Wednesday the 9th: Northwind's *Data import* waits on Security review's *API credentials*, five days late,
+ * and *Go-live rehearsal* on *Data import*; Fit-out's two items wait on an item of no project and on one of an archived project;
+ * Mobile app's stage Beta holds 62 h for one person, due Tuesday (five working days); Website's *Content* waits on Photo shoot's
+ * *Brand photography*, due in four days (On track); Kitchen's *Install* waits on its own overdue *Survey*.
+ */
+const aWorldOfCauses = async (
+  db: Executor,
+  w: Workspace,
+): Promise<{ readonly content: string; readonly survey: string }> => {
+  const ada = person(w, 'ada');
+  const security = await aProject(db, w, 'Security review', { dueOn: '2026-12-01' });
+  const credentials = await anItem(db, w, security, {
+    title: 'API credentials',
+    dueOn: '2026-09-04',
+  });
+  const northwind = await aProject(db, w, 'Northwind onboarding', { dueOn: '2026-12-01' });
+  const dataImport = await anItem(db, w, northwind, { title: 'Data import', dueOn: '2026-11-01' });
+  // Due before Data import, so of the two chains that end at API credentials, its own (one step longer) is the one named.
+  const rehearsal = await anItem(db, w, northwind, {
+    title: 'Go-live rehearsal',
+    dueOn: '2026-10-15',
+  });
+  await aLink(db, w, credentials, dataImport);
+  await aLink(db, w, dataImport, rehearsal);
+
+  const fitOut = await aProject(db, w, 'Fit-out', { dueOn: '2026-12-01' });
+  const insurance = await aLooseBlocker(db, w, 'Insurance', '2026-09-08');
+  const shelf = await aProject(db, w, 'Iğdır', { archived: true });
+  const permit = await anItem(db, w, shelf, { title: 'Permit', dueOn: '2026-09-07' });
+  const floor = await anItem(db, w, fitOut, { title: 'Floor' });
+  const lights = await anItem(db, w, fitOut, { title: 'Lights' });
+  await aLink(db, w, insurance, floor);
+  await aLink(db, w, permit, lights);
+  // Held by an item of no project alone.
+  const lease = await aProject(db, w, 'Lease', { dueOn: '2026-12-01' });
+  const signing = await anItem(db, w, lease, { title: 'Signing' });
+  await aLink(db, w, await aLooseBlocker(db, w, 'Guarantor letter', '2026-09-06'), signing);
+
+  const mobile = await aProject(db, w, 'Mobile app', { dueOn: '2026-12-01' });
+  const beta = await anItem(db, w, mobile, { title: 'Beta', stage: true, dueOn: '2026-09-15' });
+  // A 40 h guess over 38 h of sub-tasks counts 38 h; 24 h beside it; one item with no estimate.
+  const login = await anItem(db, w, mobile, {
+    parentId: beta,
+    estimateMinutes: 40 * 60,
+    assigneeId: ada.userId,
+  });
+  await anItem(db, w, mobile, {
+    parentId: login,
+    level: 3,
+    estimateMinutes: 20 * 60,
+    assigneeId: ada.userId,
+  });
+  await anItem(db, w, mobile, {
+    parentId: login,
+    level: 3,
+    estimateMinutes: 18 * 60,
+    assigneeId: ada.userId,
+  });
+  await anItem(db, w, mobile, { parentId: beta, estimateMinutes: 24 * 60, assigneeId: ada.userId });
+  await anItem(db, w, mobile, { parentId: beta });
+
+  const photo = await aProject(db, w, 'Photo shoot', { dueOn: '2026-12-01' });
+  const brand = await anItem(db, w, photo, { title: 'Brand photography', dueOn: '2026-09-13' });
+  const website = await aProject(db, w, 'Website', { dueOn: '2026-12-01' });
+  const content = await anItem(db, w, website, { title: 'Content', dueOn: '2026-10-01' });
+  await aLink(db, w, brand, content);
+
+  const kitchen = await aProject(db, w, 'Kitchen', { dueOn: '2026-12-01' });
+  const survey = await anItem(db, w, kitchen, { title: 'Survey', dueOn: '2026-09-02' });
+  const install = await anItem(db, w, kitchen, { title: 'Install', dueOn: '2026-10-01' });
+  await aLink(db, w, survey, install);
+  return { content, survey };
+};
+
+const rowNamed = (overview: ProjectOverview, name: string): OverviewRow => {
+  const found = overview.rows.find((row) => row.name === name);
+  if (found === undefined) throw new Error(`no row ${name}`);
+  return found;
+};
+
+describe('integration: health says why (plan G5, design §6.15)', () => {
+  test('a late blocker of another project, of no project or of an archived one makes a project at risk by name; one of its own is an overdue item with its chain', async () => {
+    await withRollback(async (db) => {
+      const w = await aWorkspace(db, { ada: 'owner' });
+      await aWorldOfCauses(db, w);
+      const answer = await caller(db)(causePath(w), person(w, 'ada'));
+      expect(answer.status).toBe(200);
+      expect(Value.Check(ProjectOverview, answer.body)).toBe(true);
+      const overview = answer.body as ProjectOverview;
+      expect(rowNamed(overview, 'Northwind onboarding')).toMatchObject({
+        health: 'at_risk',
+        reason: {
+          code: 'blocked_by_late',
+          item: 'Data import',
+          blocker: 'API credentials',
+          project: 'Security review',
+          archived: false,
+          days: 5,
+        },
+      });
+      // Its two blocked items end at API credentials; Go-live rehearsal, due first, by way of Data import.
+      expect(rowNamed(overview, 'Northwind onboarding').cause).toMatchObject({
+        item: { title: 'Go-live rehearsal' },
+        blocker: { title: 'API credentials', projectName: 'Security review', dueOn: '2026-09-04' },
+        via: 1,
+        daysLate: 5,
+      });
+      // The archived project's Permit (two days late) is due before the loose Insurance (one day).
+      expect(rowNamed(overview, 'Fit-out').reason).toEqual({
+        code: 'blocked_by_late',
+        item: 'Lights',
+        blocker: 'Permit',
+        project: 'Iğdır',
+        archived: true,
+        days: 2,
+      });
+      expect(rowNamed(overview, 'Lease').reason).toEqual({
+        code: 'blocked_by_late',
+        item: 'Signing',
+        blocker: 'Guarantor letter',
+        project: null,
+        archived: false,
+        days: 3,
+      });
+      expect(rowNamed(overview, 'Kitchen').reason?.code).toBe('items_overdue');
+      expect(rowNamed(overview, 'Kitchen').cause).toMatchObject({
+        item: { title: 'Install' },
+        blocker: { title: 'Survey', projectName: 'Kitchen' },
+        via: 0,
+        daysLate: 7,
+      });
+      // On track, waiting on a blocker not yet late.
+      expect(rowNamed(overview, 'Website')).toMatchObject({
+        health: 'on_track',
+        reason: null,
+        cause: {
+          item: { title: 'Content' },
+          blocker: { title: 'Brand photography', projectName: 'Photo shoot', dueOn: '2026-09-13' },
+          via: 0,
+          daysLate: -4,
+        },
+      });
+      expect(rowNamed(overview, 'Photo shoot').cause).toBeNull();
+    });
+  });
+
+  test('short of time from the estimates written: the parent’s own guess never added, the item with none said', async () => {
+    await withRollback(async (db) => {
+      const w = await aWorkspace(db, { ada: 'owner' });
+      await aWorldOfCauses(db, w);
+      const overview = (await caller(db)(overviewPath(w), person(w, 'ada')))
+        .body as ProjectOverview;
+      expect(rowNamed(overview, 'Mobile app').reason).toEqual({
+        code: 'short_of_time',
+        scope: 'stage',
+        stage: 'Beta',
+        needMinutes: 62 * 60,
+        haveMinutes: 40 * 60,
+        unestimated: 1,
+      });
+    });
+  });
+
+  test('every row is the health projectHealth gives the facts read one by one, at both depths, and only the second carries the cause', async () => {
+    await withRollback(async (db) => {
+      const w = await aWorkspace(db, { ada: 'owner' });
+      await aPortfolio(db, w);
+      await aWorldOfCauses(db, w);
+      const ada = person(w, 'ada');
+      const shallow = (await caller(db)(overviewPath(w), ada)).body as ProjectOverview;
+      const deep = (await caller(db)(causePath(w), ada)).body as ProjectOverview;
+      const facts = await factsFromTheRows(db, w.id);
+      for (const row of shallow.rows) {
+        const from = facts.get(row.projectId);
+        if (from === undefined) throw new Error(`no facts for ${row.name}`);
+        expect(row).toEqual(expectedRow(row.projectId, from, TODAY));
+        expect('cause' in row).toBe(false);
+      }
+      // `toEqual` passes over a field that is undefined: the rows less their cause.
+      expect(deep.rows.map((row) => ({ ...row, cause: undefined }))).toEqual(
+        shallow.rows.map((row) => ({ ...row, cause: undefined })),
+      );
+      expect(deep.rows.every((row) => 'cause' in row)).toBe(true);
+    });
+  });
+
+  test('answers 304 while nothing it reads changed; an estimate, a link or another day answers anew; the tag is the viewer’s', async () => {
+    await withRollback(async (db) => {
+      const w = await aWorkspace(db, { ada: 'owner', ben: 'member' });
+      const world = await aWorldOfCauses(db, w);
+      const ask = conditional(db);
+      const ada = person(w, 'ada');
+      const first = await ask(causePath(w), ada);
+      expect(first.status).toBe(200);
+      expect(first.cache).toBe('private, no-cache');
+      const tag = first.etag ?? '';
+      expect(tag).toMatch(/^W\/"/);
+      expect((await ask(causePath(w), ada, tag)).status).toBe(304);
+      // Another depth, another day and another person are other answers.
+      expect((await ask(overviewPath(w), ada, tag)).status).toBe(200);
+      expect((await ask(causePath(w, '2026-09-10'), ada, tag)).status).toBe(200);
+      expect((await ask(causePath(w), person(w, 'ben'), tag)).status).toBe(200);
+      await db
+        .updateTable('work_items')
+        .set({ estimate_minutes: 600 })
+        .where('id', '=', world.content)
+        .execute();
+      const estimated = await ask(causePath(w), ada, tag);
+      expect(estimated.status).toBe(200);
+      await aLink(db, w, world.survey, world.content);
+      expect((await ask(causePath(w), ada, estimated.etag ?? '')).status).toBe(200);
+    });
+  });
+
+  test('who reads a blocker’s name: a guest let into projects reads what a member does; a guest kept out, a stranger and nobody are refused before anything is read', async () => {
+    await withRollback(async (db) => {
+      const w = await aWorkspace(db, { ada: 'owner', gul: 'member', cem: 'member' });
+      await aWorldOfCauses(db, w);
+      const asGuest = async (name: string, modules: readonly string[]): Promise<void> => {
+        await db
+          .updateTable('workspace_members')
+          .set({ access_kind: 'guest', guest_since: new Date(0), guest_modules: [...modules] })
+          .where('workspace_id', '=', w.id)
+          .where('user_id', '=', person(w, name).userId)
+          .execute();
+      };
+      await asGuest('gul', ['projects']);
+      await asGuest('cem', ['chat']);
+      const ask = conditional(db);
+      const member = await ask(causePath(w), person(w, 'ada'));
+      const guest = await ask(causePath(w), person(w, 'gul'));
+      expect(guest.status).toBe(200);
+      const rows = (answer: Answer): unknown =>
+        (answer.body as ProjectOverview).rows.map(({ name, reason, cause }) => ({
+          name,
+          reason,
+          cause,
+        }));
+      expect(rows(guest)).toEqual(rows(member));
+      const kept = await ask(causePath(w), person(w, 'cem'), member.etag ?? '');
+      expect(kept.status).toBe(404);
+      expect(JSON.stringify(kept.body)).not.toContain('API credentials');
+      expect(kept.etag).toBeNull();
+      const other = await aWorkspace(db, { olga: 'owner' });
+      const stranger = await ask(causePath(w), person(other, 'olga'), member.etag ?? '');
+      expect(refusal(stranger)).toEqual({ status: 404, code: 'WORKSPACE_NOT_FOUND', fields: [] });
+      expect(stranger.etag).toBeNull();
+      expect((await caller(db)(causePath(w), null)).status).toBe(401);
+      // Another workspace's blockers are never this one's: its own late link holds nothing here.
+      const theirs = await aProject(db, other, 'Theirs');
+      const late = await anItem(db, other, theirs, { title: 'Secret plan', dueOn: '2026-09-01' });
+      const held = await anItem(db, other, theirs, { title: 'Held' });
+      await aLink(db, other, late, held);
+      expect(JSON.stringify((await ask(causePath(w), person(w, 'ada'))).body)).not.toContain(
+        'Secret plan',
+      );
     });
   });
 });

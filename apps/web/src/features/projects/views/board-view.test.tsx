@@ -4,7 +4,7 @@
  * sub-items done, its comments and its assignee; moved by its menu or a number key, walked by the arrows, opened by Enter.
  */
 import { describe, expect, test } from 'bun:test';
-import { act, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import type { ProjectDetail, SnapshotItem, UpdateWorkItemRequest } from '@purlay/types';
 import { installDom } from '../../../testing/dom';
 import { ALICE, IDS, aSignedInApi } from '../../../testing/fixtures';
@@ -14,6 +14,7 @@ import { person } from '../../../testing/user';
 import { SessionGate } from '../../session/session';
 import { WorkspaceScopeProvider } from '../../shell/workspace';
 import BoardView from './board-view';
+import { cardOptionsKey, writeCardOptions } from '../parts/card-options';
 import type { Api } from '../../../data/api';
 import { ApiError } from '../../../data/errors';
 import type { ChangeEnd, ProjectViewProps, ProjectWork, WorkActions } from './project-views';
@@ -252,7 +253,7 @@ describe('the board', () => {
     expect(task.textContent).toContain('High');
     expect(card(view, 'IZM-19').textContent).toContain('Urgent');
     // Low, medium and none draw no tag on a card.
-    expect(card(view, 'IZM-16').querySelector('.flex-wrap')).toBeNull();
+    expect(card(view, 'IZM-16').textContent).not.toMatch(/Urgent|High|Medium|Low/);
     expect(within(task).getByTitle('1 of 2 sub-items done').textContent).toBe('1/2');
     expect(within(task).getByTitle('4 comments').textContent).toBe('4');
     expect(within(task).getByRole('img', { name: 'Alice' })).toBeDefined();
@@ -447,6 +448,139 @@ describe('the board', () => {
     await settle();
     const field = view.getByRole('textbox', { name: 'New item title' }) as HTMLInputElement;
     expect(field.value).toBe('Teklif');
+  });
+});
+
+describe('a column’s heading', () => {
+  test('says how many of its cards are late and the time they are estimated at, and nothing of either when there is none', async () => {
+    const { view } = await draw({
+      items: ITEMS.map((item) =>
+        item.id === id(19)
+          ? { ...item, estimateMinutes: 90 }
+          : item.id === id(14)
+            ? { ...item, estimateMinutes: 60 }
+            : item,
+      ),
+    });
+    const [todo, doing] = columns(view);
+    if (todo === undefined || doing === undefined) throw new Error('no column');
+    const header = todo.querySelector('header');
+    const quiet = doing.querySelector('header');
+    if (header === null || quiet === null) throw new Error('no heading');
+    // The late ones as a mark and a number, whatever the language's word; the sentence for a screen reader.
+    const late = within(header).getByTitle('1 card past its due day');
+    expect(late.querySelector('[aria-hidden="true"]')?.textContent).toBe('1');
+    expect(within(late).getByText('1 card past its due day')).toBeDefined();
+    // Short in the heading, exact in its title.
+    const estimate = within(header).getByTitle('Estimated at 2h 30m in all');
+    expect(estimate.querySelector('span[aria-hidden="true"]')?.textContent).toBe('2.5h');
+    expect(within(estimate).getByText('Estimated at 2h 30m in all')).toBeDefined();
+    expect(within(quiet).queryByTitle(/past/)).toBeNull();
+    expect(within(quiet).queryByTitle(/^Estimated/)).toBeNull();
+  });
+});
+
+describe('a card carried by the pointer', () => {
+  const press = (target: HTMLElement, x: number, y: number): void => {
+    fireEvent.pointerDown(target, { button: 0, pointerType: 'mouse', clientX: x, clientY: y });
+  };
+  const carry = (x: number, y: number): void => {
+    act(() => {
+      window.dispatchEvent(new MouseEvent('pointermove', { clientX: x, clientY: y }));
+    });
+  };
+
+  test('lifts straight and flat: larger and raised, never turned, and the carried card says what the card says', async () => {
+    const blocker = { id: id(19), key: 'IZM-19', title: 'Elektrik projesi', project: null };
+    const { view } = await draw({
+      blockedBy: new Map([[id(14), { count: 1, first: blocker, names: [blocker] }]]),
+    });
+    press(card(view, 'IZM-14'), 40, 20);
+    carry(60, 40);
+    carry(120, 80);
+    const lifted = view.container.querySelector<HTMLElement>('[data-lifted-card]');
+    if (lifted === null) throw new Error('nothing carried');
+    expect(lifted.style.transform).toContain('translate(');
+    expect(lifted.style.transform).not.toMatch(/rotate|skew/);
+    // The carried card is the card picked up: its blocked chip goes with it.
+    expect(lifted.textContent).toContain('Blocked');
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    });
+    expect(view.container.querySelector('[data-lifted-card]')).toBeNull();
+  });
+});
+
+describe('the cards as the person chose them', () => {
+  test('a field turned off is not drawn on a card, and the rest still are', async () => {
+    localStorage.setItem(
+      cardOptionsKey(IDS.me),
+      writeCardOptions({ hidden: new Set(['assignee', 'comments', 'priority']), accent: 'none' }),
+    );
+    try {
+      const { view } = await draw();
+      const task = card(view, 'IZM-14');
+      expect(within(task).queryByRole('img', { name: 'Alice' })).toBeNull();
+      expect(within(task).queryByTitle('4 comments')).toBeNull();
+      expect(task.textContent).not.toContain('High');
+      // What is left still says the rest.
+      expect(within(task).getByTitle('1 of 2 sub-items done')).toBeDefined();
+      expect(task.textContent).toContain('Nov 18');
+    } finally {
+      localStorage.clear();
+    }
+  });
+
+  test('the colour along a card’s edge follows its priority or its status, and is not drawn by default', async () => {
+    const plain = await draw();
+    expect(card(plain.view, 'IZM-14').querySelector('[data-card-accent]')).toBeNull();
+    plain.view.unmount();
+    localStorage.setItem(
+      cardOptionsKey(IDS.me),
+      writeCardOptions({ hidden: new Set(), accent: 'priority' }),
+    );
+    try {
+      const { view } = await draw();
+      expect(
+        card(view, 'IZM-19').querySelector('[data-card-accent]')?.getAttribute('data-card-accent'),
+      ).toBe('red');
+      expect(
+        card(view, 'IZM-14').querySelector('[data-card-accent]')?.getAttribute('data-card-accent'),
+      ).toBe('amber');
+      // A priority of none has no colour to show.
+      expect(card(view, 'IZM-16').querySelector('[data-card-accent]')).toBeNull();
+      // The carried card wears the colour of the card picked up.
+      fireEvent.pointerDown(card(view, 'IZM-19'), {
+        button: 0,
+        pointerType: 'mouse',
+        clientX: 40,
+        clientY: 20,
+      });
+      act(() => {
+        window.dispatchEvent(new MouseEvent('pointermove', { clientX: 120, clientY: 80 }));
+      });
+      expect(
+        view.container
+          .querySelector('[data-lifted-card] [data-card-accent]')
+          ?.getAttribute('data-card-accent'),
+      ).toBe('red');
+      act(() => {
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      });
+      view.unmount();
+      localStorage.setItem(
+        cardOptionsKey(IDS.me),
+        writeCardOptions({ hidden: new Set(), accent: 'status' }),
+      );
+      const again = await draw();
+      expect(
+        card(again.view, 'IZM-16')
+          .querySelector('[data-card-accent]')
+          ?.getAttribute('data-card-accent'),
+      ).toBe('blue');
+    } finally {
+      localStorage.clear();
+    }
   });
 });
 

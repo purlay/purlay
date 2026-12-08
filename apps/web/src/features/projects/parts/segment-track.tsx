@@ -13,7 +13,7 @@ import { freeze } from '../../shell/nav-motion';
 
 const CHOSEN = '[aria-pressed="true"], [aria-selected="true"]';
 
-export const segmentTrackClasses =
+const segmentTrackClasses =
   'relative isolate inline-flex shrink-0 rounded-primary bg-surface-well p-0-5';
 
 /** Where the key goes: under the chosen segment, measured from the track's own left edge. */

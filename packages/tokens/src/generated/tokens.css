@@ -336,7 +336,7 @@
   --shadow-title-focus-inset: inset 0 0 0 2px #6f8fe8;
   --shadow-title-error-inset: inset 0 0 0 2px #f87171;
   --shadow-pill-edge: inset 0 0 0 1px color-mix(in srgb, currentcolor 18%, transparent);
-  --shadow-pill-hover: inset 0 0 0 1px currentcolor;
+  --shadow-pill-hover: inset 0 0 0 1px color-mix(in srgb, currentcolor 45%, transparent);
 }
 
 [data-theme='light'] {
@@ -528,7 +528,7 @@
   --shadow-title-focus-inset: inset 0 0 0 2px #2563eb;
   --shadow-title-error-inset: inset 0 0 0 2px #dc2626;
   --shadow-pill-edge: inset 0 0 0 1px color-mix(in srgb, currentcolor 16%, transparent);
-  --shadow-pill-hover: inset 0 0 0 1px currentcolor;
+  --shadow-pill-hover: inset 0 0 0 1px color-mix(in srgb, currentcolor 40%, transparent);
 }
 
 [data-theme='midnight'] {
@@ -720,7 +720,7 @@
   --shadow-title-focus-inset: inset 0 0 0 2px #6f8fe8;
   --shadow-title-error-inset: inset 0 0 0 2px #f87171;
   --shadow-pill-edge: inset 0 0 0 1px color-mix(in srgb, currentcolor 18%, transparent);
-  --shadow-pill-hover: inset 0 0 0 1px currentcolor;
+  --shadow-pill-hover: inset 0 0 0 1px color-mix(in srgb, currentcolor 45%, transparent);
 }
 
 :root {

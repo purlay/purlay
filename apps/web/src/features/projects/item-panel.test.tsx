@@ -134,10 +134,16 @@ const Harness = ({
   openId,
   onScreen,
   onOpen,
+  draft,
 }: {
   readonly onClose: () => void;
   readonly onOpen: (itemId: string) => void;
   readonly guest: boolean;
+  /**
+   * An add line open in the view: a field being typed in outside the panel, or the List's draft row, whose form is marked
+   * `data-draft-row` while it is open.
+   */
+  readonly draft: 'typing' | 'row' | null;
   readonly items: readonly SnapshotItem[];
   readonly openId: string;
   /** The rows the view draws, which take focus when asked; one folded away is not among them. */
@@ -184,12 +190,26 @@ const Harness = ({
   const rights = { rights: { edit: !guest, containers: false } };
   return (
     <>
-      <div data-screen="project">
+      <div data-screen="project" data-testid="canvas">
         {onScreen.map((id, at) => (
-          <div key={id} role="row" data-row={id} tabIndex={at === 0 ? 0 : -1}>
+          <div
+            key={id}
+            role="row"
+            data-row={id}
+            tabIndex={at === 0 ? 0 : -1}
+            onClick={() => {
+              onOpen(id);
+            }}
+          >
             {items.find((each) => each.id === id)?.title}
           </div>
         ))}
+        {draft === 'typing' && <input aria-label="New item title" />}
+        {draft === 'row' && (
+          <form data-draft-row="">
+            <input aria-label="New item title" />
+          </form>
+        )}
       </div>
       {open && (
         <ItemPanel
@@ -218,7 +238,9 @@ const draw = async ({
   onOpen = (): void => undefined,
   api = {},
   storage,
+  draft = null,
 }: {
+  readonly draft?: 'typing' | 'row' | null;
   /** The browser's storage, when a test draws the page again over the same one (as after a reload). */
   readonly storage?: ClientStorage;
   readonly onOpen?: (itemId: string) => void;
@@ -261,6 +283,7 @@ const draw = async ({
           openId={openId}
           onScreen={onScreen}
           onOpen={onOpen}
+          draft={draft}
         />
         <WorkToaster />
       </WorkspaceScopeProvider>
@@ -549,6 +572,120 @@ describe('focus when the panel closes', () => {
     await waitFor(() => {
       expectFocusOn(view.getByRole('row', { name: NEXT.title }));
     });
+  });
+});
+
+describe('a click outside the panel', () => {
+  /** A press and its click on the view's empty space, as a pointer makes them. */
+  const clickCanvas = async (view: Awaited<ReturnType<typeof renderApp>>): Promise<void> => {
+    await person().click(view.getByTestId('canvas'));
+    fireEvent.animationEnd(panelOf(view));
+    await settle();
+  };
+
+  test('on the view’s empty space closes it, as Escape does', async () => {
+    let closed = 0;
+    const { view } = await draw({
+      onClose: () => {
+        closed += 1;
+      },
+    });
+    await clickCanvas(view);
+    expect(closed).toBe(1);
+  });
+
+  test('on another row opens that item instead: the panel is not closed first', async () => {
+    const NEXT = { ...ROW, id: id(16), number: 16, title: 'Elektrik projesi' };
+    let closed = 0;
+    const opened: string[] = [];
+    const { view } = await draw({
+      items: [ROW, NEXT],
+      onScreen: [NEXT.id],
+      onClose: () => {
+        closed += 1;
+      },
+      onOpen: (itemId) => {
+        opened.push(itemId);
+      },
+    });
+    await person().click(view.getByRole('row', { name: NEXT.title }));
+    fireEvent.animationEnd(panelOf(view));
+    await settle();
+    expect(opened).toEqual([NEXT.id]);
+    expect(closed).toBe(0);
+  });
+
+  test('inside the panel, or in a menu it opened, keeps it open', async () => {
+    let closed = 0;
+    const { view } = await draw({
+      onClose: () => {
+        closed += 1;
+      },
+    });
+    await person().click(within(panelOf(view)).getByRole('heading', { name: 'Description' }));
+    await person().click(within(panelOf(view)).getByRole('button', { name: 'More' }));
+    await person().click(view.getByRole('menu'));
+    await person().keyboard('{Escape}');
+    await settle();
+    expect(closed).toBe(0);
+  });
+
+  test('while an add line in the view is being typed in leaves the panel open: that click is the line’s', async () => {
+    let closed = 0;
+    const { view } = await draw({
+      draft: 'typing',
+      onClose: () => {
+        closed += 1;
+      },
+    });
+    await person().click(view.getByRole('textbox', { name: 'New item title' }));
+    await clickCanvas(view);
+    expect(closed).toBe(0);
+    await clickCanvas(view);
+    expect(closed).toBe(1);
+  });
+
+  test('while the List’s draft row is open leaves the panel open: the row commits or cancels first', async () => {
+    let closed = 0;
+    const { view } = await draw({
+      draft: 'row',
+      onClose: () => {
+        closed += 1;
+      },
+    });
+    await clickCanvas(view);
+    expect(closed).toBe(0);
+  });
+
+  test('saves a description being written, as closing with ✕ does', async () => {
+    const { view, asked } = await draw({ update: settles(ROW) });
+    await person().type(
+      within(panelOf(view)).getByRole('textbox', { name: 'Description' }),
+      'Üç teklif',
+    );
+    await clickCanvas(view);
+    expect(asked).toEqual([{ body: 'Üç teklif', expectedUpdatedAt: SEEN_AT }]);
+  });
+
+  test('keeps a comment being written for the item, as closing with ✕ does', async () => {
+    const storage = memoryStorage();
+    const first = await draw({ storage });
+    await person().type(
+      await within(panelOf(first.view)).findByRole('combobox', { name: 'Comment' }),
+      'Cumaya kadar',
+    );
+    await clickCanvas(first.view);
+    first.view.unmount();
+    const back = await draw({ storage });
+    expect(
+      (
+        await within(panelOf(back.view)).findByRole<HTMLTextAreaElement>('combobox', {
+          name: 'Comment',
+        })
+      ).value,
+    ).toBe('Cumaya kadar');
+    back.view.unmount();
+    forgetUnsavedCommentDrafts();
   });
 });
 

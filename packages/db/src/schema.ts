@@ -1129,7 +1129,7 @@ export interface WorkItemLinks {
 export interface WorkItems {
   assignee_id: string | null;
   body: Generated<string>;
-  body_format: Generated<'plain' | 'markdown'>;
+  body_format: Generated<string>;
   comment_count: Generated<number>;
   completed_at: Timestamp | null;
   created_at: Generated<Timestamp>;

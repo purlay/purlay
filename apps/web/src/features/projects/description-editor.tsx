@@ -175,7 +175,8 @@ export const DescriptionEditor = ({
         onLeave();
       }}
     >
-      <div className="mb-2-5 flex min-h-control items-center gap-2">
+      {/* On a phone the toolbar takes a row of its own under the heading while the text is written. */}
+      <div className="mb-2-5 flex min-h-control items-center gap-2 max-phone:flex-wrap">
         {heading}
         {!plain && (
           <DescriptionToolbar
@@ -298,8 +299,8 @@ const DescriptionToolbar = ({
       aria-hidden={shown ? undefined : true}
       // Out of sight while nobody writes, so the panel reads calm; it fades in beside the heading as the text takes the focus.
       className={cn(
-        'ml-auto flex items-center gap-0-5 transition-opacity duration-hover ease-standard motion-reduce:transition-none max-phone:overflow-x-auto',
-        shown ? 'opacity-100' : 'pointer-events-none opacity-0',
+        'ml-auto flex items-center gap-0-5 transition-opacity duration-hover ease-standard motion-reduce:transition-none max-phone:order-last max-phone:ml-0 max-phone:w-full max-phone:overflow-x-auto',
+        shown ? 'opacity-100' : 'pointer-events-none opacity-0 max-phone:hidden',
       )}
       onKeyDown={(event) => {
         if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;

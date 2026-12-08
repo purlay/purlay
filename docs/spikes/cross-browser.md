@@ -101,6 +101,7 @@ What the WebKit job does not cover, each a skip that says why:
 | `composer.e2e.ts` offline, a send fails with Retry | WebKit's offline emulation does not cut an open WebSocket. |
 | `quote-code.e2e.ts` native paste and the copy button's read-back | Only Chromium lets a test grant the clipboard; the copy is still clicked at 320 pixels, and what it wrote is not read back. |
 | `performance.e2e.ts`, `feed-scale.e2e.ts` heap | CDP is Chromium's. The measuring files do not run in CI's WebKit job at all. |
+| `projects-focus.e2e.ts` a date field's calendar button reached by the keyboard | The Tab stops inside a date field (day, month, year, then a calendar button) are Chromium's date input; on CI's WebKit no focus is within the field after them. Firefox draws no such button either. |
 | `projects-surfaces.e2e.ts` the Overview's dashboard on paper: the printed page count | `page.pdf` is headless Chromium's alone. The print media (taller than the window, no navigation printed) is still asserted on WebKit; only the PDF's page count is not. |
 
 Changed rather than skipped: the composer hint is asserted as `⌘↵` on a Mac and `Ctrl+Enter` elsewhere, the way

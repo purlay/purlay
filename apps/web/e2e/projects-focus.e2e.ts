@@ -23,7 +23,7 @@ import {
   projectReady,
   saveViews,
 } from './projects-world';
-import { isNarrow, shellReady, uniqueName } from './support';
+import { isNarrow, onEngine, shellReady, uniqueName } from './support';
 
 const THEMES = ['light', 'dark'] as const;
 type Theme = (typeof THEMES)[number];
@@ -1005,6 +1005,12 @@ test.describe('projects focus', () => {
     signIn,
     tenant,
   }) => {
+    // Day, month and year segments with a calendar button the Tab reaches inside the field are Chromium's date input:
+    // WebKit's draws no such button (CI: no focus within the field after the three Tabs), and neither does Firefox's.
+    test.skip(
+      onEngine(test.info(), 'webkit', 'firefox'),
+      'the date field’s calendar button is Chromium’s',
+    );
     await signIn();
     await page.goto(`/w/${tenant.slug}/projects/new`);
     // The dialog is the screen here: the Overview behind it is inert once it opens, its title out of the accessibility tree,

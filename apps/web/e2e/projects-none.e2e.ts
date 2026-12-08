@@ -35,8 +35,12 @@ test.describe('the items in no project', () => {
     // A new item, made in no project.
     const made = uniqueName('Raf etiketi');
     await main.getByRole('button', { name: 'New item' }).first().click();
+    // New item opens the dialog in full on No project (D-385); Enter in its title creates.
+    const dialog = page.getByRole('dialog', { name: 'New item' });
+    await expect(dialog.getByRole('textbox', { name: 'Title' })).toBeFocused();
     await page.keyboard.type(made);
     await page.keyboard.press('Enter');
+    await expect(dialog).toBeHidden();
     await expect(main.locator('[data-item-row]', { hasText: made })).toBeVisible();
     const listed = await api('dogancan').get<{
       data: { title: string; projectId: string | null }[];

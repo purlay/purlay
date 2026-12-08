@@ -195,6 +195,7 @@ export const DescriptionEditor = ({
         {!plain && (
           <DescriptionToolbar
             shown={writing}
+            keepRow={!framed}
             active={active}
             onRun={run}
             label={t('composer.format')}
@@ -316,11 +317,14 @@ export const DescriptionEditor = ({
  */
 const DescriptionToolbar = ({
   shown,
+  keepRow,
   active,
   onRun,
   label,
 }: {
   readonly shown: boolean;
+  /** On a phone, whether its row is kept while it is out of sight: in the panel, so the text does not move; not in a form. */
+  readonly keepRow: boolean;
   readonly active: ReadonlySet<MarkdownKind>;
   readonly onRun: (kind: ToolKind) => void;
   readonly label: string;
@@ -338,7 +342,12 @@ const DescriptionToolbar = ({
       className={cn(
         'ml-auto flex items-center gap-0-5 transition-opacity duration-hover ease-standard motion-reduce:transition-none max-phone:order-last max-phone:ml-0 max-phone:w-full max-phone:flex-wrap',
         // On a phone its row is kept (out of sight and out of reach), so the text does not move as the keyboard opens.
-        shown ? 'opacity-100' : 'pointer-events-none opacity-0 max-phone:invisible',
+        shown
+          ? 'opacity-100'
+          : cn(
+              'pointer-events-none opacity-0',
+              keepRow ? 'max-phone:invisible' : 'max-phone:hidden',
+            ),
       )}
       onKeyDown={(event) => {
         const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('button')];

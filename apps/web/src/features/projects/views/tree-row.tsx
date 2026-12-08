@@ -15,7 +15,6 @@ import { BlockedChip, BlocksChip, blockedSentence, blocksSentence } from '../par
 import type { ListDrag } from './manual-order';
 import type { Note, ProjectWork, WorkActions, WorkView } from './project-views';
 import { Assignee, Person, StatusMenu } from './row-parts';
-import { useWorkspaceDays } from '../workspace-days';
 import type { Line } from './tree-lines';
 
 /** The columns' widths, as the design narrows them at 1360 and drops Priority at 1180. */
@@ -68,6 +67,8 @@ export interface RowContext {
   readonly order: ListDrag;
   /** The columns the view hides (`parts/view-fields.ts`). */
   readonly hidden: ReadonlySet<string>;
+  /** The day an instant falls on in the workspace's zone (`useWorkspaceDays`), read once for every row. */
+  readonly dayOf: (instant: string) => string;
 }
 
 export const NO_ITEMS: readonly SnapshotItem[] = [];
@@ -80,7 +81,6 @@ interface RowBodyProps {
   readonly movingBack: boolean;
   readonly opened: boolean;
   readonly isChosen: boolean;
-  readonly anySelected: boolean;
   readonly stop: 0 | -1;
   /** How many open items block it (0: not blocked), and the first of them as a line names it (plan G2.6). */
   readonly blockedCount: number;
@@ -104,7 +104,6 @@ const sameRow = (a: RowBodyProps, b: RowBodyProps): boolean =>
   a.movingBack === b.movingBack &&
   a.opened === b.opened &&
   a.isChosen === b.isChosen &&
-  a.anySelected === b.anySelected &&
   a.stop === b.stop &&
   a.blockedCount === b.blockedCount &&
   a.firstBlocker === b.firstBlocker &&
@@ -133,7 +132,6 @@ export const RowBody = memo(function RowBody({
   movingBack,
   opened,
   isChosen,
-  anySelected,
   stop,
   blockedCount,
   firstBlocker,
@@ -141,8 +139,7 @@ export const RowBody = memo(function RowBody({
   ctx,
 }: RowBodyProps): React.JSX.Element {
   const { t, locale, format } = useI18n();
-  const { work, actions, reduced, inner, choose, open, measure, keyOf, hidden } = ctx;
-  const { dayOf } = useWorkspaceDays();
+  const { work, actions, reduced, inner, choose, open, measure, keyOf, hidden, dayOf } = ctx;
   // The row's own item as the held snapshot has it now: a change of it is drawn here in the change's own task (D-369).
   const item = useSnapshotRow(ctx.workspaceId, work.project.id, line.item);
   const due = item.dueOn;
@@ -171,8 +168,9 @@ export const RowBody = memo(function RowBody({
       )}
     >
       <div role="gridcell" className={cn(COL.check, 'flex h-full items-center px-2', phoneOff)}>
-        {/* The open row is its fill and accent bar alone (design): no checkbox, no quick actions over it. */}
-        {!work.rights.edit || (opened && !isChosen && !anySelected) ? null : (
+        {/* Every row shows its box, the open one too (D-383: the owner's "always visible"; the design drew none on the open
+            row). The open row keeps only its quick actions off. */}
+        {!work.rights.edit ? null : (
           <button
             type="button"
             role="checkbox"
@@ -369,6 +367,8 @@ export const RowBody = memo(function RowBody({
                   event.stopPropagation();
                   ctx.addUnder(item);
                 }}
+                // Its press 32 over its 28 (`.tmp/ui-rules.md`, Fitts), out to the gap beside it.
+                className="relative after:absolute after:-inset-0-5"
               />
             ) : null}
             <WorkIconButton

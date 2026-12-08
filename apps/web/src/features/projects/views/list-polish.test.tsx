@@ -14,6 +14,7 @@ import { WORK_ITEM_TITLE_MAX } from '@purlay/types';
 import { installDom } from '../../../testing/dom';
 import { expectFocusOn } from '../../../testing/focus';
 import { person } from '../../../testing/user';
+import { ApiError } from '../../../data/errors';
 import {
   DONE,
   ITEMS,
@@ -68,6 +69,31 @@ const openTadilat = async (world: World): Promise<void> => {
 
 const addLineOpen = (world: World): boolean =>
   within(world.main()).queryByPlaceholderText(PLACEHOLDER) !== null;
+
+/** A create the test answers when it says: `refuse` rejects every one asked so far. */
+const heldCreate = (): {
+  readonly over: { readonly createWorkItem: () => Promise<never> };
+  readonly refuse: (reason: Error) => void;
+} => {
+  const waiting: ((reason: Error) => void)[] = [];
+  return {
+    over: {
+      createWorkItem: () =>
+        new Promise<never>((_, reject: (reason: Error) => void) => {
+          waiting.push(reject);
+        }),
+    },
+    refuse: (reason): void => {
+      for (const reject of waiting.splice(0)) reject(reason);
+    },
+  };
+};
+
+/** Every add line's text on the page. */
+const lineValues = (world: World): string[] =>
+  within(world.main())
+    .queryAllByPlaceholderText<HTMLInputElement>(PLACEHOLDER)
+    .map((field) => field.value);
 
 describe('an add row is committed by leaving it', () => {
   test('a title typed and a click elsewhere makes the item and closes the row', async () => {
@@ -177,6 +203,84 @@ describe('an add row is committed by leaving it', () => {
     await leave(world);
   });
 
+  test('a title on its way is not lost when another add line opens before the server refuses it', async () => {
+    const held = heldCreate();
+    const world = await open({ over: held.over });
+    const field = await openStageLine(world);
+    await person().type(field, 'Kayıp başlık A');
+    // A row's quick add, pressed while the stage's title is sent by the leave.
+    await person().click(
+      within(rowOf(world, 'Tadilat firması seçimi')).getByRole('button', { name: 'Add sub-item' }),
+    );
+    await settle();
+    held.refuse(new Error('offline'));
+    await waitFor(() => {
+      expect(lineValues(world)).toContain('Kayıp başlık A');
+    });
+    await leave(world);
+  });
+
+  test('a title on its way is not lost when another stage’s add line opens before the server refuses it', async () => {
+    const held = heldCreate();
+    const world = await open({ over: held.over });
+    const field = await openStageLine(world);
+    await person().type(field, 'Kayıp başlık B');
+    await person().click(
+      within(world.main()).getByRole('button', { name: 'Add item to Hazırlık' }),
+    );
+    await settle();
+    held.refuse(new Error('offline'));
+    await waitFor(() => {
+      expect(lineValues(world)).toContain('Kayıp başlık B');
+    });
+    await leave(world);
+  });
+
+  test('a refused line the focus has left is no longer a draft: a click on the canvas may close the panel', async () => {
+    const held = heldCreate();
+    const world = await open({ over: held.over });
+    const field = await openStageLine(world);
+    await person().type(field, 'Yetim taslak');
+    await clickElsewhere(world);
+    // On its way, it is still a draft.
+    expect(world.main().querySelector('[data-draft-row]')).not.toBeNull();
+    held.refuse(new Error('offline'));
+    await waitFor(() => {
+      expect(lineValues(world)).toContain('Yetim taslak');
+    });
+    expect(world.main().querySelector('[data-draft-row]')).toBeNull();
+    // Back in it, it is a draft again.
+    await person().click(within(world.main()).getByPlaceholderText(PLACEHOLDER));
+    expect(world.main().querySelector('[data-draft-row]')).not.toBeNull();
+    await leave(world);
+  });
+
+  test('Tab out of an empty line gives the focus to its row, never to the page', async () => {
+    const world = await open();
+    await openStageLine(world);
+    await person().tab();
+    await settle();
+    expect(addLineOpen(world)).toBe(false);
+    // On a row of the List, the one the line was opened from: never the page.
+    const focused = document.activeElement;
+    expect(focused instanceof HTMLElement && focused.closest('[role="row"]') !== null).toBe(true);
+    await leave(world);
+  });
+
+  test('a create the server forbids gives the title back to the line', async () => {
+    const world = await open({
+      over: {
+        createWorkItem: () => Promise.reject(new ApiError(403, 'FORBIDDEN', 'Not yours.')),
+      },
+    });
+    const field = await openStageLine(world);
+    await person().type(field, 'Yetkisiz iş{Enter}');
+    await waitFor(() => {
+      expect(lineValues(world)).toContain('Yetkisiz iş');
+    });
+    await leave(world);
+  });
+
   test('an open add row is marked as a draft, and the mark goes with it', async () => {
     const world = await open();
     expect(world.main().querySelector('[data-draft-row]')).toBeNull();
@@ -193,6 +297,12 @@ describe('the row controls', () => {
     const world = await open();
     const box = within(rowOf(world, 'Raf montajı')).getByRole('checkbox');
     expect(box.className.split(/\s+/)).not.toContain('opacity-0');
+    await leave(world);
+  });
+
+  test('the row open in the panel shows its checkbox too', async () => {
+    const world = await open({ path: `?item=${id(6)}` });
+    expect(within(rowOf(world, 'Raf montajı')).getByRole('checkbox')).toBeDefined();
     await leave(world);
   });
 
@@ -249,6 +359,26 @@ describe('the row controls', () => {
     expect(
       within(rowOf(world, 'Raf montajı')).queryByRole('button', { name: 'Add sub-item' }),
     ).not.toBeNull();
+    await leave(world);
+  });
+
+  test('a guest gets no add line and no quick add', async () => {
+    const world = await open({ guest: true });
+    expect(within(world.main()).queryByRole('button', { name: /^Add item to/ })).toBeNull();
+    expect(
+      within(world.main()).queryAllByRole('button', { name: /^Add (sub-item|item beside it)$/ }),
+    ).toEqual([]);
+    // The rows are drawn: the guest sees the work, only not the controls that add to it.
+    expect(rowOf(world, 'Raf montajı')).toBeDefined();
+    await leave(world);
+  });
+
+  test('a grouped List has no quick add: there is no place under a row there', async () => {
+    const world = await open({ path: '?group=status' });
+    expect(rowOf(world, 'Raf montajı')).toBeDefined();
+    expect(
+      within(world.main()).queryAllByRole('button', { name: /^Add (sub-item|item beside it)$/ }),
+    ).toEqual([]);
     await leave(world);
   });
 });

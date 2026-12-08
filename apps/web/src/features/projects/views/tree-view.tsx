@@ -67,6 +67,7 @@ import { StageCell, type StageActions } from './stage-cell';
 import { TABLE_FRAME } from '../parts/table-frame';
 import { timeWords } from '../estimate';
 import { DEFAULT_HIDDEN_SET } from '../parts/view-fields';
+import { useWorkspaceDays } from '../workspace-days';
 import { AddItem } from './tree-add-item';
 import {
   carriedLines,
@@ -130,6 +131,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   const collator = useMemo(() => new Intl.Collator(locale), [locale]);
   // The columns the view hides (notion-gap #1): the head and every row leave them out.
   const hidden = view.hidden ?? DEFAULT_HIDDEN_SET;
+  // The workspace's days, for Last edited: read here once, not in every drawn row.
+  const { dayOf } = useWorkspaceDays();
   // The tree after a change is the last one with the changed items swapped in, where nothing moved (`updateTree`): a status
   // change at 5 000 items sorts nothing again. Kept beside the items it was built from, for the next change to compare with.
   const built = useRef<{
@@ -231,14 +234,21 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     drawn.current = { tree, items: work.items, expanded, shape, lines: next, index };
     return drawn.current;
   }, [work, view, actions, tree, expanded, collator, t, locale, user.id]);
-  // The item a row's quick add opened an add line under (owner, after v0.10.0): drawn after its branch, one at a time.
-  // `from` is the row whose quick add opened it, where Escape gives the focus back.
-  const [addingUnder, setAddingUnder] = useState<{
-    readonly parentId: string;
-    readonly from: string;
-  } | null>(null);
+  // The items a row's quick add opened an add line under (owner, after v0.10.0), each drawn after its branch. `from` is the row
+  // whose quick add opened it, where Escape gives the focus back. A line closes itself (D-383): opening another never takes
+  // away one whose title is still on its way, so a refused title always has its line to come back to.
+  const [addingUnder, setAddingUnder] = useState<
+    readonly { readonly parentId: string; readonly from: string }[]
+  >([]);
   const { lines, index: lineIndex } = useMemo(
-    () => withAddUnder(treeLines, treeIndex, addingUnder?.parentId ?? null),
+    () =>
+      addingUnder.reduce<{
+        readonly lines: readonly Line[];
+        readonly index: ReadonlyMap<string, number>;
+      }>((drawnSoFar, under) => withAddUnder(drawnSoFar.lines, drawnSoFar.index, under.parentId), {
+        lines: treeLines,
+        index: treeIndex,
+      }),
     [treeLines, treeIndex, addingUnder],
   );
   // The List's first line, by key: its heading sits closer to the head row (a string, so the window's heights are not reworked on
@@ -266,7 +276,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
         tokenPixels('--size-control') +
         tokenPixels('--size-group-pill') -
         tokenPixels('--space-1'),
-      // The first line's heading has 12 above it, under the table's head row, not the 28 that parts groups (`size-stage-head-first`).
+      // The first line's heading has 12 above it, under the table's head row, not the 28 that parts groups: the heading's own height
+      // less that difference, so it follows the heading's tokens (the approved design's first heading, `size-stage-head-first`'s note).
       firstLess: tokenPixels('--space-7') - tokenPixels('--space-3'),
       refusal: tokenPixels('--size-refusal'),
       // One more line of the refusal's 18: its second sentence wraps once at a phone's width.
@@ -278,9 +289,37 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     [],
   );
   const rowHeight = phone ? sizes.phoneRow : density === 'compact' ? sizes.compact : sizes.row;
-  // The stage whose add line is being typed in, and how tall the reason under it is (G0a B2).
-  const [addingTo, setAddingTo] = useState<string | null>(null);
-  const [addReason, setAddReason] = useState(0);
+  // The stages whose add line is open, and how tall the reason under each open line is, by its key (G0a B2).
+  const [addingTo, setAddingTo] = useState<ReadonlySet<string>>(new Set());
+  const [addReason, setAddReason] = useState<ReadonlyMap<string, number>>(new Map());
+  // One stable callback per line, so a line's reason is measured again only when it changes.
+  const saidCallbacks = useRef(new Map<string, (height: number) => void>());
+  const saidFor = useCallback((key: string): ((height: number) => void) => {
+    const known = saidCallbacks.current.get(key);
+    if (known !== undefined) return known;
+    const made = (height: number): void => {
+      setAddReason((was) => {
+        if ((was.get(key) ?? 0) === height) return was;
+        const next = new Map(was);
+        if (height === 0) next.delete(key);
+        else next.set(key, height);
+        return next;
+      });
+    };
+    saidCallbacks.current.set(key, made);
+    return made;
+  }, []);
+  const openStageLine = (stageId: string): void => {
+    setAddingTo((was) => (was.has(stageId) ? was : new Set(was).add(stageId)));
+  };
+  const closeStageLine = (stageId: string): void => {
+    setAddingTo((was) => {
+      if (!was.has(stageId)) return was;
+      const next = new Set(was);
+      next.delete(stageId);
+      return next;
+    });
+  };
   const heightOf = useCallback(
     (drawn: Line): number => {
       // A carried row's place is as tall as the row it stands for.
@@ -309,9 +348,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       if (line.kind === 'add' || line.kind === 'add-stage')
         return (
           (density === 'compact' ? sizes.compact : sizes.row) +
-          (line.kind === 'add' && (line.depth !== undefined || line.stage.id === addingTo)
-            ? addReason
-            : 0)
+          (line.kind === 'add' ? (addReason.get(line.key) ?? 0) : 0)
         );
       return rowHeight;
     },
@@ -687,6 +724,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
    * where nothing can go under it, the line goes under its parent, beside it. One line at a time: a stage's closes.
    */
   const addTarget = (item: SnapshotItem): SnapshotItem | undefined => {
+    // One who may not add sees no quick add, and asking for one adds nothing (the server decides all the same).
+    if (!work.rights.edit) return undefined;
     // No project's List has no project to make an item in from here; its own add line does that.
     if (work.noProject !== undefined) return undefined;
     const now = tree.byId.get(item.id) ?? item;
@@ -713,8 +752,10 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       measure();
       toggle(parent.id, true);
     }
-    setAddingTo(null);
-    setAddingUnder({ parentId: parent.id, from: item.id });
+    setAddingUnder((was) => [
+      ...was.filter((under) => under.parentId !== parent.id),
+      { parentId: parent.id, from: item.id },
+    ]);
   };
   const latest = useRef({
     choose,
@@ -738,8 +779,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     addUnder,
     addTarget,
   };
-  const stageLatest = useRef({ open, reopen, measure, toggle });
-  stageLatest.current = { open, reopen, measure, toggle };
+  const stageLatest = useRef({ open, reopen, measure, toggle, openStageLine });
+  stageLatest.current = { open, reopen, measure, toggle, openStageLine };
   const stageActions = useMemo(
     (): StageActions => ({
       toggle: (line, to): void => {
@@ -757,8 +798,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
           stageLatest.current.measure();
           stageLatest.current.toggle(line.item.id, true);
         }
-        setAddingUnder(null);
-        setAddingTo(line.item.id);
+        stageLatest.current.openStageLine(line.item.id);
       },
     }),
     [],
@@ -807,8 +847,9 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       itemsNow: () => latest.current.work.allItems ?? latest.current.work.items,
       order,
       hidden,
+      dayOf,
     }),
-    [rowWork, actions, view.grouping, workspace.id, reduced, user.id, order, hidden],
+    [rowWork, actions, view.grouping, workspace.id, reduced, user.id, order, hidden, dayOf],
   );
 
   const [deleting, setDeleting] = useState(false);
@@ -1206,10 +1247,12 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                       parent={line.stage}
                       depth={line.depth}
                       projectId={work.project.id}
-                      onSaid={setAddReason}
+                      onSaid={saidFor(line.key)}
                       onClose={(how) => {
-                        const from = addingUnder?.from ?? parentId;
-                        setAddingUnder((was) => (was?.parentId === parentId ? null : was));
+                        const from =
+                          addingUnder.find((under) => under.parentId === parentId)?.from ??
+                          parentId;
+                        setAddingUnder((was) => was.filter((under) => under.parentId !== parentId));
                         // Cancelled from the keyboard: back to the row whose quick add opened it. Left: the focus is where
                         // it went.
                         const at = lineIndex.get(from);
@@ -1221,7 +1264,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
               );
             }
             if (line.kind === 'add') {
-              const editing = addingTo === line.stage.id;
+              const editing = addingTo.has(line.stage.id);
               return (
                 <div
                   {...attributes}
@@ -1229,7 +1272,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                   onKeyDown={(event) => {
                     if (event.target !== event.currentTarget || event.key !== 'Enter') return;
                     event.preventDefault();
-                    setAddingTo(line.stage.id);
+                    openStageLine(line.stage.id);
                   }}
                   className={cn(attributes.className, 'focus-visible:-outline-offset-focus')}
                 >
@@ -1239,9 +1282,9 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                         parent={line.stage}
                         depth={1}
                         projectId={work.project.id}
-                        onSaid={setAddReason}
+                        onSaid={saidFor(line.key)}
                         onClose={(how) => {
-                          setAddingTo(null);
+                          closeStageLine(line.stage.id);
                           // Cancelled from the keyboard: back to the line it was opened from, so the keyboard carries on
                           // from where it was. Left for somewhere else: the focus stays where the person put it.
                           const at = shown.indexOf(line);
@@ -1253,7 +1296,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                         type="button"
                         tabIndex={-1}
                         onClick={() => {
-                          setAddingTo(line.stage.id);
+                          openStageLine(line.stage.id);
                         }}
                         className="flex h-full w-full items-center gap-2 border-b-hairline border-table-divider max-phone:min-h-touch pl-11 text-left text-control font-normal text-ink-tertiary transition-colors duration-hover ease-standard hover:bg-table-hover hover:text-accent-text"
                       >
@@ -1415,7 +1458,6 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                   movingBack={work.movingBack.has(item.id)}
                   opened={opened}
                   isChosen={isChosen}
-                  anySelected={selected.size > 0}
                   stop={stop}
                   {...blockedProps(work, item.id)}
                   ctx={rowContext}

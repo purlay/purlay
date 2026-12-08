@@ -19,6 +19,7 @@ import { addMonths, isDay, monthGrid, monthOf } from '../../../ui/calendar-month
 import { cn } from '../../../ui/cn';
 import { movementClass } from '../../../ui/motion';
 import { useReducedMotion } from '../../../ui/reduced-motion';
+import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { dayAfterKey, quickDays, rangePart, readTypedDay } from './day-picker-model';
 import { compactFieldClasses, FieldError } from './work-field';
 import { WorkGlyph, type WorkGlyphName } from './work-glyph';
@@ -217,7 +218,7 @@ export const DayPicker = ({
             }}
           >
             <label className="flex flex-col gap-1">
-              <span className="sr-only">{label}</span>
+              <VisuallyHidden>{label}</VisuallyHidden>
               <input
                 value={typed}
                 autoComplete="off"
@@ -271,7 +272,7 @@ export const DayPicker = ({
                 <WorkGlyph
                   name="close"
                   size="sm"
-                  className="text-ink-tertiary transition-transform duration-hover ease-standard group-enabled:group-hover:rotate-90 group-enabled:group-hover:text-ink-secondary motion-reduce:transform-none"
+                  className="text-ink-tertiary transition-colors duration-hover ease-standard group-enabled:group-hover:text-pill-red-ink"
                 />
                 <span className="min-w-0 flex-1 truncate">{t('projects.day.none')}</span>
               </button>
@@ -402,13 +403,19 @@ const DayCell = ({
     role="gridcell"
     aria-selected={selected}
     data-range={part ?? undefined}
-    className={cn(
-      'flex justify-center',
-      part !== null && 'bg-accent-subtle',
-      part === 'start' && 'rounded-l-md',
-      part === 'end' && 'rounded-r-md',
-    )}
+    className="relative flex justify-center"
   >
+    {part !== null && (
+      <span
+        aria-hidden="true"
+        className={cn(
+          'absolute inset-y-0 bg-accent-subtle',
+          part === 'start' && 'right-0 left-1/2',
+          part === 'end' && 'right-1/2 left-0',
+          part === 'between' && 'inset-x-0',
+        )}
+      />
+    )}
     <button
       type="button"
       data-day={day}
@@ -428,7 +435,9 @@ const DayCell = ({
           : cn(
               allowed ? 'hover:bg-table-hover' : 'cursor-not-allowed text-ink-faint',
               allowed && (outside ? 'text-ink-tertiary' : 'text-ink'),
-              (part === 'start' || part === 'end') && allowed && 'font-medium text-accent',
+              (part === 'start' || part === 'end') &&
+                allowed &&
+                'bg-accent-subtle font-medium text-accent-text',
             ),
         today && !selected && 'font-semibold',
       )}

@@ -310,7 +310,7 @@ describe('the items with no project, drawn as a project', () => {
     const here = world([anItem(1)]);
     const view = await visit(here.api);
     await person().click(within(view.getByRole('main')).getByRole('button', { name: 'New item' }));
-    // New item opens the dialog in full (D-385), on No project.
+    // New item opens the dialog in full (D-386), on No project.
     const dialog = await view.findByRole('dialog', { name: 'New item' });
     expect(within(dialog).getByRole('button', { name: 'Project: No project' })).toBeDefined();
     await person().keyboard('Kargo kutuları{Enter}');

@@ -203,7 +203,7 @@ test.describe('the Projects buttons (buttons v1, option A)', () => {
         NON_TEXT,
       );
       await page.keyboard.up('Space');
-      // The press opens New item in full (D-385): closed again, the focus comes back to the button.
+      // The press opens New item in full (D-386): closed again, the focus comes back to the button.
       const dialog = page.getByRole('dialog', { name: 'New item' });
       await expect(dialog).toBeVisible();
       await page.keyboard.press('Escape');
@@ -238,7 +238,7 @@ test.describe('the Projects buttons (buttons v1, option A)', () => {
     );
     await page.keyboard.press('1');
     await expect(menu).toBeHidden();
-    // The kind chosen opens New item in full on it (D-385), the focus in its title.
+    // The kind chosen opens New item in full on it (D-386), the focus in its title.
     const dialog = page.getByRole('dialog', { name: 'New item' });
     await expect(dialog.getByRole('button', { name: 'Type: Stage' })).toBeVisible();
     await expect(dialog.getByRole('textbox', { name: 'Title' })).toBeFocused();

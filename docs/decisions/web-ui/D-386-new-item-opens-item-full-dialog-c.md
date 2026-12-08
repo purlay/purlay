@@ -1,4 +1,4 @@
-# D-385. New item opens the item in full in a dialog, C stays the quick line — amends D-380
+# D-386. New item opens the item in full in a dialog, C stays the quick line — amends D-380
 
 **Decided (asked by the owner after v0.10.0, 2026-12-08; to be confirmed on the screenshots before merge).** On a
 project's screen the toolbar's New item opened an add row that takes a title only (D-380). The owner asked for New item to

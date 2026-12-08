@@ -1,74 +1,63 @@
-# D-384. An item's description is written formatted, and stored as the Markdown it was
+# D-384. An item's description is written formatted, and each says whether it is plain or Markdown
 
-**Decided (proposed 2026-12-08, the owner to approve before merge).** The owner said an item's description "has no editor,
-just plain text". Purlay Chat already writes formatted text: a ProseMirror surface whose draft and transport is Markdown
-(`rich-editor.tsx`), read back by one renderer that draws no markup from the text and links only to http, https or mailto
-(`render-content.tsx`, D-101). An item's description is one text (`work_items.body`, at most 10,000 characters), with no
-column that says how it is written, and migrations are not on the table for this.
+**Decided (the owner, 2026-12-08: option 1 of the independent audit, a format on each row, and its migration approved).**
+The owner said an item's description "has no editor, just plain text". Purlay Chat already writes formatted text: a
+ProseMirror surface whose draft and transport is Markdown (`rich-editor.tsx`), read back by one renderer that draws no markup
+from the text and links only to http, https or mailto (`render-content.tsx`, D-101). An item's description was one text
+(`work_items.body`, at most 10,000 characters) with nothing saying how it was written. Read as Markdown, old plain text
+drew differently (`__init__` lost its underscores, a `# ` line became a heading), and the first edit rewrote the stored text
+in the editor's Markdown: the audit of 2026-12-08 measured both, against the rule that old plain text renders as it did.
 
 **What changed.**
 
-1. **One editor, moved into the core.** A module imports no other (D-277), so the editor and the Markdown it reads and writes
+1. **Each description says how it is written** (`work_items.body_format`, `projects/0025`): `plain`, the words as typed, or
+   `markdown`, the formatted editor's. The column is added with a constant default `plain` and no rewrite, so every
+   description stored before is plain; its check holds it to the two. The field travels in `WorkItem`, and, optional, in
+   the create and update requests: a create without it is plain; a body without it keeps the row's format; a format without
+   a body is refused. Exports carry it. The text and its limit are unchanged.
+2. **A plain description reads exactly as before**: drawn as typed, every mark a character, every line break kept
+   (`whitespace-pre-wrap`).
+3. **A plain description opens in the editor as its literal words.** It is converted by the editor's own writer from a
+   document of its paragraphs and lines, so every character that Markdown would read is escaped as the editor escapes it
+   (`content/editing/plain-text.ts`). The conversion is used only where it is exact, which a test holds over a corpus: read
+   back, it shows the text character for character and line for line, and writing it again changes nothing. A text Markdown
+   cannot say as written (a line beginning with a space or a tab, a run of blank lines, a text beginning or ending with a
+   line break), or whose conversion would be over the limit, opens in the plain field and stays plain. Opened and left
+   untouched, nothing is saved; the first save writes the converted Markdown and sets `markdown`, so the words read the same
+   after it as before.
+4. **A Markdown description** (any made in the editor or in the New item dialog, `markdown` from the start) opens in the
+   editor as it is and is drawn by `renderContent`. One the editor cannot hold exactly as written opens in a field for its
+   Markdown itself, still `markdown`.
+5. **One editor, moved into the core.** A module imports no other (D-277), so the editor and the Markdown it reads and writes
    moved from Chat's composer into `features/content/editing/` beside the renderer. Chat imports it from there and passes
    its own height bounds and type; nothing Chat draws or does changes. Projects writes a description with it
    (`description-editor.tsx`): a toolbar on the heading's row while the text is being written (bold, italic, strikethrough,
    code, bulleted and numbered lists, a checklist, a quote, a link), Chat's keys for each, paste as plain words, a link
-   checked by `SafeHref` in a Projects dialog.
-2. **Nothing new is stored.** The description stays the one text with the same limit, saved as before: by its button, and
-   when the person leaves it (closing the panel, another item, a click outside), against the item as it was read, with
-   somebody else's change shown and Use mine.
-3. **Read by the one renderer.** A description nobody may change (a guest, an archived project) is drawn by
-   `renderContent`, as a message is.
-4. **The editor never rewrites a text unasked, but an edit writes the whole text in its own Markdown.** Opening and leaving
-   a description untouched saves nothing, and a text it cannot hold exactly as written opens in the plain field instead
-   (`originalRichSource` returns nothing). Once the person changes anything, what is saved is the editor's writing of the
-   whole document, as Chat's composer sends it (measured 2026-12-08, `writeRichDocument(readRichDocument(x))`):
-
-   | Written before | Saved after any edit |
-   | --- | --- |
-   | `* a`, `+ a` | `- a` |
-   | `*x*` | `_x_` |
-   | `__init__` | `**init**` |
-   | `5 * 3`, `#hashtag`, `<b>` | `5 \* 3`, `\#hashtag`, `\<b\>` (escaped, drawn the same) |
-   | a bare `https://…` address | written as a link to itself (angle-bracket form) |
-   | three blank lines, a leading space, four-space indent, a final line break | one blank line, no leading space, no indent, none |
-   | a table's `|---|` rule | `| --- |` |
-
-   Plain sentences, single line breaks, `-` lists, numbered lists, quotes and headings are saved as written. The editor's
-   typing shortcuts work in a description as in Chat: `# ` makes a heading, `- ` a list, `> ` a quote, and a typed face such
-   as `:)` becomes its emoji (Backspace right after puts the face back).
-
-**What reads differently.** Every existing description is now read as Markdown. Measured on the renderer (2026-12-08) —
-ordinary text that draws the same: plain sentences, single line breaks, `#hashtag`, `@name`, `5 * 3 * 2`, `<b>tags</b>`
-(shown as typed). Text that draws differently:
-
-| Written | Was shown | Now shown |
-| --- | --- | --- |
-| `- a` / `* a` lines | as typed | a bulleted list |
-| `1. a`, also `2026. was a year` | as typed | a numbered list (the number is the list's) |
-| `# Heading` | as typed | a heading-weight line |
-| `> quoted` | as typed | a quote |
-| `*x*`, `_x_`, `**x**`, `__x__` (so `__init__`) | as typed | italic or bold, the marks hidden |
-| `` `code` `` | as typed | inline code |
-| `~~x~~` | as typed | struck through |
-| `\*` | as typed | `*` (the backslash hidden) |
-| a blank line between paragraphs | an empty line | paragraph spacing |
-| two spaces before a line break | as typed | a line break |
-| a link written to a `javascript:` address | as typed | its words only, no link |
-| `---` on its own line | as typed | a rule |
-
-The stored text is never changed by reading it. Search (`search.ts`) and exports keep the raw text, so a search excerpt can
-show `**` marks; the no-project list's one-line preview (`views/list-view.tsx`, another package's) shows the raw text too
-and should read `plainText` instead.
+   checked by `SafeHref` in a Projects dialog. The editor's typing shortcuts work as in Chat: `# ` makes a heading, `- ` a
+   list, `> ` a quote, and a typed face such as `:)` becomes its emoji (Backspace right after puts the face back).
+6. **Saving keeps every word.** Saved by its button and when the person leaves it (closing the panel, another item, a click
+   outside), against the item as it was read, with somebody else's change shown and Use mine. A save asked for while one is
+   out is held and sent, the latest text, once the first has its answer; the field stays the person's until the item read
+   back holds what they wrote. A description over the limit is never dropped on leaving: a toast says it was not saved and
+   offers to copy it, and it is there at the next opening.
+7. **Made when it is needed.** The editor is made when the person reaches the field (its module fetched once the page is
+   idle), so opening the panel or the New item dialog costs what it did.
 
 **Rejected.**
 
+- **Every description read as Markdown, no format** (this decision's first proposal): old text drew differently and the
+  first edit rewrote it; the audit refused it against the rule that old plain text renders as it did.
+- **No migration, plain where the editor's round trip differs, a "Format" action to switch**: cheaper, but nothing records
+  the choice, and a literal `**x**` stays ambiguous forever.
 - **A second, Projects-only editor**: two editors to keep, and a description would not read as a comment or a message does.
-- **A format column (`plain` / `markdown`) so old text reads exactly as before**: a migration, and two ways to draw one field
-  forever; the differences above are few and mostly what the writer meant.
 - **Mentions in the description**: a mention means a notification, and a description has no resolved-mention list or
   notice path. A comment mentions; the description does not, until that path exists.
 
-**Cost of reversing.** Put the plain field back in `item-description.tsx` and draw the text with `whitespace-pre-wrap`.
-Descriptions written meanwhile keep their Markdown characters, which then show as typed. The editor's move into the core
-can stay.
+**Not changed, and said.** Search (`search.ts`) keeps the raw text, so a Markdown description's excerpt can show `**`
+marks; the no-project list's one-line preview and its edit form (`views/list-view.tsx`, another package's) show and edit the
+raw text and should read the format too. Paste is plain words: formatting copied from a web page is not kept (drop keeps
+it, through the editor's schema); converting pasted HTML needs Chat's paste code, which is Chat's.
+
+**Cost of reversing.** `ALTER TABLE work_items DROP COLUMN body_format` (the migration's header) and the plain field back in
+`item-description.tsx`. Descriptions written `markdown` meanwhile keep their Markdown characters, which then show as typed.
+The editor's move into the core can stay.

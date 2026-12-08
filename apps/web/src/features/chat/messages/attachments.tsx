@@ -145,7 +145,7 @@ const FilePreview = ({
         <CodeBlock
           code={drawn.markdown}
           language="md"
-          preview={() => renderContent(drawn.markdown)}
+          preview={() => renderContent(drawn.markdown, { document: true })}
           previewFirst
         />
         {drawn.more !== null && (

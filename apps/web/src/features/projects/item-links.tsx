@@ -161,6 +161,8 @@ export const ItemLinks = ({
     await Promise.all([
       client.invalidateQueries({ queryKey: itemLinksKey(workspace.id, item.id) }),
       client.invalidateQueries({ queryKey: projectSnapshotKey(workspace.id, work.project.id) }),
+      // A link moves health (plan G5): an item waiting on a late one of another project, and what it waits on, at both depths.
+      client.invalidateQueries({ queryKey: [...keys.workItems(workspace.id), 'overview'] }),
     ]);
   };
 

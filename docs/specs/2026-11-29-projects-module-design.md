@@ -877,6 +877,11 @@ A stage's rollup is a parent's; a project's is the sum over its depth-1 items, d
 
 ### 6.15 Health inputs, widened (decision 14)
 
+**Amended 2026-12-08 (D-382, plan G5):** the two cross-project inputs below became one, `firstCrossProjectBlocker` (the overdue
+blocker of another project due first, with the item it holds; tasks and sub-tasks only); `cause` is given whenever an open item
+waits on open work, on any health; the chains are read a step a statement; the rule of §6.14 is `workLeft` in
+`projects-health.ts`. D-382 has the reasons.
+
 The function stays one, pure, in `packages/types/src/projects-health.ts`, with `today` an argument; nothing stores health. It
 gains inputs and two rules; every rule of §6.4 stays and stays in its place.
 

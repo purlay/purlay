@@ -26,6 +26,7 @@ import { person } from '../../testing/user';
 import {
   PROJECT,
   PROJECT_ID,
+  ROW,
   clearToasts,
   id,
   item,
@@ -132,6 +133,47 @@ describe('Dependencies in the panel', () => {
     });
     await waitFor(() => {
       expect(deps.textContent).toContain('Tadilat firması seçimi');
+    });
+    await leave(world);
+  });
+
+  test('a link made or removed reads the overview again: what holds a project moves its health (plan G5)', async () => {
+    let links: WorkItemLinks = { ...LINKS, blockedBy: [], related: [] };
+    let overviews = 0;
+    const world = await open({
+      path: `?item=${RAF}`,
+      over: {
+        itemLinks: () => Promise.resolve(links),
+        projects: () => Promise.resolve({ data: [], nextCursor: null }),
+        workItems: () => Promise.resolve({ data: [], nextCursor: null }),
+        projectOverview: () => {
+          overviews += 1;
+          return Promise.resolve({ rows: [ROW], noProjectCount: 0, myOpenCount: 1 });
+        },
+        createLink: () => {
+          links = {
+            ...links,
+            blockedBy: [{ linkId: id(611), item: linked(4, { title: 'Tadilat firması seçimi' }) }],
+          };
+          return Promise.resolve({ id: id(611), kind: 'blocks', sourceId: id(4), targetId: RAF });
+        },
+      },
+    });
+    const deps = await section(world);
+    await waitFor(() => {
+      expect(overviews).toBeGreaterThan(0);
+    });
+    const before = overviews;
+    await person().click(within(deps).getByRole('button', { name: 'Add link' }));
+    const popover = await world.view.findByRole('dialog', { name: 'Add link' });
+    await person().click(within(popover).getByRole('radio', { name: 'Blocked by' }));
+    await person().type(within(popover).getByRole('combobox', { name: /Find an item/ }), 'Tadilat');
+    await waitFor(() => {
+      expect(within(popover).getByRole('option', { name: /Tadilat firması seçimi/ })).toBeDefined();
+    });
+    await person().keyboard('{Enter}');
+    await waitFor(() => {
+      expect(overviews).toBeGreaterThan(before);
     });
     await leave(world);
   });

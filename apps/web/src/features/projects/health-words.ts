@@ -133,11 +133,7 @@ export const dueWords = (
 };
 
 /** A blocker's project in words: its name, "archived" beside it when it is; "no project" for an item in none. */
-export const blockerProjectWords = (
-  t: Translate,
-  project: string | null,
-  archived: boolean,
-): string => {
+const blockerProjectWords = (t: Translate, project: string | null, archived: boolean): string => {
   if (project === null) return t('projects.overview.cause.noProject');
   return archived ? t('projects.overview.cause.archived', { project }) : project;
 };

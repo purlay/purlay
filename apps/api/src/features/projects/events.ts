@@ -110,8 +110,8 @@ const causeOfReason = (reason: HealthReason | null): ProjectEventCause | null =>
       return 'stage_window';
     case 'project_due_soon':
       return 'project_window';
-    // The log judges by dates alone (`projectFactsOf`'s `dates` depth, D-382): neither rule is met there, and the log's causes
-    // name none of them.
+    // The log judges by dates alone (`projectFactsOf` reads no widened fact, D-382): neither rule is met there, and the log's
+    // causes name none of them.
     case 'blocked_by_late':
     case 'short_of_time':
     case 'all_done':

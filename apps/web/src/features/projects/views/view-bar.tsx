@@ -239,17 +239,26 @@ export const ViewBar = memo(function ViewBar({
   }, [currentId, edges, tabs]);
 
   const placed = useRef(false);
-  useLayoutEffect(() => {
+  // Where the line is going: a slide started from the press is not started again when the new view is drawn.
+  const heading = useRef('');
+  /**
+   * Slides the line under a tab. Called from the press itself, before the new view is drawn, so the line moves at once and goes
+   * on moving while the view renders (a transform runs off the main thread); and again once the view is current, where it
+   * changes nothing if it is already on its way there.
+   */
+  const slideLine = useCallback((id: string): void => {
     const root = bar.current;
     const mark = line.current;
     if (root === null || mark === null) return;
-    const tab = root.querySelector<HTMLElement>(`[data-tab="${CSS.escape(currentId)}"]`);
+    const tab = root.querySelector<HTMLElement>(`[data-tab="${CSS.escape(id)}"]`);
     if (tab === null) {
       mark.style.opacity = '0';
       return;
     }
     const left = tab.getBoundingClientRect().left - root.getBoundingClientRect().left;
     const to = `translateX(${String(left)}px) scaleX(${String(tab.offsetWidth)})`;
+    if (heading.current === to && mark.style.transform === to) return;
+    heading.current = to;
     const slide = placed.current && !prefersReducedMotion() && typeof mark.animate === 'function';
     placed.current = true;
     if (!slide) {
@@ -269,7 +278,10 @@ export const ViewBar = memo(function ViewBar({
       duration: parseDuration(css.getPropertyValue('--duration-view-line')),
       easing: css.getPropertyValue('--easing-standard').trim() || 'ease',
     });
-  }, [currentId, fit, tabs]);
+  }, []);
+  useLayoutEffect(() => {
+    slideLine(currentId);
+  }, [currentId, fit, tabs, slideLine]);
 
   // Roving: the focused item is the bar's one Tab stop while focus is inside; leaving puts it back on the current view.
   const rovers = (): HTMLElement[] =>
@@ -344,6 +356,7 @@ export const ViewBar = memo(function ViewBar({
       return;
     event.preventDefault();
     if (id === currentId) return;
+    slideLine(id);
     onChoose(id);
     focusTab(id);
   };
@@ -450,7 +463,7 @@ export const ViewBar = memo(function ViewBar({
                 {...{ [ROVE]: '' }}
                 tabIndex={-1}
                 aria-label={t('projects.views.options', { name: tab.label })}
-                className="mb-1-75 -ml-1-5 mr-1 inline-grid size-5-5 shrink-0 place-items-center self-end rounded-chip text-ink-tertiary hover:bg-surface-well hover:text-ink aria-expanded:bg-surface-well aria-expanded:text-ink max-phone:relative max-phone:z-raised max-phone:after:absolute max-phone:after:-inset-2-75"
+                className="mb-1-75 -ml-1-5 mr-1 inline-grid size-5-5 shrink-0 place-items-center self-end rounded-chip text-ink-tertiary press-icon hover:bg-button-hover hover:text-ink aria-expanded:bg-button-press aria-expanded:text-ink max-phone:relative max-phone:z-raised max-phone:after:absolute max-phone:after:-inset-2-75"
               >
                 <WorkGlyph name="chevron" size="sm" />
               </button>
@@ -664,7 +677,7 @@ const TAB =
   'relative inline-flex h-view-tab shrink-0 items-center gap-1-5 rounded-view-tab text-control whitespace-nowrap no-underline transition-colors duration-hover ease-standard select-none max-phone:h-10 touch-pan-x';
 /** N more and +: 28 tall, 4 above the line. */
 const SMALL =
-  'mb-1 inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-control whitespace-nowrap text-ink-secondary hover:bg-table-hover hover:text-ink aria-expanded:bg-table-hover aria-expanded:text-ink';
+  'mb-1 inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-control whitespace-nowrap text-ink-secondary transition-colors duration-hover ease-standard hover:bg-button-hover hover:text-ink aria-expanded:bg-button-press aria-expanded:text-ink';
 
 /** A view's menu, opened from its chevron or, for another view, from its tab. */
 const TabMenu = ({

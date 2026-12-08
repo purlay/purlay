@@ -349,7 +349,7 @@ const factsFromTheRows = async (
       const target = itemById.get(link.target_id);
       const blocker = itemById.get(link.source_id);
       if (target === undefined || blocker === undefined) return [];
-      if (target.project_id !== project.id || target.state !== 'open') return [];
+      if (target.project_id !== project.id || target.state !== 'open' || target.contains) return [];
       if (blocker.state !== 'open' || blocker.project_id === project.id) return [];
       // Only an overdue blocker is named (the read asks of no other).
       if (blocker.due === null || blocker.due >= TODAY) return [];
@@ -1107,6 +1107,29 @@ describe('integration: health says why (plan G5, design §6.15)', () => {
         },
       });
       expect(rowNamed(overview, 'Photo shoot').cause).toBeNull();
+    });
+  });
+
+  test('a stage waiting on another project’s late item, or on the stage before it, is not work: no reason and no cause names it', async () => {
+    await withRollback(async (db) => {
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const other = await aProject(db, w, 'Supplier', { dueOn: '2026-12-01' });
+      const late = await anItem(db, w, other, { title: 'Contract', dueOn: '2026-09-01' });
+      const staged = await aProject(db, w, 'Staged', { dueOn: '2026-12-01' });
+      const plan = await anItem(db, w, staged, { title: 'Plan', stage: true, dueOn: '2026-11-01' });
+      const build = await anItem(db, w, staged, {
+        title: 'Build',
+        stage: true,
+        dueOn: '2026-11-20',
+      });
+      await aLink(db, w, late, build);
+      await aLink(db, w, plan, build);
+      const overview = (await caller(db)(causePath(w), person(w, 'ada'))).body as ProjectOverview;
+      expect(rowNamed(overview, 'Staged')).toMatchObject({
+        health: 'on_track',
+        reason: null,
+        cause: null,
+      });
     });
   });
 

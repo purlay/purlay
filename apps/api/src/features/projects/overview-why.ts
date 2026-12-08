@@ -276,6 +276,9 @@ const crossProjectBlockersOf = async (
         .innerJoin('work_items as held', 'held.id', 'link.target_id')
         .innerJoin('work_items as blocker', 'blocker.id', 'link.source_id')
         .innerJoin('projects as heldProject', 'heldProject.id', 'held.project_id')
+        // Work is held, tasks and sub-tasks: a stage waiting is a gate, never counted (`projectHealth`).
+        .innerJoin('project_types as heldType', 'heldType.id', 'held.type_id')
+        .where('heldType.contains', '=', false)
         .select([
           'held.project_id as heldProjectId',
           'held.id as heldId',
@@ -418,6 +421,9 @@ export const blockerChainsOf = async (
             .innerJoin('work_items as held', 'held.id', 'link.target_id')
             .innerJoin('work_items as blocker', 'blocker.id', 'link.source_id')
             .innerJoin('projects', 'projects.id', 'held.project_id')
+            // A blocked task or sub-task: a stage waiting on the one before it, as a template makes them, is a gate, not work.
+            .innerJoin('project_types as heldType', 'heldType.id', 'held.type_id')
+            .where('heldType.contains', '=', false)
             .select((builder) => [
               'held.id',
               'held.project_id as projectId',

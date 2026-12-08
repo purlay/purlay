@@ -30,6 +30,7 @@ import {
   type CreateWorkItemRequest,
   type UpdateWorkItemRequest,
   type WorkItem,
+  type WorkItemBodyFormat,
   type WorkItemPriority,
 } from '@purlay/types';
 import { recordAudit, type AuditEntry } from '../../modules/audit/audit';
@@ -245,6 +246,7 @@ export const createWorkItem = async (
       rank,
       title,
       body: input.body ?? '',
+      body_format: input.bodyFormat ?? 'plain',
       priority: input.priority ?? 'none',
       assignee_id: assigneeId,
       created_by: context.userId,
@@ -335,6 +337,7 @@ const recordStatusChange = async (
 interface Changes {
   readonly title?: string;
   readonly body?: string;
+  readonly body_format?: WorkItemBodyFormat;
   readonly priority?: WorkItemPriority;
   readonly assignee_id?: string | null;
   readonly due_on?: string | null;
@@ -359,6 +362,7 @@ const requireDatesInOrder = (before: ItemRow, changes: Changes): void => {
 const changesNothing = (before: ItemRow, changes: Changes, place: Place): boolean =>
   (changes.title === undefined || changes.title === before.title) &&
   (changes.body === undefined || changes.body === before.body) &&
+  (changes.body_format === undefined || changes.body_format === before.body_format) &&
   (changes.priority === undefined || changes.priority === before.priority) &&
   (changes.assignee_id === undefined || changes.assignee_id === before.assignee_id) &&
   (changes.due_on === undefined || changes.due_on === dayOf(before.due_on)) &&
@@ -429,9 +433,13 @@ export const updateWorkItem = async (
   // A reason the lead gives is words, kept trimmed: one of spaces alone is no reason (design §6.12).
   if (input.override?.reason.trim() === '')
     throw invalid('override', 'Give the reason this is finished while something blocks it.');
+  // A format says how the body given with it is written (D-384): alone, it would re-read the words already there.
+  if (input.bodyFormat !== undefined && input.body === undefined)
+    throw invalid('bodyFormat', 'Give the body this format is for.');
   const changes: Changes = {
     ...(input.title === undefined ? {} : { title: titleOf(input.title) }),
     ...(input.body === undefined ? {} : { body: input.body }),
+    ...(input.bodyFormat === undefined ? {} : { body_format: input.bodyFormat }),
     ...(input.priority === undefined ? {} : { priority: input.priority }),
     ...(input.assigneeId === undefined ? {} : { assignee_id: input.assigneeId }),
     ...(input.dueOn === undefined ? {} : { due_on: input.dueOn }),

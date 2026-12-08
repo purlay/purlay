@@ -253,6 +253,7 @@ export interface World {
 export const recordOf = (row: SnapshotItem): WorkItem => ({
   ...row,
   body: '',
+  bodyFormat: 'plain',
   createdBy: IDS.me,
   createdAt: WHEN,
   projectId: PROJECT_ID,

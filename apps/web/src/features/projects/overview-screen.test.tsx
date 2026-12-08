@@ -761,6 +761,7 @@ describe('an item a link opened on the Overview', () => {
     rank: projectId === null ? null : 'V',
     title: 'Depo B sayım listesi',
     body: '',
+    bodyFormat: 'plain',
     state: 'open',
     assigneeId: null,
     createdBy: IDS.alice,

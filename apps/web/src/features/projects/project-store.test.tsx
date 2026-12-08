@@ -59,6 +59,7 @@ const row = (n: number, over: Partial<SnapshotItem> = {}): SnapshotItem => ({
 const answer = (n: number, over: Partial<WorkItem> = {}): WorkItem => ({
   ...row(n),
   body: 'not in the snapshot',
+  bodyFormat: 'plain',
   createdBy: null,
   createdAt: '2026-11-30T08:00:00.000Z',
   projectId: PROJECT,

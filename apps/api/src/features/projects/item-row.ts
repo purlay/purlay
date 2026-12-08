@@ -3,7 +3,13 @@
  * (`Place`), and the refusals every file of the item's writes and reads shares.
  */
 import { Value } from '@sinclair/typebox/value';
-import { Uuid, type WorkItem, type WorkItemPriority, type WorkItemState } from '@purlay/types';
+import {
+  Uuid,
+  type WorkItem,
+  type WorkItemBodyFormat,
+  type WorkItemPriority,
+  type WorkItemState,
+} from '@purlay/types';
 import { AppError } from '../../platform/errors';
 import { requireFullMembership, type WorkspaceContext } from '../../platform/tenancy';
 import { dayOf } from './dates';
@@ -42,6 +48,7 @@ export const ITEM_COLUMNS = [
   'id',
   'title',
   'body',
+  'body_format',
   'state',
   'priority',
   'assignee_id',
@@ -93,6 +100,7 @@ export interface ItemRow extends Place {
   readonly rank: string | null;
   readonly title: string;
   readonly body: string;
+  readonly body_format: WorkItemBodyFormat;
   readonly priority: WorkItemPriority;
   readonly assignee_id: string | null;
   readonly created_by: string | null;
@@ -111,6 +119,7 @@ export const toWorkItem = (row: ItemRow): WorkItem => ({
   id: row.id,
   title: row.title,
   body: row.body,
+  bodyFormat: row.body_format,
   state: row.state,
   priority: row.priority,
   assigneeId: row.assignee_id,

@@ -153,6 +153,48 @@ describe('integration: an item’s start and estimate', () => {
   });
 });
 
+describe('integration: how an item’s body is written (D-384)', () => {
+  test('plain unless said; a body with its format sets both, a body alone keeps the format, a format alone is refused', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const ada = person(w, 'ada');
+      const plain = (await call('POST', w.items, ada, { title: 'Eski', body: 'Call __init__' }))
+        .body as WorkItem;
+      expect(plain).toMatchObject({ body: 'Call __init__', bodyFormat: 'plain' });
+      const written = (
+        await call('POST', w.items, ada, {
+          title: 'Yeni',
+          body: 'Üç **teklif**',
+          bodyFormat: 'markdown',
+        })
+      ).body as WorkItem;
+      expect(written.bodyFormat).toBe('markdown');
+
+      const path = `${w.items}/${plain.id}`;
+      const converted = await call('PATCH', path, ada, {
+        body: 'Call \\_\\_init\\_\\_ and more',
+        bodyFormat: 'markdown',
+      });
+      expect(converted.status).toBe(200);
+      expect(converted.body).toMatchObject({ bodyFormat: 'markdown' });
+      const kept = await call('PATCH', path, ada, { body: 'Only words' });
+      expect(kept.body).toMatchObject({ body: 'Only words', bodyFormat: 'markdown' });
+      const alone = await call('PATCH', path, ada, { bodyFormat: 'plain' });
+      expect(alone.status).toBe(400);
+      expect(errorOf(alone).details?.fields).toHaveProperty('bodyFormat');
+      const unknown = await call('PATCH', path, ada, { body: 'x', bodyFormat: 'html' });
+      expect(unknown.status).toBe(400);
+      const stored = await db
+        .selectFrom('work_items')
+        .select(['body', 'body_format'])
+        .where('id', '=', plain.id)
+        .executeTakeFirstOrThrow();
+      expect(stored).toEqual({ body: 'Only words', body_format: 'markdown' });
+    });
+  });
+});
+
 describe('integration: a change made against an older reading', () => {
   test('is refused with WORK_ITEM_CHANGED and changes nothing; against the item as it is now, it lands', async () => {
     await withRollback(async (db) => {

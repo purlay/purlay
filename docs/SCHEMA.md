@@ -3081,8 +3081,10 @@ CREATE INDEX idx_hidden_messages_changes   ON hidden_messages (user_id, channel_
 
 ### 7.12. `work_items`
 
-A workspace's work item (the projects module's set, `projects/0001`; D-364): a title, a markdown body, open or done, who
-it is assigned to and who made it. Both people outlive their rows as `NULL`, as a channel's creator does. That the
+A workspace's work item (the projects module's set, `projects/0001`; D-364): a title, a body, open or done, who
+it is assigned to and who made it. The body is `plain`, drawn as typed with its line breaks, or `markdown`, written by the
+formatted editor and drawn by the renderer (`body_format`, `projects/0025`, D-384): every body stored before is plain, and
+the editor's first save of one writes it as escaped Markdown. Both people outlive their rows as `NULL`, as a channel's creator does. That the
 assignee is a member of the workspace is the service's check and not a key; a member who leaves is taken off
 the open items by the module, told through the outbox (D-355). The keys run to the core only (D-250): the table exists where the module's set was applied, and
 a database that never ran it has none. It was the issues module's `issues`: on a database that applied the retired
@@ -3180,6 +3182,8 @@ CREATE TABLE work_items (
     comment_count     INTEGER NOT NULL DEFAULT 0,
     -- projects/0017: its place among its siblings in the manual order, NULL in no project; backfilled a project at a time
     rank              TEXT COLLATE "C",
+    -- projects/0025: how its body is written, plain as typed or the formatted editor's Markdown; a constant default, no rewrite
+    body_format       TEXT NOT NULL DEFAULT 'plain',
     -- added NOT VALID in projects/0003, validated in projects/0005 outside a transaction
     CONSTRAINT work_items_project_shape
         CHECK ((project_id IS NULL AND type_id IS NULL AND status_id IS NULL AND parent_id IS NULL)
@@ -3214,7 +3218,9 @@ CREATE TABLE work_items (
     CONSTRAINT work_items_comment_count_range CHECK (comment_count >= 0),
     -- projects/0017: added NOT VALID after the backfill, then validated
     CONSTRAINT work_items_rank_in_project CHECK ((project_id IS NULL) = (rank IS NULL)),
-    CONSTRAINT work_items_rank_shape CHECK (rank ~ '^[0-9A-Za-z]{1,48}$')
+    CONSTRAINT work_items_rank_shape CHECK (rank ~ '^[0-9A-Za-z]{1,48}$'),
+    -- projects/0025: added NOT VALID, then validated, outside a transaction
+    CONSTRAINT work_items_body_format_known CHECK (body_format IN ('plain', 'markdown'))
 );
 CREATE INDEX idx_work_items_workspace  ON work_items (workspace_id, id DESC);
 CREATE INDEX idx_work_items_assignee   ON work_items (assignee_id) WHERE assignee_id IS NOT NULL;
@@ -5073,6 +5079,7 @@ projects/0021_projects_events_item_due.sql  project_event_kind gains item_due_mo
 projects/0022_projects_events_keep_key_only.sql  project_events: subject_title and its titles dropped, a line keeps the item's number alone; the lines that wrote a first due date as a move deleted  (D-375)
 projects/0023_projects_saved_views.sql    project_saved_views and project_view_prefs; projects: default_kind and default_view_id, the checks and the composite key NOT VALID then validated; no backfill, no rewrite; the way back in its header  (D-377)
 projects/0024_projects_links.sql           work_item_link_kind and work_item_links, its pair key and indexes; a new table, no backfill; the way back in its header  (plan G2)
+projects/0025_projects_body_format.sql     work_items: body_format, plain or markdown, a constant default and no rewrite, its check NOT VALID then validated; outside a transaction; the way back in its header  (D-384)
 ```
 
 Unapplied numbers have moved several times: up by one when the administration migration was inserted,

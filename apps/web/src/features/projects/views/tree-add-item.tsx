@@ -1,7 +1,7 @@
 /**
  * An add line in the List (`tree-view.tsx`): a stage's, or the one a row's quick add opens under an item.
  *
- * It is a draft the person settles by leaving it (owner, after v0.10.0): Enter adds the title and keeps the line open for the
+ * It is a draft the person settles by leaving it (D-383): Enter adds the title and keeps the line open for the
  * next; a click elsewhere adds what was typed and closes it, or just closes it when nothing was; Escape closes it and adds
  * nothing. Leaving with a title that cannot be sent keeps the line open with its reason, and a title the server refuses is
  * given back to the line, which stays open, so nothing typed is lost. While it is open the form is marked `data-draft-row`: a

@@ -1,8 +1,8 @@
 /**
  * Blocked work (plan G2.7, G2 design §3.6): how many open tasks wait on open work and in how many projects; by project, a bar
  * against the largest, each row opening that project's List with Blocked only; and due first, one per project (what the
- * answer carries: `DashboardProject.blocked.first`), each with its day, its lateness and what blocks it. Every blocked task is
- * listed on asking, from the dashboard's own list of what the card counts (`project-dashboard/items?kind=blocked`).
+ * answer carries: `DashboardProject.blocked.first`), each with its day, its lateness and what blocks it, and — when it waits through
+ * others — what holds it at the end of its chain (the overview's `cause`, plan G5.4). Every blocked task is listed on asking, from the dashboard's own list of what the card counts (`project-dashboard/items?kind=blocked`).
  */
 import { useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
@@ -14,7 +14,7 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { Link } from '../../../router/router-provider';
 import { cn } from '../../../ui/cn';
 import { useWorkspace } from '../../shell/workspace';
-import { daysFrom, shortDay } from '../health-words';
+import { daysFrom, shortDay, waitingWords } from '../health-words';
 import { WorkGlyph } from '../parts/work-glyph';
 import { narrowed, type DashRow } from './model';
 import { LocalError, Widget, WidgetHead, useDashboard } from './parts';
@@ -246,6 +246,11 @@ export const BlockedWidget = (): React.JSX.Element => {
                   const first = counts.blocked?.first;
                   if (first == null) return null;
                   const late = first.dueOn !== null && first.dueOn < today;
+                  // Followed down its chain when it waits through others: what holds it at the end (design §6.15).
+                  const chain =
+                    row.cause?.item.id === first.id && row.cause.via > 0
+                      ? waitingWords(t, locale, row.cause)
+                      : null;
                   return (
                     <li key={first.id}>
                       <button
@@ -285,6 +290,14 @@ export const BlockedWidget = (): React.JSX.Element => {
                                 : `${first.blocker.key} ${first.blocker.title}`}
                             </span>
                           </span>
+                          {chain === null ? null : (
+                            <span
+                              data-chain=""
+                              className="truncate text-fine-loose text-ink-tertiary"
+                            >
+                              {chain}
+                            </span>
+                          )}
                         </span>
                       </button>
                     </li>

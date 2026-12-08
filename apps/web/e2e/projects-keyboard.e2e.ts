@@ -8,6 +8,7 @@
  * The screens' own rings are measured to the pixel in `projects-focus.e2e.ts`; this spec asks the other question, whether every
  * step of the work has a path at all.
  */
+import { errors } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { shellReady, uniqueName } from './support';
@@ -61,19 +62,41 @@ const tabTo = async (
   );
 };
 
-/** Walks down a menu, a list or a tree with ↓ until `target` holds the focus. */
+/** How long one ↓ may take to move the focus before the walk counts it as the end of the list. */
+const FOCUS_MOVE_TIMEOUT = 2_000;
+
+/**
+ * Walks down a menu, a list or a tree with ↓ until `target` holds the focus. A Radix menu moves its focus in a timeout after
+ * the keydown (`@radix-ui/react-roving-focus`), so each look waits for the focus to leave where it was: a look taken before
+ * that timeout sees the previous item, presses again, and walks past the target to the menu's end.
+ */
 const arrowTo = async (page: Page, target: Locator, limit = 30): Promise<void> => {
+  const holds = (): Promise<boolean> =>
+    target.evaluateAll((elements) =>
+      elements.some((element) => element === document.activeElement),
+    );
   for (let press = 0; press < limit; press++) {
-    if (
-      await target.evaluateAll((elements) =>
-        elements.some((element) => element === document.activeElement),
-      )
-    )
-      return;
+    if (await holds()) return;
+    const before = await page.evaluateHandle(() => document.activeElement);
     await page.keyboard.press('ArrowDown');
+    const moved = await page
+      .waitForFunction((previous) => document.activeElement !== previous, before, {
+        timeout: FOCUS_MOVE_TIMEOUT,
+      })
+      .then(
+        () => true,
+        (error: unknown) => {
+          if (error instanceof errors.TimeoutError) return false;
+          throw error;
+        },
+      );
+    await before.dispose();
+    // ↓ moved nothing: the end of a list that does not wrap.
+    if (!moved) break;
   }
+  if (await holds()) return;
   throw new Error(
-    `↓ did not reach it in ${String(limit)} presses; the focus is on ${await focusedName(page)}`,
+    `↓ did not reach it within ${String(limit)} presses; the focus is on ${await focusedName(page)}`,
   );
 };
 
@@ -355,11 +378,13 @@ test.describe('the projects module by keyboard alone', () => {
     test.setTimeout(120_000);
     const owner = api('dogancan');
     const name = uniqueName('Klavye panosu');
+    // Every spec shares the workspace, and others make a "Raf montajı" too: the palette must find this test's one alone.
+    const title = uniqueName('Raf montajı');
     const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name, {
       leadId: tenant.userIds.dogancan,
     });
     const [plan] = made.stages;
-    const task = await addItem(owner, tenant.workspaceId, made.detail.id, 'Raf montajı', {
+    const task = await addItem(owner, tenant.workspaceId, made.detail.id, title, {
       parentId: plan?.id,
     });
     await signIn();
@@ -370,10 +395,10 @@ test.describe('the projects module by keyboard alone', () => {
     await page.keyboard.press('ControlOrMeta+k');
     const palette = page.getByRole('dialog', { name: 'Command palette' });
     await expect(palette).toBeVisible();
-    await page.keyboard.type('Raf montajı');
+    await page.keyboard.type(title);
     const hit = palette
       .getByRole('option')
-      .filter({ hasText: 'Raf montajı' })
+      .filter({ hasText: title })
       .filter({ hasNotText: 'Search messages' });
     await expect(hit).toBeVisible();
     // The row Enter would take is the one marked: ↓ walks to the item, and the mark says so.
@@ -381,7 +406,7 @@ test.describe('the projects module by keyboard alone', () => {
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(new RegExp(`/projects/p/${made.detail.id}\\?item=${task.id}`));
     const panel = page.locator('[data-item-panel]');
-    await expect(panel).toContainText('Raf montajı');
+    await expect(panel).toContainText(title);
     await expect
       .poll(() =>
         page.evaluate(() => document.activeElement?.closest('[data-item-panel]') !== null),
@@ -408,7 +433,7 @@ test.describe('the projects module by keyboard alone', () => {
     await focusedWithRing(page, board, 'the Board tab');
     await expectRingOnFocused(page, 'the Board link');
     await page.keyboard.press('Enter');
-    const card = main.getByRole('listitem', { name: /Raf montajı/ });
+    const card = main.getByRole('listitem', { name: title });
     await expect(card).toBeVisible();
     await tabTo(page, card);
     await expectRingOnFocused(page, 'the card');
@@ -430,9 +455,7 @@ test.describe('the projects module by keyboard alone', () => {
       .toBe(inProgress?.id);
     // The card keeps the focus where it moved to.
     await expect(
-      main
-        .getByRole('region', { name: /^In progress, / })
-        .getByRole('listitem', { name: /Raf montajı/ }),
+      main.getByRole('region', { name: /^In progress, / }).getByRole('listitem', { name: title }),
     ).toBeFocused();
 
     // Back to the List by the bar: ← from the Board tab, Enter.
@@ -440,7 +463,7 @@ test.describe('the projects module by keyboard alone', () => {
     await page.keyboard.press('ArrowLeft');
     await expect(views.getByRole('link', { name: 'List', exact: true })).toBeFocused();
     await page.keyboard.press('Enter');
-    const row = itemRow(page, 'Raf montajı');
+    const row = itemRow(page, title);
     await expect(row).toBeVisible();
     await walkRowsTo(page, row);
     await focusedWithRing(page, row, 'the task’s row');

@@ -65,7 +65,7 @@ export const personalTableExport = <T extends keyof Database>(
  * or was given.
  */
 export const ownedBy =
-  (...columns: readonly [string, ...string[]]): PersonalTableExport['bounds'] =>
+  (...columns: readonly [string, ...string[]]): ((userId: string) => Bounds) =>
   (userId) => ({
     where: sql.join(
       columns.map((column) => sql`${sql.ref(column)} = ${userId}`),

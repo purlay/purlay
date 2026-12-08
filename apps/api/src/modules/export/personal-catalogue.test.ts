@@ -82,18 +82,18 @@ describe('the personal export catalogue', () => {
     ).toBeDefined();
   });
 
-  test('bounds a table to the rows any of the columns names the person in, by their id', async () => {
-    const compiled = async (...columns: [string, ...string[]]): Promise<unknown> => {
-      const { where, order } = await ownedBy(...columns)('u', sql`select 1`, unconnectedDatabase());
+  test('bounds a table to the rows any of the columns names the person in, by their id', () => {
+    const compiled = (...columns: [string, ...string[]]): unknown => {
+      const { where, order } = ownedBy(...columns)('u');
       const { sql: text, parameters } = where.compile(unconnectedDatabase());
       return { text, parameters, order };
     };
-    expect(await compiled('created_by')).toEqual({
+    expect(compiled('created_by')).toEqual({
       text: '"created_by" = $1',
       parameters: ['u'],
       order: 'id',
     });
-    expect(await compiled('created_by', 'assignee_id')).toEqual({
+    expect(compiled('created_by', 'assignee_id')).toEqual({
       text: '"created_by" = $1 or "assignee_id" = $2',
       parameters: ['u', 'u'],
       order: 'id',

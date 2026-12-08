@@ -1007,8 +1007,11 @@ test.describe('projects focus', () => {
   }) => {
     await signIn();
     await page.goto(`/w/${tenant.slug}/projects/new`);
-    await shellReady(page);
-    const start = page.getByRole('dialog').locator('input[type="date"]').first();
+    // The dialog is the screen here: the Overview behind it is inert once it opens, its title out of the accessibility tree,
+    // so the shell's heading is no sign to wait for (WebKit opens the dialog before the first look, Chromium mostly after).
+    const dialog = page.getByRole('dialog', { name: 'New project' });
+    await expect(dialog).toBeVisible();
+    const start = dialog.locator('input[type="date"]').first();
     await expect(start).toBeVisible();
     for (const theme of THEMES) {
       const say = (what: string): string => `${theme}: ${what}`;

@@ -152,14 +152,32 @@ const SavedViewName = /* @__PURE__ */ Type.String({
   format: 'name',
 });
 
-/** The spaces and invisible format characters (a zero-width space, a soft hyphen, a joiner, a byte order mark) at a name's edges. */
-const NAME_EDGES = /^[\s\p{Cf}]+|[\s\p{Cf}]+$/gu;
+/** A space or an invisible format character (a zero-width space, a soft hyphen, a joiner, a byte order mark): one character. */
+const NAME_EDGE = /^[\s\p{Cf}]$/u;
 
 /**
  * A saved view's name as it is kept: its edges trimmed of space and of the invisible format characters a name may hold
  * inside, so "List" with a trailing zero-width space is kept as "List". What is inside stays as written, an emoji's joiner too.
+ * Walked from each end by code point rather than matched by `[…]+$`, which retries from every space of an inner run and so
+ * takes time in the square of a name's length before the length is checked.
  */
-export const savedViewName = (name: string): string => name.replace(NAME_EDGES, '');
+export const savedViewName = (name: string): string => {
+  let start = 0;
+  while (start < name.length) {
+    const character = String.fromCodePoint(name.codePointAt(start) ?? 0);
+    if (!NAME_EDGE.test(character)) break;
+    start += character.length;
+  }
+  let end = name.length;
+  while (end > start) {
+    // The character that ends at `end`: a surrogate pair's two code units, or one.
+    const width =
+      end - 2 >= start && name.codePointAt(end - 2) !== name.charCodeAt(end - 2) ? 2 : 1;
+    if (!NAME_EDGE.test(name.slice(end - width, end))) break;
+    end -= width;
+  }
+  return name.slice(start, end);
+};
 
 /**
  * The one folding names are compared by, the same in every language, so the database's unique index and the API agree and

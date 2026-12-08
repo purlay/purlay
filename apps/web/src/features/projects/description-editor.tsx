@@ -6,9 +6,9 @@
  *   written before the editor, opens as its literal words, converted by the editor's own writer where that is exact
  *   (`content/editing/plain-text.ts`); where it is not, or the converted text would be over the limit, it opens in the plain
  *   field and stays plain. Opened and left untouched, nothing changes.
- * - **Made when it is needed**: until the page is idle, or the person reaches the field (a press, Tab), it is drawn as it
- *   reads, and the editor's module is not even asked for, so opening the panel or the New item dialog costs what it did. A
- *   field reached before the module has come keeps the focus, and hands it on to the editor when it has.
+ * - **Made when it is needed**: until the person reaches the field (a press, Tab) it is drawn as it reads; its module is
+ *   fetched once the page is idle, and the editor made only then, so opening the panel or the New item dialog costs what it
+ *   did. The field reached keeps the focus, and hands it on to the editor when it has come.
  * - **A toolbar** on the heading's row while it is being written (bold, italic, strikethrough, code, lists, a checklist, a
  *   quote, a link), each with the key Chat uses (⌘B, ⌘I, ⌘⇧X, ⌘E, ⌘⇧8, ⌘⇧7, ⌘⇧9, ⌘⇧U). A press keeps the caret in the text.
  * - **Leaving it** is one event for the whole of it (text, toolbar, link dialog): the description's save on leaving
@@ -26,7 +26,7 @@ import { formatKey, type MarkdownKind } from '../content/editing/editing-text';
 import type { RichEditor as RichEditorComponent, RichInput } from '../content/editing/rich-editor';
 import type { EditorLink } from '../content/editing/rich-editing';
 import type { plainAsMarkdown as PlainAsMarkdown } from '../content/editing/plain-text';
-import { renderContent } from '../content/render-content';
+import { MarkdownText } from './markdown-text';
 import { DescriptionLink } from './description-link';
 import { characters } from './work-item-text';
 
@@ -180,7 +180,8 @@ export const DescriptionEditor = ({
   const input = useRef<RichInput | null>(null);
   const standIn = useRef<HTMLDivElement>(null);
   const [module, setModule] = useState<EditorModule | null>(null);
-  // Wanted once the page is idle, the field is reached, or there is a draft to show in it.
+  // Wanted once the field is reached, or there is a draft to show in it. The page being idle only fetches the module, so a
+  // press then finds it ready: making the editor costs a long task on a slow machine, paid by whoever edits, not by opening.
   const [wanted, setWanted] = useState(draft !== null);
   // Whether the field the person reached had the focus when the editor came: then the editor takes it on.
   const [handOn, setHandOn] = useState(false);
@@ -193,7 +194,7 @@ export const DescriptionEditor = ({
   useEffect(
     () =>
       whenIdle(() => {
-        setWanted(true);
+        void loadEditor();
       }),
     [],
   );
@@ -292,7 +293,7 @@ export const DescriptionEditor = ({
         {value === '' ? (
           placeholder
         ) : (draft?.format ?? source.format) === 'markdown' ? (
-          renderContent(value)
+          <MarkdownText text={value} />
         ) : (
           <span className="whitespace-pre-wrap">{value}</span>
         )}

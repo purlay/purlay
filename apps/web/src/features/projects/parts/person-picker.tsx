@@ -70,7 +70,10 @@ export const PersonPicker = ({
   const [typed, setTyped] = useState('');
   const [active, setActive] = useState(0);
 
+  // Worked out only while the list is open: sorting every member by name is the costliest part of drawing a closed picker,
+  // which a panel and the New item dialog draw on every opening.
   const choices = useMemo((): readonly Choice[] => {
+    if (!open) return [];
     const assignable = assignableMembers(members, meId);
     const query = typed.trim();
     const found = query === '' ? assignable : peopleMatching(assignable, query, (m) => m.user);
@@ -88,7 +91,7 @@ export const PersonPicker = ({
         });
     }
     return [...head, ...listed];
-  }, [members, meId, typed, value, people]);
+  }, [open, members, meId, typed, value, people]);
 
   const close = (): void => {
     setOpen(false);

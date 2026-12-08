@@ -62,7 +62,11 @@ const draw = async (
     );
   };
   const view = await renderApp(<Harness />);
-  // Made once the page is idle: until then the description is drawn as it reads.
+  // Reached, the field makes its editor there; until then the description is drawn as it reads.
+  const standIn = await view.findByRole('textbox', { name: 'Description' });
+  act(() => {
+    standIn.focus();
+  });
   const box = await waitFor(() => {
     const made = view.container.querySelector<HTMLElement>('[contenteditable="true"]');
     if (made === null) throw new Error('the editor has not been made');
@@ -100,6 +104,12 @@ describe('the formatted description', () => {
 
   test('its toolbar shows while it is written; a tool keeps the caret in the text, and that is not leaving', async () => {
     const { view, box, left } = await draw('Teklif');
+    // Reached to make it, the field handed its focus on to the editor; away from it, its toolbar is out of sight.
+    expect(document.activeElement === box).toBe(true);
+    act(() => {
+      view.getByRole('button', { name: 'Elsewhere' }).focus();
+    });
+    left.count = 0;
     const toolbar = view.getByRole('toolbar', { hidden: true });
     expect(toolbar.getAttribute('aria-hidden')).toBe('true');
     act(() => {

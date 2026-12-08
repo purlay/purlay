@@ -352,6 +352,9 @@ const descriptionOf = async (
   view: Awaited<ReturnType<typeof renderApp>>,
 ): Promise<HTMLTextAreaElement> => {
   const panel = panelOf(view);
+  // Reached, the field makes its editor there.
+  const standIn = panel.querySelector<HTMLElement>('[data-description-stand-in]');
+  if (standIn !== null) fireEvent.focus(standIn);
   const field = await waitFor(() => {
     const found = panel.querySelector<HTMLTextAreaElement>('textarea[aria-label="Description"]');
     if (found === null) throw new Error('the description’s editor has not come');

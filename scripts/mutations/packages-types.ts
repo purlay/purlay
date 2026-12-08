@@ -403,19 +403,19 @@ export const PACKAGES_TYPES: readonly Mutation[] = [
     tests: ['packages/types/src/projects-health.test.ts'],
   },
   {
-    id: 'projects-health-short-of-time-convicts',
-    why: 'a stage with more estimated work than working time left is called late, and a guess resting on estimates and an assumed working day convicts the project of a missed date it has not missed (design §6.15)',
-    file: 'packages/types/src/projects-health.ts',
-    find: "  if (short !== null && scope !== null) return withDate('at_risk', short, scope.dueOn);",
-    replace: "  if (short !== null && scope !== null) return withDate('late', short, scope.dueOn);",
-    tests: ['packages/types/src/projects-health.test.ts'],
-  },
-  {
     id: 'projects-health-says-no-open-items-of-a-late-stage',
     why: "a stage past its date is named without how much of it is open, which the overview's Why says (design §6.26)",
     file: 'packages/types/src/projects-health.ts',
     find: '      open: firstStage.openChildren,',
     replace: '      open: 0,',
+    tests: ['packages/types/src/projects-health.test.ts'],
+  },
+  {
+    id: 'projects-health-short-of-time-convicts',
+    why: 'a stage with more estimated work than working time left is called late, and a guess resting on estimates and an assumed working day convicts the project of a missed date it has not missed (design §6.15)',
+    file: 'packages/types/src/projects-health.ts',
+    find: "  if (short !== null && scope !== null) return withDate('at_risk', short, scope.dueOn);",
+    replace: "  if (short !== null && scope !== null) return withDate('late', short, scope.dueOn);",
     tests: ['packages/types/src/projects-health.test.ts'],
   },
   {

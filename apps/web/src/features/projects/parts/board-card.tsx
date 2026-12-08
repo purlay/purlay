@@ -2,7 +2,9 @@
  * A card of the Board, as the approved design draws it (2026-11-30): its key under a task's or a sub-item's glyph, a menu on
  * hover, its title, what it is in (the task above it, or its stage), its priority when it is high or urgent, and a foot of its
  * due day (red when past), its sub-items done, its comments and its assignee's face. Raised on the page with a hairline edge
- * and a card's shadow; under the pointer its edge firms and its shadow rises.
+ * and a card's shadow; under the pointer its shadow rises and its edge stays soft (UI-C, the owner's "no harsh borders"). The
+ * person's card options (`card-options.ts`) leave fields out and colour a thin bar along its left edge, inside its padding, so
+ * no option changes its height and a windowed column's rows stay the same.
  */
 import type { SnapshotItem } from '@purlay/types';
 import { forwardRef } from 'react';
@@ -11,8 +13,9 @@ import { cn } from '../../../ui/cn';
 import { shortDay } from '../health-words';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { BlockedChip, BlocksChip, blockedSentence, blocksSentence } from './blocked-chip';
+import type { CardField } from './card-options';
 import { Face } from './face';
-import { Pill } from './pill';
+import { Pill, type Hue } from './pill';
 import { WorkGlyph } from './work-glyph';
 
 export interface CardFacts {
@@ -47,7 +50,23 @@ interface BoardCardProps extends React.HTMLAttributes<HTMLDivElement> {
   readonly blockedCount?: number;
   readonly firstBlocker?: string;
   readonly blocksCount?: number;
+  /** The fields the person left out (`card-options.ts`); none by default. */
+  readonly hiddenFields?: ReadonlySet<CardField>;
+  /** The colour of the bar along its left edge, from its status or its priority; none by default. */
+  readonly accent?: Hue | null;
 }
+
+const NOTHING_HIDDEN: ReadonlySet<CardField> = new Set();
+
+/** The accent bar's fill: the status palette's dot, the strongest of each hue that still sits quietly on a card. */
+const ACCENT_FILL: Record<Hue, string> = {
+  red: 'bg-pill-red-dot',
+  amber: 'bg-pill-amber-dot',
+  green: 'bg-pill-green-dot',
+  blue: 'bg-pill-blue-dot',
+  violet: 'bg-pill-violet-dot',
+  neutral: 'bg-pill-neutral-dot',
+};
 
 export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
   (
@@ -64,6 +83,8 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
       blockedCount = 0,
       firstBlocker = '',
       blocksCount = 0,
+      hiddenFields = NOTHING_HIDDEN,
+      accent = null,
       className,
       ...rest
     },
@@ -71,14 +92,25 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
   ) => {
     const { t, locale } = useI18n();
     const late = item.state === 'open' && item.dueOn !== null && item.dueOn < today;
-    const tag = item.priority === 'urgent' ? 'red' : item.priority === 'high' ? 'amber' : null;
+    const shows = (field: CardField): boolean => !hiddenFields.has(field);
+    const tag = !shows('priority')
+      ? null
+      : item.priority === 'urgent'
+        ? 'red'
+        : item.priority === 'high'
+          ? 'amber'
+          : null;
+    const blocked = shows('blockers') ? blockedCount : 0;
+    const blocks = shows('blockers') ? blocksCount : 0;
     return (
       <div
         ref={ref}
         {...rest}
         className={cn(
-          'group relative cursor-grab rounded-xl border-hairline bg-table-surface text-left shadow-work-card select-none transition duration-hover ease-standard hover:border-edge-strong hover:shadow-raised active:cursor-grabbing',
+          'group relative cursor-grab rounded-xl border-hairline bg-table-surface text-left shadow-work-card select-none transition duration-hover ease-standard hover:shadow-raised active:cursor-grabbing',
           compact ? 'p-2-5' : 'p-4',
+          // Compact, the edge's bar would touch the words: the left side takes the comfortable 16, its height unchanged.
+          compact && accent !== null && 'pl-4',
           chosen
             ? 'border-accent'
             : note?.refused === true
@@ -88,10 +120,21 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
           className,
         )}
       >
+        {accent === null ? null : (
+          <span
+            aria-hidden="true"
+            data-card-accent={accent}
+            className={cn(
+              'pointer-events-none absolute inset-y-3 left-1 w-0-75 rounded-pill',
+              ACCENT_FILL[accent],
+            )}
+          />
+        )}
         <div className="flex items-center gap-1-5 text-fine-loose text-ink-tertiary tabular-nums">
           {facts.sub ? <WorkGlyph name="sub" size="xs" /> : <WorkGlyph name="task" size="sm" />}
           <span>{facts.key}</span>
-          <span className="ml-auto flex">{menu}</span>
+          {/* On a phone its menu is 44 to the touch; the line keeps the key's height, the button reaching into the padding. */}
+          <span className="ml-auto flex max-phone:-my-3">{menu}</span>
         </div>
         <div
           className={cn(
@@ -123,8 +166,9 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
             </Pill>
           </div>
         )}
-        <div className="mt-3 flex items-center gap-3 text-fine-loose text-ink-tertiary tabular-nums">
-          {item.dueOn === null ? null : (
+        {/* Long words (Turkish "Engellendi", "Engelliyor") wrap the foot rather than push the face past the card's edge. */}
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1-5 text-fine-loose text-ink-tertiary tabular-nums">
+          {item.dueOn === null || !shows('dates') ? null : (
             <span
               className={cn(
                 'inline-flex items-center gap-1',
@@ -135,15 +179,13 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
               {shortDay(locale, item.dueOn)}
             </span>
           )}
-          {blockedCount > 0 ? <BlockedChip itemId={item.id} count={blockedCount} /> : null}
-          {blocksCount > 0 ? <BlocksChip count={blocksCount} /> : null}
-          {blockedCount > 0 ? (
-            <VisuallyHidden>{blockedSentence(t, firstBlocker, blockedCount)}</VisuallyHidden>
+          {blocked > 0 ? <BlockedChip itemId={item.id} count={blocked} /> : null}
+          {blocks > 0 ? <BlocksChip count={blocks} /> : null}
+          {blocked > 0 ? (
+            <VisuallyHidden>{blockedSentence(t, firstBlocker, blocked)}</VisuallyHidden>
           ) : null}
-          {blocksCount > 0 ? (
-            <VisuallyHidden>{blocksSentence(t, blocksCount)}</VisuallyHidden>
-          ) : null}
-          {facts.subItems === null ? null : (
+          {blocks > 0 ? <VisuallyHidden>{blocksSentence(t, blocks)}</VisuallyHidden> : null}
+          {facts.subItems === null || !shows('subItems') ? null : (
             <span
               className="inline-flex items-center gap-1"
               title={t('projects.board.subDone', {
@@ -155,7 +197,7 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
               {`${String(facts.subItems.done)}/${String(facts.subItems.total)}`}
             </span>
           )}
-          {item.commentCount === 0 ? null : (
+          {item.commentCount === 0 || !shows('comments') ? null : (
             <span
               className="inline-flex items-center gap-1"
               title={t('projects.board.comments', { count: item.commentCount })}
@@ -164,7 +206,7 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
               {item.commentCount}
             </span>
           )}
-          {facts.assignee === null ? null : (
+          {facts.assignee === null || !shows('assignee') ? null : (
             <Face
               name={facts.assignee.name}
               username={facts.assignee.username}

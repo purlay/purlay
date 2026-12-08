@@ -31,4 +31,12 @@ have it.
 
 - **Projects** — The Overview says why a project is at risk: waiting on a late item of another project, named, or short of time against its estimates; and what a blocked item waits on (D-382).
 
+### Added
+
+- **Board** — Card options choose which fields a card shows, colour its edge by status or priority, and set its size; a column's heading also says how many of its cards are late and their estimated time (D-366)
+
+### Changed
+
+- **Board** — A dragged card travels straight and flat, no longer tilted, and a card's edge stays soft under the pointer (D-366)
+
 ---

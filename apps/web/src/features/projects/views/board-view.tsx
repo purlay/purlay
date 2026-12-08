@@ -1,12 +1,12 @@
 /**
  * A project's Board (design §6.17, §6.25; D-366), as the approved design draws it (2026-11-30): a column per status in the
- * project's order, 240–320px wide, headed by the status's pill and count, its cards by due date; a stage is the List's
- * grouping and has no card here. A card moves to another status by dragging it (it lifts under the pointer, its place stays
- * faint, a dashed place opens where it would land, it settles there on the spring), by its menu, or from the keyboard: the
+ * project's order, 240–320px wide, headed by the status's pill, its count, its late cards and its estimate, its cards by due date; a stage is the List's
+ * grouping and has no card here. A card moves to another status by dragging it (it lifts under the pointer, straight and flat,
+ * its place stays faint, a dashed place opens where it would land, it settles there on the spring), by its menu, or from the keyboard: the
  * arrows walk the cards, a number key moves the focused card to that status, Enter opens it. A refused move slides back
  * and says why. A column of thousands is drawn in windows. On a phone the columns are 280px and snap as they scroll.
  */
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ProjectStatus, SnapshotItem } from '@purlay/types';
 import { itemKeyOf, itemOrder } from '@purlay/types';
 import { useDescribeFailure } from '../../../data/failure';
@@ -20,7 +20,8 @@ import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { WINDOW_ALL_BELOW, WindowedRows, type WindowedRowsHandle } from '../../../ui/windowed-rows';
 import { useDensity } from '../parts/density';
 import { BoardCard, type CardFacts } from '../parts/board-card';
-import { StatusGlyph, pillLook } from '../parts/pill';
+import { accentHue, useCardOptions, type CardOptions } from '../parts/card-options';
+import { StatusGlyph, pillLook, type Hue } from '../parts/pill';
 import { WorkIconButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
 import {
@@ -63,6 +64,8 @@ import { RefusalActions, lookOf, refusalToastAction, useRowHeight } from './row-
 import { blockedProps } from '../blocking';
 import { BlockedTip } from '../parts/blocked-chip';
 import { useCollapsedColumns } from './collapsed-columns';
+import { columnSummary, estimateHours } from './column-summary';
+import { timeWords } from '../estimate';
 
 /** Cards by due day, the undated last, then in the order they were made. */
 const byDue = (a: SnapshotItem, b: SnapshotItem): number => {
@@ -74,10 +77,20 @@ const byDue = (a: SnapshotItem, b: SnapshotItem): number => {
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 };
 
+/**
+ * A board icon that answers the pointer (UI-C): its glyph grows a step under it and gives a step under the press, on the hover's
+ * time, and holds still for who asked for less motion. The button's own fill and ring are untouched.
+ */
+const livelyIconClasses =
+  'motion-safe:[&_svg]:transition-transform motion-safe:[&_svg]:duration-hover motion-safe:[&_svg]:ease-standard motion-safe:hover:[&_svg]:scale-110 motion-safe:active:[&_svg]:scale-95';
+
 /** How far the pointer must travel before a press becomes a drag: a click that wobbles stays a click. */
 const DRAG_SLOP = 6;
-/** The lifted card, as the design draws it: turned a little and a little larger. */
-const LIFT = 'rotate(1.6deg) scale(1.02)';
+/**
+ * The lifted card: a little larger, raised on its lift shadow, and never turned, so it travels straight and flat under the pointer
+ * (the owner, 2026-12-08; the approved design's 1.6° turn is gone).
+ */
+const LIFT = 'scale(1.02)';
 /** The card's own place while it is carried: faint, so the column keeps its shape. */
 const LEFT_BEHIND = 0.35;
 
@@ -181,7 +194,10 @@ const CardMenu = ({
         <WorkIconButton
           glyph="more"
           size="xs"
-          className="opacity-0 transition-opacity duration-hover ease-standard group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
+          className={cn(
+            'opacity-0 transition-opacity duration-hover ease-standard group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100',
+            livelyIconClasses,
+          )}
           label={t('projects.board.cardMenu', { key: facts.key })}
           tabIndex={-1}
           {...ITEM_MENU_TRIGGER}
@@ -350,6 +366,8 @@ const Column = ({
   const collapseNext = useRef(false);
   const look = lookOf(work, status.id);
   const label = t('projects.board.column', { status: status.name, count: cards.length });
+  // Counted once per change of the column's cards, not on every move of a dragged card's pointer.
+  const summary = useMemo(() => columnSummary(cards, work.today), [cards, work.today]);
   const over = drag !== null && drag.over === status.id && drag.from !== status.id;
   if (collapsed) {
     return (
@@ -405,14 +423,52 @@ const Column = ({
           <StatusGlyph shape={look.shape} />
           {status.name}
         </span>
-        <span className="text-fine-loose font-medium text-ink-tertiary tabular-nums">
-          {format.number(cards.length)}
+        {/* Its count, then what of it needs an eye (Notion gap #3): the late ones, and the time its cards are estimated at. */}
+        <span className="flex min-w-0 items-center gap-2 overflow-hidden text-fine-loose whitespace-nowrap text-ink-tertiary tabular-nums">
+          {/* The count belongs to the status; its metrics stand a step further off, a group of their own. */}
+          <span className="mr-1 shrink-0 font-medium">{format.number(summary.count)}</span>
+          {summary.late === 0 ? null : (
+            <span
+              title={t('projects.board.lateTitle', { count: summary.late })}
+              className="inline-flex shrink-0 items-center gap-1 font-medium text-pill-red-ink"
+            >
+              {/* A mark and a number, as narrow in every language; the sentence is the screen reader's. */}
+              <span aria-hidden="true" className="inline-flex items-center gap-1">
+                <WorkGlyph name="alert" size="xs" />
+                {format.number(summary.late)}
+              </span>
+              <VisuallyHidden>
+                {t('projects.board.lateTitle', { count: summary.late })}
+              </VisuallyHidden>
+            </span>
+          )}
+          {summary.estimateMinutes === null ? null : (
+            <span
+              title={t('projects.board.estimateTitle', {
+                time: timeWords(t, summary.estimateMinutes),
+              })}
+              // The one that gives way where a narrow column has no room: cut with an ellipsis, whole in its title.
+              className="inline-flex min-w-0 items-center gap-1"
+            >
+              <WorkGlyph name="clock" size="xs" />
+              <span aria-hidden="true" className="truncate">
+                {t('projects.board.estimateShort', {
+                  hours: format.number(estimateHours(summary.estimateMinutes)),
+                })}
+              </span>
+              <VisuallyHidden>
+                {t('projects.board.estimateTitle', {
+                  time: timeWords(t, summary.estimateMinutes),
+                })}
+              </VisuallyHidden>
+            </span>
+          )}
         </span>
         {!work.rights.edit ? null : (
           <WorkIconButton
             glyph="plus"
             size="sm"
-            className="ml-auto"
+            className={cn('ml-auto', livelyIconClasses)}
             label={t('projects.board.addTo', { status: status.name })}
             onClick={() => {
               setAdding(true);
@@ -441,7 +497,8 @@ const Column = ({
               glyph="more"
               size="sm"
               data-column-menu=""
-              className={work.rights.edit ? undefined : 'ml-auto'}
+              // Beside Add, the two buttons sit as one pair, so the heading's numbers keep that room.
+              className={cn(work.rights.edit ? '-ml-2' : 'ml-auto', livelyIconClasses)}
               label={t('projects.board.columnMenu', { status: status.name })}
             />
           }
@@ -520,7 +577,10 @@ const Column = ({
             onClick={() => {
               setAdding(true);
             }}
-            className="flex h-9 items-center gap-1-5 rounded-md px-2 text-control font-normal text-ink-tertiary transition-colors max-phone:h-10 duration-hover ease-standard hover:bg-table-hover hover:text-ink"
+            className={cn(
+              'flex h-9 w-full items-center gap-1-5 rounded-lg px-2 text-control font-normal text-ink-tertiary transition-colors duration-hover ease-standard hover:bg-table-hover hover:text-ink max-phone:h-11',
+              livelyIconClasses,
+            )}
           >
             <WorkGlyph name="plus" />
             {t('projects.board.addItem')}
@@ -557,6 +617,27 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   const reduced = useReducedMotion();
   const density = useDensity();
   const facts = useFacts(work);
+  // Picked up, the carried card grows to its lift on the layout spring from the size it was, rather than jumping to it: once, as
+  // it is drawn, the ref being the same function on every move of the pointer.
+  const liftIn = useCallback(
+    (element: HTMLDivElement | null): void => {
+      if (element === null || reduced) return;
+      const motion = layoutMotion(reduced);
+      element.animate([{ transform: 'scale(1)' }, { transform: LIFT }], {
+        duration: motion.duration,
+        easing: motion.easing,
+      });
+    },
+    [reduced],
+  );
+  const [cardOptions] = useCardOptions(user.id);
+  /** What the person's card options make of a card: the fields left out and its edge's colour. */
+  const cardLook = (
+    card: SnapshotItem,
+  ): { readonly hiddenFields: CardOptions['hidden']; readonly accent: Hue | null } => ({
+    hiddenFields: cardOptions.hidden,
+    accent: accentHue(cardOptions.accent, card.priority, lookOf(work, card.statusId).hue),
+  });
   const statuses = work.project.statuses;
   const { collapsed, setCollapsed } = useCollapsedColumns(user.id, work.project.id);
   // The columns whose cards are drawn: what the arrows, J and K and the first tab stop walk; a collapsed one is passed by.
@@ -939,6 +1020,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
               ),
             })}
         {...blockedProps(work, card.id)}
+        {...cardLook(card)}
         {...(drag?.itemId === card.id ? { style: { opacity: LEFT_BEHIND } } : {})}
         onFocus={(event) => {
           setFocused(card.id);
@@ -1057,20 +1139,25 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
       {drag !== null && lifted !== undefined ? (
         <div
           aria-hidden="true"
+          data-lifted-card=""
           className="pointer-events-none fixed top-0 left-0 z-popover"
           style={{
             width: drag.width,
-            transform: `translate(${String(drag.x - drag.dx)}px, ${String(drag.y - drag.dy)}px)${reduced ? '' : ` ${LIFT}`}`,
+            transform: `translate(${String(drag.x - drag.dx)}px, ${String(drag.y - drag.dy)}px)`,
           }}
         >
-          <BoardCard
-            item={lifted}
-            facts={facts(lifted)}
-            today={work.today}
-            compact={density === 'compact'}
-            menu={null}
-            className="cursor-grabbing border-table-border shadow-lift"
-          />
+          <div ref={liftIn} style={reduced ? undefined : { transform: LIFT }}>
+            <BoardCard
+              item={lifted}
+              facts={facts(lifted)}
+              today={work.today}
+              compact={density === 'compact'}
+              menu={null}
+              {...blockedProps(work, lifted.id)}
+              {...cardLook(lifted)}
+              className="cursor-grabbing border-table-border shadow-lift"
+            />
+          </div>
         </div>
       ) : null}
       <WorkConfirmDialog

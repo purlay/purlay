@@ -21,6 +21,7 @@ import { useWorkspace } from '../shell/workspace';
 import { useWorkCopier } from './parts/work-toast';
 import { shortDay } from './health-words';
 import { useProjectOverview } from './overview-query';
+import { CardOptionsMenu } from './parts/card-options-menu';
 import { DensitySwitch } from './parts/density-switch';
 import { Face } from './parts/face';
 import { HealthPill } from './parts/health-pill';
@@ -733,11 +734,18 @@ export const ViewRow = memo(function ViewRow({
           />
           <DensitySwitch className="max-phone:hidden" />
         </>
-      ) : !toolbar.editable ? null : (
-        <span className="inline-flex items-center gap-1-5 text-meta-loose text-ink-tertiary max-phone:hidden">
-          <WorkGlyph name="grip" size="sm" />
-          {t('projects.toolbar.dragHint')}
-        </span>
+      ) : (
+        // The Board's own (UI-C): its card options, then, for who may move cards, how to move one.
+        <>
+          <CardOptionsMenu />
+          {!toolbar.editable ? null : (
+            // Under a laptop's width the hint gives way, so Card options and New item keep one line.
+            <span className="inline-flex items-center gap-1-5 text-meta-loose text-ink-tertiary max-laptop:hidden">
+              <WorkGlyph name="grip" size="sm" />
+              {t('projects.toolbar.dragHint')}
+            </span>
+          )}
+        </>
       )}
       {toolbar.empty
         ? null

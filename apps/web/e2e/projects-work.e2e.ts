@@ -376,6 +376,17 @@ test.describe('work inside a project', () => {
     });
     await page.mouse.move(to.x + to.width / 2, to.y + 80, { steps: 12 });
     await expect(column('In progress').locator('.border-dashed')).toBeVisible();
+    // Carried straight and flat (the owner, 2026-12-08): neither the carried card nor its lift is turned or skewed.
+    const turns = await page.evaluate(() =>
+      [
+        ...document.querySelectorAll<HTMLElement>('[data-lifted-card], [data-lifted-card] > div'),
+      ].map((element) => {
+        const { b, c } = new DOMMatrix(getComputedStyle(element).transform);
+        return [b, c];
+      }),
+    );
+    expect(turns.length).toBe(2);
+    for (const [b, c] of turns) expect([b, c]).toEqual([0, 0]);
     await page.mouse.up();
     await expect(card(dragged)).toBeVisible();
     await expect(column('In progress').getByRole('listitem')).toHaveCount(1);

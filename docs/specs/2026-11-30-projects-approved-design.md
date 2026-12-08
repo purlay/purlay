@@ -232,7 +232,7 @@ No uppercase labels anywhere (Turkish i/İ), sentence case.
 | Stage refusal banner | stage gate, blocker | red fill, title in red 600, body in ink-2, dismiss |
 | Bulk bar | n selected + Status, Assignee, Due date, Move, Delete | slides up 12 px; ≤720 full width |
 | Board column | header pill + count + add + menu, body, "Add item" | drop target (accent-soft body) |
-| Card | task / sub-item (parent line) | rest, hover (edge-strong + raised), dragging source (35 %), lifted (rotate 1.6°, scale 1.02, `shadow-lift`), settle, reject |
+| Card | task / sub-item (parent line) | rest, hover (raised; the edge stays soft, owner 2026-12-08), dragging source (35 %), lifted (flat, no turn, scale 1.02 on the layout spring, `shadow-lift`; owner 2026-12-08), settle, reject; card options per person: fields shown, edge accent by status or priority, size |
 | Drop placeholder | dashed 1.5 px accent-mix, accent-soft fill | height of the dragged card |
 | Item panel | header (crumbs, Follow, link, more, close), title, props list, description, sub-items + progress, dependencies, time (timer, totals, entries), activity (events, comments), composer | open/closed slide; Follow toggled; timer running (accent-soft box, red dot); "changed by" chip |
 | Menu | status (radio + check + number keys), row actions, group/sort/filter, project | item hover/focus, checked, destructive, disabled |

@@ -19,8 +19,24 @@ column that says how it is written, and migrations are not on the table for this
    somebody else's change shown and Use mine.
 3. **Read by the one renderer.** A description nobody may change (a guest, an archived project) is drawn by
    `renderContent`, as a message is.
-4. **The editor never rewrites a text unasked.** A text it cannot hold exactly as written opens in the plain field instead
-   (`originalRichSource` returns nothing); opening and leaving a description untouched saves nothing.
+4. **The editor never rewrites a text unasked, but an edit writes the whole text in its own Markdown.** Opening and leaving
+   a description untouched saves nothing, and a text it cannot hold exactly as written opens in the plain field instead
+   (`originalRichSource` returns nothing). Once the person changes anything, what is saved is the editor's writing of the
+   whole document, as Chat's composer sends it (measured 2026-12-08, `writeRichDocument(readRichDocument(x))`):
+
+   | Written before | Saved after any edit |
+   | --- | --- |
+   | `* a`, `+ a` | `- a` |
+   | `*x*` | `_x_` |
+   | `__init__` | `**init**` |
+   | `5 * 3`, `#hashtag`, `<b>` | `5 \* 3`, `\#hashtag`, `\<b\>` (escaped, drawn the same) |
+   | a bare `https://…` address | written as a link to itself (angle-bracket form) |
+   | three blank lines, a leading space, four-space indent, a final line break | one blank line, no leading space, no indent, none |
+   | a table's `|---|` rule | `| --- |` |
+
+   Plain sentences, single line breaks, `-` lists, numbered lists, quotes and headings are saved as written. The editor's
+   typing shortcuts work in a description as in Chat: `# ` makes a heading, `- ` a list, `> ` a quote, and a typed face such
+   as `:)` becomes its emoji (Backspace right after puts the face back).
 
 **What reads differently.** Every existing description is now read as Markdown. Measured on the renderer (2026-12-08) —
 ordinary text that draws the same: plain sentences, single line breaks, `#hashtag`, `@name`, `5 * 3 * 2`, `<b>tags</b>`

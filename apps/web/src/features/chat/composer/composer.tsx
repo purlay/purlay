@@ -210,6 +210,11 @@ const Inner = ({
     setLinkSelection(null);
   }, []);
   const pendingLink = useRef<Selection | null>(null);
+  /**
+   * Formats pressed while the formatted editor is still loading (its own chunk): applied in order once it is ready. Written
+   * into the text instead, an empty Bold is `****`, which the editor then reads as a horizontal rule.
+   */
+  const pendingFormats = useRef<MarkdownKind[]>([]);
   const [editingLink, setEditingLink] = useState<{
     readonly label: string;
     readonly address: string;
@@ -347,14 +352,9 @@ const Inner = ({
     return editor;
   };
   const insert = (kind: MarkdownKind): void => {
-    if (
-      !sourceMode &&
-      richField.current !== null &&
-      kind !== 'link' &&
-      kind !== 'table' &&
-      kind !== 'mention'
-    ) {
-      richField.current.format(kind);
+    if (!sourceMode && kind !== 'link' && kind !== 'table' && kind !== 'mention') {
+      if (richField.current === null) pendingFormats.current.push(kind);
+      else richField.current.format(kind);
       return;
     }
     const box = field.current;
@@ -1081,6 +1081,10 @@ const Inner = ({
                       setRichReady(true);
                       const queued = pendingLink.current;
                       const editor = richField.current;
+                      const formats = pendingFormats.current;
+                      pendingFormats.current = [];
+                      if (editor !== null && !sourceMode)
+                        for (const kind of formats) editor.format(kind);
                       if (queued !== null && editor !== null) {
                         pendingLink.current = null;
                         if (sourceMode && unitsOver(latest.current) <= 0)

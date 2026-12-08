@@ -19,6 +19,32 @@ test('immediate reload keeps the most recent formatted draft', async ({ page, si
   await expect(rich(page).locator('strong')).toHaveText('saved immediately');
 });
 
+test('Bold pressed while the formatted editor is still loading turns bold on once it arrives, and writes no rule', async ({
+  page,
+  signIn,
+  room,
+}) => {
+  // The editor is its own chunk; held back, the toolbar (always drawn) is pressed before it is there, as on a slow phone.
+  let release = (): void => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/assets/rich-editor-*.js', async (route) => {
+    await held;
+    await route.fallback();
+  });
+  const made = await room();
+  await signIn();
+  await page.goto(made.path);
+  await expect(page.getByRole('status').filter({ hasText: 'Loading editor' })).toBeVisible();
+  await page.getByRole('button', { name: 'Bold', exact: true }).click();
+  release();
+  await expect(rich(page)).toBeVisible();
+  await rich(page).pressSequentially('word');
+  await expect(rich(page).locator('strong')).toHaveText('word');
+  await expect(rich(page).locator('hr')).toHaveCount(0);
+});
+
 test('a storage failure is explained, retry saves, and typing remains available', async ({
   page,
   signIn,

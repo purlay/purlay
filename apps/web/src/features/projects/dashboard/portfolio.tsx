@@ -8,7 +8,7 @@ import type { OverviewRow } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import type { Locale, Translate } from '../../../i18n/types';
 import { HEALTH_WORD } from '../health';
-import { reasonWords, shortDay } from '../health-words';
+import { causeWords, reasonWords, shortDay } from '../health-words';
 import { Face } from '../parts/face';
 import { HEALTH_HUE } from '../parts/health-pill';
 import { Pill } from '../parts/pill';
@@ -128,6 +128,13 @@ export const StartWith = ({ item }: { readonly item: DashRow }): React.JSX.Eleme
   );
 };
 
+/** What one blocked item of a late or at-risk project waits on, under its Why, in the quiet ink (design §6.15). */
+export const CauseLine = ({ row }: { readonly row: OverviewRow }): React.JSX.Element | null => {
+  const { t, locale } = useI18n();
+  const cause = causeWords(t, locale, row);
+  return cause === null ? null : <div data-d="att-why att-cause">{cause}</div>;
+};
+
 const AttentionRow = ({ item }: { readonly item: DashRow }): React.JSX.Element => {
   const { t, locale, format } = useI18n();
   const { dayOf } = useWorkspaceDays();
@@ -158,6 +165,7 @@ const AttentionRow = ({ item }: { readonly item: DashRow }): React.JSX.Element =
             </button>
           </div>
           <div data-d="att-why">{reasonWords(t, locale, row, dayOf)}</div>
+          <CauseLine row={row} />
           {failed ? null : <StartWith item={item} />}
         </div>
         <div data-d="att-stage">

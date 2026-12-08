@@ -1434,4 +1434,21 @@ export const WEB_FEATURES: readonly Mutation[] = [
     replace: '    .toLowerCase()\n',
     tests: ['apps/web/src/features/shell/home.test.ts'],
   },
+  {
+    id: 'projects-overview-cause-drawn-as-a-warning',
+    why: 'what an item waits on is drawn in the overdue red, so an On-track project reads as in trouble when no rule fired (design §6.15: the cause is information, never a warning)',
+    file: 'apps/web/src/features/projects/overview-table.tsx',
+    find: '            className="mt-0-5 line-clamp-1 text-note text-ink-tertiary group-focus-visible:line-clamp-none"',
+    replace:
+      '            className="mt-0-5 line-clamp-1 text-note text-pill-red-ink group-focus-visible:line-clamp-none"',
+    tests: ['apps/web/src/features/projects/overview-screen.test.tsx'],
+  },
+  {
+    id: 'projects-overview-cause-not-heard',
+    why: 'a screen reader on a row hears its reason but not what the item waits on, which the eye reads under it (design §6.15)',
+    file: 'apps/web/src/features/projects/overview-table.tsx',
+    find: '            : `${reasonId} ${causeId}`',
+    replace: '            : reasonId',
+    tests: ['apps/web/src/features/projects/overview-screen.test.tsx'],
+  },
 ];

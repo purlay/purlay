@@ -220,7 +220,8 @@ const MEMBERS: readonly WorkspaceMember[] = [
   },
 ];
 
-const ROW: ProjectOverview['rows'][number] = {
+/** The project's row of the overview, as the head and the sidebar read it. */
+export const ROW: ProjectOverview['rows'][number] = {
   projectId: PROJECT_ID,
   name: PROJECT.name,
   leadId: IDS.alice,

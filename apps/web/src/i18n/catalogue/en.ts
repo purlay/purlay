@@ -2157,6 +2157,17 @@ export const en = {
   },
   'projects.overview.cause.noProject': 'no project',
   'projects.overview.cause.archived': '{project}, archived',
+  'projects.overview.cause.late': {
+    one: 'Waiting on {blocker} ({project}), {count} day late',
+    other: 'Waiting on {blocker} ({project}), {count} days late',
+  },
+  'projects.overview.cause.due': 'Waiting on {blocker} ({project}), due {date}',
+  'projects.overview.cause.today': 'Waiting on {blocker} ({project}), due today',
+  'projects.overview.cause.undated': 'Waiting on {blocker} ({project}), no due date',
+  'projects.overview.cause.via': {
+    one: '{said}, via {count} more',
+    other: '{said}, via {count} more',
+  },
   'projects.overview.due.in': { one: 'in {count} day', other: 'in {count} days' },
   'projects.overview.due.ago': { one: '{count} day ago', other: '{count} days ago' },
   'projects.overview.due.today': 'today',

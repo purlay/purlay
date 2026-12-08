@@ -189,7 +189,7 @@ export const OverviewScreen = (): React.JSX.Element => {
   const markedProject =
     opened ??
     (itemProject !== null && itemProject.item === openedItem ? itemProject.project : null);
-  const overview = useProjectOverview();
+  const overview = useProjectOverview('cause');
   // The overview's rows are what the dashboard's tiles and the table count: read again on every return to the window, as
   // the dashboard's counts are, so the two never disagree and neither shows the morning's numbers all day.
   useRefetchOnWindowFocus(overview.refetch);

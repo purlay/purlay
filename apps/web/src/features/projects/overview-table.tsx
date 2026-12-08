@@ -27,6 +27,7 @@ import { VisuallyHidden } from '../../ui/visually-hidden';
 import { useWorkspace } from '../shell/workspace';
 import { HEALTH_WORD } from './health';
 import {
+  causeWords,
   dueWords,
   healthWords,
   noWorkWord,
@@ -147,7 +148,9 @@ const ProjectRow = ({
   const density = useDensity();
   const compact = density === 'compact';
   const reason = reasonWords(t, locale, row, dayOf);
+  const cause = causeWords(t, locale, row);
   const reasonId = useId();
+  const causeId = useId();
   const due = row.dueOn === null ? null : shortDay(locale, row.dueOn);
   const dueLine = dueWords(t, row, today, dayOf);
   const overdue = row.health !== 'done' && row.dueOn !== null && row.dueOn < today;
@@ -222,6 +225,17 @@ const ProjectRow = ({
         >
           {reason}
         </span>
+        {/* What one blocked item waits on: in the quiet ink, never a warning's (design §6.15), read with the reason. */}
+        {cause === null || compact ? null : (
+          <span
+            id={causeId}
+            data-cause=""
+            title={cause}
+            className="mt-0-5 line-clamp-1 text-note text-ink-tertiary group-focus-visible:line-clamp-none"
+          >
+            {cause}
+          </span>
+        )}
       </div>
     ),
     lead: <Lead leadId={row.leadId} people={people} />,
@@ -262,7 +276,13 @@ const ProjectRow = ({
       data-project-row=""
       tabIndex={tabStop ? 0 : -1}
       aria-current={opened ? 'true' : undefined}
-      aria-describedby={columns.includes('why') ? reasonId : undefined}
+      aria-describedby={
+        columns.includes('why')
+          ? cause === null || compact
+            ? reasonId
+            : `${reasonId} ${causeId}`
+          : undefined
+      }
       onFocus={onFocusRow}
       onClick={(event) => {
         if (event.target instanceof Element && event.target.closest('a') !== null) return;
@@ -318,6 +338,7 @@ const ProjectCard = ({
   const { workspace } = useWorkspace();
   const lead = row.leadId === null ? undefined : people?.find((user) => user.id === row.leadId);
   const reason = reasonWords(t, locale, row, dayOf);
+  const cause = causeWords(t, locale, row);
   return (
     <Link
       to="project"
@@ -339,6 +360,11 @@ const ProjectCard = ({
       >
         {reason}
       </span>
+      {cause === null ? null : (
+        <span data-cause="" className="mt-1 line-clamp-2 block text-note text-ink-tertiary">
+          {cause}
+        </span>
+      )}
       <span className="mt-2-5 flex flex-wrap items-center gap-4 text-meta-loose text-ink-tertiary tabular-nums">
         {row.dueOn === null ? null : (
           <span>{t('projects.overview.cardDue', { date: shortDay(locale, row.dueOn) })}</span>
@@ -927,7 +953,7 @@ const OverviewTable = ({
   const { t } = useI18n();
   const { workspace } = useWorkspace();
   const { search, navigate } = useRoute();
-  const overview = useProjectOverview();
+  const overview = useProjectOverview('cause');
   const people = knownPeople(useMembers(workspace.id).data, overview.data?.people);
   const table = useRef<HTMLTableElement>(null);
   const opened = rows.find((row) => row.projectId === openedId);

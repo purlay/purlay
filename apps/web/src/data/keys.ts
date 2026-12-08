@@ -187,8 +187,8 @@ export const keys = {
    * The projects' overview against the viewer's day, and the archived projects: in the items' family, so a change to any
    * item reads a project's health and the sidebar's counts again.
    */
-  projectOverview: (workspaceId: string, today: string) =>
-    ['work-items', workspaceId, 'overview', today] as const,
+  projectOverview: (workspaceId: string, today: string, depth: 'health' | 'cause' = 'health') =>
+    ['work-items', workspaceId, 'overview', today, depth] as const,
   archivedProjects: (workspaceId: string) => ['work-items', workspaceId, 'archived'] as const,
   /** The Overview's dashboard, in the items' family too: a change to any item reads it again. */
   projectDashboard: (workspaceId: string, today: string, zone: string) =>

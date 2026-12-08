@@ -2,7 +2,7 @@
  * A project's health in words (design §6.4–§6.5): the days beside the health, naming whose date they count from, and the reason
  * the health function gave. The Overview's table and a project's header say it the same way.
  */
-import type { OverviewRow } from '@purlay/types';
+import type { OverviewCause, OverviewRow } from '@purlay/types';
 import type { Locale, Translate } from '../../i18n/types';
 import { timeWords } from './estimate';
 import { HEALTH_WORD } from './health';
@@ -142,6 +142,35 @@ export const blockerProjectWords = (
   return archived ? t('projects.overview.cause.archived', { project }) : project;
 };
 
+/** What one blocked item waits on, in words: the blocker, its project, how late or when due, and the steps before it. */
+const waitingWords = (t: Translate, locale: Locale, cause: OverviewCause): string => {
+  const { blocker } = cause;
+  const named = {
+    blocker: blocker.title,
+    project: blockerProjectWords(t, blocker.projectName, blocker.projectArchived),
+  };
+  const said =
+    blocker.dueOn === null || cause.daysLate === null
+      ? t('projects.overview.cause.undated', named)
+      : cause.daysLate > 0
+        ? t('projects.overview.cause.late', { ...named, count: cause.daysLate })
+        : cause.daysLate === 0
+          ? t('projects.overview.cause.today', named)
+          : t('projects.overview.cause.due', { ...named, date: shortDay(locale, blocker.dueOn) });
+  return cause.via === 0 ? said : t('projects.overview.cause.via', { said, count: cause.via });
+};
+
+/**
+ * The cause as a line of its own, under the reason of a late or at-risk row (design §6.15): `null` with no cause read or none to
+ * read, on an On-track row (whose Why it is, `reasonWords`), and when the reason itself is the late item it waits on.
+ */
+export const causeWords = (t: Translate, locale: Locale, row: OverviewRow): string | null => {
+  const cause = row.cause ?? null;
+  if (cause === null || row.reason === null || row.reason.code === 'blocked_by_late') return null;
+  if (row.health !== 'late' && row.health !== 'at_risk') return null;
+  return waitingWords(t, locale, cause);
+};
+
 /** `short_of_time`'s words: the hours needed and left (design §6.31), and the open items no estimate counts. */
 const shortOfTimeWords = (
   t: Translate,
@@ -187,6 +216,10 @@ export const reasonWords = (
     return early > 0
       ? t('projects.overview.reason.finishedEarly', { items, count: early })
       : t('projects.overview.reason.finishedLate', { items, count: -early });
+  }
+  if (reason === null && row.cause != null) {
+    // On track with an item waiting: what it waits on is the Why, in the quiet ink (design §6.31).
+    return waitingWords(t, locale, row.cause);
   }
   if (reason === null) {
     // No stage to name: the work still open and the date it is due by say why it is on track.

@@ -814,6 +814,23 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/blocking.integration.test.ts'],
   },
   {
+    id: 'projects-overview-blocker-in-no-project-not-counted',
+    why: 'an item held by an overdue item of no project is never waiting on a late item, so a project held by a migrated issue reads on track (design §6.15: a blocker with no project is another project)',
+    file: 'apps/api/src/features/projects/overview-why.ts',
+    find: "            where('blocker.project_id', 'is', null),\n            where('blocker.project_id', '!=', where.ref('held.project_id')),",
+    replace: "            where('blocker.project_id', '!=', where.ref('held.project_id')),",
+    tests: ['apps/api/src/features/projects/http/overview.integration.test.ts'],
+  },
+  {
+    id: 'projects-overview-cause-read-without-asking',
+    why: 'the sidebar and a project’s head pay for the chains of every blocked item on every read, which design §6.15 keeps to the Overview’s detail=cause (§6.23: 150 ms against 250 ms)',
+    file: 'apps/api/src/features/projects/overview.ts',
+    find: "    depth === 'cause'\n      ? await blockerChainsOf(executor, context.workspaceId)",
+    replace:
+      "    depth === 'cause' || depth === 'health'\n      ? await blockerChainsOf(executor, context.workspaceId)",
+    tests: ['apps/api/src/features/projects/http/overview.integration.test.ts'],
+  },
+  {
     id: 'projects-owner-cannot-delete-others',
     why: 'an owner cannot delete an item somebody else made, and a workspace cannot clean up after a member (D-254)',
     file: 'apps/api/src/features/projects/work-items.ts',
@@ -1198,23 +1215,6 @@ export const API_PROJECTS: readonly Mutation[] = [
     replace:
       '      : await tellAssignee(transaction, inbox, context, { ...row, assignee_id: before.assignee_id });',
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
-  },
-  {
-    id: 'projects-overview-blocker-in-no-project-not-counted',
-    why: 'an item held by an overdue item of no project is never waiting on a late item, so a project held by a migrated issue reads on track (design §6.15: a blocker with no project is another project)',
-    file: 'apps/api/src/features/projects/overview-why.ts',
-    find: "            where('blocker.project_id', 'is', null),\n            where('blocker.project_id', '!=', where.ref('held.project_id')),",
-    replace: "            where('blocker.project_id', '!=', where.ref('held.project_id')),",
-    tests: ['apps/api/src/features/projects/http/overview.integration.test.ts'],
-  },
-  {
-    id: 'projects-overview-cause-read-without-asking',
-    why: 'the sidebar and a project’s head pay for the chains of every blocked item on every read, which design §6.15 keeps to the Overview’s detail=cause (§6.23: 150 ms against 250 ms)',
-    file: 'apps/api/src/features/projects/overview.ts',
-    find: "    depth === 'cause'\n      ? await blockerChainsOf(executor, context.workspaceId)",
-    replace:
-      "    depth === 'cause' || depth === 'health'\n      ? await blockerChainsOf(executor, context.workspaceId)",
-    tests: ['apps/api/src/features/projects/http/overview.integration.test.ts'],
   },
   {
     id: 'purge-forgets-a-modules-table',

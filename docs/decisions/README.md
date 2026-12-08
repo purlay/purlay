@@ -469,7 +469,7 @@ The repository, CI, tests, coverage, tooling, how documents and decisions are ke
 | [D-354](engineering/D-354-code-nothing-runs-removed-with-accounts-card.md) | Code nothing runs is removed, with the Accounts card and the map half of the push bound | 2026-11-27 |  |
 | [D-369](engineering/D-369-projects-performance-gate-at-two-cpu-speeds.md) | Projects performance gate at two CPU speeds, a stated scroll speed and the first openings | 2026-12-01 |  |
 | [D-381](engineering/D-381-api-s-idle-memory-bound-128-mib.md) | The API's idle memory bound is 128 MiB, the cost of the Projects module | 2026-12-07 |  |
-| [D-383](engineering/D-383-suite-s-throwaway-database-ci-does-not.md) | The suite's throwaway database in CI does not wait on the disk | 2026-12-08 |  |
+| [D-385](engineering/D-385-suite-s-throwaway-database-ci-does-not.md) | The suite's throwaway database in CI does not wait on the disk | 2026-12-08 |  |
 
 ### integrations (7)
 

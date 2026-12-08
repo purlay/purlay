@@ -1,4 +1,4 @@
-# D-383. The suite's throwaway database in CI does not wait on the disk
+# D-385. The suite's throwaway database in CI does not wait on the disk
 
 **Decided (the maintainer fixing the CI flake, for the owner's review in its pull request, 2026-12-08).** The harness cost test (`packages/db/src/harness.integration.test.ts`) holds a
 template built from nothing to 2.5 s, and the owner keeps that number. On main at `acea7092f` it measured 3.6 s, the

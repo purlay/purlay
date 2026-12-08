@@ -438,6 +438,7 @@ const NewItemDialog = ({
                     describedBy={bodyTooLong ? bodyId : undefined}
                     onChange={setBody}
                     onLeave={() => undefined}
+                    framed
                   />
                   {bodyTooLong && (
                     <FieldError id={bodyId}>

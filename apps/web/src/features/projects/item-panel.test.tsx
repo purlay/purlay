@@ -488,20 +488,29 @@ describe('the start and the estimate', () => {
     expectFocusOn(button);
   });
 
-  test('the start is a date chosen in place, and a start after the due date is said, not sent', async () => {
+  test('the start is a day picked in place; a start after the due date is refused and said in the picker, not sent', async () => {
     const { view, asked } = await draw({
       update: (request) =>
         Promise.resolve(answerOf({ ...ROW, startsOn: request.startsOn ?? null }, THEIRS_AT)),
     });
     const panel = within(panelOf(view));
     await person().click(panel.getByRole('button', { name: 'Start: —' }));
-    const late = panel.getByLabelText<HTMLInputElement>('Start');
-    await person().type(late, '2026-12-24{Enter}');
+    const picker = await view.findByRole('dialog', { name: 'Start' });
+    // It opens on today, Nov 30; the due date is Dec 10: the days after it are drawn and refused.
+    await person().click(within(picker).getByRole('button', { name: 'Next month' }));
+    const late = within(picker).getByRole('button', { name: /December 24, 2026/ });
+    expect(late.getAttribute('aria-disabled')).toBe('true');
+    await person().click(late);
+    await person().type(
+      within(picker).getByRole('textbox', { name: 'Start' }),
+      '24.12.2026{Enter}',
+    );
     await settle();
     expect(asked).toEqual([]);
-    expect(panel.getByRole('alert').textContent).toBe('The start can’t be after the due date.');
-    await person().click(panel.getByRole('button', { name: 'Start: —' }));
-    await person().type(panel.getByLabelText('Start'), '2026-12-01{Enter}');
+    expect(within(picker).getByRole('alert').textContent).toBe(
+      'The start can’t be after the due date.',
+    );
+    await person().click(within(picker).getByRole('button', { name: /December 1, 2026/ }));
     await settle();
     expect(asked).toEqual([{ startsOn: '2026-12-01', expectedUpdatedAt: SEEN_AT }]);
     expect(panel.getByRole('button', { name: 'Start: Dec 1' })).toBeDefined();
@@ -942,10 +951,13 @@ describe('its properties', () => {
     });
     const panel = within(panelOf(view));
     await person().click(panel.getByRole('button', { name: /^Due:/ }));
-    await person().clear(panel.getByLabelText('Due'));
-    await person().type(panel.getByLabelText('Due'), '2026-12-01{Enter}');
+    const picker = await view.findByRole('dialog', { name: 'Due' });
+    await person().type(within(picker).getByRole('textbox', { name: 'Due' }), '2026-12-01{Enter}');
     await settle();
-    expect(panel.getByRole('alert').textContent).toBe('The start can’t be after the due date.');
+    expect(within(picker).getByRole('alert').textContent).toBe(
+      'The start can’t be after the due date.',
+    );
+    await person().keyboard('{Escape}');
     await person().click(panel.getByRole('button', { name: 'Estimate: —' }));
     await person().keyboard('1000h{Enter}');
     expect(panel.getByText('An estimate can be at most 999 hours.')).toBeDefined();

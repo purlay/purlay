@@ -143,15 +143,16 @@ describe('one item menu', () => {
     await leave(deep);
   });
 
-  test('Change due date opens the item in the panel with its date field open', async () => {
+  test('Change due date opens the item in the panel with its day picker open on its due date', async () => {
     const world = await open();
     await person().click(rowMore(world, 'Raf montajı'));
     await person().click(await world.view.findByRole('menuitem', { name: /^Change due date/ }));
     await settle();
     expect(world.here()).toContain(`item=${id(6)}`);
-    const field = panelOf(world).querySelector<HTMLInputElement>('input[type="date"]');
-    expect(field?.value).toBe('2026-11-20');
-    expectFocusOn(field);
+    const picker = await world.view.findByRole('dialog', { name: 'Due' });
+    const day = picker.querySelector<HTMLElement>('[data-day="2026-11-20"]');
+    expect(day?.closest('[role="gridcell"]')?.getAttribute('aria-selected')).toBe('true');
+    expectFocusOn(day);
     await leave(world);
   });
 

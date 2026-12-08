@@ -1,0 +1,443 @@
+/**
+ * A day of an item, picked from a month (the item panel's due and start, the New item dialog's due): opened from the value's
+ * own button, a field to type a day in, quick choices (Today, Tomorrow, Next week, No date), then the month as a keyboard grid.
+ *
+ * - **The grid is a real widget**: arrows move a day or a week, PageUp/PageDown a month (with Shift a year), Home/End the
+ *   week's Monday and Sunday, Enter or Space picks, Escape closes and changes nothing, focus going back to the button.
+ * - **Today is marked** (the workspace's day, given by the caller from `useToday`), the chosen day filled, and the days from
+ *   the start to the due date drawn as one band where the two days are a pair.
+ * - **A day past a bound** (the start after the due date, the due date before the start) is shown and refused, not hidden.
+ * - **A typed day** is read as the field writes it or day first with dots (24.12, 24.12.2026); anything else is said.
+ *
+ * Weeks run Monday to Sunday (design §6.17). The month turns with a short slide in the direction it went, none under reduced
+ * motion. Built on `ui/calendar-month.ts`, the grid arithmetic `ui/date-field.tsx` uses.
+ */
+import * as Popover from '@radix-ui/react-popover';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useI18n } from '../../../i18n/i18n-provider';
+import { addMonths, isDay, monthGrid, monthOf } from '../../../ui/calendar-month';
+import { cn } from '../../../ui/cn';
+import { movementClass } from '../../../ui/motion';
+import { useReducedMotion } from '../../../ui/reduced-motion';
+import { dayAfterKey, quickDays, rangePart, readTypedDay } from './day-picker-model';
+import { compactFieldClasses, FieldError } from './work-field';
+import { WorkGlyph, type WorkGlyphName } from './work-glyph';
+
+export interface DayPickerProps {
+  /** The field's name: the picker's and its typed field's label. */
+  readonly label: string;
+  /** `YYYY-MM-DD`, or `null` for no day. */
+  readonly value: string | null;
+  /** The workspace's day (`useToday`): what Today picks and what the grid marks. */
+  readonly today: string;
+  readonly min?: string;
+  readonly max?: string;
+  /** The start and the due date, where this day is one of the pair: the days between are drawn as a band. */
+  readonly range?: { readonly from: string | null; readonly to: string | null };
+  readonly onChange: (day: string | null) => void;
+  /** The value's own button, which opens the picker and takes the focus back when it closes. */
+  readonly trigger: React.ReactElement;
+  /** What is said when a day past `min` or `max` is typed (the start after the due date); else that it is no date. */
+  readonly refusal?: string;
+  /** When the picker was asked for from elsewhere (the item menu's Change due date, D): it opens then, once each time. */
+  readonly asked?: number;
+}
+
+/** A quick choice: a quiet row with its glyph, its words and the weekday it lands on. */
+const quickRowClasses =
+  'group flex h-control w-full items-center gap-2-5 rounded-md px-2 text-left text-control font-normal text-ink transition-colors duration-hover ease-standard enabled:hover:bg-table-hover disabled:cursor-not-allowed disabled:text-ink-faint max-narrow:h-touch';
+
+/** A month button: the design's quiet square, its chevron leaning the way it turns under the pointer. */
+const monthButtonClasses =
+  'group inline-grid size-control place-items-center rounded-md text-ink-secondary transition-colors duration-hover ease-standard hover:bg-button-hover hover:text-ink active:bg-button-press max-narrow:size-touch';
+
+export const DayPicker = ({
+  label,
+  value,
+  today,
+  min,
+  max,
+  range,
+  onChange,
+  trigger,
+  refusal,
+  asked,
+}: DayPickerProps): React.JSX.Element => {
+  const { t, locale } = useI18n();
+  const reduced = useReducedMotion();
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const [focused, setFocused] = useState(value ?? today);
+  // Which way the month last turned: the grid slides in from that side.
+  const [turned, setTurned] = useState<'next' | 'previous' | null>(null);
+  const [typed, setTyped] = useState('');
+  const [problem, setProblem] = useState<string | null>(null);
+  const grid = useRef<HTMLDivElement>(null);
+  // Set when the keyboard moved the day: only then does focus follow it into the grid.
+  const followFocus = useRef(false);
+
+  const allowed = (day: string): boolean =>
+    (min === undefined || day >= min) && (max === undefined || day <= max);
+  const quick = quickDays(today);
+
+  const begin = (): void => {
+    setFocused(
+      value !== null && isDay(value) ? value : allowed(today) ? today : (min ?? max ?? today),
+    );
+    setTurned(null);
+    setTyped('');
+    setProblem(null);
+  };
+  useEffect(() => {
+    if (asked === undefined) return;
+    begin();
+    followFocus.current = true;
+    setOpen(true);
+    // Only a new ask opens it: `begin` reads the value as it is then.
+  }, [asked]);
+
+  useEffect(() => {
+    if (!open || !followFocus.current) return;
+    followFocus.current = false;
+    grid.current?.querySelector<HTMLButtonElement>(`[data-day="${focused}"]`)?.focus();
+  }, [open, focused]);
+
+  // Built once per language: constructing a formatter is the costly part, and the grid is drawn on every arrow key.
+  const { dayName, monthName, weekday, weekdayLong } = useMemo(
+    () => ({
+      dayName: new Intl.DateTimeFormat(locale, {
+        weekday: 'long',
+        month: 'long',
+        day: 'numeric',
+        year: 'numeric',
+        timeZone: 'UTC',
+      }),
+      monthName: new Intl.DateTimeFormat(locale, {
+        month: 'long',
+        year: 'numeric',
+        timeZone: 'UTC',
+      }),
+      weekday: new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' }),
+      weekdayLong: new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' }),
+    }),
+    [locale],
+  );
+  const asUtc = (day: string): Date => new Date(`${day}T00:00:00Z`);
+
+  const choose = (day: string | null): void => {
+    if (day !== null && !allowed(day)) return;
+    setOpen(false);
+    if (day !== value) onChange(day);
+  };
+  const move = (day: string): void => {
+    if (monthOf(day) !== monthOf(focused)) setTurned(day > focused ? 'next' : 'previous');
+    followFocus.current = true;
+    setFocused(day);
+  };
+  const turn = (by: 1 | -1): void => {
+    setTurned(by === 1 ? 'next' : 'previous');
+    setFocused(addMonths(focused, by));
+  };
+
+  const onGridKey = (event: React.KeyboardEvent): void => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      choose(focused);
+      return;
+    }
+    const next = dayAfterKey(event.key, focused, event.shiftKey);
+    if (next === null) return;
+    event.preventDefault();
+    move(next);
+  };
+
+  const readTyped = (): void => {
+    const read = readTypedDay(typed, today);
+    if (read === 'unreadable') {
+      setProblem(t('projects.day.unreadable'));
+      return;
+    }
+    const { day } = read;
+    if (day !== null && !allowed(day)) {
+      setProblem(refusal ?? t('projects.day.unreadable'));
+      return;
+    }
+    choose(day);
+  };
+
+  const weeks = monthGrid(focused);
+  const header = weeks[0] ?? [];
+  const month = monthName.format(asUtc(focused));
+  const problemId = `${id}-problem`;
+  const from = range?.from ?? null;
+  const to = range?.to ?? null;
+
+  const quickChoices: readonly {
+    readonly glyph: WorkGlyphName;
+    readonly words: string;
+    readonly day: string;
+  }[] = [
+    { glyph: 'calendar', words: t('date.today'), day: quick.today },
+    { glyph: 'arrow-right', words: t('projects.day.tomorrow'), day: quick.tomorrow },
+    { glyph: 'timeline', words: t('projects.day.nextWeek'), day: quick.nextWeek },
+  ];
+
+  return (
+    <Popover.Root
+      open={open}
+      onOpenChange={(next) => {
+        if (next) {
+          begin();
+          followFocus.current = true;
+        }
+        setOpen(next);
+      }}
+    >
+      <Popover.Trigger asChild>{trigger}</Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content
+          align="start"
+          sideOffset={4}
+          collisionPadding={8}
+          aria-label={label}
+          onOpenAutoFocus={(event) => {
+            // The grid's day takes the focus, not the first field.
+            event.preventDefault();
+            followFocus.current = false;
+            if (event.currentTarget instanceof HTMLElement)
+              event.currentTarget.querySelector<HTMLElement>(`[data-day="${focused}"]`)?.focus();
+          }}
+          className="work-type work-surface z-popover rounded-xl bg-table-surface p-2 text-ink shadow-float-edge data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out"
+        >
+          {/* Escape is the picker's: Radix closes it, and nothing under it (the item panel) must close too. */}
+          <div
+            className="flex w-max flex-col gap-1"
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') event.stopPropagation();
+            }}
+          >
+            <label className="flex flex-col gap-1">
+              <span className="sr-only">{label}</span>
+              <input
+                value={typed}
+                autoComplete="off"
+                spellCheck={false}
+                placeholder={t('projects.day.typePlaceholder')}
+                aria-invalid={problem === null ? undefined : true}
+                aria-describedby={problem === null ? undefined : problemId}
+                onChange={(event) => {
+                  setTyped(event.target.value);
+                  setProblem(null);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+                  event.preventDefault();
+                  readTyped();
+                }}
+                className={cn(compactFieldClasses, 'tabular-nums')}
+              />
+            </label>
+            {problem !== null && <FieldError id={problemId}>{problem}</FieldError>}
+            <div className="flex flex-col py-1">
+              {quickChoices.map((choice) => (
+                <button
+                  key={choice.glyph}
+                  type="button"
+                  disabled={!allowed(choice.day)}
+                  onClick={() => {
+                    choose(choice.day);
+                  }}
+                  className={quickRowClasses}
+                >
+                  <WorkGlyph
+                    name={choice.glyph}
+                    size="sm"
+                    className="text-ink-tertiary transition-transform duration-hover ease-standard group-enabled:group-hover:translate-x-0-5 group-enabled:group-hover:text-ink-secondary motion-reduce:transform-none"
+                  />
+                  <span className="min-w-0 flex-1 truncate">{choice.words}</span>
+                  <span className="text-fine-loose text-ink-tertiary tabular-nums">
+                    {weekday.format(asUtc(choice.day))}
+                  </span>
+                </button>
+              ))}
+              <button
+                type="button"
+                disabled={value === null}
+                onClick={() => {
+                  choose(null);
+                }}
+                className={quickRowClasses}
+              >
+                <WorkGlyph
+                  name="close"
+                  size="sm"
+                  className="text-ink-tertiary transition-transform duration-hover ease-standard group-enabled:group-hover:rotate-90 group-enabled:group-hover:text-ink-secondary motion-reduce:transform-none"
+                />
+                <span className="min-w-0 flex-1 truncate">{t('projects.day.none')}</span>
+              </button>
+            </div>
+            <div className="border-t-hairline border-table-divider pt-2">
+              <div className="mb-1 flex items-center gap-1 pl-2">
+                <span
+                  aria-live="polite"
+                  className="min-w-0 flex-1 text-control font-medium text-ink"
+                >
+                  {month}
+                </span>
+                <button
+                  type="button"
+                  aria-label={t('date.previousMonth')}
+                  onClick={() => {
+                    turn(-1);
+                  }}
+                  className={monthButtonClasses}
+                >
+                  <WorkGlyph
+                    name="chevron-left"
+                    size="sm"
+                    className="transition-transform duration-hover ease-standard group-hover:-translate-x-0-5 motion-reduce:transform-none"
+                  />
+                </button>
+                <button
+                  type="button"
+                  aria-label={t('date.nextMonth')}
+                  onClick={() => {
+                    turn(1);
+                  }}
+                  className={monthButtonClasses}
+                >
+                  <WorkGlyph
+                    name="chevron-right"
+                    size="sm"
+                    className="transition-transform duration-hover ease-standard group-hover:translate-x-0-5 motion-reduce:transform-none"
+                  />
+                </button>
+              </div>
+              <div ref={grid} role="grid" aria-label={month} onKeyDown={onGridKey}>
+                <div role="row" className="grid grid-cols-7">
+                  {header.map((day) => (
+                    <span
+                      key={day}
+                      role="columnheader"
+                      aria-label={weekdayLong.format(asUtc(day))}
+                      className="flex h-control items-center justify-center text-fine-loose text-ink-tertiary"
+                    >
+                      {weekday.format(asUtc(day)).slice(0, 2)}
+                    </span>
+                  ))}
+                </div>
+                <div
+                  key={monthOf(focused)}
+                  role="rowgroup"
+                  className={
+                    turned === null
+                      ? undefined
+                      : movementClass(turned === 'next' ? 'step-in' : 'step-back', reduced)
+                  }
+                >
+                  {weeks.map((week) => (
+                    <div key={week[0]} role="row" className="grid grid-cols-7">
+                      {week.map((day) => (
+                        <DayCell
+                          key={day}
+                          day={day}
+                          name={dayName.format(asUtc(day))}
+                          selected={day === value}
+                          today={day === today}
+                          focused={day === focused}
+                          outside={monthOf(day) !== monthOf(focused)}
+                          allowed={allowed(day)}
+                          part={rangePart(day, from, to)}
+                          partWords={
+                            from !== null && to !== null && from < to
+                              ? day === from
+                                ? t('projects.panel.start')
+                                : day === to
+                                  ? t('projects.panel.due')
+                                  : null
+                              : null
+                          }
+                          onPick={() => {
+                            choose(day);
+                          }}
+                        />
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+};
+
+/** One day of the grid: its number, today's mark, the chosen fill, its part of the range, refused past a bound. */
+const DayCell = ({
+  day,
+  name,
+  selected,
+  today,
+  focused,
+  outside,
+  allowed,
+  part,
+  partWords,
+  onPick,
+}: {
+  readonly day: string;
+  readonly name: string;
+  readonly selected: boolean;
+  readonly today: boolean;
+  readonly focused: boolean;
+  readonly outside: boolean;
+  readonly allowed: boolean;
+  readonly part: 'start' | 'end' | 'between' | null;
+  readonly partWords: string | null;
+  readonly onPick: () => void;
+}): React.JSX.Element => (
+  <span
+    role="gridcell"
+    aria-selected={selected}
+    data-range={part ?? undefined}
+    className={cn(
+      'flex justify-center',
+      part !== null && 'bg-accent-subtle',
+      part === 'start' && 'rounded-l-md',
+      part === 'end' && 'rounded-r-md',
+    )}
+  >
+    <button
+      type="button"
+      data-day={day}
+      tabIndex={focused ? 0 : -1}
+      aria-disabled={allowed ? undefined : true}
+      aria-label={partWords === null ? name : `${name}, ${partWords}`}
+      aria-current={today ? 'date' : undefined}
+      onClick={onPick}
+      // A refused day does not take the focus from the pointer: the day the keyboard is on stays the grid's.
+      onMouseDown={(event) => {
+        if (!allowed) event.preventDefault();
+      }}
+      className={cn(
+        'relative flex size-control items-center justify-center rounded-md text-control tabular-nums transition-colors duration-hover ease-standard max-narrow:size-touch',
+        selected
+          ? 'bg-accent font-medium text-on-accent'
+          : cn(
+              allowed ? 'hover:bg-table-hover' : 'cursor-not-allowed text-ink-faint',
+              allowed && (outside ? 'text-ink-tertiary' : 'text-ink'),
+              (part === 'start' || part === 'end') && allowed && 'font-medium text-accent',
+            ),
+        today && !selected && 'font-semibold',
+      )}
+    >
+      {Number(day.slice(8))}
+      {/* Today: a dot under its number, in the number's own ink, so it shows on the chosen fill too. */}
+      {today && (
+        <span aria-hidden="true" className="absolute bottom-1 size-1 rounded-pill bg-current" />
+      )}
+    </button>
+  </span>
+);

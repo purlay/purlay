@@ -641,6 +641,10 @@ const ItemPanel = ({
             <DayField
               label={t('projects.panel.due')}
               day={row.dueOn}
+              today={work.today}
+              min={row.startsOn ?? undefined}
+              range={{ from: row.startsOn, to: row.dueOn }}
+              refusal={t('projects.panel.startAfterDue')}
               {...(ask?.what === 'due' ? { asked: ask.at } : {})}
               readOnly={!canEdit}
               late={overdue > 0}
@@ -665,6 +669,10 @@ const ItemPanel = ({
             <DayField
               label={t('projects.panel.start')}
               day={row.startsOn}
+              today={work.today}
+              max={row.dueOn ?? undefined}
+              range={{ from: row.startsOn, to: row.dueOn }}
+              refusal={t('projects.panel.startAfterDue')}
               readOnly={!canEdit}
               late={false}
               after={null}

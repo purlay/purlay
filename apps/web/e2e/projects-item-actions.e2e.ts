@@ -136,7 +136,9 @@ test.describe('acting on items', () => {
     await row.focus();
     await page.keyboard.press('d');
     const panel = panelOf(page);
-    await expect(panel.locator('input[type="date"]')).toBeFocused();
+    await expect(page.getByRole('dialog', { name: 'Due' }).locator('[data-day]:focus')).toHaveCount(
+      1,
+    );
     await page.keyboard.press('Escape');
     await panel.getByRole('textbox', { name: 'Title' }).focus();
     await panel.getByRole('textbox', { name: 'Title' }).blur();
@@ -314,7 +316,10 @@ test.describe('the item menu’s Change due date and Add sub-item with motion on
     await signIn();
     const panel = panelOf(page);
     const fields = [
-      { entry: /^Change due date/, field: panel.locator('input[type="date"]') },
+      {
+        entry: /^Change due date/,
+        field: page.getByRole('dialog', { name: 'Due' }).locator('[data-day][tabindex="0"]'),
+      },
       {
         entry: /^Add sub-item/,
         field: panel.getByPlaceholder('Title of the sub-item'),

@@ -1,0 +1,236 @@
+/**
+ * The day picker: a month grid that is a keyboard widget (arrows, Page keys, Home/End, Enter), its quick choices, a day typed
+ * as people type one, today marked, days past a bound refused, the start-to-due range drawn, and Escape kept to itself.
+ */
+import { describe, expect, test } from 'bun:test';
+import { act, fireEvent, waitFor, within } from '@testing-library/react';
+import { useState } from 'react';
+import { installDom } from '../../../testing/dom';
+import { expectFocusOn } from '../../../testing/focus';
+import { renderApp } from '../../../testing/render';
+import { person } from '../../../testing/user';
+import { DayPicker } from './day-picker';
+
+installDom();
+
+const TODAY = '2026-12-09';
+
+const Harness = ({
+  first,
+  onChange,
+  onOuterKey,
+  min,
+  max,
+  range,
+}: {
+  readonly first: string | null;
+  readonly onChange: (day: string | null) => void;
+  readonly onOuterKey: (key: string) => void;
+  readonly min?: string;
+  readonly max?: string;
+  readonly range?: { readonly from: string | null; readonly to: string | null };
+}): React.JSX.Element => {
+  const [day, setDay] = useState(first);
+  return (
+    <div
+      onKeyDown={(event) => {
+        onOuterKey(event.key);
+      }}
+    >
+      <DayPicker
+        label="Due"
+        value={day}
+        today={TODAY}
+        {...(min === undefined ? {} : { min })}
+        {...(max === undefined ? {} : { max })}
+        {...(range === undefined ? {} : { range })}
+        onChange={(next) => {
+          setDay(next);
+          onChange(next);
+        }}
+        trigger={<button type="button">{`Due: ${day ?? '—'}`}</button>}
+      />
+    </div>
+  );
+};
+
+const draw = async (
+  props: Partial<Omit<React.ComponentProps<typeof Harness>, 'onChange' | 'onOuterKey'>> = {},
+): Promise<{
+  view: Awaited<ReturnType<typeof renderApp>>;
+  chosen: (string | null)[];
+  outer: string[];
+}> => {
+  const chosen: (string | null)[] = [];
+  const outer: string[] = [];
+  const view = await renderApp(
+    <Harness
+      first={null}
+      {...props}
+      onChange={(day) => chosen.push(day)}
+      onOuterKey={(key) => outer.push(key)}
+    />,
+  );
+  return { view, chosen, outer };
+};
+
+const open = async (view: Awaited<ReturnType<typeof renderApp>>): Promise<HTMLElement> => {
+  await person().click(view.getByRole('button', { name: /^Due:/ }));
+  return await view.findByRole('dialog', { name: 'Due' });
+};
+
+const focusedDay = (): string | null => document.activeElement?.getAttribute('data-day') ?? null;
+
+describe('the month grid', () => {
+  test('opens on the chosen day, Monday first, today marked, the month named', async () => {
+    const { view } = await draw({ first: '2026-12-24' });
+    const picker = await open(view);
+    const grid = within(picker).getByRole('grid', { name: 'December 2026' });
+    const heads = within(grid)
+      .getAllByRole('columnheader')
+      .map((head) => head.textContent);
+    expect(heads).toEqual(['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']);
+    await waitFor(() => {
+      expect(focusedDay()).toBe('2026-12-24');
+    });
+    const today = within(grid).getByRole('button', { name: /December 9, 2026/ });
+    expect(today.getAttribute('aria-current')).toBe('date');
+    const chosen = within(grid).getByRole('gridcell', { selected: true });
+    expect(chosen.textContent).toBe('24');
+  });
+
+  test('with no day chosen, opens on today', async () => {
+    const { view } = await draw();
+    await open(view);
+    await waitFor(() => {
+      expect(focusedDay()).toBe(TODAY);
+    });
+  });
+
+  test('arrows walk days and weeks across the month’s end, Page keys a month, Enter picks and closes', async () => {
+    const { view, chosen } = await draw({ first: '2026-12-30' });
+    const picker = await open(view);
+    await waitFor(() => {
+      expect(focusedDay()).toBe('2026-12-30');
+    });
+    await person().keyboard('{ArrowRight}{ArrowRight}');
+    expect(focusedDay()).toBe('2027-01-01');
+    expect(within(picker).getByRole('grid').getAttribute('aria-label')).toBe('January 2027');
+    await person().keyboard('{ArrowUp}{Home}');
+    expect(focusedDay()).toBe('2026-12-21');
+    await person().keyboard('{PageDown}{End}');
+    expect(focusedDay()).toBe('2027-01-24');
+    await person().keyboard('{Enter}');
+    expect(chosen).toEqual(['2027-01-24']);
+    await waitFor(() => {
+      expect(view.queryByRole('dialog')).toBeNull();
+    });
+    expectFocusOn(view.getByRole('button', { name: 'Due: 2027-01-24' }));
+  });
+
+  test('the month buttons turn the month and keep the day in it', async () => {
+    const { view } = await draw({ first: '2027-01-31' });
+    const picker = await open(view);
+    await person().click(within(picker).getByRole('button', { name: 'Next month' }));
+    expect(within(picker).getByRole('grid').getAttribute('aria-label')).toBe('February 2027');
+    await person().click(within(picker).getByRole('button', { name: 'Previous month' }));
+    await person().click(within(picker).getByRole('button', { name: 'Previous month' }));
+    expect(within(picker).getByRole('grid').getAttribute('aria-label')).toBe('December 2026');
+  });
+
+  test('a day past a bound is shown but refused, by the pointer and by Enter', async () => {
+    const { view, chosen } = await draw({ first: '2026-12-10', max: '2026-12-10' });
+    const picker = await open(view);
+    const later = within(picker).getByRole('button', { name: /December 11, 2026/ });
+    expect(later.getAttribute('aria-disabled')).toBe('true');
+    await person().click(later);
+    await waitFor(() => {
+      expect(focusedDay()).toBe('2026-12-10');
+    });
+    await person().keyboard('{ArrowRight}{Enter}');
+    expect(chosen).toEqual([]);
+    expect(view.queryByRole('dialog')).not.toBeNull();
+  });
+
+  test('the range from the start to the due date is drawn, its ends named', async () => {
+    const { view } = await draw({
+      first: '2026-12-10',
+      range: { from: '2026-12-03', to: '2026-12-10' },
+    });
+    const picker = await open(view);
+    const cellOf = (name: RegExp): HTMLElement | null =>
+      within(picker).getByRole('button', { name }).closest('[role="gridcell"]');
+    expect(cellOf(/December 3, 2026/)?.getAttribute('data-range')).toBe('start');
+    expect(cellOf(/December 6, 2026/)?.getAttribute('data-range')).toBe('between');
+    expect(cellOf(/December 10, 2026/)?.getAttribute('data-range')).toBe('end');
+    expect(cellOf(/December 11, 2026/)?.getAttribute('data-range')).toBeNull();
+    expect(
+      within(picker)
+        .getByRole('button', { name: /December 3, 2026/ })
+        .getAttribute('aria-label'),
+    ).toContain('Start');
+  });
+});
+
+describe('the quick choices and a typed day', () => {
+  test('Today, Tomorrow and Next week pick their day; No date clears it', async () => {
+    const { view, chosen } = await draw({ first: '2026-12-24' });
+    await person().click(within(await open(view)).getByRole('button', { name: /^Tomorrow/ }));
+    await person().click(within(await open(view)).getByRole('button', { name: /^Next week/ }));
+    await person().click(within(await open(view)).getByRole('button', { name: /^Today/ }));
+    await person().click(within(await open(view)).getByRole('button', { name: 'No date' }));
+    expect(chosen).toEqual(['2026-12-10', '2026-12-14', TODAY, null]);
+  });
+
+  test('a quick choice past a bound cannot be pressed; No date with no day chosen neither', async () => {
+    const { view } = await draw({ max: '2026-12-09' });
+    const picker = await open(view);
+    expect(
+      within(picker)
+        .getByRole('button', { name: /^Tomorrow/ })
+        .hasAttribute('disabled'),
+    ).toBe(true);
+    expect(within(picker).getByRole('button', { name: 'No date' }).hasAttribute('disabled')).toBe(
+      true,
+    );
+  });
+
+  test('a day typed day first is picked by Enter; what is no day is said and nothing is picked', async () => {
+    const { view, chosen } = await draw();
+    const picker = await open(view);
+    const field = within(picker).getByRole('textbox', { name: 'Due' });
+    await person().type(field, '31.2{Enter}');
+    expect(chosen).toEqual([]);
+    expect(within(picker).getByRole('alert').textContent).toContain('24.12.2026');
+    await person().clear(field);
+    await person().type(field, '24.12{Enter}');
+    expect(chosen).toEqual(['2026-12-24']);
+  });
+});
+
+describe('Escape', () => {
+  test('closes the picker, changes nothing and goes no further', async () => {
+    const { view, chosen, outer } = await draw({ first: '2026-12-24' });
+    await open(view);
+    await person().keyboard('{ArrowRight}{Escape}');
+    await waitFor(() => {
+      expect(view.queryByRole('dialog')).toBeNull();
+    });
+    expect(chosen).toEqual([]);
+    expect(outer).not.toContain('Escape');
+    expectFocusOn(view.getByRole('button', { name: 'Due: 2026-12-24' }));
+  });
+
+  test('typed in the field, closes the picker too', async () => {
+    const { view, outer } = await draw();
+    const picker = await open(view);
+    act(() => {
+      within(picker).getByRole('textbox', { name: 'Due' }).focus();
+    });
+    fireEvent.keyDown(within(picker).getByRole('textbox', { name: 'Due' }), { key: 'Escape' });
+    await waitFor(() => {
+      expect(view.queryByRole('dialog')).toBeNull();
+    });
+    expect(outer).not.toContain('Escape');
+  });
+});

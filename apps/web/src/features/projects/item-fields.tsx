@@ -6,6 +6,7 @@ import { cn } from '../../ui/cn';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { readEstimate, timeWords } from './estimate';
 import { Face } from './parts/face';
+import { DayPicker } from './parts/day-picker';
 import { WorkGlyph, type WorkGlyphName } from './parts/work-glyph';
 import { shortDay } from './health-words';
 import { titleProblem } from './work-item-text';
@@ -135,7 +136,11 @@ const usePropEditor = (): {
   };
 };
 
-/** A day of the item, changed in place: a click opens the date field; Enter or leaving it saves, Escape puts it back. */
+/**
+ * A day of the item, changed in place: a click opens the day picker (`parts/day-picker.tsx`) at the value, which a pick, a
+ * quick choice or a typed day changes; Escape puts nothing back because nothing changed. The start and the due date are a
+ * pair: each refuses a day past the other, and both draw the days between them.
+ */
 export const DayField = ({
   label,
   day,
@@ -143,6 +148,11 @@ export const DayField = ({
   late,
   after,
   onChange,
+  today,
+  min,
+  max,
+  range,
+  refusal,
   asked,
 }: {
   readonly label: string;
@@ -151,15 +161,17 @@ export const DayField = ({
   readonly late: boolean;
   readonly after: React.ReactNode;
   readonly onChange: (day: string | null) => void;
+  /** The workspace's day, which the picker marks and its Today picks. */
+  readonly today: string;
+  readonly min?: string | undefined;
+  readonly max?: string | undefined;
+  readonly range?: { readonly from: string | null; readonly to: string | null };
+  /** What is said when a day past `min` or `max` is typed. */
+  readonly refusal?: string;
   /** When the field was asked for from elsewhere (the item menu's Change due date, D): it opens then, once each time. */
   readonly asked?: number;
 }): React.JSX.Element => {
   const { locale } = useI18n();
-  const editor = usePropEditor();
-  const { open } = editor;
-  useEffect(() => {
-    if (asked !== undefined && !readOnly) open();
-  }, [asked, readOnly, open]);
   const words = day === null ? '—' : shortDay(locale, day);
   if (readOnly)
     return (
@@ -170,47 +182,28 @@ export const DayField = ({
         {after}
       </span>
     );
-  if (editor.editing)
-    return (
-      <label className="-ml-2 inline-flex">
-        <VisuallyHidden>{label}</VisuallyHidden>
-        <input
-          type="date"
-          // The field is what a click on the date asked for: it takes focus when it appears.
-          autoFocus
-          defaultValue={day ?? ''}
-          onBlur={(event) => {
-            const next = event.currentTarget.value === '' ? null : event.currentTarget.value;
-            editor.close();
-            if (next !== day) onChange(next);
-          }}
-          onKeyDown={(event) => {
-            // Its key goes no further: the value button that takes the focus back must not read it as a press.
-            if (event.key === 'Enter') {
-              event.preventDefault();
-              event.currentTarget.blur();
-            }
-            if (event.key === 'Escape') {
-              event.stopPropagation();
-              event.currentTarget.value = day ?? '';
-              event.currentTarget.blur();
-            }
-          }}
-          className="h-small rounded-md border-hairline border-accent bg-table-surface px-2 text-control font-normal text-ink shadow-input-focus outline-none"
-        />
-      </label>
-    );
   return (
-    <button
-      ref={editor.button}
-      type="button"
-      aria-label={`${label}: ${words}`}
-      onClick={editor.open}
-      className={cn(propButtonClasses, late && 'font-medium text-pill-red-ink')}
-    >
-      <span className="tabular-nums">{words}</span>
-      {after}
-    </button>
+    <DayPicker
+      label={label}
+      value={day}
+      today={today}
+      {...(min === undefined ? {} : { min })}
+      {...(max === undefined ? {} : { max })}
+      {...(range === undefined ? {} : { range })}
+      {...(refusal === undefined ? {} : { refusal })}
+      {...(asked === undefined ? {} : { asked })}
+      onChange={onChange}
+      trigger={
+        <button
+          type="button"
+          aria-label={`${label}: ${words}`}
+          className={cn(propButtonClasses, 'group', late && 'font-medium text-pill-red-ink')}
+        >
+          <span className="tabular-nums">{words}</span>
+          {after}
+        </button>
+      }
+    />
   );
 };
 

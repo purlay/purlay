@@ -27,17 +27,22 @@ const loadEditor = (): Promise<{ readonly RichEditor: typeof RichEditorComponent
   import('../content/editing/rich-editor');
 const RichEditor = lazy(() => loadEditor().then((module) => ({ default: module.RichEditor })));
 
-/** The fewest lines the field shows, so an empty description is a place to write, not a line. */
-const MIN_LINES = 3;
+/**
+ * The fewest lines the field shows: in a form, room to write (an empty field is a place, not a line); in the panel, one line,
+ * so an empty description does not push the sections under it down.
+ */
+const FORM_LINES = 3;
+const PANEL_LINES = 1;
 /** The share of the window it grows to before it scrolls inside itself. */
 const VIEWPORT_SHARE = 0.6;
-const descriptionBounds = (
-  line: number,
-  viewport: number,
-): { readonly minimum: number; readonly maximum: number } => {
-  const minimum = line * MIN_LINES;
-  return { minimum, maximum: Math.max(minimum, viewport * VIEWPORT_SHARE) };
-};
+const boundsOf =
+  (lines: number) =>
+  (line: number, viewport: number): { readonly minimum: number; readonly maximum: number } => {
+    const minimum = line * lines;
+    return { minimum, maximum: Math.max(minimum, viewport * VIEWPORT_SHARE) };
+  };
+const FORM_BOUNDS = boundsOf(FORM_LINES);
+const PANEL_BOUNDS = boundsOf(PANEL_LINES);
 
 /** The surface's look, the plain field's and the formatted one's alike: the panel's quiet text that fills under the pointer. */
 const surfaceClasses = 'block w-full text-prose text-ink-secondary';
@@ -92,6 +97,7 @@ export const DescriptionEditor = ({
   invalid,
   describedBy,
   onEscape,
+  framed = false,
 }: {
   /** The section's heading, which the toolbar sits beside. */
   readonly heading: React.ReactNode;
@@ -108,6 +114,8 @@ export const DescriptionEditor = ({
    * Escape (select the block around the caret) would otherwise take it, and the panel stayed open under a description.
    */
   readonly onEscape?: () => void;
+  /** Drawn as a form's field (the New item dialog), not as the panel's quiet text. */
+  readonly framed?: boolean;
 }): React.JSX.Element => {
   const { t } = useI18n();
   const input = useRef<RichInput | null>(null);
@@ -180,8 +188,13 @@ export const DescriptionEditor = ({
       </div>
       <div
         className={cn(
-          '-mx-1-5 rounded-md px-1-5 transition duration-hover ease-standard hover:bg-table-hover focus-within:bg-table-surface focus-within:shadow-title-focus',
-          invalid && 'shadow-title-focus',
+          'transition duration-hover ease-standard',
+          framed
+            ? // In a form, a field like its neighbours: their fill and edge, the accent edge while written in.
+              'rounded-md border-hairline border-table-border bg-field px-2-5 py-1-5 hover:border-edge-strong focus-within:border-accent focus-within:bg-table-surface focus-within:shadow-input-focus'
+            : // In the panel, the panel's quiet text, filled under the pointer as the title is.
+              '-mx-1-5 rounded-md px-1-5 hover:bg-table-hover focus-within:bg-table-surface focus-within:shadow-title-focus',
+          invalid && (framed ? 'border-pill-red-dot' : 'shadow-title-focus'),
         )}
       >
         {plain ? (
@@ -231,7 +244,7 @@ export const DescriptionEditor = ({
                 setPlain(true);
               }}
               onReady={() => undefined}
-              bounds={descriptionBounds}
+              bounds={framed ? FORM_BOUNDS : PANEL_BOUNDS}
               className={cn(surfaceClasses, 'min-w-0 overflow-y-auto py-0-5 scrollbar-thin')}
             />
           </Suspense>

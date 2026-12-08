@@ -130,12 +130,15 @@ export const AddItem = ({
               setLeaving(false);
               setFocused(true);
             }}
-            onBlur={() => {
+            onBlur={(event) => {
               const byTab = tabbing.current;
               tabbing.current = false;
-              // Escape closed it; or the window was left, not the line (the focus comes back to it).
-              if (cancelled.current || !document.hasFocus()) return;
+              // Whatever follows, the field no longer holds the focus: no draft edge, no draft mark once nothing is on its way.
               setFocused(false);
+              // Escape closed it; or the window was left, not the line (the focus goes nowhere in the page and comes back to
+              // the field when the window does). A focus that moved to another control of the page is a leave.
+              const leftWindow = event.relatedTarget === null && !document.hasFocus();
+              if (cancelled.current || leftWindow) return;
               if (title.title.trim() === '') {
                 // A title sent with Enter is still on its way: the line closes once it is made, and stays to give it back if
                 // it is refused. An empty line left by Tab hands the focus to its row, as Escape does.

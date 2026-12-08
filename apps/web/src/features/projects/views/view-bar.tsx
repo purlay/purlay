@@ -1105,11 +1105,16 @@ const useTabDrag = ({
       const cancel = (): void => {
         end(true);
       };
+      // Escape puts the tabs back at once, but the drag lasts until the pointer is let go: the click that release makes is
+      // still the drag's to swallow, however long after Escape it comes.
       const escape = (key: KeyboardEvent): void => {
         if (key.key !== 'Escape' || !dragging) return;
         key.preventDefault();
         key.stopPropagation();
-        end(true);
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('keydown', escape, true);
+        to = from;
+        clear();
       };
       window.addEventListener('pointermove', move);
       window.addEventListener('pointerup', up);

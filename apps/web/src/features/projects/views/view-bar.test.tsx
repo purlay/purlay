@@ -1318,6 +1318,23 @@ describe('the views bar (G1.V)', () => {
       await leave(world);
     });
 
+    test('a drag put back by Escape opens nothing when the pointer is let go later', async () => {
+      const world = await open({
+        over: { projectViews: () => Promise.resolve(answer([MINE, second])) },
+      });
+      const mine = tabOf(world, 'Benim işlerim');
+      fireEvent.pointerDown(mine, { button: 0, pointerId: 1, clientX: 250 });
+      fireEvent.pointerMove(window, { pointerId: 1, clientX: 380 });
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(mine.style.transform).toBe('');
+      // The hand lets go a moment after Escape, as a person does: the click the release makes is still the drag's.
+      await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+      fireEvent.pointerUp(window, { pointerId: 1, clientX: 380 });
+      expect(fireEvent.click(mine)).toBe(false);
+      expect(currentOf(world)).toBe('List');
+      await leave(world);
+    });
+
     test('another pointer, a cancel, the right button and the standard views never move the order', async () => {
       const orders: string[] = [];
       const world = await open({

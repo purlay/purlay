@@ -45,10 +45,13 @@ export const Description = ({
   item,
   people,
   readOnly,
+  onEscape,
 }: {
   readonly item: WorkItem;
   readonly people: readonly User[];
   readonly readOnly: boolean;
+  /** Escape in the text closes the panel, as Escape anywhere in it does; what was written is saved as it closes. */
+  readonly onEscape: () => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
@@ -194,6 +197,7 @@ export const Description = ({
           describedBy={tooLong ? `${id}-hint` : undefined}
           onChange={setBody}
           onLeave={leave}
+          onEscape={onEscape}
         />
       )}
       {tooLong && (

@@ -91,6 +91,7 @@ export const DescriptionEditor = ({
   placeholder,
   invalid,
   describedBy,
+  onEscape,
 }: {
   /** The section's heading, which the toolbar sits beside. */
   readonly heading: React.ReactNode;
@@ -102,6 +103,11 @@ export const DescriptionEditor = ({
   readonly placeholder: string;
   readonly invalid: boolean;
   readonly describedBy: string | undefined;
+  /**
+   * Escape in the text: what holds the description closes (the item panel, as Escape anywhere in it does). The editor's own
+   * Escape (select the block around the caret) would otherwise take it, and the panel stayed open under a description.
+   */
+  readonly onEscape?: () => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
   const input = useRef<RichInput | null>(null);
@@ -205,6 +211,15 @@ export const DescriptionEditor = ({
                 setActive(formats);
               }}
               onKeyDown={(event) => {
+                if (
+                  event.key === 'Escape' &&
+                  !event.nativeEvent.isComposing &&
+                  onEscape !== undefined
+                ) {
+                  event.preventDefault();
+                  onEscape();
+                  return;
+                }
                 const asked = formatKey(event.nativeEvent);
                 if (asked === null || asked === 'preview' || asked === 'table' || asked === 'code')
                   return;
@@ -319,7 +334,7 @@ const DescriptionToolbar = ({
                     'press-icon inline-grid size-control shrink-0 place-items-center rounded-md transition-colors duration-hover ease-standard max-phone:size-touch',
                     pressed
                       ? 'bg-accent-subtle text-accent-text'
-                      : 'text-ink-tertiary hover:bg-button-hover hover:text-ink active:bg-button-press',
+                      : 'text-ink-secondary hover:bg-button-hover hover:text-ink active:bg-button-press',
                   )}
                 >
                   <Icon name={tool.glyph} size="sm" />

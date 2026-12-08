@@ -260,7 +260,7 @@ test.describe('the projects module by keyboard alone', () => {
     const newItemButton = main.getByRole('button', { name: 'New item', exact: true });
     await tabTo(page, newItemButton);
     await expectRingOnFocused(page, 'New item');
-    // Enter opens New item in full (D-385); Escape closes it with the focus back on the button.
+    // Enter opens New item in full (D-386); Escape closes it with the focus back on the button.
     await page.keyboard.press('Enter');
     const newItemDialog = page.getByRole('dialog', { name: 'New item' });
     await expect(newItemDialog.getByRole('textbox', { name: 'Title' })).toBeFocused();

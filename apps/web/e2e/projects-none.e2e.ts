@@ -35,7 +35,7 @@ test.describe('the items in no project', () => {
     // A new item, made in no project.
     const made = uniqueName('Raf etiketi');
     await main.getByRole('button', { name: 'New item' }).first().click();
-    // New item opens the dialog in full on No project (D-385); Enter in its title creates.
+    // New item opens the dialog in full on No project (D-386); Enter in its title creates.
     const dialog = page.getByRole('dialog', { name: 'New item' });
     await expect(dialog.getByRole('textbox', { name: 'Title' })).toBeFocused();
     await page.keyboard.type(made);

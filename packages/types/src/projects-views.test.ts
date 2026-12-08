@@ -90,6 +90,19 @@ describe('a saved view’s name as kept', () => {
     expect(savedViewName('\uFEFFBu hafta\u2060')).toBe('Bu hafta');
     expect(savedViewName('Aile 👨‍👩‍👧 ğüşöç')).toBe('Aile 👨‍👩‍👧 ğüşöç');
     expect(savedViewName('İzmir')).toBe('İzmir');
+    // A format character beyond the first plane is one character of two code units; an emoji at an edge is kept.
+    expect(savedViewName('\u{E0001} Liste \u{E0001}')).toBe('Liste');
+    expect(savedViewName('😀 Liste 😀​')).toBe('😀 Liste 😀');
+    expect(savedViewName(' ​ ')).toBe('');
+  });
+
+  test('takes time in step with its length, however many spaces a name holds inside (CodeQL js/polynomial-redos)', () => {
+    // A run of spaces that does not reach the end made the trailing-edge pattern retry from every one of them: quadratic.
+    const inner = ` a${'​ '.repeat(100_000)}b `;
+    const started = performance.now();
+    expect(savedViewName(inner)).toBe(inner.trim());
+    expect(savedViewName('​'.repeat(100_000))).toBe('');
+    expect(performance.now() - started).toBeLessThan(1_000);
   });
 });
 

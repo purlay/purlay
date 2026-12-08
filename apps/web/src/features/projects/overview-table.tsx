@@ -1126,7 +1126,7 @@ const OverviewTable = ({
               ref={table}
               aria-labelledby="projects-overview-table"
               // In its frame, the last row's line is the frame's own edge.
-              className="w-full table-fixed border-collapse text-left text-row [&>tbody:last-child>tr:last-child>*]:border-b-0"
+              className="w-full table-fixed border-collapse text-left text-row [&>tbody:last-child>tr:last-child>*]:border-b-transparent"
               onKeyDown={(event) => {
                 const step = KEY_STEP[event.key];
                 if (step === undefined) return;

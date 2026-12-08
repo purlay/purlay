@@ -41,7 +41,7 @@ const PRIMARY_FILL = cn(
  * `data-state`, which a tip on the same button sets too. It stays apart from the disabled grey by its ink and its edge, which a
  * disabled button drops (`pairs.ts`, `.tmp/reports/uia-report.md`).
  */
-export const OPEN_LOOK = 'aria-expanded:bg-button-press aria-expanded:text-ink';
+const OPEN_LOOK = 'aria-expanded:bg-button-press aria-expanded:text-ink';
 
 /*
  * A filled button showing the keyboard's ring keeps its resting fill when hovered or held (`pairs.ts`, D-380): the light ring

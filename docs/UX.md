@@ -1239,9 +1239,10 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   for a moment (600 ms, shorter under reduced motion) before it closes or the route changes, so *Created* is read; Escape and
   Cancel still close at once. Under reduced motion its words cross in the calm fade and
   the ring stands still. A button that only opens something (New item, New project) only sinks as it is pressed.
-- **New item is a split** where a project offers two kinds or more: the main part keeps its plus and opens the add row on the
-  default kind, named in its tooltip and description, and the chevron's menu offers every kind with its digit. A choice becomes the default for that person in
-  that project, kept in this browser; C and the palette follow it. The split is one Tab stop, the arrows move between its
+- **New item is a split** where a project offers two kinds or more: the main part keeps its plus and opens the New item
+  dialog in full on the default kind (D-383), named in its tooltip and description, and the chevron's menu offers every kind
+  with its digit and opens the dialog on it. A choice becomes the default for that person in that project, kept in this
+  browser; C and the palette open the quick add row on it. The split is one Tab stop, the arrows move between its
   parts, Alt+↓ opens the menu, and each part draws its own ring above its neighbour. A project with one kind keeps the plain
   button. The sidebar's New item is a plus.
 - **A button whose menu is open stays pressed** (filter, group, sort, a view's chevron, the more button): the pressed grey,

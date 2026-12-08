@@ -38,6 +38,17 @@ import {
 } from './testing/project-world';
 
 installDom();
+
+/**
+ * C, the quick way to add: the add row opens on the kind New item remembers (the toolbar's New item opens the dialog in full).
+ */
+const quickAdd = async (): Promise<void> => {
+  act(() => {
+    (document.activeElement as HTMLElement | null)?.blur();
+  });
+  await person().keyboard('c');
+  await settle();
+};
 tallViewports();
 
 afterEach(async () => {
@@ -210,7 +221,7 @@ describe('the List', () => {
         },
       },
     });
-    await person().click(within(world.main()).getByRole('button', { name: 'New item' }));
+    await quickAdd();
     await settle();
     const field = within(world.main()).getByPlaceholderText<HTMLInputElement>(
       'Add an item and press Enter',
@@ -284,7 +295,7 @@ describe('the List', () => {
     await settle();
     expect(list.view.queryByRole('alert')).toBeNull();
     await person().keyboard('{Escape}');
-    await person().click(within(list.main()).getByRole('button', { name: 'New item' }));
+    await quickAdd();
     await settle();
     const top = within(list.main()).getByPlaceholderText('Add an item and press Enter');
     await says(list, top, '   ', 'This title is only spaces. Write something people can see.');
@@ -480,9 +491,43 @@ describe('the List', () => {
 });
 
 describe('New item and Add stage', () => {
-  test('New item opens the add row with a type: an owner may make a stage there, and what is chosen is what is sent', async () => {
+  test('a kind chosen from New item’s menu opens the dialog on that kind, over a draft begun on another', async () => {
+    const world = await open();
+    const main = within(world.main());
+    await person().click(main.getByRole('button', { name: 'New item' }));
+    let dialog = await world.view.findByRole('dialog', { name: 'New item' });
+    await person().type(within(dialog).getByRole('textbox', { name: 'Title' }), 'Yarım');
+    await person().keyboard('{Escape}');
+    await settle();
+    await person().click(main.getByRole('button', { name: 'Other kinds of item' }));
+    await person().click(await world.view.findByRole('menuitemradio', { name: /Stage/ }));
+    dialog = await world.view.findByRole('dialog', { name: 'New item' });
+    expect(await within(dialog).findByRole('button', { name: 'Type: Stage' })).toBeDefined();
+    expect(within(dialog).getByRole<HTMLInputElement>('textbox', { name: 'Title' }).value).toBe(
+      'Yarım',
+    );
+    await person().clear(within(dialog).getByRole('textbox', { name: 'Title' }));
+    await person().keyboard('{Escape}');
+    await settle();
+    localStorage.clear();
+    await leave(world);
+  });
+
+  test('the toolbar’s New item opens the dialog in full, on this project and its kind of work', async () => {
     const world = await open();
     await person().click(within(world.main()).getByRole('button', { name: 'New item' }));
+    const dialog = await world.view.findByRole('dialog', { name: 'New item' });
+    expect(await within(dialog).findByRole('button', { name: 'Type: Task' })).toBeDefined();
+    expect(within(dialog).getByRole('button', { name: `Project: ${PROJECT.name}` })).toBeDefined();
+    expect(within(dialog).getByRole('button', { name: 'Create and add another' })).toBeDefined();
+    await person().keyboard('{Escape}');
+    await settle();
+    await leave(world);
+  });
+
+  test('New item opens the add row with a type: an owner may make a stage there, and what is chosen is what is sent', async () => {
+    const world = await open();
+    await quickAdd();
     await settle();
     const type = within(world.main()).getByRole('button', { name: 'Type of the new item: Task' });
     await person().click(type);
@@ -514,11 +559,14 @@ describe('New item and Add stage', () => {
     ]);
     await person().click(world.view.getByRole('menuitemradio', { name: /Stage/ }));
     await settle();
-    expect(main.getByRole('button', { name: 'Type of the new item: Stage' })).toBeDefined();
-    await person().type(main.getByPlaceholderText('Add an item and press Enter'), '{Escape}');
+    // The kind chosen runs New item in full: the dialog opens on it, in this project.
+    const dialog = await world.view.findByRole('dialog', { name: 'New item' });
+    expect(await within(dialog).findByRole('button', { name: 'Type: Stage' })).toBeDefined();
+    expect(within(dialog).getByRole('button', { name: `Project: ${PROJECT.name}` })).toBeDefined();
+    await person().keyboard('{Escape}');
     await settle();
-    await person().click(main.getByRole('button', { name: 'New item' }));
-    await settle();
+    // Remembered, it is what C's quick line then opens on.
+    await quickAdd();
     expect(main.getByRole('button', { name: 'Type of the new item: Stage' })).toBeDefined();
     localStorage.clear();
     await leave(world);
@@ -540,6 +588,11 @@ describe('New item and Add stage', () => {
     const bugArt = must(bugItem.querySelector('svg')).innerHTML;
     await person().click(bugItem);
     await settle();
+    // The dialog opens on the bug; closed, C's quick line opens on the kind remembered.
+    await world.view.findByRole('dialog', { name: 'New item' });
+    await person().keyboard('{Escape}');
+    await settle();
+    await quickAdd();
     const trigger = main.getByRole('button', { name: 'Type of the new item: Bug' });
     expect(must(trigger.querySelector('svg')).innerHTML).toBe(bugArt);
     await person().click(trigger);
@@ -556,7 +609,7 @@ describe('New item and Add stage', () => {
 
   test('a member who does not lead the project makes tasks only, with no choice of type and no Add stage', async () => {
     const world = await open({ role: 'member' });
-    await person().click(within(world.main()).getByRole('button', { name: 'New item' }));
+    await quickAdd();
     await settle();
     expect(
       within(world.main()).queryByRole('button', { name: /^Type of the new item/ }),
@@ -1967,7 +2020,7 @@ describe('the people it names', () => {
 });
 
 describe('a project whose container is not a stage', () => {
-  test('offers Add and the container’s name, and New item from its empty state opens the add row', async () => {
+  test('offers Add and the container’s name, and New item from its empty state opens the dialog on a task', async () => {
     const epics = {
       ...PROJECT,
       types: [
@@ -1979,8 +2032,10 @@ describe('a project whose container is not a stage', () => {
     const main = within(world.main());
     expect(main.getByRole('button', { name: 'Add epic' })).toBeDefined();
     await person().click(must(main.getAllByRole('button', { name: 'New item' }).at(-1)));
+    const dialog = await world.view.findByRole('dialog', { name: 'New item' });
+    expect(await within(dialog).findByRole('button', { name: 'Type: Task' })).toBeDefined();
+    await person().keyboard('{Escape}');
     await settle();
-    expect(main.getByRole('button', { name: 'Type of the new item: Task' })).toBeDefined();
     await leave(world);
   });
 });

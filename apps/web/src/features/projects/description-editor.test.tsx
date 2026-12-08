@@ -13,6 +13,7 @@ installDom();
 
 const draw = async (
   first: string,
+  outer: { submits: number; keys: string[] } = { submits: 0, keys: [] },
 ): Promise<{
   view: Awaited<ReturnType<typeof renderApp>>;
   changed: string[];
@@ -24,7 +25,16 @@ const draw = async (
   const Harness = (): React.JSX.Element => {
     const [text, setText] = useState(first);
     return (
-      <>
+      // Held in a form, as the New item dialog holds it: the link dialog's keys and submit must not reach it.
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          outer.submits += 1;
+        }}
+        onKeyDown={(event) => {
+          outer.keys.push(event.key);
+        }}
+      >
         <DescriptionEditor
           heading={<h3>Description</h3>}
           value={text}
@@ -41,7 +51,7 @@ const draw = async (
           }}
         />
         <button type="button">Elsewhere</button>
-      </>
+      </form>
     );
   };
   const view = await renderApp(<Harness />);
@@ -98,7 +108,8 @@ describe('the formatted description', () => {
   });
 
   test('a link is asked for in a dialog, and an address that is not http, https or mailto is refused', async () => {
-    const { view, box } = await draw('Şartname');
+    const outer = { submits: 0, keys: [] as string[] };
+    const { view, box, changed } = await draw('Şartname', outer);
     act(() => {
       box.focus();
     });
@@ -109,5 +120,15 @@ describe('the formatted description', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Insert link' }));
     expect(within(dialog).getByRole('alert')).toBeDefined();
     expect(view.queryByRole('dialog')).not.toBeNull();
+    fireEvent.change(address, { target: { value: 'https://example.com/şartname' } });
+    fireEvent.keyDown(address, { key: 'Enter' });
+    fireEvent.submit(address);
+    await waitFor(() => {
+      expect(view.queryByRole('dialog')).toBeNull();
+    });
+    expect(changed.at(-1)).toContain('(<https://example.com/');
+    // The form that holds the description neither submitted nor heard the dialog's keys.
+    expect(outer.submits).toBe(0);
+    expect(outer.keys).not.toContain('Enter');
   });
 });

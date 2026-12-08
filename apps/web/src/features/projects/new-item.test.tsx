@@ -3,14 +3,16 @@
  * add line on a project's screen and the New item dialog on the Overview; an item made is said, with Open; a guest is offered
  * neither.
  */
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterAll, afterEach, describe, expect, mock, test } from 'bun:test';
 import { act, fireEvent, within } from '@testing-library/react';
 import type { OverviewRow } from '@purlay/types';
 import { ApiError } from '../../data/errors';
 import { installDom } from '../../testing/dom';
+import { IDS } from '../../testing/fixtures';
 import { person } from '../../testing/user';
 import { expectFocusOn } from '../../testing/focus';
 import {
+  DOING,
   PROJECT,
   PROJECT_ID,
   STAGE,
@@ -29,6 +31,33 @@ import { settleHold } from './testing/settle-hold';
 
 installDom();
 tallViewports();
+
+/*
+ * The description's formatted surface needs a browser's contenteditable input to be typed into: here its text is typed into a
+ * plain field that keeps the editor's contract (`description-editor.test.tsx` draws the real one).
+ */
+const realEditor = await import('../content/editing/rich-editor');
+const PlainSurface = (
+  props: React.ComponentProps<typeof realEditor.RichEditor>,
+): React.JSX.Element => (
+  <textarea
+    aria-label={props.label}
+    value={props.value}
+    onChange={(event) => {
+      props.onChange(event.target.value, {
+        start: event.target.selectionStart,
+        end: event.target.selectionEnd,
+      });
+    }}
+  />
+);
+await mock.module('../content/editing/rich-editor', () => ({
+  ...realEditor,
+  RichEditor: PlainSurface,
+}));
+afterAll(async () => {
+  await mock.module('../content/editing/rich-editor', () => realEditor);
+});
 
 afterEach(async () => {
   await clearToasts();
@@ -108,6 +137,76 @@ describe('New item', () => {
     await settleHold();
     expect(world.view.queryByRole('dialog', { name: 'New item' })).toBeNull();
     expect(world.here()).toBe('/w/acme/projects');
+    await leave(world);
+  });
+
+  test('the dialog in full: status, assignee, due date, priority, place and a description are sent as chosen', async () => {
+    const world = await open();
+    await toOverview(world);
+    await person().keyboard('c');
+    const dialog = await world.view.findByRole('dialog', { name: 'New item' });
+    await person().click(within(dialog).getByRole('button', { name: 'Project: No project' }));
+    await person().click(await world.view.findByRole('menuitemradio', { name: PROJECT.name }));
+    await person().click(await within(dialog).findByRole('button', { name: 'Status: To do' }));
+    await person().click(await world.view.findByRole('menuitemradio', { name: 'In progress' }));
+    await person().click(within(dialog).getByRole('button', { name: 'Assignee: Nobody' }));
+    await person().click(await world.view.findByRole('option', { name: /Ayşe Yılmaz/ }));
+    await person().click(within(dialog).getByRole('button', { name: 'Due: No date' }));
+    const picker = await world.view.findByRole('dialog', { name: 'Due' });
+    await person().type(within(picker).getByRole('textbox', { name: 'Due' }), '24.12.2026{Enter}');
+    await person().click(within(dialog).getByRole('button', { name: 'Priority: No priority' }));
+    await person().click(await world.view.findByRole('menuitemradio', { name: 'High' }));
+    await person().click(await within(dialog).findByRole('button', { name: 'Place: Hazırlık' }));
+    await person().click(await world.view.findByRole('option', { name: /Plan/ }));
+    await person().type(
+      within(dialog).getByRole('textbox', { name: 'Description' }),
+      'Üç **teklif**',
+    );
+    await person().type(within(dialog).getByRole('textbox', { name: 'Title' }), 'Kapı ölçüsü');
+    await person().click(within(dialog).getByRole('button', { name: 'Create' }));
+    await settle();
+    expect(world.created.at(-1)).toEqual({
+      title: 'Kapı ölçüsü',
+      body: 'Üç **teklif**',
+      priority: 'high',
+      assigneeId: IDS.alice,
+      dueOn: '2026-12-24',
+      projectId: PROJECT_ID,
+      typeId: TASK,
+      parentId: id(1),
+      statusId: DOING,
+    });
+    await leave(world);
+  });
+
+  test('Create and add another keeps the dialog, its project and choices, and empties the title and the description', async () => {
+    const world = await open();
+    await toOverview(world);
+    await person().keyboard('c');
+    const dialog = await world.view.findByRole('dialog', { name: 'New item' });
+    await person().click(within(dialog).getByRole('button', { name: 'Project: No project' }));
+    await person().click(await world.view.findByRole('menuitemradio', { name: PROJECT.name }));
+    await within(dialog).findByRole('button', { name: 'Type: Task' });
+    await person().type(within(dialog).getByRole('textbox', { name: 'Description' }), 'Not');
+    await person().type(within(dialog).getByRole('textbox', { name: 'Title' }), 'Birinci');
+    await person().click(within(dialog).getByRole('button', { name: /^Create and add another/ }));
+    await settle();
+    expect(world.created.at(-1)).toEqual({
+      title: 'Birinci',
+      body: 'Not',
+      projectId: PROJECT_ID,
+      typeId: TASK,
+      parentId: id(2),
+    });
+    const title = within(dialog).getByRole<HTMLInputElement>('textbox', { name: 'Title' });
+    expect(title.value).toBe('');
+    expectFocusOn(title);
+    expect(
+      within(dialog).getByRole<HTMLTextAreaElement>('textbox', { name: 'Description' }).value,
+    ).toBe('');
+    expect(within(dialog).getByRole('button', { name: `Project: ${PROJECT.name}` })).toBeDefined();
+    await person().keyboard('{Escape}');
+    await settle();
     await leave(world);
   });
 
@@ -317,7 +416,7 @@ describe('New item', () => {
     await leave(world);
   });
 
-  test('where the project’s stage cannot be read, the failure is said and nothing is made', async () => {
+  test('where the project’s items cannot be read, that is said beside its choice and Create waits: nothing is made', async () => {
     const world = await open({
       over: {
         projectOverview: () =>
@@ -337,8 +436,13 @@ describe('New item', () => {
     await person().keyboard('Kapı ölçüsü{Enter}');
     await settle();
     expect(
-      await world.view.findByText(/^The item was not added\. Check your connection/),
+      await within(dialog).findByText(
+        'This project couldn’t be read. Choose it again, or another.',
+      ),
     ).toBeDefined();
+    expect(within(dialog).getByRole('button', { name: 'Create' }).hasAttribute('disabled')).toBe(
+      true,
+    );
     expect(world.created).toHaveLength(0);
     expect(within(dialog).getByRole<HTMLInputElement>('textbox', { name: 'Title' }).value).toBe(
       'Kapı ölçüsü',

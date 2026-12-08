@@ -144,6 +144,7 @@ const NEXT_CHUNKS = [
   ...PROJECT_VIEWS.map((view) => (): Promise<unknown> => preloadView(view)),
 ];
 const EditProjectDialog = lazy(() => import('./edit-project-dialog'));
+const NewItemDialog = lazy(() => import('./new-item-dialog'));
 
 const ITEM_PARAM = 'item';
 /** No members yet, one array for every render, so what is memoised over them is not drawn again for nothing. */
@@ -541,6 +542,8 @@ const WorkScreen = ({
   // The type the add row makes, while it is open: a task from New item, a stage from Add stage.
   const [adding, setAdding] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  // The kind the New item dialog opens on, while it is open: the toolbar's New item asks for it in full; C stays the quick line.
+  const [newItemDialog, setNewItemDialog] = useState<string | null>(null);
   const [notes, setNotes] = useState<ReadonlyMap<string, Note>>(new Map());
   // The item whose refused finish Finish anyway is open for (G2 design §3.4).
   const [overriding, setOverriding] = useState<{
@@ -1154,12 +1157,12 @@ const WorkScreen = ({
         ? {}
         : {
             onNewItem: (): void => {
-              setAdding(newItemType.id);
+              setNewItemDialog(newItemType.id);
             },
             newItemKinds: {
               options: kindOptions,
               defaultId: newItemType.id,
-              onRun: setAdding,
+              onRun: setNewItemDialog,
               onChoose: chooseNewItem,
             },
           }),
@@ -1303,6 +1306,17 @@ const WorkScreen = ({
               }}
             />
           ) : null}
+          {newItemDialog !== null && (
+            <Suspense fallback={null}>
+              <NewItemDialog
+                projectId={noProject ? '' : shape.id}
+                typeId={newItemDialog}
+                onClose={() => {
+                  setNewItemDialog(null);
+                }}
+              />
+            </Suspense>
+          )}
           {editing && (
             <Suspense fallback={null}>
               <EditProjectDialog
@@ -1407,7 +1421,7 @@ const WorkScreen = ({
                             tier="primary"
                             glyph="plus"
                             onClick={() => {
-                              setAdding(newItemType.id);
+                              setNewItemDialog(newItemType.id);
                             }}
                           >
                             {t('projects.toolbar.newItem')}

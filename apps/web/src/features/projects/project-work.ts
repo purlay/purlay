@@ -334,13 +334,18 @@ export const allowedParents = (
   if (isContainer(project, item)) return [];
   const branch = branchOf(items, item.id);
   const height = branchHeight(items, item.id);
-  return items.filter(
-    (candidate) =>
-      !branch.has(candidate.id) &&
-      candidate.state === 'open' &&
-      candidate.depth + height <= WORK_ITEM_DEPTH_MAX,
-  );
+  return items.filter((candidate) => !branch.has(candidate.id) && mayHold(candidate, height));
 };
+
+/** Whether an item may hold a branch this many levels high: an open one, with room under it for every level. */
+const mayHold = (candidate: SnapshotItem, height: number): boolean =>
+  candidate.state === 'open' && candidate.depth + height <= WORK_ITEM_DEPTH_MAX;
+
+/** Where a new item of a type may go (the New item dialog): as `allowedParents`, for an item with nothing under it yet. */
+export const allowedParentsOfNew = (
+  type: ProjectDetail['types'][number],
+  items: readonly SnapshotItem[],
+): SnapshotItem[] => (type.contains ? [] : items.filter((candidate) => mayHold(candidate, 1)));
 
 /** A place an item can be put under, as a picker lists it: how far in it is set (1 at the left), and whether it is a stage. */
 export interface Place {

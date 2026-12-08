@@ -33,6 +33,8 @@ export type Line =
       readonly statusId: string | null;
       /** A person's group draws a person; the heading of items in no stage draws nothing beside its words. */
       readonly glyph: 'user' | null;
+      /** What a grouped List's heading says of its work (notion-gap #3); none on the heading of items in no stage. */
+      readonly summary?: GroupSummary;
     }
   /**
    * An add line: a stage's own (no depth), or the one a row's quick add opens under an item (`withAddUnder`), drawn at the
@@ -54,6 +56,36 @@ export type Line =
       readonly more: string | undefined;
       readonly blocked?: BlockedRefusal | undefined;
     };
+
+/**
+ * A group heading's summary, four facts at most beside its count (notion-gap #3): how many of its items are late, their estimate
+ * in minutes, and the share done — `null` under a status, where every item is one or the other.
+ */
+export interface GroupSummary {
+  readonly overdue: number;
+  readonly estimateMinutes: number;
+  readonly doneShare: number | null;
+}
+
+const summaryOf = (
+  items: readonly SnapshotItem[],
+  today: string,
+  byStatus: boolean,
+): GroupSummary => {
+  let overdue = 0;
+  let estimateMinutes = 0;
+  let done = 0;
+  for (const each of items) {
+    if (isOverdue(each, today)) overdue += 1;
+    estimateMinutes += each.estimateMinutes ?? 0;
+    if (each.state === 'done') done += 1;
+  }
+  return {
+    overdue,
+    estimateMinutes,
+    doneShare: byStatus ? null : items.length === 0 ? 0 : Math.round((done / items.length) * 100),
+  };
+};
 
 /** A line's key in the window: an item's own id, which its place keeps, so the place becomes its row again on a drop. */
 export const keyOfLine = (line: Line): string =>
@@ -281,6 +313,7 @@ export const linesOf = (
       hue: grouping === 'status' && group.key !== null ? lookOf(work, group.key).hue : 'neutral',
       statusId: grouping === 'status' ? group.key : null,
       glyph: grouping === 'status' ? null : 'user',
+      summary: summaryOf(group.items, work.today, grouping === 'status'),
     },
     ...group.items.flatMap((item, index): Line[] => {
       const lines: Line[] = [

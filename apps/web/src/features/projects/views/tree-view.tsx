@@ -65,6 +65,7 @@ import { BulkBar } from './bulk-bar';
 import { outermostChosen, usePacedRun } from './bulk-changes';
 import { StageCell, type StageActions } from './stage-cell';
 import { TABLE_FRAME } from '../parts/table-frame';
+import { timeWords } from '../estimate';
 import { DEFAULT_HIDDEN_SET } from '../parts/view-fields';
 import { AddItem } from './tree-add-item';
 import {
@@ -1089,6 +1090,30 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                       <span className="truncate">{line.title}</span>
                       <span className="tabular-nums">{format.number(line.count)}</span>
                     </span>
+                    {line.summary === undefined ? null : (
+                      // What the group's work comes to, beside its count (notion-gap #3): late, estimate, share done.
+                      <span className="mb-1-5 flex min-w-0 items-center gap-3 text-fine-loose whitespace-nowrap text-ink-tertiary tabular-nums">
+                        {line.summary.overdue === 0 ? null : (
+                          <span className="font-medium text-pill-red-ink">
+                            {t('projects.list.groupLate', { count: line.summary.overdue })}
+                          </span>
+                        )}
+                        {line.summary.estimateMinutes === 0 ? null : (
+                          <span className="max-phone:hidden">
+                            {t('projects.list.groupEstimate', {
+                              time: timeWords(t, line.summary.estimateMinutes),
+                            })}
+                          </span>
+                        )}
+                        {line.summary.doneShare === null ? null : (
+                          <span className="max-phone:hidden">
+                            {t('projects.list.groupDone', {
+                              share: format.percent(line.summary.doneShare),
+                            })}
+                          </span>
+                        )}
+                      </span>
+                    )}
                   </div>
                 </div>
               );

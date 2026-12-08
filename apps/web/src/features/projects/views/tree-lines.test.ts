@@ -295,6 +295,60 @@ describe('the List grouped by status', () => {
   });
 });
 
+describe('a group heading’s summary (notion-gap #3)', () => {
+  const people = [
+    item('stage-a', null, 1),
+    item('a-late', 'stage-a', 2, { assigneeId: 'ada', dueOn: '2026-12-01', estimateMinutes: 90 }),
+    item('a-done', 'stage-a', 3, {
+      assigneeId: 'ada',
+      state: 'done',
+      statusId: 'done',
+      dueOn: '2026-11-01',
+      estimateMinutes: 30,
+    }),
+    item('a-open', 'stage-a', 4, { assigneeId: 'ada' }),
+    item('nobody', 'stage-a', 5),
+  ];
+  const grouped = (grouping: 'assignee' | 'status'): Line[] =>
+    linesOf(
+      workOf(people),
+      { ...ungrouped, grouping },
+      buildTree(people, 'created', compare),
+      new Set(['stage-a']),
+      compare,
+      words,
+      true,
+      'me',
+    );
+  /** A heading's summary, by its key: `group:<assignee or status>`, `group:none` for nobody. */
+  const summaryOf = (lines: readonly Line[], key: string): unknown => {
+    const found = lines.find((line) => line.kind === 'group' && line.key === key);
+    return found?.kind === 'group' ? found.summary : undefined;
+  };
+
+  test('a person’s group says its late work, its estimate and how much is done; a done item is never late', () => {
+    const lines = grouped('assignee');
+    expect(summaryOf(lines, 'group:none')).toEqual({
+      overdue: 0,
+      estimateMinutes: 0,
+      doneShare: 0,
+    });
+    expect(summaryOf(lines, 'group:ada')).toEqual({
+      overdue: 1,
+      estimateMinutes: 120,
+      doneShare: 33,
+    });
+  });
+
+  test('a status group leaves out how much is done: every item in it is one or the other', () => {
+    expect(summaryOf(grouped('status'), 'group:done')).toEqual({
+      overdue: 0,
+      estimateMinutes: 30,
+      doneShare: null,
+    });
+  });
+});
+
 describe("a stage's count", () => {
   test('every item under it at any depth, and how many are done', () => {
     expect(stageCount(tree, 'stage-a')).toEqual({ total: 3, done: 1, share: 33 });

@@ -9,7 +9,7 @@ import { tr } from '../../i18n/catalogue/tr';
 import { createFormatters } from '../../i18n/format';
 import { createTranslate } from '../../i18n/translate';
 import { daysLateOf } from './dashboard/model';
-import { dueWords, healthWords, reasonIsQuiet, reasonWords } from './health-words';
+import { causeWords, dueWords, healthWords, reasonIsQuiet, reasonWords } from './health-words';
 import { healthShapeOf } from './projects-sidebar';
 
 const EN = createTranslate('en', en);
@@ -413,6 +413,121 @@ describe('what holds a project (design §6.15, §6.31)', () => {
     );
     expect(reasonWords(TR, 'tr', project, UTC_DAY)).toBe(
       'Projede 1 sa 30 dk iş var, 0 dk çalışma süresi kaldı; 4 işin tahmini yok',
+    );
+  });
+});
+
+describe('what one blocked item waits on, the cause (design §6.15, §6.31)', () => {
+  const blocker = {
+    id: '0199155c-8100-7b7f-8c11-2a4d3f9e1b71',
+    title: 'Brand photography',
+    projectId: '0199155c-8100-7b7f-8c11-2a4d3f9e1b72',
+    projectName: 'Ürün fotoğraf çekimi',
+    projectArchived: false,
+    dueOn: '2026-12-09',
+  };
+  const item = { id: '0199155c-8100-7b7f-8c11-2a4d3f9e1b73', title: 'Content draft' };
+  const onTrack = row({
+    health: 'on_track',
+    stage: 'Content',
+    stageDueOn: '2026-12-14',
+    openItems: 29,
+    totalItems: 58,
+    cause: { item, blocker, via: 0, daysLate: -1 },
+  });
+
+  test('an On-track row says what it waits on as its Why, in the quiet ink, with the blocker’s day', () => {
+    expect(reasonWords(EN, 'en', onTrack, UTC_DAY)).toBe(
+      'Waiting on Brand photography (Ürün fotoğraf çekimi), due Dec 9',
+    );
+    expect(reasonWords(TR, 'tr', onTrack, UTC_DAY)).toBe(
+      'Brand photography işini bekliyor (Ürün fotoğraf çekimi), son tarih 9 Ara',
+    );
+    expect(reasonIsQuiet(onTrack)).toBe(true);
+    expect(causeWords(EN, 'en', onTrack)).toBeNull();
+  });
+
+  test('late, due today, undated, and a chain longer than one step say so', () => {
+    const late = row({
+      ...onTrack,
+      health: 'at_risk',
+      reason: { code: 'items_overdue', count: 1, date: '2026-12-01', title: 'Survey' },
+      cause: {
+        item,
+        blocker: {
+          ...blocker,
+          title: 'Supplier sign-off',
+          projectName: 'Customer B',
+          dueOn: '2026-12-03',
+        },
+        via: 2,
+        daysLate: 5,
+      },
+    });
+    expect(causeWords(EN, 'en', late)).toBe(
+      'Waiting on Supplier sign-off (Customer B), 5 days late, via 2 more',
+    );
+    expect(causeWords(TR, 'tr', late)).toBe(
+      'Supplier sign-off işini bekliyor (Customer B), 5 gün gecikti, 2 iş üzerinden',
+    );
+    const today = row({ ...late, cause: { item, blocker, via: 0, daysLate: 0 } });
+    expect(causeWords(EN, 'en', today)).toBe(
+      'Waiting on Brand photography (Ürün fotoğraf çekimi), due today',
+    );
+    const undated = row({
+      ...late,
+      cause: {
+        item,
+        blocker: { ...blocker, dueOn: null, projectName: null, projectId: null },
+        via: 1,
+        daysLate: null,
+      },
+    });
+    expect(causeWords(EN, 'en', undated)).toBe(
+      'Waiting on Brand photography (no project), no due date, via 1 more',
+    );
+    expect(causeWords(TR, 'tr', undated)).toBe(
+      'Brand photography işini bekliyor (projesiz), son tarihi yok, 1 iş üzerinden',
+    );
+  });
+
+  test('an archived blocker is named so; the late item a row is at risk by says it once, not again as its cause', () => {
+    const archived = row({
+      ...onTrack,
+      cause: { item, blocker: { ...blocker, projectArchived: true }, via: 0, daysLate: -1 },
+    });
+    expect(reasonWords(EN, 'en', archived, UTC_DAY)).toBe(
+      'Waiting on Brand photography (Ürün fotoğraf çekimi, archived), due Dec 9',
+    );
+    const blocked = row({
+      ...onTrack,
+      health: 'at_risk',
+      reason: {
+        code: 'blocked_by_late',
+        item: 'Content draft',
+        blocker: 'Brand photography',
+        project: 'Ürün fotoğraf çekimi',
+        archived: false,
+        days: 2,
+      },
+      cause: { item, blocker: { ...blocker, dueOn: '2026-12-06' }, via: 0, daysLate: 2 },
+    });
+    expect(causeWords(EN, 'en', blocked)).toBeNull();
+  });
+
+  test('no cause read (the sidebar’s depth) or none to read says nothing more', () => {
+    expect(
+      causeWords(
+        EN,
+        'en',
+        row({
+          health: 'at_risk',
+          reason: { code: 'items_overdue', count: 1, date: '2026-12-01', title: null },
+        }),
+      ),
+    ).toBeNull();
+    expect(reasonWords(EN, 'en', row({ ...onTrack, cause: null }), UTC_DAY)).toBe(
+      'Next stage, “Content”, is due on Dec 14',
     );
   });
 });

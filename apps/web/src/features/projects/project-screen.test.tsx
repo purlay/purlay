@@ -18,6 +18,7 @@ import {
   ITEMS,
   PROJECT,
   PROJECT_ID,
+  ROW,
   STAGE,
   TASK,
   TODO,
@@ -54,6 +55,38 @@ describe('the head', () => {
       '25',
     );
     expect(document.title).toContain(PROJECT.name);
+    await leave(world);
+  });
+
+  test('its health is the overview’s, read without the chains: held by a late item of another project, it says so (plan G5)', async () => {
+    const asked: (string | undefined)[] = [];
+    const world = await open({
+      over: {
+        projectOverview: (_workspace, _today, _signal, detail) => {
+          asked.push(detail);
+          return Promise.resolve({
+            rows: [
+              {
+                ...ROW,
+                health: 'at_risk',
+                reason: {
+                  code: 'blocked_by_late',
+                  item: 'Kurulum',
+                  blocker: 'Tedarikçi onayı',
+                  project: 'Satın alma',
+                  archived: false,
+                  days: 5,
+                },
+              },
+            ],
+            noProjectCount: 0,
+            myOpenCount: 1,
+          });
+        },
+      },
+    });
+    expect(world.main().textContent).toContain('Waiting on a late item');
+    expect(asked.every((detail) => detail === undefined)).toBe(true);
     await leave(world);
   });
 

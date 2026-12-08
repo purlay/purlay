@@ -217,6 +217,37 @@ describe('projects’ sidebar', () => {
     english.unmount();
   });
 
+  test('a mark is the overview’s health: a project held by a late item of another project is at risk (plan G5)', async () => {
+    const view = await visit(
+      '/w/acme/projects',
+      serving(['chat', 'projects'], {
+        projectOverview: () =>
+          Promise.resolve({
+            ...OVERVIEW,
+            rows: [
+              {
+                ...aRow(9, 'Kuzey kurulumu', 'at_risk'),
+                reason: {
+                  code: 'blocked_by_late',
+                  item: 'Veri aktarımı',
+                  blocker: 'API anahtarları',
+                  project: 'Güvenlik',
+                  archived: false,
+                  days: 5,
+                },
+              },
+            ],
+          }),
+      }),
+    );
+    const marks = within(sidebarOf(view))
+      .getAllByRole('link')
+      .map((link) => link.textContent)
+      .filter((words) => words.includes('Kuzey kurulumu, '));
+    expect(new Set(marks)).toEqual(new Set(['Kuzey kurulumu, At risk']));
+    view.unmount();
+  });
+
   test('a project reached for with the keyboard is read ahead: its detail, snapshot and views are asked for, and a read that fails leaves the screen as it was', async () => {
     const asked: string[] = [];
     const failing =
@@ -625,18 +656,21 @@ describe('the Overview', () => {
     gone.unmount();
   });
 
-  test('asks the overview once for the screen and the sidebar together, with the viewer’s own day', async () => {
-    const days: string[] = [];
+  test('asks the overview once at each of its depths (design §6.15): the screen with the chains, the sidebar without, with the viewer’s own day', async () => {
+    const asked: string[] = [];
     await visit(
       '/w/acme/projects',
       serving(['chat', 'projects'], {
-        projectOverview: (_workspace, today) => {
-          days.push(today);
+        projectOverview: (_workspace, today, _signal, detail) => {
+          asked.push(`${today} ${detail ?? 'health'}`);
           return Promise.resolve(OVERVIEW);
         },
       }),
     );
-    expect(days).toHaveLength(1);
-    expect(days[0]).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(asked).toHaveLength(2);
+    expect(asked.toSorted().map((each) => each.replace(/^\d{4}-\d{2}-\d{2} /, ''))).toEqual([
+      'cause',
+      'health',
+    ]);
   });
 });

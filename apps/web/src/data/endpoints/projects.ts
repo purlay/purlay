@@ -60,11 +60,15 @@ export interface ProjectsApi {
     input: UpdateWorkItemRequest,
   ) => Promise<ChangedWorkItem>;
   readonly deleteWorkItem: (workspaceId: string, itemId: string) => Promise<void>;
-  /** Every project in use with its health against `today`, the viewer's own day, and the sidebar's two counts. */
+  /**
+   * Every project in use with its health against `today`, the viewer's own day, and the sidebar's two counts; with `cause`, each
+   * row's cause too (design §6.15's second depth, the Overview's). Kept by the browser and asked for with its `ETag`.
+   */
   readonly projectOverview: (
     workspaceId: string,
     today: string,
     signal?: AbortSignal,
+    detail?: 'cause',
   ) => Promise<ProjectOverview>;
   /**
    * The Overview's dashboard against the viewer's day and zone (G0b): kept by the browser and asked for with its `ETag`, so an
@@ -286,12 +290,12 @@ export const createProjectsApi = (http: Http): ProjectsApi => ({
       .then((answer) => ({ ...answer, previousUpdatedBy: answer.previousUpdatedBy ?? null })),
   deleteWorkItem: (workspaceId, itemId) =>
     http.send('DELETE', `/api/workspaces/${at(workspaceId)}/work-items/${at(itemId)}`, options()),
-  projectOverview: (workspaceId, today, signal) =>
+  projectOverview: (workspaceId, today, signal, detail) =>
     http.request(
       'GET',
       `/api/workspaces/${at(workspaceId)}/project-overview`,
       ProjectOverview,
-      options({ query: { today } }, signal),
+      options({ query: detail === undefined ? { today } : { today, detail } }, signal),
     ),
   projectDashboard: (workspaceId, today, zone, signal) =>
     http.request(

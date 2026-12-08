@@ -922,6 +922,7 @@ export const OverviewBlocker = /* @__PURE__ */ Type.Object({
   projectArchived: /* @__PURE__ */ Type.Boolean(),
   dueOn: /* @__PURE__ */ Type.Union([Day, /* @__PURE__ */ Type.Null()]),
 });
+export type OverviewBlocker = Static<typeof OverviewBlocker>;
 
 /**
  * What one blocked item of the project waits on (`HealthCause`): the last step of its chain, the one most days late, with how

@@ -18,13 +18,20 @@ import { keys } from '../../data/keys';
 import { useWorkspace } from '../shell/workspace';
 import { useToday } from './today';
 
-export const useProjectOverview = (): UseQueryResult<ProjectOverview> => {
+/**
+ * The overview at one of its two depths (design §6.15): `health`, what the sidebar's marks, a project's head and the other readers
+ * of a row need; `cause`, with each row's cause, what the Overview screen draws. Both say the same health.
+ */
+export const useProjectOverview = (
+  depth: 'health' | 'cause' = 'health',
+): UseQueryResult<ProjectOverview> => {
   const api = useProjectsApi();
   const { workspace } = useWorkspace();
   const today = useToday();
   return useQuery({
-    queryKey: keys.projectOverview(workspace.id, today),
-    queryFn: ({ signal }) => api.projectOverview(workspace.id, today, signal),
+    queryKey: keys.projectOverview(workspace.id, today, depth),
+    queryFn: ({ signal }) =>
+      api.projectOverview(workspace.id, today, signal, depth === 'cause' ? 'cause' : undefined),
   });
 };
 

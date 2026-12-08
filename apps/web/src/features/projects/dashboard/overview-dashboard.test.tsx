@@ -9,6 +9,7 @@ import type {
   DashboardItemPage,
   MeResponse,
   ProjectDashboard,
+  OverviewRow,
   ProjectEvent,
   ProjectEventPage,
   ProjectOverview,
@@ -954,6 +955,35 @@ describe('the dashboard', () => {
     );
     expect(part(view, '#w-att [data-d~="att-more"]').textContent).toContain(
       'Not listed: 1 at risk and 1 on track.',
+    );
+  });
+
+  test('Needs attention says what a held project waits on under its Why, in the quiet ink (plan G5)', async () => {
+    const held: OverviewRow = {
+      ...rowAt(0),
+      cause: {
+        item: { id: id(60), title: 'Kurulum' },
+        blocker: {
+          id: id(61),
+          title: 'Tedarikçi onayı',
+          projectId: id(62),
+          projectName: 'Satın alma',
+          projectArchived: false,
+          dueOn: daysAgo(4),
+        },
+        via: 1,
+        daysLate: 4,
+      },
+    };
+    const view = await visit(
+      '/w/acme/projects',
+      serving({
+        projectOverview: () =>
+          Promise.resolve({ rows: [held, ...ROWS.slice(1)], noProjectCount: 0, myOpenCount: 0 }),
+      }),
+    );
+    expect(part(view, '#w-att [data-d~="att-cause"]').textContent).toBe(
+      'Waiting on Tedarikçi onayı (Satın alma), 4 days late, via 1 more',
     );
   });
 

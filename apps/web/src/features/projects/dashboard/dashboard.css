@@ -416,6 +416,11 @@
   & [data-d~='att-why'] q {
     quotes: '“' '”';
   }
+  /* What one blocked item waits on: information in the quiet ink, never a warning's (design §6.15). */
+  & [data-d~='att-why'][data-d~='att-cause'] {
+    margin-top: var(--space-0-5);
+    color: var(--ink-tertiary);
+  }
   & [data-d~='att-next'] {
     display: flex;
     align-items: baseline;

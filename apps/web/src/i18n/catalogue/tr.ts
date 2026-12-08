@@ -2126,6 +2126,13 @@ export const tr = {
   'projects.overview.reason.unestimated': { other: '{count} işin tahmini yok' },
   'projects.overview.cause.noProject': 'projesiz',
   'projects.overview.cause.archived': '{project}, arşivde',
+  'projects.overview.cause.late': {
+    other: '{blocker} işini bekliyor ({project}), {count} gün gecikti',
+  },
+  'projects.overview.cause.due': '{blocker} işini bekliyor ({project}), son tarih {date}',
+  'projects.overview.cause.today': '{blocker} işini bekliyor ({project}), bugün bitmeli',
+  'projects.overview.cause.undated': '{blocker} işini bekliyor ({project}), son tarihi yok',
+  'projects.overview.cause.via': { other: '{said}, {count} iş üzerinden' },
   'projects.overview.due.in': { other: '{count} gün sonra' },
   'projects.overview.due.ago': { other: '{count} gün önce' },
   'projects.overview.due.today': 'bugün',

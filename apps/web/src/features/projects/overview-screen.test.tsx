@@ -5,7 +5,13 @@
  */
 import { afterEach, describe, expect, test } from 'bun:test';
 import { act, within } from '@testing-library/react';
-import type { MeResponse, ProjectDashboard, ProjectOverview, WorkItem } from '@purlay/types';
+import type {
+  MeResponse,
+  OverviewBlocker,
+  ProjectDashboard,
+  ProjectOverview,
+  WorkItem,
+} from '@purlay/types';
 import { Outlet } from '../../app/outlet';
 import type { Api } from '../../data/api';
 import { expectNoAxeViolations } from '../../testing/axe';
@@ -1164,5 +1170,160 @@ describe('the Table’s overdue filter, clear and remembered columns', () => {
     } finally {
       Object.defineProperty(globalThis, 'ResizeObserver', { configurable: true, value: real });
     }
+  });
+});
+
+describe('what holds a project (plan G5, design §6.15, §6.31)', () => {
+  const blocker = (
+    title: string,
+    projectName: string | null,
+    dueOn: string | null,
+  ): OverviewBlocker => ({
+    id: id(40),
+    title,
+    projectId: projectName === null ? null : id(41),
+    projectName,
+    projectArchived: false,
+    dueOn,
+  });
+  const base = {
+    leadId: IDS.bob,
+    stage: null,
+    stageDueOn: null,
+    dueOn: '2027-01-15',
+    date: '2027-01-15',
+    daysOver: -46,
+    openItems: 18,
+    overdueItems: 0,
+    totalItems: 33,
+    doneItems: 15,
+    containerItems: 0,
+    finishedAt: null,
+  } as const;
+  const HELD: readonly Row[] = [
+    {
+      ...base,
+      projectId: id(31),
+      name: 'Customer onboarding — Northwind',
+      health: 'at_risk',
+      reason: {
+        code: 'blocked_by_late',
+        item: 'Data import',
+        blocker: 'API credentials',
+        project: 'Security review',
+        archived: false,
+        days: 5,
+      },
+      cause: {
+        item: { id: id(42), title: 'Data import' },
+        blocker: blocker('API credentials', 'Security review', '2026-11-25'),
+        via: 0,
+        daysLate: 5,
+      },
+    },
+    {
+      ...base,
+      projectId: id(32),
+      name: 'Mobile app 3.2',
+      health: 'at_risk',
+      reason: {
+        code: 'short_of_time',
+        scope: 'stage',
+        stage: 'Beta',
+        needMinutes: 62 * 60,
+        haveMinutes: 40 * 60,
+        unestimated: 4,
+      },
+      stage: 'Beta',
+      stageDueOn: '2026-12-04',
+      cause: null,
+    },
+    {
+      ...base,
+      projectId: id(33),
+      name: 'Kitchen fit-out',
+      health: 'at_risk',
+      reason: { code: 'items_overdue', count: 1, date: '2026-11-24', title: 'Survey' },
+      overdueItems: 1,
+      cause: {
+        item: { id: id(43), title: 'Install' },
+        blocker: blocker('Supplier sign-off', 'Customer B', '2026-11-25'),
+        via: 2,
+        daysLate: 5,
+      },
+    },
+    {
+      ...base,
+      projectId: id(34),
+      name: 'Website redesign',
+      health: 'on_track',
+      reason: null,
+      cause: {
+        item: { id: id(44), title: 'Content' },
+        blocker: blocker('Brand photography', 'Ürün fotoğraf çekimi', '2026-12-09'),
+        via: 0,
+        daysLate: -9,
+      },
+    },
+  ];
+  /** The overview at either depth: the cause only when asked for, as the server answers. */
+  const holding = (asked: ('health' | 'cause')[]): Api =>
+    serving({
+      projectOverview: (_workspace, _today, _signal, detail) => {
+        asked.push(detail ?? 'health');
+        return Promise.resolve({
+          ...OVERVIEW,
+          rows: [...HELD],
+        });
+      },
+    });
+  const rowNamed = (view: View, name: string): HTMLElement => {
+    const found = rowsOf(view).find((row) => row.textContent.includes(name));
+    if (found === undefined) throw new Error(`no row ${name}`);
+    return found;
+  };
+
+  test('the Overview reads the cause, the sidebar the health alone; every row says what holds it, in words', async () => {
+    const asked: ('health' | 'cause')[] = [];
+    const view = await visit('/w/acme/projects', holding(asked));
+    expect(new Set(asked)).toEqual(new Set(['health', 'cause']));
+    expect(heard(rowNamed(view, 'Northwind'))).toContain(
+      'Waiting on a late itemData import waits on API credentials (Security review), 5 days late',
+    );
+    expect(heard(rowNamed(view, 'Mobile app'))).toContain(
+      'Short of timeStage “Beta” needs 62h of work and has 40h of working time left; 4 items without an estimate',
+    );
+    // The late item a row is at risk by is said once: no second line repeats it.
+    expect(rowNamed(view, 'Northwind').querySelector('[data-cause]')).toBeNull();
+  });
+
+  test('what an item waits on is read in the quiet ink, never a warning’s, and heard with the reason', async () => {
+    const view = await visit('/w/acme/projects', holding([]));
+    const kitchen = rowNamed(view, 'Kitchen');
+    const cause = kitchen.querySelector('[data-cause]');
+    expect(cause?.textContent).toBe(
+      'Waiting on Supplier sign-off (Customer B), 5 days late, via 2 more',
+    );
+    expect(cause?.className ?? '').toContain('text-ink-tertiary');
+    expect(cause?.className ?? '').not.toMatch(/red|danger|warn|amber/);
+    expect(kitchen.getAttribute('aria-describedby')?.split(' ')).toContain(cause?.id ?? '');
+    const website = rowNamed(view, 'Website');
+    const why = view.container.ownerDocument.getElementById(
+      website.getAttribute('aria-describedby') ?? '',
+    );
+    expect(why?.textContent).toBe('Waiting on Brand photography (Ürün fotoğraf çekimi), due Dec 9');
+    expect(why?.className ?? '').toContain('text-ink-tertiary');
+    await expectNoAxeViolations(view.container);
+  });
+
+  test('in Turkish', async () => {
+    const view = await visit('/w/acme/projects', holding([]), 'tr');
+    expect(heard(rowNamed(view, 'Northwind'))).toContain(
+      'Geciken bir işi bekliyorData import, API credentials işini bekliyor (Security review), 5 gün gecikti',
+    );
+    expect(heard(rowNamed(view, 'Mobile app'))).toContain('Zaman yetmiyor');
+    expect(rowNamed(view, 'Kitchen').querySelector('[data-cause]')?.textContent).toBe(
+      'Supplier sign-off işini bekliyor (Customer B), 5 gün gecikti, 2 iş üzerinden',
+    );
   });
 });

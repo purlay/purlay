@@ -5,6 +5,7 @@
  */
 import { useI18n } from '../../../i18n/i18n-provider';
 import { reasonWords } from '../health-words';
+import { CauseLine } from './portfolio';
 import { Face } from '../parts/face';
 import { HealthPill } from '../parts/health-pill';
 import { WorkButton } from '../parts/work-button';
@@ -220,6 +221,7 @@ export const WeeklyReview = ({ range }: { readonly range: DueRange }): React.JSX
                     )}
                   </div>
                   <div data-d="att-why">{reasonWords(t, locale, row, dayOf)}</div>
+                  <CauseLine row={row} />
                   <StartWith item={item} />
                   <div data-d="wr-since">
                     <Icon name="clock" />

@@ -118,16 +118,54 @@ describe('test:all as one area of the suite (D-341)', () => {
     );
   }, 70_000);
 
+  test('a suite that times itself runs alone, before the two-at-a-time pool, and is counted with the area', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'test-all-solo-'));
+    writeFileSync(
+      join(directory, 'bunfig.toml'),
+      '[test]\ncoverageThreshold = { lines = 0.96, functions = 0.95 }\n',
+    );
+    mkdirSync(join(directory, 'apps/web'), { recursive: true });
+    const marks = (name: string): string => JSON.stringify(join(directory, name));
+    // The solo suite must find nothing of the pool started, and the pool must find the solo suite finished.
+    writeFileSync(
+      join(directory, 'apps/web/timed.solo.integration.test.ts'),
+      `import { expect, test } from 'bun:test';\nimport { existsSync, writeFileSync } from 'node:fs';\ntest('alone', async () => {\n  await Bun.sleep(300);\n  expect(existsSync(${marks('pool-started')})).toBe(false);\n  writeFileSync(${marks('solo-done')}, '');\n});\n`,
+    );
+    for (const name of ['first', 'second']) {
+      writeFileSync(
+        join(directory, `apps/web/${name}.test.ts`),
+        `import { expect, test } from 'bun:test';\nimport { existsSync, writeFileSync } from 'node:fs';\nwriteFileSync(${marks('pool-started')}, '');\ntest('after', () => {\n  expect(existsSync(${marks('solo-done')})).toBe(true);\n});\n`,
+      );
+    }
+    const done = Bun.spawnSync(['bun', '--no-env-file', join(import.meta.dir, 'test-all.ts')], {
+      cwd: directory,
+      env: {
+        PATH: process.env['PATH'] ?? '',
+        HOME: process.env['HOME'] ?? '',
+        CI: 'true',
+        PURLAY_TEST_AREA: 'web',
+      },
+      timeout: 60_000,
+    });
+    const output = `${done.stdout.toString()}${done.stderr.toString()}`;
+    expect(output).toContain('alone, before the others: apps/web/timed.solo.integration.test.ts');
+    expect(done.exitCode).toBe(0);
+    const summary = JSON.parse(
+      readFileSync(join(directory, 'coverage/area-web/summary.json'), 'utf8'),
+    ) as Record<string, unknown>;
+    expect(summary).toMatchObject({ area: 'web', files: 3, expected: 3, exitCode: 0 });
+  }, 70_000);
+
   test('without the variable, the suite runs as it always did: one run of every root, with coverage', () => {
     expect(readFileSync('scripts/test-all.ts', 'utf8')).toContain(
-      "process.exit(run([...ROOTS, '--coverage', ...redisLeftOut]));",
+      "process.exit(runWhole([...ROOTS, '--coverage', ...redisLeftOut]));",
     );
   });
 
   test('an area is told its own test files, a configuration without the floor and where to write lcov', () => {
     const source = readFileSync('scripts/test-all.ts', 'utf8');
     for (const argument of [
-      '...files,',
+      '...pooled,',
       '`--config=${config}`',
       "'--coverage-reporter=lcov'",
       '`--coverage-dir=${directory}`',

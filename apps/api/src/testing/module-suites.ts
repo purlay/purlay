@@ -60,8 +60,30 @@ export const SUITE_ROOTS: readonly string[] = [
 const INTEGRATION = '.integration.test.ts';
 const REDIS_SUITE = '.redis.integration.test.ts';
 
+/**
+ * A suite that times the machine it runs on: run alone, before the pool, as `test:all` runs it (`SOLO_SUITE` of
+ * `scripts/test-area.ts`, which says why). A 30 s volume test in the other worker is not part of what it measures.
+ */
+export const SOLO_SUITE = '.solo.integration.test.ts';
+
 /** Two files at a time, as `test:all` runs them (`scripts/test-all.ts`): each has its own transaction or clone. */
 const WORKERS = 2;
+
+/** One `bun test` of a cell: its files, and whether they share the two workers or run one after another alone. */
+export interface CellRun {
+  readonly files: readonly string[];
+  readonly pooled: boolean;
+}
+
+/** The runs that make up one cell: the solo suites alone first, then the rest two at a time. */
+export const runsOfCell = (suites: readonly string[]): readonly CellRun[] => {
+  const solo = suites.filter((file) => file.endsWith(SOLO_SUITE));
+  const pooled = suites.filter((file) => !file.endsWith(SOLO_SUITE));
+  return [
+    ...(solo.length > 0 ? [{ files: solo, pooled: false }] : []),
+    ...(pooled.length > 0 ? [{ files: pooled, pooled: true }] : []),
+  ];
+};
 
 /** Every integration suite of the repository, as an absolute path. */
 export const integrationSuites = (root: string = REPOSITORY): readonly string[] =>
@@ -152,27 +174,33 @@ const runCell = async (
   const inherited = { ...process.env };
   delete inherited['MODULES'];
   try {
-    return await Bun.spawn(
-      [
-        'bun',
-        '--no-env-file',
-        'test',
-        '--isolate',
-        `--parallel=${String(WORKERS)}`,
-        ...suites.map((file) => `./${relative(REPOSITORY, file)}`),
-      ],
-      {
-        cwd: REPOSITORY,
-        env: {
-          ...inherited,
-          DATABASE_URL: onDatabase(base, database),
-          PURLAY_WORKSPACE_COHORT: 'functional',
-          ...(cell.setting === undefined ? {} : { MODULES: cell.setting }),
+    // Every run, even after one fails: a cell says everything it found. The first failure is its exit code.
+    let failed = 0;
+    for (const { files, pooled } of runsOfCell(suites)) {
+      const code = await Bun.spawn(
+        [
+          'bun',
+          '--no-env-file',
+          'test',
+          '--isolate',
+          ...(pooled ? [`--parallel=${String(WORKERS)}`] : []),
+          ...files.map((file) => `./${relative(REPOSITORY, file)}`),
+        ],
+        {
+          cwd: REPOSITORY,
+          env: {
+            ...inherited,
+            DATABASE_URL: onDatabase(base, database),
+            PURLAY_WORKSPACE_COHORT: 'functional',
+            ...(cell.setting === undefined ? {} : { MODULES: cell.setting }),
+          },
+          stdout: 'inherit',
+          stderr: 'inherit',
         },
-        stdout: 'inherit',
-        stderr: 'inherit',
-      },
-    ).exited;
+      ).exited;
+      if (failed === 0) failed = code;
+    }
+    return failed;
   } finally {
     await dropDatabases([integrationTemplateName(database), database]);
   }

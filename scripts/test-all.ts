@@ -30,6 +30,8 @@ import {
   areaOfTest,
   needsServices,
   parseArea,
+  runsAlone,
+  SOLO_SUITE,
   testFilesOnDisk,
   withoutFloor,
 } from './test-area';
@@ -49,22 +51,39 @@ const ROOTS = ['apps', 'packages', 'scripts'];
  */
 const WORKERS = 2;
 
-const testCommand = (args: readonly string[]): string[] => [
+/** The pool's command, or, for the suites that time themselves (`SOLO_SUITE`), one file after another and nothing beside. */
+const testCommand = (args: readonly string[], pooled = true): string[] => [
   'bun',
   '--no-env-file',
   '--env-file=.env.test',
   'test',
   '--isolate',
-  `--parallel=${String(WORKERS)}`,
+  ...(pooled ? [`--parallel=${String(WORKERS)}`] : []),
   ...args,
 ];
 
-const run = (args: readonly string[]): number =>
-  Bun.spawnSync(testCommand(args), {
+const run = (args: readonly string[], pooled = true): number =>
+  Bun.spawnSync(testCommand(args, pooled), {
     env: { ...process.env, PURLAY_WORKSPACE_COHORT: 'functional' },
     stdout: 'inherit',
     stderr: 'inherit',
   }).exitCode;
+
+/** The pool leaves the solo suites to the run before it. */
+const SOLO_LEFT_OUT = ['--path-ignore-patterns', `**/*${SOLO_SUITE}`];
+
+const sayAlone = (files: readonly string[]): void => {
+  console.log(`test:all — alone, before the others: ${files.join(', ')}`);
+};
+
+/** The whole suite, with no area: the solo suites alone first, then the pool; the first failure is the answer. */
+const runWhole = (args: readonly string[]): number => {
+  const solo = testFilesOnDisk().filter(runsAlone);
+  if (solo.length > 0) sayAlone(solo);
+  const alone = solo.length === 0 ? 0 : run(solo, false);
+  const pool = run([...args, ...SOLO_LEFT_OUT]);
+  return alone === 0 ? pool : alone;
+};
 
 /** What `bun test` ends its report with: `Ran 30222 tests across 1081 files. [1425.64s]`, or `Ran 1 test across 1 file.` */
 const RAN = /Ran (\d+) tests? across (\d+) files?/;
@@ -80,20 +99,62 @@ const runArea = async (area: Area, leftOut: readonly string[]): Promise<number> 
   const config = `${directory}/bunfig.toml`;
   writeFileSync(config, withoutFloor(readFileSync('bunfig.toml', 'utf8')));
   const files = testFilesOnDisk().filter((file) => areaOfTest(file) === area);
-  const child = Bun.spawn(
+  // The solo suites first, one after another with nothing beside them, and without coverage: they test no source of
+  // their own, and lcov of two processes cannot be added up (D-341). The files they ran are counted with the pool's.
+  const solo = files.filter(runsAlone);
+  const pooled = files.filter((file) => !runsAlone(file));
+  let alone: Counted = { code: 0, tests: 0, files: 0 };
+  if (solo.length > 0) {
+    sayAlone(solo);
+    const counted = await runCounted(testCommand([...solo, `--config=${config}`], false));
+    if (counted === undefined) {
+      console.error(
+        `test:all — the ${area} area's solo suites ended without saying how many files they ran. Refusing to count them.`,
+      );
+      return 1;
+    }
+    alone = counted;
+  }
+  const pool = await runCounted(
     testCommand([
-      ...files,
+      ...pooled,
       `--config=${config}`,
       '--coverage-reporter=lcov',
       `--coverage-dir=${directory}`,
       ...leftOut,
     ]),
-    {
-      env: { ...process.env, PURLAY_WORKSPACE_COHORT: 'functional' },
-      stdout: 'pipe',
-      stderr: 'pipe',
-    },
   );
+  if (pool === undefined) {
+    console.error(
+      `test:all — the ${area} area ended without saying how many files it ran. Refusing to count it.`,
+    );
+    return 1;
+  }
+  const code = alone.code === 0 ? pool.code : alone.code;
+  writeFileSync(
+    `${directory}/summary.json`,
+    `${JSON.stringify({ area, tests: alone.tests + pool.tests, files: alone.files + pool.files, expected: files.length, exitCode: code })}\n`,
+  );
+  return code;
+};
+
+/** What one `bun test` process ended with, and how many tests and files it says it ran. */
+interface Counted {
+  readonly code: number;
+  readonly tests: number;
+  readonly files: number;
+}
+
+/**
+ * Runs one `bun test` with its output going on as it comes, and keeps the line that says how many files ran: a process
+ * that ends without it did not run what it says, whatever its exit code, and is `undefined`.
+ */
+const runCounted = async (command: readonly string[]): Promise<Counted | undefined> => {
+  const child = Bun.spawn([...command], {
+    env: { ...process.env, PURLAY_WORKSPACE_COHORT: 'functional' },
+    stdout: 'pipe',
+    stderr: 'pipe',
+  });
   const pump = async (
     stream: ReadableStream<Uint8Array>,
     sink: { write: (text: string) => unknown },
@@ -113,17 +174,8 @@ const runArea = async (area: Area, leftOut: readonly string[]): Promise<number> 
   ]);
   const code = await child.exited;
   const ran = RAN.exec(`${out}\n${err}`);
-  if (ran === null) {
-    console.error(
-      `test:all — the ${area} area ended without saying how many files it ran. Refusing to count it.`,
-    );
-    return code === 0 ? 1 : code;
-  }
-  writeFileSync(
-    `${directory}/summary.json`,
-    `${JSON.stringify({ area, tests: Number(ran[1]), files: Number(ran[2]), expected: files.length, exitCode: code })}\n`,
-  );
-  return code;
+  if (ran === null) return undefined;
+  return { code, tests: Number(ran[1]), files: Number(ran[2]) };
 };
 
 let area;
@@ -174,7 +226,7 @@ if (url !== '' && (await reachable(url))) {
     process.exit(await runArea(area, redisLeftOut));
   }
   console.log(`test:all — unit and integration, with coverage (${new URL(url).host})`);
-  process.exit(run([...ROOTS, '--coverage', ...redisLeftOut]));
+  process.exit(runWhole([...ROOTS, '--coverage', ...redisLeftOut]));
 }
 
 const reason = url === '' ? 'DATABASE_URL is not set' : `nothing answers at ${new URL(url).host}`;

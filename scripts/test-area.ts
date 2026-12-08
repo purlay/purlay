@@ -38,6 +38,16 @@ export const ownerOf = (path: string): Area | undefined =>
 /** The area a test file runs in. A test file outside every prefix would run in none: the partition test refuses one. */
 export const areaOfTest = (file: string): Area | undefined => ownerOf(file);
 
+/**
+ * The suffix of a suite that times the machine it runs on (the harness cost test, `packages/db`): it runs alone, before
+ * the two-at-a-time pool, so another file's load is never part of what it measures. A suite beside a 30 s volume test
+ * in the other worker took 2.5–3.6 s, against 1.7–2.3 s quiet. `modules:suites` names the same suffix.
+ */
+export const SOLO_SUITE = '.solo.integration.test.ts';
+
+/** Whether a test file is one that must run with nothing else running (`SOLO_SUITE`). */
+export const runsAlone = (file: string): boolean => file.endsWith(SOLO_SUITE);
+
 /** Whether an area's tests need PostgreSQL and Redis. `web` needs neither: its job starts no service. */
 export const needsServices = (area: Area): boolean => area !== 'web';
 

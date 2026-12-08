@@ -723,7 +723,7 @@ test.describe('the New item split on a project of 5 000 items (buttons v1 §9)',
       await page.waitForTimeout(LOOK_BEFORE_ACTING_MS);
       const refresh = await refreshInterval(page);
       const split = main.getByRole('group', { name: 'New item' });
-      // New item opens the New item dialog in full (D-383): its first opening loads its chunk and the editor's, outside what
+      // New item opens the New item dialog in full (D-384): its first opening loads its chunk and the editor's, outside what
       // this measures, so it is opened once before.
       const dialog = page.getByRole('dialog', { name: 'New item' });
       await split.getByRole('button', { name: 'New item' }).click();

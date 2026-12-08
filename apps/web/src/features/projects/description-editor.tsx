@@ -1,5 +1,5 @@
 /**
- * An item's description, written formatted (D-382): the editor Chat's composer writes with (`content/editing/rich-editor.tsx`),
+ * An item's description, written formatted (D-383): the editor Chat's composer writes with (`content/editing/rich-editor.tsx`),
  * so bold, lists, links and code look as they will be read, and the text kept is the Markdown the renderer reads. Nothing new
  * is stored: the description stays one text, its limit the same.
  *

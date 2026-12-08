@@ -14,7 +14,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { itemRow, makeProject, populate, projectReady } from './projects-world';
-import { isNarrow, shellReady, uniqueName } from './support';
+import { isNarrow, onEngine, shellReady, uniqueName } from './support';
 
 const THEMES = ['light', 'dark'] as const;
 type Theme = (typeof THEMES)[number];
@@ -501,6 +501,8 @@ test.describe('the Overview’s dashboard on paper', () => {
     }));
     expect(printed.main).toBeGreaterThan(printed.window);
     expect(printed.nav).toBe(0);
+    // The print media above is every engine's; only headless Chromium makes a PDF (`page.pdf`) to count the pages of.
+    if (!onEngine(test.info(), 'chromium')) return;
     const pdf = await page.pdf({ format: 'A4' });
     const pages = (pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) ?? []).length;
     expect(pages).toBeGreaterThan(1);

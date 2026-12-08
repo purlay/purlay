@@ -55,6 +55,33 @@ describe('the complete CI coverage suite', () => {
     expect(floor[0]?.if).toBeUndefined();
     expect(floor[0]?.['continue-on-error']).not.toBe(true);
   });
+
+  test('its database waits on no disk flush, after it starts and before the tests, and only in this job (D-383)', () => {
+    const steps = workflow.jobs['schema-area']?.steps ?? [];
+    const runs = steps.map((step) => step.run ?? '');
+    const started = runs.indexOf('bun run db:up:tests');
+    const tests = runs.indexOf('bun run test:all');
+    const nondurable = runs.indexOf('bun run db:nondurable');
+    expect(started).toBeGreaterThanOrEqual(0);
+    expect(nondurable).toBeGreaterThan(started);
+    expect(nondurable).toBeLessThan(tests);
+    const step = steps[nondurable];
+    // On the same areas as the database itself, and never skipped or ignored where there is one.
+    expect(step?.if).toBe(steps[started]?.if);
+    expect(step?.['continue-on-error']).not.toBe(true);
+    // The server it may touch is the job's own, the one its tests use, and nobody else's.
+    const env = workflow.jobs['schema-area']?.env ?? {};
+    expect(env['PURLAY_ALLOW_NONDURABLE_ON']).toBe('purlay');
+    expect(env['DATABASE_URL']).toContain('localhost:5432/purlay');
+    // The measuring jobs keep a durable server: their latency budgets are a production server's.
+    const elsewhere = Object.entries(workflow.jobs)
+      .filter(([name]) => name !== 'schema-area')
+      .flatMap(([name, job]) => [
+        ...job.steps.filter((other) => (other.run ?? '').includes('db:nondurable')).map(() => name),
+        ...('PURLAY_ALLOW_NONDURABLE_ON' in (job.env ?? {}) ? [name] : []),
+      ]);
+    expect(elsewhere).toEqual([]);
+  });
 });
 
 describe('the light suite (D-332)', () => {

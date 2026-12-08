@@ -672,7 +672,6 @@ describe('the overview on the wire', () => {
       firstOpenTask: null,
       lastCompletedAt: null,
       work: NO_WORK_LEFT,
-      crossProjectBlockerDueDates: [],
       firstCrossProjectBlocker: null,
       blockedBy: [],
     };

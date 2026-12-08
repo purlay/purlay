@@ -1203,8 +1203,8 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'projects-overview-blocker-in-no-project-not-counted',
     why: 'an item held by an overdue item of no project is never waiting on a late item, so a project held by a migrated issue reads on track (design §6.15: a blocker with no project is another project)',
     file: 'apps/api/src/features/projects/overview-why.ts',
-    find: "        where('blocker.project_id', 'is', null),\n        where('blocker.project_id', '!=', where.ref('held.project_id')),",
-    replace: "        where('blocker.project_id', '!=', where.ref('held.project_id')),",
+    find: "            where('blocker.project_id', 'is', null),\n            where('blocker.project_id', '!=', where.ref('held.project_id')),",
+    replace: "            where('blocker.project_id', '!=', where.ref('held.project_id')),",
     tests: ['apps/api/src/features/projects/http/overview.integration.test.ts'],
   },
   {

@@ -37,7 +37,6 @@ const facts = (given: Partial<ProjectFacts>): ProjectFacts => ({
   firstOpenTask: null,
   lastCompletedAt: null,
   work: NO_WORK_LEFT,
-  crossProjectBlockerDueDates: [],
   firstCrossProjectBlocker: null,
   blockedBy: [],
   ...given,

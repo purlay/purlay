@@ -138,11 +138,10 @@ export interface ProjectFacts {
   /** Its work left, every open item counted (`workLeft`). */
   readonly work: WorkLeft;
   /**
-   * Its open items blocked by an open item of another project — of no project, or of an archived one, too — counted per the
-   * blocker's date; complete, never cut. Undated blockers are not counted: they are never late.
+   * Of its open items held by an open item of another project — of no project, or of an archived one, too — the overdue blocker due
+   * first (then by id) with the item it holds, read from every such link, never a cut; none when no such blocker is overdue. What
+   * `blocked_by_late` names.
    */
-  readonly crossProjectBlockerDueDates: readonly DatedCount[];
-  /** Of those, the blocker due first (undated last, then by id), with the item it blocks: what `blocked_by_late` names. */
   readonly firstCrossProjectBlocker: CrossProjectBlocker | null;
   /** The chains of at most `BLOCKED_ITEMS_READ_MAX` blocked items, read only for `cause`; empty when not read. */
   readonly blockedBy: readonly BlockedChain[];
@@ -331,11 +330,10 @@ const causeOf = (chains: readonly BlockedChain[], today: string): HealthCause | 
   };
 };
 
-/** `blocked_by_late`, when an open item waits on an overdue item of another project (the complete count says whether). */
+/** `blocked_by_late`, when an open item waits on an overdue item of another project: the one due first is, then. */
 const lateBlockerReason = (facts: ProjectFacts, today: string): HealthReason | null => {
-  const late = facts.crossProjectBlockerDueDates.some((dated) => dated.dueOn < today);
   const first = facts.firstCrossProjectBlocker;
-  if (!late || first?.blocker.dueOn == null) return null;
+  if (first?.blocker.dueOn == null || first.blocker.dueOn >= today) return null;
   return {
     code: 'blocked_by_late',
     item: first.item.title,

@@ -18,7 +18,11 @@ import {
   sql,
   type ClonedDatabase,
 } from '@purlay/db';
-import { BLOCKER_CHAIN_MAX, PROJECTS_PER_WORKSPACE_MAX } from '@purlay/types';
+import {
+  BLOCKER_CHAIN_MAX,
+  PROJECTS_PER_WORKSPACE_MAX,
+  WORK_ITEM_LINKS_PER_WORKSPACE_MAX,
+} from '@purlay/types';
 import { requireWorkspaceMembership } from '../../../platform/tenancy';
 import { snapshotOn } from '../../../platform/transactions';
 import { aProjectWorld, PROJECT_WORLDS } from '../../../testing/projects-volume';
@@ -90,14 +94,32 @@ describe('integration: the overview at volume, with blocked chains and estimates
       from placed as source join placed as target on target.layer = source.layer + 1 and target.number = source.number`.execute(
       cloned.db,
     );
+    // And the workspace's links to their cap (`WORK_ITEM_LINKS_PER_WORKSPACE_MAX`), as the link-write budget's graph has them: a
+    // layered, diamond-shaped wait graph across the ten large projects, each item blocking two or three of the next project's.
+    await sql`
+      with placed as (
+        select item.id, item.number - 1 as at, dense_rank() over (order by item.project_id) as layer
+        from work_items as item
+        join projects on projects.id = item.project_id
+        where item.workspace_id = ${workspaceId} and projects.last_item_number = 5000
+      ), edges as (
+        select source.id as source_id, target.id as target_id, j, source.at, source.layer
+        from placed as source cross join generate_series(0, 2) as j
+        join placed as target on target.layer = source.layer + 1 and target.at = (source.at * 7 + j * 1237) % 5000
+      )
+      insert into work_item_links (id, workspace_id, kind, source_id, target_id)
+      select gen_random_uuid(), ${workspaceId}, 'blocks', source_id, target_id
+      from edges order by j, at, layer
+      limit ${WORK_ITEM_LINKS_PER_WORKSPACE_MAX} - (select count(*) from work_item_links where workspace_id = ${workspaceId})
+      on conflict do nothing`.execute(cloned.db);
     // The chains' items in every other large project are five days late: those projects have an overdue item of their own, and
     // the ones they block wait on a late item of another project.
     await sql`
       update work_items as item set due_on = ${TODAY}::date - 5
       from (
         select id, dense_rank() over (order by project_id) as layer from work_items
-        where id in (select source_id from work_item_links where workspace_id = ${workspaceId})
-           or id in (select target_id from work_item_links where workspace_id = ${workspaceId})
+        where number % 97 = 0 and depth = 3 and workspace_id = ${workspaceId}
+          and project_id in (select id from projects where last_item_number = 5000)
       ) as placed
       where item.id = placed.id and placed.layer % 2 = 1`.execute(cloned.db);
     await sql`analyze work_items`.execute(cloned.db);
@@ -111,7 +133,7 @@ describe('integration: the overview at volume, with blocked chains and estimates
     );
     expect(Number(rows[0]?.items)).toBeGreaterThanOrEqual(50_000);
     expect(Number(rows[0]?.projects)).toBe(PROJECTS_PER_WORKSPACE_MAX);
-    expect(Number(rows[0]?.links)).toBeGreaterThan(400);
+    expect(Number(rows[0]?.links)).toBeGreaterThan(WORK_ITEM_LINKS_PER_WORKSPACE_MAX - 100);
 
     const context = await requireWorkspaceMembership(cloned.db, first.ownerId, workspaceId);
     // Every statement each depth sends, as compiled, to be explained one by one below.
@@ -154,8 +176,8 @@ describe('integration: the overview at volume, with blocked chains and estimates
 
     for (const depth of ['health', 'cause'] as const) {
       const statements = await statementsOf(depth);
-      // The eleven of the first depth (and the chains), with the leads' names: these projects have a lead.
-      expect(statements).toHaveLength(depth === 'health' ? 12 : 13);
+      // The ten of the first depth (and the chains: the items chosen and a statement a step), with the leads' names.
+      expect(statements).toHaveLength(depth === 'health' ? 11 : 12 + BLOCKER_CHAIN_MAX);
       const lines: string[] = [];
       for (const statement of statements) {
         const plan = await sql<{ 'QUERY PLAN': unknown }>`explain (analyze, format json) ${sql.raw(

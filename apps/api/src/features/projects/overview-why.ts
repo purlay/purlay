@@ -1,7 +1,7 @@
 /**
  * What the overview reads beyond the dates (design §6.15, plan G5): the work left in each project and each of its stages, the
- * open items held by an open item of another project — complete, counted per the blocker's date, and the blocker due first with
- * its names — and, for `detail=cause`, the chains of at most `BLOCKED_ITEMS_READ_MAX` blocked items per project. A fixed number of
+ * blocker due first of the open items held by an open item of another project — from every such link, never a cut — with its
+ * names, and, for `detail=cause`, the chains of at most `BLOCKED_ITEMS_READ_MAX` blocked items per project. A fixed number of
  * statements over the workspace, whatever the number of projects; an archived project has no row, so its items are never the
  * ones held, but an item of an archived project or of none is a blocker like any other.
  *
@@ -16,7 +16,6 @@ import {
   type BlockedChain,
   type BlockerStep,
   type CrossProjectBlocker,
-  type DatedCount,
   type WorkLeft,
 } from '@purlay/types';
 import type { Expression } from '@purlay/db';
@@ -26,7 +25,6 @@ import type { ProjectsDb } from './schema';
 /** One project's facts beyond the dates, chains apart. */
 export interface WidenedFacts {
   readonly work: WorkLeft;
-  readonly crossProjectBlockerDueDates: readonly DatedCount[];
   readonly firstCrossProjectBlocker: CrossProjectBlocker | null;
 }
 
@@ -38,7 +36,6 @@ export interface Widened {
 
 export const NOT_WIDENED: WidenedFacts = {
   work: NO_WORK_LEFT,
-  crossProjectBlockerDueDates: [],
   firstCrossProjectBlocker: null,
 };
 
@@ -261,50 +258,66 @@ const stepOf = (row: StepRow): BlockerStep => ({
 });
 
 /**
- * The open items of the workspace's projects in use held by an open item of another project — of none, or of an archived one —
- * by the links' own rows: counted per the blocker's date (each held item once a date, undated blockers left out, as they are
- * never late), and the blocker due first per project (the undated last, then by id) with the item it holds. Two statements;
- * complete, never cut.
+ * Of each project in use, the overdue blocker due first (then by id) of its open items held by an open item of another project —
+ * of none, or of an archived one — with the item it holds; none for a project no overdue item of another holds. One statement,
+ * read from the workspace's overdue open items and their links by `(source_id, kind)`: complete, never a cut, and as cheap at the
+ * workspace's hundred thousand links as at ten, since only an overdue blocker is read. The earliest date of each project is found
+ * by grouping, and only the links on it are ordered.
  */
 const crossProjectBlockersOf = async (
   executor: ProjectsDb,
   workspaceId: string,
-): Promise<{
-  readonly dated: ReadonlyMap<string, readonly DatedCount[]>;
-  readonly first: ReadonlyMap<string, CrossProjectBlocker>;
-}> => {
-  const crossing = executor
-    .selectFrom('work_item_links as link')
-    .innerJoin('work_items as held', 'held.id', 'link.target_id')
-    .innerJoin('work_items as blocker', 'blocker.id', 'link.source_id')
-    .innerJoin('projects as heldProject', 'heldProject.id', 'held.project_id')
-    .where('link.workspace_id', '=', workspaceId)
-    .where('link.kind', '=', 'blocks')
-    .where('held.state', '=', 'open')
-    .where('blocker.state', '=', 'open')
-    .where('heldProject.archived_at', 'is', null)
-    // Another project: a blocker of no project is one too.
-    .where((where) =>
-      where.or([
-        where('blocker.project_id', 'is', null),
-        where('blocker.project_id', '!=', where.ref('held.project_id')),
-      ]),
-    );
-  const dated = await crossing
-    .select((builder) => [
-      'held.project_id as projectId',
-      'blocker.due_on as dueOn',
-      builder.fn.count<string>('held.id').distinct().as('count'),
-    ])
-    .where('blocker.due_on', 'is not', null)
-    .groupBy(['held.project_id', 'blocker.due_on'])
-    .$narrowType<{ projectId: string; dueOn: Date }>()
-    .execute();
-  const firsts = await crossing
+  today: string,
+): Promise<ReadonlyMap<string, CrossProjectBlocker>> => {
+  const rows = await executor
+    .with('crossing', (db) =>
+      db
+        .selectFrom('work_item_links as link')
+        .innerJoin('work_items as held', 'held.id', 'link.target_id')
+        .innerJoin('work_items as blocker', 'blocker.id', 'link.source_id')
+        .innerJoin('projects as heldProject', 'heldProject.id', 'held.project_id')
+        .select([
+          'held.project_id as heldProjectId',
+          'held.id as heldId',
+          'blocker.id as blockerId',
+          'blocker.due_on as dueOn',
+        ])
+        .where('link.workspace_id', '=', workspaceId)
+        .where('link.kind', '=', 'blocks')
+        .where('held.state', '=', 'open')
+        .where('blocker.state', '=', 'open')
+        // Only an overdue blocker can make it late, and the overdue are few: read from them.
+        .where((where) => where('blocker.due_on', '<', where.cast<Date>(where.val(today), 'date')))
+        .where('heldProject.archived_at', 'is', null)
+        // Another project: a blocker of no project is one too.
+        .where((where) =>
+          where.or([
+            where('blocker.project_id', 'is', null),
+            where('blocker.project_id', '!=', where.ref('held.project_id')),
+          ]),
+        ),
+    )
+    .with('earliest', (db) =>
+      db
+        .selectFrom('crossing')
+        .select((builder) => [
+          'crossing.heldProjectId',
+          builder.fn.min('crossing.dueOn').as('dueOn'),
+        ])
+        .groupBy('crossing.heldProjectId'),
+    )
+    .selectFrom('crossing')
+    .innerJoin('earliest', (join) =>
+      join
+        .onRef('earliest.heldProjectId', '=', 'crossing.heldProjectId')
+        .on((on) => on('crossing.dueOn', 'is not distinct from', on.ref('earliest.dueOn'))),
+    )
+    .innerJoin('work_items as held', 'held.id', 'crossing.heldId')
+    .innerJoin('work_items as blocker', 'blocker.id', 'crossing.blockerId')
     .leftJoin('projects as blockerProject', 'blockerProject.id', 'blocker.project_id')
-    .distinctOn('held.project_id')
+    .distinctOn('crossing.heldProjectId')
     .select([
-      'held.project_id as heldProjectId',
+      'crossing.heldProjectId',
       'held.id as heldId',
       'held.title as heldTitle',
       'blocker.id',
@@ -314,28 +327,17 @@ const crossProjectBlockersOf = async (
       'blockerProject.archived_at as projectArchivedAt',
       'blocker.due_on as dueOn',
     ])
-    .orderBy('held.project_id')
-    .orderBy('blocker.due_on', (order) => order.asc().nullsLast())
+    .orderBy('crossing.heldProjectId')
     .orderBy('blocker.id')
+    .orderBy('held.id')
     .$narrowType<{ heldProjectId: string }>()
     .execute();
-  const byProject = new Map<string, DatedCount[]>();
-  for (const row of dated) {
-    const dueOn = dayOf(row.dueOn);
-    if (dueOn === null) continue;
-    const list = byProject.get(row.projectId) ?? [];
-    list.push({ dueOn, count: Number(row.count) });
-    byProject.set(row.projectId, list);
-  }
-  return {
-    dated: byProject,
-    first: new Map(
-      firsts.map((row) => [
-        row.heldProjectId,
-        { item: { id: row.heldId, title: row.heldTitle }, blocker: stepOf(row) },
-      ]),
-    ),
-  };
+  return new Map(
+    rows.map((row) => [
+      row.heldProjectId,
+      { item: { id: row.heldId, title: row.heldTitle }, blocker: stepOf(row) },
+    ]),
+  );
 };
 
 /**
@@ -345,22 +347,18 @@ const crossProjectBlockersOf = async (
 export const widenedFactsOf = async (
   executor: ProjectsDb,
   workspaceId: string,
+  today: string,
 ): Promise<Widened> => {
   const work = await workLeftOf(executor, workspaceId);
-  const blockers = await crossProjectBlockersOf(executor, workspaceId);
-  const ids = new Set([
-    ...work.projects.keys(),
-    ...blockers.dated.keys(),
-    ...blockers.first.keys(),
-  ]);
+  const blockers = await crossProjectBlockersOf(executor, workspaceId, today);
+  const ids = new Set([...work.projects.keys(), ...blockers.keys()]);
   return {
     projects: new Map(
       [...ids].map((id) => [
         id,
         {
           work: work.projects.get(id) ?? NO_WORK_LEFT,
-          crossProjectBlockerDueDates: blockers.dated.get(id) ?? [],
-          firstCrossProjectBlocker: blockers.first.get(id) ?? null,
+          firstCrossProjectBlocker: blockers.get(id) ?? null,
         },
       ]),
     ),
@@ -368,138 +366,118 @@ export const widenedFactsOf = async (
   };
 };
 
+/** The steps' items, each with the open blocker of each due first (the undated last, then by id), and that blocker's project. */
+const firstBlockersOf = async (
+  executor: ProjectsDb,
+  workspaceId: string,
+  ids: readonly string[],
+): Promise<ReadonlyMap<string, BlockerStep>> => {
+  const rows = await executor
+    .selectFrom('work_item_links as link')
+    .innerJoin('work_items as blocker', 'blocker.id', 'link.source_id')
+    .leftJoin('projects as blockerProject', 'blockerProject.id', 'blocker.project_id')
+    .distinctOn('link.target_id')
+    .select([
+      'link.target_id as heldId',
+      'blocker.id',
+      'blocker.title',
+      'blocker.project_id as projectId',
+      'blockerProject.name as projectName',
+      'blockerProject.archived_at as projectArchivedAt',
+      'blocker.due_on as dueOn',
+    ])
+    .where('link.target_id', '=', (builder) => builder.fn.any(builder.val([...ids])))
+    .where('link.workspace_id', '=', workspaceId)
+    .where('link.kind', '=', 'blocks')
+    .where('blocker.state', '=', 'open')
+    .orderBy('link.target_id')
+    .orderBy('blocker.due_on', (order) => order.asc().nullsLast())
+    .orderBy('blocker.id')
+    .execute();
+  return new Map(rows.map((row) => [row.heldId, stepOf(row)]));
+};
+
 /**
- * The chains of design §6.15 for `detail=cause`, one statement: of each project in use, the `BLOCKED_ITEMS_READ_MAX` open items
- * whose first open blocker is due earliest (the undated last, ties by the blocker's id and then the item's), each followed through
- * open blockers, each step the open blocker due first (ties by id), at most `BLOCKER_CHAIN_MAX` steps. A step reads the links by
- * `(target_id, kind)` and the item by its key; the wait graph has no cycle (D-378), and the bound holds the walk anyway.
+ * The chains of design §6.15 for `detail=cause`: of each project in use, the `BLOCKED_ITEMS_READ_MAX` open items whose first open
+ * blocker is due earliest (the undated last, ties by the item's id), in one statement that finds each item's first date by
+ * grouping the workspace's links and ranks them within their project; then each chain followed a step at a time through open
+ * blockers, each step the open blocker due first (ties by id), `BLOCKER_CHAIN_MAX` statements by `(target_id, kind)` over the ids
+ * of the step before, whatever the number of projects. The wait graph has no cycle (D-378), and the bound holds the walk anyway.
+ * Steps, not one recursive statement: its estimates are wild enough for the planner to compile it on every read.
  */
 export const blockerChainsOf = async (
   executor: ProjectsDb,
   workspaceId: string,
 ): Promise<ReadonlyMap<string, readonly BlockedChain[]>> => {
-  const rows = await executor
-    // Recursive from the first, so the whole `with` is: the walk below is.
-    .withRecursive('firsts', (db) =>
-      db
-        .selectFrom('work_item_links as link')
-        .innerJoin('work_items as held', 'held.id', 'link.target_id')
-        .innerJoin('work_items as blocker', 'blocker.id', 'link.source_id')
-        .innerJoin('projects', 'projects.id', 'held.project_id')
-        .distinctOn('link.target_id')
-        .select([
-          'link.target_id as itemId',
-          'held.project_id as projectId',
-          'blocker.id as blockerId',
-          'blocker.due_on as blockerDue',
-        ])
-        .where('link.workspace_id', '=', workspaceId)
-        .where('link.kind', '=', 'blocks')
-        .where('held.state', '=', 'open')
-        .where('blocker.state', '=', 'open')
-        .where('projects.archived_at', 'is', null)
-        .orderBy('link.target_id')
-        .orderBy('blocker.due_on', (order) => order.asc().nullsLast())
-        .orderBy('blocker.id'),
-    )
-    .with('chosen', (db) =>
-      db
+  const chosen = await executor
+    .selectFrom((outer) =>
+      outer
         .selectFrom((inner) =>
           inner
-            .selectFrom('firsts')
-            .selectAll('firsts')
-            .select((builder) =>
-              builder.fn
-                .agg<string>('row_number')
-                .over((over) =>
-                  over
-                    .partitionBy('firsts.projectId')
-                    .orderBy('firsts.blockerDue', (order) => order.asc().nullsLast())
-                    .orderBy('firsts.blockerId')
-                    .orderBy('firsts.itemId'),
-                )
-                .as('place'),
-            )
-            .as('ranked'),
-        )
-        .selectAll('ranked')
-        .where('ranked.place', '<=', String(BLOCKED_ITEMS_READ_MAX)),
-    )
-    .withRecursive('walk(itemId, depth, stepId)', (db) =>
-      db
-        .selectFrom('chosen')
-        .select((builder) => [
-          'chosen.itemId',
-          builder.lit(1).as('depth'),
-          'chosen.blockerId as stepId',
-        ])
-        .unionAll((union) =>
-          union
-            .selectFrom('walk')
-            .innerJoinLateral(
-              (lateral) =>
-                lateral
-                  .selectFrom('work_item_links as link')
-                  .innerJoin('work_items as blocker', 'blocker.id', 'link.source_id')
-                  .select('blocker.id')
-                  .whereRef('link.target_id', '=', 'walk.stepId')
-                  .where('link.kind', '=', 'blocks')
-                  .where('blocker.state', '=', 'open')
-                  .orderBy('blocker.due_on', (order) => order.asc().nullsLast())
-                  .orderBy('blocker.id')
-                  .limit(1)
-                  .as('next'),
-              (join) => join.onTrue(),
-            )
+            .selectFrom('work_item_links as link')
+            .innerJoin('work_items as held', 'held.id', 'link.target_id')
+            .innerJoin('work_items as blocker', 'blocker.id', 'link.source_id')
+            .innerJoin('projects', 'projects.id', 'held.project_id')
             .select((builder) => [
-              'walk.itemId',
-              builder(builder.ref('walk.depth'), '+', 1).as('depth'),
-              'next.id as stepId',
+              'held.id',
+              'held.project_id as projectId',
+              'held.title',
+              'held.due_on as dueOn',
+              builder.fn.min('blocker.due_on').as('firstDue'),
             ])
-            .where('walk.depth', '<', BLOCKER_CHAIN_MAX),
-        ),
+            .where('link.workspace_id', '=', workspaceId)
+            .where('link.kind', '=', 'blocks')
+            .where('held.state', '=', 'open')
+            .where('blocker.state', '=', 'open')
+            .where('projects.archived_at', 'is', null)
+            .groupBy(['held.id', 'held.project_id', 'held.title', 'held.due_on'])
+            .as('firsts'),
+        )
+        .selectAll('firsts')
+        .select((builder) =>
+          builder.fn
+            .agg<string>('row_number')
+            .over((over) =>
+              over
+                .partitionBy('firsts.projectId')
+                .orderBy('firsts.firstDue', (order) => order.asc().nullsLast())
+                .orderBy('firsts.id'),
+            )
+            .as('place'),
+        )
+        .as('ranked'),
     )
-    .selectFrom('walk')
-    .innerJoin('chosen', 'chosen.itemId', 'walk.itemId')
-    .innerJoin('work_items as held', 'held.id', 'walk.itemId')
-    .innerJoin('work_items as step', 'step.id', 'walk.stepId')
-    .leftJoin('projects as stepProject', 'stepProject.id', 'step.project_id')
-    .select([
-      'chosen.projectId',
-      'held.id as heldId',
-      'held.title as heldTitle',
-      'held.due_on as heldDue',
-      'walk.depth',
-      'step.id',
-      'step.title',
-      'step.project_id as stepProjectId',
-      'stepProject.name as projectName',
-      'stepProject.archived_at as projectArchivedAt',
-      'step.due_on as dueOn',
-    ])
-    .orderBy('chosen.projectId')
-    .orderBy('walk.itemId')
-    .orderBy('walk.depth')
+    .select(['ranked.id', 'ranked.projectId', 'ranked.title', 'ranked.dueOn'])
+    .where('ranked.place', '<=', String(BLOCKED_ITEMS_READ_MAX))
+    .orderBy('ranked.projectId')
+    .orderBy('ranked.place')
     .$narrowType<{ projectId: string }>()
     .execute();
-  // The rows come by project, item and step: each item's chain is its steps in order.
-  const byItem = new Map<
-    string,
-    { readonly projectId: string; readonly chain: BlockedChain & { readonly steps: BlockerStep[] } }
-  >();
-  for (const row of rows) {
-    const held = byItem.get(row.heldId) ?? {
-      projectId: row.projectId,
-      chain: {
-        item: { id: row.heldId, title: row.heldTitle, dueOn: dayOf(row.heldDue) },
-        steps: [],
-      },
+  const chains = chosen.map((item) => {
+    const steps: BlockerStep[] = [];
+    return {
+      projectId: item.projectId,
+      item: { id: item.id, title: item.title, dueOn: dayOf(item.dueOn) },
+      steps,
     };
-    held.chain.steps.push(stepOf({ ...row, projectId: row.stepProjectId }));
-    byItem.set(row.heldId, held);
+  });
+  let frontier = chains;
+  for (let step = 0; step < BLOCKER_CHAIN_MAX; step += 1) {
+    // Every step is asked, an empty one too, so the statements are as many whatever the chains are.
+    const next = await firstBlockersOf(
+      executor,
+      workspaceId,
+      frontier.map((chain) => chain.steps.at(-1)?.id ?? chain.item.id),
+    );
+    frontier = frontier.filter((chain) => {
+      const blocker = next.get(chain.steps.at(-1)?.id ?? chain.item.id);
+      if (blocker === undefined) return false;
+      chain.steps.push(blocker);
+      return true;
+    });
   }
-  const chains = new Map<string, BlockedChain[]>();
-  for (const { projectId, chain } of byItem.values())
-    chains.set(projectId, [...(chains.get(projectId) ?? []), chain]);
-  return chains;
+  const byProject = new Map<string, BlockedChain[]>();
+  for (const { projectId, ...chain } of chains)
+    byProject.set(projectId, [...(byProject.get(projectId) ?? []), chain]);
+  return byProject;
 };

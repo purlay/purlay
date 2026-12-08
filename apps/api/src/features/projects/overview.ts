@@ -72,7 +72,6 @@ interface Tally {
 /** The facts beyond §6.4's (design §6.15), none read: what the date rules alone judge by. */
 const DATES_ONLY = {
   work: NO_WORK_LEFT,
-  crossProjectBlockerDueDates: [],
   firstCrossProjectBlocker: null,
   blockedBy: [],
 } as const satisfies Partial<ProjectFacts>;
@@ -353,7 +352,7 @@ export const overviewOf = async (
     .execute();
   const projects = every.filter((project) => project.archived_at === null);
   const factsByProject = await workspaceFactsOf(executor, context.workspaceId, projects);
-  const widened = await widenedFactsOf(executor, context.workspaceId);
+  const widened = await widenedFactsOf(executor, context.workspaceId, today);
   const chains =
     depth === 'cause'
       ? await blockerChainsOf(executor, context.workspaceId)

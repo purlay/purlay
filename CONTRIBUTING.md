@@ -129,7 +129,7 @@ affected. `bun run test:storage` needs the compose Garage and is not part of thi
 | `bun run coverage:floor` | the areas' `coverage/area-*` | Holds every file to the floor in `bunfig.toml` in the process of the area that owns it, and checks that the areas ran every test file between them, each its own, and that no file was loaded only by another area's tests (D-341). What CI's `schema` job runs after downloading the areas, handing it in `AREAS_RESULT` how the `schema-area` jobs ended (anything but `success` is a refusal; unset, it says nothing) |
 | `bun run test` | nothing | The unit tests alone — the fast loop |
 | `bun run db:check` | a database | The committed database types are exactly what the migrations produce (D-45) |
-| `bun run db:nondurable` | a server that exists for nothing else | Turns `fsync`, `synchronous_commit` and `full_page_writes` off for the whole server, as CI's `schema-area` does to its own (D-383). Refuses unless `PURLAY_ALLOW_NONDURABLE_ON` names the database in `DATABASE_URL`: a crash of a server left so can corrupt every database on it |
+| `bun run db:nondurable` | a server that exists for nothing else | Turns `fsync`, `synchronous_commit` and `full_page_writes` off for the whole server, as CI's `schema-area` does to its own (D-385). Refuses unless `PURLAY_ALLOW_NONDURABLE_ON` names the database in `DATABASE_URL`: a crash of a server left so can corrupt every database on it |
 | `bun run test:storage` | `bun run db:up` | The attachment store's S3 adapter against Garage, as the deployment runs it. Not in CI, which runs PostgreSQL alone; it refuses without `S3_ENDPOINT` (D-109) |
 | `bun run test:integration` | a database | The tests that exercise real SQL, each inside a transaction that is rolled back (D-46). **They refuse rather than skip** when there is no database — a suite that quietly runs nothing looks exactly like one where everything passed |
 
@@ -662,7 +662,7 @@ issue list is empty. (Inherited from the retired `ROADMAP.md`, which GitHub Issu
 - **The required `verify` check is a verdict, not a job of steps.** `static` runs the checks that need
   no service and `schema-area` runs every test once, as three areas side by side (`apps/web`; `scripts`;
   `apps/api` with `packages`), each on a runner of its own (D-341), on a database that is thrown away with the
-  runner and so waits on no disk flush (D-383); `schema` holds every file to the coverage
+  runner and so waits on no disk flush (D-385); `schema` holds every file to the coverage
   floor in the process of its own area. `verify` needs all of them and the browser jobs, runs whatever they did,
   and passes only when each succeeded — a failure, a cancellation, a skip or a
   missing result is a refusal (`bun run ci:gate`, D-203). The browser jobs may skip only where `changes`

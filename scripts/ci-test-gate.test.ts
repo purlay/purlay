@@ -56,7 +56,7 @@ describe('the complete CI coverage suite', () => {
     expect(floor[0]?.['continue-on-error']).not.toBe(true);
   });
 
-  test('its database waits on no disk flush, after it starts and before the tests, and only in this job (D-383)', () => {
+  test('its database waits on no disk flush, after it starts and before the tests, and only in this job (D-385)', () => {
     const steps = workflow.jobs['schema-area']?.steps ?? [];
     const runs = steps.map((step) => step.run ?? '');
     const started = runs.indexOf('bun run db:up:tests');

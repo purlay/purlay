@@ -537,7 +537,7 @@ jobs:
       REDIS_URL: ${{ matrix.area != 'web' && 'redis://localhost:6379' || '' }}
       # The job's own database, which exists for nothing else: db:check may migrate it.
       PURLAY_ALLOW_DB_CHECK_ON: purlay
-      # Its server, too, exists for nothing else and goes with the runner: db:nondurable may turn durability off (D-383).
+      # Its server, too, exists for nothing else and goes with the runner: db:nondurable may turn durability off (D-385).
       PURLAY_ALLOW_NONDURABLE_ON: purlay
       PURLAY_TEST_AREA: ${{ matrix.area }}
     steps:
@@ -562,7 +562,7 @@ jobs:
         if: matrix.area != 'web'
         run: bun run db:up:tests
 
-      # The cluster lives for this job and is thrown away with the runner, so no commit has to reach the disk (D-383).
+      # The cluster lives for this job and is thrown away with the runner, so no commit has to reach the disk (D-385).
       # Durable, every commit waited on the runner's disk flush, and one file building the template (every migration,
       # one transaction each) queued behind the other worker's volume test: 3.6 s against 1.5-2.3 s quiet, past the
       # 2.5 s the harness cost test allows. Here only: the measuring jobs keep a production server's durability.

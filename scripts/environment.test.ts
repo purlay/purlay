@@ -238,6 +238,9 @@ test('every suite entry point isolates file globals', () => {
 
 test('the whole suite runs two files at a time, each with globals of its own (D-228)', () => {
   const runner = readFileSync('scripts/test-all.ts', 'utf8');
-  expect(runner).toMatch(/'test',\s*'--isolate',\s*`--parallel=\$\{String\(WORKERS\)\}`/);
+  // The pool; the suites that time themselves (`SOLO_SUITE`) run alone before it, one after another.
+  expect(runner).toMatch(
+    /'test',\s*'--isolate',\s*\.\.\.\(pooled \? \[`--parallel=\$\{String\(WORKERS\)\}`\] : \[\]\)/,
+  );
   expect(runner).toMatch(/^const WORKERS = 2;$/m);
 });

@@ -64,6 +64,8 @@ their platform does. The word is the same.
 | Needs attention | Needs attention | Dikkat isteyenler | The Overview's late and at-risk projects; never *İlgi bekleyenler* |
 | Items due (on a day) | Items due | Son tarihi gelen işler | Counted by due date; never *bitecek işler*, which forecasts a finish |
 | Late, At risk, On track, Done | Late, At risk, On track, Done | Gecikmiş, Riskte, Yolunda, Bitti | A project's health |
+| Waiting on a late item; Short of time | Waiting on a late item; Short of time | Geciken bir işi bekliyor; Zaman yetmiyor | The pills of the two reasons health says why with (plan G5, D-382): an open item waits on an overdue item of another project; the current stage (else the project) holds more estimated work than its working time. *İş*, never *görev* |
+| Waiting on … (what an item waits on) | Waiting on *blocker* (*project*), *n* days late / due *day*; via *n* more | *blocker* işini bekliyor (*project*), *n* gün gecikti / son tarih *day*; *n* iş üzerinden | A project's cause: in the quiet ink, an On-track row's Why and a line under a late or at-risk row's; *projesiz* for an item in no project, *arşivde* beside an archived project |
 | Board, List | Board, List | Pano, Liste | A project's views |
 | Discuss, Archive | Discuss, Archive | Konuş, Arşivle | *Konuş* opens or starts the item's thread |
 | Sub-item | Sub-item | Alt iş | An item under an item; the template's type name is shown when it has one |

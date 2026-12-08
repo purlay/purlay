@@ -33,6 +33,8 @@ interface TaskPlan {
   readonly priority?: WorkItemPriority;
   /** One of the two statuses between to do and done, in a project that has them (`ProjectPlan.inReview`). */
   readonly status?: 'doing' | 'review';
+  /** Its estimate, in hours: what `short_of_time` weighs against the working days left. */
+  readonly estimateHours?: number;
 }
 
 interface StagePlan extends TaskPlan {
@@ -49,6 +51,8 @@ export interface ProjectPlan {
   readonly inReview?: true;
   /** What it is meant to show, as the health function says it: `projects.test.ts` holds it there. */
   readonly health: 'late' | 'at_risk' | 'on_track' | 'done';
+  /** The rule meant to set it, where the plan is there to show one of health's reasons (plan G5.5). */
+  readonly reason?: 'blocked_by_late' | 'short_of_time';
   readonly lead?: PreviewUsername;
   readonly start?: number;
   readonly due?: number;
@@ -270,8 +274,10 @@ export const PROJECT_PLANS: readonly ProjectPlan[] = [
     ],
   },
   {
+    // Its open item waits on İzmir's overdue wiring (`dependencies.ts`).
     name: 'ışık sistemi bakımı',
-    health: 'on_track',
+    health: 'at_risk',
+    reason: 'blocked_by_late',
     lead: DEPARTING,
     tasks: [
       { title: 'Arızalı armatürlerin listesi', assignee: DEPARTING },
@@ -279,11 +285,34 @@ export const PROJECT_PLANS: readonly ProjectPlan[] = [
     ],
   },
   {
+    // Its labels wait on the stock count's overdue Iğdır shelf list (`dependencies.ts`).
     name: 'Iğdır deposu düzenleme',
-    health: 'on_track',
+    health: 'at_risk',
+    reason: 'blocked_by_late',
     lead: 'isil',
     due: 21,
     tasks: [{ title: 'Raf etiketlerini yenile', due: 12, assignee: 'isil' }],
+  },
+  {
+    // Ninety hours of estimated work for one person, and the stage due in ten days: fewer than ninety working hours.
+    name: 'Mobil uygulama 3.2 sürümü',
+    health: 'at_risk',
+    reason: 'short_of_time',
+    lead: 'oliver',
+    start: -4,
+    due: 60,
+    stages: [
+      {
+        title: 'Beta',
+        due: 10,
+        tasks: [
+          { title: 'Çevrimdışı eşitleme', due: 8, assignee: 'oliver', estimateHours: 30 },
+          { title: 'Bildirim ayarları', due: 9, assignee: 'oliver', estimateHours: 30 },
+          { title: 'Çökme düzeltmeleri', due: 10, assignee: 'oliver', estimateHours: 30 },
+          { title: 'Mağaza notları', due: 10, assignee: 'oliver' },
+        ],
+      },
+    ],
   },
   { name: LONGEST_NAME, health: 'on_track', lead: VIEWER, due: 120 },
   {
@@ -429,6 +458,11 @@ const makeItem = async (
     ...(plan.priority === undefined ? {} : { priority: plan.priority }),
     ...(status === undefined ? {} : { statusId: status.id }),
   })) as { readonly id: string };
+  // An estimate is a change, not a field of the make (`CreateWorkItemRequest`).
+  if (plan.estimateHours !== undefined)
+    await context.expectOk(VIEWER, 'PATCH', `${base}/work-items/${made.id}`, {
+      estimateMinutes: plan.estimateHours * 60,
+    });
   return made.id;
 };
 

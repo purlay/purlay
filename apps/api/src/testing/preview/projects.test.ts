@@ -4,8 +4,69 @@
  * case the screens must be seen with.
  */
 import { describe, expect, test } from 'bun:test';
-import { NO_WORK_LEFT, PROJECT_NAME_MAX, projectHealth, type ProjectFacts } from '@purlay/types';
+import {
+  PROJECT_NAME_MAX,
+  projectHealth,
+  workLeft,
+  type CrossProjectBlocker,
+  type ProjectFacts,
+} from '@purlay/types';
+import { DEPENDENCY_PLANS } from './dependencies';
 import { PROJECT_PLANS, dayFrom, type ProjectPlan } from './projects';
+
+type Task = NonNullable<ProjectPlan['tasks']>[number];
+
+/** A plan's work as `workLeft` reads it: its stages never work, each estimate in minutes. */
+const workOf = (tasks: readonly Task[]): ReturnType<typeof workLeft> =>
+  workLeft(
+    tasks.map((task, index) => ({
+      id: String(index),
+      parentId: null,
+      container: false,
+      state: task.done === true ? 'done' : 'open',
+      estimateMinutes: task.estimateHours === undefined ? null : task.estimateHours * 60,
+      remainingMinutes: null,
+      assigneeId: task.assignee ?? null,
+    })),
+  );
+
+/** The overdue open item of another project, due first, that holds an open item of the plan (`dependencies.ts`). */
+const lateBlockerOf = (plan: ProjectPlan, today: string): CrossProjectBlocker | null => {
+  const taskOf = (
+    project: string,
+    title: string,
+  ): { plan: ProjectPlan; task: Task } | undefined => {
+    const owner = PROJECT_PLANS.find((candidate) => candidate.name === project);
+    const task = [
+      ...(owner?.tasks ?? []),
+      ...(owner?.stages ?? []).flatMap((stage) => [stage, ...stage.tasks]),
+    ].find((candidate) => candidate.title === title);
+    return owner === undefined || task === undefined ? undefined : { plan: owner, task };
+  };
+  const late = DEPENDENCY_PLANS.flatMap((link) => {
+    if (link.kind !== 'blocks' || link.to.project !== plan.name || link.from.project === plan.name)
+      return [];
+    const blocker = taskOf(link.from.project, link.from.title);
+    const held = taskOf(link.to.project, link.to.title);
+    if (blocker === undefined || held === undefined || held.task.done === true) return [];
+    if (blocker.task.done === true || blocker.task.due === undefined || blocker.task.due >= 0)
+      return [];
+    return [
+      {
+        item: { id: link.to.title, title: link.to.title },
+        blocker: {
+          id: link.from.title,
+          title: link.from.title,
+          projectId: blocker.plan.name,
+          projectName: blocker.plan.name,
+          projectArchived: blocker.plan.archived === true,
+          dueOn: dayFrom(today, blocker.task.due),
+        },
+      },
+    ];
+  });
+  return late.toSorted((a, b) => (a.blocker.dueOn < b.blocker.dueOn ? -1 : 1))[0] ?? null;
+};
 
 const factsOf = (plan: ProjectPlan, today: string): ProjectFacts => {
   const at = (offset: number | undefined): string | null =>
@@ -27,8 +88,8 @@ const factsOf = (plan: ProjectPlan, today: string): ProjectFacts => {
   return {
     firstOpenTask: firstDue ?? null,
     lastCompletedAt: null,
-    work: NO_WORK_LEFT,
-    firstCrossProjectBlocker: null,
+    work: workOf(tasks),
+    firstCrossProjectBlocker: lateBlockerOf(plan, today),
     blockedBy: [],
     dueOn: at(plan.due),
     items: tasks.length + stages.length,
@@ -45,7 +106,7 @@ const factsOf = (plan: ProjectPlan, today: string): ProjectFacts => {
         dueOn: at(stage.due),
         createdAt: `2026-01-01T00:00:0${String(index)}.000Z`,
         openChildren: stage.tasks.filter((task) => task.done !== true).length,
-        work: NO_WORK_LEFT,
+        work: workOf(stage.tasks),
       })),
   };
 };
@@ -55,13 +116,13 @@ describe('the preview’s projects', () => {
     'each is the health its plan says, on %s',
     (today) => {
       for (const plan of PROJECT_PLANS) {
-        expect({
-          name: plan.name,
-          health: projectHealth(factsOf(plan, today), today).health,
-        }).toEqual({
+        const health = projectHealth(factsOf(plan, today), today);
+        expect({ name: plan.name, health: health.health, reason: health.reason?.code }).toEqual({
           name: plan.name,
           health: plan.health,
+          reason: health.reason?.code,
         });
+        if (plan.reason !== undefined) expect(health.reason?.code).toBe(plan.reason);
       }
     },
   );
@@ -78,6 +139,16 @@ describe('the preview’s projects', () => {
     expect(shown.some((plan) => plan.stages === undefined && plan.tasks === undefined)).toBe(true);
     expect(shown.some((plan) => plan.refusedClose !== undefined)).toBe(true);
     expect(shown.some((plan) => plan.due === 0)).toBe(true);
+    // Every reason health says why with (plan G5.5): a late item of another project, the time left, and an On-track project
+    // with an item waiting on another project's.
+    expect(shown.some((plan) => plan.reason === 'blocked_by_late')).toBe(true);
+    expect(shown.some((plan) => plan.reason === 'short_of_time')).toBe(true);
+    const waiting = DEPENDENCY_PLANS.filter(
+      (link) =>
+        link.kind === 'blocks' &&
+        shown.some((plan) => plan.name === link.to.project && plan.health === 'on_track'),
+    );
+    expect(waiting.length).toBeGreaterThan(0);
     // One project's words are English, run by an English-speaking lead; every other is Turkish, as the workspace is.
     expect(PROJECT_PLANS.filter((plan) => plan.language === 'en').map((plan) => plan.name)).toEqual(
       ['Spring catalogue'],

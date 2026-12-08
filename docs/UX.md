@@ -1783,7 +1783,7 @@ Purlay Projects is the second product beside chat (D-364). This section is its m
 behaves, in the order a person meets them. Where a rule is shared with the rest of the product it is written once
 elsewhere and named here: the rail and the module's sidebar and views bar (§2), the single keys and the focus (§7), the
 required states (§8), motion, buttons and finish (§9). What is **not in this release** is not drawn, never as "soon": time
-tracking, a My work page, the Timeline, Calendar and Workload views, a project's health reason, the Chat link and
+tracking, a My work page, the Timeline, Calendar and Workload views, the Chat link and
 templates, settings, backup and import.
 
 **Doors.** The rail's **Projects** door (each where the server runs the module) opens the Overview. The module's sidebar
@@ -1806,6 +1806,16 @@ discussed and takes a note that stays on this device only. **Export** writes wha
 chosen, columns chosen), Markdown, a summary copied as plain text, or a print or PDF of the dashboard. Every figure that
 is a count of projects or items opens the drill list behind it, each listing exactly what its number counts. A chart draws
 itself in once and never again on the same data; under reduced motion it is drawn at once.
+
+**Health says why** (plan G5, design §6.15, §6.31, D-382). A project held by an overdue item of another project (of no project,
+or of an archived one) is At risk, its pill **Waiting on a late item** and its Why "*item* waits on *blocker* (*project*), *n*
+days late"; one whose current stage (else the project) holds more estimated work than its working time is At risk, **Short of
+time**, "Stage “*name*” needs *n* h of work and has *m* h of working time left", the items with no estimate said beside — a
+guess warns and never makes a project Late. What one blocked item waits on is said in the quiet ink, never a warning's: the
+Why of an On-track row ("Waiting on *blocker* (*project*), due *day*"), a line under a late or at-risk row's Why in the Table,
+the phone's cards, Needs attention and the Weekly review ("… 5 days late, via 2 more"), and under a task of Blocked work's
+due-first list that waits through others. It is part of the row's description to a screen reader. The sidebar's marks and
+a project's head read the same health, without the chains. The recorded week records the date rules alone (D-382).
 
 **A project's screen.** The head holds the name and key, breadcrumb (Active or Archived), lead, due date, current stage,
 progress (by items done), the people, Share (copy the project's link), and Edit. Under it the views bar (§2) chooses the

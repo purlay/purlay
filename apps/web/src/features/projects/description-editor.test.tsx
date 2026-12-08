@@ -18,10 +18,12 @@ const draw = async (
   view: Awaited<ReturnType<typeof renderApp>>;
   changed: string[];
   left: { count: number };
+  escaped: { count: number };
   box: HTMLElement;
 }> => {
   const changed: string[] = [];
   const left = { count: 0 };
+  const escaped = { count: 0 };
   const Harness = (): React.JSX.Element => {
     const [text, setText] = useState(first);
     return (
@@ -49,6 +51,9 @@ const draw = async (
           onLeave={() => {
             left.count += 1;
           }}
+          onEscape={() => {
+            escaped.count += 1;
+          }}
         />
         <button type="button">Elsewhere</button>
       </form>
@@ -59,10 +64,19 @@ const draw = async (
   await waitFor(() => {
     expect(box.getAttribute('contenteditable')).toBe('true');
   });
-  return { view, changed, left, box };
+  return { view, changed, left, escaped, box };
 };
 
 describe('the formatted description', () => {
+  test('Escape in the text is the holder’s (the panel closes), not the editor’s block selection', async () => {
+    const { box, escaped } = await draw('Teklif');
+    act(() => {
+      box.focus();
+    });
+    fireEvent.keyDown(box, { key: 'Escape' });
+    expect(escaped.count).toBe(1);
+  });
+
   test('is read as it was written, bold and a list drawn, and changes nothing until written in', async () => {
     const { box, changed } = await draw('Üç **teklif** topla\n\n- Elektrik\n- Boya');
     expect(box.querySelector('strong')?.textContent).toBe('teklif');

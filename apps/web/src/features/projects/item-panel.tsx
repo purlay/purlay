@@ -789,6 +789,7 @@ const ItemPanel = ({
             item={full.data}
             people={people}
             readOnly={!canEdit}
+            onEscape={close}
           />
         ) : full.isError && !gone ? (
           <p className="mt-8 text-meta text-pill-red-ink">{describe(full.error)}</p>

@@ -34,7 +34,7 @@ const focusRow = (world: World, title: string): void => {
 };
 
 describe('a single key on a project’s screen', () => {
-  test('I assigns the focused row’s item to me; D opens it with its date field open', async () => {
+  test('I assigns the focused row’s item to me; D opens it with its day picker open', async () => {
     const world = await open();
     focusRow(world, 'Raf montajı');
     await person().keyboard('i');
@@ -44,7 +44,8 @@ describe('a single key on a project’s screen', () => {
     await person().keyboard('d');
     await settle();
     expect(world.here()).toContain(`item=${id(6)}`);
-    expect(document.activeElement?.getAttribute('type')).toBe('date');
+    // The day picker opens over the panel, the focus on the grid's day.
+    expect(document.activeElement?.closest('[role="grid"]')).not.toBeNull();
     await leave(world);
   });
 

@@ -498,7 +498,7 @@ const Column = ({
               size="sm"
               data-column-menu=""
               // Beside Add, the two buttons sit as one pair, so the heading's numbers keep that room.
-              className={cn(work.rights.edit ? '-ml-2' : 'ml-auto', livelyIconClasses)}
+              className={cn(work.rights.edit ? '-ml-1' : 'ml-auto', livelyIconClasses)}
               label={t('projects.board.columnMenu', { status: status.name })}
             />
           }
@@ -1155,7 +1155,8 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
               menu={null}
               {...blockedProps(work, lifted.id)}
               {...cardLook(lifted)}
-              className="cursor-grabbing border-table-border shadow-lift"
+              lifted
+              className="cursor-grabbing border-table-border"
             />
           </div>
         </div>

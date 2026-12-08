@@ -54,6 +54,8 @@ interface BoardCardProps extends React.HTMLAttributes<HTMLDivElement> {
   readonly hiddenFields?: ReadonlySet<CardField>;
   /** The colour of the bar along its left edge, from its status or its priority; none by default. */
   readonly accent?: Hue | null;
+  /** The copy carried under the pointer: raised on the lift shadow in place of a resting card's. */
+  readonly lifted?: boolean;
 }
 
 const NOTHING_HIDDEN: ReadonlySet<CardField> = new Set();
@@ -85,6 +87,7 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
       blocksCount = 0,
       hiddenFields = NOTHING_HIDDEN,
       accent = null,
+      lifted = false,
       className,
       ...rest
     },
@@ -100,14 +103,16 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
         : item.priority === 'high'
           ? 'amber'
           : null;
-    const blocked = shows('blockers') ? blockedCount : 0;
-    const blocks = shows('blockers') ? blocksCount : 0;
+    const blocked = shows('dependencies') ? blockedCount : 0;
+    const blocks = shows('dependencies') ? blocksCount : 0;
     return (
       <div
         ref={ref}
         {...rest}
         className={cn(
-          'group relative cursor-grab rounded-xl border-hairline bg-table-surface text-left shadow-work-card select-none transition duration-hover ease-standard hover:shadow-raised active:cursor-grabbing',
+          'group relative cursor-grab rounded-xl border-hairline bg-table-surface text-left select-none transition duration-hover ease-standard active:cursor-grabbing',
+          // One shadow or the other, never both: the later rule of two in the same layer would win whatever the order here.
+          lifted ? 'shadow-lift' : 'shadow-work-card hover:shadow-raised',
           compact ? 'p-2-5' : 'p-4',
           // Compact, the edge's bar would touch the words: the left side takes the comfortable 16, its height unchanged.
           compact && accent !== null && 'pl-4',
@@ -125,7 +130,10 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
             aria-hidden="true"
             data-card-accent={accent}
             className={cn(
-              'pointer-events-none absolute inset-y-3 left-1 w-0-75 rounded-pill',
+              // High contrast keeps the chosen colour: repainted to the canvas, the bar would vanish into the card.
+              'pointer-events-none absolute left-1 w-0-75 rounded-pill forced-color-adjust-none',
+              // From the first line to the last, as the padding sets them: 10 when compact, 12 otherwise.
+              compact ? 'inset-y-2-5' : 'inset-y-3',
               ACCENT_FILL[accent],
             )}
           />

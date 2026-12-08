@@ -7,6 +7,7 @@ import { act, renderHook } from '@testing-library/react';
 import { installDom } from '../../../testing/dom';
 import {
   DEFAULT_CARD_OPTIONS,
+  accentHue,
   cardOptionsKey,
   readCardOptions,
   useCardOptions,
@@ -89,5 +90,21 @@ describe('a person’s card options', () => {
     } finally {
       if (original !== undefined) Object.defineProperty(globalThis, 'localStorage', original);
     }
+  });
+});
+
+describe('the colour of a card’s edge', () => {
+  test('by priority: only the pressing ones, urgent red and high amber; the rest draw no bar', () => {
+    expect(accentHue('priority', 'urgent', 'blue')).toBe('red');
+    expect(accentHue('priority', 'high', 'blue')).toBe('amber');
+    expect(accentHue('priority', 'medium', 'blue')).toBeNull();
+    expect(accentHue('priority', 'low', 'blue')).toBeNull();
+    expect(accentHue('priority', 'none', 'blue')).toBeNull();
+  });
+
+  test('by status: its tone, but no grey bar for a neutral one; nothing at all by default', () => {
+    expect(accentHue('status', 'none', 'violet')).toBe('violet');
+    expect(accentHue('status', 'urgent', 'neutral')).toBeNull();
+    expect(accentHue('none', 'urgent', 'red')).toBeNull();
   });
 });

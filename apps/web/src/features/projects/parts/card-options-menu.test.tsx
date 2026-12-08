@@ -51,11 +51,13 @@ describe('the card options', () => {
       ['Due date', 'true'],
       ['Priority', 'true'],
       ['Sub-items', 'true'],
-      ['Blockers', 'true'],
+      ['Dependencies', 'true'],
       ['Comments', 'true'],
     ]);
     await person().click(view.getByRole('menuitemcheckbox', { name: 'Assignee' }));
     expect([...kept().hidden]).toEqual(['assignee']);
+    // The page behind the open menu is hidden from the tree; the button's name is read there all the same.
+    expect(view.getByRole('button', { name: 'Card options, changed', hidden: true })).toBeDefined();
     // Still open: a second field in the same visit.
     await person().click(view.getByRole('menuitemcheckbox', { name: 'Comments' }));
     expect([...kept().hidden]).toEqual(['assignee', 'comments']);
@@ -69,7 +71,7 @@ describe('the card options', () => {
     await person().click(view.getByRole('button', { name: 'Card options' }));
     const colours = await view.findAllByRole('menuitemradio');
     expect(colours.map((choice) => choice.textContent)).toEqual([
-      'Nothing',
+      'None',
       'Status',
       'Priority',
       'Comfortable',
@@ -77,6 +79,23 @@ describe('the card options', () => {
     ]);
     await person().click(view.getByRole('menuitemradio', { name: 'Priority' }));
     expect(kept().accent).toBe('priority');
+    // The menu stays open, so the next colour is compared on the board at once.
+    await person().click(view.getByRole('menuitemradio', { name: 'Status' }));
+    expect(kept().accent).toBe('status');
+    expect(view.getByRole('menuitemradio', { name: 'Status' }).getAttribute('aria-checked')).toBe(
+      'true',
+    );
+  });
+
+  test('changed from the defaults, the button says so and the menu ends with Reset, which brings today’s card back', async () => {
+    const view = await draw();
+    expect(view.getByRole('button', { name: 'Card options' })).toBeDefined();
+    await person().click(view.getByRole('button', { name: 'Card options' }));
+    expect(view.queryByRole('menuitem', { name: 'Reset card options' })).toBeNull();
+    await person().click(await view.findByRole('menuitemcheckbox', { name: 'Comments' }));
+    await person().click(view.getByRole('menuitem', { name: 'Reset card options' }));
+    expect(kept()).toEqual({ hidden: new Set(), accent: 'none' });
+    expect(view.getByRole('button', { name: 'Card options', hidden: true })).toBeDefined();
   });
 
   test('the cards’ size is the shared density: compact here is compact in every table', async () => {

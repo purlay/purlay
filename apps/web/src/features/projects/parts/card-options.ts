@@ -15,7 +15,7 @@ export const CARD_FIELDS = [
   'dates',
   'priority',
   'subItems',
-  'blockers',
+  'dependencies',
   'comments',
 ] as const;
 export type CardField = (typeof CARD_FIELDS)[number];
@@ -31,12 +31,15 @@ export interface CardOptions {
 
 export const DEFAULT_CARD_OPTIONS: CardOptions = { hidden: new Set(), accent: 'none' };
 
-/** A priority's colour on a card's edge: the pressing ones warm, medium the accent's blue, low grey, none no bar. */
+/**
+ * A priority's colour on a card's edge: only the pressing ones, urgent red and high amber. Medium, low and none draw no bar —
+ * a bar for every card is noise, and a blue one would put the accent where the design keeps it off the page.
+ */
 const PRIORITY_HUE: Readonly<Record<WorkItemPriority, Hue | null>> = {
   urgent: 'red',
   high: 'amber',
-  medium: 'blue',
-  low: 'neutral',
+  medium: null,
+  low: null,
   none: null,
 };
 
@@ -46,7 +49,12 @@ export const accentHue = (
   priority: WorkItemPriority,
   statusHue: Hue,
 ): Hue | null =>
-  accent === 'priority' ? PRIORITY_HUE[priority] : accent === 'status' ? statusHue : null;
+  accent === 'priority'
+    ? PRIORITY_HUE[priority]
+    : // A neutral status draws no grey bar: it would read as a hard border, not as a colour.
+      accent === 'status' && statusHue !== 'neutral'
+      ? statusHue
+      : null;
 
 const VERSION = 1;
 const PREFIX = `purlay.projects.cardOptions.v${String(VERSION)}.`;

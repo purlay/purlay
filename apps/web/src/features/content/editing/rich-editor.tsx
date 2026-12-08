@@ -34,7 +34,7 @@ import {
 } from './rich-document';
 import type { ComposerInput, ComposerKeyEvent, ComposerPasteEvent } from './composer-input';
 import { editorValue } from './rich-document';
-import { composerBounds, type MarkdownKind, type Selection } from './composer-text';
+import type { MarkdownKind, Selection } from './editing-text';
 import { emoticonEndingAt } from './emoticons';
 import { formattingRanges } from '@purlay/markdown';
 import { activeFormatting } from './active-formatting';
@@ -81,6 +81,13 @@ interface Props {
   readonly onPaste: (event: ComposerPasteEvent) => void;
   readonly onUseSource: () => void;
   readonly onReady: () => void;
+  /** How tall the surface may be, from its line's height and the window's: chat's composer keeps a line to a third. */
+  readonly bounds: (
+    line: number,
+    viewport: number,
+  ) => { readonly minimum: number; readonly maximum: number };
+  /** The surface's type and its scrolling, as the place that holds it draws them. */
+  readonly className: string;
 }
 const markNames = { bold: 'strong', italic: 'em', strike: 'strike', inlineCode: 'code' } as const;
 const markRule = (
@@ -672,7 +679,7 @@ export const RichEditor = (props: Props): React.JSX.Element => {
     const fit = (): void => {
       const line = parseFloat(getComputedStyle(element).lineHeight) || 24;
       const viewport = window.visualViewport?.height ?? window.innerHeight;
-      const { minimum, maximum } = composerBounds(line, viewport);
+      const { minimum, maximum } = current.current.bounds(line, viewport);
       element.style.minHeight = `${String(minimum)}px`;
       element.style.maxHeight = `${String(maximum)}px`;
     };
@@ -684,11 +691,5 @@ export const RichEditor = (props: Props): React.JSX.Element => {
       window.visualViewport?.removeEventListener('resize', fit);
     };
   }, []);
-  return (
-    <div
-      ref={host}
-      hidden={props.hidden}
-      className="min-w-0 flex-1 overflow-y-auto text-body text-ink max-narrow:text-title max-narrow:font-normal scrollbar-thin"
-    />
-  );
+  return <div ref={host} hidden={props.hidden} className={props.className} />;
 };

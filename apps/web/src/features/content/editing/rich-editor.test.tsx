@@ -10,7 +10,7 @@ import { installDom } from '../../../testing/dom';
 import { expectFocusOn } from '../../../testing/focus';
 import { richSchema, readRichDocument, editorValue, writeRichDocument } from './rich-document';
 import type { RichInput } from './rich-editor';
-import type { MarkdownKind, Selection } from './composer-text';
+import type { MarkdownKind, Selection } from './editing-text';
 
 const originalViews = { ...views };
 const observedViews: views.EditorView[] = [];
@@ -100,6 +100,8 @@ const mount = (value = '', overrides: Partial<ComponentProps<typeof RichEditor>>
     onPaste: (): void => undefined,
     onUseSource: fallback,
     onReady: (): void => undefined,
+    bounds: (line) => ({ minimum: line, maximum: line * 10 }),
+    className: 'min-w-0 flex-1 overflow-y-auto',
     ...overrides,
   };
   const result = render(<RichEditor {...props} />);

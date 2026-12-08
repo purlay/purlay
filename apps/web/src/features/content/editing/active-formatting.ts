@@ -1,6 +1,6 @@
 /** A selection is active only when one parsed range contains all of it. */
 import { formattingRanges, type FormattingRange, type MarkdownFormat } from '@purlay/markdown';
-import type { Selection } from './composer-text';
+import type { Selection } from './editing-text';
 
 const LISTS: ReadonlySet<MarkdownFormat> = new Set(['bullets', 'numbers', 'tasks']);
 const EMPTY_MARKS = [

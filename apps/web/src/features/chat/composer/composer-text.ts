@@ -12,6 +12,9 @@
  */
 import { BROADCAST_NAMES, endsInOpenCode, parseMarkdown, proseNames } from '@purlay/markdown';
 import { MESSAGE_CONTENT_MAX } from '@purlay/types';
+import type { MarkdownKind, Selection } from '../../content/editing/editing-text';
+
+export type { MarkdownKind, Selection } from '../../content/editing/editing-text';
 
 /** How many lines a paste may have before it is made a code block (`UX.md` §5). */
 const PASTE_FENCE_AFTER_LINES = 12;
@@ -125,30 +128,6 @@ export const counterStretch = (left: number | null): number =>
 /** Rows to show: as many as the lines, within the bounds that keep the composer a line and not a page. */
 export const rowsFor = (text: string, min = MIN_LINES, max = MAX_LINES): number =>
   Math.min(max, Math.max(min, text.split('\n').length));
-
-/** What the caret covers: a point when `start` and `end` are equal. */
-export interface Selection {
-  readonly start: number;
-  readonly end: number;
-}
-
-/**
- * What a button or a key inserts (D-110, D-181). Each is markdown the renderer draws and nothing else —
- * there is no editor here, only text put where the caret is. `code` is a fenced block; `inlineCode` a span.
- */
-export type MarkdownKind =
-  | 'bold'
-  | 'italic'
-  | 'strike'
-  | 'inlineCode'
-  | 'link'
-  | 'bullets'
-  | 'numbers'
-  | 'tasks'
-  | 'quote'
-  | 'code'
-  | 'table'
-  | 'mention';
 
 /** The text and the caret after a button or a key: one pure answer, shared by both. */
 export interface Inserted {

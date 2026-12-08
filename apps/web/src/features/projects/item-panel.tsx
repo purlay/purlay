@@ -785,7 +785,9 @@ const ItemPanel = ({
         </dl>
         {full.data !== undefined ? (
           <Description
-            key={full.data.updatedAt}
+            // One field for the item while the panel shows it: the person's own saves and the reads after them flow into it
+            // rather than making it again, which dropped what was typed while a save was out (audit F3).
+            key={full.data.id}
             item={full.data}
             people={people}
             readOnly={!canEdit}

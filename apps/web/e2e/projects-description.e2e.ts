@@ -106,4 +106,33 @@ test.describe('an item’s description, written formatted', () => {
     await expect(title).toBeFocused();
     await expect(dialog.getByRole('textbox', { name: 'Description' })).toHaveText('');
   });
+
+  test('closing the New item dialog gives the focus back to New item, ten times running, by key and from the title (audit F11)', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.skip(isNarrow(page), 'the toolbar’s New item at the wide width');
+    test.setTimeout(90_000);
+    const owner = api('dogancan');
+    const name = uniqueName('Odak dönüşü');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
+    await signIn();
+    await page.goto(made.path);
+    await projectReady(page, name);
+    const newItem = page.getByRole('main').getByRole('button', { name: 'New item', exact: true });
+    const dialog = page.getByRole('dialog', { name: 'New item' });
+    await newItem.focus();
+    for (let round = 0; round < 10; round += 1) {
+      await page.keyboard.press('Enter');
+      await expect(dialog.getByRole('textbox', { name: 'Title' })).toBeFocused();
+      // Every other round, a walk round the dialog's stops first, wrapping its trap.
+      if (round % 2 === 1)
+        for (let stop = 0; stop < 22; stop += 1) await page.keyboard.press('Tab');
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+      await expect(newItem, `round ${String(round + 1)}`).toBeFocused();
+    }
+  });
 });

@@ -513,6 +513,21 @@ describe('New item and Add stage', () => {
     await leave(world);
   });
 
+  test('closed, the dialog finds New item again when the toolbar drew a new one meanwhile (audit F11)', async () => {
+    const world = await open();
+    const opener = within(world.main()).getByRole('button', { name: 'New item' });
+    await person().click(opener);
+    await world.view.findByRole('dialog', { name: 'New item' });
+    // The toolbar draws its button again while the dialog is open: the node that opened it is gone.
+    const drawnAgain = opener.cloneNode(true) as HTMLElement;
+    opener.replaceWith(drawnAgain);
+    await person().keyboard('{Escape}');
+    await settle();
+    expectFocusOn(drawnAgain);
+    drawnAgain.replaceWith(opener);
+    await leave(world);
+  });
+
   test('the toolbar’s New item opens the dialog in full, on this project and its kind of work', async () => {
     const world = await open();
     await person().click(within(world.main()).getByRole('button', { name: 'New item' }));

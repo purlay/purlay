@@ -7,7 +7,7 @@ import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { installDom } from '../../testing/dom';
 import { renderApp } from '../../testing/render';
-import { DescriptionEditor } from './description-editor';
+import { DescriptionEditor, type DescriptionText } from './description-editor';
 
 installDom();
 
@@ -25,7 +25,7 @@ const draw = async (
   const left = { count: 0 };
   const escaped = { count: 0 };
   const Harness = (): React.JSX.Element => {
-    const [text, setText] = useState(first);
+    const [draft, setDraft] = useState<DescriptionText | null>(null);
     return (
       // Held in a form, as the New item dialog holds it: the link dialog's keys and submit must not reach it.
       <form
@@ -39,14 +39,16 @@ const draw = async (
       >
         <DescriptionEditor
           heading={<h3>Description</h3>}
-          value={text}
+          source={{ text: first, format: 'markdown' }}
+          draft={draft}
+          maxLength={10_000}
           label="Description"
           placeholder="Add a description"
           invalid={false}
           describedBy={undefined}
           onChange={(next) => {
-            changed.push(next);
-            setText(next);
+            changed.push(next?.text ?? first);
+            setDraft(next);
           }}
           onLeave={() => {
             left.count += 1;
@@ -60,9 +62,11 @@ const draw = async (
     );
   };
   const view = await renderApp(<Harness />);
-  const box = await view.findByRole('textbox', { name: 'Description' });
-  await waitFor(() => {
-    expect(box.getAttribute('contenteditable')).toBe('true');
+  // Made once the page is idle: until then the description is drawn as it reads.
+  const box = await waitFor(() => {
+    const made = view.container.querySelector<HTMLElement>('[contenteditable="true"]');
+    if (made === null) throw new Error('the editor has not been made');
+    return made;
   });
   return { view, changed, left, escaped, box };
 };

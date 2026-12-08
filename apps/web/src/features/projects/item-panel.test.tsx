@@ -32,6 +32,7 @@ import { SessionGate } from '../session/session';
 import { WorkspaceScopeProvider, useWorkspace } from '../shell/workspace';
 import { forgetUnsavedCommentDrafts } from './comment-drafts';
 import ItemPanel from './item-panel';
+import { plainAsMarkdown } from '../content/editing/plain-text';
 import { WorkToaster } from './parts/work-toast';
 import { useOptimisticChanges } from './optimistic-change';
 import { projectSnapshotKey } from './project-store';
@@ -144,6 +145,7 @@ const ROW: SnapshotItem = {
 const recordOf = (row: SnapshotItem, over: Partial<WorkItem> = {}): WorkItem => ({
   ...row,
   body: '',
+  bodyFormat: 'plain',
   createdBy: IDS.me,
   createdAt: '2026-11-30T08:00:00.000Z',
   projectId: PROJECT.id,
@@ -345,6 +347,19 @@ const draw = async ({
 const panelOf = (view: Awaited<ReturnType<typeof renderApp>>): HTMLElement =>
   view.container.querySelector<HTMLElement>('[data-item-panel]') ?? document.body;
 
+/** The description's field once its editor has come (here the plain stand-in the editor's module is replaced with). */
+const descriptionOf = async (
+  view: Awaited<ReturnType<typeof renderApp>>,
+): Promise<HTMLTextAreaElement> => {
+  const panel = panelOf(view);
+  const field = await waitFor(() => {
+    const found = panel.querySelector<HTMLTextAreaElement>('textarea[aria-label="Description"]');
+    if (found === null) throw new Error('the description’s editor has not come');
+    return found;
+  });
+  return field;
+};
+
 const STALE = new ApiError(409, 'WORK_ITEM_CHANGED', 'changed');
 const answerOf = (row: SnapshotItem, updatedAt: string): ChangedWorkItem => ({
   ...recordOf(row),
@@ -447,12 +462,12 @@ describe('the description', () => {
       },
     });
     const panel = within(panelOf(view));
-    await person().type(panel.getByRole('textbox', { name: 'Description' }), 'Üç teklif');
+    await person().type(await descriptionOf(view), 'Üç teklif');
     await person().click(panel.getByRole('button', { name: 'Save' }));
     await settle();
     expect(asked).toEqual([
-      { body: 'Üç teklif', expectedUpdatedAt: SEEN_AT },
-      { body: 'Üç teklif', expectedUpdatedAt: THEIRS_AT },
+      { body: 'Üç teklif', bodyFormat: 'markdown', expectedUpdatedAt: SEEN_AT },
+      { body: 'Üç teklif', bodyFormat: 'markdown', expectedUpdatedAt: THEIRS_AT },
     ]);
     expect(view.queryByText(/while you were editing/)).toBeNull();
   });
@@ -474,19 +489,23 @@ describe('the description', () => {
       },
     });
     const panel = within(panelOf(view));
-    await person().type(panel.getByRole('textbox', { name: 'Description' }), 'Üç teklif');
+    await person().type(await descriptionOf(view), 'Üç teklif');
     await person().click(panel.getByRole('button', { name: 'Save' }));
     await settle();
-    expect(asked).toEqual([{ body: 'Üç teklif', expectedUpdatedAt: SEEN_AT }]);
-    expect(panel.getByRole<HTMLTextAreaElement>('textbox', { name: 'Description' }).value).toBe(
-      'Ayşe’nin açıklaması',
-    );
+    expect(asked).toEqual([
+      { body: 'Üç teklif', bodyFormat: 'markdown', expectedUpdatedAt: SEEN_AT },
+    ]);
+    expect((await descriptionOf(view)).value).toBe('Ayşe’nin açıklaması');
     expect(
       view.getByText('Ayşe Yılmaz changed the description while you were editing. Showing theirs.'),
     ).toBeDefined();
     await person().click(view.getByRole('button', { name: 'Use mine' }));
     await settle();
-    expect(asked[1]).toEqual({ body: 'Üç teklif', expectedUpdatedAt: THEIRS_AT });
+    expect(asked[1]).toEqual({
+      body: 'Üç teklif',
+      bodyFormat: 'markdown',
+      expectedUpdatedAt: THEIRS_AT,
+    });
     await clearToasts();
   });
 });
@@ -696,12 +715,11 @@ describe('a click outside the panel', () => {
 
   test('saves a description being written, as closing with ✕ does', async () => {
     const { view, asked } = await draw({ update: settles(ROW) });
-    await person().type(
-      within(panelOf(view)).getByRole('textbox', { name: 'Description' }),
-      'Üç teklif',
-    );
+    await person().type(await descriptionOf(view), 'Üç teklif');
     await clickCanvas(view);
-    expect(asked).toEqual([{ body: 'Üç teklif', expectedUpdatedAt: SEEN_AT }]);
+    expect(asked).toEqual([
+      { body: 'Üç teklif', bodyFormat: 'markdown', expectedUpdatedAt: SEEN_AT },
+    ]);
   });
 
   test('keeps a comment being written for the item, as closing with ✕ does', async () => {
@@ -1004,23 +1022,168 @@ describe('its properties', () => {
   });
 });
 
+describe('the description while a save is on its way (audit F3)', () => {
+  /** An answer the test gives when it chooses. */
+  const held = (): {
+    readonly update: (request: UpdateWorkItemRequest) => Promise<ChangedWorkItem>;
+    readonly answer: (request: UpdateWorkItemRequest, at: string) => void;
+  } => {
+    const waiting: ((value: ChangedWorkItem) => void)[] = [];
+    return {
+      update: () =>
+        new Promise<ChangedWorkItem>((resolve) => {
+          waiting.push(resolve);
+        }),
+      answer: (request, at): void => {
+        waiting.shift()?.({ ...answerOf(ROW, at), body: request.body ?? '' });
+      },
+    };
+  };
+
+  test('what is typed after Save, before its answer, is sent when the panel closes: nothing typed is lost', async () => {
+    const hold = held();
+    const { view, asked } = await draw({ update: hold.update });
+    const panel = within(panelOf(view));
+    const field = await descriptionOf(view);
+    await person().type(field, ' bir');
+    await person().click(panel.getByRole('button', { name: 'Save' }));
+    await person().type(field, ' iki');
+    await person().click(panel.getAllByRole('button', { name: 'Close' })[0] ?? document.body);
+    await settle();
+    hold.answer(asked[0] ?? {}, '2026-11-30T10:00:00.000Z');
+    await settle();
+    hold.answer(asked[1] ?? {}, '2026-11-30T10:01:00.000Z');
+    await settle();
+    expect(asked.map((each) => each.body)).toEqual([' bir', ' bir iki']);
+    expect(asked[1]?.expectedUpdatedAt).toBe('2026-11-30T10:00:00.000Z');
+  });
+
+  test('what is typed while a save is on its way stays in the field when the answer comes, still to be saved, with no conflict said', async () => {
+    const hold = held();
+    // Read again after its answer, the item is as the save left it.
+    const { view, asked } = await draw({
+      update: hold.update,
+      current: recordOf(ROW, { body: ' bir', updatedAt: '2026-11-30T10:00:00.000Z' }),
+    });
+    const panel = within(panelOf(view));
+    const field = await descriptionOf(view);
+    await person().type(field, ' bir');
+    await person().click(panel.getByRole('button', { name: 'Save' }));
+    await person().type(field, ' iki');
+    hold.answer(asked[0] ?? {}, '2026-11-30T10:00:00.000Z');
+    await settle();
+    expect((await descriptionOf(view)).value).toBe(' bir iki');
+    expect(panel.getByRole('button', { name: 'Save' })).toBeDefined();
+    expect(view.queryByText(/changed the description/)).toBeNull();
+  });
+});
+
+describe('a description over the limit as the panel closes (audit F4)', () => {
+  test('is not dropped unsaid: a toast says it was not saved and offers to copy it, and it is there when the item opens again', async () => {
+    const long = {
+      workItem: (): Promise<WorkItem> =>
+        Promise.resolve(recordOf(ROW, { body: 'a'.repeat(WORK_ITEM_BODY_MAX) })),
+    };
+    const { view, asked } = await draw({ update: settles(ROW), api: long });
+    await person().type(await descriptionOf(view), 'b');
+    await person().click(
+      within(panelOf(view)).getAllByRole('button', { name: 'Close' })[0] ?? document.body,
+    );
+    // The panel goes once its slide out ends.
+    fireEvent.animationEnd(panelOf(view));
+    await settle();
+    expect(asked).toEqual([]);
+    expect(view.getAllByText(/^The description wasn.t saved/).length).toBeGreaterThan(0);
+    expect(view.getAllByText('Copy it').some((each) => each.tagName === 'BUTTON')).toBe(true);
+    await clearToasts();
+    view.unmount();
+    const again = await draw({ update: settles(ROW), api: long });
+    const kept = await descriptionOf(again.view);
+    expect(kept.value).toHaveLength(WORK_ITEM_BODY_MAX + 1);
+    // Shortened, it is saved, and no longer kept.
+    await person().type(kept, '{Backspace}{Backspace}');
+    await person().click(
+      within(panelOf(again.view)).getAllByRole('button', { name: 'Save' })[0] ?? document.body,
+    );
+    await settle();
+    expect(again.asked).toHaveLength(1);
+    again.view.unmount();
+  });
+});
+
+describe('a description written before the editor (D-384, plain)', () => {
+  test('is drawn as typed for a reader: its marks are words, its line breaks kept', async () => {
+    const body = 'Call __init__ then\n# not a heading';
+    const { view } = await draw({
+      guest: true,
+      api: { workItem: () => Promise.resolve(recordOf(ROW, { body, bodyFormat: 'plain' })) },
+    });
+    await waitFor(() => {
+      expect(panelOf(view).querySelector('[data-description-body]')?.textContent).toBe(body);
+    });
+    expect(
+      panelOf(view).querySelector('[data-description-body] strong, [data-description-body] h1'),
+    ).toBeNull();
+  });
+
+  test('opened and left untouched, saves nothing and offers no Save', async () => {
+    const body = 'Call __init__ then f(*args).';
+    const { view, asked } = await draw({
+      update: settles(ROW),
+      api: { workItem: () => Promise.resolve(recordOf(ROW, { body, bodyFormat: 'plain' })) },
+    });
+    await descriptionOf(view);
+    expect(within(panelOf(view)).queryByRole('button', { name: 'Save' })).toBeNull();
+    await person().click(
+      within(panelOf(view)).getAllByRole('button', { name: 'Close' })[0] ?? document.body,
+    );
+    await settle();
+    expect(asked).toEqual([]);
+  });
+
+  test('edited, is saved as Markdown that reads as the words did, and says so', async () => {
+    const body = 'Call __init__';
+    const { view, asked } = await draw({
+      update: settles(ROW),
+      api: { workItem: () => Promise.resolve(recordOf(ROW, { body, bodyFormat: 'plain' })) },
+    });
+    const field = await descriptionOf(view);
+    await person().type(field, ' now');
+    await person().click(
+      within(panelOf(view)).getAllByRole('button', { name: 'Close' })[0] ?? document.body,
+    );
+    await settle();
+    expect(asked).toEqual([
+      {
+        body: `${plainAsMarkdown(body) ?? ''} now`,
+        bodyFormat: 'markdown',
+        expectedUpdatedAt: SEEN_AT,
+      },
+    ]);
+  });
+});
+
 describe('the description, left unsaved (G0c UX-H1)', () => {
   test('is saved when the panel is closed with ✕', async () => {
     const { view, asked } = await draw({ update: settles(ROW) });
     const panel = within(panelOf(view));
-    await person().type(panel.getByRole('textbox', { name: 'Description' }), 'Üç teklif');
+    await person().type(await descriptionOf(view), 'Üç teklif');
     await person().click(panel.getAllByRole('button', { name: 'Close' })[0] ?? document.body);
     await settle();
-    expect(asked).toEqual([{ body: 'Üç teklif', expectedUpdatedAt: SEEN_AT }]);
+    expect(asked).toEqual([
+      { body: 'Üç teklif', bodyFormat: 'markdown', expectedUpdatedAt: SEEN_AT },
+    ]);
   });
 
   test('is saved when the focus leaves it, once, and Save after is not a second write', async () => {
     const { view, asked } = await draw({ update: settles(ROW) });
     const panel = within(panelOf(view));
-    await person().type(panel.getByRole('textbox', { name: 'Description' }), 'Üç teklif');
+    await person().type(await descriptionOf(view), 'Üç teklif');
     await person().click(panel.getByRole('button', { name: 'Save' }));
     await settle();
-    expect(asked).toEqual([{ body: 'Üç teklif', expectedUpdatedAt: SEEN_AT }]);
+    expect(asked).toEqual([
+      { body: 'Üç teklif', bodyFormat: 'markdown', expectedUpdatedAt: SEEN_AT },
+    ]);
   });
 
   test('one that cannot be saved as the panel closes is kept, and is there when the item opens again', async () => {
@@ -1028,7 +1191,7 @@ describe('the description, left unsaved (G0c UX-H1)', () => {
       update: () => Promise.reject(new ApiError(0, 'NETWORK', 'offline')),
     });
     const panel = within(panelOf(view));
-    await person().type(panel.getByRole('textbox', { name: 'Description' }), 'Taslak');
+    await person().type(await descriptionOf(view), 'Taslak');
     await person().click(panel.getAllByRole('button', { name: 'Close' })[0] ?? document.body);
     await settle();
     expect(asked).toHaveLength(1);
@@ -1050,10 +1213,7 @@ describe('a description kept from an earlier opening (G0c UX-H1)', () => {
     const first = await draw({
       update: () => Promise.reject(new ApiError(0, 'NETWORK', 'offline')),
     });
-    await person().type(
-      within(panelOf(first.view)).getByRole('textbox', { name: 'Description' }),
-      'Benim taslağım',
-    );
+    await person().type(await descriptionOf(first.view), 'Benim taslağım');
     await person().click(
       within(panelOf(first.view)).getAllByRole('button', { name: 'Close' })[0] ?? document.body,
     );
@@ -1071,14 +1231,14 @@ describe('a description kept from an earlier opening (G0c UX-H1)', () => {
       api: { workItem: () => Promise.resolve(theirs) },
     });
     const panel = within(panelOf(again.view));
-    expect(panel.getByRole<HTMLTextAreaElement>('textbox', { name: 'Description' }).value).toBe(
-      'Benim taslağım',
-    );
+    expect((await descriptionOf(again.view)).value).toBe('Benim taslağım');
     await person().click(panel.getAllByRole('button', { name: 'Close' })[0] ?? document.body);
     // The panel leaves once its slide out ends (the field never had the focus, so no blur saved it first).
     fireEvent.animationEnd(panelOf(again.view));
     await settle();
-    expect(again.asked).toEqual([{ body: 'Benim taslağım', expectedUpdatedAt: SEEN_AT }]);
+    expect(again.asked).toEqual([
+      { body: 'Benim taslağım', bodyFormat: 'markdown', expectedUpdatedAt: SEEN_AT },
+    ]);
     expect(
       again.view.getByText(
         'Ayşe Yılmaz changed the description while you were editing. Showing theirs.',
@@ -1094,7 +1254,9 @@ describe('the description, read (D-384)', () => {
     const body = 'Bkz. [şartname](https://example.com/a) ve [bu](javascript:alert(1)) **önemli**';
     const { view } = await draw({
       guest: true,
-      api: { workItem: () => Promise.resolve(recordOf(ROW, { body })) },
+      api: {
+        workItem: () => Promise.resolve(recordOf(ROW, { body, bodyFormat: 'markdown' })),
+      },
     });
     const panel = panelOf(view);
     await waitFor(() => {
@@ -1126,7 +1288,7 @@ describe('the description, when it cannot be saved', () => {
       },
     });
     const panel = within(panelOf(view));
-    await person().type(panel.getByRole('textbox', { name: 'Description' }), 'b');
+    await person().type(await descriptionOf(view), 'b');
     expect(panel.getByRole('alert').textContent).toMatch(/^The details are at most/);
     expect(panel.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(true);
     // Put back as it was, it leaves nothing kept for the next opening.
@@ -1153,7 +1315,7 @@ describe('the description, when it cannot be saved', () => {
         },
       });
       const panel = within(panelOf(view));
-      await person().type(panel.getByRole('textbox', { name: 'Description' }), 'Not');
+      await person().type(await descriptionOf(view), 'Not');
       await person().click(panel.getByRole('button', { name: 'Save' }));
       await settle();
       expect(view.getByText(/^The change was not saved\./)).toBeDefined();

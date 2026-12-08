@@ -2813,6 +2813,9 @@ export const tr = {
   'projects.panel.description': 'Açıklama',
   'projects.panel.description.placeholder': 'Açıklama ekleyin',
   'projects.panel.description.save': 'Kaydet',
+  'projects.panel.description.tooLongKept':
+    'Açıklama kaydedilmedi: {count} karakter, bir açıklamanın alabileceği {max} sınırını aşıyor. Kısaltana kadar burada tutuluyor.',
+  'projects.panel.description.copy': 'Kopyala',
   'projects.panel.subItemsDone': { other: '{count} işten {done} tanesi bitti' },
   'projects.panel.subItemsAdd': 'alt işlerin toplamı {time}',
   'projects.panel.overdueDays': { other: '{count} gün gecikti' },

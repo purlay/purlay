@@ -2872,6 +2872,9 @@ export const en = {
   'projects.panel.description': 'Description',
   'projects.panel.description.placeholder': 'Add a description',
   'projects.panel.description.save': 'Save',
+  'projects.panel.description.tooLongKept':
+    'The description wasn’t saved: it has {count} characters, over the {max} a description can hold. It’s kept here until you shorten it.',
+  'projects.panel.description.copy': 'Copy it',
   'projects.panel.subItemsDone': { one: '{done} of {count} done', other: '{done} of {count} done' },
   'projects.panel.subItemsAdd': 'sub-items add to {time}',
   'projects.panel.overdueDays': { one: '{count} day overdue', other: '{count} days overdue' },

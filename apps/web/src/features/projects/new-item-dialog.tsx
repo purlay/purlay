@@ -68,6 +68,9 @@ import { bodyProblem, characters, titleProblem } from './work-item-text';
 import { useToday } from './today';
 import { shortDay } from './health-words';
 
+/** A new item's description before anything is written in it. */
+const NO_DESCRIPTION = { text: '', format: 'markdown' } as const;
+
 /** No project chosen: the item is made in no project, with no type, as No project's add line makes it. */
 const NO_PROJECT = '';
 
@@ -178,6 +181,31 @@ const NewItemDialog = ({
   // focus runs, so asking then would find the title, and the focus went nowhere when it closed.
   const [opener] = useState(() => openerOf(document.activeElement));
   const returnTo = useRef<HTMLElement | null>(opener);
+  // How to find the opener again if what drew it drew a new one meanwhile (the toolbar's split button does): the same kind of
+  // control with the same name, where the opener was (audit F11).
+  const [openerName] = useState(() =>
+    opener === null
+      ? null
+      : {
+          tag: opener.tagName,
+          label: opener.getAttribute('aria-label'),
+          words: opener.textContent.trim(),
+          within: opener.closest('[data-screen], aside, main'),
+        },
+  );
+  const backTo = (): HTMLElement | null => {
+    const was = returnTo.current;
+    if (was?.isConnected === true) return was;
+    if (openerName === null) return null;
+    const scope = openerName.within?.isConnected === true ? openerName.within : document;
+    return (
+      [...scope.querySelectorAll<HTMLElement>(openerName.tag)].find(
+        (each) =>
+          each.getAttribute('aria-label') === openerName.label &&
+          each.textContent.trim() === openerName.words,
+      ) ?? null
+    );
+  };
   const input = useRef<HTMLInputElement>(null);
   const { user } = useSession();
   const draftKey = `${user.id}.${workspace.id}`;
@@ -285,7 +313,7 @@ const NewItemDialog = ({
   const requestOf = (asked: string): CreateWorkItemRequest => {
     const chosen: CreateWorkItemRequest = {
       title: asked,
-      ...(body.trim() === '' ? {} : { body }),
+      ...(body.trim() === '' ? {} : { body, bodyFormat: 'markdown' as const }),
       ...(priority === 'none' ? {} : { priority }),
       ...(assigneeId === null ? {} : { assigneeId }),
       ...(dueOn === null ? {} : { dueOn }),
@@ -378,8 +406,8 @@ const NewItemDialog = ({
             <RadixDialog.Content
               aria-describedby={undefined}
               onCloseAutoFocus={(event) => {
-                const back = returnTo.current;
-                if (back?.isConnected !== true) return;
+                const back = backTo();
+                if (back === null) return;
                 event.preventDefault();
                 back.focus();
               }}
@@ -432,12 +460,17 @@ const NewItemDialog = ({
                         {t('projects.panel.description')}
                       </span>
                     }
-                    value={body}
+                    // A new item's description is written in the editor: Markdown from the start (D-384).
+                    source={NO_DESCRIPTION}
+                    draft={body === '' ? null : { text: body, format: 'markdown' }}
+                    maxLength={WORK_ITEM_BODY_MAX}
                     label={t('projects.panel.description')}
                     placeholder={t('projects.panel.description.placeholder')}
                     invalid={bodyTooLong}
                     describedBy={bodyTooLong ? bodyId : undefined}
-                    onChange={setBody}
+                    onChange={(written) => {
+                      setBody(written?.text ?? '');
+                    }}
                     onLeave={() => undefined}
                     // Escape in the text closes the dialog as anywhere in it, keeping what was begun.
                     onEscape={dismiss}

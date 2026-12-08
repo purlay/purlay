@@ -4,7 +4,7 @@
  * neither.
  */
 import { afterAll, afterEach, describe, expect, mock, test } from 'bun:test';
-import { act, fireEvent, within } from '@testing-library/react';
+import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import type { OverviewRow } from '@purlay/types';
 import { ApiError } from '../../data/errors';
 import { installDom } from '../../testing/dom';
@@ -32,6 +32,14 @@ import { settleHold } from './testing/settle-hold';
 installDom();
 tallViewports();
 
+/** The dialog's description once its editor has come (here the plain stand-in the editor's module is replaced with). */
+const descriptionIn = async (dialog: HTMLElement): Promise<HTMLTextAreaElement> =>
+  await waitFor(() => {
+    const found = dialog.querySelector<HTMLTextAreaElement>('textarea[aria-label="Description"]');
+    if (found === null) throw new Error('the description’s editor has not come');
+    return found;
+  });
+
 /*
  * The description's formatted surface needs a browser's contenteditable input to be typed into: here its text is typed into a
  * plain field that keeps the editor's contract (`description-editor.test.tsx` draws the real one).
@@ -42,6 +50,8 @@ const PlainSurface = (
 ): React.JSX.Element => (
   <textarea
     aria-label={props.label}
+    // The real editor takes the caret when the field the person reached hands it on.
+    autoFocus={props.autoFocus}
     value={props.value}
     onChange={(event) => {
       props.onChange(event.target.value, {
@@ -158,16 +168,14 @@ describe('New item', () => {
     await person().click(await world.view.findByRole('menuitemradio', { name: 'High' }));
     await person().click(await within(dialog).findByRole('button', { name: 'Under: Hazırlık' }));
     await person().click(await world.view.findByRole('option', { name: /Plan/ }));
-    await person().type(
-      within(dialog).getByRole('textbox', { name: 'Description' }),
-      'Üç **teklif**',
-    );
+    await person().type(await descriptionIn(dialog), 'Üç **teklif**');
     await person().type(within(dialog).getByRole('textbox', { name: 'Title' }), 'Kapı ölçüsü');
     await person().click(within(dialog).getByRole('button', { name: 'Create' }));
     await settle();
     expect(world.created.at(-1)).toEqual({
       title: 'Kapı ölçüsü',
       body: 'Üç **teklif**',
+      bodyFormat: 'markdown',
       priority: 'high',
       assigneeId: IDS.alice,
       dueOn: '2026-12-24',
@@ -187,13 +195,14 @@ describe('New item', () => {
     await person().click(within(dialog).getByRole('button', { name: 'Project: No project' }));
     await person().click(await world.view.findByRole('menuitemradio', { name: PROJECT.name }));
     await within(dialog).findByRole('button', { name: 'Type: Task' });
-    await person().type(within(dialog).getByRole('textbox', { name: 'Description' }), 'Not');
+    await person().type(await descriptionIn(dialog), 'Not');
     await person().type(within(dialog).getByRole('textbox', { name: 'Title' }), 'Birinci');
     await person().click(within(dialog).getByRole('button', { name: /^Create and add another/ }));
     await settle();
     expect(world.created.at(-1)).toEqual({
       title: 'Birinci',
       body: 'Not',
+      bodyFormat: 'markdown',
       projectId: PROJECT_ID,
       typeId: TASK,
       parentId: id(2),
@@ -201,9 +210,7 @@ describe('New item', () => {
     const title = within(dialog).getByRole<HTMLInputElement>('textbox', { name: 'Title' });
     expect(title.value).toBe('');
     expectFocusOn(title);
-    expect(
-      within(dialog).getByRole<HTMLTextAreaElement>('textbox', { name: 'Description' }).value,
-    ).toBe('');
+    expect((await descriptionIn(dialog)).value).toBe('');
     expect(within(dialog).getByRole('button', { name: `Project: ${PROJECT.name}` })).toBeDefined();
     await person().keyboard('{Escape}');
     await settle();

@@ -1,0 +1,43 @@
+/**
+ * The fields a view can show or hide (notion-gap #1, #2): one registry of keys, each the key a saved view's `fields.hidden`
+ * keeps (`SavedViewDefinition`, `^[a-z][A-Za-z]{0,31}$`), with the words its column or card line is named by. The List's columns
+ * are here; the Board's card fields can join under the same keys (`FieldsPicker` takes any list of them).
+ *
+ * The who-and-when columns are hidden until someone shows them: a view that says nothing about its fields hides them, so every
+ * view saved before they existed looks as it did. A view saved with a list of its own keeps exactly that list, so a field added
+ * to the hidden-by-default set later shows in it until it is hidden there too.
+ */
+import type { PlainKey } from '../../../i18n/types';
+
+export interface ViewField {
+  readonly key: string;
+  readonly label: PlainKey;
+}
+
+/** The List's columns past the item's own, in the order they are drawn. */
+export const LIST_FIELDS: readonly ViewField[] = [
+  { key: 'status', label: 'projects.list.column.status' },
+  { key: 'assignee', label: 'projects.list.column.assignee' },
+  { key: 'due', label: 'projects.list.column.due' },
+  { key: 'priority', label: 'projects.list.column.priority' },
+  { key: 'createdBy', label: 'projects.list.column.createdBy' },
+  { key: 'editedBy', label: 'projects.list.column.editedBy' },
+  { key: 'edited', label: 'projects.list.column.edited' },
+];
+
+/** What a view hides when it says nothing: the who-and-when columns, sorted as an address writes a list. */
+export const DEFAULT_HIDDEN: readonly string[] = ['createdBy', 'edited', 'editedBy'];
+
+/** The default set as a set, for a view that is given none. */
+export const DEFAULT_HIDDEN_SET: ReadonlySet<string> = new Set(DEFAULT_HIDDEN);
+
+/** A list of hidden keys as one canonical form: each once, sorted. */
+export const canonicalHidden = (keys: readonly string[]): readonly string[] =>
+  [...new Set(keys)].toSorted();
+
+/** Whether two hidden lists hide the same fields. */
+export const sameHidden = (a: readonly string[], b: readonly string[]): boolean => {
+  const left = canonicalHidden(a);
+  const right = canonicalHidden(b);
+  return left.length === right.length && left.every((key, at) => key === right[at]);
+};

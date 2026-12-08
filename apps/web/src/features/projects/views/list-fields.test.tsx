@@ -1,0 +1,67 @@
+/**
+ * The List's Fields menu and its who-and-when columns (notion-gap #1, #2): the columns a view shows are its own, Created by,
+ * Last edited by and Last edited hidden until someone shows them; a choice is the view's state in the address, Modified says
+ * it, and the menu's reset gives the default back.
+ */
+import { afterEach, describe, expect, test } from 'bun:test';
+import { within } from '@testing-library/react';
+import { installDom } from '../../../testing/dom';
+import { person } from '../../../testing/user';
+import { clearToasts, leave, open, rowOf, settle, tallViewports } from '../testing/project-world';
+
+installDom();
+tallViewports();
+
+afterEach(async () => {
+  await clearToasts();
+});
+
+const cellsOf = (row: HTMLElement): number =>
+  row.querySelectorAll(':scope > div > [role="gridcell"]').length;
+
+describe('the List’s Fields', () => {
+  test('the who and when columns are hidden at first; Fields shows one, the address keeps it, and reset hides it again', async () => {
+    const world = await open();
+    const row = (): HTMLElement => rowOf(world, 'Raf montajı');
+    const before = cellsOf(row());
+    expect(within(row()).queryByText('Dogancan')).toBeNull();
+
+    await person().click(within(world.main()).getByRole('button', { name: /^Fields/ }));
+    const createdBy = await world.view.findByRole('menuitemcheckbox', { name: 'Created by' });
+    expect(createdBy.getAttribute('aria-checked')).toBe('false');
+    expect(
+      world.view.getByRole('menuitemcheckbox', { name: 'Status' }).getAttribute('aria-checked'),
+    ).toBe('true');
+    await person().click(createdBy);
+    await settle();
+    // The menu stays open, so several are set in one visit; the row draws the column, the address names the choice.
+    expect(
+      world.view.getByRole('menuitemcheckbox', { name: 'Created by' }).getAttribute('aria-checked'),
+    ).toBe('true');
+    expect(cellsOf(row())).toBe(before + 1);
+    expect(within(row()).getByText('Dogancan')).toBeDefined();
+    expect(world.here()).toContain('fields=edited%2CeditedBy');
+
+    // Priority off too: one column fewer.
+    await person().click(world.view.getByRole('menuitemcheckbox', { name: 'Priority' }));
+    await settle();
+    expect(cellsOf(row())).toBe(before);
+
+    await person().click(world.view.getByRole('menuitem', { name: 'Show the default fields' }));
+    await settle();
+    expect(cellsOf(row())).toBe(before);
+    expect(within(row()).queryByText('Dogancan')).toBeNull();
+    expect(world.here()).not.toContain('fields=');
+    await leave(world);
+  });
+
+  test('a link that hides the status column draws no status, in the head or the row', async () => {
+    const world = await open({ path: '?fields=status' });
+    expect(
+      within(rowOf(world, 'Raf montajı')).queryByRole('button', { name: /^Status of/ }),
+    ).toBeNull();
+    // Every other column shows, the who and when ones too, as the link names only status hidden.
+    expect(within(rowOf(world, 'Raf montajı')).getByText('Dogancan')).toBeDefined();
+    await leave(world);
+  });
+});

@@ -178,10 +178,24 @@ export const Assignee = ({
   readonly work: ProjectWork;
   readonly item: SnapshotItem;
   readonly named: boolean;
+}): React.JSX.Element | null => <Person work={work} personId={item.assigneeId} named={named} />;
+
+/**
+ * A person of the work as a row draws them: their face, and their name beside it where `named`; somebody who left is said so,
+ * and nobody is nothing. The assignee's cell, and Created by and Last edited by (notion-gap #2).
+ */
+export const Person = ({
+  work,
+  personId,
+  named,
+}: {
+  readonly work: ProjectWork;
+  readonly personId: string | null;
+  readonly named: boolean;
 }): React.JSX.Element | null => {
   const { t } = useI18n();
-  if (item.assigneeId === null) return null;
-  const person = work.members.find((member) => member.user.id === item.assigneeId)?.user;
+  if (personId === null) return null;
+  const person = work.members.find((member) => member.user.id === personId)?.user;
   if (person === undefined)
     return <span className="truncate text-ink-tertiary">{t('projects.work.former')}</span>;
   return (

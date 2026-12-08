@@ -14,7 +14,8 @@ import { ITEM_MENU_TRIGGER, ItemMenu } from '../parts/item-menu';
 import { BlockedChip, BlocksChip, blockedSentence, blocksSentence } from '../parts/blocked-chip';
 import type { ListDrag } from './manual-order';
 import type { Note, ProjectWork, WorkActions, WorkView } from './project-views';
-import { Assignee, StatusMenu } from './row-parts';
+import { Assignee, Person, StatusMenu } from './row-parts';
+import { useWorkspaceDays } from '../workspace-days';
 import type { Line } from './tree-lines';
 
 /** The columns' widths, as the design narrows them at 1360 and drops Priority at 1180. */
@@ -24,6 +25,10 @@ export const COL = {
   who: 'w-list-who shrink-0 max-desk:w-list-who-narrow',
   due: 'w-list-due shrink-0 max-desk:w-list-due-narrow max-laptop:w-list-due-laptop',
   prio: 'w-list-prio shrink-0 max-desk:w-list-prio-narrow max-laptop:hidden',
+  // The who-and-when columns (notion-gap #2), hidden until a view shows them: a person's width and a date's.
+  createdBy: 'w-list-who shrink-0 max-desk:w-list-who-narrow',
+  editedBy: 'w-list-who shrink-0 max-desk:w-list-who-narrow',
+  edited: 'w-list-due shrink-0 max-desk:w-list-due-narrow max-laptop:w-list-due-laptop',
 } as const;
 const cellClasses = 'flex h-full min-w-0 items-center px-2';
 const phoneOff = 'max-phone:hidden';
@@ -61,6 +66,8 @@ export interface RowContext {
   readonly itemsNow: () => readonly SnapshotItem[];
   /** Whether the List shows the manual order a step changes (`listDrag`). */
   readonly order: ListDrag;
+  /** The columns the view hides (`parts/view-fields.ts`). */
+  readonly hidden: ReadonlySet<string>;
 }
 
 export const NO_ITEMS: readonly SnapshotItem[] = [];
@@ -134,7 +141,8 @@ export const RowBody = memo(function RowBody({
   ctx,
 }: RowBodyProps): React.JSX.Element {
   const { t, locale, format } = useI18n();
-  const { work, actions, reduced, inner, choose, open, measure, keyOf } = ctx;
+  const { work, actions, reduced, inner, choose, open, measure, keyOf, hidden } = ctx;
+  const { dayOf } = useWorkspaceDays();
   // The row's own item as the held snapshot has it now: a change of it is drawn here in the change's own task (D-369).
   const item = useSnapshotRow(ctx.workspaceId, work.project.id, line.item);
   const due = item.dueOn;
@@ -418,49 +426,86 @@ export const RowBody = memo(function RowBody({
           </div>
         )}
       </div>
-      <div
-        role="gridcell"
-        className={cn(COL.status, cellClasses, 'max-phone:w-auto max-phone:pr-2')}
-      >
-        <StatusMenu
-          work={work}
-          move={ctx.moveStatus}
-          item={item}
-          tabIndex={stop}
-          // A status moves a row only where the List is grouped by status: measuring every row for a move that cannot
-          // happen forces the page's layout in the change's own task (D-366's budget).
-          {...(ctx.grouping === 'status' ? { onBeforeChange: measure } : {})}
-        />
-      </div>
-      <div role="gridcell" className={cn(COL.who, cellClasses, phoneOff)}>
-        <Assignee work={work} item={item} named />
-      </div>
-      <div
-        role="gridcell"
-        className={cn(
-          COL.due,
-          cellClasses,
-          'text-control font-normal tabular-nums whitespace-nowrap',
-          phoneOff,
-        )}
-      >
-        {due === null ? (
-          <span className="text-ink-tertiary">—</span>
-        ) : overdue ? (
-          <span
-            className="font-medium text-pill-red-ink"
-            title={t('projects.list.daysOverdue', { count: daysFrom(due, work.today) })}
-          >
-            {shortDay(locale, due)}
-            <VisuallyHidden>{`, ${t('projects.list.daysOverdue', { count: daysFrom(due, work.today) })}`}</VisuallyHidden>
-          </span>
-        ) : (
-          <span className="text-ink-secondary">{shortDay(locale, due)}</span>
-        )}
-      </div>
-      <div role="gridcell" className={cn(COL.prio, cellClasses, phoneOff)}>
-        <PriorityMark priority={item.priority} label={t(`projects.priority.${item.priority}`)} />
-      </div>
+      {hidden.has('status') ? null : (
+        <div
+          role="gridcell"
+          className={cn(COL.status, cellClasses, 'max-phone:w-auto max-phone:pr-2')}
+        >
+          <StatusMenu
+            work={work}
+            move={ctx.moveStatus}
+            item={item}
+            tabIndex={stop}
+            // A status moves a row only where the List is grouped by status: measuring every row for a move that cannot
+            // happen forces the page's layout in the change's own task (D-366's budget).
+            {...(ctx.grouping === 'status' ? { onBeforeChange: measure } : {})}
+          />
+        </div>
+      )}
+      {hidden.has('assignee') ? null : (
+        <div role="gridcell" className={cn(COL.who, cellClasses, phoneOff)}>
+          <Assignee work={work} item={item} named />
+        </div>
+      )}
+      {hidden.has('due') ? null : (
+        <div
+          role="gridcell"
+          className={cn(
+            COL.due,
+            cellClasses,
+            'text-control font-normal tabular-nums whitespace-nowrap',
+            phoneOff,
+          )}
+        >
+          {due === null ? (
+            <span className="text-ink-tertiary">—</span>
+          ) : overdue ? (
+            <span
+              className="font-medium text-pill-red-ink"
+              title={t('projects.list.daysOverdue', { count: daysFrom(due, work.today) })}
+            >
+              {shortDay(locale, due)}
+              <VisuallyHidden>{`, ${t('projects.list.daysOverdue', { count: daysFrom(due, work.today) })}`}</VisuallyHidden>
+            </span>
+          ) : (
+            <span className="text-ink-secondary">{shortDay(locale, due)}</span>
+          )}
+        </div>
+      )}
+      {hidden.has('priority') ? null : (
+        <div role="gridcell" className={cn(COL.prio, cellClasses, phoneOff)}>
+          <PriorityMark priority={item.priority} label={t(`projects.priority.${item.priority}`)} />
+        </div>
+      )}
+      {hidden.has('createdBy') ? null : (
+        <div
+          role="gridcell"
+          className={cn(COL.createdBy, cellClasses, 'text-control font-normal', phoneOff)}
+        >
+          <Person work={work} personId={item.createdBy} named />
+        </div>
+      )}
+      {hidden.has('editedBy') ? null : (
+        <div
+          role="gridcell"
+          className={cn(COL.editedBy, cellClasses, 'text-control font-normal', phoneOff)}
+        >
+          <Person work={work} personId={item.updatedBy} named />
+        </div>
+      )}
+      {hidden.has('edited') ? null : (
+        <div
+          role="gridcell"
+          className={cn(
+            COL.edited,
+            cellClasses,
+            'text-control font-normal text-ink-secondary tabular-nums whitespace-nowrap',
+            phoneOff,
+          )}
+        >
+          {shortDay(locale, dayOf(item.updatedAt))}
+        </div>
+      )}
     </div>
   );
 }, sameRow);

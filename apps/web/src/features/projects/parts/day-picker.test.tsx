@@ -85,7 +85,8 @@ describe('the month grid', () => {
   test('opens on the chosen day, Monday first, today marked, the month named', async () => {
     const { view } = await draw({ first: '2026-12-24' });
     const picker = await open(view);
-    const grid = within(picker).getByRole('grid', { name: 'December 2026' });
+    const grid = within(picker).getByRole('grid', { name: 'Due' });
+    expect(within(picker).getByText('December 2026')).toBeDefined();
     const heads = within(grid)
       .getAllByRole('columnheader')
       .map((head) => head.textContent);
@@ -97,6 +98,10 @@ describe('the month grid', () => {
     expect(today.getAttribute('aria-current')).toBe('date');
     const chosen = within(grid).getByRole('gridcell', { selected: true });
     expect(chosen.textContent).toBe('24');
+    // Said on the focused day itself.
+    expect(within(chosen).getByRole('button').getAttribute('aria-label')).toBe(
+      'Thursday, December 24, 2026, selected',
+    );
   });
 
   test('with no day chosen, opens on today', async () => {
@@ -115,7 +120,7 @@ describe('the month grid', () => {
     });
     await person().keyboard('{ArrowRight}{ArrowRight}');
     expect(focusedDay()).toBe('2027-01-01');
-    expect(within(picker).getByRole('grid').getAttribute('aria-label')).toBe('January 2027');
+    expect(within(picker).getByText('January 2027')).toBeDefined();
     await person().keyboard('{ArrowUp}{Home}');
     expect(focusedDay()).toBe('2026-12-21');
     await person().keyboard('{PageDown}{End}');
@@ -132,10 +137,10 @@ describe('the month grid', () => {
     const { view } = await draw({ first: '2027-01-31' });
     const picker = await open(view);
     await person().click(within(picker).getByRole('button', { name: 'Next month' }));
-    expect(within(picker).getByRole('grid').getAttribute('aria-label')).toBe('February 2027');
+    expect(within(picker).getByText('February 2027')).toBeDefined();
     await person().click(within(picker).getByRole('button', { name: 'Previous month' }));
     await person().click(within(picker).getByRole('button', { name: 'Previous month' }));
-    expect(within(picker).getByRole('grid').getAttribute('aria-label')).toBe('December 2026');
+    expect(within(picker).getByText('December 2026')).toBeDefined();
   });
 
   test('a day past a bound is shown but refused, by the pointer and by Enter', async () => {

@@ -22,7 +22,10 @@ const OPEN_LAYERS = '[role="menu"], [role="listbox"], [data-radix-popper-content
 const onEmptySpace = (target: EventTarget | null, panel: Element): boolean => {
   if (!(target instanceof Element) || panel.contains(target)) return false;
   if (target.closest('[data-screen="project"]') === null) return false;
-  return target.closest(ITEM_PLACES) === null && target.closest(CONTROLS) === null;
+  const place = target.closest(ITEM_PLACES);
+  // The List's head row is a row of column names, not an item: it is the view's space.
+  const itemPlace = place !== null && place.querySelector('[role="columnheader"]') === null;
+  return !itemPlace && target.closest(CONTROLS) === null;
 };
 
 /**

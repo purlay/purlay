@@ -51,6 +51,8 @@ const PlainSurface = (
 ): React.JSX.Element => (
   <textarea
     aria-label={props.label}
+    // The real editor takes the caret when it is made for a person who reached the field.
+    autoFocus={props.autoFocus}
     value={props.value}
     onChange={(event) => {
       props.onChange(event.target.value, {

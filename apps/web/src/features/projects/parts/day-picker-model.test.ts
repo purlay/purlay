@@ -33,6 +33,12 @@ describe('a day typed', () => {
     expect(readTypedDay('24.12', today)).toEqual({ day: '2026-12-24' });
   });
 
+  test('without its year, the next such day: a day gone this year is next year’s', () => {
+    expect(readTypedDay('5.1', today)).toEqual({ day: '2027-01-05' });
+    expect(readTypedDay('9.12', today)).toEqual({ day: '2026-12-09' });
+    expect(readTypedDay('8.12', today)).toEqual({ day: '2027-12-08' });
+  });
+
   test('that is no day of the calendar is unreadable, never moved to a near one', () => {
     expect(readTypedDay('2026-02-30', today)).toBe('unreadable');
     expect(readTypedDay('29.2.2027', today)).toBe('unreadable');

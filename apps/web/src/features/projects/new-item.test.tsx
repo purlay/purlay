@@ -42,6 +42,8 @@ const PlainSurface = (
 ): React.JSX.Element => (
   <textarea
     aria-label={props.label}
+    // The real editor takes the caret when it is made for a person who reached the field.
+    autoFocus={props.autoFocus}
     value={props.value}
     onChange={(event) => {
       props.onChange(event.target.value, {
@@ -156,7 +158,7 @@ describe('New item', () => {
     await person().type(within(picker).getByRole('textbox', { name: 'Due' }), '24.12.2026{Enter}');
     await person().click(within(dialog).getByRole('button', { name: 'Priority: No priority' }));
     await person().click(await world.view.findByRole('menuitemradio', { name: 'High' }));
-    await person().click(await within(dialog).findByRole('button', { name: 'Place: Hazırlık' }));
+    await person().click(await within(dialog).findByRole('button', { name: 'Under: Hazırlık' }));
     await person().click(await world.view.findByRole('option', { name: /Plan/ }));
     await person().type(
       within(dialog).getByRole('textbox', { name: 'Description' }),

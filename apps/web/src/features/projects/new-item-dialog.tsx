@@ -1,8 +1,8 @@
 /**
  * New item, in full (addendum Q6; the owner, 2026-12-08): a dialog over the Overview, and over a project's screen from its New
  * item button — Title, then its description written formatted, then Project, Type, Status, Assignee, Due, Priority and, in a
- * project, its Place; Create, or Create and add another (⌘/Ctrl Enter), which keeps the dialog, its project, type and place for
- * the next one. Only what the person chose is sent: a project's first open status, nobody, no date and no priority are the
+ * project, where it goes (Under); Create, or Create and add another (⌘/Ctrl Enter, as the dialog has always kept itself open
+ * by), which keeps the dialog and every choice for the next one, emptying the title and the description. Only what the person chose is sent: a project's first open status, nobody, no date and no priority are the
  * server's own. The item made is said with Open, and where it went (No project by name), and the person stays where they were.
  * In a project its work goes into the current stage unless another place is chosen. Whatever was begun and closed unmade
  * (Escape, Cancel, a click outside) is back when the dialog opens again (r5 R7).
@@ -117,7 +117,8 @@ const SelectButton = ({
     type="button"
     className={cn(
       compactFieldClasses,
-      'group flex items-center gap-2 text-left disabled:cursor-not-allowed disabled:text-ink-tertiary',
+      // A button, not a text field: no field focus look on a click; the keyboard's ring is the one every control draws.
+      'group flex items-center gap-2 text-left max-narrow:h-touch focus:border-table-border focus:bg-field focus:shadow-none disabled:cursor-not-allowed disabled:text-ink-tertiary',
       className,
     )}
   >
@@ -418,7 +419,7 @@ const NewItemDialog = ({
                       title.change(event.target.value);
                     }}
                     onPaste={title.paste}
-                    className={compactFieldClasses}
+                    className={cn(compactFieldClasses, 'max-narrow:h-touch')}
                   />
                   {title.reason === null ? null : (
                     <FieldError id={reasonId}>{title.reason}</FieldError>
@@ -438,6 +439,8 @@ const NewItemDialog = ({
                     describedBy={bodyTooLong ? bodyId : undefined}
                     onChange={setBody}
                     onLeave={() => undefined}
+                    // Escape in the text closes the dialog as anywhere in it, keeping what was begun.
+                    onEscape={dismiss}
                     framed
                   />
                   {bodyTooLong && (
@@ -662,9 +665,9 @@ const NewItemDialog = ({
                     </WorkMenu>
                   </Field>
                   {inProject && type !== undefined && !type.contains && (
-                    <Field label={t('projects.newItem.place')}>
+                    <Field label={t('projects.panel.parent')}>
                       <PlacePicker
-                        label={t('projects.newItem.place')}
+                        label={t('projects.panel.parent')}
                         projectKey={project.key}
                         places={places}
                         outLabel={topWords}
@@ -687,7 +690,7 @@ const NewItemDialog = ({
                                 size="sm"
                               />
                             }
-                            aria-label={`${t('projects.newItem.place')}: ${placeItem?.title ?? topWords}`}
+                            aria-label={`${t('projects.panel.parent')}: ${placeItem?.title ?? topWords}`}
                           >
                             {placeItem?.title ?? (
                               <span className="text-ink-tertiary">{topWords}</span>
@@ -701,7 +704,8 @@ const NewItemDialog = ({
                 {projectRead.isError || snapshot.isError ? (
                   <FieldError>{t('projects.newItem.projectFailed')}</FieldError>
                 ) : null}
-                <div className="flex flex-wrap items-center justify-end gap-2 border-t-hairline border-table-divider pt-4">
+                {/* On a phone the sheet scrolls under its buttons, which stay in reach at its foot. */}
+                <div className="flex flex-wrap items-center justify-end gap-2 border-t-hairline border-table-divider pt-4 max-phone:sticky max-phone:bottom-0 max-phone:bg-table-surface max-phone:pb-4">
                   <RadixDialog.Close asChild>
                     <WorkButton tier="ghost" className="mr-auto">
                       {t('common.cancel')}
@@ -709,7 +713,8 @@ const NewItemDialog = ({
                   </RadixDialog.Close>
                   <WorkButton
                     tier="secondary"
-                    disabled={!ready}
+                    // Not while an item is on its way: a second press would make it twice (the cycle ignores it unsaid).
+                    disabled={!ready || cycle.phase === 'waiting' || cycle.phase === 'pending'}
                     aria-keyshortcuts={mac ? 'Meta+Enter' : 'Control+Enter'}
                     onClick={() => {
                       submit(true);

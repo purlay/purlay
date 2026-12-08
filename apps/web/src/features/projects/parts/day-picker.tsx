@@ -21,6 +21,7 @@ import { movementClass } from '../../../ui/motion';
 import { useReducedMotion } from '../../../ui/reduced-motion';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { dayAfterKey, quickDays, rangePart, readTypedDay } from './day-picker-model';
+import { shortDay } from '../health-words';
 import { compactFieldClasses, FieldError } from './work-field';
 import { WorkGlyph, type WorkGlyphName } from './work-glyph';
 
@@ -235,7 +236,7 @@ export const DayPicker = ({
                   event.preventDefault();
                   readTyped();
                 }}
-                className={cn(compactFieldClasses, 'tabular-nums')}
+                className={cn(compactFieldClasses, 'tabular-nums max-narrow:h-touch')}
               />
             </label>
             {problem !== null && <FieldError id={problemId}>{problem}</FieldError>}
@@ -257,7 +258,7 @@ export const DayPicker = ({
                   />
                   <span className="min-w-0 flex-1 truncate">{choice.words}</span>
                   <span className="text-fine-loose text-ink-tertiary tabular-nums">
-                    {weekday.format(asUtc(choice.day))}
+                    {`${weekday.format(asUtc(choice.day))}, ${shortDay(locale, choice.day)}`}
                   </span>
                 </button>
               ))}
@@ -314,7 +315,8 @@ export const DayPicker = ({
                   />
                 </button>
               </div>
-              <div ref={grid} role="grid" aria-label={month} onKeyDown={onGridKey}>
+              {/* Named by the field once: the month is said by the live heading above, and in each day's own name. */}
+              <div ref={grid} role="grid" aria-label={label} onKeyDown={onGridKey}>
                 <div role="row" className="grid grid-cols-7">
                   {header.map((day) => (
                     <span
@@ -358,6 +360,7 @@ export const DayPicker = ({
                                   : null
                               : null
                           }
+                          chosenWords={t('projects.day.chosen')}
                           onPick={() => {
                             choose(day);
                           }}
@@ -386,6 +389,7 @@ const DayCell = ({
   allowed,
   part,
   partWords,
+  chosenWords,
   onPick,
 }: {
   readonly day: string;
@@ -397,6 +401,7 @@ const DayCell = ({
   readonly allowed: boolean;
   readonly part: 'start' | 'end' | 'between' | null;
   readonly partWords: string | null;
+  readonly chosenWords: string;
   readonly onPick: () => void;
 }): React.JSX.Element => (
   <span
@@ -421,7 +426,10 @@ const DayCell = ({
       data-day={day}
       tabIndex={focused ? 0 : -1}
       aria-disabled={allowed ? undefined : true}
-      aria-label={partWords === null ? name : `${name}, ${partWords}`}
+      // The chosen state is said on the day the focus is on: a reader speaks the button, not the cell round it.
+      aria-label={[name, partWords, selected ? chosenWords : null]
+        .filter((part) => part !== null)
+        .join(', ')}
       aria-current={today ? 'date' : undefined}
       onClick={onPick}
       // A refused day does not take the focus from the pointer: the day the keyboard is on stays the grid's.

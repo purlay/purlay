@@ -260,7 +260,18 @@ test.describe('the projects module by keyboard alone', () => {
     const newItemButton = main.getByRole('button', { name: 'New item', exact: true });
     await tabTo(page, newItemButton);
     await expectRingOnFocused(page, 'New item');
+    // Enter opens New item in full (D-383); Escape closes it with the focus back on the button.
     await page.keyboard.press('Enter');
+    const newItemDialog = page.getByRole('dialog', { name: 'New item' });
+    await expect(newItemDialog.getByRole('textbox', { name: 'Title' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(newItemDialog).toBeHidden();
+    await focusedWithRing(page, newItemButton, 'New item, once its dialog is closed');
+    // C is the quick line: a title and Enter make a task under the current stage, and Escape closes the row.
+    await page.evaluate(() => {
+      (document.activeElement as HTMLElement | null)?.blur();
+    });
+    await page.keyboard.press('c');
     const addRow = main.getByRole('textbox', { name: 'New item', exact: true });
     await expect(addRow).toBeFocused();
     await page.keyboard.type('Zemin hazırlığı');
@@ -269,7 +280,6 @@ test.describe('the projects module by keyboard alone', () => {
     await expect(row).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(addRow).toBeHidden();
-    await focusedWithRing(page, newItemButton, 'New item, once the add row is closed');
 
     // Into the List by Tab, down its rows by the arrows: Enter opens the item in the panel.
     await walkRowsTo(page, row);

@@ -34,68 +34,80 @@ export const DescriptionLink = ({
   );
   const [invalid, setInvalid] = useState(false);
   return (
-    <WorkDialog
-      narrow
-      onClose={onClose}
-      title={t(existing === null ? 'composer.link.title' : 'composer.link.editTitle')}
-      description={t('composer.link.description')}
-      closeLabel={t('common.close')}
-      footer={
-        <>
-          {existing !== null && (
-            <WorkButton tier="ghost" className="mr-auto" onClick={onRemove}>
-              {t('composer.link.remove')}
-            </WorkButton>
-          )}
-          <WorkButton tier="secondary" onClick={onClose}>
-            {t('common.cancel')}
-          </WorkButton>
-          <WorkButton tier="primary" type="submit" form={formId}>
-            {t(existing === null ? 'composer.link.insert' : 'composer.link.save')}
-          </WorkButton>
-        </>
-      }
+    // Its keys and its submit are its own: portaled, the dialog is still a React child of what holds the description (the New
+    // item dialog's form, the item panel), which must neither create nor close on them. Radix hears Escape on the document.
+    <div
+      className="contents"
+      onKeyDown={(event) => {
+        event.stopPropagation();
+      }}
+      onSubmit={(event) => {
+        event.stopPropagation();
+      }}
     >
-      <form
-        id={formId}
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (SafeHref.of(address.trim()) === null) {
-            setInvalid(true);
-            return;
-          }
-          onInsert(label, address.trim());
-        }}
+      <WorkDialog
+        narrow
+        onClose={onClose}
+        title={t(existing === null ? 'composer.link.title' : 'composer.link.editTitle')}
+        description={t('composer.link.description')}
+        closeLabel={t('common.close')}
+        footer={
+          <>
+            {existing !== null && (
+              <WorkButton tier="ghost" className="mr-auto" onClick={onRemove}>
+                {t('composer.link.remove')}
+              </WorkButton>
+            )}
+            <WorkButton tier="secondary" onClick={onClose}>
+              {t('common.cancel')}
+            </WorkButton>
+            <WorkButton tier="primary" type="submit" form={formId}>
+              {t(existing === null ? 'composer.link.insert' : 'composer.link.save')}
+            </WorkButton>
+          </>
+        }
       >
-        <label className="block">
-          <span className={fieldLabelClasses}>{t('composer.link.address')}</span>
-          <WorkInput
-            type="url"
-            value={address}
-            placeholder="https://"
-            autoComplete="off"
-            autoCapitalize="off"
-            spellCheck={false}
-            invalid={invalid}
-            {...(invalid ? { 'aria-describedby': problemId } : {})}
-            onChange={(event) => {
-              setAddress(event.target.value);
-              setInvalid(false);
-            }}
-          />
-        </label>
-        {invalid && <FieldError id={problemId}>{t('composer.link.invalid')}</FieldError>}
-        <label className="block">
-          <span className={fieldLabelClasses}>{t('composer.link.text')}</span>
-          <WorkInput
-            value={label}
-            onChange={(event) => {
-              setLabel(event.target.value);
-            }}
-          />
-        </label>
-      </form>
-    </WorkDialog>
+        <form
+          id={formId}
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (SafeHref.of(address.trim()) === null) {
+              setInvalid(true);
+              return;
+            }
+            onInsert(label, address.trim());
+          }}
+        >
+          <label className="block">
+            <span className={fieldLabelClasses}>{t('composer.link.address')}</span>
+            <WorkInput
+              type="url"
+              value={address}
+              placeholder="https://"
+              autoComplete="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              invalid={invalid}
+              {...(invalid ? { 'aria-describedby': problemId } : {})}
+              onChange={(event) => {
+                setAddress(event.target.value);
+                setInvalid(false);
+              }}
+            />
+          </label>
+          {invalid && <FieldError id={problemId}>{t('composer.link.invalid')}</FieldError>}
+          <label className="block">
+            <span className={fieldLabelClasses}>{t('composer.link.text')}</span>
+            <WorkInput
+              value={label}
+              onChange={(event) => {
+                setLabel(event.target.value);
+              }}
+            />
+          </label>
+        </form>
+      </WorkDialog>
+    </div>
   );
 };

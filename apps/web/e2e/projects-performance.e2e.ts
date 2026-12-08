@@ -723,26 +723,26 @@ test.describe('the New item split on a project of 5 000 items (buttons v1 §9)',
       await page.waitForTimeout(LOOK_BEFORE_ACTING_MS);
       const refresh = await refreshInterval(page);
       const split = main.getByRole('group', { name: 'New item' });
-      const addRow = main.getByPlaceholder('Add an item and press Enter');
-      // The add row's first opening on this List is one long task of its own (about 100 ms at 1x, measured the same with the
-      // menu taken out): the List's, not the button's, and outside what this measures. It is opened once before.
+      // New item opens the New item dialog in full (D-383): its first opening loads its chunk and the editor's, outside what
+      // this measures, so it is opened once before.
+      const dialog = page.getByRole('dialog', { name: 'New item' });
       await split.getByRole('button', { name: 'New item' }).click();
-      await expect(addRow).toBeVisible();
+      await expect(dialog).toBeVisible();
       await page.keyboard.press('Escape');
-      await expect(addRow).toBeHidden();
+      await expect(dialog).toBeHidden();
       const pressed = await framesWhile(page, async () => {
         for (let turn = 0; turn < 10; turn++) {
           await split.getByRole('button', { name: 'New item' }).click();
-          await expect(addRow).toBeVisible();
+          await expect(dialog).toBeVisible();
           await page.keyboard.press('Escape');
-          await expect(addRow).toBeHidden();
+          await expect(dialog).toBeHidden();
           await split.getByRole('button', { name: 'Other kinds of item' }).click();
           await expect(page.getByRole('menu')).toBeVisible();
           // Stage and Task in turn: the default changes every time, so the glyph morphs every time.
           await page.keyboard.press(turn % 2 === 0 ? '1' : '2');
-          await expect(addRow).toBeVisible();
+          await expect(dialog).toBeVisible();
           await page.keyboard.press('Escape');
-          await expect(addRow).toBeHidden();
+          await expect(dialog).toBeHidden();
         }
       });
       const numbers = {

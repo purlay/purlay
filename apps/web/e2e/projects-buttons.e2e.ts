@@ -234,13 +234,16 @@ test.describe('the Projects buttons (buttons v1, option A)', () => {
     );
     await page.keyboard.press('1');
     await expect(menu).toBeHidden();
-    await expect(main.getByRole('button', { name: 'Type of the new item: Stage' })).toBeVisible();
-    await expect(main.getByPlaceholder('Add an item and press Enter')).toBeFocused();
+    // The kind chosen opens New item in full on it (D-383), the focus in its title.
+    const dialog = page.getByRole('dialog', { name: 'New item' });
+    await expect(dialog.getByRole('button', { name: 'Type: Stage' })).toBeVisible();
+    await expect(dialog.getByRole('textbox', { name: 'Title' })).toBeFocused();
     await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
     await page.reload();
     await expect(newItem).toBeVisible();
     await newItem.click();
-    await expect(main.getByRole('button', { name: 'Type of the new item: Stage' })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Type: Stage' })).toBeVisible();
   });
 
   test('a slow Create project waits after the grace and says Try again on a refusal, its width and its focus held; reduced motion fades in 120 ms', async ({

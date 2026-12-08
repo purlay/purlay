@@ -120,6 +120,8 @@ const BUSY_TRIALS = 2;
 const ITEMS_LISTED = 50;
 const READS_PER_TRIAL = 60;
 const READ_PACE_MS = 50;
+/** The overview is read at both depths one read in this many (`timeWorkItemsList`). */
+const OVERVIEW_EVERY = 10;
 
 /** Under the per-connection and per-user budgets of ten a second (`rate-limiter.ts`). */
 const PACE_MS = 125;
@@ -963,9 +965,10 @@ const timeWorkItemsList = async (scene: Scene): Promise<(count: number) => Promi
       dashboardUnchanged.push(performance.now() - again);
       if (kept.status !== 304)
         throw new Error(`an unchanged dashboard answered ${String(kept.status)}`);
-      // Both depths one read in four, as the dashboard; the second's 304 every read. Before the link's write, which is taken
-      // away again, so the graph is the one the validator was read from.
-      if (n % 4 === 0) {
+      // Both depths one read in ten and their 304 one in four: the overview of fifty thousand items and a hundred thousand links
+      // is the run's heaviest answer, and the door's run must stay within its time (`budget-latency.integration.test.ts`).
+      // Before the link's write, which is taken away again, so the graph is the one the validator was read from.
+      if (n % OVERVIEW_EVERY === 0) {
         for (const [path, samples] of [
           [overviewPath, overview],
           [overviewCausePath, overviewCause],
@@ -979,14 +982,16 @@ const timeWorkItemsList = async (scene: Scene): Promise<(count: number) => Promi
           if (path === overviewCausePath) overviewTag = answer.headers.get('etag') ?? '';
         }
       }
-      const asked304 = performance.now();
-      const same304 = await fetch(overviewCausePath, {
-        headers: { ...owner, 'if-none-match': overviewTag },
-      });
-      await same304.arrayBuffer();
-      overviewUnchanged.push(performance.now() - asked304);
-      if (same304.status !== 304)
-        throw new Error(`an unchanged overview answered ${String(same304.status)}`);
+      if (n % 4 === 0) {
+        const asked304 = performance.now();
+        const same304 = await fetch(overviewCausePath, {
+          headers: { ...owner, 'if-none-match': overviewTag },
+        });
+        await same304.arrayBuffer();
+        overviewUnchanged.push(performance.now() - asked304);
+        if (same304.status !== 304)
+          throw new Error(`an unchanged overview answered ${String(same304.status)}`);
+      }
       const writing = performance.now();
       const linked = await fetch(linkPath, {
         method: 'POST',

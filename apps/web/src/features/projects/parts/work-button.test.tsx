@@ -6,7 +6,16 @@
 import { describe, expect, test } from 'bun:test';
 import { render } from '@testing-library/react';
 import { installDom } from '../../../testing/dom';
-import { WorkButton, workButtonClasses, type ButtonHeight, type Tier } from './work-button';
+import { person } from '../../../testing/user';
+import {
+  WorkButton,
+  WorkIconButton,
+  workButtonClasses,
+  type ButtonHeight,
+  type Tier,
+} from './work-button';
+import { WorkMenu, WorkMenuItem } from './work-menu';
+import { TooltipProvider } from '../../../ui/tooltip';
 
 installDom();
 
@@ -81,6 +90,31 @@ describe('a Projects button', () => {
     );
     for (const tier of TIERS) {
       expect(workButtonClasses(tier), tier).toContain('disabled:bg-disabled-bg');
+    }
+  });
+
+  test('a button whose menu is open is drawn pressed, in the grey a step past the hover, its words in ink', async () => {
+    const { getByRole } = render(
+      <TooltipProvider>
+        <WorkMenu trigger={<WorkButton glyph="filter">Filter</WorkButton>} label="Filter">
+          <WorkMenuItem onSelect={() => undefined}>Overdue</WorkMenuItem>
+        </WorkMenu>
+        <WorkMenu trigger={<WorkIconButton glyph="more" label="More" />} label="More">
+          <WorkMenuItem onSelect={() => undefined}>Copy link</WorkMenuItem>
+        </WorkMenu>
+      </TooltipProvider>,
+    );
+    for (const name of ['Filter', 'More']) {
+      const trigger = getByRole('button', { name });
+      await person().click(trigger);
+      // The look is read from what the opener sets while open, never the tip's `data-state` on the same button.
+      expect(trigger.getAttribute('aria-expanded'), name).toBe('true');
+      expect(trigger.className, name).toContain('aria-expanded:bg-button-press');
+      expect(trigger.className, name).toContain('aria-expanded:text-ink');
+      await person().keyboard('{Escape}');
+    }
+    for (const tier of ['secondary', 'ghost'] as const) {
+      expect(workButtonClasses(tier), tier).toContain('aria-expanded:bg-button-press');
     }
   });
 

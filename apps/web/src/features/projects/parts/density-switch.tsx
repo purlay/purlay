@@ -6,6 +6,7 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { Tooltip } from '../../../ui/tooltip';
 import { setDensity, useDensity, type Density } from './density';
+import { SegmentTrack } from './segment-track';
 import { WorkGlyph } from './work-glyph';
 
 const CHOICES = [
@@ -13,13 +14,12 @@ const CHOICES = [
   { value: 'compact', glyph: 'list', label: 'projects.density.compact' },
 ] as const;
 
-const segmentTrackClasses = 'inline-flex shrink-0 rounded-primary bg-surface-well p-0-5';
-
+/** A segment of a `SegmentTrack`: its raised key is the track's, sliding under the chosen one, so a segment is only its words. */
 export const segmentLook = (chosen: boolean, words: 'pill' | 'control' = 'pill'): string =>
   cn(
-    'inline-flex h-small items-center gap-1-5 rounded-segment transition duration-hover ease-standard',
+    'press-icon inline-flex h-small items-center gap-1-5 rounded-segment',
     words === 'pill' ? 'px-2-5 text-pill' : 'px-3 text-control',
-    chosen ? 'bg-table-surface text-ink shadow-work-segment' : 'text-ink-secondary hover:text-ink',
+    chosen ? 'text-ink' : 'text-ink-secondary hover:text-ink',
   );
 
 export const DensitySwitch = ({
@@ -30,10 +30,11 @@ export const DensitySwitch = ({
   const { t } = useI18n();
   const density = useDensity();
   return (
-    <div
+    <SegmentTrack
+      chosen={density}
       role="group"
       aria-label={t('projects.density.label')}
-      className={cn(segmentTrackClasses, className)}
+      {...(className === undefined ? {} : { className })}
     >
       {CHOICES.map((choice) => (
         <Tooltip key={choice.value} look="slip" side="bottom" content={t(choice.label)}>
@@ -50,6 +51,6 @@ export const DensitySwitch = ({
           </button>
         </Tooltip>
       ))}
-    </div>
+    </SegmentTrack>
   );
 };

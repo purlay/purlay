@@ -35,6 +35,14 @@ const PRIMARY_FILL = cn(
   DISABLED_FILL,
 );
 
+/**
+ * A button whose menu, popover or dialog is open (owner, after v0.10.0): the pressed grey, a step past the hover's, and the
+ * words in ink, as the bulk bar's `OPEN_PRESSED` already drew it. Read from `aria-expanded`, which the opener sets, not
+ * `data-state`, which a tip on the same button sets too. It stays apart from the disabled grey by its ink and its edge, which a
+ * disabled button drops (`pairs.ts`, `.tmp/reports/uia-report.md`).
+ */
+export const OPEN_LOOK = 'aria-expanded:bg-button-press aria-expanded:text-ink';
+
 /*
  * A filled button showing the keyboard's ring keeps its resting fill when hovered or held (`pairs.ts`, D-380): the light ring
  * is 3:1 on the resting blue, red and green but under it on the darker hover and press tones. A press still sinks it.
@@ -44,10 +52,15 @@ const TIER: Readonly<Record<Tier, string>> = {
     PRIMARY_FILL,
     'not-focus-visible:hover:bg-primary-hover not-focus-visible:active:bg-primary-press',
   ),
-  secondary:
+  secondary: cn(
     'border-control-edge bg-table-surface text-ink shadow-control hover:border-control-edge-hover hover:bg-button-hover active:bg-button-press disabled:bg-disabled-bg disabled:text-disabled-ink',
-  ghost:
+    OPEN_LOOK,
+    'aria-expanded:border-control-edge-hover',
+  ),
+  ghost: cn(
     'border-transparent text-ink-secondary hover:bg-button-hover hover:text-ink active:bg-button-press disabled:bg-disabled-bg disabled:text-disabled-ink',
+    OPEN_LOOK,
+  ),
   danger:
     'work-on-fill border-transparent bg-danger-fill font-semibold text-on-accent not-focus-visible:hover:bg-danger-fill-hover disabled:bg-disabled-bg disabled:text-disabled-ink',
   quiet:
@@ -218,7 +231,7 @@ export const WorkIconButton = forwardRef<HTMLButtonElement, WorkIconButtonProps>
           ICON_SIZE[size],
           inNav
             ? 'text-nav-ink-muted hover:bg-nav-hover hover:text-nav-ink'
-            : 'hover:bg-button-hover hover:text-ink active:bg-button-press',
+            : cn('hover:bg-button-hover hover:text-ink active:bg-button-press', OPEN_LOOK),
           className,
         )}
       >

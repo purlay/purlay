@@ -36,6 +36,7 @@ import { WorkButton, WorkIconButton, workButtonClasses } from './parts/work-butt
 const workButtonLinkClasses = workButtonClasses('primary', 'control');
 import { WorkGlyph } from './parts/work-glyph';
 import { segmentLook } from './parts/density-switch';
+import { SegmentTrack } from './parts/segment-track';
 import { preloadable } from './parts/preloadable';
 import { WorkPage, pageTitleClasses } from './parts/work-page';
 import { readStored, writeStored } from './dashboard/stored';
@@ -485,11 +486,7 @@ export const OverviewScreen = (): React.JSX.Element => {
         <span data-d="long">{t('projects.dashboard.head.review')}</span>
         <span data-d="short">{t('projects.dashboard.head.reviewShort')}</span>
       </button>
-      <div
-        role="tablist"
-        aria-label={t('projects.dashboard.head.views')}
-        className="inline-flex shrink-0 rounded-primary bg-surface-well p-0-5"
-      >
+      <SegmentTrack chosen={view} role="tablist" aria-label={t('projects.dashboard.head.views')}>
         {(['dashboard', 'table'] as const).map((each) => (
           <button
             key={each}
@@ -527,7 +524,7 @@ export const OverviewScreen = (): React.JSX.Element => {
             </span>
           </button>
         ))}
-      </div>
+      </SegmentTrack>
     </>
   );
   // While the overview is read, the head has the controls it most likely will: no row of it moves when the answer lands.

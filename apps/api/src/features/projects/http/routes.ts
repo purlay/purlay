@@ -29,7 +29,7 @@ import {
 } from './dashboard';
 import { getProjectEvents } from './events';
 import { getWorkItemLinks, postWorkItemLink, removeWorkItemLink } from './links';
-import { getProjectOverview } from './overview';
+import { getProjectOverview, OVERVIEW_CACHE_CONTROL } from './overview';
 import { getProjectSnapshot, SNAPSHOT_CACHE_CONTROL } from './snapshot';
 import {
   getProjectViews,
@@ -310,10 +310,13 @@ export const projectsRoutes = (context: ModuleRouteDependencies<ProjectsDb>): An
       async ({ request, params, body }) =>
         await putProjectStatuses(context, request, params.workspaceId, params.projectId, body),
     )
-    .get(
-      '/api/workspaces/:workspaceId/project-overview',
-      async ({ request, params }) => await getProjectOverview(context, request, params.workspaceId),
-    )
+    .get('/api/workspaces/:workspaceId/project-overview', async ({ request, params, set }) => {
+      const answer = await getProjectOverview(context, request, params.workspaceId);
+      set.headers.etag = answer.etag;
+      set.headers['cache-control'] = OVERVIEW_CACHE_CONTROL;
+      set.status = answer.status;
+      return answer.status === 304 ? null : answer.body;
+    })
     .get('/api/workspaces/:workspaceId/project-dashboard', async ({ request, params, set }) => {
       const answer = await getProjectDashboard(context, request, params.workspaceId);
       set.headers.etag = answer.etag;

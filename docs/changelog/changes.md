@@ -27,6 +27,8 @@ have it.
 
 ## Unreleased
 
-_Nothing yet._
+### Featured
+
+- **Projects** — The Overview says why a project is at risk: waiting on a late item of another project, named, or short of time against its estimates; and what a blocked item waits on (D-382).
 
 ---

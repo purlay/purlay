@@ -8,7 +8,11 @@
  * - a project whose lead leaves (`ışık sistemi bakımı`, its lead Burak removed by `departures.ts`): its open item is blocked by
  *   İzmir's wiring, so only an owner or an admin may finish it anyway;
  * - a blocker in an archived project: the old intranet's open item blocks the website's contact form, drawn "(archived project)";
- * - two items of two projects related, neither waiting.
+ * - two items of two projects related, neither waiting;
+ * - an On-track project waiting on another's work not yet late: the survey's customer questions wait on the app launch's store
+ *   text, which the Overview says in the quiet ink (plan G5.5).
+ *
+ * The overdue blockers make `ışık sistemi bakımı` and `Iğdır deposu düzenleme` at risk, "Waiting on a late item".
  *
  * Staged delivery's stages (`work.ts`) are each blocked by the one before by the template itself: the blocked stage. Then a
  * member's finish of a blocked task is refused, as the refusals list says, and nothing is stored.
@@ -52,6 +56,14 @@ export const DEPENDENCY_PLANS: readonly DependencyPlan[] = [
     kind: 'blocks',
     from: { project: 'Eski intranet taşıması', title: 'Eski sayfaları arşivle' },
     to: { project: 'Web sitesi yenileme', title: 'İletişim formu metinleri' },
+  },
+  {
+    kind: 'blocks',
+    from: { project: '🚀 Mobil uygulama lansmanı', title: 'Mağaza açıklamasını yaz' },
+    to: {
+      project: 'Müşteri memnuniyeti anketi 2027',
+      title: 'Yeni soruları müşteri ekibiyle konuş',
+    },
   },
   {
     kind: 'relates',
@@ -125,6 +137,6 @@ export const seedDependencies: PreviewSeeder = async (context) => {
     code: answer.code,
   });
   context.notes.push(
-    `Önizleme Atölyesi’s dependencies: ${String(DEPENDENCY_PLANS.filter((plan) => plan.kind === 'blocks').length)} blocking links across projects (a chain of three, an overdue blocker elsewhere, one in an archived project, one into “${LEADLESS_PROJECT}”, whose lead leaves), ${String(DEPENDENCY_PLANS.filter((plan) => plan.kind === 'relates').length)} related; Müşteri kurulumu’s stages each blocked by the one before`,
+    `Önizleme Atölyesi’s dependencies: ${String(DEPENDENCY_PLANS.filter((plan) => plan.kind === 'blocks').length)} blocking links across projects (a chain of three, an overdue blocker elsewhere, one in an archived project, one into “${LEADLESS_PROJECT}”, whose lead leaves, an On-track project waiting on work not yet late), ${String(DEPENDENCY_PLANS.filter((plan) => plan.kind === 'relates').length)} related; Müşteri kurulumu’s stages each blocked by the one before`,
   );
 };

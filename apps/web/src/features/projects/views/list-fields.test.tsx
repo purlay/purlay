@@ -64,4 +64,21 @@ describe('the List’s Fields', () => {
     expect(within(rowOf(world, 'Raf montajı')).getByText('Dogancan')).toBeDefined();
     await leave(world);
   });
+
+  test('a grouped List says beside each heading what its work comes to: late, estimate and share done', async () => {
+    const world = await open({ path: '?group=assignee' });
+    const headings = [...world.main().querySelectorAll<HTMLElement>('[role="row"][aria-level="1"]')]
+      .map((row) => row.textContent)
+      .filter((words) => words.includes('done'));
+    expect(headings.length).toBeGreaterThan(0);
+    expect(headings.some((words) => /\d+ late/.test(words))).toBe(true);
+    expect(headings.every((words) => /\d+% done/.test(words))).toBe(true);
+    await leave(world);
+  });
+
+  test('grouped by status, a heading says no share done: every item in it is one or the other', async () => {
+    const world = await open({ path: '?group=status' });
+    expect(world.main().textContent).not.toMatch(/\d+% done/);
+    await leave(world);
+  });
 });

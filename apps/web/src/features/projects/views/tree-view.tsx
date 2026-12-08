@@ -16,7 +16,14 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { buildTree, itemKeyOf, type ItemTree, type SnapshotItem, updateTree } from '@purlay/types';
+import {
+  WORK_ITEM_DEPTH_MAX,
+  buildTree,
+  itemKeyOf,
+  type ItemTree,
+  type SnapshotItem,
+  updateTree,
+} from '@purlay/types';
 import { useDescribeFailure } from '../../../data/failure';
 import { keys } from '../../../data/keys';
 import { useI18n } from '../../../i18n/i18n-provider';
@@ -57,6 +64,7 @@ import { CloseStageDialog } from './close-stage-dialog';
 import { BulkBar } from './bulk-bar';
 import { outermostChosen, usePacedRun } from './bulk-changes';
 import { StageCell, type StageActions } from './stage-cell';
+import { TABLE_FRAME } from '../parts/table-frame';
 import { AddItem } from './tree-add-item';
 import {
   carriedLines,
@@ -65,6 +73,7 @@ import {
   linesOf,
   patchedLines,
   stageCount,
+  withAddUnder,
   type Drawn,
   type Line,
 } from './tree-lines';
@@ -168,7 +177,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   // them as they were, and a change of a few items that moves nothing swaps those rows in (`patchedLines`) — 5 000 rows are not
   // walked again for one status (D-369).
   const drawn = useRef<Drawn | null>(null);
-  const { lines, index: lineIndex } = useMemo(() => {
+  const { lines: treeLines, index: treeIndex } = useMemo(() => {
     const shape = [
       view.grouping,
       view.sort,
@@ -218,6 +227,12 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     drawn.current = { tree, items: work.items, expanded, shape, lines: next, index };
     return drawn.current;
   }, [work, view, actions, tree, expanded, collator, t, locale, user.id]);
+  // The item a row's quick add opened an add line under (owner, after v0.10.0): drawn after its branch, one at a time.
+  const [addingUnder, setAddingUnder] = useState<string | null>(null);
+  const { lines, index: lineIndex } = useMemo(
+    () => withAddUnder(treeLines, treeIndex, addingUnder),
+    [treeLines, treeIndex, addingUnder],
+  );
   // The heights are the tokens', read once: the window's arithmetic needs them in pixels (design §3, sizes row/stage/refusal).
   const sizes = useMemo(
     () => ({
@@ -270,7 +285,9 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       if (line.kind === 'add' || line.kind === 'add-stage')
         return (
           (density === 'compact' ? sizes.compact : sizes.row) +
-          (line.kind === 'add' && line.stage.id === addingTo ? addReason : 0)
+          (line.kind === 'add' && (line.depth !== undefined || line.stage.id === addingTo)
+            ? addReason
+            : 0)
         );
       return rowHeight;
     },
@@ -641,8 +658,27 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   // move back, its children) is given to that row, so a change of one item draws that row again and not the window's every row.
   const moveUnder = useMoveUnder(work, actions, screenParentChange(actions));
   const moveStatus = useStatusMove(work, actions);
-  const latest = useRef({ choose, open, measure, copyLink, work, moveUnder, moveStatus });
-  latest.current = { choose, open, measure, copyLink, work, moveUnder, moveStatus };
+  /**
+   * A row's quick add: an add line under the item, its branch opened to show where the new item lands; at the deepest level,
+   * where nothing can go under it, the line goes under its parent, beside it. One line at a time: a stage's closes.
+   */
+  const addUnder = (item: SnapshotItem): void => {
+    const parent =
+      item.depth < WORK_ITEM_DEPTH_MAX
+        ? item
+        : item.parentId === null
+          ? undefined
+          : tree.byId.get(item.parentId);
+    if (parent === undefined) return;
+    if (!expanded.has(parent.id)) {
+      measure();
+      toggle(parent.id, true);
+    }
+    setAddingTo(null);
+    setAddingUnder(parent.id);
+  };
+  const latest = useRef({ choose, open, measure, copyLink, work, moveUnder, moveStatus, addUnder });
+  latest.current = { choose, open, measure, copyLink, work, moveUnder, moveStatus, addUnder };
   const stageLatest = useRef({ open, reopen, measure, toggle });
   stageLatest.current = { open, reopen, measure, toggle };
   const stageActions = useMemo(
@@ -662,6 +698,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
           stageLatest.current.measure();
           stageLatest.current.toggle(line.item.id, true);
         }
+        setAddingUnder(null);
         setAddingTo(line.item.id);
       },
     }),
@@ -703,6 +740,9 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       },
       moveStatus: (item, to): void => {
         latest.current.moveStatus(item, to);
+      },
+      addUnder: (item): void => {
+        latest.current.addUnder(item);
       },
       itemsNow: () => latest.current.work.allItems ?? latest.current.work.items,
       order,
@@ -831,7 +871,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   }, [reduced, placeId, placeGap]);
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col">
+    <div className={cn(TABLE_FRAME, 'relative flex min-h-0 flex-1 flex-col')}>
       <div className="flex h-9 shrink-0 items-center border-b-hairline border-table-border text-fine-loose font-medium whitespace-nowrap text-ink-secondary max-phone:hidden">
         <div className={cn(COL.check, 'flex h-full items-center px-2')}>
           {/* Every row shown chosen, or let go: empty, mixed while some are, checked (addendum Q2). */}
@@ -1037,6 +1077,32 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                 </div>
               );
             }
+            if (line.kind === 'add' && line.depth !== undefined) {
+              // The line a row's quick add opened: drawn only while it is typed in.
+              const parentId = line.stage.id;
+              return (
+                <div
+                  {...attributes}
+                  role="row"
+                  className={cn(attributes.className, 'focus-visible:-outline-offset-focus')}
+                >
+                  <div ref={innerBox(line.key)} role="gridcell" className="h-full">
+                    <AddItem
+                      parent={line.stage}
+                      depth={line.depth}
+                      projectId={work.project.id}
+                      onSaid={setAddReason}
+                      onClose={(how) => {
+                        setAddingUnder((was) => (was === parentId ? null : was));
+                        // Cancelled from the keyboard: back to the row it was opened under. Left: the focus is where it went.
+                        const at = lineIndex.get(parentId);
+                        if (how === 'cancel' && at !== undefined) handle.current?.focusRow(at);
+                      }}
+                    />
+                  </div>
+                </div>
+              );
+            }
             if (line.kind === 'add') {
               const editing = addingTo === line.stage.id;
               return (
@@ -1053,14 +1119,15 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                   <div ref={innerBox(line.key)} role="gridcell" className="h-full">
                     {editing ? (
                       <AddItem
-                        stage={line.stage}
+                        parent={line.stage}
                         projectId={work.project.id}
                         onSaid={setAddReason}
-                        onClose={() => {
+                        onClose={(how) => {
                           setAddingTo(null);
-                          // Back to the line it was opened from, so the keyboard carries on from where it was.
+                          // Cancelled from the keyboard: back to the line it was opened from, so the keyboard carries on
+                          // from where it was. Left for somewhere else: the focus stays where the person put it.
                           const at = shown.indexOf(line);
-                          if (at !== -1) handle.current?.focusRow(at);
+                          if (how === 'cancel' && at !== -1) handle.current?.focusRow(at);
                         }}
                       />
                     ) : (

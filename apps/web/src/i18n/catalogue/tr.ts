@@ -2597,6 +2597,8 @@ export const tr = {
   'projects.list.stageReopened': '{stage} yeniden açıldı',
   'projects.list.addTo': '“{stage}” altına iş ekle',
   'projects.list.addTip': 'İş ekle',
+  'projects.list.addSub': 'Alt iş ekle',
+  'projects.list.addBeside': 'Yanına iş ekle',
   'projects.list.newTitle': 'İşin adı, sonra Enter',
   'projects.list.quick': 'Hızlı işlemler',
   'projects.list.open': 'Aç',

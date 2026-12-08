@@ -1,25 +1,48 @@
-/** A stage's add line in the List (`tree-view.tsx`). */
+/**
+ * An add line in the List (`tree-view.tsx`): a stage's, or the one a row's quick add opens under an item.
+ *
+ * It is a draft the person settles by leaving it (owner, after v0.10.0): Enter adds the title and keeps the line open for the
+ * next; a click elsewhere adds what was typed and closes it, or just closes it when nothing was; Escape closes it and adds
+ * nothing. Leaving with a title that cannot be sent keeps the line open with its reason, and a title the server refuses is
+ * given back to the line, which stays open, so nothing typed is lost. While it is open the form is marked `data-draft-row`: a
+ * click on empty canvas settles the draft and does not also close the item panel (`.tmp/ui-rules.md`, one click never does both).
+ */
 import { requestDetail } from '../parts/work-toast';
-import { useId, useLayoutEffect, useRef } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { SnapshotItem } from '@purlay/types';
 import { useDescribeFailure } from '../../../data/failure';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { useNewTitle, useCreateItem } from '../item-change';
+import { titleProblem } from '../work-item-text';
 import { FieldError } from '../parts/work-field';
 import { WorkGlyph } from '../parts/work-glyph';
 
-/** A stage's add line, typing: a title and Enter adds it under the stage and keeps the line open for the next. */
+/** How a line closed: cancelled from the keyboard (focus goes back to where it was opened), or left for somewhere else. */
+export type AddLineEnd = 'cancel' | 'left';
+
+/**
+ * Where a line under an item starts: its glyph under its siblings' glyphs, past the select column, the indent of its depth, the
+ * chevron's room and its gap (`tree-row.tsx`), less the form's own 4 either side (`mx-1`, inside the table's frame). A stage's line
+ * keeps its own start (44: `pl-10` and the form's 4).
+ */
+const insetOf = (depth: number): string =>
+  `calc(var(--space-9) + var(--space-6) * ${String(depth - 1)} + var(--space-5) + var(--space-2))`;
+
 export const AddItem = ({
-  stage,
+  parent,
+  depth,
   projectId,
   onClose,
   onSaid,
 }: {
-  readonly stage: SnapshotItem;
+  /** What the new item goes under: a stage, or an item. */
+  readonly parent: SnapshotItem;
+  /** The depth the new item is drawn at, for a line under an item; none for a stage's own line. */
+  readonly depth?: number | undefined;
   readonly projectId: string;
-  readonly onClose: () => void;
+  readonly onClose: (how: AddLineEnd) => void;
   /** How tall the reason said under the line is, in pixels, 0 for none: the List draws the line that much taller (G0a B2). */
   readonly onSaid: (height: number) => void;
 }): React.JSX.Element => {
@@ -30,6 +53,10 @@ export const AddItem = ({
   const { saving, create } = useCreateItem(title);
   const said = title.reason !== null;
   const reasonBox = useRef<HTMLDivElement>(null);
+  // Set by Escape: the blur of a line that is closing is not a leave that adds.
+  const cancelled = useRef(false);
+  // Left with a title on its way: the line closes once it is made, and stays (the title given back) if it is refused.
+  const [leaving, setLeaving] = useState(false);
   // The reason wraps as the window narrows: its height is read as drawn, and again whenever it changes.
   useLayoutEffect(() => {
     const box = reasonBox.current;
@@ -48,21 +75,35 @@ export const AddItem = ({
       onSaid(0);
     };
   }, [title.reason, onSaid]);
+  useEffect(() => {
+    if (!leaving || saving > 0) return;
+    // Made: the field was emptied when it was sent. Refused: the title came back, and the line stays to show it.
+    if (title.title === '') onClose('left');
+    else setLeaving(false);
+  }, [leaving, saving, title.title, onClose]);
+
+  const add = (): void => {
+    create((asked) => ({ title: asked, projectId, parentId: parent.id }), {
+      failed: (failure) => ({
+        message: `${t('projects.items.new.failed')} ${describe(failure)}`,
+        ...requestDetail(t, failure),
+      }),
+    });
+  };
+
   return (
     <div className="flex h-full flex-col">
       <form
+        data-draft-row=""
         className={cn(
-          'flex min-h-0 flex-1 items-center gap-2 rounded-md bg-table-surface pl-11',
+          'mx-1 flex min-h-0 flex-1 items-center gap-2 rounded-md bg-table-surface',
+          depth === undefined && 'pl-10',
           said ? 'shadow-title-error-inset' : 'shadow-title-focus-inset',
         )}
+        style={depth === undefined ? undefined : { paddingInlineStart: insetOf(depth) }}
         onSubmit={(event) => {
           event.preventDefault();
-          create((asked) => ({ title: asked, projectId, parentId: stage.id }), {
-            failed: (failure) => ({
-              message: `${t('projects.items.new.failed')} ${describe(failure)}`,
-              ...requestDetail(t, failure),
-            }),
-          });
+          add();
         }}
       >
         <WorkGlyph name="task" className="text-ink-tertiary" />
@@ -79,8 +120,26 @@ export const AddItem = ({
               title.change(event.target.value);
             }}
             onPaste={title.paste}
+            onFocus={() => {
+              // Back in the line before its title was made: it is a draft again, not one that closes.
+              setLeaving(false);
+            }}
+            onBlur={() => {
+              // Escape closed it; or the window was left, not the line (the focus comes back to it).
+              if (cancelled.current || !document.hasFocus()) return;
+              if (title.title.trim() === '') {
+                onClose('left');
+                return;
+              }
+              // A title that cannot be sent is not sent: the line stays, its reason said (`take` marks it tried).
+              const sendable = titleProblem(title.title) === null;
+              add();
+              if (sendable) setLeaving(true);
+            }}
             onKeyDown={(event) => {
-              if (event.key === 'Escape') onClose();
+              if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;
+              cancelled.current = true;
+              onClose('cancel');
             }}
             className="h-sub-row w-full bg-transparent text-row text-ink outline-none placeholder:text-ink-tertiary"
           />
@@ -92,7 +151,11 @@ export const AddItem = ({
         )}
       </form>
       {title.reason === null ? null : (
-        <div ref={reasonBox} className="flex shrink-0 flex-col pb-2 pl-11">
+        <div
+          ref={reasonBox}
+          className={cn('mx-1 flex shrink-0 flex-col pb-2', depth === undefined && 'pl-10')}
+          style={depth === undefined ? undefined : { paddingInlineStart: insetOf(depth) }}
+        >
           <FieldError id={reasonId}>{title.reason}</FieldError>
         </div>
       )}

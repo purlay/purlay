@@ -34,7 +34,16 @@ export type Line =
       /** A person's group draws a person; the heading of items in no stage draws nothing beside its words. */
       readonly glyph: 'user' | null;
     }
-  | { readonly kind: 'add'; readonly key: string; readonly stage: SnapshotItem }
+  /**
+   * An add line: a stage's own (no depth), or the one a row's quick add opens under an item (`withAddUnder`), drawn at the
+   * depth its new item will have. `stage` is what the new item goes under, whichever it is.
+   */
+  | {
+      readonly kind: 'add';
+      readonly key: string;
+      readonly stage: SnapshotItem;
+      readonly depth?: number;
+    }
   | { readonly kind: 'add-stage'; readonly key: string }
   | {
       readonly kind: 'refusal';
@@ -77,6 +86,33 @@ export const blockOf = (lines: readonly Line[], from: number): Block => {
     if (!under) break;
   }
   return { from, to };
+};
+
+/**
+ * The lines with the add line a row's quick add opened under `parentId` (owner, after v0.10.0): after the parent's open branch,
+ * at its children's depth, and the index of the rows below it moved down one. The lines as they were when none is open or the
+ * parent is not drawn (folded away, filtered out).
+ */
+export const withAddUnder = (
+  lines: readonly Line[],
+  index: ReadonlyMap<string, number>,
+  parentId: string | null,
+): { readonly lines: readonly Line[]; readonly index: ReadonlyMap<string, number> } => {
+  if (parentId === null) return { lines, index };
+  const at = index.get(parentId);
+  const head = at === undefined ? undefined : lines[at];
+  if (at === undefined || (head?.kind !== 'item' && head?.kind !== 'stage'))
+    return { lines, index };
+  const { to } = blockOf(lines, at);
+  const line: Line = {
+    kind: 'add',
+    key: `add-under:${parentId}`,
+    stage: head.item,
+    depth: head.kind === 'stage' ? 1 : head.depth + 1,
+  };
+  const moved = new Map<string, number>();
+  for (const [id, row] of index) moved.set(id, row >= to ? row + 1 : row);
+  return { lines: [...lines.slice(0, to), line, ...lines.slice(to)], index: moved };
 };
 
 /** The lines without a carried block: where the gaps are counted, so they never depend on where the place is. */

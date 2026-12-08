@@ -117,8 +117,8 @@ const SelectButton = ({
     type="button"
     className={cn(
       compactFieldClasses,
-      // A button, not a text field: no field focus look on a click; the keyboard's ring is the one every control draws.
-      'group flex items-center gap-2 text-left max-narrow:h-touch focus:border-table-border focus:bg-field focus:shadow-none disabled:cursor-not-allowed disabled:text-ink-tertiary',
+      // Drawn as a field, focused as one (addendum Q6): its edge turns the accent, with no ring round it.
+      'group flex items-center gap-2 text-left max-narrow:h-touch disabled:cursor-not-allowed disabled:text-ink-tertiary',
       className,
     )}
   >

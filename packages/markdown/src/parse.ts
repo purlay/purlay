@@ -9,7 +9,13 @@
 import type { Nodes, PhrasingContent, Root, RootContent } from 'mdast';
 import { blockTreeOf, codeRangesOf, syntaxTreeOf } from './engine';
 import { SafeHref } from './href';
-import { MARKDOWN_DELIMITERS_MAX, MARKDOWN_RUN_MAX, measureOutside, nestsTooDeep } from './scan';
+import {
+  MARKDOWN_DELIMITERS_MAX,
+  MARKDOWN_RUN_MAX,
+  measureOutside,
+  nestsTooDeep,
+  type ProseMeasure,
+} from './scan';
 import type { Align, Block, Inline, ListItem, MessageTree, TableRow } from './tree';
 
 /** Nesting, on the tree, beyond which a body is shown as typed: what the line scan cannot see, like emphasis inside emphasis. */
@@ -186,6 +192,12 @@ export const narrowTree = (root: Root, text: string): MessageTree => {
   return { type: 'root', children: blocks(root.children, 1) };
 };
 
+const inlineLimit = (prose: ProseMeasure): 'delimiters' | 'run' | null => {
+  if (prose.delimiters > MARKDOWN_DELIMITERS_MAX) return 'delimiters';
+  if (prose.longestRun > MARKDOWN_RUN_MAX) return 'run';
+  return null;
+};
+
 /**
  * A body's tree, or why it is shown as typed. The engine's own failures are caught and returned;
  * a defect in this package's code is not, and throws.
@@ -198,13 +210,7 @@ const read = (text: string, engine: Engine, document: boolean): Reading => {
   } catch (error) {
     return { tree: null, reason: 'engine', error };
   }
-  const prose = measureOutside(text, codeRangesOf(blocks));
-  const limit =
-    prose.delimiters > MARKDOWN_DELIMITERS_MAX
-      ? 'delimiters'
-      : prose.longestRun > MARKDOWN_RUN_MAX
-        ? 'run'
-        : null;
+  const limit = inlineLimit(measureOutside(text, codeRangesOf(blocks)));
   if (limit !== null) {
     // Document sections can share a view without sharing an inline parsing budget. Split only
     // between complete blocks so lists, tables, quotes and fenced code stay together.

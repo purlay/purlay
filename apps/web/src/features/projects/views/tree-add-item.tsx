@@ -57,6 +57,12 @@ export const AddItem = ({
   const cancelled = useRef(false);
   // Left with a title on its way: the line closes once it is made, and stays (the title given back) if it is refused.
   const [leaving, setLeaving] = useState(false);
+  // Whether the field holds the focus: the line is a draft (`data-draft-row`, its focus edge) while it does or while its title
+  // is on its way. A refused line the focus has left keeps its title, but is no draft: a click on the canvas may close the panel.
+  const [focused, setFocused] = useState(true);
+  // Set by Tab: an empty line left from the keyboard gives the focus to its row, never to the page (WCAG 2.4.3).
+  const tabbing = useRef(false);
+  const draft = focused || saving > 0 || leaving;
   // The reason wraps as the window narrows: its height is read as drawn, and again whenever it changes.
   useLayoutEffect(() => {
     const box = reasonBox.current;
@@ -94,10 +100,10 @@ export const AddItem = ({
   return (
     <div className="flex h-full flex-col">
       <form
-        data-draft-row=""
+        {...(draft ? { 'data-draft-row': '' } : {})}
         className={cn(
           'mx-1 flex min-h-0 flex-1 items-center gap-2 rounded-md bg-table-surface',
-          said ? 'shadow-title-error-inset' : 'shadow-title-focus-inset',
+          said ? 'shadow-title-error-inset' : focused && 'shadow-title-focus-inset',
         )}
         style={{ paddingInlineStart: insetOf(depth) }}
         onSubmit={(event) => {
@@ -122,15 +128,19 @@ export const AddItem = ({
             onFocus={() => {
               // Back in the line before its title was made: it is a draft again, not one that closes.
               setLeaving(false);
+              setFocused(true);
             }}
             onBlur={() => {
+              const byTab = tabbing.current;
+              tabbing.current = false;
               // Escape closed it; or the window was left, not the line (the focus comes back to it).
               if (cancelled.current || !document.hasFocus()) return;
+              setFocused(false);
               if (title.title.trim() === '') {
                 // A title sent with Enter is still on its way: the line closes once it is made, and stays to give it back if
-                // it is refused.
+                // it is refused. An empty line left by Tab hands the focus to its row, as Escape does.
                 if (saving > 0) setLeaving(true);
-                else onClose('left');
+                else onClose(byTab ? 'cancel' : 'left');
                 return;
               }
               // A title that cannot be sent is not sent: the line stays, its reason said (`take` marks it tried).
@@ -139,6 +149,7 @@ export const AddItem = ({
               if (sendable) setLeaving(true);
             }}
             onKeyDown={(event) => {
+              tabbing.current = event.key === 'Tab';
               if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;
               cancelled.current = true;
               onClose('cancel');

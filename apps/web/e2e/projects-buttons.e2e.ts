@@ -164,7 +164,7 @@ test.describe('the Projects buttons (buttons v1, option A)', () => {
     for (const theme of THEMES) {
       const say = (what: string): string => `${theme}: ${what}`;
       await setTheme(page, theme);
-      // The theme before ended with Escape on the add row, which gives the focus back to New item with its keyboard ring, and
+      // The theme before ended with Escape on the New item dialog, which gives the focus back to New item with its ring, and
       // a ringed fill keeps its resting tone under a hover by design: let the focus go, so the hover below is the pointer's alone.
       await page.evaluate(() => {
         (document.activeElement as HTMLElement | null)?.blur();
@@ -203,7 +203,11 @@ test.describe('the Projects buttons (buttons v1, option A)', () => {
         NON_TEXT,
       );
       await page.keyboard.up('Space');
+      // The press opens New item in full (D-385): closed again, the focus comes back to the button.
+      const dialog = page.getByRole('dialog', { name: 'New item' });
+      await expect(dialog).toBeVisible();
       await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
     }
   });
 

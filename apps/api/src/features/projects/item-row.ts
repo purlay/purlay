@@ -100,7 +100,8 @@ export interface ItemRow extends Place {
   readonly rank: string | null;
   readonly title: string;
   readonly body: string;
-  readonly body_format: WorkItemBodyFormat;
+  /** `plain` or `markdown`, as the table's check holds it (`projects/0025`). */
+  readonly body_format: string;
   readonly priority: WorkItemPriority;
   readonly assignee_id: string | null;
   readonly created_by: string | null;
@@ -115,11 +116,15 @@ export interface ItemRow extends Place {
   readonly comment_count: number;
 }
 
+/** A body's format as the contract names it; the table holds it to the two (`work_items_body_format_known`). */
+const bodyFormatOf = (stored: string): WorkItemBodyFormat =>
+  stored === 'markdown' ? 'markdown' : 'plain';
+
 export const toWorkItem = (row: ItemRow): WorkItem => ({
   id: row.id,
   title: row.title,
   body: row.body,
-  bodyFormat: row.body_format,
+  bodyFormat: bodyFormatOf(row.body_format),
   state: row.state,
   priority: row.priority,
   assigneeId: row.assignee_id,

@@ -7,7 +7,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { main } from './budget-latency';
 
-/** Three quiet trials and two with projects busy take about forty seconds; a regression that repeats takes twice that. */
+/**
+ * Three quiet trials, three of projects' paths with the others busy and two with projects busy: some 96 s on a laptop, about
+ * 75 s of it paced requests, the rest three worlds at the caps and eight scenes (121 s before their seeds skipped the key
+ * checks, 144 s on a CI runner).
+ */
 const DOOR_MS = 150_000;
 
 describe('integration: the latency budget, run through its door', () => {

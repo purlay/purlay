@@ -77,6 +77,7 @@ import { isApiError } from '../../data/errors';
 import { WorkConfirmDialog } from './parts/work-dialog';
 import { ItemMenu, ItemMenuOpener, useCopyItemLink } from './parts/item-menu';
 import { tabRound } from './parts/phone-cycle';
+import { typingAt } from './keys';
 import { useMoveUnder } from './item-moves';
 import { useStatusMove } from './status-moves';
 import { CONFLICT_TOAST_MS, Description } from './item-description';
@@ -91,6 +92,7 @@ import {
 } from './item-fields';
 import { timeWords } from './estimate';
 import { SubItems, statusLook } from './item-sub-items';
+import { useCloseOnEmptySpace } from './panel-outside';
 
 const ItemComments = lazy(() => import('./item-comments'));
 
@@ -236,6 +238,7 @@ const ItemPanel = ({
   const { user } = useSession();
   const { show } = useWorkToast();
   const heading = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLElement>(null);
   // Its neighbours in the view's order, read once the view has drawn (it sets the step), and again as the items change.
   const [{ previousId, nextId }, setNeighbours] = useState<{
     readonly previousId: string | null;
@@ -330,6 +333,8 @@ const ItemPanel = ({
     if (reduced) finish();
     else setLeaving(true);
   };
+  // Beside the page, a click on the view's empty space closes it; on a phone it covers the page and has no outside.
+  useCloseOnEmptySpace(panel, !phone, close);
   // Where the item may go, worked out the first time something asks (a picker opening, More's Move under…), as the item menu and
   // the bulk bar do: two walks of every item, done on each opening of the panel for pickers that were closed.
   const placesOf = useMemo(() => {
@@ -903,6 +908,7 @@ const ItemPanel = ({
 
   return (
     <aside
+      ref={panel}
       aria-labelledby={`panel-${itemId}`}
       data-item-panel=""
       // On a phone it covers the page: a dialog, and the page under it out of reach (r2 M3). Beside the page it is not.
@@ -915,9 +921,7 @@ const ItemPanel = ({
           event.key === 'Escape' &&
           !event.nativeEvent.isComposing &&
           event.target instanceof HTMLElement &&
-          !(
-            event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement
-          ) &&
+          !typingAt(event.target) &&
           event.currentTarget.contains(event.target) &&
           document.querySelector('[role="menu"], [role="listbox"]') === null &&
           document.querySelector('[role="tooltip"]') !== null

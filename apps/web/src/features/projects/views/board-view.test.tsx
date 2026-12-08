@@ -468,14 +468,14 @@ describe('a column’s heading', () => {
     const quiet = doing.querySelector('header');
     if (header === null || quiet === null) throw new Error('no heading');
     // The late ones as a mark and a number, whatever the language's word; the sentence for a screen reader.
-    const late = within(header).getByTitle('1 card past its due day');
+    const late = within(header).getByTitle('1 overdue card');
     expect(late.querySelector('[aria-hidden="true"]')?.textContent).toBe('1');
-    expect(within(late).getByText('1 card past its due day')).toBeDefined();
+    expect(within(late).getByText('1 overdue card')).toBeDefined();
     // Short in the heading, exact in its title.
     const estimate = within(header).getByTitle('Estimated at 2h 30m in all');
     expect(estimate.querySelector('span[aria-hidden="true"]')?.textContent).toBe('2.5h');
     expect(within(estimate).getByText('Estimated at 2h 30m in all')).toBeDefined();
-    expect(within(quiet).queryByTitle(/past/)).toBeNull();
+    expect(within(quiet).queryByTitle(/overdue/)).toBeNull();
     expect(within(quiet).queryByTitle(/^Estimated/)).toBeNull();
   });
 });
@@ -504,6 +504,9 @@ describe('a card carried by the pointer', () => {
     expect(lifted.style.transform).not.toMatch(/rotate|skew/);
     // The carried card is the card picked up: its blocked chip goes with it.
     expect(lifted.textContent).toContain('Blocked');
+    // Raised on the lift shadow, not the resting card's.
+    expect(lifted.querySelector('.shadow-lift')).not.toBeNull();
+    expect(lifted.querySelector('.shadow-work-card')).toBeNull();
     act(() => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     });
@@ -578,6 +581,8 @@ describe('the cards as the person chose them', () => {
           .querySelector('[data-card-accent]')
           ?.getAttribute('data-card-accent'),
       ).toBe('blue');
+      // A status of the neutral tone draws no bar: a grey line would read as a border, not a colour.
+      expect(card(again.view, 'IZM-14').querySelector('[data-card-accent]')).toBeNull();
     } finally {
       localStorage.clear();
     }

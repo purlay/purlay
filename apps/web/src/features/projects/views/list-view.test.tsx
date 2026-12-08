@@ -32,6 +32,7 @@ const anItem = (n: number, title: string): WorkItem => ({
   rank: null,
   title,
   body: '',
+  bodyFormat: 'plain',
   state: 'open',
   assigneeId: null,
   createdBy: IDS.alice,

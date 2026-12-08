@@ -68,6 +68,7 @@ const anItem = (n: number, over: Partial<WorkItem> = {}): WorkItem => ({
   rank: null,
   title: `Item ${String(n)}`,
   body: '',
+  bodyFormat: 'plain',
   state: 'open',
   assigneeId: null,
   createdBy: IDS.alice,

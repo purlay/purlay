@@ -2048,10 +2048,15 @@ describe('integration: links between items (projects/0024, plan G2)', () => {
           select to_jsonb(w)::text as line from work_items w order by id`.execute(db);
 
         await migrated(db, setsNamedBy('chat,projects'));
-        // No item changed.
+        // No item changed, but for how its body is written (projects/0025), which every item stored before is plain.
         const after = await sql<{ line: string }>`
-          select to_jsonb(w)::text as line from work_items w order by id`.execute(db);
+          select (to_jsonb(w) - 'body_format')::text as line from work_items w order by id`.execute(
+          db,
+        );
         expect(after.rows).toEqual(before.rows);
+        const formats = await sql<{ format: string }>`
+          select distinct body_format as format from work_items`.execute(db);
+        expect(formats.rows).toEqual([{ format: 'plain' }]);
 
         expect(await refusal(link(db, 'blocks', A, B))).toBe('none');
         // Itself; the pair again, either way and of either kind.
@@ -2119,6 +2124,36 @@ describe('integration: links between items (projects/0024, plan G2)', () => {
     },
     MIGRATING_MS,
   );
+});
+
+describe('integration: how an item’s body is written (projects/0025, D-384)', () => {
+  test('every item is plain by default, the database holds the format to plain or markdown, and the way back drops it', async () => {
+    const db = await scratch();
+    try {
+      await migrated(db, setsNamedBy('chat,projects'));
+      await sql`insert into workspaces (id, name, slug) values
+          ('0199155c-0025-7b7f-8c11-2a4d3f9e1b70', 'Acme', 'acme-0025')`.execute(db);
+      await sql`insert into work_items (id, workspace_id, title, body) values
+          ('0199155c-0025-7b7f-8c11-2a4d3f9e1b71', '0199155c-0025-7b7f-8c11-2a4d3f9e1b70', 'Eski', 'Call __init__')`.execute(
+        db,
+      );
+      const stored = await sql<{ format: string }>`
+        select body_format as format from work_items`.execute(db);
+      expect(stored.rows).toEqual([{ format: 'plain' }]);
+      const refused = await sql`update work_items set body_format = 'html'`.execute(db).then(
+        () => 'none',
+        (error: unknown) => (error as { code?: string }).code ?? 'unknown',
+      );
+      expect(refused).toBe(CHECK_VIOLATION_CODE);
+      await sql`update work_items set body_format = 'markdown'`.execute(db);
+      // The way back its header gives: the column goes, the words stay.
+      await sql`alter table work_items drop column if exists body_format`.execute(db);
+      const left = await sql<{ body: string }>`select body from work_items`.execute(db);
+      expect(left.rows).toEqual([{ body: 'Call __init__' }]);
+    } finally {
+      await db.destroy();
+    }
+  });
 });
 
 const CHECK_VIOLATION_CODE = '23514';

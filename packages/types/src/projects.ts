@@ -112,6 +112,17 @@ export const WorkItemPriority = /* @__PURE__ */ Type.Union(
 );
 export type WorkItemPriority = Static<typeof WorkItemPriority>;
 
+/**
+ * How an item's body is written (D-384): `plain`, the words as typed, drawn as they are with their line breaks; or
+ * `markdown`, written by the formatted editor and drawn by the renderer. Every body stored before the editor is plain; the
+ * editor's first save of one writes it as escaped Markdown and says so.
+ */
+export const WORK_ITEM_BODY_FORMATS = ['plain', 'markdown'] as const;
+export const WorkItemBodyFormat = /* @__PURE__ */ Type.Union(
+  WORK_ITEM_BODY_FORMATS.map((format) => /* @__PURE__ */ Type.Literal(format)),
+);
+export type WorkItemBodyFormat = Static<typeof WorkItemBodyFormat>;
+
 /** A calendar day, `YYYY-MM-DD`: a project's and an item's dates are days, the same in every time zone. */
 const Day = /* @__PURE__ */ Type.String({ format: 'date' });
 
@@ -131,6 +142,7 @@ export const WorkItem = /* @__PURE__ */ Type.Object({
   id: Uuid,
   title: /* @__PURE__ */ Type.String(),
   body: /* @__PURE__ */ Type.String(),
+  bodyFormat: WorkItemBodyFormat,
   state: WorkItemState,
   priority: WorkItemPriority,
   assigneeId: /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
@@ -429,6 +441,8 @@ const ItemBody = /* @__PURE__ */ Type.String({
 export const CreateWorkItemRequest = /* @__PURE__ */ FromClient({
   title: ItemTitle,
   body: /* @__PURE__ */ Type.Optional(ItemBody),
+  /** How the body is written; `plain` when not given. */
+  bodyFormat: /* @__PURE__ */ Type.Optional(WorkItemBodyFormat),
   priority: /* @__PURE__ */ Type.Optional(WorkItemPriority),
   assigneeId: /* @__PURE__ */ Type.Optional(
     /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
@@ -452,6 +466,8 @@ export const UpdateWorkItemRequest = /* @__PURE__ */ FromClient(
   {
     title: /* @__PURE__ */ Type.Optional(ItemTitle),
     body: /* @__PURE__ */ Type.Optional(ItemBody),
+    /** How the body given with it is written; a body without it keeps the item's format, and it is refused without a body. */
+    bodyFormat: /* @__PURE__ */ Type.Optional(WorkItemBodyFormat),
     state: /* @__PURE__ */ Type.Optional(WorkItemState),
     priority: /* @__PURE__ */ Type.Optional(WorkItemPriority),
     /** A status id of the item's project, named as the list's filter names it. */

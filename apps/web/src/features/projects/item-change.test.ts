@@ -56,6 +56,7 @@ const answerOf = (
 ): ChangedWorkItem => ({
   ...snapshotRow,
   body: '',
+  bodyFormat: 'plain',
   createdBy: null,
   createdAt: '2026-11-30T08:00:00.000Z',
   projectId: PROJECT,

@@ -45,6 +45,7 @@ const tables = [
       workspace_id: 'export',
       title: 'export',
       body: 'export',
+      body_format: 'export',
       state: 'export',
       priority: 'export',
       created_at: 'export',

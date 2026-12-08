@@ -23,6 +23,7 @@ const item: WorkItem = {
   rank: null,
   title: 'İş planı',
   body: '',
+  bodyFormat: 'plain',
   state: 'open',
   assigneeId: null,
   createdBy: ID,

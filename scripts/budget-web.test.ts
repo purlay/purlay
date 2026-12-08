@@ -357,6 +357,7 @@ describe("where each module's code is", () => {
       'features/projects/item-route.tsx',
       'features/projects/item-sub-items.tsx',
       'features/projects/keys.ts',
+      'features/projects/markdown-text.tsx',
       'features/projects/new-item-dialog.tsx',
       'features/projects/new-item-kinds.ts',
       'features/projects/new-item.ts',

@@ -12,6 +12,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { waitFor, within } from '@testing-library/react';
 import { WORK_ITEM_TITLE_MAX } from '@purlay/types';
 import { installDom } from '../../../testing/dom';
+import { expectFocusOn } from '../../../testing/focus';
 import { person } from '../../../testing/user';
 import {
   DONE,
@@ -233,7 +234,7 @@ describe('the row controls', () => {
     await person().keyboard('{Escape}');
     await settle();
     expect(addLineOpen(world)).toBe(false);
-    expect(document.activeElement).toBe(rowOf(world, 'Açılış daveti').closest('[role="row"]'));
+    expectFocusOn(rowOf(world, 'Açılış daveti').closest('[role="row"]'));
     await leave(world);
   });
 

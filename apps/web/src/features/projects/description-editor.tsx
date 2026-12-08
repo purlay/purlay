@@ -285,18 +285,20 @@ export const DescriptionEditor = ({
         }}
         className={cn(
           surfaceClasses,
-          'min-h-touch cursor-text py-1-5 outline-none [&_a]:pointer-events-none',
-          framed && 'min-h-16',
+          'cursor-text py-1-5 outline-none [&_a]:pointer-events-none',
           value === '' && 'text-ink-tertiary',
         )}
       >
-        {value === '' ? (
-          placeholder
-        ) : (draft?.format ?? source.format) === 'markdown' ? (
-          <MarkdownText text={value} />
-        ) : (
-          <span className="whitespace-pre-wrap">{value}</span>
-        )}
+        {/* As tall as the editor that takes its place (its line's height inside the same padding), so nothing moves. */}
+        <div className={cn('min-h-touch', framed && 'min-h-16')}>
+          {value === '' ? (
+            placeholder
+          ) : (draft?.format ?? source.format) === 'markdown' ? (
+            <MarkdownText text={value} />
+          ) : (
+            <span className="whitespace-pre-wrap">{value}</span>
+          )}
+        </div>
       </div>
     );
   } else if (surface.kind === 'plain') {

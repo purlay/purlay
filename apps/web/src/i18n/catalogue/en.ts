@@ -2646,6 +2646,8 @@ export const en = {
   'projects.list.stageReopened': 'Reopened {stage}',
   'projects.list.addTo': 'Add item to {stage}',
   'projects.list.addTip': 'Add item',
+  'projects.list.addSub': 'Add sub-item',
+  'projects.list.addBeside': 'Add item beside it',
   'projects.list.newTitle': 'Item title, then Enter',
   'projects.list.quick': 'Quick actions',
   'projects.list.open': 'Open',

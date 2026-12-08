@@ -297,6 +297,12 @@ test.describe('the projects’ screens hold the approved design’s colours', ()
       });
       const overdue = '[data-probe="late"] [class*="text-pill-red-ink"]';
       const onPage = await read(page, overdue, 'overdue on the page');
+      // Its checkbox is drawn at rest, not only under the pointer (owner, after v0.10.0).
+      await page.mouse.move(0, 0);
+      expect(
+        await late.getByRole('checkbox').evaluate((element) => getComputedStyle(element).opacity),
+        say('the checkbox shows at rest'),
+      ).toBe('1');
       await late.hover();
       const hovered = await read(page, overdue, 'overdue under the pointer');
       // The checkbox's edge, drawn while the row is under the pointer, against the row's ground.

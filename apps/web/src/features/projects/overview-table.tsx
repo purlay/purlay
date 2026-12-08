@@ -73,6 +73,7 @@ import {
   type TableSort,
 } from './overview-filter';
 import { useWorkspaceDays } from './workspace-days';
+import { TABLE_FRAME } from './parts/table-frame';
 
 /** The lead's face and name (the name dropped below 1360px, as the design does); nobody, or a former member, said as that. */
 const Lead = ({
@@ -1120,89 +1121,109 @@ const OverviewTable = ({
         </p>
       ) : (
         <>
-          <table
-            ref={table}
-            aria-labelledby="projects-overview-table"
-            className="w-full table-fixed border-collapse text-left text-row max-phone:hidden"
-            onKeyDown={(event) => {
-              const step = KEY_STEP[event.key];
-              if (step === undefined) return;
-              const all = rowsIn(table.current);
-              const at = all.findIndex((row) => row === event.target);
-              if (at === -1) return;
-              event.preventDefault();
-              all[step(at, all.length - 1)]?.focus();
-            }}
-          >
-            <thead>
-              <tr>
-                {[
-                  {
-                    key: 'project' as const,
-                    label: 'projects.overview.column.project' as const,
-                    className: 'w-27/100',
-                  },
-                  ...shownColumns,
-                ].map((column) => {
-                  const sortKey = SORTED_BY[column.key];
-                  const on = sortKey !== undefined && sort.key === sortKey;
-                  return (
-                    <th
-                      key={column.key}
-                      scope="col"
-                      // The default order is the health's, grouped: an order of its own kind, not up or down (spec v1.7 §3).
-                      aria-sort={
-                        sortKey === undefined
-                          ? undefined
-                          : !on
-                            ? 'none'
-                            : grouped
-                              ? 'other'
-                              : sort.dir === 'asc'
-                                ? 'ascending'
-                                : 'descending'
-                      }
-                      className={cn(
-                        'sticky top-0 z-sticky h-10 border-b-hairline border-table-border bg-table-page px-3 text-fine-loose font-medium whitespace-nowrap text-ink-secondary',
-                        column.className,
-                      )}
-                    >
-                      {sortKey === undefined ? (
-                        t(column.label)
-                      ) : (
-                        <SortHeader
-                          label={t(column.label)}
-                          sortKey={sortKey}
-                          sort={sort}
-                          onSort={setSort}
-                        />
-                      )}
-                    </th>
-                  );
-                })}
-              </tr>
-            </thead>
-            {groups.map((group) => (
-              <tbody key={group.health}>
+          <div className={cn(TABLE_FRAME, 'max-phone:hidden')}>
+            <table
+              ref={table}
+              aria-labelledby="projects-overview-table"
+              // In its frame, the last row's line is the frame's own edge.
+              className="w-full table-fixed border-collapse text-left text-row [&>tbody:last-child>tr:last-child>*]:border-b-0"
+              onKeyDown={(event) => {
+                const step = KEY_STEP[event.key];
+                if (step === undefined) return;
+                const all = rowsIn(table.current);
+                const at = all.findIndex((row) => row === event.target);
+                if (at === -1) return;
+                event.preventDefault();
+                all[step(at, all.length - 1)]?.focus();
+              }}
+            >
+              <thead>
                 <tr>
-                  <th
-                    scope="rowgroup"
-                    colSpan={shownColumns.length + 1}
-                    className="h-16 px-0 pt-8 pb-2 text-left align-bottom font-normal"
-                  >
-                    <GroupToggle
-                      health={group.health}
-                      count={group.rows.length}
-                      open={isOpen(group.health)}
-                      onToggle={() => {
-                        toggle(group.health);
-                      }}
-                    />
-                    <GroupSummary health={group.health} rows={group.rows} />
-                  </th>
+                  {[
+                    {
+                      key: 'project' as const,
+                      label: 'projects.overview.column.project' as const,
+                      className: 'w-27/100',
+                    },
+                    ...shownColumns,
+                  ].map((column) => {
+                    const sortKey = SORTED_BY[column.key];
+                    const on = sortKey !== undefined && sort.key === sortKey;
+                    return (
+                      <th
+                        key={column.key}
+                        scope="col"
+                        // The default order is the health's, grouped: an order of its own kind, not up or down (spec v1.7 §3).
+                        aria-sort={
+                          sortKey === undefined
+                            ? undefined
+                            : !on
+                              ? 'none'
+                              : grouped
+                                ? 'other'
+                                : sort.dir === 'asc'
+                                  ? 'ascending'
+                                  : 'descending'
+                        }
+                        className={cn(
+                          'sticky top-0 z-sticky h-10 border-b-hairline border-table-border bg-table-page px-3 text-fine-loose font-medium whitespace-nowrap text-ink-secondary',
+                          column.className,
+                        )}
+                      >
+                        {sortKey === undefined ? (
+                          t(column.label)
+                        ) : (
+                          <SortHeader
+                            label={t(column.label)}
+                            sortKey={sortKey}
+                            sort={sort}
+                            onSort={setSort}
+                          />
+                        )}
+                      </th>
+                    );
+                  })}
                 </tr>
-                {!folded(group.health) &&
-                  group.rows.map((row) => (
+              </thead>
+              {groups.map((group) => (
+                <tbody key={group.health}>
+                  <tr>
+                    <th
+                      scope="rowgroup"
+                      colSpan={shownColumns.length + 1}
+                      className="h-16 px-3 pt-8 pb-2 text-left align-bottom font-normal"
+                    >
+                      <GroupToggle
+                        health={group.health}
+                        count={group.rows.length}
+                        open={isOpen(group.health)}
+                        onToggle={() => {
+                          toggle(group.health);
+                        }}
+                      />
+                      <GroupSummary health={group.health} rows={group.rows} />
+                    </th>
+                  </tr>
+                  {!folded(group.health) &&
+                    group.rows.map((row) => (
+                      <ProjectRow
+                        key={row.projectId}
+                        row={row}
+                        people={people}
+                        columns={columns}
+                        tabStop={row.projectId === tabStopId}
+                        opened={row.projectId === openedId}
+                        flat={false}
+                        onFocusRow={() => {
+                          setFocusedId(row.projectId);
+                        }}
+                      />
+                    ))}
+                </tbody>
+              ))}
+              {grouped ? null : (
+                <tbody>
+                  {listed.map((row) => (
                     <ProjectRow
                       key={row.projectId}
                       row={row}
@@ -1210,33 +1231,16 @@ const OverviewTable = ({
                       columns={columns}
                       tabStop={row.projectId === tabStopId}
                       opened={row.projectId === openedId}
-                      flat={false}
+                      flat
                       onFocusRow={() => {
                         setFocusedId(row.projectId);
                       }}
                     />
                   ))}
-              </tbody>
-            ))}
-            {grouped ? null : (
-              <tbody>
-                {listed.map((row) => (
-                  <ProjectRow
-                    key={row.projectId}
-                    row={row}
-                    people={people}
-                    columns={columns}
-                    tabStop={row.projectId === tabStopId}
-                    opened={row.projectId === openedId}
-                    flat
-                    onFocusRow={() => {
-                      setFocusedId(row.projectId);
-                    }}
-                  />
-                ))}
-              </tbody>
-            )}
-          </table>
+                </tbody>
+              )}
+            </table>
+          </div>
           <div className="hidden max-phone:block">
             {groups.map((group) => (
               <div key={group.health} className="mt-5">

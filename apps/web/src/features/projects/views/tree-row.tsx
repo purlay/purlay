@@ -1,6 +1,6 @@
 /** An item's row of the List (`tree-view.tsx`): its cells, its quick actions, drawn again only when its own state changes. */
 import { memo } from 'react';
-import type { ProjectStatus, SnapshotItem } from '@purlay/types';
+import { WORK_ITEM_DEPTH_MAX, type ProjectStatus, type SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { movementClass } from '../../../ui/motion';
@@ -51,6 +51,8 @@ export interface RowContext {
   readonly askDelete: (id: string) => void;
   /** Moves an item under a place, said as every move is (`item-moves.ts`). */
   readonly moveUnder: (item: SnapshotItem, parent: SnapshotItem | null) => void;
+  /** Opens an add line under an item, or beside it at the deepest level (the row's quick add). */
+  readonly addUnder: (item: SnapshotItem) => void;
   /** Sets an item's status, said with its Undo (`status-moves.ts`). */
   readonly moveStatus: (item: SnapshotItem, to: ProjectStatus) => void;
   /** The project's items as they are now: the row's `work` changes only with what every row draws alike. */
@@ -101,12 +103,13 @@ const sameRow = (a: RowBodyProps, b: RowBodyProps): boolean =>
   a.ctx === b.ctx;
 
 /**
- * A box that chooses rows — a row's, and the List head's that chooses every row shown — one look: 16 square, its press 26 over
- * the row's own padding (polish v5.2: no target under 24), the accent filled once anything it stands for is chosen.
+ * A box that chooses rows — a row's, and the List head's that chooses every row shown — one look: 16 square, its press 32 over
+ * the row's own padding (`.tmp/ui-rules.md`, Fitts: 32 on a desktop), the accent filled once anything it stands for is chosen;
+ * it sinks a little under the press (`press-icon`) and its tick springs in (`mark-settle`, none under reduced motion).
  */
 export const chooseBoxClasses = (filled: boolean): string =>
   cn(
-    'relative inline-grid size-check place-items-center rounded-check border-check text-on-accent transition duration-feedback ease-standard after:absolute after:-inset-1-25 focus-visible:opacity-100',
+    'press-icon relative inline-grid size-check place-items-center rounded-check border-check text-on-accent after:absolute after:-inset-2',
     filled ? 'border-accent bg-accent' : 'border-check-edge bg-table-surface',
   );
 
@@ -170,13 +173,12 @@ export const RowBody = memo(function RowBody({
               event.stopPropagation();
               choose(item.id, event.shiftKey);
             }}
-            className={cn(
-              chooseBoxClasses(isChosen),
-              isChosen ? 'opacity-100' : 'opacity-0 group-hover:opacity-100',
-              anySelected && 'opacity-100',
-            )}
+            // Drawn at rest on every row (owner, after v0.10.0): a box shown only under the pointer hid that rows can be chosen.
+            className={chooseBoxClasses(isChosen)}
           >
-            {isChosen && <WorkGlyph name="check" size="xs" />}
+            {isChosen && (
+              <WorkGlyph name="check" size="xs" className={movementClass('mark-settle', reduced)} />
+            )}
           </button>
         )}
       </div>
@@ -340,6 +342,24 @@ export const RowBody = memo(function RowBody({
             // Only the buttons take a click (G0 minor 8): the space around them is the row's, which opens the item.
             className="pointer-events-none absolute top-1/2 right-2 z-sticky flex -translate-y-1/2 gap-0-5 rounded-lg bg-table-surface p-0-5 opacity-0 shadow-raised-edge transition-opacity duration-hover ease-standard group-hover:opacity-100 group-hover:*:pointer-events-auto group-focus-within:opacity-100 group-focus-within:*:pointer-events-auto max-phone:hidden"
           >
+            {/* The quick add, as a stage's heading has one (owner, after v0.10.0): under the row where something can go
+                under it, beside it at the deepest level. In the tree only: a grouped List has no place under a row. */}
+            {work.rights.edit && ctx.grouping === null ? (
+              <WorkIconButton
+                glyph="plus"
+                size="sm"
+                tabIndex={-1}
+                label={t(
+                  item.depth < WORK_ITEM_DEPTH_MAX
+                    ? 'projects.list.addSub'
+                    : 'projects.list.addBeside',
+                )}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  ctx.addUnder(item);
+                }}
+              />
+            ) : null}
             <WorkIconButton
               glyph="arrow-right"
               size="sm"
@@ -397,7 +417,7 @@ export const RowBody = memo(function RowBody({
       </div>
       <div
         role="gridcell"
-        className={cn(COL.status, cellClasses, 'max-phone:w-auto max-phone:pr-0')}
+        className={cn(COL.status, cellClasses, 'max-phone:w-auto max-phone:pr-2')}
       >
         <StatusMenu
           work={work}

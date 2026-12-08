@@ -761,6 +761,19 @@ const timeSends = async (scene: Scene): Promise<(count: number) => Promise<Timed
  * at what it waited, since a module starved of its connections is what this measures, and counted by `countAnswer`.
  */
 /**
+ * A bulk seed of the scene's world, written without its foreign-key checks: one trigger call a row, they were most of each
+ * world's build (the 50 000 items and the 99 999 links, built again for each of three trials), for rows that hold by
+ * construction. `replica` skips triggers, and these tables have none of their own; it is set for this one transaction, so
+ * the requests timed after run with every check. Needs the superuser the integration database's role is.
+ */
+const seedUnchecked = async (scene: Scene, statement: ReturnType<typeof sql>): Promise<void> => {
+  await scene.clone.db.transaction().execute(async (transaction) => {
+    await sql`set local session_replication_role = replica`.execute(transaction);
+    await statement.execute(transaction);
+  });
+};
+
+/**
  * A project of `WORK_ITEMS_PER_PROJECT_MAX` items over three levels, made by SQL in the scene's workspace: eight stages, 48
  * tasks under each, twelve sub-tasks under each task, a fifth of them done. The shape of the tests' large world
  * (`testing/projects-volume.ts`), which this harness, as production code, does not import (D-47).
@@ -780,7 +793,9 @@ const aProjectAtTheCap = async (scene: Scene, workspaceId: string): Promise<stri
             (${open}, ${workspaceId}, ${projectId}, 'To do', 0, 'open'),
             (${done}, ${workspaceId}, ${projectId}, 'Done', 1, 'done')`.execute(db);
   const prefix = projectId.slice(0, 24);
-  await sql`
+  await seedUnchecked(
+    scene,
+    sql`
     with rows as (
       select s as n, null::int as parent, 1 as depth from generate_series(1, 8) s
       union all
@@ -798,7 +813,8 @@ const aProjectAtTheCap = async (scene: Scene, workspaceId: string): Promise<stri
            case when parent is null then null else (${prefix} || lpad(to_hex(parent), 12, '0'))::uuid end,
            depth, case when depth = 1 then null else depth - 1 end, date '2026-12-01' + n % 120,
            case when depth = 3 and n % 5 = 0 then now() end, n, lpad(to_hex(n), 4, '0') || 'V'
-    from rows`.execute(db);
+    from rows`,
+  );
   return projectId;
 };
 
@@ -830,7 +846,9 @@ const aWaitGraphAtTheCaps = async (
   for (let layer = 0; layer < GRAPH_LAYERS; layer += 1)
     layers.push(await aProjectAtTheCap(scene, workspaceId));
   // The k-th item of a layer blocks the next layer's (7k + 1237j) mod 5 000 for each j, taken j by j over every layer.
-  await sql`
+  await seedUnchecked(
+    scene,
+    sql`
     with placed as (
       select id, array_position(${layers}::uuid[], project_id) - 1 as layer, number - 1 as at
       from work_items where project_id = any(${layers}::uuid[])
@@ -841,7 +859,8 @@ const aWaitGraphAtTheCaps = async (
     )
     insert into work_item_links (id, workspace_id, kind, source_id, target_id, created_by)
     select gen_random_uuid(), ${workspaceId}, 'blocks', source_id, target_id, ${scene.sender.id}
-    from edges order by j, at, layer limit ${sql.lit(GRAPH_LINKS)}`.execute(scene.clone.db);
+    from edges order by j, at, layer limit ${sql.lit(GRAPH_LINKS)}`,
+  );
   await sql`analyze work_items`.execute(scene.clone.db);
   await sql`analyze work_item_links`.execute(scene.clone.db);
   const [first, fifth] = [layers[0], layers[4]];

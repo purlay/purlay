@@ -76,14 +76,17 @@ export interface Block {
 export const blockOf = (lines: readonly Line[], from: number): Block => {
   const head = lines[from];
   if (head?.kind !== 'item' && head?.kind !== 'stage') return { from, to: from };
+  // What the block holds so far: an add or refusal line under any of them is the block's too (a quick add line under a sub-item).
+  const held = new Set([head.item.id]);
   let to = from + 1;
   for (; to < lines.length; to++) {
     const line = lines[to];
     const under =
       line !== undefined &&
       (((line.kind === 'item' || line.kind === 'stage') && line.level > head.level) ||
-        ((line.kind === 'add' || line.kind === 'refusal') && line.stage.id === head.item.id));
+        ((line.kind === 'add' || line.kind === 'refusal') && held.has(line.stage.id)));
     if (!under) break;
+    if (line.kind === 'item' || line.kind === 'stage') held.add(line.item.id);
   }
   return { from, to };
 };

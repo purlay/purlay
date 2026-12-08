@@ -1254,8 +1254,8 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
 - **Every List row shows its checkbox at rest**, and its quick actions start with a quick add: under the row where something
   can go under it, beside it at the deepest level (the tree only, not a grouped List).
 - **The segmented switches slide**: the density switch and the Overview's Dashboard | Table move one raised key to the
-  chosen segment, and a view tab's line starts sliding on the press itself. Both are put in place at once under reduced
-  motion.
+  chosen segment (transform only, from where it is drawn), put in place at once under reduced motion. A view tab's line
+  slides as it did.
 - The List's tree and the Overview's table sit in one soft frame (`table-border`, a card's corners) on the page's ground.
 - Chat keeps its own buttons until its redesign.
 

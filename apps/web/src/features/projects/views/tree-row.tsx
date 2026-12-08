@@ -53,6 +53,8 @@ export interface RowContext {
   readonly moveUnder: (item: SnapshotItem, parent: SnapshotItem | null) => void;
   /** Opens an add line under an item, or beside it at the deepest level (the row's quick add). */
   readonly addUnder: (item: SnapshotItem) => void;
+  /** Whether a row's quick add has a place to add: none under a closed stage, nor on No project's List. */
+  readonly canAddUnder: (item: SnapshotItem) => boolean;
   /** Sets an item's status, said with its Undo (`status-moves.ts`). */
   readonly moveStatus: (item: SnapshotItem, to: ProjectStatus) => void;
   /** The project's items as they are now: the row's `work` changes only with what every row draws alike. */
@@ -343,8 +345,9 @@ export const RowBody = memo(function RowBody({
             className="pointer-events-none absolute top-1/2 right-2 z-sticky flex -translate-y-1/2 gap-0-5 rounded-lg bg-table-surface p-0-5 opacity-0 shadow-raised-edge transition-opacity duration-hover ease-standard group-hover:opacity-100 group-hover:*:pointer-events-auto group-focus-within:opacity-100 group-focus-within:*:pointer-events-auto max-phone:hidden"
           >
             {/* The quick add, as a stage's heading has one (owner, after v0.10.0): under the row where something can go
-                under it, beside it at the deepest level. In the tree only: a grouped List has no place under a row. */}
-            {work.rights.edit && ctx.grouping === null ? (
+                under it, beside it at the deepest level. In the tree only: a grouped List has no place under a row; and
+                never under a closed stage. */}
+            {work.rights.edit && ctx.grouping === null && ctx.canAddUnder(item) ? (
               <WorkIconButton
                 glyph="plus"
                 size="sm"

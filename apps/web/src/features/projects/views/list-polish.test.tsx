@@ -14,6 +14,8 @@ import { WORK_ITEM_TITLE_MAX } from '@purlay/types';
 import { installDom } from '../../../testing/dom';
 import { person } from '../../../testing/user';
 import {
+  DONE,
+  ITEMS,
   clearToasts,
   id,
   leave,
@@ -53,6 +55,15 @@ const clickElsewhere = async (world: World): Promise<void> => {
 /** What was asked to be made: each title and where it goes. */
 const asked = (world: World): { readonly title: string; readonly parentId: string | undefined }[] =>
   world.created.map(({ title, parentId }) => ({ title, parentId }));
+
+/** Opens what is under Tadilat firması seçimi, where Açılış daveti sits at the deepest level. */
+const openTadilat = async (world: World): Promise<void> => {
+  const under = rowOf(world, 'Tadilat firması seçimi');
+  const show = within(under).queryByRole('button', { name: /^Show what is under/ });
+  if (show === null) return;
+  await person().click(show);
+  await settle();
+};
 
 const addLineOpen = (world: World): boolean =>
   within(world.main()).queryByPlaceholderText(PLACEHOLDER) !== null;
@@ -142,6 +153,29 @@ describe('an add row is committed by leaving it', () => {
     await leave(world);
   });
 
+  test('a title refused after Enter, the row left while it was on its way, comes back to the row', async () => {
+    // The refusal arrives after the click elsewhere: the row is left while the title is still on its way.
+    let refuse: (reason: Error) => void = () => undefined;
+    const world = await open({
+      over: {
+        createWorkItem: () =>
+          new Promise((_, reject: (reason: Error) => void) => {
+            refuse = reject;
+          }),
+      },
+    });
+    const field = await openStageLine(world);
+    await person().type(field, 'Geri gelen iş{Enter}');
+    await clickElsewhere(world);
+    refuse(new Error('offline'));
+    await waitFor(() => {
+      expect(
+        within(world.main()).queryByPlaceholderText<HTMLInputElement>(PLACEHOLDER)?.value,
+      ).toBe('Geri gelen iş');
+    });
+    await leave(world);
+  });
+
   test('an open add row is marked as a draft, and the mark goes with it', async () => {
     const world = await open();
     expect(world.main().querySelector('[data-draft-row]')).toBeNull();
@@ -176,11 +210,7 @@ describe('the row controls', () => {
 
   test('a row at the deepest level adds beside itself, under the same parent', async () => {
     const world = await open();
-    const under = rowOf(world, 'Tadilat firması seçimi');
-    if (within(under).queryByRole('button', { name: /^Show what is under/ }) !== null) {
-      await person().click(within(under).getByRole('button', { name: /^Show what is under/ }));
-      await settle();
-    }
+    await openTadilat(world);
     const row = rowOf(world, 'Açılış daveti');
     expect(within(row).queryByRole('button', { name: 'Add sub-item' })).toBeNull();
     await person().click(within(row).getByRole('button', { name: 'Add item beside it' }));
@@ -191,6 +221,33 @@ describe('the row controls', () => {
     await waitFor(() => {
       expect(asked(world)).toEqual([{ title: 'Davetli listesi', parentId: TADILAT }]);
     });
+    await leave(world);
+  });
+
+  test('Escape on a line opened beside a row gives the focus back to that row', async () => {
+    const world = await open();
+    await openTadilat(world);
+    const row = rowOf(world, 'Açılış daveti');
+    await person().click(within(row).getByRole('button', { name: 'Add item beside it' }));
+    await settle();
+    await person().keyboard('{Escape}');
+    await settle();
+    expect(addLineOpen(world)).toBe(false);
+    expect(document.activeElement).toBe(rowOf(world, 'Açılış daveti').closest('[role="row"]'));
+    await leave(world);
+  });
+
+  test('no quick add under a closed stage, which takes nothing new', async () => {
+    const closed = ITEMS.map((each) =>
+      each.id === id(1) ? { ...each, state: 'done' as const, statusId: DONE } : each,
+    );
+    const world = await open({ items: closed });
+    const row = rowOf(world, 'Kira sözleşmesi');
+    expect(within(row).queryByRole('button', { name: 'Add sub-item' })).toBeNull();
+    // A stage still open keeps it.
+    expect(
+      within(rowOf(world, 'Raf montajı')).queryByRole('button', { name: 'Add sub-item' }),
+    ).not.toBeNull();
     await leave(world);
   });
 });

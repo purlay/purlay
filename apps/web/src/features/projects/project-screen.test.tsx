@@ -522,6 +522,8 @@ describe('New item and Add stage', () => {
     expect(within(dialog).getByRole('button', { name: 'Create and add another' })).toBeDefined();
     await person().keyboard('{Escape}');
     await settle();
+    // Closed, the focus is back on the button that opened it.
+    expectFocusOn(within(world.main()).getByRole('button', { name: 'New item' }));
     await leave(world);
   });
 

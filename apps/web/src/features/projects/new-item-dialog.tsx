@@ -173,7 +173,10 @@ const NewItemDialog = ({
   const titleId = useId();
   const reasonId = useId();
   const bodyId = useId();
-  const returnTo = useRef<HTMLElement | null>(null);
+  // What opened it, read as it first draws: the title's autofocus moves the focus into the dialog before Radix's open
+  // focus runs, so asking then would find the title, and the focus went nowhere when it closed.
+  const [opener] = useState(() => openerOf(document.activeElement));
+  const returnTo = useRef<HTMLElement | null>(opener);
   const input = useRef<HTMLInputElement>(null);
   const { user } = useSession();
   const draftKey = `${user.id}.${workspace.id}`;
@@ -373,14 +376,11 @@ const NewItemDialog = ({
           <RadixDialog.Overlay className={workDialogOverlayClasses}>
             <RadixDialog.Content
               aria-describedby={undefined}
-              onOpenAutoFocus={() => {
-                returnTo.current = openerOf(document.activeElement);
-              }}
               onCloseAutoFocus={(event) => {
-                const opener = returnTo.current;
-                if (opener?.isConnected !== true) return;
+                const back = returnTo.current;
+                if (back?.isConnected !== true) return;
                 event.preventDefault();
-                opener.focus();
+                back.focus();
               }}
               className="flex max-h-full w-full max-w-dialog flex-col overflow-y-auto rounded-2xl bg-table-surface text-ink shadow-float-edge outline-none animate-work-dialog-in max-phone:max-w-none max-phone:rounded-b-none"
             >

@@ -123,6 +123,15 @@ export const DescriptionEditor = ({
   const [plain, setPlain] = useState(false);
   const [active, setActive] = useState<ReadonlySet<MarkdownKind>>(new Set());
   const [writing, setWriting] = useState(false);
+  // In a form the editor is made when the person first reaches the field, not as the dialog opens: making it is the costliest
+  // part of the dialog's first frames on a slow machine (measured on 5 000 items at 4× CPU). In the panel it is made at once.
+  const [awake, setAwake] = useState(!framed);
+  const [wokenByPerson, setWokenByPerson] = useState(false);
+  const wake = (): void => {
+    if (awake) return;
+    setWokenByPerson(true);
+    setAwake(true);
+  };
   const [linking, setLinking] = useState<Linking | null>(null);
   // Asked for as the panel opens, so the editor is there by the time a click reaches the description.
   useEffect(() => {
@@ -176,7 +185,12 @@ export const DescriptionEditor = ({
       }}
     >
       {/* On a phone the toolbar takes a row of its own under the heading while the text is written. */}
-      <div className="mb-2-5 flex min-h-control items-center gap-2 max-phone:flex-wrap">
+      <div
+        className={cn(
+          'flex items-center gap-2 max-phone:flex-wrap',
+          framed ? 'mb-1-5' : 'mb-2-5 min-h-control',
+        )}
+      >
         {heading}
         {!plain && (
           <DescriptionToolbar
@@ -195,11 +209,34 @@ export const DescriptionEditor = ({
               'rounded-md border-hairline border-table-border bg-field px-2-5 py-1-5 hover:border-edge-strong focus-within:border-accent focus-within:bg-table-surface focus-within:shadow-input-focus'
             : // In the panel, the panel's quiet text, filled under the pointer as the title is.
               '-mx-1-5 rounded-md px-1-5 hover:bg-table-hover focus-within:bg-table-surface focus-within:shadow-title-focus',
-          invalid && (framed ? 'border-pill-red-dot' : 'shadow-title-focus'),
+          // Too long is said in red, and stays red while it is written in: never the focus's blue.
+          invalid &&
+            (framed
+              ? 'border-pill-red-dot focus-within:border-pill-red-dot'
+              : 'shadow-title-error-inset focus-within:shadow-title-error-inset'),
         )}
       >
         {plain ? (
           plainField
+        ) : !awake ? (
+          // The field as it will be, until it is reached: a focus or a press makes the editor there and gives it the caret.
+          <div
+            role="textbox"
+            aria-label={label}
+            aria-multiline="true"
+            aria-describedby={describedBy}
+            aria-invalid={invalid ? true : undefined}
+            tabIndex={0}
+            onFocus={wake}
+            onPointerDown={wake}
+            className={cn(
+              surfaceClasses,
+              'min-h-16 cursor-text py-1-5 whitespace-pre-wrap outline-none',
+              value === '' && 'text-ink-tertiary',
+            )}
+          >
+            {value === '' ? placeholder : value}
+          </div>
         ) : (
           <Suspense
             fallback={
@@ -210,7 +247,7 @@ export const DescriptionEditor = ({
               value={value}
               input={input}
               hidden={false}
-              autoFocus={false}
+              autoFocus={wokenByPerson}
               label={label}
               description={describedBy ?? ''}
               placeholder={placeholder}
@@ -246,7 +283,7 @@ export const DescriptionEditor = ({
               }}
               onReady={() => undefined}
               bounds={framed ? FORM_BOUNDS : PANEL_BOUNDS}
-              className={cn(surfaceClasses, 'min-w-0 overflow-y-auto py-0-5 scrollbar-thin')}
+              className={cn(surfaceClasses, 'min-w-0 overflow-y-auto py-1-5 scrollbar-thin')}
             />
           </Suspense>
         )}
@@ -299,17 +336,23 @@ const DescriptionToolbar = ({
       aria-hidden={shown ? undefined : true}
       // Out of sight while nobody writes, so the panel reads calm; it fades in beside the heading as the text takes the focus.
       className={cn(
-        'ml-auto flex items-center gap-0-5 transition-opacity duration-hover ease-standard motion-reduce:transition-none max-phone:order-last max-phone:ml-0 max-phone:w-full max-phone:overflow-x-auto',
-        shown ? 'opacity-100' : 'pointer-events-none opacity-0 max-phone:hidden',
+        'ml-auto flex items-center gap-0-5 transition-opacity duration-hover ease-standard motion-reduce:transition-none max-phone:order-last max-phone:ml-0 max-phone:w-full max-phone:flex-wrap',
+        // On a phone its row is kept (out of sight and out of reach), so the text does not move as the keyboard opens.
+        shown ? 'opacity-100' : 'pointer-events-none opacity-0 max-phone:invisible',
       )}
       onKeyDown={(event) => {
-        if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
         const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('button')];
         const at = buttons.findIndex((button) => button === document.activeElement);
-        const next =
-          buttons[(at + (event.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length];
+        const to: Record<string, number> = {
+          ArrowRight: (at + 1) % buttons.length,
+          ArrowLeft: (at - 1 + buttons.length) % buttons.length,
+          Home: 0,
+          End: buttons.length - 1,
+        };
+        const index = to[event.key];
+        if (index === undefined) return;
         event.preventDefault();
-        next?.focus();
+        buttons[index]?.focus();
       }}
     >
       {TOOLS.map((group, at) => (
@@ -351,7 +394,7 @@ const DescriptionToolbar = ({
                       : 'text-ink-secondary hover:bg-button-hover hover:text-ink active:bg-button-press',
                   )}
                 >
-                  <Icon name={tool.glyph} size="sm" />
+                  <Icon name={tool.glyph} size="md" />
                 </button>
               </Tooltip>
             );

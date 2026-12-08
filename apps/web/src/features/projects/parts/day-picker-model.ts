@@ -21,7 +21,8 @@ const ISO = /^(\d{4})-(\d{2})-(\d{2})$/;
 const DOTTED = /^(\d{1,2})\.(\d{1,2})(?:\.(\d{4}))?$/;
 
 /**
- * A day typed into the picker's field: as the field writes it, or day first with dots, the year this one when left out.
+ * A day typed into the picker's field: as the field writes it, or day first with dots, the next such day when the year is
+ * left out.
  * No day (`null`) for nothing typed; `'unreadable'` for anything that is not a day of the calendar (never moved to a near one).
  */
 export const readTypedDay = (
@@ -33,8 +34,13 @@ export const readTypedDay = (
   if (ISO.test(text)) return isDay(text) ? { day: text } : 'unreadable';
   const dotted = DOTTED.exec(text);
   if (dotted === null) return 'unreadable';
-  const [, date = '', month = '', year = today.slice(0, 4)] = dotted;
-  const day = `${year}-${month.padStart(2, '0')}-${date.padStart(2, '0')}`;
+  const [, date = '', month = '', typedYear] = dotted;
+  const dayIn = (year: string): string =>
+    `${year}-${month.padStart(2, '0')}-${date.padStart(2, '0')}`;
+  const thisYear = today.slice(0, 4);
+  // Without its year, the next such day: typed on December 8, 5.1 is the coming January, not the one gone.
+  const year = typedYear ?? (dayIn(thisYear) < today ? String(Number(thisYear) + 1) : thisYear);
+  const day = dayIn(year);
   return isDay(day) ? { day } : 'unreadable';
 };
 

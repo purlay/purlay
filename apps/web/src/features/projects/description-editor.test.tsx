@@ -1,5 +1,5 @@
 /**
- * An item's description, written formatted (D-383): read as it was written, bold and lists drawn; nothing changed until the
+ * An item's description, written formatted (D-384): read as it was written, bold and lists drawn; nothing changed until the
  * person writes; leaving it is one event for the text and its toolbar; a tool's press keeps the caret in the text.
  */
 import { describe, expect, test } from 'bun:test';

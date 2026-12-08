@@ -1,6 +1,6 @@
 # D-380. Projects buttons take option A's calm fill, an action button's cycle and a split New item with a remembered kind
 
-*Amended by D-384: the toolbar's New item and its menu's kinds open the New item dialog in full; C and the add lines stay the quick row.*
+*Amended by D-385: the toolbar's New item and its menu's kinds open the New item dialog in full; C and the add lines stay the quick row.*
 
 **Decided (the owner, 2026-12-04).** The owner called the toolbar's New item ugly. The buttons design (buttons v1, the 22:14
 set in the design archive) measured why. The primary was Tailwind's blue-600 at full strength, the brightest thing on a dark

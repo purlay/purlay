@@ -1089,7 +1089,7 @@ describe('a description kept from an earlier opening (G0c UX-H1)', () => {
   });
 });
 
-describe('the description, read (D-383)', () => {
+describe('the description, read (D-384)', () => {
   test('a guest reads it formatted, and a link that is not http, https or mailto is only words', async () => {
     const body = 'Bkz. [şartname](https://example.com/a) ve [bu](javascript:alert(1)) **önemli**';
     const { view } = await draw({

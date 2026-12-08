@@ -1,4 +1,4 @@
-/** The item panel's description (`item-panel.tsx`), written formatted (D-383): saved by its button and when the person leaves it. */
+/** The item panel's description (`item-panel.tsx`), written formatted (D-384): saved by its button and when the person leaves it. */
 import { useEffect, useId, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { WORK_ITEM_BODY_MAX, type User, type WorkItem } from '@purlay/types';

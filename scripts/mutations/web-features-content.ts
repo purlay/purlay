@@ -164,6 +164,14 @@ export const WEB_FEATURES_CONTENT: readonly Mutation[] = [
     tests: ['apps/web/src/features/content/image-links.test.tsx'],
   },
   {
+    id: 'plain-text-converted-when-unsayable',
+    why: 'A plain text with a leading space or a blank-line run is converted, and its first save rewrites it.',
+    file: 'apps/web/src/features/content/editing/plain-text.ts',
+    find: '  if (UNSAYABLE.test(text)) return null;',
+    replace: '',
+    tests: ['apps/web/src/features/content/editing/plain-text.test.ts'],
+  },
+  {
     id: 'reading-cache-forgets-recent-use',
     why: 'a body read a moment ago is the first thrown out, so the feed in front of the person is the one read again',
     file: 'apps/web/src/features/content/reading-cache.ts',

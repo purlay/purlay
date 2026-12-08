@@ -76,6 +76,32 @@ const draw = async (
 };
 
 describe('the formatted description', () => {
+  test('a press on the field, before its focus lands, makes the editor there with the caret in it', async () => {
+    const view = await renderApp(
+      <DescriptionEditor
+        heading={<h3>Description</h3>}
+        source={{ text: 'Teklif', format: 'markdown' }}
+        draft={null}
+        maxLength={10_000}
+        label="Description"
+        placeholder="Add a description"
+        invalid={false}
+        describedBy={undefined}
+        onChange={() => undefined}
+        onLeave={() => undefined}
+      />,
+    );
+    fireEvent.pointerDown(await view.findByRole('textbox', { name: 'Description' }));
+    const box = await waitFor(() => {
+      const made = view.container.querySelector<HTMLElement>('[contenteditable="true"]');
+      if (made === null) throw new Error('the editor has not been made');
+      return made;
+    });
+    await waitFor(() => {
+      expect(document.activeElement === box).toBe(true);
+    });
+  });
+
   test('Escape in the text is the holder’s (the panel closes), not the editor’s block selection', async () => {
     const { box, escaped } = await draw('Teklif');
     act(() => {

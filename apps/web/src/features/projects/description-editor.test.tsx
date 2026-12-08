@@ -76,7 +76,7 @@ const draw = async (
 };
 
 describe('the formatted description', () => {
-  test('a press on the field, before its focus lands, makes the editor there with the caret in it', async () => {
+  test('a press changes the field only on the focus it gives, so the editor made there takes the caret', async () => {
     const view = await renderApp(
       <DescriptionEditor
         heading={<h3>Description</h3>}
@@ -91,7 +91,11 @@ describe('the formatted description', () => {
         onLeave={() => undefined}
       />,
     );
-    fireEvent.pointerDown(await view.findByRole('textbox', { name: 'Description' }));
+    const standIn = await view.findByRole('textbox', { name: 'Description' });
+    fireEvent.pointerDown(standIn);
+    await new Promise((settle) => setTimeout(settle, 50));
+    expect(standIn.isConnected).toBe(true);
+    standIn.focus();
     const box = await waitFor(() => {
       const made = view.container.querySelector<HTMLElement>('[contenteditable="true"]');
       if (made === null) throw new Error('the editor has not been made');

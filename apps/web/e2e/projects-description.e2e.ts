@@ -37,15 +37,18 @@ test.describe('an item’s description, written formatted', () => {
     await projectReady(page, name);
     const panel = panelOf(page);
     const description = panel.getByRole('textbox', { name: 'Description' });
-    await expect(description).toHaveAttribute('contenteditable', 'true');
+    // Reached, the field makes its editor there and hands it the focus.
     await description.click();
+    await expect(description).toHaveAttribute('contenteditable', 'true');
+    await expect(description).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(panel).toBeHidden();
     expect(patches).toEqual([]);
 
     await page.goto(`${made.path}?item=${task.id}`);
-    await expect(description).toHaveAttribute('contenteditable', 'true');
     await description.click();
+    await expect(description).toHaveAttribute('contenteditable', 'true');
+    await expect(description).toBeFocused();
     // The screen's single keys are words here.
     await page.keyboard.type('jk d c 1 ');
     await expect(panel).toBeVisible();

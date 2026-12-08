@@ -16,6 +16,7 @@ import {
   itemKeyOf,
   WORK_ITEM_BODY_MAX,
   type CreateWorkItemRequest,
+  type WorkspaceMember,
   type SnapshotItem,
   type WorkItemPriority,
 } from '@purlay/types';
@@ -67,6 +68,8 @@ import { knownPeople, useProjectsApi } from './projects-api';
 import { bodyProblem, characters, titleProblem } from './work-item-text';
 import { useToday } from './today';
 import { shortDay } from './health-words';
+
+const NO_MEMBERS: readonly WorkspaceMember[] = [];
 
 /** A new item's description before anything is written in it. */
 const NO_DESCRIPTION = { text: '', format: 'markdown' } as const;
@@ -219,7 +222,7 @@ const NewItemDialog = ({
   const title = useNewTitle(t, begun?.title);
   const { create } = useCreateItem(title);
   const rows = useProjectOverview().data?.rows ?? [];
-  const members = useMembers(workspace.id).data ?? [];
+  const members = useMembers(workspace.id).data ?? NO_MEMBERS;
   const [projectId, setProjectId] = useState(begun?.projectId ?? askedProject ?? NO_PROJECT);
   const projectRead = useProject(projectId);
   const project = projectRead.data;
@@ -261,7 +264,11 @@ const NewItemDialog = ({
   // What the server gives an item made with no status: the project's first open one.
   const firstOpen = statuses.find((each) => each.category === 'open');
   const status = statuses.find((each) => each.id === statusId) ?? firstOpen;
-  const people = knownPeople(members, project?.people) ?? [];
+  // Held across draws: a new list each draw made the assignee picker work its choices out again on every key typed.
+  const people = useMemo(
+    () => knownPeople(members, project?.people) ?? [],
+    [members, project?.people],
+  );
   const assignee = people.find((person) => person.id === assigneeId);
 
   // Where it may go is worked out once its picker opens, as the panel's are: two walks of every item, not one per key typed.

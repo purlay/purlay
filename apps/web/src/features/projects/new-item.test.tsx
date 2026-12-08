@@ -33,12 +33,16 @@ installDom();
 tallViewports();
 
 /** The dialog's description once its editor has come (here the plain stand-in the editor's module is replaced with). */
-const descriptionIn = async (dialog: HTMLElement): Promise<HTMLTextAreaElement> =>
-  await waitFor(() => {
+const descriptionIn = async (dialog: HTMLElement): Promise<HTMLTextAreaElement> => {
+  // Reached, the field makes its editor there.
+  const standIn = dialog.querySelector<HTMLElement>('[data-description-stand-in]');
+  if (standIn !== null) fireEvent.focus(standIn);
+  return await waitFor(() => {
     const found = dialog.querySelector<HTMLTextAreaElement>('textarea[aria-label="Description"]');
     if (found === null) throw new Error('the description’s editor has not come');
     return found;
   });
+};
 
 /*
  * The description's formatted surface needs a browser's contenteditable input to be typed into: here its text is typed into a

@@ -603,11 +603,7 @@ test('the New item dialog on the Overview: C opens it in place, ⌘/Ctrl Enter k
   await expect(toasts(page).getByText(`“${name}” added to No project`)).toBeVisible();
   await expect(title).toHaveValue('');
   await expect(title).toBeFocused();
-  // The description comes next (D-384), once its editor has come.
-  await expect(dialog.getByRole('textbox', { name: 'Description' })).toHaveAttribute(
-    'contenteditable',
-    'true',
-  );
+  // The description comes next (D-384): reached, its editor is made there and takes the focus.
   await page.keyboard.press('Tab');
   await expect(dialog.getByRole('textbox', { name: 'Description' })).toBeFocused();
   // The selects are fields: focused, their edge turns the accent and thickens, as every field's (no ring around them).
@@ -733,12 +729,7 @@ test('at 390 a collapsed column’s strip and the New item dialog’s buttons ta
   await page.goto(`/w/${tenant.slug}/projects?new=item`);
   const dialog = page.getByRole('dialog', { name: 'New item' });
   await expect(dialog).toBeVisible();
-  // Title has the focus; nine stops on (D-385): the description (once its editor has come), five selects, Cancel, Create and
-  // add another, Create.
-  await expect(dialog.getByRole('textbox', { name: 'Description' })).toHaveAttribute(
-    'contenteditable',
-    'true',
-  );
+  // Title has the focus; nine stops on: the description, five selects, Cancel, Create and add another, Create.
   for (let stop = 0; stop < 9; stop++) await page.keyboard.press('Tab');
   await expect(dialog.getByRole('button', { name: 'Create', exact: true })).toBeFocused();
   await expectRing(page, 'Create at 390', 'control');

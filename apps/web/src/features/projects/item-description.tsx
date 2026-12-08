@@ -5,7 +5,7 @@ import { WORK_ITEM_BODY_MAX, type User, type WorkItem } from '@purlay/types';
 import { isApiError } from '../../data/errors';
 import { keys } from '../../data/keys';
 import { useI18n } from '../../i18n/i18n-provider';
-import { renderContent } from '../content/render-content';
+import { MarkdownText } from './markdown-text';
 import { DescriptionEditor, type DescriptionText } from './description-editor';
 import { useWorkToast, requestDetail } from './parts/work-toast';
 import { useWorkspace } from '../shell/workspace';
@@ -241,7 +241,7 @@ export const Description = ({
             // Drawn by the one renderer every written text goes through: no markup from the text, a link only to http,
             // https or mailto (D-101).
             <div data-description-body="" className="text-prose text-ink-secondary">
-              {renderContent(item.body)}
+              <MarkdownText text={item.body} />
             </div>
           ) : (
             // Written plain, before the editor: drawn as typed, every mark a character, every line break kept.

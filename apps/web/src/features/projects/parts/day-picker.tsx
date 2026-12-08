@@ -13,7 +13,7 @@
  * motion. Built on `ui/calendar-month.ts`, the grid arithmetic `ui/date-field.tsx` uses.
  */
 import * as Popover from '@radix-ui/react-popover';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { addMonths, isDay, monthGrid, monthOf } from '../../../ui/calendar-month';
 import { cn } from '../../../ui/cn';
@@ -52,6 +52,35 @@ const quickRowClasses =
 /** A month button: the design's quiet square, its chevron leaning the way it turns under the pointer. */
 const monthButtonClasses =
   'group inline-grid size-control place-items-center rounded-md text-ink-secondary transition-colors duration-hover ease-standard hover:bg-button-hover hover:text-ink active:bg-button-press max-narrow:size-touch';
+
+/** The picker's formatters, built once per language for every picker: constructing one is the costly part of formatting. */
+const FORMATTERS = new Map<
+  string,
+  {
+    readonly dayName: Intl.DateTimeFormat;
+    readonly monthName: Intl.DateTimeFormat;
+    readonly weekday: Intl.DateTimeFormat;
+    readonly weekdayLong: Intl.DateTimeFormat;
+  }
+>();
+const formattersFor = (locale: string): NonNullable<ReturnType<(typeof FORMATTERS)['get']>> => {
+  const known = FORMATTERS.get(locale);
+  if (known !== undefined) return known;
+  const made = {
+    dayName: new Intl.DateTimeFormat(locale, {
+      weekday: 'long',
+      month: 'long',
+      day: 'numeric',
+      year: 'numeric',
+      timeZone: 'UTC',
+    }),
+    monthName: new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }),
+    weekday: new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' }),
+    weekdayLong: new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' }),
+  };
+  FORMATTERS.set(locale, made);
+  return made;
+};
 
 export const DayPicker = ({
   label,
@@ -104,26 +133,7 @@ export const DayPicker = ({
     grid.current?.querySelector<HTMLButtonElement>(`[data-day="${focused}"]`)?.focus();
   }, [open, focused]);
 
-  // Built once per language: constructing a formatter is the costly part, and the grid is drawn on every arrow key.
-  const { dayName, monthName, weekday, weekdayLong } = useMemo(
-    () => ({
-      dayName: new Intl.DateTimeFormat(locale, {
-        weekday: 'long',
-        month: 'long',
-        day: 'numeric',
-        year: 'numeric',
-        timeZone: 'UTC',
-      }),
-      monthName: new Intl.DateTimeFormat(locale, {
-        month: 'long',
-        year: 'numeric',
-        timeZone: 'UTC',
-      }),
-      weekday: new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' }),
-      weekdayLong: new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' }),
-    }),
-    [locale],
-  );
+  const { dayName, monthName, weekday, weekdayLong } = formattersFor(locale);
   const asUtc = (day: string): Date => new Date(`${day}T00:00:00Z`);
 
   const choose = (day: string | null): void => {
@@ -167,7 +177,8 @@ export const DayPicker = ({
     choose(day);
   };
 
-  const weeks = monthGrid(focused);
+  // The month is worked out only while the picker is open: a closed picker (two in every panel) costs nothing.
+  const weeks = open ? monthGrid(focused) : [];
   const header = weeks[0] ?? [];
   const month = monthName.format(asUtc(focused));
   const problemId = `${id}-problem`;

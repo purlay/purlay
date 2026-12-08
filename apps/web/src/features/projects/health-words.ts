@@ -143,7 +143,7 @@ export const blockerProjectWords = (
 };
 
 /** What one blocked item waits on, in words: the blocker, its project, how late or when due, and the steps before it. */
-const waitingWords = (t: Translate, locale: Locale, cause: OverviewCause): string => {
+export const waitingWords = (t: Translate, locale: Locale, cause: OverviewCause): string => {
   const { blocker } = cause;
   const named = {
     blocker: blocker.title,

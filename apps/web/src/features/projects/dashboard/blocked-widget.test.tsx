@@ -112,14 +112,14 @@ const blockedPage: DashboardItemPage = {
 
 type Rendered = Awaited<ReturnType<typeof renderApp>>;
 
-const visit = async (): Promise<Rendered> => {
+const visit = async (rows: ProjectOverview['rows'] = ROWS): Promise<Rendered> => {
   const view = await renderApp(<Outlet />, {
     path: '/w/acme/projects',
     api: aSignedInApi({
       me: (): Promise<MeResponse> =>
         Promise.resolve({ ...aSession(), modules: ['chat', 'projects'] }),
       projectOverview: () =>
-        Promise.resolve({ rows: [...ROWS], noProjectCount: 0, myOpenCount: 0 }),
+        Promise.resolve({ rows: [...rows], noProjectCount: 0, myOpenCount: 0 }),
       projectDashboard: () => Promise.resolve(DASHBOARD),
       projectDashboardItems: () => Promise.resolve(blockedPage),
     }),
@@ -149,6 +149,43 @@ describe('Blocked work', () => {
     expect(view.world.history.stack.at(-1)).toBe(
       `/w/acme/projects/p/${encodeURIComponent(id(3))}?item=${encodeURIComponent(id(52))}`,
     );
+  });
+
+  test('a task is followed down its chain to what holds it, when it waits through others (plan G5.4)', async () => {
+    // Gama's blocked task waits on its blocker, which waits on another, which waits on a late item of another project.
+    const chained = ROWS.map((row, at) =>
+      at !== 2
+        ? row
+        : {
+            ...row,
+            cause: {
+              item: { id: id(52), title: 'Engelli Gama' },
+              blocker: {
+                id: id(90),
+                title: 'Tedarikçi onayı',
+                projectId: id(91),
+                projectName: 'Satın alma',
+                projectArchived: false,
+                dueOn: daysAgo(6),
+              },
+              via: 2,
+              daysLate: 6,
+            },
+          },
+    );
+    const widget = widgetOf(await visit(chained));
+    const gama = within(widget).getByRole('button', { name: /Engelli Gama/ });
+    const chain = gama.querySelector('[data-chain]');
+    expect(chain?.textContent).toBe(
+      'Waiting on Tedarikçi onayı (Satın alma), 6 days late, via 2 more',
+    );
+    expect(chain?.className ?? '').toContain('text-ink-tertiary');
+    // The others wait on their blocker alone: nothing more is said.
+    expect(
+      within(widget)
+        .getByRole('button', { name: /Engelli Alfa/ })
+        .querySelector('[data-chain]'),
+    ).toBeNull();
   });
 
   test('a task of the list of every blocked task opens it', async () => {

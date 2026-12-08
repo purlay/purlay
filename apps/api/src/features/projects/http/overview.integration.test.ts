@@ -12,6 +12,7 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { Value } from '@sinclair/typebox/value';
 import { closeIntegrationDatabase, sql, withRollback, type Executor } from '@purlay/db';
 import {
+  NO_WORK_LEFT,
   PROJECTS_PER_WORKSPACE_MAX,
   ProjectOverview,
   messageId,
@@ -288,6 +289,7 @@ const factsFromTheRows = async (
             item.parent_id === stage.id ||
             own.find((parent) => parent.id === item.parent_id)?.parent_id === stage.id,
         ).length,
+        work: NO_WORK_LEFT,
       }));
     const firstOpen = open
       .filter((item) => !item.contains && item.due !== null)
@@ -309,6 +311,10 @@ const factsFromTheRows = async (
         firstOpenTask:
           firstOpen?.due == null ? null : { title: firstOpen.title, dueOn: firstOpen.due },
         lastCompletedAt: finishes[finishes.length - 1] ?? null,
+        work: NO_WORK_LEFT,
+        crossProjectBlockerDueDates: [],
+        firstCrossProjectBlocker: null,
+        blockedBy: [],
       },
     });
   }

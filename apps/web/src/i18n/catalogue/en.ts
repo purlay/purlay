@@ -2140,6 +2140,23 @@ export const en = {
     one: '{count} item overdue',
     other: '{count} items overdue',
   },
+  'projects.overview.health.blockedByLate': 'Waiting on a late item',
+  'projects.overview.health.shortOfTime': 'Short of time',
+  'projects.overview.reason.blockedByLate': {
+    one: '{item} waits on {blocker} ({project}), {count} day late',
+    other: '{item} waits on {blocker} ({project}), {count} days late',
+  },
+  'projects.overview.reason.shortOfTimeStage':
+    'Stage “{stage}” needs {need} of work and has {have} of working time left',
+  'projects.overview.reason.shortOfTimeProject':
+    'The project needs {need} of work and has {have} of working time left',
+  'projects.overview.reason.withUnestimated': '{said}; {unestimated}',
+  'projects.overview.reason.unestimated': {
+    one: '{count} item without an estimate',
+    other: '{count} items without an estimate',
+  },
+  'projects.overview.cause.noProject': 'no project',
+  'projects.overview.cause.archived': '{project}, archived',
   'projects.overview.due.in': { one: 'in {count} day', other: 'in {count} days' },
   'projects.overview.due.ago': { one: '{count} day ago', other: '{count} days ago' },
   'projects.overview.due.today': 'today',

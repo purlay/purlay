@@ -4,6 +4,7 @@
  * "1 sa 30 dk"; a bare number is hours, "1,5" and "1:30" an hour and a half.
  */
 import { ESTIMATE_MAX_MINUTES } from '@purlay/types';
+import type { Translate } from '../../i18n/types';
 
 const HOURS = new Set(['h', 'hr', 'hrs', 'hour', 'hours', 'sa', 'saat']);
 const MINUTES = new Set(['m', 'min', 'mins', 'minute', 'minutes', 'dk', 'dakika']);
@@ -59,3 +60,12 @@ export const estimateParts = (
   hours: Math.floor(minutes / 60),
   minutes: minutes % 60,
 });
+
+/** Minutes as the design writes them: 6h, 1h 30m, 45m. */
+export const timeWords = (t: Translate, total: number): string => {
+  const { hours, minutes: rest } = estimateParts(total);
+  if (hours === 0) return t('projects.panel.minutes', { minutes: rest });
+  return rest === 0
+    ? t('projects.panel.hours', { hours })
+    : t('projects.panel.hoursMinutes', { hours, minutes: rest });
+};

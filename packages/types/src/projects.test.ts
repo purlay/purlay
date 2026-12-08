@@ -39,7 +39,7 @@ import {
   WORK_ITEM_PRIORITIES,
   statusLooks,
 } from './projects';
-import { projectHealth, type ProjectFacts } from './projects-health';
+import { NO_WORK_LEFT, projectHealth, type ProjectFacts } from './projects-health';
 
 const ID = '0199155c-6200-7b7f-8c11-2a4d3f9e1b70';
 
@@ -671,6 +671,10 @@ describe('the overview on the wire', () => {
       openStages: [],
       firstOpenTask: null,
       lastCompletedAt: null,
+      work: NO_WORK_LEFT,
+      crossProjectBlockerDueDates: [],
+      firstCrossProjectBlocker: null,
+      blockedBy: [],
     };
     const stage = {
       id: 's',
@@ -678,6 +682,7 @@ describe('the overview on the wire', () => {
       title: 'Trial',
       createdAt: '2026-11-01T00:00:00.000Z',
       openChildren: 2,
+      work: NO_WORK_LEFT,
     };
     const facts: readonly ProjectFacts[] = [
       none,

@@ -832,8 +832,15 @@ export const PutProjectStatusesRequest = /* @__PURE__ */ FromClient({
 });
 export type PutProjectStatusesRequest = Static<typeof PutProjectStatusesRequest>;
 
-/** `GET /api/workspaces/:workspaceId/project-overview?today=` — `today` is the viewer's own date (design §6.4). */
-export const OverviewQuery = /* @__PURE__ */ FromClient({ today: Day });
+/**
+ * `GET /api/workspaces/:workspaceId/project-overview?today=&detail=` — `today` is the viewer's own date (design §6.4); `detail=cause`
+ * adds each row's `cause`, the chains read for it (design §6.15's second depth), which the Overview screen asks for and the
+ * sidebar and a project's head do not.
+ */
+export const OverviewQuery = /* @__PURE__ */ FromClient({
+  today: Day,
+  detail: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.Literal('cause')),
+});
 export type OverviewQuery = Static<typeof OverviewQuery>;
 
 /** A project's health, derived by `projectHealth` (`./projects-health`) and never stored. */
@@ -868,12 +875,68 @@ export const OverviewReason = /* @__PURE__ */ Type.Union([
     open: /* @__PURE__ */ Type.Integer(),
   }),
   /* @__PURE__ */ Type.Object({
+    code: /* @__PURE__ */ Type.Literal('blocked_by_late'),
+    /** The project's item that waits, the overdue item of another project it waits on, and that one's project. */
+    item: /* @__PURE__ */ Type.String(),
+    blocker: /* @__PURE__ */ Type.String(),
+    /** `null`: the blocker is in no project. */
+    project: /* @__PURE__ */ Type.Union([
+      /* @__PURE__ */ Type.String(),
+      /* @__PURE__ */ Type.Null(),
+    ]),
+    /** Whether the blocker's project is archived. */
+    archived: /* @__PURE__ */ Type.Boolean(),
+    days: /* @__PURE__ */ Type.Integer({ minimum: 1 }),
+  }),
+  /* @__PURE__ */ Type.Object({
+    code: /* @__PURE__ */ Type.Literal('short_of_time'),
+    scope: /* @__PURE__ */ Type.Union([
+      /* @__PURE__ */ Type.Literal('stage'),
+      /* @__PURE__ */ Type.Literal('project'),
+    ]),
+    /** The current stage's title; `null` when the project is the scope. */
+    stage: /* @__PURE__ */ Type.Union([/* @__PURE__ */ Type.String(), /* @__PURE__ */ Type.Null()]),
+    /** The estimated work left, and the working time before the date (`WORKDAY_MINUTES` a working day a person). */
+    needMinutes: /* @__PURE__ */ Type.Integer({ minimum: 0 }),
+    haveMinutes: /* @__PURE__ */ Type.Integer({ minimum: 0 }),
+    /** Open items in scope with no estimate, said and never counted as none. */
+    unestimated: /* @__PURE__ */ Type.Integer({ minimum: 0 }),
+  }),
+  /* @__PURE__ */ Type.Object({
     code: /* @__PURE__ */ Type.Literal('project_due_soon'),
     days: /* @__PURE__ */ Type.Integer(),
     open: /* @__PURE__ */ Type.Integer(),
   }),
   /* @__PURE__ */ Type.Object({ code: /* @__PURE__ */ Type.Literal('all_done') }),
 ]);
+
+/** An item a blocked item waits on, with its project: `null` for an item in no project (design §6.15). */
+export const OverviewBlocker = /* @__PURE__ */ Type.Object({
+  id: Uuid,
+  title: /* @__PURE__ */ Type.String(),
+  projectId: /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
+  projectName: /* @__PURE__ */ Type.Union([
+    /* @__PURE__ */ Type.String(),
+    /* @__PURE__ */ Type.Null(),
+  ]),
+  projectArchived: /* @__PURE__ */ Type.Boolean(),
+  dueOn: /* @__PURE__ */ Type.Union([Day, /* @__PURE__ */ Type.Null()]),
+});
+
+/**
+ * What one blocked item of the project waits on (`HealthCause`): the last step of its chain, the one most days late, with how
+ * many steps lie before it and its days late against the viewer's today (negative: days left; `null`: undated).
+ */
+export const OverviewCause = /* @__PURE__ */ Type.Object({
+  item: /* @__PURE__ */ Type.Object({ id: Uuid, title: /* @__PURE__ */ Type.String() }),
+  blocker: OverviewBlocker,
+  via: /* @__PURE__ */ Type.Integer({ minimum: 0 }),
+  daysLate: /* @__PURE__ */ Type.Union([
+    /* @__PURE__ */ Type.Integer(),
+    /* @__PURE__ */ Type.Null(),
+  ]),
+});
+export type OverviewCause = Static<typeof OverviewCause>;
 
 /**
  * One project of the overview, against the viewer's today. `date` is the one that set the health (the earliest missed date
@@ -914,6 +977,13 @@ export const OverviewRow = /* @__PURE__ */ Type.Object({
   containerItems: /* @__PURE__ */ Type.Integer({ minimum: 0 }),
   /** When a project that is done was finished, its last item's finish; `null` for any other (design §6.26). */
   finishedAt: /* @__PURE__ */ Type.Union([Timestamp, /* @__PURE__ */ Type.Null()]),
+  /**
+   * What one blocked item waits on (design §6.15), on any health; `null` when nothing is blocked. Only with `detail=cause`:
+   * absent from the sidebar's and the head's depth, and from an older server.
+   */
+  cause: /* @__PURE__ */ Type.Optional(
+    /* @__PURE__ */ Type.Union([OverviewCause, /* @__PURE__ */ Type.Null()]),
+  ),
 });
 export type OverviewRow = Static<typeof OverviewRow>;
 

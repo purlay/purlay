@@ -4,6 +4,7 @@
  */
 import type { OverviewRow } from '@purlay/types';
 import type { Locale, Translate } from '../../i18n/types';
+import { timeWords } from './estimate';
 import { HEALTH_WORD } from './health';
 
 /**
@@ -104,6 +105,8 @@ export const healthWords = (
   if (row.reason?.code === 'items_overdue') {
     return t('projects.overview.health.itemsOverdue', { count: row.reason.count });
   }
+  if (row.reason?.code === 'blocked_by_late') return t('projects.overview.health.blockedByLate');
+  if (row.reason?.code === 'short_of_time') return t('projects.overview.health.shortOfTime');
   if (row.health === 'on_track' && row.reason === null) return t(HEALTH_WORD.on_track);
   return daysWords(t, row);
 };
@@ -127,6 +130,33 @@ export const dueWords = (
   return left > 0
     ? t('projects.overview.due.in', { count: left })
     : t('projects.overview.due.ago', { count: -left });
+};
+
+/** A blocker's project in words: its name, "archived" beside it when it is; "no project" for an item in none. */
+export const blockerProjectWords = (
+  t: Translate,
+  project: string | null,
+  archived: boolean,
+): string => {
+  if (project === null) return t('projects.overview.cause.noProject');
+  return archived ? t('projects.overview.cause.archived', { project }) : project;
+};
+
+/** `short_of_time`'s words: the hours needed and left (design §6.31), and the open items no estimate counts. */
+const shortOfTimeWords = (
+  t: Translate,
+  reason: Extract<NonNullable<OverviewRow['reason']>, { readonly code: 'short_of_time' }>,
+): string => {
+  const hours = { need: timeWords(t, reason.needMinutes), have: timeWords(t, reason.haveMinutes) };
+  const said =
+    reason.stage === null
+      ? t('projects.overview.reason.shortOfTimeProject', hours)
+      : t('projects.overview.reason.shortOfTimeStage', { ...hours, stage: reason.stage });
+  if (reason.unestimated === 0) return said;
+  return t('projects.overview.reason.withUnestimated', {
+    said,
+    unestimated: t('projects.overview.reason.unestimated', { count: reason.unestimated }),
+  });
 };
 
 /**
@@ -211,6 +241,15 @@ export const reasonWords = (
             date: shortDay(locale, row.stageDueOn),
             count: reason.open,
           });
+    case 'blocked_by_late':
+      return t('projects.overview.reason.blockedByLate', {
+        item: reason.item,
+        blocker: reason.blocker,
+        project: blockerProjectWords(t, reason.project, reason.archived),
+        count: reason.days,
+      });
+    case 'short_of_time':
+      return shortOfTimeWords(t, reason);
     case 'project_due_soon':
       if (reason.days === 0)
         return t('projects.overview.reason.projectDueToday', { count: reason.open });

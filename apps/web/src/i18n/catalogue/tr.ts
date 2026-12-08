@@ -2113,6 +2113,19 @@ export const tr = {
   'projects.overview.reason.finished': '{items} işin hepsi bitti',
   'projects.overview.health.finished': '{date} tarihinde bitti',
   'projects.overview.health.itemsOverdue': { other: '{count} iş gecikmiş' },
+  'projects.overview.health.blockedByLate': 'Geciken bir işi bekliyor',
+  'projects.overview.health.shortOfTime': 'Zaman yetmiyor',
+  'projects.overview.reason.blockedByLate': {
+    other: '{item}, {blocker} işini bekliyor ({project}), {count} gün gecikti',
+  },
+  'projects.overview.reason.shortOfTimeStage':
+    '“{stage}” aşamasında {need} iş var, {have} çalışma süresi kaldı',
+  'projects.overview.reason.shortOfTimeProject':
+    'Projede {need} iş var, {have} çalışma süresi kaldı',
+  'projects.overview.reason.withUnestimated': '{said}; {unestimated}',
+  'projects.overview.reason.unestimated': { other: '{count} işin tahmini yok' },
+  'projects.overview.cause.noProject': 'projesiz',
+  'projects.overview.cause.archived': '{project}, arşivde',
   'projects.overview.due.in': { other: '{count} gün sonra' },
   'projects.overview.due.ago': { other: '{count} gün önce' },
   'projects.overview.due.today': 'bugün',

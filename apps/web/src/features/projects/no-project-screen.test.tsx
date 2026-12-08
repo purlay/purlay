@@ -249,7 +249,9 @@ describe('the items with no project, drawn as a project', () => {
     // Its rows' boxes choose rows, as a project's do: none marks an item done.
     expect(within(main).queryByRole('button', { name: /^Edit/ })).toBeNull();
     // No project's own add line makes its items: a row's quick add has no project to make one in.
-    expect(within(main).queryByRole('button', { name: /^Add (sub-item|item beside it)$/ })).toBeNull();
+    expect(
+      within(main).queryByRole('button', { name: /^Add (sub-item|item beside it)$/ }),
+    ).toBeNull();
     expect(within(main).getByRole('link', { name: 'Board' })).toBeDefined();
     await expectNoAxeViolations(view.container);
     view.unmount();

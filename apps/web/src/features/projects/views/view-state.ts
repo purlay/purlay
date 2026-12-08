@@ -14,6 +14,7 @@
  */
 import { Value } from '@sinclair/typebox/value';
 import {
+  SAVED_VIEW_HIDDEN_FIELDS_MAX,
   SAVED_VIEW_SORTS,
   SavedViewDefinition,
   type ItemFilter,
@@ -94,7 +95,11 @@ const fieldsIn = (search: string): { readonly hidden?: readonly string[] } => {
   const named = new URLSearchParams(search).get('fields');
   if (named === null || named === '') return {};
   if (named === NONE_HIDDEN) return { hidden: [] };
-  const hidden = canonicalHidden(named.split(LIST).filter((key) => FIELD_KEY.test(key)));
+  // At most what a saved view keeps: a longer list would be a definition the server refuses on Save.
+  const hidden = canonicalHidden(named.split(LIST).filter((key) => FIELD_KEY.test(key))).slice(
+    0,
+    SAVED_VIEW_HIDDEN_FIELDS_MAX,
+  );
   return sameHidden(hidden, DEFAULT_HIDDEN) ? {} : { hidden };
 };
 

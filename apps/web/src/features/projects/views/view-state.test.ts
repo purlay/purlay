@@ -138,6 +138,12 @@ describe('the saved definition (D-377, version 1)', () => {
     // Every column shown is `-`, a list is kept sorted, so the same choice is the same address.
     expect(hiddenOf(stateIn('?fields=-', PLAIN_STATE))).toEqual([]);
     expect(hiddenOf(stateIn('?fields=status,due', PLAIN_STATE))).toEqual(['due', 'status']);
+    // No more than a saved view keeps, so Save never sends a definition the server refuses.
+    const many = Array.from(
+      { length: 40 },
+      (_, at) => `field${String.fromCharCode(97 + (at % 26))}${'x'.repeat(Math.floor(at / 26))}`,
+    );
+    expect(hiddenOf(stateIn(`?fields=${many.join(',')}`, PLAIN_STATE))).toHaveLength(32);
     const shown: ViewState = { ...PLAIN_STATE, hidden: [] };
     expect(isModified(PLAIN_STATE, shown)).toBe(true);
     expect(addressOf(PLAIN_STATE, shown).fields).toBe('-');

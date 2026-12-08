@@ -123,15 +123,7 @@ export const DescriptionEditor = ({
   const [plain, setPlain] = useState(false);
   const [active, setActive] = useState<ReadonlySet<MarkdownKind>>(new Set());
   const [writing, setWriting] = useState(false);
-  // In a form the editor is made when the person first reaches the field, not as the dialog opens: making it is the costliest
-  // part of the dialog's first frames on a slow machine (measured on 5 000 items at 4× CPU). In the panel it is made at once.
-  const [awake, setAwake] = useState(!framed);
-  const [wokenByPerson, setWokenByPerson] = useState(false);
-  const wake = (): void => {
-    if (awake) return;
-    setWokenByPerson(true);
-    setAwake(true);
-  };
+
   const [linking, setLinking] = useState<Linking | null>(null);
   // Asked for as the panel opens, so the editor is there by the time a click reaches the description.
   useEffect(() => {
@@ -219,25 +211,6 @@ export const DescriptionEditor = ({
       >
         {plain ? (
           plainField
-        ) : !awake ? (
-          // The field as it will be, until it is reached: a focus or a press makes the editor there and gives it the caret.
-          <div
-            role="textbox"
-            aria-label={label}
-            aria-multiline="true"
-            aria-describedby={describedBy}
-            aria-invalid={invalid ? true : undefined}
-            tabIndex={0}
-            onFocus={wake}
-            onPointerDown={wake}
-            className={cn(
-              surfaceClasses,
-              'min-h-16 cursor-text py-1-5 whitespace-pre-wrap outline-none',
-              value === '' && 'text-ink-tertiary',
-            )}
-          >
-            {value === '' ? placeholder : value}
-          </div>
         ) : (
           <Suspense
             fallback={
@@ -248,7 +221,7 @@ export const DescriptionEditor = ({
               value={value}
               input={input}
               hidden={false}
-              autoFocus={wokenByPerson}
+              autoFocus={false}
               label={label}
               description={describedBy ?? ''}
               placeholder={placeholder}

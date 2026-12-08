@@ -1107,7 +1107,8 @@ describe('a status change, and what it moves besides its row', () => {
     await statusTo(world, 'Raf montajı', /Done/);
     const headings = [
       ...world.main().querySelectorAll('[role="row"][aria-level="1"]:not([data-item-row])'),
-    ].map((row) => row.textContent);
+      // The heading's pill: its name and count, not the summary beside it.
+    ].map((row) => row.querySelector('[data-group-pill]')?.textContent);
     expect(headings).toEqual(['To do1', 'In progress1', 'Done2']);
     await leave(world);
   });
@@ -1123,7 +1124,8 @@ describe('what counts is work, never a stage (G0 M2)', () => {
     expect(rows).toHaveLength(4);
     const headings = [
       ...world.main().querySelectorAll('[role="row"][aria-level="1"]:not([data-item-row])'),
-    ].map((row) => row.textContent);
+      // The heading's pill: its name and count, not the summary beside it.
+    ].map((row) => row.querySelector('[data-group-pill]')?.textContent);
     // To do: Açılış daveti and Raf montajı — not the two stages besides.
     expect(headings).toEqual(['To do2', 'In progress1', 'Done1']);
     await leave(world);
@@ -1165,7 +1167,8 @@ describe('what counts is work, never a stage (G0 M2)', () => {
     const world = await open({ path: '?group=assignee' });
     const headings = [
       ...world.main().querySelectorAll('[role="row"][aria-level="1"]:not([data-item-row])'),
-    ].map((row) => row.textContent);
+      // The heading's pill: its name and count, not the summary beside it.
+    ].map((row) => row.querySelector('[data-group-pill]')?.textContent);
     expect(headings).toEqual(['Dogancan1', 'Ayşe Yılmaz1', 'Nobody2']);
     await leave(world);
   });

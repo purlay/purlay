@@ -1081,7 +1081,10 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                       // The heading of items in no stage lines its pill up with the stages' pills, which follow a chevron.
                       <span aria-hidden="true" className="w-2-5 shrink-0" />
                     ) : null}
-                    <span className={cn(pillLook(line.hue, 'group'), 'gap-1-75')}>
+                    <span
+                      data-group-pill=""
+                      className={cn(pillLook(line.hue, 'group'), 'gap-1-75')}
+                    >
                       {line.statusId !== null ? (
                         <StatusGlyph shape={lookOf(work, line.statusId).shape} />
                       ) : line.glyph === null ? null : (

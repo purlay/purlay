@@ -11,6 +11,7 @@ import {
   narrowTree,
   parseMarkdown,
   readMarkdown,
+  readMarkdownDocument,
   withoutFencedCode,
   MARKDOWN_DEPTH_MAX,
   type Engine,
@@ -378,4 +379,15 @@ describe('the body with fenced code blanked, for the mention parser', () => {
     };
     expect(withoutFencedCode('~~~\n@bob\n~~~', failing)).toBe('~~~\n@bob\n~~~');
   });
+});
+
+test('a document keeps an over-budget block as typed and formats the surrounding sections', () => {
+  const dense = '*a'.repeat(MARKDOWN_DELIMITERS_MAX + 1);
+  const source = `# Start\n\n${dense}\n\n**End**`;
+  expect(readMarkdown(source)).toEqual({ tree: null, reason: 'delimiters' });
+  expect(readMarkdownDocument(source).tree?.children).toEqual([
+    ...blocks('# Start'),
+    { type: 'paragraph', children: [text(dense + '\n\n')] },
+    ...blocks('**End**'),
+  ]);
 });

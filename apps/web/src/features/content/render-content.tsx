@@ -26,6 +26,7 @@ import {
   codeLinksIn,
   mentionsIn,
   readMarkdown,
+  readMarkdownDocument,
   SafeHref,
   type Align,
   type Block,
@@ -357,7 +358,9 @@ const BlockNode = ({
         <CodeBlock
           code={node.value}
           language={(node.lang ?? '').toLowerCase()}
-          {...(isMarkdownFence(node.lang) ? { preview: () => renderContent(node.value) } : {})}
+          {...(isMarkdownFence(node.lang)
+            ? { preview: () => renderContent(node.value, { document: true }) }
+            : {})}
         />
       );
     case 'blockquote':
@@ -427,6 +430,7 @@ const AsTyped = ({
 );
 
 interface BodyProps {
+  readonly document: boolean;
   readonly content: string;
   readonly mentioned: ReadonlySet<string>;
   readonly me: string | null;
@@ -440,12 +444,19 @@ const READINGS_KEPT = 1000;
 /** The real engine's readings, once per text. A test's engine is never cached: it is the test's. */
 export const readBody = readingCache((text: string) => readMarkdown(text), READINGS_KEPT);
 
-const Body = ({ content, mentioned, me, repository, engine }: BodyProps): React.JSX.Element => {
+const Body = ({
+  content,
+  mentioned,
+  me,
+  repository,
+  engine,
+  document,
+}: BodyProps): React.JSX.Element => {
   // Read inside render, so a defect in the reading is caught by the boundary around it.
-  const reading = useMemo(
-    () => (engine === undefined ? readBody(content) : readMarkdown(content, engine)),
-    [content, engine],
-  );
+  const reading = useMemo(() => {
+    if (document) return readMarkdownDocument(content);
+    return engine === undefined ? readBody(content) : readMarkdown(content, engine);
+  }, [content, engine, document]);
   const scope = useMemo(
     () => ({ mentioned, me, repository, inLabel: false, glued: false }),
     [mentioned, me, repository],
@@ -486,6 +497,7 @@ class BodyBoundary extends Component<
 }
 
 export interface RenderOptions {
+  readonly document?: boolean;
   /** Lower-case usernames of the people this message really mentions. */
   readonly mentioned?: ReadonlySet<string>;
   /** The reader's own lower-case username, so their own name stands out from everyone else's. */
@@ -503,7 +515,7 @@ const NOBODY: ReadonlySet<string> = new Set();
 
 export const renderContent = (
   content: string,
-  { mentioned = NOBODY, me, repository = null, engine }: RenderOptions = {},
+  { mentioned = NOBODY, me, repository = null, engine, document = false }: RenderOptions = {},
 ): React.JSX.Element => (
   // `overflow-x-clip`: wrapping can break between grapheme clusters but not inside one, and a
   // joiner chain of three hundred emoji is one cluster (found in a browser: the row was 4,000 px
@@ -518,6 +530,7 @@ export const renderContent = (
         mentioned={mentioned}
         me={me ?? null}
         repository={repository}
+        document={document}
         engine={engine}
       />
     </BodyBoundary>

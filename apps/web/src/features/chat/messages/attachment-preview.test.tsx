@@ -164,6 +164,30 @@ describe('the preview in a message', () => {
     expect(view.container.querySelector('pre')?.textContent).toContain('- **one**');
   });
 
+  test('a document with 880 lines still formats its opening and closing sections', async () => {
+    const lines = [
+      '# PRD',
+      '',
+      '> **Çalışma adı:** *Shipyard*',
+      '',
+      '| Alan | Değer |',
+      '| --- | --- |',
+      '| Sürüm | **v2.3** |',
+      '',
+      ...Array.from({ length: 435 }, (_, i) => [`Bölüm **${String(i + 1)}**`, '']).flat(),
+      '## Sonuç',
+      '',
+    ];
+    const view = await visit(file('prd.md'), () => Promise.resolve(lines.join('\n')));
+    await person().click(view.getByRole('button', { name: 'Preview prd.md' }));
+    await settle();
+    const preview = within(view.getByRole('region', { name: 'Preview of the md block' }));
+    expect(preview.getByText('PRD').className).toContain('font-semibold');
+    expect(preview.getByText('Çalışma adı:').closest('blockquote')).not.toBeNull();
+    expect(within(preview.getByRole('table')).getByText('v2.3').tagName).toBe('STRONG');
+    expect(preview.getByText('Sonuç').className).toContain('font-semibold');
+  });
+
   test('a long Markdown file says it was cut, once, under the block', async () => {
     const long = `# Notes\n${'word\n'.repeat(20_000)}`;
     const view = await visit(file('notes.md'), () => Promise.resolve(long));

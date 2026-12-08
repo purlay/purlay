@@ -9,7 +9,13 @@
 import type { Nodes, PhrasingContent, Root, RootContent } from 'mdast';
 import { blockTreeOf, codeRangesOf, syntaxTreeOf } from './engine';
 import { SafeHref } from './href';
-import { MARKDOWN_DELIMITERS_MAX, MARKDOWN_RUN_MAX, measureOutside, nestsTooDeep } from './scan';
+import {
+  MARKDOWN_DELIMITERS_MAX,
+  MARKDOWN_RUN_MAX,
+  measureOutside,
+  nestsTooDeep,
+  type ProseMeasure,
+} from './scan';
 import type { Align, Block, Inline, ListItem, MessageTree, TableRow } from './tree';
 
 /** Nesting, on the tree, beyond which a body is shown as typed: what the line scan cannot see, like emphasis inside emphasis. */
@@ -186,11 +192,17 @@ export const narrowTree = (root: Root, text: string): MessageTree => {
   return { type: 'root', children: blocks(root.children, 1) };
 };
 
+const inlineLimit = (prose: ProseMeasure): 'delimiters' | 'run' | null => {
+  if (prose.delimiters > MARKDOWN_DELIMITERS_MAX) return 'delimiters';
+  if (prose.longestRun > MARKDOWN_RUN_MAX) return 'run';
+  return null;
+};
+
 /**
  * A body's tree, or why it is shown as typed. The engine's own failures are caught and returned;
  * a defect in this package's code is not, and throws.
  */
-export const readMarkdown = (text: string, engine: Engine = ENGINE): Reading => {
+const read = (text: string, engine: Engine, document: boolean): Reading => {
   if (nestsTooDeep(text)) return { tree: null, reason: 'nesting' };
   let blocks: Root;
   try {
@@ -198,9 +210,26 @@ export const readMarkdown = (text: string, engine: Engine = ENGINE): Reading => 
   } catch (error) {
     return { tree: null, reason: 'engine', error };
   }
-  const prose = measureOutside(text, codeRangesOf(blocks));
-  if (prose.delimiters > MARKDOWN_DELIMITERS_MAX) return { tree: null, reason: 'delimiters' };
-  if (prose.longestRun > MARKDOWN_RUN_MAX) return { tree: null, reason: 'run' };
+  const limit = inlineLimit(measureOutside(text, codeRangesOf(blocks)));
+  if (limit !== null) {
+    // Document sections can share a view without sharing an inline parsing budget. Split only
+    // between complete blocks so lists, tables, quotes and fenced code stay together.
+    const middle = blocks.children[Math.floor(blocks.children.length / 2)];
+    const start = middle?.position?.start;
+    if (!document || blocks.children.length < 2 || start?.offset === undefined)
+      return { tree: null, reason: limit };
+    // Keep leading indentation with the block it belongs to.
+    const split = start.offset - (start.column - 1);
+    const children: Block[] = [];
+    for (const part of [text.slice(0, split), text.slice(split)]) {
+      const reading = read(part, engine, true);
+      if (reading.tree !== null) {
+        for (const block of reading.tree.children) children.push(block);
+      } else if (reading.reason === 'engine') return reading;
+      else children.push({ type: 'paragraph', children: [{ type: 'text', value: part }] });
+    }
+    return { tree: { type: 'root', children } };
+  }
   let root: Root;
   try {
     root = engine.full(text);
@@ -214,6 +243,12 @@ export const readMarkdown = (text: string, engine: Engine = ENGINE): Reading => 
     throw error;
   }
 };
+
+export const readMarkdown = (text: string, engine: Engine = ENGINE): Reading =>
+  read(text, engine, false);
+
+/** Read a Markdown preview with the same inline limits applied to independent blocks. */
+export const readMarkdownDocument = (text: string): Reading => read(text, ENGINE, true);
 
 /** A body's tree, or null when it is shown as typed. */
 export const parseMarkdown = (text: string): MessageTree | null => readMarkdown(text).tree;

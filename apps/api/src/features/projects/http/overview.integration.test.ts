@@ -358,7 +358,8 @@ const factsFromTheRows = async (
     const firstCrossing = crossing.toSorted(
       (a, b) =>
         (a.blocker.due ?? '9999').localeCompare(b.blocker.due ?? '9999') ||
-        a.blocker.id.localeCompare(b.blocker.id),
+        a.blocker.id.localeCompare(b.blocker.id) ||
+        a.target.id.localeCompare(b.target.id),
     )[0];
     const firstOpen = open
       .filter((item) => !item.contains && item.due !== null)

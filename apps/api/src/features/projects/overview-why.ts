@@ -168,9 +168,7 @@ export const unestimatedOf = async (
       builder.fn.coalesce('parent.parent_id', 'item.parent_id').as('topId'),
       builder.fn.countAll<string>().as('count'),
     ])
-    .where('item.project_id', '=', (builder) =>
-      builder.fn.any(builder.val(projectIds.length === 0 ? [] : [...projectIds])),
-    )
+    .where('item.project_id', '=', (builder) => builder.fn.any(builder.val([...projectIds])))
     .where('item.workspace_id', '=', workspaceId)
     .where('item.state', '=', 'open')
     .where('item.estimate_minutes', 'is', null)
@@ -344,7 +342,7 @@ const crossProjectBlockersOf = async (
 };
 
 /**
- * Every project's facts beyond the dates, in three statements over the workspace (design §6.15's first depth: the sidebar's and
+ * Every project's facts beyond the dates, in two statements over the workspace (design §6.15's first depth: the sidebar's and
  * a project's head's, and the Overview's with the chains beside).
  */
 export const widenedFactsOf = async (

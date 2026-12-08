@@ -15,8 +15,11 @@ or says two ways were settled while building it.
   Table show the rules at once; the week shows the date rules as before.
 - **`cause` is given whenever an open item of the project waits on open work, whatever the health.** §6.15 says it is absent
   "when no open item is blocked by anything overdue", and §6.31 draws an On-track row saying "Waiting on Brand photography (Ürün
-  fotoğraf çekimi), due Dec 9", a blocker not yet late. On an On-track row an overdue blocker cannot exist (an overdue item of
-  its own is `items_overdue`, one of another project `blocked_by_late`), so the first reading would never draw what §6.31 draws.
+  fotoğraf çekimi), due Dec 9", a blocker not yet late. On an On-track row the item's own blocker is never overdue (an overdue
+  item of its own is `items_overdue`, one of another project `blocked_by_late`), so the first reading would never draw what §6.31
+  draws. Further down a chain it may be: A waits on B, not late, which waits on C, five days late; `blocked_by_late` reads the
+  direct blockers only, so A's project is On track and its quiet line says "Waiting on C (…), 5 days late, via 1 more". Whether a
+  late item further down a chain should make a project at risk is the owner's to say.
   The pick stays §6.15's: the chain whose last step is due first ("most days late", negative when not yet late, undated last),
   then the blocked item due first, then by id. Its words say "*n* days late", "due *day*", "due today" or "no due date".
 - **Who reads a blocker's name.** Every member, and a guest let into projects, reads every project and item of the workspace
@@ -28,11 +31,25 @@ or says two ways were settled while building it.
 - **The words are §6.31's**, not dashboard v1.7's ("Waiting on a late item in *project*: *blocker*, 5 days late"): the plan and
   §6.31 name the item that waits, which v1.7's sentence drops. The pills' Turkish ("Geciken bir işi bekliyor", "Zaman yetmiyor")
   are v1.7's own.
+- **The two depths are two requests on the Overview screen** (the screen's with the chains, the sidebar's without), each answered
+  `304` while nothing changed, as §6.15 draws them; sharing one cached answer between them is left for when it is measured.
+- **Blocked work's due-first list follows a chain** only for the task the project's `cause` names: the dashboard's first blocked
+  task and the overview's cause are two picks, and when they differ the list names the task's direct blocker alone. A chain per
+  listed task would be a field of the dashboard's answer, a change of its own.
+- **Left for the owner, not built:** the plan's amendment of 2026-12-03 (enough overdue items make a project Late) needs its
+  numbers (how many items, how many days late) and its words from the owner; nothing changes before then. The design and the
+  approved v1.7 words for a stage due soon with nothing open ("ready to close the stage", plan G1) are not part of G5.
+- **Amends design §6.15:** `crossProjectBlockerDueDates` and `latestCrossProjectBlocker` became one input,
+  `firstCrossProjectBlocker`, the overdue cross-project blocker due first, read from the overdue items and their links (the
+  per-date count said nothing the first blocker did not, and at the workspace's hundred thousand links it cost 68 ms); the chains
+  are one ranking statement and a statement a step (`BLOCKER_CHAIN_MAX`), not one recursive statement, whose estimates had the
+  planner compile it on every read; only tasks and sub-tasks are held (a template's stages each wait on the one before); and
+  §6.14's rule is `workLeft` in `projects-health.ts`.
 
 **Rejected.** Recording the two rules in the week with no cause: the log's lines for them would be incomplete for the reason
 above, and a "Got worse" with no why reads as a fault. Mapping them onto an existing cause (`item_overdue`, `stage_window`): a
 line that names the wrong reason. Holding `cause` only for an overdue blocker: §6.31's On-track line could never be drawn.
 
 **Cost of reversing.** Recording the rules in the week is a migration adding two enum values and the overview's reads in the
-log's judge, plus a trigger for a blocker's write in another project. The other three are a change to `projectHealth` and its
+log's judge, plus a trigger for a blocker's write in another project. The others are a change to `projectHealth` and its
 words.

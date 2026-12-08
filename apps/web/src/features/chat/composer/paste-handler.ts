@@ -13,7 +13,11 @@ import { insertText, insideFence, placeBlock, undoPaste } from './composer-text'
 import type { PendingOffer } from './file-offer';
 import { convertPaste, fileOfferFor, isLargeTable, type PasteKind } from './paste';
 import { pastedFiles } from './paste-shapes';
-import type { ComposerInput, ComposerKeyEvent, ComposerPasteEvent } from './composer-input';
+import type {
+  ComposerInput,
+  ComposerKeyEvent,
+  ComposerPasteEvent,
+} from '../../content/editing/composer-input';
 
 /** What the toast says of each conversion a paste can make (D-210, D-259). */
 const PASTE_SAID: Readonly<

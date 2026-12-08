@@ -19,7 +19,7 @@ const CONTROLS =
 const OPEN_LAYERS = '[role="menu"], [role="listbox"], [data-radix-popper-content-wrapper]';
 
 /** Whether a press on `target` is on the project view's empty space, outside `panel`. */
-export const onEmptySpace = (target: EventTarget | null, panel: Element): boolean => {
+const onEmptySpace = (target: EventTarget | null, panel: Element): boolean => {
   if (!(target instanceof Element) || panel.contains(target)) return false;
   if (target.closest('[data-screen="project"]') === null) return false;
   return target.closest(ITEM_PLACES) === null && target.closest(CONTROLS) === null;

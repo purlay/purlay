@@ -58,6 +58,7 @@ import { useToast } from '../../../ui/toast';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import {
   broadcastMention,
+  composerBounds,
   continueList,
   counterStretch,
   enterAction,
@@ -100,20 +101,20 @@ import {
 } from './suggestion-lists';
 import { EmojiPicker } from './emoji-picker';
 import { FormatToolbar } from './format-toolbar';
-import { activeFormatting } from './active-formatting';
+import { activeFormatting } from '../../content/editing/active-formatting';
 import { insertLink } from './link-text';
 import { useComposerSize } from './use-composer-size';
 import { KeyHints } from './key-hints';
-import { typedAfterFace, withClosingEmoji, type Emoticon } from './emoticons';
+import { typedAfterFace, withClosingEmoji, type Emoticon } from '../../content/editing/emoticons';
 import { TypingLine } from './typing-line';
 import { SendLater } from '../scheduled/send-later';
 import { useScheduleMessage } from '../scheduled/use-schedule-message';
 import { UploadList, useUploads } from './uploads';
-import type { ComposerInput, ComposerKeyEvent } from './composer-input';
-import type { RichInput } from './rich-editor';
+import type { ComposerInput, ComposerKeyEvent } from '../../content/editing/composer-input';
+import type { RichInput } from '../../content/editing/rich-editor';
 
 const RichEditor = lazy(() =>
-  import('./rich-editor').then((module) => ({ default: module.RichEditor })),
+  import('../../content/editing/rich-editor').then((module) => ({ default: module.RichEditor })),
 );
 const LinkDialog = lazy(() =>
   import('./link-dialog').then((module) => ({ default: module.LinkDialog })),
@@ -1077,6 +1078,8 @@ const Inner = ({
                     onUseSource={() => {
                       setSourceMode(true);
                     }}
+                    bounds={composerBounds}
+                    className="min-w-0 flex-1 overflow-y-auto text-body text-ink max-narrow:text-title max-narrow:font-normal scrollbar-thin"
                     onReady={() => {
                       setRichReady(true);
                       const queued = pendingLink.current;

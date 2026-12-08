@@ -43,6 +43,7 @@
     "db:down": "docker compose down",
     "db:generate": "bun x kysely-codegen --dialect postgres --out-file packages/db/src/schema.ts --include-pattern 'public.*' --exclude-pattern 'public.kysely_migration*'",
     "db:logs": "docker compose logs -f",
+    "db:nondurable": "bun run scripts/db-nondurable.ts",
     "db:prune": "bun --no-env-file --env-file=.env.test run scripts/prune-databases.ts",
     "db:migrate": "bun run packages/db/src/cli/migrate.ts",
     "db:reset": "docker compose down -v && docker compose up -d --wait postgres garage && ./scripts/storage-init.sh",

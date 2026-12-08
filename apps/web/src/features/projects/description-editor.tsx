@@ -367,7 +367,10 @@ const DescriptionToolbar = ({
       {TOOLS.map((group, at) => (
         <div key={group[0]?.kind} className="flex items-center gap-0-5">
           {at > 0 && (
-            <span aria-hidden="true" className="mx-1 h-4 border-l-hairline border-table-divider" />
+            <span
+              aria-hidden="true"
+              className="mx-1 h-4 border-l-hairline border-table-divider max-phone:hidden"
+            />
           )}
           {group.map((tool) => {
             const pressed = active.has(tool.kind);

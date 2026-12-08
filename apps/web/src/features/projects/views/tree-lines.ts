@@ -61,7 +61,7 @@ export type Line =
  * A group heading's summary, four facts at most beside its count (notion-gap #3): how many of its items are late, their estimate
  * in minutes, and the share done — `null` under a status, where every item is one or the other.
  */
-export interface GroupSummary {
+interface GroupSummary {
   readonly overdue: number;
   readonly estimateMinutes: number;
   readonly doneShare: number | null;

@@ -226,6 +226,7 @@ const Harness = ({
             key={id}
             role="row"
             data-row={id}
+            data-item-id={id}
             tabIndex={at === 0 ? 0 : -1}
             onClick={() => {
               onOpen(id);
@@ -234,6 +235,11 @@ const Harness = ({
             {items.find((each) => each.id === id)?.title}
           </div>
         ))}
+        {/* A stage's heading row, as the List draws one: its blank part is the view's space. */}
+        <div role="row" data-stage-row="" data-item-id="stage-row" data-testid="stage-row">
+          <span>Hazırlık</span>
+          <button type="button">Fold Hazırlık</button>
+        </div>
         {draft === 'typing' && <input aria-label="New item title" />}
         {draft === 'row' && (
           <form data-draft-row="">
@@ -650,6 +656,22 @@ describe('a click outside the panel', () => {
       },
     });
     await clickCanvas(view);
+    expect(closed).toBe(1);
+  });
+
+  test('on a stage’s heading row, away from its controls, closes it: the row is the view’s space (audit F5)', async () => {
+    let closed = 0;
+    const { view } = await draw({
+      onClose: () => {
+        closed += 1;
+      },
+    });
+    await person().click(view.getByRole('button', { name: 'Fold Hazırlık' }));
+    await settle();
+    expect(closed).toBe(0);
+    await person().click(view.getByTestId('stage-row'));
+    fireEvent.animationEnd(panelOf(view));
+    await settle();
     expect(closed).toBe(1);
   });
 

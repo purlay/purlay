@@ -7,9 +7,13 @@
 import { useEffect, useRef } from 'react';
 import { typingAt } from './keys';
 
-/** What a click lands on that is the view's own content, not its empty space: an item's row or card, a sub-item's line. */
-const ITEM_PLACES =
-  '[data-item-row], [data-item-id], [role="row"], [data-board-card], [data-sub-item]';
+/**
+ * What a click lands on that is an item's own, not the view's space: an item's row or card, a sub-item's line. A stage's
+ * heading row (`data-stage-row`) is the view's space away from its controls: a click there does nothing else (audit F5), and
+ * so does a row that is no item (the List's head row, a spacer).
+ */
+const ITEM_PLACES = '[data-item-row], [data-item-id], [data-board-card], [data-sub-item]';
+const SPACE_ROWS = '[data-stage-row], [role="row"]:has([role="columnheader"])';
 
 /** What answers a click by itself. */
 const CONTROLS =
@@ -23,8 +27,7 @@ const onEmptySpace = (target: EventTarget | null, panel: Element): boolean => {
   if (!(target instanceof Element) || panel.contains(target)) return false;
   if (target.closest('[data-screen="project"]') === null) return false;
   const place = target.closest(ITEM_PLACES);
-  // The List's head row is a row of column names, not an item: it is the view's space.
-  const itemPlace = place !== null && place.querySelector('[role="columnheader"]') === null;
+  const itemPlace = place !== null && !place.matches(SPACE_ROWS);
   return !itemPlace && target.closest(CONTROLS) === null;
 };
 

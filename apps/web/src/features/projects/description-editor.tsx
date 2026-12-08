@@ -517,7 +517,8 @@ const DescriptionToolbar = ({
                   className={cn(
                     'press-icon inline-grid size-control shrink-0 place-items-center rounded-md transition-colors duration-hover ease-standard max-phone:size-touch',
                     pressed
-                      ? 'bg-accent-subtle text-accent-text'
+                      ? // An edge clear until forced colours draw it, where the pressed fill is dropped.
+                        'border-hairline border-transparent bg-accent-subtle text-accent-text'
                       : 'text-ink-secondary hover:bg-button-hover hover:text-ink active:bg-button-press',
                   )}
                 >

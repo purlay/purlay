@@ -220,7 +220,8 @@ export const DayPicker = ({
             if (event.currentTarget instanceof HTMLElement)
               event.currentTarget.querySelector<HTMLElement>(`[data-day="${focused}"]`)?.focus();
           }}
-          className="work-type work-surface z-popover rounded-xl bg-table-surface p-2 text-ink shadow-float-edge data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out"
+          // Its edge is clear until forced colours draw it, where the shadow that sets it apart is dropped.
+          className="work-type work-surface z-popover rounded-xl border-hairline border-transparent bg-table-surface p-2 text-ink shadow-float-edge data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out"
         >
           {/* Escape is the picker's: Radix closes it, and nothing under it (the item panel) must close too. */}
           <div
@@ -449,8 +450,9 @@ const DayCell = ({
       }}
       className={cn(
         'relative flex size-control items-center justify-center rounded-md text-control tabular-nums transition-colors duration-hover ease-standard max-narrow:size-touch',
+        // The chosen day and today have edges clear until forced colours draw them, where the fills are dropped.
         selected
-          ? 'bg-accent font-medium text-on-accent'
+          ? 'border-hairline border-transparent bg-accent font-medium text-on-accent'
           : cn(
               allowed ? 'hover:bg-table-hover' : 'cursor-not-allowed text-ink-faint',
               allowed && (outside ? 'text-ink-tertiary' : 'text-ink'),
@@ -458,7 +460,7 @@ const DayCell = ({
                 allowed &&
                 'bg-accent-subtle font-medium text-accent-text',
             ),
-        today && !selected && 'font-semibold',
+        today && !selected && 'border-b-hairline border-transparent font-semibold',
       )}
     >
       {Number(day.slice(8))}

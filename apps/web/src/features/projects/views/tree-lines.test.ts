@@ -8,6 +8,7 @@ import type { ProjectWork } from './project-views';
 import { gapsAmong, nearestGap } from './manual-order';
 import {
   blockOf,
+  withAddUnder,
   carriedLines,
   inPlanOrder,
   keyOfLine,
@@ -345,6 +346,28 @@ describe('a row carried in the List (addendum A4, g1c triage §3)', () => {
     expect(blockOf(lines, at('task-1'))).toEqual({ from: at('task-1'), to: at('task-2') });
     expect(blockOf(lines, at('task-2'))).toEqual({ from: at('task-2'), to: at('task-2') + 1 });
     expect(blockOf(lines, at('stage-a'))).toEqual({ from: at('stage-a'), to: at('stage-b') });
+  });
+
+  test('a quick add line opened under a sub-item is carried with every row above it that it sits under', () => {
+    const index = new Map(
+      lines.flatMap((line, row) =>
+        line.kind === 'item' || line.kind === 'stage' ? [[line.item.id, row] as const] : [],
+      ),
+    );
+    const opened = withAddUnder(lines, index, 'task-1').lines;
+    const find = (id: string): number =>
+      opened.findIndex(
+        (line) => (line.kind === 'item' || line.kind === 'stage') && line.item.id === id,
+      );
+    const under = opened.findIndex((line) => keyOfLine(line) === 'add-under:task-1');
+    // Right after task-1's branch, at its children's depth.
+    expect(under).toBe(find('sub-1') + 1);
+    expect(blockOf(opened, find('task-1'))).toEqual({ from: find('task-1'), to: find('task-2') });
+    // The stage carries it too, and everything after it under its heading.
+    expect(blockOf(opened, find('stage-a'))).toEqual({
+      from: find('stage-a'),
+      to: find('stage-b'),
+    });
   });
 
   test('carried down: its block leaves, its place stands in the gap, folded, and the rows between move up', () => {

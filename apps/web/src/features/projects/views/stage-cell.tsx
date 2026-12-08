@@ -37,8 +37,11 @@ export const StageCell = memo(function StageCell({
   stop,
   actions,
   inner,
+  first = false,
 }: {
   readonly line: Line & { kind: 'stage' };
+  /** The List's first line: 12 above it, not a heading's 28 or 32 (`size-stage-head-first`), under the table's head row. */
+  readonly first?: boolean;
   readonly total: number;
   readonly done: number;
   readonly share: number;
@@ -70,7 +73,7 @@ export const StageCell = memo(function StageCell({
       role="gridcell"
       className={cn(
         'flex h-full items-center gap-3 border-b-hairline border-table-divider pb-2 pl-2 max-phone:flex-wrap max-phone:gap-y-1-5 max-phone:pt-5',
-        comfortable ? 'pt-8' : 'pt-7',
+        first ? 'pt-3' : comfortable ? 'pt-8' : 'pt-7',
       )}
     >
       <button

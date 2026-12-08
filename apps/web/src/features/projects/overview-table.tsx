@@ -1185,13 +1185,17 @@ const OverviewTable = ({
                   })}
                 </tr>
               </thead>
-              {groups.map((group) => (
+              {groups.map((group, at) => (
                 <tbody key={group.health}>
                   <tr>
                     <th
                       scope="rowgroup"
                       colSpan={shownColumns.length + 1}
-                      className="h-16 px-3 pt-8 pb-2 text-left align-bottom font-normal"
+                      // The first group sits 12 under the head row: the 32 above the others parts groups, not the head from them.
+                      className={cn(
+                        'px-3 pb-2 text-left align-bottom font-normal',
+                        at === 0 ? 'h-11 pt-3' : 'h-16 pt-8',
+                      )}
                     >
                       <GroupToggle
                         health={group.health}

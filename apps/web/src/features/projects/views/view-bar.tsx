@@ -239,26 +239,17 @@ export const ViewBar = memo(function ViewBar({
   }, [currentId, edges, tabs]);
 
   const placed = useRef(false);
-  // Where the line is going: a slide started from the press is not started again when the new view is drawn.
-  const heading = useRef('');
-  /**
-   * Slides the line under a tab. Called from the press itself, before the new view is drawn, so the line moves at once and goes
-   * on moving while the view renders (a transform runs off the main thread); and again once the view is current, where it
-   * changes nothing if it is already on its way there.
-   */
-  const slideLine = useCallback((id: string): void => {
+  useLayoutEffect(() => {
     const root = bar.current;
     const mark = line.current;
     if (root === null || mark === null) return;
-    const tab = root.querySelector<HTMLElement>(`[data-tab="${CSS.escape(id)}"]`);
+    const tab = root.querySelector<HTMLElement>(`[data-tab="${CSS.escape(currentId)}"]`);
     if (tab === null) {
       mark.style.opacity = '0';
       return;
     }
     const left = tab.getBoundingClientRect().left - root.getBoundingClientRect().left;
     const to = `translateX(${String(left)}px) scaleX(${String(tab.offsetWidth)})`;
-    if (heading.current === to && mark.style.transform === to) return;
-    heading.current = to;
     const slide = placed.current && !prefersReducedMotion() && typeof mark.animate === 'function';
     placed.current = true;
     if (!slide) {
@@ -278,10 +269,7 @@ export const ViewBar = memo(function ViewBar({
       duration: parseDuration(css.getPropertyValue('--duration-view-line')),
       easing: css.getPropertyValue('--easing-standard').trim() || 'ease',
     });
-  }, []);
-  useLayoutEffect(() => {
-    slideLine(currentId);
-  }, [currentId, fit, tabs, slideLine]);
+  }, [currentId, fit, tabs]);
 
   // Roving: the focused item is the bar's one Tab stop while focus is inside; leaving puts it back on the current view.
   const rovers = (): HTMLElement[] =>
@@ -356,7 +344,6 @@ export const ViewBar = memo(function ViewBar({
       return;
     event.preventDefault();
     if (id === currentId) return;
-    slideLine(id);
     onChoose(id);
     focusTab(id);
   };

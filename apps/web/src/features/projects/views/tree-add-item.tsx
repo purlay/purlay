@@ -23,9 +23,9 @@ import { WorkGlyph } from '../parts/work-glyph';
 export type AddLineEnd = 'cancel' | 'left';
 
 /**
- * Where a line under an item starts: its glyph under its siblings' glyphs, past the select column, the indent of its depth, the
- * chevron's room and its gap (`tree-row.tsx`), less the form's own 4 either side (`mx-1`, inside the table's frame). A stage's line
- * keeps its own start (44: `pl-10` and the form's 4).
+ * Where a line starts: its glyph under the glyphs of the rows it joins, past the select column, the indent of its depth, the
+ * chevron's room and its gap (`tree-row.tsx`), less the form's own 4 either side (`mx-1`, inside the table's frame), so a title
+ * made does not jump sideways when it becomes a row.
  */
 const insetOf = (depth: number): string =>
   `calc(var(--space-9) + var(--space-6) * ${String(depth - 1)} + var(--space-5) + var(--space-2))`;
@@ -39,8 +39,8 @@ export const AddItem = ({
 }: {
   /** What the new item goes under: a stage, or an item. */
   readonly parent: SnapshotItem;
-  /** The depth the new item is drawn at, for a line under an item; none for a stage's own line. */
-  readonly depth?: number | undefined;
+  /** The depth the new item is drawn at: 1 under a stage, its parent's and one under an item. */
+  readonly depth: number;
   readonly projectId: string;
   readonly onClose: (how: AddLineEnd) => void;
   /** How tall the reason said under the line is, in pixels, 0 for none: the List draws the line that much taller (G0a B2). */
@@ -97,10 +97,9 @@ export const AddItem = ({
         data-draft-row=""
         className={cn(
           'mx-1 flex min-h-0 flex-1 items-center gap-2 rounded-md bg-table-surface',
-          depth === undefined && 'pl-10',
           said ? 'shadow-title-error-inset' : 'shadow-title-focus-inset',
         )}
-        style={depth === undefined ? undefined : { paddingInlineStart: insetOf(depth) }}
+        style={{ paddingInlineStart: insetOf(depth) }}
         onSubmit={(event) => {
           event.preventDefault();
           add();
@@ -128,7 +127,10 @@ export const AddItem = ({
               // Escape closed it; or the window was left, not the line (the focus comes back to it).
               if (cancelled.current || !document.hasFocus()) return;
               if (title.title.trim() === '') {
-                onClose('left');
+                // A title sent with Enter is still on its way: the line closes once it is made, and stays to give it back if
+                // it is refused.
+                if (saving > 0) setLeaving(true);
+                else onClose('left');
                 return;
               }
               // A title that cannot be sent is not sent: the line stays, its reason said (`take` marks it tried).
@@ -153,8 +155,8 @@ export const AddItem = ({
       {title.reason === null ? null : (
         <div
           ref={reasonBox}
-          className={cn('mx-1 flex shrink-0 flex-col pb-2', depth === undefined && 'pl-10')}
-          style={depth === undefined ? undefined : { paddingInlineStart: insetOf(depth) }}
+          className="mx-1 flex shrink-0 flex-col pb-2"
+          style={{ paddingInlineStart: insetOf(depth) }}
         >
           <FieldError id={reasonId}>{title.reason}</FieldError>
         </div>

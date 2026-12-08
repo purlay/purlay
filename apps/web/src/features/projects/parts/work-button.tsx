@@ -57,9 +57,11 @@ const TIER: Readonly<Record<Tier, string>> = {
     OPEN_LOOK,
     'aria-expanded:border-control-edge-hover',
   ),
+  // A ghost has no edge at rest; open, it takes a secondary's, so it reads apart from a disabled one by more than its ink.
   ghost: cn(
     'border-transparent text-ink-secondary hover:bg-button-hover hover:text-ink active:bg-button-press disabled:bg-disabled-bg disabled:text-disabled-ink',
     OPEN_LOOK,
+    'aria-expanded:border-control-edge',
   ),
   danger:
     'work-on-fill border-transparent bg-danger-fill font-semibold text-on-accent not-focus-visible:hover:bg-danger-fill-hover disabled:bg-disabled-bg disabled:text-disabled-ink',

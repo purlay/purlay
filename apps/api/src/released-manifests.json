@@ -60,19 +60,29 @@
       ]
     },
     {
-      "id": "issues",
+      "id": "projects",
       "requires": [],
       "optional": [],
       "provides": [
-        "issues.records"
+        "projects.records"
       ],
       "routes": [
-        "/api/workspaces/:workspaceId/issues",
-        "/api/workspaces/:workspaceId/issues/**"
+        "/api/workspaces/:workspaceId/project-dashboard",
+        "/api/workspaces/:workspaceId/project-dashboard/items",
+        "/api/workspaces/:workspaceId/project-events",
+        "/api/workspaces/:workspaceId/project-overview",
+        "/api/workspaces/:workspaceId/projects",
+        "/api/workspaces/:workspaceId/projects/**",
+        "/api/workspaces/:workspaceId/work-item-comments/**",
+        "/api/workspaces/:workspaceId/work-item-links/**",
+        "/api/workspaces/:workspaceId/work-items",
+        "/api/workspaces/:workspaceId/work-items/**"
       ],
       "jobs": [],
       "frames": [],
-      "publishes": [],
+      "publishes": [
+        "projects.item-status-changed"
+      ],
       "consumes": [
         "core.member-left"
       ],
@@ -88,13 +98,15 @@
       "schemas": {
         "1": "a8a231f9db215832941723a133576c263f7bd313d8bdd02c65cfae8823c5e6c0"
       }
+    },
+    {
+      "type": "projects.item-status-changed",
+      "shape": 1,
+      "reads": [],
+      "schemas": {
+        "1": "62b20cd1742572572904d506a81c816c9a094d58de0f7a3b5344489142149984"
+      }
     }
   ],
-  "exceptions": [
-    {
-      "change": "module 'issues' is no longer in the build, or its id changed: operators name it in MODULES",
-      "on": "2026-11-29",
-      "reason": "D-364: projects absorbs issues"
-    }
-  ]
+  "exceptions": []
 }

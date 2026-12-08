@@ -1244,6 +1244,19 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   that project, kept in this browser; C and the palette follow it. The split is one Tab stop, the arrows move between its
   parts, Alt+↓ opens the menu, and each part draws its own ring above its neighbour. A project with one kind keeps the plain
   button. The sidebar's New item is a plus.
+- **A button whose menu is open stays pressed** (filter, group, sort, a view's chevron, the more button): the pressed grey,
+  a step past the hover's, with its words in ink, read from `aria-expanded`. It stays apart from the disabled grey by its ink
+  and its edge, which a disabled button drops.
+- **The List's add line is a draft settled by leaving it**: Enter adds and keeps the line open for the next, a click
+  elsewhere adds what was typed and closes it (or just closes it when nothing was), Escape adds nothing. A title that
+  cannot be sent keeps the line open with its reason; one the server refuses comes back to the line. While a line is open it
+  is marked `data-draft-row`, so a click on empty canvas settles the draft and does not also close the item panel.
+- **Every List row shows its checkbox at rest**, and its quick actions start with a quick add: under the row where something
+  can go under it, beside it at the deepest level (the tree only, not a grouped List).
+- **The segmented switches slide**: the density switch and the Overview's Dashboard | Table move one raised key to the
+  chosen segment, and a view tab's line starts sliding on the press itself. Both are put in place at once under reduced
+  motion.
+- The List's tree and the Overview's table sit in one soft frame (`table-border`, a card's corners) on the page's ground.
 - Chat keeps its own buttons until its redesign.
 
 ---

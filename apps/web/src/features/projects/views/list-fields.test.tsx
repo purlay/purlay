@@ -81,4 +81,19 @@ describe('the List’s Fields', () => {
     expect(world.main().textContent).not.toMatch(/\d+% done/);
     await leave(world);
   });
+
+  test('Escape closes Fields even when the first-use hint opens beside it: the hint first, then the menu', async () => {
+    window.localStorage.removeItem('purlay.projects.viewsHintSeen');
+    const world = await open();
+    await person().click(within(world.main()).getByRole('button', { name: /^Fields/ }));
+    await person().click(await world.view.findByRole('menuitemcheckbox', { name: 'Created by' }));
+    await world.view.findByText('Make a view of your own');
+    await person().keyboard('{Escape}');
+    await settle();
+    expect(world.view.queryByText('Make a view of your own')).toBeNull();
+    await person().keyboard('{Escape}');
+    await settle();
+    expect(world.view.queryByRole('menu')).toBeNull();
+    await leave(world);
+  });
 });

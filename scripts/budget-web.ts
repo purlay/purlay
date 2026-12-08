@@ -128,15 +128,18 @@ export interface WebModule {
 
 /** Every `features/<folder>/manifest.ts` and what it declares: the `id`, and the `import('./x')` of `load`. */
 export const webModules = (features = FEATURES): WebModule[] =>
-  readdirSync(features).flatMap((folder) => {
-    const manifest = join(features, folder, 'manifest.ts');
-    if (!existsSync(manifest)) return [];
-    const text = readFileSync(manifest, 'utf8');
-    const id = /^\s*id: '([\w-]+)',$/m.exec(text)?.[1];
-    if (id === undefined) throw new Error(`${manifest} declares no \`id: '…'\` line`);
-    const loaded = /\bload:\s*\(\)\s*=>\s*import\('\.\/([\w-]+)'\)/.exec(text)?.[1];
-    return [{ id, folder, entry: loaded === undefined ? undefined : `${folder}/${loaded}` }];
-  });
+  // Sorted: readdir's order is the file system's (hash order on Linux's ext4), and the report must not move with it.
+  readdirSync(features)
+    .sort()
+    .flatMap((folder) => {
+      const manifest = join(features, folder, 'manifest.ts');
+      if (!existsSync(manifest)) return [];
+      const text = readFileSync(manifest, 'utf8');
+      const id = /^\s*id: '([\w-]+)',$/m.exec(text)?.[1];
+      if (id === undefined) throw new Error(`${manifest} declares no \`id: '…'\` line`);
+      const loaded = /\bload:\s*\(\)\s*=>\s*import\('\.\/([\w-]+)'\)/.exec(text)?.[1];
+      return [{ id, folder, entry: loaded === undefined ? undefined : `${folder}/${loaded}` }];
+    });
 
 /** The ids of the modules whose manifests are in the client. */
 export const moduleIds = (features = FEATURES): string[] =>

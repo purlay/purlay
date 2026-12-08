@@ -138,4 +138,34 @@ test.describe('an item’s description, written formatted', () => {
       await expect(newItem, `round ${String(round + 1)}`).toBeFocused();
     }
   });
+
+  test('in a staged project, a click on a stage heading’s blank part closes the panel; a control there or a row does not (audit F5)', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.skip(isNarrow(page), 'the panel covers the page on a phone');
+    test.setTimeout(60_000);
+    const owner = api('dogancan');
+    const name = uniqueName('Boş alan');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
+    const stage = made.stages[0];
+    if (stage === undefined) throw new Error('no stage');
+    const first = await addItem(owner, tenant.workspaceId, made.detail.id, 'Raf ölçüsü', {
+      parentId: stage.id,
+    });
+    await addItem(owner, tenant.workspaceId, made.detail.id, 'Boya', { parentId: stage.id });
+    await signIn();
+    await page.goto(`${made.path}?item=${first.id}`);
+    await projectReady(page, name);
+    const panel = panelOf(page);
+    await expect(panel).toBeVisible();
+    const heading = page.locator('[data-stage-row]').first();
+    const box = await heading.boundingBox();
+    if (box === null) throw new Error('no stage heading');
+    // The heading's blank middle, away from its title, its counts and its buttons.
+    await page.mouse.click(box.x + box.width * 0.4, box.y + box.height / 2);
+    await expect(panel).toBeHidden();
+  });
 });

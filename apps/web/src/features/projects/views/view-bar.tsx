@@ -967,6 +967,9 @@ const FirstUseHint = ({ onDismiss }: { readonly onDismiss: () => void }): React.
         onOpenAutoFocus={(event) => {
           event.preventDefault();
         }}
+        // It may open over a menu that stays open (Fields): as the top layer it takes Escape first, so Escape is its Got it,
+        // and the next Escape closes the menu, never a key that does nothing.
+        onEscapeKeyDown={onDismiss}
         className="work-type work-inverse work-surface z-popover w-view-hint rounded-xl bg-toast-bg px-4 py-3-5 text-control font-normal text-toast-ink shadow-float"
       >
         <p className="mb-0-5 font-semibold">{t('projects.views.hintTitle')}</p>

@@ -1,4 +1,4 @@
-# D-383. An item's description is written formatted, and stored as the Markdown it was
+# D-384. An item's description is written formatted, and stored as the Markdown it was
 
 **Decided (proposed 2026-12-08, the owner to approve before merge).** The owner said an item's description "has no editor,
 just plain text". Purlay Chat already writes formatted text: a ProseMirror surface whose draft and transport is Markdown

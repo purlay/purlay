@@ -1240,7 +1240,7 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   Cancel still close at once. Under reduced motion its words cross in the calm fade and
   the ring stands still. A button that only opens something (New item, New project) only sinks as it is pressed.
 - **New item is a split** where a project offers two kinds or more: the main part keeps its plus and opens the New item
-  dialog in full on the default kind (D-384), named in its tooltip and description, and the chevron's menu offers every kind
+  dialog in full on the default kind (D-385), named in its tooltip and description, and the chevron's menu offers every kind
   with its digit and opens the dialog on it. A choice becomes the default for that person in that project, kept in this
   browser; C and the palette open the quick add row on it. The split is one Tab stop, the arrows move between its
   parts, Alt+↓ opens the menu, and each part draws its own ring above its neighbour. A project with one kind keeps the plain
@@ -1856,7 +1856,7 @@ own add line; an item moved into a project lands as the destination's first plai
 
 **The item panel** opens beside the List or Board (over the page on a phone) and is its own address. It holds the title,
 Type, Status, Assignee, Priority, Start, Due, Estimate, Stage and the project's place for it (Move to project, Move
-under…), its description in markdown, written formatted with Chat's editor and a toolbar while it is written (D-383),
+under…), its description in markdown, written formatted with Chat's editor and a toolbar while it is written (D-384),
 **Sub-items** with their progress, **Dependencies**, **Activity** and **Comments**, with **Follow** at its head. Escape or a
 click on the view's empty space closes it (a row or a card opens its item instead; an open add row takes that click first).
 A day (Due, Start) is picked from a month grid with Today, Tomorrow, Next week and No date, typed as 24.12, today marked,

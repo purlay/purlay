@@ -1,5 +1,5 @@
 /**
- * An item's description, written formatted in a real browser (D-383): typed, made bold by its key and by its toolbar, and saved
+ * An item's description, written formatted in a real browser (D-384): typed, made bold by its key and by its toolbar, and saved
  * as the Markdown it shows when the panel is left by a click on the view's empty space; opened and left untouched it saves
  * nothing; the screen's single keys typed into it are words, not commands.
  */

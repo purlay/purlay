@@ -3,6 +3,7 @@ import {
   PLAIN_STATE,
   addressOf,
   definitionOf,
+  hiddenOf,
   isModified,
   readDefinition,
   stateIn,
@@ -130,8 +131,27 @@ describe('the saved definition (D-377, version 1)', () => {
     expect(stateIn('?only=overdue&blocked=1', PLAIN_STATE)).toEqual(blocked);
   });
 
-  test('the fields a view hides are kept as they were: no control changes them yet', () => {
-    expect(definitionOf(SAVED, { hidden: ['priority'] }).fields).toEqual({ hidden: ['priority'] });
+  test('the fields a view hides: by default the who and when columns, kept in a definition only where they differ', () => {
+    // Nothing asked: the default set (Created by, Last edited by, Last edited), and nothing written for it.
+    expect(hiddenOf(stateIn('', PLAIN_STATE))).toEqual(['createdBy', 'edited', 'editedBy']);
+    expect(definitionOf(SAVED).fields).toBeUndefined();
+    // Every column shown is `-`, a list is kept sorted, so the same choice is the same address.
+    expect(hiddenOf(stateIn('?fields=-', PLAIN_STATE))).toEqual([]);
+    expect(hiddenOf(stateIn('?fields=status,due', PLAIN_STATE))).toEqual(['due', 'status']);
+    const shown: ViewState = { ...PLAIN_STATE, hidden: [] };
+    expect(isModified(PLAIN_STATE, shown)).toBe(true);
+    expect(addressOf(PLAIN_STATE, shown).fields).toBe('-');
+    expect(
+      isModified(PLAIN_STATE, { ...PLAIN_STATE, hidden: ['editedBy', 'createdBy', 'edited'] }),
+    ).toBe(false);
+    // Saved where it differs, and opened as the same state.
+    const priorityOff: ViewState = { ...SAVED, hidden: ['priority'] };
+    expect(definitionOf(priorityOff).fields).toEqual({ hidden: ['priority'] });
+    expect(hiddenOf(stateOfDefinition(definitionOf(priorityOff)))).toEqual(['priority']);
+    // Over a saved view that shows everything, the address left out is that view's own choice.
+    const everything = stateOfDefinition({ v: 1, fields: { hidden: [] } });
+    expect(hiddenOf(stateIn('', everything))).toEqual([]);
+    expect(isModified(everything, stateIn('', everything))).toBe(false);
   });
 
   test('a definition this build can read is read; a newer version or a broken one is not, and never throws', () => {

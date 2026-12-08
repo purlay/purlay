@@ -41,6 +41,8 @@ import type { ItemFilter, ProjectViewKind, TreeGrouping, TreeSort } from '@purla
 import { GROUPINGS, SORTS } from './views/project-views';
 import type { ListDrag } from './views/manual-order';
 import { MoreFiltersPanel, type FilterChoices } from './views/more-filters-panel';
+import { FieldsPicker } from './parts/fields-picker';
+import { LIST_FIELDS } from './parts/view-fields';
 
 const metaLabel = 'text-ink-tertiary';
 
@@ -401,6 +403,9 @@ export interface Toolbar {
   readonly onGrouping: (grouping: TreeGrouping | null) => void;
   readonly sort: TreeSort;
   readonly onSort: (sort: TreeSort) => void;
+  /** The fields the view hides, and how the Fields menu changes them (notion-gap #1). */
+  readonly hidden: ReadonlySet<string>;
+  readonly onHidden: (hidden: readonly string[]) => void;
   /** Whether a List row can be dragged, and if not why (`listDrag`): the Sort menu says it (addendum A4). */
   readonly drag: ListDrag;
   /** Absent where an item cannot be added (an archived project, a guest). Makes the default kind. */
@@ -720,6 +725,12 @@ export const ViewRow = memo(function ViewRow({
           >
             {sortChoices}
           </WorkMenu>
+          <FieldsPicker
+            fields={LIST_FIELDS}
+            hidden={toolbar.hidden}
+            onHidden={toolbar.onHidden}
+            className="max-phone:hidden"
+          />
           <DensitySwitch className="max-phone:hidden" />
         </>
       ) : !toolbar.editable ? null : (

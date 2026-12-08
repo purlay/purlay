@@ -65,6 +65,7 @@ import { BulkBar } from './bulk-bar';
 import { outermostChosen, usePacedRun } from './bulk-changes';
 import { StageCell, type StageActions } from './stage-cell';
 import { TABLE_FRAME } from '../parts/table-frame';
+import { DEFAULT_HIDDEN_SET } from '../parts/view-fields';
 import { AddItem } from './tree-add-item';
 import {
   carriedLines,
@@ -126,6 +127,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     edit: work.rights.edit && work.noProject === undefined,
   });
   const collator = useMemo(() => new Intl.Collator(locale), [locale]);
+  // The columns the view hides (notion-gap #1): the head and every row leave them out.
+  const hidden = view.hidden ?? DEFAULT_HIDDEN_SET;
   // The tree after a change is the last one with the changed items swapped in, where nothing moved (`updateTree`): a status
   // change at 5 000 items sorts nothing again. Kept beside the items it was built from, for the next change to compare with.
   const built = useRef<{
@@ -802,8 +805,9 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       canAddUnder: (item) => latest.current.addTarget(item) !== undefined,
       itemsNow: () => latest.current.work.allItems ?? latest.current.work.items,
       order,
+      hidden,
     }),
-    [rowWork, actions, view.grouping, workspace.id, reduced, user.id, order],
+    [rowWork, actions, view.grouping, workspace.id, reduced, user.id, order, hidden],
   );
 
   const [deleting, setDeleting] = useState(false);
@@ -954,18 +958,41 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
         <div aria-hidden="true" className="min-w-0 flex-1 pl-9">
           {t('projects.list.column.item')}
         </div>
-        <div aria-hidden="true" className={cn(COL.status, 'px-2')}>
-          {t('projects.list.column.status')}
-        </div>
-        <div aria-hidden="true" className={cn(COL.who, 'px-2')}>
-          <span className="max-desk:hidden">{t('projects.list.column.assignee')}</span>
-        </div>
-        <div aria-hidden="true" className={cn(COL.due, 'px-2')}>
-          {t('projects.list.column.due')}
-        </div>
-        <div aria-hidden="true" className={cn(COL.prio, 'px-2')}>
-          {t('projects.list.column.priority')}
-        </div>
+        {hidden.has('status') ? null : (
+          <div aria-hidden="true" className={cn(COL.status, 'px-2')}>
+            {t('projects.list.column.status')}
+          </div>
+        )}
+        {hidden.has('assignee') ? null : (
+          <div aria-hidden="true" className={cn(COL.who, 'px-2')}>
+            <span className="max-desk:hidden">{t('projects.list.column.assignee')}</span>
+          </div>
+        )}
+        {hidden.has('due') ? null : (
+          <div aria-hidden="true" className={cn(COL.due, 'px-2')}>
+            {t('projects.list.column.due')}
+          </div>
+        )}
+        {hidden.has('priority') ? null : (
+          <div aria-hidden="true" className={cn(COL.prio, 'px-2')}>
+            {t('projects.list.column.priority')}
+          </div>
+        )}
+        {hidden.has('createdBy') ? null : (
+          <div aria-hidden="true" className={cn(COL.createdBy, 'truncate px-2')}>
+            {t('projects.list.column.createdBy')}
+          </div>
+        )}
+        {hidden.has('editedBy') ? null : (
+          <div aria-hidden="true" className={cn(COL.editedBy, 'truncate px-2')}>
+            {t('projects.list.column.editedBy')}
+          </div>
+        )}
+        {hidden.has('edited') ? null : (
+          <div aria-hidden="true" className={cn(COL.edited, 'truncate px-2')}>
+            {t('projects.list.column.edited')}
+          </div>
+        )}
       </div>
       <div
         ref={listBox}

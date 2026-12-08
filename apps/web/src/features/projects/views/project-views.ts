@@ -115,6 +115,8 @@ export interface WorkView {
   readonly sort: TreeSort;
   /** The item open in the panel, if one is. */
   readonly openId: string | null;
+  /** The fields the view hides (`parts/view-fields.ts`): the List's columns it does not draw; left out, the default set. */
+  readonly hidden?: ReadonlySet<string>;
 }
 
 /**

@@ -331,9 +331,7 @@ export const useViewBar = ({
   const create = useCallback(
     async (ask: NewViewAsk): Promise<string | null> => {
       const id = messageId(systemClock.now());
-      const definition = ask.fromCurrent
-        ? definitionOf(state, current?.definition?.fields)
-        : { v: 1 as const };
+      const definition = ask.fromCurrent ? definitionOf(state) : { v: 1 as const };
       try {
         await writes.create({
           id,
@@ -371,7 +369,7 @@ export const useViewBar = ({
     if (current?.definition == null) return;
     try {
       await writes.update(current.id, {
-        definition: definitionOf(state, current.definition.fields),
+        definition: definitionOf(state),
         expectedUpdatedAt: current.updatedAt,
       });
     } catch (failure) {

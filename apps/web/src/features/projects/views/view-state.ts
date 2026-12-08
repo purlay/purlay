@@ -1,5 +1,6 @@
 /**
- * What a view shows the items as (plan G1.V, views spec §2, D-377): the quick filter, More filters, the grouping and the sort.
+ * What a view shows the items as (plan G1.V, views spec §2, D-377): the quick filter, More filters, the grouping, the sort and the
+ * fields it hides.
  * One codec writes it to the address and to a saved view's definition, so a saved view opens the same address and a link with
  * parameters reproduces a changed view exactly.
  *
@@ -20,6 +21,7 @@ import {
   type TreeSort,
 } from '@purlay/types';
 import type { Only } from '../project-work';
+import { DEFAULT_HIDDEN, canonicalHidden, sameHidden } from '../parts/view-fields';
 import { filterAddress, filterIn } from './more-filters';
 import { groupingIn, onlyIn, sortIn } from './project-views';
 
@@ -28,7 +30,17 @@ export interface ViewState {
   readonly filter: ItemFilter;
   readonly grouping: TreeGrouping | null;
   readonly sort: TreeSort;
+  /** The fields it hides (`parts/view-fields.ts`); left out, the default set. Read through `hiddenOf`. */
+  readonly hidden?: readonly string[];
 }
+
+/** The fields a state hides, the default set where it says nothing. */
+export const hiddenOf = (state: ViewState): readonly string[] =>
+  canonicalHidden(state.hidden ?? DEFAULT_HIDDEN);
+
+/** Every field shown, as the address writes it: a field's key never is `-`. */
+const NONE_HIDDEN = '-';
+const FIELD_KEY = /^[a-z][A-Za-z]{0,31}$/;
 
 /** A standard view: nothing filtered, the stage tree, manual order. */
 export const PLAIN_STATE: ViewState = { only: null, filter: {}, grouping: null, sort: 'manual' };
@@ -45,6 +57,7 @@ const STATE_PARAMS = [
   'due',
   'done',
   'blocked',
+  'fields',
 ] as const;
 type StateParam = (typeof STATE_PARAMS)[number];
 /** What the screen's address takes for a state: a value, `''` for a clause cleared on purpose, `null` to leave it out. */
@@ -62,6 +75,7 @@ export const CLEARED_STATE: StateAddress = {
   due: null,
   done: null,
   blocked: null,
+  fields: null,
 };
 
 /** The lists whose order says nothing: written sorted, so the same choice is the same address. */
@@ -71,6 +85,19 @@ const LIST = ',';
 const canonical = (param: StateParam, value: string | null): string | null =>
   value === null || !UNORDERED.has(param) ? value : value.split(LIST).sort().join(LIST);
 
+/** The hidden fields as the address writes them: nothing for the default set, `-` for none hidden. */
+const fieldsAddress = (hidden: readonly string[]): string | null =>
+  sameHidden(hidden, DEFAULT_HIDDEN) ? null : hidden.length === 0 ? NONE_HIDDEN : hidden.join(LIST);
+
+/** The hidden fields an address names: left out for the default set, keys that cannot be a field's dropped. */
+const fieldsIn = (search: string): { readonly hidden?: readonly string[] } => {
+  const named = new URLSearchParams(search).get('fields');
+  if (named === null || named === '') return {};
+  if (named === NONE_HIDDEN) return { hidden: [] };
+  const hidden = canonicalHidden(named.split(LIST).filter((key) => FIELD_KEY.test(key)));
+  return sameHidden(hidden, DEFAULT_HIDDEN) ? {} : { hidden };
+};
+
 /** A state as its parameters, `null` for each default, lists in their canonical order. */
 const paramsOf = (state: ViewState): StateAddress => {
   const written: Record<StateParam, string | null> = {
@@ -78,6 +105,7 @@ const paramsOf = (state: ViewState): StateAddress => {
     group: state.grouping,
     sort: state.sort === 'manual' ? null : state.sort,
     ...filterAddress(state.filter),
+    fields: fieldsAddress(hiddenOf(state)),
   };
   for (const param of STATE_PARAMS) written[param] = canonical(param, written[param]);
   return written;
@@ -98,6 +126,7 @@ export const stateIn = (search: string, base: ViewState): ViewState => {
     filter: filterIn(read),
     grouping: groupingIn(read),
     sort: sortIn(read),
+    ...fieldsIn(read),
   };
 };
 
@@ -131,11 +160,9 @@ const savedFilterOf = (filter: ItemFilter): NonNullable<SavedViewDefinition['fil
   ...(filter.blocked === undefined ? {} : { blocked: filter.blocked }),
 });
 
-/** A state as a saved view keeps it, its defaults left out; the fields it hides are carried as they were. */
-export const definitionOf = (
-  state: ViewState,
-  fields?: SavedViewDefinition['fields'],
-): SavedViewDefinition => {
+/** A state as a saved view keeps it, its defaults left out: the fields it hides only where they are not the default set. */
+export const definitionOf = (state: ViewState): SavedViewDefinition => {
+  const hidden = hiddenOf(state);
   // The address offers no sort a view cannot keep (`SORTS`); one that is not kept is the default.
   const sort = SAVED_VIEW_SORTS.find((each) => each === state.sort);
   return {
@@ -144,7 +171,7 @@ export const definitionOf = (
     ...(hasClauses(state.filter) ? { filter: savedFilterOf(state.filter) } : {}),
     ...(state.grouping === null ? {} : { group: state.grouping }),
     ...(sort === undefined || sort === 'manual' ? {} : { sort }),
-    ...(fields === undefined ? {} : { fields }),
+    ...(sameHidden(hidden, DEFAULT_HIDDEN) ? {} : { fields: { hidden: [...hidden] } }),
   };
 };
 
@@ -153,6 +180,9 @@ export const stateOfDefinition = (definition: SavedViewDefinition): ViewState =>
   filter: definition.filter ?? {},
   grouping: definition.group ?? null,
   sort: definition.sort ?? 'manual',
+  ...(definition.fields === undefined || sameHidden(definition.fields.hidden, DEFAULT_HIDDEN)
+    ? {}
+    : { hidden: canonicalHidden(definition.fields.hidden) }),
 });
 
 /** A definition this build reads, or `null` for one it cannot: a later version, or one that is not a definition. */

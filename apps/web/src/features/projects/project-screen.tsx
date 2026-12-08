@@ -128,6 +128,7 @@ import {
 import { componentOf, preloadView } from './views/view-chunks';
 import { ChangedCluster, ViewBar } from './views/view-bar';
 import { useViewBar } from './views/use-view-bar';
+import { hiddenOf } from './views/view-state';
 import { useViewArrival, useViewMotion } from './views/view-motion';
 import { preloadable, usePreloadWhenIdle } from './parts/preloadable';
 import { WorkConfirmDialog } from './parts/work-dialog';
@@ -901,7 +902,16 @@ const WorkScreen = ({
       linkedItems,
     ],
   );
-  const shown: WorkView = useMemo(() => ({ grouping, sort, openId }), [grouping, sort, openId]);
+  // The fields the view hides, by their canonical list, so the set is the same object while the choice is the same.
+  const hiddenKey = hiddenOf(views.state).join(',');
+  const hidden = useMemo(
+    (): ReadonlySet<string> => new Set(hiddenKey === '' ? [] : hiddenKey.split(',')),
+    [hiddenKey],
+  );
+  const shown: WorkView = useMemo(
+    () => ({ grouping, sort, openId, hidden }),
+    [grouping, sort, openId, hidden],
+  );
   // What the views and the panel do, one object while the screen shows the project: each reads the screen's latest state.
   const latestActions = useRef({ go, change, containerType, navigate, slug: workspace.slug });
   latestActions.current = { go, change, containerType, navigate, slug: workspace.slug };
@@ -1136,6 +1146,10 @@ const WorkScreen = ({
       onSort: (next): void => {
         changeView({ ...viewState, sort: next });
       },
+      hidden,
+      onHidden: (next): void => {
+        changeView({ ...viewState, hidden: next });
+      },
       ...(newItemType === undefined
         ? {}
         : {
@@ -1168,6 +1182,7 @@ const WorkScreen = ({
       blockedCount,
       grouping,
       sort,
+      hidden,
       changeView,
       viewState,
       newItemType,

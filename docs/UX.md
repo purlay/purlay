@@ -1249,10 +1249,13 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   and its edge, which a disabled button drops.
 - **The List’s add line is a draft settled by leaving it** (D-383): Enter adds and keeps the line open for the next, a click
   elsewhere adds what was typed and closes it (or just closes it when nothing was), Escape adds nothing. A title that
-  cannot be sent keeps the line open with its reason; one the server refuses comes back to the line. While a line is open it
-  is marked `data-draft-row`, so a click on empty canvas settles the draft and does not also close the item panel.
-- **Every List row shows its checkbox at rest**, and its quick actions start with a quick add: under the row where something
-  can go under it, beside it at the deepest level (the tree only, not a grouped List).
+  cannot be sent keeps the line open with its reason; one the server refuses comes back to the line, even if another add
+  line was opened meanwhile. Tab out of an empty line gives the focus to its row. While its field holds the focus or its
+  title is on its way, a line is marked `data-draft-row`, so a click on empty canvas settles the draft and does not also
+  close the item panel; a refused line the focus has left keeps its title but not the mark.
+- **Every List row shows its checkbox at rest**, the row open in the panel too (not on a phone), and its quick actions start
+  with a quick add for one who may edit: under the row where something can go under it, beside it at the deepest level (the
+  tree only, not a grouped List, never under a closed stage).
 - **The segmented switches slide**: the density switch and the Overview's Dashboard | Table move one raised key to the
   chosen segment (transform only, from where it is drawn), put in place at once under reduced motion. A view tab's line
   slides as it did.

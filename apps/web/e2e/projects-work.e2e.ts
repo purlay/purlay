@@ -365,6 +365,24 @@ test.describe('work inside a project', () => {
       main.getByRole('listitem', { name: `${keyOf(made.detail, item)} ${item.title}` });
     await expect(column('Not started').getByRole('listitem')).toHaveCount(3);
 
+    // The Board's Fields are the List's control with a card's lines, kept with the view (its address), under the same keys.
+    await main.getByRole('button', { name: 'Fields', exact: true }).click();
+    const fields = page.getByRole('menu', { name: 'Fields' });
+    await expect(fields.getByRole('menuitemcheckbox')).toHaveText([
+      'Assignee',
+      'Due',
+      'Priority',
+      'Sub-items',
+      'Dependencies',
+      'Comments',
+    ]);
+    await fields.getByRole('menuitemcheckbox', { name: 'Due' }).click();
+    await expect(page).toHaveURL(/fields=[^&]*due/);
+    await fields.getByRole('menuitemcheckbox', { name: 'Due' }).click();
+    await page.keyboard.press('Escape');
+    // One eye in the toolbar: the card options are a button of their own, without it.
+    await expect(main.getByRole('button', { name: 'Card options' })).toBeVisible();
+
     // By the pointer: it lifts, a place opens where it would land, and it settles there.
     const from = await card(dragged).boundingBox();
     const to = await column('In progress').boundingBox();

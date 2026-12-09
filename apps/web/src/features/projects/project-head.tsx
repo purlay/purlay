@@ -43,7 +43,7 @@ import { GROUPINGS, SORTS } from './views/project-views';
 import type { ListDrag } from './views/manual-order';
 import { MoreFiltersPanel, type FilterChoices } from './views/more-filters-panel';
 import { FieldsPicker } from './parts/fields-picker';
-import { LIST_FIELDS } from './parts/view-fields';
+import { BOARD_FIELDS, LIST_FIELDS } from './parts/view-fields';
 
 const metaLabel = 'text-ink-tertiary';
 
@@ -735,8 +735,15 @@ export const ViewRow = memo(function ViewRow({
           <DensitySwitch className="max-phone:hidden" />
         </>
       ) : (
-        // The Board's own (UI-C): its card options, then, for who may move cards, how to move one.
+        // The Board's own (UI-C): its Fields, the List's control with the card's lines, its card options, then, for who may
+        // move cards, how to move one.
         <>
+          <FieldsPicker
+            fields={BOARD_FIELDS}
+            hidden={toolbar.hidden}
+            onHidden={toolbar.onHidden}
+            className="max-phone:hidden"
+          />
           <CardOptionsMenu />
           {!toolbar.editable ? null : (
             // Under a laptop's width the hint gives way, so Card options and New item keep one line.

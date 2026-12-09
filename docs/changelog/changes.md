@@ -33,7 +33,7 @@ have it.
 
 ### Added
 
-- **Board** — Card options choose which fields a card shows, colour its edge by status or priority, and set its size; a column's heading also says how many of its cards are late and their estimated time (D-366)
+- **Board** — Fields choose which lines a card shows, kept with the view like the List's columns; Card options colour a card's edge by status or priority and set the density; a column's heading also says how many of its cards are late and their estimated time (D-366)
 
 ### Changed
 

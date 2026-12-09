@@ -3,8 +3,8 @@
  * hover, its title, what it is in (the task above it, or its stage), its priority when it is high or urgent, and a foot of its
  * due day (red when past), its sub-items done, its comments and its assignee's face. Raised on the page with a hairline edge
  * and a card's shadow; under the pointer its shadow rises and its edge stays soft (UI-C, the owner's "no harsh borders"). The
- * person's card options (`card-options.ts`) leave fields out and colour a thin bar along its left edge, inside its padding, so
- * no option changes its height and a windowed column's rows stay the same.
+ * view's Fields leave lines out and the person's card options (`card-options.ts`) colour a thin bar along its left edge, inside
+ * its padding, so no choice changes its height and a windowed column's rows stay the same.
  */
 import type { SnapshotItem } from '@purlay/types';
 import { forwardRef } from 'react';
@@ -13,7 +13,6 @@ import { cn } from '../../../ui/cn';
 import { shortDay } from '../health-words';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { BlockedChip, BlocksChip, blockedSentence, blocksSentence } from './blocked-chip';
-import type { CardField } from './card-options';
 import { Face } from './face';
 import { Pill, type Hue } from './pill';
 import { WorkGlyph } from './work-glyph';
@@ -50,15 +49,15 @@ interface BoardCardProps extends React.HTMLAttributes<HTMLDivElement> {
   readonly blockedCount?: number;
   readonly firstBlocker?: string;
   readonly blocksCount?: number;
-  /** The fields the person left out (`card-options.ts`); none by default. */
-  readonly hiddenFields?: ReadonlySet<CardField>;
+  /** The fields the view hides (`view-fields.ts` `BOARD_FIELDS` keys); none by default. */
+  readonly hiddenFields?: ReadonlySet<string>;
   /** The colour of the bar along its left edge, from its status or its priority; none by default. */
   readonly accent?: Hue | null;
   /** The copy carried under the pointer: raised on the lift shadow in place of a resting card's. */
   readonly lifted?: boolean;
 }
 
-const NOTHING_HIDDEN: ReadonlySet<CardField> = new Set();
+const NOTHING_HIDDEN: ReadonlySet<string> = new Set();
 
 /** The accent bar's fill: the status palette's dot, the strongest of each hue that still sits quietly on a card. */
 const ACCENT_FILL: Record<Hue, string> = {
@@ -95,7 +94,7 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
   ) => {
     const { t, locale } = useI18n();
     const late = item.state === 'open' && item.dueOn !== null && item.dueOn < today;
-    const shows = (field: CardField): boolean => !hiddenFields.has(field);
+    const shows = (field: string): boolean => !hiddenFields.has(field);
     const tag = !shows('priority')
       ? null
       : item.priority === 'urgent'
@@ -189,7 +188,7 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
               fixed ? 'overflow-hidden' : 'flex-wrap gap-y-1-5',
             )}
           >
-            {item.dueOn === null || !shows('dates') ? null : (
+            {item.dueOn === null || !shows('due') ? null : (
               <span
                 className={cn(
                   'inline-flex items-center gap-1',

@@ -311,7 +311,7 @@ test.describe('the Projects buttons (buttons v1, option A)', () => {
     const shown = create.locator('[data-face][data-on]');
     await expect(shown).toContainText('Try again');
     const moving = await shown.evaluate((face) => getComputedStyle(face).transitionDuration);
-    expect(moving, 'the coming face rises in').toBe('0.18s, 0.18s');
+    expect(moving, 'the coming face rises in').toBe('0.2s, 0.2s');
 
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const calm = await shown.evaluate((face) => {
@@ -319,7 +319,7 @@ test.describe('the Projects buttons (buttons v1, option A)', () => {
       return { duration: style.transitionDuration, transform: style.transform };
     });
     expect(calm, 'under reduced motion: the calm fade, nothing rises').toEqual({
-      duration: '0.12s',
+      duration: '0.1s',
       transform: 'none',
     });
     const ring = create.locator('[data-face] svg.action-spin');

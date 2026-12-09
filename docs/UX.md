@@ -1368,12 +1368,12 @@ and Turkish addresses the person as *siz*, with a control's command left as the 
   `easing-enter`, `easing-exit` and `easing-spring` beside the older ones, and the primitives are `ui/motion.ts` and
   `ui/flip.ts`). The interface moves so a person sees **where things went and what caused it**, and it
   stays fast: motion follows the change, never delays it.
-  - **What moves, and how long.** Feedback on the control itself — hover, focus, a press — in 80–120ms. What opens from a
+  - **What moves, and how long.** Feedback on the control itself — hover, focus, a press — in 100ms. What opens from a
     control — a menu, a submenu, a tip — grows out of it in 150ms and leaves in 100ms (D-211); the palette and a dialog in
     150ms with the backdrop fading alongside; a toast rises into its corner (D-211), above the sidebar's account row and not
-    over it (D-322). A panel that slides in beside a list (an item, a thread) in 200–240ms. **Layout moves** — a row or a
+    over it (D-322). A panel that slides in beside a list (an item, a thread) in 250ms. **Layout moves** — a row or a
     card changing place after a drag, a sort, a filter or an arrival; a tree branch opening or closing; a bar on a timeline
-    settling after it is let go — in 200–280ms by FLIP (measure first and last, animate the difference with `transform`),
+    settling after it is let go — in 250ms by FLIP (measure first and last, animate the difference with `transform`),
     so a thousand rows never animate their layout. The selected tab of a side-by-side group, and of every list's filter,
     slides to its new place in 200ms. What the person adds to a list — a work item, a bookmark, a reaction — rises into its
     place in 200ms over a fill of the accent that fades in four times that. Nothing but a celebration lasts longer than

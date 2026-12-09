@@ -540,7 +540,7 @@
 
 /*
  * The Projects product's dialog (approved design, 2026-11-30): it settles from a hair smaller and a step lower, 150ms; its
- * toast rises 12px in 220ms and sinks 8px as it fades in 150ms; a skeleton's shimmer runs left across it every 1.4s. All
+ * toast rises 12px in 250ms and sinks 8px as it fades in 150ms; a skeleton's shimmer runs left across it every 1.4s. All
  * of them are tokens' lengths, so none moves under reduced motion (the shimmer stops: its duration is the motion token's).
  */
 @keyframes work-dialog-in {
@@ -1349,7 +1349,7 @@
   object-fit: none;
   object-position: left top;
 }
-/* The old view out in 0–90ms, the new one in over 50–230ms: a short dip, and 40ms where both show. */
+/* The old view out in 0–100ms, the new one in over 50–250ms: a short dip, and 50ms where both show. */
 ::view-transition-old(root) {
   animation: dash-morph-out var(--duration-dash-swap-out) var(--easing-standard) both;
 }
@@ -1407,7 +1407,7 @@
 
 /*
  * Dashboard ⇄ Table: each project's name moves to its new place in the morph's length; the rest crossfades in the root's own
- * lengths above (out in 90ms, in from 50ms), so the two layouts overlap for 40ms, never 190 (U2-H1).
+ * lengths above (out in 100ms, in from 50ms), so the two layouts overlap for 50ms, never 150 (U2-H1).
  */
 ::view-transition-group(*) {
   animation-duration: var(--duration-dash-morph);

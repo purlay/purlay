@@ -21,7 +21,7 @@ The same measurement found seven ways past the gates:
 - a token used outside its own family.
 
 The model also licensed off-grid spacing below 24px (`FINE_BELOW`). The migration has ten steps (#1694).
-This record covers its steps 0 to 3, which change no pixel.
+This record covers its steps 0 to 3, which change no pixel, and the durations and tracking of step 4 (§8).
 
 **What changed.**
 
@@ -88,6 +88,35 @@ This record covers its steps 0 to 3, which change no pixel.
      beside the names instead.
 7. **The token page.** `tokens:generate` writes `docs/design/tokens.md` from the model: the scales, the aliases, the
    text styles and the debt. `tokens:check` fails when the page drifts.
+8. **Step 4: durations and tracking are on their ladders (2026-12-09).** Each token keeps its name; only its value
+   moves, so every class and `var()` follows without an edit.
+   - Durations go to the nearest step, as the proposal set them:
+     - 90 and 120ms go to 100ms. These are hover, collapse, calm, the chart cross and the swap, view and morph
+       outs. Hover is used in every area and is 20ms quicker.
+     - 180ms goes to 200ms (the dashboard swap's and the action button's in).
+     - 220, 240, 260 and 280ms go to 250ms. These are panel, module, layout, view-line, drawer, dash-sheet, draw and
+       dash-morph.
+   - The delays had no default, so each went to the stagger's 50ms, the nearest value:
+     - page-delay 70ms;
+     - view-delay 60ms;
+     - morph-delay 40ms.
+
+     Each out still ends after its in begins, so the overlaps stay short: 50ms where 40 to 60 were.
+   - `duration-calm` is 100ms. It is still the one length that reduced motion keeps, and every other length there is
+     0ms. Reveals, loops and the celebration keep their own caps.
+   - UX §9's bands now read 100ms for feedback and 250ms for a panel and for a layout move.
+   - Tracking:
+     - `text-page-title` goes from −0.017 to −0.02em, its 24px step's value.
+     - `text-page-title-narrow` (−0.017em) and `text-panel-title` (−0.012em) go to −0.015em, the 20px step's.
+     - The dashboard's `tracking-dash` sits on 20px figures and aliases `{tracking-tighter}`.
+     - `tracking-dash-title` sits on the 15px workspace size, which has no step. It aliases `{tracking-tight}`, the 16px
+       step's −0.011em and the nearest value to −0.006em, because the proposal folds 15px to 16.
+   - What stays listed, since the ratchet refuses a debt whose value moves while it is still off the scale:
+     - `text-display` and `text-dialog-title`, whose line heights are also off (31.2 and 26px). They fold with step 7.
+     - The 15px styles, which fold with step 10.
+     - The arrival's glow, `calc(var(--duration-arrive) * 4)` (800ms), in six files. It is the fill that fades in four
+       times the rise (UX §9), and no step holds it.
+   - Twenty-five tokens left the debt list: 20 durations, 2 trackings and 3 text styles.
 
 **Rejected.**
 

@@ -56,7 +56,7 @@ const PREFIX = {
 const RESERVED = [...Object.values(PREFIX), 'text-', 'font-'];
 
 /**
- * The longest transition the system allows, in ms: a layout move (`UX.md` §9's 200–280ms, D-366). It was 200 while motion was
+ * The longest transition the system allows, in ms: a layout move (`UX.md` §9's 250ms, D-366, on the D-387 scale). It was 200 while motion was
  * "effectively none"; a row or a card that changes place needs a little longer to be followed by the eye, and no more.
  */
 const MAX_DURATION_MS = 300;

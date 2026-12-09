@@ -78,11 +78,13 @@ const byDue = (a: SnapshotItem, b: SnapshotItem): number => {
 };
 
 /**
- * A board icon that answers the pointer (UI-C): its glyph grows a step under it and gives a step under the press, on the hover's
- * time, and holds still for who asked for less motion. The button's own fill and ring are untouched.
+ * A board icon that answers the pointer (UI-C): its glyph grows a step under it, on the hover's time, and holds still for who
+ * asked for less motion. The press is the house one (`press-icon`, the button's own); the fill and the ring are untouched.
+ * The 110% is a step of Tailwind's scale, not a length or a colour, which the token vocabulary does not hold yet: named here, in
+ * one place, until the shared motion tokens take a hover scale (asked of UI-A).
  */
 const livelyIconClasses =
-  'motion-safe:[&_svg]:transition-transform motion-safe:[&_svg]:duration-hover motion-safe:[&_svg]:ease-standard motion-safe:hover:[&_svg]:scale-110 motion-safe:active:[&_svg]:scale-95';
+  'motion-safe:[&_svg]:transition-transform motion-safe:[&_svg]:duration-hover motion-safe:[&_svg]:ease-standard motion-safe:hover:[&_svg]:scale-110';
 
 /** How far the pointer must travel before a press becomes a drag: a click that wobbles stays a click. */
 const DRAG_SLOP = 6;

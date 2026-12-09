@@ -174,53 +174,67 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
             </Pill>
           </div>
         )}
-        {/* Long words (Turkish "Engellendi", "Engelliyor") wrap the foot rather than push the face past the card's edge. */}
-        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1-5 text-fine-loose text-ink-tertiary tabular-nums">
-          {item.dueOn === null || !shows('dates') ? null : (
-            <span
-              className={cn(
-                'inline-flex items-center gap-1',
-                late && 'font-medium text-pill-red-ink',
-              )}
-            >
-              <WorkGlyph name="calendar" size="xs" />
-              {shortDay(locale, item.dueOn)}
-            </span>
-          )}
-          {blocked > 0 ? <BlockedChip itemId={item.id} count={blocked} /> : null}
-          {blocks > 0 ? <BlocksChip count={blocks} /> : null}
-          {blocked > 0 ? (
-            <VisuallyHidden>{blockedSentence(t, firstBlocker, blocked)}</VisuallyHidden>
-          ) : null}
-          {blocks > 0 ? <VisuallyHidden>{blocksSentence(t, blocks)}</VisuallyHidden> : null}
-          {facts.subItems === null || !shows('subItems') ? null : (
-            <span
-              className="inline-flex items-center gap-1"
-              title={t('projects.board.subDone', {
-                done: facts.subItems.done,
-                count: facts.subItems.total,
-              })}
-            >
-              <WorkGlyph name="sub" size="xs" />
-              {`${String(facts.subItems.done)}/${String(facts.subItems.total)}`}
-            </span>
-          )}
-          {item.commentCount === 0 || !shows('comments') ? null : (
-            <span
-              className="inline-flex items-center gap-1"
-              title={t('projects.board.comments', { count: item.commentCount })}
-            >
-              <WorkGlyph name="comment" size="xs" />
-              {item.commentCount}
-            </span>
-          )}
+        {/*
+         * Its facts, then the face, which is never the one cut. Long words (Turkish "Engellendi", "Engelliyor") wrap the facts;
+         * in a windowed column, whose rows have one height, they stay one line and the last of them give way under the edge.
+         */}
+        <div
+          data-card-foot=""
+          className="mt-3 flex items-center gap-3 text-fine-loose text-ink-tertiary tabular-nums"
+        >
+          <div
+            data-card-facts=""
+            className={cn(
+              'flex min-w-0 flex-1 items-center gap-x-3',
+              fixed ? 'overflow-hidden' : 'flex-wrap gap-y-1-5',
+            )}
+          >
+            {item.dueOn === null || !shows('dates') ? null : (
+              <span
+                className={cn(
+                  'inline-flex items-center gap-1',
+                  late && 'font-medium text-pill-red-ink',
+                )}
+              >
+                <WorkGlyph name="calendar" size="xs" />
+                {shortDay(locale, item.dueOn)}
+              </span>
+            )}
+            {blocked > 0 ? <BlockedChip itemId={item.id} count={blocked} /> : null}
+            {blocks > 0 ? <BlocksChip count={blocks} /> : null}
+            {blocked > 0 ? (
+              <VisuallyHidden>{blockedSentence(t, firstBlocker, blocked)}</VisuallyHidden>
+            ) : null}
+            {blocks > 0 ? <VisuallyHidden>{blocksSentence(t, blocks)}</VisuallyHidden> : null}
+            {facts.subItems === null || !shows('subItems') ? null : (
+              <span
+                className="inline-flex items-center gap-1"
+                title={t('projects.board.subDone', {
+                  done: facts.subItems.done,
+                  count: facts.subItems.total,
+                })}
+              >
+                <WorkGlyph name="sub" size="xs" />
+                {`${String(facts.subItems.done)}/${String(facts.subItems.total)}`}
+              </span>
+            )}
+            {item.commentCount === 0 || !shows('comments') ? null : (
+              <span
+                className="inline-flex items-center gap-1"
+                title={t('projects.board.comments', { count: item.commentCount })}
+              >
+                <WorkGlyph name="comment" size="xs" />
+                {item.commentCount}
+              </span>
+            )}
+          </div>
           {facts.assignee === null || !shows('assignee') ? null : (
             <Face
               name={facts.assignee.name}
               username={facts.assignee.username}
               size="sm"
               label={facts.assignee.name}
-              className="ml-auto"
+              className="shrink-0"
             />
           )}
         </div>

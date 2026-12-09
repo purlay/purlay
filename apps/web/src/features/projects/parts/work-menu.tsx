@@ -124,10 +124,13 @@ export const WorkMenuChoice = ({
   shortcut,
   disabled = false,
   toggle = false,
+  keepOpen = false,
   children,
 }: {
   readonly checked: boolean;
   readonly toggle?: boolean;
+  /** The menu stays open on the choice, so its effect is seen at once and the next one tried (a view's display options). */
+  readonly keepOpen?: boolean;
   readonly onSelect: () => void;
   readonly mark?: React.ReactNode;
   readonly shortcut?: string;
@@ -136,7 +139,10 @@ export const WorkMenuChoice = ({
 }): React.JSX.Element => (
   <RadixMenu.CheckboxItem
     checked={checked}
-    onSelect={onSelect}
+    onSelect={(event) => {
+      if (keepOpen) event.preventDefault();
+      onSelect();
+    }}
     disabled={disabled}
     role={toggle ? 'menuitemcheckbox' : 'menuitemradio'}
     className={cn(workMenuItemClasses, 'text-ink')}

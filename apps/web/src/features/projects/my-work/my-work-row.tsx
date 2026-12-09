@@ -36,7 +36,7 @@ export const MINE_COL = {
   check: 'w-10 shrink-0',
   project: 'w-col-health shrink-0 max-desk:w-list-who',
   status: 'w-list-status shrink-0 max-desk:w-list-status-narrow',
-  due: 'w-list-who shrink-0 max-desk:w-list-due-narrow',
+  due: 'w-col-due-badge shrink-0 max-desk:w-list-due-narrow',
   prio: 'w-list-prio shrink-0 max-desk:w-list-prio-narrow max-laptop:hidden',
 } as const;
 const cellClasses = 'flex h-full min-w-0 items-center px-2 max-phone:hidden';

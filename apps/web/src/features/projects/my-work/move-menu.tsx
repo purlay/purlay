@@ -95,7 +95,7 @@ export const MoveMenu = ({
           sideOffset={4}
           collisionPadding={8}
           aria-label={label}
-          className={cn(workMenuContentClasses, 'min-w-menu')}
+          className={cn(workMenuContentClasses, 'min-w-menu-move')}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             onClosed();

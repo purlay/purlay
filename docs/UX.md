@@ -1240,7 +1240,7 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   Cancel still close at once. Under reduced motion its words cross in the calm fade and
   the ring stands still. A button that only opens something (New item, New project) only sinks as it is pressed.
 - **New item is a split** where a project offers two kinds or more: the main part keeps its plus and opens the New item
-  dialog in full on the default kind (D-386), named in its tooltip and description, and the chevron's menu offers every kind
+  dialog in full on the default kind (D-385), named in its tooltip and description, and the chevron's menu offers every kind
   with its digit and opens the dialog on it. A choice becomes the default for that person in that project, kept in this
   browser; C and the palette open the quick add row on it. The split is one Tab stop, the arrows move between its
   parts, Alt+↓ opens the menu, and each part draws its own ring above its neighbour. A project with one kind keeps the plain

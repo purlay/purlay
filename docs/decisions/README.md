@@ -372,10 +372,10 @@ The web client: design system, layout, screens, interaction, accessibility, copy
 | [D-361](web-ui/D-361-release-confetti-only-two-tone-blue-light.md) | Release confetti only, a two-tone blue light navigation, and no row for yourself under People | 2026-11-28 |  |
 | [D-362](web-ui/D-362-premium-polish-layered-shadows-inter-features-quiet.md) | Premium polish: layered shadows, Inter features, calmer composer, front door | 2026-11-28 |  |
 | [D-368](web-ui/D-368-projects-colours-light-reference-raised-surface-stands.md) | Projects colours: light is the reference, the raised surface stands off the page by tone only in dark, the edge rule retired, midnight unverified | 2026-11-30 |  |
-| [D-380](web-ui/D-380-projects-buttons-take-option-a-calm-fill.md) | Projects buttons take option A's calm fill, an action button's cycle and a split New item with a remembered kind | 2026-12-04 | D-386 |
+| [D-380](web-ui/D-380-projects-buttons-take-option-a-calm-fill.md) | Projects buttons take option A's calm fill, an action button's cycle and a split New item with a remembered kind | 2026-12-04 | D-385 |
 | [D-383](web-ui/D-383-list-settles-add-line-by-leaving-it.md) | The List settles an add line by leaving it, shows its checkboxes and frames its table | 2026-12-08 |  |
 | [D-384](web-ui/D-384-item-s-description-written-formatted-stored-as.md) | An item's description is written formatted, and each says whether it is plain or Markdown | 2026-12-08 |  |
-| [D-386](web-ui/D-386-new-item-opens-item-full-dialog-c.md) | New item opens the item in full in a dialog, C stays the quick line | 2026-12-08 |  |
+| [D-385](web-ui/D-385-new-item-opens-item-full-dialog-c.md) | New item opens the item in full in a dialog, C stays the quick line | 2026-12-08 |  |
 
 ### mobile (15)
 

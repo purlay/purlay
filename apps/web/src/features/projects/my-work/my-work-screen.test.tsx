@@ -1086,7 +1086,9 @@ describe('My work’s bar for chosen rows (G1.5b)', () => {
   const toastOf = async (
     view: Awaited<ReturnType<typeof visit>>['view'],
     words: string | RegExp,
-  ): Promise<HTMLElement> => must((await view.findByText(words)).closest('div'));
+  ): Promise<HTMLElement> =>
+    // The newest toast with these words: one of the test before may still be sinking away (`LEAVE_MS`).
+    must((await view.findAllByText(words)).at(-1)?.closest('div'));
 
   test('stands with one row chosen: the count, said to a screen reader, Mark done, Due date, Move to and Clear; Escape lets them go', async () => {
     const { view } = await visit();
@@ -1129,6 +1131,21 @@ describe('My work’s bar for chosen rows (G1.5b)', () => {
     view.unmount();
   });
 
+  test('a change that lets every chosen row go gives the focus to a row, not the page', async () => {
+    const { view } = await visit();
+    await choose(view, 'release notes', 'Taşıma');
+    const done = within(bar(view)).getByRole('button', { name: 'Mark done' });
+    act(() => {
+      done.focus();
+    });
+    fireEvent.click(done);
+    await settle();
+    await settle();
+    expect(noBar(view)).toBe(true);
+    expect(document.activeElement?.hasAttribute('data-item-row')).toBe(true);
+    view.unmount();
+  });
+
   test('a partial failure is said honestly: how many of how many, the rest kept chosen with Retry', async () => {
     let refuse = true;
     const { view, sent } = await visit({
@@ -1157,11 +1174,18 @@ describe('My work’s bar for chosen rows (G1.5b)', () => {
     expect(within(rowOf(view, 'Taşıma')).getByRole('checkbox').getAttribute('aria-checked')).toBe(
       'true',
     );
+    // A row chosen since is not sent the old change by Retry: only the one it could not change.
+    await choose(view, 'Sözleşme');
+    expect(bar(view).textContent).toContain('1 could not be changed');
     refuse = false;
+    const before = sent.updated.length;
     fireEvent.click(within(bar(view)).getByRole('button', { name: 'Retry' }));
     await settle();
-    expect(sent.updated.at(-1)).toMatchObject({ itemId: id(3), request: { status: DONE } });
-    expect(noBar(view)).toBe(true);
+    expect(sent.updated.slice(before)).toEqual([
+      { itemId: id(3), request: { status: DONE, expectedUpdatedAt: WHEN } },
+    ]);
+    expect(within(bar(view)).getByRole('status').textContent).toBe('1 selected');
+    expect(bar(view).textContent).not.toContain('could not be changed');
     view.unmount();
   });
 
@@ -1287,8 +1311,8 @@ describe('My work’s bar for chosen rows (G1.5b)', () => {
     fireEvent.click(within(bar(view)).getByRole('button', { name: 'Mark done' }));
     await settle();
     expect(
-      within(bar(view)).getByRole('button', { name: 'Mark done' }).hasAttribute('disabled'),
-    ).toBe(true);
+      within(bar(view)).getByRole('button', { name: 'Mark done' }).getAttribute('aria-disabled'),
+    ).toBe('true');
     fireEvent.click(within(bar(view)).getByRole('button', { name: 'Mark done' }));
     await choose(view, 'Sözleşme');
     act(() => {
@@ -1301,6 +1325,40 @@ describe('My work’s bar for chosen rows (G1.5b)', () => {
     expect(within(rowOf(view, 'Sözleşme')).getByRole('checkbox').getAttribute('aria-checked')).toBe(
       'true',
     );
+    view.unmount();
+  });
+
+  test('a finish is not sent for an item whose project is not read yet: it is said, and kept for Retry', async () => {
+    const other = id(701);
+    let extra = false;
+    const { view, sent } = await visit({
+      over: {
+        // A project the screen has not read yet, as one an item was just made in.
+        project: (_workspace, projectId) =>
+          projectId === other ? new Promise(() => undefined) : Promise.resolve(PROJECT),
+        myWork: () =>
+          Promise.resolve({
+            data: extra
+              ? [...ITEMS, record(5, { projectId: other, title: 'Yeni projenin işi' })]
+              : [...ITEMS],
+            nextCursor: null,
+            placements: { ...PLACEMENTS, [id(5)]: null },
+          }),
+      },
+    });
+    extra = true;
+    // Any write reads the list again: the new item arrives, its project still on its way.
+    await choose(view, 'Kişisel not');
+    fireEvent.click(within(bar(view)).getByRole('button', { name: 'Mark done' }));
+    await settle();
+    await clearToasts();
+    await choose(view, 'Yeni projenin işi');
+    fireEvent.click(within(bar(view)).getByRole('button', { name: 'Mark done' }));
+    await settle();
+    expect(sent.updated.map((each) => each.itemId)).toEqual([id(4)]);
+    const said = await toastOf(view, 'Nothing was changed');
+    expect(said.textContent).toContain('(its project is still loading)');
+    expect(bar(view).textContent).toContain('1 could not be changed');
     view.unmount();
   });
 

@@ -15,12 +15,12 @@ import { workMenuContentClasses } from './work-menu';
 export const BulkDuePicker = ({
   onDue,
   note,
-  disabled = false,
+  waiting = false,
   className,
 }: {
   readonly onDue: (day: string | null) => void;
-  /** While a change of the chosen rows runs. */
-  readonly disabled?: boolean;
+  /** While a change of the chosen rows runs: it says so and does not open, keeping the focus. */
+  readonly waiting?: boolean;
   readonly note?: string;
   readonly className?: string;
 }): React.JSX.Element => {
@@ -34,13 +34,18 @@ export const BulkDuePicker = ({
     setOpen(false);
   };
   return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
+    <Popover.Root
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next && !waiting);
+      }}
+    >
       <Popover.Trigger asChild>
         <WorkButton
           tier="ghost"
           glyph="calendar"
           phone="touch"
-          disabled={disabled}
+          aria-disabled={waiting}
           className={cn(OPEN_PRESSED, BAR_ACTION, className)}
         >
           {t('projects.bulk.due')}

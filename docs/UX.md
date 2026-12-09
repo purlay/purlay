@@ -1914,5 +1914,5 @@ error says what failed with **Retry**, and a failed request names its *Request I
 §7's. Every pointer action has a key; drag has Alt+arrows and the item menu's Move up and Move down.
 
 **Narrow.** On a phone the sidebar is a drawer, the views bar a strip that scrolls sideways, the panel covers the page and
-its Back returns to it, the bulk bar is a sheet along the foot with the touch height (the List's hides Due date and Move), controls take the touch height and the Overview shows its
+its Back returns to it, the bulk bar is a sheet along the foot with the touch height (the List's hides Due date and Move) and the toasts come down from the top while it is up, controls take the touch height and the Overview shows its
 short labels (*Review*, *Last 7 days*). Nothing needs a hover.

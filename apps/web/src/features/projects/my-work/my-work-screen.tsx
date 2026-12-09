@@ -299,6 +299,8 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
   const handle = useRef<WindowedRowsHandle>(null);
   const listBox = useRef<HTMLDivElement>(null);
   const inner = useRef(new Map<string, HTMLElement>());
+  // Whether the rows were drawn once: only the first draw waits for the projects they name.
+  const drawnOnce = useRef(false);
 
   const health = useMemo(() => {
     const map = new Map<string, HealthShape>();
@@ -525,21 +527,19 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
   const carried = drag.state === null ? undefined : byId.get(drag.state.itemId);
   const sheetItem = sheetFor === null ? undefined : byId.get(sheetFor);
 
-  // A row draws its project's key, statuses and done status: the list waits for the projects it names the first time, and a
-  // project that could not be read is said with Retry, never drawn as an item in no project.
+  // A row draws its project's key, statuses and done status: the list waits until every project it names is read the first time
+  // it draws, and a project that could not be read is said with Retry, never drawn as an item in no project. Later, a row of a
+  // project not read yet (an item just made in it) is drawn without them for the moment it takes.
   const unread = data.items.filter(
     (each) => each.projectId !== null && !projects.byId.has(each.projectId),
   ).length;
-  if (
-    unread > 0 &&
-    projects.pending &&
-    unread === data.items.filter((each) => each.projectId !== null).length
-  )
+  if (unread > 0 && projects.pending && !drawnOnce.current)
     return (
       <div className={cn(TABLE_FRAME, 'mt-4')}>
         <SkeletonRows label={t('projects.mine.loading')} />
       </div>
     );
+  drawnOnce.current = true;
   if (unread > 0 && !projects.pending)
     return (
       <WorkError

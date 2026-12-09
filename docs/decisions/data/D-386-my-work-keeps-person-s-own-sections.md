@@ -42,9 +42,8 @@ the screen is slice 2 (issue #1691).
   digits compared byte by byte (`COLLATE "C"`, a check of the shape `^[0-9A-Za-z]{1,48}$`). A move writes one row, the moved
   one: last of a section takes a key after the section's largest (`rankAfter`, at most four digits however long the section
   grew); between two neighbours a key strictly between theirs (`rankBetween`). A key grows only when its neighbours are adjacent;
-  when the new key would pass `RANK_LENGTH_MAX` (48 characters), or two neighbours tie, the section is **spread again** in the
-  same transaction (`rankSpread`: evenly spaced keys of one width in the section's order, rank then item id), then the key is
-  drawn. A write reads only the neighbours it needs, one step of the section's index each (the last key, the first, or the
+  when the new key would pass `RANK_LENGTH_MAX` (48 characters), the section is **spread again** in the same transaction
+  (`rankSpread`: evenly spaced keys of one width in the section's order, rank then item id), then the key is drawn. A write reads only the neighbours it needs, one step of the section's index each (the last key, the first, or the
   keys on either side of the item named), never the whole section; only a spread reads it all, and writes it 500 keys a
   statement. The person's own My work lock serialises it, so nobody else's writes wait on it; a section is one person's work in
   one workspace, at most the workspace's 50 000 items. The read pages in due order and names each item's section and rank; the

@@ -1188,6 +1188,7 @@ const FROZEN_SHAPES: Record<string, unknown> = {
         columns: [
           'assignee_id',
           'body',
+          'body_format',
           'comment_count',
           'completed_at',
           'created_at',
@@ -1620,6 +1621,7 @@ const FROZEN_SHAPES: Record<string, unknown> = {
         columns: [
           'assignee_id',
           'body',
+          'body_format',
           'comment_count',
           'completed_at',
           'created_at',

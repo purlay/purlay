@@ -1175,6 +1175,7 @@ const FROZEN_SHAPE: Record<string, unknown> = {
       rows: 4,
       columns: [
         'body',
+        'body_format',
         'comment_count',
         'completed_at',
         'created_at',

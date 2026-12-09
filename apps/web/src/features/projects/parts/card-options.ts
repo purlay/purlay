@@ -10,7 +10,7 @@ import type { WorkItemPriority } from '@purlay/types';
 import type { Hue } from './pill';
 
 /** What colours a card's left edge: nothing, its status's tone, or its priority's. */
-export const CARD_ACCENTS = ['none', 'status', 'priority'] as const;
+const CARD_ACCENTS = ['none', 'status', 'priority'] as const;
 export type CardAccent = (typeof CARD_ACCENTS)[number];
 
 /**

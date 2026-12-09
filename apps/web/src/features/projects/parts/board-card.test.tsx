@@ -196,6 +196,9 @@ describe('a card of the Board', () => {
     const foot = footOf(windowed.container);
     expect(foot.className).not.toContain('flex-wrap');
     expect(foot.className).toContain('overflow-hidden');
+    // Its facts never fold their own words onto a second line either: a shrunk "Jan 6" made the foot two lines tall.
+    expect(foot.className).toContain('whitespace-nowrap');
+    expect(foot.className).toContain('*:shrink-0');
     // The face is never the one cut.
     expect(windowed.container.querySelector('[data-card-foot] > .shrink-0')).not.toBeNull();
     windowed.unmount();

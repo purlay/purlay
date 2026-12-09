@@ -185,7 +185,8 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
             data-card-facts=""
             className={cn(
               'flex min-w-0 flex-1 items-center gap-x-3',
-              fixed ? 'overflow-hidden' : 'flex-wrap gap-y-1-5',
+              // One line: each fact keeps its width and its words together, and those past the edge are cut, never folded.
+              fixed ? 'overflow-hidden whitespace-nowrap *:shrink-0' : 'flex-wrap gap-y-1-5',
             )}
           >
             {item.dueOn === null || !shows('due') ? null : (

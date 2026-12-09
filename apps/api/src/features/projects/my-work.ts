@@ -267,6 +267,7 @@ const placeOne = async (
   const current = await transaction
     .selectFrom('my_work_placements')
     .select(PLACEMENT_COLUMNS)
+    .where('workspace_id', '=', context.workspaceId)
     .where('user_id', '=', context.userId)
     .where('work_item_id', '=', itemId)
     .executeTakeFirst();
@@ -305,6 +306,8 @@ const unplaceOne = async (
 ): Promise<void> => {
   await transaction
     .deleteFrom('my_work_placements')
+    // Its workspace too, though the item was held in it: a write never reaches another workspace's row.
+    .where('workspace_id', '=', context.workspaceId)
     .where('user_id', '=', context.userId)
     .where('work_item_id', '=', itemId)
     .execute();

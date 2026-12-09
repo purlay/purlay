@@ -190,6 +190,7 @@ type Visibility =
 export interface OwnerIds extends Partial<CompanyCatalogueIds> {
   readonly viewId?: string;
   readonly placedItemId?: string;
+  readonly itemId?: string;
   readonly projectTypeId?: string;
   readonly projectToDoId?: string;
   readonly projectDoneId?: string;
@@ -1130,7 +1131,9 @@ export const CROSS_TENANT: Readonly<Record<string, CrossTenantCase>> = {
   },
   'PUT /api/workspaces/:workspaceId/my-work/placements': {
     refusal: 'WORKSPACE_NOT_FOUND',
-    body: (now) => ({ placements: [{ itemId: messageId(now), section: 'today' }] }),
+    body: (_now, owner) => ({
+      placements: [{ itemId: owner.itemId ?? crypto.randomUUID(), section: 'later' }],
+    }),
     visibility: { kind: 'none', reason: 'the caller’s own placements; no channel is named' },
   },
   'PUT /api/workspaces/:workspaceId/my-work/placements/:itemId': {

@@ -107,6 +107,64 @@ describe('the formatted description', () => {
     });
   });
 
+  test('reached by Tab and left by the next Tab before the editor is made there, the focus stays where the person took it', async () => {
+    const view = await renderApp(
+      <>
+        <DescriptionEditor
+          heading={<h3>Description</h3>}
+          source={{ text: 'Teklif', format: 'markdown' }}
+          draft={null}
+          maxLength={10_000}
+          label="Description"
+          placeholder="Add a description"
+          invalid={false}
+          describedBy={undefined}
+          onChange={() => undefined}
+          onLeave={() => undefined}
+        />
+        <button type="button">Next</button>
+      </>,
+    );
+    // The editor's module is already fetched, as it is once the page has been idle.
+    const standIn = await view.findByRole('textbox', { name: 'Description' });
+    act(() => {
+      standIn.focus();
+    });
+    await waitFor(() => {
+      expect(view.container.querySelector('[contenteditable="true"]')).not.toBeNull();
+    });
+    view.unmount();
+    const again = await renderApp(
+      <>
+        <DescriptionEditor
+          heading={<h3>Description</h3>}
+          source={{ text: 'Teklif', format: 'markdown' }}
+          draft={null}
+          maxLength={10_000}
+          label="Description"
+          placeholder="Add a description"
+          invalid={false}
+          describedBy={undefined}
+          onChange={() => undefined}
+          onLeave={() => undefined}
+        />
+        <button type="button">Next</button>
+      </>,
+    );
+    const field = await again.findByRole('textbox', { name: 'Description' });
+    const next = again.getByRole('button', { name: 'Next' });
+    // The focus lands, and the next Tab takes it on before the editor that focus asked for is drawn.
+    field.focus();
+    await Promise.resolve();
+    await Promise.resolve();
+    next.focus();
+    await waitFor(() => {
+      expect(again.container.querySelector('[contenteditable="true"]')).not.toBeNull();
+    });
+    await new Promise((settle) => setTimeout(settle, 20));
+    expect(document.activeElement === next).toBe(true);
+  });
+
   test('Escape in the text is the holder’s (the panel closes), not the editor’s block selection', async () => {
     const { box, escaped } = await draw('Teklif');
     act(() => {

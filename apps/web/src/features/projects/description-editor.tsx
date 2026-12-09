@@ -178,6 +178,7 @@ export const DescriptionEditor = ({
 }): React.JSX.Element => {
   const { t } = useI18n();
   const input = useRef<RichInput | null>(null);
+  const textArea = useRef<HTMLTextAreaElement>(null);
   const standIn = useRef<HTMLDivElement>(null);
   const [module, setModule] = useState<EditorModule | null>(null);
   // Wanted once the field is reached, or there is a draft to show in it. The page being idle only fetches the module, so a
@@ -210,6 +211,16 @@ export const DescriptionEditor = ({
       live = false;
     };
   }, [wanted, module]);
+  // The field the person reached before the editor came hands its focus on, once the editor is there: and only if the focus
+  // went with the stand-in, never when the person has taken it on meanwhile (a Tab pressed while the editor was being made).
+  useEffect(() => {
+    if (!handOn) return;
+    setHandOn(false);
+    const active = document.activeElement;
+    if (active !== null && active !== document.body) return;
+    if (textArea.current === null) input.current?.focus();
+    else textArea.current.focus();
+  }, [handOn]);
 
   const surface = useMemo((): Surface | null => {
     if (module === null) return null;
@@ -246,8 +257,7 @@ export const DescriptionEditor = ({
       placeholder={placeholder}
       aria-invalid={invalid ? true : undefined}
       aria-describedby={describedBy}
-      // The field the person reached before it came hands its focus on.
-      autoFocus={handOn}
+      ref={textArea}
       onChange={(event) => {
         emit({ text: event.target.value, format });
       }}
@@ -314,7 +324,7 @@ export const DescriptionEditor = ({
         value={value}
         input={input}
         hidden={false}
-        autoFocus={handOn}
+        autoFocus={false}
         label={label}
         description={describedBy ?? ''}
         placeholder={placeholder}

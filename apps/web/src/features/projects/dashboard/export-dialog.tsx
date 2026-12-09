@@ -9,6 +9,7 @@ import { useContentPorts } from '../../content/content-ports';
 import { useI18n } from '../../../i18n/i18n-provider';
 import type { PlainKey } from '../../../i18n/types';
 import { Checkbox, TileRadio } from '../../../ui/checkbox';
+import { parseDuration } from '../../../ui/motion';
 import { prefersReducedMotion } from '../../../ui/reduced-motion';
 import { reasonWords, shortDay } from '../health-words';
 import { WorkButton } from '../parts/work-button';
@@ -394,8 +395,12 @@ const ACTION_WORD: Readonly<Record<ExportFormat, PlainKey>> = {
 const PREVIEW_ROWS = 3;
 const PREVIEW_MARKDOWN_LINES = 12;
 const PREVIEW_SUMMARY_LINES = 10;
-/** Print waits for the dialog to leave (`--duration-panel` and a frame), so the page prints without it. */
-const PRINT_AFTER_CLOSE_MS = 240;
+/** A frame past the dialog's leaving, so its last frame is painted away before the page prints. */
+const FRAME_MS = 16;
+/** Print waits for the dialog to leave (`--duration-panel`, 0ms under reduced motion, and a frame), so the page prints without it. */
+const printDelay = (): number =>
+  parseDuration(getComputedStyle(document.documentElement).getPropertyValue('--duration-panel')) +
+  FRAME_MS;
 
 const firstLines = (text: string, count: number): string =>
   `${text.split('\n').slice(0, count).join('\n')}\n…`;
@@ -481,7 +486,7 @@ export const ExportDialog = ({
         () => {
           exporter.run('print');
         },
-        prefersReducedMotion() ? 0 : PRINT_AFTER_CLOSE_MS,
+        prefersReducedMotion() ? 0 : printDelay(),
       );
       return;
     }

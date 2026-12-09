@@ -23,7 +23,7 @@ export const ACTION_TIMING = {
    * shown on every success, a quick answer included, or the owner would never see it. Counted from Created, not the press.
    */
   closeHoldMs: 600,
-  /** The same under reduced motion: the words cross in a 120 ms fade, so this is the fade and a moment to read. */
+  /** The same under reduced motion: the words cross in a 100 ms fade, so this is the fade and a moment to read. */
   closeHoldReducedMs: 400,
   /** How long "Try again" stays unless pressed; the reason is said beside it meanwhile. */
   failedHoldMs: 5000,

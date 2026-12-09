@@ -8,7 +8,7 @@
  * - **The split**: one Tab stop, the arrows between its parts, the chevron's menu with its digits, and the kind chosen kept for
  *   that person and project across a reload.
  * - **The cycle**: a slow Create project shows its waiting look after the grace and Try again on a refusal, its width the same
- *   throughout and its focus kept; under reduced motion its faces cross in the calm 120 ms fade and nothing rises.
+ *   throughout and its focus kept; under reduced motion its faces cross in the calm 100 ms fade and nothing rises.
  * - **axe** on the toolbar with the split, and on its open menu.
  */
 import type { Locator, Page } from '@playwright/test';
@@ -250,7 +250,7 @@ test.describe('the Projects buttons (buttons v1, option A)', () => {
     await expect(dialog.getByRole('button', { name: 'Type: Stage' })).toBeVisible();
   });
 
-  test('a slow Create project waits after the grace and says Try again on a refusal, its width and its focus held; reduced motion fades in 120 ms', async ({
+  test('a slow Create project waits after the grace and says Try again on a refusal, its width and its focus held; reduced motion fades in 100 ms', async ({
     page,
     signIn,
     tenant,

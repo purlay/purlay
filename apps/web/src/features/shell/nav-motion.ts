@@ -6,7 +6,7 @@
  * goes first and faster; what arrives comes from the side it belongs to and leaves the same way.
  *
  * The lengths and curves are tokens read off the root. Under reduced motion nothing slides: what arrives fades in at its place
- * and what leaves fades out there, over the calm fade's 120 ms (`duration-calm`, the one length that rule keeps, D-376), and
+ * and what leaves fades out there, over the calm fade's 100 ms (`duration-calm`, the one length that rule keeps, D-376), and
  * the page itself is drawn at its new place at once. The end state is the same.
  */
 import { parseDuration } from '../../ui/motion';

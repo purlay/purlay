@@ -95,11 +95,9 @@ describe('the scale', () => {
   });
 
   // Migration step 5 (#1694): the boxes folded onto the 4px grid.
-  test('holds every size on the grid but the rows a window reads, each a sum with a hairline: a Board card’s and a List stage heading’s', () => {
+  test('holds every size on the grid but the List’s stage heading, a row its window reads that sums a hairline', () => {
     const sizes = offScale(modelOf(source)).filter((one) => one.family === 'size');
     expect(sizes.map((one) => one.name)).toEqual([
-      'size-card-row',
-      'size-card-row-compact',
       'size-stage-head',
       'size-stage-head-comfortable',
     ]);

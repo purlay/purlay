@@ -642,9 +642,7 @@
       "off-scale transform 110%": 1
     },
     "features/projects/views/bulk-bar.tsx": {
-      "off-scale dimension 14px": 1,
-      "off-scale spacing 14px": 1,
-      "off-scale spacing 6px": 2
+      "off-scale dimension 14px": 1
     },
     "features/projects/views/list-view.tsx": {
       "off-scale dimension 18px": 1,

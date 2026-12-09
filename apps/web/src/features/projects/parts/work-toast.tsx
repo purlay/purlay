@@ -217,8 +217,11 @@ export const WorkToaster = ({
       aria-live="polite"
       data-work-toasts=""
       // Above a bar: the bar's foot (`bottom-6`), its 48 (a 32 control, 8 above and below) and 8 between, 80. On a phone the
-      // bar is a sheet at the foot: two lines of 44 with 8 above, between and below, 112, and 8 between, 120.
-      className={cn(stackClasses, aboveBar ? 'bottom-20 max-phone:bottom-30' : 'bottom-6')}
+      // bar is a sheet of two lines along the foot, so the toasts come down from the top while it is shown.
+      className={cn(
+        stackClasses,
+        aboveBar ? 'bottom-20 max-phone:top-4 max-phone:bottom-auto' : 'bottom-6',
+      )}
       onKeyDown={(event) => {
         // While the item panel covers a phone's page, Tab goes from a toast back into it, round (`phone-cycle.ts`).
         const panel = document.querySelector(MODAL_PANEL);

@@ -774,6 +774,19 @@ describe('My work', () => {
     view.unmount();
   });
 
+  test('Alt+arrow held on a focused row moves it one place: the key’s repeats send nothing more', async () => {
+    const { view, sent } = await visit();
+    const row = rowOf(view, 'release notes');
+    row.focus();
+    fireEvent.keyDown(row, { key: 'ArrowDown', altKey: true });
+    fireEvent.keyDown(row, { key: 'ArrowDown', altKey: true, repeat: true });
+    fireEvent.keyDown(row, { key: 'ArrowDown', altKey: true, repeat: true });
+    await settle();
+    expect(sent.placed).toEqual([{ itemId: id(2), request: { section: 'today', after: id(3) } }]);
+    expect(document.activeElement).toBe(rowOf(view, 'release notes'));
+    view.unmount();
+  });
+
   test('on a phone the menu key opens the row’s sheet: its due page, Back, Mark done, Open item', async () => {
     await onPhone(async () => {
       const { view, sent } = await visit();

@@ -91,7 +91,11 @@ export const projects = defineModule({
     shortcut('shortcuts.group.projects', 'shortcuts.projects.branch', () => [['←'], ['→']]),
     shortcut('shortcuts.group.projects', 'shortcuts.projects.open', (k) => [[k.enter]]),
     shortcut('shortcuts.group.projects', 'shortcuts.projects.choose', () => [['Space']]),
-    shortcut('shortcuts.group.projects', 'shortcuts.projects.range', (k) => [[k.shift, 'Space']]),
+    shortcut('shortcuts.group.projects', 'shortcuts.projects.range', (k) => [
+      [k.shift, 'Space'],
+      [k.shift, '↑'],
+      [k.shift, '↓'],
+    ]),
     shortcut('shortcuts.group.projects', 'shortcuts.projects.all', (k) => [[k.mod, 'A']]),
     shortcut('shortcuts.group.projects', 'shortcuts.projects.status', () => [['1…9']]),
     shortcut('shortcuts.group.projects', 'shortcuts.projects.assignMe', () => [['I']]),

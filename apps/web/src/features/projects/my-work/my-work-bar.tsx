@@ -165,7 +165,7 @@ const MoveMany = ({
           sideOffset={4}
           collisionPadding={8}
           aria-label={t('projects.mine.moveTo')}
-          className={cn(workMenuContentClasses, 'min-w-menu')}
+          className={cn(workMenuContentClasses, 'min-w-menu-move')}
         >
           <WorkMenuLabel>
             <span className="flex items-center gap-2">

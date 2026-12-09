@@ -863,6 +863,7 @@
   --size-dialog-wide: 720px;
   --size-toast-wide: 440px;
   --size-menu: 200px;
+  --size-menu-move: 248px;
   --size-search: 220px;
   --size-board-column-max: 320px;
   --size-board-column-narrow: 280px;
@@ -918,6 +919,7 @@
   --size-list-status: 128px;
   --size-list-status-narrow: 124px;
   --size-list-who: 148px;
+  --size-col-due-badge: 152px;
   --size-list-who-narrow: 44px;
   --size-list-due: 96px;
   --size-list-due-narrow: 92px;

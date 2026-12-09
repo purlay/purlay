@@ -265,6 +265,7 @@
   --container-dialog-wide: var(--size-dialog-wide);
   --container-toast-wide: var(--size-toast-wide);
   --container-menu: var(--size-menu);
+  --container-menu-move: var(--size-menu-move);
   --container-search: var(--size-search);
   --container-board-column-max: var(--size-board-column-max);
   --container-board-column-narrow: var(--size-board-column-narrow);
@@ -308,6 +309,7 @@
   --container-list-status: var(--size-list-status);
   --container-list-status-narrow: var(--size-list-status-narrow);
   --container-list-who: var(--size-list-who);
+  --container-col-due-badge: var(--size-col-due-badge);
   --container-list-who-narrow: var(--size-list-who-narrow);
   --container-list-due: var(--size-list-due);
   --container-list-due-narrow: var(--size-list-due-narrow);

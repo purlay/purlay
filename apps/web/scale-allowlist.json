@@ -550,7 +550,6 @@
       "off-scale spacing 7px": 1
     },
     "features/projects/views/view-bar.tsx": {
-      "negative -11px": 1,
       "negative -16px": 1,
       "negative -1px": 2,
       "negative -2px": 1,
@@ -562,7 +561,6 @@
       "nudge 2px": 1,
       "off-scale radius 1px": 1,
       "off-scale radius 6px": 2,
-      "off-scale spacing -11px": 1,
       "off-scale spacing -6px": 2,
       "off-scale spacing 10px": 5,
       "off-scale spacing 14px": 1,

@@ -450,7 +450,7 @@ export const ViewBar = memo(function ViewBar({
                 {...{ [ROVE]: '' }}
                 tabIndex={-1}
                 aria-label={t('projects.views.options', { name: tab.label })}
-                className="mb-1-75 -ml-1-5 mr-1 inline-grid size-6 shrink-0 place-items-center self-end rounded-chip text-ink-tertiary press-icon hover:bg-button-hover hover:text-ink aria-expanded:bg-button-press aria-expanded:text-ink max-phone:relative max-phone:z-raised max-phone:after:absolute max-phone:after:-inset-2-75"
+                className="mb-1-75 -ml-1-5 mr-1 inline-grid size-6 shrink-0 place-items-center self-end rounded-chip text-ink-tertiary press-icon hover:bg-button-hover hover:text-ink aria-expanded:bg-button-press aria-expanded:text-ink max-phone:relative max-phone:z-raised max-phone:after:absolute max-phone:after:top-1/2 max-phone:after:left-1/2 max-phone:after:size-touch max-phone:after:-translate-1/2"
               >
                 <WorkGlyph name="chevron" size="sm" />
               </button>

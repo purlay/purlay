@@ -750,13 +750,13 @@ test('on a phone the view options, Add view and a row’s expand each take a 44 
   await page.goto(made.path);
   await projectReady(page, made.detail.name);
   const main = page.getByRole('main');
-  // Each with how far its press reaches left and right of what is drawn: 11 and 11 where there is room, a row's expand, at
-  // the grid's edge, reaching right (a 44 px press either way).
+  // Each with how far its press reaches left and right of what is drawn: 10 and 10 round the view options' 24 where there is
+  // room, a row's expand, at the grid's edge, reaching right (a 44 px press either way).
   const targets = [
     {
       control: main.getByRole('button', { name: 'List: view options', exact: true }),
-      left: 11,
-      right: 11,
+      left: 10,
+      right: 10,
     },
     { control: main.getByRole('button', { name: 'Add view', exact: true }), left: 4, right: 4 },
     { control: main.getByRole('button', { name: /what is under/ }).first(), left: 4, right: 20 },

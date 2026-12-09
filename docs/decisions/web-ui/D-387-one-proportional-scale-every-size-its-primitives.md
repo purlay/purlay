@@ -64,7 +64,7 @@ This record covers its steps 0 to 3, which change no pixel.
 
      This closes six of the seven ways past the gates. `scale.test.ts` requires the counts to be exact: one more is
      refused with its lines, and one fewer must be lowered in the same change.
-   - CI's static job runs `packages/tokens/src/ratchet.ts` (`bun run scale:ratchet`) on a pull request. It refuses either list growing against the base
+   - CI's static job runs `bun run scale:ratchet` (`packages/tokens/src/ratchet-cli.ts`) on a pull request. It refuses either list growing against the base
      branch, so a list can only get shorter. When a list is empty, its gate is hard.
 4. **A number kept in a constant.** `purlay/no-raw-visual-value` refuses two things, which closes the seventh way:
    - a constant whose name says it is a length (`*_PX`, `*GAP*`, `*HEIGHT*`) holding a bare number;

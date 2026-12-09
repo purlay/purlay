@@ -44,9 +44,11 @@ the screen is slice 2 (issue #1691).
   grew); between two neighbours a key strictly between theirs (`rankBetween`). A key grows only when its neighbours are adjacent;
   when the new key would pass `RANK_LENGTH_MAX` (48 characters), or two neighbours tie, the section is **spread again** in the
   same transaction (`rankSpread`: evenly spaced keys of one width in the section's order, rank then item id), then the key is
-  drawn. The person's own My work lock serialises it, so nobody else's writes wait on it; a section is one person's work in one
-  workspace, at most the workspace's 50 000 items, written 500 keys a statement. The read pages in due order and names each
-  item's section and rank; the screen orders the sections as listed and each section by rank, then by item id.
+  drawn. A write reads only the neighbours it needs, one step of the section's index each (the last key, the first, or the
+  keys on either side of the item named), never the whole section; only a spread reads it all, and writes it 500 keys a
+  statement. The person's own My work lock serialises it, so nobody else's writes wait on it; a section is one person's work in
+  one workspace, at most the workspace's 50 000 items. The read pages in due order and names each item's section and rank; the
+  screen orders the sections as listed and each section by rank, then by item id.
 - **What takes a placement away, and how.** In the transaction that does it, so nothing stale is ever left to read:
   - the item **given to somebody else, or to nobody** (`updateWorkItem` deletes every placement of it but the new assignee's):
     given back later, it is unplaced, not where it was;
@@ -57,7 +59,10 @@ the screen is slice 2 (issue #1691).
   Two cases are a filter at read time instead, because they are undone: an **archived project's** items drop out of My work, as
   from every list, and their placements are kept unread and unwritable until the project is restored, when they are back where
   they were; a **guest whose access no longer reaches projects** reads nothing of projects and keeps their rows unread until it
-  does again. The read joins on the assignee as well, so a placement left by any path is never shown.
+  does again. The read joins on the assignee as well, so a placement left by any path is never shown. Two such paths are known
+  and accepted: a write already past the membership check when its person leaves may commit after the departure's delete (the
+  done items it may name stay theirs), and an item moved to a container type keeps a placement nobody reads or reaches; both
+  are unread, and the first goes when the person is erased or the item is given away or deleted.
 - **The API.** `GET my-work?state=&after=&limit=`: the caller's work in due order, keyset as `GET work-items?order=due` pages,
   with `placements` naming each item of the page (its placement or `null`); the screen groups and orders by it.
   `PUT my-work/placements/:itemId` `{ section, after? | before? }`: neither puts it last, or leaves it where it is when it is in
@@ -68,9 +73,10 @@ the screen is slice 2 (issue #1691).
   unplaced, all or nothing, each item once, at most `MY_WORK_PLACEMENTS_PER_REQUEST_MAX` (100). Every write is a state-changing
   `/api/` request, so it spends the person's write budget (10 a second, 60 at once); the cap bounds what one request buys.
 - **Concurrency.** A write takes the person's own My work lock (a transaction-level advisory lock), so one person's writes take
-  turns and never draw one key; then the items for share, deepest first and by id (`lock-order.ts`), so a reassignment and a
-  placement of the item take turns and the placement never outlives the item being given away; then the placements. A section
-  whose neighbours leave no key within the bound is spread again in the same transaction (`rankSpread`), its order kept.
+  turns and never draw one key; then the items for share, deepest first and by id, so a reassignment and a placement of the
+  item take turns and the placement never outlives the item being given away; then the placements. `lock-order.ts` says why a
+  spread may rewrite placements whose items it does not hold. A section whose neighbours leave no key within the bound is
+  spread again in the same transaction (`rankSpread`), its order kept.
 
 **Rejected.**
 

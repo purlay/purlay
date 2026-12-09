@@ -24,6 +24,15 @@
  * that named it). A person's own views and defaults, deleted by the erasure hook and by a departure, are deleted after the
  * projects and the items those take, by the statement that deletes them; no other writer holds a person's own rows.
  *
+ * A person's My work placements (`my-work.ts`, D-386) are written under the person's own My work lock first, a
+ * transaction-level advisory lock of its own key that no other writer takes, so it never waits on anything a writer of the
+ * levels above holds; then the items placed, for share, deepest first and by id (level 3), so a change that gives an item away
+ * waits for the placement or the placement sees it given away; then the placements (level 4). A section's spread rewrites the
+ * rank of placements whose items it does not hold: safe, as every other writer of those rows (a reassignment, a departure, an
+ * erasure, a delete's cascade) takes the item first and then the placement, the spread changes no key so it asks nothing of the
+ * items, and the person's lock keeps any other placement write out; so the spread waits on no item and nothing that holds an
+ * item waits on it in a circle.
+ *
  * A link between two items (`links.ts`, plan G2, design §6.12, §6.29) is written, or removed, under the workspace's row (level 1),
  * which serialises every walk of the wait graph and every count of the links' limits; then the one or two projects of its items
  * by id, held for share (level 2), so neither is archived or deleted under it; then its two items for key share, deepest first and

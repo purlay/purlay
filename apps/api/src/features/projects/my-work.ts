@@ -86,7 +86,7 @@ export const myWorkPage = async (
   };
 };
 
-/** Serialises one person's placement writes in a workspace: level 0 of `lock-order.ts`, a key of its own. */
+/** Serialises one person's placement writes in a workspace: a key of its own, taken first (`lock-order.ts`). */
 const holdMyWork = async (transaction: ProjectsTx, context: WorkspaceContext): Promise<void> => {
   const key = `projects:my-work:${context.workspaceId}:${context.userId}`;
   await transaction
@@ -131,7 +131,7 @@ const holdMyItems = async (
   if (mine.length !== new Set(itemIds).size) throw itemNotFound();
 };
 
-/** The section's keys in order, the item being placed left out: what a new key goes between. */
+/** The section's keys in order, the item being placed left out: what a spread gives keys to. */
 const sectionKeys = async (
   transaction: ProjectsTx,
   context: WorkspaceContext,
@@ -188,21 +188,41 @@ type Where =
   | { readonly kind: 'before'; readonly itemId: string };
 
 /**
- * Where the item goes in the section: its neighbours' keys, low (`null`: the top) and high (`null`: the bottom). An `after`
- * that is not in the section is refused; the item itself is not among the keys, so neither is it.
+ * Where the item goes in the section: its neighbours' keys, low (`null`: the top) and high (`null`: the bottom), each read by
+ * one step of the section's index, never the whole section. An item `after` or `before` names that is not in the section is
+ * refused; the item itself is left out of the section, so neither is it.
  */
-const neighboursOf = (
-  keys: readonly { readonly work_item_id: string; readonly rank: string }[],
+const neighboursOf = async (
+  transaction: ProjectsTx,
+  context: WorkspaceContext,
+  section: MyWorkSection,
+  itemId: string,
   where: Where,
-): { readonly low: string | null; readonly high: string | null } => {
-  if (where.kind === 'last') return { low: keys[keys.length - 1]?.rank ?? null, high: null };
-  if (where.itemId === null) return { low: null, high: keys[0]?.rank ?? null };
-  const at = keys.findIndex((row) => row.work_item_id === where.itemId);
-  const neighbour = keys[at];
+): Promise<{ readonly low: string | null; readonly high: string | null }> => {
+  // The section's placements, the item being placed left out: what a key is drawn among.
+  const others = transaction
+    .selectFrom('my_work_placements')
+    .select('rank')
+    .where('workspace_id', '=', context.workspaceId)
+    .where('user_id', '=', context.userId)
+    .where('section', '=', section)
+    .where('work_item_id', '!=', itemId);
+  const edge = async (
+    order: 'asc' | 'desc',
+    beyond?: { readonly than: string },
+  ): Promise<string | null> => {
+    let statement = others.orderBy('rank', order).limit(1);
+    if (beyond !== undefined)
+      statement = statement.where('rank', order === 'asc' ? '>' : '<', beyond.than);
+    return (await statement.executeTakeFirst())?.rank ?? null;
+  };
+  if (where.kind === 'last') return { low: await edge('desc'), high: null };
+  if (where.itemId === null) return { low: null, high: await edge('asc') };
+  const neighbour = await others.where('work_item_id', '=', where.itemId).executeTakeFirst();
   if (neighbour === undefined) throw invalid(where.kind, 'Not an item of this section.');
   return where.kind === 'after'
-    ? { low: neighbour.rank, high: keys[at + 1]?.rank ?? null }
-    : { low: keys[at - 1]?.rank ?? null, high: neighbour.rank };
+    ? { low: neighbour.rank, high: await edge('asc', { than: neighbour.rank }) }
+    : { low: await edge('desc', { than: neighbour.rank }), high: neighbour.rank };
 };
 
 /** Where the body puts the item: last with neither `after` nor `before`, else next to the one it names. */
@@ -250,12 +270,12 @@ const placeOne = async (
     .where('user_id', '=', context.userId)
     .where('work_item_id', '=', itemId)
     .executeTakeFirst();
-  let { low, high } = neighboursOf(await sectionKeys(transaction, context, section, itemId), where);
+  let { low, high } = await neighboursOf(transaction, context, section, itemId, where);
   if (alreadyThere(current, section, where, low, high)) return placementOf(current);
   // A spread section has a whole digit between any two keys and after the last.
   if (!roomBetween(low, high, where)) {
     await spreadSection(transaction, context, section, itemId);
-    ({ low, high } = neighboursOf(await sectionKeys(transaction, context, section, itemId), where));
+    ({ low, high } = await neighboursOf(transaction, context, section, itemId, where));
   }
   const rank = keyBetween(low, high, where);
   const now = clock.now();

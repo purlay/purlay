@@ -149,11 +149,12 @@ widths, heights and opacity of step 5 (§9).
      - swatches, marks and skeleton bars 10 and 11 → 12, the current stage segment 14 → 16;
      - the rail's unread badge 14 → 16 (its 14px line fits), the Board's and a pill's stripe 3 → 4;
      - the menus' keys 18 → `size-kbd` 20, the kbd every other shortcut draws;
-     - faces and icon buttons 22 → 24, a pill → `size-pill` 24;
+     - icon buttons 22 → 24 (the view tab's options, the dashboard filter chip's clear), a pill → `size-pill` 24;
      - the dashboard sentence's reserved line 18 → 20, and its attention pill 26 → 24 (it read a line height as a
        height).
 
-     A grid column that holds one of these follows it, so nothing spills into its gap.
+     A grid column that holds one of these follows it, so nothing spills into its gap (the legend's swatch, the
+     agenda's mark, the event box).
    - What stays listed:
      - `size-card-row` and `-compact` (182, 166) and `size-stage-head` and `-comfortable` (69, 73). Each is a row a
        window reads: a card or a heading plus its hairlines. Moving one moves the gap under the card or the space above

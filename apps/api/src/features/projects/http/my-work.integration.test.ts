@@ -351,11 +351,33 @@ describe('integration: placing, moving and reordering one item (D-386)', () => {
       await placed(world, world.ada, a.id, { section: 'later' });
       expect(await sectionOf(world, world.ada, 'today')).toEqual(['Çiçek']);
       expect(await sectionOf(world, world.ada, 'later')).toEqual(['Bahçe', 'Ağaç']);
-      // The due date is the item's and is never touched.
-      const item = (
-        await world.call('GET', `/api/workspaces/${world.workspace}/work-items/${a.id}`, world.ada)
-      ).body as WorkItem;
-      expect(item.dueOn).toBeNull();
+    });
+  });
+
+  test('placing, moving, reordering and unplacing never change the item: its due date, its time of change, its changer', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const dated = await anItem(world, 'Vadeli iş', world.ada, { dueOn: '2026-09-15' });
+      const other = await anItem(world, 'Komşu', world.ada);
+      const path = `/api/workspaces/${world.workspace}/work-items/${dated.id}`;
+      const before = (await world.call('GET', path, world.ada)).body as WorkItem;
+      expect(before.dueOn).toBe('2026-09-15');
+      await placed(world, world.ada, other.id, { section: 'today' });
+      await placed(world, world.ada, dated.id, { section: 'today' });
+      await placed(world, world.ada, dated.id, { section: 'today', before: other.id });
+      await placed(world, world.ada, dated.id, { section: 'later' });
+      expect(
+        (
+          await world.call('PUT', world.placements, world.ada, {
+            placements: [{ itemId: dated.id, section: 'next_week' }],
+          })
+        ).status,
+      ).toBe(200);
+      expect(
+        (await world.call('DELETE', `${world.placements}/${dated.id}`, world.ada)).status,
+      ).toBe(204);
+      const after = (await world.call('GET', path, world.ada)).body as WorkItem;
+      expect(after).toEqual(before);
     });
   });
 
@@ -511,6 +533,73 @@ describe('integration: whose a placement is (D-386)', () => {
         expect(page.data).toEqual([]);
         expect(page.placements).toEqual({});
       }
+    });
+  });
+
+  test('a write names its workspace: the caller’s item of another workspace of theirs is not there, and its placement stays', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const { id: second } = await db
+        .insertInto('workspaces')
+        .values({ name: 'İkinci', slug: aUniqueSlug('mw3') })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      await db
+        .insertInto('workspace_members')
+        .values({ workspace_id: second, user_id: world.ada.userId, role: 'owner' })
+        .execute();
+      const made = await world.call('POST', `/api/workspaces/${second}/work-items`, world.ada, {
+        title: 'Öbür çalışma alanında',
+        assigneeId: world.ada.userId,
+      });
+      expect(made.status).toBe(201);
+      const there = made.body as WorkItem;
+      const placedThere = await world.call(
+        'PUT',
+        `/api/workspaces/${second}/my-work/placements/${there.id}`,
+        world.ada,
+        { section: 'today' },
+      );
+      expect(placedThere.status).toBe(200);
+      for (const [method, path, body] of [
+        ['PUT', `${world.placements}/${there.id}`, { section: 'later' }],
+        ['DELETE', `${world.placements}/${there.id}`, undefined],
+        ['PUT', world.placements, { placements: [{ itemId: there.id, section: null }] }],
+      ] as const)
+        expect(outcome(await world.call(method, path, world.ada, body))).toEqual({
+          status: 404,
+          code: 'WORK_ITEM_NOT_FOUND',
+        });
+      const rows = await db
+        .selectFrom('my_work_placements')
+        .select(['workspace_id', 'section'])
+        .where('work_item_id', '=', there.id)
+        .execute();
+      expect(rows).toEqual([{ workspace_id: second, section: 'today' }]);
+      // Nor is it on this workspace's list.
+      expect((await pageOf(world, world.ada)).placements).toEqual({});
+    });
+  });
+
+  test('a placement left behind by anybody else on the caller’s item is never shown to the caller: who planned what never leaks', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const item = await anItem(world, 'Benim işim', world.ada);
+      await db
+        .insertInto('my_work_placements')
+        .values({
+          workspace_id: world.workspace,
+          user_id: world.bora.userId,
+          work_item_id: item.id,
+          section: 'today',
+          rank: 'V',
+        })
+        .execute();
+      expect((await pageOf(world, world.ada)).placements).toEqual({ [item.id]: null });
+      expect((await pageOf(world, world.bora)).placements).toEqual({});
+      // Her own placement is hers alone, beside the row left behind.
+      await placed(world, world.ada, item.id, { section: 'later' });
+      expect((await pageOf(world, world.ada)).placements[item.id]?.section).toBe('later');
     });
   });
 

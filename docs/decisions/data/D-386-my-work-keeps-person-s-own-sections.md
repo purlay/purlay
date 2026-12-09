@@ -24,9 +24,8 @@ the screen is slice 2 (issue #1691).
   Do today when the week turns, and a due date coming near moves nothing (the row shows Today or Overdue instead).
 - **The table** `my_work_placements`: the person, the item (named with its workspace by the composite key of `0007`, so a
   placement across workspaces is unrepresentable), the section (a check of the three keys), a `rank` (the manual order within
-  the section, below), and when it was made and changed. One per person and item (the
-  primary key, which is also the read path's). It goes with its item, its person's account and its workspace by `ON DELETE
-  CASCADE`.
+  the section, below), and when it was made and changed. One per person and item (the primary key, which is also the read
+  path's). It goes with its item, its person's account and its workspace by `ON DELETE CASCADE`.
 - **Only its person**, at the server: every statement names the caller, and no request can name another person. Anyone else,
   an admin included, is answered `404 WORK_ITEM_NOT_FOUND` for an item that is not their own work, as for one that never was, so
   who planned what never leaks. A placement is of the caller's **work now**: an item assigned to them, not a container (a stage,
@@ -43,11 +42,22 @@ the screen is slice 2 (issue #1691).
   one: last of a section takes a key after the section's largest (`rankAfter`, at most four digits however long the section
   grew); between two neighbours a key strictly between theirs (`rankBetween`). A key grows only when its neighbours are adjacent;
   when the new key would pass `RANK_LENGTH_MAX` (48 characters), the section is **spread again** in the same transaction
-  (`rankSpread`: evenly spaced keys of one width in the section's order, rank then item id), then the key is drawn. A write reads only the neighbours it needs, one step of the section's index each (the last key, the first, or the
-  keys on either side of the item named), never the whole section; only a spread reads it all, and writes it 500 keys a
-  statement. The person's own My work lock serialises it, so nobody else's writes wait on it; a section is one person's work in
-  one workspace, at most the workspace's 50 000 items. The read pages in due order and names each item's section and rank; the
-  screen orders the sections as listed and each section by rank, then by item id.
+  (`rankSpread`: evenly spaced keys of one width in the section's order, rank then item id), then the key is drawn. A write
+  reads only the neighbours it needs, one step of the section's index each (the last key, the first, or the keys on either side
+  of the item named), never the whole section; only a spread reads it all, and writes it 500 keys a statement. The person's own
+  My work lock serialises it, so nobody else's writes wait on it; a section is one person's work in one workspace, at most the
+  workspace's 50 000 items.
+- **To plan has no manual order.** It is in due order (then by item id), as the list is paged; its items have no rank, so
+  Alt+Up and Alt+Down are not offered there and the screen says "Move to a section first". A drag inside To plan moves nothing;
+  a drag out of it places the item.
+- **The list contract (the coordinator's choice (a), 2026-12-09).** `GET my-work` stays a due-ordered keyset list; it is not
+  paged per section. The client asks `state=open` and **loads every page** of the person's open work before it draws the
+  sections, their counts and their rank order, so a drag's `after` or `before` always names an item it holds. The ceiling is
+  **1 000 open items**: the client stops after ten pages of 100, draws what it has, and says "Showing your first 1 000 open
+  items, by due date" above the list; placing still works on every item drawn. Measured on the API in process, a person's 500
+  open items in a workspace of 5 000 read in five pages in 36 ms (median of six, a loaded host), the database's part of each
+  page about 1 ms, so 1 000 is some ten requests and well under a tenth of a second. Paging per section (`section=` with a
+  keyset on rank and id, and counts) is the way on if people are measured holding more.
 - **What takes a placement away, and how.** In the transaction that does it, so nothing stale is ever left to read:
   - the item **given to somebody else, or to nobody** (`updateWorkItem` deletes every placement of it but the new assignee's):
     given back later, it is unplaced, not where it was;
@@ -63,7 +73,8 @@ the screen is slice 2 (issue #1691).
   done items it may name stay theirs), and an item moved to a container type keeps a placement nobody reads or reaches; both
   are unread, and the first goes when the person is erased or the item is given away or deleted.
 - **The API.** `GET my-work?state=&after=&limit=`: the caller's work in due order, keyset as `GET work-items?order=due` pages,
-  with `placements` naming each item of the page (its placement or `null`); the screen groups and orders by it.
+  with `placements` naming each item of the page (its placement or `null`); the screen asks `state=open`, loads every page up
+  to the ceiling above, and groups and orders by it. Without `state` the list holds done work too.
   `PUT my-work/placements/:itemId` `{ section, after? | before? }`: neither puts it last, or leaves it where it is when it is in
   that section already, so a repeated request changes nothing; `after: null` puts it first; `after` an id puts it right after
   that item and `before` an id right before it, which must be in the same section (`400` otherwise); a repeat of a move to where
@@ -93,7 +104,7 @@ the screen is slice 2 (issue #1691).
 
 **Left for the owner.** The design spec's recommendations taken here (To plan's name, a guest placing, the manual order) are its
 open questions Q1 to Q3, to confirm. A done item keeps its placement, so an Undo puts it back (spec §7), until the item is given
-away; Done lately is G4.4. To plan, having no rank, is in due order.
+away; Done lately is G4.4.
 
 **Cost of reversing.** A later migration drops the table (`projects/0026`'s header gives the statement, rehearsed up, down and up
 by `projects-migration.integration.test.ts`); every placement is lost, which the release that does it says. The routes, the types,

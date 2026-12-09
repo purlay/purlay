@@ -289,12 +289,26 @@ const aTenant = async (
   });
   expect(bookmark.status).toBe(201);
   const { id: bookmarkId } = (await bookmark.json()) as { id: string };
-  // A work item of the workspace (D-254, D-364).
+  // A work item of the workspace (D-254, D-364), given to its maker and placed in their My work, so My work's routes have
+  // a row of theirs to answer with (D-386).
+  const me = await call(db, 'GET', '/api/me', cookie);
+  expect(me.status).toBe(200);
+  const {
+    user: { id: makerId },
+  } = (await me.json()) as { user: { id: string } };
   const item = await call(db, 'POST', `/api/workspaces/${workspaceId}/work-items`, cookie, {
     title: 'Crossing',
+    assigneeId: makerId,
   });
   expect(item.status).toBe(201);
   const { id: itemId } = (await item.json()) as { id: string };
+  expect(
+    (
+      await call(db, 'PUT', `/api/workspaces/${workspaceId}/my-work/placements/${itemId}`, cookie, {
+        section: 'today',
+      })
+    ).status,
+  ).toBe(200);
   // A comment of it, to change and delete (D-366).
   const comment = await call(
     db,

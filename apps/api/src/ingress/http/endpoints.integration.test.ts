@@ -257,7 +257,11 @@ const STEPS: readonly Step[] = [
   // ── Projects, a module of its own (D-364, D-273)
   {
     id: 'createWorkItem',
-    spec: (c) => ({ params: { workspaceId: c.workspaceId }, json: { title: 'A first item' } }),
+    // Given to its maker, so My work's steps below have work of theirs to place (D-386).
+    spec: (c) => ({
+      params: { workspaceId: c.workspaceId },
+      json: { title: 'A first item', assigneeId: c.alice.userId },
+    }),
     status: 201,
     then: (c, body): void => {
       c.itemId = String(asRecord(body)['id']);
@@ -272,6 +276,33 @@ const STEPS: readonly Step[] = [
     id: 'getWorkItem',
     spec: (c) => ({ params: { workspaceId: c.workspaceId, itemId: c.itemId } }),
     status: 200,
+  },
+  // My work's personal sections (D-386): placed, placed again in bulk, read with its placement, then unplaced.
+  {
+    id: 'placeMyWorkItem',
+    spec: (c) => ({
+      params: { workspaceId: c.workspaceId, itemId: c.itemId },
+      json: { section: 'today' },
+    }),
+    status: 200,
+  },
+  {
+    id: 'placeMyWorkItems',
+    spec: (c) => ({
+      params: { workspaceId: c.workspaceId },
+      json: { placements: [{ itemId: c.itemId, section: 'later' }] },
+    }),
+    status: 200,
+  },
+  {
+    id: 'listMyWork',
+    spec: (c) => ({ params: { workspaceId: c.workspaceId }, query: { state: 'open' } }),
+    status: 200,
+  },
+  {
+    id: 'unplaceMyWorkItem',
+    spec: (c) => ({ params: { workspaceId: c.workspaceId, itemId: c.itemId } }),
+    status: 204,
   },
   {
     id: 'updateWorkItem',

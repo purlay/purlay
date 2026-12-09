@@ -198,7 +198,7 @@ test.describe('the left menu on a wide window', () => {
       // Inside the list: ↓ walks, End and Home jump, the ring is drawn inside the row and stands whole.
       await sidebar.getByRole('link', { name: 'Overview' }).focus();
       await page.keyboard.press('ArrowDown');
-      await expect(sidebar.getByRole('link', { name: /^No project/ })).toBeFocused();
+      await expect(sidebar.getByRole('link', { name: /^My work/ })).toBeFocused();
       const ring = await ringOfFocused(page);
       expect(ring?.stop).toBe('row');
       expectShellRing(ring, `at ${String(width)}, a row`);

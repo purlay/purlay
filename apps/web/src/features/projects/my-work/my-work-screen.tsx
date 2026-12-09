@@ -119,14 +119,8 @@ const Lede = ({
           {figure(items.length, t('projects.mine.lede.open'))}
           {overdue === 0
             ? null
-            : figure(
-                overdue,
-                t('projects.mine.lede.overdue'),
-                'text-pill-red-ink',
-              )}
-          {dueToday === 0
-            ? null
-            : figure(dueToday, t('projects.mine.lede.dueToday'))}
+            : figure(overdue, t('projects.mine.lede.overdue'), 'text-pill-red-ink')}
+          {dueToday === 0 ? null : figure(dueToday, t('projects.mine.lede.dueToday'))}
         </>
       )}
       <Tooltip look="slip" side="bottom" content={t('projects.mine.workspaceDayTip', { zone })}>
@@ -231,7 +225,7 @@ const MyWorkScreen = (): React.JSX.Element => {
   else if (data.items.length === 0)
     body = (
       <WorkState
-        className={cn(TABLE_FRAME, 'mt-4')}
+        className="mt-4"
         glyph={data.hadWork ? 'check' : 'user'}
         title={t(data.hadWork ? 'projects.mine.allDone.title' : 'projects.mine.firstUse.title')}
         body={t(data.hadWork ? 'projects.mine.allDone.body' : 'projects.mine.firstUse.body')}
@@ -435,7 +429,18 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
     enabled: !phone,
     box: listBox,
     onDrop: (itemId: string, target: DropTarget, copy: DOMRect | null) => {
-      const placed = dropMove(drawnData.current, itemId, target.section, target.index);
+      // The slot is among the rows drawn, which a search narrows: it is the place right after the row drawn above it.
+      const drawn = lines.flatMap((line) =>
+        line.kind === 'item' && line.section === target.section && line.item.id !== itemId
+          ? [line.item.id]
+          : [],
+      );
+      const above = target.index === 0 ? undefined : drawn[target.index - 1];
+      const all = sectionsOf(drawnData.current)
+        [target.section].filter((each) => each.id !== itemId)
+        .map((each) => each.id);
+      const index = above === undefined ? 0 : all.indexOf(above) + 1;
+      const placed = dropMove(drawnData.current, itemId, target.section, index);
       if (placed === null) return;
       if (copy !== null) arriving.current = { itemId, box: copy };
       move(placed);
@@ -574,7 +579,12 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
           {t('projects.mine.ceiling', { count: data.items.length })}
         </p>
       ) : null}
-      <div className={cn(TABLE_FRAME, 'relative mt-4 flex min-h-0 flex-1 flex-col max-phone:-mx-4 max-phone:rounded-none max-phone:border-x-0 max-phone:border-b-0')}>
+      <div
+        className={cn(
+          TABLE_FRAME,
+          'relative mt-4 flex min-h-0 flex-1 flex-col max-phone:-mx-4 max-phone:rounded-none max-phone:border-x-0 max-phone:border-b-0',
+        )}
+      >
         <div className="flex h-9 shrink-0 items-center border-b-hairline border-table-border text-fine-loose font-medium whitespace-nowrap text-ink-secondary max-phone:hidden">
           <div className={cn(MINE_COL.check, 'flex h-full items-center pl-3')}>
             {canEdit ? (
@@ -684,7 +694,8 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
                     <div
                       role="gridcell"
                       className={cn(
-                        'flex h-full items-end gap-3 border-b-hairline border-table-divider pr-3 pb-2-5 pl-3 transition-colors duration-hover ease-standard max-phone:items-center max-phone:pb-0 max-phone:pl-1',
+                        'flex h-full items-end gap-3 border-b-hairline border-table-divider pr-3 pb-2-5 pl-3 transition-colors duration-hover ease-standard max-phone:min-h-touch max-phone:items-center max-phone:pb-0 max-phone:pl-1',
+                        !line.first && 'max-phone:pt-8',
                         whole && 'bg-table-selected',
                       )}
                     >
@@ -823,7 +834,7 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
                           onClick={() => {
                             setAdding(line.section);
                           }}
-                          className="flex h-full w-full items-center gap-2 pl-11 text-left text-control font-normal text-ink-tertiary transition-colors duration-hover ease-standard hover:bg-table-hover hover:text-accent-text max-phone:pl-4"
+                          className="flex h-full w-full items-center gap-2 pl-11 text-left max-phone:min-h-touch text-control font-normal text-ink-tertiary transition-colors duration-hover ease-standard hover:bg-table-hover hover:text-accent-text max-phone:pl-4"
                         >
                           <WorkGlyph name="plus" />
                           {t('projects.mine.addTo', { section: sectionWords(line.section) })}

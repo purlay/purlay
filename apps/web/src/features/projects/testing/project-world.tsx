@@ -296,6 +296,9 @@ export const open = async ({
   readonly linkedItems?: readonly LinkedItem[];
 } = {}): Promise<World> => {
   await clearToasts();
+  // The views are chunks of their own: read before the screen draws, so a cold run (CI's, every file a fresh transpile) does
+  // not find the List still a skeleton after the turns `settle` waits. What a test asserts is the screen, not the chunk's load.
+  await Promise.all([import('../views/tree-view'), import('../views/board-view')]);
   const created: CreateWorkItemRequest[] = [];
   const updated: World['updated'] = [];
   const projectChanges: UpdateProjectRequest[] = [];

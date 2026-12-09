@@ -6,7 +6,7 @@
  *   count (or what could not be changed, with Retry) and Clear on its first line and the actions across the second, each a
  *   finger's 44 (`BAR_ACTION`).
  * - **Said:** the count is said to a screen reader as it changes (a status region), and the toasts stand above the bar while it
- *   is shown, so what a change says never covers the next control (r3 M2).
+ *   is shown (on a phone they come down from the top), so what a change says never covers the next control (r3 M2).
  * - **Escape** lets the chosen rows go from anywhere on the bar but an open menu or picker, which keeps its own.
  * - **What could not be changed** stays chosen: the bar says how many, and Retry sends the same change for them again.
  */

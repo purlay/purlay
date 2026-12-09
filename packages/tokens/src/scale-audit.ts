@@ -411,9 +411,6 @@ export const auditScale = (input: AuditInput): readonly Finding[] => {
         return length ? radii.has(n) : undefined;
       case 'border-width':
         return length || number.unit === '' ? strokes.has(n) : undefined;
-      case 'easing':
-      case 'z-index':
-        return undefined;
     }
   };
 

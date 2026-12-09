@@ -5,7 +5,7 @@
  * The audit (`@purlay/tokens/scale-audit`) follows each class Tailwind builds and each declaration in the two
  * stylesheets to its token and its value. What it finds is exactly `scale-allowlist.json`: one more is a new
  * deviation, refused with its file and line; one fewer is a list to lower in the same change. CI's static job also
- * refuses a list that grew against the base branch (`scripts/scale-ratchet.ts`), so it only shrinks.
+ * refuses a list that grew against the base branch (`bun run scale:ratchet`), so it only shrinks.
  */
 import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';

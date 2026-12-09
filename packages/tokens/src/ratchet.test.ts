@@ -2,7 +2,7 @@
  * The scale's lists are seen to refuse growth against their base, and to let a shrink through (D-387).
  */
 import { describe, expect, test } from 'bun:test';
-import { grown, type Lists } from './scale-ratchet';
+import { grown, type Lists } from './ratchet';
 
 const allowList = (uses: object, constants: readonly string[] = []): string =>
   JSON.stringify({ note: 'x', constants, uses });
@@ -12,8 +12,8 @@ const lists = (
   base: { readonly allow?: string; readonly debt?: string },
   head: { readonly allow: string; readonly debt: string },
 ): Lists => ({
-  allowList: { base: base.allow, head: head.allow },
-  debt: { base: base.debt, head: head.debt },
+  allowList: { path: 'apps/web/scale-allowlist.json', base: base.allow, head: head.allow },
+  debt: { path: 'packages/tokens/scale-debt.json', base: base.debt, head: head.debt },
 });
 
 const before = {

@@ -438,7 +438,7 @@ export const en = {
   'settings.company.nav': 'Company sign-in',
   'company.title': 'Company sign-in',
   'company.description':
-    'Connect your identity provider to this workspace. Members link their own admitted accounts.',
+    'Manage OIDC sign-in for {workspace}. Existing members link their company identity to their own account.',
   'company.unavailable': 'Company sign-in is not available on this server.',
   'company.domains.title': 'Verified domains',
   'company.domains.description':
@@ -458,7 +458,12 @@ export const en = {
   'company.connections.title': 'Identity providers',
   'company.connections.description':
     'Save the connection, complete a real sign-in test, then enable it.',
-  'company.connections.empty': 'No provider is connected. Verify a domain, then add your provider.',
+  'company.connections.empty': 'Verify a company domain above to unlock Add provider.',
+  'company.connections.addNext':
+    'Your domain is verified. Add your OIDC provider, then test sign-in.',
+  'company.entry.available':
+    'Members who have linked their company account can sign in to this workspace at this address.',
+  'company.policyLink': 'Manage sign-in requirements in Workspace security',
   'company.connection.add': 'Add provider',
   'company.connection.edit': 'Edit provider',
   'company.connection.name': 'Provider name',
@@ -4768,9 +4773,9 @@ export const en = {
   'settings.server.githubApp.disconnected': 'The GitHub App is disconnected.',
   'settings.server.oidc.title': 'Single sign-on',
   'settings.server.oidc.description':
-    'People sign in through your organisation’s OpenID Connect provider — Okta, Entra ID, Google Workspace, Keycloak, Authentik and the like.',
+    'Connect an OpenID Connect (OIDC) provider to the main sign-in page for this server. For a provider used by one workspace, open Company sign-in in its settings.',
   'settings.server.oidc.empty':
-    'Nobody can sign in with single sign-on until a provider is connected.',
+    'After registering the redirect address, select Connect single sign-on and enter the credentials from your provider.',
   'settings.server.oidc.issuer': 'Issuer {issuer}',
   'settings.server.oidc.clientId': 'Client ID {id}',
   'settings.server.oidc.callback': 'Redirect address',

@@ -447,7 +447,7 @@ export const tr = {
   'settings.company.nav': 'Şirketle oturum açma',
   'company.title': 'Şirket hesabıyla oturum açma',
   'company.description':
-    'Kimlik sağlayıcınızı bu çalışma alanına bağlayın. Üyeler, kabul edilmiş kendi hesaplarını eşleştirir.',
+    '{workspace} çalışma alanının OIDC ile girişini buradan yönetin. Mevcut üyeler şirket kimliklerini kendi hesaplarına bağlar.',
   'company.unavailable': 'Bu sunucuda şirket hesabıyla oturum açma kullanılamıyor.',
   'company.domains.title': 'Doğrulanmış alan adları',
   'company.domains.description':
@@ -469,7 +469,12 @@ export const tr = {
   'company.connections.description':
     'Bağlantıyı kaydedin, gerçek bir oturum açma testi yapın ve ardından etkinleştirin.',
   'company.connections.empty':
-    'Bağlı sağlayıcı yok. Önce alan adını doğrulayın, ardından sağlayıcınızı ekleyin.',
+    'Sağlayıcı eklemek için önce yukarıda bir şirket alan adını doğrulayın.',
+  'company.connections.addNext':
+    'Alan adı doğrulandı. OIDC sağlayıcınızı ekleyip oturum açmayı test edin.',
+  'company.entry.available':
+    'Şirket hesabını bağlayan üyeler bu adresi kullanarak çalışma alanına girebilir.',
+  'company.policyLink': 'Giriş koşullarını Çalışma alanı güvenliği ayarlarında yönetin',
   'company.connection.add': 'Sağlayıcı ekle',
   'company.connection.edit': 'Sağlayıcıyı düzenle',
   'company.connection.name': 'Sağlayıcı adı',
@@ -4689,9 +4694,9 @@ export const tr = {
   'settings.server.githubApp.disconnected': 'GitHub App’in bağlantısı kesildi.',
   'settings.server.oidc.title': 'Tek oturum açma',
   'settings.server.oidc.description':
-    'İnsanlar kuruluşunun OpenID Connect sağlayıcısıyla oturum açar — Okta, Entra ID, Google Workspace, Keycloak, Authentik gibi.',
+    'Bu sunucunun ana giriş sayfasına bir OpenID Connect (OIDC) sağlayıcısı bağlayın. Tek bir çalışma alanına özel sağlayıcı için o alanın ayarlarında Şirket hesabıyla oturum açma bölümünü açın.',
   'settings.server.oidc.empty':
-    'Bir sağlayıcı bağlanana kadar kimse tek oturum açmayla oturum açamaz.',
+    'Aşağıdaki yönlendirme adresini kaydettikten sonra bağlantıyı başlatıp sağlayıcınızdan aldığınız istemci bilgilerini girin.',
   'settings.server.oidc.issuer': 'Yayıncı {issuer}',
   'settings.server.oidc.clientId': 'İstemci kimliği {id}',
   'settings.server.oidc.callback': 'Yönlendirme adresi',

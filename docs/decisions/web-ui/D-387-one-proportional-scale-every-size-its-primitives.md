@@ -20,7 +20,7 @@ The same measurement found seven ways past the gates:
 - a px number kept in a TypeScript constant;
 - a token used outside its own family.
 
-The model also licensed off-grid spacing below 24px (`FINE_BELOW`). The proposal is `.tmp/reports/token-system-proposal.md`.
+The model also licensed off-grid spacing below 24px (`FINE_BELOW`). The migration has ten steps (#1694).
 This record covers its steps 0 to 3, which change no pixel.
 
 **What changed.**
@@ -36,6 +36,7 @@ This record covers its steps 0 to 3, which change no pixel.
    - strokes 1/2px, and 1.5/2px for an icon;
    - durations 100·150·200·250ms, plus stagger 25/50ms. Celebration, loop and reveal keep their own caps.
 
+   The file's `version` goes from 4 to 5, since a reader of the old shape cannot read the new one.
    `model.ts` checks that each ladder keeps its rule. The ladders name primitive tokens rather than repeating their values.
 2. **Primitives and roles, nothing renumbered.**
    - The new primitives are the type steps `text-2xs` to `text-4xl` (family `fontSize`), the line heights `leading-3`
@@ -91,7 +92,7 @@ This record covers its steps 0 to 3, which change no pixel.
 **Rejected.**
 
 - **Hard gates now.** 1,272 uses and 105 tokens are off the scale. Folding them moves pixels on every screen,
-  and the owner is still deciding (proposal §5). A ratchet keeps new ones out until then.
+  and the owner is still deciding the folds (13 and 15px type, the 6 and 10px half steps, radius 10 and 14, the control ladder, line heights on 4px). A ratchet keeps new ones out until then.
 - **Renumbering, or dropping the half-step names.** Every class would move at once with its value. Instead the
   pixels stay first, and each value moves later as its own change with screenshots.
 - **A single type strand.** No single ratio of 1.125 or more holds more than two of 12, 13 and 14px. Those three sizes

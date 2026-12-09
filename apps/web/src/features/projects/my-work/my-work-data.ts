@@ -42,6 +42,17 @@ import {
   type SectionKey,
 } from './model';
 
+/**
+ * The Projects toast's `show`, one function for the life of the component: the store's own is made on every draw, and a
+ * write's callbacks that held it would make every row draw again on each change.
+ */
+const useStableToast = (): ReturnType<typeof useWorkToast>['show'] => {
+  const { show } = useWorkToast();
+  const latest = useRef(show);
+  latest.current = show;
+  return useCallback((input) => latest.current(input), []);
+};
+
 /** The read: the open work, and whether the person was ever given any (an empty list is then all done, not a first use). */
 export interface MyWorkRead extends MyWorkData {
   readonly hadWork: boolean;
@@ -152,8 +163,8 @@ export const useMyWorkMoves = (words: MoveWords): ((move: Move) => void) => {
   const { workspace } = useWorkspace();
   const { t } = useI18n();
   const describe = useDescribeFailure();
-  const { show } = useWorkToast();
-  const key = keys.myWork(workspace.id);
+  const show = useStableToast();
+  const key = useMemo(() => keys.myWork(workspace.id), [workspace.id]);
   const chain = useRef<Promise<void>>(Promise.resolve());
   // The moves of each item not yet answered, and of all: the answer of a move with a later one waiting is not drawn.
   const waiting = useRef(new Map<string, number>());
@@ -267,14 +278,17 @@ export interface ItemChanges {
   readonly setDue: (item: WorkItem, day: string | null) => void;
 }
 
-export const useMyWorkItemChanges = (name: (item: WorkItem) => string): ItemChanges => {
+export const useMyWorkItemChanges = (naming: (item: WorkItem) => string): ItemChanges => {
+  const names = useRef(naming);
+  names.current = naming;
+  const name = useCallback((item: WorkItem): string => names.current(item), []);
   const api = useProjectsApi();
   const client = useQueryClient();
   const { workspace } = useWorkspace();
   const { t } = useI18n();
   const describe = useDescribeFailure();
-  const { show } = useWorkToast();
-  const key = keys.myWork(workspace.id);
+  const show = useStableToast();
+  const key = useMemo(() => keys.myWork(workspace.id), [workspace.id]);
 
   const patchItem = useCallback(
     (itemId: string, patch: (item: WorkItem) => WorkItem | null): void => {
@@ -390,7 +404,7 @@ export const useCreateInSection = (): ((
   const client = useQueryClient();
   const { workspace } = useWorkspace();
   const { t } = useI18n();
-  const { show } = useWorkToast();
+  const show = useStableToast();
   const describe = useDescribeFailure();
   const me = useSession().user.id;
   return useCallback(

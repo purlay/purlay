@@ -10,6 +10,7 @@
  * at most a few dozen. React state changes only when the slot does; the copy's place is written to its style.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { tokenPixels } from '../views/row-parts';
 import type { SectionKey } from './model';
 
 /** How far a press travels before it is a drag: a click that wobbles stays a click (as the List's and the Board's). */
@@ -17,6 +18,11 @@ const DRAG_SLOP = 6;
 /** How near the list's top or bottom edge the pointer scrolls it, and how far a frame scrolls at the edge itself. */
 const EDGE = 48;
 const EDGE_SPEED = 14;
+/**
+ * The lifted copy is the row's title part (spec §3): set in from the row's start by the box's column and as wide as the row's
+ * columns up to its status, so the drop line and its end dot stay in sight on either side of it.
+ */
+const LIFTED_SHARE = 0.72;
 
 /** Where a drop would land: a section and an index among its rows without the carried one; `whole` for its heading. */
 export interface DropTarget {
@@ -278,9 +284,9 @@ export const useMyWorkDrag = ({
         index: item.index,
         x: event.clientX,
         y: event.clientY,
-        dx: event.clientX - row.left,
+        dx: event.clientX - row.left - tokenPixels('--space-8'),
         dy: event.clientY - row.top,
-        width: row.width,
+        width: Math.round(row.width * LIFTED_SHARE),
       };
       pointer.current = { x: event.clientX, y: event.clientY };
     },

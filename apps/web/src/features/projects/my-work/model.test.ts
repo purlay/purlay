@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import type { MyWorkPage, MyWorkPlacement, WorkItem } from '@purlay/types';
 import {
   MY_WORK_CEILING,
+  MY_WORK_PAGE_SIZE,
   applyMove,
   dropMove,
   dueMarkOf,
@@ -295,6 +296,17 @@ describe('reading every page', () => {
     expect(read.capped).toBe(true);
   });
 
+  test('ten pages at most, however few new items they hold: a cursor that keeps coming is not followed for ever', async () => {
+    let calls = 0;
+    const read = await readMyWork(() => {
+      calls += 1;
+      return page(0, 2, `again${String(calls)}`);
+    });
+    expect(calls).toBe(MY_WORK_CEILING / MY_WORK_PAGE_SIZE);
+    expect(read.items).toHaveLength(2);
+    expect(read.capped).toBe(true);
+  });
+
   test('an item a later page names again is held once', async () => {
     const read = await readMyWork((after) =>
       after === undefined ? page(0, 2, 'one') : page(1, 2, null),
@@ -310,6 +322,11 @@ describe('search', () => {
     expect(matchesSearch(one, 'IZM-17', 'TASLAĞ')).toBe(true);
     expect(matchesSearch(one, 'IZM-17', 'other')).toBe(false);
     expect(matchesSearch(one, '', '  ')).toBe(true);
+    // Folded as the List's search: Turkish case, dotless i, marks.
+    const turkish = item('b', null, { title: 'Iğdır deposu İzmir açılış' });
+    expect(matchesSearch(turkish, '', 'IGDIR')).toBe(true);
+    expect(matchesSearch(turkish, '', 'izmir')).toBe(true);
+    expect(matchesSearch(turkish, '', 'ACILIS')).toBe(true);
   });
 });
 

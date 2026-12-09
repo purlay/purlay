@@ -125,7 +125,12 @@ describe('the projects endpoints', () => {
     ]);
     // A page that is not the contract's is refused.
     const broken = harness({ data: [item], nextCursor: null });
-    expect(await broken.api.myWork(ID, {}).then(() => 'read', () => 'refused')).toBe('refused');
+    expect(
+      await broken.api.myWork(ID, {}).then(
+        () => 'read',
+        () => 'refused',
+      ),
+    ).toBe('refused');
   });
 
   test('one item is read at its own path with GET', async () => {

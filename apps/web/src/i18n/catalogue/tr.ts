@@ -4271,7 +4271,7 @@ export const tr = {
 
   // ── Kurulum sihirbazı (D-179 §4, UX §11) ────────────────────────────────
   'shortcuts.channelsScope': 'Liste satırı odakta değilken',
-  'shortcuts.projects.reorderScope': 'Odaktaki liste satırında',
+  'shortcuts.projects.reorderScope': 'Odaktaki liste ya da İşlerim satırında',
   'shortcuts.group.projects': 'Projeler',
   'shortcuts.projects.walk': 'Listenin satırları ya da panonun kartları arasında gez',
   'shortcuts.projects.branch': 'Listede bir dalı kapat ya da aç, ya da üstüne git',

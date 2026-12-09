@@ -711,6 +711,17 @@ export const useExpanded = (
 export type Only = 'mine' | 'overdue';
 
 /**
+ * Text as a search reads it (the List's and My work's): folded as Turkish lowers case, then ı as i and every mark taken off
+ * (ç, ş, ğ, ö, ü), so a key (IZM-14) and a name (İzmir, Açılış) are found however they are typed, ACILIS as açılış.
+ */
+export const searchFold = (text: string): string =>
+  text
+    .toLocaleLowerCase('tr')
+    .replaceAll('ı', 'i')
+    .normalize('NFD')
+    .replace(/\p{Mn}/gu, '');
+
+/**
  * The items a search and a filter leave (approved design's toolbar), in their order: those whose title or key has the words,
  * folded as Turkish folds them and without marks, and that pass the filter, with every container above them so the tree still reads.
  */
@@ -730,15 +741,7 @@ export const itemsShown = (
     readonly blocked?: { readonly has: (id: string) => boolean };
   },
 ): readonly SnapshotItem[] => {
-  // Folded as Turkish lowers case, then ı as i and every mark taken off (ç, ş, ğ, ö, ü): a key (IZM-14) and a name (İzmir,
-  // Açılış) are found however they are typed, ACILIS as açılış.
-  const fold = (text: string): string =>
-    text
-      .toLocaleLowerCase('tr')
-      .replaceAll('ı', 'i')
-      .normalize('NFD')
-      .replace(/\p{Mn}/gu, '');
-  const words = fold(asked.query.trim());
+  const words = searchFold(asked.query.trim());
   const filter = asked.filter ?? {};
   const filtering = asked.only !== null || filterClauses(filter) > 0;
   if (words === '' && !filtering) return items;
@@ -749,7 +752,7 @@ export const itemsShown = (
     if (asked.only === 'mine' && item.assigneeId !== asked.me) return false;
     if (asked.only === 'overdue' && !isOverdue(item, asked.today)) return false;
     if (words === '') return true;
-    return fold(`${item.title} ${asked.keyOf(item)}`).includes(words);
+    return searchFold(`${item.title} ${asked.keyOf(item)}`).includes(words);
   };
   const byId = new Map(items.map((item) => [item.id, item]));
   const kept = new Set<string>();

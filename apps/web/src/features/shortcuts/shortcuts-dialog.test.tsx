@@ -181,6 +181,7 @@ describe('the platform', () => {
       [en['shortcuts.projects.newItem'], ['C']],
       [en['shortcuts.projects.step'], ['J', 'K']],
       [en['shortcuts.projects.reorder'], ['Alt', '↑', 'Alt', '↓']],
+      [en['shortcuts.projects.moveTo'], ['M']],
       [en['shortcuts.projects.close'], ['Esc']],
     ]);
   });

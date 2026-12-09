@@ -878,8 +878,14 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
                     actions.open(item);
                   }}
                   onKeyDown={(event) => {
-                    if (event.target !== event.currentTarget || event.nativeEvent.isComposing)
-                      return;
+                    if (event.nativeEvent.isComposing) return;
+                    const own = event.target === event.currentTarget;
+                    // A key on one of the row's own buttons (focus left on Due date by its picker) is still the row's move.
+                    const inRow =
+                      own ||
+                      (event.target instanceof HTMLButtonElement &&
+                        event.currentTarget.contains(event.target));
+                    if (!inRow) return;
                     const command = event.metaKey || event.ctrlKey;
                     if (
                       event.altKey &&
@@ -889,10 +895,12 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
                     ) {
                       // Always taken here: elsewhere Alt+arrow is chat's next unread (manifest, addendum A5).
                       event.preventDefault();
+                      // One press, one place: a held key repeats faster than the person's write budget (10 a second).
+                      if (event.repeat) return;
                       stepFrom(item, event.key === 'ArrowUp' ? 'up' : 'down');
                       return;
                     }
-                    if (command || event.altKey) return;
+                    if (!own || command || event.altKey) return;
                     if (event.key === 'Enter') {
                       event.preventDefault();
                       actions.open(item);
@@ -904,8 +912,10 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
                       event.key === 'ContextMenu' ||
                       (event.key === 'F10' && event.shiftKey)
                     ) {
+                      // The row's menu: on a phone its sheet, at a desk its Move to (the quick actions hold the rest).
                       event.preventDefault();
-                      setSheetFor(item.id);
+                      if (phone) setSheetFor(item.id);
+                      else setMoveAsked((was) => ({ id: item.id, n: was.n + 1 }));
                     }
                   }}
                   className={cn(
@@ -947,7 +957,7 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
             // Where the carried row lands: a 2px line in the focus colour with an end dot, across the title column on.
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute right-3 left-8 z-sticky h-0-5 -translate-y-1/2 rounded-hair bg-focus-ring before:absolute before:top-1/2 before:-left-1-5 before:size-2 before:-translate-y-1/2 before:rounded-pill before:border-2 before:border-focus-ring before:bg-table-surface"
+              className="pointer-events-none absolute right-3 left-3 z-sticky h-0-5 -translate-y-1/2 rounded-hair bg-focus-ring before:absolute before:top-1/2 before:-left-1-5 before:size-2 before:-translate-y-1/2 before:rounded-pill before:border-2 before:border-focus-ring before:bg-table-surface"
               style={{ top: target.lineTop }}
             />
           ) : null}

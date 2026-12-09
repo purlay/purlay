@@ -939,15 +939,15 @@ test.describe('the Overview dashboard’s cards line up', () => {
     await ready(page);
     for (const size of SIZES.slice(0, 2)) {
       await page.setViewportSize(size);
-      await expect
-        .poll(async () => (await layoutOf(page)).wide.join(' | '), { timeout: 5_000 })
-        .toBe('');
-      const notes = expectAligned(
-        await layoutOf(page),
-        `a full portfolio at ${String(size.width)}`,
-        size.width,
-        { holes: 'hold' },
-      );
+      let notes: readonly string[] = [];
+      await expect(async () => {
+        notes = expectAligned(
+          await layoutOf(page),
+          `a full portfolio at ${String(size.width)}`,
+          size.width,
+          { holes: 'hold' },
+        );
+      }).toPass({ timeout: 5_000 });
       test.info().annotations.push({ type: 'layout', description: notes.join('\n') });
     }
   });

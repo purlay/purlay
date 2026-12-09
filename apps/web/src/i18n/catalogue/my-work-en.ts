@@ -4,6 +4,7 @@
  */
 export const myWorkEn = {
   'projects.mine.title': 'My work',
+  'shortcuts.projects.moveTo': 'Move the focused item to another of your My work sections',
   'projects.mine.navCount': { one: '{count} open', other: '{count} open' },
   'projects.mine.lede.open': 'open',
   'projects.mine.lede.overdue': 'overdue',

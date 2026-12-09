@@ -20,6 +20,7 @@ import {
   type PlaceMyWorkRequest,
   type WorkItem,
 } from '@purlay/types';
+import { searchFold } from '../project-work';
 
 /** The screen's sections in order: To plan, then the three a person places work in. */
 export type SectionKey = 'plan' | MyWorkSection;
@@ -46,7 +47,7 @@ export type Move =
   | { readonly kind: 'place'; readonly itemId: string; readonly request: PlaceMyWorkRequest }
   | { readonly kind: 'unplace'; readonly itemId: string };
 
-/** Reads pages until the last, or the ceiling; an item named twice (a page boundary moved under the read) is held once. */
+/** Reads pages until the last, or ten of them (the ceiling); an item named twice (a page boundary moved under the read) is held once. */
 export const readMyWork = async (
   page: (
     after: string | undefined,
@@ -56,8 +57,10 @@ export const readMyWork = async (
   const seen = new Set<string>();
   const placements: Record<string, MyWorkPlacement | null> = {};
   let after: string | undefined;
+  let pages = 0;
   do {
     const read = await page(after);
+    pages += 1;
     for (const each of read.data) {
       if (seen.has(each.id)) continue;
       seen.add(each.id);
@@ -65,7 +68,7 @@ export const readMyWork = async (
       placements[each.id] = read.placements[each.id] ?? null;
     }
     after = read.nextCursor ?? undefined;
-  } while (after !== undefined && items.length < MY_WORK_CEILING);
+  } while (after !== undefined && pages < MY_WORK_CEILING / MY_WORK_PAGE_SIZE);
   return { items, placements, capped: after !== undefined };
 };
 
@@ -196,11 +199,10 @@ export const applyMove = <Data extends MyWorkData>(data: Data, move: Move): Data
   };
 };
 
-/** Whether an item answers what is typed in the search: its key or its title, whatever the case. */
+/** Whether an item answers what is typed in the search: its key or its title, folded as the List's search folds them. */
 export const matchesSearch = (item: WorkItem, key: string, typed: string): boolean => {
-  const asked = typed.trim().toLocaleLowerCase();
-  if (asked === '') return true;
-  return item.title.toLocaleLowerCase().includes(asked) || key.toLocaleLowerCase().includes(asked);
+  const asked = searchFold(typed.trim());
+  return asked === '' || searchFold(`${item.title} ${key}`).includes(asked);
 };
 
 /** A zone's place as people say it: `Europe/Istanbul` is Istanbul, `America/New_York` New York; UTC is UTC. */

@@ -193,6 +193,29 @@ describe('whose sidebar the column draws', () => {
 });
 
 describe('projects’ sidebar', () => {
+  test('My work’s count is the person’s open work: it follows a change, and is gone when the read fails, never stale', async () => {
+    let answer: () => Promise<ProjectOverview> = () => Promise.resolve(OVERVIEW);
+    const view = await visit(
+      '/w/acme/projects',
+      serving(['chat', 'projects'], { projectOverview: () => answer() }),
+    );
+    const mine = (): HTMLElement => within(sidebarOf(view)).getByRole('link', { name: /^My work/ });
+    expect(mine().textContent).toBe('My work4, 4 open');
+    answer = (): Promise<ProjectOverview> => Promise.resolve({ ...OVERVIEW, myOpenCount: 5 });
+    await act(async () => {
+      await view.world.client.invalidateQueries({ queryKey: ['work-items'] });
+    });
+    await settle();
+    expect(mine().textContent).toBe('My work5, 5 open');
+    answer = (): Promise<ProjectOverview> => Promise.reject(new ApiError(0, 'NETWORK', 'offline'));
+    await act(async () => {
+      await view.world.client.invalidateQueries({ queryKey: ['work-items'] });
+    });
+    await settle();
+    expect(mine().textContent).toBe('My work');
+    view.unmount();
+  });
+
   test('lists the projects in use by health, late first as the Overview groups them, each health said in words', async () => {
     const english = await visit('/w/acme/projects');
     expect(projectNames(english)).toEqual([

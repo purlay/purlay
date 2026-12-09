@@ -211,6 +211,28 @@ const visit = async ({
   return { view, sent };
 };
 
+/** Runs `body` on a phone's width: every width query of the page matches (`usePhone`). */
+const onPhone = async (body: () => Promise<void>): Promise<void> => {
+  const real = Object.getOwnPropertyDescriptor(window, 'matchMedia');
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    writable: true,
+    value: (query: string): MediaQueryList =>
+      ({
+        matches: query.startsWith('(width <'),
+        media: query,
+        addEventListener: (): void => undefined,
+        removeEventListener: (): void => undefined,
+      }) as unknown as MediaQueryList,
+  });
+  try {
+    await body();
+  } finally {
+    if (real === undefined) Reflect.deleteProperty(window, 'matchMedia');
+    else Object.defineProperty(window, 'matchMedia', real);
+  }
+};
+
 const main = (view: Awaited<ReturnType<typeof visit>>['view']): HTMLElement =>
   view.getByRole('main');
 const rowOf = (view: Awaited<ReturnType<typeof visit>>['view'], title: string): HTMLElement =>
@@ -370,8 +392,19 @@ describe('My work', () => {
     const field = must(main(view).querySelector<HTMLInputElement>('[data-draft-row] input'));
     await person().type(field, 'Yeni iş{Enter}');
     await settle();
-    // The line stays open for the next; leaving it empty adds nothing more.
-    await person().type(field, 'İkinci');
+    // Enter, then the blur: the title went with Enter, the blur adds nothing more.
+    await person().click(must(main(view).querySelector<HTMLElement>('h1')));
+    await settle();
+    expect(sent.created).toEqual([{ title: 'Yeni iş', assigneeId: IDS.me }]);
+    // A title left in the line is added once by leaving it.
+    fireEvent.click(
+      must(main(view).querySelector('[data-line="add"][data-section="next_week"] button')),
+    );
+    await settle();
+    await person().type(
+      must(main(view).querySelector<HTMLInputElement>('[data-draft-row] input')),
+      'İkinci',
+    );
     await person().click(must(main(view).querySelector<HTMLElement>('h1')));
     await settle();
     expect(sent.created).toEqual([
@@ -714,7 +747,7 @@ describe('My work', () => {
     view.unmount();
   });
 
-  test('a step into a folded section opens it, and Shift+F10 opens the row’s sheet', async () => {
+  test('a step into a folded section opens it; at a desk Shift+F10 opens the row’s Move to', async () => {
     const { view, sent } = await visit();
     fireEvent.click(within(main(view)).getByRole('button', { name: 'Collapse Do next week' }));
     await settle();
@@ -724,24 +757,47 @@ describe('My work', () => {
     expect(sectionTitles(view)).toContain('next_week:Taşıma firmasına envanteri ilet');
     fireEvent.keyDown(rowOf(view, 'Sözleşme'), { key: 'F10', shiftKey: true });
     await settle();
-    const sheet = await view.findByRole('dialog', { name: 'IZM-1' });
-    fireEvent.click(within(sheet).getByRole('button', { name: /Due date/ }));
-    await settle();
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Back' }));
-    await settle();
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Mark done' }));
-    await settle();
-    expect(sent.updated.at(-1)?.request).toMatchObject({ status: DONE });
-    fireEvent.keyDown(rowOf(view, 'release notes'), { key: 'ContextMenu' });
-    await settle();
-    fireEvent.click(
-      within(await view.findByRole('dialog', { name: 'IZM-2' })).getByRole('button', {
-        name: 'Open item',
-      }),
+    expect((await view.findByRole('menu')).textContent).toContain(
+      'Only you see where your items sit',
     );
-    await settle();
-    expect(view.world.history.stack.at(-1)).toContain(`?item=${id(2)}`);
     view.unmount();
+  });
+
+  test('Alt+arrow from a row’s own button is still the row’s move, never the next unread conversation', async () => {
+    const { view, sent } = await visit();
+    const due = within(rowOf(view, 'release notes')).getByRole('button', { name: 'Due date' });
+    fireEvent.keyDown(due, { key: 'ArrowDown', altKey: true });
+    // A held key's repeats move nothing more.
+    fireEvent.keyDown(due, { key: 'ArrowDown', altKey: true, repeat: true });
+    await settle();
+    expect(sent.placed).toEqual([{ itemId: id(2), request: { section: 'today', after: id(3) } }]);
+    view.unmount();
+  });
+
+  test('on a phone the menu key opens the row’s sheet: its due page, Back, Mark done, Open item', async () => {
+    await onPhone(async () => {
+      const { view, sent } = await visit();
+      fireEvent.keyDown(rowOf(view, 'Sözleşme'), { key: 'F10', shiftKey: true });
+      await settle();
+      const sheet = await view.findByRole('dialog', { name: 'IZM-1' });
+      fireEvent.click(within(sheet).getByRole('button', { name: /Due date/ }));
+      await settle();
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Back' }));
+      await settle();
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Mark done' }));
+      await settle();
+      expect(sent.updated.at(-1)?.request).toMatchObject({ status: DONE });
+      fireEvent.keyDown(rowOf(view, 'release notes'), { key: 'ContextMenu' });
+      await settle();
+      fireEvent.click(
+        within(await view.findByRole('dialog', { name: 'IZM-2' })).getByRole('button', {
+          name: 'Open item',
+        }),
+      );
+      await settle();
+      expect(view.world.history.stack.at(-1)).toContain(`?item=${id(2)}`);
+      view.unmount();
+    });
   });
 
   test('an item made but not placed stays in To plan and is said so; it is never made again', async () => {
@@ -820,34 +876,38 @@ describe('My work', () => {
   });
 
   test('the sheet of an item in no project says its date changes for everyone who sees it; a quick day sets it; Escape closes it', async () => {
-    const { view, sent } = await visit();
-    fireEvent.keyDown(rowOf(view, 'Kişisel not'), { key: 'ContextMenu' });
-    await settle();
-    const sheet = await view.findByRole('dialog', { name: '“Kişisel not”' });
-    fireEvent.click(within(sheet).getByRole('button', { name: /Due date/ }));
-    await settle();
-    expect(sheet.textContent).toContain('Changes the due date for everyone who can see it');
-    fireEvent.click(within(sheet).getByRole('button', { name: /Tomorrow/ }));
-    await settle();
-    expect(sent.updated.at(-1)).toEqual({ itemId: id(4), request: { dueOn: addDays(TODAY, 1) } });
-    fireEvent.keyDown(rowOf(view, 'Kişisel not'), { key: 'ContextMenu' });
-    await settle();
-    fireEvent.keyDown(await view.findByRole('dialog', { name: '“Kişisel not”' }), {
-      key: 'Escape',
+    await onPhone(async () => {
+      const { view, sent } = await visit();
+      fireEvent.keyDown(rowOf(view, 'Kişisel not'), { key: 'ContextMenu' });
+      await settle();
+      const sheet = await view.findByRole('dialog', { name: '“Kişisel not”' });
+      fireEvent.click(within(sheet).getByRole('button', { name: /Due date/ }));
+      await settle();
+      expect(sheet.textContent).toContain('Changes the due date for everyone who can see it');
+      fireEvent.click(within(sheet).getByRole('button', { name: /Tomorrow/ }));
+      await settle();
+      expect(sent.updated.at(-1)).toEqual({ itemId: id(4), request: { dueOn: addDays(TODAY, 1) } });
+      fireEvent.keyDown(rowOf(view, 'Kişisel not'), { key: 'ContextMenu' });
+      await settle();
+      fireEvent.keyDown(await view.findByRole('dialog', { name: '“Kişisel not”' }), {
+        key: 'Escape',
+      });
+      await settle();
+      expect(view.queryByRole('dialog')).toBeNull();
+      view.unmount();
     });
-    await settle();
-    expect(view.queryByRole('dialog')).toBeNull();
-    view.unmount();
   });
 
   test('a guest’s sheet has Move to and Open only', async () => {
-    const { view } = await visit({ guest: true });
-    fireEvent.keyDown(rowOf(view, 'Sözleşme'), { key: 'ContextMenu' });
-    await settle();
-    const sheet = await view.findByRole('dialog', { name: 'IZM-1' });
-    expect(within(sheet).queryByRole('button', { name: 'Mark done' })).toBeNull();
-    expect(within(sheet).queryByRole('button', { name: /Due date/ })).toBeNull();
-    expect(within(sheet).getByRole('button', { name: /Move to/ })).toBeDefined();
-    view.unmount();
+    await onPhone(async () => {
+      const { view } = await visit({ guest: true });
+      fireEvent.keyDown(rowOf(view, 'Sözleşme'), { key: 'ContextMenu' });
+      await settle();
+      const sheet = await view.findByRole('dialog', { name: 'IZM-1' });
+      expect(within(sheet).queryByRole('button', { name: 'Mark done' })).toBeNull();
+      expect(within(sheet).queryByRole('button', { name: /Due date/ })).toBeNull();
+      expect(within(sheet).getByRole('button', { name: /Move to/ })).toBeDefined();
+      view.unmount();
+    });
   });
 });

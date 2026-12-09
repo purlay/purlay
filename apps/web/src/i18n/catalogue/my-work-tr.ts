@@ -12,6 +12,7 @@ type Words = {
 
 export const myWorkTr: Words = {
   'projects.mine.title': 'İşlerim',
+  'shortcuts.projects.moveTo': 'Odaktaki işi İşlerim’deki başka bir bölüme taşı',
   'projects.mine.navCount': { other: '{count} açık' },
   'projects.mine.lede.open': 'açık',
   'projects.mine.lede.overdue': 'gecikmiş',
@@ -51,7 +52,8 @@ export const myWorkTr: Words = {
   'projects.mine.moveNote': 'İşlerinizin nerede durduğunu yalnız siz görürsünüz',
   'projects.mine.dueNote': 'Bitiş tarihini {project} projesindeki herkes için değiştirir',
   'projects.mine.dueNoteNoProject': 'Bitiş tarihini onu görebilen herkes için değiştirir',
-  'projects.mine.planNoOrder': 'Önce bir bölüme taşıyın: Planlanacak bitiş tarihine göre sıralı kalır',
+  'projects.mine.planNoOrder':
+    'Önce bir bölüme taşıyın: Planlanacak bitiş tarihine göre sıralı kalır',
   'projects.mine.moved': '{key}, {section} bölümüne taşındı',
   'projects.mine.movedAt': '{key}, {section} bölümüne taşındı, {count} işin {place}.',
   'projects.mine.moveFailed': '{key} taşınamadı.',

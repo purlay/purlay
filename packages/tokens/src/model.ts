@@ -12,9 +12,15 @@
  * - **A colour in only some themes.** The design tool lets a missing theme inherit
  *   the first; this does not. Inheritance is how a light theme ships with one dark
  *   panel in it.
- * - **Spacing off the 4px grid,** except below 24px: the grid is the claim "nothing is sized by eye", and the nudges
- *   inside a control the approved Projects design measures (a pill's 9px start, a door's 5px foot, 2026-11-30) are
- *   whole pixels taken from that design, not guesses.
+ * - **Spacing that is not a whole pixel.** Whether a step is on the ladder is the
+ *   scale's question (`scale.ts`, D-387), answered against `scale` below, with the
+ *   values that are not yet on it named in `scale-debt.json`.
+ * - **A scale that broke its own rule.** A type step is the base times a power of
+ *   the ratio (half powers make the second strand), a line height sits on the
+ *   spacing grid, a spacing step is a multiple of the base (or the one micro step,
+ *   half of it), and a ladder only climbs.
+ * - **An alias that leaves its family,** or points at nothing: `{radius-2}` is a
+ *   radius, so `radius-md` can follow it; a spacing step cannot.
  * - **A weight outside 400/500/600.** The system has no bold (`README` of the design
  *   system, `UX.md` §9); a 700 in the file is a 700 in the interface.
  * - **A motion longer than 300ms.** Motion follows the change and never delays it (`UX.md` §9, D-366): a layout move
@@ -33,6 +39,9 @@ export type Weight = keyof typeof WEIGHTS;
 
 /** What each non-colour family's token names must start with. */
 const PREFIX = {
+  fontSize: 'text-',
+  leading: 'leading-',
+  tracking: 'tracking-',
   spacing: 'space-',
   radius: 'radius-',
   shadow: 'shadow-',
@@ -82,10 +91,17 @@ const MAX_REVEAL_MS = 1000;
  */
 export const CALM_TOKEN = 'duration-calm';
 
-/** The spacing grid, in px. */
-const GRID = 4;
-/** Below this, a step may be any whole pixel: a nudge inside a control, measured from the approved design. */
-const FINE_BELOW = 24;
+/**
+ * A motion the duration ladder does not judge: a celebration, a loop and a chart's reveal are events with caps of their
+ * own (above), not interface transitions.
+ */
+export const isMotionException = (name: string): boolean =>
+  isCelebration(name) || LOOP_TOKENS.has(name) || name.startsWith(REVEAL_FAMILY);
+
+/** How far a power of the type ratio may sit from the whole pixel a step rounds it to. */
+const STEP_ROUNDING_PX = 0.5;
+/** How far a power may run either side of the base, in half powers: ±12 is six whole steps each way. */
+const MAX_HALF_POWERS = 12;
 
 /** The platform's `color-scheme` a theme is drawn in: Midnight is a dark theme. */
 export const schemeOf = (theme: string): 'light' | 'dark' => (theme === 'light' ? 'light' : 'dark');
@@ -113,8 +129,38 @@ export interface ColorToken {
 
 export interface PlainToken {
   readonly name: string;
+  /** The value after following an alias: a literal, always. */
   readonly value: string;
   readonly usage: string;
+  /** The token of the same family this one points at (`radius-md` → `radius-2`); the output keeps the link. */
+  readonly alias?: string;
+}
+
+/** One rung of the type ladder, resolved: the primitives' names and their values. */
+export interface TypeStep {
+  readonly token: string;
+  readonly size: number;
+  readonly leading: readonly number[];
+  readonly tracking: number;
+}
+
+/** The scales (D-387), resolved to numbers: px, ms and em. */
+export interface Scale {
+  readonly type: {
+    readonly base: number;
+    readonly ratio: number;
+    readonly steps: readonly TypeStep[];
+  };
+  readonly spacing: {
+    readonly base: number;
+    readonly steps: readonly number[];
+    readonly hairline: number;
+  };
+  /** The radius ladder, the pill's 9999 among it when the ladder names it. */
+  readonly radius: readonly number[];
+  readonly sizeGrid: number;
+  readonly stroke: { readonly line: readonly number[]; readonly icon: readonly number[] };
+  readonly duration: { readonly steps: readonly number[]; readonly stagger: readonly number[] };
 }
 
 export interface ThemedToken {
@@ -127,7 +173,10 @@ export interface TextStyle {
   readonly name: string;
   readonly group: string;
   readonly family: 'sans' | 'mono' | 'work';
+  /** The size after following an alias: a px literal. */
   readonly size: string;
+  /** The type step the size follows (`text-ui`), when it is written as one. */
+  readonly sizeAlias?: string;
   readonly leading: number;
   readonly weight: Weight;
   readonly tracking: string;
@@ -140,8 +189,12 @@ export interface Model {
   readonly themes: readonly Theme[];
   /** The first theme: the one `:root` carries when nothing chose. */
   readonly defaultTheme: string;
+  readonly scale: Scale;
   readonly colors: readonly ColorToken[];
   readonly shadows: readonly ThemedToken[];
+  readonly fontSize: readonly PlainToken[];
+  readonly leading: readonly PlainToken[];
+  readonly tracking: readonly PlainToken[];
   readonly spacing: readonly PlainToken[];
   readonly radius: readonly PlainToken[];
   readonly size: readonly PlainToken[];
@@ -215,6 +268,127 @@ const px = (value: string): number | undefined => {
 };
 
 const isWeight = (value: number): value is Weight => value in WEIGHTS;
+
+const ms = (value: string): number | undefined => {
+  const match = MS.exec(value);
+  return match === null ? undefined : Number(match[1]);
+};
+
+const ascending = (values: readonly number[]): boolean =>
+  values.every((value, index) => index === 0 || value > (values[index - 1] ?? value));
+
+/**
+ * The `scale` block, resolved through the primitives it names and checked against its own rule (D-387). A ladder that
+ * names a token of another family, or nothing, is a problem; so is a type step that is not the base times a (half)
+ * power of the ratio, a line height off the spacing grid, or a ladder that does not climb.
+ */
+const scaleOf = (
+  written: TokensFile['scale'],
+  families: Readonly<
+    Record<'fontSize' | 'leading' | 'tracking' | 'spacing' | 'radius', readonly PlainToken[]>
+  >,
+  problem: (message: string) => void,
+): Scale => {
+  const valueOf = (family: keyof typeof families, name: string, where: string): string => {
+    const found = families[family].find((token) => token.name === name);
+    if (found === undefined) problem(`scale.${where}: "${name}" is not a ${family} token`);
+    return found?.value ?? '';
+  };
+  const length = (value: string, where: string): number => {
+    const n = px(value);
+    if (n === undefined) problem(`scale.${where}: "${value}" is not a px length`);
+    return n ?? 0;
+  };
+  const time = (value: string, where: string): number => {
+    const n = ms(value);
+    if (n === undefined) problem(`scale.${where}: "${value}" is not a whole number of ms`);
+    return n ?? 0;
+  };
+
+  const spacingBase = length(written.spacing.base, 'spacing.base');
+  const spacingSteps = written.spacing.steps.map((name) =>
+    length(valueOf('spacing', name, 'spacing.steps'), 'spacing.steps'),
+  );
+  for (const step of spacingSteps) {
+    if (step % spacingBase !== 0 && step !== spacingBase / 2) {
+      problem(
+        `scale.spacing: ${String(step)}px is neither a multiple of the ${String(spacingBase)}px base nor its half`,
+      );
+    }
+  }
+  if (!ascending(spacingSteps)) problem('scale.spacing: the ladder must climb');
+  const hairline = length(
+    valueOf('spacing', written.spacing.hairline, 'spacing.hairline'),
+    'spacing.hairline',
+  );
+
+  const typeBase = length(written.type.base, 'type.base');
+  const { ratio } = written.type;
+  /** Is `size` the base times a power of the ratio, rounded: whole powers, or half powers on the second strand? */
+  const onRatio = (size: number, second: boolean): boolean => {
+    for (let half = -MAX_HALF_POWERS; half <= MAX_HALF_POWERS; half += 1) {
+      if (half % 2 !== 0 && !second) continue;
+      const exact = typeBase * ratio ** (half / 2);
+      if (Math.abs(exact - size) <= STEP_ROUNDING_PX && Math.round(exact) === size) return true;
+    }
+    return false;
+  };
+  for (const name of written.type.second) {
+    if (!written.type.steps.some((step) => step.size === name))
+      problem(`scale.type.second: "${name}" is not a step of the ladder`);
+  }
+  const steps = written.type.steps.map((step): TypeStep => {
+    const size = length(valueOf('fontSize', step.size, 'type.steps'), 'type.steps');
+    const second = written.type.second.includes(step.size);
+    if (!onRatio(size, second)) {
+      problem(
+        `scale.type: ${String(size)}px is not ${String(typeBase)}px times a ${second ? 'half ' : ''}power of ${String(ratio)}, rounded`,
+      );
+    }
+    const leadings = step.leading.map((name) =>
+      length(valueOf('leading', name, 'type.steps'), 'type.steps'),
+    );
+    for (const line of leadings) {
+      if (line % spacingBase !== 0 || line < size) {
+        problem(
+          `scale.type: ${String(size)}px's line height ${String(line)}px is not on the ${String(spacingBase)}px grid at or above its size`,
+        );
+      }
+    }
+    const trackingValue = valueOf('tracking', step.tracking, 'type.steps');
+    return {
+      token: step.size,
+      size,
+      leading: leadings,
+      tracking: Number.parseFloat(trackingValue) || 0,
+    };
+  });
+  if (!ascending(steps.map((step) => step.size))) problem('scale.type: the ladder must climb');
+
+  const radius = written.radius.steps.map((name) =>
+    length(valueOf('radius', name, 'radius.steps'), 'radius.steps'),
+  );
+  if (!ascending(radius)) problem('scale.radius: the ladder must climb');
+
+  const lengths = (values: readonly string[], where: string): readonly number[] =>
+    values.map((value) => length(value, where));
+  const times = (values: readonly string[], where: string): readonly number[] =>
+    values.map((value) => time(value, where));
+  return {
+    type: { base: typeBase, ratio, steps },
+    spacing: { base: spacingBase, steps: spacingSteps, hairline },
+    radius,
+    sizeGrid: length(written.size.grid, 'size.grid'),
+    stroke: {
+      line: lengths(written.stroke.line, 'stroke.line'),
+      icon: lengths(written.stroke.icon, 'stroke.icon'),
+    },
+    duration: {
+      steps: times(written.duration.steps, 'duration.steps'),
+      stagger: times(written.duration.stagger, 'duration.stagger'),
+    },
+  };
+};
 
 /**
  * Judge a parsed `tokens.json`. `raw` is whatever `JSON.parse` returned: nothing
@@ -330,30 +504,68 @@ export const parseTokens = (raw: unknown): Parsed => {
   }
 
   // ---- plain families --------------------------------------------------------------
+  /**
+   * A family's tokens with every alias followed. An alias points at a literal of its own family, one hop: a role
+   * (`radius-md`) names a primitive (`radius-2`), and a primitive is a value.
+   */
   const plain = (
     family: keyof typeof PREFIX,
     tokens: readonly PlainToken[],
     check: (token: PlainToken) => string | undefined,
   ): readonly PlainToken[] => {
+    const written = new Map(tokens.map((token) => [token.name, token.value]));
+    const resolved: PlainToken[] = [];
     for (const token of tokens) {
       claim(token.name, family);
       if (!token.name.startsWith(PREFIX[family])) {
         problem(`${family} "${token.name}": must start with "${PREFIX[family]}"`);
       }
-      const reason = check(token);
+      const alias = ALIAS.exec(token.value)?.[1];
+      const target = alias === undefined ? token.value : written.get(alias);
+      if (alias !== undefined && target === undefined) {
+        problem(`${family} "${token.name}": alias {${alias}} is not a ${family} token`);
+        continue;
+      }
+      if (alias !== undefined && target !== undefined && ALIAS.test(target)) {
+        problem(
+          `${family} "${token.name}": alias {${alias}} is an alias; point at its value's token`,
+        );
+        continue;
+      }
+      const one: PlainToken = {
+        name: token.name,
+        value: target ?? token.value,
+        usage: token.usage,
+        ...(alias === undefined ? {} : { alias }),
+      };
+      const reason = check(one);
       if (reason !== undefined) problem(`${family} "${token.name}": ${reason}`);
+      resolved.push(one);
     }
-    return tokens;
+    return resolved;
   };
 
+  const fontSize = plain('fontSize', file.fontSize.tokens, ({ value }) => {
+    const n = px(value);
+    return n === undefined || n < 8 || n > 32 || (n * 2) % 1 !== 0
+      ? `"${value}" is not 8px to 32px in half pixels`
+      : undefined;
+  });
+  const leading = plain('leading', file.leading.tokens, ({ value }) => {
+    const n = px(value);
+    return n === undefined || !Number.isInteger(n) || n < 8 || n > 48
+      ? `"${value}" is not a whole 8px to 48px`
+      : undefined;
+  });
+  const tracking = plain('tracking', file.tracking.tokens, ({ value }) =>
+    EM.test(value) ? undefined : `"${value}" is not in em`,
+  );
   const spacing = plain('spacing', file.spacing.tokens, ({ value }) => {
     const n = px(value);
-    // Zero is a step: `p-0`, `m-0` and `inset-0` exist only if the scale has one.
+    // Zero is a step: `p-0`, `m-0` and `inset-0` exist only if the scale has one. Whether a step is on the ladder is
+    // the scale's to say (`scale.ts`); a fraction of a pixel is never a step.
     if (n === undefined) return `"${value}" is not a px length`;
-    if (n % GRID === 0) return undefined;
-    return n < FINE_BELOW && Number.isInteger(n)
-      ? undefined
-      : `${value} is off the ${String(GRID)}px grid`;
+    return Number.isInteger(n) ? undefined : `${value} is not a whole pixel`;
   });
   const radius = plain('radius', file.radius.tokens, ({ name, value }) => {
     const n = px(value);
@@ -446,7 +658,18 @@ export const parseTokens = (raw: unknown): Parsed => {
       // `text-ink` would be both a colour and a type style.
       if (colorNames.has(style.name))
         problem(`type style "${style.name}": the same name as a colour`);
-      const size = px(style.fontSize);
+      // `text-label` is the style's utility: a type step of that name would be a second meaning for one class.
+      if (seen.has(`text-${style.name}`))
+        problem(`type style "${style.name}": text-${style.name} is already a token`);
+      const sizeAlias = ALIAS.exec(style.fontSize)?.[1];
+      const sizeValue =
+        sizeAlias === undefined
+          ? style.fontSize
+          : fontSize.find((step) => step.name === sizeAlias)?.value;
+      if (sizeAlias !== undefined && sizeValue === undefined) {
+        problem(`type style "${style.name}": alias {${sizeAlias}} is not a fontSize token`);
+      }
+      const size = px(sizeValue ?? '');
       // Below 11px only a figure that is never read as a sentence: the rail badge's count and a small face's initials
       // (approved design, 2026-11-30).
       if (size === undefined || size < 8 || size > 32 || (size * 2) % 1 !== 0) {
@@ -467,12 +690,13 @@ export const parseTokens = (raw: unknown): Parsed => {
       if (style.letterSpacing !== undefined && !EM.test(style.letterSpacing)) {
         problem(`type style "${style.name}": letter spacing "${style.letterSpacing}" is not in em`);
       }
-      if (isWeight(style.fontWeight)) {
+      if (isWeight(style.fontWeight) && sizeValue !== undefined) {
         text.push({
           name: style.name,
           group: group.name,
           family: group.family,
-          size: style.fontSize,
+          size: sizeValue,
+          ...(sizeAlias === undefined ? {} : { sizeAlias }),
           leading: style.lineHeight,
           weight: style.fontWeight,
           tracking: style.letterSpacing ?? '0em',
@@ -483,6 +707,8 @@ export const parseTokens = (raw: unknown): Parsed => {
     }
   }
 
+  const scale = scaleOf(file.scale, { fontSize, leading, tracking, spacing, radius }, problem);
+
   if (problems.length > 0) return { ok: false, problems };
   return {
     ok: true,
@@ -490,8 +716,12 @@ export const parseTokens = (raw: unknown): Parsed => {
       name: file.name,
       themes,
       defaultTheme,
+      scale,
       colors,
       shadows,
+      fontSize,
+      leading,
+      tracking,
       spacing,
       radius,
       size,

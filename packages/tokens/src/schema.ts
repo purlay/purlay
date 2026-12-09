@@ -7,10 +7,12 @@
  * because a schema can say "a string" and cannot say "a string that is a colour in
  * every theme".
  *
- * **The file stays loadable by the design system it came from.** Every family is
+ * **The file keeps the design system's layout.** Every family is
  * `{ tokens: [{ name, value, usage }] }` and `type` keeps its `groups`/`styles`
- * layout, so the same file can be handed back to the design tool unchanged
- * (`docs/DECISIONS.md` D-97). Strictness is ours: unknown keys are refused rather
+ * layout (`docs/DECISIONS.md` D-97). Since D-387 a plain token's value and a text
+ * style's size may be an alias (`{radius-2}`), and the file has a `scale` block and
+ * three type families; a design tool that reads it needs those keys, or the
+ * resolved values. Strictness is ours: unknown keys are refused rather
  * than carried, because a family nobody generates anything from is a family that
  * silently does nothing.
  */
@@ -72,11 +74,58 @@ const TextStyle = Type.Object(
   { additionalProperties: false },
 );
 
+/** Token names, in order: a ladder is the primitives that make it, never a second copy of their values. */
+const Ladder = Type.Array(Name, { minItems: 1 });
+const Lengths = Type.Array(Type.String({ minLength: 1 }), { minItems: 1 });
+
+/**
+ * The proportional scales every value is judged against (D-387). Type, spacing and radius name the primitive tokens
+ * that make each ladder, and the rule that made them (a base and a ratio); the families with no primitives yet (sizes,
+ * strokes, durations) state their allowed values. `model.ts` checks the ladders keep their rule; `scale.ts` says which
+ * tokens are off them.
+ */
+const Scale = Type.Object(
+  {
+    note: Note,
+    type: Type.Object(
+      {
+        base: Type.String({ minLength: 1 }),
+        ratio: Type.Number({ exclusiveMinimum: 1, maximum: 2 }),
+        // The steps taken from the second strand, the base times a half power of the ratio; every other step is a
+        // whole power.
+        second: Type.Array(Name),
+        steps: Type.Array(
+          Type.Object(
+            {
+              size: Name,
+              leading: Type.Array(Name, { minItems: 1, maxItems: 2 }),
+              tracking: Name,
+            },
+            { additionalProperties: false },
+          ),
+          { minItems: 1 },
+        ),
+      },
+      { additionalProperties: false },
+    ),
+    spacing: Type.Object(
+      { base: Type.String({ minLength: 1 }), steps: Ladder, hairline: Name },
+      { additionalProperties: false },
+    ),
+    radius: Type.Object({ steps: Ladder }, { additionalProperties: false }),
+    size: Type.Object({ grid: Type.String({ minLength: 1 }) }, { additionalProperties: false }),
+    stroke: Type.Object({ line: Lengths, icon: Lengths }, { additionalProperties: false }),
+    duration: Type.Object({ steps: Lengths, stagger: Lengths }, { additionalProperties: false }),
+  },
+  { additionalProperties: false },
+);
+
 export const TokensFile = Type.Object(
   {
     name: Type.String({ minLength: 1 }),
     version: Type.Integer({ minimum: 1 }),
     meta: Type.Object({ source: Type.String({ minLength: 1 }) }, { additionalProperties: false }),
+    scale: Scale,
     color: Type.Object(
       {
         themes: Type.Array(
@@ -140,6 +189,11 @@ export const TokensFile = Type.Object(
       },
       { additionalProperties: false },
     ),
+    // The type ladder's primitives, which a text style's size may alias, and the few lengths a stylesheet reads on its
+    // own (a chart's figure): a size, a line height in px, a tracking in em (D-387).
+    fontSize: PlainFamily,
+    leading: PlainFamily,
+    tracking: PlainFamily,
     spacing: PlainFamily,
     radius: PlainFamily,
     shadow: ThemedFamily,

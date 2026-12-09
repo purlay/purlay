@@ -11,6 +11,7 @@ import { pathToFileURL } from 'node:url';
 import { audit } from './audit';
 import { emit } from './emit';
 import { parseTokens } from './model';
+import { debtProblems, offScale, readDebt } from './scale';
 
 // `--root <dir>` points at another copy of the package (the tests use one, so a damaged
 // file can be run through the real CLI without touching the real one).
@@ -31,6 +32,13 @@ if (model === undefined) process.exit(1);
 
 const unreadable = audit(model);
 if (unreadable.length > 0) fail('tokens.json is well formed but not usable:', unreadable);
+
+// The ratchet on the scale (D-387): what is off it is exactly what the debt list names, so the list only shrinks.
+const owed = debtProblems(
+  offScale(model),
+  readDebt(readFileSync(new URL('scale-debt.json', root), 'utf8')),
+);
+if (owed.length > 0) fail('tokens.json is off its scale:', owed);
 
 /** The file's text, or nothing when there is no file: read once, so it cannot change between a look and a read. */
 const readIfPresent = (target: URL): string | undefined => {

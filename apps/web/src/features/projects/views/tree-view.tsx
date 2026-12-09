@@ -408,6 +408,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   const chooseAll = (): void => {
     chooseOnly(shownItemIds());
   };
+  /** The chosen row the focus was last on: where Clear or Escape on the bar gives it back. */
+  const lastFocused = useRef<string | null>(null);
   /** Shift+↑ / Shift+↓ on a row: the focus to the next row of an item that way, the range grown to it (`row-choice.ts`). */
   const extendByKey = (event: React.KeyboardEvent, itemId: string): boolean => {
     if (!event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return false;
@@ -1372,6 +1374,11 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                 aria-level={line.level}
                 aria-expanded={line.hasChildren ? line.expanded : undefined}
                 aria-selected={opened}
+                onFocus={(event) => {
+                  // The list's own: the row with the tab stop.
+                  attributes.onFocus();
+                  if (event.target === event.currentTarget) lastFocused.current = item.id;
+                }}
                 data-item-row=""
                 data-item-id={item.id}
                 onPointerDown={(event) => {
@@ -1484,7 +1491,13 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
           actions={actions}
           selected={selected}
           onClear={() => {
+            // The bar goes with the choice: the focus goes back to the chosen row it was last on, else to the first row.
+            const back =
+              lastFocused.current !== null && selected.has(lastFocused.current)
+                ? lastFocused.current
+                : shownItemIds()[0];
             clearChosen();
+            if (back !== undefined) actions.focusItem.current?.(back);
           }}
           onDelete={() => {
             setDeleting(true);

@@ -1131,6 +1131,35 @@ describe('My work’s bar for chosen rows (G1.5b)', () => {
     view.unmount();
   });
 
+  test('Clear or Escape on the bar gives the focus back to the chosen row last focused, else to the first row', async () => {
+    const { view } = await visit();
+    const row = rowOf(view, 'release notes');
+    act(() => {
+      row.focus();
+    });
+    fireEvent.keyDown(row, { key: ' ' });
+    await choose(view, 'Taşıma');
+    const clear = within(bar(view)).getByRole('button', { name: 'Clear selection' });
+    act(() => {
+      clear.focus();
+    });
+    fireEvent.click(clear);
+    await settle();
+    expect(noBar(view)).toBe(true);
+    expectFocusOn(rowOf(view, 'release notes'));
+    // No chosen row was focused: the first row takes it.
+    await choose(view, 'Taşıma');
+    const done = within(bar(view)).getByRole('button', { name: 'Mark done' });
+    act(() => {
+      done.focus();
+    });
+    fireEvent.keyDown(done, { key: 'Escape' });
+    await settle();
+    expect(noBar(view)).toBe(true);
+    expectFocusOn(rowOf(view, 'Sözleşme'));
+    view.unmount();
+  });
+
   test('a change that lets every chosen row go gives the focus to a row, not the page', async () => {
     const { view } = await visit();
     await choose(view, 'release notes', 'Taşıma');
@@ -1212,6 +1241,11 @@ describe('My work’s bar for chosen rows (G1.5b)', () => {
     ]);
     const toast = await toastOf(view, /Changed the due date of 1 of 2, 1 could not be changed/);
     expect(toast.textContent).toContain('it starts after that day');
+    // The refused one stays chosen, as every row a change could not change does.
+    expect(within(bar(view)).getByRole('status').textContent).toBe('1 selected');
+    expect(
+      within(rowOf(view, 'Starts later')).getByRole('checkbox').getAttribute('aria-checked'),
+    ).toBe('true');
     view.unmount();
   });
 
@@ -1577,6 +1611,12 @@ describe('My work’s bar for chosen rows (G1.5b)', () => {
       expect(within(bar(view)).getByRole('status').textContent).toBe('2 selected');
       for (const button of within(bar(view)).getAllByRole('button'))
         expect(button.className, button.textContent).toMatch(/max-phone:(h|size)-touch/);
+      // The due picker's field and its two buttons are a finger's 44 too.
+      fireEvent.click(within(bar(view)).getByRole('button', { name: 'Due date' }));
+      const picker = await view.findByRole('dialog', { name: 'Due date' });
+      expect(must(picker.querySelector('input')).className).toContain('max-phone:h-touch');
+      for (const button of within(picker).getAllByRole('button'))
+        expect(button.className, button.textContent).toContain('max-phone:h-touch');
       view.unmount();
     });
   });

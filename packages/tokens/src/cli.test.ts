@@ -22,6 +22,7 @@ const aCopy = (): string => {
   const root = mkdtempSync(join(tmpdir(), 'tokens-cli-'));
   copies.push(root);
   cpSync(join(real, 'tokens.json'), join(root, 'tokens.json'));
+  cpSync(join(real, 'scale-debt.json'), join(root, 'scale-debt.json'));
   cpSync(join(real, 'src/generated'), join(root, 'src/generated'), { recursive: true });
   return root;
 };
@@ -60,11 +61,34 @@ describe('tokens:check', () => {
   test('fails on an unsound source, listing the problem', () => {
     const root = aCopy();
     const file = join(root, 'tokens.json');
-    writeFileSync(file, readFileSync(file, 'utf8').replace('"value": "4px"', '"value": "26px"'));
+    writeFileSync(file, readFileSync(file, 'utf8').replace('"value": "4px"', '"value": "4.5px"'));
     const { status, out } = run(root, '--check');
     expect(status).toBe(1);
     expect(out).toContain('not a sound token file');
-    expect(out).toContain('off the 4px grid');
+    expect(out).toContain('4.5px is not a whole pixel');
+  });
+
+  test('fails on a value off the scale that the debt list does not hold (D-387)', () => {
+    const root = aCopy();
+    const file = join(root, 'tokens.json');
+    // space-1-5 (6px) is a listed debt; moved to another off-scale value, it is a new one.
+    writeFileSync(file, readFileSync(file, 'utf8').replace('"value": "6px"', '"value": "7px"'));
+    const { status, out } = run(root, '--check');
+    expect(status).toBe(1);
+    expect(out).toContain('off its scale');
+    expect(out).toContain('space-1-5 is 7px but scale-debt.json lists it at 6px');
+  });
+
+  test('fails when the debt list names a token that is no longer off the scale', () => {
+    const root = aCopy();
+    const file = join(root, 'scale-debt.json');
+    writeFileSync(
+      file,
+      readFileSync(file, 'utf8').replace('"tokens": {', '"tokens": {\n    "space-2": "8px",'),
+    );
+    const { status, out } = run(root, '--check');
+    expect(status).toBe(1);
+    expect(out).toContain('space-2 is on scale-debt.json but no longer off the scale');
   });
 
   test('fails on a source that is sound but not readable', () => {

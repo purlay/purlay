@@ -116,19 +116,65 @@ describe('the committed generated files', () => {
 });
 
 describe('the validator refuses', () => {
-  test('a whole-pixel nudge below 24px, the approved design’s, and nothing finer', () => {
-    const fine = copy();
-    damage(fine, 'spacing', 'space-1', { value: '5px' });
-    expect(problemsOf(fine)).toEqual([]);
+  // Whether a whole pixel is on the ladder is the scale's question, with its debt list (`scale.test.ts`, D-387); no
+  // nudge below 24px is licensed here any more.
+  test('a spacing step that is not a whole pixel', () => {
     const half = copy();
     damage(half, 'spacing', 'space-1', { value: '5.5px' });
-    expect(problemsOf(half).join('\n')).toContain('5.5px');
+    expect(problemsOf(half).join('\n')).toContain('5.5px is not a whole pixel');
   });
 
-  test('a spacing step off the 4px grid', () => {
+  test('an alias that leaves its family, points at nothing, or at another alias', () => {
+    const across = copy();
+    damage(across, 'radius', 'radius-md', { value: '{space-2}' });
+    expect(problemsOf(across).join('\n')).toContain('alias {space-2} is not a radius token');
+    const chained = copy();
+    damage(chained, 'radius', 'radius-control', { value: '{radius-md}' });
+    expect(problemsOf(chained).join('\n')).toContain('alias {radius-md} is an alias');
+  });
+
+  test('a type step that is not the base times a power of the ratio, or a half power on the second strand', () => {
     const file = copy();
-    damage(file, 'spacing', 'space-1', { value: '26px' });
-    expect(problemsOf(file).join('\n')).toContain('off the 4px grid');
+    // 14 × 1.125^1.5 rounds to 17: a half power, and text-lg is not on the second strand.
+    damage(file, 'fontSize', 'text-lg', { value: '17px' });
+    expect(problemsOf(file).join('\n')).toContain('17px is not 14px times a power of 1.125');
+    const second = copy();
+    damage(second, 'fontSize', 'text-ui', { value: '12.5px' });
+    expect(problemsOf(second).join('\n')).toContain(
+      '12.5px is not 14px times a half power of 1.125',
+    );
+  });
+
+  test('a step line height off the spacing grid', () => {
+    const file = copy();
+    damage(file, 'leading', 'leading-5', { value: '18px' });
+    expect(problemsOf(file).join('\n')).toContain('line height 18px is not on the 4px grid');
+  });
+
+  test('a ladder that names a token of another family', () => {
+    const file = copy();
+    const scale = file['scale'];
+    if (typeof scale !== 'object' || scale === null || !('radius' in scale))
+      throw new Error('no scale');
+    scale.radius = { steps: ['space-1'] };
+    expect(problemsOf(file).join('\n')).toContain('"space-1" is not a radius token');
+  });
+
+  test('a text style whose size names a step that is not there', () => {
+    const file = copy();
+    const type = file['type'];
+    if (
+      typeof type !== 'object' ||
+      type === null ||
+      !('groups' in type) ||
+      !Array.isArray(type.groups)
+    )
+      throw new Error('no type');
+    const [first] = type.groups as { styles: { fontSize: string }[] }[];
+    const style = first?.styles[0];
+    if (style === undefined) throw new Error('no style');
+    style.fontSize = '{text-huge}';
+    expect(problemsOf(file).join('\n')).toContain('alias {text-huge} is not a fontSize token');
   });
 
   test('a weight the system does not have', () => {

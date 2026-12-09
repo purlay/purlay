@@ -143,6 +143,18 @@ const SIZE_BINDING: Readonly<Record<string, string | readonly string[]>> = {
   'size-view-form': '--container-view-form',
 };
 
+/**
+ * Sizes no utility is made from: the control ladder's primitives, which the roles above alias (`size-control` →
+ * `size-control-m`), and the lengths a stylesheet reads with `var()` on its own (D-387). Listed, so a size with no
+ * binding is still a decision and never an omission.
+ */
+const UNBOUND_SIZES: readonly string[] = [
+  'size-control-s',
+  'size-control-m',
+  'size-control-l',
+  'size-control-touch',
+];
+
 /** The one size that is not a size: a viewport width, written as a literal because a media query cannot read a variable. */
 const BREAKPOINT = { token: 'size-narrow', variable: '--breakpoint-narrow' } as const;
 /** The approved Projects design's other widths (2026-11-30): `max-phone:`, `max-laptop:`, `max-desk:`. */
@@ -232,8 +244,18 @@ const emitTokensCss = (model: Model): string => {
   const blocks = model.themes.map((theme) => themeBlock(model, theme.id));
   const fixed = [':root {'];
   const family = (tokens: readonly PlainToken[]): void => {
-    for (const token of tokens) fixed.push(declaration(`--${token.name}`, token.value));
+    for (const token of tokens) {
+      fixed.push(
+        declaration(
+          `--${token.name}`,
+          token.alias === undefined ? token.value : `var(--${token.alias})`,
+        ),
+      );
+    }
   };
+  family(model.fontSize);
+  family(model.leading);
+  family(model.tracking);
   family(model.spacing);
   family(model.radius);
   family(model.size);
@@ -252,7 +274,10 @@ const emitTokensCss = (model: Model): string => {
     const prefix = `--text-${style.name}`;
     fixed.push(
       declaration(`${prefix}-family`, `var(--font-${style.family})`),
-      declaration(`${prefix}-size`, style.size),
+      declaration(
+        `${prefix}-size`,
+        style.sizeAlias === undefined ? style.size : `var(--${style.sizeAlias})`,
+      ),
       declaration(`${prefix}-leading`, String(style.leading)),
       declaration(`${prefix}-weight`, `var(--weight-${WEIGHTS[style.weight]})`),
       declaration(`${prefix}-tracking`, style.tracking),
@@ -331,7 +356,7 @@ const emitThemeCss = (model: Model): string => {
   for (const [token, target] of bound(
     model.size,
     SIZE_BINDING,
-    [BREAKPOINT.token, ...MORE_BREAKPOINTS.map((each) => each.token)],
+    [BREAKPOINT.token, ...MORE_BREAKPOINTS.map((each) => each.token), ...UNBOUND_SIZES],
     'size',
   )) {
     map(target, token.name);
@@ -433,6 +458,9 @@ const emitNamesTs = (model: Model): string => {
   const families: readonly (readonly [string, readonly string[]])[] = [
     ['themes', model.themes.map((theme) => theme.id)],
     ['colorTokens', model.colors.map((token) => token.name)],
+    ['fontSizeTokens', model.fontSize.map((token) => token.name)],
+    ['leadingTokens', model.leading.map((token) => token.name)],
+    ['trackingTokens', model.tracking.map((token) => token.name)],
     ['spacingTokens', model.spacing.map((token) => token.name)],
     ['radiusTokens', model.radius.map((token) => token.name)],
     ['shadowTokens', model.shadows.map((token) => token.name)],
@@ -445,6 +473,9 @@ const emitNamesTs = (model: Model): string => {
   ];
   const union = [
     'colorTokens',
+    'fontSizeTokens',
+    'leadingTokens',
+    'trackingTokens',
     'spacingTokens',
     'radiusTokens',
     'shadowTokens',

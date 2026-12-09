@@ -179,6 +179,37 @@ export const colorTokens = [
   'pill-neutral-dot',
 ] as const;
 
+export const fontSizeTokens = [
+  'text-2xs',
+  'text-xs',
+  'text-sm',
+  'text-ui',
+  'text-md',
+  'text-lg',
+  'text-xl',
+  'text-2xl',
+  'text-2xl-plus',
+  'text-3xl',
+  'text-4xl',
+] as const;
+
+export const leadingTokens = [
+  'leading-3',
+  'leading-4',
+  'leading-5',
+  'leading-6',
+  'leading-7',
+  'leading-8',
+  'leading-9',
+] as const;
+
+export const trackingTokens = [
+  'tracking-none',
+  'tracking-tight',
+  'tracking-tighter',
+  'tracking-tightest',
+] as const;
+
 export const spacingTokens = [
   'space-0',
   'space-hair',
@@ -220,6 +251,10 @@ export const spacingTokens = [
 ] as const;
 
 export const radiusTokens = [
+  'radius-1',
+  'radius-2',
+  'radius-3',
+  'radius-4',
   'radius-hair',
   'radius-bar',
   'radius-sm',
@@ -232,6 +267,10 @@ export const radiusTokens = [
   'radius-xl',
   'radius-2xl',
   'radius-3xl',
+  'radius-control',
+  'radius-row',
+  'radius-card',
+  'radius-overlay',
   'radius-pill',
 ] as const;
 
@@ -268,6 +307,10 @@ export const sizeTokens = [
   'size-feed-max',
   'size-narrow',
   'size-attachment',
+  'size-control-s',
+  'size-control-m',
+  'size-control-l',
+  'size-control-touch',
   'size-control',
   'size-touch',
   'size-header',
@@ -498,6 +541,9 @@ export const textStyles = [
 /** Every token that is a CSS custom property, by name (type styles are `text-*` utilities). */
 export type TokenName =
   | (typeof colorTokens)[number]
+  | (typeof fontSizeTokens)[number]
+  | (typeof leadingTokens)[number]
+  | (typeof trackingTokens)[number]
   | (typeof spacingTokens)[number]
   | (typeof radiusTokens)[number]
   | (typeof shadowTokens)[number]

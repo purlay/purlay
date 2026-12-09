@@ -128,9 +128,10 @@ export const useMyWorkBulk = (naming: Naming, moves: MyWorkMoves): MyWorkBulk =>
     [api, workspace.id, describe],
   );
 
-  const reread = useCallback(async (): Promise<void> => {
-    // The sidebar's count, the projects' screens, and this list, once for the whole run.
-    await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
+  const reread = useCallback((): void => {
+    // The sidebar's count, the projects' screens, and this list, once for the whole run. Not waited for: a project still being
+    // read under the same key would hold the bar's next change until it came.
+    void client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
   }, [client, workspace.id]);
 
   /** Puts back what a run kept, each guarded by the server's answer; what could not be put back is named. */
@@ -139,7 +140,7 @@ export const useMyWorkBulk = (naming: Naming, moves: MyWorkMoves): MyWorkBulk =>
       const taken = await paced(kept, (each) =>
         send(each.answer, each.back).then((answer) => !('reason' in answer)),
       );
-      await reread();
+      reread();
       const notBack = kept.filter((_, at) => taken[at] !== true);
       if (notBack.length === 0) return;
       const back = kept.length - notBack.length;
@@ -249,7 +250,7 @@ export const useMyWorkBulk = (naming: Naming, moves: MyWorkMoves): MyWorkBulk =>
         kept.push({ item: each.item, answer, back: each.back });
         return true;
       });
-      await reread();
+      reread();
       return { kept, failed };
     },
     [client, key, patchItem, paced, send, reread],

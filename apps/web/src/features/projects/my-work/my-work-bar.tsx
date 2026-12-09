@@ -25,9 +25,9 @@ import { SECTION_KEYS, type SectionKey } from './model';
 import { SectionMark } from './move-menu';
 import type { MyWorkBulk } from './my-work-bulk';
 
-/** The last change and how many it left undone: Retry sends it again for those, still chosen. */
+/** The last change and the items it left undone: Retry sends it again for those of them still chosen, and no other. */
 interface Left {
-  readonly count: number;
+  readonly ids: ReadonlySet<string>;
   readonly change: Change;
 }
 
@@ -48,26 +48,36 @@ export const MyWorkBar = ({
    * A change ended: the rows it changed are let go, those it could not change stay chosen, and so does a row chosen while it
    * ran.
    */
-  readonly onSettled: (sent: readonly string[], failed: readonly string[]) => void;
+  readonly onSettled: (
+    sent: readonly string[],
+    failed: readonly string[],
+    /** Whether the focus was on the bar when the change began: the rows it changed may leave, and the bar with them. */
+    hadFocus: boolean,
+  ) => void;
   readonly onClear: () => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
   const [left, setLeft] = useState<Left | null>(null);
-  // While a change runs the bar's actions wait: a second press would send the same items again, as they were read before.
+  // While a change runs the bar's actions wait: a second press would send the same items again, as they were read before. They
+  // say so (`aria-disabled`) and keep the focus, which a disabled button would drop to the page.
   const [busy, setBusy] = useState(false);
+  // What the last change could not do, among the rows chosen now: a row chosen since is not sent the old change again.
+  const undone = left === null ? [] : items.filter((each) => left.ids.has(each.id));
 
   /**
    * Runs a change of the chosen items; what it could not do stays chosen, with Retry for that change. Retry reads the items as
    * the list holds them then (read again after the run), so one refused for a change made meanwhile is sent as it is now.
    */
-  const run = (change: Change): void => {
-    const sent = items.map((each) => each.id);
+  const run = (change: Change, chosen: readonly WorkItem[] = items): void => {
+    if (busy) return;
+    const sent = chosen.map((each) => each.id);
+    const hadFocus = (document.activeElement?.closest('[data-selection-bar]') ?? null) !== null;
     setLeft(null);
     setBusy(true);
-    void change(items).then((failed) => {
+    void change(chosen).then((failed) => {
       setBusy(false);
-      onSettled(sent, failed);
-      setLeft(failed.length === 0 ? null : { count: failed.length, change });
+      onSettled(sent, failed, hadFocus);
+      setLeft(failed.length === 0 ? null : { ids: new Set(failed), change });
     });
   };
 
@@ -77,12 +87,12 @@ export const MyWorkBar = ({
       label={t('projects.list.bulk')}
       onClear={onClear}
       failure={
-        left === null
+        left === null || undone.length === 0
           ? null
           : {
-              count: left.count,
+              count: undone.length,
               onRetry: (): void => {
-                run(left.change);
+                run(left.change, undone);
               },
             }
       }
@@ -92,7 +102,7 @@ export const MyWorkBar = ({
           tier="ghost"
           glyph="check"
           phone="touch"
-          disabled={busy}
+          aria-disabled={busy}
           className={BAR_ACTION}
           onClick={() => {
             run(bulk.markDone);
@@ -103,7 +113,7 @@ export const MyWorkBar = ({
       ) : null}
       {canEdit ? (
         <BulkDuePicker
-          disabled={busy}
+          waiting={busy}
           note={t('projects.mine.bulk.dueNote')}
           onDue={(day) => {
             run((chosen) => bulk.setDue(chosen, day));
@@ -111,7 +121,7 @@ export const MyWorkBar = ({
         />
       ) : null}
       <MoveMany
-        disabled={busy}
+        waiting={busy}
         onMove={(to) => {
           run((chosen) => bulk.move(chosen, to));
         }}
@@ -122,21 +132,28 @@ export const MyWorkBar = ({
 
 /** The bar's Move to: the person's own sections, saying first that only they see where their items sit. */
 const MoveMany = ({
-  disabled,
+  waiting,
   onMove,
 }: {
-  readonly disabled: boolean;
+  /** While a change runs: it says so and does not open, keeping the focus. */
+  readonly waiting: boolean;
   readonly onMove: (to: SectionKey) => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
+  const [open, setOpen] = useState(false);
   return (
-    <RadixMenu.Root>
+    <RadixMenu.Root
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next && !waiting);
+      }}
+    >
       <RadixMenu.Trigger asChild>
         <WorkButton
           tier="ghost"
           glyph="move"
           phone="touch"
-          disabled={disabled}
+          aria-disabled={waiting}
           className={cn(OPEN_PRESSED, BAR_ACTION)}
         >
           {t('projects.mine.moveTo')}

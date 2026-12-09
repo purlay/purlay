@@ -401,6 +401,9 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
 
   // Focus follows an item a key moved: its row, wherever it is drawn now.
   const [follow, setFollow] = useState<string | null>(null);
+  // Where the focus goes when a change of the chosen rows lets them all go from the bar it was on: the line the first of them
+  // was drawn at, or the last line, never the page.
+  const [refocusAt, setRefocusAt] = useState<number | null>(null);
 
   const lines = useMemo((): readonly Line[] => {
     const out: Line[] = [];
@@ -459,6 +462,16 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
     extend(itemId, to);
     setFollow(to);
   };
+
+  useLayoutEffect(() => {
+    if (refocusAt === null) return;
+    setRefocusAt(null);
+    // The nearest row of an item from there, down then up; a list with none left takes the line itself.
+    const from = Math.min(refocusAt, lines.length - 1);
+    const below = lines.findIndex((line, at) => at >= from && line.kind === 'item');
+    const above = lines.findLastIndex((line, at) => at < from && line.kind === 'item');
+    handle.current?.focusRow(below !== -1 ? below : above !== -1 ? above : from);
+  }, [refocusAt, lines]);
 
   useLayoutEffect(() => {
     if (follow === null) return;
@@ -1054,8 +1067,23 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
               items={chosenItems}
               canEdit={canEdit}
               bulk={bulk}
-              onSettled={(sent, failed) => {
-                letGo(sent.filter((itemId) => !failed.includes(itemId)));
+              onSettled={(sent, failed, hadFocus) => {
+                const changed = sent.filter((itemId) => !failed.includes(itemId));
+                const left = [...chosen].filter((itemId) => !changed.includes(itemId));
+                // The focus is on the bar, about to go with it, or the bar is gone already (its rows left the list as each was
+                // done): it is put on a row. A focus the person moved elsewhere meanwhile is left where it is.
+                const focused = document.activeElement;
+                const lost =
+                  focused === null ||
+                  focused === document.body ||
+                  focused.closest('[data-selection-bar]') !== null;
+                if (hadFocus && left.length === 0 && lost) {
+                  const first = lines.findIndex(
+                    (line) => line.kind === 'item' && sent.includes(line.item.id),
+                  );
+                  setRefocusAt(Math.max(first, 0));
+                }
+                letGo(changed);
               }}
               onClear={clearChosen}
             />

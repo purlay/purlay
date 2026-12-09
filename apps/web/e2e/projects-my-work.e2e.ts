@@ -2,12 +2,12 @@
  * My work through the real server (plan G4, D-386): the person's items land in To plan; M's Move to places one, Alt+↑ moves it
  * one place, a drag carries a row straight (a translation, never a tilt or a scale) into another section and Escape puts a
  * drag back; the server holds each placement. To plan refuses a step and says why. The bar for chosen rows moves two at once
- * and marks them done (G1.5b), at a desk by their boxes, on a phone by the row's sheet and a tap. Light and dark, wide and
- * narrow, by the run's projects.
+ * and marks them done (G1.5b), by their boxes, and at 390 by the row's sheet and a tap. Light and dark, wide and narrow, by
+ * the run's projects.
  */
 import type { Locator } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { isNarrow, shellReady, uniqueName } from './support';
+import { shellReady, uniqueName } from './support';
 
 interface Placed {
   readonly data: readonly { readonly id: string; readonly title: string }[];
@@ -139,25 +139,11 @@ test.describe('My work', () => {
     const main = page.getByRole('main');
     const row = (title: string): Locator => main.locator('[data-item-row]', { hasText: title });
     await expect(row(one)).toHaveAttribute('data-section', 'plan');
-    if (isNarrow(page)) {
-      // A phone: the row's sheet chooses it, then a tap chooses another.
-      await row(one).click();
-      await page.getByRole('dialog').getByRole('button', { name: 'Select' }).click();
-      await row(two).click();
-    } else {
-      await row(one).getByRole('checkbox').click();
-      await row(two).getByRole('checkbox').click();
-    }
+    // At this width, by their boxes.
+    await row(one).getByRole('checkbox').click();
+    await row(two).getByRole('checkbox').click();
     const bar = page.getByRole('toolbar', { name: 'Selected items' });
     await expect(bar.getByRole('status')).toHaveText('2 selected');
-    if (isNarrow(page)) {
-      // A sheet along the foot, each control a finger's 44.
-      for (const name of ['Mark done', 'Move to']) {
-        const box = await bar.getByRole('button', { name }).boundingBox();
-        expect(box?.height, name).toBeGreaterThanOrEqual(44);
-      }
-    }
-
     await bar.getByRole('button', { name: 'Move to' }).click();
     const menu = page.getByRole('menu');
     await expect(menu).toContainText('Only you see where your items sit');
@@ -167,14 +153,18 @@ test.describe('My work', () => {
     await expect.poll(() => sectionOf(two)).toBe('later');
     await expect(bar).toHaveCount(0);
 
-    if (isNarrow(page)) {
-      await row(one).click();
-      await page.getByRole('dialog').getByRole('button', { name: 'Select' }).click();
-      await row(two).click();
-    } else {
-      await row(one).getByRole('checkbox').click();
-      await row(two).getByRole('checkbox').click();
+    // On a phone: the row's sheet chooses it, a tap then chooses another, and the bar is a sheet of 44s along the foot.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await row(one).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Select' }).click();
+    await row(two).click();
+    await expect(bar.getByRole('status')).toHaveText('2 selected');
+    for (const name of ['Mark done', 'Due date', 'Move to', 'Clear selection']) {
+      const box = await bar.getByRole('button', { name }).boundingBox();
+      expect(box?.height, name).toBeGreaterThanOrEqual(44);
     }
+    const sheet = await bar.boundingBox();
+    expect(sheet === null ? null : Math.round(sheet.y + sheet.height)).toBe(844);
     await bar.getByRole('button', { name: 'Mark done' }).click();
     await expect(page.getByText('Marked 2 items done').first()).toBeVisible();
     // Done work leaves the open list.

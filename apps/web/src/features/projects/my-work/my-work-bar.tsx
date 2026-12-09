@@ -37,28 +37,36 @@ export const MyWorkBar = ({
   items,
   canEdit,
   bulk,
-  onLeft,
+  onSettled,
   onClear,
 }: {
   /** The chosen items, in the order drawn, as the list holds them now. */
   readonly items: readonly WorkItem[];
   readonly canEdit: boolean;
   readonly bulk: MyWorkBulk;
-  /** The ids a change could not do: the bar keeps them, and only them, chosen. */
-  readonly onLeft: (ids: readonly string[]) => void;
+  /**
+   * A change ended: the rows it changed are let go, those it could not change stay chosen, and so does a row chosen while it
+   * ran.
+   */
+  readonly onSettled: (sent: readonly string[], failed: readonly string[]) => void;
   readonly onClear: () => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
   const [left, setLeft] = useState<Left | null>(null);
+  // While a change runs the bar's actions wait: a second press would send the same items again, as they were read before.
+  const [busy, setBusy] = useState(false);
 
   /**
    * Runs a change of the chosen items; what it could not do stays chosen, with Retry for that change. Retry reads the items as
    * the list holds them then (read again after the run), so one refused for a change made meanwhile is sent as it is now.
    */
   const run = (change: Change): void => {
+    const sent = items.map((each) => each.id);
     setLeft(null);
+    setBusy(true);
     void change(items).then((failed) => {
-      onLeft(failed);
+      setBusy(false);
+      onSettled(sent, failed);
       setLeft(failed.length === 0 ? null : { count: failed.length, change });
     });
   };
@@ -84,6 +92,7 @@ export const MyWorkBar = ({
           tier="ghost"
           glyph="check"
           phone="touch"
+          disabled={busy}
           className={BAR_ACTION}
           onClick={() => {
             run(bulk.markDone);
@@ -94,6 +103,7 @@ export const MyWorkBar = ({
       ) : null}
       {canEdit ? (
         <BulkDuePicker
+          disabled={busy}
           note={t('projects.mine.bulk.dueNote')}
           onDue={(day) => {
             run((chosen) => bulk.setDue(chosen, day));
@@ -101,6 +111,7 @@ export const MyWorkBar = ({
         />
       ) : null}
       <MoveMany
+        disabled={busy}
         onMove={(to) => {
           run((chosen) => bulk.move(chosen, to));
         }}
@@ -110,7 +121,13 @@ export const MyWorkBar = ({
 };
 
 /** The bar's Move to: the person's own sections, saying first that only they see where their items sit. */
-const MoveMany = ({ onMove }: { readonly onMove: (to: SectionKey) => void }): React.JSX.Element => {
+const MoveMany = ({
+  disabled,
+  onMove,
+}: {
+  readonly disabled: boolean;
+  readonly onMove: (to: SectionKey) => void;
+}): React.JSX.Element => {
   const { t } = useI18n();
   return (
     <RadixMenu.Root>
@@ -119,6 +136,7 @@ const MoveMany = ({ onMove }: { readonly onMove: (to: SectionKey) => void }): Re
           tier="ghost"
           glyph="move"
           phone="touch"
+          disabled={disabled}
           className={cn(OPEN_PRESSED, BAR_ACTION)}
         >
           {t('projects.mine.moveTo')}

@@ -1264,6 +1264,61 @@ describe('My work’s bar for chosen rows (G1.5b)', () => {
     view.unmount();
   });
 
+  test('while a change runs the bar’s actions wait, and a row chosen meanwhile stays chosen after it', async () => {
+    let release: () => void = () => undefined;
+    const { view, sent } = await visit({
+      over: {
+        updateWorkItem: (_workspace, itemId, request) => {
+          sent.updated.push({ itemId, request });
+          return new Promise((resolve) => {
+            release = (): void => {
+              resolve({
+                ...must(ITEMS.find((each) => each.id === itemId)),
+                statusId: DONE,
+                state: 'done',
+                previousUpdatedBy: null,
+              } satisfies ChangedWorkItem);
+            };
+          });
+        },
+      },
+    });
+    await choose(view, 'release notes');
+    fireEvent.click(within(bar(view)).getByRole('button', { name: 'Mark done' }));
+    await settle();
+    expect(
+      within(bar(view)).getByRole('button', { name: 'Mark done' }).hasAttribute('disabled'),
+    ).toBe(true);
+    fireEvent.click(within(bar(view)).getByRole('button', { name: 'Mark done' }));
+    await choose(view, 'Sözleşme');
+    act(() => {
+      release();
+    });
+    await settle();
+    await settle();
+    expect(sent.updated).toHaveLength(1);
+    expect(within(bar(view)).getByRole('status').textContent).toBe('1 selected');
+    expect(within(rowOf(view, 'Sözleşme')).getByRole('checkbox').getAttribute('aria-checked')).toBe(
+      'true',
+    );
+    view.unmount();
+  });
+
+  test('a finish refused because the item waits on an open one says so, and the item stays chosen', async () => {
+    const { view } = await visit({
+      over: {
+        updateWorkItem: () => Promise.reject(new ApiError(409, 'BLOCKED_BY_OPEN_ITEM', 'Blocked')),
+      },
+    });
+    await choose(view, 'release notes');
+    fireEvent.click(within(bar(view)).getByRole('button', { name: 'Mark done' }));
+    await settle();
+    const said = await toastOf(view, 'Nothing was changed');
+    expect(said.textContent).toContain('IZM-2 (blocked by an open item)');
+    expect(bar(view).textContent).toContain('1 could not be changed');
+    view.unmount();
+  });
+
   test('an Undo the server refuses for some is said: how many went back, and which did not', async () => {
     let refuseBack = false;
     const { view, sent } = await visit({
@@ -1324,7 +1379,9 @@ describe('My work’s bar for chosen rows (G1.5b)', () => {
     );
     await settle();
     const none = await toastOf(view, 'Nothing was changed');
-    expect(none.textContent).toContain('Not changed: IZM-2 and IZM-3');
+    expect(none.textContent).toContain(
+      'Not changed: IZM-2 and IZM-3 (This is no longer available. It may have been removed, or you may have lost access.)',
+    );
     expect(bar(view).textContent).toContain('2 could not be changed');
     view.unmount();
   });

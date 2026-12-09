@@ -95,5 +95,15 @@ export const myWorkEn = {
     one: 'Changed the due date of {done} of {count}, {failed} could not be changed',
     other: 'Changed the due date of {done} of {count}, {failed} could not be changed',
   },
+  'projects.mine.bulk.blocked': 'blocked by an open item',
+  'projects.mine.bulk.notRead': 'its project is still loading',
+  'projects.mine.bulk.dated': {
+    one: 'Due date set to {date} on {count} item',
+    other: 'Due date set to {date} on {count} items',
+  },
+  'projects.mine.bulk.undated': {
+    one: 'Due date taken off {count} item',
+    other: 'Due date taken off {count} items',
+  },
   'projects.mine.bulk.dueNote': 'Changes the due date for everyone on these items’ projects',
 } as const;

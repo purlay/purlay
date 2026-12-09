@@ -24,6 +24,7 @@ import {
   type SnapshotItem,
   updateTree,
 } from '@purlay/types';
+import { cssVar } from '@purlay/tokens';
 import { useDescribeFailure } from '../../../data/failure';
 import { keys } from '../../../data/keys';
 import { useI18n } from '../../../i18n/i18n-provider';
@@ -99,8 +100,8 @@ const BATCH_EVERY_MS = 1_000;
 
 /** At most this many items, a project never opened here starts with its top level open. */
 const OPEN_AT_FIRST_UP_TO = 300;
-/** The row left in its place while it is carried: faint, so the List keeps its shape (as the Board's card). */
-const LEFT_BEHIND = 0.35;
+/** The row left in its place while it is carried: faint, so the List keeps its shape (as the Board's card and My work's row). */
+const LEFT_BEHIND = cssVar('opacity-carried');
 /** How long rows measured before a change wait for it to be drawn: longer, and the move would start from where they no longer are. */
 const FLIP_KEPT_MS = 1_000;
 /** How long a new row's tint shows, fading as it goes (addendum Q8, left menu spec §11). */

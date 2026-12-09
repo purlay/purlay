@@ -4,6 +4,7 @@
  * as the placement the server takes, with Undo; Mark done, the due date and a section's add line; a guest who places but
  * changes nothing; and the states: loading, failed, first use, all done, the ceiling.
  */
+import { cssVar } from '@purlay/tokens';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import {
@@ -597,7 +598,7 @@ describe('My work', () => {
       // Straight: a translation only, never the Board's tilt or scale.
       expect(lifted.style.transform).toMatch(/^translate\([\d.-]+px, [\d.-]+px\)$/);
       expect(lifted.textContent).toContain('Do later');
-      expect(from.style.opacity).toBe('0.4');
+      expect(from.style.opacity).toBe(cssVar('opacity-carried'));
       fireEvent.pointerUp(window);
       await settle();
       expect(sent.placed).toEqual([{ itemId: id(1), request: { section: 'later', after: id(4) } }]);

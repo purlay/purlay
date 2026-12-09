@@ -142,7 +142,7 @@ const READS: Readonly<Record<Family, readonly string[]>> = {
 const NUDGE = /^(?:margin|inset|top|right|bottom|left)(?:-|$)|^--tw-translate-/;
 const TEXT_STYLE_PART = /^--text-([\w-]+)-(?:size|leading|tracking|weight|family)$/;
 const RAW_LOCAL =
-  /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab|lab|lch|color|color-mix)\(|(?<![\w.-])-?\d*\.?\d+(?:px|rem|em|ch|ex|ms|s|deg|turn|rad)\b/i;
+  /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab|lab|lch|color|color-mix)\(|(?<![\w.-])-?(?:\d+(?:\.\d+)?|\.\d+)(?:px|rem|em|ch|ex|ms|s|deg|turn|rad)\b/i;
 
 // ---- reading values ----------------------------------------------------------------
 
@@ -165,7 +165,7 @@ const partsOf = (value: string): readonly string[] => {
   return parts;
 };
 
-const VAR = /var\((--[\w-]+)(?:,\s*([^()]*(?:\([^()]*\))?[^()]*))?\)/g;
+const VAR = /var\((--[\w-]+)(?:,((?:[^()]|\([^()]*\))*))?\)/g;
 const MAX_DEPTH = 12;
 
 /** Every custom property a stylesheet declares, the first declaration of each name winning. */
@@ -181,8 +181,17 @@ const variablesIn = (texts: readonly string[]): ReadonlyMap<string, string> => {
 };
 
 /** A comment's text, with its line breaks kept so a declaration keeps its line. */
-const withoutComments = (text: string): string =>
-  text.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' '));
+const withoutComments = (text: string): string => {
+  let kept = '';
+  let at = 0;
+  for (let start = text.indexOf('/*'); start !== -1; start = text.indexOf('/*', at)) {
+    const end = text.indexOf('*/', start + 2);
+    const stop = end === -1 ? text.length : end + 2;
+    kept += text.slice(at, start) + text.slice(start, stop).replace(/[^\n]/g, ' ');
+    at = stop;
+  }
+  return kept + text.slice(at);
+};
 
 interface Number_ {
   readonly n: number;
@@ -194,7 +203,9 @@ interface Number_ {
  * percentage beside a length, a function) is not a number here, and is left unjudged.
  */
 const evaluate = (text: string): Number_ | undefined => {
-  const tokens = [...text.replace(/^calc/, '').matchAll(/(-?\d*\.?\d+)([a-z%]*)|([()*/+-])|(\S)/g)];
+  const tokens = [
+    ...text.replace(/^calc/, '').matchAll(/(-?(?:\d+(?:\.\d+)?|\.\d+))([a-z%]*)|([()*/+-])|(\S)/g),
+  ];
   let unit = '';
   let at = 0;
   /** Not a number this can read: NaN, which every operation carries to the end. */
@@ -244,7 +255,7 @@ const evaluate = (text: string): Number_ | undefined => {
 };
 
 const numberOf = (literal: string): Number_ | undefined => {
-  const plain = /^(-?\d*\.?\d+)([a-z%]*)$/.exec(literal);
+  const plain = /^(-?(?:\d+(?:\.\d+)?|\.\d+))([a-z%]*)$/.exec(literal);
   if (plain !== null) return { n: Number(plain[1]), unit: plain[2] ?? '' };
   return literal.startsWith('calc(') || literal.startsWith('(') ? evaluate(literal) : undefined;
 };
@@ -272,7 +283,7 @@ const calcsIn = (value: string): readonly string[] => {
  */
 const offFactors = (value: string): readonly string[] =>
   calcsIn(value).flatMap((calc) =>
-    [...calc.matchAll(/([*/])\s*(-?\d*\.?\d+)(?![\w.%])/g)]
+    [...calc.matchAll(/([*/])\s*(-?(?:\d+(?:\.\d+)?|\.\d+))(?![\w.%])/g)]
       .filter(([, operator, number]) => {
         const factor = Number(number);
         return !(
@@ -335,7 +346,7 @@ export const auditScale = (input: AuditInput): readonly Finding[] => {
   const resolved = (part: string): string | undefined => {
     let text = part;
     const held = (name: string, fallback: string | undefined): string | undefined =>
-      valueOfToken.get(name) ?? variables.get(name) ?? fallback;
+      valueOfToken.get(name) ?? variables.get(name) ?? fallback?.trim();
     for (let depth = 0; depth < MAX_DEPTH && text.includes('var('); depth += 1) {
       if (
         [...text.matchAll(VAR)].some(
@@ -455,11 +466,11 @@ export const auditScale = (input: AuditInput): readonly Finding[] => {
         const token = tokenOf(part);
         const literal = resolved(part) ?? '';
         if (family === 'motion') {
-          if (token?.family === 'duration' || /^-?\d*\.?\d+m?s$/.test(literal))
+          if (token?.family === 'duration' || /^-?(?:\d+(?:\.\d+)?|\.\d+)m?s$/.test(literal))
             judge(file, line, property, 'duration', part);
         } else if (
           (token !== undefined && token.family !== 'text' && token.family !== 'zIndex') ||
-          /^-?\d*\.?\d+px$/.test(literal)
+          /^-?(?:\d+(?:\.\d+)?|\.\d+)px$/.test(literal)
         ) {
           // A line's width; its style (`solid`) and its colour are not lengths.
           if (token === undefined || ['spacing', 'borderWidth', 'size'].includes(token.family))
@@ -521,17 +532,17 @@ export const auditScale = (input: AuditInput): readonly Finding[] => {
 export type Tally = Readonly<Record<string, Readonly<Record<string, number>>>>;
 
 export const tally = (findings: readonly Finding[]): Tally => {
-  const counted: Record<string, Record<string, number>> = {};
+  // Maps, not objects: a file or a finding is any string, `__proto__` among them.
+  const counted = new Map<string, Map<string, number>>();
   for (const finding of findings) {
-    const file = (counted[finding.file] ??= {});
-    file[finding.key] = (file[finding.key] ?? 0) + 1;
+    const file = counted.get(finding.file) ?? new Map<string, number>();
+    counted.set(finding.file, file);
+    file.set(finding.key, (file.get(finding.key) ?? 0) + 1);
   }
-  const sorted = (record: Readonly<Record<string, number>>): Record<string, number> =>
-    Object.fromEntries(Object.entries(record).toSorted(([a], [b]) => (a < b ? -1 : 1)));
+  const sorted = <T>(entries: Iterable<readonly [string, T]>): (readonly [string, T])[] =>
+    [...entries].toSorted(([a], [b]) => (a < b ? -1 : 1));
   return Object.fromEntries(
-    Object.entries(counted)
-      .toSorted(([a], [b]) => (a < b ? -1 : 1))
-      .map(([file, keys]) => [file, sorted(keys)]),
+    sorted(counted).map(([file, keys]) => [file, Object.fromEntries(sorted(keys))]),
   );
 };
 

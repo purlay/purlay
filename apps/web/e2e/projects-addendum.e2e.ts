@@ -454,7 +454,7 @@ test('Alt+↓ trades two rows by the same move; under reduced motion a drag and 
   await expect
     .poll(async () =>
       (await animations(page)).filter(
-        (each) => each.property === 'transform' && each.duration === 240,
+        (each) => each.property === 'transform' && each.duration === 250,
       ),
     )
     .toHaveLength(2);
@@ -478,7 +478,7 @@ test('Alt+↓ trades two rows by the same move; under reduced motion a drag and 
               key !== 'opacity' &&
               !['offset', 'easing', 'composite', 'computedOffset'].includes(key),
           ) ||
-          Number(effect.getTiming().duration) > 120
+          Number(effect.getTiming().duration) > 100
         )
           seen.push(`${keys.join(',')} ${String(effect.getTiming().duration)}`);
       }

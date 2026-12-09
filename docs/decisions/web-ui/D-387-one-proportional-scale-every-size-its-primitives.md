@@ -104,6 +104,8 @@ This record covers its steps 0 to 3, which change no pixel, and the durations an
      Each out still ends after its in begins, so the overlaps stay short: 50ms where 40 to 60 were.
    - `duration-calm` is 100ms. It is still the one length that reduced motion keeps, and every other length there is
      0ms. Reveals, loops and the celebration keep their own caps.
+   - The export dialog's print waited a fixed 240ms, which was the old panel length and a frame. It now reads
+     `--duration-panel` and adds a frame, so it cannot fall behind the token again.
    - UX §9's bands now read 100ms for feedback and 250ms for a panel and for a layout move.
    - Tracking:
      - `text-page-title` goes from −0.017 to −0.02em, its 24px step's value.
@@ -116,12 +118,13 @@ This record covers its steps 0 to 3, which change no pixel, and the durations an
      - The 15px styles, which fold with step 10.
      - The arrival's glow, `calc(var(--duration-arrive) * 4)` (800ms), in six files. It is the fill that fades in four
        times the rise (UX §9), and no step holds it.
-   - Twenty-five tokens left the debt list: 20 durations, 2 trackings and 3 text styles.
+   - Twenty-five tokens left the debt list: 20 durations, 2 trackings and 3 text styles. The allow-list fell from
+     1,320 uses to 1,081.
 
 **Rejected.**
 
-- **Hard gates now.** 1,320 uses and 105 tokens are off the scale. Folding them moves pixels on every screen,
-  and the owner is still deciding the folds (13 and 15px type, the 6 and 10px half steps, radius 10 and 14, the control ladder, line heights on 4px). A ratchet keeps new ones out until then.
+- **Hard gates now.** 1,320 uses and 105 tokens were off the scale (1,081 and 80 after step 4). Folding them moves
+  pixels on every screen, and the owner is still deciding the folds (13 and 15px type, the 6 and 10px half steps, radius 10 and 14, the control ladder, line heights on 4px). A ratchet keeps new ones out until then.
 - **Renumbering, or dropping the half-step names.** Every class would move at once with its value. Instead the
   pixels stay first, and each value moves later as its own change with screenshots.
 - **A single type strand.** No single ratio of 1.125 or more holds more than two of 12, 13 and 14px. Those three sizes

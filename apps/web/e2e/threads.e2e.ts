@@ -256,7 +256,7 @@ test.describe('resolving', () => {
   }, info) => {
     const made = await aQuestion(room, api);
     // What the page was asked to animate while Resolve ran, and nothing about how many frames drew it:
-    // frames are the runner's, and under load a 120 ms fold lands between two of them or on none (#347).
+    // frames are the runner's, and under load a 100 ms fold lands between two of them or on none (#347).
     interface Fold {
       readonly animations: number;
       readonly duration: number;
@@ -337,11 +337,11 @@ test.describe('resolving', () => {
       return { ...fold, heightBefore };
     };
 
-    // Under normal motion: one animation, over the collapse token's 120 ms, folding the thread from the
+    // Under normal motion: one animation, over the collapse token's 100 ms, folding the thread from the
     // height it had to none (`overflow: hidden` keeps what is below the line out of sight) and fading it.
     const animated = await resolve('no-preference');
     expect(animated.animations).toBe(1);
-    expect(animated.duration).toBe(120);
+    expect(animated.duration).toBe(100);
     expect(animated.heightBefore).toBeGreaterThan(0);
     expect(parseFloat(String(animated.from?.['maxHeight']))).toBeCloseTo(animated.heightBefore, 0);
     expect(animated.from).toMatchObject({ opacity: '1', overflow: 'hidden' });

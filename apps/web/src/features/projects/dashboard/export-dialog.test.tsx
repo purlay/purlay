@@ -1013,5 +1013,25 @@ describe('the export dialog', () => {
       });
       expect(prints.count()).toBe(1);
     });
+
+    test('Print waits as long as the dialog takes to leave, which is the panel token’s length', async () => {
+      const root = document.documentElement.style;
+      root.setProperty('--duration-panel', '400ms');
+      try {
+        const prints = catchPrints();
+        const view = await open('print');
+        fireEvent.click(within(dialogOf(view)).getByRole('button', { name: 'Print' }));
+        await act(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 300));
+        });
+        expect(prints.count()).toBe(0);
+        await act(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 250));
+        });
+        expect(prints.count()).toBe(1);
+      } finally {
+        root.removeProperty('--duration-panel');
+      }
+    });
   });
 });

@@ -726,7 +726,7 @@
   }
   & [data-d~='agenda'] button {
     display: grid;
-    grid-template-columns: var(--space-3-5) minmax(0, 1fr);
+    grid-template-columns: var(--space-4) minmax(0, 1fr);
     gap: var(--space-1) var(--space-2-5);
     align-items: center;
     width: 100%;

@@ -101,6 +101,7 @@ describe('a work item on the wire', () => {
       id: '0199155c-6200-7b7f-8c11-2a4d3f9e1b70',
       title: 'İş',
       body: '',
+      bodyFormat: 'plain',
       state: 'open',
       assigneeId: null,
       createdBy: null,
@@ -133,6 +134,7 @@ describe('a work item on the wire', () => {
       id: '0199155c-6200-7b7f-8c11-2a4d3f9e1b70',
       title: 'İş',
       body: '',
+      bodyFormat: 'plain',
       state: 'open',
       assigneeId: null,
       createdBy: null,
@@ -159,6 +161,8 @@ describe('a work item on the wire', () => {
     // A rank is base-62 digits, one to forty-eight of them (design §6.28).
     expect(Value.Check(WorkItem, { ...placed, rank: 'a-b' })).toBe(false);
     expect(Value.Check(WorkItem, { ...placed, rank: '' })).toBe(false);
+    expect(Value.Check(WorkItem, { ...placed, bodyFormat: 'markdown' })).toBe(true);
+    expect(Value.Check(WorkItem, { ...placed, bodyFormat: 'html' })).toBe(false);
     expect(Value.Check(WorkItem, { ...placed, rank: 'V'.repeat(49) })).toBe(false);
     expect(Value.Check(WorkItem, { ...placed, commentCount: -1 })).toBe(false);
     expect(Value.Check(WorkItem, { ...placed, dueOn: '2026-02-30' })).toBe(false);

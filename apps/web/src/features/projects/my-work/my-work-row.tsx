@@ -104,18 +104,26 @@ export const MyWorkRow = memo(function MyWorkRow({
 }: MyWorkRowProps): React.JSX.Element {
   const { t, locale } = useI18n();
   const [moveOpen, setMoveOpen] = useState(false);
+  // Opened from the keyboard (M, the menu key), the focus follows the item to where it went; opened by the pointer, the list
+  // stays where the person is working.
+  const [byKey, setByKey] = useState(false);
   const [askedSeen, setAskedSeen] = useState(moveAsked);
   if (askedSeen !== moveAsked) {
     setAskedSeen(moveAsked);
-    if (moveAsked > 0) setMoveOpen(true);
+    if (moveAsked > 0) {
+      setByKey(true);
+      setMoveOpen(true);
+    }
   }
+  // An item of a project whose shape is not read yet (made in it a moment ago): no key, status or finish is guessed for it.
+  const unread = item.projectId !== null && project === undefined;
   const key =
     project !== undefined && item.number !== null ? itemKeyOf(project.detail.key, item.number) : '';
   const name = key === '' ? t('projects.mine.quoted', { title: item.title }) : key;
   const status = project?.detail.statuses.find((each) => each.id === item.statusId);
   const done = item.state === 'done';
   const mark = dueMarkOf(item, today);
-  const projectName = project?.detail.name ?? t('projects.none.title');
+  const projectName = project?.detail.name ?? (unread ? '' : t('projects.none.title'));
   const dueNote =
     project === undefined
       ? t('projects.mine.dueNoteNoProject')
@@ -206,7 +214,7 @@ export const MyWorkRow = memo(function MyWorkRow({
           // Only the buttons take a click: the space around them is the row's, which opens the item.
           className="pointer-events-none absolute top-1/2 right-3 z-sticky flex -translate-y-1/2 gap-0-5 rounded-lg bg-table-surface p-0-5 opacity-0 shadow-raised-edge transition-opacity duration-hover ease-standard group-hover:opacity-100 group-hover:*:pointer-events-auto group-focus-visible:opacity-100 group-focus-visible:*:pointer-events-auto has-focus-visible:opacity-100 has-aria-expanded:opacity-100 max-phone:hidden"
         >
-          {canEdit ? (
+          {canEdit && !unread ? (
             <WorkIconButton
               glyph="check"
               tabIndex={-1}
@@ -246,7 +254,8 @@ export const MyWorkRow = memo(function MyWorkRow({
               actions.move(item, to);
             }}
             onClosed={() => {
-              actions.focusRow(item.id);
+              if (byKey) actions.focusRow(item.id);
+              setByKey(false);
             }}
             trigger={
               <WorkIconButton
@@ -297,7 +306,7 @@ export const MyWorkRow = memo(function MyWorkRow({
         </span>
       </div>
       <div role="gridcell" className={cn(MINE_COL.status, cellClasses)}>
-        {status === undefined ? (
+        {unread ? null : status === undefined ? (
           <span className={pillLook(done ? 'green' : 'neutral', 'md')}>
             <StatusGlyph shape={done ? 'check' : 'dashed'} />
             {t(done ? 'projects.none.status.done' : 'projects.none.status.open')}

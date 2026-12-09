@@ -963,4 +963,69 @@ describe('My work', () => {
     expect(view.getByRole('main').querySelector('[data-item-row]')).not.toBeNull();
     view.unmount();
   });
+
+  test('the first draw waits for every project the rows name, one read and another still on its way', async () => {
+    const other = id(701);
+    let answer: (detail: typeof PROJECT) => void = () => undefined;
+    const late = new Promise<typeof PROJECT>((resolve) => {
+      answer = resolve;
+    });
+    await clearToasts();
+    const view = await renderApp(<Outlet />, {
+      path: '/w/acme/projects/mine',
+      api: aSignedInApi({
+        me: () =>
+          Promise.resolve({ ...aSession(), modules: ['chat', 'projects'] } satisfies MeResponse),
+        project: (_workspace, projectId) => (projectId === other ? late : Promise.resolve(PROJECT)),
+        projects: () => Promise.resolve({ data: [], nextCursor: null }),
+        projectOverview: () => Promise.resolve({ rows: [ROW], noProjectCount: 0, myOpenCount: 5 }),
+        myWork: () =>
+          Promise.resolve({
+            data: [...ITEMS, record(5, { projectId: other, title: 'Başka projenin işi' })],
+            nextCursor: null,
+            placements: { ...PLACEMENTS, [id(5)]: null },
+          }),
+      }),
+    });
+    await settle();
+    await settle();
+    expect(view.getByRole('main').querySelector('[data-item-row]')).toBeNull();
+    await act(async () => {
+      answer({ ...PROJECT, id: other, key: 'OTH', name: 'Başka proje' });
+      await Promise.resolve();
+    });
+    await settle();
+    const row = must(
+      [...view.getByRole('main').querySelectorAll<HTMLElement>('[data-item-row]')].find((each) =>
+        each.textContent.includes('Başka projenin işi'),
+      ),
+    );
+    expect(row.textContent).toContain('OTH-5');
+    expect(row.textContent).toContain('Başka proje');
+    view.unmount();
+  });
+
+  test('Move to opened by the pointer leaves the focus and the list where they are; opened by M, the focus follows the item', async () => {
+    const { view } = await visit();
+    const row = rowOf(view, 'Sözleşme');
+    fireEvent.pointerDown(within(row).getByRole('button', { name: 'Move to' }), { button: 0 });
+    await settle();
+    const menu = await view.findByRole('menu');
+    fireEvent.click(within(menu).getByRole('menuitemradio', { name: /Do later/ }));
+    await settle();
+    expect(document.activeElement?.getAttribute('data-item')).not.toBe(id(1));
+    const again = rowOf(view, 'release notes');
+    act(() => {
+      again.focus();
+    });
+    fireEvent.keyDown(again, { key: 'm' });
+    await settle();
+    fireEvent.click(
+      within(await view.findByRole('menu')).getByRole('menuitemradio', { name: /Do later/ }),
+    );
+    await settle();
+    await settle();
+    expect(document.activeElement?.getAttribute('data-item')).toBe(id(2));
+    view.unmount();
+  });
 });

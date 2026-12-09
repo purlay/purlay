@@ -441,6 +441,8 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
   );
   const choice = useRowChoice(() => order);
   const { choose: chooseRow, extend, chooseOnly, clear: clearChosen, letGo } = choice;
+  // The chosen row the focus was last on: where Clear or Escape on the bar gives it back, as the bar goes.
+  const lastFocused = useRef<string | null>(null);
   const chosen = useMemo(() => chosenShown(choice.chosen, order), [choice.chosen, order]);
   const chosenItems = useMemo(
     () => [...chosen].flatMap((itemId) => byId.get(itemId) ?? []),
@@ -931,6 +933,11 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
                   data-section={line.section}
                   data-index={line.index}
                   aria-selected={chosen.has(item.id)}
+                  onFocus={(event) => {
+                    // The list's own: the row with the tab stop.
+                    attributes.onFocus();
+                    if (event.target === event.currentTarget) lastFocused.current = item.id;
+                  }}
                   onPointerDown={(event) => {
                     drag.pointerDown(event, {
                       id: item.id,
@@ -1085,7 +1092,17 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
                 }
                 letGo(changed);
               }}
-              onClear={clearChosen}
+              onClear={() => {
+                const first = lines.find((line) => line.kind === 'item');
+                const back =
+                  lastFocused.current !== null && chosen.has(lastFocused.current)
+                    ? lastFocused.current
+                    : first?.kind === 'item'
+                      ? first.item.id
+                      : null;
+                clearChosen();
+                if (back !== null) setFollow(back);
+              }}
             />
           ) : null}
           {target !== null && target.lineTop !== null ? (

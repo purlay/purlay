@@ -76,13 +76,14 @@ export const BulkDuePicker = ({
                 event.preventDefault();
                 take(event.currentTarget.value);
               }}
-              className="h-small rounded-md border-hairline border-table-border bg-table-surface px-2 text-control font-normal text-ink outline-none focus:border-accent focus:shadow-input-focus"
+              className="h-small rounded-md border-hairline border-table-border bg-table-surface px-2 text-control font-normal text-ink outline-none focus:border-accent focus:shadow-input-focus max-phone:h-touch"
             />
           </label>
           <div className="flex items-center justify-end gap-1">
             <WorkButton
               tier="ghost"
               height="small"
+              phone="touch"
               onClick={() => {
                 take(null);
               }}
@@ -92,6 +93,7 @@ export const BulkDuePicker = ({
             <WorkButton
               tier="primary"
               height="small"
+              phone="touch"
               onClick={() => {
                 take(field.current?.value ?? '');
               }}

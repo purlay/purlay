@@ -341,7 +341,8 @@ export const useMyWorkBulk = (naming: Naming, moves: MyWorkMoves): MyWorkBulk =>
           t('projects.mine.bulk.datedSome', { done, count, failed: left }),
         undo: () => void undoChanges(kept, tag),
       });
-      return failed.map((each) => each.item.id);
+      // Every row not changed stays chosen, a refused one too: its start can be moved, and the date set again.
+      return [...refused, ...failed].map((each) => each.item.id);
     },
     [tagOf, changeEach, say, show, t, locale, undoChanges],
   );

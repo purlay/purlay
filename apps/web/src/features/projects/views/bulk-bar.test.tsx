@@ -93,6 +93,34 @@ describe('choosing rows by Shift+arrow', () => {
   });
 });
 
+describe('letting the chosen rows go from the bar', () => {
+  test('Clear or Escape on the bar gives the focus back to the chosen row last focused, else to the first row', async () => {
+    const world = await open();
+    act(() => {
+      rowOf(world, 'Raf montajı').focus();
+    });
+    await person().keyboard(' ');
+    await person().click(box(world, 'Kira sözleşmesi'));
+    await settle();
+    await person().click(within(bar(world)).getByRole('button', { name: 'Clear selection' }));
+    await settle();
+    expect(chosenCount(world)).toBeNull();
+    expectFocusOn(rowOf(world, 'Raf montajı'));
+    // No chosen row was focused: the first row takes it.
+    await person().click(box(world, 'Tadilat firması seçimi'));
+    act(() => {
+      within(bar(world)).getByRole('button', { name: 'Status' }).focus();
+    });
+    fireEvent.keyDown(within(bar(world)).getByRole('button', { name: 'Status' }), {
+      key: 'Escape',
+    });
+    await settle();
+    expect(chosenCount(world)).toBeNull();
+    expectFocusOn(rowOf(world, 'Kira sözleşmesi'));
+    await leave(world);
+  });
+});
+
 describe('choosing rows by their boxes', () => {
   test('the head’s box chooses every row shown, is mixed while some are, and lets them all go (addendum Q2)', async () => {
     const world = await open();

@@ -167,7 +167,7 @@ widths, heights and opacity of step 5 (§9).
      - Code sets it with `cssVar()`, so no number is kept beside the stylesheet's.
      - `tokens.json` goes from version 5 to 6, since a reader of the old shape refuses the new family.
    - Fifteen tokens left the debt list: fourteen sizes on the grid, and the one removed. Four sizes stay. The allow-list
-     fell from 1,081 uses to 999: the widths and heights, plus a 7px reach that is now 8.
+     fell from 1,078 uses (main, after later changes lowered step 4's 1,081) to 999: the widths and heights, plus a 7px reach that is now 8.
 
 **Rejected.**
 

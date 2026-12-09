@@ -17,8 +17,7 @@
  * API says why the round trip through GitHub did not finish — one sentence per reason in
  * `SignInFailure` (D-121); each says what to do, none blames.
  *
- * It is the first thing anyone sees of the product, so it is a card on the navigation tone with the
- * product's mark, not a heading on a blank page (D-100).
+ * The brand panel sits beside the form and becomes a compact header on phones.
  */
 import { InstanceIdentity } from '../session/admission';
 import { lazy, Suspense, useEffect, useState } from 'react';

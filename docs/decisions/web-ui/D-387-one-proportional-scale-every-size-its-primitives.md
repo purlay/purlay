@@ -104,8 +104,9 @@ This record covers its steps 0 to 3, which change no pixel, and the durations an
      Each out still ends after its in begins, so the overlaps stay short: 50ms where 40 to 60 were.
    - `duration-calm` is 100ms. It is still the one length that reduced motion keeps, and every other length there is
      0ms. Reveals, loops and the celebration keep their own caps.
-   - The export dialog's print waited a fixed 240ms, which was the old panel length and a frame. It now reads
-     `--duration-panel` and adds a frame, so it cannot fall behind the token again.
+   - The export dialog's print waited a fixed 240ms, which its comment called the panel length and a frame. The dialog
+     leaves by its scrim's fade-out over `--duration-exit`, so the wait now reads that token and adds a frame. No number
+     can drift from the motion again.
    - UX §9's bands now read 100ms for feedback and 250ms for a panel and for a layout move.
    - Tracking:
      - `text-page-title` goes from −0.017 to −0.02em, its 24px step's value.
@@ -114,7 +115,8 @@ This record covers its steps 0 to 3, which change no pixel, and the durations an
      - `tracking-dash-title` sits on the 15px workspace size, which has no step. It aliases `{tracking-tight}`, the 16px
        step's −0.011em and the nearest value to −0.006em, because the proposal folds 15px to 16.
    - What stays listed, since the ratchet refuses a debt whose value moves while it is still off the scale:
-     - `text-display` and `text-dialog-title`, whose line heights are also off (31.2 and 26px). They fold with step 7.
+     - `text-display`, `text-dialog-title` and `text-summary-figure`, whose line heights are also off (31.2, 26 and
+       22px). They fold with step 7.
      - The 15px styles, which fold with step 10.
      - The arrival's glow, `calc(var(--duration-arrive) * 4)` (800ms), in six files. It is the fill that fades in four
        times the rise (UX §9), and no step holds it.

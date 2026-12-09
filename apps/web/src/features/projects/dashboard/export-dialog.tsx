@@ -397,9 +397,12 @@ const PREVIEW_MARKDOWN_LINES = 12;
 const PREVIEW_SUMMARY_LINES = 10;
 /** A frame past the dialog's leaving, so its last frame is painted away before the page prints. */
 const FRAME_MS = 16;
-/** Print waits for the dialog to leave (`--duration-panel`, 0ms under reduced motion, and a frame), so the page prints without it. */
+/**
+ * Print waits for the dialog to leave (its scrim's fade-out over `--duration-exit`, 0ms under reduced motion) and a frame,
+ * so the page prints without it.
+ */
 const printDelay = (): number =>
-  parseDuration(getComputedStyle(document.documentElement).getPropertyValue('--duration-panel')) +
+  parseDuration(getComputedStyle(document.documentElement).getPropertyValue('--duration-exit')) +
   FRAME_MS;
 
 const firstLines = (text: string, count: number): string =>

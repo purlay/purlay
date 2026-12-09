@@ -1014,9 +1014,9 @@ describe('the export dialog', () => {
       expect(prints.count()).toBe(1);
     });
 
-    test('Print waits as long as the dialog takes to leave, which is the panel token’s length', async () => {
+    test('Print waits as long as the dialog takes to leave, which is the exit token’s length', async () => {
       const root = document.documentElement.style;
-      root.setProperty('--duration-panel', '400ms');
+      root.setProperty('--duration-exit', '400ms');
       try {
         const prints = catchPrints();
         const view = await open('print');
@@ -1030,7 +1030,7 @@ describe('the export dialog', () => {
         });
         expect(prints.count()).toBe(1);
       } finally {
-        root.removeProperty('--duration-panel');
+        root.removeProperty('--duration-exit');
       }
     });
   });

@@ -65,7 +65,7 @@ const WorkspaceMark = ({
   </span>
 );
 
-/** The design's 14px chevron beside the workspace's name. */
+/** The chevron beside the workspace's name: the design's 14px, on the scale's 16 (`size-icon-compact`, D-387 step 5). */
 const RailChevron = (): React.JSX.Element => (
   <svg
     viewBox="0 0 24 24"

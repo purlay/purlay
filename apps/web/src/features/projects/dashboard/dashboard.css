@@ -102,8 +102,8 @@
     font-weight: var(--weight-medium);
   }
   & [data-d~='fchip'] button {
-    width: var(--space-5-5);
-    height: var(--space-5-5);
+    width: var(--space-6);
+    height: var(--space-6);
     border-radius: 50%;
     display: grid;
     place-items: center;
@@ -328,7 +328,7 @@
     margin-bottom: var(--space-2);
   }
   & [data-d~='att-group'] [data-d~='pill'] {
-    height: var(--dash-leading-figure);
+    height: var(--space-6);
     padding: 0 var(--space-2-75) 0 var(--space-2-25);
     font-weight: var(--weight-semibold);
     font-size: var(--text-nav-count-size);
@@ -519,11 +519,11 @@
     align-items: center;
     gap: var(--space-0-5);
     color: var(--ink-faint);
-    height: var(--space-4-5);
+    height: var(--space-5);
   }
   & [data-d~='chg'] [data-d~='tr'] svg {
-    width: var(--space-2-5);
-    height: var(--space-2-5);
+    width: var(--space-3);
+    height: var(--space-3);
   }
   & [data-d~='chg'] [data-d~='t1'] {
     font-size: var(--text-control-size);
@@ -646,8 +646,8 @@
     min-width: 0;
   }
   & [data-d~='mk'] {
-    width: var(--space-2-5);
-    height: var(--space-2-5);
+    width: var(--space-3);
+    height: var(--space-3);
     flex: none;
   }
   & [data-d~='mk'][data-d~='mk-stage'] {
@@ -655,8 +655,8 @@
     border-radius: var(--space-0-5);
   }
   & [data-d~='mk'][data-d~='mk-proj'] {
-    width: var(--space-2-75);
-    height: var(--space-2-75);
+    width: var(--space-3);
+    height: var(--space-3);
   }
   & svg[data-d~='mk'][data-d~='mk-proj'] {
     background: transparent;
@@ -780,7 +780,7 @@
   }
   & [data-d~='sp-seg'] {
     flex: 1;
-    height: var(--space-2-5);
+    height: var(--space-3);
     border-radius: var(--space-0-75);
     background: var(--dash-viz-track);
     box-shadow: inset 0 0 0 var(--space-hair) var(--table-border);
@@ -793,7 +793,7 @@
   }
   & [data-d~='sp-seg'][data-d~='cur'] {
     box-shadow: none;
-    height: var(--space-3-5);
+    height: var(--space-4);
   }
   & [data-d~='sp-seg'][data-d~='cur'][data-d~='late'] {
     background: var(--dash-viz-late);
@@ -1335,7 +1335,7 @@
     color: var(--ink);
   }
   & [data-d~='wk-person'] [data-d~='pb'] {
-    height: var(--space-1-5);
+    height: var(--space-2);
     border-radius: var(--space-0-75);
     background: var(--dash-viz-track);
     position: relative;
@@ -1693,7 +1693,7 @@
   }
   & [data-d~='stbar'] button {
     height: 100%;
-    min-width: var(--space-1-5);
+    min-width: var(--space-2);
     transition:
       opacity var(--duration-hover) var(--easing-standard),
       transform var(--duration-hover) var(--easing-standard);
@@ -1750,8 +1750,8 @@
     font-size: var(--text-nav-count-size);
   }
   & [data-d~='st-sw'] {
-    width: var(--space-2-5);
-    height: var(--space-2-5);
+    width: var(--space-3);
+    height: var(--space-3);
     border-radius: var(--space-0-75);
   }
   & [data-d~='st-note'] {
@@ -1986,8 +1986,8 @@
     margin-top: var(--space-1);
   }
   & [data-d~='heat-key'] i {
-    width: var(--space-3-5);
-    height: var(--space-2-5);
+    width: var(--space-4);
+    height: var(--space-3);
     border-radius: var(--space-0-75);
     display: inline-block;
   }
@@ -2503,7 +2503,7 @@
   & [data-d~='bar'] {
     display: block;
     width: var(--space-24);
-    height: var(--space-1-5);
+    height: var(--space-2);
     border-radius: var(--radius-bar);
     background: var(--surface-well);
     overflow: hidden;
@@ -2592,7 +2592,7 @@
   }
   & [data-d~='skel'] {
     display: block;
-    height: var(--space-2-5);
+    height: var(--space-3);
     border-radius: var(--radius-check);
     background: var(--skeleton);
   }
@@ -2897,7 +2897,7 @@
   & [data-d~='hleg2'] button {
     display: grid;
     grid-template-columns:
-      var(--space-2-5) var(--space-2-5) minmax(0, 1fr) var(--dash-leg-count)
+      var(--space-3) var(--space-2-5) minmax(0, 1fr) var(--dash-leg-count)
       var(--dash-leg-share);
     align-items: center;
     gap: var(--space-2);
@@ -2922,8 +2922,8 @@
     outline-offset: calc(var(--space-0-5) * -1);
   }
   & [data-d~='hleg2'] [data-d~='sw'] {
-    width: var(--space-2-5);
-    height: var(--space-2-5);
+    width: var(--space-3);
+    height: var(--space-3);
     border-radius: var(--radius-check);
   }
   & [data-d~='hleg2'] [data-d~='lb'] {
@@ -3219,14 +3219,14 @@
     margin-top: var(--space-0-5);
   }
   & [data-d~='wk-ch'][data-d~='e17'] {
-    grid-template-columns: var(--space-3-5) minmax(0, 1fr) auto;
+    grid-template-columns: var(--space-4) minmax(0, 1fr) auto;
   }
   & [data-d~='e17'] [data-d~='ev'] {
     display: grid;
     place-items: center;
     align-self: center;
-    width: var(--space-3-5);
-    height: var(--space-3-5);
+    width: var(--space-4);
+    height: var(--space-4);
     color: var(--ink-tertiary);
   }
   & [data-d~='e17'] [data-d~='t2'] b[data-d~='worse'],
@@ -3639,7 +3639,7 @@
     background: none;
     box-shadow: inset 0 0 0 var(--dash-ring-stroke) var(--skeleton);
   }
-  /* The phone's note line is a 16px line of text, not a 10px bar. */
+  /* The phone's note line is a 16px line of text, not a 12px bar. */
   & [data-d~='sk-foot'] {
     min-height: var(--space-4);
   }
@@ -3801,7 +3801,7 @@
       font-size: var(--text-page-title-narrow-size);
       line-height: var(--space-6);
     }
-    /* The legend's glyph, name and count in 26px rows, no share (spec v1.7 §5). */
+    /* The legend's glyph, name and count in 24px rows, no share (spec v1.7 §5). */
     & [data-d~='hleg2'] button {
       grid-template-columns: var(--space-2-5) minmax(0, 1fr) var(--space-7);
       gap: var(--space-1-5);
@@ -3813,7 +3813,7 @@
       display: none;
     }
     /*
-     * A finger's 40 (owner, 2026-12-03): a legend row is drawn 26px tall, and its touch area reaches 7px above and below it
+     * A finger's 40 (owner, 2026-12-03): a legend row is drawn 24px tall, and its touch area reaches 8px above and below it
      * into room of its own, so no two rows' areas overlap; a person row (32px) the same, 4px each way.
      */
     & [data-d~='hleg2'] li,
@@ -3969,7 +3969,7 @@
       border-bottom: 0;
     }
     & [data-d~='sp-track'] {
-      height: var(--space-3-5);
+      height: var(--space-4);
       min-height: 0;
       margin: var(--space-1) 0 0;
       border-bottom: 0;

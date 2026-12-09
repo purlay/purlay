@@ -1700,8 +1700,8 @@ test.describe('the first screen is the overview (v1.7 §5)', () => {
         .attach(`fold ${where}`, { body: await page.screenshot(), contentType: 'image/png' });
       expect.soft(Math.round(phone.ring), `${where}: the ring`).toBe(88);
       expect
-        .soft(phone.legendRows.map(Math.round), `${where}: five legend rows of 26`)
-        .toEqual([26, 26, 26, 26, 26]);
+        .soft(phone.legendRows.map(Math.round), `${where}: five legend rows of 24`)
+        .toEqual([24, 24, 24, 24, 24]);
       expect.soft(phone.shares, `${where}: no share in the legend`).toBe(0);
       expect.soft(phone.note, `${where}: the note leaves the title row`).toBeNull();
       expect

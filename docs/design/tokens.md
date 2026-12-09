@@ -152,7 +152,7 @@ A role is re-valued by pointing it at another primitive; nothing is renumbered.
 
 ## Off the scale
 
-80 tokens, each listed at its value in `packages/tokens/scale-debt.json`, a list that only shrinks. Uses
+65 tokens, each listed at its value in `packages/tokens/scale-debt.json`, a list that only shrinks. Uses
 off the scale are counted per file in `apps/web/scale-allowlist.json`.
 
 | Token | Family | Value |
@@ -195,25 +195,10 @@ off the scale are counted per file in `apps/web/scale-allowlist.json`.
 | `radius-primary` | radius | 9px |
 | `radius-lg` | radius | 10px |
 | `radius-2xl` | radius | 14px |
-| `size-badge` | size | 18px |
-| `size-switcher-option` | size | 34px |
-| `size-icon-compact` | size | 14px |
 | `size-card-row` | size | 182px |
 | `size-card-row-compact` | size | 166px |
-| `size-row-compact` | size | 34px |
-| `size-row-overview-compact` | size | 46px |
-| `size-face-sm` | size | 22px |
-| `size-glyph` | size | 10px |
-| `size-bullet` | size | 6px |
-| `size-sub-row` | size | 30px |
-| `size-composer` | size | 42px |
 | `size-stage-head` | size | 69px |
 | `size-stage-head-comfortable` | size | 73px |
-| `size-stage-head-first` | size | 55px |
-| `size-composer-field` | size | 46px |
-| `size-dash-cell` | size | 46px |
-| `size-dash-leg-row-phone` | size | 26px |
-| `size-dash-sp-name-phone` | size | 30px |
 | `stroke-work-icon` | borderWidth | 1.75px |
 | `stroke-tick` | borderWidth | 1.6px |
 | `stroke-check-mark` | borderWidth | 2.25px |

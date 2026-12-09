@@ -720,7 +720,7 @@ const GroupSummary = ({
             aria-label={t('projects.overview.group.bars', {
               list: withWork.map((row) => `${row.name} ${String(shareOf(row))}%`).join(', '),
             })}
-            className="flex h-1-5 w-group-bar gap-0-5"
+            className="flex h-2 w-group-bar gap-0-5"
           >
             {withWork.map((row) => (
               <span

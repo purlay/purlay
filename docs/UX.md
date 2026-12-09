@@ -1208,10 +1208,10 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   toolbar's 32 (its primary too), a dialog's footer 36 for both, a small one 28, and 40 on a phone, where an icon button is
   44. A disabled primary is grey like every other disabled tier (`disabled-bg`, `disabled-ink`, the words kept legible); this reverses the G0a audit's light-tone decision B7a on 2026-12-05 (owner), since the light tone read as enabled.
 - **Glyphs** draw a 1.75 line at 14–20px and 2 at 12 (`stroke-work-icon`, `stroke-work-icon-sm`); chat keeps 1.5.
-  Icons come in four sizes, each a token: 12 beside a caption (`size-icon-sm`), 14 beside a control's or a row's
-  13–14px words (`size-icon-compact`), 16 a row's default (`size-icon-md`) and 20 beside a title (`size-icon-lg`). The 14 is
-  the approved design's small icon (`.i-sm`, 2026-11-30): the chevron after the workspace's name heading the sidebar, the
-  work glyphs' and the status marks' small size, drawn with `size-icon-compact` and not the 14px spacing step;
+  Icons come in three sizes on the 4px grid (D-387): 12 beside a caption (`size-icon-sm`), 16 beside a control's or a
+  row's words and a row's default (`size-icon-compact`, `size-icon-md`) and 20 beside a title (`size-icon-lg`). The
+  approved design's small icon (`.i-sm`, 2026-11-30) was 14: the chevron after the workspace's name heading the sidebar,
+  the work glyphs' and the status marks' small size. It is the scale's 16 since step 5, still named `size-icon-compact`;
   `tokens.e2e.ts` checks the sidebar's first icon against the tokens' scale as the page computes it.
 - **Depth**: crisp contact shadows (`shadow-control`, `shadow-primary`, `shadow-work-card`, `shadow-work-segment`), and in
   the dark theme a hairline of light along a raised surface's top edge.

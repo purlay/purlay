@@ -1233,7 +1233,7 @@
   }
   & [data-d~='sub'] {
     grid-area: sentence;
-    min-height: var(--space-4-5);
+    min-height: var(--space-5);
     margin-top: var(--space-1);
     font-size: var(--text-control-size);
     line-height: var(--space-4-5);

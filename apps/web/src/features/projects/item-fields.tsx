@@ -51,7 +51,7 @@ export const ChangedChip = ({
 }): React.JSX.Element => {
   const { t } = useI18n();
   return (
-    <span className="inline-flex h-5-5 animate-fade-in items-center gap-1-5 rounded-pill bg-pill-amber-bg pr-2 pl-1 text-pill text-pill-amber-ink">
+    <span className="inline-flex h-pill animate-fade-in items-center gap-1-5 rounded-pill bg-pill-amber-bg pr-2 pl-1 text-pill text-pill-amber-ink">
       <Face name={name} username={username} size="xs" />
       {t('projects.panel.changedBy', { name })}
     </span>

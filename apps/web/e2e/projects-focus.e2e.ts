@@ -1001,6 +1001,7 @@ test.describe('projects focus', () => {
   });
 
   test('a date field’s calendar button reached by the keyboard turns the field’s edge the focus colour, with no ring of the browser’s (G0a)', async ({
+    browserName,
     page,
     signIn,
     tenant,
@@ -1017,8 +1018,11 @@ test.describe('projects focus', () => {
       const say = (what: string): string => `${theme}: ${what}`;
       await setTheme(page, theme);
       await start.focus();
-      // Day, month and year, then the calendar button inside the field.
-      for (let segment = 0; segment < 3; segment++) await page.keyboard.press('Tab');
+      // Chromium exposes the calendar button after the three date segments. WebKit
+      // focuses the native field as one stop. Check the ring on the stop each engine exposes.
+      if (browserName === 'chromium') {
+        for (let segment = 0; segment < 3; segment++) await page.keyboard.press('Tab');
+      }
       const drawn = await start.evaluate((field) => {
         const style = getComputedStyle(field);
         return {

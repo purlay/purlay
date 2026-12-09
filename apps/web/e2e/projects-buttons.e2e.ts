@@ -258,12 +258,16 @@ test.describe('the Projects buttons (buttons v1, option A)', () => {
     test.setTimeout(60_000);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await signIn();
+    let refuse = (): void => undefined;
+    const refusal = new Promise<void>((resolve) => {
+      refuse = resolve;
+    });
     await page.route(`**/api/workspaces/${tenant.workspaceId}/projects`, async (route) => {
       if (route.request().method() !== 'POST') {
         await route.fallback();
         return;
       }
-      await new Promise((resolve) => setTimeout(resolve, 900));
+      await refusal;
       await route.fulfill({
         status: 503,
         contentType: 'application/json',
@@ -280,15 +284,26 @@ test.describe('the Projects buttons (buttons v1, option A)', () => {
       create.evaluate((button) => Number.parseFloat(getComputedStyle(button).width));
     const width = await widthOf();
     expect(width).toBeGreaterThan(0);
+    const phases = await create.evaluateHandle((button) => {
+      const seen: string[] = [];
+      const observer = new MutationObserver(() => {
+        const phase = button.getAttribute('data-phase');
+        if (phase) seen.push(phase);
+        if (phase === 'pending') observer.disconnect();
+      });
+      observer.observe(button, { attributes: true, attributeFilter: ['data-phase'] });
+      return seen;
+    });
     await create.focus();
     await page.keyboard.press('Enter');
-    await expect(create).toHaveAttribute('data-phase', 'waiting');
     await expect(create).toHaveAttribute('data-phase', 'pending');
+    expect(await phases.jsonValue()).toContain('waiting');
     await expect(create).toHaveAttribute('aria-busy', 'true');
     // What a screen reader hears while it waits: the waiting words, once, in the button's polite line.
     await expect(dialog.getByRole('status').filter({ hasText: 'Creating…' })).toHaveCount(1);
     await expect(create).toBeFocused();
     expect(await widthOf(), 'the width while it waits').toBe(width);
+    refuse();
     await expect(create).toHaveAttribute('data-phase', 'failed');
     await expect(create).toBeFocused();
     expect(await widthOf(), 'the width once refused').toBe(width);

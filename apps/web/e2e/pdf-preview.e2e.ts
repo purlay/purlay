@@ -317,7 +317,7 @@ test('removing an active reader from its channel closes its worker and withdraws
 }) => {
   const made = await room({ members: ['dogancan', 'alice', 'bob'] });
   await signIn('bob');
-  await page.goto(made.path);
+  await page.goto(made.path, { waitUntil: 'domcontentloaded' });
   await upload(page, made.name, 'private.pdf', invoicePdf(), 'Private document fixture.');
   const alice = await asPerson('alice');
   let started = 0;
@@ -328,7 +328,7 @@ test('removing an active reader from its channel closes its worker and withdraws
       closed += 1;
     });
   });
-  await alice.goto(made.path);
+  await alice.goto(made.path, { waitUntil: 'domcontentloaded' });
   const row = alice.locator('[data-message-row]', { hasText: 'Private document fixture.' });
   await row.getByRole('button', { name: 'Preview private.pdf' }).click();
   await expect(row.getByRole('document', { name: 'Text on PDF page 1' })).toContainText(

@@ -500,6 +500,10 @@ test.describe('the projects module by keyboard alone', () => {
     // Plan has nothing open in it now (the task went to Prepare): it is closed from its row: Tab reaches its Close stage, the dialog asks, Enter on Close does it.
     const planStage = stageRow(page, 'Plan');
     await expect(planStage).toBeVisible();
+    await expect(places).toBeHidden();
+    // Moving a row can replace its menu trigger. Re-enter the tree through its keyboard stop.
+    const rowStop = main.getByRole('treegrid').locator('[role="row"][tabindex="0"]');
+    await tabTo(page, rowStop);
     await page.keyboard.press('Home');
     await focusedWithRing(page, planStage, 'the Plan stage’s row');
     await page.keyboard.press('Tab');

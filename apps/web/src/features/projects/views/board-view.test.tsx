@@ -123,6 +123,7 @@ const draw = async (
   api: Partial<Api> = {},
   extra: Partial<WorkActions> = {},
   sort: ProjectViewProps['view']['sort'] = 'created',
+  hidden?: ReadonlySet<string>,
 ): Promise<{
   view: Awaited<ReturnType<typeof renderApp>>;
   changes: UpdateWorkItemRequest[];
@@ -182,7 +183,7 @@ const draw = async (
       <WorkspaceScopeProvider slug="acme" notFound={<p>missing</p>}>
         <BoardView
           work={work}
-          view={{ grouping: null, sort, openId: null }}
+          view={{ grouping: null, sort, openId: null, ...(hidden === undefined ? {} : { hidden }) }}
           actions={actions}
           items={work.items}
           label="Yeni şube açılışı"
@@ -515,13 +516,15 @@ describe('a card carried by the pointer', () => {
 });
 
 describe('the cards as the person chose them', () => {
-  test('a field turned off is not drawn on a card, and the rest still are', async () => {
-    localStorage.setItem(
-      cardOptionsKey(IDS.me),
-      writeCardOptions({ hidden: new Set(['assignee', 'comments', 'priority']), accent: 'none' }),
-    );
+  test('a field the view hides (its Fields, shared with the List) is not drawn on a card, and the rest still are', async () => {
     try {
-      const { view } = await draw();
+      const { view } = await draw(
+        {},
+        {},
+        {},
+        'created',
+        new Set(['assignee', 'comments', 'priority', 'createdBy']),
+      );
       const task = card(view, 'IZM-14');
       expect(within(task).queryByRole('img', { name: 'Alice' })).toBeNull();
       expect(within(task).queryByTitle('4 comments')).toBeNull();
@@ -538,10 +541,7 @@ describe('the cards as the person chose them', () => {
     const plain = await draw();
     expect(card(plain.view, 'IZM-14').querySelector('[data-card-accent]')).toBeNull();
     plain.view.unmount();
-    localStorage.setItem(
-      cardOptionsKey(IDS.me),
-      writeCardOptions({ hidden: new Set(), accent: 'priority' }),
-    );
+    localStorage.setItem(cardOptionsKey(IDS.me), writeCardOptions({ accent: 'priority' }));
     try {
       const { view } = await draw();
       expect(
@@ -571,10 +571,7 @@ describe('the cards as the person chose them', () => {
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
       });
       view.unmount();
-      localStorage.setItem(
-        cardOptionsKey(IDS.me),
-        writeCardOptions({ hidden: new Set(), accent: 'status' }),
-      );
+      localStorage.setItem(cardOptionsKey(IDS.me), writeCardOptions({ accent: 'status' }));
       const again = await draw();
       expect(
         card(again.view, 'IZM-16')

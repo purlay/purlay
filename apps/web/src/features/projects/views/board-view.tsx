@@ -20,7 +20,8 @@ import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { WINDOW_ALL_BELOW, WindowedRows, type WindowedRowsHandle } from '../../../ui/windowed-rows';
 import { useDensity } from '../parts/density';
 import { BoardCard, type CardFacts } from '../parts/board-card';
-import { accentHue, useCardOptions, type CardOptions } from '../parts/card-options';
+import { accentHue, useCardOptions } from '../parts/card-options';
+import { DEFAULT_HIDDEN_SET } from '../parts/view-fields';
 import { StatusGlyph, pillLook, type Hue } from '../parts/pill';
 import { WorkIconButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
@@ -633,11 +634,11 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     [reduced],
   );
   const [cardOptions] = useCardOptions(user.id);
-  /** What the person's card options make of a card: the fields left out and its edge's colour. */
+  /** What a card leaves out (the view's Fields) and its edge's colour (the person's card options). */
   const cardLook = (
     card: SnapshotItem,
-  ): { readonly hiddenFields: CardOptions['hidden']; readonly accent: Hue | null } => ({
-    hiddenFields: cardOptions.hidden,
+  ): { readonly hiddenFields: ReadonlySet<string>; readonly accent: Hue | null } => ({
+    hiddenFields: view.hidden ?? DEFAULT_HIDDEN_SET,
     accent: accentHue(cardOptions.accent, card.priority, lookOf(work, card.statusId).hue),
   });
   const statuses = work.project.statuses;

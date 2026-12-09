@@ -1,6 +1,6 @@
 /**
- * The Board's card options, as its toolbar offers them: the fields a card shows, each on or off with the menu kept open, the
- * colour of a card's edge, and the cards' size, which is the one density every Projects table shares.
+ * The Board's card options, as its toolbar offers them: the colour of a card's edge and the density every Projects table
+ * shares, each choice keeping the menu open. The fields a card shows are the view's Fields (`fields-picker.tsx`).
  */
 import { afterEach, describe, expect, test } from 'bun:test';
 import { act } from '@testing-library/react';
@@ -42,28 +42,11 @@ const kept = (): ReturnType<typeof readCardOptions> =>
   readCardOptions(localStorage.getItem(cardOptionsKey(IDS.me)));
 
 describe('the card options', () => {
-  test('lists every field shown, and a field turned off is kept for this person, the menu still open for the next', async () => {
+  test('holds the colour and the density, not the fields: those are the view’s own Fields, shared with the List', async () => {
     const view = await draw();
     await person().click(view.getByRole('button', { name: 'Card options' }));
-    const fields = await view.findAllByRole('menuitemcheckbox');
-    expect(fields.map((field) => [field.textContent, field.getAttribute('aria-checked')])).toEqual([
-      ['Assignee', 'true'],
-      ['Due date', 'true'],
-      ['Priority', 'true'],
-      ['Sub-items', 'true'],
-      ['Dependencies', 'true'],
-      ['Comments', 'true'],
-    ]);
-    await person().click(view.getByRole('menuitemcheckbox', { name: 'Assignee' }));
-    expect([...kept().hidden]).toEqual(['assignee']);
-    // The page behind the open menu is hidden from the tree; the button's name is read there all the same.
-    expect(view.getByRole('button', { name: 'Card options, changed', hidden: true })).toBeDefined();
-    // Still open: a second field in the same visit.
-    await person().click(view.getByRole('menuitemcheckbox', { name: 'Comments' }));
-    expect([...kept().hidden]).toEqual(['assignee', 'comments']);
-    expect(
-      view.getByRole('menuitemcheckbox', { name: 'Assignee' }).getAttribute('aria-checked'),
-    ).toBe('false');
+    await view.findAllByRole('menuitemradio');
+    expect(view.queryAllByRole('menuitemcheckbox')).toEqual([]);
   });
 
   test('the edge’s colour is one of nothing, status and priority, nothing until chosen', async () => {
@@ -92,9 +75,11 @@ describe('the card options', () => {
     expect(view.getByRole('button', { name: 'Card options' })).toBeDefined();
     await person().click(view.getByRole('button', { name: 'Card options' }));
     expect(view.queryByRole('menuitem', { name: 'Reset card options' })).toBeNull();
-    await person().click(await view.findByRole('menuitemcheckbox', { name: 'Comments' }));
+    await person().click(await view.findByRole('menuitemradio', { name: 'Priority' }));
+    // The page behind the open menu is hidden from the tree; the button's name is read there all the same.
+    expect(view.getByRole('button', { name: 'Card options, changed', hidden: true })).toBeDefined();
     await person().click(view.getByRole('menuitem', { name: 'Reset card options' }));
-    expect(kept()).toEqual({ hidden: new Set(), accent: 'none' });
+    expect(kept()).toEqual({ accent: 'none' });
     expect(view.getByRole('button', { name: 'Card options', hidden: true })).toBeDefined();
   });
 

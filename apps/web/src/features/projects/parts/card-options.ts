@@ -1,35 +1,23 @@
 /**
- * What a person chose for the Board's cards (UI-C, 2026-12-08): the fields a card shows, and the colour along its left edge, by
- * its status, its priority, or none. A choice of their own on this device, as the density is (`density.ts`), kept per person
- * (`purlay.projects.cardOptions.v1.<personId>`), no server involved. A field's key is the one a saved view's `fields.hidden`
- * takes (`SavedViewDefinition`), so the Board's fields can move into saved views (views spec V14) unchanged. Nothing kept, a
- * value of another version or one this build cannot read is today's card: every field shown, no colour.
+ * What a person chose for the Board's cards (UI-C, 2026-12-08): the colour along a card's left edge, by its status, its priority,
+ * or none. A choice of their own on this device, kept per person (`purlay.projects.cardOptions.v1.<personId>`), no server
+ * involved. The fields a card shows are not here: they are the view's Fields (`view-fields.ts` `BOARD_FIELDS`), kept with the
+ * view as the List's columns are; a value kept before they moved there still holds them, and only its colour is read. Nothing
+ * kept, a value of another version or one this build cannot read is today's card: no colour.
  */
 import { useCallback, useSyncExternalStore } from 'react';
 import type { WorkItemPriority } from '@purlay/types';
 import type { Hue } from './pill';
-
-/** The fields a card may leave out, in the order the card options list them. Its key and title are always shown. */
-export const CARD_FIELDS = [
-  'assignee',
-  'dates',
-  'priority',
-  'subItems',
-  'dependencies',
-  'comments',
-] as const;
-export type CardField = (typeof CARD_FIELDS)[number];
 
 /** What colours a card's left edge: nothing, its status's tone, or its priority's. */
 export const CARD_ACCENTS = ['none', 'status', 'priority'] as const;
 export type CardAccent = (typeof CARD_ACCENTS)[number];
 
 export interface CardOptions {
-  readonly hidden: ReadonlySet<CardField>;
   readonly accent: CardAccent;
 }
 
-export const DEFAULT_CARD_OPTIONS: CardOptions = { hidden: new Set(), accent: 'none' };
+export const DEFAULT_CARD_OPTIONS: CardOptions = { accent: 'none' };
 
 /**
  * A priority's colour on a card's edge: only the pressing ones, urgent red and high amber. Medium, low and none draw no bar —
@@ -61,8 +49,6 @@ const PREFIX = `purlay.projects.cardOptions.v${String(VERSION)}.`;
 
 export const cardOptionsKey = (personId: string): string => `${PREFIX}${personId}`;
 
-const isField = (value: unknown): value is CardField =>
-  (CARD_FIELDS as readonly unknown[]).includes(value);
 const isAccent = (value: unknown): value is CardAccent =>
   (CARD_ACCENTS as readonly unknown[]).includes(value);
 
@@ -78,19 +64,11 @@ export const readCardOptions = (kept: string | null): CardOptions => {
   if (typeof parsed !== 'object' || parsed === null) return DEFAULT_CARD_OPTIONS;
   const record = parsed as Record<string, unknown>;
   if (record['v'] !== VERSION) return DEFAULT_CARD_OPTIONS;
-  const hidden = Array.isArray(record['hidden']) ? record['hidden'].filter(isField) : [];
-  return {
-    hidden: new Set(hidden),
-    accent: isAccent(record['accent']) ? record['accent'] : DEFAULT_CARD_OPTIONS.accent,
-  };
+  return { accent: isAccent(record['accent']) ? record['accent'] : DEFAULT_CARD_OPTIONS.accent };
 };
 
 export const writeCardOptions = (options: CardOptions): string =>
-  JSON.stringify({
-    v: VERSION,
-    hidden: CARD_FIELDS.filter((field) => options.hidden.has(field)),
-    accent: options.accent,
-  });
+  JSON.stringify({ v: VERSION, accent: options.accent });
 
 /** What this page holds where storage refuses (a private window): the choice lives until the page goes. */
 const inMemory = new Map<string, string>();

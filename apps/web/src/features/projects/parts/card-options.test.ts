@@ -23,17 +23,13 @@ afterEach(() => {
 });
 
 describe('a person’s card options', () => {
-  test('nothing kept is today’s card: every field shown, no colour', () => {
+  test('nothing kept is today’s card: no colour', () => {
     expect(readCardOptions(null)).toEqual(DEFAULT_CARD_OPTIONS);
-    expect(DEFAULT_CARD_OPTIONS.hidden.size).toBe(0);
     expect(DEFAULT_CARD_OPTIONS.accent).toBe('none');
   });
 
   test('what is written is read back the same', () => {
-    const chosen = {
-      hidden: new Set(['assignee', 'comments'] as const),
-      accent: 'priority' as const,
-    };
+    const chosen = { accent: 'priority' as const };
     expect(readCardOptions(writeCardOptions(chosen))).toEqual(chosen);
   });
 
@@ -42,20 +38,22 @@ describe('a person’s card options', () => {
     expect(
       readCardOptions(JSON.stringify({ v: 2, hidden: ['assignee'], accent: 'status' })),
     ).toEqual(DEFAULT_CARD_OPTIONS);
+    expect(readCardOptions(JSON.stringify({ v: 1, accent: 'rainbow' }))).toEqual({
+      accent: 'none',
+    });
+    // A value kept before the fields moved to the view's Fields: its colour is read, its fields are the view's now.
     expect(
-      readCardOptions(
-        JSON.stringify({ v: 1, hidden: ['assignee', 'labels', 7], accent: 'rainbow' }),
-      ),
-    ).toEqual({ hidden: new Set(['assignee']), accent: 'none' });
+      readCardOptions(JSON.stringify({ v: 1, hidden: ['assignee', 'dates'], accent: 'status' })),
+    ).toEqual({ accent: 'status' });
   });
 
   test('a choice is kept for this person on this device, and every reader of it changes at once', () => {
     const first = renderHook(() => useCardOptions(ME));
     const second = renderHook(() => useCardOptions(ME));
     act(() => {
-      first.result.current[1]({ hidden: new Set(['dates']), accent: 'status' });
+      first.result.current[1]({ accent: 'status' });
     });
-    expect(second.result.current[0]).toEqual({ hidden: new Set(['dates']), accent: 'status' });
+    expect(second.result.current[0]).toEqual({ accent: 'status' });
     expect(localStorage.getItem(cardOptionsKey(ME))).not.toBeNull();
     // Another person on the same browser keeps their own.
     const other = renderHook(() => useCardOptions('person-2'));
@@ -63,10 +61,7 @@ describe('a person’s card options', () => {
   });
 
   test('the same choice read twice is the same object, so a reader is not drawn again for nothing', () => {
-    localStorage.setItem(
-      cardOptionsKey(ME),
-      writeCardOptions({ hidden: new Set(), accent: 'priority' }),
-    );
+    localStorage.setItem(cardOptionsKey(ME), writeCardOptions({ accent: 'priority' }));
     const view = renderHook(() => useCardOptions(ME));
     const was = view.result.current[0];
     view.rerender();
@@ -84,9 +79,9 @@ describe('a person’s card options', () => {
     try {
       const view = renderHook(() => useCardOptions(ME));
       act(() => {
-        view.result.current[1]({ hidden: new Set(['priority']), accent: 'none' });
+        view.result.current[1]({ accent: 'priority' });
       });
-      expect(view.result.current[0].hidden.has('priority')).toBe(true);
+      expect(view.result.current[0].accent).toBe('priority');
     } finally {
       if (original !== undefined) Object.defineProperty(globalThis, 'localStorage', original);
     }

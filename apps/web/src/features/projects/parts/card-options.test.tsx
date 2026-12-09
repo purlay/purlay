@@ -4,6 +4,7 @@
  */
 import { afterEach, describe, expect, test } from 'bun:test';
 import { act, renderHook } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
 import { installDom } from '../../../testing/dom';
 import {
   DEFAULT_CARD_OPTIONS,
@@ -101,5 +102,13 @@ describe('the colour of a card’s edge', () => {
     expect(accentHue('status', 'none', 'violet')).toBe('violet');
     expect(accentHue('status', 'urgent', 'neutral')).toBeNull();
     expect(accentHue('none', 'urgent', 'red')).toBeNull();
+  });
+});
+
+describe('a page drawn on the server', () => {
+  test('draws today’s card, whatever this browser keeps', () => {
+    localStorage.setItem(cardOptionsKey(ME), writeCardOptions({ accent: 'priority' }));
+    const Shown = (): React.JSX.Element => <p>{useCardOptions(ME)[0].accent}</p>;
+    expect(renderToString(<Shown />)).toContain('none');
   });
 });

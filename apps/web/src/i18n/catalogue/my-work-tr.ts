@@ -82,4 +82,18 @@ export const myWorkTr: Words = {
   'projects.mine.collapse': '{section} bölümünü daralt',
   'projects.mine.expand': '{section} bölümünü genişlet',
   'projects.mine.dropInto': '{section} bölümüne bırak',
+  'projects.mine.select': 'Seç',
+  'projects.mine.bulk.moved': { other: '{count} iş {section} bölümüne taşındı' },
+  'projects.mine.bulk.movedSome': {
+    other:
+      '{count} işten {done} tanesi {section} bölümüne taşındı, {failed} tanesi değiştirilemedi',
+  },
+  'projects.mine.bulk.done': { other: '{count} iş bitti yapıldı' },
+  'projects.mine.bulk.doneSome': {
+    other: '{count} işten {done} tanesi bitti yapıldı, {failed} tanesi değiştirilemedi',
+  },
+  'projects.mine.bulk.datedSome': {
+    other: '{count} işten {done} tanesinin bitiş tarihi değişti, {failed} tanesi değiştirilemedi',
+  },
+  'projects.mine.bulk.dueNote': 'Bitiş tarihini bu işlerin projelerindeki herkes için değiştirir',
 };

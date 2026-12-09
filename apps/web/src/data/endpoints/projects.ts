@@ -19,8 +19,10 @@ import {
   WorkItemPage,
   MyWorkPage,
   PlacedMyWork,
+  PlacedMyWorkBulk,
   type CreateProjectRequest,
   type MyWorkQuery,
+  type PlaceMyWorkBulkRequest,
   type PlaceMyWorkRequest,
   type CreateSavedViewRequest,
   type CreateWorkItemLinkRequest,
@@ -76,6 +78,14 @@ export interface ProjectsApi {
     itemId: string,
     input: PlaceMyWorkRequest,
   ) => Promise<PlacedMyWork>;
+  /**
+   * Places or unplaces several of the caller's items at once, in the order given, each last of its section (`null`: To plan);
+   * all or nothing, at most `MY_WORK_PLACEMENTS_PER_REQUEST_MAX`.
+   */
+  readonly placeMyWorkItems: (
+    workspaceId: string,
+    input: PlaceMyWorkBulkRequest,
+  ) => Promise<PlacedMyWorkBulk>;
   /** Takes the item back to To plan: unplaced, whether it was placed or not. */
   readonly unplaceMyWorkItem: (workspaceId: string, itemId: string) => Promise<void>;
   /**
@@ -320,6 +330,13 @@ export const createProjectsApi = (http: Http): ProjectsApi => ({
       'PUT',
       `/api/workspaces/${at(workspaceId)}/my-work/placements/${at(itemId)}`,
       PlacedMyWork,
+      options({ body: input }),
+    ),
+  placeMyWorkItems: (workspaceId, input) =>
+    http.request(
+      'PUT',
+      `/api/workspaces/${at(workspaceId)}/my-work/placements`,
+      PlacedMyWorkBulk,
       options({ body: input }),
     ),
   unplaceMyWorkItem: (workspaceId, itemId) =>

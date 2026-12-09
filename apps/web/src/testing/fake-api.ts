@@ -152,6 +152,7 @@ export const anApi = (overrides: Partial<Api> = {}): Api => ({
   deleteWorkItem: unexpected('deleteWorkItem'),
   myWork: unexpected('myWork'),
   placeMyWorkItem: unexpected('placeMyWorkItem'),
+  placeMyWorkItems: unexpected('placeMyWorkItems'),
   unplaceMyWorkItem: unexpected('unplaceMyWorkItem'),
   projectOverview: unexpected('projectOverview'),
   projects: unexpected('projects'),

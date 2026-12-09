@@ -40,6 +40,7 @@ import { WindowedRows, type WindowedRowsHandle } from '../../../ui/windowed-rows
 import { useSession } from '../../session/session';
 import { useWorkspace } from '../../shell/workspace';
 import { useDensity } from '../parts/density';
+import { useRowChoice } from '../parts/row-choice';
 import { StatusGlyph, pillLook } from '../parts/pill';
 import { WorkIconButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
@@ -356,7 +357,13 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   );
 
   // Selection: the chosen items, by id, kept only while they are still shown.
-  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
+  const {
+    chosen,
+    choose,
+    extend,
+    chooseOnly,
+    clear: clearChosen,
+  } = useRowChoice(() => shownItemIds());
   // Read through the tree's map of the shown items, so a change of one item does not set apart five thousand ids again.
   const selected = useMemo(
     () => new Set([...chosen].filter((id) => tree.byId.has(id))),
@@ -392,28 +399,6 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     }
     return true;
   };
-  // The row a range is chosen from: the last one chosen by itself.
-  const anchor = useRef<string | null>(null);
-  /** Chooses a row, or with `range` (Shift) every row between the last one chosen and it, in the List's order. */
-  const choose = (id: string, range = false): void => {
-    const from = anchor.current;
-    const fromAt = from === null ? undefined : lineIndex.get(from);
-    const toAt = lineIndex.get(id);
-    if (range && fromAt !== undefined && toAt !== undefined) {
-      const between = lines
-        .slice(Math.min(fromAt, toAt), Math.max(fromAt, toAt) + 1)
-        .flatMap((line) => (line.kind === 'item' ? [line.item.id] : []));
-      setChosen((was) => new Set([...was, ...between]));
-      return;
-    }
-    anchor.current = id;
-    setChosen((was) => {
-      const next = new Set(was);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
   /** The rows shown, by item: what Ctrl or ⌘ A and the head's box choose. */
   const shownItemIds = (): string[] =>
     lines.flatMap((line) => (line.kind === 'item' ? [line.item.id] : []));
@@ -421,7 +406,24 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   const allChosen = selected.size > 0 && shownItemIds().every((id) => selected.has(id));
   /** Every row shown chosen (Ctrl or ⌘ A on a row, the head's box). */
   const chooseAll = (): void => {
-    setChosen(new Set(shownItemIds()));
+    chooseOnly(shownItemIds());
+  };
+  /** Shift+↑ / Shift+↓ on a row: the focus to the next row of an item that way, the range grown to it (`row-choice.ts`). */
+  const extendByKey = (event: React.KeyboardEvent, itemId: string): boolean => {
+    if (!event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return false;
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return false;
+    const at = lineIndex.get(itemId);
+    if (at === undefined) return false;
+    const way = event.key === 'ArrowUp' ? -1 : 1;
+    let to = at + way;
+    while (lines[to] !== undefined && lines[to]?.kind !== 'item') to += way;
+    const line = lines[to];
+    event.preventDefault();
+    event.stopPropagation();
+    if (line?.kind !== 'item') return true;
+    extend(itemId, line.item.id);
+    handle.current?.focusRow(to);
+    return true;
   };
 
   // A refusal is said in a toast as well as beside its row (design §6.34), once: the row may be far down the List, or folded.
@@ -831,7 +833,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       },
       keyOf: (item) => itemKeyOf(rowWork.project.key, item.number),
       askDelete: (id): void => {
-        setChosen(new Set([id]));
+        chooseOnly([id]);
         setDeleting(true);
       },
       moveUnder: (item, parent): void => {
@@ -984,7 +986,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
               aria-checked={allChosen ? true : selected.size > 0 ? 'mixed' : false}
               aria-label={t('projects.list.selectAll')}
               onClick={() => {
-                if (allChosen) setChosen(new Set());
+                if (allChosen) clearChosen();
                 else chooseAll();
               }}
               className={chooseBoxClasses(selected.size > 0)}
@@ -1392,7 +1394,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                     event.currentTarget.contains(event.target)
                   ) {
                     event.preventDefault();
-                    setChosen(new Set());
+                    clearChosen();
                     // The box fades with nothing chosen: the focus goes to its row, where the keyboard goes on.
                     event.currentTarget.focus();
                     return;
@@ -1406,6 +1408,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                   )
                     return;
                   if (event.target !== event.currentTarget) return;
+                  if (work.rights.edit && extendByKey(event, item.id)) return;
                   if (event.key === 'Enter') {
                     event.preventDefault();
                     actions.open(item.id);
@@ -1425,7 +1428,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                   } else if (event.key === 'Escape' && selected.size > 0) {
                     // The chosen rows go first; a second Escape is the page's again.
                     event.preventDefault();
-                    setChosen(new Set());
+                    clearChosen();
                   } else {
                     // A number sets the row's status, as its menu shows and as a card's does (`keys.ts`).
                     const asked = itemKeyFrom(pressOf(event), 'row');
@@ -1481,7 +1484,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
           actions={actions}
           selected={selected}
           onClear={() => {
-            setChosen(new Set());
+            clearChosen();
           }}
           onDelete={() => {
             setDeleting(true);
@@ -1564,7 +1567,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                 ...requestDetail(t, failure.reason),
               });
             }
-            setChosen(new Set());
+            clearChosen();
             await refresh();
             if (next !== undefined) actions.focusItem.current?.(next.item.id);
           });

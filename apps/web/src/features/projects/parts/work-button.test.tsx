@@ -38,6 +38,15 @@ describe('a Projects button', () => {
     }
   });
 
+  test('on a phone is a finger’s 40, or the touch 44 where it asks for it, one phone height either way', () => {
+    for (const tier of TIERS) {
+      expect(named(workButtonClasses(tier), /^max-phone:h-/), tier).toEqual(['max-phone:h-10']);
+      expect(named(workButtonClasses(tier, 'small', undefined, 'touch'), /^max-phone:h-/)).toEqual([
+        'max-phone:h-touch',
+      ]);
+    }
+  });
+
   test('a primary is 36 in a page’s head and 32 in a toolbar, with a little more room either side than a secondary', () => {
     expect(named(workButtonClasses('primary'), /^h-/)).toEqual(['h-primary']);
     expect(named(workButtonClasses('primary', 'control'), /^(h|px)-/)).toEqual([

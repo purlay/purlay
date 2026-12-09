@@ -122,18 +122,18 @@ test.describe('My work', () => {
     test.setTimeout(90_000);
     const workItems = `/api/workspaces/${tenant.workspaceId}/work-items`;
     const myWork = `/api/workspaces/${tenant.workspaceId}/my-work?state=open`;
-    const me = tenant.userIds.dogancan;
+    // Alice's own work: the drag test beside it, run in parallel, lays out dogancan's rows by the pixel.
+    const me = tenant.userIds.alice;
     const one = uniqueName('Teklif');
     const two = uniqueName('Fatura');
-    for (const title of [one, two])
-      await api('dogancan').post(workItems, { title, assigneeId: me });
+    for (const title of [one, two]) await api('alice').post(workItems, { title, assigneeId: me });
     const sectionOf = async (title: string): Promise<string | null | undefined> => {
-      const read = await api('dogancan').get<Placed>(myWork);
+      const read = await api('alice').get<Placed>(myWork);
       const item = read.data.find((each) => each.title === title);
       return item === undefined ? undefined : (read.placements[item.id]?.section ?? null);
     };
 
-    await signIn();
+    await signIn('alice');
     await page.goto(`/w/${tenant.slug}/projects/mine`);
     await shellReady(page);
     const main = page.getByRole('main');

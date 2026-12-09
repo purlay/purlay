@@ -152,7 +152,7 @@ A role is re-valued by pointing it at another primitive; nothing is renumbered.
 
 ## Off the scale
 
-65 tokens, each listed at its value in `packages/tokens/scale-debt.json`, a list that only shrinks. Uses
+63 tokens, each listed at its value in `packages/tokens/scale-debt.json`, a list that only shrinks. Uses
 off the scale are counted per file in `apps/web/scale-allowlist.json`.
 
 | Token | Family | Value |
@@ -195,8 +195,6 @@ off the scale are counted per file in `apps/web/scale-allowlist.json`.
 | `radius-primary` | radius | 9px |
 | `radius-lg` | radius | 10px |
 | `radius-2xl` | radius | 14px |
-| `size-card-row` | size | 182px |
-| `size-card-row-compact` | size | 166px |
 | `size-stage-head` | size | 69px |
 | `size-stage-head-comfortable` | size | 73px |
 | `stroke-work-icon` | borderWidth | 1.75px |

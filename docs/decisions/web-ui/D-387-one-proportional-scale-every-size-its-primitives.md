@@ -141,6 +141,7 @@ widths, heights and opacity of step 5 (§9).
      | `size-dash-cell` | 46 | 48 | the dashboard's heat cell |
      | `size-dash-leg-row-phone` | 26 | 24 | the phone legend's row; its reach to 40 becomes 8 each way, on the scale (28 would leave 6) |
      | `size-dash-sp-name-phone` | 30 | 32 | the phone stage name's row |
+     | `size-card-row`, `-compact` | 182, 166 | 180, 164 | a windowed Board card's row: the card is 2px shorter now that its face is 20, so the row follows it and the gap under it stays 12 or 8 |
      | `size-switcher-option`, `size-bullet`, `size-composer` | 34, 6, 42 | 32, 8, 44 | nothing draws them |
 
      `size-stage-head-first` (55px) was read by nothing and is removed.
@@ -156,9 +157,9 @@ widths, heights and opacity of step 5 (§9).
      A grid column that holds one of these follows it, so nothing spills into its gap (the legend's swatch, the
      agenda's mark, the event box).
    - What stays listed:
-     - `size-card-row` and `-compact` (182, 166) and `size-stage-head` and `-comfortable` (69, 73). Each is a row a
-       window reads: a card or a heading plus its hairlines. Moving one moves the gap under the card or the space above
-       the heading. Deriving them in code instead would change the List's tests, which assume 32 for every line.
+     - `size-stage-head` and `-comfortable` (69, 73): a row the List's window reads, a heading plus its hairline.
+       Moving one moves the space above the heading. Deriving them in code instead would change the List's tests,
+       which assume 32 for every line.
      - Two dashboard skeletons (206 and 73px), as tall as the content they stand for, rules included. U1-H4 checks this.
      - The List's branch stroke and its unstaged heading's spacer (10px). Each is set on the half-step indents it joins,
        which move with step 6.
@@ -167,13 +168,13 @@ widths, heights and opacity of step 5 (§9).
      - A value is a share from 0 to 1 in hundredths, refused otherwise.
      - Code sets it with `cssVar()`, so no number is kept beside the stylesheet's.
      - `tokens.json` goes from version 5 to 6, since a reader of the old shape refuses the new family.
-   - Fifteen tokens left the debt list: fourteen sizes on the grid, and the one removed. Four sizes stay. The allow-list
+   - Seventeen tokens left the debt list: sixteen sizes on the grid, and the one removed. Two sizes stay. The allow-list
      fell from 1,078 uses (main, after later changes lowered step 4's 1,081) to 997: the widths and heights, a 7px reach that is now 8, and the 11px inset the view options' press no
      longer needs.
 
 **Rejected.**
 
-- **Hard gates now.** 1,320 uses and 105 tokens were off the scale (1,081 and 80 after step 4, 997 and 65 after step 5). Folding them moves
+- **Hard gates now.** 1,320 uses and 105 tokens were off the scale (1,081 and 80 after step 4, 997 and 63 after step 5). Folding them moves
   pixels on every screen, and the owner is still deciding the folds (13 and 15px type, the 6 and 10px half steps, radius 10 and 14, the control ladder, line heights on 4px). A ratchet keeps new ones out until then.
 - **Renumbering, or dropping the half-step names.** Every class would move at once with its value. Instead the
   pixels stay first, and each value moves later as its own change with screenshots.

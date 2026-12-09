@@ -92,6 +92,9 @@ type Line =
   | { readonly kind: 'empty'; readonly section: SectionKey }
   | { readonly kind: 'add'; readonly section: SectionKey };
 
+/** How much of the carried row stays where it was taken from: its place, faint (spec §3's 40 %). */
+const CARRIED_DIM = 0.4;
+
 const keyOfLine = (line: Line): string =>
   line.kind === 'item' ? `item:${line.item.id}` : `${line.kind}:${line.section}`;
 
@@ -582,7 +585,7 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
       <div
         className={cn(
           TABLE_FRAME,
-          'relative mt-4 flex min-h-0 flex-1 flex-col max-phone:-mx-4 max-phone:rounded-none max-phone:border-x-0 max-phone:border-b-0',
+          'relative mt-4 flex min-h-0 flex-1 flex-col max-phone:-mx-4 max-phone:rounded-none max-phone:border-none',
         )}
       >
         <div className="flex h-9 shrink-0 items-center border-b-hairline border-table-border text-fine-loose font-medium whitespace-nowrap text-ink-secondary max-phone:hidden">
@@ -724,7 +727,7 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
                         className={cn(
                           pillLook('neutral', 'group'),
                           'gap-1-75',
-                          dropping && 'outline-2 outline-focus-ring',
+                          dropping && 'outline-focus outline-focus-ring',
                         )}
                       >
                         <SectionMark
@@ -925,8 +928,11 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
                     chosen.has(item.id)
                       ? 'bg-table-selected hover:bg-table-selected-hover'
                       : 'hover:bg-table-hover',
-                    isCarried && 'opacity-40',
                   )}
+                  // The carried row's place, dimmed while its copy is under the pointer (spec §3).
+                  style={
+                    isCarried ? { ...attributes.style, opacity: CARRIED_DIM } : attributes.style
+                  }
                 >
                   <div
                     ref={(element) => {
@@ -957,7 +963,7 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
             // Where the carried row lands: a 2px line in the focus colour with an end dot, across the title column on.
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute right-3 left-3 z-sticky h-0-5 -translate-y-1/2 rounded-hair bg-focus-ring before:absolute before:top-1/2 before:-left-1-5 before:size-2 before:-translate-y-1/2 before:rounded-pill before:border-2 before:border-focus-ring before:bg-table-surface"
+              className="pointer-events-none absolute right-3 left-3 z-sticky h-0-5 -translate-y-1/2 rounded-hair bg-focus-ring before:absolute before:top-1/2 before:-left-1-5 before:size-2 before:-translate-y-1/2 before:rounded-pill before:border-marker before:border-focus-ring before:bg-table-surface"
               style={{ top: target.lineTop }}
             />
           ) : null}

@@ -569,7 +569,7 @@ describe('My work', () => {
       // Straight: a translation only, never the Board's tilt or scale.
       expect(lifted.style.transform).toMatch(/^translate\([\d.-]+px, [\d.-]+px\)$/);
       expect(lifted.textContent).toContain('Do later');
-      expect(from.className).toContain('opacity-40');
+      expect(from.style.opacity).toBe('0.4');
       fireEvent.pointerUp(window);
       await settle();
       expect(sent.placed).toEqual([{ itemId: id(1), request: { section: 'later', after: id(4) } }]);

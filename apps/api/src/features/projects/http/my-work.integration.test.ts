@@ -268,6 +268,16 @@ describe('integration: My work, the caller’s own list with its placements (D-3
         mine.title,
         undated.title,
       ]);
+      // Nor is a container placed: it is not their work.
+      const stage = await db
+        .selectFrom('work_items')
+        .select('id')
+        .where('project_id', '=', staged.id)
+        .executeTakeFirstOrThrow();
+      expect(outcome(await place(world, world.ada, stage.id, { section: 'today' }))).toEqual({
+        status: 404,
+        code: 'WORK_ITEM_NOT_FOUND',
+      });
     });
   });
 
@@ -726,6 +736,41 @@ describe('integration: placing many items at once (D-386)', () => {
       });
       expect(outcome(answer)).toEqual({ status: 404, code: 'WORK_ITEM_NOT_FOUND' });
       expect(await rowsOf(world)).toEqual([]);
+    });
+  });
+
+  test('a bulk write that finds no room after the last key spreads the section, its order kept', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const a = await anItem(world, 'Önce', world.ada);
+      const b = await anItem(world, 'Sonra', world.ada);
+      await placed(world, world.ada, a.id, { section: 'later' });
+      await db
+        .updateTable('my_work_placements')
+        .set({ rank: 'z'.repeat(RANK_LENGTH_MAX) })
+        .where('work_item_id', '=', a.id)
+        .execute();
+      const answer = await world.call('PUT', world.placements, world.ada, {
+        placements: [{ itemId: b.id, section: 'later' }],
+      });
+      expect(answer.status).toBe(200);
+      expect(await sectionOf(world, world.ada, 'later')).toEqual(['Önce', 'Sonra']);
+    });
+  });
+
+  test('in a bulk write, another person’s item of an archived project is refused as archived, as everywhere (D-371)', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const boras = await anItem(world, 'Bora’nın', world.bora);
+      const project = `/api/workspaces/${world.workspace}/projects/${world.project.id}`;
+      expect((await world.call('PATCH', project, world.oz, { archived: true })).status).toBe(200);
+      expect(
+        outcome(
+          await world.call('PUT', world.placements, world.ada, {
+            placements: [{ itemId: boras.id, section: 'today' }],
+          }),
+        ),
+      ).toEqual({ status: 409, code: 'PROJECT_ARCHIVED' });
     });
   });
 

@@ -122,6 +122,7 @@ export const TabTitle = (): null => {
   else if (match.name === 'questions') place = t('questions.title');
   else if (match.name === 'projectsOverview') place = t('projects.overview.title');
   else if (match.name === 'projectsNone') place = t('projects.none.title');
+  else if (match.name === 'projectsMine') place = t('projects.mine.title');
   else if (match.name === 'updates')
     // Not found where no running module writes notices, as the screen says.
     place =

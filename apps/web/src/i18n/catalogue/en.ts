@@ -14,6 +14,7 @@
 import type { Message } from '../types';
 import { dashboardEn } from './dashboard-en';
 import { dashboardExportEn } from './dashboard-export-en';
+import { myWorkEn } from './my-work-en';
 
 export const en = {
   'settings.directory.nav': 'Company directory',
@@ -5280,4 +5281,5 @@ export const en = {
   'projects.list.selectAll': 'Select every item shown',
   ...dashboardEn,
   ...dashboardExportEn,
+  ...myWorkEn,
 } as const satisfies Record<string, Message>;

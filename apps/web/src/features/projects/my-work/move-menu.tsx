@@ -1,0 +1,347 @@
+/**
+ * Where an item goes in My work (D-386, design spec v1 §3): the Move to menu of a row (its quick button, or M), and on a phone the
+ * row's sheet from the bottom, its Move to page of four 44px rows. Both open on the current section, checked; both say first
+ * that only the person sees where their items sit, since the due date beside it is everybody's.
+ */
+import * as RadixDialog from '@radix-ui/react-dialog';
+import * as RadixMenu from '@radix-ui/react-dropdown-menu';
+import { useState } from 'react';
+import type { WorkItem } from '@purlay/types';
+import { useI18n } from '../../../i18n/i18n-provider';
+import { cn } from '../../../ui/cn';
+import { Kbd } from '../../../ui/kbd';
+import { StatusGlyph } from '../parts/pill';
+import { workDialogOverlayClasses } from '../parts/work-dialog';
+import { WorkGlyph, type WorkGlyphName } from '../parts/work-glyph';
+import {
+  WorkMenuLabel,
+  WorkMenuSeparator,
+  workMenuContentClasses,
+  workMenuItemClasses,
+} from '../parts/work-menu';
+import { quickDays } from '../parts/day-picker-model';
+import { weekday } from '../dashboard/days';
+import { SECTION_KEYS, type SectionKey } from './model';
+
+const SECTION_GLYPH: Readonly<Record<Exclude<SectionKey, 'plan'>, WorkGlyphName>> = {
+  today: 'sun',
+  next_week: 'calendar',
+  later: 'clock',
+};
+
+/** A section's mark: To plan's dashed ring (a thing not yet placed), the sun, a week's calendar, a later clock. */
+export const SectionMark = ({
+  section,
+  className,
+}: {
+  readonly section: SectionKey;
+  readonly className?: string;
+}): React.JSX.Element =>
+  section === 'plan' ? (
+    <span className={cn('inline-flex', className)}>
+      <StatusGlyph shape="dashed" />
+    </span>
+  ) : (
+    <WorkGlyph name={SECTION_GLYPH[section]} {...(className === undefined ? {} : { className })} />
+  );
+
+/** The key hint the design draws: Alt (⌥ on a Mac) and the two arrows. */
+export const StepKeys = (): React.JSX.Element => (
+  <span className="inline-flex items-center gap-0-5" aria-hidden="true">
+    <Kbd>Alt</Kbd>
+    <Kbd>↑</Kbd>
+    <Kbd>↓</Kbd>
+  </span>
+);
+
+/** The menu's current entry takes the focus once the menu has placed itself (Radix focuses its content first). */
+const focusOnOpen = (element: HTMLDivElement | null): void => {
+  if (element !== null)
+    requestAnimationFrame(() => {
+      element.focus();
+    });
+};
+
+interface MoveMenuProps {
+  readonly current: SectionKey;
+  readonly counts: Readonly<Record<SectionKey, number>>;
+  readonly onMove: (to: SectionKey) => void;
+  readonly trigger: React.ReactElement;
+  readonly label: string;
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  /** Where the focus goes when the menu closes: the row, not the hidden quick button (spec §3). */
+  readonly onClosed: () => void;
+}
+
+export const MoveMenu = ({
+  current,
+  counts,
+  onMove,
+  trigger,
+  label,
+  open,
+  onOpenChange,
+  onClosed,
+}: MoveMenuProps): React.JSX.Element => {
+  const { t, format } = useI18n();
+  return (
+    <RadixMenu.Root open={open} onOpenChange={onOpenChange}>
+      <RadixMenu.Trigger asChild>{trigger}</RadixMenu.Trigger>
+      <RadixMenu.Portal>
+        <RadixMenu.Content
+          align="end"
+          side="bottom"
+          sideOffset={4}
+          collisionPadding={8}
+          aria-label={label}
+          className={cn(workMenuContentClasses, 'min-w-menu')}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            onClosed();
+          }}
+        >
+          <WorkMenuLabel>
+            <span className="flex items-center gap-2">
+              <WorkGlyph name="eye" size="sm" className="shrink-0" />
+              {t('projects.mine.moveNote')}
+            </span>
+          </WorkMenuLabel>
+          <WorkMenuSeparator />
+          <RadixMenu.RadioGroup value={current}>
+            {SECTION_KEYS.map((section) => (
+              <RadixMenu.RadioItem
+                key={section}
+                value={section}
+                // Opened on the current section, so ↑↓ then Enter is the shortest way to the next.
+                {...(section === current ? { ref: focusOnOpen } : {})}
+                onSelect={() => {
+                  onMove(section);
+                }}
+                className={cn(workMenuItemClasses, 'text-ink')}
+              >
+                <SectionMark section={section} className="text-ink-tertiary" />
+                <span className="min-w-0 flex-1 truncate">
+                  {t(`projects.mine.section.${section}`)}
+                </span>
+                {section === current ? (
+                  <WorkGlyph name="check" className="ml-auto text-accent-text" />
+                ) : (
+                  <span className="ml-auto text-fine-loose text-ink-tertiary tabular-nums">
+                    {format.number(counts[section])}
+                  </span>
+                )}
+              </RadixMenu.RadioItem>
+            ))}
+          </RadixMenu.RadioGroup>
+          {current === 'plan' ? null : (
+            <>
+              <WorkMenuSeparator />
+              <p className="m-0 flex items-center gap-2 px-2-5 pt-1 pb-1-5 text-pill-small text-ink-tertiary">
+                <StepKeys />
+                {t('projects.mine.hint.step')}
+              </p>
+            </>
+          )}
+        </RadixMenu.Content>
+      </RadixMenu.Portal>
+    </RadixMenu.Root>
+  );
+};
+
+/** A 44px row of the sheet: its glyph, its words, what it leads to or holds at its end. */
+const sheetRowClasses =
+  'flex h-touch w-full items-center gap-3 rounded-md px-2 text-left text-row text-ink transition-colors duration-hover ease-standard hover:bg-table-hover active:bg-table-selected';
+
+type SheetPage = 'root' | 'move' | 'due';
+
+interface RowSheetProps {
+  readonly item: WorkItem;
+  readonly name: string;
+  readonly current: SectionKey;
+  readonly counts: Readonly<Record<SectionKey, number>>;
+  readonly today: string;
+  /** Whether the person changes the item (a member): a guest's sheet has Move to and Open only. */
+  readonly canEdit: boolean;
+  readonly dueNote: string;
+  readonly onClose: () => void;
+  readonly onMove: (to: SectionKey) => void;
+  readonly onDone: () => void;
+  readonly onDue: (day: string | null) => void;
+  readonly onOpen: () => void;
+}
+
+/**
+ * A row's actions on a phone (spec §3): a sheet from the bottom over the softer scrim, a grabber, then Mark done, Due date ›,
+ * Move to ›, Open item; Due date and Move to open a page of their own in the sheet with Back. There is no drag on a phone.
+ */
+export const RowSheet = ({
+  item,
+  name,
+  current,
+  counts,
+  today,
+  canEdit,
+  dueNote,
+  onClose,
+  onMove,
+  onDone,
+  onDue,
+  onOpen,
+}: RowSheetProps): React.JSX.Element => {
+  const { t, locale, format } = useI18n();
+  const [page, setPage] = useState<SheetPage>('root');
+  const days = quickDays(today);
+  const back = (
+    <button
+      type="button"
+      onClick={() => {
+        setPage('root');
+      }}
+      className="-ml-2 flex h-touch items-center gap-1 rounded-md px-2 text-control text-ink-secondary hover:bg-table-hover"
+    >
+      <WorkGlyph name="chevron-left" size="sm" />
+      {t('projects.mine.back')}
+    </button>
+  );
+  const close = (then: () => void) => (): void => {
+    onClose();
+    then();
+  };
+  return (
+    <RadixDialog.Root
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <RadixDialog.Portal>
+        <RadixDialog.Overlay className={workDialogOverlayClasses}>
+          <RadixDialog.Content
+            aria-describedby={undefined}
+            className="relative flex max-h-23/25 w-full flex-col overflow-y-auto rounded-3xl rounded-b-none bg-table-surface px-4 pt-2 pb-6 text-ink shadow-float-edge outline-none animate-work-dialog-in"
+          >
+            <span
+              aria-hidden="true"
+              className="mx-auto mb-3 h-1 w-9 shrink-0 rounded-pill bg-edge-strong"
+            />
+            {page === 'root' ? (
+              <>
+                <RadixDialog.Title className="m-0 mb-2 truncate px-2 text-row font-semibold">
+                  {name}
+                </RadixDialog.Title>
+                {canEdit ? (
+                  <button type="button" onClick={close(onDone)} className={sheetRowClasses}>
+                    <WorkGlyph name="check" className="text-ink-tertiary" />
+                    {t('projects.mine.markDone')}
+                  </button>
+                ) : null}
+                {canEdit ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPage('due');
+                    }}
+                    className={sheetRowClasses}
+                  >
+                    <WorkGlyph name="calendar" className="text-ink-tertiary" />
+                    <span className="flex-1">{t('projects.mine.dueDate')}</span>
+                    <WorkGlyph name="chevron-right" size="sm" className="text-ink-tertiary" />
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPage('move');
+                  }}
+                  className={sheetRowClasses}
+                >
+                  <WorkGlyph name="move" className="text-ink-tertiary" />
+                  <span className="flex-1">{t('projects.mine.moveTo')}</span>
+                  <span className="text-control text-ink-tertiary">
+                    {t(`projects.mine.section.${current}`)}
+                  </span>
+                  <WorkGlyph name="chevron-right" size="sm" className="text-ink-tertiary" />
+                </button>
+                <button type="button" onClick={close(onOpen)} className={sheetRowClasses}>
+                  <WorkGlyph name="arrow-right" className="text-ink-tertiary" />
+                  {t('projects.mine.openItem')}
+                </button>
+              </>
+            ) : page === 'move' ? (
+              <>
+                {back}
+                <RadixDialog.Title className="m-0 mt-2 px-2 text-row font-semibold">
+                  {t('projects.mine.moveTo')}
+                </RadixDialog.Title>
+                <p className="m-0 mb-2 px-2 pt-1 text-control text-ink-tertiary">
+                  {t('projects.mine.moveNote')}
+                </p>
+                {SECTION_KEYS.map((section) => (
+                  <button
+                    key={section}
+                    type="button"
+                    aria-current={section === current ? 'true' : undefined}
+                    onClick={close(() => {
+                      onMove(section);
+                    })}
+                    className={sheetRowClasses}
+                  >
+                    <SectionMark section={section} className="text-ink-tertiary" />
+                    <span className="flex-1">{t(`projects.mine.section.${section}`)}</span>
+                    {section === current ? (
+                      <WorkGlyph name="check" className="text-accent-text" />
+                    ) : (
+                      <span className="text-control text-ink-tertiary tabular-nums">
+                        {format.number(counts[section])}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </>
+            ) : (
+              <>
+                {back}
+                <RadixDialog.Title className="m-0 mt-2 px-2 text-row font-semibold">
+                  {t('projects.mine.dueDate')}
+                </RadixDialog.Title>
+                <p className="m-0 mb-2 px-2 pt-1 text-control text-ink-tertiary">{dueNote}</p>
+                {(
+                  [
+                    ['calendar', t('date.today'), days.today],
+                    ['arrow-right', t('projects.day.tomorrow'), days.tomorrow],
+                    ['timeline', t('projects.day.nextWeek'), days.nextWeek],
+                  ] as const
+                ).map(([glyph, words, day]) => (
+                  <button
+                    key={day}
+                    type="button"
+                    aria-current={item.dueOn === day ? 'true' : undefined}
+                    onClick={close(() => {
+                      onDue(day);
+                    })}
+                    className={sheetRowClasses}
+                  >
+                    <WorkGlyph name={glyph} className="text-ink-tertiary" />
+                    <span className="flex-1">{words}</span>
+                    <span className="text-control text-ink-tertiary">{weekday(locale, day)}</span>
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={close(() => {
+                    onDue(null);
+                  })}
+                  className={sheetRowClasses}
+                >
+                  <WorkGlyph name="close" className="text-ink-tertiary" />
+                  {t('projects.day.none')}
+                </button>
+              </>
+            )}
+          </RadixDialog.Content>
+        </RadixDialog.Overlay>
+      </RadixDialog.Portal>
+    </RadixDialog.Root>
+  );
+};

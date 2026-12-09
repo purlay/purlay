@@ -64,6 +64,15 @@ export type PlainKey = {
   readonly [K in MessageKey]: NeedsParams<K> extends true ? never : K;
 }[MessageKey];
 
+/** The plural keys whose message takes the count alone ("12 open"): what a declaration may name for a count it shows. */
+export type CountKey = {
+  readonly [K in MessageKey]: IsPlural<K> extends true
+    ? [keyof ParamsOf<K>] extends ['count']
+      ? K
+      : never
+    : never;
+}[MessageKey];
+
 /** The keys whose message takes exactly a `{name}`: the sentence of a notice, which a module's manifest names by key. */
 export type NamedKey = {
   readonly [K in MessageKey]: IsPlural<K> extends true

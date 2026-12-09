@@ -43,6 +43,8 @@ export interface DayPickerProps {
   readonly refusal?: string;
   /** When the picker was asked for from elsewhere (the item menu's Change due date, D): it opens then, once each time. */
   readonly asked?: number;
+  /** A line over the field saying what a change reaches (My work's: the due date changes for everyone on the project). */
+  readonly note?: string;
 }
 
 /** A quick choice: a quiet row with its glyph, its words and the weekday it lands on. */
@@ -93,6 +95,7 @@ export const DayPicker = ({
   trigger,
   refusal,
   asked,
+  note,
 }: DayPickerProps): React.JSX.Element => {
   const { t, locale } = useI18n();
   const reduced = useReducedMotion();
@@ -230,6 +233,12 @@ export const DayPicker = ({
               if (event.key === 'Escape') event.stopPropagation();
             }}
           >
+            {note === undefined ? null : (
+              <p className="m-0 flex max-w-tip items-start gap-2 px-1 pt-1 pb-1-5 text-pill-small text-ink-tertiary">
+                <WorkGlyph name="people" size="sm" className="mt-hair shrink-0" />
+                {note}
+              </p>
+            )}
             <label className="flex flex-col gap-1">
               <VisuallyHidden>{label}</VisuallyHidden>
               <input

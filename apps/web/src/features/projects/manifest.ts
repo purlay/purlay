@@ -10,6 +10,7 @@ import { itemPath, projectPath } from '../../router/project-addresses';
 const routes = {
   projectsOverview: '/w/:slug/projects',
   projectsNone: '/w/:slug/projects/none',
+  projectsMine: '/w/:slug/projects/mine',
   projectsNew: '/w/:slug/projects/new',
   project: '/w/:slug/projects/p/:projectId',
   workItem: '/w/:slug/projects/i/:itemId',
@@ -43,6 +44,14 @@ export const projects = defineModule({
                 alsoOn: ['projectsNew'],
               },
               {
+                id: 'mine',
+                glyph: 'person',
+                label: 'projects.mine.title',
+                route: 'projectsMine',
+                counter: 'myWork',
+                counterSpoken: 'projects.mine.navCount',
+              },
+              {
                 id: 'none',
                 glyph: 'tray',
                 label: 'projects.none.title',
@@ -71,6 +80,7 @@ export const projects = defineModule({
   palette: [
     { route: 'projectsOverview', glyph: 'table', label: 'projects.overview.title' },
     { route: 'projectsNew', glyph: 'add', label: 'projects.newProject.title' },
+    { route: 'projectsMine', glyph: 'person', label: 'projects.mine.title' },
     { route: 'projectsNone', glyph: 'task-list', label: 'projects.none.title' },
   ],
   // Each project by its name and New item on a project's screen: rows from the module's own data, in a chunk of their own.

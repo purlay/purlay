@@ -1,0 +1,1047 @@
+/**
+ * My work (plan G4, D-386, the approved design spec v1 of 2026-12-09): the work assigned to the person, in sections they place it
+ * in — To plan (where every new assignment lands, in due order), Do today, Do next week, Do later (each in their own order) —
+ * beside the shared due date, read with Overdue and Today by the workspace's day (MW3). Its own chunk, loaded with the
+ * module's screens; nothing the shell loads first imports it.
+ *
+ * - **Moving** an item: a drag (straight, never tilted), M's Move to menu, the row's Move to, Alt+↑/↓ one place and across a
+ *   section's edge, and on a phone the row's sheet. To plan has no manual order: a step there is refused with "Move to a
+ *   section first", and a drag inside it moves nothing.
+ * - **Each move is drawn at once**, said to a screen reader where it landed, and a move to another section is said in a toast
+ *   with Undo (`my-work-data.ts`).
+ * - **A guest** reads their items and places them (a placement changes no item): no boxes, add lines, Mark done, due change or
+ *   New item, and a line saying why.
+ * - **States**: loading (the frame's skeleton), the list's read failed (Try again), nothing ever assigned (first use), all done,
+ *   a section empty, the projects' shape not read.
+ * - **Fixed tabs**: List, and Calendar drawn disabled until it is built; no saved views and no Board (MW5).
+ */
+import { lazy, Suspense, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { WorkItem } from '@purlay/types';
+import { useI18n } from '../../../i18n/i18n-provider';
+import { Link, useRoute } from '../../../router/router-provider';
+import { NO_PROJECT_ID, projectItemHref } from '../../../router/project-addresses';
+import { cn } from '../../../ui/cn';
+import { captureBoxes, layoutMotion, playFlip, type Boxes } from '../../../ui/flip';
+import { Kbd } from '../../../ui/kbd';
+import { useReducedMotion } from '../../../ui/reduced-motion';
+import { Tooltip } from '../../../ui/tooltip';
+import { VisuallyHidden } from '../../../ui/visually-hidden';
+import { WindowedRows, type WindowedRowsHandle } from '../../../ui/windowed-rows';
+import { useSession } from '../../session/session';
+import { usePhone } from '../../shell/narrow';
+import { useWorkspace } from '../../shell/workspace';
+import { weekdayDay } from '../dashboard/days';
+import { asksNewItem, useNewItem, useNewItemKey, withoutNewItem } from '../new-item';
+import { useProjectOverview } from '../overview-query';
+import { useCanEditProjects } from '../projects-api';
+import { healthShapeOf } from '../projects-sidebar';
+import { useToday } from '../today';
+import { useWorkspaceDays } from '../workspace-days';
+import { pillLook, type HealthShape } from '../parts/pill';
+import { TABLE_FRAME } from '../parts/table-frame';
+import { WorkButton, WorkIconButton } from '../parts/work-button';
+import { WorkGlyph } from '../parts/work-glyph';
+import { WorkPage, pageTitleClasses } from '../parts/work-page';
+import { SkeletonRows, WorkError, WorkState } from '../parts/work-states';
+import { useWorkToast } from '../parts/work-toast';
+import { tokenPixels } from '../views/row-parts';
+import { chooseBoxClasses } from '../views/tree-row';
+import { AddItem } from '../views/tree-add-item';
+import {
+  useCreateInSection,
+  useMyWork,
+  useMyWorkItemChanges,
+  useMyWorkMoves,
+  useMyWorkProjects,
+  type MyWorkRead,
+  type RowProject,
+} from './my-work-data';
+import { useMyWorkDrag, type DropTarget } from './my-work-drag';
+import { MINE_COL, MyWorkRow, itemName, type RowActions } from './my-work-row';
+import {
+  SECTION_KEYS,
+  dropMove,
+  dueMarkOf,
+  matchesSearch,
+  menuMove,
+  sectionOf,
+  sectionsOf,
+  stepMove,
+  zoneCity,
+  type SectionKey,
+} from './model';
+import { RowSheet, SectionMark, StepKeys } from './move-menu';
+
+const NewItemDialog = lazy(() => import('../new-item-dialog'));
+
+type Line =
+  | {
+      readonly kind: 'head';
+      readonly section: SectionKey;
+      readonly count: number;
+      readonly first: boolean;
+      readonly collapsed: boolean;
+    }
+  | {
+      readonly kind: 'item';
+      readonly section: SectionKey;
+      readonly item: WorkItem;
+      readonly index: number;
+      readonly of: number;
+    }
+  | { readonly kind: 'empty'; readonly section: SectionKey }
+  | { readonly kind: 'add'; readonly section: SectionKey };
+
+const keyOfLine = (line: Line): string =>
+  line.kind === 'item' ? `item:${line.item.id}` : `${line.kind}:${line.section}`;
+
+/** The lede's figures: open, overdue and due today by the workspace's day, each a word after its number. */
+const Lede = ({
+  items,
+  today,
+}: {
+  readonly items: readonly WorkItem[] | undefined;
+  readonly today: string;
+}): React.JSX.Element => {
+  const { t, locale, format } = useI18n();
+  const { zone } = useWorkspaceDays();
+  const overdue = items?.filter((each) => dueMarkOf(each, today) === 'overdue').length ?? 0;
+  const dueToday = items?.filter((each) => dueMarkOf(each, today) === 'today').length ?? 0;
+  const figure = (count: number, words: string, className?: string): React.JSX.Element => (
+    <span className={cn('tabular-nums', className)}>
+      <b className={cn('font-semibold', className ?? 'text-ink')}>{format.number(count)}</b> {words}
+    </span>
+  );
+  return (
+    <p className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-control font-normal text-ink-secondary">
+      {items === undefined || items.length === 0 ? null : (
+        <>
+          {figure(items.length, t('projects.mine.lede.open'))}
+          {overdue === 0
+            ? null
+            : figure(
+                overdue,
+                t('projects.mine.lede.overdue'),
+                'text-pill-red-ink',
+              )}
+          {dueToday === 0
+            ? null
+            : figure(dueToday, t('projects.mine.lede.dueToday'))}
+        </>
+      )}
+      <Tooltip look="slip" side="bottom" content={t('projects.mine.workspaceDayTip', { zone })}>
+        <span
+          tabIndex={0}
+          className="inline-flex items-center gap-1-5 rounded-sm text-ink-tertiary"
+        >
+          <WorkGlyph name="sun" size="sm" />
+          {t('projects.mine.workspaceDay', {
+            day: weekdayDay(locale, today),
+            place: zoneCity(zone),
+          })}
+        </span>
+      </Tooltip>
+    </p>
+  );
+};
+
+/** The fixed tabs (MW5): List, and Calendar drawn disabled with Soon until it is built. */
+const Tabs = (): React.JSX.Element => {
+  const { t } = useI18n();
+  const tab =
+    'relative inline-flex h-view-tab shrink-0 items-center gap-1-5 px-2-5 text-control whitespace-nowrap max-phone:h-touch';
+  return (
+    <div
+      role="tablist"
+      aria-label={t('projects.mine.tabs')}
+      className="mt-5 flex items-end gap-1 border-b-hairline border-table-divider max-phone:-mx-4 max-phone:px-2"
+    >
+      <span
+        role="tab"
+        aria-selected="true"
+        className={cn(
+          tab,
+          'text-ink after:absolute after:inset-x-0 after:-bottom-hair after:h-0-5 after:rounded-hair after:bg-accent',
+        )}
+      >
+        <WorkGlyph name="list" className="text-accent-text" />
+        {t('projects.mine.tab.list')}
+      </span>
+      <span
+        role="tab"
+        aria-selected="false"
+        aria-disabled="true"
+        className={cn(tab, 'cursor-not-allowed text-ink-tertiary')}
+      >
+        <WorkGlyph name="calendar" />
+        {t('projects.mine.tab.calendar')}
+        <span className="text-pill-small text-ink-tertiary">{t('projects.mine.tab.soon')}</span>
+      </span>
+    </div>
+  );
+};
+
+const MyWorkScreen = (): React.JSX.Element => {
+  const { t } = useI18n();
+  const { workspace } = useWorkspace();
+  const { pathname, search: address, navigate } = useRoute();
+  const me = useSession().user.id;
+  const canEdit = useCanEditProjects();
+  const today = useToday();
+  const read = useMyWork();
+  const data = read.data;
+  const asked = asksNewItem(address);
+  useNewItemKey();
+  const newItem = useNewItem();
+
+  const head = (
+    <div className="flex items-start gap-4">
+      <div className="min-w-0 flex-1">
+        <h1 tabIndex={-1} className={pageTitleClasses}>
+          {t('projects.mine.title')}
+        </h1>
+        <Lede items={data?.items} today={today} />
+      </div>
+      {canEdit && data !== undefined && data.items.length > 0 ? (
+        <WorkButton tier="primary" height="primary" glyph="plus" onClick={newItem}>
+          {t('projects.toolbar.newItem')}
+        </WorkButton>
+      ) : null}
+    </div>
+  );
+
+  let body: React.ReactNode;
+  if (read.isPending)
+    body = (
+      <div className={cn(TABLE_FRAME, 'mt-4')}>
+        <SkeletonRows label={t('projects.mine.loading')} />
+      </div>
+    );
+  else if (data === undefined)
+    body = (
+      <WorkError
+        className="mt-4"
+        title={t('projects.mine.error.title')}
+        body={t('projects.mine.error.body')}
+        retryLabel={t('common.retry')}
+        failure={read.error}
+        onRetry={() => void read.refetch()}
+      />
+    );
+  else if (data.items.length === 0)
+    body = (
+      <WorkState
+        className={cn(TABLE_FRAME, 'mt-4')}
+        glyph={data.hadWork ? 'check' : 'user'}
+        title={t(data.hadWork ? 'projects.mine.allDone.title' : 'projects.mine.firstUse.title')}
+        body={t(data.hadWork ? 'projects.mine.allDone.body' : 'projects.mine.firstUse.body')}
+        actions={
+          <>
+            {canEdit ? (
+              <WorkButton tier="primary" glyph="plus" onClick={newItem}>
+                {t('projects.toolbar.newItem')}
+              </WorkButton>
+            ) : null}
+            {data.hadWork ? null : (
+              <Link
+                to="projectsOverview"
+                params={{ slug: workspace.slug }}
+                className="inline-flex h-control items-center rounded-md border-hairline border-table-border px-3 text-control text-ink hover:bg-button-hover"
+              >
+                {t('projects.mine.firstUse.projects')}
+              </Link>
+            )}
+          </>
+        }
+      />
+    );
+  else body = <MyWorkList data={data} />;
+
+  return (
+    <WorkPage title={t('projects.mine.title')} fill>
+      {head}
+      <Tabs />
+      {body}
+      {canEdit && asked ? (
+        <Suspense fallback={null}>
+          <NewItemDialog
+            assigneeId={me}
+            onClose={() => {
+              navigate(withoutNewItem(pathname, address), { replace: true });
+            }}
+          />
+        </Suspense>
+      ) : null}
+    </WorkPage>
+  );
+};
+
+/** The list itself, once there is something to draw: its tools, the sections and their rows. */
+const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element => {
+  const { t, format } = useI18n();
+  const { workspace } = useWorkspace();
+  const { navigate } = useRoute();
+  const canEdit = useCanEditProjects();
+  const today = useToday();
+  const phone = usePhone();
+  const reduced = useReducedMotion();
+  const { show } = useWorkToast();
+  const projects = useMyWorkProjects(data.items);
+  const overview = useProjectOverview();
+  const [search, setSearch] = useState('');
+  const [collapsed, setCollapsed] = useState<ReadonlySet<SectionKey>>(new Set());
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
+  const [adding, setAdding] = useState<SectionKey | null>(null);
+  const [addProject, setAddProject] = useState<string | null>(null);
+  const [sheetFor, setSheetFor] = useState<string | null>(null);
+  const [moveAsked, setMoveAsked] = useState<{ readonly id: string; readonly n: number }>({
+    id: '',
+    n: 0,
+  });
+  const [said, setSaid] = useState('');
+  const handle = useRef<WindowedRowsHandle>(null);
+  const listBox = useRef<HTMLDivElement>(null);
+  const inner = useRef(new Map<string, HTMLElement>());
+
+  const health = useMemo(() => {
+    const map = new Map<string, HealthShape>();
+    for (const row of overview.data?.rows ?? []) map.set(row.projectId, healthShapeOf(row));
+    return map;
+  }, [overview.data]);
+  const quoted = useCallback((title: string): string => t('projects.mine.quoted', { title }), [t]);
+  const projectOf = useCallback(
+    (item: WorkItem): RowProject | undefined =>
+      item.projectId === null ? undefined : projects.byId.get(item.projectId),
+    [projects.byId],
+  );
+  const nameOf = useCallback(
+    (item: WorkItem): string => itemName(item, projectOf(item), quoted),
+    [projectOf, quoted],
+  );
+  const sectionWords = useCallback(
+    (section: SectionKey): string => t(`projects.mine.section.${section}`),
+    [t],
+  );
+
+  const sections = useMemo(() => sectionsOf(data), [data]);
+  const counts = useMemo(
+    () =>
+      Object.fromEntries(
+        SECTION_KEYS.map((section) => [section, sections[section].length]),
+      ) as Record<SectionKey, number>,
+    [sections],
+  );
+
+  // The rows move by FLIP when the data changes under them: their boxes are read before the change is drawn.
+  const flip = useRef<Boxes | null>(null);
+  const arriving = useRef<{ readonly itemId: string; readonly box: DOMRect } | null>(null);
+  const drawnData = useRef(data);
+  if (drawnData.current !== data) {
+    drawnData.current = data;
+    const boxes = new Map(captureBoxes(inner.current.values()));
+    const from = arriving.current;
+    const element = from === null ? undefined : inner.current.get(from.itemId);
+    if (from !== null && element !== undefined) boxes.set(element, from.box);
+    arriving.current = null;
+    flip.current = boxes;
+  }
+  useLayoutEffect(() => {
+    const boxes = flip.current;
+    flip.current = null;
+    if (boxes !== null) playFlip(boxes, layoutMotion(reduced));
+  });
+
+  const byId = useMemo(() => new Map(data.items.map((each) => [each.id, each])), [data.items]);
+  const announce = useCallback(
+    (itemId: string): void => {
+      // Read once the move is drawn, from the data as it is then.
+      queueMicrotask(() => {
+        const item = byId.get(itemId);
+        const now = drawnData.current;
+        if (item === undefined) return;
+        const section = sectionOf(now, itemId);
+        const rows = sectionsOf(now)[section];
+        setSaid(
+          t('projects.mine.movedAt', {
+            key: nameOf(item),
+            section: sectionWords(section),
+            place: format.number(rows.findIndex((each) => each.id === itemId) + 1),
+            count: rows.length,
+          }),
+        );
+      });
+    },
+    [byId, t, nameOf, sectionWords, format],
+  );
+  const move = useMyWorkMoves(
+    useMemo(
+      () => ({
+        name: (itemId: string): string => {
+          const item = byId.get(itemId);
+          return item === undefined ? '' : nameOf(item);
+        },
+        section: sectionWords,
+        announce,
+      }),
+      [byId, nameOf, sectionWords, announce],
+    ),
+  );
+  const changes = useMyWorkItemChanges(nameOf);
+  const createIn = useCreateInSection();
+
+  // Focus follows an item a key moved: its row, wherever it is drawn now.
+  const [follow, setFollow] = useState<string | null>(null);
+
+  const lines = useMemo((): readonly Line[] => {
+    const out: Line[] = [];
+    SECTION_KEYS.forEach((section, at) => {
+      const rows = sections[section].filter((item) =>
+        matchesSearch(
+          item,
+          itemName(item, projectOf(item), () => ''),
+          search,
+        ),
+      );
+      const shut = collapsed.has(section);
+      out.push({
+        kind: 'head',
+        section,
+        count: sections[section].length,
+        first: at === 0,
+        collapsed: shut,
+      });
+      if (shut) return;
+      rows.forEach((item, index) => {
+        out.push({ kind: 'item', section, item, index, of: rows.length });
+      });
+      if (rows.length === 0) out.push({ kind: 'empty', section });
+      if (canEdit) out.push({ kind: 'add', section });
+    });
+    return out;
+  }, [sections, collapsed, search, canEdit, projectOf]);
+
+  useLayoutEffect(() => {
+    if (follow === null) return;
+    const at = lines.findIndex((line) => line.kind === 'item' && line.item.id === follow);
+    setFollow(null);
+    if (at !== -1) handle.current?.focusRow(at);
+  }, [follow, lines]);
+
+  const focusRow = useCallback((itemId: string): void => {
+    setFollow(itemId);
+  }, []);
+
+  const drag = useMyWorkDrag({
+    enabled: !phone,
+    box: listBox,
+    onDrop: (itemId: string, target: DropTarget, copy: DOMRect | null) => {
+      const placed = dropMove(drawnData.current, itemId, target.section, target.index);
+      if (placed === null) return;
+      if (copy !== null) arriving.current = { itemId, box: copy };
+      move(placed);
+    },
+  });
+
+  const actions = useMemo(
+    (): RowActions => ({
+      open: (item): void => {
+        navigate(projectItemHref(workspace.slug, item.projectId ?? NO_PROJECT_ID, item.id));
+      },
+      choose: (itemId): void => {
+        setChosen((was) => {
+          const next = new Set(was);
+          if (next.has(itemId)) next.delete(itemId);
+          else next.add(itemId);
+          return next;
+        });
+      },
+      markDone: (item): void => {
+        changes.markDone(item, projectOf(item));
+      },
+      setDue: (item, day): void => {
+        changes.setDue(item, day);
+      },
+      move: (item, to): void => {
+        const placed = menuMove(drawnData.current, item.id, to);
+        if (placed !== null) move(placed);
+      },
+      sheet: (item): void => {
+        setSheetFor(item.id);
+      },
+      focusRow,
+    }),
+    [navigate, workspace.slug, changes, projectOf, move, focusRow],
+  );
+
+  const sizes = useMemo(
+    () => ({
+      row: tokenPixels(phone ? '--size-row-phone' : '--size-row-comfortable'),
+      head: tokenPixels(phone ? '--size-touch' : '--size-row-comfortable'),
+      gap: tokenPixels('--space-8'),
+      line: tokenPixels('--size-touch'),
+    }),
+    [phone],
+  );
+  const heightOf = useCallback(
+    (line: Line): number =>
+      line.kind === 'item'
+        ? sizes.row
+        : line.kind === 'head'
+          ? sizes.head + (line.first ? 0 : sizes.gap)
+          : sizes.line,
+    [sizes],
+  );
+
+  const stepFrom = (item: WorkItem, step: 'up' | 'down'): void => {
+    const placed = stepMove(drawnData.current, item.id, step);
+    if (placed === null) return;
+    if (placed.kind === 'refused') {
+      setSaid(t('projects.mine.planNoOrder'));
+      show({ glyph: 'info', message: t('projects.mine.planNoOrder'), tag: 'mine:step' });
+      return;
+    }
+    // A step into a collapsed section opens it, so the item stays in sight with the focus.
+    if (placed.kind === 'place' && collapsed.has(placed.request.section)) {
+      const opened = placed.request.section;
+      setCollapsed((was) => {
+        const next = new Set(was);
+        next.delete(opened);
+        return next;
+      });
+    }
+    move(placed);
+    setFollow(item.id);
+  };
+
+  const target = drag.state?.target ?? null;
+  const carried = drag.state === null ? undefined : byId.get(drag.state.itemId);
+  const sheetItem = sheetFor === null ? undefined : byId.get(sheetFor);
+
+  if (projects.failure !== null && projects.byId.size === 0)
+    return (
+      <WorkError
+        className="mt-4"
+        title={t('projects.mine.error.title')}
+        body={t('projects.mine.error.body')}
+        retryLabel={t('common.retry')}
+        failure={projects.failure}
+        onRetry={projects.retry}
+      />
+    );
+
+  return (
+    <>
+      <div className="mt-3-25 flex flex-wrap items-center gap-2">
+        <label className="relative flex items-center max-phone:flex-1">
+          <VisuallyHidden>{t('projects.mine.search')}</VisuallyHidden>
+          <WorkGlyph
+            name="search"
+            className="pointer-events-none absolute left-2-5 text-ink-tertiary"
+          />
+          <input
+            type="search"
+            value={search}
+            autoComplete="off"
+            placeholder={t('projects.mine.search')}
+            onChange={(event) => {
+              setSearch(event.target.value);
+            }}
+            className="h-control w-search rounded-md border-hairline border-table-border bg-field pr-2-5 pl-8 text-control font-normal text-ink transition duration-hover ease-standard placeholder:text-ink-tertiary hover:border-edge-strong focus:border-accent focus:bg-table-surface focus:shadow-field-focus focus:outline-none max-phone:h-10 max-phone:w-full"
+          />
+        </label>
+        <p
+          aria-label={t('projects.mine.hints')}
+          className="m-0 ml-auto flex items-center gap-4 text-control font-normal text-ink-tertiary max-phone:hidden"
+        >
+          <span className="inline-flex items-center gap-1-5">
+            <Kbd>M</Kbd>
+            {t('projects.mine.hint.move')}
+          </span>
+          <span className="inline-flex items-center gap-1-5">
+            <StepKeys />
+            {t('projects.mine.hint.step')}
+          </span>
+        </p>
+      </div>
+      {canEdit ? null : (
+        <p className="m-0 mt-4 flex items-center gap-3 rounded-xl border-hairline border-table-border px-4 py-3 text-control font-normal text-ink-secondary">
+          <WorkGlyph name="eye" className="shrink-0 text-ink-tertiary" />
+          {t('projects.mine.guestBanner')}
+        </p>
+      )}
+      {data.capped ? (
+        <p className="m-0 mt-3 text-control font-normal text-ink-tertiary">
+          {t('projects.mine.ceiling', { count: data.items.length })}
+        </p>
+      ) : null}
+      <div className={cn(TABLE_FRAME, 'relative mt-4 flex min-h-0 flex-1 flex-col max-phone:-mx-4 max-phone:rounded-none max-phone:border-x-0 max-phone:border-b-0')}>
+        <div className="flex h-9 shrink-0 items-center border-b-hairline border-table-border text-fine-loose font-medium whitespace-nowrap text-ink-secondary max-phone:hidden">
+          <div className={cn(MINE_COL.check, 'flex h-full items-center pl-3')}>
+            {canEdit ? (
+              <button
+                type="button"
+                role="checkbox"
+                aria-checked={
+                  chosen.size === 0 ? false : chosen.size === data.items.length ? true : 'mixed'
+                }
+                aria-label={t('projects.list.selectAll')}
+                onClick={() => {
+                  setChosen(
+                    chosen.size === data.items.length
+                      ? new Set()
+                      : new Set(data.items.map((each) => each.id)),
+                  );
+                }}
+                className={chooseBoxClasses(chosen.size > 0)}
+              >
+                {chosen.size === data.items.length ? (
+                  <WorkGlyph name="check" size="xs" />
+                ) : chosen.size > 0 ? (
+                  <span aria-hidden="true" className="block h-0-5 w-2 rounded-hair bg-current" />
+                ) : null}
+              </button>
+            ) : null}
+          </div>
+          <div aria-hidden="true" className="min-w-0 flex-1 pl-1">
+            {t('projects.list.column.item')}
+          </div>
+          <div aria-hidden="true" className={cn(MINE_COL.project, 'px-2')}>
+            {t('projects.mine.column.project')}
+          </div>
+          <div aria-hidden="true" className={cn(MINE_COL.status, 'px-2')}>
+            {t('projects.list.column.status')}
+          </div>
+          <div aria-hidden="true" className={cn(MINE_COL.due, 'px-2')}>
+            {t('projects.list.column.due')}
+          </div>
+          <div aria-hidden="true" className={cn(MINE_COL.prio, 'px-2')}>
+            {t('projects.list.column.priority')}
+          </div>
+        </div>
+        <div
+          ref={listBox}
+          className={cn(
+            'relative min-h-0 flex-1',
+            drag.state !== null &&
+              'cursor-grabbing select-none [&_[data-line]]:pointer-events-none',
+          )}
+        >
+          <WindowedRows
+            label={t('projects.mine.list')}
+            rows={lines}
+            rowHeight={sizes.row}
+            heightOf={heightOf}
+            flowWhenShort={phone}
+            handle={handle}
+            rowKey={keyOfLine}
+            moveFrom={(key, at) => {
+              const line = lines[at];
+              if (line?.kind !== 'head') return null;
+              if (key !== 'ArrowLeft' && key !== 'ArrowRight') return null;
+              const shut = key === 'ArrowLeft';
+              if (line.collapsed !== shut)
+                setCollapsed((was) => {
+                  const next = new Set(was);
+                  if (shut) next.add(line.section);
+                  else next.delete(line.section);
+                  return next;
+                });
+              return at;
+            }}
+            renderRow={(line, attributes) => {
+              if (line.kind === 'head') {
+                const dropping =
+                  target !== null &&
+                  target.section === line.section &&
+                  drag.state?.from !== line.section;
+                const whole = dropping && target.whole;
+                const toggle = (): void => {
+                  setCollapsed((was) => {
+                    const next = new Set(was);
+                    if (next.has(line.section)) next.delete(line.section);
+                    else next.add(line.section);
+                    return next;
+                  });
+                };
+                return (
+                  <div
+                    {...attributes}
+                    role="row"
+                    data-line="head"
+                    data-section={line.section}
+                    data-collapsed={String(line.collapsed)}
+                    onKeyDown={(event) => {
+                      if (event.target !== event.currentTarget) return;
+                      if (event.key !== 'Enter' && event.key !== ' ') return;
+                      event.preventDefault();
+                      toggle();
+                    }}
+                    className={cn(
+                      attributes.className,
+                      'group focus-visible:-outline-offset-focus',
+                    )}
+                  >
+                    <div
+                      role="gridcell"
+                      className={cn(
+                        'flex h-full items-end gap-3 border-b-hairline border-table-divider pr-3 pb-2-5 pl-3 transition-colors duration-hover ease-standard max-phone:items-center max-phone:pb-0 max-phone:pl-1',
+                        whole && 'bg-table-selected',
+                      )}
+                    >
+                      <button
+                        type="button"
+                        tabIndex={-1}
+                        aria-expanded={!line.collapsed}
+                        aria-label={t(
+                          line.collapsed ? 'projects.mine.expand' : 'projects.mine.collapse',
+                          {
+                            section: sectionWords(line.section),
+                          },
+                        )}
+                        onClick={toggle}
+                        className="relative inline-grid size-control shrink-0 place-items-center rounded-md text-ink-tertiary transition-colors duration-hover ease-standard hover:bg-tint-hover hover:text-ink max-phone:size-touch"
+                      >
+                        <WorkGlyph
+                          name="chevron"
+                          size="sm"
+                          turned={line.collapsed}
+                          className="transition-transform duration-step ease-standard"
+                        />
+                      </button>
+                      <span
+                        data-group-pill=""
+                        className={cn(
+                          pillLook('neutral', 'group'),
+                          'gap-1-75',
+                          dropping && 'outline-2 outline-focus-ring',
+                        )}
+                      >
+                        <SectionMark
+                          section={line.section}
+                          className={cn(
+                            'transition-transform duration-step ease-standard',
+                            dropping && !reduced && '-translate-y-0-5',
+                          )}
+                        />
+                        <span className="truncate">{sectionWords(line.section)}</span>
+                        <span className="tabular-nums">{format.number(line.count)}</span>
+                        <VisuallyHidden>{`, ${t('projects.mine.sectionCount', { count: line.count })}`}</VisuallyHidden>
+                      </span>
+                      {line.section === 'plan' ? (
+                        <span className="mb-1-5 min-w-0 truncate text-control font-normal text-ink-tertiary max-phone:hidden">
+                          {t('projects.mine.planNote')}
+                        </span>
+                      ) : null}
+                      {canEdit ? (
+                        <WorkIconButton
+                          glyph="plus"
+                          tabIndex={-1}
+                          label={t('projects.mine.addTo', { section: sectionWords(line.section) })}
+                          onClick={() => {
+                            if (line.collapsed) toggle();
+                            setAdding(line.section);
+                          }}
+                          className="ml-auto self-center opacity-0 transition-opacity duration-hover ease-standard group-hover:opacity-100 group-focus-within:opacity-100 max-phone:opacity-100"
+                        />
+                      ) : null}
+                    </div>
+                  </div>
+                );
+              }
+              if (line.kind === 'empty') {
+                const whole = target !== null && target.section === line.section && target.whole;
+                return (
+                  <div
+                    {...attributes}
+                    role="row"
+                    data-line="empty"
+                    data-section={line.section}
+                    className={cn(attributes.className, 'focus-visible:-outline-offset-focus')}
+                  >
+                    <div
+                      role="gridcell"
+                      className={cn(
+                        'flex h-full items-center border-b-hairline border-table-divider pl-11 text-control font-normal text-ink-tertiary max-phone:pl-4',
+                        whole && 'bg-table-selected',
+                      )}
+                    >
+                      {search.trim() !== '' && sections[line.section].length > 0
+                        ? t('projects.mine.noMatch', { search: search.trim() })
+                        : line.section === 'plan'
+                          ? t('projects.mine.emptyPlan')
+                          : t(
+                              phone
+                                ? 'projects.mine.emptySectionPhone'
+                                : 'projects.mine.emptySection',
+                            )}
+                    </div>
+                  </div>
+                );
+              }
+              if (line.kind === 'add') {
+                const open = adding === line.section;
+                const made = createIn(line.section, addProject);
+                return (
+                  <div
+                    {...attributes}
+                    role="row"
+                    data-line="add"
+                    data-section={line.section}
+                    onKeyDown={(event) => {
+                      if (event.target !== event.currentTarget || event.key !== 'Enter') return;
+                      event.preventDefault();
+                      setAdding(line.section);
+                    }}
+                    className={cn(attributes.className, 'focus-visible:-outline-offset-focus')}
+                  >
+                    <div role="gridcell" className="h-full border-b-hairline border-table-divider">
+                      {open ? (
+                        <AddItem
+                          target={made}
+                          depth={1}
+                          insetStart="var(--space-10)"
+                          placeholder={t('projects.mine.addTo', {
+                            section: sectionWords(line.section),
+                          })}
+                          onSaid={noReason}
+                          onClose={(how) => {
+                            setAdding(null);
+                            if (how === 'cancel') handle.current?.focusRow(lines.indexOf(line));
+                          }}
+                          extra={
+                            <ProjectChip
+                              value={addProject}
+                              onChange={setAddProject}
+                              projects={overview.data?.rows ?? []}
+                            />
+                          }
+                        />
+                      ) : (
+                        <button
+                          type="button"
+                          tabIndex={-1}
+                          onClick={() => {
+                            setAdding(line.section);
+                          }}
+                          className="flex h-full w-full items-center gap-2 pl-11 text-left text-control font-normal text-ink-tertiary transition-colors duration-hover ease-standard hover:bg-table-hover hover:text-accent-text max-phone:pl-4"
+                        >
+                          <WorkGlyph name="plus" />
+                          {t('projects.mine.addTo', { section: sectionWords(line.section) })}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              }
+              const item = line.item;
+              const isCarried = drag.state?.itemId === item.id;
+              return (
+                <div
+                  {...attributes}
+                  role="row"
+                  data-line="item"
+                  data-item-row=""
+                  data-item={item.id}
+                  data-section={line.section}
+                  data-index={line.index}
+                  aria-selected={canEdit ? chosen.has(item.id) : undefined}
+                  onPointerDown={(event) => {
+                    drag.pointerDown(event, {
+                      id: item.id,
+                      section: line.section,
+                      index: line.index,
+                    });
+                  }}
+                  onClick={(event) => {
+                    // A click in what the row opened (its menus, its picker: portaled, yet its React children) is theirs.
+                    if (
+                      !(event.target instanceof Node) ||
+                      !event.currentTarget.contains(event.target)
+                    )
+                      return;
+                    if (drag.consumeClick()) return;
+                    if (phone) {
+                      setSheetFor(item.id);
+                      return;
+                    }
+                    actions.open(item);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.target !== event.currentTarget || event.nativeEvent.isComposing)
+                      return;
+                    const command = event.metaKey || event.ctrlKey;
+                    if (
+                      event.altKey &&
+                      !command &&
+                      !event.shiftKey &&
+                      (event.key === 'ArrowUp' || event.key === 'ArrowDown')
+                    ) {
+                      // Always taken here: elsewhere Alt+arrow is chat's next unread (manifest, addendum A5).
+                      event.preventDefault();
+                      stepFrom(item, event.key === 'ArrowUp' ? 'up' : 'down');
+                      return;
+                    }
+                    if (command || event.altKey) return;
+                    if (event.key === 'Enter') {
+                      event.preventDefault();
+                      actions.open(item);
+                    } else if (event.key === 'm' || event.key === 'M') {
+                      event.preventDefault();
+                      if (phone) setSheetFor(item.id);
+                      else setMoveAsked((was) => ({ id: item.id, n: was.n + 1 }));
+                    } else if (
+                      event.key === 'ContextMenu' ||
+                      (event.key === 'F10' && event.shiftKey)
+                    ) {
+                      event.preventDefault();
+                      setSheetFor(item.id);
+                    }
+                  }}
+                  className={cn(
+                    attributes.className,
+                    'group focus-visible:-outline-offset-focus',
+                    !phone && 'cursor-default',
+                    chosen.has(item.id)
+                      ? 'bg-table-selected hover:bg-table-selected-hover'
+                      : 'hover:bg-table-hover',
+                    isCarried && 'opacity-40',
+                  )}
+                >
+                  <div
+                    ref={(element) => {
+                      if (element === null) inner.current.delete(item.id);
+                      else inner.current.set(item.id, element);
+                    }}
+                    className="h-full"
+                  >
+                    <MyWorkRow
+                      item={item}
+                      project={projectOf(item)}
+                      health={item.projectId === null ? undefined : health.get(item.projectId)}
+                      section={line.section}
+                      counts={counts}
+                      today={today}
+                      canEdit={canEdit}
+                      chosen={chosen.has(item.id)}
+                      reduced={reduced}
+                      moveAsked={moveAsked.id === item.id ? moveAsked.n : 0}
+                      actions={actions}
+                    />
+                  </div>
+                </div>
+              );
+            }}
+          />
+          {target !== null && target.lineTop !== null ? (
+            // Where the carried row lands: a 2px line in the focus colour with an end dot, across the title column on.
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute right-3 left-8 z-sticky h-0-5 -translate-y-1/2 rounded-hair bg-focus-ring before:absolute before:top-1/2 before:-left-1-5 before:size-2 before:-translate-y-1/2 before:rounded-pill before:border-2 before:border-focus-ring before:bg-table-surface"
+              style={{ top: target.lineTop }}
+            />
+          ) : null}
+        </div>
+      </div>
+      {drag.state !== null && carried !== undefined ? (
+        <div
+          ref={drag.lifted}
+          aria-hidden="true"
+          data-lifted=""
+          className="pointer-events-none fixed top-0 left-0 z-popover flex h-row-comfortable items-center gap-2 rounded-lg bg-table-surface pr-3 pl-3 text-row shadow-lift"
+          style={{ width: drag.state.width }}
+        >
+          <WorkGlyph name="grip" size="sm" className="text-ink-tertiary" />
+          <WorkGlyph name="task" className="text-ink-tertiary" />
+          {itemName(carried, projectOf(carried), () => '') === '' ? null : (
+            <span className="min-w-key shrink-0 text-fine-loose text-ink-tertiary tabular-nums">
+              {itemName(carried, projectOf(carried), () => '')}
+            </span>
+          )}
+          <span className="min-w-0 flex-1 truncate text-ink">{carried.title}</span>
+          {target !== null && target.section !== drag.state.from ? (
+            <span className={cn(pillLook('blue', 'md'), 'animate-fade-in')}>
+              <SectionMark section={target.section} />
+              {sectionWords(target.section)}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+      <VisuallyHidden>
+        <span aria-live="polite">{said}</span>
+      </VisuallyHidden>
+      {sheetItem === undefined ? null : (
+        <RowSheet
+          item={sheetItem}
+          name={nameOf(sheetItem)}
+          current={sectionOf(data, sheetItem.id)}
+          counts={counts}
+          today={today}
+          canEdit={canEdit}
+          dueNote={
+            projectOf(sheetItem) === undefined
+              ? t('projects.mine.dueNoteNoProject')
+              : t('projects.mine.dueNote', { project: projectOf(sheetItem)?.detail.name ?? '' })
+          }
+          onClose={() => {
+            setSheetFor(null);
+          }}
+          onMove={(to) => {
+            actions.move(sheetItem, to);
+          }}
+          onDone={() => {
+            actions.markDone(sheetItem);
+          }}
+          onDue={(day) => {
+            actions.setDue(sheetItem, day);
+          }}
+          onOpen={() => {
+            actions.open(sheetItem);
+          }}
+        />
+      )}
+    </>
+  );
+};
+
+/** The reason under an add line changes no height here: the window's lines are the tokens' own. */
+const noReason = (): void => undefined;
+
+/** The add line's project (spec §2): No project at first, then the last one used, kept for the session. */
+const ProjectChip = ({
+  value,
+  onChange,
+  projects,
+}: {
+  readonly value: string | null;
+  readonly onChange: (projectId: string | null) => void;
+  readonly projects: readonly { readonly projectId: string; readonly name: string }[];
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  return (
+    <label className="relative mr-2 inline-flex shrink-0 items-center">
+      <VisuallyHidden>{t('projects.mine.project')}</VisuallyHidden>
+      <select
+        value={value ?? ''}
+        onChange={(event) => {
+          onChange(event.target.value === '' ? null : event.target.value);
+          event.currentTarget.form?.querySelector('input')?.focus();
+        }}
+        className="h-7 max-w-col-health appearance-none truncate rounded-pill border-hairline border-table-border bg-table-surface pr-7 pl-2-5 text-fine-loose text-ink-secondary hover:border-edge-strong"
+      >
+        <option value="">{t('projects.none.title')}</option>
+        {projects.map((project) => (
+          <option key={project.projectId} value={project.projectId}>
+            {project.name}
+          </option>
+        ))}
+      </select>
+      <WorkGlyph
+        name="chevron"
+        size="xs"
+        className="pointer-events-none absolute right-2-5 text-ink-tertiary"
+      />
+    </label>
+  );
+};
+
+export default MyWorkScreen;

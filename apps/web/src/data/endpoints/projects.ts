@@ -17,7 +17,11 @@ import {
   WorkItemLink,
   WorkItemLinks,
   WorkItemPage,
+  MyWorkPage,
+  PlacedMyWork,
   type CreateProjectRequest,
+  type MyWorkQuery,
+  type PlaceMyWorkRequest,
   type CreateSavedViewRequest,
   type CreateWorkItemLinkRequest,
   type CreateWorkItemRequest,
@@ -60,6 +64,20 @@ export interface ProjectsApi {
     input: UpdateWorkItemRequest,
   ) => Promise<ChangedWorkItem>;
   readonly deleteWorkItem: (workspaceId: string, itemId: string) => Promise<void>;
+  /** The caller's own work in due order, a page after `query.after`, with each item's placement or `null` (D-386). */
+  readonly myWork: (
+    workspaceId: string,
+    query: Pick<MyWorkQuery, 'state' | 'after' | 'limit'>,
+    signal?: AbortSignal,
+  ) => Promise<MyWorkPage>;
+  /** Places one of the caller's items in a section: last, or beside the neighbour named. */
+  readonly placeMyWorkItem: (
+    workspaceId: string,
+    itemId: string,
+    input: PlaceMyWorkRequest,
+  ) => Promise<PlacedMyWork>;
+  /** Takes the item back to To plan: unplaced, whether it was placed or not. */
+  readonly unplaceMyWorkItem: (workspaceId: string, itemId: string) => Promise<void>;
   /**
    * Every project in use with its health against `today`, the viewer's own day, and the sidebar's two counts; with `cause`, each
    * row's cause too (design §6.15's second depth, the Overview's). Kept by the browser and asked for with its `ETag`.
@@ -290,6 +308,26 @@ export const createProjectsApi = (http: Http): ProjectsApi => ({
       .then((answer) => ({ ...answer, previousUpdatedBy: answer.previousUpdatedBy ?? null })),
   deleteWorkItem: (workspaceId, itemId) =>
     http.send('DELETE', `/api/workspaces/${at(workspaceId)}/work-items/${at(itemId)}`, options()),
+  myWork: (workspaceId, query, signal) =>
+    http.request(
+      'GET',
+      `/api/workspaces/${at(workspaceId)}/my-work`,
+      MyWorkPage,
+      options({ query }, signal),
+    ),
+  placeMyWorkItem: (workspaceId, itemId, input) =>
+    http.request(
+      'PUT',
+      `/api/workspaces/${at(workspaceId)}/my-work/placements/${at(itemId)}`,
+      PlacedMyWork,
+      options({ body: input }),
+    ),
+  unplaceMyWorkItem: (workspaceId, itemId) =>
+    http.send(
+      'DELETE',
+      `/api/workspaces/${at(workspaceId)}/my-work/placements/${at(itemId)}`,
+      options(),
+    ),
   projectOverview: (workspaceId, today, signal, detail) =>
     http.request(
       'GET',

@@ -16,6 +16,14 @@ const GLYPHS = {
     </>
   ),
   'chevron-up': <path d="m6 15 6-6 6 6" />,
+  // My work (D-386): Do today's sun, and Move to's arrow into a bar.
+  sun: (
+    <>
+      <path d="M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0Z" />
+      <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+    </>
+  ),
+  move: <path d="M4 12h13M13 7l5 5-5 5M21 5v14" />,
   filter: <path d="M4 6h16M7 12h10M10 18h4" />,
   sort: <path d="M7 4v16M3.5 16.5 7 20l3.5-3.5M17 20V4M13.5 7.5 17 4l3.5 3.5" />,
   group: (

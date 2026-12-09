@@ -18,14 +18,15 @@ import type { ProjectsScreens } from './manifest';
 import { SkeletonRows } from './parts/work-states';
 import { WorkPage } from './parts/work-page';
 
-// A project's screen, the items in no project drawn as one, an item's own address and the new project's dialog: each a
-// chunk of its own.
+// A project's screen, the items in no project drawn as one, an item's own address, the new project's dialog and My work:
+// each a chunk of its own.
 const ProjectScreen = lazy(() => import('./project-screen'));
 const NoProjectWork = lazy(async () => ({
   default: (await import('./project-screen')).NoProjectWork,
 }));
 const ItemRoute = lazy(() => import('./item-route'));
 const NewProjectDialog = lazy(() => import('./new-project-dialog'));
+const MyWorkScreen = lazy(() => import('./my-work/my-work-screen'));
 
 /** What `budget:web` looks for in the initial chunks: this screen's code must never be among them. */
 export const PROJECTS_SCREEN = 'screen-of-the-projects-module';
@@ -69,6 +70,13 @@ const Waiting = (): React.JSX.Element => {
 export const screens: ProjectsScreens = {
   projectsOverview: OverviewScreen,
   projectsNone: NoProjectScreen,
+  projectsMine: () => (
+    <div data-screen={PROJECTS_SCREEN} className="flex min-h-0 flex-1 flex-col">
+      <Suspense fallback={<Waiting />}>
+        <MyWorkScreen />
+      </Suspense>
+    </div>
+  ),
   projectsNew: NewProjectScreen,
   project: ({ params }) => (
     <Suspense fallback={<Waiting />}>

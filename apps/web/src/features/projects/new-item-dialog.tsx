@@ -162,12 +162,15 @@ const NewItemDialog = ({
   onClose,
   projectId: askedProject,
   typeId: askedType,
+  assigneeId: askedAssignee,
 }: {
   readonly onClose: () => void;
   /** The project it opens on (a project's screen), else the last draft's, else No project. */
   readonly projectId?: string;
   /** The type it opens on (the New item button's remembered kind). */
   readonly typeId?: string;
+  /** Whom it opens assigned to where no draft says (My work's: the person, so the new item is theirs to plan). */
+  readonly assigneeId?: string;
 }): React.JSX.Element => {
   const { t, locale } = useI18n();
   const { workspace } = useWorkspace();
@@ -241,7 +244,9 @@ const NewItemDialog = ({
   // The kind New item was pressed for wins over a draft's: it is what the person just asked for.
   const [chosenType, setChosenType] = useState<string | null>(askedType ?? begun?.typeId ?? null);
   const [statusId, setStatusId] = useState(begun?.statusId ?? EMPTY.statusId);
-  const [assigneeId, setAssigneeId] = useState(begun?.assigneeId ?? EMPTY.assigneeId);
+  const [assigneeId, setAssigneeId] = useState(
+    begun?.assigneeId ?? askedAssignee ?? EMPTY.assigneeId,
+  );
   const [dueOn, setDueOn] = useState(begun?.dueOn ?? EMPTY.dueOn);
   const [priority, setPriority] = useState<WorkItemPriority>(begun?.priority ?? EMPTY.priority);
   const [place, setPlace] = useState<Placing>(begun?.place ?? EMPTY.place);

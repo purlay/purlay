@@ -36,6 +36,7 @@ import {
   type NavSection,
   type NavSource,
 } from '../../modules/navigation';
+import type { CountKey } from '../../i18n/types';
 import { spell, type RouteName } from '../../router/routes';
 import { handledByBrowser, useRoute } from '../../router/router-provider';
 import { captureBoxes, playFlip } from '../../ui/flip';
@@ -133,7 +134,7 @@ const PageRow = ({
   readonly count: number | undefined;
   readonly go: Go;
 }): React.JSX.Element => {
-  const { t, format } = useI18n();
+  const { t } = useI18n();
   const address = addressOf(page.route, { slug });
   return (
     <a
@@ -148,11 +149,48 @@ const PageRow = ({
       <NavGlyph name={page.glyph} className="text-nav-ink-muted" />
       <span className="min-w-0 truncate">{t(page.label)}</span>
       {count === undefined || count === 0 ? null : (
-        <span className="ml-auto text-fine-loose font-medium text-nav-ink-muted tabular-nums">
-          {format.number(count)}
-        </span>
+        <PageCount count={count} spoken={page.counterSpoken} />
       )}
     </a>
+  );
+};
+
+/**
+ * A page's count after its name, in the muted ink on the current row too. A count that changes lifts by a hair and settles (the
+ * step's length; nothing under reduced motion), so a number that moved is seen to; one that says only a number to a screen reader
+ * is said in its words where the page gives them ("My work, 12 open").
+ */
+const PageCount = ({
+  count,
+  spoken,
+}: {
+  readonly count: number;
+  readonly spoken: CountKey | undefined;
+}): React.JSX.Element => {
+  const { t, format } = useI18n();
+  const shown = useRef<HTMLSpanElement>(null);
+  const was = useRef(count);
+  useEffect(() => {
+    if (was.current === count) return;
+    was.current = count;
+    const motion = navMotion();
+    arrive(
+      shown.current,
+      { transform: shiftY(-motion.countLift) },
+      { duration: motion.pageIn, easing: motion.enter, calm: 'still' },
+    );
+  }, [count]);
+  return (
+    <span className="ml-auto text-fine-loose font-medium text-nav-ink-muted tabular-nums">
+      <span
+        ref={shown}
+        className="inline-block"
+        {...(spoken === undefined ? {} : { 'aria-hidden': true })}
+      >
+        {format.number(count)}
+      </span>
+      {spoken === undefined ? null : <VisuallyHidden>{`, ${t(spoken, { count })}`}</VisuallyHidden>}
+    </span>
   );
 };
 

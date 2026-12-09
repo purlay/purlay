@@ -32,6 +32,8 @@ export interface NavMotion {
   readonly pageIn: number;
   readonly moduleShift: number;
   readonly rise: number;
+  /** How far a page's count lifts when it changes (My work's counter, MW4). */
+  readonly countLift: number;
   readonly standard: string;
   readonly enter: string;
 }
@@ -43,6 +45,7 @@ export const navMotion = (): NavMotion => ({
   pageIn: ms('--duration-step'),
   moduleShift: px('--space-3'),
   rise: px('--space-1'),
+  countLift: px('--space-0-5'),
   standard: css('--easing-standard') || 'ease',
   enter: css('--easing-enter') || 'ease-out',
 });

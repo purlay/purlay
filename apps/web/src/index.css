@@ -1,3 +1,5 @@
+/* Hallmark · shape: app screen · redesign: full · theme: Vantage (deal 2/3), Purlay tokens · signature: folded P · copy: verbatim */
+/* Critique: the compact header keeps the form within reach on a phone. */
 /*
  * The application's stylesheet, and the whole of it.
  *
@@ -1634,4 +1636,8 @@
       outline: var(--stroke-focus) solid Highlight;
     }
   }
+}
+
+@utility sign-in-brand {
+  background: radial-gradient(ellipse at center, var(--accent-subtle), var(--nav-rail));
 }

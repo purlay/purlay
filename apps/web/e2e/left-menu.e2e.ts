@@ -315,49 +315,39 @@ test.describe('the left menu on a wide window', () => {
     const places = page.getByRole('navigation', { name: 'Places' });
     await places.getByRole('link', { name: 'Chat' }).click();
     await expect(sidebarOf(page).getByRole('navigation', { name: 'Channels' })).toBeVisible();
-    // What the rail and the sidebar play as the module changes, for a few frames from the click: every scripted motion (not a
-    // stylesheet's shimmer or transition), its length and keyframes.
+    // Record the real Web Animations calls at creation, including fades that finish
+    // before a loaded runner paints its next frame.
     await page.evaluate(() => {
-      const seen = new Map<Animation, { duration: number; frames: string }>();
-      (window as unknown as { seen: typeof seen }).seen = seen;
-      document.addEventListener(
-        'click',
-        () => {
-          let frames = 0;
-          const look = (): void => {
-            const roots = [
-              document.querySelector('nav[aria-label="Places"]'),
-              document.querySelector('aside'),
-            ];
-            for (const root of roots) {
-              for (const animation of root?.getAnimations({ subtree: true }) ?? []) {
-                if ('animationName' in animation || 'transitionProperty' in animation) continue;
-                const effect = animation.effect as KeyframeEffect;
-                seen.set(animation, {
-                  duration: Number(effect.getTiming().duration),
-                  frames: JSON.stringify(effect.getKeyframes()),
-                });
-              }
-            }
-            frames += 1;
-            if (frames < 20) requestAnimationFrame(look);
-          };
-          requestAnimationFrame(look);
-        },
-        { capture: true, once: true },
-      );
+      const seen: { duration: number; frames: string }[] = [];
+      Object.assign(window, { navAnimations: seen });
+      const animate = Object.getOwnPropertyDescriptors(Element.prototype).animate.value;
+      if (!animate) throw new Error('The Web Animations API is required');
+      Element.prototype.animate = function (...args): Animation {
+        const animation = animate.apply(this, args);
+        if (this.closest('nav[aria-label="Places"], aside')) {
+          const effect = animation.effect as KeyframeEffect;
+          seen.push({
+            duration: Number(effect.getTiming().duration),
+            frames: JSON.stringify(effect.getKeyframes()),
+          });
+        }
+        return animation;
+      };
     });
     await places.getByRole('link', { name: 'Projects' }).click();
     await expect(sidebarOf(page).getByRole('navigation', { name: 'Projects' })).toBeVisible();
-    const seen = await page.evaluate(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 500));
-      return [
-        ...(
-          window as unknown as { seen: Map<Animation, { duration: number; frames: string }> }
-        ).seen.values(),
-      ];
-    });
-    expect(seen.length).toBeGreaterThan(0);
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => (window as unknown as { navAnimations: unknown[] }).navAnimations.length,
+        ),
+      )
+      .toBeGreaterThan(0);
+    const seen = await page.evaluate(
+      () =>
+        (window as unknown as { navAnimations: { duration: number; frames: string }[] })
+          .navAnimations,
+    );
     for (const motion of seen) {
       expect(motion.duration).toBe(120);
       expect(motion.frames).toContain('opacity');
@@ -397,10 +387,17 @@ const watchLeaving = (page: Page): Promise<void> =>
       },
       { capture: true, once: true },
     );
-    panel?.addEventListener('animationstart', (event) => {
-      if (event.target === panel && log.chosen > 0 && log.leaving === 0)
-        log.leaving = performance.now();
+    if (!panel) throw new Error('The navigation drawer must be open before choosing a project');
+    const observer = new MutationObserver(() => {
+      if (panel.getAttribute('data-state') !== 'closed') return;
+      const closedAt = performance.now();
+      const exitName = matchMedia('(prefers-reduced-motion: reduce)').matches
+        ? 'fade-out'
+        : 'nav-drawer-out';
+      if (getComputedStyle(panel).animationName === exitName) log.leaving = closedAt;
+      observer.disconnect();
     });
+    observer.observe(panel, { attributes: true, attributeFilter: ['data-state'] });
   });
 
 /** How long after the press the drawer started to leave. */

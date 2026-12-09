@@ -300,7 +300,7 @@ test.describe('the projects screens', () => {
     const palette = page.getByRole('dialog', { name: 'Command palette' });
     await expect(palette).toBeVisible();
     await page.keyboard.type(name.slice(0, 12));
-    await expect(palette.getByRole('option', { name: new RegExp(name) })).toBeVisible();
+    await expect(palette.getByRole('option', { name, exact: true })).toBeVisible();
     await expectNoAxe(palette);
   });
 

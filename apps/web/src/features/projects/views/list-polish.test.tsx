@@ -247,8 +247,8 @@ describe('an add row is committed by leaving it', () => {
     held.refuse(new Error('offline'));
     await waitFor(() => {
       expect(lineValues(world)).toContain('Yetim taslak');
+      expect(world.main().querySelector('[data-draft-row]') === null).toBe(true);
     });
-    expect(world.main().querySelector('[data-draft-row]')).toBeNull();
     // Back in it, it is a draft again.
     await person().click(within(world.main()).getByPlaceholderText(PLACEHOLDER));
     expect(world.main().querySelector('[data-draft-row]')).not.toBeNull();

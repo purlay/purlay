@@ -17,7 +17,7 @@
  * - under a filter the head's line keeps to one line, so the page does not move under the pointer.
  */
 import { availableParallelism, loadavg } from 'node:os';
-import type { Locator, Page } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { addItem, deliveriesWorld, todayOf, makeProject, populate } from './projects-world';
 import { skipReleaseNotes, uniqueName } from './support';
@@ -647,6 +647,24 @@ const fullPortfolio = (
 };
 
 /**
+ * Answers a request with the server's own answer changed. A request the page dropped while it was on its way (the page went
+ * on to the next view, CI's slower runner) has no one waiting: its disposed response is let go, never a failed test.
+ */
+const answerOver = async (
+  route: Route,
+  change: (real: Record<string, unknown>) => Record<string, unknown>,
+): Promise<void> => {
+  let real: Record<string, unknown>;
+  try {
+    real = (await (await route.fetch()).json()) as Record<string, unknown>;
+  } catch (failure) {
+    if (failure instanceof Error && /disposed|closed/i.test(failure.message)) return;
+    throw failure;
+  }
+  await route.fulfill({ json: change(real) });
+};
+
+/**
  * A portfolio as the preview's: sixteen projects of every health, stages, history, dates ahead and overdue work. The
  * overview, the counts and the week are answered with it, against today, so the rows' fill is held where content can fill
  * them. Today is the page's (the e2e's zone is UTC): its navigation's own clock, not this process's.
@@ -660,12 +678,10 @@ const answerWithPortfolio = async (
   const now = await page.evaluate(() => performance.timeOrigin + performance.now());
   const portfolio = fullPortfolio(new Date(now).toISOString().slice(0, 10), mix);
   await page.route('**/project-overview*', async (route) => {
-    const real = (await (await route.fetch()).json()) as Record<string, unknown>;
-    await route.fulfill({ json: { ...real, rows: portfolio.rows } });
+    await answerOver(route, (real) => ({ ...real, rows: portfolio.rows }));
   });
   await page.route('**/project-dashboard?*', async (route) => {
-    const real = (await (await route.fetch()).json()) as Record<string, unknown>;
-    await route.fulfill({ json: { ...real, projects: portfolio.counts } });
+    await answerOver(route, (real) => ({ ...real, projects: portfolio.counts }));
   });
   await page.route('**/project-events?*', async (route) => {
     await route.fulfill({ json: portfolio.events });

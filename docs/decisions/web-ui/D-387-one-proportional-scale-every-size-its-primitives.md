@@ -91,7 +91,7 @@ This record covers its steps 0 to 3, which change no pixel.
 
 **Rejected.**
 
-- **Hard gates now.** 1,272 uses and 105 tokens are off the scale. Folding them moves pixels on every screen,
+- **Hard gates now.** 1,320 uses and 105 tokens are off the scale. Folding them moves pixels on every screen,
   and the owner is still deciding the folds (13 and 15px type, the 6 and 10px half steps, radius 10 and 14, the control ladder, line heights on 4px). A ratchet keeps new ones out until then.
 - **Renumbering, or dropping the half-step names.** Every class would move at once with its value. Instead the
   pixels stay first, and each value moves later as its own change with screenshots.
@@ -102,6 +102,14 @@ This record covers its steps 0 to 3, which change no pixel.
   and the cascade depends on the local names.
 - **Lint for `scale-*`, `rotate-*` and `-z-*` classes as well.** The audit already finds them with file and line, in
   one ratchet. A second gate would need a disable comment in each existing file.
+
+**Follow-ups.** My work (D-386) landed while this was open. Its uses that are off the scale are counted on the
+allow-list: no on-scale value draws them identically. It also asked for four tokens, and each still waits for one:
+
+- the due column's width, 152px;
+- the Move to menu's width, 248px;
+- the carried row's dim, 0.4, as an opacity token. There is no opacity family yet;
+- the dragged copy's width, which is measured at runtime today.
 
 **Cost of reversing.**
 

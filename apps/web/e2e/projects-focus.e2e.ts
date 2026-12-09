@@ -1140,7 +1140,9 @@ test.describe('the views bar (G1.V)', () => {
         expect(item, `${where}: a menu item's ring`).toEqual({ style: 'solid', offset: '-2px' });
         await page.keyboard.press('Escape');
         await expect(menu).toBeHidden();
-        expect(await barStop(page), `${where}: back in the bar`).not.toBeNull();
+        await expect
+          .poll(() => barStop(page), { message: `${where}: back in the bar` })
+          .not.toBeNull();
         // Then the whole page, Tab by Tab: no box cuts a ring.
         await page.evaluate(() => {
           (document.activeElement as HTMLElement | null)?.blur();

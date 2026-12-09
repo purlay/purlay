@@ -361,6 +361,23 @@ const ProjectHeader = memo(function ProjectHeader({
   );
 });
 
+/** Reveal a created item after its lazy view has mounted and received the refreshed rows. */
+const RevealCreatedItem = ({
+  item,
+  showItem,
+  clear,
+}: {
+  readonly item: WorkItem;
+  readonly showItem: { readonly current: ((id: string, parentId: string | null) => void) | null };
+  readonly clear: (item: null) => void;
+}): null => {
+  useEffect(() => {
+    showItem.current?.(item.id, item.parentId);
+    clear(null);
+  }, [item, showItem, clear]);
+  return null;
+};
+
 /**
  * A new item at the project's top (approved design's add row, editing): a type, a title and Enter, the row appearing when the
  * server has made it; Escape closes it. The type is chosen at its start where the person may make more than one (a task, a
@@ -559,6 +576,7 @@ const WorkScreen = ({
   const revealItem = useRef<((itemId: string) => void) | null>(null);
   const stepItem = useRef<((itemId: string, by: 1 | -1) => string | null) | null>(null);
   const showItem = useRef<((itemId: string, parentId: string | null) => void) | null>(null);
+  const [createdItem, setCreatedItem] = useState<WorkItem | null>(null);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   // The notes that say a change was lost to the connection: when it comes back they are no longer true, and go (G0a B6).
   const offlineNotes = useRef(new Set<string>());
@@ -1012,7 +1030,7 @@ const WorkScreen = ({
   const madeHere = useCallback(
     async (item: WorkItem): Promise<void> => {
       await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
-      showItem.current?.(item.id, item.parentId);
+      setCreatedItem(item);
       show({
         glyph: 'check',
         message:
@@ -1486,6 +1504,13 @@ const WorkScreen = ({
                   items={work.items}
                   label={shape.name}
                 />
+                {createdItem !== null && work.items.some((item) => item.id === createdItem.id) && (
+                  <RevealCreatedItem
+                    item={createdItem}
+                    showItem={showItem}
+                    clear={setCreatedItem}
+                  />
+                )}
               </Suspense>
             )}
           </div>

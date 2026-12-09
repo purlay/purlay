@@ -499,6 +499,15 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   }
 
   const handle = useRef<WindowedRowsHandle>(null);
+  const scrollWhenDrawn = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (scrollWhenDrawn.current === null) return;
+    const at = lineIndex.get(scrollWhenDrawn.current);
+    if (at !== undefined) {
+      handle.current?.showRow(at);
+      scrollWhenDrawn.current = null;
+    }
+  }, [lineIndex]);
   const indexOf = useRef<ReadonlyMap<string, number>>(lineIndex);
   indexOf.current = lineIndex;
   // The screen's handles to this view, set once it is drawn: focus a row as the panel closes, and unfold down to an item that
@@ -534,14 +543,10 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
           measure();
           for (const id of closed) toggle(id, true);
         }
-        // Drawn once the items read again are and its branch is open: the row is scrolled to two frames later, its focus
-        // left where it is (in the add line, for the next title).
-        window.requestAnimationFrame(() => {
-          window.requestAnimationFrame(() => {
-            const at = indexOf.current.get(itemId);
-            if (at !== undefined) handle.current?.showRow(at);
-          });
-        });
+        // A folded branch gains its rows on the next render. Keep focus in the add line.
+        const at = indexOf.current.get(itemId);
+        if (at === undefined) scrollWhenDrawn.current = itemId;
+        else handle.current?.showRow(at);
       };
     }
     if (actions.revealItem === undefined) return;

@@ -55,6 +55,13 @@ describe('a control the keyboard focused inside a scroller', () => {
     expect(scrolled).toHaveBeenCalledWith({ left: 24, behavior: 'smooth' });
   });
 
+  test('rounds fractional travel outward so a whole ring clears the edge', () => {
+    const { scroller, control } = scene(450, 520.75, true);
+    const scrolled = spyOn(scroller, 'scrollBy').mockImplementation(() => undefined);
+    revealFocused(scroller, control);
+    expect(scrolled).toHaveBeenCalledWith({ left: 25, behavior: 'smooth' });
+  });
+
   test('is scrolled back when it sits cut at the left edge', () => {
     const { scroller, control } = scene(60, 140, true);
     const scrolled = spyOn(scroller, 'scrollBy').mockImplementation(() => undefined);

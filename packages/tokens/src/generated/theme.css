@@ -708,6 +708,22 @@
   letter-spacing: var(--text-lede-tracking);
 }
 
+@utility rounded-1 {
+  border-radius: var(--radius-1);
+}
+
+@utility rounded-2 {
+  border-radius: var(--radius-2);
+}
+
+@utility rounded-3 {
+  border-radius: var(--radius-3);
+}
+
+@utility rounded-4 {
+  border-radius: var(--radius-4);
+}
+
 @utility rounded-hair {
   border-radius: var(--radius-hair);
 }
@@ -754,6 +770,22 @@
 
 @utility rounded-3xl {
   border-radius: var(--radius-3xl);
+}
+
+@utility rounded-control {
+  border-radius: var(--radius-control);
+}
+
+@utility rounded-row {
+  border-radius: var(--radius-row);
+}
+
+@utility rounded-card {
+  border-radius: var(--radius-card);
+}
+
+@utility rounded-overlay {
+  border-radius: var(--radius-overlay);
 }
 
 @utility rounded-pill {

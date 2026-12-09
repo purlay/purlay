@@ -6,7 +6,7 @@
  * light and dark by the run's projects.
  */
 import type { Locator, Page } from '@playwright/test';
-import { expect, test } from './fixtures';
+import { expect, tabTo, test } from './fixtures';
 import { addItem, itemRow, keyOf, makeProject, projectReady, snapshotOf } from './projects-world';
 import { WEBKIT_TAB, uniqueName } from './support';
 
@@ -729,9 +729,9 @@ test('at 390 a collapsed column’s strip and the New item dialog’s buttons ta
   await page.goto(`/w/${tenant.slug}/projects?new=item`);
   const dialog = page.getByRole('dialog', { name: 'New item' });
   await expect(dialog).toBeVisible();
-  // Title has the focus; nine stops on: the description, five selects, Cancel, Create and add another, Create.
-  for (let stop = 0; stop < 9; stop++) await page.keyboard.press('Tab');
-  await expect(dialog.getByRole('button', { name: 'Create', exact: true })).toBeFocused();
+  await expect(dialog.getByRole('textbox', { name: 'Title' })).toBeFocused();
+  // Exercise real Tab navigation as the formatted description editor becomes ready.
+  await tabTo(page, dialog.getByRole('button', { name: 'Create', exact: true }), 12);
   await expectRing(page, 'Create at 390', 'control');
 });
 

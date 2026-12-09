@@ -1,10 +1,12 @@
 /**
  * `@purlay/tokens` — the visual vocabulary, as names.
  *
- * The values are not here. They are CSS (`tokens.css`, `theme.css`), because the
- * browser is what resolves a theme and the stylesheet is what Tailwind reads. What
- * TypeScript needs is the *names*, so that code which must refer to a token — an
- * inline SVG fill, a canvas — is checked by the compiler instead of by luck.
+ * The values are CSS (`tokens.css`, `theme.css`), because the browser is what
+ * resolves a theme and the stylesheet is what Tailwind reads. What TypeScript needs
+ * is the *names*, so that code which must refer to a token — an inline SVG fill, a
+ * canvas — is checked by the compiler instead of by luck. The one exception is a
+ * length code computes with (`lengthPx`): no theme changes one, so its number is
+ * generated beside the names rather than written again by hand (D-387).
  */
 import type { TokenName } from './generated/names';
 
@@ -16,9 +18,11 @@ export type {
   ColorSource,
   ColorToken,
   Model,
+  Scale,
   TextStyle,
   Theme,
   ThemedToken,
+  TypeStep,
   Weight,
 } from './model';
 

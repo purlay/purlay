@@ -473,8 +473,20 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
         ['[data-item-row][aria-expanded="true"]', 15],
       ] as const) {
         const row = grid.locator(carried).first();
-        const from = await row.boundingBox();
-        if (from === null) throw new Error('nothing to drag');
+        // Edge scrolling can move the viewport while the pointer carries a row. Compare both
+        // positions in the List's content coordinates, and check the very row we picked up.
+        const from = await row.evaluate((element) => {
+          const grid = element.closest('[role="treegrid"]');
+          if (grid === null) throw new Error('drag source is outside the List');
+          const { x, y, height } = element.getBoundingClientRect();
+          return {
+            x,
+            y,
+            height,
+            top: y - grid.getBoundingClientRect().top + grid.scrollTop,
+            id: element.getAttribute('data-item-id'),
+          };
+        });
         await page.mouse.move(from.x + 300, from.y + from.height / 2);
         await page.mouse.down();
         const moved = await framesWhile(page, async () => {
@@ -485,10 +497,19 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
         });
         dragFrames.push(...moved.frames);
         dragLong.push(...moved.long);
-        const placeTop = await grid
-          .locator('[data-item-row][aria-hidden="true"]')
-          .evaluate((place) => place.getBoundingClientRect().top);
-        expect(placeTop - from.y, 'the place moved down the List').toBeGreaterThan(from.height);
+        const place = grid.locator('[data-item-row][aria-hidden="true"]');
+        if (from.id === null) throw new Error('drag source has no item id');
+        await expect(place).toHaveAttribute('data-item-id', from.id);
+        const placeTop = await grid.evaluate((element) => {
+          const placeholder = element.querySelector('[data-item-row][aria-hidden="true"]');
+          if (placeholder === null) throw new Error('the carried row has no place');
+          return (
+            placeholder.getBoundingClientRect().top -
+            element.getBoundingClientRect().top +
+            element.scrollTop
+          );
+        });
+        expect(placeTop - from.top, 'the place moved down the List').toBeGreaterThan(from.height);
         await page.mouse.up();
         await page.waitForTimeout(600);
       }

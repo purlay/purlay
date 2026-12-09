@@ -388,7 +388,7 @@ describe('My work', () => {
   test('the add line’s project chip makes the next item in the project chosen', async () => {
     const { view, sent } = await visit();
     fireEvent.click(
-      within(main(view)).getAllByRole('button', { name: 'Add item to To plan' })[0] ?? must(null),
+      must(main(view).querySelector('[data-line="add"][data-section="plan"] button')),
     );
     await settle();
     const chip = within(main(view)).getByRole('combobox', { name: 'Project of the new item' });

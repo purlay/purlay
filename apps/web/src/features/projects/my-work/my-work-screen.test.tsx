@@ -910,4 +910,57 @@ describe('My work', () => {
       view.unmount();
     });
   });
+
+  test('one project that cannot be read is said with Retry, never drawn as items in no project', async () => {
+    const other = id(701);
+    const { view } = await visit({
+      items: [...ITEMS, record(5, { projectId: other, title: 'Başka projenin işi' })],
+      placements: { ...PLACEMENTS, [id(5)]: null },
+      over: {
+        project: (_workspace, projectId) =>
+          projectId === other
+            ? Promise.reject(new ApiError(0, 'NETWORK', 'offline'))
+            : Promise.resolve(PROJECT),
+      },
+    });
+    await settle();
+    expect(main(view).textContent).toContain('Your items couldn’t load');
+    expect(main(view).querySelector('[data-item-row]')).toBeNull();
+    view.unmount();
+  });
+
+  test('while the projects the rows name are read, the frame waits as a skeleton', async () => {
+    let answer: (detail: typeof PROJECT) => void = () => undefined;
+    const pending = new Promise<typeof PROJECT>((resolve) => {
+      answer = resolve;
+    });
+    await clearToasts();
+    const session = aSession();
+    const view = await renderApp(<Outlet />, {
+      path: '/w/acme/projects/mine',
+      api: aSignedInApi({
+        me: () =>
+          Promise.resolve({
+            ...session,
+            modules: ['chat', 'projects'],
+          } satisfies MeResponse),
+        project: () => pending,
+        projects: () => Promise.resolve({ data: [], nextCursor: null }),
+        projectOverview: () => Promise.resolve({ rows: [ROW], noProjectCount: 0, myOpenCount: 4 }),
+        myWork: () =>
+          Promise.resolve({ data: [...ITEMS], nextCursor: null, placements: { ...PLACEMENTS } }),
+      }),
+    });
+    await settle();
+    await settle();
+    expect(view.getByRole('main').querySelector('[data-item-row]')).toBeNull();
+    expect(view.getByRole('main').textContent).toContain('Loading your items');
+    await act(async () => {
+      answer(PROJECT);
+      await Promise.resolve();
+    });
+    await settle();
+    expect(view.getByRole('main').querySelector('[data-item-row]')).not.toBeNull();
+    view.unmount();
+  });
 });

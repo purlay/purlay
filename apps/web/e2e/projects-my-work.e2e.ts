@@ -76,6 +76,11 @@ test.describe('My work', () => {
     const lifted = page.locator('[data-lifted]');
     await expect(lifted).toBeVisible();
     await expect(lifted).toContainText('Do today');
+    // The slot's line, and the target section's pill ringed in the focus colour.
+    await expect(main.locator('[data-drop-line]')).toBeVisible();
+    const pill = main.locator('[data-line="head"][data-section="today"] [data-drop-target]');
+    await expect(pill).toBeVisible();
+    expect(await pill.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe('solid');
     const transform = await lifted.evaluate((element) => getComputedStyle(element).transform);
     expect(transform).toMatch(/^matrix\(1, 0, 0, 1, /);
     await page.mouse.up();

@@ -525,7 +525,22 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
   const carried = drag.state === null ? undefined : byId.get(drag.state.itemId);
   const sheetItem = sheetFor === null ? undefined : byId.get(sheetFor);
 
-  if (projects.failure !== null && projects.byId.size === 0)
+  // A row draws its project's key, statuses and done status: the list waits for the projects it names the first time, and a
+  // project that could not be read is said with Retry, never drawn as an item in no project.
+  const unread = data.items.filter(
+    (each) => each.projectId !== null && !projects.byId.has(each.projectId),
+  ).length;
+  if (
+    unread > 0 &&
+    projects.pending &&
+    unread === data.items.filter((each) => each.projectId !== null).length
+  )
+    return (
+      <div className={cn(TABLE_FRAME, 'mt-4')}>
+        <SkeletonRows label={t('projects.mine.loading')} />
+      </div>
+    );
+  if (unread > 0 && !projects.pending)
     return (
       <WorkError
         className="mt-4"
@@ -724,6 +739,7 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
                       </button>
                       <span
                         data-group-pill=""
+                        {...(dropping ? { 'data-drop-target': '' } : {})}
                         className={cn(
                           pillLook('neutral', 'group'),
                           'gap-1-75',
@@ -963,6 +979,7 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
             // Where the carried row lands: a 2px line in the focus colour with an end dot, across the title column on.
             <div
               aria-hidden="true"
+              data-drop-line=""
               className="pointer-events-none absolute right-3 left-3 z-sticky h-0-5 -translate-y-1/2 rounded-hair bg-focus-ring before:absolute before:top-1/2 before:-left-1-5 before:size-2 before:-translate-y-1/2 before:rounded-pill before:border-marker before:border-focus-ring before:bg-table-surface"
               style={{ top: target.lineTop }}
             />

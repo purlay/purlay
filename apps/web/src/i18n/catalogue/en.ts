@@ -2702,6 +2702,10 @@ export const en = {
     one: 'Put back {count} item',
     other: 'Put back {count} items',
   },
+  'projects.bulk.failedLeft': {
+    one: '{count} could not be changed',
+    other: '{count} could not be changed',
+  },
   'projects.bulk.noneUndone': 'Nothing was put back',
   'projects.bulk.notUndone': 'Not put back: {items}',
   'projects.bulk.progress': 'Changing {done} of {total} items…',

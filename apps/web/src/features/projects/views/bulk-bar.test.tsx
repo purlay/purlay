@@ -64,6 +64,35 @@ describe('choosing rows', () => {
   });
 });
 
+describe('choosing rows by Shift+arrow', () => {
+  test('grows a range row by row past the stages between, the focus going with it; Shift+↑ adds the row above', async () => {
+    const world = await open();
+    act(() => {
+      rowOf(world, 'Kira sözleşmesi').focus();
+    });
+    await person().keyboard('{Shift>}{ArrowDown}{/Shift}');
+    await settle();
+    expect(chosenCount(world)).toBe('2 selected');
+    await person().keyboard('{Shift>}{ArrowDown}{/Shift}');
+    await settle();
+    expect(chosenCount(world)).toBe('3 selected');
+    expectFocusOn(rowOf(world, 'Raf montajı'));
+    expect(box(world, 'Tadilat firması seçimi').getAttribute('aria-checked')).toBe('true');
+    await leave(world);
+  });
+
+  test('a reader’s Shift+arrow chooses nothing', async () => {
+    const world = await open({ guest: true });
+    act(() => {
+      rowOf(world, 'Kira sözleşmesi').focus();
+    });
+    await person().keyboard('{Shift>}{ArrowDown}{/Shift}');
+    await settle();
+    expect(chosenCount(world)).toBeNull();
+    await leave(world);
+  });
+});
+
 describe('choosing rows by their boxes', () => {
   test('the head’s box chooses every row shown, is mixed while some are, and lets them all go (addendum Q2)', async () => {
     const world = await open();

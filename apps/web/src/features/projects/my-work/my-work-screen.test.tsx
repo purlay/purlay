@@ -13,6 +13,7 @@ import {
   type MeResponse,
   type MyWorkPage,
   type MyWorkPlacement,
+  type PlaceMyWorkBulkRequest,
   type PlaceMyWorkRequest,
   type UpdateWorkItemRequest,
   type WorkItem,
@@ -21,6 +22,7 @@ import { Outlet } from '../../../app/outlet';
 import type { Api } from '../../../data/api';
 import { ApiError } from '../../../data/errors';
 import { expectNoAxeViolations } from '../../../testing/axe';
+import { expectFocusOn } from '../../../testing/focus';
 import { installDom } from '../../../testing/dom';
 import { IDS, WHEN, aSession, aSignedInApi } from '../../../testing/fixtures';
 import { renderApp } from '../../../testing/render';
@@ -98,6 +100,7 @@ const PLACEMENTS: Readonly<Record<string, MyWorkPlacement | null>> = {
 
 interface Sent {
   readonly placed: { readonly itemId: string; readonly request: PlaceMyWorkRequest }[];
+  readonly placedMany: PlaceMyWorkBulkRequest['placements'][];
   readonly unplaced: string[];
   readonly updated: { readonly itemId: string; readonly request: UpdateWorkItemRequest }[];
   readonly created: CreateWorkItemRequest[];
@@ -120,7 +123,14 @@ const visit = async ({
   readonly locale?: 'tr';
 } = {}): Promise<{ readonly view: Awaited<ReturnType<typeof renderApp>>; readonly sent: Sent }> => {
   await clearToasts();
-  const sent: Sent = { placed: [], unplaced: [], updated: [], created: [], asked: [] };
+  const sent: Sent = {
+    placed: [],
+    placedMany: [],
+    unplaced: [],
+    updated: [],
+    created: [],
+    asked: [],
+  };
   let world: MyWorkData = { items: [...items], placements: { ...placements }, capped: false };
   const session = aSession();
   const me: MeResponse = {
@@ -163,6 +173,23 @@ const visit = async ({
         sent.placed.push({ itemId, request });
         world = applyMove(world, { kind: 'place', itemId, request });
         return Promise.resolve({ itemId, placement: world.placements[itemId] ?? null });
+      },
+      placeMyWorkItems: (_workspace, { placements }) => {
+        sent.placedMany.push(placements);
+        // In the order given, each last of its section or unplaced, as the server does.
+        for (const each of placements)
+          world = applyMove(
+            world,
+            each.section === null
+              ? { kind: 'unplace', itemId: each.itemId }
+              : { kind: 'place', itemId: each.itemId, request: { section: each.section } },
+          );
+        return Promise.resolve({
+          placements: placements.map((each) => ({
+            itemId: each.itemId,
+            placement: world.placements[each.itemId] ?? null,
+          })),
+        });
       },
       unplaceMyWorkItem: (_workspace, itemId) => {
         sent.unplaced.push(itemId);
@@ -437,12 +464,13 @@ describe('My work', () => {
     view.unmount();
   });
 
-  test('a guest reads and places their items, with no box, add line, Mark done or due change, and says why', async () => {
+  test('a guest reads and places their items, with boxes to place many but no add line, Mark done or due change, and says why', async () => {
     const { view, sent } = await visit({ guest: true });
     expect(main(view).textContent).toContain(
       'You can read these items and arrange your own sections. Project members change the items.',
     );
-    expect(main(view).querySelector('[role="checkbox"]')).toBeNull();
+    // A guest chooses rows to place them (G1.5b): the bar then offers Move to alone.
+    expect(within(rowOf(view, 'Sözleşme')).getByRole('checkbox')).toBeDefined();
     expect(main(view).querySelector('[data-line="add"]')).toBeNull();
     const row = rowOf(view, 'Sözleşme');
     expect(within(row).queryByRole('button', { name: 'Mark done' })).toBeNull();
@@ -783,7 +811,7 @@ describe('My work', () => {
     fireEvent.keyDown(row, { key: 'ArrowDown', altKey: true, repeat: true });
     await settle();
     expect(sent.placed).toEqual([{ itemId: id(2), request: { section: 'today', after: id(3) } }]);
-    expect(document.activeElement).toBe(rowOf(view, 'release notes'));
+    expectFocusOn(rowOf(view, 'release notes'));
     view.unmount();
   });
 
@@ -1040,5 +1068,277 @@ describe('My work', () => {
     await settle();
     expect(document.activeElement?.getAttribute('data-item')).toBe(id(2));
     view.unmount();
+  });
+});
+
+describe('My work’s bar for chosen rows (G1.5b)', () => {
+  const bar = (view: Awaited<ReturnType<typeof visit>>['view']): HTMLElement =>
+    view.getByRole('toolbar', { name: 'Selected items' });
+  const noBar = (view: Awaited<ReturnType<typeof visit>>['view']): boolean =>
+    view.queryByRole('toolbar', { name: 'Selected items' }) === null;
+  const choose = async (
+    view: Awaited<ReturnType<typeof visit>>['view'],
+    ...titles: readonly string[]
+  ): Promise<void> => {
+    for (const title of titles) fireEvent.click(within(rowOf(view, title)).getByRole('checkbox'));
+    await settle();
+  };
+  const toastOf = async (
+    view: Awaited<ReturnType<typeof visit>>['view'],
+    words: string | RegExp,
+  ): Promise<HTMLElement> => must((await view.findByText(words)).closest('div'));
+
+  test('stands with one row chosen: the count, said to a screen reader, Mark done, Due date, Move to and Clear; Escape lets them go', async () => {
+    const { view } = await visit();
+    expect(noBar(view)).toBe(true);
+    await choose(view, 'Sözleşme', 'release notes');
+    const shown = bar(view);
+    expect(within(shown).getByRole('status').textContent).toBe('2 selected');
+    for (const name of ['Mark done', 'Due date', 'Move to', 'Clear selection'])
+      expect(within(shown).getByRole('button', { name })).toBeDefined();
+    fireEvent.keyDown(within(shown).getByRole('button', { name: 'Mark done' }), { key: 'Escape' });
+    await settle();
+    expect(noBar(view)).toBe(true);
+    await expectNoAxeViolations(main(view));
+    view.unmount();
+  });
+
+  test('Mark done finishes every chosen item, said once with one Undo that sends each back', async () => {
+    const { view, sent } = await visit();
+    await choose(view, 'release notes', 'Kişisel not');
+    fireEvent.click(within(bar(view)).getByRole('button', { name: 'Mark done' }));
+    await settle();
+    expect(
+      sent.updated.map((each) => [each.itemId, each.request.status ?? each.request.state]),
+    ).toEqual([
+      [id(2), DONE],
+      [id(4), 'done'],
+    ]);
+    expect(noBar(view)).toBe(true);
+    const toast = await toastOf(view, 'Marked 2 items done');
+    fireEvent.click(within(toast).getByRole('button', { name: 'Undo' }));
+    await settle();
+    expect(
+      sent.updated.slice(2).map((each) => [each.itemId, each.request.status ?? each.request.state]),
+    ).toEqual([
+      [id(2), TODO],
+      [id(4), 'open'],
+    ]);
+    // Undo sends each as the server answered it, so a change made since is not overwritten.
+    expect(sent.updated[2]?.request.expectedUpdatedAt).toBe('2026-12-09T10:00:00.000Z');
+    view.unmount();
+  });
+
+  test('a partial failure is said honestly: how many of how many, the rest kept chosen with Retry', async () => {
+    let refuse = true;
+    const { view, sent } = await visit({
+      over: {
+        updateWorkItem: (_workspace, itemId, request) => {
+          sent.updated.push({ itemId, request });
+          if (itemId === id(3) && refuse)
+            return Promise.reject(
+              new ApiError(409, 'WORK_ITEM_CHANGED', 'Changed by someone else'),
+            );
+          return Promise.resolve({
+            ...record(Number(itemId.slice(-3)), { statusId: DONE, state: 'done' }),
+            previousUpdatedBy: null,
+          } satisfies ChangedWorkItem);
+        },
+      },
+    });
+    await choose(view, 'release notes', 'Taşıma');
+    fireEvent.click(within(bar(view)).getByRole('button', { name: 'Mark done' }));
+    await settle();
+    expect(await view.findByText('Marked 1 of 2 done, 1 could not be changed')).toBeDefined();
+    expect(within(bar(view)).getByRole('status').textContent).toBe('1 selected');
+    expect(bar(view).textContent).toContain('1 could not be changed');
+    expect(within(rowOf(view, 'Taşıma')).getByRole('checkbox').getAttribute('aria-checked')).toBe(
+      'true',
+    );
+    refuse = false;
+    fireEvent.click(within(bar(view)).getByRole('button', { name: 'Retry' }));
+    await settle();
+    expect(sent.updated.at(-1)).toMatchObject({ itemId: id(3), request: { status: DONE } });
+    expect(noBar(view)).toBe(true);
+    view.unmount();
+  });
+
+  test('Due date sets the day on the chosen items, says first that it changes it for everyone, and refuses one that starts after it', async () => {
+    const day = addDays(TODAY, 5);
+    const { view, sent } = await visit({
+      items: [
+        ...ITEMS.slice(0, 3),
+        record(5, { title: 'Starts later', startsOn: addDays(TODAY, 9) }),
+      ],
+      placements: { ...PLACEMENTS, [id(5)]: null },
+    });
+    await choose(view, 'Sözleşme', 'Starts later');
+    fireEvent.click(within(bar(view)).getByRole('button', { name: 'Due date' }));
+    const picker = await view.findByRole('dialog', { name: 'Due date' });
+    expect(picker.textContent).toContain(
+      'Changes the due date for everyone on these items’ projects',
+    );
+    fireEvent.change(must(picker.querySelector('input')), { target: { value: day } });
+    fireEvent.click(within(picker).getByRole('button', { name: 'Set' }));
+    await settle();
+    expect(sent.updated).toEqual([
+      { itemId: id(1), request: { dueOn: day, expectedUpdatedAt: WHEN } },
+    ]);
+    const toast = await toastOf(view, /Changed the due date of 1 of 2, 1 could not be changed/);
+    expect(toast.textContent).toContain('it starts after that day');
+    view.unmount();
+  });
+
+  test('Move to says first that only the person sees it, sends one bulk placement, and Undo puts each back in its section', async () => {
+    const { view, sent } = await visit();
+    await choose(view, 'Sözleşme', 'release notes');
+    fireEvent.pointerDown(within(bar(view)).getByRole('button', { name: 'Move to' }), {
+      button: 0,
+    });
+    const menu = await view.findByRole('menu');
+    expect(menu.textContent).toContain('Only you see where your items sit');
+    fireEvent.click(within(menu).getByRole('menuitem', { name: /Do later/ }));
+    await settle();
+    expect(sent.placedMany).toEqual([
+      [
+        { itemId: id(1), section: 'later' },
+        { itemId: id(2), section: 'later' },
+      ],
+    ]);
+    expect(sectionTitles(view).filter((each) => each.startsWith('later'))).toHaveLength(3);
+    const toast = await toastOf(view, 'Moved 2 items to Do later');
+    fireEvent.click(within(toast).getByRole('button', { name: 'Undo' }));
+    await settle();
+    expect(sent.placedMany.at(-1)).toEqual([
+      { itemId: id(1), section: null },
+      { itemId: id(2), section: 'today' },
+    ]);
+    expect(sectionTitles(view).filter((each) => each.startsWith('plan'))).toEqual([
+      'plan:Sözleşme taslağını hazırla',
+    ]);
+    view.unmount();
+  });
+
+  test('a move of more than a hundred goes in requests of a hundred at most; one refused is said with how many moved', async () => {
+    const many = Array.from({ length: 120 }, (_, at) =>
+      record(100 + at, { title: `Bulk ${String(at)}`, number: 100 + at }),
+    );
+    let calls = 0;
+    const { view, sent } = await visit({
+      items: many,
+      placements: Object.fromEntries(many.map((each) => [each.id, null])),
+      over: {
+        placeMyWorkItems: (_workspace, { placements }) => {
+          calls += 1;
+          sent.placedMany.push(placements);
+          if (calls === 2) return Promise.reject(new ApiError(404, 'WORK_ITEM_NOT_FOUND', 'Gone'));
+          return Promise.resolve({
+            placements: placements.map((each) => ({
+              itemId: each.itemId,
+              placement: { section: 'today', rank: 'V', updatedAt: WHEN },
+            })),
+          });
+        },
+      },
+    });
+    act(() => {
+      rowOf(view, 'Bulk 0').focus();
+    });
+    fireEvent.keyDown(rowOf(view, 'Bulk 0'), { key: 'a', ctrlKey: true });
+    await settle();
+    expect(within(bar(view)).getByRole('status').textContent).toBe('120 selected');
+    fireEvent.pointerDown(within(bar(view)).getByRole('button', { name: 'Move to' }), {
+      button: 0,
+    });
+    fireEvent.click(
+      within(await view.findByRole('menu')).getByRole('menuitem', { name: /Do today/ }),
+    );
+    await settle();
+    expect(sent.placedMany.map((each) => each.length)).toEqual([100, 20]);
+    expect(
+      await view.findByText('Moved 100 of 120 to Do today, 20 could not be changed'),
+    ).toBeDefined();
+    expect(within(bar(view)).getByRole('status').textContent).toBe('20 selected');
+    view.unmount();
+  });
+
+  test('Ctrl or ⌘ A on a row chooses the rows of its section shown, not those a search hides', async () => {
+    const { view } = await visit({
+      items: [...ITEMS, record(6, { title: 'Another today', dueOn: null })],
+      placements: { ...PLACEMENTS, [id(6)]: placed('today', 'z') },
+    });
+    const search = within(main(view)).getByRole('searchbox', { name: 'Search my items' });
+    await person().type(search, 'e');
+    await settle();
+    const row = rowOf(view, 'release notes');
+    act(() => {
+      row.focus();
+    });
+    fireEvent.keyDown(row, { key: 'a', metaKey: true });
+    await settle();
+    // Do today's rows matching "e": the release notes and Another today; Taşıma firmasına… matches too.
+    const today = sectionTitles(view).filter((each) => each.startsWith('today')).length;
+    expect(within(bar(view)).getByRole('status').textContent).toBe(`${String(today)} selected`);
+    await person().type(search, 'lease');
+    await settle();
+    // A row searched away is let go from what the bar acts on.
+    expect(within(bar(view)).getByRole('status').textContent).toBe('1 selected');
+    view.unmount();
+  });
+
+  test('Space chooses the focused row, Shift+↓ grows a range across a section’s edge, Shift with a box chooses from the last one, Escape on a row lets go', async () => {
+    const { view } = await visit();
+    const first = rowOf(view, 'Sözleşme');
+    act(() => {
+      first.focus();
+    });
+    fireEvent.keyDown(first, { key: ' ' });
+    await settle();
+    expect(within(bar(view)).getByRole('status').textContent).toBe('1 selected');
+    fireEvent.keyDown(first, { key: 'ArrowDown', shiftKey: true });
+    await settle();
+    expect(within(bar(view)).getByRole('status').textContent).toBe('2 selected');
+    expectFocusOn(rowOf(view, 'release notes'));
+    fireEvent.click(within(rowOf(view, 'Kişisel not')).getByRole('checkbox'), { shiftKey: true });
+    await settle();
+    expect(within(bar(view)).getByRole('status').textContent).toBe('4 selected');
+    fireEvent.keyDown(rowOf(view, 'release notes'), { key: 'Escape' });
+    await settle();
+    expect(noBar(view)).toBe(true);
+    view.unmount();
+  });
+
+  test('a guest chooses their rows to place them: the bar has Move to and Clear, no Mark done or Due date', async () => {
+    const { view, sent } = await visit({ guest: true });
+    await choose(view, 'Sözleşme');
+    const shown = bar(view);
+    expect(within(shown).queryByRole('button', { name: 'Mark done' })).toBeNull();
+    expect(within(shown).queryByRole('button', { name: 'Due date' })).toBeNull();
+    fireEvent.pointerDown(within(shown).getByRole('button', { name: 'Move to' }), { button: 0 });
+    fireEvent.click(
+      within(await view.findByRole('menu')).getByRole('menuitem', { name: /Do today/ }),
+    );
+    await settle();
+    expect(sent.placedMany).toEqual([[{ itemId: id(1), section: 'today' }]]);
+    expect(sent.updated).toEqual([]);
+    view.unmount();
+  });
+
+  test('on a phone a row’s sheet chooses it; with a row chosen a tap chooses another, and the bar is a sheet of 44s', async () => {
+    await onPhone(async () => {
+      const { view } = await visit();
+      fireEvent.click(rowOf(view, 'Sözleşme'));
+      const sheet = await view.findByRole('dialog', { name: 'IZM-1' });
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Select' }));
+      await settle();
+      expect(within(bar(view)).getByRole('status').textContent).toBe('1 selected');
+      fireEvent.click(rowOf(view, 'release notes'));
+      await settle();
+      expect(view.queryByRole('dialog')).toBeNull();
+      expect(within(bar(view)).getByRole('status').textContent).toBe('2 selected');
+      for (const button of within(bar(view)).getAllByRole('button'))
+        expect(button.className, button.textContent).toMatch(/max-phone:(h|size)-touch/);
+      view.unmount();
+    });
   });
 });

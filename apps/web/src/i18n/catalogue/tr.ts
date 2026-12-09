@@ -2653,6 +2653,7 @@ export const tr = {
     one: '{count} iş geri alındı',
     other: '{count} iş geri alındı',
   },
+  'projects.bulk.failedLeft': { other: '{count} iş değiştirilemedi' },
   'projects.bulk.noneUndone': 'Hiçbiri geri alınamadı',
   'projects.bulk.notUndone': 'Geri alınamayanlar: {items}',
   'projects.bulk.progress': '{total} işten {done} tanesi değiştirildi…',

@@ -114,6 +114,17 @@ describe('the projects endpoints', () => {
         body: { section: 'today', after: null },
       },
     ]);
+    const many = harness({ placements: [{ itemId: ITEM, placement: null }] });
+    expect(
+      await many.api.placeMyWorkItems(ID, { placements: [{ itemId: ITEM, section: null }] }),
+    ).toEqual({ placements: [{ itemId: ITEM, placement: null }] });
+    expect(many.calls).toEqual([
+      {
+        method: 'PUT',
+        url: `/api/workspaces/${ID}/my-work/placements`,
+        body: { placements: [{ itemId: ITEM, section: null }] },
+      },
+    ]);
     const unplace = harness(null, 204);
     await unplace.api.unplaceMyWorkItem(ID, ITEM);
     expect(unplace.calls).toEqual([

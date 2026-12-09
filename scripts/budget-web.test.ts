@@ -338,6 +338,7 @@ describe("where each module's code is", () => {
       'features/projects/dashboard/stored.ts',
       'features/projects/dashboard/summary.tsx',
       'features/projects/dashboard/weekly-review.tsx',
+      'features/projects/description-editor-chunks.ts',
       'features/projects/description-editor.tsx',
       'features/projects/description-link.tsx',
       'features/projects/edit-project-dialog.tsx',

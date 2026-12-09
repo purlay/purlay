@@ -774,4 +774,27 @@ describe('the module’s other addresses and the opened item’s ends', () => {
     expect(updated).toEqual([]);
     view.unmount();
   });
+
+  test('a Markdown description edited here is sent as its Markdown, so it is never read as plain words (audit 2 M1)', async () => {
+    const opened = anItem(9, { title: 'Ölçüm', body: 'Üç **teklif**', bodyFormat: 'markdown' });
+    const updated: UpdateWorkItemRequest[] = [];
+    const view = await visit(
+      {
+        workItem: () => Promise.resolve(opened),
+        updateWorkItem: (_workspace, _itemId, request) => {
+          updated.push(request);
+          return Promise.resolve({ ...opened, previousUpdatedBy: null });
+        },
+      },
+      { path: `/w/acme/projects?item=${opened.id}` },
+    );
+    const section = view.getByRole('region', { name: /Opened item/ });
+    await person().click(within(section).getByRole('button', { name: 'Edit Ölçüm' }));
+    await settle();
+    await person().type(within(section).getByRole('textbox', { name: 'Details' }), ' topla');
+    await person().click(within(section).getByRole('button', { name: 'Save' }));
+    await settle();
+    expect(updated).toEqual([{ body: 'Üç **teklif** topla', bodyFormat: 'markdown' }]);
+    view.unmount();
+  });
 });

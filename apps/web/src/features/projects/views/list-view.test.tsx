@@ -220,7 +220,12 @@ describe('the List edits and changes an item', () => {
     expect(updates).toEqual([
       {
         id: anItem(3, 'Şile kurulumu').id,
-        input: { title: 'Şile montajı', body: 'Kapıdan önce ara', assigneeId: ALICE.id },
+        input: {
+          title: 'Şile montajı',
+          body: 'Kapıdan önce ara',
+          bodyFormat: 'plain',
+          assigneeId: ALICE.id,
+        },
       },
     ]);
     expect(view.queryByLabelText('Title')).toBeNull();

@@ -980,6 +980,10 @@ test.describe('the Overview dashboard’s cards line up', () => {
         await expect(own.locator('[data-d~="sp-none"] [data-d~="link"]')).toHaveCount(
           STAGELESS.length,
         );
+        if (size.width === 390)
+          await expect
+            .poll(() => own.getByRole('main').evaluate((main) => main.getBoundingClientRect().left))
+            .toBe(0);
         const sentence = await sentenceOf(own);
         expect(sentence.commaFirst, `${where}: no line starts with a comma`).toEqual([]);
         expect(sentence.gapped, `${where}: no gap between a name and its comma`).toEqual([]);
@@ -1502,6 +1506,12 @@ test.describe('the Table under the Dashboard’s head (v1.7 §3, §6)', () => {
       for (const size of SIZES) {
         await page.setViewportSize(size);
         const where = `${state}, ${String(size.width)}`;
+        if (size.width === 390)
+          await expect
+            .poll(() =>
+              page.getByRole('main').evaluate((main) => main.getBoundingClientRect().left),
+            )
+            .toBe(0);
         const read = await tableLineOf(page);
         expect(read.wide, `${where}: nothing past the page (${read.past.join(' | ')})`).toBe(false);
         if (size.width > 720) {

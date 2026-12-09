@@ -135,6 +135,14 @@ import {
   DashboardQuery,
   ProjectDashboard,
 } from './projects-dashboard';
+import {
+  MyWorkPage,
+  MyWorkQuery,
+  PlacedMyWork,
+  PlacedMyWorkBulk,
+  PlaceMyWorkBulkRequest,
+  PlaceMyWorkRequest,
+} from './projects-my-work';
 import { Attachment, Channel, Message, Profile, Workspace } from './models';
 import { LatestReleaseAnswer } from './releases';
 import { InstanceInfo } from './server-administration';
@@ -1154,5 +1162,36 @@ export const ENDPOINTS = [
     auth: 'session',
     query: DashboardItemsQuery,
     responses: { 200: DashboardItemPage },
+  }),
+  read({
+    id: 'listMyWork',
+    method: 'GET',
+    path: '/api/workspaces/:workspaceId/my-work',
+    auth: 'session',
+    query: MyWorkQuery,
+    responses: { 200: MyWorkPage },
+  }),
+  read({
+    id: 'placeMyWorkItems',
+    method: 'PUT',
+    path: '/api/workspaces/:workspaceId/my-work/placements',
+    auth: 'session',
+    body: PlaceMyWorkBulkRequest,
+    responses: { 200: PlacedMyWorkBulk },
+  }),
+  read({
+    id: 'placeMyWorkItem',
+    method: 'PUT',
+    path: '/api/workspaces/:workspaceId/my-work/placements/:itemId',
+    auth: 'session',
+    body: PlaceMyWorkRequest,
+    responses: { 200: PlacedMyWork },
+  }),
+  read({
+    id: 'unplaceMyWorkItem',
+    method: 'DELETE',
+    path: '/api/workspaces/:workspaceId/my-work/placements/:itemId',
+    auth: 'session',
+    responses: { 204: null },
   }),
 ] as const satisfies readonly EndpointSpec[];

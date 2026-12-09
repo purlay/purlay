@@ -77,6 +77,7 @@ import { nextItemNumber, placeAfter, placeOfNew } from './place';
 import { rankFor, rankLast, requireStill, targetSet, whereaboutsOf, type SiblingSet } from './rank';
 import { followAutomatically, followersToTell } from './followers';
 import { recordProjectChange, watchProject, type ProjectWatch } from './events';
+import { dropOthersPlacements } from './my-work';
 import type { ProjectsTx } from './schema';
 
 /** What a write did, for the caller to announce after the commit: the item, and the notices written with it. */
@@ -599,6 +600,8 @@ export const updateWorkItem = async (
     );
   }
   if (row.assignee_id !== before.assignee_id) {
+    // Whoever it was given away from loses their plan for it (D-386).
+    await dropOthersPlacements(transaction, row.id, row.assignee_id);
     await recordAudit(
       transaction,
       clock,

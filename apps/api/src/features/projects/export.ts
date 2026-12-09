@@ -244,6 +244,8 @@ export const projectsExport = {
     project_events_since: 'one row, when recording began: no workspace’s',
     project_view_prefs:
       'each person’s own default view on a project: their own state, in their own export',
+    my_work_placements:
+      'each person’s own My work sections, their private plan: in their own export, never the workspace’s (D-386)',
   },
   audit: (rows: Readonly<Record<string, number>>): Record<string, string> => ({
     work_items: String(rows['work_items'] ?? 0),

@@ -86,6 +86,12 @@ export const projectsFactConsumers: FactConsumers = {
       .where('workspace_id', '=', workspaceId)
       .where('owner_id', '=', payload.userId)
       .execute();
+    // And their own My work placements, of done items too: a person's plan in a workspace they are no longer in (D-386).
+    await transaction
+      .deleteFrom('my_work_placements')
+      .where('workspace_id', '=', workspaceId)
+      .where('user_id', '=', payload.userId)
+      .execute();
     return 'done';
   }),
 };

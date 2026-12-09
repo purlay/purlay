@@ -2156,6 +2156,165 @@ describe('integration: how an item’s body is written (projects/0025, D-384)', 
   });
 });
 
+describe('integration: a person’s own My work sections (projects/0026, D-386)', () => {
+  const WORKSPACE = '00000000-0000-7000-8000-00000000b261';
+  const OTHER_WORKSPACE = '00000000-0000-7000-8000-00000000b262';
+  const AYSE = '00000000-0000-7000-8000-00000000a261';
+  const BORA = '00000000-0000-7000-8000-00000000a262';
+  const A = '00000000-0000-7000-8000-00000000d261';
+  const B = '00000000-0000-7000-8000-00000000d262';
+  const FOREIGN = '00000000-0000-7000-8000-00000000d263';
+  const made: string[] = [];
+  afterAll(() => {
+    for (const directory of made.splice(0)) rmSync(directory, { recursive: true, force: true });
+  });
+
+  /** The projects set as the body format left it: its files up to `0025`, under the set's own id. */
+  const atBodyFormat = (): MigrationSet => {
+    const directory = mkdtempSync(join(tmpdir(), 'projects-0025-'));
+    const source = join(import.meta.dir, '../migrations/projects');
+    for (const file of readdirSync(source).filter((name) => /^00(0\d|1\d|2[0-5])_/.test(name)))
+      copyFileSync(join(source, file), join(directory, file));
+    made.push(directory);
+    return { id: 'projects', directory };
+  };
+
+  const fileText = (): string =>
+    readFileSync(
+      join(import.meta.dir, '../migrations/projects', '0026_projects_my_work_placements.sql'),
+      'utf8',
+    );
+
+  /** The header's way back, as written in the file: the statements indented under its "Undone by" paragraph. */
+  const downOf = (text: string): string =>
+    text
+      .slice(text.indexOf('Undone by'))
+      .split('\n')
+      .filter((line) => /^-- {3}/.test(line))
+      .map((line) => line.replace(/^-- {3}/, ''))
+      .join('\n');
+
+  const refusal = async (attempt: Promise<unknown>): Promise<string> => {
+    try {
+      await attempt;
+      return 'none';
+    } catch (error) {
+      return (error as { code?: string }).code ?? 'unknown';
+    }
+  };
+
+  const place = (
+    db: Kysely<unknown>,
+    user: string,
+    item: string,
+    section: string,
+    rank = 'V',
+    workspace = WORKSPACE,
+  ): Promise<unknown> =>
+    sql`insert into my_work_placements (workspace_id, user_id, work_item_id, section, rank)
+        values (${workspace}, ${user}, ${item}, ${section}, ${rank})`.execute(db);
+
+  const placements = async (db: Kysely<unknown>): Promise<readonly string[]> =>
+    (
+      await sql<{ line: string }>`
+        select right(user_id::text, 1) || ':' || right(work_item_id::text, 1) || ':' || section as line
+          from my_work_placements order by 1`.execute(db)
+    ).rows.map((row) => row.line);
+
+  const tables = async (db: Kysely<unknown>): Promise<readonly string[]> =>
+    (
+      await sql<{ name: string }>`
+        select table_name as name from information_schema.tables
+         where table_schema = current_schema() and table_name = 'my_work_placements'`.execute(db)
+    ).rows.map((row) => row.name);
+
+  test(
+    'no item changes; the database holds a placement to the three sections, a rank key, one per person and item, and the item’s own workspace; it goes with its item, its person and its workspace; and the way back rehearses',
+    async () => {
+      const db = await scratch();
+      try {
+        await migrated(db, [...setsNamedBy('chat'), atBodyFormat()]);
+        await sql`insert into users (id, email, username, display_name) values
+            (${AYSE}, 'ayse-0026@example.test', 'ayse0026', 'Ayşe Yılmaz'),
+            (${BORA}, 'bora-0026@example.test', 'bora0026', 'Bora Işık')`.execute(db);
+        await sql`insert into workspaces (id, name, slug) values
+            (${WORKSPACE}, 'Acme', 'acme-0026'), (${OTHER_WORKSPACE}, 'Öteki', 'oteki-0026')`.execute(
+          db,
+        );
+        await sql`insert into work_items (id, workspace_id, title, assignee_id) values
+            (${A}, ${WORKSPACE}, 'Tedarikçi onayı', ${AYSE}), (${B}, ${WORKSPACE}, 'İmza', ${BORA}),
+            (${FOREIGN}, ${OTHER_WORKSPACE}, 'Başka', ${AYSE})`.execute(db);
+        const before = await sql<{ line: string }>`
+          select to_jsonb(w)::text as line from work_items w order by id`.execute(db);
+
+        await migrated(db, setsNamedBy('chat,projects'));
+        const after = await sql<{ line: string }>`
+          select to_jsonb(w)::text as line from work_items w order by id`.execute(db);
+        expect(after.rows).toEqual(before.rows);
+        expect(await placements(db)).toEqual([]);
+
+        expect(await refusal(place(db, AYSE, A, 'today'))).toBe('none');
+        expect(await refusal(place(db, BORA, A, 'later'))).toBe('none');
+        expect(await refusal(place(db, AYSE, B, 'next_week', 'V0x'))).toBe('none');
+        // One placement per person and item; a section of the three; a key of the rank's shape.
+        expect(await refusal(place(db, AYSE, A, 'later'))).toBe(UNIQUE_VIOLATION_CODE);
+        expect(await refusal(place(db, BORA, B, 'recently_assigned'))).toBe(CHECK_VIOLATION_CODE);
+        expect(await refusal(place(db, BORA, B, 'today', ''))).toBe(CHECK_VIOLATION_CODE);
+        expect(await refusal(place(db, BORA, B, 'today', 'ş'))).toBe(CHECK_VIOLATION_CODE);
+        expect(await refusal(place(db, BORA, B, 'today', 'V'.repeat(49)))).toBe(
+          CHECK_VIOLATION_CODE,
+        );
+        // An item of another workspace is never placed under this one, nor this one's item under another.
+        expect(await refusal(place(db, AYSE, FOREIGN, 'today'))).toBe(FOREIGN_KEY_VIOLATION_CODE);
+        expect(await refusal(place(db, BORA, B, 'today', 'V', OTHER_WORKSPACE))).toBe(
+          FOREIGN_KEY_VIOLATION_CODE,
+        );
+        expect(await placements(db)).toEqual(['1:1:today', '1:2:next_week', '2:1:later']);
+        // Rank keys order byte by byte, as the items' own do.
+        const collation = await sql<{ name: string | null }>`
+          select collation_name as name from information_schema.columns
+           where table_name = 'my_work_placements' and column_name = 'rank'`.execute(db);
+        expect(collation.rows).toEqual([{ name: 'C' }]);
+        const unvalidated = await sql<{ name: string }>`
+          select conname as name from pg_constraint
+           where conrelid = 'my_work_placements'::regclass and not convalidated`.execute(db);
+        expect(unvalidated.rows).toEqual([]);
+
+        // An item's delete takes its placements; a person's delete takes theirs.
+        await sql`delete from work_items where id = ${B}`.execute(db);
+        expect(await placements(db)).toEqual(['1:1:today', '2:1:later']);
+        await sql`delete from users where id = ${BORA}`.execute(db);
+        expect(await placements(db)).toEqual(['1:1:today']);
+        // The workspace's delete, the purge's last step, takes the rest.
+        await sql`delete from workspaces where id = ${WORKSPACE}`.execute(db);
+        expect(await placements(db)).toEqual([]);
+
+        // Run again, nothing is pending and nothing changes.
+        await migrated(db, setsNamedBy('chat,projects'));
+        expect(await tables(db)).toEqual(['my_work_placements']);
+
+        // The way back the header gives: the table goes, every item stays.
+        await place(db, AYSE, FOREIGN, 'later', 'V', OTHER_WORKSPACE);
+        for (const statement of splitStatements(downOf(fileText())))
+          await sql.raw(statement).execute(db);
+        expect(await tables(db)).toEqual([]);
+        const items = await sql<{ id: string }>`select id from work_items order by id`.execute(db);
+        expect(items.rows).toEqual([{ id: FOREIGN }]);
+        // And forward again, in a transaction as the migrator runs it.
+        await db.transaction().execute(async (transaction) => {
+          for (const statement of splitStatements(fileText()))
+            await sql.raw(statement).execute(transaction);
+        });
+        expect(await tables(db)).toEqual(['my_work_placements']);
+        expect(await refusal(place(db, AYSE, FOREIGN, 'later', 'V', OTHER_WORKSPACE))).toBe('none');
+      } finally {
+        await db.destroy();
+      }
+    },
+    MIGRATING_MS,
+  );
+});
+
 const CHECK_VIOLATION_CODE = '23514';
 const FOREIGN_KEY_VIOLATION_CODE = '23503';
 const UNIQUE_VIOLATION_CODE = '23505';

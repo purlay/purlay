@@ -1159,10 +1159,10 @@ nothing, **provides** nothing, as its row says.
 The work a workspace tracks (D-364): it absorbed issues, the second module (D-254), whose table is its `work_items`, and
 keeps every seam issues exercised. **Requires** nothing, **optional** nothing, **provides** `projects.records`, as its row says.
 
-- **Migration set.** `migrations/projects/0001_projects.sql` to `0024_projects_links.sql`, twelve tables owned by `projects`
-  in the ownership list (`work_items`, `projects`, `project_types`, `project_statuses`, `project_templates`,
+- **Migration set.** `migrations/projects/0001_projects.sql` to `0026_projects_my_work_placements.sql`, thirteen tables owned
+  by `projects` in the ownership list (`work_items`, `projects`, `project_types`, `project_statuses`, `project_templates`,
   `work_item_comments`, `work_item_followers`, `project_events`, `project_events_since`, `project_saved_views`,
-  `project_view_prefs`, `work_item_links`), with `SCHEMA.md` §7.12 and `DATA.md`; the workspace's time zone is the core's
+  `project_view_prefs`, `work_item_links`, `my_work_placements`), with `SCHEMA.md` §7.12 and `DATA.md`; the workspace's time zone is the core's
   (`0139_workspace_time_zone`, a nullable column on `workspaces`). On a database that ran the retired issues set the
   first renames `issues` to `work_items` in place (its type, column, indexes and constraints with it), losing no row; on any
   other it makes the table in the same shape. Every later file adds, backfills, constrains or retires what the first made and is held

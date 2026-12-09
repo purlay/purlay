@@ -308,4 +308,7 @@ export const TABLE_LIFECYCLE: Readonly<Record<keyof DB, TableLifecycle>> = {
   // A link between two items is the work's, not its maker's: it stays under an erased maker, naming the anonymised account, and
   // goes with either of its items (plan G2, `projects/0024`).
   work_item_links: decided('anonymised', 'with-parent'),
+  // A person's own section of My work for an item assigned to them: theirs, so it goes with them, and with the item; given to
+  // somebody else, or left by its person, the item's placement goes too (D-386, `projects/0026`).
+  my_work_placements: decided('deleted', 'with-parent'),
 };

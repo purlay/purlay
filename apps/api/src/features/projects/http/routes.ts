@@ -28,6 +28,12 @@ import {
   getProjectDashboardItems,
 } from './dashboard';
 import { getProjectEvents } from './events';
+import {
+  listMyWork,
+  putMyWorkPlacement,
+  putMyWorkPlacements,
+  removeMyWorkPlacement,
+} from './my-work';
 import { getWorkItemLinks, postWorkItemLink, removeWorkItemLink } from './links';
 import { getProjectOverview, OVERVIEW_CACHE_CONTROL } from './overview';
 import { getProjectSnapshot, SNAPSHOT_CACHE_CONTROL } from './snapshot';
@@ -335,4 +341,26 @@ export const projectsRoutes = (context: ModuleRouteDependencies<ProjectsDb>): An
       set.headers['cache-control'] = DASHBOARD_CACHE_CONTROL;
       set.status = answer.status;
       return answer.status === 304 ? null : answer.body;
-    });
+    })
+    .get(
+      '/api/workspaces/:workspaceId/my-work',
+      async ({ request, params }) => await listMyWork(context, request, params.workspaceId),
+    )
+    .put(
+      '/api/workspaces/:workspaceId/my-work/placements',
+      async ({ request, params, body }) =>
+        await putMyWorkPlacements(context, request, params.workspaceId, body),
+    )
+    .put(
+      '/api/workspaces/:workspaceId/my-work/placements/:itemId',
+      async ({ request, params, body }) =>
+        await putMyWorkPlacement(context, request, params.workspaceId, params.itemId, body),
+    )
+    .delete(
+      '/api/workspaces/:workspaceId/my-work/placements/:itemId',
+      async ({ request, params, set }) => {
+        await removeMyWorkPlacement(context, request, params.workspaceId, params.itemId);
+        set.status = 204;
+        return null;
+      },
+    );

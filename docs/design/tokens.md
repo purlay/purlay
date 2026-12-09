@@ -118,9 +118,9 @@ A role is re-valued by pointing it at another primitive; nothing is renumbered.
 | `text-label` | 13px | 1.54 | 500 | 0em | yes |
 | `text-caption` | 12px | 1.34 | 400 | 0em | yes |
 | `text-code` | 13px | 1.54 | 400 | 0em | yes |
-| `text-page-title` | 24px | 1.3334 | 600 | -0.017em | no |
-| `text-page-title-narrow` | 20px | 1.4 | 600 | -0.017em | no |
-| `text-panel-title` | 20px | 1.4 | 600 | -0.012em | no |
+| `text-page-title` | 24px | 1.3334 | 600 | -0.02em | yes |
+| `text-page-title-narrow` | 20px | 1.4 | 600 | -0.015em | yes |
+| `text-panel-title` | 20px | 1.4 | 600 | -0.015em | yes |
 | `text-dialog-title` | 18px | 1.4445 | 600 | -0.01em | no |
 | `text-workspace` | 15px | 1.3334 | 600 | -0.008em | no |
 | `text-empty-title` | 15px | 1.3334 | 600 | 0em | no |
@@ -152,7 +152,7 @@ A role is re-valued by pointing it at another primitive; nothing is renumbered.
 
 ## Off the scale
 
-105 tokens, each listed at its value in `packages/tokens/scale-debt.json`, a list that only shrinks. Uses
+80 tokens, each listed at its value in `packages/tokens/scale-debt.json`, a list that only shrinks. Uses
 off the scale are counted per file in `apps/web/scale-allowlist.json`.
 
 | Token | Family | Value |
@@ -165,8 +165,6 @@ off the scale are counted per file in `apps/web/scale-allowlist.json`.
 | `leading-dash-figure` | leading | 26px |
 | `leading-dash-kpi-phone` | leading | 30px |
 | `leading-dash-kpi` | leading | 34px |
-| `tracking-dash` | tracking | -0.01em |
-| `tracking-dash-title` | tracking | -0.006em |
 | `space-0-75` | spacing | 3px |
 | `space-1-25` | spacing | 5px |
 | `space-1-5` | spacing | 6px |
@@ -220,32 +218,9 @@ off the scale are counted per file in `apps/web/scale-allowlist.json`.
 | `stroke-tick` | borderWidth | 1.6px |
 | `stroke-check-mark` | borderWidth | 2.25px |
 | `stroke-icon-light` | borderWidth | 1.25px |
-| `duration-collapse` | duration | 120ms |
-| `duration-hover` | duration | 120ms |
-| `duration-panel` | duration | 220ms |
-| `duration-layout` | duration | 240ms |
-| `duration-dash-morph` | duration | 280ms |
-| `duration-dash-sheet` | duration | 260ms |
-| `duration-module` | duration | 220ms |
-| `duration-drawer` | duration | 260ms |
-| `duration-page-delay` | duration | 70ms |
-| `duration-calm` | duration | 120ms |
-| `duration-dash-cross` | duration | 90ms |
-| `duration-dash-swap-out` | duration | 90ms |
-| `duration-dash-swap-in` | duration | 180ms |
-| `duration-view-line` | duration | 240ms |
-| `duration-view-out` | duration | 90ms |
-| `duration-view-delay` | duration | 60ms |
-| `duration-morph-out` | duration | 90ms |
-| `duration-morph-delay` | duration | 40ms |
-| `duration-morph-in` | duration | 180ms |
-| `duration-draw` | duration | 260ms |
 | `text-display` | text | 24px / 31.2px / -0.01em |
 | `text-heading` | text | 15px / 22.05px / -0.008em |
 | `text-body` | text | 14px / 22.4px / 0em |
-| `text-page-title` | text | 24px / 32px / -0.017em |
-| `text-page-title-narrow` | text | 20px / 28px / -0.017em |
-| `text-panel-title` | text | 20px / 28px / -0.012em |
 | `text-dialog-title` | text | 18px / 26px / -0.01em |
 | `text-workspace` | text | 15px / 20px / -0.008em |
 | `text-empty-title` | text | 15px / 20px / 0em |

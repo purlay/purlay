@@ -85,6 +85,20 @@ describe('the scale', () => {
     // display: on its size and line, at -0.01em where 24px's step tracks -0.02em.
     expect(style('text-display')).toBe('24px / 31.2px / -0.01em');
   });
+
+  // Migration step 4 (#1694): durations and tracking folded onto their ladders.
+  test('holds every duration and every tracking on its ladder, but the motions with caps of their own', () => {
+    const families = offScale(modelOf(source)).filter(
+      (one) => one.family === 'duration' || one.family === 'tracking',
+    );
+    expect(families).toEqual([]);
+  });
+
+  test('tracks each title whose size and line are on the scale at its step’s value', () => {
+    const names = offNames(source);
+    for (const title of ['text-page-title', 'text-page-title-narrow', 'text-panel-title'])
+      expect(names).not.toContain(title);
+  });
 });
 
 describe('the debt list', () => {

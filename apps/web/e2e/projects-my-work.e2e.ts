@@ -1,12 +1,13 @@
 /**
  * My work through the real server (plan G4, D-386): the person's items land in To plan; M's Move to places one, Alt+↑ moves it
  * one place, a drag carries a row straight (a translation, never a tilt or a scale) into another section and Escape puts a
- * drag back; the server holds each placement. To plan refuses a step and says why. Light and dark, wide and narrow, by the
- * run's projects.
+ * drag back; the server holds each placement. To plan refuses a step and says why. The bar for chosen rows moves two at once
+ * and marks them done (G1.5b), at a desk by their boxes, on a phone by the row's sheet and a tap. Light and dark, wide and
+ * narrow, by the run's projects.
  */
 import type { Locator } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { shellReady, uniqueName } from './support';
+import { isNarrow, shellReady, uniqueName } from './support';
 
 interface Placed {
   readonly data: readonly { readonly id: string; readonly title: string }[];
@@ -110,5 +111,74 @@ test.describe('My work', () => {
         return rankOf(third) < rankOf(first);
       })
       .toBe(true);
+  });
+
+  test('the bar for chosen rows moves two items to a section at once and marks them done, as the server holds them', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(90_000);
+    const workItems = `/api/workspaces/${tenant.workspaceId}/work-items`;
+    const myWork = `/api/workspaces/${tenant.workspaceId}/my-work?state=open`;
+    const me = tenant.userIds.dogancan;
+    const one = uniqueName('Teklif');
+    const two = uniqueName('Fatura');
+    for (const title of [one, two])
+      await api('dogancan').post(workItems, { title, assigneeId: me });
+    const sectionOf = async (title: string): Promise<string | null | undefined> => {
+      const read = await api('dogancan').get<Placed>(myWork);
+      const item = read.data.find((each) => each.title === title);
+      return item === undefined ? undefined : (read.placements[item.id]?.section ?? null);
+    };
+
+    await signIn();
+    await page.goto(`/w/${tenant.slug}/projects/mine`);
+    await shellReady(page);
+    const main = page.getByRole('main');
+    const row = (title: string): Locator => main.locator('[data-item-row]', { hasText: title });
+    await expect(row(one)).toHaveAttribute('data-section', 'plan');
+    if (isNarrow(page)) {
+      // A phone: the row's sheet chooses it, then a tap chooses another.
+      await row(one).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Select' }).click();
+      await row(two).click();
+    } else {
+      await row(one).getByRole('checkbox').click();
+      await row(two).getByRole('checkbox').click();
+    }
+    const bar = page.getByRole('toolbar', { name: 'Selected items' });
+    await expect(bar.getByRole('status')).toHaveText('2 selected');
+    if (isNarrow(page)) {
+      // A sheet along the foot, each control a finger's 44.
+      for (const name of ['Mark done', 'Move to']) {
+        const box = await bar.getByRole('button', { name }).boundingBox();
+        expect(box?.height, name).toBeGreaterThanOrEqual(44);
+      }
+    }
+
+    await bar.getByRole('button', { name: 'Move to' }).click();
+    const menu = page.getByRole('menu');
+    await expect(menu).toContainText('Only you see where your items sit');
+    await menu.getByRole('menuitem', { name: /Do later/ }).click();
+    await expect(page.getByText('Moved 2 items to Do later').first()).toBeVisible();
+    await expect.poll(() => sectionOf(one)).toBe('later');
+    await expect.poll(() => sectionOf(two)).toBe('later');
+    await expect(bar).toHaveCount(0);
+
+    if (isNarrow(page)) {
+      await row(one).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Select' }).click();
+      await row(two).click();
+    } else {
+      await row(one).getByRole('checkbox').click();
+      await row(two).getByRole('checkbox').click();
+    }
+    await bar.getByRole('button', { name: 'Mark done' }).click();
+    await expect(page.getByText('Marked 2 items done').first()).toBeVisible();
+    // Done work leaves the open list.
+    await expect.poll(() => sectionOf(one)).toBeUndefined();
+    await expect.poll(() => sectionOf(two)).toBeUndefined();
   });
 });

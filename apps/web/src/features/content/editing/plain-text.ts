@@ -59,3 +59,11 @@ export const plainAsMarkdown = (text: string): string | null => {
   const read = readRichDocument(markdown);
   return plainTextOf(read) === text && writeRichDocument(read).text === markdown ? markdown : null;
 };
+
+/**
+ * Whether the editor writes a Markdown text back exactly as it is (D-384): only then does it open in the editor, where a
+ * keystroke saves the editor's writing of the whole text. Any other Markdown opens as itself, so nothing is rewritten unasked.
+ * The text alone decides, however long, with no time limit in it.
+ */
+export const editorWritesAsIs = (markdown: string): boolean =>
+  writeRichDocument(readRichDocument(markdown)).text === markdown;

@@ -5,7 +5,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 import { readRichDocument, writeRichDocument } from './rich-document';
-import { plainAsMarkdown, plainTextOf } from './plain-text';
+import { editorWritesAsIs, plainAsMarkdown, plainTextOf } from './plain-text';
 
 const SAMPLES = [
   'Plain words.',
@@ -78,5 +78,37 @@ describe('a plain text taken into the editor', () => {
 
   test('nothing written is no text', () => {
     expect(plainAsMarkdown('')).toBe('');
+  });
+});
+
+describe('a Markdown text the editor writes back as it is', () => {
+  test('is held by the editor: what it wrote, and plain words', () => {
+    for (const text of [
+      '',
+      'Üç **teklif** topla',
+      '- Elektrik\n- Boya',
+      '1. bir\n2. iki',
+      '> alıntı',
+    ]) {
+      expect(editorWritesAsIs(text)).toBe(true);
+    }
+  });
+
+  test('is not, where one keystroke would rewrite it: other marks, levels and list forms', () => {
+    for (const text of [
+      '###### h6\n1) x\n~x~\nCall __init__ ok',
+      '* a',
+      '*x*',
+      '__init__',
+      'a\n\n\n\nb',
+    ]) {
+      expect(editorWritesAsIs(text)).toBe(false);
+    }
+  });
+
+  test('is decided by the text alone, however long: no timer is in it', () => {
+    const long = '__iş__ '.repeat(1_400).trimEnd();
+    expect(editorWritesAsIs(long)).toBe(false);
+    expect(editorWritesAsIs('Üç teklif topla, **cuma** günü. '.repeat(50).trimEnd())).toBe(true);
   });
 });

@@ -83,7 +83,9 @@ const EditForm = ({ item, members, onDone }: EditFormProps): React.JSX.Element =
     }
     const input: UpdateWorkItemRequest = {
       ...(title.trim() === item.title ? {} : { title: title.trim() }),
-      ...(body === item.body ? {} : { body }),
+      // The text is edited as it is stored, so it goes back in the format it was read in: a Markdown description stays
+      // Markdown, never read as plain words (D-384).
+      ...(body === item.body ? {} : { body, bodyFormat: item.bodyFormat }),
       ...(assignee === (item.assigneeId ?? '')
         ? {}
         : { assigneeId: assignee === '' ? null : assignee }),

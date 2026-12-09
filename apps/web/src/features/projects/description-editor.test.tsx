@@ -250,7 +250,7 @@ describe('the formatted description', () => {
   });
 
   test('a link already there is changed in the dialog: its words are kept or changed, it is removed, and Cancel goes back to the text', async () => {
-    const { view, box, changed } = await draw('[Şartname](https://example.com/a)');
+    const { view, box, changed } = await draw('[Şartname](<https://example.com/a>)');
     const link = box.querySelector('a');
     if (link === null) throw new Error('the link is not drawn');
     const selectLink = (): void => {
@@ -390,6 +390,19 @@ describe('a description the editor cannot hold as written', () => {
     const field = await waitFor(() => {
       const found = view.getByRole('textbox', { name: 'Description' });
       if (found.tagName !== 'TEXTAREA') throw new Error('not the field for its Markdown yet');
+      return found;
+    });
+    expect((field as HTMLTextAreaElement).value).toBe(text);
+    await person().type(field, '!');
+    expect(written.at(-1)).toEqual({ text: `${text}!`, format: 'markdown' });
+  });
+
+  test('Markdown the editor would write otherwise opens as its Markdown, and one keystroke adds one character (audit 2 M1)', async () => {
+    const text = '###### h6\n1) x\n~x~\nCall __init__ ok';
+    const { view, written } = await reach({ text, format: 'markdown' });
+    const field = await waitFor(() => {
+      const found = view.getByRole('textbox', { name: 'Description' });
+      if (found.tagName !== 'TEXTAREA') throw new Error('not the field for its Markdown');
       return found;
     });
     expect((field as HTMLTextAreaElement).value).toBe(text);

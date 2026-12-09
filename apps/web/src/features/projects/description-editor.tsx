@@ -25,24 +25,30 @@ import { currentPlatformIsMac, formatShortcut } from '../../ui/keys';
 import { formatKey, type MarkdownKind } from '../content/editing/editing-text';
 import type { RichEditor as RichEditorComponent, RichInput } from '../content/editing/rich-editor';
 import type { EditorLink } from '../content/editing/rich-editing';
-import type { plainAsMarkdown as PlainAsMarkdown } from '../content/editing/plain-text';
+import type {
+  editorWritesAsIs as EditorWritesAsIs,
+  plainAsMarkdown as PlainAsMarkdown,
+} from '../content/editing/plain-text';
 import { MarkdownText } from './markdown-text';
 import { DescriptionLink } from './description-link';
+import { fetchEditorChunks } from './description-editor-chunks';
 import { characters } from './work-item-text';
 
 /** The editor and the conversion of a plain text, one chunk asked for when the field is first needed. */
 interface EditorModule {
   readonly RichEditor: typeof RichEditorComponent;
   readonly plainAsMarkdown: typeof PlainAsMarkdown;
+  readonly editorWritesAsIs: typeof EditorWritesAsIs;
 }
 let loaded: EditorModule | null = null;
 const loadEditor = async (): Promise<EditorModule> => {
   if (loaded !== null) return loaded;
-  const [editor, plain] = await Promise.all([
-    import('../content/editing/rich-editor'),
-    import('../content/editing/plain-text'),
-  ]);
-  loaded = { RichEditor: editor.RichEditor, plainAsMarkdown: plain.plainAsMarkdown };
+  const [editor, plain] = await fetchEditorChunks();
+  loaded = {
+    RichEditor: editor.RichEditor,
+    plainAsMarkdown: plain.plainAsMarkdown,
+    editorWritesAsIs: plain.editorWritesAsIs,
+  };
   return loaded;
 };
 
@@ -188,6 +194,8 @@ export const DescriptionEditor = ({
   const handOn = useRef(false);
   // Whether the formatted editor has made its view: until then the stand-in stays, holding the focus, over it.
   const [ready, setReady] = useState(false);
+  // Set when the editor's code could not be fetched (offline, a deploy between): the text is written in a field instead.
+  const [unavailable, setUnavailable] = useState(false);
   // Set when the editor could not hold a Markdown text exactly as written: the field for the Markdown itself shows it.
   const [sourceOnly, setSourceOnly] = useState(false);
   const [active, setActive] = useState<ReadonlySet<MarkdownKind>>(new Set());
@@ -204,27 +212,40 @@ export const DescriptionEditor = ({
   useEffect(() => {
     if (!wanted || module !== null) return;
     let live = true;
-    void loadEditor().then((made) => {
-      if (!live) return;
-      handOn.current = standIn.current !== null && document.activeElement === standIn.current;
-      setModule(made);
-    });
+    const reached = (): boolean =>
+      standIn.current !== null && document.activeElement === standIn.current;
+    loadEditor().then(
+      (made) => {
+        if (!live) return;
+        handOn.current = reached();
+        setModule(made);
+      },
+      () => {
+        if (!live) return;
+        handOn.current = reached();
+        setUnavailable(true);
+      },
+    );
     return (): void => {
       live = false;
     };
   }, [wanted, module]);
 
   const surface = useMemo((): Surface | null => {
+    if (unavailable)
+      return { kind: source.format === 'plain' ? 'plain' : 'source', clean: source.text };
     if (module === null) return null;
+    // Markdown opens in the editor only where the editor writes it back as it is; any other opens as itself, so a keystroke
+    // never rewrites it (the text alone decides, with no time limit in it).
     if (source.format === 'markdown')
-      return sourceOnly
+      return sourceOnly || !module.editorWritesAsIs(source.text)
         ? { kind: 'source', clean: source.text }
         : { kind: 'editor', clean: source.text };
     const converted = module.plainAsMarkdown(source.text);
     return converted === null || characters(converted) > maxLength
       ? { kind: 'plain', clean: source.text }
       : { kind: 'editor', clean: converted };
-  }, [module, source.text, source.format, sourceOnly, maxLength]);
+  }, [module, unavailable, source.text, source.format, sourceOnly, maxLength]);
   // The focus is never left with nothing to hold it while the field changes, where a key pressed then would land on the page.
   // The formatted editor takes it from the stand-in as its view is made (`onReady`), the stand-in still there; a text field
   // takes it in the commit that drew it. Neither takes it when the person has moved it on meanwhile.
@@ -316,14 +337,13 @@ export const DescriptionEditor = ({
     </div>
   );
 
-  let field: React.JSX.Element;
-  if (surface === null || module === null) {
-    field = standInField;
-  } else if (surface.kind === 'plain') {
+  // The stand-in until the field it stands for is there.
+  let field: React.JSX.Element = standInField;
+  if (surface?.kind === 'plain') {
     field = textField('plain');
-  } else if (surface.kind === 'source') {
+  } else if (surface?.kind === 'source') {
     field = textField('markdown');
-  } else {
+  } else if (surface?.kind === 'editor' && module !== null) {
     const { RichEditor } = module;
     const editor = (
       <RichEditor
@@ -437,6 +457,11 @@ export const DescriptionEditor = ({
       >
         {field}
       </div>
+      {unavailable && (
+        <p role="status" className="m-0 mt-1 text-pill-small text-ink-tertiary">
+          {t('projects.panel.description.editorUnavailable')}
+        </p>
+      )}
       {linking !== null && (
         <DescriptionLink
           selection={linking.selection}

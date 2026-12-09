@@ -25,9 +25,11 @@ in the editor's Markdown: the audit of 2026-12-08 measured both, against the rul
    line break), or whose conversion would be over the limit, opens in the plain field and stays plain. Opened and left
    untouched, nothing is saved; the first save writes the converted Markdown and sets `markdown`, so the words read the same
    after it as before.
-4. **A Markdown description** (any made in the editor or in the New item dialog, `markdown` from the start) opens in the
-   editor as it is and is drawn by `renderContent`. One the editor cannot hold exactly as written opens in a field for its
-   Markdown itself, still `markdown`.
+4. **A Markdown description** (any made in the editor or in the New item dialog, `markdown` from the start) is drawn by
+   `renderContent`. It opens in the editor only where the editor writes it back character for character
+   (`editorWritesAsIs`: the text alone decides, however long, with no time limit); any other (written elsewhere, `###### `,
+   `1)`, `~x~`, `__x__`, or past the reader's limit on marks) opens in a field for its Markdown itself, still `markdown`, so a
+   keystroke adds a character and never rewrites the text.
 5. **One editor, moved into the core.** A module imports no other (D-277), so the editor and the Markdown it reads and writes
    moved from Chat's composer into `features/content/editing/` beside the renderer. Chat imports it from there and passes
    its own height bounds and type; nothing Chat draws or does changes. Projects writes a description with it
@@ -41,7 +43,11 @@ in the editor's Markdown: the audit of 2026-12-08 measured both, against the rul
    back holds what they wrote. A description over the limit is never dropped on leaving: a toast says it was not saved and
    offers to copy it, and it is there at the next opening.
 7. **Made when it is needed.** The editor is made when the person reaches the field (its module fetched once the page is
-   idle), so opening the panel or the New item dialog costs what it did.
+   idle), so opening the panel or the New item dialog costs what it did. The field keeps the focus until the editor made
+   under it takes it. If the editor's code cannot be fetched, the text is written in a field for it, in its own format, and
+   the field says the formatting tools did not load.
+8. **The no-project list's edit form** edits the stored text and sends it back with its format, so a Markdown description
+   stays Markdown.
 
 **Rejected.**
 
@@ -54,9 +60,9 @@ in the editor's Markdown: the audit of 2026-12-08 measured both, against the rul
   notice path. A comment mentions; the description does not, until that path exists.
 
 **Not changed, and said.** Search (`search.ts`) keeps the raw text, so a Markdown description's excerpt can show `**`
-marks; the no-project list's one-line preview and its edit form (`views/list-view.tsx`, another package's) show and edit the
-raw text and should read the format too. Paste is plain words: formatting copied from a web page is not kept (drop keeps
-it, through the editor's schema); converting pasted HTML needs Chat's paste code, which is Chat's.
+marks; the no-project list's one-line preview (`views/list-view.tsx`) shows the raw text and should read the format too.
+Paste is plain words: formatting copied from a web page is not kept (drop keeps it, through the editor's schema);
+converting pasted HTML needs Chat's paste code, which is Chat's. The owner accepted this limit on 2026-12-09.
 
 **Cost of reversing.** `ALTER TABLE work_items DROP COLUMN body_format` (the migration's header) and the plain field back in
 `item-description.tsx`. Descriptions written `markdown` meanwhile keep their Markdown characters, which then show as typed.

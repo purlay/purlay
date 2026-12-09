@@ -168,11 +168,12 @@ widths, heights and opacity of step 5 (§9).
      - Code sets it with `cssVar()`, so no number is kept beside the stylesheet's.
      - `tokens.json` goes from version 5 to 6, since a reader of the old shape refuses the new family.
    - Fifteen tokens left the debt list: fourteen sizes on the grid, and the one removed. Four sizes stay. The allow-list
-     fell from 1,078 uses (main, after later changes lowered step 4's 1,081) to 999: the widths and heights, plus a 7px reach that is now 8.
+     fell from 1,078 uses (main, after later changes lowered step 4's 1,081) to 997: the widths and heights, a 7px reach that is now 8, and the 11px inset the view options' press no
+     longer needs.
 
 **Rejected.**
 
-- **Hard gates now.** 1,320 uses and 105 tokens were off the scale (1,081 and 80 after step 4, 999 and 65 after step 5). Folding them moves
+- **Hard gates now.** 1,320 uses and 105 tokens were off the scale (1,081 and 80 after step 4, 997 and 65 after step 5). Folding them moves
   pixels on every screen, and the owner is still deciding the folds (13 and 15px type, the 6 and 10px half steps, radius 10 and 14, the control ladder, line heights on 4px). A ratchet keeps new ones out until then.
 - **Renumbering, or dropping the half-step names.** Every class would move at once with its value. Instead the
   pixels stay first, and each value moves later as its own change with screenshots.

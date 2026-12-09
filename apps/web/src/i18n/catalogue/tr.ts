@@ -4276,11 +4276,12 @@ export const tr = {
   'shortcuts.projects.walk': 'Listenin satırları ya da panonun kartları arasında gez',
   'shortcuts.projects.branch': 'Listede bir dalı kapat ya da aç, ya da üstüne git',
   'shortcuts.projects.open': 'İşi panelde aç',
-  'shortcuts.projects.choose': 'Alttaki çubuk için satırı seç',
+  'shortcuts.projects.choose': 'Alttaki çubuk için satırı seç (liste ve İşlerim)',
   'shortcuts.projects.range': 'Son seçilenden bu satıra kadar her satırı seç',
-  'shortcuts.projects.all': 'Listenin her satırını seç',
+  'shortcuts.projects.all':
+    'Listenin her satırını ya da İşlerim’de odaktaki bölümün satırlarını seç',
   'shortcuts.projects.reorder':
-    'Odaktaki liste satırını kardeşleri arasında yukarı ya da aşağı taşı',
+    'Odaktaki satırı bir yer yukarı ya da aşağı taşı: listede kardeşleri arasında, İşlerim’de bölüm sınırını da geçerek (Planlanacak’ta olmaz)',
   'shortcuts.projects.status': 'Durumu numarasıyla seç: menüsünde ya da kartta',
   'shortcuts.projects.assignMe': 'Odaktaki işi bana ata',
   'shortcuts.projects.due': 'Odaktaki işin son tarihini değiştir',

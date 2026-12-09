@@ -172,7 +172,9 @@ const MAX_DEPTH = 12;
 const variablesIn = (texts: readonly string[]): ReadonlyMap<string, string> => {
   const found = new Map<string, string>();
   for (const text of texts) {
-    for (const match of withoutComments(text).matchAll(/(--[\w-]+)\s*:\s*([^;{}]+);/g)) {
+    for (const match of withoutComments(text).matchAll(
+      /(?<![\w-])(--[\w-]+)\s*:\s*([^;{}\s][^;{}]*);/g,
+    )) {
       const [, name = '', value = ''] = match;
       if (!found.has(name)) found.set(name, value.trim());
     }
@@ -498,7 +500,9 @@ export const auditScale = (input: AuditInput): readonly Finding[] => {
 
   for (const sheet of input.stylesheets) {
     const text = withoutComments(sheet.text);
-    for (const match of text.matchAll(/(?<![\w-])(--[\w-]+|[a-z-]+)\s*:\s*([^;{}]+);/g)) {
+    for (const match of text.matchAll(
+      /(?<![\w-])(--[\w-]+|[a-z][a-z-]*)\s*:\s*([^;{}\s][^;{}]*);/g,
+    )) {
       const [, property = '', raw = ''] = match;
       const value = raw.trim();
       const line = text.slice(0, match.index).split('\n').length;

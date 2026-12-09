@@ -13,6 +13,20 @@ import type { Hue } from './pill';
 export const CARD_ACCENTS = ['none', 'status', 'priority'] as const;
 export type CardAccent = (typeof CARD_ACCENTS)[number];
 
+/**
+ * The colours offered where cards stand: on columns of statuses (the Board, today always), a status colour would only repeat
+ * its column's, so it is not offered there (the owner, 2026-12-09); elsewhere every colour is.
+ */
+export const offeredAccents = (columnsAreStatuses: boolean): readonly CardAccent[] =>
+  columnsAreStatuses ? CARD_ACCENTS.filter((accent) => accent !== 'status') : CARD_ACCENTS;
+
+/** The colour a kept choice draws where cards stand: one not offered there (a Status kept before) is none. */
+export const shownAccent = (accent: CardAccent, columnsAreStatuses: boolean): CardAccent =>
+  offeredAccents(columnsAreStatuses).includes(accent) ? accent : 'none';
+
+/** The Board groups its columns by status and by nothing else yet: the one place that says so for its card options. */
+export const BOARD_COLUMNS_ARE_STATUSES = true;
+
 export interface CardOptions {
   readonly accent: CardAccent;
 }

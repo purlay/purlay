@@ -8,7 +8,7 @@
  */
 import { useI18n } from '../../../i18n/i18n-provider';
 import { useSession } from '../../session/session';
-import { CARD_ACCENTS, DEFAULT_CARD_OPTIONS, useCardOptions } from './card-options';
+import { DEFAULT_CARD_OPTIONS, offeredAccents, shownAccent, useCardOptions } from './card-options';
 import { setDensity, useDensity, type Density } from './density';
 import { WorkButton } from './work-button';
 import {
@@ -21,12 +21,18 @@ import {
 
 const DENSITIES: readonly Density[] = ['comfortable', 'compact'];
 
-export const CardOptionsMenu = (): React.JSX.Element => {
+export const CardOptionsMenu = ({
+  columnsAreStatuses,
+}: {
+  /** Whether the cards stand in columns of statuses, where a status colour is not offered (the Board's are, today always). */
+  readonly columnsAreStatuses: boolean;
+}): React.JSX.Element => {
   const { t } = useI18n();
   const { user } = useSession();
   const [options, choose] = useCardOptions(user.id);
   const density = useDensity();
-  const changed = options.accent !== DEFAULT_CARD_OPTIONS.accent;
+  const accent = shownAccent(options.accent, columnsAreStatuses);
+  const changed = accent !== DEFAULT_CARD_OPTIONS.accent;
   const label = changed
     ? t('projects.board.cardOptionsChanged')
     : t('projects.board.cardOptionsLabel');
@@ -51,16 +57,16 @@ export const CardOptionsMenu = (): React.JSX.Element => {
       }
     >
       <WorkMenuLabel>{t('projects.board.accent')}</WorkMenuLabel>
-      {CARD_ACCENTS.map((accent) => (
+      {offeredAccents(columnsAreStatuses).map((choice) => (
         <WorkMenuChoice
-          key={accent}
+          key={choice}
           keepOpen
-          checked={options.accent === accent}
+          checked={accent === choice}
           onSelect={() => {
-            choose({ ...options, accent });
+            choose({ ...options, accent: choice });
           }}
         >
-          {t(`projects.board.accent.${accent}`)}
+          {t(`projects.board.accent.${choice}`)}
         </WorkMenuChoice>
       ))}
       <WorkMenuSeparator />

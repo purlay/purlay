@@ -10,7 +10,7 @@ import { renderApp } from '../../../testing/render';
 import { person } from '../../../testing/user';
 import { SessionGate } from '../../session/session';
 import { CardOptionsMenu } from './card-options-menu';
-import { cardOptionsKey, readCardOptions } from './card-options';
+import { cardOptionsKey, readCardOptions, writeCardOptions } from './card-options';
 import { setDensity } from './density';
 
 installDom();
@@ -27,10 +27,10 @@ const settle = async (): Promise<void> => {
     });
 };
 
-const draw = async (): Promise<Awaited<ReturnType<typeof renderApp>>> => {
+const draw = async (columnsAreStatuses = true): Promise<Awaited<ReturnType<typeof renderApp>>> => {
   const view = await renderApp(
     <SessionGate>
-      <CardOptionsMenu />
+      <CardOptionsMenu columnsAreStatuses={columnsAreStatuses} />
     </SessionGate>,
     { api: aSignedInApi() },
   );
@@ -49,24 +49,39 @@ describe('the card options', () => {
     expect(view.queryAllByRole('menuitemcheckbox')).toEqual([]);
   });
 
-  test('the edge’s colour is one of nothing, status and priority, nothing until chosen', async () => {
+  test('on columns of statuses the colour is none or priority: a status colour would repeat its column', async () => {
     const view = await draw();
     await person().click(view.getByRole('button', { name: 'Card options' }));
     const colours = await view.findAllByRole('menuitemradio');
     expect(colours.map((choice) => choice.textContent)).toEqual([
       'None',
-      'Status',
       'Priority',
       'Comfortable',
       'Compact',
     ]);
     await person().click(view.getByRole('menuitemradio', { name: 'Priority' }));
     expect(kept().accent).toBe('priority');
-    // The menu stays open, so the next colour is compared on the board at once.
-    await person().click(view.getByRole('menuitemradio', { name: 'Status' }));
-    expect(kept().accent).toBe('status');
-    expect(view.getByRole('menuitemradio', { name: 'Status' }).getAttribute('aria-checked')).toBe(
-      'true',
+    // The menu stays open, so the choice is seen on the board at once and can be taken back.
+    await person().click(view.getByRole('menuitemradio', { name: 'None' }));
+    expect(kept().accent).toBe('none');
+  });
+
+  test('a Status kept from before reads as None there: none ticked, nothing said changed', async () => {
+    localStorage.setItem(cardOptionsKey(IDS.me), writeCardOptions({ accent: 'status' }));
+    const view = await draw();
+    expect(view.getByRole('button', { name: 'Card options' })).toBeDefined();
+    await person().click(view.getByRole('button', { name: 'Card options' }));
+    expect(
+      (await view.findByRole('menuitemradio', { name: 'None' })).getAttribute('aria-checked'),
+    ).toBe('true');
+    expect(view.queryByRole('menuitem', { name: 'Reset card options' })).toBeNull();
+  });
+
+  test('where columns are something other than statuses, Status is offered', async () => {
+    const view = await draw(false);
+    await person().click(view.getByRole('button', { name: 'Card options' }));
+    expect((await view.findAllByRole('menuitemradio')).map((choice) => choice.textContent)).toEqual(
+      ['None', 'Status', 'Priority', 'Comfortable', 'Compact'],
     );
   });
 

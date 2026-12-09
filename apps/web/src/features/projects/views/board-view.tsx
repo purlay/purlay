@@ -20,7 +20,12 @@ import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { WINDOW_ALL_BELOW, WindowedRows, type WindowedRowsHandle } from '../../../ui/windowed-rows';
 import { useDensity } from '../parts/density';
 import { BoardCard, type CardFacts } from '../parts/board-card';
-import { accentHue, useCardOptions } from '../parts/card-options';
+import {
+  BOARD_COLUMNS_ARE_STATUSES,
+  accentHue,
+  shownAccent,
+  useCardOptions,
+} from '../parts/card-options';
 import { DEFAULT_HIDDEN_SET } from '../parts/view-fields';
 import { StatusGlyph, pillLook, type Hue } from '../parts/pill';
 import { WorkIconButton } from '../parts/work-button';
@@ -639,7 +644,12 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     card: SnapshotItem,
   ): { readonly hiddenFields: ReadonlySet<string>; readonly accent: Hue | null } => ({
     hiddenFields: view.hidden ?? DEFAULT_HIDDEN_SET,
-    accent: accentHue(cardOptions.accent, card.priority, lookOf(work, card.statusId).hue),
+    // The Board's columns are statuses: a Status kept from before draws no colour here (`shownAccent`).
+    accent: accentHue(
+      shownAccent(cardOptions.accent, BOARD_COLUMNS_ARE_STATUSES),
+      card.priority,
+      lookOf(work, card.statusId).hue,
+    ),
   });
   const statuses = work.project.statuses;
   const { collapsed, setCollapsed } = useCollapsedColumns(user.id, work.project.id);

@@ -571,15 +571,10 @@ describe('the cards as the person chose them', () => {
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
       });
       view.unmount();
+      // Status, kept from before: the Board's columns are statuses already, so it falls back to no colour (owner, 2026-12-09).
       localStorage.setItem(cardOptionsKey(IDS.me), writeCardOptions({ accent: 'status' }));
       const again = await draw();
-      expect(
-        card(again.view, 'IZM-16')
-          .querySelector('[data-card-accent]')
-          ?.getAttribute('data-card-accent'),
-      ).toBe('blue');
-      // A status of the neutral tone draws no bar: a grey line would read as a border, not a colour.
-      expect(card(again.view, 'IZM-14').querySelector('[data-card-accent]')).toBeNull();
+      expect(again.view.container.querySelector('[data-card-accent]')).toBeNull();
     } finally {
       localStorage.clear();
     }

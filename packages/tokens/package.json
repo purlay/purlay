@@ -9,7 +9,8 @@
     "./tokens.css": "./src/generated/tokens.css",
     "./theme.css": "./src/generated/theme.css",
     "./vocabulary": "./src/vocabulary.ts",
-    "./pairs": "./src/pairs.ts"
+    "./pairs": "./src/pairs.ts",
+    "./scale-audit": "./src/scale-audit.ts"
   },
   "dependencies": {
     "@sinclair/typebox": "0.34.52"

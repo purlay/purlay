@@ -44,7 +44,7 @@ export interface ClassUse {
 }
 
 /** Classes that mark an element for a variant (`group-hover:`) and generate no CSS of their own. */
-const MARKERS = /^(?:group|peer)(?:\/[\w-]+)?$/;
+export const MARKERS = /^(?:group|peer)(?:\/[\w-]+)?$/;
 
 const isClassHelperCall = (node: ts.Node): node is ts.CallExpression =>
   ts.isCallExpression(node) &&
@@ -217,28 +217,47 @@ export interface VocabularyInput {
   readonly classes: readonly ClassUse[];
 }
 
-export const checkVocabulary = async (input: VocabularyInput): Promise<readonly string[]> => {
-  // The pinned Tailwind API loads the stylesheet once and emits CSS separately for each candidate.
-  // Its incremental `build` carries earlier utilities forward and misattributes their diagnostics (#385).
-  const loadDesignSystem = async (): ReturnType<typeof __unstable__loadDesignSystem> =>
-    await __unstable__loadDesignSystem(readFileSync(input.entry, 'utf8'), {
-      base: input.entry.slice(0, input.entry.lastIndexOf('/')),
-      loadStylesheet: (id) => {
-        const path = input.resolve(id);
-        return Promise.resolve({
-          path,
-          base: path.slice(0, path.lastIndexOf('/')),
-          content: readFileSync(path, 'utf8'),
-        });
-      },
-    });
-  const problems: string[] = [];
-  const judged = new Map<string, string | undefined>();
-  let design: Awaited<ReturnType<typeof loadDesignSystem>> | undefined;
-  const judge = async (candidate: string): Promise<string | undefined> => {
-    design ??= await loadDesignSystem();
+/** One utility's declarations, as Tailwind builds them from the real stylesheet. */
+export type Declarations = (candidate: string) => readonly (readonly [string, string])[];
+
+/**
+ * The real stylesheet's design system, asked one candidate at a time. The pinned Tailwind API loads the stylesheet
+ * once and emits CSS separately for each candidate; its incremental `build` carries earlier utilities forward and
+ * misattributes their diagnostics (#385).
+ */
+export const loadDeclarations = async (
+  entry: string,
+  resolve: (id: string) => string,
+): Promise<Declarations> => {
+  const design = await __unstable__loadDesignSystem(readFileSync(entry, 'utf8'), {
+    base: entry.slice(0, entry.lastIndexOf('/')),
+    loadStylesheet: (id) => {
+      const path = resolve(id);
+      return Promise.resolve({
+        path,
+        base: path.slice(0, path.lastIndexOf('/')),
+        content: readFileSync(path, 'utf8'),
+      });
+    },
+  });
+  const built = new Map<string, readonly (readonly [string, string])[]>();
+  return (candidate) => {
+    const known = built.get(candidate);
+    if (known !== undefined) return known;
     const [css] = design.candidatesToCss([candidate]);
     const declarations = utilityDeclarations(css ?? '');
+    built.set(candidate, declarations);
+    return declarations;
+  };
+};
+
+export const checkVocabulary = async (input: VocabularyInput): Promise<readonly string[]> => {
+  const problems: string[] = [];
+  const judged = new Map<string, string | undefined>();
+  let declarationsOf: Declarations | undefined;
+  const judge = async (candidate: string): Promise<string | undefined> => {
+    declarationsOf ??= await loadDeclarations(input.entry, input.resolve);
+    const declarations = declarationsOf(candidate);
     if (declarations.length === 0)
       return 'builds to nothing: not in the token vocabulary, or a typo';
     for (const [property, value] of declarations) {

@@ -3,6 +3,7 @@
 import compat from 'eslint-plugin-compat';
 import { includeIgnoreFile } from '@eslint/compat';
 import { defineConfig, globalIgnores } from 'eslint/config';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import tseslint from 'typescript-eslint';
 import { featureFences, featureIds } from './scripts/feature-fences.mjs';
@@ -279,6 +280,11 @@ const BRAND_SELECTORS = [
 const ISSUE_LINK = /#\d+/;
 const commentText = (comment) => comment.value.trim();
 
+/** The constants lint lets through, and every other use off the scale, counted (D-387): a list that only shrinks. */
+const SCALE_ALLOWLIST = JSON.parse(
+  readFileSync(new URL('./apps/web/scale-allowlist.json', import.meta.url), 'utf8'),
+);
+
 const purlay = {
   rules: {
     'accountable-disable': {
@@ -349,9 +355,75 @@ const purlay = {
      * - a `className` assembled with `${}`, which Tailwind cannot build either.
      */
     'no-raw-visual-value': {
-      meta: { type: 'problem', schema: [] },
+      meta: {
+        type: 'problem',
+        schema: [
+          {
+            type: 'object',
+            properties: { allowConstants: { type: 'array', items: { type: 'string' } } },
+            additionalProperties: false,
+          },
+        ],
+      },
       create(context) {
         const WHY = ' Use a token from packages/tokens/tokens.json, or add one there (D-97).';
+        /**
+         * A pixel kept in a module constant (`const GAP = 6`) reaches a `style` or a positioner without ever being a
+         * string, so nothing above sees it (D-387). It is refused where it is declared when its name says it is a
+         * length, and where it is read when a `style` reads it; the number comes from the tokens instead
+         * (`lengthPx` in `@purlay/tokens`). The constants that are thresholds rather than layout stay, named one by
+         * one in `apps/web/scale-allowlist.json`, a list that only shrinks.
+         */
+        const LENGTH_NAME = /(?:_PX$|GAP|HEIGHT)/;
+        const NOT_A_LENGTH = /_MS$/;
+        const allowedConstants = new Set(context.options[0]?.allowConstants ?? []);
+        const where = context.filename.replace(/^.*?apps\/web\/src\//, '');
+        const allowed = (name) => allowedConstants.has(`${where} ${name}`);
+        const bareNumber = (node) =>
+          (node?.type === 'Literal' && typeof node.value === 'number' && node.value !== 0) ||
+          (node?.type === 'UnaryExpression' &&
+            node.operator === '-' &&
+            node.argument.type === 'Literal' &&
+            typeof node.argument.value === 'number');
+        /** The bare number a name in a `style` value holds, through a `const` in reach; none for anything else. */
+        const constantsIn = (expression) => {
+          const found = [];
+          const visit = (node) => {
+            if (node === null || typeof node !== 'object') return;
+            if (node.type === 'Identifier') {
+              let scope = context.sourceCode.getScope(node);
+              while (scope !== null) {
+                const variable = scope.set.get(node.name);
+                if (variable !== undefined) {
+                  const [definition] = variable.defs;
+                  if (
+                    definition?.type === 'Variable' &&
+                    definition.parent.kind === 'const' &&
+                    bareNumber(definition.node.init)
+                  ) {
+                    found.push(node);
+                  }
+                  return;
+                }
+                scope = scope.upper;
+              }
+              return;
+            }
+            for (const key of Object.keys(node)) {
+              if (key === 'parent') continue;
+              const child = node[key];
+              if (Array.isArray(child)) child.forEach(visit);
+              else if (
+                child !== null &&
+                typeof child === 'object' &&
+                typeof child.type === 'string'
+              )
+                visit(child);
+            }
+          };
+          visit(expression);
+          return found;
+        };
         const STATE_VARIANTS = new Set([
           'data',
           'aria',
@@ -418,6 +490,17 @@ const purlay = {
           node.value.startsWith('var(--');
 
         return {
+          VariableDeclarator(node) {
+            if (
+              node.id.type === 'Identifier' &&
+              LENGTH_NAME.test(node.id.name) &&
+              !NOT_A_LENGTH.test(node.id.name) &&
+              bareNumber(node.init) &&
+              !allowed(node.id.name)
+            ) {
+              refuse(node.id, `"${node.id.name}" keeps a length as a bare number`);
+            }
+          },
           Literal(node) {
             if (typeof node.value === 'string') judgeText(node, node.value);
           },
@@ -446,6 +529,13 @@ const purlay = {
                   const given = property.value;
                   if (given.type === 'Literal' && !isZero(given) && !isToken(given)) {
                     refuse(given, 'a literal in a style object');
+                  }
+                  for (const name of constantsIn(given)) {
+                    if (!allowed(name.name))
+                      refuse(
+                        name,
+                        `"${name.name}" is a number kept in a constant, read by a style`,
+                      );
                   }
                 }
               }
@@ -822,7 +912,9 @@ export default defineConfig([
   {
     files: ['apps/web/src/**/*.ts', 'apps/web/src/**/*.tsx'],
     ignores: ['**/*.test.ts', '**/*.test.tsx', 'apps/web/src/testing/**'],
-    rules: { 'purlay/no-raw-visual-value': 'error' },
+    rules: {
+      'purlay/no-raw-visual-value': ['error', { allowConstants: SCALE_ALLOWLIST.constants }],
+    },
   },
   {
     files: ['apps/web/src/**/*.ts', 'apps/web/src/**/*.tsx'],

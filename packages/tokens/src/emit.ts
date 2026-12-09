@@ -144,9 +144,9 @@ const SIZE_BINDING: Readonly<Record<string, string | readonly string[]>> = {
 };
 
 /**
- * Sizes no utility is made from: the control ladder's primitives, which the roles above alias (`size-control` →
- * `size-control-m`), and the lengths a stylesheet reads with `var()` on its own (D-387). Listed, so a size with no
- * binding is still a decision and never an omission.
+ * Sizes no utility is made from (D-387): the control ladder's primitives, which the roles above alias (`size-control` →
+ * `size-control-m`), and the Overview dashboard's own measures (`size-dash-*`), which only its stylesheet reads, with
+ * `var()`. Named, so a size with no binding is still a decision and never an omission.
  */
 const UNBOUND_SIZES: readonly string[] = [
   'size-control-s',
@@ -154,6 +154,7 @@ const UNBOUND_SIZES: readonly string[] = [
   'size-control-l',
   'size-control-touch',
 ];
+const DASHBOARD_SIZES = 'size-dash-';
 
 /** The one size that is not a size: a viewport width, written as a literal because a media query cannot read a variable. */
 const BREAKPOINT = { token: 'size-narrow', variable: '--breakpoint-narrow' } as const;
@@ -356,7 +357,12 @@ const emitThemeCss = (model: Model): string => {
   for (const [token, target] of bound(
     model.size,
     SIZE_BINDING,
-    [BREAKPOINT.token, ...MORE_BREAKPOINTS.map((each) => each.token), ...UNBOUND_SIZES],
+    [
+      BREAKPOINT.token,
+      ...MORE_BREAKPOINTS.map((each) => each.token),
+      ...UNBOUND_SIZES,
+      ...model.size.map((token) => token.name).filter((name) => name.startsWith(DASHBOARD_SIZES)),
+    ],
     'size',
   )) {
     map(target, token.name);
@@ -487,7 +493,10 @@ const emitNamesTs = (model: Model): string => {
   ]
     .map((name) => `(typeof ${name})[number]`)
     .join('\n  | ');
-  return `// ${HEADER.split('\n').join('\n// ')}\n\n/** The theme \`:root\` carries when nothing chose one: the first in tokens.json. */\nexport const defaultTheme = '${model.defaultTheme}';\n\n${families.map(([name, values]) => literals(name, values)).join('\n')}\n/** Every token that is a CSS custom property, by name (type styles are \`text-*\` utilities). */\nexport type TokenName =\n  | ${union};\n`;
+  const lengths = [...model.spacing, ...model.size]
+    .map((token) => `  '${token.name}': ${String(Number.parseFloat(token.value))},`)
+    .join('\n');
+  return `// ${HEADER.split('\n').join('\n// ')}\n\n/** The theme \`:root\` carries when nothing chose one: the first in tokens.json. */\nexport const defaultTheme = '${model.defaultTheme}';\n\n${families.map(([name, values]) => literals(name, values)).join('\n')}\n/** Every token that is a CSS custom property, by name (type styles are \`text-*\` utilities). */\nexport type TokenName =\n  | ${union};\n\n/**\n * Each spacing and size token in px, for code that computes with a length (a windowed list's row, a tip's gap from its\n * mark): the same number the stylesheet reads, never a second copy of it (D-387). No theme changes a length.\n */\nexport const lengthPx = {\n${lengths}\n} as const;\n`;
 };
 
 export const emit = (model: Model): Emitted => ({

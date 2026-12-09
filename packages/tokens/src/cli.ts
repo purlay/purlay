@@ -7,8 +7,10 @@
  * committed copy from drifting from the source it came from.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
+import { resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { audit } from './audit';
+import { emitDocs } from './docs';
 import { emit } from './emit';
 import { parseTokens } from './model';
 import { debtProblems, offScale, readDebt } from './scale';
@@ -19,6 +21,11 @@ const rootFlag = process.argv.indexOf('--root');
 const given = rootFlag === -1 ? undefined : process.argv[rootFlag + 1];
 const root = given === undefined ? new URL('../', import.meta.url) : pathToFileURL(`${given}/`);
 const generated = new URL('src/generated/', root);
+/** The token page (D-387): the repository's `docs/design/` for this package, or beside a copy a test runs against. */
+const own =
+  given === undefined ||
+  resolve(given) === fileURLToPath(new URL('../', import.meta.url)).replace(/\/$/, '');
+const docsPage = own ? new URL('../../docs/design/tokens.md', root) : new URL('tokens.md', root);
 
 const fail = (title: string, lines: readonly string[]): never => {
   process.stderr.write(`${title}\n${lines.map((line) => `  - ${line}`).join('\n')}\n`);
@@ -53,8 +60,13 @@ const readIfPresent = (target: URL): string | undefined => {
 const files = emit(model);
 const check = process.argv.includes('--check');
 const differing: string[] = [];
-for (const [name, content] of Object.entries(files)) {
-  const target = new URL(name, generated);
+const targets: readonly (readonly [string, URL, string])[] = [
+  ...Object.entries(files).map(
+    ([name, content]) => [name, new URL(name, generated), content] as const,
+  ),
+  ['tokens.md', docsPage, emitDocs(model)],
+];
+for (const [name, target, content] of targets) {
   const current = readIfPresent(target);
   if (current === content) continue;
   differing.push(name);

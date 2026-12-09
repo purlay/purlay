@@ -158,3 +158,30 @@ describe('the icon library', () => {
     expect(await reasons("import { x } from 'react';\nexport { y } from './y';\n")).toEqual([]);
   });
 });
+
+describe('a number kept in a constant (D-387)', () => {
+  test.each([
+    ['const ROW_HEIGHT = 56;', 'keeps a length as a bare number'],
+    ['const TIP_GAP = 6;', 'keeps a length as a bare number'],
+    ['const LEAVE_PX = -6;', 'keeps a length as a bare number'],
+    ['const GAP = 6;\nconst a = <div style={{ top: GAP }} />;', 'read by a style'],
+    ['const LIFT = 0.6;\nconst a = <div style={{ opacity: LIFT }} />;', 'read by a style'],
+    [
+      'const ROW = 56;\nconst a = (n) => <div style={{ height: n * ROW }} />;',
+      '"ROW" is a number kept in a constant, read by a style',
+    ],
+  ])('%s is refused', async (code, fragment) => {
+    await refused(code, fragment);
+  });
+
+  test.each([
+    "const ROW_HEIGHT = lengthPx['space-14'];",
+    'const ARRIVAL_GAP_MS = 400;',
+    'const OVERSCAN = 4;',
+    'const ZERO_PX = 0;',
+    'const a = (height) => <div style={{ height }} />;',
+    'let gap = 6;\ngap = 7;\nconst a = <div style={{ top: gap }} />;',
+  ])('%s is accepted', async (code) => {
+    expect(await reasons(code)).toEqual([]);
+  });
+});

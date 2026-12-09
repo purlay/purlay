@@ -23,6 +23,7 @@ const aCopy = (): string => {
   copies.push(root);
   cpSync(join(real, 'tokens.json'), join(root, 'tokens.json'));
   cpSync(join(real, 'scale-debt.json'), join(root, 'scale-debt.json'));
+  cpSync(join(real, '../../docs/design/tokens.md'), join(root, 'tokens.md'));
   cpSync(join(real, 'src/generated'), join(root, 'src/generated'), { recursive: true });
   return root;
 };
@@ -48,6 +49,15 @@ describe('tokens:check', () => {
     const { status, out } = run(root, '--check');
     expect(status).toBe(1);
     expect(out).toContain('tokens.css');
+  });
+
+  test('fails when the token page was edited by hand (D-387)', () => {
+    const root = aCopy();
+    const file = join(root, 'tokens.md');
+    writeFileSync(file, `${readFileSync(file, 'utf8')}\nA note by hand.\n`);
+    const { status, out } = run(root, '--check');
+    expect(status).toBe(1);
+    expect(out).toContain('tokens.md');
   });
 
   test('fails when a generated file is missing', () => {

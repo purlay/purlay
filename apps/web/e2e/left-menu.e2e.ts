@@ -390,7 +390,10 @@ const watchLeaving = (page: Page): Promise<void> =>
     const observer = new MutationObserver(() => {
       if (panel.getAttribute('data-state') !== 'closed') return;
       const closedAt = performance.now();
-      if (getComputedStyle(panel).animationName === 'nav-drawer-out') log.leaving = closedAt;
+      const exitName = matchMedia('(prefers-reduced-motion: reduce)').matches
+        ? 'fade-out'
+        : 'nav-drawer-out';
+      if (getComputedStyle(panel).animationName === exitName) log.leaving = closedAt;
       observer.disconnect();
     });
     observer.observe(panel, { attributes: true, attributeFilter: ['data-state'] });

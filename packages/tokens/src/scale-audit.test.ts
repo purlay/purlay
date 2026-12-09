@@ -8,6 +8,7 @@ import {
   auditScale,
   generatedStylesheets,
   growth,
+  parseAllowList,
   readModel,
   tally,
   type ClassDeclarations,
@@ -108,6 +109,19 @@ describe('the allow-list', () => {
     { file: 'a.tsx', line: 9, rule: 'off-scale', key: 'off-scale spacing 10px' },
   ];
 
+  test('counts per file and finding, both in order, so the list diffs line by line', () => {
+    const many: readonly Finding[] = [
+      { file: 'b.tsx', line: 1, rule: 'nudge', key: 'nudge 1px' },
+      { file: 'a.tsx', line: 2, rule: 'nudge', key: 'nudge 2px' },
+      { file: 'a.tsx', line: 3, rule: 'nudge', key: 'nudge 1px' },
+      { file: 'a.tsx', line: 4, rule: 'nudge', key: 'nudge 1px' },
+    ];
+    const counted = tally(many);
+    expect(Object.keys(counted)).toEqual(['a.tsx', 'b.tsx']);
+    expect(counted['a.tsx']).toEqual({ 'nudge 1px': 2, 'nudge 2px': 1 });
+    expect(Object.keys(counted['a.tsx'] ?? {})).toEqual(['nudge 1px', 'nudge 2px']);
+  });
+
   test('passes exactly what was found', () => {
     expect(allowListProblems(found, tally(found))).toEqual([]);
   });
@@ -131,5 +145,51 @@ describe('the allow-list', () => {
     expect(
       growth(base, { 'a.tsx': { 'off-scale spacing 10px': 3 }, 'b.tsx': { 'nudge 1px': 1 } }),
     ).toEqual(['a.tsx  off-scale spacing 10px: 2 → 3', 'b.tsx  nudge 1px: 0 → 1']);
+  });
+});
+
+describe('values the audit reads', () => {
+  test.each([
+    // A calc() of one unit is evaluated, parentheses and all; one that mixes units, or is broken, is left.
+    ['.a { width: calc((40px - 26px) / 2); }', ['off-scale dimension 7px']],
+    ['.a { width: calc(100% - 2px); }', []],
+    ['.a { width: calc(4px +); }', []],
+    // Shorthands: their durations and widths are judged, their colours and keywords are not.
+    [
+      '.a { transition: opacity var(--duration-hover) var(--easing-standard); }',
+      ['off-scale duration 120ms'],
+    ],
+    ['.a { transition: opacity 0.12s ease-in; }', ['off-scale duration 0.12s']],
+    ['.a { animation-timing-function: ease-in; }', ['off-scale easing ease-in']],
+    ['.a { border: 3px solid var(--border-subtle); }', ['off-scale border-width 3px']],
+    ['.a { border-top: var(--stroke-hairline) solid var(--border-subtle); }', []],
+    ['.a { z-index: auto; transition-duration: 1.5turn; }', []],
+    ['.a { rotate: 45deg; scale: 1; }', ['off-scale transform 45deg']],
+    [
+      '.a { letter-spacing: 0.3px; line-height: 1.5em; }',
+      ['off-scale letter-spacing 0.3px', 'off-scale line-height 1.5em'],
+    ],
+    ['.a { font-size: var(--missing); padding: 1rem; display: flex; }', []],
+    ['.a { width: calc(2px * (3px); height: calc(4px * ); }', []],
+  ] as const)('%s', (css, expected) => {
+    expect(inSheet(css)).toEqual([...expected]);
+  });
+});
+
+describe('the allow-list file', () => {
+  test('reads the uses and the constants', () => {
+    expect(
+      parseAllowList('{"constants": ["a.ts GAP"], "uses": {"a.tsx": {"nudge 1px": 2}}}'),
+    ).toEqual({ constants: ['a.ts GAP'], uses: { 'a.tsx': { 'nudge 1px': 2 } } });
+  });
+
+  test.each([
+    ['null', 'not an object'],
+    ['{"constants": [], "uses": {"a.tsx": {"nudge 1px": 0}}}', '"uses" must map'],
+    ['{"constants": [], "uses": []}', '"uses" must map'],
+    ['{"constants": ["a lower-case name"], "uses": {}}', '"constants" must list'],
+    ['{"uses": {}}', '"constants" must list'],
+  ])('refuses %s', (text, fragment) => {
+    expect(() => parseAllowList(text)).toThrow(fragment);
   });
 });

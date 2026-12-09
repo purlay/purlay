@@ -51,7 +51,7 @@ two independently.
 | `src/model.ts` | soundness: weights, motion, themes, aliases, names, the scale's own rule; reports every problem at once |
 | `src/scale.ts`, `scale-debt.json` | which tokens are off the scale, and the list of them that only shrinks (D-387) |
 | `src/scale-audit.ts` | which uses are off the scale, file by file (used by `apps/web/src/scale.test.ts`) |
-| `src/ratchet.ts` | `bun run scale:ratchet <base>`: neither list grew against the base branch |
+| `src/ratchet.ts`, `src/ratchet-cli.ts` | `bun run scale:ratchet <base>`: neither list grew against the base branch |
 | `src/docs.ts` | `docs/design/tokens.md` |
 | `src/contrast.ts`, `src/pairs.ts`, `src/audit.ts` | readability, computed, and complete |
 | `src/emit.ts`, `src/cli.ts` | the three generated files |

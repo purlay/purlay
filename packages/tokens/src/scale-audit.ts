@@ -197,9 +197,8 @@ const evaluate = (text: string): Number_ | undefined => {
   const tokens = [...text.replace(/^calc/, '').matchAll(/(-?\d*\.?\d+)([a-z%]*)|([()*/+-])|(\S)/g)];
   let unit = '';
   let at = 0;
-  const fail = (): never => {
-    throw new RangeError('not a number');
-  };
+  /** Not a number this can read: NaN, which every operation carries to the end. */
+  const fail = (): number => Number.NaN;
   const peek = (): string | undefined => tokens[at]?.[3];
   const primary = (): number => {
     const token = tokens[at];
@@ -240,13 +239,8 @@ const evaluate = (text: string): Number_ | undefined => {
     }
     return value;
   };
-  try {
-    const n = sum();
-    return at === tokens.length && Number.isFinite(n) ? { n, unit } : undefined;
-  } catch (error) {
-    if (error instanceof RangeError) return undefined;
-    throw error;
-  }
+  const n = sum();
+  return at === tokens.length && Number.isFinite(n) ? { n, unit } : undefined;
 };
 
 const numberOf = (literal: string): Number_ | undefined => {

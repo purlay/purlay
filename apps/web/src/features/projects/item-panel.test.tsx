@@ -747,6 +747,27 @@ describe('a click outside the panel', () => {
     ]);
   });
 
+  test('a save that lands gives the field back to the item: nothing is left to save', async () => {
+    // The server keeps what was saved, and reads it back.
+    let stored: WorkItem = recordOf(ROW);
+    const { view, asked } = await draw({
+      update: (request) => {
+        if (request.body !== undefined)
+          stored = { ...stored, body: request.body, bodyFormat: request.bodyFormat ?? 'plain' };
+        return settles(ROW)(request);
+      },
+      api: { workItem: (): Promise<WorkItem> => Promise.resolve(stored) },
+    });
+    const panel = within(panelOf(view));
+    await person().type(await descriptionOf(view), 'Üç teklif');
+    await person().click(panel.getByRole('button', { name: 'Save' }));
+    await settle();
+    expect(asked).toHaveLength(1);
+    await waitFor(() => {
+      expect(panel.queryByRole('button', { name: 'Save' })).toBeNull();
+    });
+  });
+
   test('keeps a comment being written for the item, as closing with ✕ does', async () => {
     const storage = memoryStorage();
     const first = await draw({ storage });
@@ -1119,7 +1140,21 @@ describe('a description over the limit as the panel closes (audit F4)', () => {
     await settle();
     expect(asked).toEqual([]);
     expect(view.getAllByText(/^The description wasn.t saved/).length).toBeGreaterThan(0);
-    expect(view.getAllByText('Copy it').some((each) => each.tagName === 'BUTTON')).toBe(true);
+    const copied: string[] = [];
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        // A browser that refuses the copy is no failure of the panel's: the toast has done what it can.
+        writeText: (text: string): Promise<void> => {
+          copied.push(text);
+          return Promise.reject(new Error('the browser refused the clipboard'));
+        },
+      },
+    });
+    const copy = view.getAllByText('Copy it').find((each) => each.tagName === 'BUTTON');
+    expect(copy).toBeDefined();
+    fireEvent.click(copy ?? document.body);
+    expect(copied).toEqual([`${'a'.repeat(WORK_ITEM_BODY_MAX)}b`]);
     await clearToasts();
     view.unmount();
     const again = await draw({ update: settles(ROW), api: long });

@@ -15,6 +15,7 @@ import { SessionGate } from '../../session/session';
 import { WorkspaceScopeProvider } from '../../shell/workspace';
 import BoardView from './board-view';
 import { cardOptionsKey, writeCardOptions } from '../parts/card-options';
+import { hiddenOf, stateOfDefinition } from './view-state';
 import type { Api } from '../../../data/api';
 import { ApiError } from '../../../data/errors';
 import type { ChangeEnd, ProjectViewProps, ProjectWork, WorkActions } from './project-views';
@@ -478,6 +479,20 @@ describe('a column’s heading', () => {
     expect(within(estimate).getByText('Estimated at 2h 30m in all')).toBeDefined();
     expect(within(quiet).queryByTitle(/overdue/)).toBeNull();
     expect(within(quiet).queryByTitle(/^Estimated/)).toBeNull();
+  });
+});
+
+describe('a saved view on the Board', () => {
+  test('one that hides `due`, the List’s key, hides the date on every card, and nothing else', async () => {
+    const state = stateOfDefinition({ v: 1, fields: { hidden: ['due'] } });
+    const { view } = await draw({}, {}, {}, 'created', new Set(hiddenOf(state)));
+    const task = card(view, 'IZM-14');
+    expect(task.textContent).not.toContain('Nov 18');
+    expect(card(view, 'IZM-19').textContent).not.toContain('Dec 2');
+    // The rest of the card is as it was.
+    expect(within(task).getByTitle('4 comments')).toBeDefined();
+    expect(within(task).getByRole('img', { name: 'Alice' })).toBeDefined();
+    expect(task.textContent).toContain('High');
   });
 });
 

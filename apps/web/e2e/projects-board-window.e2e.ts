@@ -63,18 +63,39 @@ test.describe('a windowed Board column', () => {
       dueOn: '2020-01-06',
       assigneeId: tenant.userIds.dogancan,
     };
-    await addItem(owner, tenant.workspaceId, made.detail.id, 'Raf sistemi kurulumu — Iğdır', {
-      ...fullest,
-    });
-    await addItem(owner, tenant.workspaceId, made.detail.id, 'Yangın tüpü denetimi', {
-      ...fullest,
-      statusId: statusNamed('In progress'),
-    });
+    const leadItem = await addItem(
+      owner,
+      tenant.workspaceId,
+      made.detail.id,
+      'Raf sistemi kurulumu — Iğdır',
+      {
+        ...fullest,
+      },
+    );
+    const aloneItem = await addItem(
+      owner,
+      tenant.workspaceId,
+      made.detail.id,
+      'Yangın tüpü denetimi',
+      {
+        ...fullest,
+        statusId: statusNamed('In progress'),
+      },
+    );
     // The rest of the windowed column: one plain card made through the API, and copies of it written into the database.
     const plain = await addItem(owner, tenant.workspaceId, made.detail.id, 'İş 1', {
       parentId: plan.id,
     });
     copiesOf(world.database, plain, WINDOWED - 2, 'İş ', 2);
+    // And both of a card's dependency chips on the windowed one: it is held back and holds another back, so its foot is as
+    // long as a foot gets. In a windowed column it stays one line, its last chips giving way, and the card its row's height.
+    const links = (from: string, to: string): Promise<unknown> =>
+      owner.post(`/api/workspaces/${tenant.workspaceId}/work-items/${from}/links`, {
+        kind: 'blocks',
+        otherId: to,
+      });
+    await links(plain.id, leadItem.id);
+    await links(leadItem.id, aloneItem.id);
     await signIn();
 
     const check = async (padding: string, gap: number): Promise<void> => {
@@ -83,6 +104,8 @@ test.describe('a windowed Board column', () => {
       await expect(windowed.first()).toBeVisible();
       // Windowed: its cards are cells of a grid's rows, not items of a list.
       await expect(windowed.first()).toHaveAttribute('role', 'gridcell');
+      // The lead card carries both chips (Blocked and Blocks), the longest foot a card has.
+      await expect(windowed.first().locator('[data-chip]')).toHaveCount(2);
       const alone = column(page, 1).locator('[data-board-card]').first();
       await expect(alone).toHaveAttribute('role', 'listitem');
       const lead = await measure(windowed.first());

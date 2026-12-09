@@ -320,8 +320,9 @@ test.describe('the left menu on a wide window', () => {
     await page.evaluate(() => {
       const seen: { duration: number; frames: string }[] = [];
       Object.assign(window, { navAnimations: seen });
-      const animate = Element.prototype.animate;
-      Element.prototype.animate = function (...args) {
+      const animate = Object.getOwnPropertyDescriptors(Element.prototype).animate.value;
+      if (!animate) throw new Error('The Web Animations API is required');
+      Element.prototype.animate = function (...args): Animation {
         const animation = animate.apply(this, args);
         if (this.closest('nav[aria-label="Places"], aside')) {
           const effect = animation.effect as KeyframeEffect;

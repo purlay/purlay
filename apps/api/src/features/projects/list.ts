@@ -40,6 +40,8 @@ export const workItemPage = async (
   executor: ProjectsDb,
   context: WorkspaceContext,
   query: WorkItemQuery,
+  /** `onlyWork`: no container (a stage), as the sidebar's count of the caller's work leaves them out (My work, D-386). */
+  { onlyWork = false }: { readonly onlyWork?: boolean } = {},
 ): Promise<WorkItemPage> => {
   const inDueOrder = query.order === 'due';
   if (inDueOrder && query.before !== undefined)
@@ -91,6 +93,18 @@ export const workItemPage = async (
       query.assignee === 'me' ? context.userId : query.assignee,
     );
   if (query.parent !== undefined) statement = statement.where('parent_id', '=', query.parent);
+  if (onlyWork)
+    statement = statement.where((where) =>
+      where.not(
+        where.exists(
+          where
+            .selectFrom('project_types')
+            .select('project_types.id')
+            .whereRef('project_types.id', '=', 'work_items.type_id')
+            .where('project_types.contains', '=', true),
+        ),
+      ),
+    );
   // Blocked: open, with an open blocker (plan G2, design §6.12): any item, a stage too (`blocked.ts`).
   if (query.blocked === true)
     statement = statement

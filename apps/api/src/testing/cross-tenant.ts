@@ -1120,6 +1120,34 @@ export const CROSS_TENANT: Readonly<Record<string, CrossTenantCase>> = {
       reason: 'the workspace’s own projects’ tasks; no channel is named or listed',
     },
   },
+  // The caller's own My work (D-386): a stranger is refused before anything of the workspace is read.
+  'GET /api/workspaces/:workspaceId/my-work': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: {
+      kind: 'none',
+      reason: 'the caller’s own work items; no channel is named or listed',
+    },
+  },
+  'PUT /api/workspaces/:workspaceId/my-work/placements': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    body: (now) => ({ placements: [{ itemId: messageId(now), section: 'today' }] }),
+    visibility: { kind: 'none', reason: 'the caller’s own placements; no channel is named' },
+  },
+  'PUT /api/workspaces/:workspaceId/my-work/placements/:itemId': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    body: () => ({ section: 'today' }),
+    visibility: {
+      kind: 'none',
+      reason: 'the caller’s own placement of an item; no channel is named',
+    },
+  },
+  'DELETE /api/workspaces/:workspaceId/my-work/placements/:itemId': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: {
+      kind: 'none',
+      reason: 'the caller’s own placement of an item; no channel is named',
+    },
+  },
   'GET /api/workspaces/:workspaceId/project-events': {
     refusal: 'WORKSPACE_NOT_FOUND',
     query: 'today=2026-09-09&zone=Europe%2FIstanbul',

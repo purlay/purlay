@@ -78,6 +78,10 @@ const takeErasedPersonOffTheWork = async (
     await transaction.deleteFrom('project_view_prefs').where('user_id', '=', userId).execute();
     await transaction.deleteFrom('project_saved_views').where('owner_id', '=', userId).execute();
   }
+  // Their My work placements go: a person's private plan, which nobody else ever read (D-386).
+  if (await tableExists(transaction, 'my_work_placements')) {
+    await transaction.deleteFrom('my_work_placements').where('user_id', '=', userId).execute();
+  }
 };
 
 /**
@@ -107,6 +111,7 @@ const projectsWorkspacePurge: WorkspacePurge = {
   before: [],
   after: [{ batch: purgeWorkItems, size: Number.POSITIVE_INFINITY, messages: false }],
   tables: [
+    'my_work_placements',
     'work_item_links',
     'work_item_followers',
     'work_item_comments',
@@ -144,6 +149,8 @@ export const projectsModule = {
       '/api/workspaces/:workspaceId/project-dashboard',
       '/api/workspaces/:workspaceId/project-dashboard/items',
       '/api/workspaces/:workspaceId/project-events',
+      '/api/workspaces/:workspaceId/my-work',
+      '/api/workspaces/:workspaceId/my-work/**',
     ],
     jobs: [],
     permissions: [

@@ -123,6 +123,17 @@ export const seedLifecycle = async (
         default_kind: 'board',
       })
       .execute();
+    // And their own My work placement of the item (D-386), a person's as a follow is.
+    await transaction
+      .insertInto('my_work_placements')
+      .values({
+        ...inWorkspace,
+        user_id: member.user_id,
+        work_item_id: itemId,
+        section: 'today',
+        rank: 'V',
+      })
+      .execute();
   }
   // A line of the project's recorded week (D-375), written by the date check, so it names nobody.
   await transaction

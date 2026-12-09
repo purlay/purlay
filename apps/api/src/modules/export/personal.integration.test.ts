@@ -336,20 +336,42 @@ const aPersonWithAFootprint = async (db: Transaction): Promise<Fixture> => {
 
   // Work given across: ann's item for pat is pat's to be given, and so is pat's for ann, without who the other is. A project pat
   // leads is pat's too; one ann leads is not.
-  const anItem = async (by: Member, to: Member, title: string): Promise<void> => {
+  const anItem = async (by: Member, to: Member, title: string): Promise<string> => {
+    const id = messageId(next());
     await db
       .insertInto('work_items')
       .values({
-        id: messageId(next()),
+        id,
         workspace_id: a.workspaceId,
         title,
         created_by: by.userId,
         assignee_id: to.userId,
       })
       .execute();
+    return id;
   };
-  await anItem(ann, pat, 'handed to pat');
-  await anItem(pat, ann, 'pat handed on');
+  const patsWork = await anItem(ann, pat, 'handed to pat');
+  const annsWork = await anItem(pat, ann, 'pat handed on');
+  // My work placements (D-386): pat's plan is pat's; ann's plan for the item pat made is not.
+  await db
+    .insertInto('my_work_placements')
+    .values([
+      {
+        workspace_id: a.workspaceId,
+        user_id: pat.userId,
+        work_item_id: patsWork,
+        section: 'today',
+        rank: 'V',
+      },
+      {
+        workspace_id: a.workspaceId,
+        user_id: ann.userId,
+        work_item_id: annsWork,
+        section: 'later',
+        rank: 'V',
+      },
+    ])
+    .execute();
   const led: string[] = [];
   for (const [lead, name] of [
     [pat, 'pat leads it'],
@@ -628,6 +650,9 @@ describe('integration: exporting a person’s own data', () => {
         led.map((row) => row.id),
       );
       expect(led).toHaveLength(1);
+      expect(
+        (await lines(target, 'my_work_placements')).map((row) => [row['user_id'], row['section']]),
+      ).toEqual([[pat.userId, 'today']]);
 
       // Every place a row names is there, and no other.
       const channels = new Set((await lines(target, 'channels')).map((row) => row['id']));
@@ -869,6 +894,7 @@ const FROZEN_SHAPE: Record<string, unknown> = {
     'work_item_followers',
     'project_saved_views',
     'project_view_prefs',
+    'my_work_placements',
   ],
   files: [
     'attachments.ndjson',
@@ -884,6 +910,7 @@ const FROZEN_SHAPE: Record<string, unknown> = {
     'manifest.json',
     'message_attachments.ndjson',
     'messages.ndjson',
+    'my_work_placements.ndjson',
     'project_saved_views.ndjson',
     'project_view_prefs.ndjson',
     'projects.ndjson',
@@ -1168,6 +1195,18 @@ const FROZEN_SHAPE: Record<string, unknown> = {
         'project_id',
         'updated_at',
         'user_id',
+        'workspace_id',
+      ],
+    },
+    my_work_placements: {
+      rows: 1,
+      columns: [
+        'created_at',
+        'rank',
+        'section',
+        'updated_at',
+        'user_id',
+        'work_item_id',
         'workspace_id',
       ],
     },

@@ -1309,6 +1309,30 @@ const ERASURE_PROBES: Readonly<Record<Table, Probe>> = {
       })
       .execute();
   }),
+  // A person's own My work placement is theirs, and goes with them (D-386).
+  my_work_placements: ofAda('my_work_placements', async (db, world) => {
+    const item = anId();
+    await db
+      .insertInto('work_items')
+      .values({
+        id: item,
+        workspace_id: world.workspaceId,
+        title: 'planned',
+        created_by: null,
+        assignee_id: world.adaId,
+      })
+      .execute();
+    await db
+      .insertInto('my_work_placements')
+      .values({
+        workspace_id: world.workspaceId,
+        user_id: world.adaId,
+        work_item_id: item,
+        section: 'today',
+        rank: 'V',
+      })
+      .execute();
+  }),
   work_item_followers: ofAda('work_item_followers', async (db, world) => {
     const item = anId();
     await db

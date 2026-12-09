@@ -165,6 +165,8 @@ export const TABLE_OWNERS = {
   project_view_prefs: 'projects',
   // Links between items, blocking or related (plan G2, `projects/0024`).
   work_item_links: 'projects',
+  // Each person's own My work sections (D-386, `projects/0026`).
+  my_work_placements: 'projects',
 } as const satisfies Readonly<Record<keyof DB, TableOwner>>;
 
 /** The tables one owner has, as a union of their names: what a module's handle is made of (`module-db.ts`). */

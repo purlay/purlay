@@ -132,6 +132,21 @@ const tables = [
     // A default has no id of its own: by the project it is of.
     ownedByIn('project_id', 'user_id'),
   ),
+  // Their own My work sections (D-386): their private plan, which only they read.
+  personalTableExport(
+    'my_work_placements',
+    {
+      workspace_id: 'export',
+      user_id: 'export',
+      work_item_id: 'export',
+      section: 'export',
+      rank: 'export',
+      created_at: 'export',
+      updated_at: 'export',
+    },
+    // A placement has no id of its own: by the item it is of.
+    ownedByIn('work_item_id', 'user_id'),
+  ),
 ] as const;
 
 /** The tables no export of a person writes, each with why. */
@@ -150,8 +165,8 @@ export const projectsPersonalExport = {
   tables,
   // `workspaces` reads them all, so a database without one asks none.
   ownSet: ['projects', 'work_items', 'work_item_comments', 'work_item_followers'],
-  // Made by `projects/0023`: a database before it has the rest and not these.
-  optionalTables: ['project_saved_views', 'project_view_prefs'],
+  // Made by `projects/0023` and `projects/0026`: a database before them has the rest and not these.
+  optionalTables: ['project_saved_views', 'project_view_prefs', 'my_work_placements'],
   workspaces: (userId: string): RawBuilder<unknown>[] => [
     workspacesOwnedBy('work_items', 'created_by', userId),
     workspacesOwnedBy('work_items', 'assignee_id', userId),

@@ -540,6 +540,16 @@ export interface MissedMailLetters {
   user_id: string;
 }
 
+export interface MyWorkPlacements {
+  created_at: Generated<Timestamp>;
+  rank: string;
+  section: string;
+  updated_at: Generated<Timestamp>;
+  user_id: string;
+  work_item_id: string;
+  workspace_id: string;
+}
+
 export interface NativeAuthorizations {
   authentication_source_session_id: string | null;
   challenge: string;
@@ -1709,6 +1719,7 @@ export interface DB {
   messages: Messages;
   missed_mail_claims: MissedMailClaims;
   missed_mail_letters: MissedMailLetters;
+  my_work_placements: MyWorkPlacements;
   native_authorizations: NativeAuthorizations;
   notifications: Notifications;
   object_deletions: ObjectDeletions;

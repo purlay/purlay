@@ -1220,7 +1220,7 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'purge-forgets-a-modules-table',
     why: 'a module owns a table with a workspace_id and forgets to list it in its workspacePurge.tables: the workspace keeps its tombstone row, no key cascades, and the module’s rows stay for ever (#901)',
     file: 'apps/api/src/features/projects/module.ts',
-    find: "  tables: [\n    'work_item_links',\n    'work_item_followers',\n    'work_item_comments',\n    'work_items',\n    'project_events',\n    'project_view_prefs',\n    'project_saved_views',\n    'project_statuses',\n    'project_types',\n    'projects',\n    'project_templates',\n  ],\n};",
+    find: "  tables: [\n    'my_work_placements',\n    'work_item_links',\n    'work_item_followers',\n    'work_item_comments',\n    'work_items',\n    'project_events',\n    'project_view_prefs',\n    'project_saved_views',\n    'project_statuses',\n    'project_types',\n    'projects',\n    'project_templates',\n  ],\n};",
     replace: '  tables: [],\n};',
     tests: ['apps/api/src/ingress/http/workspace-purge.integration.test.ts'],
   },

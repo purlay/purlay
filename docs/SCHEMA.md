@@ -3489,6 +3489,25 @@ CREATE INDEX idx_work_item_links_source     ON work_item_links (source_id, kind)
 CREATE INDEX idx_work_item_links_target     ON work_item_links (target_id, kind);   -- an item's Blocked by, blocked rows
 CREATE INDEX idx_work_item_links_workspace  ON work_item_links (workspace_id);      -- the workspace count, the purge
 CREATE INDEX idx_work_item_links_created_by ON work_item_links (created_by) WHERE created_by IS NOT NULL;
+
+-- projects/0026 (D-386, plan G4, MW1): a person's own My work sections. A placement is their private plan for an item assigned
+-- to them, a second "when" beside the item's due date, which it never changes; unplaced is no row. Only its person reads or
+-- writes it (the API's rule); given to somebody else, or its person leaving or erased, the item's placement is deleted in that
+-- transaction; an archived project's are kept unread until a restore.
+CREATE TABLE my_work_placements (
+    workspace_id UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    user_id      UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    work_item_id UUID NOT NULL,
+    section      TEXT NOT NULL CHECK (section IN ('today', 'next_week', 'later')),
+    rank         TEXT COLLATE "C" NOT NULL CHECK (rank ~ '^[0-9A-Za-z]{1,48}$'),      -- a rank key, projects-rank.ts
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (user_id, work_item_id),                                              -- one per person and item; the read
+    CONSTRAINT my_work_placements_item_fkey
+        FOREIGN KEY (workspace_id, work_item_id) REFERENCES work_items(workspace_id, id) ON DELETE CASCADE
+);
+CREATE INDEX idx_my_work_placements_section ON my_work_placements (workspace_id, user_id, section, rank); -- last key, spread, departure, purge
+CREATE INDEX idx_my_work_placements_item    ON my_work_placements (work_item_id);   -- given away, the cascade
 ```
 
 ## 8. GitHub Integration
@@ -5080,6 +5099,7 @@ projects/0022_projects_events_keep_key_only.sql  project_events: subject_title a
 projects/0023_projects_saved_views.sql    project_saved_views and project_view_prefs; projects: default_kind and default_view_id, the checks and the composite key NOT VALID then validated; no backfill, no rewrite; the way back in its header  (D-377)
 projects/0024_projects_links.sql           work_item_link_kind and work_item_links, its pair key and indexes; a new table, no backfill; the way back in its header  (plan G2)
 projects/0025_projects_body_format.sql     work_items: body_format, plain or markdown, a constant default and no rewrite, its check NOT VALID then validated; outside a transaction; the way back in its header  (D-384)
+projects/0026_projects_my_work_placements.sql my_work_placements, its keys and indexes; a new table, no backfill, no rewrite; the way back in its header  (D-386)
 ```
 
 Unapplied numbers have moved several times: up by one when the administration migration was inserted,

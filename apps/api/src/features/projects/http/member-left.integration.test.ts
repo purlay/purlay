@@ -426,6 +426,46 @@ describe('integration: a member who leaves is taken off their open work items (D
     expect(await outboxStates(w.id)).toEqual(['delivered']);
     expect(await assigneeOf(open)).toBeNull();
   });
+  test('leaving takes their own My work placements in the workspace, done items’ too; their placements elsewhere and another person’s stay (D-386)', async () => {
+    const w = await aWorkspace(cloned.db, { ada: 'owner', bob: 'member' });
+    const elsewhere = await aWorkspace(cloned.db, { bob: 'owner' }, w.people);
+    const bob = who(w, 'bob').userId;
+    const ada = who(w, 'ada').userId;
+    const open = await anItem(w, 'open', bob);
+    const done = await anItem(w, 'done', bob);
+    const adas = await anItem(w, 'open', ada);
+    const there = await anItem(elsewhere, 'open', bob);
+    await cloned.db
+      .insertInto('my_work_placements')
+      .values([
+        { workspace_id: w.id, user_id: bob, work_item_id: open, section: 'today', rank: 'V' },
+        { workspace_id: w.id, user_id: bob, work_item_id: done, section: 'later', rank: 'V' },
+        { workspace_id: w.id, user_id: ada, work_item_id: adas, section: 'today', rank: 'V' },
+        {
+          workspace_id: elsewhere.id,
+          user_id: bob,
+          work_item_id: there,
+          section: 'next_week',
+          rank: 'V',
+        },
+      ])
+      .execute();
+    await leave(w, 'bob');
+    clock.advance(1_000);
+    await deliverPending(cloned.db, composition, { clock });
+    const left = await cloned.db
+      .selectFrom('my_work_placements')
+      .select(['user_id', 'work_item_id'])
+      .where('work_item_id', 'in', [open, done, adas, there])
+      .orderBy('work_item_id')
+      .execute();
+    expect(left).toEqual(
+      [
+        { user_id: ada, work_item_id: adas },
+        { user_id: bob, work_item_id: there },
+      ].sort((a, b) => a.work_item_id.localeCompare(b.work_item_id)),
+    );
+  });
   test('leaving takes their own views and default views on the workspace’s projects; a view they shared stays the project’s', async () => {
     const w = await aWorkspace(cloned.db, { ada: 'owner', bob: 'member' });
     const elsewhere = await aWorkspace(cloned.db, { bob: 'owner' }, w.people);

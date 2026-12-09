@@ -1847,7 +1847,8 @@ down are off with the reason under them, and Alt+↑ or Alt+↓ moves nothing an
 likewise). The Board has a column for each status in the project's order, its heading the count, how many cards are
 late and their estimated time; cards drag between columns, carried flat and never turned, and collapse to a strip.
 **Card options** in the Board's toolbar choose the fields a card shows, colour its left edge by status or priority, and
-set the card size (the shared density), kept per person on the device. Choosing rows opens the **bulk bar** (status, assignee, due date, priority, move, delete), which says what it changed
+set the density; the fields and the colour are the person's own on the device, the density one setting for every table
+on the device. Choosing rows opens the **bulk bar** (status, assignee, due date, priority, move, delete), which says what it changed
 and what it refused, with one Undo. An empty project offers only its search and its one **New item**; **New item** is a
 split where the project has two types or more. **No project** is the same List for the items that belong to none, with its
 own add line; an item moved into a project lands as the destination's first plain type (a container as its first container type), in its first status of the item's open or done kind, with no parent; the toast names both.

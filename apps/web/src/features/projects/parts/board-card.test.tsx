@@ -168,4 +168,47 @@ describe('a card of the Board', () => {
     );
     expect(container.querySelector('[data-refusal-line]')).toBeNull();
   });
+
+  test('in a windowed column its foot stays one line, its chips giving way, so a full card keeps the row’s height; elsewhere it wraps', async () => {
+    const full = { ...ITEM, priority: 'urgent' as const, dueOn: '2026-11-20', commentCount: 12 };
+    const facts = {
+      ...FACTS,
+      subItems: { done: 3, total: 7 },
+      assignee: { name: 'Ayşe Yılmaz', username: 'ayse' },
+    };
+    const footOf = (container: HTMLElement): HTMLElement => {
+      const foot = container.querySelector<HTMLElement>('[data-card-foot] > [data-card-facts]');
+      if (foot === null) throw new Error('no foot');
+      return foot;
+    };
+    const windowed = await renderApp(
+      <BoardCard
+        item={full}
+        facts={facts}
+        today={TODAY}
+        menu={null}
+        fixed
+        blockedCount={2}
+        firstBlocker="IZM-2 Kira sözleşmesi"
+        blocksCount={3}
+      />,
+    );
+    const foot = footOf(windowed.container);
+    expect(foot.className).not.toContain('flex-wrap');
+    expect(foot.className).toContain('overflow-hidden');
+    // The face is never the one cut.
+    expect(windowed.container.querySelector('[data-card-foot] > .shrink-0')).not.toBeNull();
+    windowed.unmount();
+    const listed = await renderApp(
+      <BoardCard
+        item={full}
+        facts={facts}
+        today={TODAY}
+        menu={null}
+        blockedCount={2}
+        blocksCount={3}
+      />,
+    );
+    expect(footOf(listed.container).className).toContain('flex-wrap');
+  });
 });

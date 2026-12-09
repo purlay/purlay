@@ -10,6 +10,7 @@
  * - **Escape** lets the chosen rows go from anywhere on the bar but an open menu or picker, which keeps its own.
  * - **What could not be changed** stays chosen: the bar says how many, and Retry sends the same change for them again.
  */
+import { useEffect, useState } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
@@ -51,6 +52,11 @@ export const SelectionBar = ({
   const { t } = useI18n();
   useToastsAboveBar();
   const counted = t('projects.list.selected', { count });
+  // The status region is drawn empty and filled after: a region that arrives with its words is often not read out.
+  const [spoken, setSpoken] = useState('');
+  useEffect(() => {
+    setSpoken(counted);
+  }, [counted]);
   const failed = failure !== undefined && failure !== null && failure.count > 0 ? failure : null;
   return (
     <div
@@ -95,7 +101,7 @@ export const SelectionBar = ({
         className="max-phone:size-touch"
       />
       <VisuallyHidden>
-        <span role="status">{counted}</span>
+        <span role="status">{spoken}</span>
       </VisuallyHidden>
     </div>
   );

@@ -500,25 +500,25 @@ describe('the sign-in screen', () => {
     expect(within(view.getByRole('main')).queryByRole('status')).toBeNull();
   });
 
-  test('is a card on the navigation tone, with the product mark above the title and the button the width of the card', async () => {
+  test('the brand panel and sign-in form share a responsive layout with decorative marks', async () => {
     const view = await visit('/sign-in', out());
     const main = view.getByRole('main');
-    expect(main.className).toContain('from-nav-surface');
-    expect(main.className).toContain('to-nav-rail');
-    const card = view
-      .getByRole('heading', { level: 1, name: 'Sign in to Purlay' })
-      .closest('section');
-    expect(card?.className).toContain('rounded-2xl');
-    expect(card?.className).toContain('shadow-float');
-    // The mark (D-339): decoration, so hidden from a screen reader, drawn from the brand file's picture
-    // with no words of its own, and above the title it stands for.
-    const mark = card?.querySelector('[aria-hidden="true"]');
-    const picture = mark?.querySelector('img');
-    expect(picture?.getAttribute('src')).toBe('/purlay-mark.svg');
-    expect(picture?.getAttribute('alt')).toBe('');
-    expect(mark?.textContent).toBe('');
-    const title = view.getByRole('heading', { level: 1, name: 'Sign in to Purlay' });
-    expect(mark?.compareDocumentPosition(title)).toBe(4);
+    const title = within(main).getByRole('heading', { level: 1, name: 'Sign in to Purlay' });
+    const formPanel = title.closest('section');
+    const layout = formPanel?.parentElement;
+    expect(layout?.classList.contains('grid-cols-2')).toBe(true);
+    expect(layout?.classList.contains('max-phone:grid-cols-1')).toBe(true);
+    const brand = formPanel?.previousElementSibling;
+    const marks = brand?.querySelectorAll('img') ?? [];
+    expect(marks).toHaveLength(2);
+    for (const mark of marks) {
+      expect(mark.getAttribute('src')).toBe('/purlay-mark.svg');
+      expect(mark.getAttribute('alt')).toBe('');
+    }
+    expect(brand?.querySelector('[aria-hidden="true"]')?.textContent).toBe('Purlay');
+    expect(marks[0]?.classList.contains('max-phone:block')).toBe(true);
+    expect(marks[1]?.classList.contains('max-phone:hidden')).toBe(true);
+    expect(within(main).queryByRole('img')).toBeNull();
     expect(view.getByRole('link', { name: 'Continue with GitHub' }).className).toContain('w-full');
   });
 

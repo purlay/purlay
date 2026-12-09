@@ -208,6 +208,8 @@ describe('projects’ sidebar', () => {
         .map((link) => link.textContent)
         .filter((words) => words.includes(', ')),
     ).toEqual([
+      // My work's count is said as what it counts (MW4).
+      'My work4, 4 open',
       'ışık bakımı, Late',
       'İzmir ofisi, At risk',
       'Çağrı merkezi, On track',

@@ -1244,9 +1244,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                 >
                   <div ref={innerBox(line.key)} role="gridcell" className="h-full">
                     <AddItem
-                      parent={line.stage}
+                      target={{ parent: line.stage, projectId: work.project.id }}
                       depth={line.depth}
-                      projectId={work.project.id}
                       onSaid={saidFor(line.key)}
                       onClose={(how) => {
                         const from =
@@ -1279,9 +1278,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                   <div ref={innerBox(line.key)} role="gridcell" className="h-full">
                     {editing ? (
                       <AddItem
-                        parent={line.stage}
+                        target={{ parent: line.stage, projectId: work.project.id }}
                         depth={1}
-                        projectId={work.project.id}
                         onSaid={saidFor(line.key)}
                         onClose={(how) => {
                           closeStageLine(line.stage.id);

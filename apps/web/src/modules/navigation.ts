@@ -12,7 +12,7 @@
  * Types and pure functions only: a manifest imports this, and a manifest imports no component.
  */
 import type { NavGlyphName } from '../components/drawn-glyphs';
-import type { PlainKey } from '../i18n/types';
+import type { PlainKey, CountKey } from '../i18n/types';
 
 /** A page the sidebar lists: a route of the module, current on that route whatever the query. */
 export interface NavPage {
@@ -24,6 +24,8 @@ export interface NavPage {
   readonly alsoOn?: readonly string[];
   /** The id of a count the module's source hands up, drawn after the name; a count of 0 or none is left off. */
   readonly counter?: string;
+  /** What a screen reader hears for the count after the name ("12 open"), where the number alone would not say what it counts. */
+  readonly counterSpoken?: CountKey;
 }
 
 /** The one action a section may carry in its head (Projects: New project, the `+`). */

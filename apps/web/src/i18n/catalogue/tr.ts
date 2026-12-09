@@ -16,6 +16,7 @@
 import type { Catalogue } from '../types';
 import { dashboardTr } from './dashboard-tr';
 import { dashboardExportTr } from './dashboard-export-tr';
+import { myWorkTr } from './my-work-tr';
 
 export const tr = {
   'settings.directory.nav': 'Şirket dizini',
@@ -5207,4 +5208,5 @@ export const tr = {
   'projects.list.selectAll': 'Gösterilen tüm işleri seç',
   ...dashboardTr,
   ...dashboardExportTr,
+  ...myWorkTr,
 } as const satisfies Catalogue;

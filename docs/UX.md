@@ -110,8 +110,7 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
   keeps, D-376): what arrives fades in at its place, what leaves fades out there, nothing slides, and the page itself is
   drawn at its new place at once. The current place keeps the approved polish's tint (`work-nav-selected`) and semibold
   label; the left menu v1 prototype draws a lighter tint at medium weight, and the product differs from it on purpose, so
-  every module's current row reads the same. A **My work** row is added at the workspace level in the release that builds
-  its page; the prototype draws one, and until that page exists it is not offered.
+  every module's current row reads the same. A **My work** row sits at the workspace level, under Overview (D-386).
 - **A project's views bar** (views v1, plan G1.V, D-377, D-379) — one row of tabs under the project's head, above its
   tasks, at every width: the standard views (List, Board; Timeline, Calendar and Workload join the day their stage ships,
   never as "soon"), a hairline, the project's **shared** views in its lead's order, then the person's own (**personal** by
@@ -1804,14 +1803,28 @@ Purlay Projects is the second product beside chat (D-364). This section is its m
 behaves, in the order a person meets them. Where a rule is shared with the rest of the product it is written once
 elsewhere and named here: the rail and the module's sidebar and views bar (§2), the single keys and the focus (§7), the
 required states (§8), motion, buttons and finish (§9). What is **not in this release** is not drawn, never as "soon": time
-tracking, a My work page, the Timeline, Calendar and Workload views, the Chat link and
+tracking, the Timeline, Calendar and Workload views, the Chat link and
 templates, settings, backup and import.
 
 **Doors.** The rail's **Projects** door (each where the server runs the module) opens the Overview. The module's sidebar
-lists Overview, No project with its count, the projects in use (a fold, `+` New project) and the archived ones. The
-addresses are `/w/:slug/projects` (Overview), `projects/none`, `projects/new`, `projects/p/:projectId` (a project) and
+lists Overview, My work with the person's open items (grey, none at 0, D-386), No project with its count, the projects in use
+(a fold, `+` New project) and the archived ones. The addresses are `/w/:slug/projects` (Overview), `projects/mine` (My work),
+`projects/none`, `projects/new`, `projects/p/:projectId` (a project) and
 `projects/i/:itemId` (an item opened in its panel). The old `/w/:slug/issues` address redirects to No project, where every
 issue of an earlier release now is an item.
+
+**My work** (plan G4, D-386, design spec v1 of 2026-12-09). The work assigned to the person, open, in four sections they
+place it in: **To plan** (every new assignment lands there, in due order, with no order of its own), **Do today**, **Do next
+week** and **Do later** (each in the person's own order). The placement is private and never changes the due date, which
+stays everybody's; Overdue and Today are badges on the due date read by the workspace's day, never sections. A row is the
+List's row over an item of any project (key, title, project with its health, status, due, priority). An item moves by a
+drag (straight, a drop line, a collapsed or empty section takes it whole, Escape cancels), by **M** (the Move to menu, whose
+first line says only the person sees it), by **Alt+↑/↓** one place and across a section's edge (refused in To plan, which
+says "Move to a section first"), and on a phone by the row's ⋯ sheet; a move to another section is said with Undo. The quick
+actions are Mark done (the project's first done status), Due date (whose first line says the date changes for everyone on
+the project), Move to and Open. Each section has its add line (Enter adds and keeps it open, leaving adds once). A guest
+places their own items but changes none, and is told so. The tabs are fixed: List, and Calendar drawn as not yet; no saved
+views, no Board. The client reads every page of the open work, up to 1 000 items, and says so when there are more.
 
 **Overview** (dashboard v1.7, D-375). The head names the workspace's projects, filters them (lead, type, health) and
 switches between the **Dashboard** and the **Table**, to the **Weekly review** and to **Export**; New project sits in the

@@ -1208,7 +1208,7 @@ keeps every seam issues exercised. **Requires** nothing, **optional** nothing, *
   found too (archiving takes it off the overview and the sidebar's list, not out of reach). A process without projects answers the
   source `off`.
 - **Records.** `projects.records` (`records.ts`) answers a `work_item` by its title and a `project` by its name, archived or not.
-- **Web.** The Overview (`/w/:slug/projects`), No project (`projects/none`), New project (`projects/new`), a project
+- **Web.** The Overview (`/w/:slug/projects`), My work (`projects/mine`, D-386), No project (`projects/none`), New project (`projects/new`), a project
   (`projects/p/:projectId`) and an item in its panel (`projects/i/:itemId`), with the module's own sidebar and views bar (D-376,
   D-379; `UX.md` §13), one `import()` from
   `features/projects/manifest.ts` (<!-- web-module-registry -->) into a chunk of its own; `/w/:slug/issues` redirects to No project, so a

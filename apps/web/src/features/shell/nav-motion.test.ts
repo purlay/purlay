@@ -234,6 +234,7 @@ describe('without the preference', () => {
         pageIn: 0,
         moduleShift: 0,
         rise: 0,
+        countLift: 0,
         standard: 'ease',
         enter: 'ease-out',
       });

@@ -15,15 +15,18 @@ const NEW_ITEM = 'item';
 
 /**
  * Where New item opens, one rule for the sidebar's button, C and the palette: a project's screen and No project open their own add
- * line (their `?new=item`); the Overview opens the New item dialog over itself (addendum Q6); anywhere else in Projects, the
- * Overview with its dialog.
+ * line (their `?new=item`); the Overview and My work open the New item dialog over themselves (addendum Q6; My work's new item is
+ * the person's own); anywhere else in Projects, the Overview with its dialog.
  */
 export const newItemAddress = (
   here: { readonly name: string; readonly pathname: string; readonly search: string },
   slug: string,
 ): string => {
   const inPlace =
-    here.name === 'project' || here.name === 'projectsNone' || here.name === 'projectsOverview';
+    here.name === 'project' ||
+    here.name === 'projectsNone' ||
+    here.name === 'projectsOverview' ||
+    here.name === 'projectsMine';
   const params = new URLSearchParams(inPlace ? here.search : '');
   params.set(NEW_PARAM, NEW_ITEM);
   return `${inPlace ? here.pathname : href('projectsOverview', { slug })}?${params.toString()}`;

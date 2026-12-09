@@ -83,6 +83,51 @@ describe('the projects endpoints', () => {
     ]);
   });
 
+  test('My work is read with its filters and placed, moved and unplaced at its paths (D-386)', async () => {
+    const placement = {
+      section: 'today',
+      rank: 'V',
+      updatedAt: '2026-12-09T08:00:00.000Z',
+    } as const;
+    const list = harness({ data: [item], nextCursor: null, placements: { [ITEM]: placement } });
+    expect(await list.api.myWork(ID, { state: 'open', limit: 100, after: 'x' })).toEqual({
+      data: [item],
+      nextCursor: null,
+      placements: { [ITEM]: placement },
+    });
+    expect(list.calls).toEqual([
+      {
+        method: 'GET',
+        url: `/api/workspaces/${ID}/my-work?state=open&limit=100&after=x`,
+        body: undefined,
+      },
+    ]);
+    const place = harness({ itemId: ITEM, placement });
+    expect(await place.api.placeMyWorkItem(ID, ITEM, { section: 'today', after: null })).toEqual({
+      itemId: ITEM,
+      placement,
+    });
+    expect(place.calls).toEqual([
+      {
+        method: 'PUT',
+        url: `/api/workspaces/${ID}/my-work/placements/${ITEM}`,
+        body: { section: 'today', after: null },
+      },
+    ]);
+    const unplace = harness(null, 204);
+    await unplace.api.unplaceMyWorkItem(ID, ITEM);
+    expect(unplace.calls).toEqual([
+      {
+        method: 'DELETE',
+        url: `/api/workspaces/${ID}/my-work/placements/${ITEM}`,
+        body: undefined,
+      },
+    ]);
+    // A page that is not the contract's is refused.
+    const broken = harness({ data: [item], nextCursor: null });
+    expect(await broken.api.myWork(ID, {}).then(() => 'read', () => 'refused')).toBe('refused');
+  });
+
   test('one item is read at its own path with GET', async () => {
     const one = harness(item);
     expect(await one.api.workItem(ID, ITEM)).toEqual(item);

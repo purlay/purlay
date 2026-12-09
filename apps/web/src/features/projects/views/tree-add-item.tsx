@@ -9,12 +9,12 @@
  */
 import { requestDetail } from '../parts/work-toast';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import type { SnapshotItem } from '@purlay/types';
+import type { CreateWorkItemRequest, SnapshotItem, WorkItem } from '@purlay/types';
 import { useDescribeFailure } from '../../../data/failure';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
-import { useNewTitle, useCreateItem } from '../item-change';
+import { useNewTitle, useCreateItem, type CreateFailure } from '../item-change';
 import { titleProblem } from '../work-item-text';
 import { FieldError } from '../parts/work-field';
 import { WorkGlyph } from '../parts/work-glyph';
@@ -30,21 +30,40 @@ export type AddLineEnd = 'cancel' | 'left';
 const insetOf = (depth: number): string =>
   `calc(var(--space-9) + var(--space-6) * ${String(depth - 1)} + var(--space-5) + var(--space-2))`;
 
+/**
+ * Where a line's item goes: under a stage or an item of a project (the List), or wherever the line's owner says, which then
+ * also says what follows a made item (My work's section line: assigned to the person, then placed).
+ */
+export type AddTarget =
+  | { readonly parent: SnapshotItem; readonly projectId: string }
+  | {
+      readonly requestOf: (title: string) => CreateWorkItemRequest;
+      readonly made: (item: WorkItem) => Promise<void>;
+    };
+
 export const AddItem = ({
-  parent,
+  target,
   depth,
-  projectId,
   onClose,
   onSaid,
+  extra,
+  insetStart,
+  placeholder,
 }: {
-  /** What the new item goes under: a stage, or an item. */
-  readonly parent: SnapshotItem;
+  readonly target: AddTarget;
   /** The depth the new item is drawn at: 1 under a stage, its parent's and one under an item. */
   readonly depth: number;
-  readonly projectId: string;
   readonly onClose: (how: AddLineEnd) => void;
   /** How tall the reason said under the line is, in pixels, 0 for none: the List draws the line that much taller (G0a B2). */
   readonly onSaid: (height: number) => void;
+  /**
+   * A control of the line's own after the title (My work's project chip): focus moving to it does not leave the line, and the
+   * line is left when the focus leaves it and the title alike.
+   */
+  readonly extra?: React.ReactNode;
+  /** Where the line starts, where the rows it joins are not the List's tree. */
+  readonly insetStart?: string;
+  readonly placeholder?: string;
 }): React.JSX.Element => {
   const { t } = useI18n();
   const describe = useDescribeFailure();
@@ -89,12 +108,16 @@ export const AddItem = ({
   }, [leaving, saving, title.title, onClose]);
 
   const add = (): void => {
-    create((asked) => ({ title: asked, projectId, parentId: parent.id }), {
-      failed: (failure) => ({
-        message: `${t('projects.items.new.failed')} ${describe(failure)}`,
-        ...requestDetail(t, failure),
-      }),
+    const failed = (failure: unknown): CreateFailure => ({
+      message: `${t('projects.items.new.failed')} ${describe(failure)}`,
+      ...requestDetail(t, failure),
     });
+    if ('requestOf' in target) create(target.requestOf, { failed, made: target.made });
+    else
+      create(
+        (asked) => ({ title: asked, projectId: target.projectId, parentId: target.parent.id }),
+        { failed },
+      );
   };
 
   return (
@@ -105,10 +128,37 @@ export const AddItem = ({
           'mx-1 flex min-h-0 flex-1 items-center gap-2 rounded-md bg-table-surface',
           said ? 'shadow-title-error-inset' : focused && 'shadow-title-focus-inset',
         )}
-        style={{ paddingInlineStart: insetOf(depth) }}
+        style={{ paddingInlineStart: insetStart ?? insetOf(depth) }}
         onSubmit={(event) => {
           event.preventDefault();
           add();
+        }}
+        onBlur={(event) => {
+          // Focus moving to the line's own control (its chip) stays in the line.
+          if (
+            event.relatedTarget instanceof Node &&
+            event.currentTarget.contains(event.relatedTarget)
+          )
+            return;
+          const byTab = tabbing.current;
+          tabbing.current = false;
+          // Whatever follows, the field no longer holds the focus: no draft edge, no draft mark once nothing is on its way.
+          setFocused(false);
+          // Escape closed it; or the window was left, not the line (the focus goes nowhere in the page and comes back to
+          // the field when the window does). A focus that moved to another control of the page is a leave.
+          const leftWindow = event.relatedTarget === null && !document.hasFocus();
+          if (cancelled.current || leftWindow) return;
+          if (title.title.trim() === '') {
+            // A title sent with Enter is still on its way: the line closes once it is made, and stays to give it back if
+            // it is refused. An empty line left by Tab hands the focus to its row, as Escape does.
+            if (saving > 0) setLeaving(true);
+            else onClose(byTab ? 'cancel' : 'left');
+            return;
+          }
+          // A title that cannot be sent is not sent: the line stays, its reason said (`take` marks it tried).
+          const sendable = titleProblem(title.title) === null;
+          add();
+          if (sendable) setLeaving(true);
         }}
       >
         <WorkGlyph name="task" className="text-ink-tertiary" />
@@ -119,7 +169,7 @@ export const AddItem = ({
             autoFocus
             value={title.title}
             autoComplete="off"
-            placeholder={t('projects.list.newTitle')}
+            placeholder={placeholder ?? t('projects.list.newTitle')}
             {...(said ? { 'aria-invalid': true, 'aria-describedby': reasonId } : {})}
             onChange={(event) => {
               title.change(event.target.value);
@@ -130,27 +180,6 @@ export const AddItem = ({
               setLeaving(false);
               setFocused(true);
             }}
-            onBlur={(event) => {
-              const byTab = tabbing.current;
-              tabbing.current = false;
-              // Whatever follows, the field no longer holds the focus: no draft edge, no draft mark once nothing is on its way.
-              setFocused(false);
-              // Escape closed it; or the window was left, not the line (the focus goes nowhere in the page and comes back to
-              // the field when the window does). A focus that moved to another control of the page is a leave.
-              const leftWindow = event.relatedTarget === null && !document.hasFocus();
-              if (cancelled.current || leftWindow) return;
-              if (title.title.trim() === '') {
-                // A title sent with Enter is still on its way: the line closes once it is made, and stays to give it back if
-                // it is refused. An empty line left by Tab hands the focus to its row, as Escape does.
-                if (saving > 0) setLeaving(true);
-                else onClose(byTab ? 'cancel' : 'left');
-                return;
-              }
-              // A title that cannot be sent is not sent: the line stays, its reason said (`take` marks it tried).
-              const sendable = titleProblem(title.title) === null;
-              add();
-              if (sendable) setLeaving(true);
-            }}
             onKeyDown={(event) => {
               tabbing.current = event.key === 'Tab';
               if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;
@@ -160,6 +189,7 @@ export const AddItem = ({
             className="h-sub-row w-full bg-transparent text-row text-ink outline-none placeholder:text-ink-tertiary"
           />
         </label>
+        {extra}
         {saving > 0 && (
           <span className="pr-3 text-fine-loose text-ink-tertiary">
             {t('projects.list.saving')}
@@ -170,7 +200,7 @@ export const AddItem = ({
         <div
           ref={reasonBox}
           className="mx-1 flex shrink-0 flex-col pb-2"
-          style={{ paddingInlineStart: insetOf(depth) }}
+          style={{ paddingInlineStart: insetStart ?? insetOf(depth) }}
         >
           <FieldError id={reasonId}>{title.reason}</FieldError>
         </div>

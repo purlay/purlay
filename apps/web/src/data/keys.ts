@@ -190,6 +190,8 @@ export const keys = {
   projectOverview: (workspaceId: string, today: string, depth: 'health' | 'cause' = 'health') =>
     ['work-items', workspaceId, 'overview', today, depth] as const,
   archivedProjects: (workspaceId: string) => ['work-items', workspaceId, 'archived'] as const,
+  /** The caller's own open work with its placements (D-386), in the items' family: a change to any item reads it again. */
+  myWork: (workspaceId: string) => ['work-items', workspaceId, 'my-work'] as const,
   /** The Overview's dashboard, in the items' family too: a change to any item reads it again. */
   projectDashboard: (workspaceId: string, today: string, zone: string) =>
     ['work-items', workspaceId, 'dashboard', today, zone] as const,

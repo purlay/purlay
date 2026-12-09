@@ -1847,8 +1847,8 @@ down are off with the reason under them, and Alt+↑ or Alt+↓ moves nothing an
 likewise). The Board has a column for each status in the project's order, its heading the count, how many cards are
 late and their estimated time; cards drag between columns, carried flat and never turned, and collapse to a strip.
 The Board's **Fields** are the List's control with a card's lines (assignee, due, priority, sub-items, dependencies,
-comments), kept with the view under the same keys; its **Card options** colour a card's left edge by status or priority
-(the person's own on the device) and set the density (one setting for every table on the device). Choosing rows opens the **bulk bar** (status, assignee, due date, priority, move, delete), which says what it changed
+comments), kept with the view under the same keys; its **Card options** colour a card's left edge by priority (by status only where
+columns are not statuses, so never on today's Board; the person's own on the device) and set the density (one setting for every table on the device). Choosing rows opens the **bulk bar** (status, assignee, due date, priority, move, delete), which says what it changed
 and what it refused, with one Undo. An empty project offers only its search and its one **New item**; **New item** is a
 split where the project has two types or more. **No project** is the same List for the items that belong to none, with its
 own add line; an item moved into a project lands as the destination's first plain type (a container as its first container type), in its first status of the item's open or done kind, with no parent; the toast names both.

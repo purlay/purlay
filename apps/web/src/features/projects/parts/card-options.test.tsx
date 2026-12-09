@@ -9,6 +9,8 @@ import { installDom } from '../../../testing/dom';
 import {
   DEFAULT_CARD_OPTIONS,
   accentHue,
+  offeredAccents,
+  shownAccent,
   cardOptionsKey,
   readCardOptions,
   useCardOptions,
@@ -110,5 +112,18 @@ describe('a page drawn on the server', () => {
     localStorage.setItem(cardOptionsKey(ME), writeCardOptions({ accent: 'priority' }));
     const Shown = (): React.JSX.Element => <p>{useCardOptions(ME)[0].accent}</p>;
     expect(renderToString(<Shown />)).toContain('none');
+  });
+});
+
+describe('where a status colour means something (owner, 2026-12-09)', () => {
+  test('on columns of statuses Status is not offered, and a kept Status reads as none', () => {
+    expect(offeredAccents(true)).toEqual(['none', 'priority']);
+    expect(shownAccent('status', true)).toBe('none');
+    expect(shownAccent('priority', true)).toBe('priority');
+  });
+
+  test('on columns of anything else every colour is offered and kept as chosen', () => {
+    expect(offeredAccents(false)).toEqual(['none', 'status', 'priority']);
+    expect(shownAccent('status', false)).toBe('status');
   });
 });

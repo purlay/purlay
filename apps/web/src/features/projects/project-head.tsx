@@ -21,6 +21,7 @@ import { useWorkspace } from '../shell/workspace';
 import { useWorkCopier } from './parts/work-toast';
 import { shortDay } from './health-words';
 import { useProjectOverview } from './overview-query';
+import { BOARD_COLUMNS_ARE_STATUSES } from './parts/card-options';
 import { CardOptionsMenu } from './parts/card-options-menu';
 import { DensitySwitch } from './parts/density-switch';
 import { Face } from './parts/face';
@@ -744,7 +745,7 @@ export const ViewRow = memo(function ViewRow({
             onHidden={toolbar.onHidden}
             className="max-phone:hidden"
           />
-          <CardOptionsMenu />
+          <CardOptionsMenu columnsAreStatuses={BOARD_COLUMNS_ARE_STATUSES} />
           {!toolbar.editable ? null : (
             // Under a laptop's width the hint gives way, so Card options and New item keep one line.
             <span className="inline-flex items-center gap-1-5 text-meta-loose text-ink-tertiary max-laptop:hidden">

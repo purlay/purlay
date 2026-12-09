@@ -23,6 +23,7 @@ import type { Api } from '../../data/api';
 import type { ClientStorage } from '../../data/browser-storage';
 import { ApiError } from '../../data/errors';
 import { installDom } from '../../testing/dom';
+import { PlainRichSurface } from '../../testing/plain-rich-surface';
 import { expectFocusOn } from '../../testing/focus';
 import { IDS, NO_PROFILE, WHEN, aSession, aSignedInApi, aUser } from '../../testing/fixtures';
 import { memoryStorage } from '../../testing/fakes';
@@ -47,23 +48,9 @@ installDom();
  * has its own tests (`description-editor.test.tsx`).
  */
 const realEditor = await import('../content/editing/rich-editor');
-const PlainSurface = (
-  props: React.ComponentProps<typeof realEditor.RichEditor>,
-): React.JSX.Element => (
-  <textarea
-    aria-label={props.label}
-    value={props.value}
-    onChange={(event) => {
-      props.onChange(event.target.value, {
-        start: event.target.selectionStart,
-        end: event.target.selectionEnd,
-      });
-    }}
-  />
-);
 await mock.module('../content/editing/rich-editor', () => ({
   ...realEditor,
-  RichEditor: PlainSurface,
+  RichEditor: PlainRichSurface,
 }));
 afterAll(async () => {
   await mock.module('../content/editing/rich-editor', () => realEditor);

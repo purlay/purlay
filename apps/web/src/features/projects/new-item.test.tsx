@@ -8,6 +8,7 @@ import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import type { OverviewRow } from '@purlay/types';
 import { ApiError } from '../../data/errors';
 import { installDom } from '../../testing/dom';
+import { PlainRichSurface } from '../../testing/plain-rich-surface';
 import { IDS } from '../../testing/fixtures';
 import { person } from '../../testing/user';
 import { expectFocusOn } from '../../testing/focus';
@@ -49,25 +50,9 @@ const descriptionIn = async (dialog: HTMLElement): Promise<HTMLTextAreaElement> 
  * plain field that keeps the editor's contract (`description-editor.test.tsx` draws the real one).
  */
 const realEditor = await import('../content/editing/rich-editor');
-const PlainSurface = (
-  props: React.ComponentProps<typeof realEditor.RichEditor>,
-): React.JSX.Element => (
-  <textarea
-    aria-label={props.label}
-    // The real editor takes the caret when the field the person reached hands it on.
-    autoFocus={props.autoFocus}
-    value={props.value}
-    onChange={(event) => {
-      props.onChange(event.target.value, {
-        start: event.target.selectionStart,
-        end: event.target.selectionEnd,
-      });
-    }}
-  />
-);
 await mock.module('../content/editing/rich-editor', () => ({
   ...realEditor,
-  RichEditor: PlainSurface,
+  RichEditor: PlainRichSurface,
 }));
 afterAll(async () => {
   await mock.module('../content/editing/rich-editor', () => realEditor);

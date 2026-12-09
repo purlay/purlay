@@ -15,7 +15,7 @@
  *   (`item-description.tsx`) runs once, when the focus goes elsewhere.
  * - **Paste is plain words**: the editor inserts the clipboard's text, never its HTML.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { WorkItemBodyFormat } from '@purlay/types';
 import { useI18n } from '../../i18n/i18n-provider';
 import { cn } from '../../ui/cn';
@@ -185,7 +185,9 @@ export const DescriptionEditor = ({
   // press then finds it ready: making the editor costs a long task on a slow machine, paid by whoever edits, not by opening.
   const [wanted, setWanted] = useState(draft !== null);
   // Whether the field the person reached had the focus when the editor came: then the editor takes it on.
-  const [handOn, setHandOn] = useState(false);
+  const handOn = useRef(false);
+  // Whether the formatted editor has made its view: until then the stand-in stays, holding the focus, over it.
+  const [ready, setReady] = useState(false);
   // Set when the editor could not hold a Markdown text exactly as written: the field for the Markdown itself shows it.
   const [sourceOnly, setSourceOnly] = useState(false);
   const [active, setActive] = useState<ReadonlySet<MarkdownKind>>(new Set());
@@ -204,23 +206,13 @@ export const DescriptionEditor = ({
     let live = true;
     void loadEditor().then((made) => {
       if (!live) return;
-      setHandOn(standIn.current !== null && document.activeElement === standIn.current);
+      handOn.current = standIn.current !== null && document.activeElement === standIn.current;
       setModule(made);
     });
     return (): void => {
       live = false;
     };
   }, [wanted, module]);
-  // The field the person reached before the editor came hands its focus on, once the editor is there: and only if the focus
-  // went with the stand-in, never when the person has taken it on meanwhile (a Tab pressed while the editor was being made).
-  useEffect(() => {
-    if (!handOn) return;
-    setHandOn(false);
-    const active = document.activeElement;
-    if (active !== null && active !== document.body) return;
-    if (textArea.current === null) input.current?.focus();
-    else textArea.current.focus();
-  }, [handOn]);
 
   const surface = useMemo((): Surface | null => {
     if (module === null) return null;
@@ -233,6 +225,18 @@ export const DescriptionEditor = ({
       ? { kind: 'plain', clean: source.text }
       : { kind: 'editor', clean: converted };
   }, [module, source.text, source.format, sourceOnly, maxLength]);
+  // The focus is never left with nothing to hold it while the field changes, where a key pressed then would land on the page.
+  // The formatted editor takes it from the stand-in as its view is made (`onReady`), the stand-in still there; a text field
+  // takes it in the commit that drew it. Neither takes it when the person has moved it on meanwhile.
+  const standInShown = surface === null || (surface.kind === 'editor' && !ready);
+  useLayoutEffect(() => {
+    if (!handOn.current || standInShown) return;
+    handOn.current = false;
+    const active = document.activeElement;
+    if (active !== null && active !== document.body) return;
+    if (textArea.current === null) input.current?.focus();
+    else textArea.current.focus();
+  }, [standInShown, surface?.kind]);
 
   const run = (kind: ToolKind): void => {
     const editor = input.current;
@@ -274,52 +278,54 @@ export const DescriptionEditor = ({
     />
   );
 
+  // The description as it reads, until the editor is made: a press or the focus asks for it there.
+  const standInField = (
+    <div
+      ref={standIn}
+      role="textbox"
+      aria-label={label}
+      aria-multiline="true"
+      aria-describedby={describedBy}
+      aria-invalid={invalid ? true : undefined}
+      tabIndex={0}
+      data-description-stand-in=""
+      onFocus={() => {
+        setWanted(true);
+      }}
+      // A press only fetches: the field changes on the focus the press gives it. Changed as the press begins, the stand-in
+      // would be gone before the press focuses it, and the focus would land on the page instead of the editor.
+      onPointerDown={() => {
+        void loadEditor();
+      }}
+      className={cn(
+        surfaceClasses,
+        'cursor-text py-1-5 outline-none [&_a]:pointer-events-none',
+        value === '' && 'text-ink-tertiary',
+      )}
+    >
+      {/* As tall as the editor that takes its place (its line's height inside the same padding), so nothing moves. */}
+      <div className={cn('min-h-touch', framed && 'min-h-16')}>
+        {value === '' ? (
+          placeholder
+        ) : (draft?.format ?? source.format) === 'markdown' ? (
+          <MarkdownText text={value} />
+        ) : (
+          <span className="whitespace-pre-wrap">{value}</span>
+        )}
+      </div>
+    </div>
+  );
+
   let field: React.JSX.Element;
   if (surface === null || module === null) {
-    // The description as it reads, until the editor is made: a press or the focus asks for it there.
-    field = (
-      <div
-        ref={standIn}
-        role="textbox"
-        aria-label={label}
-        aria-multiline="true"
-        aria-describedby={describedBy}
-        aria-invalid={invalid ? true : undefined}
-        tabIndex={0}
-        data-description-stand-in=""
-        onFocus={() => {
-          setWanted(true);
-        }}
-        // A press only fetches: the field changes on the focus the press gives it. Changed as the press begins, the stand-in
-        // would be gone before the press focuses it, and the focus would land on the page instead of the editor.
-        onPointerDown={() => {
-          void loadEditor();
-        }}
-        className={cn(
-          surfaceClasses,
-          'cursor-text py-1-5 outline-none [&_a]:pointer-events-none',
-          value === '' && 'text-ink-tertiary',
-        )}
-      >
-        {/* As tall as the editor that takes its place (its line's height inside the same padding), so nothing moves. */}
-        <div className={cn('min-h-touch', framed && 'min-h-16')}>
-          {value === '' ? (
-            placeholder
-          ) : (draft?.format ?? source.format) === 'markdown' ? (
-            <MarkdownText text={value} />
-          ) : (
-            <span className="whitespace-pre-wrap">{value}</span>
-          )}
-        </div>
-      </div>
-    );
+    field = standInField;
   } else if (surface.kind === 'plain') {
     field = textField('plain');
   } else if (surface.kind === 'source') {
     field = textField('markdown');
   } else {
     const { RichEditor } = module;
-    field = (
+    const editor = (
       <RichEditor
         value={value}
         input={input}
@@ -354,10 +360,23 @@ export const DescriptionEditor = ({
         onUseSource={() => {
           setSourceOnly(true);
         }}
-        onReady={() => undefined}
+        onReady={() => {
+          if (standIn.current !== null && document.activeElement === standIn.current)
+            input.current?.focus();
+          setReady(true);
+        }}
         bounds={framed ? FORM_BOUNDS : PANEL_BOUNDS}
         className={cn(surfaceClasses, 'min-w-0 overflow-y-auto py-1-5 scrollbar-thin')}
       />
+    );
+    // Being made, the editor lies unseen under the stand-in, which keeps the focus until the editor can take it.
+    field = ready ? (
+      editor
+    ) : (
+      <>
+        {standInField}
+        <div className="pointer-events-none absolute inset-0 opacity-0">{editor}</div>
+      </>
     );
   }
   const formatted = surface?.kind === 'editor';
@@ -403,7 +422,7 @@ export const DescriptionEditor = ({
       </div>
       <div
         className={cn(
-          'transition duration-hover ease-standard',
+          'relative transition duration-hover ease-standard',
           framed
             ? // In a form, a field like its neighbours: their fill and edge, the accent edge while written in.
               'rounded-md border-hairline border-table-border bg-field px-2-5 py-1-5 hover:border-edge-strong focus-within:border-accent focus-within:bg-table-surface focus-within:shadow-input-focus'

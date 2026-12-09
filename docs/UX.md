@@ -1123,7 +1123,7 @@ field, a menu or a dialog (the item panel excepted) has the focus, never with a 
 | `C` | Anywhere in Projects | New item: the current stage's add line on a project's screen, No project's own there, and the **New item dialog** over the Overview anywhere else (Title, Project — No project to begin with —, Type, Create; ⌘/Ctrl Enter makes it and keeps the dialog open; a title closed unmade is back, with its project and type, when the dialog opens again; an item made in no project is said so in its toast). A pasted text of more than one line is refused with a reason under the field; one item per line is bulk create's (G8b) |
 | `1`…`9` | A focused row or card | Set the status at that place in the project's order, said with Undo |
 | `J` `K` | The open panel | The next / previous item in the view's order |
-| `Space`, `Shift+Space`, `Ctrl/⌘ A`, `Esc` | A List row | Choose it, choose the rows from the last one chosen, choose every row shown, let them go |
+| `Space`, `Shift+Space`, `Shift+↑` `Shift+↓`, `Ctrl/⌘ A`, `Esc` | A List or My work row | Choose it, choose the rows from the last one chosen, grow a range a row at a time (past headings), choose every row shown (in My work, of the focused section), let them go |
 | `Alt+↑` `Alt+↓` (`⌥` on macOS) | A focused List row, or a control in it | Move it up or down among its siblings in the manual order (design §6.28), the row keeping the focus; the row takes the chord, so chat's Previous / next unread channel is not run from there (the shortcuts sheet says each chord's scope). Also **Move up** / **Move down** in the item menu |
 
 **Order and filters of a project's List**: *Manual order* is the default sort (absent from the address), then Due, Priority
@@ -1823,7 +1823,13 @@ first line says only the person sees it), by **Alt+↑/↓** one place and acros
 says "Move to a section first"), and on a phone by the row's ⋯ sheet; a move to another section is said with Undo. The quick
 actions are Mark done (the project's first done status), Due date (whose first line says the date changes for everyone on
 the project), Move to and Open. Each section has its add line (Enter adds and keeps it open, leaving adds once). A guest
-places their own items but changes none, and is told so. The tabs are fixed: List, and Calendar drawn as not yet; no saved
+places their own items but changes none, and is told so. **Choosing rows** (a row's box, Space, Shift for a range, Shift+↑/↓,
+Ctrl/⌘ A for the focused section's rows shown, Escape to let go; on a phone the row's sheet's Select, then a tap chooses another)
+opens the bar the List has, in the same frame: Mark done, Due date (saying first it changes the date for everyone on the items'
+projects) and Move to (saying first only the person sees it); a guest has Move to alone. Only rows drawn are acted on. Done and
+due go item by item at the server's pace, a move is one bulk placement a hundred items at a time; one toast says it with one
+Undo (a move put back to the sections it left, at their end), and what could not be changed is said as how many of how many,
+named, and stays chosen with Retry. The tabs are fixed: List, and Calendar drawn as not yet; no saved
 views, no Board. The client reads every page of the open work, up to 1 000 items, and says so when there are more.
 
 **Overview** (dashboard v1.7, D-375). The head names the workspace's projects, filters them (lead, type, health) and
@@ -1908,5 +1914,5 @@ error says what failed with **Retry**, and a failed request names its *Request I
 §7's. Every pointer action has a key; drag has Alt+arrows and the item menu's Move up and Move down.
 
 **Narrow.** On a phone the sidebar is a drawer, the views bar a strip that scrolls sideways, the panel covers the page and
-its Back returns to it, the bulk bar hides Due date and Move, controls take the touch height and the Overview shows its
+its Back returns to it, the bulk bar is a sheet along the foot with the touch height (the List's hides Due date and Move), controls take the touch height and the Overview shows its
 short labels (*Review*, *Last 7 days*). Nothing needs a hover.

@@ -1140,7 +1140,9 @@ describe('My work’s bar for chosen rows (G1.5b)', () => {
               new ApiError(409, 'WORK_ITEM_CHANGED', 'Changed by someone else'),
             );
           return Promise.resolve({
-            ...record(Number(itemId.slice(-3)), { statusId: DONE, state: 'done' }),
+            ...must(ITEMS.find((each) => each.id === itemId)),
+            statusId: DONE,
+            state: 'done',
             previousUpdatedBy: null,
           } satisfies ChangedWorkItem);
         },
@@ -1259,6 +1261,128 @@ describe('My work’s bar for chosen rows (G1.5b)', () => {
       await view.findByText('Moved 100 of 120 to Do today, 20 could not be changed'),
     ).toBeDefined();
     expect(within(bar(view)).getByRole('status').textContent).toBe('20 selected');
+    view.unmount();
+  });
+
+  test('an Undo the server refuses for some is said: how many went back, and which did not', async () => {
+    let refuseBack = false;
+    const { view, sent } = await visit({
+      over: {
+        updateWorkItem: (_workspace, itemId, request) => {
+          sent.updated.push({ itemId, request });
+          if (refuseBack && itemId === id(3))
+            return Promise.reject(new ApiError(409, 'WORK_ITEM_CHANGED', 'Changed'));
+          return Promise.resolve({
+            ...must(ITEMS.find((each) => each.id === itemId)),
+            statusId: DONE,
+            state: 'done',
+            previousUpdatedBy: null,
+          } satisfies ChangedWorkItem);
+        },
+      },
+    });
+    await choose(view, 'release notes', 'Taşıma');
+    fireEvent.click(within(bar(view)).getByRole('button', { name: 'Mark done' }));
+    await settle();
+    refuseBack = true;
+    fireEvent.click(
+      within(await toastOf(view, 'Marked 2 items done')).getByRole('button', { name: 'Undo' }),
+    );
+    await settle();
+    const said = await toastOf(view, 'Put back 1 item');
+    expect(said.textContent).toContain('Not put back: IZM-3');
+    view.unmount();
+  });
+
+  test('a change every chosen item has already, or that none could take, is said as such', async () => {
+    const { view } = await visit({
+      over: {
+        placeMyWorkItems: () => Promise.reject(new ApiError(404, 'WORK_ITEM_NOT_FOUND', 'Gone')),
+        updateWorkItem: () => Promise.reject(new ApiError(409, 'WORK_ITEM_CHANGED', 'Changed')),
+      },
+    });
+    await choose(view, 'release notes', 'Taşıma');
+    // Both sit in Do today already.
+    fireEvent.pointerDown(within(bar(view)).getByRole('button', { name: 'Move to' }), {
+      button: 0,
+    });
+    fireEvent.click(
+      within(await view.findByRole('menu')).getByRole('menuitem', { name: /Do today/ }),
+    );
+    await settle();
+    expect(
+      await view.findByText('Nothing to change: the chosen items have that already'),
+    ).toBeDefined();
+    await clearToasts();
+    // Nothing done lets the rows go, as a change does: they are chosen again for the next.
+    await choose(view, 'release notes', 'Taşıma');
+    fireEvent.pointerDown(within(bar(view)).getByRole('button', { name: 'Move to' }), {
+      button: 0,
+    });
+    fireEvent.click(
+      within(await view.findByRole('menu')).getByRole('menuitem', { name: /Do later/ }),
+    );
+    await settle();
+    const none = await toastOf(view, 'Nothing was changed');
+    expect(none.textContent).toContain('Not changed: IZM-2 and IZM-3');
+    expect(bar(view).textContent).toContain('2 could not be changed');
+    view.unmount();
+  });
+
+  test('No due date takes the date off the chosen items; one without a date already is not sent', async () => {
+    const { view, sent } = await visit();
+    await choose(view, 'release notes', 'Kişisel not');
+    fireEvent.click(within(bar(view)).getByRole('button', { name: 'Due date' }));
+    const picker = await view.findByRole('dialog', { name: 'Due date' });
+    fireEvent.click(within(picker).getByRole('button', { name: 'No due date' }));
+    await settle();
+    expect(sent.updated).toEqual([
+      { itemId: id(2), request: { dueOn: null, expectedUpdatedAt: WHEN } },
+    ]);
+    expect(await view.findByText('Due date taken off 1 item')).toBeDefined();
+    view.unmount();
+  });
+
+  test('an Undo of a move the server refuses is said', async () => {
+    let calls = 0;
+    const { view, sent } = await visit({
+      over: {
+        // The server's list once the first move landed: IZM-1 in Do later.
+        myWork: () =>
+          Promise.resolve({
+            data: [...ITEMS],
+            nextCursor: null,
+            placements: { ...PLACEMENTS, [id(1)]: calls === 0 ? null : placed('later', 'z') },
+          }),
+        placeMyWorkItems: (_workspace, { placements }) => {
+          calls += 1;
+          sent.placedMany.push(placements);
+          if (calls === 2) return Promise.reject(new ApiError(404, 'WORK_ITEM_NOT_FOUND', 'Gone'));
+          return Promise.resolve({
+            placements: placements.map((each) => ({
+              itemId: each.itemId,
+              placement: placed('later', 'z'),
+            })),
+          });
+        },
+      },
+    });
+    await choose(view, 'Sözleşme');
+    fireEvent.pointerDown(within(bar(view)).getByRole('button', { name: 'Move to' }), {
+      button: 0,
+    });
+    fireEvent.click(
+      within(await view.findByRole('menu')).getByRole('menuitem', { name: /Do later/ }),
+    );
+    await settle();
+    fireEvent.click(
+      within(await toastOf(view, 'Moved 1 item to Do later')).getByRole('button', {
+        name: 'Undo',
+      }),
+    );
+    await settle();
+    const said = await toastOf(view, 'Nothing was put back');
+    expect(said.textContent).toContain('Not put back: IZM-1');
     view.unmount();
   });
 

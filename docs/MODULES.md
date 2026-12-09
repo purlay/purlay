@@ -1214,6 +1214,9 @@ keeps every seam issues exercised. **Requires** nothing, **optional** nothing, *
   `features/projects/manifest.ts` (<!-- web-module-registry -->) into a chunk of its own; `/w/:slug/issues` redirects to No project, so a
   bookmark still lands. The rail link and the palette entry only where the session lists the module. `budget:web` holds the shell
   chunk to carrying none of the screen.
+  The bar for chosen rows is one frame for the List and My work (`parts/selection-bar.tsx`, `parts/row-choice.ts`); My work's
+  sends a move of many through `PUT my-work/placements` (at most `MY_WORK_PLACEMENTS_PER_REQUEST_MAX` a request) and a finish
+  or a due date through each item's own `PATCH`, at the write budget's pace.
 - **Smoke test and matrix cell.** `module-lifecycle.integration.test.ts` for every lifecycle step in each state of the database (core alone, chat's set, projects' set, every set) against each process,
   `modules-off.integration.test.ts` for the routes per cell, and a real process per `MODULES` in
   `migrate-on-start.integration.test.ts`.

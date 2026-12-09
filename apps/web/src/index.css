@@ -1206,9 +1206,9 @@
  * keyboard and the reader only; the actions take the first row, Export and New project as icons, and the line the second.
  */
 @utility work-dash-head {
-  --dash-head-title: 28px;
-  --dash-head-icon: 40px;
-  --dash-head-track: -0.02em;
+  --dash-head-title: var(--text-4xl);
+  --dash-head-icon: var(--size-dash-head-icon);
+  --dash-head-track: var(--tracking-tightest);
   container: dash-head / inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -1450,8 +1450,8 @@
  */
 @utility work-dash-export {
   /* The dialog's head and its buttons around the body: the body scrolls, the buttons stay in view (spec v1.6 §3). */
-  --dash-xd-chrome: 248px;
-  --dash-xd-chrome-phone: 200px;
+  --dash-xd-chrome: var(--size-dash-xd-chrome);
+  --dash-xd-chrome-phone: var(--size-dash-xd-chrome-phone);
   &[data-d~='body'] {
     display: flex;
     flex-direction: column;

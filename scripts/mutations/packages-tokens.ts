@@ -3,12 +3,53 @@ import type { Mutation } from '../mutate';
 
 export const PACKAGES_TOKENS: readonly Mutation[] = [
   {
+    id: 'alias-may-chain',
+    why: 'a role aliasing another role hides which primitive it is, and a cycle never resolves (D-387)',
+    file: 'packages/tokens/src/model.ts',
+    find: 'if (alias !== undefined && target !== undefined && ALIAS.test(target)) {',
+    replace:
+      'if (alias !== undefined && target !== undefined && ALIAS.test(target) && alias === token.name) {',
+    tests: ['packages/tokens/src/tokens.test.ts'],
+  },
+  {
+    id: 'allow-list-takes-one-more',
+    why: 'a use off the scale is let in beside one already listed, so the list grows unseen (D-387)',
+    file: 'packages/tokens/src/scale-audit.ts',
+    find: 'if (count > limit) {',
+    replace: 'if (count > limit + 1) {',
+    tests: ['packages/tokens/src/scale-audit.test.ts'],
+  },
+  {
+    id: 'audit-reads-any-family',
+    why: 'a spacing step used as a line height, a radius or a border width passes as if it were its own family (D-387)',
+    file: 'packages/tokens/src/scale-audit.ts',
+    find: 'if (token !== undefined && !READS[family].includes(token.family)) {',
+    replace: 'if (token !== undefined && READS[family].length === 0) {',
+    tests: ['packages/tokens/src/scale-audit.test.ts'],
+  },
+  {
     id: 'celebration-family-is-one-name',
     why: "only the original celebration token may run longer, so the release show's token is refused by the audit",
     file: 'packages/tokens/src/model.ts',
     find: 'name === CELEBRATION_TOKEN || name.startsWith(`${CELEBRATION_TOKEN}-`)',
     replace: 'name === CELEBRATION_TOKEN',
     tests: ['packages/tokens/src/tokens.test.ts'],
+  },
+  {
+    id: 'class-counted-per-declaration',
+    why: 'scale-110 is counted once per axis, so one class costs three entries and lowering one leaves two (D-387)',
+    file: 'packages/tokens/src/scale-audit.ts',
+    find: '      if (keys.has(finding.key)) return false;\n',
+    replace: '',
+    tests: ['packages/tokens/src/scale-audit.test.ts'],
+  },
+  {
+    id: 'debt-keeps-a-stale-entry',
+    why: 'a token moved onto the scale stays on the debt list, so the list never has to shrink (D-387)',
+    file: 'packages/tokens/src/scale.ts',
+    find: 'if (!byName.has(name)) {',
+    replace: "if (!byName.has(name) && name === '') {",
+    tests: ['packages/tokens/src/scale.test.ts'],
   },
   {
     id: 'midnight-drawn-light-for-the-platform',
@@ -19,12 +60,28 @@ export const PACKAGES_TOKENS: readonly Mutation[] = [
     tests: ['packages/tokens/src/tokens.test.ts'],
   },
   {
+    id: 'ratchet-lets-a-list-grow-by-one',
+    why: 'a change may raise a count by one against its base, so the list creeps up one change at a time (D-387)',
+    file: 'packages/tokens/src/scale-audit.ts',
+    find: 'if (count > before)',
+    replace: 'if (count > before + 1)',
+    tests: ['packages/tokens/src/scale-audit.test.ts', 'packages/tokens/src/ratchet.test.ts'],
+  },
+  {
+    id: 'type-step-any-half-power',
+    why: 'every type step may sit on the second strand, so 15 and 17 pass and the ratio restricts nothing (D-387)',
+    file: 'packages/tokens/src/model.ts',
+    find: 'if (!onRatio(size, second)) {',
+    replace: 'if (!onRatio(size, true)) {',
+    tests: ['packages/tokens/src/tokens.test.ts'],
+  },
+  {
     id: 'vocabulary-judged-on-one-compiler',
     why: 'accumulating the CSS of earlier candidates reports a raw class against every class after it',
     file: 'packages/tokens/src/vocabulary.ts',
-    find: "  const judge = async (candidate: string): Promise<string | undefined> => {\n    design ??= await loadDesignSystem();\n    const [css] = design.candidatesToCss([candidate]);\n    const declarations = utilityDeclarations(css ?? '');\n",
+    find: "  return (candidate) => {\n    const known = built.get(candidate);\n    if (known !== undefined) return known;\n    const [css] = design.candidatesToCss([candidate]);\n    const declarations = utilityDeclarations(css ?? '');\n",
     replace:
-      "  let accumulatedCss = '';\n  const judge = async (candidate: string): Promise<string | undefined> => {\n    design ??= await loadDesignSystem();\n    const [css] = design.candidatesToCss([candidate]);\n    accumulatedCss += css ?? '';\n    const declarations = utilityDeclarations(accumulatedCss);\n",
+      "  let accumulatedCss = '';\n  return (candidate) => {\n    const known = built.get(candidate);\n    if (known !== undefined) return known;\n    const [css] = design.candidatesToCss([candidate]);\n    accumulatedCss += css ?? '';\n    const declarations = utilityDeclarations(accumulatedCss);\n",
     tests: ['packages/tokens/src/vocabulary.test.ts'],
   },
   {

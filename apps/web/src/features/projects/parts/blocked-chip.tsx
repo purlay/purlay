@@ -4,6 +4,7 @@
  * red pill with a lock; Blocks a quieter outline with an arrow to a bar, a fact rather than a problem. One tooltip for a whole
  * List or Board (`BlockedTip`) names the first open blockers when the pointer rests on a Blocked chip: no tooltip per row.
  */
+import { lengthPx } from '@purlay/tokens';
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
 import type { Translate } from '../../../i18n/types';
@@ -148,4 +149,4 @@ export const BlockedTip = ({
 };
 
 /** The gap between a chip and its tooltip. */
-const TIP_GAP = 6;
+const TIP_GAP = lengthPx['space-1-5'];

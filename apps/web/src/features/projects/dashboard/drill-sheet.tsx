@@ -9,6 +9,7 @@
  * Every count it says is worked out from the filters as they are now, never the number clicked, so a filter changed with the
  * sheet open keeps its counts and its rows in step.
  */
+import { lengthPx } from '@purlay/tokens';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { addDays, type DashboardItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
@@ -33,7 +34,8 @@ import { drillKey, useDashboardItems, type Drill, type TaskDrill } from './queri
 import { weekdayDay } from './days';
 import { useWorkspaceDays } from '../workspace-days';
 
-const ROW_HEIGHT = 56;
+/** A row's height, the stylesheet's `drow`: the window is arithmetic on it. */
+const ROW_HEIGHT = lengthPx['space-14'];
 const OVERSCAN = 4;
 const WINDOWED_ABOVE = 40;
 

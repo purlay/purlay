@@ -36,5 +36,8 @@ export const revealFocused = (
   if (past === 0) return;
   const reduced =
     typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  scroller.scrollBy({ left: past, behavior: reduced ? 'auto' : 'smooth' });
+  scroller.scrollBy({
+    left: past > 0 ? Math.ceil(past) : Math.floor(past),
+    behavior: reduced ? 'auto' : 'smooth',
+  });
 };

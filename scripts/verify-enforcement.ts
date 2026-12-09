@@ -683,6 +683,20 @@ const VIOLATIONS: readonly Violation[] = [
     path: 'apps/web/src/__enforcement__.tsx',
     source: `declare const tone: string;\nexport const view = (): React.JSX.Element => ${jsx};\n`,
   })),
+  {
+    rule: 'the token vocabulary: a length kept as a bare number in a constant (D-387)',
+    ruleId: 'purlay/no-raw-visual-value',
+    path: 'apps/web/src/__enforcement__.tsx',
+    source:
+      'const TIP_GAP = 6;\nexport const view = (): React.JSX.Element => <div style={{ top: TIP_GAP }} />;\n',
+  },
+  {
+    rule: 'the token vocabulary: a number in a constant, read by a style (D-387)',
+    ruleId: 'purlay/no-raw-visual-value',
+    path: 'apps/web/src/__enforcement__.tsx',
+    source:
+      'const LIFT = 0.6;\nexport const view = (): React.JSX.Element => <div style={{ opacity: LIFT }} />;\n',
+  },
   ...(
     [
       [

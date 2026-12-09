@@ -3,6 +3,7 @@
  * by status, the next fortnight's stage and project dates, the six-week due calendar beside the overdue and no-date tiles, and
  * the plan checks. Each has a pointer layer and a keyboard one, and says in words what its marks show.
  */
+import { lengthPx } from '@purlay/tokens';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { OverviewRow } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
@@ -36,7 +37,7 @@ import { weekday, weekdayDay } from './days';
 /** The burn-up's figure height, as drawn (spec v1.5 §3: 248, 232 at ≤600). */
 const MARGIN = { left: 34, top: 10, bottom: 26 } as const;
 const NARROW = 520;
-const LABEL_GAP = 56;
+const LABEL_GAP = lengthPx['space-14'];
 
 /** A round step for the value axis giving four or five lines whatever the scale (1, 2, 2.5 or 5 of a power of ten). */
 /** The future zone's corners and the end dot, in the chart's own pixels. */

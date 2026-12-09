@@ -157,6 +157,16 @@ jobs:
       - name: the generated tokens are what the source produces
         run: bun run tokens:check
 
+      # What is off the proportional scale is listed, use by use and token by token (D-387); `scale.test.ts` and
+      # `tokens:check` hold each list to the code. This holds the lists to the branch the pull request merges into: a
+      # higher count or a new entry is a new deviation, so a list only ever shrinks. The shallow checkout has no base
+      # branch; the ratchet fetches its one commit.
+      - name: the scale's lists only shrink
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.base_ref }}
+        run: bun run scale:ratchet "origin/${BASE}"
+
   # Whether this change can move what the browser tests see. Four browser jobs are most of a run's
   # minutes; a change to documents, the API alone or the scripts cannot change a screen, so on a pull
   # request they run only when one of these paths changed. On main they always run. The same for the
@@ -462,6 +472,10 @@ jobs:
   webkit:
     needs: [changes, scope]
     if: needs.changes.outputs.browser == 'true' && needs.scope.outputs.reuse != 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     runs-on: ubuntu-latest
     # Main 2026-11-07: setup plus 271 passing tests exhausted 12 minutes (1.4 + 10.6).
     # Main 2026-11-24: 352 passing tests took 19.4 minutes and the job 20.2, so the run was cancelled with nothing
@@ -489,7 +503,7 @@ jobs:
         uses: ./.github/actions/browsers
 
       - name: the browser tests on WebKit
-        run: bun run test:e2e
+        run: bun run test:e2e --shard=${{ matrix.shard }}/2
         env:
           PURLAY_E2E_PROJECT: webkit
           PURLAY_E2E_PERFORMANCE: skip
@@ -499,7 +513,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report-webkit
+          name: playwright-report-webkit-${{ matrix.shard }}
           path: |
             apps/web/playwright-report
             apps/web/test-results

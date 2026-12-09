@@ -157,6 +157,17 @@ jobs:
       - name: the generated tokens are what the source produces
         run: bun run tokens:check
 
+      # What is off the proportional scale is listed, use by use and token by token (D-387); `scale.test.ts` and
+      # `tokens:check` hold each list to the code. This holds the lists to the branch the pull request merges into: a
+      # higher count or a new entry is a new deviation, so a list only ever shrinks.
+      - name: the scale's lists only shrink
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.base_ref }}
+        run: |
+          git fetch --no-tags --depth=1 origin "+refs/heads/${BASE}:refs/remotes/origin/${BASE}"
+          bun run scale:ratchet "origin/${BASE}"
+
   # Whether this change can move what the browser tests see. Four browser jobs are most of a run's
   # minutes; a change to documents, the API alone or the scripts cannot change a screen, so on a pull
   # request they run only when one of these paths changed. On main they always run. The same for the

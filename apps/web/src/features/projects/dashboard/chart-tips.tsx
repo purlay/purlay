@@ -4,14 +4,15 @@
  * for the whole dashboard, drawn on the page's top layer so no scrolling box clips it. The mark's own `aria-label` stays its
  * name; the tip is for the eye.
  */
+import { lengthPx } from '@purlay/tokens';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 const FAST_MS = 60;
 const SLOW_MS = 400;
 /** The tip's distance from its mark, and from the window's edges. */
-const GAP = 6;
-const EDGE = 8;
+const GAP = lengthPx['space-1-5'];
+const EDGE = lengthPx['space-2'];
 
 interface Shown {
   readonly text: string;

@@ -555,6 +555,20 @@ describe('the generated CSS', () => {
 
   test('keeps an alias an alias, so the link survives a change to its target', () => {
     expect(files['tokens.css']).toContain('--danger-text: var(--danger);');
+    // A role and a text style's size follow their primitive (D-387).
+    expect(files['tokens.css']).toContain('--radius-md: var(--radius-2);');
+    expect(files['tokens.css']).toContain('--radius-2: 8px;');
+    expect(files['tokens.css']).toContain('--text-label-size: var(--text-ui);');
+  });
+
+  test('gives code each length in px, the number the stylesheet holds (D-387)', () => {
+    const model = sound();
+    for (const token of [...model.spacing, ...model.size]) {
+      expect(files['names.ts']).toContain(
+        `  '${token.name}': ${String(Number.parseFloat(token.value))},`,
+      );
+    }
+    expect(files['names.ts']).toContain("  'size-control': 32,");
   });
 
   test('turns every motion off under prefers-reduced-motion, but the calm fade that stands in for the left menu’s moves', () => {

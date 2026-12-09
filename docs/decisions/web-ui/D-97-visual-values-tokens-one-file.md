@@ -1,5 +1,7 @@
 # D-97. Visual values are tokens in one file; the vocabulary is generated and the build judges it
 
+*Amended by D-387: the file holds its proportional scale; a plain token may alias a primitive of its family; what is off the scale is listed and only shrinks.*
+
 D-52 said a raw value in a component is a lint error, and `UX.md` §9 listed the values in prose.
 Nothing turned either into code with one owner (#137). The first question was whether Tailwind's
 theme alone could enforce it, and the spike (`docs/spikes/design-tokens.md`) measured that it

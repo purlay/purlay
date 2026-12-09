@@ -80,6 +80,7 @@
     "queue": "bun run scripts/queue.ts",
     "manifests:snapshot": "bun run apps/api/src/cli/manifest-snapshot.ts",
     "release": "bun run scripts/release.ts",
+    "scale:ratchet": "bun run scripts/scale-ratchet.ts",
     "schedule": "bun run apps/api/src/cli/schedule.ts",
     "test": "bun --no-env-file --env-file=.env.test test apps packages scripts --isolate --path-ignore-patterns '**/*.integration.test.ts'",
     "test:light": "bun --no-env-file --env-file=.env.test test apps packages scripts --isolate --parallel=2 --path-ignore-patterns '**/*.integration.test.ts'",

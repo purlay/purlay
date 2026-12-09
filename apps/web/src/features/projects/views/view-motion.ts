@@ -7,6 +7,7 @@
  * The leaving view is a still copy of what was drawn — the views draw only their window of rows, so the copy is small — out of
  * reach of the keyboard and a screen reader, in a layer of its own that React never fills; the new view is drawn at once.
  */
+import { lengthPx } from '@purlay/tokens';
 import { useCallback, useLayoutEffect, useRef } from 'react';
 import { parseDuration } from '../../../ui/motion';
 import { prefersReducedMotion } from '../../../ui/reduced-motion';
@@ -17,8 +18,8 @@ const css = (name: string): string =>
 const ms = (name: string): number => parseDuration(css(name));
 
 /** How far the old view moves away and the new one travels, in pixels. */
-const LEAVE_PX = 6;
-const ARRIVE_PX = 12;
+const LEAVE_PX = lengthPx['space-1-5'];
+const ARRIVE_PX = lengthPx['space-3'];
 
 export interface ViewMotion {
   /** The view's own element: what moves in. */

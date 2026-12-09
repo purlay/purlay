@@ -13,6 +13,7 @@
  * keyboard focus, because a menu is exactly where somebody needs to see where
  * they are.
  */
+import { lengthPx } from '@purlay/tokens';
 import * as RadixMenu from '@radix-ui/react-dropdown-menu';
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -188,8 +189,8 @@ interface MenuSubProps {
 }
 
 /** How far from the window's edge a menu stays, and from the menu it opens out of. */
-const EDGE_PX = 8;
-const GAP_PX = 4;
+const EDGE_PX = lengthPx['space-2'];
+const GAP_PX = lengthPx['space-1'];
 
 /** The part of a box a submenu's place is worked out from. */
 interface Box {

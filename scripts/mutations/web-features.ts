@@ -1463,8 +1463,8 @@ export const WEB_FEATURES: readonly Mutation[] = [
     id: 'web-no-method-says-nothing',
     why: 'a server with neither way connected shows an empty card: a person is left with nothing and no word why',
     file: 'apps/web/src/features/sign-in/sign-in-screen.tsx',
-    find: '          {!methods.isError &&\n            !github &&\n            !google &&\n            oidc === null &&\n            !mail &&\n            methods.data.company === undefined && (',
-    replace: '          {false && (',
+    find: 'methods.data.company === undefined && (',
+    replace: 'false && (',
     tests: ['apps/web/src/features/sign-in/sign-in-screen.test.tsx'],
   },
   {

@@ -3,7 +3,7 @@
  * address, where that project's row is the current place (a view chosen, a reload and another project keep the rule), and the
  * project's head switches List and Board at every width; the list is one Tab stop walked with the arrows, the ring sits on the
  * control and is never cut, the sidebar hides with ⌘\ (Ctrl \) and comes back with the open module's door, a module switch under
- * reduced motion is a 120 ms fade, the phone's drawer holds the rail and the sidebar in one dialog that Escape closes back to
+ * reduced motion is a 100 ms fade, the phone's drawer holds the rail and the sidebar in one dialog that Escape closes back to
  * its opener and a choice closes at once, and chat keeps its own lists. Light and dark, by the run's projects; 1440, 1280 and
  * 390 set inside the tests that measure them.
  */
@@ -303,7 +303,7 @@ test.describe('the left menu on a wide window', () => {
     await expect(page).not.toHaveURL(/view=board/);
   });
 
-  test('under reduced motion a module switch is a 120 ms fade, and nothing slides', async ({
+  test('under reduced motion a module switch is a 100 ms fade, and nothing slides', async ({
     page,
     signIn,
     tenant,
@@ -349,7 +349,7 @@ test.describe('the left menu on a wide window', () => {
           .navAnimations,
     );
     for (const motion of seen) {
-      expect(motion.duration).toBe(120);
+      expect(motion.duration).toBe(100);
       expect(motion.frames).toContain('opacity');
       expect(motion.frames).not.toContain('translate');
     }

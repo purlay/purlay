@@ -577,7 +577,7 @@ describe('the generated CSS', () => {
     for (const token of sound().duration.filter(({ name }) => name !== CALM_TOKEN))
       expect(block).toContain(`--${token.name}: 0ms;`);
     expect(block).not.toContain(`--${CALM_TOKEN}:`);
-    expect(css).toContain(`--${CALM_TOKEN}: 120ms;`);
+    expect(css).toContain(`--${CALM_TOKEN}: 100ms;`);
   });
 
   test('defines every themed property in every theme, so no theme inherits another’s value', () => {

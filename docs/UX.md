@@ -106,7 +106,7 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
   folds a section; no type-ahead. **Hide sidebar** (⌘\ or Ctrl \, remembered on the device) leaves the rail; the open
   module's door or the key brings it back. A module switch, a fold, the hiding and the page a choice opens move on
   `transform` and `opacity` alone, interruptible; the phone's drawer slides in with its scrim fading in, and both leave the
-  same way. **Under reduced motion** each of these is a plain 120 ms fade (`duration-calm`, the one length reduced motion
+  same way. **Under reduced motion** each of these is a plain 100 ms fade (`duration-calm`, the one length reduced motion
   keeps, D-376): what arrives fades in at its place, what leaves fades out there, nothing slides, and the page itself is
   drawn at its new place at once. The current place keeps the approved polish's tint (`work-nav-selected`) and semibold
   label; the left menu v1 prototype draws a lighter tint at medium weight, and the product differs from it on purpose, so
@@ -128,8 +128,8 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
   only. Saved views that fail to load say so with Retry beside the standard views, which keep working; a link to a view the
   person cannot open opens the default and says so once. The bar is **one Tab stop** (→ ← Home End, Enter or Space opens,
   Shift F10 or the ContextMenu key opens a view's menu). Choosing a view slides the line from where it is drawn and moves
-  the content: the old view fades out a few pixels away (90 ms), the new one comes a little further from its tab's side (200 ms, 60 ms later; the distances are in `view-motion.ts`);
-  transform and opacity only, interruptible; under reduced motion a 120 ms fade and the line jumps. On a phone the bar is a
+  the content: the old view fades out a few pixels away (100 ms), the new one comes a little further from its tab's side (200 ms, 50 ms later; the distances are in `view-motion.ts`);
+  transform and opacity only, interruptible; under reduced motion a 100 ms fade and the line jumps. On a phone the bar is a
   strip that scrolls sideways, its edge fading while more waits, the current tab in its middle, and Modified · Reset · Save
   view take a line of their own under the controls; the phone's bar title is the section, "Projects".
 - **Sidebar options and folding** (D-195) — the column is the person's to arrange, by **what is shown**, never by how
@@ -1135,7 +1135,7 @@ each choice applied at once, Clear and the live count in its footer). Its clause
 A search or a filter shows what it finds inside folded stages and parents. In Manual order, ungrouped and unfiltered, a row is
 **dragged** among its siblings of its kind: the rows part as it is carried — it and its open branch leave the List, its place (the
 row, faint, its branch folded) stands in the gap with a 2px line in the focus colour on its top edge, the rows moving by the
-layout FLIP (240 ms; under reduced motion at once, the place arriving by the 120 ms calm fade); the drop is one change said with
+layout FLIP (250 ms; under reduced motion at once, the place arriving by the 100 ms calm fade); the drop is one change said with
 one Undo, Escape puts it back; otherwise the Sort menu says why. A **Board column collapses** from its menu to a
 44px strip of its status and count, kept per person and project on the device; a click or Enter opens it again. The strip is a
 lone control: its ring sits on it (offset 0), and the board gives its controls 2px of room so the ring is never cut. The bulk bar
@@ -1368,12 +1368,12 @@ and Turkish addresses the person as *siz*, with a control's command left as the 
   `easing-enter`, `easing-exit` and `easing-spring` beside the older ones, and the primitives are `ui/motion.ts` and
   `ui/flip.ts`). The interface moves so a person sees **where things went and what caused it**, and it
   stays fast: motion follows the change, never delays it.
-  - **What moves, and how long.** Feedback on the control itself — hover, focus, a press — in 80–120ms. What opens from a
+  - **What moves, and how long.** Feedback on the control itself — hover, focus, a press — in 100ms. What opens from a
     control — a menu, a submenu, a tip — grows out of it in 150ms and leaves in 100ms (D-211); the palette and a dialog in
     150ms with the backdrop fading alongside; a toast rises into its corner (D-211), above the sidebar's account row and not
-    over it (D-322). A panel that slides in beside a list (an item, a thread) in 200–240ms. **Layout moves** — a row or a
+    over it (D-322). A panel that slides in beside a list (an item, a thread) in 250ms. **Layout moves** — a row or a
     card changing place after a drag, a sort, a filter or an arrival; a tree branch opening or closing; a bar on a timeline
-    settling after it is let go — in 200–280ms by FLIP (measure first and last, animate the difference with `transform`),
+    settling after it is let go — in 250ms by FLIP (measure first and last, animate the difference with `transform`),
     so a thousand rows never animate their layout. The selected tab of a side-by-side group, and of every list's filter,
     slides to its new place in 200ms. What the person adds to a list — a work item, a bookmark, a reaction — rises into its
     place in 200ms over a fill of the accent that fades in four times that. Nothing but a celebration lasts longer than
@@ -1404,7 +1404,7 @@ and Turkish addresses the person as *siz*, with a control's command left as the 
   - **Reduced motion is honoured entirely.** Under `prefers-reduced-motion: reduce` every duration is 0ms, nothing slides,
     grows, springs or throws confetti, and a position changes at once (`ui/reduced-motion.ts`); a test asserts each moving
     component draws no movement class under it. The one exception is the left menu's transitions (§2), which fade over
-    `duration-calm` (120 ms) on opacity alone, so a change of module is still seen (D-376).
+    `duration-calm` (100 ms) on opacity alone, so a change of module is still seen (D-376).
 - **Dark first.** Screens are designed in the dark theme first and checked in all three — light, dark and midnight — with
   computed contrast and a visual snapshot each; the light theme is not the one that is right by default.
 - **Radius / elevation:** 8px for a control, 10px for a row, 12px for a card, 14px for the composer

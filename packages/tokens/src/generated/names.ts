@@ -478,6 +478,10 @@ export const zIndexTokens = [
   'z-toast',
 ] as const;
 
+export const opacityTokens = [
+  'opacity-carried',
+] as const;
+
 export const borderWidthTokens = [
   'stroke-hairline',
   'stroke-focus',
@@ -600,6 +604,7 @@ export type TokenName =
   | (typeof shadowTokens)[number]
   | (typeof sizeTokens)[number]
   | (typeof zIndexTokens)[number]
+  | (typeof opacityTokens)[number]
   | (typeof borderWidthTokens)[number]
   | (typeof durationTokens)[number]
   | (typeof easingTokens)[number];

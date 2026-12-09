@@ -199,6 +199,8 @@ export const TokensFile = Type.Object(
     shadow: ThemedFamily,
     size: PlainFamily,
     zIndex: PlainFamily,
+    // A share of a thing still drawn: what is left of a carried row in its place (D-387).
+    opacity: PlainFamily,
     borderWidth: PlainFamily,
     duration: PlainFamily,
     easing: PlainFamily,

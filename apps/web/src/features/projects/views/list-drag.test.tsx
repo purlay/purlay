@@ -3,6 +3,7 @@
  * row carried past a few pixels lands after the sibling above the gap it is let go at, one change with one Undo; Escape puts it
  * back. The rows' boxes are laid out here as the window draws them: a row's height apart, by their place in the List.
  */
+import { cssVar } from '@purlay/tokens';
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
 import { fireEvent, waitFor, within } from '@testing-library/react';
 import { installDom } from '../../../testing/dom';
@@ -79,7 +80,7 @@ describe('dragging a List row (addendum A4)', () => {
     carry(world, 'Kira sözleşmesi', below);
     await settle();
     // Its place is faint, and a line marks where it would land.
-    expect(rowOf(world, 'Kira sözleşmesi').style.opacity).toBe('0.35');
+    expect(rowOf(world, 'Kira sözleşmesi').style.opacity).toBe(cssVar('opacity-carried'));
     fireEvent.pointerUp(window, { pointerType: 'mouse', clientX: 300, clientY: below });
     await settle();
     expect(world.updated).toEqual([{ itemId: id(3), request: { after: id(4) } }]);
@@ -106,7 +107,7 @@ describe('dragging a List row (addendum A4)', () => {
     expect(place.getAttribute('aria-hidden')).toBe('true');
     expect(place.hasAttribute('inert')).toBe(true);
     expect(place.getAttribute('aria-rowindex')).toBeNull();
-    expect(place.style.opacity).toBe('0.35');
+    expect(place.style.opacity).toBe(cssVar('opacity-carried'));
     expect(top('Tadilat firması seçimi')).toBe(kiraWas);
     expect(top('Kira sözleşmesi')).toBeGreaterThan(kiraWas);
     // Escape: the rows go back, the row is a row again.
@@ -179,7 +180,7 @@ describe('dragging a List row (addendum A4)', () => {
     const world = await open();
     carry(world, 'Kira sözleşmesi', rowTop(world, 'Tadilat firması seçimi') + ROW + 4);
     await settle();
-    expect(rowOf(world, 'Kira sözleşmesi').style.opacity).toBe('0.35');
+    expect(rowOf(world, 'Kira sözleşmesi').style.opacity).toBe(cssVar('opacity-carried'));
     fireEvent.pointerCancel(window, { pointerType: 'mouse' });
     await settle();
     expect(rowOf(world, 'Kira sözleşmesi').style.opacity).toBe('');

@@ -17,6 +17,7 @@
  */
 import { lazy, Suspense, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { WorkItem } from '@purlay/types';
+import { cssVar } from '@purlay/tokens';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { Link, useRoute } from '../../../router/router-provider';
 import { NO_PROJECT_ID, projectItemHref } from '../../../router/project-addresses';
@@ -96,8 +97,8 @@ type Line =
   | { readonly kind: 'empty'; readonly section: SectionKey }
   | { readonly kind: 'add'; readonly section: SectionKey };
 
-/** How much of the carried row stays where it was taken from: its place, faint (spec §3's 40 %). */
-const CARRIED_DIM = 0.4;
+/** How much of the carried row stays where it was taken from: its place, faint, as the List's (spec §3's 40 % on the token, D-387). */
+const CARRIED_DIM = cssVar('opacity-carried');
 
 const keyOfLine = (line: Line): string =>
   line.kind === 'item' ? `item:${line.item.id}` : `${line.kind}:${line.section}`;

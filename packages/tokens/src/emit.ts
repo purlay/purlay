@@ -260,6 +260,7 @@ const emitTokensCss = (model: Model): string => {
   family(model.radius);
   family(model.size);
   family(model.zIndex);
+  family(model.opacity);
   family(model.borderWidth);
   family(model.duration);
   family(model.easing);
@@ -471,6 +472,7 @@ const emitNamesTs = (model: Model): string => {
     ['shadowTokens', model.shadows.map((token) => token.name)],
     ['sizeTokens', model.size.map((token) => token.name)],
     ['zIndexTokens', model.zIndex.map((token) => token.name)],
+    ['opacityTokens', model.opacity.map((token) => token.name)],
     ['borderWidthTokens', model.borderWidth.map((token) => token.name)],
     ['durationTokens', model.duration.map((token) => token.name)],
     ['easingTokens', model.easing.map((token) => token.name)],
@@ -486,6 +488,7 @@ const emitNamesTs = (model: Model): string => {
     'shadowTokens',
     'sizeTokens',
     'zIndexTokens',
+    'opacityTokens',
     'borderWidthTokens',
     'durationTokens',
     'easingTokens',

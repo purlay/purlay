@@ -319,6 +319,15 @@ describe('the validator refuses', () => {
     expect(problemsOf(file).join('\n')).toContain('must start with "radius-"');
   });
 
+  test.each(['1.5', '-0.2', '35%', '0.355', 'half'])(
+    'an opacity that is not a share from 0 to 1 in hundredths (%s)',
+    (value) => {
+      const file = copy();
+      damage(file, 'opacity', 'opacity-carried', { value });
+      expect(problemsOf(file).join('\n')).toContain('opacity "opacity-carried"');
+    },
+  );
+
   test('layers that do not go from lowest to highest', () => {
     const file = copy();
     damage(file, 'zIndex', 'z-popover', { value: '5' });
@@ -370,7 +379,7 @@ describe('the validator refuses', () => {
 
   test('a family nothing generates anything from', () => {
     const file = copy();
-    file['opacity'] = { tokens: [{ name: 'opacity-dim', value: '0.5', usage: 'x' }] };
+    file['blur'] = { tokens: [{ name: 'blur-soft', value: '4px', usage: 'x' }] };
     expect(problemsOf(file)).not.toEqual([]);
   });
 
@@ -569,6 +578,11 @@ describe('the generated CSS', () => {
       );
     }
     expect(files['names.ts']).toContain("  'size-control': 32,");
+  });
+
+  test('gives the carried row’s place its share, one opacity the List, the Board and My work all read (D-387)', () => {
+    expect(files['tokens.css']).toContain('--opacity-carried: 0.35;');
+    expect(files['names.ts']).toContain("'opacity-carried'");
   });
 
   test('turns every motion off under prefers-reduced-motion, but the calm fade that stands in for the left menu’s moves', () => {

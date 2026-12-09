@@ -80,7 +80,7 @@
     "queue": "bun run scripts/queue.ts",
     "manifests:snapshot": "bun run apps/api/src/cli/manifest-snapshot.ts",
     "release": "bun run scripts/release.ts",
-    "scale:ratchet": "bun run scripts/scale-ratchet.ts",
+    "scale:ratchet": "bun run packages/tokens/src/ratchet.ts apps/web/scale-allowlist.json packages/tokens/scale-debt.json",
     "schedule": "bun run apps/api/src/cli/schedule.ts",
     "test": "bun --no-env-file --env-file=.env.test test apps packages scripts --isolate --path-ignore-patterns '**/*.integration.test.ts'",
     "test:light": "bun --no-env-file --env-file=.env.test test apps packages scripts --isolate --parallel=2 --path-ignore-patterns '**/*.integration.test.ts'",
@@ -103,7 +103,7 @@
     "tokens:generate": "bun run packages/tokens/src/cli.ts",
     "typecheck": "tsc --build --pretty",
     "typecheck:ts6": "tsc6 --build --force --pretty",
-    "verify": "bun run check:branch && bun run typecheck && bun run typecheck:ts6 && bun run lint && bun run knip && bun run format:check && bun run test:all && bun run build:web:mapped && bun run budget:web && bun run budget:api && bun run budget:latency && bun run budget:workspace-cohort && bun run verify:enforcement && bun run check:docs && bun run config:example -- --check && bun run tokens:check",
+    "verify": "bun run check:branch && bun run typecheck && bun run typecheck:ts6 && bun run lint && bun run knip && bun run format:check && bun run test:all && bun run build:web:mapped && bun run budget:web && bun run budget:api && bun run budget:latency && bun run budget:workspace-cohort && bun run verify:enforcement && bun run check:docs && bun run config:example -- --check && bun run tokens:check && bun run scale:ratchet origin/main",
     "verify:enforcement": "bun run scripts/verify-enforcement.ts",
     "budget:workspace-cohort": "bun --no-env-file --env-file=.env.test run apps/api/src/testing/workspace-delivery-measurements.ts"
   },

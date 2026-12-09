@@ -317,7 +317,7 @@ export const BulkBar = ({
               checked={items.every((item) => item.priority === priority)}
               shortcut={priorityKey(priority)}
               mark={
-                <span className="inline-grid w-3-5 shrink-0 place-items-center">
+                <span className="inline-grid w-4 shrink-0 place-items-center">
                   <PriorityGlyph priority={priority} />
                 </span>
               }

@@ -89,7 +89,7 @@ export const NAV_GLYPHS = {
 
 export type NavGlyphName = keyof typeof NAV_GLYPHS;
 
-/** The design's sidebar sizes: 12 (a folded section's chevron, a 2px line), 14 and 16 (a row's), all a 1.75 line. */
+/** The design's sidebar sizes: 12 (a folded section's chevron, a 2px line) and 16 (a row's; the design's 14 is on the scale's 16, D-387 step 5), all a 1.75 line. */
 const NAV_SIZE = {
   xs: 'size-icon-sm work-icon-stroke-sm',
   sm: 'size-icon-compact work-icon-stroke',

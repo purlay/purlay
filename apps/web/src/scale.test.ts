@@ -13,6 +13,7 @@ import { join, relative } from 'node:path';
 import {
   allowListProblems,
   auditScale,
+  type Finding,
   generatedStylesheets,
   parseAllowList,
   readModel,
@@ -34,33 +35,55 @@ const allowList = parseAllowList(
   readFileSync(new URL('../scale-allowlist.json', import.meta.url), 'utf8'),
 );
 
+/** The audit of the whole application, run once for the tests that read it. */
+const runAudit = async (): Promise<readonly Finding[]> => {
+  const declarationsOf = await loadDeclarations(join(root, 'index.css'), resolveStylesheet);
+  const classes: ClassDeclarations[] = sources
+    .flatMap((path) => classesIn(relative(root, path), readFileSync(path, 'utf8')))
+    .filter(
+      (use) =>
+        use.dynamic !== true && !MARKERS.test(use.candidate) && use.candidate !== DASHBOARD_CLASS,
+    )
+    .map((use) => ({
+      file: use.file,
+      line: use.line,
+      declarations: declarationsOf(use.candidate),
+    }));
+  // A check that found nothing proves nothing (CONTRIBUTING §6.4).
+  expect(classes.length).toBeGreaterThan(1000);
+  return auditScale({
+    model: readModel(),
+    generated: generatedStylesheets(),
+    stylesheets: ['index.css', DASHBOARD_STYLESHEET].map((file) => ({
+      file,
+      text: readFileSync(join(root, file), 'utf8'),
+    })),
+    classes,
+  });
+};
+let audited: Promise<readonly Finding[]> | undefined;
+const audit = (): Promise<readonly Finding[]> => (audited ??= runAudit());
+
 describe('the scale (D-387)', () => {
   test('every use is on it, or on the allow-list at exactly its count', async () => {
-    const declarationsOf = await loadDeclarations(join(root, 'index.css'), resolveStylesheet);
-    const classes: ClassDeclarations[] = sources
-      .flatMap((path) => classesIn(relative(root, path), readFileSync(path, 'utf8')))
-      .filter(
-        (use) =>
-          use.dynamic !== true && !MARKERS.test(use.candidate) && use.candidate !== DASHBOARD_CLASS,
-      )
-      .map((use) => ({
-        file: use.file,
-        line: use.line,
-        declarations: declarationsOf(use.candidate),
-      }));
-    // A check that found nothing proves nothing (CONTRIBUTING §6.4).
-    expect(classes.length).toBeGreaterThan(1000);
-    const findings = auditScale({
-      model: readModel(),
-      generated: generatedStylesheets(),
-      stylesheets: ['index.css', DASHBOARD_STYLESHEET].map((file) => ({
-        file,
-        text: readFileSync(join(root, file), 'utf8'),
-      })),
-      classes,
-    });
+    const findings = await audit();
     expect(findings.length).toBeGreaterThan(0);
     expect(allowListProblems(findings, allowList.uses)).toEqual([]);
+  });
+
+  // Migration step 5 (#1694): widths and heights on the 4px grid.
+  test('draws every width and height on the grid but two skeletons and the List’s tree lines', async () => {
+    const boxes = (await audit())
+      .filter((finding) => finding.key.includes(' dimension '))
+      .map((finding) => `${finding.file} ${finding.key}`);
+    expect([...new Set(boxes)].sort()).toEqual([
+      // A skeleton as tall as what it stands for, whose rules and hairlines are 1 and 2px (U1-H4).
+      `${DASHBOARD_STYLESHEET} off-scale dimension 206px`,
+      `${DASHBOARD_STYLESHEET} off-scale dimension 73px`,
+      // A branch's stroke and a heading's spacer, set on the half-step indents they join (step 6).
+      'features/projects/views/tree-row.tsx off-scale dimension 10px',
+      'features/projects/views/tree-view.tsx off-scale dimension 10px',
+    ]);
   });
 
   test('every numeric constant the lint rule lets through is still there, so that list shrinks too', () => {

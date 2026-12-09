@@ -221,7 +221,7 @@ export const BlockedWidget = (): React.JSX.Element => {
                         <span className="min-w-0 flex-1 truncate">{row.name}</span>
                         <span
                           aria-hidden="true"
-                          className="h-1-5 w-progress shrink-0 overflow-hidden rounded-bar bg-dash-viz-track max-phone:w-progress-sm"
+                          className="h-2 w-progress shrink-0 overflow-hidden rounded-bar bg-dash-viz-track max-phone:w-progress-sm"
                         >
                           <i
                             className="block h-full rounded-bar bg-dash-st-review"

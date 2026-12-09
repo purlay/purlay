@@ -278,7 +278,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
         tokenPixels('--size-group-pill') -
         tokenPixels('--space-1'),
       // The first line's heading has 12 above it, under the table's head row, not the 28 that parts groups: the heading's own height
-      // less that difference, so it follows the heading's tokens (the approved design's first heading, `size-stage-head-first`'s note).
+      // less that difference, so it follows the heading's tokens (the approved design's first heading).
       firstLess: tokenPixels('--space-7') - tokenPixels('--space-3'),
       refusal: tokenPixels('--size-refusal'),
       // One more line of the refusal's 18: its second sentence wraps once at a phone's width.

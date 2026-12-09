@@ -360,7 +360,7 @@ export const ViewBar = memo(function ViewBar({
         <WorkGlyph name="people" size="sm" className="-ml-0-5 text-ink-tertiary" />
       ) : null}
       {tab.id === currentId && changes !== null ? (
-        <span aria-hidden="true" className="size-1-5 shrink-0 rounded-pill bg-accent" />
+        <span aria-hidden="true" className="size-2 shrink-0 rounded-pill bg-accent" />
       ) : null}
     </>
   );
@@ -450,7 +450,7 @@ export const ViewBar = memo(function ViewBar({
                 {...{ [ROVE]: '' }}
                 tabIndex={-1}
                 aria-label={t('projects.views.options', { name: tab.label })}
-                className="mb-1-75 -ml-1-5 mr-1 inline-grid size-5-5 shrink-0 place-items-center self-end rounded-chip text-ink-tertiary press-icon hover:bg-button-hover hover:text-ink aria-expanded:bg-button-press aria-expanded:text-ink max-phone:relative max-phone:z-raised max-phone:after:absolute max-phone:after:-inset-2-75"
+                className="mb-1-75 -ml-1-5 mr-1 inline-grid size-6 shrink-0 place-items-center self-end rounded-chip text-ink-tertiary press-icon hover:bg-button-hover hover:text-ink aria-expanded:bg-button-press aria-expanded:text-ink max-phone:relative max-phone:z-raised max-phone:after:absolute max-phone:after:-inset-2-75"
               >
                 <WorkGlyph name="chevron" size="sm" />
               </button>
@@ -639,7 +639,7 @@ export const ViewBar = memo(function ViewBar({
             </span>
           </span>
         ))}
-        <span data-measure="option" className="mr-1 -ml-1-5 inline-block size-5-5" />
+        <span data-measure="option" className="mr-1 -ml-1-5 inline-block size-6" />
         <span data-measure="divider" className="mx-1-5 inline-block h-4 w-hair" />
         <span data-measure="more" className={SMALL}>
           {moreWords(moreCount)}

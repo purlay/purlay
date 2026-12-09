@@ -130,7 +130,7 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
             data-card-accent={accent}
             className={cn(
               // High contrast keeps the chosen colour: repainted to the canvas, the bar would vanish into the card.
-              'pointer-events-none absolute left-1 w-0-75 rounded-pill forced-color-adjust-none',
+              'pointer-events-none absolute left-1 w-1 rounded-pill forced-color-adjust-none',
               // From the first line to the last, as the padding sets them: 10 when compact, 12 otherwise.
               compact ? 'inset-y-2-5' : 'inset-y-3',
               ACCENT_FILL[accent],

@@ -165,7 +165,7 @@ const TemplateCard = ({
       <span
         aria-hidden="true"
         className={cn(
-          'absolute top-2-5 right-2-5 inline-grid size-4-5 place-items-center rounded-pill bg-accent text-on-accent transition duration-opening ease-spring',
+          'absolute top-2-5 right-2-5 inline-grid size-5 place-items-center rounded-pill bg-accent text-on-accent transition duration-opening ease-spring',
           !chosen && 'mark-hidden',
         )}
       >

@@ -317,7 +317,7 @@ export const ProjectHead = ({
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-label={t('projects.head.progress')}
-                  className="relative h-1-5 w-progress overflow-hidden rounded-bar bg-progress-track"
+                  className="relative h-2 w-progress overflow-hidden rounded-bar bg-progress-track"
                 >
                   <span
                     className="absolute inset-y-0 left-0 rounded-bar bg-accent transition-transform duration-layout ease-standard"

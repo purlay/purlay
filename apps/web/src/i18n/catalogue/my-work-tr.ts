@@ -88,12 +88,16 @@ export const myWorkTr: Words = {
     other:
       '{count} işten {done} tanesi {section} bölümüne taşındı, {failed} tanesi değiştirilemedi',
   },
-  'projects.mine.bulk.done': { other: '{count} iş bitti yapıldı' },
+  'projects.mine.bulk.done': { other: '{count} iş bitti olarak işaretlendi' },
   'projects.mine.bulk.doneSome': {
-    other: '{count} işten {done} tanesi bitti yapıldı, {failed} tanesi değiştirilemedi',
+    other: '{count} işten {done} tanesi bitti olarak işaretlendi, {failed} tanesi değiştirilemedi',
   },
   'projects.mine.bulk.datedSome': {
     other: '{count} işten {done} tanesinin bitiş tarihi değişti, {failed} tanesi değiştirilemedi',
   },
+  'projects.mine.bulk.blocked': 'açık bir iş tarafından engelleniyor',
+  'projects.mine.bulk.notRead': 'projesi henüz yükleniyor',
+  'projects.mine.bulk.dated': { other: '{count} işe {date} bitiş tarihi verildi' },
+  'projects.mine.bulk.undated': { other: '{count} işin bitiş tarihi kaldırıldı' },
   'projects.mine.bulk.dueNote': 'Bitiş tarihini bu işlerin projelerindeki herkes için değiştirir',
 };

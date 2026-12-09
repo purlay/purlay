@@ -17,6 +17,7 @@
 import { useCallback, useMemo, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { UpdateWorkItemRequest, WorkItem } from '@purlay/types';
+import { codeOf, useDescribeFailure } from '../../../data/failure';
 import { keys } from '../../../data/keys';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { useWorkspace } from '../../shell/workspace';
@@ -43,6 +44,12 @@ interface Naming {
   readonly section: (section: SectionKey) => string;
 }
 
+/** An item not changed, and why, in words. */
+interface Refused {
+  readonly item: WorkItem;
+  readonly reason: string;
+}
+
 /** An item changed by the run: what it was, and the server's answer, which its Undo is guarded by. */
 interface Kept {
   readonly item: WorkItem;
@@ -57,6 +64,15 @@ export const useMyWorkBulk = (naming: Naming, moves: MyWorkMoves): MyWorkBulk =>
   const { t, locale } = useI18n();
   const { show } = useWorkToast();
   const paced = usePacedRun();
+  const describeFailure = useDescribeFailure();
+  // A finish refused while the item waits on an open one (D-378) says so: Retry will not change it until that one is done.
+  const describe = useCallback(
+    (failure: unknown): string =>
+      codeOf(failure) === 'BLOCKED_BY_OPEN_ITEM'
+        ? t('projects.mine.bulk.blocked')
+        : describeFailure(failure),
+    [describeFailure, t],
+  );
   const latest = useRef(naming);
   latest.current = naming;
   const key = useMemo(() => keys.myWork(workspace.id), [workspace.id]);
@@ -93,9 +109,12 @@ export const useMyWorkBulk = (naming: Naming, moves: MyWorkMoves): MyWorkBulk =>
     [client, key],
   );
 
-  /** One change of one item, as it was read; the server's item, or `null` where it was refused. */
+  /** One change of one item, as it was read: the server's item, or why it was refused, in words. */
   const send = useCallback(
-    (item: WorkItem, request: UpdateWorkItemRequest): Promise<WorkItem | null> =>
+    (
+      item: WorkItem,
+      request: UpdateWorkItemRequest,
+    ): Promise<WorkItem | { readonly reason: string }> =>
       api
         .updateWorkItem(
           workspace.id,
@@ -103,10 +122,10 @@ export const useMyWorkBulk = (naming: Naming, moves: MyWorkMoves): MyWorkBulk =>
           item.projectId === null ? request : { ...request, expectedUpdatedAt: item.updatedAt },
         )
         .then(
-          (answer) => answer,
-          () => null,
+          (answer): WorkItem => answer,
+          (failure: unknown) => ({ reason: describe(failure) }),
         ),
-    [api, workspace.id],
+    [api, workspace.id, describe],
   );
 
   const reread = useCallback(async (): Promise<void> => {
@@ -118,7 +137,7 @@ export const useMyWorkBulk = (naming: Naming, moves: MyWorkMoves): MyWorkBulk =>
   const undoChanges = useCallback(
     async (kept: readonly Kept[], tag: string): Promise<void> => {
       const taken = await paced(kept, (each) =>
-        send(each.answer, each.back).then((answer) => answer !== null),
+        send(each.answer, each.back).then((answer) => !('reason' in answer)),
       );
       await reread();
       const notBack = kept.filter((_, at) => taken[at] !== true);
@@ -155,23 +174,30 @@ export const useMyWorkBulk = (naming: Naming, moves: MyWorkMoves): MyWorkBulk =>
       readonly tag: string;
       readonly total: number;
       readonly done: number;
-      readonly failed: readonly WorkItem[];
-      readonly refused: readonly { readonly item: WorkItem; readonly reason: string }[];
+      readonly failed: readonly Refused[];
+      readonly refused: readonly Refused[];
       readonly all: (count: number) => string;
       readonly some: (done: number, count: number, failed: number) => string;
       readonly undo: () => void;
     }): void => {
-      const names = [
-        ...refused.map((each) =>
-          t('projects.bulk.refusedOne', {
-            key: latest.current.name(each.item),
-            reason: each.reason,
-          }),
-        ),
-        ...failed.map((each) => latest.current.name(each)),
-      ];
+      // Grouped by reason, so a request of a hundred refused for one reason says it once.
+      const byReason = new Map<string, string[]>();
+      for (const each of [...refused, ...failed])
+        byReason.set(each.reason, [
+          ...(byReason.get(each.reason) ?? []),
+          latest.current.name(each.item),
+        ]);
+      const names = [...byReason].map(([reason, keys]) =>
+        t('projects.bulk.refusedOne', { key: listed(keys), reason }),
+      );
       const detail =
-        names.length === 0 ? {} : { detail: t('projects.bulk.refused', { items: listed(names) }) };
+        names.length === 0
+          ? {}
+          : {
+              detail: t('projects.bulk.refused', {
+                items: new Intl.ListFormat(locale, { type: 'conjunction' }).format(names),
+              }),
+            };
       if (done === 0) {
         show({ tag, tone: 'error', message: t('projects.bulk.noneChanged'), ...detail });
         return;
@@ -185,7 +211,7 @@ export const useMyWorkBulk = (naming: Naming, moves: MyWorkMoves): MyWorkBulk =>
         onAction: undo,
       });
     },
-    [show, t, listed],
+    [show, t, listed, locale],
   );
 
   // Each run's toast tag: its words, then an Undo's failure, in one place.
@@ -206,17 +232,17 @@ export const useMyWorkBulk = (naming: Naming, moves: MyWorkMoves): MyWorkBulk =>
         /** The row once the server took it: drawn as answered, or off the list (a finish). */
         readonly landed: (answer: WorkItem) => WorkItem | null;
       },
-    ): Promise<{ readonly kept: readonly Kept[]; readonly failed: readonly WorkItem[] }> => {
+    ): Promise<{ readonly kept: readonly Kept[]; readonly failed: readonly Refused[] }> => {
       void client.cancelQueries({ queryKey: key });
       const planned = items.map((item) => ({ item, ...plan(item) }));
       for (const each of planned) patchItem(each.item.id, each.shown);
       const kept: Kept[] = [];
-      const failed: WorkItem[] = [];
+      const failed: Refused[] = [];
       await paced(planned, async (each) => {
         const answer = await send(each.item, each.request);
-        if (answer === null) {
+        if ('reason' in answer) {
           patchItem(each.item.id, () => each.item);
-          failed.push(each.item);
+          failed.push({ item: each.item, reason: answer.reason });
           return false;
         }
         patchItem(each.item.id, () => each.landed(answer));
@@ -232,36 +258,49 @@ export const useMyWorkBulk = (naming: Naming, moves: MyWorkMoves): MyWorkBulk =>
   const markDone = useCallback(
     async (items: readonly WorkItem[]): Promise<readonly string[]> => {
       const tag = tagOf();
-      const { kept, failed } = await changeEach(items, (item) => {
-        // MW7: the project's first done status; an item in no project is done by its state.
-        const done = latest.current.projectOf(item)?.done;
-        return {
-          request:
-            item.projectId === null || done === undefined ? { state: 'done' } : { status: done.id },
-          back:
-            item.projectId === null || item.statusId === null
-              ? { state: 'open' }
-              : { status: item.statusId },
-          shown: (each): WorkItem => ({
-            ...each,
-            state: 'done',
-            ...(done === undefined ? {} : { statusId: done.id }),
-          }),
-          landed: (): null => null,
-        };
-      });
+      // A project not read yet has not said its done status: the item is not finished by a bare state (as its row's Mark done
+      // is not offered then).
+      const unread = (item: WorkItem): boolean =>
+        item.projectId !== null && latest.current.projectOf(item) === undefined;
+      const refused = items
+        .filter(unread)
+        .map((item) => ({ item, reason: t('projects.mine.bulk.notRead') }));
+      const { kept, failed } = await changeEach(
+        items.filter((item) => !unread(item)),
+        (item) => {
+          // MW7: the project's first done status; an item in no project is done by its state.
+          const done = latest.current.projectOf(item)?.done;
+          return {
+            request:
+              item.projectId === null || done === undefined
+                ? { state: 'done' }
+                : { status: done.id },
+            back:
+              item.projectId === null || item.statusId === null
+                ? { state: 'open' }
+                : { status: item.statusId },
+            shown: (each): WorkItem => ({
+              ...each,
+              state: 'done',
+              ...(done === undefined ? {} : { statusId: done.id }),
+            }),
+            landed: (): null => null,
+          };
+        },
+      );
       say({
         tag,
         total: items.length,
         done: kept.length,
         failed,
-        refused: [],
+        refused,
         all: (count) => t('projects.mine.bulk.done', { count }),
         some: (done, count, left) =>
           t('projects.mine.bulk.doneSome', { done, count, failed: left }),
         undo: () => void undoChanges(kept, tag),
       });
-      return failed.map((each) => each.id);
+      // One whose project was not read yet is kept for Retry too: by then it is.
+      return [...refused, ...failed].map((each) => each.item.id);
     },
     [tagOf, changeEach, say, t, undoChanges],
   );
@@ -295,13 +334,13 @@ export const useMyWorkBulk = (naming: Naming, moves: MyWorkMoves): MyWorkBulk =>
         refused,
         all: (count) =>
           day === null
-            ? t('projects.bulk.undated', { count })
-            : t('projects.bulk.dated', { count, date: shortDay(locale, day) }),
+            ? t('projects.mine.bulk.undated', { count })
+            : t('projects.mine.bulk.dated', { count, date: shortDay(locale, day) }),
         some: (done, count, left) =>
           t('projects.mine.bulk.datedSome', { done, count, failed: left }),
         undo: () => void undoChanges(kept, tag),
       });
-      return failed.map((each) => each.id);
+      return failed.map((each) => each.item.id);
     },
     [tagOf, changeEach, say, show, t, locale, undoChanges],
   );
@@ -320,7 +359,10 @@ export const useMyWorkBulk = (naming: Naming, moves: MyWorkMoves): MyWorkBulk =>
       const { moved, failed } = await moveMany(
         moving.map((item) => ({ itemId: item.id, section: to })),
       );
-      const failedItems = moving.filter((item) => failed.includes(item.id));
+      const failedItems = moving.flatMap((item) => {
+        const refusal = failed.find((each) => each.itemId === item.id);
+        return refusal === undefined ? [] : [{ item, reason: describe(refusal.failure) }];
+      });
       const words = latest.current.section(to);
       say({
         tag,
@@ -341,7 +383,8 @@ export const useMyWorkBulk = (naming: Naming, moves: MyWorkMoves): MyWorkBulk =>
               .filter((each) => moved.includes(each.id) && sectionOf(now, each.id) === to)
               .map((each) => ({ itemId: each.id, section })),
           );
-          void moveMany(back).then(({ moved: putBack, failed: notBack }) => {
+          void moveMany(back).then(({ moved: putBack, failed: refusals }) => {
+            const notBack = refusals.map((each) => each.itemId);
             if (notBack.length === 0) return;
             show({
               tag,
@@ -361,7 +404,7 @@ export const useMyWorkBulk = (naming: Naming, moves: MyWorkMoves): MyWorkBulk =>
           });
         },
       });
-      return failed;
+      return failed.map((each) => each.itemId);
     },
     [tagOf, client, key, moveMany, say, show, t, listed],
   );

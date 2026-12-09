@@ -165,10 +165,10 @@ interface ManyMove {
   readonly section: SectionKey;
 }
 
-/** What a move of many did: the items the server took, and those a refused request named. */
+/** What a move of many did: the items the server took, and those a refused request named, with its failure. */
 interface ManyMoved {
   readonly moved: readonly string[];
-  readonly failed: readonly string[];
+  readonly failed: readonly { readonly itemId: string; readonly failure: unknown }[];
 }
 
 export interface MyWorkMoves {
@@ -306,7 +306,7 @@ export const useMyWorkMoves = (words: MoveWords): MyWorkMoves => {
       inFlight.current += 1;
       const done = chain.current.then(async (): Promise<ManyMoved> => {
         const moved: string[] = [];
-        const failed: string[] = [];
+        const failed: { readonly itemId: string; readonly failure: unknown }[] = [];
         const settled = (itemId: string): number => {
           const left = (waiting.current.get(itemId) ?? 1) - 1;
           waiting.current.set(itemId, left);
@@ -335,10 +335,10 @@ export const useMyWorkMoves = (words: MoveWords): MyWorkMoves => {
                       },
                     },
               );
-            } catch {
+            } catch (failure: unknown) {
               // All or nothing: every item the request named stays where the server holds it, which the read draws again.
               for (const { itemId } of part) settled(itemId);
-              failed.push(...part.map((each) => each.itemId));
+              failed.push(...part.map((each) => ({ itemId: each.itemId, failure })));
             }
           }
         } finally {

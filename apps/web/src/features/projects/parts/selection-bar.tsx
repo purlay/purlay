@@ -22,6 +22,12 @@ export const OPEN_PRESSED = 'data-[state=open]:bg-button-press data-[state=open]
 /** An action of the bar on a phone: a share of the sheet's second line. Its height is the button's `touch` (`WorkButton`). */
 export const BAR_ACTION = 'max-phone:flex-1';
 
+/**
+ * How tall the bar is as a phone's sheet: two lines of 44 with 8 above, between and below. A list under it keeps this much
+ * room at its foot while it is up, so its last rows can be reached.
+ */
+export const SHEET_HEIGHT = 'calc(2 * var(--size-touch) + 3 * var(--space-2))';
+
 /** What the last change left undone: how many, and the same change again for them. */
 export interface BarFailure {
   readonly count: number;

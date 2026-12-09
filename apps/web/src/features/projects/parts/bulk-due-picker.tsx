@@ -15,9 +15,12 @@ import { workMenuContentClasses } from './work-menu';
 export const BulkDuePicker = ({
   onDue,
   note,
+  disabled = false,
   className,
 }: {
   readonly onDue: (day: string | null) => void;
+  /** While a change of the chosen rows runs. */
+  readonly disabled?: boolean;
   readonly note?: string;
   readonly className?: string;
 }): React.JSX.Element => {
@@ -37,6 +40,7 @@ export const BulkDuePicker = ({
           tier="ghost"
           glyph="calendar"
           phone="touch"
+          disabled={disabled}
           className={cn(OPEN_PRESSED, BAR_ACTION, className)}
         >
           {t('projects.bulk.due')}

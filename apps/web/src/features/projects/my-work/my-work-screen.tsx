@@ -35,6 +35,7 @@ import { asksNewItem, useNewItem, useNewItemKey, withoutNewItem } from '../new-i
 import { useProjectOverview } from '../overview-query';
 import { useCanEditProjects } from '../projects-api';
 import { chosenShown, useRowChoice } from '../parts/row-choice';
+import { SHEET_HEIGHT } from '../parts/selection-bar';
 import { healthShapeOf } from '../projects-sidebar';
 import { useToday } from '../today';
 import { useWorkspaceDays } from '../workspace-days';
@@ -436,7 +437,7 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
     [lines],
   );
   const choice = useRowChoice(() => order);
-  const { choose: chooseRow, extend, chooseOnly, clear: clearChosen } = choice;
+  const { choose: chooseRow, extend, chooseOnly, clear: clearChosen, letGo } = choice;
   const chosen = useMemo(() => chosenShown(choice.chosen, order), [choice.chosen, order]);
   const chosenItems = useMemo(
     () => [...chosen].flatMap((itemId) => byId.get(itemId) ?? []),
@@ -638,6 +639,8 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
           TABLE_FRAME,
           'relative mt-4 flex min-h-0 flex-1 flex-col max-phone:-mx-4 max-phone:rounded-none max-phone:border-none',
         )}
+        // On a phone the bar is a sheet over the page's foot: the list ends above it while it is up.
+        style={phone && chosen.size > 0 ? { marginBottom: SHEET_HEIGHT } : undefined}
       >
         <div className="flex h-9 shrink-0 items-center border-b-hairline border-table-border text-fine-loose font-medium whitespace-nowrap text-ink-secondary max-phone:hidden">
           <div className={cn(MINE_COL.check, 'flex h-full items-center pl-3')}>
@@ -1051,9 +1054,8 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
               items={chosenItems}
               canEdit={canEdit}
               bulk={bulk}
-              onLeft={(ids) => {
-                if (ids.length === 0) clearChosen();
-                else chooseOnly(ids);
+              onSettled={(sent, failed) => {
+                letGo(sent.filter((itemId) => !failed.includes(itemId)));
               }}
               onClear={clearChosen}
             />

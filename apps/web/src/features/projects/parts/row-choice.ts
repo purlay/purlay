@@ -61,6 +61,8 @@ export interface RowChoice {
   /** Exactly these rows (Ctrl or ⌘ A, a head's box), or none. */
   readonly chooseOnly: (ids: Iterable<string>) => void;
   readonly clear: () => void;
+  /** These rows let go, the rest kept (a change ended: the rows it changed). */
+  readonly letGo: (ids: Iterable<string>) => void;
 }
 
 /** The chosen rows' state; `orderOf` gives the rows drawn, in order, read only when a range needs it. */
@@ -91,5 +93,9 @@ export const useRowChoice = (orderOf: () => readonly string[]): RowChoice => {
   const clear = useCallback((): void => {
     setChosen(NONE);
   }, []);
-  return { chosen, choose, extend, chooseOnly, clear };
+  const letGo = useCallback((ids: Iterable<string>): void => {
+    const gone = new Set(ids);
+    setChosen((was) => new Set([...was].filter((id) => !gone.has(id))));
+  }, []);
+  return { chosen, choose, extend, chooseOnly, clear, letGo };
 };

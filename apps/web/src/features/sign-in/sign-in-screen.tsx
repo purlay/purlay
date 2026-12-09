@@ -142,7 +142,7 @@ export const SignInScreen = (): React.JSX.Element => {
 
   return (
     <Main className="flex min-h-screen items-center justify-center bg-surface-000 p-6 text-ink max-phone:items-start max-phone:bg-surface-100 max-phone:p-0">
-      <div className="grid w-full max-w-settings grid-cols-2 overflow-clip rounded-2xl border-hairline border-border-subtle bg-surface-100 shadow-float max-phone:grid-cols-1 max-phone:rounded-none max-phone:border-none max-phone:shadow-none">
+      <div className="grid w-full max-w-settings grid-cols-2 overflow-clip rounded-card border-hairline border-border-subtle bg-surface-100 shadow-float max-phone:grid-cols-1 max-phone:rounded-none max-phone:border-none max-phone:shadow-none">
         <div
           data-theme="dark"
           className="sign-in-brand flex min-w-0 flex-col justify-between gap-4 p-10 max-phone:items-start max-phone:gap-1 max-phone:px-6 max-phone:py-5"

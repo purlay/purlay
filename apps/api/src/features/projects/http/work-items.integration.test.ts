@@ -2061,10 +2061,35 @@ describe('integration: work items in projects (design §6.1, §6.6)', () => {
           }).toEqual({ query, limit, titles });
         }
       }
+      // A cursor goes on where its page stopped while work is finished and reopened between pages: the order is by due day
+      // and id, never by when an item was done, so nothing is listed twice or passed over that was there all along.
+      const lately = `${w.path}?state=done&order=due&completed_from=${from}&limit=1`;
+      const first = (await call('GET', lately, ada)).body as WorkItemPage;
+      expect(first.data.map((item) => item.title)).toEqual(['at-the-instant']);
+      const undatedItem = (
+        (await call('GET', `${w.path}?completed_from=2026-12-07T00:00:00Z`, ada))
+          .body as WorkItemPage
+      ).data[0];
+      expect(undatedItem?.title).toBe('undated');
+      expect(
+        (await call('PATCH', `${w.path}/${undatedItem?.id ?? ''}`, ada, { state: 'open' })).status,
+      ).toBe(200);
+      await doneAt('just-done', '2026-12-04', '2026-12-08T00:00:00Z');
+      const rest: string[] = [];
+      let cursor = first.nextCursor;
+      while (cursor !== null) {
+        const page = (await call('GET', `${lately}&after=${cursor}`, ada)).body as WorkItemPage;
+        rest.push(...page.data.map((item) => item.title));
+        cursor = page.nextCursor;
+      }
+      expect(rest).toEqual(['later', 'just-done']);
       for (const value of [
         '2026-02-30T00:00:00Z',
         '2026-12-05T24:00:00Z',
         '2026-12-05T00:61:00Z',
+        '2026-12-05T00:00:61Z',
+        '2026-12-05T03:00:00%2B03:60',
+        '2026-12-05T03:00:00%2B15:00',
         '2026-12-05T00:00:00+25:00',
         '0000-01-01T00:00:00Z',
         '2026-12-05',

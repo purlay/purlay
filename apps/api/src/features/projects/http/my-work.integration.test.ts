@@ -345,9 +345,20 @@ describe('integration: My work, the caller’s own list with its placements (D-3
         dueOn: '2026-12-03',
       });
       await placed(world, world.ada, placedThenDone.id, { section: 'today' });
+      // Finished by its own person through the API, as the screen's Mark done does; only the moment is set by hand.
+      expect(
+        (
+          await world.call(
+            'PATCH',
+            `/api/workspaces/${world.workspace}/work-items/${placedThenDone.id}`,
+            world.ada,
+            { state: 'done' },
+          )
+        ).status,
+      ).toBe(200);
       await db
         .updateTable('work_items')
-        .set({ state: 'done', completed_at: new Date('2026-12-08T12:00:00Z') })
+        .set({ completed_at: new Date('2026-12-08T12:00:00Z') })
         .where('id', '=', placedThenDone.id)
         .execute();
       await doneAt('Dün bitti', world.ada, '2026-12-09T08:00:00Z', { dueOn: '2026-12-01' });

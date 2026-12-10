@@ -3866,6 +3866,8 @@ export const tr = {
     'İşler en çok üç düzey iç içe olabilir: daha üst düzeydeki bir işin altına koyun.',
   'failure.workItemChanged':
     'Siz düzenlerken bu işi başka biri değiştirdi. Güncel hâli gösteriliyor.',
+  'failure.referencedItemBusy':
+    'Bunun andığı bir iş şu anda değiştiriliyor. Biraz sonra yeniden deneyin.',
   'failure.projectArchived': 'Bu proje arşivde. Değiştirmek için önce geri yükleyin.',
   'failure.commentsLimit': 'Bu işte olabilecek kadar yorum var. Bunun yerine bir sohbette konuşun.',
   'failure.followersLimit': 'Bu işi olabilecek kadar kişi takip ediyor.',

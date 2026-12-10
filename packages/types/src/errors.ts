@@ -149,6 +149,11 @@ export const ErrorCode = Type.Union([
   /** A change of an item made against an older reading of it (`expectedUpdatedAt`): somebody changed it since (design §6.25). */
   Type.Literal('WORK_ITEM_CHANGED'),
   /**
+   * A text that refers to an item someone is changing, moving or deleting at this moment (D-388): the reference does not wait
+   * on it, so the text is sent again. Not `WORK_ITEM_CHANGED`: the writer's own item is not stale.
+   */
+  Type.Literal('REFERENCED_ITEM_BUSY'),
+  /**
    * A write of an archived project — of its items, their comments, who follows them, or of the project itself other than its
    * restore — refused before its body is read (D-371): the project is restored first.
    */
@@ -446,6 +451,7 @@ export const ERROR_STATUS: Record<ErrorCode, HttpStatus> = {
   CONTAINER_DONE: 409,
   DEPTH_LIMIT: 409,
   WORK_ITEM_CHANGED: 409,
+  REFERENCED_ITEM_BUSY: 409,
   PROJECT_ARCHIVED: 409,
   COMMENT_NOT_FOUND: 404,
   SAVED_VIEW_NOT_FOUND: 404,

@@ -65,8 +65,9 @@ export const requireReferable = async (
   const fresh = ids.filter((id) => !kept.has(id));
   if (fresh.length === 0) return;
   // Held for key share so an item cannot be deleted between this read and the row that names it, without waiting: the writer
-  // already holds its own item, and a delete or a move holds its branch deepest first, so waiting here on an item it holds would
-  // be a circle (`lock-order.ts`). An item held that way is changing; the writer is told so and may send again.
+  // already holds its own item, and a delete, a move or any change of an item holds it for update (deepest first for a branch),
+  // so waiting here on one of them could be a circle (`lock-order.ts`). An item held that way is busy; the writer is told so
+  // and sends again.
   const held = await transaction
     .selectFrom('work_items')
     .select('id')
@@ -85,8 +86,8 @@ export const requireReferable = async (
   if (there.length !== fresh.length)
     throw invalid(field, 'Refer only to items of this workspace that are still there.');
   throw new AppError({
-    code: 'WORK_ITEM_CHANGED',
-    message: 'An item this refers to is changing right now: send it again.',
+    code: 'REFERENCED_ITEM_BUSY',
+    message: 'An item this refers to is being changed right now: send it again.',
   });
 };
 

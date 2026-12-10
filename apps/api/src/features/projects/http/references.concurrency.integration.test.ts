@@ -2,7 +2,7 @@
  * A reference's lock beside a delete (D-388): a comment on an item that names its own child, while the branch that holds both is
  * being deleted. The delete takes the branch deepest first, the child before its parent; the comment holds the parent. Were the
  * reference to wait on the child it would wait in a circle with the delete; it does not wait on an item held for a delete or a
- * move, and answers that the item is changing, so each side finishes.
+ * move or any change of it (each holds the item for update), and answers that the item is busy, so each side finishes.
  *
  * @needs-modules projects
  */
@@ -101,7 +101,8 @@ describe('integration: a reference beside a delete of its branch', () => {
     const waited = performance.now() - started;
     release();
     await deleting;
-    expect(outcome).toBe('WORK_ITEM_CHANGED');
+    // Its own code, not `WORK_ITEM_CHANGED`, which tells a client its own item is stale: here it is not, and a send again is the way.
+    expect(outcome).toBe('REFERENCED_ITEM_BUSY');
     expect(waited).toBeLessThan(2_000);
     expect(
       await db.selectFrom('work_items').select('id').where('id', '=', child).executeTakeFirst(),

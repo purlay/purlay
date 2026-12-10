@@ -21,6 +21,7 @@ import {
   tallViewports,
   type World,
 } from '../testing/project-world';
+import { textLinePixels } from './row-parts';
 
 installDom();
 tallViewports();
@@ -108,5 +109,23 @@ describe('a finish refused on the Board', () => {
     await person().click(must(inToast[0]));
     expect(await world.view.findByRole('dialog', { name: /anyway\?$/ })).toBeDefined();
     await leave(world);
+  });
+});
+
+describe('a text style’s line in pixels, which a window’s arithmetic reads (D-387 step 7)', () => {
+  const root = document.documentElement.style;
+  afterEach(() => {
+    root.removeProperty('--text-note-size');
+    root.removeProperty('--text-note-leading');
+  });
+
+  test('is its size times its ratio, to the whole pixel the ratio is written for', () => {
+    root.setProperty('--text-note-size', '13px');
+    root.setProperty('--text-note-leading', '1.5385');
+    expect(textLinePixels('note')).toBe(20);
+  });
+
+  test('is the windows’ 32 when no stylesheet is loaded, as every other length they read', () => {
+    expect(textLinePixels('note')).toBe(32);
   });
 });

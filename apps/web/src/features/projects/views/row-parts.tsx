@@ -26,6 +26,17 @@ import type { BlockedRefusal, Note, ProjectWork, WorkActions } from './project-v
 export const tokenPixels = (name: string): number =>
   Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) || 32;
 
+/**
+ * A text style's line in pixels (`note` → 20): its size times its ratio, which is written to four places so that it lands on
+ * a whole pixel (D-387). A window that stacks lines of words reads it here, so its rows follow the style.
+ */
+export const textLinePixels = (style: string): number => {
+  const root = getComputedStyle(document.documentElement);
+  const size = Number.parseFloat(root.getPropertyValue(`--text-${style}-size`));
+  const ratio = Number.parseFloat(root.getPropertyValue(`--text-${style}-leading`));
+  return Math.round(size * ratio) || tokenPixels(`--text-${style}-size`);
+};
+
 export const useRowHeight = (wide: string, narrowToken: string): number => {
   const narrow = useNarrow();
   return useMemo(() => tokenPixels(narrow ? narrowToken : wide), [narrow, wide, narrowToken]);

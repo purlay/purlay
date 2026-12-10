@@ -1,5 +1,11 @@
 /** The existing, bounded message grammar is also the formatted editor's import boundary. */
-import { parseMarkdown, SafeHref, type Block, type Inline } from '@purlay/markdown';
+import {
+  itemReferenceMarkdown,
+  parseMarkdown,
+  SafeHref,
+  type Block,
+  type Inline,
+} from '@purlay/markdown';
 import { Schema, type DOMOutputSpec, type Mark, type Node as RichNode } from 'prosemirror-model';
 import { bulletList, orderedList, listItem } from 'prosemirror-schema-list';
 import { tableNodes } from 'prosemirror-tables';
@@ -35,6 +41,36 @@ export const richSchema = new Schema({
           getAttrs: (element): false | Record<string, unknown> => {
             const href = SafeHref.of(element.getAttribute('data-empty-link') ?? '');
             return href === null ? false : { href: href.href };
+          },
+        },
+      ],
+    },
+    // A reference to a work item (D-388): one unit the caret steps over, kept as its id and the label its author typed. It
+    // takes no mark, since a link cannot hold one and the chip draws its own look.
+    item_reference: {
+      inline: true,
+      group: 'inline',
+      atom: true,
+      marks: '',
+      attrs: { id: {}, label: {} },
+      toDOM: (current): DOMOutputSpec => [
+        'span',
+        {
+          contenteditable: 'false',
+          'data-item-reference': String(current.attrs['id']),
+          'data-label': String(current.attrs['label']),
+        },
+        String(current.attrs['label']),
+      ],
+      parseDOM: [
+        {
+          tag: 'span[data-item-reference]',
+          getAttrs: (element): false | Record<string, unknown> => {
+            const id = element.getAttribute('data-item-reference') ?? '';
+            const label = element.getAttribute('data-label') ?? '';
+            return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)
+              ? { id, label }
+              : false;
           },
         },
       ],
@@ -204,6 +240,8 @@ const inlines = (items: readonly Inline[], marks: readonly Mark[] = []): RichNod
         return inlines(item.children, [...marks, richSchema.mark('em')]);
       case 'delete':
         return inlines(item.children, [...marks, richSchema.mark('strike')]);
+      case 'itemReference':
+        return [node('item_reference', [], { id: item.id, label: item.label })];
       case 'link':
         if (item.children.length === 0)
           return [node('empty_link', [], { href: item.url.href }).mark(marks)];
@@ -325,7 +363,9 @@ export const writeRichDocument = (doc: RichNode): RichSource => {
     }[] = [];
     parent.forEach((child, offset) => {
       const emptyLink = child.type.name === 'empty_link';
-      const literal = emptyLink || child.marks.some((mark) => mark.type.name === 'code');
+      const reference = child.type.name === 'item_reference';
+      const literal =
+        emptyLink || reference || child.marks.some((mark) => mark.type.name === 'code');
       const value = child.text ?? '';
       const protect =
         !literal &&
@@ -335,7 +375,9 @@ export const writeRichDocument = (doc: RichNode): RichSource => {
         tokens.push({
           value: emptyLink
             ? `[](<${destination(String(child.attrs['href']))}>)`
-            : (child.text ?? '  \n'),
+            : reference
+              ? itemReferenceMarkdown(String(child.attrs['id']), String(child.attrs['label']))
+              : (child.text ?? '  \n'),
           position: start + offset,
           marks: child.marks,
           literal,

@@ -3,6 +3,7 @@
  * the file that holds the handlers. A resource of chat is added here and nowhere in `ingress/http/app.ts`;
  * `route-ownership.test.ts` fails for a path of chat's that `app.ts` registers.
  */
+import { mentionRoutes } from './mentions';
 import { Elysia, type AnyElysia } from 'elysia';
 import { outgoingWebhookRoutes } from './outgoing-webhooks';
 import { bookmarkRoutes } from './bookmarks';
@@ -42,6 +43,7 @@ export const chatRoutes = (context: PreviewRouteDependencies): AnyElysia => {
     .use(channelRoutes(context))
     .use(messageRoutes(context))
     .use(sharedRoutes(context))
+    .use(mentionRoutes(context))
     .use(webPreviewRoutes(context))
     .use(missedMailRoutes(context))
     .use(hiddenRoutes(context))

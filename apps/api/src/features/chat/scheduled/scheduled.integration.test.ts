@@ -8,7 +8,10 @@ import {
   DROP_HOOK_MS,
 } from '@purlay/db';
 import { messageId, type ServerFrame } from '@purlay/types';
+import { itemReferenceMarkdown } from '@purlay/markdown';
 import { fixedClock } from '../../../platform/clock';
+import { withinRequest } from '../../../platform/logging';
+import { anItem, projectsPorts } from '../../../testing/item-references';
 import { NO_LOG, type EventBus } from '../../../platform/events';
 import { atomicallyOn } from '../../../platform/transactions';
 import { requireWorkspaceMembership } from '../../../platform/tenancy';
@@ -218,6 +221,33 @@ describe('integration: durable scheduled messages', () => {
     expect(messages[0]?.created_at.toISOString()).toBe(sendAt);
     expect(events.some((event) => event.event === 'MESSAGE_CREATED')).toBe(true);
     expect(await refusalOf(put())).toMatchObject({ body: { code: 'SCHEDULED_MESSAGE_SENT' } });
+  });
+
+  test('a reference to a work item is asked at delivery under the workspace’s grants: refused without projects (D-388)', async () => {
+    const deliverUnder = async (granted: readonly string[]): Promise<unknown> => {
+      const { db, room, id, put, dependencies } = await setup();
+      const item = await anItem(db, room.workspaceId, now);
+      await put(itemReferenceMarkdown(item, 'WEB-1'));
+      await withinRequest(
+        {
+          requestId: 'worker:chat:deliver:scheduled',
+          startedAt: 0,
+          module: 'chat',
+          entitlements: { effective: () => new Set(granted), refused: () => undefined },
+        },
+        async () => await deliverScheduled({ ...dependencies, ports: projectsPorts(db) }),
+      );
+      return await db
+        .selectFrom('scheduled_messages')
+        .select(['state', 'failure_code'])
+        .where('id', '=', id)
+        .executeTakeFirst();
+    };
+    expect(await deliverUnder(['chat', 'projects'])).toEqual({ state: 'sent', failure_code: null });
+    expect(await deliverUnder(['chat'])).toEqual({
+      state: 'failed',
+      failure_code: 'VALIDATION_FAILED',
+    });
   });
 
   test('lost membership fails without a message; editing after rejoining retries it', async () => {

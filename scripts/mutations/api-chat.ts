@@ -557,6 +557,22 @@ export const API_CHAT: readonly Mutation[] = [
     tests: ['apps/api/src/module-listing.test.ts'],
   },
   {
+    id: 'mentions-of-an-item-not-seen',
+    why: 'the messages that mention an item the reader may not see are listed, saying the item exists (D-388)',
+    file: 'apps/api/src/features/chat/references/mentions.ts',
+    find: "  if (target.status !== 'available') throw itemNotFound();\n",
+    replace: '',
+    tests: ['apps/api/src/features/chat/references/mentions.integration.test.ts'],
+  },
+  {
+    id: 'mentions-skip-the-channel-fence',
+    why: 'an item\'s "Mentioned in" lists messages of private channels the reader is not in and before a guest\'s history (D-388)',
+    file: 'apps/api/src/features/chat/references/mentions.ts',
+    find: '    .where(withinMessageHistory(db, context))\n',
+    replace: '',
+    tests: ['apps/api/src/features/chat/references/mentions.integration.test.ts'],
+  },
+  {
     id: 'missed-mail-http-relay-assumed',
     why: 'the setting is offered, and turned on, whether or not the server has a relay to send through (D-240)',
     file: 'apps/api/src/features/chat/http/missed-mail.ts',
@@ -798,6 +814,14 @@ export const API_CHAT: readonly Mutation[] = [
     find: '    told.map((channel) =>\n',
     replace: '    told.slice(0, 0).map((channel) =>\n',
     tests: ['apps/api/src/features/chat/http/notifications.integration.test.ts'],
+  },
+  {
+    id: 'references-skip-the-authors-scope',
+    why: "a message refers to an item its author may not see, of another workspace or none, and plants it in that item's backlinks (D-388)",
+    file: 'apps/api/src/features/chat/references/references.ts',
+    find: '  if (fresh.length === 0) return;\n',
+    replace: '  if (fresh.length >= 0) return;\n',
+    tests: ['apps/api/src/features/chat/references/references.integration.test.ts'],
   },
   {
     id: 'refusal-is-not-followed-by-the-notice-it-missed',

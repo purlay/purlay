@@ -119,3 +119,30 @@ describe('resolveRef', () => {
     expect(failure).toEqual(new Error('connection lost'));
   });
 });
+
+describe('the ports bound to another executor', () => {
+  test('ask the provider through it, so a question asked inside a transaction is asked on that transaction (D-388)', async () => {
+    const asked: Executor[] = [];
+    const recording: RecordResolver = {
+      resolve: ({ database: through }) => {
+        asked.push(through);
+        return Promise.resolve({ label: 'A widget' });
+      },
+    };
+    const transaction = {} as Executor;
+    const view = modulePorts(
+      sourcesOf({ running: () => ({ 'tickets.records': recording }) }),
+      database,
+    );
+    expect((await view.on(transaction).resolveRef(ticketRef, everything)).status).toBe('available');
+    await view.resolveRef(ticketRef, everything);
+    expect(asked).toEqual([transaction, database]);
+    expect(asked[0]).toBe(transaction);
+  });
+
+  test('are none where there were none', async () => {
+    expect(await noPorts.on(database).resolveRef(ticketRef, everything)).toEqual({
+      status: 'unavailable',
+    });
+  });
+});

@@ -15,6 +15,7 @@
  * frames meant for this connection. That is the separation the Phase 3 adapter
  * swap depends on (D-7).
  */
+import type { PortsFor } from '../platform/ports/module-ports';
 import { MESSAGE_GONE, goneMessageReference } from '../platform/gone-message';
 import {
   handlerOf,
@@ -92,6 +93,8 @@ export interface RouterDependencies {
    * frame belongs to one.
    */
   readonly moduleOfFrame?: (op: string) => string | undefined;
+  /** The composition's `portsFor`: a module's handler is given the ports its manifest `uses`, as its routes are (D-388). */
+  readonly portsFor?: PortsFor;
   /** How long a module's frame may take, in ms, or `undefined` for one with no deadline; absent, none has (D-270). */
   readonly deadlineOf?: (module: string) => number | undefined;
   readonly database: Executor;
@@ -348,6 +351,9 @@ const serveFrame = async (
         {
           identity,
           database,
+          ...(owner === undefined || dependencies.portsFor === undefined
+            ? {}
+            : { ports: dependencies.portsFor(owner, database) }),
           atomically: dependencies.atomically,
           clock,
           bus,

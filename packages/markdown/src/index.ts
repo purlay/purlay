@@ -7,6 +7,7 @@ export * from './metadata';
 export * from './web-links';
 export * from './literal-web-links';
 export * from './shared-links';
+export * from './item-references';
 export * from './mentions';
 export * from './prose';
 export * from './plain';

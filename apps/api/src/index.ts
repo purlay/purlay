@@ -503,6 +503,8 @@ if (!workerLifecycle.stopped) {
     bus: runtimeBase.bus,
     failures: metrics.workerFailures,
     portsFor: modules.portsFor,
+    // The grants an iteration's workspace has, read as a request reads them; a worker's refusal is not a request's to count.
+    entitlements: { effective: modules.effectiveModules, refused: () => undefined },
     seamsFor: seamsOfModules({
       composition: modules,
       clock: systemClock,

@@ -17,7 +17,7 @@
  * secret or the words.
  */
 import { Value } from '@sinclair/typebox/value';
-import { parseMarkdown, sharedLinksOf } from '@purlay/markdown';
+import { itemReferencesOf, parseMarkdown, sharedLinksOf } from '@purlay/markdown';
 import { addSharedLinks } from '../shared/projection';
 import type { ChatDb, ChatTx } from '../schema';
 import {
@@ -323,6 +323,16 @@ export const receivePost = async (
   if (!(await mayPost(hook.id))) {
     log.warn('incoming webhook', { webhookId: hook.id, outcome: 'rate_limited' });
     throw new AppError({ code: 'RATE_LIMITED', message: 'Too many posts. Slow down.' });
+  }
+  // A reference to a work item is checked against what its author may see (D-388), and a hook has no author: refused on the
+  // words, after the secret, so nobody without it learns how a post is read.
+  if (itemReferencesOf(parseMarkdown(post.text)).length > 0) {
+    const says = 'A webhook post cannot refer to work items.';
+    throw new AppError({
+      code: 'VALIDATION_FAILED',
+      message: says,
+      details: { fields: { text: says } },
+    });
   }
 
   const posted = await atomicallyOn(database)(async (transaction) => {

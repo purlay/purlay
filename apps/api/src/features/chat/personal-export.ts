@@ -294,6 +294,7 @@ type ChatPersonalExcluded =
   | 'channel_access_role_grants'
   | 'channel_member_capabilities'
   | 'message_shared_links'
+  | 'message_record_references'
   | 'message_shared_jobs'
   | 'shared_link_backfill'
   | 'channel_departures'
@@ -337,6 +338,8 @@ const CHAT_PERSONAL_EXCLUDED: Readonly<Record<ChatPersonalExcluded, string>> = {
   message_shared_jobs:
     'Durable source ids for the derived link worker; exported content remains the source messages.',
   shared_link_backfill: 'Internal bounded historical indexing checkpoint; no user content.',
+  message_record_references:
+    'a rebuildable index of the item references in the messages (D-388); the source content follows the normal export scope',
   message_shared_links:
     'a rebuildable index of the original message links; the source content follows the normal export scope',
   outgoing_webhooks: 'workspace-owned integrations, no personal credentials',

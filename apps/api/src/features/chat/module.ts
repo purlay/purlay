@@ -36,8 +36,14 @@ export const chatModule = {
   manifest: {
     id: 'chat',
     requires: [],
-    optional: [],
-    degrades: {},
+    // A message refers to a work item where projects runs (D-388): chat asks it whether its author may see the item, and lists
+    // the messages that refer to one. Projects knows nothing of chat (design §6.9).
+    optional: ['projects'],
+    degrades: {
+      projects:
+        'no message refers to a work item: words that would are refused, and an item has no messages that mention it',
+    },
+    uses: ['projects.records'],
     provides: [],
     // Not a grant of the workspace in the first release of entitlements: chat's sockets and events are closed per process,
     // not per workspace, so a downgrade could not close them (D-289).
@@ -108,6 +114,7 @@ export const chatModule = {
       '/api/workspaces/:workspaceId/integrations/github',
       '/api/workspaces/:workspaceId/presence',
       '/api/workspaces/:workspaceId/read',
+      '/api/workspaces/:workspaceId/record-mentions',
       '/api/workspaces/:workspaceId/reminders',
       '/api/workspaces/:workspaceId/saved',
       '/api/workspaces/:workspaceId/saved/ids',

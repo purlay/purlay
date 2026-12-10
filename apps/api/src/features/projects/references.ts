@@ -1,0 +1,342 @@
+/**
+ * References between items, and what a reader is told of the items any text refers to (D-388, `projects/0027`).
+ *
+ * - **Written with the words.** A description (Markdown; a plain one was never written by the editor and names none) and a comment
+ *   (plain text, the same spelling) are read for `[KEY](purlay:item/<id>)` when they are written, and `work_item_references`
+ *   is made equal to them in the write's transaction: a reference no longer in the words goes, a new one is added, one kept
+ *   keeps when it was first written. An item's own id in its own description is no reference to list.
+ * - **Only items of the workspace.** At most `ITEM_REFERENCES_PER_TEXT_MAX`, and each one new to the text an item of the
+ *   writer's workspace (`400` on `body`, one answer for another workspace's, a deleted one or none at all). Any member reads
+ *   every item of the workspace (D-254, D-364), so an item of the workspace is one the writer may see; projects has no fence
+ *   narrower than the workspace and the guard's module check.
+ * - **Read for the reader.** The resolve and the candidates answer only items of the reader's workspace, and an item's
+ *   "Mentioned in" only its own workspace's sources; the guard has turned away whoever may not open projects (a guest let into
+ *   chat alone, a workspace without it) before any of this is asked.
+ */
+import { parseMarkdown, itemReferencesInPlain, itemReferencesOf } from '@purlay/markdown';
+import {
+  ITEM_REFERENCE_CANDIDATES_MAX,
+  ITEM_REFERENCES_PER_TEXT_MAX,
+  STATUS_TONES,
+  itemKeyOf,
+  parseItemKey,
+  type ItemMention,
+  type ItemMentionPage,
+  type ItemMentionQuery,
+  type ReferencedItem,
+  type StatusTone,
+} from '@purlay/types';
+import { literalPattern } from '../../platform/like-pattern';
+import { limitOf } from '../../platform/pagination';
+import type { WorkspaceContext } from '../../platform/tenancy';
+import { dayOf } from './dates';
+import { invalid, itemNotFound } from './item-row';
+import type { ProjectsDb, ProjectsTx } from './schema';
+
+/** Where a text that refers is: an item's description, or a comment on it. */
+export interface ReferenceSource {
+  readonly workspaceId: string;
+  readonly itemId: string;
+  readonly commentId: string | null;
+}
+
+/** The items a description refers to, by its stored format: a Markdown one's references, read from the tree the renderer draws. */
+export const descriptionReferences = (body: string, format: string): readonly string[] =>
+  format === 'markdown' ? itemReferencesOf(parseMarkdown(body)) : [];
+
+/** The items a comment refers to. */
+export const commentReferences = (body: string): readonly string[] => itemReferencesInPlain(body);
+
+/**
+ * Refuses a text that refers to too many items, or to one new to it that is not an item of the workspace. `kept` are the items
+ * the text referred to before this write.
+ */
+export const requireReferable = async (
+  transaction: ProjectsTx,
+  workspaceId: string,
+  ids: readonly string[],
+  kept: ReadonlySet<string> = new Set(),
+  field = 'body',
+): Promise<void> => {
+  if (ids.length > ITEM_REFERENCES_PER_TEXT_MAX)
+    throw invalid(field, `Refer to at most ${String(ITEM_REFERENCES_PER_TEXT_MAX)} items.`);
+  const fresh = ids.filter((id) => !kept.has(id));
+  if (fresh.length === 0) return;
+  // Held for key share, by id, so an item cannot be deleted between this read and the row that names it.
+  const found = await transaction
+    .selectFrom('work_items')
+    .select('id')
+    .where('workspace_id', '=', workspaceId)
+    .where('id', 'in', fresh)
+    .orderBy('id')
+    .forKeyShare()
+    .execute();
+  if (found.length !== fresh.length)
+    throw invalid(field, 'Refer only to items of this workspace that are still there.');
+};
+
+/** Makes the source's rows the items `ids` names, but itself: those it no longer names go, new ones are added as `by`'s at `at`. */
+export const replaceReferences = async (
+  transaction: ProjectsTx,
+  source: ReferenceSource,
+  ids: readonly string[],
+  by: string,
+  at: Date,
+): Promise<void> => {
+  const targets = ids.filter((id) => id !== source.itemId);
+  let stale = transaction
+    .deleteFrom('work_item_references')
+    .where('source_item_id', '=', source.itemId)
+    .where((eb) =>
+      source.commentId === null
+        ? eb('source_comment_id', 'is', null)
+        : eb('source_comment_id', '=', source.commentId),
+    );
+  if (targets.length > 0) stale = stale.where('target_id', 'not in', targets);
+  await stale.execute();
+  if (targets.length === 0) return;
+  // Only the targets still there: one kept from before may have been deleted since, and is no row to write.
+  await transaction
+    .insertInto('work_item_references')
+    .columns([
+      'workspace_id',
+      'target_id',
+      'source_item_id',
+      'source_comment_id',
+      'referenced_by',
+      'referenced_at',
+    ])
+    .expression((eb) =>
+      eb
+        .selectFrom('work_items')
+        .select((select) => [
+          'work_items.workspace_id',
+          'work_items.id',
+          select.cast<string>(select.val(source.itemId), 'uuid').as('source_item_id'),
+          select.cast<string | null>(select.val(source.commentId), 'uuid').as('source_comment_id'),
+          select.cast<string>(select.val(by), 'uuid').as('referenced_by'),
+          select.cast<Date>(select.val(at), 'timestamptz').as('referenced_at'),
+        ])
+        .where('work_items.workspace_id', '=', source.workspaceId)
+        .where('work_items.id', 'in', targets),
+    )
+    .onConflict((conflict) => conflict.doNothing())
+    .execute();
+};
+
+const toneOf = (tone: string | null): StatusTone | null =>
+  STATUS_TONES.find((known) => known === tone) ?? null;
+
+/** The items of `ids` in the workspace, as a chip and its card draw them; any other id is left out. One statement. */
+export const referencedItems = async (
+  database: ProjectsDb,
+  workspaceId: string,
+  ids: readonly string[],
+): Promise<readonly ReferencedItem[]> => {
+  const wanted = [...new Set(ids)];
+  if (wanted.length === 0) return [];
+  const rows = await database
+    .selectFrom('work_items')
+    .leftJoin('projects', 'projects.id', 'work_items.project_id')
+    .leftJoin('project_statuses', 'project_statuses.id', 'work_items.status_id')
+    .select([
+      'work_items.id',
+      'work_items.title',
+      'work_items.state',
+      'work_items.due_on',
+      'work_items.number',
+      'work_items.assignee_id',
+      'work_items.project_id',
+      'projects.key',
+      'projects.name as project_name',
+      'projects.archived_at',
+      'project_statuses.name as status_name',
+      'project_statuses.tone as status_tone',
+    ])
+    .where('work_items.workspace_id', '=', workspaceId)
+    .where('work_items.id', 'in', wanted)
+    .execute();
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  return wanted.flatMap((id): ReferencedItem[] => {
+    const row = byId.get(id);
+    if (row === undefined) return [];
+    return [
+      {
+        id: row.id,
+        key: row.key === null || row.number === null ? null : itemKeyOf(row.key, row.number),
+        title: row.title,
+        state: row.state,
+        statusName: row.status_name,
+        statusTone: toneOf(row.status_tone),
+        assigneeId: row.assignee_id,
+        dueOn: dayOf(row.due_on),
+        projectId: row.project_id,
+        projectName: row.project_name,
+        archived: row.archived_at !== null,
+      },
+    ];
+  });
+};
+
+/**
+ * What a picker offers for `words`: the item whose key they are first, then the newest items whose title holds them (by the
+ * folded title's trigram index), or the newest items of the workspace for no words.
+ */
+export const referenceCandidates = async (
+  database: ProjectsDb,
+  context: WorkspaceContext,
+  words: string,
+): Promise<readonly ReferencedItem[]> => {
+  const typed = words.trim();
+  const ids: string[] = [];
+  const key = parseItemKey(typed);
+  if (key !== null) {
+    const named = await database
+      .selectFrom('work_items')
+      .innerJoin('projects', 'projects.id', 'work_items.project_id')
+      .select('work_items.id')
+      .where('projects.workspace_id', '=', context.workspaceId)
+      .where('projects.key', '=', key.projectKey)
+      .where('work_items.number', '=', key.number)
+      .executeTakeFirst();
+    if (named !== undefined) ids.push(named.id);
+  }
+  let titled = database
+    .selectFrom('work_items')
+    .select('id')
+    .where('workspace_id', '=', context.workspaceId)
+    .orderBy('id', 'desc')
+    .limit(ITEM_REFERENCE_CANDIDATES_MAX);
+  if (typed !== '')
+    titled = titled.where((eb) =>
+      eb(
+        eb.fn<string>('purlay_fold_bare', ['title']),
+        'like',
+        eb.fn<string>('purlay_fold_bare', [eb.val(literalPattern(typed))]),
+      ),
+    );
+  for (const row of await titled.execute()) if (!ids.includes(row.id)) ids.push(row.id);
+  return await referencedItems(
+    database,
+    context.workspaceId,
+    ids.slice(0, ITEM_REFERENCE_CANDIDATES_MAX),
+  );
+};
+
+/** A page's place: the last line's time, item and comment, so the next page starts after it. */
+interface MentionCursor {
+  readonly at: string;
+  readonly item: string;
+  readonly comment: string | null;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+const encodeCursor = (cursor: MentionCursor): string =>
+  Buffer.from(JSON.stringify([cursor.at, cursor.item, cursor.comment])).toString('base64url');
+
+const decodeCursor = (text: string): MentionCursor => {
+  const refused = invalid('cursor', 'Use the cursor of the page before.');
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(Buffer.from(text, 'base64url').toString('utf8'));
+  } catch {
+    throw refused;
+  }
+  if (!Array.isArray(parsed) || parsed.length !== 3) throw refused;
+  const [at, item, comment] = parsed as readonly unknown[];
+  if (
+    typeof at !== 'string' ||
+    Number.isNaN(Date.parse(at)) ||
+    typeof item !== 'string' ||
+    !UUID.test(item) ||
+    (comment !== null && (typeof comment !== 'string' || !UUID.test(comment)))
+  )
+    throw refused;
+  return { at, item, comment };
+};
+
+/** The description's comment column read as the order wants it: a description sorts before the comments of its item. */
+const NO_COMMENT = '00000000-0000-0000-0000-000000000000';
+
+/**
+ * An item's "Mentioned in" from projects: the descriptions and comments of its workspace that refer to it, newest first, with
+ * who wrote the reference and when. `WORK_ITEM_NOT_FOUND` for an item that is not the workspace's.
+ */
+export const itemMentionsOf = async (
+  database: ProjectsDb,
+  context: WorkspaceContext,
+  itemId: string,
+  query: ItemMentionQuery,
+): Promise<ItemMentionPage> => {
+  const target = await database
+    .selectFrom('work_items')
+    .select('id')
+    .where('workspace_id', '=', context.workspaceId)
+    .where('id', '=', itemId)
+    .executeTakeFirst();
+  if (target === undefined) throw itemNotFound();
+  const limit = limitOf(query);
+  const after = query.cursor === undefined ? undefined : decodeCursor(query.cursor);
+  let lines = database
+    .selectFrom('work_item_references as reference')
+    .innerJoin('work_items as source', 'source.id', 'reference.source_item_id')
+    .leftJoin('projects', 'projects.id', 'source.project_id')
+    .select([
+      'reference.source_item_id',
+      'reference.source_comment_id',
+      'reference.referenced_by',
+      'reference.referenced_at',
+      'source.title',
+      'source.number',
+      'projects.key',
+    ])
+    .where('reference.workspace_id', '=', context.workspaceId)
+    .where('reference.target_id', '=', itemId)
+    .orderBy('reference.referenced_at', 'desc')
+    .orderBy('reference.source_item_id', 'desc')
+    .orderBy((eb) => eb.fn.coalesce('reference.source_comment_id', eb.val(NO_COMMENT)), 'desc')
+    .limit(limit + 1);
+  if (after !== undefined) {
+    const at = new Date(after.at);
+    const comment = after.comment ?? NO_COMMENT;
+    lines = lines.where((eb) =>
+      eb.or([
+        eb('reference.referenced_at', '<', at),
+        eb.and([
+          eb('reference.referenced_at', '=', at),
+          eb('reference.source_item_id', '<', after.item),
+        ]),
+        eb.and([
+          eb('reference.referenced_at', '=', at),
+          eb('reference.source_item_id', '=', after.item),
+          eb(eb.fn.coalesce('reference.source_comment_id', eb.val(NO_COMMENT)), '<', comment),
+        ]),
+      ]),
+    );
+  }
+  const rows = await lines.execute();
+  const page = rows.slice(0, limit);
+  const last = page.at(-1);
+  return {
+    data: page.map((row): ItemMention => ({
+      source: row.source_comment_id === null ? 'description' : 'comment',
+      item: {
+        id: row.source_item_id,
+        key: row.key === null || row.number === null ? null : itemKeyOf(row.key, row.number),
+        title: row.title,
+      },
+      commentId: row.source_comment_id,
+      referencedBy: row.referenced_by,
+      referencedAt: row.referenced_at.toISOString(),
+    })),
+    nextCursor:
+      rows.length > limit && last !== undefined
+        ? encodeCursor({
+            at: last.referenced_at.toISOString(),
+            item: last.source_item_id,
+            comment: last.source_comment_id,
+          })
+        : null,
+  };
+};

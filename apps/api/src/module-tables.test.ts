@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'bun:test';
 import { TABLE_OWNERS } from '@purlay/db';
 import { FACTS } from '@purlay/types';
+import { bundledModules } from './composition';
 import { shown, sourcesOf } from './testing/module-sources';
 import {
   builtTableNames,
@@ -210,6 +211,7 @@ describe('the tables a module names', () => {
       'project_saved_views',
       'project_view_prefs',
       'work_item_links',
+      'work_item_references',
       'my_work_placements',
     ]);
     expect(ownTablesOf('chat')).toContain('messages');
@@ -227,10 +229,11 @@ describe('the tables a module names', () => {
       for (const file of sourcesOf(id)) {
         test(`${shown(file)} names no table that is not its own or one it reads`, async () => {
           const allowed = [...ownTablesOf(id), ...(await readCoreReads(id))];
-          const source = withoutFactTypes(
-            readFileSync(file, 'utf8'),
-            FACTS.map((fact) => fact.type),
-          );
+          // A capability (`projects.records`) is spelled as a fact is, `<module>.<what>`, and blanked for the same reason.
+          const source = withoutFactTypes(readFileSync(file, 'utf8'), [
+            ...FACTS.map((fact) => fact.type),
+            ...bundledModules.flatMap((module) => module.manifest.provides),
+          ]);
           expect(
             foreignUses(source, TABLES, allowed).map(
               (use) => `${shown(file)}:${String(use.line)} ${use.table}`,

@@ -29,6 +29,11 @@ export interface ModulePorts {
    * `unavailable`. A failure of the database is not one of those and is thrown.
    */
   readonly resolveRef: (ref: ModuleRef, scope: WorkspaceScope) => Promise<ResolvedRef>;
+  /**
+   * The same view asking through `database`: a question asked inside a transaction is asked on that transaction's connection,
+   * never on a second one while the first is held (D-388). The pool's share is the transaction's.
+   */
+  readonly on: (database: Executor) => ModulePorts;
 }
 
 /** The module's side of the question: what it `uses`, who provides each, and the implementations that run now. */
@@ -45,6 +50,7 @@ export type PortsFor = (module: string, database: Executor) => ModulePorts;
 export const noPorts: ModulePorts = {
   of: () => ({}),
   resolveRef: () => Promise.resolve(UNAVAILABLE_REF),
+  on: () => noPorts,
 };
 
 const isRecordResolver = (port: object): port is RecordResolver =>
@@ -74,5 +80,6 @@ export const modulePorts = (sources: PortSources, database: Executor): ModulePor
         ? UNAVAILABLE_REF
         : { status: 'available', ref, label: found.label };
     },
+    on: (other) => modulePorts(sources, other),
   };
 };

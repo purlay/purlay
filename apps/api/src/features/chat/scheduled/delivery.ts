@@ -15,6 +15,7 @@ import {
   type ScheduledRow,
 } from './scheduled';
 import type { PushSender } from '../../../modules/push/sender';
+import type { ModulePorts } from '../../../platform/ports/module-ports';
 import type { PushCapture } from '../../../modules/push/notices';
 import { requireLiveSession } from '../../../modules/auth/sessions';
 import { withinDeferredSource, type WorkspaceAccessLifetime } from '../../../platform/tenancy';
@@ -26,6 +27,8 @@ interface Dependencies {
   readonly log: Logger;
   readonly push?: PushSender | undefined;
   readonly sessionLifetime?: () => WorkspaceAccessLifetime;
+  /** The ports chat `uses`: a scheduled message's references are asked at delivery, as its author may see then (D-388). */
+  readonly ports?: ModulePorts;
 }
 
 /** Rolls the send back before recording a domain refusal in a new transaction. */
@@ -56,6 +59,7 @@ const deliverRow = async (
   clock: Clock,
   row: ScheduledRow,
   capture?: PushCapture,
+  ports?: ModulePorts,
 ): Promise<Delivered> => {
   try {
     const context = await requireChannelById(transaction, row.user_id, row.channel_id);
@@ -73,6 +77,7 @@ const deliverRow = async (
       },
       undefined,
       capture,
+      ports,
     );
     await transaction
       .updateTable('scheduled_messages')
@@ -161,7 +166,13 @@ export const deliverScheduled = async (dependencies: Dependencies): Promise<numb
                 .skipLocked()
                 .executeTakeFirst();
               if (row === undefined) return { skipped: candidate.id };
-              return await deliverRow(transaction, clock, row, dependencies.push?.capture);
+              return await deliverRow(
+                transaction,
+                clock,
+                row,
+                dependencies.push?.capture,
+                dependencies.ports,
+              );
             },
           );
         } catch (error) {
@@ -221,7 +232,13 @@ export const sendScheduledNow = async (
         .executeTakeFirst();
       if (row?.user_id !== userId || row.channel_id !== channelId) throw scheduledNotFound();
       if (row.state === 'sent') throw alreadySent();
-      return await deliverRow(transaction, clock, row, dependencies.push?.capture);
+      return await deliverRow(
+        transaction,
+        clock,
+        row,
+        dependencies.push?.capture,
+        dependencies.ports,
+      );
     });
   } catch (error) {
     if (!(error instanceof RefusedDelivery)) throw error;

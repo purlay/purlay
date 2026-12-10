@@ -9,6 +9,7 @@
 import type { Nodes, PhrasingContent, Root, RootContent } from 'mdast';
 import { blockTreeOf, codeRangesOf, syntaxTreeOf } from './engine';
 import { SafeHref } from './href';
+import { itemReferenceIdOf, labelOfInlines } from './item-references';
 import { literalWebLinks } from './literal-web-links';
 import {
   MARKDOWN_DELIMITERS_MAX,
@@ -95,6 +96,15 @@ export const narrowTree = (root: Root, text: string, chat = false): MessageTree 
           break;
         case 'link': {
           const children = inlines(node.children, depth + 1);
+          const referenced = itemReferenceIdOf(node.url);
+          if (referenced !== null) {
+            out.push({
+              type: 'itemReference',
+              id: referenced,
+              label: labelOfInlines(children).replace(/\s+/gu, ' ').trim(),
+            });
+            break;
+          }
           const url = SafeHref.of(node.url);
           // The formatted chat editor used an empty destination to preserve literal prose.
           // Recover only visible web addresses in those labels when displaying stored messages.

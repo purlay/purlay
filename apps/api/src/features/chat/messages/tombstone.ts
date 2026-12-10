@@ -63,6 +63,10 @@ export const tombstoneRows = async (
   const removed = rows.map((row) => row.id);
   if (removed.length > 0) {
     await executor.deleteFrom('message_shared_links').where('message_id', 'in', removed).execute();
+    await executor
+      .deleteFrom('message_record_references')
+      .where('message_id', 'in', removed)
+      .execute();
     if (await tableExists(executor, 'webhook_deliveries')) {
       await executor.deleteFrom('webhook_deliveries').where('message_id', 'in', removed).execute();
     }

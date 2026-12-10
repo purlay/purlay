@@ -170,6 +170,8 @@ export const createApp = (given: Dependencies): HttpApplication => {
       return owner === CORE_OWNER || owner === NO_OWNER ? undefined : owner;
     },
     closedEvent: modules.closedEvent,
+    portsFor: modules.portsFor,
+    entitlements,
     announcePresence: modules.announcePresence,
     frameProjection: modules.frameProjection,
   });

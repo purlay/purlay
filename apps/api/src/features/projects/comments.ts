@@ -9,6 +9,7 @@
  * A write holds the item's row for no key update first (`lockItemForFollowers`), then writes the rows that hang off it, in the
  * lock order (`lock-order.ts`); the count of comments is taken under it, so two comments at the bound cannot both be the last.
  */
+import { commentReferences, replaceReferences, requireReferable } from './references';
 import { Value } from '@sinclair/typebox/value';
 import {
   COMMENTS_PER_ITEM_MAX,
@@ -146,6 +147,9 @@ export const createComment = async (
   requireWriter(context);
   const item = await lockItemForFollowers(transaction, context, itemId);
   const mentioned = await requireMentions(transaction, context, body);
+  // The items it refers to, each of this workspace (D-388).
+  const references = commentReferences(body);
+  await requireReferable(transaction, context.workspaceId, references);
   const held = await transaction
     .selectFrom('work_item_comments')
     .select((builder) => builder.fn.countAll<string>().as('count'))
@@ -172,6 +176,13 @@ export const createComment = async (
     })
     .returning(COMMENT_COLUMNS)
     .executeTakeFirstOrThrow();
+  await replaceReferences(
+    transaction,
+    { workspaceId: context.workspaceId, itemId: item.id, commentId: row.id },
+    references,
+    context.userId,
+    now,
+  );
   await countComments(transaction, item.id, 1);
   // Told who follows before those mentioned join them: a mention is told once, as a mention.
   const followers = (await followersToTell(transaction, context, item.id)).filter(
@@ -263,12 +274,23 @@ export const updateComment = async (
     body,
     new Set(mentionsIn(row.body)),
   );
+  // An item it did not refer to is asked as a new comment's is; one it did is kept (D-388).
+  const source = { workspaceId: context.workspaceId, itemId: row.item_id, commentId: row.id };
+  const references = commentReferences(body);
+  await requireReferable(
+    transaction,
+    context.workspaceId,
+    references,
+    new Set(commentReferences(row.body)),
+  );
+  const now = clock.now();
   const updated = await transaction
     .updateTable('work_item_comments')
-    .set({ body, edited_at: clock.now() })
+    .set({ body, edited_at: now })
     .where('id', '=', row.id)
     .returning(COMMENT_COLUMNS)
     .executeTakeFirstOrThrow();
+  await replaceReferences(transaction, source, references, context.userId, now);
   await followAutomatically(transaction, context, row.item_id, mentioned);
   const item = await transaction
     .selectFrom('work_items')

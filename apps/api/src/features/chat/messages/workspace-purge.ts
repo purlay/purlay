@@ -65,6 +65,7 @@ export const chatWorkspacePurge: WorkspacePurge = {
     'channel_access_group_mappings',
     'channel_access_controls',
     'message_shared_links',
+    'message_record_references',
     'message_shared_jobs',
     'scheduled_messages',
     'message_reminders',

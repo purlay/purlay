@@ -18,6 +18,7 @@ import { inProcessEventBus } from './bus';
 import { inMemoryPresenceRegistry } from './presence';
 import { inProcessRateLimiter, SOCKET_FRAME_BUDGET, type RateLimiter } from './rate-limiter';
 import { routeFrame, type RouterFrameContext } from './router';
+import { noPorts, type PortsFor } from '../platform/ports/module-ports';
 
 const clock = fixedClock(new Date('2026-11-06T12:00:00.000Z'));
 const FRAME_ID = '00000000-0000-7000-8000-0000000000a1';
@@ -53,6 +54,7 @@ const route = async (
     readonly scope?: RequestScope;
     readonly deadlineMs?: number;
     readonly bundled?: readonly BundledModule[];
+    readonly portsFor?: PortsFor;
   } = {},
 ): Promise<{
   readonly replies: readonly ServerFrame[];
@@ -80,6 +82,7 @@ const route = async (
           frameHandlers: composition.frameHandlers,
           closedFrame: composition.closedFrame,
           moduleOfFrame: (op) => (op === OPERATION ? 'notes' : undefined),
+          ...(options.portsFor === undefined ? {} : { portsFor: options.portsFor }),
           ...(options.deadlineMs === undefined
             ? {}
             : {
@@ -115,6 +118,26 @@ describe('a frame of a module that runs', () => {
     ]);
     // Noted as the module's, so that what it asks of the database is its share's.
     expect(scope.module).toBe('notes');
+  });
+
+  test('is given the ports of its own module, as its routes are (D-388), and none where the process gave none', async () => {
+    const asked: string[] = [];
+    const given: unknown[] = [];
+    const notes = notesWith({
+      [OPERATION]: (context, frame) => {
+        given.push(context.ports);
+        return Promise.resolve([context.reply({ event: 'PONG', data: {} }, frame.id)]);
+      },
+    });
+    await route([notes], {
+      portsFor: (module) => {
+        asked.push(module);
+        return noPorts;
+      },
+    });
+    await route([notes]);
+    expect(asked).toEqual(['notes']);
+    expect(given).toEqual([noPorts, undefined]);
   });
 
   test('is answered with the frame’s refId when its handler fails, by what the failure is', async () => {

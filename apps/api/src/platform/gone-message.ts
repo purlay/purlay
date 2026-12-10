@@ -25,6 +25,8 @@ export const MESSAGE_REFERENCES: ReadonlySet<string> = new Set([
   'message_attachments_message_workspace_fkey',
   'message_shared_links_channel_fkey',
   'message_shared_links_workspace_fkey',
+  'message_record_references_channel_fkey',
+  'message_record_references_workspace_fkey',
   'message_shared_jobs_channel_fkey',
   'message_shared_jobs_workspace_fkey',
   'mentions_message_channel_fkey',

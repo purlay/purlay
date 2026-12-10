@@ -24,6 +24,12 @@
  * Where an item goes is `place.ts`, the gates it passes `gate.ts`, the lists that read it `list.ts`, and its row `item-row.ts`.
  */
 import {
+  commentReferences,
+  descriptionReferences,
+  replaceReferences,
+  requireReferable,
+} from './references';
+import {
   PROJECTS_ITEM_STATUS_CHANGED,
   WORK_ITEMS_PER_WORKSPACE_MAX,
   messageId as newId,
@@ -224,6 +230,9 @@ export const createWorkItem = async (
   const assigneeId = input.assigneeId ?? null;
   if (assigneeId !== null) await requireAssignable(transaction, context, assigneeId);
   await requireRoom(transaction, context);
+  // The items its description refers to, each of this workspace (D-388).
+  const references = descriptionReferences(input.body ?? '', input.bodyFormat ?? 'plain');
+  await requireReferable(transaction, context.workspaceId, references);
   const place = await placeOfNew(transaction, context, permissions, input);
   const number =
     place.project_id === null ? null : await nextItemNumber(transaction, place.project_id);
@@ -261,6 +270,13 @@ export const createWorkItem = async (
     })
     .returning(ITEM_COLUMNS)
     .executeTakeFirstOrThrow();
+  await replaceReferences(
+    transaction,
+    { workspaceId: context.workspaceId, itemId: row.id, commentId: null },
+    references,
+    context.userId,
+    now,
+  );
   await recordAudit(transaction, clock, audit(context, 'work_item.created', row.id));
   // Its maker and its assignee follow it (design §6.16), in the lock order: the new row is this transaction's own.
   await followAutomatically(
@@ -503,6 +519,30 @@ export const updateWorkItem = async (
       message: 'Somebody changed this item since you read it: read it again.',
     });
   requireDatesInOrder(before, changes);
+  // A new description's references, each one it did not have an item of this workspace (D-388).
+  const source = { workspaceId: context.workspaceId, itemId: before.id, commentId: null };
+  const references =
+    changes.body === undefined
+      ? undefined
+      : descriptionReferences(changes.body, changes.body_format ?? before.body_format);
+  if (references !== undefined)
+    await requireReferable(
+      transaction,
+      context.workspaceId,
+      references,
+      // What the description referred to before, read from its words: an item deleted since is no longer a row.
+      new Set(descriptionReferences(before.body, before.body_format)),
+    );
+  // A finishing reason refers only to items of the workspace, as a comment does (D-388): asked after the item is held, as every
+  // reference's items are, and before anything is written.
+  if (input.override !== undefined)
+    await requireReferable(
+      transaction,
+      context.workspaceId,
+      commentReferences(input.override.reason),
+      new Set(),
+      'override',
+    );
   const place = await placeAfter(transaction, context, before, input, branch);
   // A new parent adds an edge to the wait graph, the parent waiting on the child (design §6.12): refused when the child already waits,
   // through links, on the new parent. The walk a link's write runs, under the workspace's row this
@@ -573,6 +613,8 @@ export const updateWorkItem = async (
     .returning(ITEM_COLUMNS)
     .executeTakeFirst();
   if (row === undefined) throw itemNotFound();
+  if (references !== undefined)
+    await replaceReferences(transaction, source, references, context.userId, now);
   await moveBranchBelow(transaction, itemId, branch, row.depth - before.depth);
   if (row.project_id !== before.project_id || row.parent_id !== before.parent_id) {
     await recordAudit(

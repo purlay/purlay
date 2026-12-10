@@ -250,6 +250,8 @@ export const TABLE_LIFECYCLE: Readonly<Record<keyof DB, TableLifecycle>> = {
   message_attachments: decided({ nobody: 'ids only' }, 'with-parent'),
   message_shared_links: decided('anonymised', 'with-parent'),
   message_shared_jobs: decided('anonymised', 'with-parent'),
+  // Which messages refer to another module's record (D-388, `chat/0023`): derived from the body, ids only, gone with the message.
+  message_record_references: decided({ nobody: 'ids only' }, 'with-parent'),
   shared_link_backfill: decided(
     { nobody: 'internal indexing checkpoint, no person or content' },
     { kept: 'one bounded cursor for the historical link pass' },
@@ -308,6 +310,9 @@ export const TABLE_LIFECYCLE: Readonly<Record<keyof DB, TableLifecycle>> = {
   // A link between two items is the work's, not its maker's: it stays under an erased maker, naming the anonymised account, and
   // goes with either of its items (plan G2, `projects/0024`).
   work_item_links: decided('anonymised', 'with-parent'),
+  // A reference from an item's description or comment to another item (D-388, `projects/0027`): derived from the body, the
+  // work's; it stays under an erased writer, naming the anonymised account, and goes with its source or its target.
+  work_item_references: decided('anonymised', 'with-parent'),
   // A person's own section of My work for an item assigned to them: theirs, so it goes with them, and with the item; given to
   // somebody else, or left by its person, the item's placement goes too (D-386, `projects/0026`).
   my_work_placements: decided('deleted', 'with-parent'),

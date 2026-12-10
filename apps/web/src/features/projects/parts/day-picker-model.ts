@@ -19,22 +19,68 @@ export const quickDays = (
 const ISO = /^(\d{4})-(\d{2})-(\d{2})$/;
 /** Day first, with dots, as most of the world writes it (24.12.2026, 24.12): never ambiguous with a month first. */
 const DOTTED = /^(\d{1,2})\.(\d{1,2})(?:\.(\d{4}))?$/;
+/** A month by its name, after the day (24 Dec, 24 Aralık 2026) or before it (Dec 24, January 5, 2028). */
+const NAME_AFTER = /^(\d{1,2})\.?\s+(\p{L}+)\.?(?:,?\s+(\d{4}))?$/u;
+const NAME_BEFORE = /^(\p{L}+)\.?\s+(\d{1,2})(?:,?\s+(\d{4}))?$/u;
+/** Fewer letters than this name no one month in a language (Ju is June or July). */
+const SHORTEST_MONTH_NAME = 3;
+
+/** The twelve month names in a language, lower case as that language writes it (`ı` and `i` kept apart in Turkish). */
+const monthNamesIn = (locale: string): readonly string[] => {
+  const name = new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' });
+  return Array.from({ length: 12 }, (_, at) =>
+    name.format(new Date(Date.UTC(2026, at, 1))).toLocaleLowerCase(locale),
+  );
+};
 
 /**
- * A day typed into the picker's field: as the field writes it, or day first with dots, the next such day when the year is
- * left out.
+ * The month (1–12) a typed word names, in the person's language or in English (a date pasted from an English mail): the
+ * word is the start of one month's name, at least three letters; a word that starts two months' names names none.
+ */
+const monthNamed = (word: string, locale: string): number | null => {
+  const found = new Set<number>();
+  for (const language of new Set([locale, 'en'])) {
+    const typed = word.toLocaleLowerCase(language);
+    if (typed.length < SHORTEST_MONTH_NAME) continue;
+    monthNamesIn(language).forEach((name, at) => {
+      if (name.startsWith(typed)) found.add(at + 1);
+    });
+  }
+  return found.size === 1 ? ([...found][0] ?? null) : null;
+};
+
+/** The day, month and year (if any) of a typed day, as text, or nothing when it is written in no way the field reads. */
+const partsOf = (
+  text: string,
+  locale: string,
+): { readonly date: string; readonly month: string; readonly year: string | undefined } | null => {
+  const dotted = DOTTED.exec(text);
+  if (dotted !== null) return { date: dotted[1] ?? '', month: dotted[2] ?? '', year: dotted[3] };
+  const after = NAME_AFTER.exec(text);
+  const before = after === null ? NAME_BEFORE.exec(text) : null;
+  const [date, word] =
+    after !== null ? [after[1], after[2]] : before !== null ? [before[2], before[1]] : [];
+  const month = word === undefined ? null : monthNamed(word, locale);
+  if (date === undefined || month === null) return null;
+  return { date, month: String(month), year: (after ?? before)?.[3] };
+};
+
+/**
+ * A day typed into the picker's field: as the field writes it, day first with dots, or with its month named (in the
+ * person's language or English), the next such day when the year is left out.
  * No day (`null`) for nothing typed; `'unreadable'` for anything that is not a day of the calendar (never moved to a near one).
  */
 export const readTypedDay = (
   typed: string,
   today: string,
+  locale = 'en',
 ): { readonly day: string | null } | 'unreadable' => {
   const text = typed.trim();
   if (text === '') return { day: null };
   if (ISO.test(text)) return isDay(text) ? { day: text } : 'unreadable';
-  const dotted = DOTTED.exec(text);
-  if (dotted === null) return 'unreadable';
-  const [, date = '', month = '', typedYear] = dotted;
+  const parts = partsOf(text, locale);
+  if (parts === null) return 'unreadable';
+  const { date, month, year: typedYear } = parts;
   const dayIn = (year: string): string =>
     `${year}-${month.padStart(2, '0')}-${date.padStart(2, '0')}`;
   const thisYear = today.slice(0, 4);

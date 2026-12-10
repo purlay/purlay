@@ -390,6 +390,7 @@ describe('integration: upgrading from the previous release', () => {
         'chat/0020_webhook_retention_indexes',
         'chat/0021_channel_level_timers',
         'chat/0022_urgent_message_repeats',
+        'chat/0023_message_record_references',
         'projects/0001_projects',
         'projects/0002_projects_search',
         'projects/0003_projects_tables',
@@ -416,6 +417,7 @@ describe('integration: upgrading from the previous release', () => {
         'projects/0024_projects_links',
         'projects/0025_projects_body_format',
         'projects/0026_projects_my_work_placements',
+        'projects/0027_projects_item_references',
       ]);
       const urgent = await sql<{ urgent_messages_enabled: boolean }>`
         select urgent_messages_enabled from workspaces where id = ${workspace}`.execute(db);
@@ -544,6 +546,7 @@ describe('integration: the contract release on a database that has run the expan
         'chat/0020_webhook_retention_indexes',
         'chat/0021_channel_level_timers',
         'chat/0022_urgent_message_repeats',
+        'chat/0023_message_record_references',
         'projects/0001_projects',
         'projects/0002_projects_search',
         'projects/0003_projects_tables',
@@ -570,6 +573,7 @@ describe('integration: the contract release on a database that has run the expan
         'projects/0024_projects_links',
         'projects/0025_projects_body_format',
         'projects/0026_projects_my_work_placements',
+        'projects/0027_projects_item_references',
       ]);
 
       expect(await columnsOfAttachments(db)).toEqual([
@@ -797,6 +801,7 @@ describe('integration: the matrix of sets around the contract', () => {
         'chat/0020_webhook_retention_indexes',
         'chat/0021_channel_level_timers',
         'chat/0022_urgent_message_repeats',
+        'chat/0023_message_record_references',
       ]);
       expect(await linksOf(db)).toEqual([file]);
       expect(await columnsOfAttachments(db)).not.toContain('message_id');
@@ -1092,6 +1097,7 @@ describe('integration: moving development read scopes into chat’s own table', 
           'chat/0020_webhook_retention_indexes',
           'chat/0021_channel_level_timers',
           'chat/0022_urgent_message_repeats',
+          'chat/0023_message_record_references',
         ]);
         expect((await sql`select * from channel_read_scopes`.execute(db)).rows).toEqual([
           {

@@ -22,6 +22,7 @@
  * blocker of are unblocked, and each one's assignee and followers but the actor are told (`work_item_unblocked`), filtered by
  * whether they still reach projects. A project's or a branch's delete tells nobody: the work went, it was not done (§6.21).
  */
+import { commentReferences, replaceReferences } from './references';
 import {
   BLOCKERS_NAMED_MAX,
   itemKeyOf,
@@ -397,7 +398,11 @@ export const recordOverride = async (
   itemId: string,
   override: Override,
 ): Promise<void> => {
-  const commentId = newId(clock.now());
+  const now = clock.now();
+  const commentId = newId(now);
+  // The reason is words a person wrote, so a reference in it is indexed as a comment's is (D-388); `updateWorkItem` held it to
+  // the workspace's items before anything was written.
+  const references = commentReferences(override.reason);
   await transaction
     .insertInto('work_item_comments')
     .values({
@@ -409,6 +414,13 @@ export const recordOverride = async (
       body: override.reason,
     })
     .execute();
+  await replaceReferences(
+    transaction,
+    { workspaceId: context.workspaceId, itemId, commentId },
+    references,
+    context.userId,
+    now,
+  );
   await recordAudit(transaction, clock, {
     workspaceId: context.workspaceId,
     actorUserId: context.userId,

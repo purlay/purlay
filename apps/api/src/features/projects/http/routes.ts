@@ -35,6 +35,7 @@ import {
   removeMyWorkPlacement,
 } from './my-work';
 import { getWorkItemLinks, postWorkItemLink, removeWorkItemLink } from './links';
+import { getItemMentions, getReferenceCandidates, getReferencedItems } from './references';
 import { getProjectOverview, OVERVIEW_CACHE_CONTROL } from './overview';
 import { getProjectSnapshot, SNAPSHOT_CACHE_CONTROL } from './snapshot';
 import {
@@ -112,6 +113,20 @@ export const projectsRoutes = (context: ModuleRouteDependencies<ProjectsDb>): An
         set.status = 204;
         return null;
       },
+    )
+    .get(
+      '/api/workspaces/:workspaceId/work-items/:itemId/mentions',
+      async ({ request, params }) =>
+        await getItemMentions(context, request, params.workspaceId, params.itemId),
+    )
+    .get(
+      '/api/workspaces/:workspaceId/work-item-references',
+      async ({ request, params }) => await getReferencedItems(context, request, params.workspaceId),
+    )
+    .get(
+      '/api/workspaces/:workspaceId/work-item-reference-candidates',
+      async ({ request, params }) =>
+        await getReferenceCandidates(context, request, params.workspaceId),
     )
     .get(
       '/api/workspaces/:workspaceId/work-items/:itemId/links',

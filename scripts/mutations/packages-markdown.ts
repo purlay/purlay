@@ -43,6 +43,14 @@ export const PACKAGES_MARKDOWN: readonly Mutation[] = [
     tests: ['packages/markdown/src/corpus.test.ts'],
   },
   {
+    id: 'item-reference-takes-any-address',
+    why: 'a link whose address only begins like a reference becomes a chip of an id with something after it (D-388)',
+    file: 'packages/markdown/src/item-references.ts',
+    find: 'const ADDRESS = new RegExp(`^${PREFIX}(${UUID})$`);',
+    replace: 'const ADDRESS = new RegExp(`^${PREFIX}(${UUID})`);',
+    tests: ['packages/markdown/src/item-references.test.ts'],
+  },
+  {
     id: 'link-keeps-what-was-typed',
     why: 'the address checked is not the address rendered: `HTTPS://` or a stray space reads one way to the check and another to the browser',
     file: 'packages/markdown/src/href.ts',
@@ -156,9 +164,9 @@ export const PACKAGES_MARKDOWN: readonly Mutation[] = [
     id: 'prose-reads-link-labels',
     why: 'the label of a link is read as prose, and `[@bob](…)` notifies bob',
     file: 'packages/markdown/src/prose.ts',
-    find: "        case 'inlineCode':\n        case 'link':\n          return OPAQUE;\n",
+    find: "        case 'inlineCode':\n        case 'link':\n        case 'itemReference':\n          return OPAQUE;\n",
     replace:
-      "        case 'inlineCode':\n          return OPAQUE;\n        case 'link':\n          return spell(node.children);\n",
+      "        case 'inlineCode':\n        case 'itemReference':\n          return OPAQUE;\n        case 'link':\n          return spell(node.children);\n",
     tests: ['packages/markdown/src/prose.test.ts'],
   },
   {

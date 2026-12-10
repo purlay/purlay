@@ -90,6 +90,16 @@ export const seedLifecycle = async (
       target_id: blockedId,
     })
     .execute();
+  // The blocked item's description refers to the first, written by nobody known (D-388).
+  await transaction
+    .insertInto('work_item_references')
+    .values({
+      ...inWorkspace,
+      source_item_id: blockedId,
+      target_id: itemId,
+      referenced_at: SEEDED_AT,
+    })
+    .execute();
   // A comment of nobody's on it (D-366), and the follow of a member of the workspace, whoever is there: a follow is always
   // somebody's, so it is the one row here that names a person.
   await transaction

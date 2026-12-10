@@ -944,6 +944,36 @@ export const CROSS_TENANT: Readonly<Record<string, CrossTenantCase>> = {
     refusal: 'WORKSPACE_NOT_FOUND',
     visibility: { kind: 'none', reason: 'the workspace’s own link; no channel is named' },
   },
+  // Item references (D-388): the seed's placed item's description refers to the first item, and a message of the channel does.
+  'GET /api/workspaces/:workspaceId/work-item-references': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    query: 'ids=:itemId',
+    visibility: { kind: 'none', reason: 'the workspace’s own items, by id; no channel is named' },
+  },
+  'GET /api/workspaces/:workspaceId/work-item-reference-candidates': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    query: 'q=Crossing',
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own items, by key or title; no channel is named',
+    },
+  },
+  'GET /api/workspaces/:workspaceId/work-items/:itemId/mentions': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own descriptions and comments; no channel is named',
+    },
+  },
+  'GET /api/workspaces/:workspaceId/record-mentions': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    query: 'module=projects&type=work_item&id=:itemId',
+    visibility: {
+      kind: 'none',
+      reason:
+        'names an item, not a channel; its messages are held to the caller’s channel visibility and history (`features/chat/references/mentions.integration.test.ts`)',
+    },
+  },
   'GET /api/workspaces/:workspaceId/work-items/:itemId/follow': {
     refusal: 'WORKSPACE_NOT_FOUND',
     visibility: { kind: 'none', reason: 'the workspace’s own item; no channel is named' },

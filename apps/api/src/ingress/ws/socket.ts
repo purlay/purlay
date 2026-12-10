@@ -13,6 +13,8 @@
  * (D-39, `ARCHITECTURE.md` §7.2), identity is resolved once on open, frames of one
  * connection are handled in order, and cleanup runs on close.
  */
+import type { EntitlementPolicy } from '../../platform/module-kit/entitlement';
+import type { PortsFor } from '../../platform/ports/module-ports';
 import type { Auth } from '../../modules/auth/better-auth';
 import { CLOSE_CODES, type ServerFrame } from '@purlay/types';
 import type { Executor } from '@purlay/db';
@@ -70,6 +72,13 @@ export interface SocketDependencies {
   readonly frameOwner?: (op: string) => string;
   /** The module an operation belongs to, as the router notes it (`realtime/router.ts`); absent, none does. */
   readonly moduleOfFrame?: (op: string) => string | undefined;
+  /** The composition's `portsFor`, so a module's frame handler has its ports as its routes do; absent, it has none. */
+  readonly portsFor?: PortsFor;
+  /**
+   * How a frame reads its workspace's grants (D-289), as a request does; absent, a frame is judged by no grant. A frame that
+   * refers to a work item is held to the workspace's grant of projects by it, as the HTTP send is (D-388).
+   */
+  readonly entitlements?: EntitlementPolicy;
   /** How long a module's frame may take, in ms, or `undefined` for one with no deadline; absent, none has (D-270). */
   readonly deadlineOf?: (module: string) => number | undefined;
   /** The events of a module this process does not run (`composition.ts`); absent, none is closed. */
@@ -346,6 +355,9 @@ export const createSocketLifecycle = (dependencies: SocketDependencies): SocketL
             requestId: crypto.randomUUID(),
             startedAt: performance.now(),
             sessionId: identity.sessionId,
+            ...(dependencies.entitlements === undefined
+              ? {}
+              : { entitlements: dependencies.entitlements }),
             workspaceAccess: readonlyWorkspaceAccess(
               identity,
               clock,
@@ -379,6 +391,9 @@ export const createSocketLifecycle = (dependencies: SocketDependencies): SocketL
                   ...(dependencies.moduleOfFrame === undefined
                     ? {}
                     : { moduleOfFrame: dependencies.moduleOfFrame }),
+                  ...(dependencies.portsFor === undefined
+                    ? {}
+                    : { portsFor: dependencies.portsFor }),
                   ...(dependencies.deadlineOf === undefined
                     ? {}
                     : { deadlineOf: dependencies.deadlineOf }),

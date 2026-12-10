@@ -148,8 +148,9 @@ describe('db:migrate and the API read MODULES alike', () => {
     const requires = { [first!.id]: [], [second!.id]: [first!.id] };
     const needing = moduleRegistry(
       [
-        { ...first!, requires: [] },
-        { ...second!, requires: [first!.id] },
+        // Only the requirement under test: an optional edge between the two would be a cycle with it.
+        { ...first!, requires: [], optional: [], degrades: {}, uses: [] },
+        { ...second!, requires: [first!.id], optional: [], degrades: {}, uses: [] },
       ],
       CORE_CLAIMS,
     );
@@ -217,6 +218,12 @@ describe('db:migrate and the API read a retired id alike (D-364)', () => {
 
   test('the sets migrated are the modules the API starts', () => {
     const started = registry.resolve('chat,issues', '0.10.0').map((module) => module.id);
-    expect(setsNamedBy('chat,issues', { version: '0.10.0' }).map((set) => set.id)).toEqual(started);
+    // Which sets, not in what order: the migrator's order is `PRODUCT_MIGRATION_SETS` (the test above), the registry's is
+    // its partners first (chat lists projects as optional, D-388), and two sets with no key between them do not care.
+    expect(
+      setsNamedBy('chat,issues', { version: '0.10.0' })
+        .map((set) => set.id)
+        .sort(),
+    ).toEqual([...started].sort());
   });
 });

@@ -51,6 +51,16 @@ export const CORPUS: readonly CorpusCase[] = [
   { name: 'paragraph/footnote-not-parsed', input: 'text[^1]\n\n[^1]: note' },
   { name: 'paragraph/mention-text', input: 'ping @ada and @bob-2, not @ here' },
   {
+    name: 'paragraph/item-reference',
+    input:
+      'see [WEB-12](purlay:item/01938a6e-0000-7000-8000-000000000001) and **[A-1](purlay:item/01938a6e-0000-7000-8000-000000000002)**',
+  },
+  {
+    name: 'paragraph/item-reference-not-one',
+    input:
+      '[WEB-1](purlay:item/not-an-id) and `[A-1](purlay:item/01938a6e-0000-7000-8000-000000000002)`',
+  },
+  {
     name: 'paragraph/long-word',
     input:
       'xyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy',

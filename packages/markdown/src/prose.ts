@@ -22,6 +22,7 @@ const spell = (nodes: readonly Inline[]): string =>
           return node.value;
         case 'inlineCode':
         case 'link':
+        case 'itemReference':
           return OPAQUE;
         case 'emphasis':
         case 'strong':

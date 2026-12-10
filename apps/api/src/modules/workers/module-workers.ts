@@ -9,6 +9,7 @@
  * deadline its signal aborts, the lease cancels the statement running and refuses the next. A throw or a missed deadline
  * is logged with the module, counted and left behind: the next iteration comes at its interval, and the process goes on.
  */
+import type { EntitlementPolicy } from '../../platform/module-kit/entitlement';
 import type { Executor } from '@purlay/db';
 import type { Clock } from '../../platform/clock';
 import type { WorkspaceAccessLifetime } from '../../platform/workspace-access-facts';
@@ -182,6 +183,11 @@ export interface WorkersDependencies {
   readonly outbox?: OutboxCounters;
   /** The composition's `portsFor`; left out, a worker has no ports. */
   readonly portsFor?: PortsFor;
+  /**
+   * How an iteration reads a workspace's grants (D-289), as a request does; left out, it is judged by no grant. A scheduled
+   * message that refers to a work item is held to the workspace's grant of projects by it at its delivery (D-388).
+   */
+  readonly entitlements?: EntitlementPolicy;
   /** What binds a module's `notify` and `publishFact`; left out, a worker's seams refuse every call. */
   readonly seamsFor?: (module: string) => ModuleSeams;
   /** The composition's `entitledFor`; left out, a worker has no workspace to act for. */
@@ -236,6 +242,9 @@ export const startWorkers = (
             startedAt: performance.now(),
             module,
             ...(signal === undefined ? {} : { signal }),
+            ...(dependencies.entitlements === undefined
+              ? {}
+              : { entitlements: dependencies.entitlements }),
           },
           async () => {
             await work({

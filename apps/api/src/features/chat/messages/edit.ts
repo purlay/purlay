@@ -33,8 +33,10 @@ import { requireLiveSession } from '../../../modules/auth/sessions';
 import { notify, resolveMentions, type ChannelStateUpdate } from './delivery';
 import { unreadMessage } from '../channels/unread';
 import { readBody } from './body';
-import { sharedLinksOf } from '@purlay/markdown';
+import { itemReferencesOf, sharedLinksOf } from '@purlay/markdown';
 import { replaceSharedLinks } from '../shared/projection';
+import { referencesOf, replaceReferences, requireReferencesSeen } from '../references/references';
+import { noPorts, type ModulePorts } from '../../../platform/ports/module-ports';
 import { readBuilt } from './reader';
 import type { PushSender } from '../../../modules/push/sender';
 import type { PushCapture } from '../../../modules/push/notices';
@@ -78,6 +80,8 @@ export const reviseMessage = async (
   content: string,
   engine?: Engine,
   capture?: PushCapture,
+  // The ports chat `uses`, for the items the new words refer to (D-388); without them they may refer to none it did not.
+  ports: ModulePorts = noPorts,
 ): Promise<Revised> => {
   const { context, parentId } = await requireMessageById(executor, userId, messageId);
   // A reply's notification is read in its thread, not by the feed (D-147).
@@ -121,6 +125,15 @@ export const reviseMessage = async (
 
   // The reading a send does, or its refusal (D-12, D-101).
   const { names, reading, metadata } = readBody(content, engine);
+  // What the new words refer to: an item the message did not refer to is asked as a send's is (D-388).
+  const references = itemReferencesOf(reading.tree);
+  await requireReferencesSeen(
+    executor,
+    ports,
+    { workspaceId: context.workspaceId, userId },
+    references,
+    references.length === 0 ? new Set() : await referencesOf(executor, messageId),
+  );
 
   // One instant for the edit and the version it keeps (D-135 §1).
   const now = clock.now();
@@ -138,6 +151,7 @@ export const reviseMessage = async (
     .returning('state_version')
     .executeTakeFirstOrThrow();
   await replaceSharedLinks(executor, { ...context, messageId }, sharedLinksOf(reading.tree));
+  await replaceReferences(executor, { ...context, messageId }, references);
 
   // The mention rows follow the content; what was told is not taken back (D-103 §5).
   const named = await resolveMentions(executor, context, names, messageId);
@@ -314,6 +328,8 @@ export interface EditDependencies {
   readonly engine?: Engine;
   /** Devices told of a mention an edit added; absent where push is off (D-126). */
   readonly push?: PushSender | undefined;
+  /** The ports chat `uses`, for the items new words refer to (D-388); absent, they may refer to none the message did not. */
+  readonly ports?: ModulePorts;
 }
 
 /**
@@ -326,7 +342,7 @@ export const edit = async (
   messageId: string,
   content: string,
 ): Promise<Message> => {
-  const { atomically, clock, bus, log = NO_LOG, engine, push } = dependencies;
+  const { atomically, clock, bus, log = NO_LOG, engine, push, ports } = dependencies;
   const revised = await atomically(async (transaction) => {
     // The session the caller authenticated with, held live for this transaction (D-85).
     await requireLiveSession(transaction, clock, caller.sessionId);
@@ -338,6 +354,7 @@ export const edit = async (
       content,
       engine,
       push?.capture,
+      ports,
     );
   });
   if (revised.unformatted === 'engine') {

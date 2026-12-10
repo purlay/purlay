@@ -483,6 +483,18 @@ const seed = async (database: DatabasePool, state: DatabaseState): Promise<World
       return sent.message.id;
     };
     const recent = await say('ada', new Date(NOW.getTime() - 1000), 'hello http://intranet/policy');
+    // A reference of ada's message to a work item (D-388): opaque, so it is written whether projects' set is there or not.
+    await tx
+      .insertInto('message_record_references')
+      .values({
+        message_id: recent,
+        workspace_id: workspaceId,
+        channel_id: channel,
+        module: 'projects',
+        record_type: 'work_item',
+        record_id: anId(),
+      })
+      .execute();
     const old = await say('ada', new Date(NOW.getTime() - 40 * DAY_MS), 'long ago');
     const bobs = await say('bob', new Date(NOW.getTime() - 2000), 'hi');
     // Real rows for the webhook module lifecycle: exported configuration, erased personal

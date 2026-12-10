@@ -462,6 +462,15 @@ export interface MessageAttachments {
   workspace_id: string;
 }
 
+export interface MessageRecordReferences {
+  channel_id: string;
+  message_id: string;
+  module: string;
+  record_id: string;
+  record_type: string;
+  workspace_id: string;
+}
+
 export interface MessageReminders {
   channel_id: string;
   created_at: Generated<Timestamp>;
@@ -1136,6 +1145,15 @@ export interface WorkItemLinks {
   workspace_id: string;
 }
 
+export interface WorkItemReferences {
+  referenced_at: Timestamp;
+  referenced_by: string | null;
+  source_comment_id: string | null;
+  source_item_id: string;
+  target_id: string;
+  workspace_id: string;
+}
+
 export interface WorkItems {
   assignee_id: string | null;
   body: Generated<string>;
@@ -1712,6 +1730,7 @@ export interface DB {
   link_previews: LinkPreviews;
   mentions: Mentions;
   message_attachments: MessageAttachments;
+  message_record_references: MessageRecordReferences;
   message_reminders: MessageReminders;
   message_shared_jobs: MessageSharedJobs;
   message_shared_links: MessageSharedLinks;
@@ -1766,6 +1785,7 @@ export interface DB {
   work_item_comments: WorkItemComments;
   work_item_followers: WorkItemFollowers;
   work_item_links: WorkItemLinks;
+  work_item_references: WorkItemReferences;
   work_items: WorkItems;
   workspace_access_group_members: WorkspaceAccessGroupMembers;
   workspace_access_groups: WorkspaceAccessGroups;

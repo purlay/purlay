@@ -241,6 +241,8 @@ export const projectsExport = {
             : [namedInWorkspace('work_item_links', 'created_by', scope)]),
         ],
   excluded: {
+    work_item_references:
+      'a rebuildable index of the item references in descriptions and comments (D-388), which are exported',
     project_events_since: 'one row, when recording began: no workspace’s',
     project_view_prefs:
       'each person’s own default view on a project: their own state, in their own export',

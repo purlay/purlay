@@ -140,6 +140,26 @@ describe('integration: incoming webhooks over HTTP', () => {
     });
   });
 
+  test('a post that refers to a work item is a 400 on its text, and posts nothing: a hook has no author to ask (D-388)', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const created = await made(world);
+      const refused = await world.anonymous('POST', created.path, {
+        text: 'deployed [WEB-1](purlay:item/01938a6e-0000-7000-8000-000000000001)',
+      });
+      expect(await codeOf(refused)).toEqual([400, 'VALIDATION_FAILED']);
+      const page = (await (
+        await world.member('GET', `/api/channels/${world.channelId}/messages`)
+      ).json()) as { data: unknown[] };
+      expect(page.data).toEqual([]);
+      // In code it is words, and posts.
+      const posted = await world.anonymous('POST', created.path, {
+        text: '`[WEB-1](purlay:item/01938a6e-0000-7000-8000-000000000001)`',
+      });
+      expect(posted.status).toBe(201);
+    });
+  });
+
   test('managing needs a session: no cookie is a 401 for each', async () => {
     await withRollback(async (db) => {
       const world = await aWorld(db);

@@ -1642,6 +1642,27 @@ const KEPT_PROBES: Readonly<Record<Table, Probe>> = {
       })
       .execute();
   }),
+  // A reference ada wrote in an item's description stays the work's, under the anonymised account (D-388, `projects/0027`).
+  work_item_references: by('work_item_references', 'referenced_by', adas, async (db, world) => {
+    const [source, target] = [anId(), anId()];
+    await db
+      .insertInto('work_items')
+      .values([
+        { id: source, workspace_id: world.workspaceId, title: 'refers', created_by: null },
+        { id: target, workspace_id: world.workspaceId, title: 'referred to', created_by: null },
+      ])
+      .execute();
+    await db
+      .insertInto('work_item_references')
+      .values({
+        workspace_id: world.workspaceId,
+        source_item_id: source,
+        target_id: target,
+        referenced_by: world.adaId,
+        referenced_at: NOW,
+      })
+      .execute();
+  }),
   project_templates: by('project_templates', 'created_by', adas, async (db, world) => {
     await db
       .insertInto('project_templates')

@@ -22,6 +22,7 @@
  * Which endpoints must appear here is not decided in this file
  * (`cross-tenant.test.ts`, D-63).
  */
+import { itemReferenceMarkdown } from '@purlay/markdown';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import {
   CLONE_HOOK_MS,
@@ -337,12 +338,24 @@ const aTenant = async (
   if (projectType === undefined || projectToDo === undefined || projectDone === undefined)
     throw new Error('Simple list made no type or no statuses');
   // An item in it, so the project's snapshot holds a row (D-366).
+  // Its description refers to the first item, and a message of the channel does, so each list of "Mentioned in" has a row
+  // (D-388).
   const placed = await call(db, 'POST', `/api/workspaces/${workspaceId}/work-items`, cookie, {
     title: 'Crossing in a project',
     projectId,
+    body: itemReferenceMarkdown(itemId, 'CR-1'),
+    bodyFormat: 'markdown',
   });
   expect(placed.status).toBe(201);
   const { id: placedItemId } = (await placed.json()) as { id: string };
+  expect(
+    (
+      await call(db, 'POST', `/api/channels/${channelId}/messages`, cookie, {
+        id: messageId(NOW),
+        content: `about ${itemReferenceMarkdown(itemId, 'CR-1')}`,
+      })
+    ).status,
+  ).toBe(201);
   // A link from the first item to a third (plan G2), to read and remove; a link to the placed one is the make's to try.
   const linkedTo = await call(db, 'POST', `/api/workspaces/${workspaceId}/work-items`, cookie, {
     title: 'Crossing linked',

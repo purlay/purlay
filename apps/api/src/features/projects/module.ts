@@ -112,6 +112,7 @@ const projectsWorkspacePurge: WorkspacePurge = {
   after: [{ batch: purgeWorkItems, size: Number.POSITIVE_INFINITY, messages: false }],
   tables: [
     'my_work_placements',
+    'work_item_references',
     'work_item_links',
     'work_item_followers',
     'work_item_comments',
@@ -143,6 +144,8 @@ export const projectsModule = {
       '/api/workspaces/:workspaceId/work-items/**',
       '/api/workspaces/:workspaceId/work-item-comments/**',
       '/api/workspaces/:workspaceId/work-item-links/**',
+      '/api/workspaces/:workspaceId/work-item-references',
+      '/api/workspaces/:workspaceId/work-item-reference-candidates',
       '/api/workspaces/:workspaceId/projects',
       '/api/workspaces/:workspaceId/projects/**',
       '/api/workspaces/:workspaceId/project-overview',

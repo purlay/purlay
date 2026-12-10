@@ -117,7 +117,11 @@ describe('a worker’s ports', () => {
         given.set(name, context.ports);
         return Promise.resolve();
       };
-    const own: ModulePorts = { of: () => ({}), resolveRef: () => Promise.resolve(UNAVAILABLE_REF) };
+    const own: ModulePorts = {
+      of: () => ({}),
+      resolveRef: () => Promise.resolve(UNAVAILABLE_REF),
+      on: () => own,
+    };
     const withComposition = startWorkers([aWorker(work('composed'))], {
       ...base,
       portsFor: (module, bound) => {
@@ -248,6 +252,33 @@ describe('a worker’s iterations', () => {
     await settle();
     expect(seen).toEqual(['chat']);
     await run.stop();
+  });
+
+  test('read a workspace’s grants as a request does, where the process gives the policy (D-388)', async () => {
+    const policy = {
+      effective: (): ReadonlySet<string> => new Set(['chat']),
+      refused: (): void => undefined,
+    };
+    const seen: unknown[] = [];
+    const timer = aManualTimer();
+    const work: WorkerWork = async () => {
+      seen.push(currentRequest()?.entitlements);
+      await Promise.resolve();
+    };
+    const base = {
+      database: aDatabaseThatMustNotBeTouched(),
+      clock: fixedClock(new Date('2026-01-01T00:00:00Z')),
+      log: aRecordingLogger().log,
+      bus,
+      failures: { inc: (): void => undefined },
+      later: timer.later,
+    };
+    const given = startWorkers([aWorker(work)], { ...base, entitlements: policy });
+    const without = startWorkers([aWorker(work)], base);
+    await settle();
+    expect(seen).toEqual([policy, undefined]);
+    await given.stop();
+    await without.stop();
   });
 
   test('that throw are logged with the module and the worker, counted, and followed by the next at its interval', async () => {

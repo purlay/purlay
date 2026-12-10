@@ -67,8 +67,10 @@ import {
 } from './delivery';
 import { type Engine, type Reading } from '@purlay/markdown';
 import { readBody } from './body';
-import { sharedLinksOf } from '@purlay/markdown';
+import { itemReferencesOf, sharedLinksOf } from '@purlay/markdown';
 import { addSharedLinks } from '../shared/projection';
+import { addReferences, requireReferencesSeen } from '../references/references';
+import { noPorts, type ModulePorts } from '../../../platform/ports/module-ports';
 import {
   buildMessages,
   MESSAGE_COLUMNS,
@@ -261,6 +263,8 @@ export const sendMessage = async (
   input: OutgoingMessage,
   engine?: Engine,
   capture?: PushCapture,
+  // The ports chat `uses`, for the items a body refers to (D-388); without them a body refers to none.
+  ports: ModulePorts = noPorts,
 ): Promise<Sent> => {
   const again = async (existing: MessageRow): Promise<Sent> => {
     // Ownership identifies a retry; it cannot grant access to history after guest re-admission.
@@ -348,6 +352,10 @@ export const sendMessage = async (
     });
   }
 
+  // What the words refer to, each item one the author may see now (D-388): asked before anything is written.
+  const references = itemReferencesOf(reading.tree);
+  await requireReferencesSeen(executor, ports, context, references);
+
   const inserted = await executor
     .insertInto('messages')
     .values({
@@ -399,6 +407,7 @@ export const sendMessage = async (
 
   const sentAt = clock.now();
   await addSharedLinks(executor, { ...context, messageId: input.id }, sharedLinksOf(reading.tree));
+  await addReferences(executor, { ...context, messageId: input.id }, references);
 
   const carried = await linkAttachments(
     executor,
@@ -728,6 +737,8 @@ export interface SendDependencies {
   readonly engine?: Engine;
   /** Devices told of what needs their person; absent where push is off (D-126). */
   readonly push?: PushSender | undefined;
+  /** The ports chat `uses`, for the items a body refers to (D-388); absent, a body refers to none. */
+  readonly ports?: ModulePorts;
 }
 
 /**
@@ -804,11 +815,11 @@ export const send = async (
   input: OutgoingMessage,
   sessionId?: string,
 ): Promise<Message> => {
-  const { atomically, clock, bus, log = NO_LOG, engine, push } = dependencies;
+  const { atomically, clock, bus, log = NO_LOG, engine, push, ports } = dependencies;
   const sent = await atomically(async (transaction) => {
     // The session the caller authenticated with, held live for this transaction (D-85).
     if (sessionId !== undefined) await requireLiveSession(transaction, clock, sessionId);
-    return await sendMessage(transaction, clock, context, input, engine, push?.capture);
+    return await sendMessage(transaction, clock, context, input, engine, push?.capture, ports);
   });
   if (sent.unformatted === 'engine') {
     // Inside the bounds the engine should never fail (D-101): a gap in them to close, not a broken

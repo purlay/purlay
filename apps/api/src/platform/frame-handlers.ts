@@ -10,6 +10,7 @@
  * Types only, as `module-kit` is, so a module can import them. A handler declares the parts of the context it uses in an
  * interface of its own that extends `FrameContext`; the router passes it the whole.
  */
+import type { ModulePorts } from './ports/module-ports';
 import type { Executor } from '@purlay/db';
 import type { ClientFrame, ClientOp, ServerFrame } from '@purlay/types';
 import type { Clock } from './clock';
@@ -40,6 +41,8 @@ export interface FrameIdentity {
 export interface FrameContext {
   readonly identity: FrameIdentity;
   readonly database: Executor;
+  /** The ports of what the frame's module `uses` (D-283 §3); absent where the process gave none, which is no port at all. */
+  readonly ports?: ModulePorts;
   /** The write path's transaction boundary (D-35). */
   readonly atomically: Atomically;
   readonly clock: Clock;

@@ -1046,7 +1046,7 @@ telling the inbox and appearing in the find; every item is a defect or a gap of 
 the typed lifecycle decision per table (#990), the core-enum guard (#994), the member-of-two-workspaces list check
 (#988), its non-vacuous form (#1010), the purge coverage (#1009), the set-keyed enum allowance (#1007) and the row-level
 lifecycle proof for `deleted` and `window` decisions (#1011) are merged, and every `anonymised` lifecycle decision is
-probed (all 42; the allow-list of unprobed tables is empty and capped at 0). A statement that reads a table by columns
+probed (all 43; the allow-list of unprobed tables is empty and capped at 0). A statement that reads a table by columns
 no index starts with is held too (`query-columns.integration.test.ts`, seven reasoned exceptions, capped at 7), but
 only as far as a source scan sees: a `where` or `orderBy` with a literal column on a chain it can follow to its table.
 For an upsert’s guard it also reads the unique target columns of that same `onConflict` callback: a
@@ -1141,14 +1141,15 @@ beyond the threshold is held by review.
 
 | Module | Requires | Optional | Provides |
 |---|---|---|---|
-| `chat` | — | — | — |
+| `chat` | — | `projects` | — |
 | `projects` | — | — | `projects.records` |
 
 ### `chat`
 
 The first module (D-250): what the product was before it was a set of modules, carved out of the core in the steps of §10.
 §1 to §10 and D-250 describe it, so this section says only what a section must. **Requires** nothing, **optional**
-nothing, **provides** nothing, as its row says.
+`projects` (D-388: a message refers to a work item through `uses: ['projects.records']`, and without projects no message refers to
+one), **provides** nothing, as its row says.
 
 - **Removal threshold.** None, because chat is the product the other modules sit beside and an operator's choice to run a
   server without it is `MODULES`, not a removal from the build. A measurable rule is needed before a package is sold

@@ -76,6 +76,7 @@ describe('the conformance corpus', () => {
       'strong',
       'delete',
       'link',
+      'itemReference',
       'break',
     ];
     expect(wanted.filter((kind) => !kinds.has(kind))).toEqual([]);

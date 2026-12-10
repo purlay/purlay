@@ -95,6 +95,7 @@
   --color-edge-container: var(--edge-container);
   --color-control-edge: var(--control-edge);
   --color-control-edge-hover: var(--control-edge-hover);
+  --color-switch-track: var(--switch-track);
   --color-check-edge: var(--check-edge);
   --color-toast-bg: var(--toast-bg);
   --color-toast-ink: var(--toast-ink);

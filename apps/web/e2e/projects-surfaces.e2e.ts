@@ -1,6 +1,6 @@
 /**
  * The projects' screens against the approved design's colour rules (2026-11-30), as a browser computes them, in the light
- * and the dark theme (midnight keeps the shell's own and is given nothing new here):
+ * and the dark theme (midnight takes dark's values for these screens, D-368, and is not checked here):
  *
  * - the page takes a tint, #f2f4f8 in light and #0e0e10 in dark (D-388); what is raised on it (the item's panel, a card) is
  *   white and #1b1b1e;

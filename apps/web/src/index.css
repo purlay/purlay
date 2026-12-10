@@ -1180,7 +1180,7 @@
     width: var(--space-7);
     height: var(--space-4);
     border-radius: var(--radius-md);
-    background: var(--control-edge-hover);
+    background: var(--switch-track);
     transition: background-color var(--duration-opening) var(--easing-standard);
     &::after {
       content: '';

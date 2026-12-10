@@ -176,8 +176,8 @@
   --nav-hover: #1a1a1f;
   --nav-selected: #232b47;
   --work-nav-selected: #26305a;
-  --work-nav-surface: #0d0d10;
-  --work-nav-hover: #1a1a1f;
+  --work-nav-surface: #151518;
+  --work-nav-hover: #1f1f24;
   --nav-border: rgba(255, 255, 255, 0.06);
   --work-nav-border: rgba(255, 255, 255, 0.09);
   --nav-ink: #f5f5f7;
@@ -234,6 +234,7 @@
   --edge-container: #303036;
   --control-edge: #73737e;
   --control-edge-hover: #8d8d98;
+  --switch-track: #4f4f51;
   --check-edge: #7a7a84;
   --toast-bg: #2a2a30;
   --toast-ink: #f4f4f5;
@@ -389,7 +390,7 @@
   --nav-surface: #f3f5fa;
   --nav-hover: #e7ebf6;
   --nav-selected: #d9e3fb;
-  --work-nav-selected: #d2ddfa;
+  --work-nav-selected: #c8d5f7;
   --work-nav-surface: #e4e9f5;
   --work-nav-hover: #dbe1f2;
   --nav-border: rgba(40, 56, 120, 0.1);
@@ -448,6 +449,7 @@
   --edge-container: #cfd5e0;
   --control-edge: #868c9b;
   --control-edge-hover: #6e7484;
+  --switch-track: #bebec6;
   --check-edge: #80808a;
   --toast-bg: #18181b;
   --toast-ink: #f4f4f5;
@@ -662,6 +664,7 @@
   --edge-container: #303036;
   --control-edge: #73737e;
   --control-edge-hover: #8d8d98;
+  --switch-track: #4f4f51;
   --check-edge: #7a7a84;
   --toast-bg: #2a2a30;
   --toast-ink: #f4f4f5;

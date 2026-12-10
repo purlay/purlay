@@ -15,15 +15,19 @@ taking B instead changes values, not components.
   tone in every theme now: `pairs.ts` holds `table-surface` on `table-page` at 1.09:1 in light as well as in dark and
   midnight (`PANEL_FROM_PAGE`), which reverses D-368's "nothing is asked of light".
 - **Containers.** `edge-container` (opaque) is the hairline round a raised container and `shadow-container` its shadow
-  (A: `shadow-card`'s value; B: none). Inside one, the header band (`table-head`) and the group rows (`table-group`) take
-  the page's tone, so a group reads as a shelf and its rows as paper on it. `table-hover`, `table-divider` and `edge-strong`
-  are opaque and cool.
+  (A: `shadow-card`'s value; B: none). Inside one, the column names sit on a band near the page's tone (`table-head`).
+  `table-group` takes the page's tone for a group's heading as a shelf, which the List's grid draws: today's headings also
+  carry the space between groups, which a tint would fill. `table-hover`, `table-divider` and `edge-strong` are opaque and
+  cool.
 - **Controls on the tint.** `control-edge` and `control-edge-hover` are opaque and held at 3:1 on the page, a container,
   a header band and a hovered row (`CONTROL_GROUNDS`), at rest and under the pointer; this ends D-368's exemption of a
   control's edge. `button-hover` and `button-press` move a step darker in light so a ghost button's hover shows on the tint
-  as well as on white, and `disabled-bg` moves a step darker so a disabled button keeps its shape on the tint.
-- **The left menu** of Projects takes its own ground, `work-nav-surface`, and its own hover, `work-nav-hover`, a step
-  darker than chat's `nav-surface` and `nav-hover`, which chat keeps unchanged. The menu's inks and the focus ring are held
+  as well as on white, and `disabled-bg` moves a step darker so a disabled button keeps its shape on the tint. The
+  Overview's Weekly review switch filled its off track with `control-edge-hover`; it reads `switch-track` now, at the
+  value it had, so the switch does not darken with the edge.
+- **The left menu** of Projects takes its own ground, `work-nav-surface`, and its own hover, `work-nav-hover`: in light a
+  step darker than chat's `nav-surface` and `nav-hover`, in dark a step lighter than the page; chat keeps its own. Its
+  current row, `work-nav-selected`, moves a step darker in light to stay apart from the new ground and hover. The menu's inks and the focus ring are held
   on both (`WORK_NAV`).
 - **Badges.** Every pill hue has an edge (`pill-*-edge`); teal and pink join the six hues so labels have enough distinct
   colours; three solid counts (`solid-red`, `solid-blue`, `solid-neutral`) carry a number that must be seen first; a small

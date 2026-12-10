@@ -254,6 +254,10 @@ describe('the board', () => {
     expect(card(view, 'IZM-16').textContent).toContain('in IZM-14 Tadilat firması seçimi');
     expect(task.textContent).toContain('High');
     expect(card(view, 'IZM-19').textContent).toContain('Urgent');
+    // Urgent is the solid red badge the List draws (D-390).
+    expect(within(card(view, 'IZM-19')).getByText('Urgent').className.split(' ')).toContain(
+      'bg-solid-red-bg',
+    );
     // Low, medium and none draw no tag on a card.
     expect(card(view, 'IZM-16').textContent).not.toMatch(/Urgent|High|Medium|Low/);
     expect(within(task).getByTitle('1 of 2 sub-items done').textContent).toBe('1/2');

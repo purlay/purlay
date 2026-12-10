@@ -34,7 +34,11 @@ export const BlockedChip = ({
       aria-hidden="true"
       {...{ [TIP_ATTRIBUTE]: itemId }}
       data-chip="blocked"
-      className={cn(CHIP, 'bg-pill-red-bg text-pill-red-ink shadow-pill-edge', className)}
+      className={cn(
+        CHIP,
+        'bg-pill-red-bg text-pill-red-ink inset-ring inset-ring-pill-red-edge',
+        className,
+      )}
     >
       <WorkGlyph name="lock" size="xs" />
       {t('projects.chip.blocked')}
@@ -58,7 +62,7 @@ export const BlocksChip = ({
     <span
       aria-hidden="true"
       data-chip="blocks"
-      className={cn(CHIP, 'text-ink-secondary shadow-pill-edge', className)}
+      className={cn(CHIP, 'text-ink-secondary inset-ring inset-ring-pill-neutral-edge', className)}
     >
       <WorkGlyph name="blocks" size="xs" />
       {t('projects.chip.blocks')}

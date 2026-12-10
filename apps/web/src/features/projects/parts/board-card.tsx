@@ -14,7 +14,7 @@ import { shortDay } from '../health-words';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { BlockedChip, BlocksChip, blockedSentence, blocksSentence } from './blocked-chip';
 import { Face } from './face';
-import { Pill, type Hue } from './pill';
+import { PriorityMark, type Hue } from './pill';
 import { WorkGlyph } from './work-glyph';
 
 export interface CardFacts {
@@ -168,9 +168,11 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
         )}
         {tag === null ? null : (
           <div className="mt-3 flex flex-wrap gap-2">
-            <Pill hue={tag} size="sm">
-              {t(tag === 'red' ? 'projects.priority.urgent' : 'projects.priority.high')}
-            </Pill>
+            {/* The same badge the List and the panel draw (D-390): urgent solid red, high amber with its bars. */}
+            <PriorityMark
+              priority={item.priority}
+              label={t(tag === 'red' ? 'projects.priority.urgent' : 'projects.priority.high')}
+            />
           </div>
         )}
         {/*

@@ -5,7 +5,7 @@
 import { describe, expect, test } from 'bun:test';
 import { render } from '@testing-library/react';
 import { installDom } from '../../../testing/dom';
-import { PriorityMark, StatusGlyph } from './pill';
+import { Pill, PriorityMark, StatusGlyph, type Hue } from './pill';
 
 installDom();
 
@@ -24,12 +24,49 @@ describe('a status glyph', () => {
   });
 });
 
+const classesOf = (element: Element | null): readonly string[] =>
+  (element?.getAttribute('class') ?? '').split(' ');
+
+describe('a pill (D-390)', () => {
+  test('every hue is a tint, its words in the hue and a hairline of its own hue, so it reads as a shape', () => {
+    const hues: readonly Hue[] = ['red', 'amber', 'green', 'blue', 'violet', 'neutral'];
+    for (const hue of hues) {
+      const { container } = render(<Pill hue={hue}>x</Pill>);
+      const classes = classesOf(container.firstElementChild);
+      for (const wanted of [
+        `bg-pill-${hue}-bg`,
+        `text-pill-${hue}-ink`,
+        'inset-ring',
+        `inset-ring-pill-${hue}-edge`,
+      ]) {
+        expect(classes).toContain(wanted);
+      }
+    }
+  });
+});
+
 describe('a priority mark', () => {
-  test('urgent is its word beside a red "!" kept from a screen reader; none is a dash', () => {
+  test('urgent is a solid red badge, its word beside a "!" kept from a screen reader; none is a dash', () => {
     const urgent = render(<PriorityMark priority="urgent" label="Acil" />);
     expect(urgent.container.textContent).toBe('!Acil');
     expect(urgent.container.querySelector('[aria-hidden="true"]')?.textContent).toBe('!');
+    const badge = classesOf(urgent.container.firstElementChild);
+    expect(badge).toContain('bg-solid-red-bg');
+    expect(badge).toContain('text-solid-red-ink');
     const none = render(<PriorityMark priority="none" label="Yok" />);
     expect(none.container.textContent).toBe('—');
+  });
+
+  test('high, medium and low are tinted badges, amber, blue and grey, their bars beside the word', () => {
+    const hueOf = { high: 'amber', medium: 'blue', low: 'neutral' } as const;
+    for (const [priority, hue] of Object.entries(hueOf)) {
+      const { container } = render(
+        <PriorityMark priority={priority as keyof typeof hueOf} label={priority} />,
+      );
+      const badge = container.firstElementChild;
+      expect(classesOf(badge)).toContain(`bg-pill-${hue}-bg`);
+      expect(badge?.textContent).toBe(priority);
+      expect(badge?.querySelectorAll('[aria-hidden="true"] i')).toHaveLength(3);
+    }
   });
 });

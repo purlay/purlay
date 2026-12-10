@@ -201,6 +201,16 @@ describe('projects’ sidebar', () => {
     );
     const mine = (): HTMLElement => within(sidebarOf(view)).getByRole('link', { name: /^My work/ });
     expect(mine().textContent).toBe('My work4, 4 open');
+    // The count is a small neutral badge, 16 high, in a hairline of its hue (D-390).
+    const badge = within(mine()).getByText('4').parentElement;
+    for (const wanted of [
+      'h-count-s',
+      'min-w-count-s',
+      'bg-pill-neutral-bg',
+      'inset-ring-pill-neutral-edge',
+    ]) {
+      expect(badge?.className.split(' ')).toContain(wanted);
+    }
     answer = (): Promise<ProjectOverview> => Promise.resolve({ ...OVERVIEW, myOpenCount: 5 });
     await act(async () => {
       await view.world.client.invalidateQueries({ queryKey: ['work-items'] });

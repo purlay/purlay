@@ -1067,6 +1067,19 @@ describe('a closed stage, and closing one (G0 M1)', () => {
   });
 });
 
+describe('a late item’s due day', () => {
+  test('is a red badge in its row, its lateness in its title and said to a screen reader (D-390)', async () => {
+    // Raf montajı is open and was due on Nov 20.
+    const world = await open();
+    const due = within(rowOf(world, 'Raf montajı')).getByTitle(/days? overdue$/);
+    for (const wanted of ['bg-pill-red-bg', 'text-pill-red-ink', 'inset-ring-pill-red-edge']) {
+      expect(due.className.split(' ')).toContain(wanted);
+    }
+    expect(due.textContent).toMatch(/days? overdue$/);
+    await leave(world);
+  });
+});
+
 describe('a change that moves no row (D-369)', () => {
   test('is drawn in its row, and a folded parent’s overdue count follows it', async () => {
     const late = ITEMS.map((each) => (each.id === id(5) ? { ...each, dueOn: '2026-11-21' } : each));

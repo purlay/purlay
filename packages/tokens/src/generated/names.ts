@@ -98,6 +98,7 @@ export const colorTokens = [
   'control-edge-hover',
   'switch-track',
   'check-edge',
+  'check-fill',
   'toast-bg',
   'toast-ink',
   'toast-ink-muted',
@@ -187,18 +188,8 @@ export const colorTokens = [
   'pill-neutral-bg',
   'pill-neutral-dot',
   'pill-neutral-edge',
-  'pill-teal-ink',
-  'pill-teal-bg',
-  'pill-teal-edge',
-  'pill-pink-ink',
-  'pill-pink-bg',
-  'pill-pink-edge',
   'solid-red-bg',
   'solid-red-ink',
-  'solid-blue-bg',
-  'solid-blue-ink',
-  'solid-neutral-bg',
-  'solid-neutral-ink',
 ] as const;
 
 export const fontSizeTokens = [

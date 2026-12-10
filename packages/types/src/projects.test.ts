@@ -40,6 +40,7 @@ import {
   statusLooks,
 } from './projects';
 import { NO_WORK_LEFT, projectHealth, type ProjectFacts } from './projects-health';
+import { MyWorkQuery } from './projects-my-work';
 
 const ID = '0199155c-6200-7b7f-8c11-2a4d3f9e1b70';
 
@@ -234,6 +235,29 @@ describe('a work item on the wire', () => {
       { after: `someday.${ID}` },
     ]) {
       expect({ query, valid: Value.Check(WorkItemQuery, query) }).toEqual({ query, valid: false });
+    }
+  });
+
+  test('the list and My work are narrowed by when an item was done, an instant written with its offset', () => {
+    for (const completed_from of [
+      '2026-12-01T00:00:00Z',
+      '2026-12-01T00:00:00.123Z',
+      '2026-12-01T03:00:00+03:00',
+    ]) {
+      for (const query of [{ completed_from }, { state: 'done', completed_from }]) {
+        expect({ query, valid: Value.Check(WorkItemQuery, query) }).toEqual({ query, valid: true });
+        expect({ query, valid: Value.Check(MyWorkQuery, query) }).toEqual({ query, valid: true });
+      }
+    }
+    for (const completed_from of [
+      '2026-12-01',
+      '2026-12-01T00:00:00',
+      'yesterday',
+      `2026-12-01T00:00:00.${'1'.repeat(40)}Z`,
+    ]) {
+      const query = { completed_from };
+      expect({ query, valid: Value.Check(WorkItemQuery, query) }).toEqual({ query, valid: false });
+      expect({ query, valid: Value.Check(MyWorkQuery, query) }).toEqual({ query, valid: false });
     }
   });
 

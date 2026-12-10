@@ -379,7 +379,24 @@ export const WorkItemPage = /* @__PURE__ */ Type.Object({
 export type WorkItemPage = Static<typeof WorkItemPage>;
 
 /**
- * The list's filters, each narrowing the last: `due_from` and `due_to` are days, both included. Newest first unless `order=due`:
+ * The longest instant `completed_from` takes: nine digits of a second and an offset (`2026-12-01T00:00:00.123456789+03:00`).
+ * PostgreSQL keeps microseconds, so a longer fraction says nothing more and is only work to read.
+ */
+export const COMPLETED_FROM_LENGTH_MAX = 35;
+
+/**
+ * An inclusive lower bound on when an item was done (`completedAt`), an instant with its offset (`Z` or `+03:00`): only done
+ * work has one, so it keeps done work alone, as My work's Done lately asks it (plan G4.4). The server refuses one that names
+ * no moment (`2026-02-30T…`, an hour of 24, the year 0000), which the format's pattern alone lets through.
+ */
+export const CompletedFrom = /* @__PURE__ */ Type.String({
+  format: 'date-time',
+  maxLength: COMPLETED_FROM_LENGTH_MAX,
+});
+
+/**
+ * The list's filters, each narrowing the last: `due_from` and `due_to` are days, both included; `completed_from` an instant,
+ * included. Newest first unless `order=due`:
  * by due day, then by id (the order items were made in), the undated last — My work's and the calendar's order. `before` goes on
  * from a page newest first, `after` from a page in due order; neither is taken in the other order.
  */
@@ -402,6 +419,7 @@ export const WorkItemQuery = /* @__PURE__ */ FromClient({
   ),
   due_from: /* @__PURE__ */ Type.Optional(Day),
   due_to: /* @__PURE__ */ Type.Optional(Day),
+  completed_from: /* @__PURE__ */ Type.Optional(CompletedFrom),
   order: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.Literal('due')),
   /** `true`: only the blocked items, open with an open blocker (plan G2); `false` is every item, as without it. */
   blocked: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.Boolean()),

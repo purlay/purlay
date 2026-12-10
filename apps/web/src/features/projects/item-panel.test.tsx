@@ -545,7 +545,7 @@ describe('the description', () => {
     const heights = panel
       .getByRole('button', { name: 'Save' })
       .className.split(' ')
-      .filter((each) => /^h-/.test(each));
+      .filter((each) => each.startsWith('h-'));
     expect(heights).toEqual(['h-control']);
   });
 });

@@ -109,12 +109,26 @@ export const DayPicker = ({
   const grid = useRef<HTMLDivElement>(null);
   // Set when the keyboard moved the day: only then does focus follow it into the grid.
   const followFocus = useRef(false);
+  const content = useRef<HTMLDivElement>(null);
+  /**
+   * The focus goes back to the picker's button as it closes from within, not once its fade has run (Radix's own return):
+   * for that fade the focus was on the page, where a key pressed then would land (audit 2 L10).
+   */
+  // Closing from within (a pick, Escape): the focus it gives back is not a person leaving with a typed day.
+  const closing = useRef(false);
+  const giveFocusBack = (): void => {
+    closing.current = true;
+    const own = content.current;
+    if (own === null || !own.contains(document.activeElement)) return;
+    document.querySelector<HTMLElement>(`[aria-controls="${CSS.escape(own.id)}"]`)?.focus();
+  };
 
   const allowed = (day: string): boolean =>
     (min === undefined || day >= min) && (max === undefined || day <= max);
   const quick = quickDays(today);
 
   const begin = (): void => {
+    closing.current = false;
     setFocused(
       value !== null && isDay(value) ? value : allowed(today) ? today : (min ?? max ?? today),
     );
@@ -146,6 +160,7 @@ export const DayPicker = ({
       setProblem(refused);
       return;
     }
+    giveFocusBack();
     setOpen(false);
     if (day !== value) onChange(day);
   };
@@ -223,7 +238,10 @@ export const DayPicker = ({
           aria-label={label}
           // A day typed and left by a click elsewhere is picked, as a field saves on leaving; what is no day changes nothing.
           // Escape is not this: it puts the day back.
+          ref={content}
+          onEscapeKeyDown={giveFocusBack}
           onInteractOutside={() => {
+            if (closing.current) return;
             const read = readTypedDay(typed, today, locale);
             if (read === 'unreadable' || read.day === null || !allowed(read.day)) return;
             if (read.day !== value) onChange(read.day);

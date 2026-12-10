@@ -18,41 +18,39 @@ interface Placed {
 
 test.describe('My work', () => {
   test('places, steps and drags the person’s items between their sections, as the server holds them', async ({
-    page,
-    signIn,
-    api,
-    tenant,
+    newcomer,
     expectNoAxe,
   }) => {
     test.setTimeout(90_000);
     // Other scenarios assign work to this person. Keep the rows used for the
     // pointer gestures in their own workspace so their positions stay predictable.
-    const workspace = await api('dogancan').post<{ id: string; slug: string }>('/api/workspaces', {
+    const person = await newcomer('my-work-drag');
+    const workspace = await person.api.post<{ id: string; slug: string }>('/api/workspaces', {
       name: 'My work drag',
       slug: `my-work-drag-${crypto.randomUUID().slice(0, 8)}`,
     });
     const workItems = `/api/workspaces/${workspace.id}/work-items`;
     const myWork = `/api/workspaces/${workspace.id}/my-work?state=open`;
-    const me = tenant.userIds.dogancan;
+    const me = person.userId;
     const first = uniqueName('Sözleşme taslağı');
     const second = uniqueName('Sürüm notları');
     const third = uniqueName('Envanter listesi');
     for (const title of [first, second, third])
-      await api('dogancan').post(workItems, { title, assigneeId: me });
+      await person.api.post(workItems, { title, assigneeId: me });
     const placement = async (title: string): Promise<string | null> => {
-      const read = await api('dogancan').get<Placed>(myWork);
+      const read = await person.api.get<Placed>(myWork);
       const item = read.data.find((each) => each.title === title);
       return item === undefined ? null : (read.placements[item.id]?.section ?? null);
     };
 
-    await signIn();
+    const page = await person.page();
     await page.goto(`/w/${workspace.slug}/projects/mine`);
     await shellReady(page);
     const main = page.getByRole('main');
     await expect(main.getByRole('heading', { level: 1, name: 'My work' })).toBeVisible();
     const row = (title: string): Locator => main.locator('[data-item-row]', { hasText: title });
     await expect(row(first)).toHaveAttribute('data-section', 'plan');
-    await expectNoAxe();
+    await expectNoAxe(page.locator('html'));
 
     // M opens Move to on the row; the first line says who sees it.
     await row(first).focus();
@@ -119,7 +117,7 @@ test.describe('My work', () => {
     await page.keyboard.press('Alt+ArrowUp');
     await expect
       .poll(async () => {
-        const read = await api('dogancan').get<Placed>(myWork);
+        const read = await person.api.get<Placed>(myWork);
         const rankOf = (title: string): string =>
           read.placements[read.data.find((each) => each.title === title)?.id ?? '']?.rank ?? '';
         return rankOf(third) < rankOf(first);

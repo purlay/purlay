@@ -21,7 +21,10 @@ taking B instead changes values, not components.
   cool.
 - **Controls on the tint.** `control-edge` and `control-edge-hover` are opaque and held at 3:1 on the page, a container,
   a header band and a hovered row (`CONTROL_GROUNDS`), at rest and under the pointer; this ends D-368's exemption of a
-  control's edge. `button-hover` and `button-press` move a step darker in light so a ghost button's hover shows on the tint
+  control's edge. They are also held under a ceiling, so an edge is seen but never reads as a black line (the owner, "fix
+  the black borders"): at rest at most 3.8:1 on any of those grounds, under the pointer at most 4.3:1. Light rests at
+  `#868c9b` (3.37 on white, 3.06 on the page) and firms to `#7e8494`; dark and midnight rest at `#6d6d78` (3.36 on a
+  container, 3.02 on a hovered row) and firm to `#757580`. `button-hover` and `button-press` move a step darker in light so a ghost button's hover shows on the tint
   as well as on white, and `disabled-bg` moves a step darker so a disabled button keeps its shape on the tint. The
   Overview's Weekly review switch filled its off track with `control-edge-hover`; it reads `switch-track` now, at the
   value it had, so the switch does not darken with the edge.

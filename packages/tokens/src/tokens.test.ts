@@ -479,6 +479,18 @@ describe('the audit refuses', () => {
     expect(audit(parsed.model).join('\n')).toContain('ink-muted on surface-100 (dark)');
   });
 
+  test('a control’s edge so dark it reads black: past its ceiling, not only under its floor (D-390)', () => {
+    const file = copy();
+    damage(file, 'color', 'control-edge', {
+      value: { dark: '#c8c8d0', midnight: '#c8c8d0', light: '#3a3e48' },
+    });
+    const parsed = parseTokens(file);
+    if (!parsed.ok) throw new Error(parsed.problems.join('\n'));
+    const said = audit(parsed.model).join('\n');
+    expect(said).toContain('control-edge on table-surface (light)');
+    expect(said).toContain('at most');
+  });
+
   test('a colour nobody decided anything about', () => {
     const file = copy();
     const color = file['color'];

@@ -232,8 +232,8 @@
   --ink-faint: #75757f;
   --edge-strong: #43434c;
   --edge-container: #303036;
-  --control-edge: #73737e;
-  --control-edge-hover: #8d8d98;
+  --control-edge: #6d6d78;
+  --control-edge-hover: #757580;
   --switch-track: #4f4f51;
   --check-edge: #7a7a84;
   --toast-bg: #2a2a30;
@@ -447,8 +447,8 @@
   --ink-faint: #8a8a94;
   --edge-strong: #c3c9d5;
   --edge-container: #cfd5e0;
-  --control-edge: #7a8090;
-  --control-edge-hover: #646a7a;
+  --control-edge: #868c9b;
+  --control-edge-hover: #7e8494;
   --switch-track: #bebec6;
   --check-edge: #80808a;
   --toast-bg: #18181b;
@@ -662,8 +662,8 @@
   --ink-faint: #75757f;
   --edge-strong: #43434c;
   --edge-container: #303036;
-  --control-edge: #73737e;
-  --control-edge-hover: #8d8d98;
+  --control-edge: #6d6d78;
+  --control-edge-hover: #757580;
   --switch-track: #4f4f51;
   --check-edge: #7a7a84;
   --toast-bg: #2a2a30;

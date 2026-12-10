@@ -409,7 +409,8 @@
   transition-duration: var(--duration-hover);
   transition-timing-function: var(--easing-standard);
   @media (prefers-reduced-motion: no-preference) {
-    &:active {
+    /* A disabled control does not answer a press. */
+    &:active:not(:disabled) {
       transform: scale(0.98);
     }
   }
@@ -419,7 +420,8 @@
   transition-duration: var(--duration-hover);
   transition-timing-function: var(--easing-standard);
   @media (prefers-reduced-motion: no-preference) {
-    &:active {
+    /* A disabled control does not answer a press. */
+    &:active:not(:disabled) {
       transform: scale(0.96);
     }
   }

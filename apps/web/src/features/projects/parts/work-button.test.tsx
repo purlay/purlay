@@ -127,6 +127,25 @@ describe('a Projects button', () => {
     }
   });
 
+  test('a disabled icon button is drawn in the disabled ink, with no hover or press fill, so it reads apart from an enabled one', () => {
+    const { getByRole } = render(
+      <TooltipProvider>
+        <WorkIconButton glyph="chevron-up" label="Move up" disabled />
+        <WorkIconButton glyph="chevron" label="Move down" />
+      </TooltipProvider>,
+    );
+    const off = getByRole('button', { name: 'Move up' }).className.split(' ');
+    expect(off).toContain('disabled:text-disabled-ink');
+    expect(off).toContain('disabled:cursor-not-allowed');
+    // Hover and press fills apply to an enabled button only: a disabled one must not light up under the pointer.
+    for (const name of off.filter((each) => /(^|:)(hover|active):/.test(each))) {
+      expect(name.startsWith('enabled:'), name).toBe(true);
+    }
+    expect(getByRole('button', { name: 'Move down' }).className).toContain(
+      'enabled:hover:bg-button-hover',
+    );
+  });
+
   test('a busy or finished primary is not the grey one: only the disabled attribute greys it', () => {
     for (const outcome of ['done', 'failed'] as const) {
       const classes = workButtonClasses('primary', undefined, outcome);

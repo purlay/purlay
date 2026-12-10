@@ -380,7 +380,7 @@ The web client: design system, layout, screens, interaction, accessibility, copy
 | [D-387](web-ui/D-387-one-proportional-scale-every-size-its-primitives.md) | One proportional scale for every size, its primitives and roles, and a list of what is off it that only shrinks | 2026-12-09 |  |
 | [D-388](web-ui/D-388-projects-menus-one-component-tab-leaves-menu.md) | Projects menus are one component; Tab leaves a menu and a view's menu opens under its tab | 2026-12-10 |  |
 | [D-389](web-ui/D-389-plus-view-lists-every-view-type-ones.md) | Plus View lists every view type, the ones not built disabled with their release | 2026-12-10 |  |
-| [D-390](web-ui/D-390-projects-page-tinted-containers-raised-bordered-badges-hued.md) | Projects: the page takes a tint, work sits in raised bordered containers, badges get a hue and an edge | 2026-12-10 |  |
+| [D-390](web-ui/D-390-projects-page-tinted-containers-raised-bordered-badges-hued.md) | Projects: the page takes a tint, work sits in raised bordered containers, badges get a hue and an edge | 2026-12-11 |  |
 
 ### mobile (15)
 

@@ -117,9 +117,14 @@ const CONTROL_EDGE_CEILING = 3.8;
 /** Under the pointer it firms a step, still short of black. */
 const CONTROL_EDGE_HOVER_CEILING = 4.3;
 const FACES = ['face-1', 'face-2', 'face-3', 'face-4', 'face-5', 'face-6'] as const;
-const HUES = ['red', 'amber', 'green', 'blue', 'violet', 'teal', 'pink', 'neutral'] as const;
-/** The solid counts (D-390): a number on a full fill where it must be seen first. */
-const SOLIDS = ['red', 'blue', 'neutral'] as const;
+const HUES = ['red', 'amber', 'green', 'blue', 'violet', 'neutral'] as const;
+/**
+ * Grounds that sit side by side and must not merge (D-390): each pair is a surface step, not a text's ratio, held so a
+ * change of one tone cannot make two areas one. The menu stands off the page, its row under the pointer off its current
+ * row, a row under the pointer off its container, and a blue badge's edge off a chosen row, whose blue it shares.
+ */
+const STEP = 1.08;
+const MENU_FROM_PAGE = 1.09;
 const SYNTAX = [
   'syntax-keyword',
   'syntax-string',
@@ -229,12 +234,43 @@ export const PAIRS: readonly Pair[] = [
     why: 'a pill: a health, a status, a priority, said in words on its own tint',
   })),
   ...cross(['pill-blue-ink'], ['pill-blue-bg'], TEXT, 'a mention in a comment'),
-  ...SOLIDS.map((hue): Pair => ({
-    foreground: `solid-${hue}-ink`,
-    background: `solid-${hue}-bg`,
-    minimum: TEXT,
-    why: 'a count on its solid fill',
-  })),
+  ...cross(
+    ['solid-red-ink'],
+    ['solid-red-bg'],
+    TEXT,
+    'an urgent priority’s words on its solid badge',
+  ),
+  ...cross(
+    ['work-nav-surface'],
+    ['table-page'],
+    MENU_FROM_PAGE,
+    'the projects product’s left menu a tone apart from its page; a surface’s ratio, not a text’s (D-390)',
+  ),
+  ...cross(
+    ['work-nav-hover'],
+    ['work-nav-selected'],
+    STEP,
+    'a menu row under the pointer told apart from the current one (D-390)',
+  ),
+  ...cross(
+    ['table-hover'],
+    ['table-surface'],
+    STEP,
+    'a row under the pointer told apart from the container it sits in (D-390)',
+  ),
+  ...cross(
+    ['pill-blue-edge'],
+    ['table-selected', 'table-selected-hover'],
+    1.4,
+    'a blue badge keeps its shape on a chosen row, whose blue its fill shares (D-390)',
+  ),
+  ...cross(
+    ['check-fill'],
+    ['table-surface', 'table-hover', 'table-selected', 'table-selected-hover'],
+    BOUNDARY,
+    'a ticked checkbox, its fill its only cue, on every ground a row can have, a chosen row hovered too (D-390)',
+  ),
+  ...cross(['on-accent'], ['check-fill'], BOUNDARY, 'the tick on a ticked checkbox (D-390)'),
   ...cross(
     ['control-edge'],
     CONTROL_GROUNDS,

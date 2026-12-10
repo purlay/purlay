@@ -97,6 +97,7 @@
   --color-control-edge-hover: var(--control-edge-hover);
   --color-switch-track: var(--switch-track);
   --color-check-edge: var(--check-edge);
+  --color-check-fill: var(--check-fill);
   --color-toast-bg: var(--toast-bg);
   --color-toast-ink: var(--toast-ink);
   --color-toast-ink-muted: var(--toast-ink-muted);
@@ -192,18 +193,8 @@
   --color-pill-neutral-bg: var(--pill-neutral-bg);
   --color-pill-neutral-dot: var(--pill-neutral-dot);
   --color-pill-neutral-edge: var(--pill-neutral-edge);
-  --color-pill-teal-ink: var(--pill-teal-ink);
-  --color-pill-teal-bg: var(--pill-teal-bg);
-  --color-pill-teal-edge: var(--pill-teal-edge);
-  --color-pill-pink-ink: var(--pill-pink-ink);
-  --color-pill-pink-bg: var(--pill-pink-bg);
-  --color-pill-pink-edge: var(--pill-pink-edge);
   --color-solid-red-bg: var(--solid-red-bg);
   --color-solid-red-ink: var(--solid-red-ink);
-  --color-solid-blue-bg: var(--solid-blue-bg);
-  --color-solid-blue-ink: var(--solid-blue-ink);
-  --color-solid-neutral-bg: var(--solid-neutral-bg);
-  --color-solid-neutral-ink: var(--solid-neutral-ink);
 
   /* Spacing: p-, m-, gap-, inset- … (the 4px grid; there is no multiplier) */
   --spacing-0: var(--space-0);

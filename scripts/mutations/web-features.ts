@@ -189,6 +189,22 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/chat/messages/editing.test.tsx'],
   },
   {
+    id: 'description-held-save-dropped',
+    why: 'what is typed while a description save is on its way is never sent, and is lost when the panel closes',
+    file: 'apps/web/src/features/projects/item-description.tsx',
+    find: '      if (next !== null && !sameDescription(next, written)) void save(next);',
+    replace: '',
+    tests: ['apps/web/src/features/projects/item-panel.test.tsx'],
+  },
+  {
+    id: 'description-refused-counted-as-sent',
+    why: 'after somebody else’s description is shown, the same words typed again over theirs are never saved',
+    file: 'apps/web/src/features/projects/item-description.tsx',
+    find: '          sent.current = null;',
+    replace: '',
+    tests: ['apps/web/src/features/projects/item-panel.test.tsx'],
+  },
+  {
     id: 'editor-ignores-ime-composition',
     why: 'an IME’s confirming Enter saves a half-composed edit of a sent message',
     file: 'apps/web/src/features/chat/messages/editing.tsx',

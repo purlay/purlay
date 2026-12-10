@@ -55,6 +55,7 @@ export type FailureKey =
   | 'failure.blockingUnlinkNoLead'
   | 'failure.depthLimit'
   | 'failure.workItemChanged'
+  | 'failure.referencedItemBusy'
   | 'failure.commentsLimit'
   | 'failure.followersLimit'
   | 'failure.savedLimit'
@@ -204,6 +205,8 @@ export const failureKey = (code: FailureCode): FailureKey => {
       return 'failure.depthLimit';
     case 'WORK_ITEM_CHANGED':
       return 'failure.workItemChanged';
+    case 'REFERENCED_ITEM_BUSY':
+      return 'failure.referencedItemBusy';
     // A write in an archived project, refused before its body is read (D-371): the way on is its restore.
     case 'PROJECT_ARCHIVED':
       return 'failure.projectArchived';

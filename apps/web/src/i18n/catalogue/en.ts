@@ -3951,6 +3951,8 @@ export const en = {
   'failure.depthLimit': 'Items nest three levels at most: put it under an item higher up.',
   'failure.workItemChanged':
     'Someone changed this item while you were editing. Its current version is shown.',
+  'failure.referencedItemBusy':
+    'An item this refers to is being changed right now. Try again in a moment.',
   'failure.projectArchived': 'This project is archived. Restore it to change it.',
   'failure.commentsLimit':
     'This item holds as many comments as it may. Talk it over in a conversation instead.',

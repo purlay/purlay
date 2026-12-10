@@ -338,6 +338,7 @@ const uploadRefusal = (
     case 'CONTAINER_DONE':
     case 'DEPTH_LIMIT':
     case 'WORK_ITEM_CHANGED':
+    case 'REFERENCED_ITEM_BUSY':
     case 'PROJECT_ARCHIVED':
     case 'COMMENT_NOT_FOUND':
     case 'SAVED_VIEW_NOT_FOUND':

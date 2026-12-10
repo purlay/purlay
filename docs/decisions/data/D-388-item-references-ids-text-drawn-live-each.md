@@ -62,7 +62,8 @@ picker and the chip, then "Mentioned in" in the item panel.
     write's own transaction (`ModulePorts.on`), never on a second connection while the send holds one. Socket frames and
     workers carry the workspace's grants as a request does (`entitlements` in their request scope), so the socket send, the
     HTTP send and a scheduled message's delivery ask the same question. Projects checks the items are its workspace's, held for
-    key share so none is deleted between the check and the row; a finishing reason (`override_reason`) is checked before the
+    key share so none is deleted between the check and the row, without waiting: an item someone is changing, moving or deleting
+    at that moment (held for update) is `409 REFERENCED_ITEM_BUSY`, and the text is sent again (`lock-order.ts`); a finishing reason (`override_reason`) is checked before the
     change writes anything and indexed as a comment. An edit asks only the items the text did not refer to before (projects reads them from the old words, chat from the
     message's rows, which the send wrote from its words), so fixing a typo does not fail because an item was deleted since, and a row is written only for an item
     still there. An incoming webhook has no author to ask: a post that refers to an item is `400 VALIDATION_FAILED` on `text`

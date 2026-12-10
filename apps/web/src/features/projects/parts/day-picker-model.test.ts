@@ -46,6 +46,24 @@ describe('a day typed', () => {
     expect(readTypedDay('<script>', today)).toBe('unreadable');
   });
 
+  test('a month by its name, either side of the day, in the person’s language or English, with or without the year', () => {
+    expect(readTypedDay('Dec 24', today, 'en')).toEqual({ day: '2026-12-24' });
+    expect(readTypedDay('24 december', today, 'en')).toEqual({ day: '2026-12-24' });
+    expect(readTypedDay('January 5, 2028', today, 'en')).toEqual({ day: '2028-01-05' });
+    expect(readTypedDay('Jan. 5', today, 'en')).toEqual({ day: '2027-01-05' });
+    expect(readTypedDay('24 Aralık', today, 'tr')).toEqual({ day: '2026-12-24' });
+    expect(readTypedDay('5 ŞUBAT 2027', today, 'tr')).toEqual({ day: '2027-02-05' });
+    expect(readTypedDay('ağu 3', today, 'tr')).toEqual({ day: '2027-08-03' });
+    // English names are read in Turkish too: a date pasted from an English mail.
+    expect(readTypedDay('Dec 24', today, 'tr')).toEqual({ day: '2026-12-24' });
+  });
+
+  test('a month name that is too short to be one month, or no month, is unreadable', () => {
+    expect(readTypedDay('Ju 4', today, 'en')).toBe('unreadable');
+    expect(readTypedDay('Decks 24', today, 'en')).toBe('unreadable');
+    expect(readTypedDay('Feb 30', today, 'en')).toBe('unreadable');
+  });
+
   test('a leap day is a day in a leap year; nothing typed is no day', () => {
     expect(readTypedDay('29.2.2028', today)).toEqual({ day: '2028-02-29' });
     expect(readTypedDay('   ', today)).toEqual({ day: null });

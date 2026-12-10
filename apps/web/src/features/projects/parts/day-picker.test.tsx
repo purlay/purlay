@@ -157,6 +157,14 @@ describe('the month grid', () => {
     expect(view.queryByRole('dialog')).not.toBeNull();
   });
 
+  test('a refused day says why when it is pressed, not silently (audit L5)', async () => {
+    const { view } = await draw({ first: '2026-12-10', max: '2026-12-10' });
+    const picker = await open(view);
+    expect(within(picker).queryByRole('alert')).toBeNull();
+    await person().click(within(picker).getByRole('button', { name: /December 11, 2026/ }));
+    expect(within(picker).getByRole('alert').textContent).not.toBe('');
+  });
+
   test('the range from the start to the due date is drawn, its ends named', async () => {
     const { view } = await draw({
       first: '2026-12-10',
@@ -210,6 +218,41 @@ describe('the quick choices and a typed day', () => {
     await person().clear(field);
     await person().type(field, '24.12{Enter}');
     expect(chosen).toEqual(['2026-12-24']);
+  });
+
+  test('a day typed with its month named is picked', async () => {
+    const { view, chosen } = await draw();
+    const picker = await open(view);
+    await person().type(within(picker).getByRole('textbox', { name: 'Due' }), 'Jan 5{Enter}');
+    expect(chosen).toEqual(['2027-01-05']);
+  });
+
+  test('a day typed and left by a click outside is picked, as a field saves on leaving (audit L5); Escape still puts it back', async () => {
+    const { view, chosen } = await draw();
+    let picker = await open(view);
+    await person().type(within(picker).getByRole('textbox', { name: 'Due' }), '24.12');
+    await person().click(document.body);
+    await waitFor(() => {
+      expect(view.queryByRole('dialog')).toBeNull();
+    });
+    expect(chosen).toEqual(['2026-12-24']);
+    picker = await open(view);
+    await person().type(within(picker).getByRole('textbox', { name: 'Due' }), '31.12{Escape}');
+    await waitFor(() => {
+      expect(view.queryByRole('dialog')).toBeNull();
+    });
+    expect(chosen).toEqual(['2026-12-24']);
+  });
+
+  test('what is typed and is no day, left by a click outside, changes nothing', async () => {
+    const { view, chosen } = await draw({ first: '2026-12-24' });
+    const picker = await open(view);
+    await person().type(within(picker).getByRole('textbox', { name: 'Due' }), 'soon');
+    await person().click(document.body);
+    await waitFor(() => {
+      expect(view.queryByRole('dialog')).toBeNull();
+    });
+    expect(chosen).toEqual([]);
   });
 });
 

@@ -139,8 +139,13 @@ export const DayPicker = ({
   const { dayName, monthName, weekday, weekdayLong } = formattersFor(locale);
   const asUtc = (day: string): Date => new Date(`${day}T00:00:00Z`);
 
+  const refused = refusal ?? t('projects.day.refused');
   const choose = (day: string | null): void => {
-    if (day !== null && !allowed(day)) return;
+    if (day !== null && !allowed(day)) {
+      // Said, not silent: a press on a day past a bound tells why nothing happened.
+      setProblem(refused);
+      return;
+    }
     setOpen(false);
     if (day !== value) onChange(day);
   };
@@ -167,14 +172,14 @@ export const DayPicker = ({
   };
 
   const readTyped = (): void => {
-    const read = readTypedDay(typed, today);
+    const read = readTypedDay(typed, today, locale);
     if (read === 'unreadable') {
       setProblem(t('projects.day.unreadable'));
       return;
     }
     const { day } = read;
     if (day !== null && !allowed(day)) {
-      setProblem(refusal ?? t('projects.day.unreadable'));
+      setProblem(refused);
       return;
     }
     choose(day);
@@ -216,6 +221,13 @@ export const DayPicker = ({
           sideOffset={4}
           collisionPadding={8}
           aria-label={label}
+          // A day typed and left by a click elsewhere is picked, as a field saves on leaving; what is no day changes nothing.
+          // Escape is not this: it puts the day back.
+          onInteractOutside={() => {
+            const read = readTypedDay(typed, today, locale);
+            if (read === 'unreadable' || read.day === null || !allowed(read.day)) return;
+            if (read.day !== value) onChange(read.day);
+          }}
           onOpenAutoFocus={(event) => {
             // The grid's day takes the focus, not the first field.
             event.preventDefault();

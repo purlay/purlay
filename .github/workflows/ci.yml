@@ -362,14 +362,20 @@ jobs:
     # One job per project and part (playwright.config.ts): each has a runner to itself, so the suite fits
     # its time, and the measurements are taken on a machine nothing else is using (D-227) — beside the
     # suite rather than after it, so measuring alone adds no time to the run.
+    # Each project's suite is two shards (#1713): on one runner its 505 tests took 16 to 18.7 minutes on two
+    # workers, and the job was cancelled at 20 with nothing failing. Two runners keep two workers each, so a
+    # test competes for a runner exactly as before; the measurements are one leg, as `exclude` says.
     strategy:
       fail-fast: false
       matrix:
         project: [chromium-dark, chromium-light, chromium-dark-narrow, chromium-light-narrow]
         part: [suite, measurements]
+        shard: [1, 2]
+        exclude:
+          - part: measurements
+            shard: 2
     runs-on: ubuntu-latest
-    # The suite also boots the app with no modules and with Projects alone after the full browser run.
-    timeout-minutes: ${{ matrix.part == 'suite' && 30 || 20 }}
+    timeout-minutes: 20
     env:
       DATABASE_URL: postgres://purlay:purlay@localhost:5432/purlay
     steps:
@@ -395,15 +401,17 @@ jobs:
         # The suite is not run again for content a pull request already ran it on; the measurements are,
         # on every commit of main, as the baselines are made there (D-332).
         if: matrix.part == 'suite' && needs.scope.outputs.reuse != 'true'
-        run: bun run test:e2e
+        # The total is the length of `matrix.shard`; with the measurements excluded, `strategy.job-total` is not it.
+        run: bun run test:e2e -- --shard=${{ matrix.shard }}/2
         env:
           PURLAY_E2E_PROJECT: ${{ matrix.project }}
           PURLAY_E2E_PERFORMANCE: skip
 
       # The frame on a server that runs no module (D-250): the same build and the same seeded world, served with
       # MODULES=none, in a real browser — no chat route asked for, no chat screen drawn, no console error.
+      # Once a project, in its first shard, the lighter one.
       - name: the browser with no module
-        if: matrix.part == 'suite' && needs.scope.outputs.reuse != 'true'
+        if: matrix.part == 'suite' && matrix.shard == 1 && needs.scope.outputs.reuse != 'true'
         run: bun run test:modules-none
         env:
           PURLAY_E2E_PROJECT: ${{ matrix.project }}
@@ -411,7 +419,7 @@ jobs:
       # The frame on a server that runs projects alone (design §8): one product door, the Overview as the front door,
       # Updates and the find from the core, and no route of chat asked for.
       - name: the browser with projects only
-        if: matrix.part == 'suite' && needs.scope.outputs.reuse != 'true'
+        if: matrix.part == 'suite' && matrix.shard == 1 && needs.scope.outputs.reuse != 'true'
         run: bun run test:modules-projects
         env:
           PURLAY_E2E_PROJECT: ${{ matrix.project }}
@@ -452,7 +460,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report-${{ matrix.project }}-${{ matrix.part }}
+          name: playwright-report-${{ matrix.project }}-${{ matrix.part }}-${{ matrix.shard }}
           path: |
             apps/web/playwright-report
             apps/web/test-results

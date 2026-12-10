@@ -368,7 +368,8 @@ jobs:
         project: [chromium-dark, chromium-light, chromium-dark-narrow, chromium-light-narrow]
         part: [suite, measurements]
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # The suite also boots the app with no modules and with Projects alone after the full browser run.
+    timeout-minutes: ${{ matrix.part == 'suite' && 30 || 20 }}
     env:
       DATABASE_URL: postgres://purlay:purlay@localhost:5432/purlay
     steps:
@@ -475,7 +476,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3, 4]
     runs-on: ubuntu-latest
     # Main 2026-11-07: setup plus 271 passing tests exhausted 12 minutes (1.4 + 10.6).
     # Main 2026-11-24: 352 passing tests took 19.4 minutes and the job 20.2, so the run was cancelled with nothing
@@ -503,7 +504,8 @@ jobs:
         uses: ./.github/actions/browsers
 
       - name: the browser tests on WebKit
-        run: bun run test:e2e --shard=${{ matrix.shard }}/2
+        # Give each WebKit worker its own browser server and seeded database.
+        run: bun run test:e2e --workers=1 --shard=${{ matrix.shard }}/${{ strategy.job-total }}
         env:
           PURLAY_E2E_PROJECT: webkit
           PURLAY_E2E_PERFORMANCE: skip

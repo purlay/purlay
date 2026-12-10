@@ -950,6 +950,7 @@ test.describe('the Overview dashboard’s cards line up', () => {
       }).toPass({ timeout: 5_000 });
       test.info().annotations.push({ type: 'layout', description: notes.join('\n') });
     }
+    await page.unrouteAll({ behavior: 'wait' });
   });
 
   test('the projects with no stages read as one sentence, and “Coming later” keeps its text wide on a phone, on screen and on paper', async ({
@@ -1720,6 +1721,7 @@ test.describe('the first screen is the overview (v1.7 §5)', () => {
       expect
         .soft(phone.attention.rows[0]?.[0] ?? Infinity, `${where}: the top of its first row`)
         .toBeLessThan(phone.viewport);
+      await page.unrouteAll({ behavior: 'wait' });
       await own.close();
     }
   });
@@ -1761,6 +1763,7 @@ test.describe('the first screen is the overview (v1.7 §5)', () => {
     });
     expect(fold.hero.bottom, 'the whole hero').toBeLessThanOrEqual(fold.viewport);
     expect(whole, 'at least one whole Needs attention row').toBeGreaterThanOrEqual(1);
+    await page.unrouteAll({ behavior: 'wait' });
     await own.close();
   });
 });
@@ -2004,6 +2007,7 @@ test.describe('Dashboard ⇄ Table moves as option C (v1.7 §6)', () => {
         ).toBeLessThanOrEqual(line);
     }
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+    await page.unrouteAll({ behavior: 'wait' });
   });
 });
 

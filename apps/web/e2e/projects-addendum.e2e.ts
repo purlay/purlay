@@ -471,6 +471,13 @@ test('Alt+↓ trades two rows by the same move; under reduced motion a drag and 
       for (const animation of document.getAnimations()) {
         const effect = animation.effect;
         if (!(effect instanceof KeyframeEffect)) continue;
+        // The pointer crosses rows during the drag. Their hover colour can change
+        // independently of the motion of the row or its placeholder.
+        if (
+          animation instanceof CSSTransition &&
+          animation.transitionProperty === 'background-color'
+        )
+          continue;
         const keys = effect.getKeyframes().flatMap((frame) => Object.keys(frame));
         if (
           keys.some(

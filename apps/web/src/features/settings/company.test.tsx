@@ -109,6 +109,7 @@ test('DNS proof is readable and copyable; its observed revision is verified befo
   );
   const add = await view.findByRole('button', { name: 'Add provider' });
   expect((add as HTMLButtonElement).disabled).toBe(true);
+  expect(view.getByText('Verify a company domain above to unlock Add provider.')).toBeDefined();
   await person().type(view.getByRole('textbox', { name: 'Domain' }), 'acme.example');
   await person().click(view.getByRole('button', { name: 'Add domain' }));
   await view.findByText('_purlay.acme.example');
@@ -121,6 +122,9 @@ test('DNS proof is readable and copyable; its observed revision is verified befo
     { workspace: IDS.workspace, id: COMPANY_DOMAIN.id, revision: COMPANY_DOMAIN.revision },
   ]);
   expect((add as HTMLButtonElement).disabled).toBe(false);
+  expect(
+    view.getByText('Your domain is verified. Add your OIDC provider, then test sign-in.'),
+  ).toBeDefined();
   await expectNoAxeViolations(view.getByRole('main'));
 });
 
@@ -153,6 +157,16 @@ test('provider test requires a real redirect and only refreshed server proof ena
     });
     await person().click(enable);
     await view.findByText('Sign-in enabled');
+    expect(
+      view.getByText(
+        'Members who have linked their company account can sign in to this workspace at this address.',
+      ),
+    ).toBeDefined();
+    expect(
+      view
+        .getByRole('link', { name: 'Manage sign-in requirements in Workspace security' })
+        .getAttribute('href'),
+    ).toBe('/w/acme/settings/security');
     expect(asked).toEqual([
       {
         workspaceId: IDS.workspace,

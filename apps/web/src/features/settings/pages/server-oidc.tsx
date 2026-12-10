@@ -108,6 +108,13 @@ export const OidcCard = ({ view }: { readonly view: ServerSettingsAnswer }): Rea
           </span>
         )}
       </SettingsRow>
+      {view.channels.oidc && oidc !== null && !lost && (
+        <SettingsRow label={t('settings.server.oidc.nameLabel')}>
+          <span className="break-words text-label text-ink">
+            {t('signIn.oidc', { name: oidc.name ?? t('signIn.oidc.default') })}
+          </span>
+        </SettingsRow>
+      )}
       {oidc === null && !lost && (
         <Inset>
           <p className="text-label font-normal text-ink-muted">{t('settings.server.oidc.empty')}</p>

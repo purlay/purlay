@@ -100,8 +100,10 @@ test.describe('the rules of blocking, as a member meets them', () => {
     const panel = panelOf(page);
     await expect(panel).toBeVisible();
     await panel.getByRole('button', { name: 'More' }).click();
-    await page.getByRole('menuitem', { name: 'Move to project…' }).click();
-    await page.getByRole('menuitem', { name: elsewhere.detail.name }).click();
+    await page.getByRole('menuitem', { name: 'Move to project…' }).press('ArrowRight');
+    const destination = page.getByRole('menuitem', { name: elsewhere.detail.name, exact: true });
+    await expect(destination).toBeVisible();
+    await destination.press('Enter');
     const refused =
       'The change was not saved. Only the project’s lead, an owner or an admin can move an item that is blocked.';
     // In a toast of the polite stack, as the panel's other failures are, and in no other live region.

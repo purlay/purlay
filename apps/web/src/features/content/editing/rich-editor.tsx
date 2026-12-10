@@ -1,4 +1,5 @@
 /** A formatted editing surface; Markdown remains the draft and transport format. */
+import { literalWebLinks } from '@purlay/markdown';
 import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { AllSelection, EditorState, TextSelection, type Command } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
@@ -505,11 +506,10 @@ export const RichEditor = (props: Props): React.JSX.Element => {
       removeLink: () => {
         const link = selectedLink(view.state);
         if (link === null) return;
-        view.dispatch(
-          closeHistory(
-            view.state.tr.removeMark(link.from, link.to, richSchema.marks.link).setStoredMarks([]),
-          ).scrollIntoView(),
-        );
+        const tr = view.state.tr.removeMark(link.from, link.to, richSchema.marks.link);
+        if (literalWebLinks(link.label).length > 0)
+          tr.addMark(link.from, link.to, richSchema.mark('unlinked'));
+        view.dispatch(closeHistory(tr.setStoredMarks([])).scrollIntoView());
         view.focus();
       },
       leaveCode: () => {

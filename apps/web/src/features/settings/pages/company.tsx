@@ -35,7 +35,10 @@ export const CompanyPage = (): React.JSX.Element => {
   const { user, companyWorkspaceId } = useSession();
   const { workspace } = useWorkspace();
   return (
-    <SettingsPage title={t('company.title')} description={t('company.description')}>
+    <SettingsPage
+      title={t('company.title')}
+      description={t('company.description', { workspace: workspace.name })}
+    >
       {methods.isError || methods.data === undefined ? (
         <SettingsCard>
           <CompanyLoading
@@ -200,7 +203,12 @@ const CompanyManagement = ({
             }}
           />
         ) : entries.length === 0 ? (
-          <p className={cardNoteClasses}>{t('company.connections.empty')}</p>
+          domains.data !== undefined &&
+          !domains.isError && (
+            <p className={cardNoteClasses}>
+              {t(verified.length > 0 ? 'company.connections.addNext' : 'company.connections.empty')}
+            </p>
+          )
         ) : (
           <ul className="flex flex-col">
             {entries.map((entry) => (
@@ -233,6 +241,7 @@ const CompanyManagement = ({
                     {t('company.connection.edit')}
                   </Button>
                   <Button
+                    variant={!entry.ready && !entry.enabled ? 'primary' : 'secondary'}
                     disabled={busy !== null || companyWorkspaceId !== undefined}
                     busy={busy === `test:${entry.id}`}
                     onClick={() => {
@@ -250,7 +259,7 @@ const CompanyManagement = ({
                     {t('company.connection.test')}
                   </Button>
                   <Button
-                    variant={entry.enabled ? 'secondary' : 'primary'}
+                    variant={entry.ready && !entry.enabled ? 'primary' : 'secondary'}
                     disabled={busy !== null || (!entry.enabled && !entry.ready)}
                     onClick={() => {
                       void run(
@@ -318,9 +327,22 @@ const CompanyManagement = ({
           }}
         />
       )}
-      <SettingsCard title={t('company.entry.title')} description={t('company.entry.description')}>
+      <SettingsCard
+        title={t('company.entry.title')}
+        description={t(
+          !connections.isError && entries.some((entry) => entry.enabled)
+            ? 'company.entry.available'
+            : 'company.entry.description',
+        )}
+      >
         <div className={cardBodyClasses}>
           <CompanyCopyValue label={t('company.entry.title')} value={signInAddress.toString()} />
+          <a
+            className="self-start text-label text-accent-text underline"
+            href={href('settings', { slug: workspace.slug, section: 'security' })}
+          >
+            {t('company.policyLink')}
+          </a>
           <Button
             className="self-start"
             disabled={busy !== null}

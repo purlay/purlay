@@ -119,7 +119,7 @@ export const DayPicker = ({
   const giveFocusBack = (): void => {
     closing.current = true;
     const own = content.current;
-    if (own === null || !own.contains(document.activeElement)) return;
+    if (!own?.contains(document.activeElement)) return;
     document.querySelector<HTMLElement>(`[aria-controls="${CSS.escape(own.id)}"]`)?.focus();
   };
 

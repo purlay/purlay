@@ -185,7 +185,7 @@ describe('New item', () => {
       within(dialog)
         .getByRole('button', { name })
         .className.split(' ')
-        .filter((each) => /^h-/.test(each));
+        .filter((each) => each.startsWith('h-'));
     for (const name of [/^Cancel$/, /^Create and add another/, /^Create$/]) {
       expect(heightOf(name), String(name)).toEqual(['h-primary']);
     }

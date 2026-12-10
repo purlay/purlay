@@ -1993,6 +1993,7 @@ describe('integration: work items in projects (design §6.1, §6.6)', () => {
     });
   });
 
+  // This transaction inserts the full 5,000-row fixture before exercising the HTTP boundary.
   test('a project holds at most its limit of items: the next one made or moved in is refused, and another project has room', async () => {
     await withRollback(async (db) => {
       const call = caller(db);
@@ -2037,7 +2038,7 @@ describe('integration: work items in projects (design §6.1, §6.6)', () => {
         (await call('POST', w.path, ada, { title: 'room again', projectId: full.id })).status,
       ).toBe(201);
     });
-  });
+  }, 60_000);
 
   test('an archived project’s items leave every list that does not name it, as they leave My work’s count; it takes no new item and none moved in, and what it holds stays as it is (D-371)', async () => {
     await withRollback(async (db) => {

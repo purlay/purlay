@@ -9,6 +9,23 @@ const source = (page: Page): Locator => page.locator('textarea[data-composer]');
 const mode = (page: Page): Locator =>
   page.getByRole('button', { name: 'Markdown source', exact: true });
 
+test('a bare channel address stays clickable after sending and reloading', async ({
+  page,
+  signIn,
+  room,
+}) => {
+  const made = await room();
+  await signIn();
+  await page.goto(made.path);
+  const url = 'https://purlay.app/w/mess/c/707f8a31-d58c-4d90-b9a2-b4223ae128af';
+  await rich(page).fill(`Kanal: ${url}.`);
+  await rich(page).press('Enter');
+  const link = page.locator('[data-message-body] a').filter({ hasText: url });
+  await expect(link).toHaveAttribute('href', url);
+  await page.reload();
+  await expect(link).toHaveAttribute('href', url);
+});
+
 test('immediate reload keeps the most recent formatted draft', async ({ page, signIn, room }) => {
   const made = await room();
   await signIn();

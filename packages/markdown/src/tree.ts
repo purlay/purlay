@@ -11,7 +11,7 @@
 import type { SafeHref } from './href';
 
 export type Inline =
-  | { readonly type: 'text'; readonly value: string }
+  | { readonly type: 'text'; readonly value: string; readonly unlinked?: true }
   | { readonly type: 'inlineCode'; readonly value: string }
   | { readonly type: 'emphasis'; readonly children: readonly Inline[] }
   | { readonly type: 'strong'; readonly children: readonly Inline[] }

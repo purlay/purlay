@@ -307,7 +307,7 @@
   }
   & [data-d~='w-act'] [data-d~='link'] {
     font-size: var(--text-nav-count-size);
-    padding: var(--space-1);
+    padding: var(--space-1) var(--space-2);
     border-radius: var(--space-1-5);
   }
   & [data-d~='w-foot'] {
@@ -2486,7 +2486,7 @@
   /* The design's small shared pieces the dashboard's parts use: a link, a progress bar, a key, the skeleton's lines. */
   & [data-d~='link'] {
     border-radius: var(--radius-chip);
-    padding: var(--space-1);
+    padding: var(--space-1) var(--space-2);
     color: var(--accent-text);
     font-size: var(--text-nav-count-size);
     font-weight: var(--weight-medium);

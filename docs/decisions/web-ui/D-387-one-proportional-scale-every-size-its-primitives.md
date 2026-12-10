@@ -219,8 +219,7 @@ widths, heights and opacity of step 5 (§9), and the 6 and 10px half steps of st
       - the phone crumb drawn up into the page's top padding (10);
       - the view options' button drawn into its tab's end, and its ruler (6);
       - the dashboard's timeline event and its flipped twin, the phone stage track, and the later link (6). The other
-        dashboard links take 4 all round, so a card's head keeps room for its line beside the title (WebKit cut
-        four of them at 8).
+        dashboard links take 8.
     - `space-1-5` and `space-2-5` therefore stay as tokens and on the debt list. Six dashboard radii also read them
       (step 8), as does the legend skeleton's sum.
     - Moving those needs one of two changes:
@@ -275,7 +274,7 @@ allow-list: no on-scale value draws them identically. It also asked for four tok
 | `features/projects/dashboard/chart-tips.tsx:118` | `py-1-5` | `py-1` |
 | `features/projects/dashboard/dashboard.css:95` | `gap: var(--space-1-5);` | `gap: var(--space-1);` |
 | `features/projects/dashboard/dashboard.css:97` | `padding: 0 var(--space-1) 0 var(--space-2-5);` | `padding: 0 var(--space-1) 0 var(--space-2);` |
-| `features/projects/dashboard/dashboard.css:310` | `padding: var(--space-1) var(--space-1-5);` | `padding: var(--space-1);` |
+| `features/projects/dashboard/dashboard.css:310` | `padding: var(--space-1) var(--space-1-5);` | `padding: var(--space-1) var(--space-2);` |
 | `features/projects/dashboard/dashboard.css:427` | `gap: var(--space-1-5); / margin-top: var(--space-1-5);` | `gap: var(--space-1); / margin-top: var(--space-1);` |
 | `features/projects/dashboard/dashboard.css:505` | `gap: var(--space-2-5);` | `gap: var(--space-2);` |
 | `features/projects/dashboard/dashboard.css:627` | `gap: var(--space-1-5);` | `gap: var(--space-1);` |
@@ -315,7 +314,7 @@ allow-list: no on-scale value draws them identically. It also asked for four tok
 | `features/projects/dashboard/dashboard.css:2229` | `grid-template-columns: var(--space-2-5) minmax(0, 1fr) auto; / gap: var(--space-0-5) var(--space-2-5);` | `grid-template-columns: var(--space-2) minmax(0, 1fr) auto; / gap: var(--space-0-5) var(--space-3);` |
 | `features/projects/dashboard/dashboard.css:2378` | `padding: var(--space-2) var(--space-2-5);` | `padding: var(--space-2) var(--space-3);` |
 | `features/projects/dashboard/dashboard.css:2407` | `padding: var(--space-2) var(--space-2-5);` | `padding: var(--space-2) var(--space-3);` |
-| `features/projects/dashboard/dashboard.css:2489` | `padding: var(--space-1) var(--space-1-5);` | `padding: var(--space-1);` |
+| `features/projects/dashboard/dashboard.css:2489` | `padding: var(--space-1) var(--space-1-5);` | `padding: var(--space-1) var(--space-2);` |
 | `features/projects/dashboard/dashboard.css:2560` | `gap: var(--space-1-5);` | `gap: var(--space-1);` |
 | `features/projects/dashboard/dashboard.css:2584` | `padding: var(--space-2-5) var(--space-3);` | `padding: var(--space-2) var(--space-3);` |
 | `features/projects/dashboard/dashboard.css:2601` | `margin-top: var(--space-1-5);` | `margin-top: var(--space-2);` |

@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 
 interface Step {
   id?: string;
+  name?: string;
   run?: string;
   uses?: string;
   if?: string;
@@ -147,7 +148,10 @@ describe('the pinned CI browser server', () => {
     expect(done.calls).toBe(`rm\n--force\n${cid}\n`);
   });
 
-  test.each(['browser', 'webkit'])('%s wires startup and unconditional cleanup', (name) => {
+  test.each([
+    ['browser', 'the browser tests'],
+    ['webkit', 'the browser tests on WebKit'],
+  ])('%s wires startup and unconditional cleanup', (name, tests) => {
     const workflow = Bun.YAML.parse(readFileSync('.github/workflows/ci.yml', 'utf8')) as {
       jobs: Record<string, { steps: Step[] }>;
     };
@@ -158,8 +162,8 @@ describe('the pinned CI browser server', () => {
     expect(lifecycle[0]?.['continue-on-error']).not.toBe(true);
     expect(lifecycle[1]?.if).toBe("always() && env.CI_BROWSER_CONTAINER_ID != ''");
     expect(lifecycle[1]?.with?.['cleanup']).toBe('true');
-    expect(steps.findIndex((step) => step === lifecycle[1])).toBeGreaterThan(
-      steps.findIndex((step) => step.run === 'bun run test:e2e'),
-    );
+    const run = steps.findIndex((step) => step.name === tests);
+    expect(run).toBeGreaterThan(-1);
+    expect(steps.findIndex((step) => step === lifecycle[1])).toBeGreaterThan(run);
   });
 });

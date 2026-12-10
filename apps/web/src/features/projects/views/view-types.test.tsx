@@ -50,9 +50,9 @@ const barOf = (world: World): HTMLElement =>
   within(world.main()).getByRole('navigation', { name: 'Views' });
 const addButton = (world: World): HTMLElement =>
   within(barOf(world)).getByRole('button', { name: 'Add view' });
-/** A menu item's name, the words its label points at (an item with a second line names itself by its first). */
+/** A menu item's name: its words, not the second line under them. */
 const nameOf = (item: Element | null): string | null =>
-  document.getElementById(item?.getAttribute('aria-labelledby') ?? '')?.textContent ?? null;
+  item?.querySelector('[id$="-name"]')?.textContent ?? null;
 const openAddMenu = async (world: World): Promise<HTMLElement> => {
   await person().click(addButton(world));
   return await world.view.findByRole('menu', { name: 'Add view' });

@@ -63,21 +63,25 @@ const REACHED_DANGER = 'data-[highlighted]:bg-pill-red-bg';
 export const workMenuItemClasses = cn(ITEM, ONE_LINE, REACHED);
 
 /** A key at the end of an item, as the design draws its kbd, on the kbd's 20px (`size-kbd`, D-387 step 5): a well, 11px words. */
+// Out of the item's name: an item named by its content (one with a second line) is its words, not its key too.
 const MenuKey = ({ children }: { readonly children: React.ReactNode }): React.JSX.Element => (
-  <span className="ml-auto inline-grid h-kbd min-w-kbd place-items-center rounded-check bg-surface-well px-1 text-door text-ink-tertiary">
+  <span
+    aria-hidden="true"
+    className="ml-auto inline-grid h-kbd min-w-kbd place-items-center rounded-check bg-surface-well px-1 text-door text-ink-tertiary"
+  >
     {children}
   </span>
 );
 
 /**
- * An item's words and, under them, its second line. The words alone are its name (`aria-labelledby`): the second line is said
+ * An item's words and, under them, its second line. The words alone are its name (its content, the line hidden): the line is said
  * after it as its description, never run into it.
  */
 const useWords = (
   children: React.ReactNode,
   description: string | undefined,
 ): {
-  readonly aria: { readonly 'aria-labelledby': string; readonly 'aria-describedby'?: string };
+  readonly aria: { readonly 'aria-labelledby': string } | { readonly 'aria-describedby': string };
   readonly height: string;
   readonly words: React.JSX.Element;
 } => {
@@ -85,10 +89,10 @@ const useWords = (
   const nameId = `${id}-name`;
   const lineId = `${id}-line`;
   return {
-    aria: {
-      'aria-labelledby': nameId,
-      ...(description === undefined ? {} : { 'aria-describedby': lineId }),
-    },
+    // With a second line the item is named by its content, which the hidden line leaves out (a name pointed at by
+    // `aria-labelledby` failed axe's visible-words rule), and described by that line.
+    aria:
+      description === undefined ? { 'aria-labelledby': nameId } : { 'aria-describedby': lineId },
     height: description === undefined ? ONE_LINE : TWO_LINES,
     words: (
       <span className="flex min-w-0 flex-1 flex-col">

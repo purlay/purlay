@@ -3327,8 +3327,10 @@
   & [data-d~='wk1'] [data-d~='wk-next'] [data-d~='a1'] {
     font-size: var(--text-control-size);
   }
+  /* Its words start on the column's edge, as the lines above it do; it keeps a link's height, so nothing moves. */
   & [data-d~='wk-more'] {
     margin-top: var(--space-1);
+    padding-inline: 0;
     font-size: var(--text-control-size);
   }
   & [data-d~='wk-equal'] {

@@ -60,7 +60,7 @@ import {
 } from './parts/work-menu';
 import { WorkPage, pageTitleClasses } from './parts/work-page';
 import { SkeletonRows, WorkError, WorkState } from './parts/work-states';
-import { WorkButton } from './parts/work-button';
+import { WorkButton, workButtonClasses } from './parts/work-button';
 import {
   ProjectCrumbs,
   ProjectHead,
@@ -1223,7 +1223,7 @@ const WorkScreen = ({
           <Link
             to="projectsOverview"
             params={{ slug: workspace.slug }}
-            className="text-control text-accent-text hover:underline"
+            className={workButtonClasses('secondary')}
           >
             {t('projects.work.backToOverview')}
           </Link>

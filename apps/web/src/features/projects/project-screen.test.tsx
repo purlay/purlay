@@ -1915,6 +1915,9 @@ describe('waiting and failing', () => {
     expect(
       within(gone.main()).getByRole('heading', { name: 'This project is not available' }),
     ).toBeDefined();
+    // The way out is a control a person aims at, a secondary button's 32, not a line of link text.
+    const back = within(gone.main()).getByRole('link', { name: 'Back to the overview' });
+    expect(back.className.split(' ')).toContain('h-control');
     await leave(gone);
   });
 

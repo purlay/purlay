@@ -25,8 +25,14 @@ test.describe('My work', () => {
     expectNoAxe,
   }) => {
     test.setTimeout(90_000);
-    const workItems = `/api/workspaces/${tenant.workspaceId}/work-items`;
-    const myWork = `/api/workspaces/${tenant.workspaceId}/my-work?state=open`;
+    // Other scenarios assign work to this person. Keep the rows used for the
+    // pointer gestures in their own workspace so their positions stay predictable.
+    const workspace = await api('dogancan').post<{ id: string; slug: string }>('/api/workspaces', {
+      name: 'My work drag',
+      slug: `my-work-drag-${crypto.randomUUID().slice(0, 8)}`,
+    });
+    const workItems = `/api/workspaces/${workspace.id}/work-items`;
+    const myWork = `/api/workspaces/${workspace.id}/my-work?state=open`;
     const me = tenant.userIds.dogancan;
     const first = uniqueName('Sözleşme taslağı');
     const second = uniqueName('Sürüm notları');
@@ -40,7 +46,7 @@ test.describe('My work', () => {
     };
 
     await signIn();
-    await page.goto(`/w/${tenant.slug}/projects/mine`);
+    await page.goto(`/w/${workspace.slug}/projects/mine`);
     await shellReady(page);
     const main = page.getByRole('main');
     await expect(main.getByRole('heading', { level: 1, name: 'My work' })).toBeVisible();
@@ -84,16 +90,24 @@ test.describe('My work', () => {
     expect(await pill.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe('solid');
     const transform = await lifted.evaluate((element) => getComputedStyle(element).transform);
     expect(transform).toMatch(/^matrix\(1, 0, 0, 1, /);
+    // The list can auto-scroll while its drag feedback is inspected. Aim at the
+    // current lower half of the named row immediately before releasing the mouse.
+    const destination = row(first);
+    await destination.scrollIntoViewIfNeeded();
+    const landing = await destination.boundingBox();
+    if (landing === null) throw new Error('the destination row is not drawn');
+    await page.mouse.move(landing.x + 200, landing.y + landing.height * 0.75);
     await page.mouse.up();
     await expect(row(third)).toHaveAttribute('data-section', 'today');
     await expect.poll(() => placement(third)).toBe('today');
 
     // Escape puts a drag back: nothing moves.
+    await row(second).scrollIntoViewIfNeeded();
     const again = await row(second).boundingBox();
     if (again === null) throw new Error('the row is not laid out');
     await page.mouse.move(again.x + 200, again.y + again.height / 2);
     await page.mouse.down();
-    await page.mouse.move(again.x + 210, target.y + 4, { steps: 8 });
+    await page.mouse.move(again.x + 210, again.y + again.height / 2 + 12, { steps: 4 });
     await expect(lifted).toBeVisible();
     await page.keyboard.press('Escape');
     await page.mouse.up();

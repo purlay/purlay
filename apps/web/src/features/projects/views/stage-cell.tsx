@@ -40,7 +40,7 @@ export const StageCell = memo(function StageCell({
   first = false,
 }: {
   readonly line: Line & { kind: 'stage' };
-  /** The List's first line: 12 above it, not a heading's 28 or 32 (`size-stage-head-first`), under the table's head row. */
+  /** The List's first line: 12 above it, not a heading's 28 or 32, under the table's head row. */
   readonly first?: boolean;
   readonly total: number;
   readonly done: number;

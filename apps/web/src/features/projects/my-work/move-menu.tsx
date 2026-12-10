@@ -95,7 +95,7 @@ export const MoveMenu = ({
           sideOffset={4}
           collisionPadding={8}
           aria-label={label}
-          className={cn(workMenuContentClasses, 'min-w-menu')}
+          className={cn(workMenuContentClasses, 'min-w-menu-move')}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             onClosed();
@@ -169,6 +169,8 @@ interface RowSheetProps {
   readonly onDone: () => void;
   readonly onDue: (day: string | null) => void;
   readonly onOpen: () => void;
+  /** Chooses the row for the bar, as a box does at a desk (G1.5b). */
+  readonly onSelect: () => void;
 }
 
 /**
@@ -188,6 +190,7 @@ export const RowSheet = ({
   onDone,
   onDue,
   onOpen,
+  onSelect,
 }: RowSheetProps): React.JSX.Element => {
   const { t, locale, format } = useI18n();
   const [page, setPage] = useState<SheetPage>('root');
@@ -266,6 +269,10 @@ export const RowSheet = ({
                 <button type="button" onClick={close(onOpen)} className={sheetRowClasses}>
                   <WorkGlyph name="arrow-right" className="text-ink-tertiary" />
                   {t('projects.mine.openItem')}
+                </button>
+                <button type="button" onClick={close(onSelect)} className={sheetRowClasses}>
+                  <WorkGlyph name="task" className="text-ink-tertiary" />
+                  {t('projects.mine.select')}
                 </button>
               </>
             ) : page === 'move' ? (

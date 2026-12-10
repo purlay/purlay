@@ -21,7 +21,8 @@ The same measurement found seven ways past the gates:
 - a token used outside its own family.
 
 The model also licensed off-grid spacing below 24px (`FINE_BELOW`). The migration has ten steps (#1694).
-This record covers its steps 0 to 3, which change no pixel.
+This record covers its steps 0 to 3, which change no pixel, the durations and tracking of step 4 (§8), and the
+widths, heights and opacity of step 5 (§9).
 
 **What changed.**
 
@@ -88,11 +89,93 @@ This record covers its steps 0 to 3, which change no pixel.
      beside the names instead.
 7. **The token page.** `tokens:generate` writes `docs/design/tokens.md` from the model: the scales, the aliases, the
    text styles and the debt. `tokens:check` fails when the page drifts.
+8. **Step 4: durations and tracking are on their ladders (2026-12-09).** Each token keeps its name; only its value
+   moves, so every class and `var()` follows without an edit.
+   - Durations go to the nearest step, as the proposal set them:
+     - 90 and 120ms go to 100ms. These are hover, collapse, calm, the chart cross and the swap, view and morph
+       outs. Hover is used in every area and is 20ms quicker.
+     - 180ms goes to 200ms (the dashboard swap's and the action button's in).
+     - 220, 240, 260 and 280ms go to 250ms. These are panel, module, layout, view-line, drawer, dash-sheet, draw and
+       dash-morph.
+   - The delays had no default, so each went to the stagger's 50ms, the nearest value:
+     - page-delay 70ms;
+     - view-delay 60ms;
+     - morph-delay 40ms.
+
+     Each out still ends after its in begins, so the overlaps stay short: 50ms where 40 to 60 were.
+   - `duration-calm` is 100ms. It is still the one length that reduced motion keeps, and every other length there is
+     0ms. Reveals, loops and the celebration keep their own caps.
+   - The export dialog's print waited a fixed 240ms, which its comment called the panel length and a frame. The dialog
+     leaves by its scrim's fade-out over `--duration-exit`, so the wait now reads that token and adds a frame. No number
+     can drift from the motion again.
+   - UX §9's bands now read 100ms for feedback and 250ms for a panel and for a layout move.
+   - Tracking:
+     - `text-page-title` goes from −0.017 to −0.02em, its 24px step's value.
+     - `text-page-title-narrow` (−0.017em) and `text-panel-title` (−0.012em) go to −0.015em, the 20px step's.
+     - The dashboard's `tracking-dash` sits on 20px figures and aliases `{tracking-tighter}`.
+     - `tracking-dash-title` sits on the 15px workspace size, which has no step. It aliases `{tracking-tight}`, the 16px
+       step's −0.011em and the nearest value to −0.006em, because the proposal folds 15px to 16.
+   - What stays listed, since the ratchet refuses a debt whose value moves while it is still off the scale:
+     - `text-display`, `text-dialog-title` and `text-summary-figure`, whose line heights are also off (31.2, 26 and
+       22px). They fold with step 7.
+     - The 15px styles, which fold with step 10.
+     - The arrival's glow, `calc(var(--duration-arrive) * 4)` (800ms), in six files. It is the fill that fades in four
+       times the rise (UX §9), and no step holds it.
+   - Twenty-five tokens left the debt list: 20 durations, 2 trackings and 3 text styles. The allow-list fell from
+     1,320 uses to 1,081.
+
+9. **Step 5: widths and heights are on the 4px grid (2026-12-10).**
+   - A size token off the grid takes the nearest step and keeps its name. A tie goes to the step that keeps what the
+     box holds whole: the larger one, unless a sum around it would leave the grid.
+
+     | Token | Before | After | Where it shows |
+     |---|---|---|---|
+     | `size-badge` | 18 | 20 | chat's unread count, the settings and invitation pills, the List's pill. D-97 named 18 a prototype measure; this supersedes it |
+     | `size-icon-compact` | 14 | 16 | the workspace chevron, Projects' small glyphs and status marks (the glyph's viewBox follows) |
+     | `size-glyph` | 10 | 12 | the health mark (its viewBox follows), My work's spacer |
+     | `size-row-compact` | 34 | 32 | every compact List row, read by the List's window |
+     | `size-sub-row` | 30 | 32 | Follow, and the add fields under a List, a Board and a project |
+     | `size-row-overview-compact` | 46 | 48 | the Overview's compact rows |
+     | `size-face-sm` | 22 | 20 | the small face; 20 keeps a step between 16 and 24 |
+     | `size-composer-field` | 46 | 48 | the empty comment field |
+     | `size-dash-cell` | 46 | 48 | the dashboard's heat cell |
+     | `size-dash-leg-row-phone` | 26 | 24 | the phone legend's row; its reach to 40 becomes 8 each way, on the scale (28 would leave 6) |
+     | `size-dash-sp-name-phone` | 30 | 32 | the phone stage name's row |
+     | `size-card-row`, `-compact` | 182, 166 | 180, 164 | a windowed Board card's row: the card is 2px shorter now that its face is 20, so the row follows it and the gap under it stays 12 or 8 |
+     | `size-switcher-option`, `size-bullet`, `size-composer` | 34, 6, 42 | 32, 8, 44 | nothing draws them |
+
+     `size-stage-head-first` (55px) was read by nothing and is removed.
+   - A half step used as a width or a height takes a step at its place; the spacing token waits for step 6:
+     - bars 6 → 8 (a project's progress, the group bar, the dashboard's bars);
+     - swatches, marks and skeleton bars 10 and 11 → 12, the current stage segment 14 → 16;
+     - the rail's unread badge 14 → 16 (its 14px line fits), the Board's and a pill's stripe 3 → 4;
+     - the menus' keys 18 → `size-kbd` 20, the kbd every other shortcut draws;
+     - icon buttons 22 → 24 (the view tab's options, the dashboard filter chip's clear), a pill → `size-pill` 24;
+     - the dashboard sentence's reserved line 18 → 20, and its attention pill 26 → 24 (it read a line height as a
+       height).
+
+     A grid column that holds one of these follows it, so nothing spills into its gap (the legend's swatch, the
+     agenda's mark, the event box).
+   - What stays listed:
+     - `size-stage-head` and `-comfortable` (69, 73): a row the List's window reads, a heading plus its hairline.
+       Moving one moves the space above the heading. Deriving them in code instead would change the List's tests,
+       which assume 32 for every line.
+     - Two dashboard skeletons (206 and 73px), as tall as the content they stand for, rules included. U1-H4 checks this.
+     - The List's branch stroke and its unstaged heading's spacer (10px). Each is set on the half-step indents it joins,
+       which move with step 6.
+   - **Opacity is a family.** `opacity-carried` (0.35) is what stays of a carried row or card in its place. The List and
+     the Board drew 0.35, My work 0.4. All three read the token, so My work's place is a little fainter.
+     - A value is a share from 0 to 1 in hundredths, refused otherwise.
+     - Code sets it with `cssVar()`, so no number is kept beside the stylesheet's.
+     - `tokens.json` goes from version 5 to 6, since a reader of the old shape refuses the new family.
+   - Seventeen tokens left the debt list: sixteen sizes on the grid, and the one removed. Two sizes stay. The allow-list
+     fell from 1,078 uses (main, after later changes lowered step 4's 1,081) to 997: the widths and heights, a 7px reach that is now 8, and the 11px inset the view options' press no
+     longer needs.
 
 **Rejected.**
 
-- **Hard gates now.** 1,320 uses and 105 tokens are off the scale. Folding them moves pixels on every screen,
-  and the owner is still deciding the folds (13 and 15px type, the 6 and 10px half steps, radius 10 and 14, the control ladder, line heights on 4px). A ratchet keeps new ones out until then.
+- **Hard gates now.** 1,320 uses and 105 tokens were off the scale (1,081 and 80 after step 4, 997 and 63 after step 5). Folding them moves
+  pixels on every screen, and the owner is still deciding the folds (13 and 15px type, the 6 and 10px half steps, radius 10 and 14, the control ladder, line heights on 4px). A ratchet keeps new ones out until then.
 - **Renumbering, or dropping the half-step names.** Every class would move at once with its value. Instead the
   pixels stay first, and each value moves later as its own change with screenshots.
 - **A single type strand.** No single ratio of 1.125 or more holds more than two of 12, 13 and 14px. Those three sizes
@@ -104,17 +187,19 @@ This record covers its steps 0 to 3, which change no pixel.
   one ratchet. A second gate would need a disable comment in each existing file.
 
 **Follow-ups.** My work (D-386) landed while this was open. Its uses that are off the scale are counted on the
-allow-list: no on-scale value draws them identically. It also asked for four tokens, and each still waits for one:
+allow-list: no on-scale value draws them identically. It also asked for four tokens, which step 5 settled:
 
-- the due column's width, 152px;
-- the Move to menu's width, 248px;
-- the carried row's dim, 0.4, as an opacity token. There is no opacity family yet;
-- the dragged copy's width, which is measured at runtime today.
+- the due column's width, 152px: `size-col-due-badge`. It replaces the List's 148px column the build drew;
+- the Move to menu's width, 248px: `size-menu-move`. It replaces the menus' 200px;
+- the carried row's dim: `opacity-carried`, at the List's and the Board's 0.35, folded from 0.4;
+- the dragged copy's width stays measured. It is 72% of the row's width (`my-work-drag.ts`), a share, not a length.
 
 **Cost of reversing.**
 
 - Delete the `scale` block, the three type families, the primitives and the aliases, and restore the literals. The
   generated CSS computes the same values either way.
 - Drop `scale-debt.json`, `scale-allowlist.json`, the two tests, the CI step and the lint branch.
+- Step 5: put each folded size back at its value with its debt entry and allow-list counts. Drop the `opacity` family
+  (schema, model, emit, version 6 → 5) and restore the three numbers.
 - The design-system artifact that once read this file unchanged (D-97 §1) needs the new keys or the resolved values.
   A re-sync has to teach it the `scale` block and the alias form.

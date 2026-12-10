@@ -155,9 +155,10 @@ describe('values the audit reads', () => {
     ['.a { width: calc(100% - 2px); }', []],
     ['.a { width: calc(4px +); }', []],
     // Shorthands: their durations and widths are judged, their colours and keywords are not.
+    ['.a { transition: opacity var(--duration-hover) var(--easing-standard); }', []],
     [
-      '.a { transition: opacity var(--duration-hover) var(--easing-standard); }',
-      ['off-scale duration 120ms'],
+      '.a { animation: glow calc(var(--duration-arrive) * 4) var(--easing-standard); }',
+      ['calc-factor * 4', 'off-scale duration 800ms'],
     ],
     ['.a { transition: opacity 0.12s ease-in; }', ['off-scale duration 0.12s']],
     ['.a { animation-timing-function: ease-in; }', ['off-scale easing ease-in']],

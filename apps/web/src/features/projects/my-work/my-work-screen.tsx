@@ -17,6 +17,7 @@
  */
 import { lazy, Suspense, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { WorkItem } from '@purlay/types';
+import { cssVar } from '@purlay/tokens';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { Link, useRoute } from '../../../router/router-provider';
 import { NO_PROJECT_ID, projectItemHref } from '../../../router/project-addresses';
@@ -34,6 +35,8 @@ import { weekdayDay } from '../dashboard/days';
 import { asksNewItem, useNewItem, useNewItemKey, withoutNewItem } from '../new-item';
 import { useProjectOverview } from '../overview-query';
 import { useCanEditProjects } from '../projects-api';
+import { chosenShown, useRowChoice } from '../parts/row-choice';
+import { SHEET_HEIGHT } from '../parts/selection-bar';
 import { healthShapeOf } from '../projects-sidebar';
 import { useToday } from '../today';
 import { useWorkspaceDays } from '../workspace-days';
@@ -71,6 +74,8 @@ import {
   type SectionKey,
 } from './model';
 import { RowSheet, SectionMark, StepKeys } from './move-menu';
+import { MyWorkBar } from './my-work-bar';
+import { useMyWorkBulk } from './my-work-bulk';
 
 const NewItemDialog = lazy(() => import('../new-item-dialog'));
 
@@ -92,8 +97,8 @@ type Line =
   | { readonly kind: 'empty'; readonly section: SectionKey }
   | { readonly kind: 'add'; readonly section: SectionKey };
 
-/** How much of the carried row stays where it was taken from: its place, faint (spec §3's 40 %). */
-const CARRIED_DIM = 0.4;
+/** How much of the carried row stays where it was taken from: its place, faint, as the List's (spec §3's 40 % on the token, D-387). */
+const CARRIED_DIM = cssVar('opacity-carried');
 
 const keyOfLine = (line: Line): string =>
   line.kind === 'item' ? `item:${line.item.id}` : `${line.kind}:${line.section}`;
@@ -287,7 +292,6 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
   const overview = useProjectOverview();
   const [search, setSearch] = useState('');
   const [collapsed, setCollapsed] = useState<ReadonlySet<SectionKey>>(new Set());
-  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [adding, setAdding] = useState<SectionKey | null>(null);
   const [addProject, setAddProject] = useState<string | null>(null);
   const [sheetFor, setSheetFor] = useState<string | null>(null);
@@ -372,7 +376,7 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
     },
     [byId, t, nameOf, sectionWords, format],
   );
-  const move = useMyWorkMoves(
+  const moves = useMyWorkMoves(
     useMemo(
       () => ({
         name: (itemId: string): string => {
@@ -385,11 +389,22 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
       [byId, nameOf, sectionWords, announce],
     ),
   );
+  const { move } = moves;
   const changes = useMyWorkItemChanges(nameOf);
+  const bulk = useMyWorkBulk(
+    useMemo(
+      () => ({ name: nameOf, projectOf, section: sectionWords }),
+      [nameOf, projectOf, sectionWords],
+    ),
+    moves,
+  );
   const createIn = useCreateInSection();
 
   // Focus follows an item a key moved: its row, wherever it is drawn now.
   const [follow, setFollow] = useState<string | null>(null);
+  // Where the focus goes when a change of the chosen rows lets them all go from the bar it was on: the line the first of them
+  // was drawn at, or the last line, never the page.
+  const [refocusAt, setRefocusAt] = useState<number | null>(null);
 
   const lines = useMemo((): readonly Line[] => {
     const out: Line[] = [];
@@ -418,6 +433,48 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
     });
     return out;
   }, [sections, collapsed, search, canEdit, projectOf]);
+
+  // The rows a person chooses for the bar (`row-choice.ts`): only those drawn are acted on, a row searched or folded away
+  // never is, and the count says what a change will reach.
+  const order = useMemo(
+    () => lines.flatMap((line) => (line.kind === 'item' ? [line.item.id] : [])),
+    [lines],
+  );
+  const choice = useRowChoice(() => order);
+  const { choose: chooseRow, extend, chooseOnly, clear: clearChosen, letGo } = choice;
+  // The chosen row the focus was last on: where Clear or Escape on the bar gives it back, as the bar goes.
+  const lastFocused = useRef<string | null>(null);
+  const chosen = useMemo(() => chosenShown(choice.chosen, order), [choice.chosen, order]);
+  const chosenItems = useMemo(
+    () => [...chosen].flatMap((itemId) => byId.get(itemId) ?? []),
+    [chosen, byId],
+  );
+  /** Ctrl or ⌘ A: every row of a section drawn. */
+  const chooseSection = (section: SectionKey): void => {
+    chooseOnly(
+      lines.flatMap((line) =>
+        line.kind === 'item' && line.section === section ? [line.item.id] : [],
+      ),
+    );
+  };
+  /** Shift+↑/↓ on a row: the focus to the next item's row that way, past headings and add lines, the range grown to it. */
+  const extendFrom = (itemId: string, step: 'up' | 'down'): void => {
+    const at = order.indexOf(itemId);
+    const to = order[step === 'up' ? at - 1 : at + 1];
+    if (to === undefined) return;
+    extend(itemId, to);
+    setFollow(to);
+  };
+
+  useLayoutEffect(() => {
+    if (refocusAt === null) return;
+    setRefocusAt(null);
+    // The nearest row of an item from there, down then up; a list with none left takes the line itself.
+    const from = Math.min(refocusAt, lines.length - 1);
+    const below = lines.findIndex((line, at) => at >= from && line.kind === 'item');
+    const above = lines.findLastIndex((line, at) => at < from && line.kind === 'item');
+    handle.current?.focusRow(below !== -1 ? below : above !== -1 ? above : from);
+  }, [refocusAt, lines]);
 
   useLayoutEffect(() => {
     if (follow === null) return;
@@ -457,13 +514,8 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
       open: (item): void => {
         navigate(projectItemHref(workspace.slug, item.projectId ?? NO_PROJECT_ID, item.id));
       },
-      choose: (itemId): void => {
-        setChosen((was) => {
-          const next = new Set(was);
-          if (next.has(itemId)) next.delete(itemId);
-          else next.add(itemId);
-          return next;
-        });
+      choose: (itemId, range): void => {
+        chooseRow(itemId, range);
       },
       markDone: (item): void => {
         changes.markDone(item, projectOf(item));
@@ -480,7 +532,7 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
       },
       focusRow,
     }),
-    [navigate, workspace.slug, changes, projectOf, move, focusRow],
+    [navigate, workspace.slug, chooseRow, changes, projectOf, move, focusRow],
   );
 
   const sizes = useMemo(
@@ -523,6 +575,7 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
     setFollow(item.id);
   };
 
+  const allChosen = chosen.size > 0 && chosen.size === order.length;
   const target = drag.state?.target ?? null;
   const carried = drag.state === null ? undefined : byId.get(drag.state.itemId);
   const sheetItem = sheetFor === null ? undefined : byId.get(sheetFor);
@@ -569,7 +622,7 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
             onChange={(event) => {
               setSearch(event.target.value);
             }}
-            className="h-control w-search rounded-md border-hairline border-table-border bg-field pr-2-5 pl-8 text-control font-normal text-ink transition duration-hover ease-standard placeholder:text-ink-tertiary hover:border-edge-strong focus:border-accent focus:bg-table-surface focus:shadow-field-focus focus:outline-none max-phone:h-10 max-phone:w-full"
+            className="h-control w-search rounded-md border-hairline border-table-border bg-field pr-2-5 pl-8 text-control font-normal text-ink transition duration-hover ease-standard placeholder:text-ink-tertiary hover:border-edge-strong focus:border-accent focus:bg-table-surface focus:shadow-field-focus focus:outline-none max-phone:h-touch max-phone:w-full"
           />
         </label>
         <p
@@ -602,33 +655,29 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
           TABLE_FRAME,
           'relative mt-4 flex min-h-0 flex-1 flex-col max-phone:-mx-4 max-phone:rounded-none max-phone:border-none',
         )}
+        // On a phone the bar is a sheet over the page's foot: the list ends above it while it is up.
+        style={phone && chosen.size > 0 ? { marginBottom: SHEET_HEIGHT } : undefined}
       >
         <div className="flex h-9 shrink-0 items-center border-b-hairline border-table-border text-fine-loose font-medium whitespace-nowrap text-ink-secondary max-phone:hidden">
           <div className={cn(MINE_COL.check, 'flex h-full items-center pl-3')}>
-            {canEdit ? (
-              <button
-                type="button"
-                role="checkbox"
-                aria-checked={
-                  chosen.size === 0 ? false : chosen.size === data.items.length ? true : 'mixed'
-                }
-                aria-label={t('projects.list.selectAll')}
-                onClick={() => {
-                  setChosen(
-                    chosen.size === data.items.length
-                      ? new Set()
-                      : new Set(data.items.map((each) => each.id)),
-                  );
-                }}
-                className={chooseBoxClasses(chosen.size > 0)}
-              >
-                {chosen.size === data.items.length ? (
-                  <WorkGlyph name="check" size="xs" />
-                ) : chosen.size > 0 ? (
-                  <span aria-hidden="true" className="block h-0-5 w-2 rounded-hair bg-current" />
-                ) : null}
-              </button>
-            ) : null}
+            {/* Every row drawn, a guest's too: a guest chooses rows to place them (D-386). */}
+            <button
+              type="button"
+              role="checkbox"
+              aria-checked={allChosen ? true : chosen.size > 0 ? 'mixed' : false}
+              aria-label={t('projects.list.selectAll')}
+              onClick={() => {
+                if (allChosen) clearChosen();
+                else chooseOnly(order);
+              }}
+              className={chooseBoxClasses(chosen.size > 0)}
+            >
+              {allChosen ? (
+                <WorkGlyph name="check" size="xs" />
+              ) : chosen.size > 0 ? (
+                <span aria-hidden="true" className="block h-0-5 w-2 rounded-hair bg-current" />
+              ) : null}
+            </button>
           </div>
           <div aria-hidden="true" className="min-w-0 flex-1 pl-1">
             {t('projects.list.column.item')}
@@ -700,6 +749,16 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
                     data-collapsed={String(line.collapsed)}
                     onKeyDown={(event) => {
                       if (event.target !== event.currentTarget) return;
+                      if (isChooseAll(event)) {
+                        event.preventDefault();
+                        chooseSection(line.section);
+                        return;
+                      }
+                      if (event.key === 'Escape' && chosen.size > 0) {
+                        event.preventDefault();
+                        clearChosen();
+                        return;
+                      }
                       if (event.key !== 'Enter' && event.key !== ' ') return;
                       event.preventDefault();
                       toggle();
@@ -874,7 +933,12 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
                   data-item={item.id}
                   data-section={line.section}
                   data-index={line.index}
-                  aria-selected={canEdit ? chosen.has(item.id) : undefined}
+                  aria-selected={chosen.has(item.id)}
+                  onFocus={(event) => {
+                    // The list's own: the row with the tab stop.
+                    attributes.onFocus();
+                    if (event.target === event.currentTarget) lastFocused.current = item.id;
+                  }}
                   onPointerDown={(event) => {
                     drag.pointerDown(event, {
                       id: item.id,
@@ -890,6 +954,11 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
                     )
                       return;
                     if (drag.consumeClick()) return;
+                    // With rows chosen, a tap on a phone chooses one more (or lets it go), as the bar's sheet is up.
+                    if (phone && chosen.size > 0) {
+                      chooseRow(item.id);
+                      return;
+                    }
                     if (phone) {
                       setSheetFor(item.id);
                       return;
@@ -905,6 +974,25 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
                       (event.target instanceof HTMLButtonElement &&
                         event.currentTarget.contains(event.target));
                     if (!inRow) return;
+                    if (own && isChooseAll(event)) {
+                      event.preventDefault();
+                      chooseSection(line.section);
+                      return;
+                    }
+                    if (
+                      own &&
+                      event.shiftKey &&
+                      !event.altKey &&
+                      !event.metaKey &&
+                      !event.ctrlKey &&
+                      (event.key === 'ArrowUp' || event.key === 'ArrowDown')
+                    ) {
+                      // Taken from the list, whose arrows would stop on headings and add lines.
+                      event.preventDefault();
+                      event.stopPropagation();
+                      extendFrom(item.id, event.key === 'ArrowUp' ? 'up' : 'down');
+                      return;
+                    }
                     const command = event.metaKey || event.ctrlKey;
                     if (
                       event.altKey &&
@@ -923,6 +1011,13 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
                     if (event.key === 'Enter') {
                       event.preventDefault();
                       actions.open(item);
+                    } else if (event.key === ' ') {
+                      event.preventDefault();
+                      chooseRow(item.id, event.shiftKey);
+                    } else if (event.key === 'Escape' && chosen.size > 0) {
+                      // The chosen rows go first; a second Escape is the page's again.
+                      event.preventDefault();
+                      clearChosen();
                     } else if (event.key === 'm' || event.key === 'M') {
                       event.preventDefault();
                       if (phone) setSheetFor(item.id);
@@ -975,6 +1070,42 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
               );
             }}
           />
+          {chosen.size > 0 ? (
+            <MyWorkBar
+              items={chosenItems}
+              canEdit={canEdit}
+              bulk={bulk}
+              onSettled={(sent, failed, hadFocus) => {
+                const changed = sent.filter((itemId) => !failed.includes(itemId));
+                const left = [...chosen].filter((itemId) => !changed.includes(itemId));
+                // The focus is on the bar, about to go with it, or the bar is gone already (its rows left the list as each was
+                // done): it is put on a row. A focus the person moved elsewhere meanwhile is left where it is.
+                const focused = document.activeElement;
+                const lost =
+                  focused === null ||
+                  focused === document.body ||
+                  focused.closest('[data-selection-bar]') !== null;
+                if (hadFocus && left.length === 0 && lost) {
+                  const first = lines.findIndex(
+                    (line) => line.kind === 'item' && sent.includes(line.item.id),
+                  );
+                  setRefocusAt(Math.max(first, 0));
+                }
+                letGo(changed);
+              }}
+              onClear={() => {
+                const first = lines.find((line) => line.kind === 'item');
+                const back =
+                  lastFocused.current !== null && chosen.has(lastFocused.current)
+                    ? lastFocused.current
+                    : first?.kind === 'item'
+                      ? first.item.id
+                      : null;
+                clearChosen();
+                if (back !== null) setFollow(back);
+              }}
+            />
+          ) : null}
           {target !== null && target.lineTop !== null ? (
             // Where the carried row lands: a 2px line in the focus colour with an end dot, across the title column on.
             <div
@@ -1041,11 +1172,21 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
           onOpen={() => {
             actions.open(sheetItem);
           }}
+          onSelect={() => {
+            chooseRow(sheetItem.id);
+          }}
         />
       )}
     </>
   );
 };
+
+/** Ctrl or ⌘ A, and nothing else held: every row of the focused section chosen. */
+const isChooseAll = (event: React.KeyboardEvent): boolean =>
+  (event.key === 'a' || event.key === 'A') &&
+  (event.metaKey || event.ctrlKey) &&
+  !event.altKey &&
+  !event.shiftKey;
 
 /** The reason under an add line changes no height here: the window's lines are the tokens' own. */
 const noReason = (): void => undefined;

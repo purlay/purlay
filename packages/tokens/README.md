@@ -25,6 +25,8 @@ on 4px, radius, sizes, strokes and durations. A value is a step of it, or it is 
   shrink: `tokens:check`, `apps/web/src/scale.test.ts` and CI's `scale:ratchet` refuse a new entry or a
   higher count. When you move a value onto the scale, remove or lower its entry in the same change.
 - **Code that computes with a length** reads `lengthPx['space-14']` from this package, not a number.
+- **An opacity is a token too** (`opacity-carried`, a share from 0 to 1 in hundredths): code sets it with
+  `cssVar('opacity-carried')`, never a number of its own.
 
 A token that **chat and Projects both read** is changed for both or neither. When only Projects should move, give
 Projects a token of its own (`work-nav-selected`, `work-nav-border`, `shadow-work-card`, `stroke-work-icon`) and leave
@@ -38,7 +40,7 @@ decision, not a guess from its name).
 
 The design system the seed came from (a claude.ai artifact) reads the same layout: every family is
 `{ tokens: [{ name, value, usage }] }` and `type` keeps its `groups`/`styles` layout. Since D-387 the file
-also has a `scale` block, three type families (`fontSize`, `leading`, `tracking`) and aliases in plain
+also has a `scale` block, three type families (`fontSize`, `leading`, `tracking`), an `opacity` family (version 6) and aliases in plain
 families and text style sizes (`{radius-2}`); a re-sync has to teach the design system those, or hand it
 the resolved values (`docs/design/tokens.md` lists them). This repository owns the file; do not edit the
 two independently.

@@ -1,8 +1,9 @@
 /**
  * My work through the real server (plan G4, D-386): the person's items land in To plan; M's Move to places one, Alt+↑ moves it
  * one place, a drag carries a row straight (a translation, never a tilt or a scale) into another section and Escape puts a
- * drag back; the server holds each placement. To plan refuses a step and says why. Light and dark, wide and narrow, by the
- * run's projects.
+ * drag back; the server holds each placement. To plan refuses a step and says why. The bar for chosen rows moves two at once
+ * and marks them done (G1.5b), by their boxes, and at 390 by the row's sheet and a tap. Light and dark, wide and narrow, by
+ * the run's projects.
  */
 import type { Locator } from '@playwright/test';
 import { expect, test } from './fixtures';
@@ -110,5 +111,64 @@ test.describe('My work', () => {
         return rankOf(third) < rankOf(first);
       })
       .toBe(true);
+  });
+
+  test('the bar for chosen rows moves two items to a section at once and marks them done, as the server holds them', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(90_000);
+    const workItems = `/api/workspaces/${tenant.workspaceId}/work-items`;
+    const myWork = `/api/workspaces/${tenant.workspaceId}/my-work?state=open`;
+    // Alice's own work: the drag test beside it, run in parallel, lays out dogancan's rows by the pixel.
+    const me = tenant.userIds.alice;
+    const one = uniqueName('Teklif');
+    const two = uniqueName('Fatura');
+    for (const title of [one, two]) await api('alice').post(workItems, { title, assigneeId: me });
+    const sectionOf = async (title: string): Promise<string | null | undefined> => {
+      const read = await api('alice').get<Placed>(myWork);
+      const item = read.data.find((each) => each.title === title);
+      return item === undefined ? undefined : (read.placements[item.id]?.section ?? null);
+    };
+
+    await signIn('alice');
+    await page.goto(`/w/${tenant.slug}/projects/mine`);
+    await shellReady(page);
+    const main = page.getByRole('main');
+    const row = (title: string): Locator => main.locator('[data-item-row]', { hasText: title });
+    await expect(row(one)).toHaveAttribute('data-section', 'plan');
+    // At this width, by their boxes.
+    await row(one).getByRole('checkbox').click();
+    await row(two).getByRole('checkbox').click();
+    const bar = page.getByRole('toolbar', { name: 'Selected items' });
+    await expect(bar.getByRole('status')).toHaveText('2 selected');
+    await bar.getByRole('button', { name: 'Move to' }).click();
+    const menu = page.getByRole('menu');
+    await expect(menu).toContainText('Only you see where your items sit');
+    await menu.getByRole('menuitem', { name: /Do later/ }).click();
+    await expect(page.getByText('Moved 2 items to Do later').first()).toBeVisible();
+    await expect.poll(() => sectionOf(one)).toBe('later');
+    await expect.poll(() => sectionOf(two)).toBe('later');
+    await expect(bar).toHaveCount(0);
+
+    // On a phone: the row's sheet chooses it, a tap then chooses another, and the bar is a sheet of 44s along the foot.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await row(one).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Select' }).click();
+    await row(two).click();
+    await expect(bar.getByRole('status')).toHaveText('2 selected');
+    for (const name of ['Mark done', 'Due date', 'Move to', 'Clear selection']) {
+      const box = await bar.getByRole('button', { name }).boundingBox();
+      expect(box?.height, name).toBeGreaterThanOrEqual(44);
+    }
+    const sheet = await bar.boundingBox();
+    expect(sheet === null ? null : Math.round(sheet.y + sheet.height)).toBe(844);
+    await bar.getByRole('button', { name: 'Mark done' }).click();
+    await expect(page.getByText('Marked 2 items done').first()).toBeVisible();
+    // Done work leaves the open list.
+    await expect.poll(() => sectionOf(one)).toBeUndefined();
+    await expect.poll(() => sectionOf(two)).toBeUndefined();
   });
 });

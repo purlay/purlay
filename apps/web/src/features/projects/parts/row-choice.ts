@@ -1,0 +1,101 @@
+/**
+ * The rows a person chooses for the bar at the foot (`selection-bar.tsx`), one rule for the List and My work: a box or Space
+ * chooses one row and makes it the anchor; Shift with a box or Space chooses every row from the anchor to it; Shift+↑/↓ grows a
+ * range from the row the keys started on; Ctrl or ⌘ A chooses a set of rows (the List's shown rows, My work's section).
+ *
+ * The order is asked for only when a range needs it, so choosing one row of five thousand never walks them all.
+ */
+import { useCallback, useRef, useState } from 'react';
+
+const NONE: ReadonlySet<string> = new Set();
+
+/** The set with `id` chosen, or let go when it was. */
+export const toggled = (chosen: ReadonlySet<string>, id: string): ReadonlySet<string> => {
+  const next = new Set(chosen);
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  return next;
+};
+
+/** Every row from `anchor` to `to` in `order`, either way, added to what is chosen; `to` alone without a drawn anchor. */
+export const ranged = (
+  chosen: ReadonlySet<string>,
+  order: readonly string[],
+  anchor: string | null,
+  to: string,
+): ReadonlySet<string> => {
+  const from = anchor === null ? -1 : order.indexOf(anchor);
+  const at = order.indexOf(to);
+  if (from === -1 || at === -1) return new Set([...chosen, to]);
+  return new Set([...chosen, ...order.slice(Math.min(from, at), Math.max(from, at) + 1)]);
+};
+
+/**
+ * Shift+↑/↓ from `from` to `to`: both chosen, with every row between the range's start and `to`. A row not chosen starts a new
+ * range there, what was chosen before kept.
+ */
+export const extended = (
+  chosen: ReadonlySet<string>,
+  anchor: string | null,
+  order: readonly string[],
+  from: string,
+  to: string,
+): { readonly chosen: ReadonlySet<string>; readonly anchor: string } => {
+  const start = anchor !== null && chosen.has(from) ? anchor : from;
+  return { chosen: ranged(new Set([...chosen, from]), order, start, to), anchor: start };
+};
+
+/** What is chosen among the rows drawn, in their order: a row searched or folded away is not acted on. */
+export const chosenShown = (
+  chosen: ReadonlySet<string>,
+  order: readonly string[],
+): ReadonlySet<string> =>
+  chosen.size === 0 ? chosen : new Set(order.filter((id) => chosen.has(id)));
+
+export interface RowChoice {
+  readonly chosen: ReadonlySet<string>;
+  /** A box or Space: one row, or with `range` (Shift) every row from the anchor to it. */
+  readonly choose: (id: string, range?: boolean) => void;
+  /** Shift+↑/↓: the range grown from the row left to the row reached. */
+  readonly extend: (from: string, to: string) => void;
+  /** Exactly these rows (Ctrl or ⌘ A, a head's box), or none. */
+  readonly chooseOnly: (ids: Iterable<string>) => void;
+  readonly clear: () => void;
+  /** These rows let go, the rest kept (a change ended: the rows it changed). */
+  readonly letGo: (ids: Iterable<string>) => void;
+}
+
+/** The chosen rows' state; `orderOf` gives the rows drawn, in order, read only when a range needs it. */
+export const useRowChoice = (orderOf: () => readonly string[]): RowChoice => {
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(NONE);
+  const anchor = useRef<string | null>(null);
+  const order = useRef(orderOf);
+  order.current = orderOf;
+  const choose = useCallback((id: string, range = false): void => {
+    if (range) {
+      const from = anchor.current;
+      setChosen((was) => ranged(was, order.current(), from, id));
+      return;
+    }
+    anchor.current = id;
+    setChosen((was) => toggled(was, id));
+  }, []);
+  const extend = useCallback((from: string, to: string): void => {
+    setChosen((was) => {
+      const next = extended(was, anchor.current, order.current(), from, to);
+      anchor.current = next.anchor;
+      return next.chosen;
+    });
+  }, []);
+  const chooseOnly = useCallback((ids: Iterable<string>): void => {
+    setChosen(new Set(ids));
+  }, []);
+  const clear = useCallback((): void => {
+    setChosen(NONE);
+  }, []);
+  const letGo = useCallback((ids: Iterable<string>): void => {
+    const gone = new Set(ids);
+    setChosen((was) => new Set([...was].filter((id) => !gone.has(id))));
+  }, []);
+  return { chosen, choose, extend, chooseOnly, clear, letGo };
+};

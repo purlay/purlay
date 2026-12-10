@@ -773,7 +773,7 @@ const NewItemDialog = ({
                       {anotherKeys.map((cap) => (
                         <kbd
                           key={cap}
-                          className="inline-grid h-4-5 min-w-4-5 place-items-center rounded-check bg-surface-well px-1 font-sans text-door text-ink-tertiary"
+                          className="inline-grid h-kbd min-w-kbd place-items-center rounded-check bg-surface-well px-1 font-sans text-door text-ink-tertiary"
                         >
                           {cap}
                         </kbd>

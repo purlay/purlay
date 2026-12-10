@@ -219,7 +219,7 @@ const GLYPHS = {
 
 export type WorkGlyphName = keyof typeof GLYPHS;
 
-/** The design's sizes: 12 (`i-xs`, a 2px line), 14 (`i-sm`), 16 (`i`), 20 (`i-lg`), all a 1.75 line, a step firmer than chat's (polish v5.2). */
+/** The design's sizes: 12 (`i-xs`, a 2px line), 16 (`i-sm`, the design's 14 on the scale, D-387 step 5), 16 (`i`), 20 (`i-lg`), all a 1.75 line, a step firmer than chat's (polish v5.2). */
 const SIZE = {
   xs: 'size-icon-sm work-icon-stroke-sm',
   sm: 'size-icon-compact work-icon-stroke',

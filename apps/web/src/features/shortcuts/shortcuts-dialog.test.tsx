@@ -173,7 +173,7 @@ describe('the platform', () => {
       [en['shortcuts.projects.branch'], ['←', '→']],
       [en['shortcuts.projects.open'], ['Enter']],
       [en['shortcuts.projects.choose'], ['Space']],
-      [en['shortcuts.projects.range'], ['Shift', 'Space']],
+      [en['shortcuts.projects.range'], ['Shift', 'Space', 'Shift', '↑', 'Shift', '↓']],
       [en['shortcuts.projects.all'], ['Ctrl', 'A']],
       [en['shortcuts.projects.status'], ['1…9']],
       [en['shortcuts.projects.assignMe'], ['I']],

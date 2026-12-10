@@ -36,7 +36,7 @@ export const MINE_COL = {
   check: 'w-10 shrink-0',
   project: 'w-col-health shrink-0 max-desk:w-list-who',
   status: 'w-list-status shrink-0 max-desk:w-list-status-narrow',
-  due: 'w-list-who shrink-0 max-desk:w-list-due-narrow',
+  due: 'w-col-due-badge shrink-0 max-desk:w-list-due-narrow',
   prio: 'w-list-prio shrink-0 max-desk:w-list-prio-narrow max-laptop:hidden',
 } as const;
 const cellClasses = 'flex h-full min-w-0 items-center px-2 max-phone:hidden';
@@ -53,7 +53,8 @@ export const itemName = (
 
 export interface RowActions {
   readonly open: (item: WorkItem) => void;
-  readonly choose: (itemId: string) => void;
+  /** A box: the row, or with `range` (Shift) every row from the last one chosen. */
+  readonly choose: (itemId: string, range?: boolean) => void;
   readonly markDone: (item: WorkItem) => void;
   readonly setDue: (item: WorkItem, day: string | null) => void;
   readonly move: (item: WorkItem, to: SectionKey) => void;
@@ -153,24 +154,23 @@ export const MyWorkRow = memo(function MyWorkRow({
         role="gridcell"
         className={cn(MINE_COL.check, 'flex h-full items-center pl-3', 'max-phone:hidden')}
       >
-        {canEdit ? (
-          <button
-            type="button"
-            role="checkbox"
-            tabIndex={-1}
-            aria-checked={chosen}
-            aria-label={t('projects.list.select', { title: item.title })}
-            onClick={(event) => {
-              event.stopPropagation();
-              actions.choose(item.id);
-            }}
-            className={chooseBoxClasses(chosen)}
-          >
-            {chosen ? (
-              <WorkGlyph name="check" size="xs" className={movementClass('mark-settle', reduced)} />
-            ) : null}
-          </button>
-        ) : null}
+        {/* A guest's too: a guest chooses rows to place them, which changes no item (D-386). */}
+        <button
+          type="button"
+          role="checkbox"
+          tabIndex={-1}
+          aria-checked={chosen}
+          aria-label={t('projects.list.select', { title: item.title })}
+          onClick={(event) => {
+            event.stopPropagation();
+            actions.choose(item.id, event.shiftKey);
+          }}
+          className={chooseBoxClasses(chosen)}
+        >
+          {chosen ? (
+            <WorkGlyph name="check" size="xs" className={movementClass('mark-settle', reduced)} />
+          ) : null}
+        </button>
       </div>
       <div
         role="gridcell"

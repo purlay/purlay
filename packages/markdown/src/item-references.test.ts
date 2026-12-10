@@ -8,6 +8,7 @@ import { excerptOf } from './plain';
 import {
   itemReferenceMarkdown,
   itemReferencesInPlain,
+  plainItemReferences,
   itemReferencesOf,
   itemReferenceUrl,
 } from './item-references';
@@ -76,6 +77,16 @@ describe('a reference in Markdown', () => {
   });
 });
 
+describe('a label written with marks', () => {
+  test('reads as its words, the marks and a line break gone', () => {
+    const tree = parseMarkdown(`[**WEB** _12_ ~~x~~ \`code\` a  \nb](purlay:item/${A})`);
+    expect(tree?.children[0]).toEqual({
+      type: 'paragraph',
+      children: [{ type: 'itemReference', id: A, label: 'WEB 12 x code a b' }],
+    });
+  });
+});
+
 describe('writing one', () => {
   test('is the label with its brackets escaped, and the address', () => {
     expect(itemReferenceMarkdown(A, 'WEB-12')).toBe(ref(A));
@@ -102,6 +113,20 @@ describe('a reference in plain text (an item comment)', () => {
     expect(itemReferencesInPlain('[WEB-1](purlay:item/nope)')).toEqual([]);
     expect(itemReferencesInPlain(`[WEB\n1](purlay:item/${A})`)).toEqual([]);
     expect(itemReferencesInPlain(ref(A, 'x'.repeat(201)))).toEqual([]);
+  });
+
+  test('is told where each is, with its label, for a client that draws the comment', () => {
+    const text = `see ${ref(A, 'WEB-1')} and ${ref(B, 'WEB-2')}`;
+    expect(plainItemReferences(text)).toEqual([
+      { start: 4, end: 4 + ref(A, 'WEB-1').length, label: 'WEB-1', id: A },
+      {
+        start: text.length - ref(B, 'WEB-2').length,
+        end: text.length,
+        label: 'WEB-2',
+        id: B,
+      },
+    ]);
+    expect(plainItemReferences('nothing here')).toEqual([]);
   });
 
   test('runs in linear time over a long text of near misses', () => {

@@ -67,6 +67,8 @@
         "projects.records"
       ],
       "routes": [
+        "/api/workspaces/:workspaceId/my-work",
+        "/api/workspaces/:workspaceId/my-work/**",
         "/api/workspaces/:workspaceId/project-dashboard",
         "/api/workspaces/:workspaceId/project-dashboard/items",
         "/api/workspaces/:workspaceId/project-events",

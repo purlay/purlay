@@ -2853,6 +2853,7 @@ export const tr = {
   'projects.day.typePlaceholder': 'Bir tarih yazın, ör. 24 Ara',
   'projects.day.unreadable': 'Bu bir tarih değil. 24 Aralık ya da 24.12.2026 gibi yazın.',
   'projects.day.refused': 'Bu gün burada seçilemez.',
+  'projects.day.readAs': '{day} olarak okundu. {reason}',
   'projects.comments.mention': 'Bahset',
   'projects.comments.title': 'Yorumlar',
   'projects.comments.loading': 'Yorumlar yükleniyor',

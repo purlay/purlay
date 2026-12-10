@@ -5,12 +5,26 @@
  * in 100ms (the shared pop motion, none under reduced motion). Chat keeps `ui/menu`.
  */
 import * as RadixMenu from '@radix-ui/react-dropdown-menu';
+import { useContext } from 'react';
 import { cn } from '../../../ui/cn';
+import { InWorkDialog } from './work-button';
 import { WorkGlyph, type WorkGlyphName } from './work-glyph';
 
-/** The menu's card, for a picker drawn as the menu is (`person-picker.tsx`). */
-export const workMenuContentClasses =
-  'work-type work-surface z-popover min-w-menu rounded-xl bg-table-surface p-1 text-ink shadow-float-edge data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out';
+const MENU_CARD =
+  'work-type work-surface min-w-menu rounded-xl bg-table-surface p-1 text-ink shadow-float-edge data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out';
+
+/** The menu's card, for a picker drawn as the menu is (`person-picker.tsx`), over the page. */
+export const workMenuContentClasses = cn('z-popover', MENU_CARD);
+
+/**
+ * The layer a popover opens in: over the page, or inside a Projects dialog over its scrim (`z-palette`), as the dialog's tips
+ * do; a popover under the scrim is drawn but cannot be pressed (the New item dialog's pickers were).
+ */
+export const useWorkPopoverLayer = (): 'z-popover' | 'z-toast' =>
+  useContext(InWorkDialog) ? 'z-toast' : 'z-popover';
+
+/** The menu's card in the layer it opens in: the menu's own and every picker drawn as it is. */
+export const useWorkMenuContentClasses = (): string => cn(useWorkPopoverLayer(), MENU_CARD);
 
 /**
  * A 32px row of the menu, for a picker's options. No outline of its own: an item reached by the keyboard takes the shared one,
@@ -55,29 +69,32 @@ export const WorkMenu = ({
   modal,
   onKeyDown,
   onCloseAutoFocus,
-}: WorkMenuProps): React.JSX.Element => (
-  <RadixMenu.Root
-    {...(onOpenChange === undefined ? {} : { onOpenChange })}
-    {...(open === undefined ? {} : { open })}
-    {...(modal === undefined ? {} : { modal })}
-  >
-    <RadixMenu.Trigger asChild>{trigger}</RadixMenu.Trigger>
-    <RadixMenu.Portal>
-      <RadixMenu.Content
-        className={workMenuContentClasses}
-        align={align}
-        side={side}
-        sideOffset={4}
-        collisionPadding={8}
-        {...(label === undefined ? {} : { 'aria-label': label })}
-        {...(onKeyDown === undefined ? {} : { onKeyDown })}
-        {...(onCloseAutoFocus === undefined ? {} : { onCloseAutoFocus })}
-      >
-        {children}
-      </RadixMenu.Content>
-    </RadixMenu.Portal>
-  </RadixMenu.Root>
-);
+}: WorkMenuProps): React.JSX.Element => {
+  const contentClasses = useWorkMenuContentClasses();
+  return (
+    <RadixMenu.Root
+      {...(onOpenChange === undefined ? {} : { onOpenChange })}
+      {...(open === undefined ? {} : { open })}
+      {...(modal === undefined ? {} : { modal })}
+    >
+      <RadixMenu.Trigger asChild>{trigger}</RadixMenu.Trigger>
+      <RadixMenu.Portal>
+        <RadixMenu.Content
+          className={contentClasses}
+          align={align}
+          side={side}
+          sideOffset={4}
+          collisionPadding={8}
+          {...(label === undefined ? {} : { 'aria-label': label })}
+          {...(onKeyDown === undefined ? {} : { onKeyDown })}
+          {...(onCloseAutoFocus === undefined ? {} : { onCloseAutoFocus })}
+        >
+          {children}
+        </RadixMenu.Content>
+      </RadixMenu.Portal>
+    </RadixMenu.Root>
+  );
+};
 
 interface WorkMenuItemProps {
   readonly onSelect: () => void;

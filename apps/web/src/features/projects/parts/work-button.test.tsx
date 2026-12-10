@@ -8,6 +8,7 @@ import { render } from '@testing-library/react';
 import { installDom } from '../../../testing/dom';
 import { person } from '../../../testing/user';
 import {
+  InWorkDialog,
   WorkButton,
   WorkIconButton,
   workButtonClasses,
@@ -144,6 +145,37 @@ describe('a Projects button', () => {
     expect(getByRole('button', { name: 'Move down' }).className).toContain(
       'enabled:hover:bg-button-hover',
     );
+  });
+
+  test('a menu opened inside a Projects dialog opens over the dialog’s scrim, not under it; on a page it stays a popover', async () => {
+    const { getByRole, findByRole } = render(
+      <TooltipProvider>
+        <WorkMenu trigger={<WorkButton>On the page</WorkButton>} label="Page menu">
+          <WorkMenuItem onSelect={() => undefined}>One</WorkMenuItem>
+        </WorkMenu>
+        <InWorkDialog.Provider value>
+          <WorkMenu trigger={<WorkButton>In the dialog</WorkButton>} label="Dialog menu">
+            <WorkMenuItem onSelect={() => undefined}>Two</WorkMenuItem>
+          </WorkMenu>
+        </InWorkDialog.Provider>
+      </TooltipProvider>,
+    );
+    await person().click(getByRole('button', { name: 'In the dialog' }));
+    const inDialog =
+      (await findByRole('menuitem', { name: 'Two' }))
+        .closest('[role=menu]')
+        ?.className.split(' ') ?? [];
+    // The dialog's scrim is `z-palette`: a menu under it is drawn but cannot be pressed.
+    expect(inDialog).toContain('z-toast');
+    expect(inDialog).not.toContain('z-popover');
+    await person().keyboard('{Escape}');
+    await person().click(getByRole('button', { name: 'On the page' }));
+    const onPage =
+      (await findByRole('menuitem', { name: 'One' }))
+        .closest('[role=menu]')
+        ?.className.split(' ') ?? [];
+    expect(onPage).toContain('z-popover');
+    expect(onPage).not.toContain('z-toast');
   });
 
   test('a busy or finished primary is not the grey one: only the disabled attribute greys it', () => {

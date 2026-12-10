@@ -17,7 +17,7 @@ import { cn } from '../../../ui/cn';
 import { peopleMatching } from '../person-match';
 import { Face } from './face';
 import { WorkGlyph } from './work-glyph';
-import { workMenuContentClasses, workMenuItemClasses } from './work-menu';
+import { useWorkMenuContentClasses, workMenuItemClasses } from './work-menu';
 
 /** The people an item may be given to: current members who are not guests, the person themself first, then by name. */
 export const assignableMembers = (
@@ -65,6 +65,7 @@ export const PersonPicker = ({
   onChange,
 }: PersonPickerProps): React.JSX.Element => {
   const { t } = useI18n();
+  const menuCard = useWorkMenuContentClasses();
   const listId = useId();
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState('');
@@ -143,7 +144,7 @@ export const PersonPicker = ({
           sideOffset={4}
           collisionPadding={8}
           aria-label={label}
-          className={cn(workMenuContentClasses, 'flex flex-col')}
+          className={cn(menuCard, 'flex flex-col')}
         >
           <input
             type="text"

@@ -77,7 +77,9 @@ picker and the chip, then "Mentioned in" in the item panel.
   composition as for routes and workers), so the socket send and the HTTP send ask the same question; a scheduled message is
   asked at its delivery, as its author may see then.
 - **Chat lists projects as `optional`** (`uses: ['projects.records']`, `degrades`: no message refers to a work item), the first
-  optional edge of the build; `features/chat/degradation.testing.ts` holds it. Number: the projects design (§6.9, plan line 2439)
+  optional edge of the build; `features/chat/degradation.testing.ts` holds it. The registry starts a module's partners first,
+  so projects now starts before chat: the server's lists (the running modules, the find's groups) follow that start order, and
+  the palette orders the find's sections itself (messages, projects, items), so the screen does not move. Number: the projects design (§6.9, plan line 2439)
   named `chat/0023` for `record_conversations`; the roadmap's decision 11 gave 0023 to this, and record conversations take the next
   free number when G6 builds them. `projects/0027` was the roadmap's planning number for time (G3): whichever merges second
   takes the next number.

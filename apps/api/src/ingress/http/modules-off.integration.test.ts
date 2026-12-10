@@ -9,7 +9,7 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { closeIntegrationDatabase, withRollback, type Executor } from '@purlay/db';
 import { messageId } from '@purlay/types';
-import { bundledModules, compose, composition } from '../../composition';
+import { bundledModules, compose, composition, runningModuleIds } from '../../composition';
 import { chatModule } from '../../features/chat/module';
 import { projectsModule } from '../../features/projects/module';
 import { fixedClock } from '../../platform/clock';
@@ -93,10 +93,14 @@ describe('integration: an application with no module is the core alone', () => {
       const modulesOf = async (modules: typeof composition): Promise<unknown> =>
         ((await caller(db, modules)('GET', '/api/me', ada)).body as { modules: unknown }).modules;
       for (const cell of moduleCells(bundledModules)) {
+        // Which modules, in the registry's start order; a client draws them in its own (D-388).
         expect({ cell: cell.label, modules: await modulesOf(cell.composition) }).toEqual({
           cell: cell.label,
-          modules: cell.ids,
+          modules: runningModuleIds(cell.composition),
         });
+        expect([...((await modulesOf(cell.composition)) as string[])].sort()).toEqual(
+          [...cell.ids].sort(),
+        );
       }
     });
   });

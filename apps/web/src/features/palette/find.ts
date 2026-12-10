@@ -76,6 +76,17 @@ const SECTION_LABEL: Readonly<
   messages: 'palette.group.messages',
 };
 
+/**
+ * The sections in the client's order, messages first: the server answers in its modules' start order, which puts an optional
+ * partner first (chat lists projects, D-388), and that order is not the screen's. A source not named here follows, as sent.
+ */
+const SECTION_ORDER: readonly string[] = ['messages', 'projects', 'work_items'];
+
+const sectionRank = (source: string): number => {
+  const at = SECTION_ORDER.indexOf(source);
+  return at === -1 ? SECTION_ORDER.length : at;
+};
+
 /** A hit's quiet second line: what holds it, so a stage is never read as a project, then the words around the match. */
 const hintOf = (hit: FindHit, t: Translate): string | undefined => {
   const parts = [
@@ -145,23 +156,25 @@ export const foundItems = (
     readonly words: string;
   },
 ): PaletteItem[] =>
-  groups.flatMap((group) => {
-    const named = SECTION_LABEL[group.source];
-    const heading = named === undefined ? group.source : context.t(named);
-    const label = group.more
-      ? `${heading} · ${context.t('palette.more', { count: group.hits.length })}`
-      : heading;
-    return bestFirst(group.hits, context.words).map((hit): PaletteItem => {
-      const hint = hintOf(hit, context.t);
-      return {
-        id: `find:${group.source}:${hit.id}`,
-        group: 'found',
-        section: { id: group.source, label },
-        label: hit.title,
-        ...(hint === undefined ? {} : { hint }),
-        glyph: glyphOf(hit.target),
-        recency: hit.at,
-        run: runOf(context.slug, context.navigate, hit.target),
-      };
+  [...groups]
+    .sort((a, b) => sectionRank(a.source) - sectionRank(b.source))
+    .flatMap((group) => {
+      const named = SECTION_LABEL[group.source];
+      const heading = named === undefined ? group.source : context.t(named);
+      const label = group.more
+        ? `${heading} · ${context.t('palette.more', { count: group.hits.length })}`
+        : heading;
+      return bestFirst(group.hits, context.words).map((hit): PaletteItem => {
+        const hint = hintOf(hit, context.t);
+        return {
+          id: `find:${group.source}:${hit.id}`,
+          group: 'found',
+          section: { id: group.source, label },
+          label: hit.title,
+          ...(hint === undefined ? {} : { hint }),
+          glyph: glyphOf(hit.target),
+          recency: hit.at,
+          run: runOf(context.slug, context.navigate, hit.target),
+        };
+      });
     });
-  });

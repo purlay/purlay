@@ -25,11 +25,18 @@ const NAME_BEFORE = /^(\p{L}+)\.?\s+(\d{1,2})(?:,?\s+(\d{4}))?$/u;
 /** Fewer letters than this name no one month in a language (Ju is June or July). */
 const SHORTEST_MONTH_NAME = 3;
 
-/** The twelve month names in a language, lower case as that language writes it (`ı` and `i` kept apart in Turkish). */
+/**
+ * A word as letters only, for matching a month: lower case, marks dropped and the dotless and dotted i made one, so a month
+ * typed without its language's letters (Subat, EKIM, Agustos) or in capitals (NİSAN, ARALIK) is still the month.
+ */
+const folded = (word: string, locale: string): string =>
+  word.toLocaleLowerCase(locale).normalize('NFD').replace(/\p{M}/gu, '').replaceAll('ı', 'i');
+
+/** The twelve month names in a language, folded as a typed word is. */
 const monthNamesIn = (locale: string): readonly string[] => {
   const name = new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' });
   return Array.from({ length: 12 }, (_, at) =>
-    name.format(new Date(Date.UTC(2026, at, 1))).toLocaleLowerCase(locale),
+    folded(name.format(new Date(Date.UTC(2026, at, 1))), locale),
   );
 };
 
@@ -40,7 +47,7 @@ const monthNamesIn = (locale: string): readonly string[] => {
 const monthNamed = (word: string, locale: string): number | null => {
   const found = new Set<number>();
   for (const language of new Set([locale, 'en'])) {
-    const typed = word.toLocaleLowerCase(language);
+    const typed = folded(word, language);
     if (typed.length < SHORTEST_MONTH_NAME) continue;
     monthNamesIn(language).forEach((name, at) => {
       if (name.startsWith(typed)) found.add(at + 1);

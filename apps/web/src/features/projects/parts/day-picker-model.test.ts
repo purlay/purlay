@@ -58,6 +58,14 @@ describe('a day typed', () => {
     expect(readTypedDay('Dec 24', today, 'tr')).toEqual({ day: '2026-12-24' });
   });
 
+  test('a Turkish month typed without Turkish letters, or in capitals, is read: Subat, EKIM, nisan, Agustos', () => {
+    expect(readTypedDay('5 Subat', today, 'tr')).toEqual({ day: '2027-02-05' });
+    expect(readTypedDay('EKIM 3', today, 'tr')).toEqual({ day: '2027-10-03' });
+    expect(readTypedDay('NİSAN 1', today, 'tr')).toEqual({ day: '2027-04-01' });
+    expect(readTypedDay('agustos 9', today, 'tr')).toEqual({ day: '2027-08-09' });
+    expect(readTypedDay('24 ARALIK', today, 'tr')).toEqual({ day: '2026-12-24' });
+  });
+
   test('a month name that is too short to be one month, or no month, is unreadable', () => {
     expect(readTypedDay('Ju 4', today, 'en')).toBe('unreadable');
     expect(readTypedDay('Decks 24', today, 'en')).toBe('unreadable');

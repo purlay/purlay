@@ -629,6 +629,7 @@ export const useViewBar = ({
                 onSelect={() => {
                   setDefault('me', id, !isChoice(mine));
                 }}
+                description={t('projects.views.myDefaultHint')}
               >
                 {t('projects.views.myDefault')}
               </WorkMenuChoice>
@@ -640,6 +641,7 @@ export const useViewBar = ({
                   onSelect={() => {
                     setDefault('project', id, !isChoice(projects));
                   }}
+                  description={t('projects.views.projectDefaultHint')}
                 >
                   {t('projects.views.projectDefault')}
                 </WorkMenuChoice>

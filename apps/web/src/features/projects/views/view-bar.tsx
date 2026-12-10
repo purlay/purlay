@@ -15,6 +15,7 @@
  *   way; Escape puts it back.
  */
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lengthPx } from '@purlay/tokens';
 import * as Popover from '@radix-ui/react-popover';
 import * as RadixMenu from '@radix-ui/react-dropdown-menu';
 import { useI18n } from '../../../i18n/i18n-provider';
@@ -28,7 +29,7 @@ import { ActionButton, saveLabels } from '../parts/action-button';
 import { useActionCycle } from '../parts/action-cycle';
 import { WorkButton, workButtonClasses } from '../parts/work-button';
 import { WorkGlyph, type WorkGlyphName } from '../parts/work-glyph';
-import { WorkMenu, WorkMenuItem, WorkMenuLabel, workMenuContentClasses } from '../parts/work-menu';
+import { WorkMenu, WorkMenuContent, WorkMenuItem, WorkMenuLabel } from '../parts/work-menu';
 import { fitBar, type BarFit, type BarMeasures } from './view-fit';
 
 /** Which part of the bar a view sits in: its order is standard · shared · personal. */
@@ -124,6 +125,33 @@ const isRove = (element: Element): element is HTMLElement =>
 /** The words of "N more" at their widest: the most views that could go there. */
 const widestMoreCount = (tabs: readonly BarTab[]): number => Math.max(1, tabs.length - 1);
 
+/** How far below the bar's line a view's menu opens. */
+const MENU_STEP_PX = lengthPx['space-1'];
+
+/** The part of a box a view's menu is placed from. */
+interface Edge {
+  readonly left: number;
+  readonly bottom: number;
+}
+
+/** Where a view's menu opens, as Radix's offsets from the button that opens it. */
+export interface TabMenuPlacement {
+  readonly alignOffset: number;
+  readonly sideOffset: number;
+}
+
+/**
+ * A view's menu opens from its tab, as Asana's does and as a right-click on the tab opens it: its left edge under the tab's, a
+ * step below the bar. Radix places it from the chevron, at the tab's far end and above the bar's line, so the offsets bring
+ * it back; measured as it opens (D-388).
+ */
+export const tabMenuPlacement = (tab: Edge, trigger: Edge): TabMenuPlacement => ({
+  alignOffset: tab.left - trigger.left,
+  sideOffset: tab.bottom - trigger.bottom + MENU_STEP_PX,
+});
+
+const UNDER_TRIGGER: TabMenuPlacement = { alignOffset: 0, sideOffset: MENU_STEP_PX };
+
 export const ViewBar = memo(function ViewBar({
   tabs,
   currentId,
@@ -147,6 +175,7 @@ export const ViewBar = memo(function ViewBar({
   const line = useRef<HTMLSpanElement | null>(null);
   const [fit, setFit] = useState<BarFit>({ hidden: new Set(), compact: new Set(), tight: false });
   const [menuFor, setMenuFor] = useState<string | null>(null);
+  const [placement, setPlacement] = useState<TabMenuPlacement>(UNDER_TRIGGER);
   const withMenu = menuOf !== null;
   const standard = useMemo(() => tabs.filter((tab) => tab.part === 'standard'), [tabs]);
   const savedTabs = useMemo(() => tabs.filter((tab) => tab.part !== 'standard'), [tabs]);
@@ -286,6 +315,20 @@ export const ViewBar = memo(function ViewBar({
     settleStop(home ?? null);
   };
 
+  /** Opens a view's menu, placed from its tab where its chevron opens it. */
+  const openMenu = (id: string): void => {
+    const tab = bar.current?.querySelector<HTMLElement>(`[data-tab="${CSS.escape(id)}"]`);
+    const chevron = bar.current?.querySelector<HTMLElement>(
+      `[data-view-options="${CSS.escape(id)}"]`,
+    );
+    setPlacement(
+      tab == null || chevron == null
+        ? UNDER_TRIGGER
+        : tabMenuPlacement(tab.getBoundingClientRect(), chevron.getBoundingClientRect()),
+    );
+    setMenuFor(id);
+  };
+
   const focusTab = (id: string): void => {
     window.requestAnimationFrame(() => {
       focusInStrip(bar.current?.querySelector<HTMLElement>(`[data-tab="${CSS.escape(id)}"]`));
@@ -299,7 +342,7 @@ export const ViewBar = memo(function ViewBar({
     if ((event.key === 'F10' && event.shiftKey) || event.key === 'ContextMenu') {
       if (tabId === undefined || !withMenu) return;
       event.preventDefault();
-      setMenuFor(tabId);
+      openMenu(tabId);
       return;
     }
     // A held modifier makes the key the browser's (Alt+Left is Back, Ctrl+Home scrolls), as the shell's roving lists do.
@@ -413,13 +456,13 @@ export const ViewBar = memo(function ViewBar({
         onContextMenu={(event) => {
           if (!withMenu) return;
           event.preventDefault();
-          setMenuFor(tab.id);
+          openMenu(tab.id);
         }}
         className={cn(
           TAB,
           compact ? 'px-2' : 'px-3',
           isCurrent ? 'text-ink' : 'text-ink-secondary hover:bg-table-hover hover:text-ink',
-          isCurrent && withMenu && 'pr-1',
+          isCurrent && withMenu && 'pr-0-5',
         )}
       >
         {tabLook(tab, compact)}
@@ -441,16 +484,19 @@ export const ViewBar = memo(function ViewBar({
           <TabMenu
             open={menuFor === tab.id}
             onOpenChange={(open) => {
-              setMenuFor(open ? tab.id : null);
+              if (open) openMenu(tab.id);
+              else setMenuFor(null);
             }}
+            placement={placement}
             label={t('projects.views.options', { name: tab.label })}
             trigger={
               <button
                 type="button"
                 {...{ [ROVE]: '' }}
+                data-view-options={tab.id}
                 tabIndex={-1}
                 aria-label={t('projects.views.options', { name: tab.label })}
-                className="mb-1-75 -ml-1-5 mr-1 inline-grid size-6 shrink-0 place-items-center self-end rounded-chip text-ink-tertiary press-icon hover:bg-button-hover hover:text-ink aria-expanded:bg-button-press aria-expanded:text-ink max-phone:relative max-phone:z-raised max-phone:after:absolute max-phone:after:top-1/2 max-phone:after:left-1/2 max-phone:after:size-touch max-phone:after:-translate-1/2"
+                className={OPTIONS}
               >
                 <WorkGlyph name="chevron" size="sm" />
               </button>
@@ -472,6 +518,7 @@ export const ViewBar = memo(function ViewBar({
           onOpenChange={(open) => {
             if (!open) setMenuFor(null);
           }}
+          placement={UNDER_TRIGGER}
           label={t('projects.views.options', { name: tab.label })}
           // Where the menu is drawn from, and the name it takes (the menu is labelled by its trigger).
           trigger={
@@ -633,7 +680,7 @@ export const ViewBar = memo(function ViewBar({
           <span key={tab.id} className="contents">
             <span
               data-full={tab.id}
-              className={cn(TAB, 'px-3', tab.id === currentId && withMenu && 'pr-1')}
+              className={cn(TAB, 'px-3', tab.id === currentId && withMenu && 'pr-0-5')}
             >
               {tabLook(tab, false)}
             </span>
@@ -642,7 +689,9 @@ export const ViewBar = memo(function ViewBar({
             </span>
           </span>
         ))}
-        <span data-measure="option" className="mr-1 -ml-1-5 inline-block size-6" />
+        {/* All it adds to the strip in one width: the strip's gap before it, its box and its margin after (a margin is not in
+            what a box measures). */}
+        <span data-measure="option" className="inline-block box-content size-6 pr-1 pl-0-5" />
         <span data-measure="divider" className="mx-2 inline-block h-4 w-hair" />
         <span data-measure="more" className={SMALL}>
           {moreWords(moreCount)}
@@ -665,14 +714,21 @@ const sameSet = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean =>
 /** A tab: 36 tall (40 on a phone), its top corners round, 13px medium words, a 16px glyph. */
 const TAB =
   'relative inline-flex h-view-tab shrink-0 items-center gap-1 rounded-view-tab text-control whitespace-nowrap no-underline transition-colors duration-hover ease-standard select-none max-phone:h-10 touch-pan-x';
+/**
+ * The current view's chevron: 24 drawn, 4 after the tab's words and centred on them, its press area 32 (44 on a phone) round
+ * it.
+ */
+const OPTIONS =
+  'relative mr-1 inline-grid size-6 shrink-0 place-items-center self-center rounded-chip text-ink-tertiary press-icon hover:bg-button-hover hover:text-ink aria-expanded:bg-button-press aria-expanded:text-ink after:absolute after:top-1/2 after:left-1/2 after:size-control after:-translate-1/2 max-phone:z-raised max-phone:after:size-touch';
 /** N more and +: 28 tall, 4 above the line. */
 const SMALL =
   'mb-1 inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-control whitespace-nowrap text-ink-secondary transition-colors duration-hover ease-standard hover:bg-button-hover hover:text-ink aria-expanded:bg-button-press aria-expanded:text-ink';
 
-/** A view's menu, opened from its chevron or, for another view, from its tab. */
+/** A view's menu, opened from its chevron or, for another view, from its tab; either way it opens under the tab. */
 const TabMenu = ({
   open,
   onOpenChange,
+  placement,
   label,
   trigger,
   tip,
@@ -681,6 +737,7 @@ const TabMenu = ({
 }: {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
+  readonly placement: TabMenuPlacement;
   readonly label: string;
   readonly trigger: React.ReactElement;
   readonly tip?: string;
@@ -696,12 +753,13 @@ const TabMenu = ({
       </Tooltip>
     )}
     <RadixMenu.Portal>
-      <RadixMenu.Content
-        className={cn(workMenuContentClasses, 'max-w-tip')}
-        align="start"
-        sideOffset={4}
-        collisionPadding={8}
-        aria-label={label}
+      <WorkMenuContent
+        label={label}
+        alignOffset={placement.alignOffset}
+        sideOffset={placement.sideOffset}
+        onClose={() => {
+          onOpenChange(false);
+        }}
         {...(onClosed === undefined
           ? {}
           : {
@@ -712,24 +770,19 @@ const TabMenu = ({
             })}
       >
         {children}
-      </RadixMenu.Content>
+      </WorkMenuContent>
     </RadixMenu.Portal>
   </RadixMenu.Root>
 );
 
-/** The line at the head of a view's menu that says whose it is. */
+/** The label at the head of a view's menu that says whose it is, its glyph in the items' column. */
 export const MenuOwner = ({
   words,
   glyph,
 }: {
   readonly words: string;
   readonly glyph: WorkGlyphName;
-}): React.JSX.Element => (
-  <p className="flex max-w-tip items-start gap-2 px-3 pt-2 pb-2 text-pill-small text-ink-tertiary">
-    <WorkGlyph name={glyph} size="sm" className="mt-hair shrink-0" />
-    {words}
-  </p>
-);
+}): React.JSX.Element => <WorkMenuLabel glyph={glyph}>{words}</WorkMenuLabel>;
 
 /** Modified · Reset · Save view (a split button with Save as new view…), or tightened to the dot's word and Reset's icon. */
 /** The cluster's widths for the fit, whole or tightened: the same words and button boxes, nothing that can be pressed. */

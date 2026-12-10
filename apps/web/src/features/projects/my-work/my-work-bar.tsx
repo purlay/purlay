@@ -14,11 +14,10 @@ import { cn } from '../../../ui/cn';
 import { BulkDuePicker } from '../parts/bulk-due-picker';
 import { BAR_ACTION, OPEN_PRESSED, SelectionBar } from '../parts/selection-bar';
 import { WorkButton } from '../parts/work-button';
-import { WorkGlyph } from '../parts/work-glyph';
 import {
+  WorkMenuContent,
   WorkMenuLabel,
   WorkMenuSeparator,
-  workMenuContentClasses,
   workMenuItemClasses,
 } from '../parts/work-menu';
 import { SECTION_KEYS, type SectionKey } from './model';
@@ -160,19 +159,15 @@ const MoveMany = ({
         </WorkButton>
       </RadixMenu.Trigger>
       <RadixMenu.Portal>
-        <RadixMenu.Content
+        <WorkMenuContent
           side="top"
-          sideOffset={4}
-          collisionPadding={8}
-          aria-label={t('projects.mine.moveTo')}
-          className={cn(workMenuContentClasses, 'min-w-menu-move')}
+          label={t('projects.mine.moveTo')}
+          className="min-w-menu-move"
+          onClose={() => {
+            setOpen(false);
+          }}
         >
-          <WorkMenuLabel>
-            <span className="flex items-center gap-2">
-              <WorkGlyph name="eye" size="sm" className="shrink-0" />
-              {t('projects.mine.moveNote')}
-            </span>
-          </WorkMenuLabel>
+          <WorkMenuLabel glyph="eye">{t('projects.mine.moveNote')}</WorkMenuLabel>
           <WorkMenuSeparator />
           {SECTION_KEYS.map((section) => (
             <RadixMenu.Item
@@ -188,7 +183,7 @@ const MoveMany = ({
               </span>
             </RadixMenu.Item>
           ))}
-        </RadixMenu.Content>
+        </WorkMenuContent>
       </RadixMenu.Portal>
     </RadixMenu.Root>
   );

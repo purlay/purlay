@@ -22,9 +22,10 @@ import { cn } from './cn';
 import { Kbd } from './kbd';
 import { VisuallyHidden } from './visually-hidden';
 
-// Grows out of the control it opened from, and leaves a little faster (D-211).
+// Grows out of the control it opened from, and leaves a little faster (D-211). A long one scrolls inside the room the window
+// leaves it (`max-h-menu-room`) rather than running past its edge.
 const contentClasses =
-  'z-popover min-w-sidebar rounded-2xl border-hairline border-border-subtle bg-surface-100 p-1 shadow-float data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out';
+  'z-popover min-w-sidebar max-h-menu-room overflow-y-auto overscroll-contain rounded-2xl border-hairline border-border-subtle bg-surface-100 p-1 shadow-float data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out';
 
 // `rounded-lg` inside the menu's `rounded-2xl` and its 4px of padding: the item's corner follows the menu's.
 const itemClasses =
@@ -220,6 +221,36 @@ export const subPlacement = (menu: Box, item: Box, viewportWidth: number): SubPl
 
 const BESIDE: SubPlacement = { sideOffset: GAP_PX, alignOffset: 0 };
 
+/** A submenu's open state and its place, worked out by `subPlacement` from the item that opens it, as it opens. */
+export interface SubMenuState {
+  readonly item: React.RefObject<HTMLDivElement | null>;
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  readonly placement: SubPlacement;
+}
+
+/** The one way every submenu (Chat's and Projects') decides where it opens. */
+export const useSubMenu = (): SubMenuState => {
+  const item = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const [placement, setPlacement] = useState<SubPlacement>(BESIDE);
+  const onOpenChange = (next: boolean): void => {
+    const trigger = item.current;
+    const menu = trigger?.closest('[role="menu"]');
+    if (next && trigger != null && menu != null) {
+      setPlacement(
+        subPlacement(
+          menu.getBoundingClientRect(),
+          trigger.getBoundingClientRect(),
+          document.documentElement.clientWidth,
+        ),
+      );
+    }
+    setOpen(next);
+  };
+  return { item, open, onOpenChange, placement };
+};
+
 /**
  * A menu inside a menu: a group of choices that would crowd the menu it opens from, as a
  * submenu does in every desktop app. ArrowRight or Enter opens it and ArrowLeft closes it,
@@ -227,27 +258,9 @@ const BESIDE: SubPlacement = { sideOffset: GAP_PX, alignOffset: 0 };
  * follow where it came from. It never leaves the window: `subPlacement` decides, as it opens.
  */
 export const MenuSub = ({ glyph, label, children }: MenuSubProps): React.JSX.Element => {
-  const item = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(false);
-  const [placement, setPlacement] = useState<SubPlacement>(BESIDE);
+  const { item, open, onOpenChange, placement } = useSubMenu();
   return (
-    <RadixMenu.Sub
-      open={open}
-      onOpenChange={(next) => {
-        const trigger = item.current;
-        const menu = trigger?.closest('[role="menu"]');
-        if (next && trigger != null && menu != null) {
-          setPlacement(
-            subPlacement(
-              menu.getBoundingClientRect(),
-              trigger.getBoundingClientRect(),
-              document.documentElement.clientWidth,
-            ),
-          );
-        }
-        setOpen(next);
-      }}
-    >
+    <RadixMenu.Sub open={open} onOpenChange={onOpenChange}>
       <RadixMenu.SubTrigger
         ref={item}
         className={cn(itemClasses, toneClasses.default, 'data-[state=open]:bg-surface-200')}

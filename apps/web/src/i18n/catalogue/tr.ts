@@ -2289,6 +2289,8 @@ export const tr = {
   'projects.views.linkCopied': 'Görünümün bağlantısı kopyalandı',
   'projects.views.myDefault': 'Benim için varsayılan yap',
   'projects.views.projectDefault': 'Proje için varsayılan yap',
+  'projects.views.myDefaultHint': 'Size ilk bu açılır',
+  'projects.views.projectDefaultHint': 'Kendi varsayılanı olmayanlara ilk bu açılır',
   'projects.views.share': 'Projeyle paylaş',
   'projects.views.unshare': 'Kişisel yap',
   'projects.views.moveLeft': 'Sola taşı',
@@ -2620,6 +2622,7 @@ export const tr = {
   'projects.list.copyLink': 'Bağlantıyı kopyala',
   'projects.list.moreFor': '{key} için diğer işlemler',
   'projects.list.assignMe': 'Bana ata',
+  'projects.list.assignedToYou': 'Zaten size atanmış',
   'projects.list.delete': 'Sil',
   'projects.bulk.moved': {
     one: '{count} iş {status} durumuna taşındı',

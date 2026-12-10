@@ -1,14 +1,26 @@
 /**
- * The approved design's menu (spec §5, 2026-11-30) for the Projects screens: a raised card at least 200px wide, radius 12,
- * 4px inside, a floating shadow with a hairline; 32px items with a 16px glyph in the tertiary ink, a key at the end or a
- * check on the chosen one; a small label over a group; a danger item in red. It grows from its trigger in 150ms and leaves
- * in 100ms (the shared pop motion, none under reduced motion). Chat keeps `ui/menu`.
+ * The approved design's menu (spec §5, 2026-11-30) for the Projects screens, and the one source every Projects dropdown is
+ * drawn from: a raised card at least 200px wide, radius 12, 4px inside, a floating shadow with a hairline; 32px items (44 on a
+ * phone) with a 16px glyph in the tertiary ink, the words, then a key, a check or a submenu's chevron at the end; an optional
+ * second line under the words (a disabled item's reason); a small label over a group; a note under one; a danger item in red,
+ * tinted red when reached. It grows from its trigger in 150ms and leaves in 100ms (the shared pop motion, none under reduced
+ * motion). A long menu scrolls inside the room the window leaves it.
+ *
+ * The keyboard is Radix's (arrows, Home and End, typing a letter, Enter and Space, Escape back to the button), with two more of
+ * the WAI-ARIA menu button's: the arrows wrap round the ends, and Tab leaves — the menu closes and the focus is back on its
+ * button, never kept inside (D-388). Chat keeps `ui/menu`.
  */
+import { lengthPx } from '@purlay/tokens';
 import * as RadixMenu from '@radix-ui/react-dropdown-menu';
-import { useContext } from 'react';
+import { createContext, use, useContext, useId, useState } from 'react';
 import { cn } from '../../../ui/cn';
+import { useSubMenu } from '../../../ui/menu';
 import { InWorkDialog } from './work-button';
 import { WorkGlyph, type WorkGlyphName } from './work-glyph';
+
+/** How far a menu opens from its button, and how far it stays from the window's edge. */
+const GAP_PX = lengthPx['space-1'];
+const EDGE_PX = lengthPx['space-2'];
 
 const MENU_CARD =
   'work-type work-surface min-w-menu rounded-xl bg-table-surface p-1 text-ink shadow-float-edge data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out';
@@ -27,17 +39,124 @@ export const useWorkPopoverLayer = (): 'z-popover' | 'z-toast' =>
 export const useWorkMenuContentClasses = (): string => cn(useWorkPopoverLayer(), MENU_CARD);
 
 /**
+ * What a dropdown's card adds: it scrolls inside the room the window leaves it, never past the window's edge, and is never
+ * wider than a tip, so a long name (a project's) ends in an ellipsis rather than drawing the menu across the screen.
+ */
+const ROOM = 'max-h-menu-room max-w-tip overflow-y-auto overscroll-contain';
+
+/** An item's box, its words and its states, without its height or its tint when reached (each has two kinds). */
+const ITEM =
+  'flex w-full cursor-pointer items-center gap-2 rounded-md px-3 text-left text-control font-normal data-[disabled]:cursor-not-allowed data-[disabled]:text-ink-faint';
+/** One line: 32 tall, 44 on a phone. */
+const ONE_LINE = 'h-control max-narrow:h-touch';
+/** Two lines, the words and a second line under them: as tall as they are, 44 with their 4 above and below. */
+const TWO_LINES = 'py-1';
+// The well's grey, not the table's hover: on dark the table's hover is a step below the card and drew no change at all
+// (#1a1a1e on #1b1b1e); the well is a step above it, and in light it is the same #f4f4f5.
+const REACHED = 'data-[highlighted]:bg-surface-well';
+const REACHED_DANGER = 'data-[highlighted]:bg-pill-red-bg';
+
+/**
  * A 32px row of the menu, for a picker's options. No outline of its own: an item reached by the keyboard takes the shared one,
  * 2px inside it (`index.css`, focus v5.1), since the hover tint alone barely shows on the card; after a pointer it draws none.
  */
-export const workMenuItemClasses =
-  'flex h-control w-full cursor-pointer items-center gap-2 rounded-md px-3 text-left text-control font-normal data-[highlighted]:bg-table-hover data-[disabled]:cursor-not-allowed data-[disabled]:text-ink-faint max-narrow:h-touch';
+export const workMenuItemClasses = cn(ITEM, ONE_LINE, REACHED);
 
 /** A key at the end of an item, as the design draws its kbd, on the kbd's 20px (`size-kbd`, D-387 step 5): a well, 11px words. */
 const MenuKey = ({ children }: { readonly children: React.ReactNode }): React.JSX.Element => (
   <span className="ml-auto inline-grid h-kbd min-w-kbd place-items-center rounded-check bg-surface-well px-1 text-door text-ink-tertiary">
     {children}
   </span>
+);
+
+/**
+ * An item's words and, under them, its second line. The words alone are its name (`aria-labelledby`): the second line is said
+ * after it as its description, never run into it.
+ */
+const useWords = (
+  children: React.ReactNode,
+  description: string | undefined,
+): {
+  readonly aria: { readonly 'aria-labelledby': string; readonly 'aria-describedby'?: string };
+  readonly height: string;
+  readonly words: React.JSX.Element;
+} => {
+  const id = useId();
+  const nameId = `${id}-name`;
+  const lineId = `${id}-line`;
+  return {
+    aria: {
+      'aria-labelledby': nameId,
+      ...(description === undefined ? {} : { 'aria-describedby': lineId }),
+    },
+    height: description === undefined ? ONE_LINE : TWO_LINES,
+    words: (
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span id={nameId} className="truncate">
+          {children}
+        </span>
+        {description === undefined ? null : (
+          <span id={lineId} className="text-pill-small font-normal text-ink-tertiary">
+            {description}
+          </span>
+        )}
+      </span>
+    ),
+  };
+};
+
+interface WorkMenuContentProps {
+  readonly label?: string;
+  readonly align?: 'start' | 'center' | 'end';
+  readonly side?: 'top' | 'right' | 'bottom' | 'left';
+  /** Where it opens from, when that is not its button's edge: a view's menu opens under its tab (`view-bar.tsx`). */
+  readonly alignOffset?: number;
+  readonly sideOffset?: number;
+  readonly className?: string;
+  /** Closes the menu: Tab leaves it. */
+  readonly onClose: () => void;
+  readonly onKeyDown?: (event: React.KeyboardEvent<HTMLDivElement>) => void;
+  readonly onCloseAutoFocus?: (event: Event) => void;
+  readonly children: React.ReactNode;
+}
+
+/** What closes the whole menu, for a submenu inside it: Tab there leaves the menu as it does from the menu itself. */
+const CloseMenu = createContext<() => void>(() => undefined);
+
+/** The menu's card with its keys and its room, for a menu whose root is its own (a view's tab, the Move to menu). */
+export const WorkMenuContent = ({
+  label,
+  align = 'start',
+  side = 'bottom',
+  alignOffset = 0,
+  sideOffset = GAP_PX,
+  className,
+  onClose,
+  onKeyDown,
+  onCloseAutoFocus,
+  children,
+}: WorkMenuContentProps): React.JSX.Element => (
+  <RadixMenu.Content
+    className={cn(useWorkMenuContentClasses(), ROOM, className)}
+    align={align}
+    side={side}
+    alignOffset={alignOffset}
+    sideOffset={sideOffset}
+    collisionPadding={EDGE_PX}
+    loop
+    {...(label === undefined ? {} : { 'aria-label': label })}
+    onKeyDown={(event) => {
+      onKeyDown?.(event);
+      // Radix keeps Tab inside; a menu button's menu closes on it, and the focus goes back to the button (or where the
+      // menu's `onCloseAutoFocus` puts it).
+      if (event.key !== 'Tab' || event.defaultPrevented) return;
+      event.preventDefault();
+      onClose();
+    }}
+    {...(onCloseAutoFocus === undefined ? {} : { onCloseAutoFocus })}
+  >
+    <CloseMenu value={onClose}>{children}</CloseMenu>
+  </RadixMenu.Content>
 );
 
 interface WorkMenuProps {
@@ -70,27 +189,32 @@ export const WorkMenu = ({
   onKeyDown,
   onCloseAutoFocus,
 }: WorkMenuProps): React.JSX.Element => {
-  const contentClasses = useWorkMenuContentClasses();
+  // Its own state unless its owner keeps it, so that Tab can close it either way.
+  const [openHere, setOpenHere] = useState(false);
+  const change = (next: boolean): void => {
+    if (open === undefined) setOpenHere(next);
+    onOpenChange?.(next);
+  };
   return (
     <RadixMenu.Root
-      {...(onOpenChange === undefined ? {} : { onOpenChange })}
-      {...(open === undefined ? {} : { open })}
+      open={open ?? openHere}
+      onOpenChange={change}
       {...(modal === undefined ? {} : { modal })}
     >
       <RadixMenu.Trigger asChild>{trigger}</RadixMenu.Trigger>
       <RadixMenu.Portal>
-        <RadixMenu.Content
-          className={contentClasses}
+        <WorkMenuContent
           align={align}
           side={side}
-          sideOffset={4}
-          collisionPadding={8}
-          {...(label === undefined ? {} : { 'aria-label': label })}
+          {...(label === undefined ? {} : { label })}
+          onClose={() => {
+            change(false);
+          }}
           {...(onKeyDown === undefined ? {} : { onKeyDown })}
           {...(onCloseAutoFocus === undefined ? {} : { onCloseAutoFocus })}
         >
           {children}
-        </RadixMenu.Content>
+        </WorkMenuContent>
       </RadixMenu.Portal>
     </RadixMenu.Root>
   );
@@ -102,6 +226,8 @@ interface WorkMenuItemProps {
   /** A drawn mark in place of a glyph: a status's shape. */
   readonly mark?: React.ReactNode;
   readonly shortcut?: string;
+  /** A second line under the words: what the item does, or, on a disabled one, why it is off. */
+  readonly description?: string;
   readonly danger?: boolean;
   readonly disabled?: boolean;
   readonly children: React.ReactNode;
@@ -112,23 +238,43 @@ export const WorkMenuItem = ({
   glyph,
   mark,
   shortcut,
+  description,
   danger = false,
   disabled = false,
   children,
-}: WorkMenuItemProps): React.JSX.Element => (
-  <RadixMenu.Item
-    className={cn(workMenuItemClasses, danger ? 'text-pill-red-ink' : 'text-ink')}
-    onSelect={onSelect}
-    disabled={disabled}
-  >
-    {mark ??
-      (glyph === undefined ? null : (
-        <WorkGlyph name={glyph} className={danger ? 'text-pill-red-ink' : 'text-ink-tertiary'} />
-      ))}
-    <span className="min-w-0 flex-1 truncate">{children}</span>
-    {shortcut === undefined ? null : <MenuKey>{shortcut}</MenuKey>}
-  </RadixMenu.Item>
-);
+}: WorkMenuItemProps): React.JSX.Element => {
+  const { aria, height, words } = useWords(children, description);
+  // An item off with a reason stays reachable, as WAI-ARIA asks of a disabled menu item, so the arrows reach it and its reason
+  // is said; it does nothing when chosen and the menu stays. One off with no reason is passed by, as Radix passes it.
+  const offWithReason = disabled && description !== undefined;
+  return (
+    <RadixMenu.Item
+      {...aria}
+      {...(typeof children === 'string' ? { textValue: children } : {})}
+      className={cn(
+        ITEM,
+        height,
+        danger ? cn(REACHED_DANGER, 'text-pill-red-ink') : cn(REACHED, 'text-ink'),
+      )}
+      {...(offWithReason
+        ? {
+            'aria-disabled': true,
+            'data-disabled': '',
+            onSelect: (event: Event): void => {
+              event.preventDefault();
+            },
+          }
+        : { onSelect, disabled })}
+    >
+      {mark ??
+        (glyph === undefined ? null : (
+          <WorkGlyph name={glyph} className={danger ? 'text-pill-red-ink' : 'text-ink-tertiary'} />
+        ))}
+      {words}
+      {shortcut === undefined ? null : <MenuKey>{shortcut}</MenuKey>}
+    </RadixMenu.Item>
+  );
+};
 
 /**
  * One choice of several (a status): the chosen one checked, the others their number key. `toggle` is a thing on or off by itself
@@ -139,6 +285,7 @@ export const WorkMenuChoice = ({
   onSelect,
   mark,
   shortcut,
+  description,
   disabled = false,
   toggle = false,
   keepOpen = false,
@@ -151,28 +298,35 @@ export const WorkMenuChoice = ({
   readonly onSelect: () => void;
   readonly mark?: React.ReactNode;
   readonly shortcut?: string;
+  /** A second line under the words: what the choice does. */
+  readonly description?: string;
   readonly disabled?: boolean;
   readonly children: React.ReactNode;
-}): React.JSX.Element => (
-  <RadixMenu.CheckboxItem
-    checked={checked}
-    onSelect={(event) => {
-      if (keepOpen) event.preventDefault();
-      onSelect();
-    }}
-    disabled={disabled}
-    role={toggle ? 'menuitemcheckbox' : 'menuitemradio'}
-    className={cn(workMenuItemClasses, 'text-ink')}
-  >
-    {mark}
-    <span className="min-w-0 flex-1 truncate">{children}</span>
-    {checked ? (
-      <WorkGlyph name="check" className="ml-auto text-accent-text" />
-    ) : shortcut === undefined ? null : (
-      <MenuKey>{shortcut}</MenuKey>
-    )}
-  </RadixMenu.CheckboxItem>
-);
+}): React.JSX.Element => {
+  const { aria, height, words } = useWords(children, description);
+  return (
+    <RadixMenu.CheckboxItem
+      {...aria}
+      {...(typeof children === 'string' ? { textValue: children } : {})}
+      checked={checked}
+      onSelect={(event) => {
+        if (keepOpen) event.preventDefault();
+        onSelect();
+      }}
+      disabled={disabled}
+      role={toggle ? 'menuitemcheckbox' : 'menuitemradio'}
+      className={cn(ITEM, height, REACHED, 'text-ink')}
+    >
+      {mark}
+      {words}
+      {checked ? (
+        <WorkGlyph name="check" className="ml-auto text-accent-text" />
+      ) : shortcut === undefined ? null : (
+        <MenuKey>{shortcut}</MenuKey>
+      )}
+    </RadixMenu.CheckboxItem>
+  );
+};
 
 /**
  * One of several things that are on or off (a table's columns): a box checked or not, and the menu stays open so several can
@@ -216,17 +370,95 @@ export const CheckMark = ({ checked }: { readonly checked: boolean }): React.JSX
   </span>
 );
 
+/**
+ * A menu inside the menu (Move to project): its item ends in a chevron that steps toward it when reached, → or Enter opens it
+ * and ← closes it back onto that item, which stays tinted while it is open. It opens beside the menu where there is room and
+ * over it where there is none (a phone), as Chat's does (`useSubMenu`), and scrolls inside the window like the menu.
+ */
+export const WorkMenuSub = ({
+  glyph,
+  label,
+  children,
+}: {
+  readonly glyph: WorkGlyphName;
+  readonly label: string;
+  readonly children: React.ReactNode;
+}): React.JSX.Element => {
+  const { item, open, onOpenChange, placement } = useSubMenu();
+  const closeMenu = use(CloseMenu);
+  const card = useWorkMenuContentClasses();
+  return (
+    <RadixMenu.Sub open={open} onOpenChange={onOpenChange}>
+      <RadixMenu.SubTrigger
+        ref={item}
+        className={cn(workMenuItemClasses, 'group text-ink data-[state=open]:bg-surface-well')}
+      >
+        <WorkGlyph name={glyph} className="text-ink-tertiary" />
+        <span className="min-w-0 flex-1 truncate">{label}</span>
+        <WorkGlyph
+          name="chevron-right"
+          size="sm"
+          className="text-ink-tertiary transition-transform duration-hover ease-standard group-data-[highlighted]:translate-x-1 group-data-[state=open]:translate-x-1 motion-reduce:transform-none"
+        />
+      </RadixMenu.SubTrigger>
+      <RadixMenu.Portal>
+        <RadixMenu.SubContent
+          className={cn(card, ROOM)}
+          sideOffset={placement.sideOffset}
+          alignOffset={placement.alignOffset}
+          collisionPadding={EDGE_PX}
+          sticky="always"
+          loop
+          onKeyDown={(event) => {
+            // Radix keeps Tab inside a submenu too: it leaves the whole menu, as from the menu itself.
+            if (event.key !== 'Tab') return;
+            event.preventDefault();
+            closeMenu();
+          }}
+        >
+          {children}
+        </RadixMenu.SubContent>
+      </RadixMenu.Portal>
+    </RadixMenu.Sub>
+  );
+};
+
 /** A menu's small label over a group, for a popover drawn as the menu is (More filters). */
 export const workMenuLabelClasses = 'px-3 pt-2 pb-1 text-pill-small text-ink-tertiary';
 /** A menu's line between groups, likewise. */
 export const workMenuSeparatorClasses = 'mx-2 my-1 h-hair bg-table-divider';
 
+/** A group's label; with a glyph, in the items' glyph column (a view's menu: whose view it is). */
 export const WorkMenuLabel = ({
+  glyph,
   children,
 }: {
+  readonly glyph?: WorkGlyphName;
   readonly children: React.ReactNode;
 }): React.JSX.Element => (
-  <RadixMenu.Label className={workMenuLabelClasses}>{children}</RadixMenu.Label>
+  <RadixMenu.Label
+    className={cn(workMenuLabelClasses, glyph === undefined ? null : 'flex items-center gap-2')}
+  >
+    {glyph === undefined ? null : <WorkGlyph name={glyph} className="shrink-0" />}
+    {children}
+  </RadixMenu.Label>
+);
+
+/**
+ * A note under the items it is about, closer to them than to what follows: why they are off, or what is not there. Not an item:
+ * the arrows pass it by.
+ */
+export const WorkMenuNote = ({
+  glyph,
+  children,
+}: {
+  readonly glyph?: WorkGlyphName;
+  readonly children: React.ReactNode;
+}): React.JSX.Element => (
+  <p className="m-0 flex items-center gap-2 px-3 pt-1 pb-2 text-pill-small text-ink-tertiary">
+    {glyph === undefined ? null : <WorkGlyph name={glyph} size="sm" className="shrink-0" />}
+    {children}
+  </p>
 );
 
 export const WorkMenuSeparator = (): React.JSX.Element => (

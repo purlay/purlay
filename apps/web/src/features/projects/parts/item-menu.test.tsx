@@ -31,12 +31,17 @@ afterEach(async () => {
   await clearToasts();
 });
 
+/** An entry's name: the words its `aria-labelledby` names, without its key or its second line. */
+const nameOf = (entry: Element): string => {
+  const words = entry.getAttribute('aria-labelledby');
+  const named = words === null ? null : document.getElementById(words);
+  return (named ?? entry).textContent.replace(/(↵|[A-Z0-9]|(Alt\+|⌥)[↑↓])$/, '').trim();
+};
+
 /** The names of the open menu's entries, in order, without the keys drawn at their ends. */
 const entries = async (world: World): Promise<string[]> => {
   const menu = await world.view.findByRole('menu');
-  return [...menu.querySelectorAll('[role^="menuitem"]')].map((entry) =>
-    entry.textContent.replace(/(↵|[A-Z0-9]|(Alt\+|⌥)[↑↓])$/, '').trim(),
-  );
+  return [...menu.querySelectorAll('[role^="menuitem"]')].map(nameOf);
 };
 
 // Named with the item's key, as a card's is (r3 S15): a list of rows' buttons all named "More" says nothing apart.
@@ -90,6 +95,21 @@ describe('one item menu', () => {
     expect(inPanel.slice(0, SHARED.length - 1)).toEqual(SHARED.slice(0, -1));
     expect(inPanel.at(-1)).toBe('Delete');
     await leave(panel);
+  });
+
+  test('Assign to me is off on an item that is the person’s already, and says why under its words', async () => {
+    const world = await open();
+    await person().click(rowMore(world, 'Tadilat firması seçimi'));
+    const assign = await world.view.findByRole('menuitem', { name: 'Assign to me' });
+    expect(assign.getAttribute('aria-disabled')).toBe('true');
+    const why = document.getElementById(assign.getAttribute('aria-describedby') ?? '');
+    expect(why?.textContent).toBe('Already assigned to you');
+    await person().keyboard('{Escape}');
+    await person().click(rowMore(world, 'Raf montajı'));
+    const free = await world.view.findByRole('menuitem', { name: 'Assign to me' });
+    expect(free.getAttribute('aria-disabled')).toBeNull();
+    expect(free.getAttribute('aria-describedby')).toBeNull();
+    await leave(world);
   });
 
   test('a guest is offered Open and Copy link alone', async () => {

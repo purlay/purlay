@@ -13,7 +13,6 @@
  *
  * A chunk of its own: the project screen asks for it the first time an item is opened.
  */
-import * as RadixMenu from '@radix-ui/react-dropdown-menu';
 import { Suspense, lazy, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -42,8 +41,14 @@ import { useProjectOverview } from './overview-query';
 import { DOT_TEXT, PRIORITIES_MOST_FIRST, PriorityMark, StatusGlyph, pillLook } from './parts/pill';
 import { Face } from './parts/face';
 import { WorkIconButton } from './parts/work-button';
-import { WorkGlyph, type WorkGlyphName } from './parts/work-glyph';
-import { WorkMenu, WorkMenuChoice, WorkMenuLabel } from './parts/work-menu';
+import { WorkGlyph } from './parts/work-glyph';
+import {
+  WorkMenu,
+  WorkMenuChoice,
+  WorkMenuItem,
+  WorkMenuLabel,
+  WorkMenuSub,
+} from './parts/work-menu';
 import { daysFrom } from './health-words';
 import { removeFromSnapshot } from './project-store';
 import {
@@ -116,12 +121,6 @@ const VIEW_TAB_STOP =
 const focusLost = (): boolean =>
   focusFell() || document.activeElement?.closest('[data-item-panel]') !== null;
 
-/** A sub-menu's card, as the design's menu draws it. */
-const subContentClasses =
-  'work-type work-surface z-popover max-h-palette-list min-w-menu overflow-y-auto rounded-xl bg-table-surface p-1 text-ink shadow-float-edge data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out';
-const subItemClasses =
-  'flex h-control w-full cursor-pointer items-center gap-2 rounded-md px-3 text-left text-control font-normal text-ink data-[highlighted]:bg-table-hover data-[state=open]:bg-table-hover';
-
 /** The ancestors of an item, top first. */
 const ancestorsOf = (items: readonly SnapshotItem[], item: SnapshotItem): SnapshotItem[] => {
   const chain: SnapshotItem[] = [];
@@ -134,30 +133,6 @@ const ancestorsOf = (items: readonly SnapshotItem[], item: SnapshotItem): Snapsh
   }
   return chain;
 };
-
-/** A sub-menu of the More menu: a label, then its choices. */
-const SubMenu = ({
-  glyph,
-  label,
-  children,
-}: {
-  readonly glyph: WorkGlyphName;
-  readonly label: string;
-  readonly children: React.ReactNode;
-}): React.JSX.Element => (
-  <RadixMenu.Sub>
-    <RadixMenu.SubTrigger className={subItemClasses}>
-      <WorkGlyph name={glyph} className="text-ink-tertiary" />
-      <span className="min-w-0 flex-1 truncate">{label}</span>
-      <WorkGlyph name="chevron-right" size="sm" className="text-ink-tertiary" />
-    </RadixMenu.SubTrigger>
-    <RadixMenu.Portal>
-      <RadixMenu.SubContent className={subContentClasses} sideOffset={4} collisionPadding={8}>
-        {children}
-      </RadixMenu.SubContent>
-    </RadixMenu.Portal>
-  </RadixMenu.Sub>
-);
 
 const NO_PLACES: readonly Place[] = [];
 
@@ -1047,19 +1022,18 @@ const ItemPanel = ({
                   />
                 )}
                 {canEdit && !holds && others.length > 0 && (
-                  <SubMenu glyph="arrow-right" label={t('projects.panel.moveToProjectMenu')}>
+                  <WorkMenuSub glyph="arrow-right" label={t('projects.panel.moveToProjectMenu')}>
                     {others.map((each) => (
-                      <RadixMenu.Item
+                      <WorkMenuItem
                         key={each.projectId}
-                        className={subItemClasses}
                         onSelect={() => {
                           moveTo(each);
                         }}
                       >
-                        <span className="min-w-0 flex-1 truncate">{each.name}</span>
-                      </RadixMenu.Item>
+                        {each.name}
+                      </WorkMenuItem>
                     ))}
-                  </SubMenu>
+                  </WorkMenuSub>
                 )}
               </ItemMenu>
             }

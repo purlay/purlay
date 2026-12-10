@@ -2328,6 +2328,8 @@ export const en = {
   'projects.views.linkCopied': 'Link to the view copied',
   'projects.views.myDefault': 'Set as my default',
   'projects.views.projectDefault': 'Set as project default',
+  'projects.views.myDefaultHint': 'Opens first for you',
+  'projects.views.projectDefaultHint': 'For anyone without their own default',
   'projects.views.share': 'Share with the project',
   'projects.views.unshare': 'Make personal',
   'projects.views.moveLeft': 'Move left',
@@ -2669,6 +2671,7 @@ export const en = {
   'projects.list.copyLink': 'Copy link',
   'projects.list.moreFor': 'More for {key}',
   'projects.list.assignMe': 'Assign to me',
+  'projects.list.assignedToYou': 'Already assigned to you',
   'projects.list.delete': 'Delete',
   'projects.bulk.moved': {
     one: 'Moved {count} item to {status}',

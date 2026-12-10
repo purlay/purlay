@@ -11,6 +11,7 @@ import type {
   ProjectViewsReceived,
   SavedViewReceived,
 } from '@purlay/types';
+import { ApiError } from '../../../data/errors';
 import { installDom } from '../../../testing/dom';
 import { IDS } from '../../../testing/fixtures';
 import { person } from '../../../testing/user';
@@ -205,6 +206,56 @@ describe('+ View (views gap V0)', () => {
     await person().click(within(barOf(world)).getByRole('button', { name: 'Benim: view options' }));
     const options = await world.view.findByRole('menu', { name: 'Benim: view options' });
     expect(within(options).queryByRole('menuitem', { name: /Move/ })).toBeNull();
+    await leave(world);
+  });
+
+  test('a view the server will not make is said with its limit, and nothing is opened or put in rename', async () => {
+    const world = await open({
+      over: {
+        createSavedView: () => Promise.reject(new ApiError(409, 'SAVED_VIEWS_LIMIT', 'full')),
+      },
+    });
+    const menu = await openAddMenu(world);
+    await person().click(within(menu).getByRole('menuitem', { name: /Board/ }));
+    await settle();
+    expect(
+      await world.view.findByText(
+        /You have as many views of your own on this project as you can keep/,
+      ),
+    ).toBeDefined();
+    expect(world.here()).not.toContain('view=');
+    expect(within(barOf(world)).queryByRole('textbox', { name: 'Rename' })).toBeNull();
+    await leave(world);
+  });
+
+  test('a share from the made view’s toast that the server refuses says why, and the view stays the person’s', async () => {
+    // The server holds the view once made, as it does: a read after the refusal finds it, still the person's own.
+    let held: SavedViewReceived[] = [];
+    const world = await open({
+      over: {
+        projectViews: () => Promise.resolve(answer(held)),
+        createSavedView: (_w, _p, input) => {
+          held = [view(9, { ...input, id: input.id })];
+          return Promise.resolve(must(held[0]));
+        },
+        shareSavedView: () => Promise.reject(new ApiError(409, 'SAVED_VIEWS_LIMIT', 'full')),
+      },
+    });
+    const menu = await openAddMenu(world);
+    await person().click(within(menu).getByRole('menuitem', { name: /Board/ }));
+    await settle();
+    await person().keyboard('{Escape}');
+    // The toast's Share, drawn after the project's own Share button in the head.
+    await person().click(must(world.view.getAllByRole('button', { name: 'Share' }).at(-1)));
+    await settle();
+    expect(
+      await world.view.findByText(/This project shares as many views as it can hold/),
+    ).toBeDefined();
+    expect(
+      within(barOf(world))
+        .getByRole('link', { name: /^My board/ })
+        .getAttribute('data-part'),
+    ).toBe('personal');
     await leave(world);
   });
 

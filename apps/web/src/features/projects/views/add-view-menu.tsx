@@ -75,7 +75,6 @@ export const AddViewMenu = forwardRef<HTMLButtonElement, AddViewMenuProps>(funct
           glyph={view.glyph}
           disabled
           description={t('projects.views.comingIn', { release: UPCOMING_VIEWS_RELEASE })}
-          onSelect={() => undefined}
         >
           {t(view.label)}
         </WorkMenuItem>

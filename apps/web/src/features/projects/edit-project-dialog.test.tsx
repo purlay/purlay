@@ -239,6 +239,29 @@ describe('Edit project', () => {
 });
 
 describe('its types and statuses', () => {
+  test('a row’s controls are one height, a control’s 32: its name, its kind, Move up, Move down and Remove (Fitts floor)', async () => {
+    const { dialog } = await draw();
+    const types = within(
+      within(dialog).getByRole('heading', { name: 'Types' }).closest('section') ?? dialog,
+    );
+    for (const button of types.getAllByRole('button', {
+      name: /^(Move .+ (up|down)|Remove .+)$/,
+    })) {
+      expect(button.className.split(' '), button.getAttribute('aria-label') ?? '').toContain(
+        'size-control',
+      );
+    }
+    for (const name of types.getAllByRole('textbox', { name: 'Types' })) {
+      expect(name.className.split(' ')).toContain('h-control');
+    }
+    const statuses = within(
+      within(dialog).getByRole('heading', { name: 'Statuses' }).closest('section') ?? dialog,
+    );
+    for (const kind of statuses.getAllByRole('button', { name: /^Status: / })) {
+      expect(kind.className.split(' ')).toContain('h-control');
+    }
+  });
+
   test('types are renamed, moved, added, made gates and removed, and saved whole', async () => {
     const { asked, dialog } = await draw();
     const panel = within(dialog);

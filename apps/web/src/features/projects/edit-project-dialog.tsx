@@ -131,7 +131,7 @@ const ShapeList = ({
                   was.map((each) => (each.key === row.key ? { ...each, name } : each)),
                 );
               }}
-              className="h-small min-w-0 flex-1 rounded-segment bg-transparent px-2 text-row text-ink transition duration-hover ease-standard hover:bg-table-hover focus:bg-table-surface focus:shadow-title-focus focus:outline-none max-narrow:h-touch"
+              className="h-control min-w-0 flex-1 rounded-segment bg-transparent px-2 text-row text-ink transition duration-hover ease-standard hover:bg-table-hover focus:bg-table-surface focus:shadow-title-focus focus:outline-none max-narrow:h-touch"
             />
             {kind === 'statuses' ? (
               // The Projects menu, not the browser's select, so the kind reads as one of the row's controls (G0a audit B3).
@@ -140,7 +140,6 @@ const ShapeList = ({
                 label={t('projects.panel.status')}
                 trigger={
                   <WorkButton
-                    height="small"
                     aria-label={`${t('projects.panel.status')}: ${t(CATEGORY_WORD[row.category ?? 'open'])}`}
                     className="max-narrow:h-touch"
                   >
@@ -178,7 +177,6 @@ const ShapeList = ({
               </label>
             )}
             <WorkIconButton
-              size="sm"
               label={t('projects.edit.up', { name: row.name })}
               glyph="chevron-up"
               disabled={at === 0}
@@ -187,7 +185,6 @@ const ShapeList = ({
               }}
             />
             <WorkIconButton
-              size="sm"
               label={t('projects.edit.down', { name: row.name })}
               glyph="chevron"
               disabled={at === list.length - 1}
@@ -196,7 +193,6 @@ const ShapeList = ({
               }}
             />
             <WorkIconButton
-              size="sm"
               label={t('projects.edit.remove', { name: row.name })}
               glyph="trash"
               disabled={list.length === 1}

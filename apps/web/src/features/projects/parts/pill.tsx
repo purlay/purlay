@@ -1,8 +1,8 @@
 /**
  * The approved design's marks of meaning (spec §1.5, §5): a pill is a tint with coloured words and a 1px inner edge of their
- * colour (polish v5.2), so it reads as a shape, not a stain; a status is
+ * hue (polish v5.2; its own edge colour since D-390), so it reads as a shape, not a stain; a status is
  * also a glyph (dashed ring, half, three quarters, check) and a health a shape (filled, half, ring), so colour is never the
- * only cue; a priority is bars, or a red square with "!" when urgent.
+ * only cue; a priority is a badge with its bars, or a solid red badge with "!" when urgent.
  */
 import type { STATUS_GLYPHS, STATUS_TONES, WorkItemPriority } from '@purlay/types';
 import { cn } from '../../../ui/cn';
@@ -14,13 +14,24 @@ export type StatusShape = (typeof STATUS_GLYPHS)[number];
 /** A status's tone is a pill's hue; "neutral" is the grey of To do. */
 export const hueOfTone = (tone: StatusTone): Hue => tone;
 
+/** A hue's tint, its words and its 1px inner edge, each the hue's own (D-390): the pill reads as a shape on any ground. */
 const PILL_HUE: Readonly<Record<Hue, string>> = {
-  red: 'bg-pill-red-bg text-pill-red-ink',
-  amber: 'bg-pill-amber-bg text-pill-amber-ink',
-  green: 'bg-pill-green-bg text-pill-green-ink',
-  blue: 'bg-pill-blue-bg text-pill-blue-ink',
-  violet: 'bg-pill-violet-bg text-pill-violet-ink',
-  neutral: 'bg-pill-neutral-bg text-pill-neutral-ink',
+  red: 'bg-pill-red-bg text-pill-red-ink inset-ring inset-ring-pill-red-edge',
+  amber: 'bg-pill-amber-bg text-pill-amber-ink inset-ring inset-ring-pill-amber-edge',
+  green: 'bg-pill-green-bg text-pill-green-ink inset-ring inset-ring-pill-green-edge',
+  blue: 'bg-pill-blue-bg text-pill-blue-ink inset-ring inset-ring-pill-blue-edge',
+  violet: 'bg-pill-violet-bg text-pill-violet-ink inset-ring inset-ring-pill-violet-edge',
+  neutral: 'bg-pill-neutral-bg text-pill-neutral-ink inset-ring inset-ring-pill-neutral-edge',
+};
+
+/** A bar of a priority's mark left unfilled, inside its badge: the badge's own edge colour. */
+const UNFILLED_BAR: Readonly<Record<Hue, string>> = {
+  red: 'bg-pill-red-edge',
+  amber: 'bg-pill-amber-edge',
+  green: 'bg-pill-green-edge',
+  blue: 'bg-pill-blue-edge',
+  violet: 'bg-pill-violet-edge',
+  neutral: 'bg-pill-neutral-edge',
 };
 
 /** A glyph drawn in the hue's dot colour, outside a pill (a menu, a sub-item row). */
@@ -43,7 +54,7 @@ const PILL_SIZE = {
 
 export const pillLook = (hue: Hue, size: keyof typeof PILL_SIZE): string =>
   cn(
-    'inline-flex shrink-0 items-center whitespace-nowrap rounded-pill shadow-pill-edge transition duration-hover ease-standard',
+    'inline-flex shrink-0 items-center whitespace-nowrap rounded-pill transition duration-hover ease-standard',
     PILL_HUE[hue],
     PILL_SIZE[size],
   );
@@ -263,8 +274,11 @@ export const priorityOfKey = (key: string): WorkItemPriority | undefined =>
  */
 export const PriorityGlyph = ({
   priority,
+  hue,
 }: {
   readonly priority: WorkItemPriority;
+  /** Drawn inside a badge of this hue: its bars in the badge's words and edge, not the menu's greys. */
+  readonly hue?: Hue;
 }): React.JSX.Element => {
   if (priority === 'none') {
     return (
@@ -285,14 +299,27 @@ export const PriorityGlyph = ({
   }
   const filled = LEVEL[priority];
   return (
-    <span aria-hidden="true" className="inline-flex h-3 shrink-0 items-end gap-0-5">
+    <span
+      aria-hidden="true"
+      className={cn(
+        'inline-flex h-3 shrink-0 items-end gap-0-5',
+        // In a badge the List's priority column narrows below the desk width: the hue and the word carry it there.
+        hue !== undefined && 'max-desk:hidden',
+      )}
+    >
       {BAR_HEIGHT.map((height, index) => (
         <i
           key={height}
           className={cn(
             'w-1 rounded-hair',
             height,
-            index < filled ? 'bg-ink-secondary' : 'bg-progress-track',
+            index < filled
+              ? hue === undefined
+                ? 'bg-ink-secondary'
+                : 'bg-current'
+              : hue === undefined
+                ? 'bg-progress-track'
+                : UNFILLED_BAR[hue],
           )}
         />
       ))}
@@ -300,7 +327,17 @@ export const PriorityGlyph = ({
   );
 };
 
-/** A priority as the List draws it: its mark and its words; urgent in red, none a dash alone. */
+/** A priority's badge hue (D-390): high amber, medium blue, low grey; urgent is a solid red badge of its own. */
+const PRIORITY_HUE: Readonly<Record<Exclude<WorkItemPriority, 'none' | 'urgent'>, Hue>> = {
+  high: 'amber',
+  medium: 'blue',
+  low: 'neutral',
+};
+
+/**
+ * A priority as the List, the Board and the panel draw it (D-390): a small badge in its hue with its bars and its words;
+ * urgent a solid red badge with "!" kept from a screen reader, the word saying it; none a dash alone.
+ */
 export const PriorityMark = ({
   priority,
   label,
@@ -309,14 +346,23 @@ export const PriorityMark = ({
   readonly label: string;
 }): React.JSX.Element => {
   if (priority === 'none') return <PriorityGlyph priority="none" />;
+  if (priority === 'urgent') {
+    return (
+      <span
+        className={cn(
+          'inline-flex shrink-0 items-center whitespace-nowrap rounded-pill bg-solid-red-bg font-medium text-solid-red-ink',
+          PILL_SIZE.sm,
+        )}
+      >
+        <span aria-hidden="true">!</span>
+        {label}
+      </span>
+    );
+  }
+  const hue = PRIORITY_HUE[priority];
   return (
-    <span
-      className={cn(
-        'inline-flex items-center gap-1 whitespace-nowrap text-meta-loose',
-        priority === 'urgent' ? 'font-medium text-pill-red-ink' : 'text-ink-secondary',
-      )}
-    >
-      <PriorityGlyph priority={priority} />
+    <span className={pillLook(hue, 'sm')}>
+      <PriorityGlyph priority={priority} hue={hue} />
       {label}
     </span>
   );

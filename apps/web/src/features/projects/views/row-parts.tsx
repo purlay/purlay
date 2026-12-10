@@ -167,7 +167,7 @@ export const StatusMenu = ({
           // On a phone the 24px pill takes a finger's 44 (polish v5.2), over the row's own padding.
           className={cn(
             pillLook(look.hue, 'md'),
-            'max-w-full hover:shadow-pill-hover max-phone:relative max-phone:after:absolute max-phone:after:-inset-x-1 max-phone:after:top-1/2 max-phone:after:h-touch max-phone:after:-translate-y-1/2',
+            'max-w-full hover:inset-ring-current max-phone:relative max-phone:after:absolute max-phone:after:-inset-x-1 max-phone:after:top-1/2 max-phone:after:h-touch max-phone:after:-translate-y-1/2',
           )}
         >
           <StatusGlyph shape={look.shape} />

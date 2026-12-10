@@ -1,6 +1,6 @@
 /**
- * The Blocks chip is the quiet outline of the approved design: a frame in the pill's own edge, since a shadow class the
- * stylesheet does not define draws nothing and leaves bare text.
+ * The Blocks chip is the quiet outline of the approved design: a frame in the neutral pill's edge, since a ring in a colour
+ * the stylesheet does not define draws nothing and leaves bare text.
  */
 import { describe, expect, test } from 'bun:test';
 import { act, fireEvent } from '@testing-library/react';
@@ -23,13 +23,15 @@ installDom();
 const THEME = new URL('../../../../../../packages/tokens/src/generated/theme.css', import.meta.url);
 
 describe('the Blocks chip', () => {
-  test('wears a frame the stylesheet defines', async () => {
+  test('wears a frame the stylesheet defines: an inner ring in a colour the theme names (D-390)', async () => {
     const { container } = await renderApp(<BlocksChip count={2} />);
-    const frame = [...(container.querySelector('[data-chip="blocks"]')?.classList ?? [])].filter(
-      (name) => name.startsWith('shadow-'),
-    );
-    expect(frame).toHaveLength(1);
-    expect(readFileSync(THEME, 'utf8')).toContain(`@utility ${frame[0] ?? ''} {`);
+    const classes = [...(container.querySelector('[data-chip="blocks"]')?.classList ?? [])];
+    expect(classes).toContain('inset-ring');
+    const colour = classes
+      .find((name) => name.startsWith('inset-ring-'))
+      ?.slice('inset-ring-'.length);
+    expect(colour).toBeDefined();
+    expect(readFileSync(THEME, 'utf8')).toContain(`--color-${colour ?? ''}:`);
   });
 });
 

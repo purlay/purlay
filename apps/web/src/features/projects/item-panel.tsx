@@ -538,7 +538,7 @@ const ItemPanel = ({
                     })}
                     className={cn(
                       pillLook(look.hue, 'md'),
-                      'hover:shadow-pill-hover max-phone:relative max-phone:after:absolute max-phone:after:inset-x-0 max-phone:after:top-1/2 max-phone:after:h-touch max-phone:after:-translate-y-1/2',
+                      'hover:inset-ring-current max-phone:relative max-phone:after:absolute max-phone:after:inset-x-0 max-phone:after:top-1/2 max-phone:after:h-touch max-phone:after:-translate-y-1/2',
                     )}
                   >
                     <StatusGlyph shape={look.shape} />

@@ -461,8 +461,9 @@ export const RowBody = memo(function RowBody({
           {due === null ? (
             <span className="text-ink-tertiary">—</span>
           ) : overdue ? (
+            // Overdue is a red badge, as My work draws it (D-390): seen at a glance across the column.
             <span
-              className="font-medium text-pill-red-ink"
+              className={pillLook('red', 'sm')}
               title={t('projects.list.daysOverdue', { count: daysFrom(due, work.today) })}
             >
               {shortDay(locale, due)}

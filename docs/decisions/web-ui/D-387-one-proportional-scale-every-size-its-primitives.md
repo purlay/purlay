@@ -237,7 +237,7 @@ step 7 (§11).
       |---|---|---|---|---|---|
       | `text-body` | 14 | 22.4 | 24 | 0 | chat's messages and most body copy, in 128 files |
       | `text-prose` | 14 | 22 | 24 | 0 | a project's and an item's description |
-      | `text-comment` | 14 | 21 | 20 | 0 | an item's comments |
+      | `text-comment` | 14 | 21 | 20 | 0 | an item's comments, now 4px a line tighter than the description's 24 |
       | `text-meta` | 13 | 18 | 20 | 0 | Projects' stage line, group meta, the summary strip's words, a field's error |
       | `text-note` | 13 | 18 | 20 | 0 | the Overview's reason and cause, notices, refusals |
       | `text-card-line` | 13 | 18 | 20 | 0 | a template card's description line |
@@ -248,7 +248,11 @@ step 7 (§11).
 
     - The chat feed measures its rows, so nothing there assumed a line: the scroll anchor reads each row where it is,
       the composer reads its line from the computed style, and a grouped message's time sits in a box with the body's
-      line. Every windowed row (the List, the Board, My work) holds no text style that moved.
+      line.
+    - One windowed row holds a style that moved: the List's refusal under a stage, in `text-note`. On a phone its
+      height adds the lines its words wrap to, which were counted as the spacing token's 18px. They are now the
+      note's own line (`textLinePixels('note')`, 20px), so a phone's blocked finish has 184px where it needs 180 and
+      no longer spills 2px into the row under it. The Board's and My work's rows hold no style that moved.
     - The model kept a text style's ratio from 1.2 to 1.7; 14px on 24px is 1.7143. A style on one of its step's lines
       is now judged by the step, and every other style keeps the band.
     - UX §9 states the body and code lines in px, 24 and 20, and `ux-binding.test.ts` binds them.

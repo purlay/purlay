@@ -60,7 +60,13 @@ import { blockedProps } from '../blocking';
 import { BlockedTip } from '../parts/blocked-chip';
 import { useProjectsApi } from '../projects-api';
 import type { ItemChange, ProjectViewProps, ProjectWork } from './project-views';
-import { RefusalActions, lookOf, refusalToastAction, tokenPixels } from './row-parts';
+import {
+  RefusalActions,
+  lookOf,
+  refusalToastAction,
+  textLinePixels,
+  tokenPixels,
+} from './row-parts';
 import { WorkConfirmDialog } from '../parts/work-dialog';
 import { CloseStageDialog } from './close-stage-dialog';
 import { BulkBar } from './bulk-bar';
@@ -282,11 +288,11 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       // less that difference, so it follows the heading's tokens (the approved design's first heading).
       firstLess: tokenPixels('--space-7') - tokenPixels('--space-3'),
       refusal: tokenPixels('--size-refusal'),
-      // One more line of the refusal's 18: its second sentence wraps once at a phone's width.
-      phoneRefusalMore: tokenPixels('--space-4-5'),
+      // One more line of the refusal's note (`text-note`): its second sentence wraps once at a phone's width.
+      phoneRefusalMore: textLinePixels('note'),
       // A blocked finish's line on a phone: its words wrap three more times, and its actions take a 44 row of their own.
       phoneBlockedMore:
-        3 * tokenPixels('--space-4-5') + tokenPixels('--size-touch') + tokenPixels('--space-2'),
+        3 * textLinePixels('note') + tokenPixels('--size-touch') + tokenPixels('--space-2'),
     }),
     [],
   );

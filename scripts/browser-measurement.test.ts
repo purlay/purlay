@@ -73,19 +73,45 @@ interface Step {
   readonly run?: string;
   readonly uses?: string;
   readonly env?: Record<string, string>;
+  readonly with?: Record<string, string>;
+}
+interface Leg {
+  readonly project: string;
+  readonly part: string;
+  readonly shard: number;
+}
+interface Matrix {
+  readonly project?: readonly string[];
+  readonly part?: readonly string[];
+  readonly shard?: readonly number[];
+  readonly exclude?: readonly Partial<Leg>[];
 }
 const workflow = Bun.YAML.parse(readFileSync('.github/workflows/ci.yml', 'utf8')) as {
   jobs: Record<
     string,
-    { steps: Step[]; strategy?: { matrix?: Record<string, readonly string[]> } }
+    { steps: Step[]; 'timeout-minutes'?: number | string; strategy?: { matrix?: Matrix } }
   >;
+};
+
+/** Every leg the matrix starts: the product of its lists, less what it excludes. */
+const legsOf = (matrix: Matrix): Leg[] => {
+  const legs: Leg[] = [];
+  for (const project of matrix.project ?? [])
+    for (const part of matrix.part ?? [])
+      for (const shard of matrix.shard ?? []) legs.push({ project, part, shard });
+  return legs.filter(
+    (leg) =>
+      !(matrix.exclude ?? []).some((rule) =>
+        (Object.keys(rule) as (keyof Leg)[]).every((key) => leg[key] === rule[key]),
+      ),
+  );
 };
 
 describe('the browser job', () => {
   const job = workflow.jobs['browser'];
   const steps = job?.steps ?? [];
   const at = (found: (step: Step) => boolean): number => steps.findIndex(found);
-  const suite = at((step) => step.run === 'bun run test:e2e');
+  const suite = at((step) => step.name === 'the browser tests');
   const alone = at((step) => step.run === 'bun run test:e2e -- --workers=1');
   const budget = at((step) => step.run?.startsWith('bun run budget:browser') === true);
   // The baseline read, the judgement and the baseline kept: what only the measuring part may do.
@@ -98,7 +124,45 @@ describe('the browser job', () => {
   );
 
   test('is two parts a project, side by side: the suite, and the measurements on a runner of their own', () => {
-    expect(job?.strategy?.matrix?.['part']).toEqual(['suite', 'measurements']);
+    expect(job?.strategy?.matrix?.part).toEqual(['suite', 'measurements']);
+  });
+
+  // #1713: one project's suite on one runner took 16 to 18.7 of its 20 minutes and was cancelled with nothing failing.
+  test('runs each project’s suite as two shards and its measurements once, every leg inside 20 minutes', () => {
+    const matrix = job?.strategy?.matrix ?? {};
+    const legs = legsOf(matrix);
+    const shards = matrix.shard ?? [];
+    expect(shards).toEqual([1, 2]);
+    for (const project of matrix.project ?? []) {
+      const of = (part: string): Leg[] =>
+        legs.filter((leg) => leg.project === project && leg.part === part);
+      expect(of('suite').map((leg) => leg.shard)).toEqual([...shards]);
+      expect(of('measurements')).toHaveLength(1);
+    }
+    expect(steps[suite]?.run).toBe(
+      `bun run test:e2e -- --shard=\${{ matrix.shard }}/${String(shards.length)}`,
+    );
+    expect(job?.['timeout-minutes']).toBe(20);
+  });
+
+  test('boots the app with fewer modules once a project, in its first shard', () => {
+    const boots = steps.filter((step) => step.run?.startsWith('bun run test:modules-') === true);
+    expect(boots.map((step) => step.run)).toEqual([
+      'bun run test:modules-none',
+      'bun run test:modules-projects',
+    ]);
+    for (const step of boots) {
+      expect(step.if).toBe(
+        "matrix.part == 'suite' && matrix.shard == 1 && needs.scope.outputs.reuse != 'true'",
+      );
+    }
+  });
+
+  test('keeps each failed leg’s report under a name no other leg uses', () => {
+    const report = steps.find((step) => step.name === 'keep the report');
+    expect(report?.with?.['name']).toBe(
+      'playwright-report-${{ matrix.project }}-${{ matrix.part }}-${{ matrix.shard }}',
+    );
   });
 
   test('runs the suite without the measurements, and the measurements alone on one worker', () => {

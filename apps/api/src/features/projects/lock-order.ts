@@ -19,6 +19,11 @@
  *    takes its row first and records nothing, so it never waits on a log it would then hold up. Two projects' logs are taken by
  *    id, as the date check takes them.
  *
+ * A reference from a description or a comment to another item (`references.ts`, D-388) is taken after the writer's own item,
+ * so out of this order, and so it never waits: the items it names are taken for key share with SKIP LOCKED, and one held for a
+ * delete or a move is answered `409 WORK_ITEM_CHANGED` instead of waited on. Its rows (level 4) follow, by the statement that
+ * writes them.
+ *
  * A project's saved views and the defaults that name them (`saved-views.ts`, D-377) are written under the project's row held for
  * no key update, at level 2, and touch no item: the view's row, then the rows its keys reach (a deleted view clears the defaults
  * that named it). A person's own views and defaults, deleted by the erasure hook and by a departure, are deleted after the

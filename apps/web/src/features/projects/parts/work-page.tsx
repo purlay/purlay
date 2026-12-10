@@ -18,7 +18,7 @@ const NarrowBar = memo(function NarrowBar({
   readonly title: string;
 }): React.JSX.Element {
   return (
-    <div className="hidden h-13 shrink-0 items-center gap-2 border-b-hairline border-work-nav-border bg-work-nav-surface pr-4 pl-2 max-narrow:flex print:hidden">
+    <div className="work-nav hidden h-13 shrink-0 items-center gap-2 border-b-hairline border-work-nav-border bg-nav-surface pr-4 pl-2 max-narrow:flex print:hidden">
       <NavToggle />
       <span className="min-w-0 truncate text-empty-title">{title}</span>
     </div>

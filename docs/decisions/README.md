@@ -372,15 +372,15 @@ The web client: design system, layout, screens, interaction, accessibility, copy
 | [D-359](web-ui/D-359-one-product-glossary-owned-by-this-repository.md) | One product glossary, owned by this repository, and Apple's words for signing in and out | 2026-11-27 |  |
 | [D-361](web-ui/D-361-release-confetti-only-two-tone-blue-light.md) | Release confetti only, a two-tone blue light navigation, and no row for yourself under People | 2026-11-28 |  |
 | [D-362](web-ui/D-362-premium-polish-layered-shadows-inter-features-quiet.md) | Premium polish: layered shadows, Inter features, calmer composer, front door | 2026-11-28 |  |
-| [D-368](web-ui/D-368-projects-colours-light-reference-raised-surface-stands.md) | Projects colours: light is the reference, the raised surface stands off the page by tone only in dark, the edge rule retired, midnight unverified | 2026-11-30 | D-388 |
+| [D-368](web-ui/D-368-projects-colours-light-reference-raised-surface-stands.md) | Projects colours: light is the reference, the raised surface stands off the page by tone only in dark, the edge rule retired, midnight unverified | 2026-11-30 | D-390 |
 | [D-380](web-ui/D-380-projects-buttons-take-option-a-calm-fill.md) | Projects buttons take option A's calm fill, an action button's cycle and a split New item with a remembered kind | 2026-12-04 | D-385 |
 | [D-383](web-ui/D-383-list-settles-add-line-by-leaving-it.md) | The List settles an add line by leaving it, shows its checkboxes and frames its table | 2026-12-08 |  |
 | [D-384](web-ui/D-384-item-s-description-written-formatted-stored-as.md) | An item's description is written formatted, and each says whether it is plain or Markdown | 2026-12-08 |  |
 | [D-385](web-ui/D-385-new-item-opens-item-full-dialog-c.md) | New item opens the item in full in a dialog, C stays the quick line | 2026-12-08 |  |
 | [D-387](web-ui/D-387-one-proportional-scale-every-size-its-primitives.md) | One proportional scale for every size, its primitives and roles, and a list of what is off it that only shrinks | 2026-12-09 |  |
-| [D-388](web-ui/D-388-projects-page-tinted-containers-raised-bordered-badges-hued.md) | Projects: the page takes a tint, work sits in raised bordered containers, badges get a hue and an edge | 2026-12-10 |  |
 | [D-388](web-ui/D-388-projects-menus-one-component-tab-leaves-menu.md) | Projects menus are one component; Tab leaves a menu and a view's menu opens under its tab | 2026-12-10 |  |
 | [D-389](web-ui/D-389-plus-view-lists-every-view-type-ones.md) | Plus View lists every view type, the ones not built disabled with their release | 2026-12-10 |  |
+| [D-390](web-ui/D-390-projects-page-tinted-containers-raised-bordered-badges-hued.md) | Projects: the page takes a tint, work sits in raised bordered containers, badges get a hue and an edge | 2026-12-10 |  |
 
 ### mobile (15)
 

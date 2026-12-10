@@ -57,7 +57,7 @@ const SURFACES = ['surface-000', 'surface-050', 'surface-100', 'surface-200'] as
 const NAV = ['nav-rail', 'nav-surface', 'nav-hover', 'nav-selected'] as const;
 /**
  * The projects product's left menu: its own ground, a row under the pointer and its current row (polish v5.2). Its ground is
- * its own since the page took a tint (D-388): chat's sidebar keeps `nav-surface` and `nav-hover`.
+ * its own since the page took a tint (D-390): chat's sidebar keeps `nav-surface` and `nav-hover`.
  */
 const WORK_NAV = ['work-nav-surface', 'work-nav-hover', 'work-nav-selected'] as const;
 const inNav = (pairs: readonly Pair[]): readonly Pair[] => pairs;
@@ -93,23 +93,23 @@ const WORK = [
  * How far a raised surface of the projects product (a panel, a dialog, a menu, a card) stands from its page by tone alone
  * (D-368, approved design §1.2). In dark it is a step lighter: the design draws 1.10:1, held here as a floor so the surface
  * cannot sink into the page unseen. It was 1.6:1, for the grey slab the owner then rejected. Light was white on white until
- * the page took a tint (D-388), and is held to the same floor since. Midnight takes dark's values for these tokens
+ * the page took a tint (D-390), and is held to the same floor since. Midnight takes dark's values for these tokens
  * (D-368: the Projects screens are designed in light and dark only, and midnight is unverified for them).
  *
  * The rule that a panel's edge (`table-border`) stand 1.5:1 from its page is retired (D-368, design §1.2, the owner's call):
  * the edge is translucent ink, which has no ratio of its own, and a boundary is never a control's only cue there — a
- * checkbox's edge, the focus ring and a secondary control's edge (D-388), which are, keep their 3:1 below.
+ * checkbox's edge, the focus ring and a secondary control's edge (D-390), which are, keep their 3:1 below.
  */
 const PANEL_FROM_PAGE = { light: 1.09, dark: 1.09, midnight: 1.09 } as const;
 /**
  * A secondary control's edge (a button, a toolbar's field, a segmented control) where the page is tinted and the controls sit
- * on it as well as in a container (D-388): opaque, and at 3:1 on every ground a toolbar or a header puts it on, at rest and
+ * on it as well as in a container (D-390): opaque, and at 3:1 on every ground a toolbar or a header puts it on, at rest and
  * under the pointer. A chosen row and a pressed button are not among them: the control there has its fill and its words.
  */
 const CONTROL_GROUNDS = ['table-page', 'table-surface', 'table-head', 'table-hover'] as const;
 const FACES = ['face-1', 'face-2', 'face-3', 'face-4', 'face-5', 'face-6'] as const;
 const HUES = ['red', 'amber', 'green', 'blue', 'violet', 'teal', 'pink', 'neutral'] as const;
-/** The solid counts (D-388): a number on a full fill where it must be seen first. */
+/** The solid counts (D-390): a number on a full fill where it must be seen first. */
 const SOLIDS = ['red', 'blue', 'neutral'] as const;
 const SYNTAX = [
   'syntax-keyword',
@@ -230,7 +230,7 @@ export const PAIRS: readonly Pair[] = [
     ['control-edge', 'control-edge-hover'],
     CONTROL_GROUNDS,
     BOUNDARY,
-    'a secondary control’s edge, at rest and under the pointer, on the tinted page, in a container and on a table’s header band (D-388)',
+    'a secondary control’s edge, at rest and under the pointer, on the tinted page, in a container and on a table’s header band (D-390)',
   ),
   ...cross(['face-ink'], FACES, TEXT, 'the initials in a person’s face'),
   ...cross(
@@ -460,9 +460,9 @@ export const EXEMPT: Readonly<Record<string, string>> = {
   'work-nav-surface': 'a background; it is the `background` of the pairs above',
   'work-nav-hover': 'a background; it is the `background` of the pairs above',
   'switch-track':
-    'the track of a switch that is off, under its white knob: the switch also has its words beside it and its knob’s place, and it looks as it did before the control edge turned opaque (D-388)',
+    'the track of a switch that is off, under its white knob: the switch also has its words beside it and its knob’s place, and it looks as it did before the control edge turned opaque (D-390)',
   'edge-container':
-    'decorative: the hairline round a raised container of the projects product (D-388); the container also stands a tone off the page and casts its shadow',
+    'decorative: the hairline round a raised container of the projects product (D-390); the container also stands a tone off the page and casts its shadow',
   ...Object.fromEntries(
     HUES.map((hue) => [
       `pill-${hue}-edge`,

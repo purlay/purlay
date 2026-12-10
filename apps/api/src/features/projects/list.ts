@@ -32,8 +32,8 @@ const dueCursorOf = (after: string): { readonly day: string | null; readonly id:
 
 /** An instant with its offset, its parts taken apart: the day, the hour, the minute, the second, the offset's hours and minutes. */
 const INSTANT = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:Z|[+-](\d{2}):(\d{2}))$/;
-/** The widest offset any place keeps (Kiribati's `+14:00`); a wider one is no zone, only a mistake. */
-const OFFSET_HOURS_MAX = 14;
+/** The widest offset any place keeps, in minutes (Kiribati's `+14:00`); a wider one is no zone, only a mistake. */
+const OFFSET_MINUTES_MAX = 14 * 60;
 
 /**
  * `completed_from` as the statement takes it, refused unless it names a moment: the contract's `date-time` is a pattern, which
@@ -51,8 +51,8 @@ const completedFromOf = (value: string): string => {
     Number(hour) <= 23 &&
     Number(minute) <= 59 &&
     Number(second) <= 59 &&
-    Number(offsetHour) <= OFFSET_HOURS_MAX &&
-    Number(offsetMinute) <= 59;
+    Number(offsetMinute) <= 59 &&
+    Number(offsetHour) * 60 + Number(offsetMinute) <= OFFSET_MINUTES_MAX;
   if (!named) throw invalid('completed_from', 'Not a moment: a day, a time and its offset.');
   return value;
 };

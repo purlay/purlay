@@ -152,7 +152,13 @@ export const richSchema = new Schema({
     },
     em: { parseDOM: [{ tag: 'em' }, { tag: 'i' }], toDOM: (): DOMOutputSpec => ['em', 0] },
     strike: { parseDOM: [{ tag: 's' }, { tag: 'del' }], toDOM: (): DOMOutputSpec => ['s', 0] },
+    unlinked: {
+      inclusive: false,
+      toDOM: (): DOMOutputSpec => ['span', { 'data-unlinked': '' }, 0],
+      parseDOM: [{ tag: 'span[data-unlinked]' }],
+    },
     link: {
+      excludes: 'link unlinked',
       attrs: { href: {} },
       inclusive: false,
       parseDOM: [
@@ -178,7 +184,14 @@ const inlines = (items: readonly Inline[], marks: readonly Mark[] = []): RichNod
   items.flatMap((item): RichNode[] => {
     switch (item.type) {
       case 'text':
-        return item.value === '' ? [] : [richSchema.text(item.value, marks)];
+        return item.value === ''
+          ? []
+          : [
+              richSchema.text(
+                item.value,
+                item.unlinked ? [...marks, richSchema.mark('unlinked')] : marks,
+              ),
+            ];
       case 'inlineCode':
         return item.value === ''
           ? []
@@ -316,7 +329,7 @@ export const writeRichDocument = (doc: RichNode): RichSource => {
       const value = child.text ?? '';
       const protect =
         !literal &&
-        !child.marks.some((mark) => mark.type.name === 'link') &&
+        !child.marks.some((mark) => mark.type.name === 'link' || mark.type.name === 'unlinked') &&
         (/https?:\/\/|www\./i.test(value) || /[^\s@]@[^\s@]/u.test(value));
       if (!child.isText || literal)
         tokens.push({
@@ -414,28 +427,30 @@ export const writeRichDocument = (doc: RichNode): RichSource => {
       for (let i = common; i < marks.length; i++) {
         const mark = editorValue(marks[i]);
         const delimiter: readonly [string, string] =
-          mark.type.name === 'strong'
-            ? ['**', '**']
-            : mark.type.name === 'em'
-              ? ((): readonly [string, string] => {
-                  const before = tokens[tokenIndex - 1]?.value.at(-1) ?? '';
-                  const after = tokens[endOfMark(mark)]?.value.charAt(0) ?? '';
-                  const delimiter = /[\p{L}\p{N}]/u.test(before + after) ? '*' : '_';
-                  return [delimiter, delimiter];
-                })()
-              : mark.type.name === 'strike'
-                ? ['~~', '~~']
-                : mark.type.name === 'link'
-                  ? ['[', `](<${destination(String(mark.attrs['href']))}>)`]
-                  : ((): readonly [string, string] => {
-                      const fence = ticks(token.value, 1);
-                      const pad =
-                        /^`|`$/.test(token.value) ||
-                        (/^ | $/.test(token.value) && /\S/.test(token.value))
-                          ? ' '
-                          : '';
-                      return [fence + pad, pad + fence] as const;
-                    })();
+          mark.type.name === 'unlinked'
+            ? ['[', '](<> "no-autolink")']
+            : mark.type.name === 'strong'
+              ? ['**', '**']
+              : mark.type.name === 'em'
+                ? ((): readonly [string, string] => {
+                    const before = tokens[tokenIndex - 1]?.value.at(-1) ?? '';
+                    const after = tokens[endOfMark(mark)]?.value.charAt(0) ?? '';
+                    const delimiter = /[\p{L}\p{N}]/u.test(before + after) ? '*' : '_';
+                    return [delimiter, delimiter];
+                  })()
+                : mark.type.name === 'strike'
+                  ? ['~~', '~~']
+                  : mark.type.name === 'link'
+                    ? ['[', `](<${destination(String(mark.attrs['href']))}>)`]
+                    : ((): readonly [string, string] => {
+                        const fence = ticks(token.value, 1);
+                        const pad =
+                          /^`|`$/.test(token.value) ||
+                          (/^ | $/.test(token.value) && /\S/.test(token.value))
+                            ? ' '
+                            : '';
+                        return [fence + pad, pad + fence] as const;
+                      })();
         delimiters.set(mark.type.name, delimiter);
         write(delimiter[0]);
       }

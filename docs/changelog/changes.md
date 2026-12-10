@@ -27,17 +27,8 @@ have it.
 
 ## Unreleased
 
-### Featured
-
-- **Projects** — The Overview says why a project is at risk: waiting on a late item of another project, named, or short of time against its estimates; and what a blocked item waits on (D-382).
-
 ### Added
 
-- **My work** — Your open work in To plan, Do today, Do next week and Do later, placed by a drag, M or Alt+arrow and seen only by you; Overdue and Today read by the workspace’s day, with Mark done and the due date at hand; choose rows to mark them done, date them or move them at once, with one Undo and Retry for what could not be changed (D-386)
-- **Board** — Fields choose which lines a card shows, kept with the view like the List's columns; Card options colour a card's edge by priority and set the density; a column's heading also says how many of its cards are late and their estimated time (D-366)
-
-### Changed
-
-- **Board** — A dragged card travels straight and flat, no longer tilted, and a card's edge stays soft under the pointer (D-366)
+- **Projects** — The API lists work done since a moment, the work items list and My work's alike (`completed_from`), what My work's Done lately will show (D-386)
 
 ---

@@ -74,7 +74,9 @@ the screen is slice 2 (issue #1691).
   are unread, and the first goes when the person is erased or the item is given away or deleted.
 - **The API.** `GET my-work?state=&after=&limit=`: the caller's work in due order, keyset as `GET work-items?order=due` pages,
   with `placements` naming each item of the page (its placement or `null`); the screen asks `state=open`, loads every page up
-  to the ceiling above, and groups and orders by it. Without `state` the list holds done work too.
+  to the ceiling above, and groups and orders by it. Without `state` the list holds done work too. `completed_from=` (an
+  instant, included) keeps the work done since it, by `completedAt`: `state=done&completed_from=` is Done lately (G4.4), in the
+  same order and pages, each done item keeping its placement.
   `PUT my-work/placements/:itemId` `{ section, after? | before? }`: neither puts it last, or leaves it where it is when it is in
   that section already, so a repeated request changes nothing; `after: null` puts it first; `after` an id puts it right after
   that item and `before` an id right before it, which must be in the same section (`400` otherwise); a repeat of a move to where

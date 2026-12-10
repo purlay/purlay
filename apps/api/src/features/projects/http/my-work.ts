@@ -26,7 +26,7 @@ import { requireItemInUse } from '../write-rule';
 
 type Dependencies = ModuleRouteDependencies<ProjectsDb>;
 
-/** `GET /api/workspaces/:workspaceId/my-work?state=&after=&limit=` — the caller's own work, with each item's placement. */
+/** `GET /api/workspaces/:workspaceId/my-work?state=&completed_from=&after=&limit=` — the caller's own work, with each item's placement. */
 export const listMyWork = async (
   { auth, database }: Dependencies,
   request: Request,

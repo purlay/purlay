@@ -1993,6 +1993,122 @@ describe('integration: work items in projects (design §6.1, §6.6)', () => {
     });
   });
 
+  test('`completed_from` keeps the work done at or after an instant, in either order, in pages that go on where the last stopped', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const ada = person(w, 'ada');
+      const project = await aShapedProject(call, w, ada);
+      const doneAt = async (title: string, dueOn: string | null, at: string): Promise<void> => {
+        const item = await make(call, w, ada, {
+          title,
+          projectId: project.id,
+          assigneeId: ada.userId,
+          dueOn,
+        });
+        expect((await call('PATCH', `${w.path}/${item.id}`, ada, { state: 'done' })).status).toBe(
+          200,
+        );
+        await db
+          .updateTable('work_items')
+          .set({ completed_at: new Date(at) })
+          .where('id', '=', item.id)
+          .execute();
+      };
+      await doneAt('long-ago', '2026-12-01', '2026-11-20T10:00:00Z');
+      await doneAt('at-the-instant', '2026-12-02', '2026-12-05T00:00:00Z');
+      await doneAt('a-moment-before', '2026-12-02', '2026-12-04T23:59:59.999Z');
+      await doneAt('undated', null, '2026-12-07T09:30:00Z');
+      await doneAt('later', '2026-12-03', '2026-12-06T08:00:00Z');
+      await make(call, w, ada, { title: 'open', projectId: project.id, assigneeId: ada.userId });
+      const reopened = await make(call, w, ada, {
+        title: 'reopened',
+        projectId: project.id,
+        statusId: statusNamed(project, 'Done'),
+      });
+      expect((await call('PATCH', `${w.path}/${reopened.id}`, ada, { state: 'open' })).status).toBe(
+        200,
+      );
+      const from = '2026-12-05T00:00:00Z';
+      const expected: readonly [string, 'before' | 'after', string[]][] = [
+        // Newest first: the order the items were made in, reversed.
+        [`completed_from=${from}`, 'before', ['later', 'undated', 'at-the-instant']],
+        // The same instant written with another offset (`+` encoded, as a query string must).
+        [
+          `completed_from=${encodeURIComponent('2026-12-05T03:00:00+03:00')}`,
+          'before',
+          ['later', 'undated', 'at-the-instant'],
+        ],
+        ['completed_from=2026-12-05T00:00:00.001Z', 'before', ['later', 'undated']],
+        // Done lately as My work asks it: only done work, by due day, the undated last.
+        [
+          `state=done&assignee=me&order=due&completed_from=${from}`,
+          'after',
+          ['at-the-instant', 'later', 'undated'],
+        ],
+        [`order=due&due_to=2026-12-02&completed_from=${from}`, 'after', ['at-the-instant']],
+        // Only done work has a moment it was done: open work, and blocked work (open), never match.
+        [`state=open&completed_from=${from}`, 'before', []],
+        [`blocked=true&completed_from=${from}`, 'before', []],
+        ['completed_from=2027-01-01T00:00:00Z', 'before', []],
+      ];
+      for (const [query, follow, titles] of expected) {
+        for (const limit of [1, 2, 100]) {
+          expect({
+            query,
+            limit,
+            titles: await allPages(call, ada, `${w.path}?${query}`, limit, follow),
+          }).toEqual({ query, limit, titles });
+        }
+      }
+      // A cursor goes on where its page stopped while work is finished and reopened between pages: the order is by due day
+      // and id, never by when an item was done, so nothing is listed twice or passed over that was there all along.
+      const lately = `${w.path}?state=done&order=due&completed_from=${from}&limit=1`;
+      const first = (await call('GET', lately, ada)).body as WorkItemPage;
+      expect(first.data.map((item) => item.title)).toEqual(['at-the-instant']);
+      const undatedItem = (
+        (await call('GET', `${w.path}?completed_from=2026-12-07T00:00:00Z`, ada))
+          .body as WorkItemPage
+      ).data[0];
+      expect(undatedItem?.title).toBe('undated');
+      expect(
+        (await call('PATCH', `${w.path}/${undatedItem?.id ?? ''}`, ada, { state: 'open' })).status,
+      ).toBe(200);
+      await doneAt('just-done', '2026-12-04', '2026-12-08T00:00:00Z');
+      const rest: string[] = [];
+      let cursor = first.nextCursor;
+      while (cursor !== null) {
+        const page = (await call('GET', `${lately}&after=${cursor}`, ada)).body as WorkItemPage;
+        rest.push(...page.data.map((item) => item.title));
+        cursor = page.nextCursor;
+      }
+      expect(rest).toEqual(['later', 'just-done']);
+      for (const value of [
+        '2026-02-30T00:00:00Z',
+        '2026-12-05T24:00:00Z',
+        '2026-12-05T00:61:00Z',
+        '2026-12-05T00:00:61Z',
+        '2026-12-05T03:00:00%2B03:60',
+        '2026-12-05T03:00:00%2B15:00',
+        '2026-12-05T03:00:00%2B14:59',
+        '2026-12-05T03:00:00-14:01',
+        '2026-12-05T00:00:00+25:00',
+        '0000-01-01T00:00:00Z',
+        '2026-12-05',
+        // A `+` left raw in a query string is a space.
+        '2026-12-05T03:00:00+03:00',
+      ]) {
+        const answer = await call('GET', `${w.path}?completed_from=${value}`, ada);
+        expect({ value, status: answer.status, code: code(answer) }).toEqual({
+          value,
+          status: 400,
+          code: 'VALIDATION_FAILED',
+        });
+      }
+    });
+  });
+
+  // This transaction inserts the full 5,000-row fixture before exercising the HTTP boundary.
   test('a project holds at most its limit of items: the next one made or moved in is refused, and another project has room', async () => {
     await withRollback(async (db) => {
       const call = caller(db);
@@ -2037,7 +2153,7 @@ describe('integration: work items in projects (design §6.1, §6.6)', () => {
         (await call('POST', w.path, ada, { title: 'room again', projectId: full.id })).status,
       ).toBe(201);
     });
-  });
+  }, 60_000);
 
   test('an archived project’s items leave every list that does not name it, as they leave My work’s count; it takes no new item and none moved in, and what it holds stays as it is (D-371)', async () => {
     await withRollback(async (db) => {

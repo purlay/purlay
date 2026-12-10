@@ -50,9 +50,13 @@ export const MyWorkPage = /* @__PURE__ */ Type.Object({
 });
 export type MyWorkPage = Static<typeof MyWorkPage>;
 
-/** The list's filters: only open or only done work, and the page. Whose work it is is never asked: the caller's. */
+/**
+ * The list's filters: only open or only done work, done since an instant (`completed_from`, included: Done lately, plan
+ * G4.4), and the page. Whose work it is is never asked: the caller's.
+ */
 export const MyWorkQuery = /* @__PURE__ */ FromClient({
   state: /* @__PURE__ */ Type.Optional(WorkItemState),
+  completed_from: WorkItemQuery.properties.completed_from,
   after: WorkItemQuery.properties.after,
   limit: /* @__PURE__ */ Type.Optional(
     /* @__PURE__ */ Type.Integer({

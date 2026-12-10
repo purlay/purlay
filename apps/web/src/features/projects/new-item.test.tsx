@@ -176,6 +176,21 @@ describe('New item', () => {
     await leave(world);
   });
 
+  test('its footer is one row of one height: Cancel and Create and add another are Create’s 36 (buttons v1: every tier one height in a row)', async () => {
+    const world = await open();
+    await toOverview(world);
+    await person().keyboard('c');
+    const dialog = await world.view.findByRole('dialog', { name: 'New item' });
+    const heightOf = (name: RegExp): readonly string[] =>
+      within(dialog)
+        .getByRole('button', { name })
+        .className.split(' ')
+        .filter((each) => /^h-/.test(each));
+    for (const name of [/^Cancel$/, /^Create and add another/, /^Create$/]) {
+      expect(heightOf(name), String(name)).toEqual(['h-primary']);
+    }
+  });
+
   test('Create and add another keeps the dialog, its project and choices, and empties the title and the description', async () => {
     const world = await open();
     await toOverview(world);

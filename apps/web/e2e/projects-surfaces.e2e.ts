@@ -30,7 +30,7 @@ const RAISED: Readonly<Record<Theme, string>> = {
 /** The projects' left menu, a step apart from its page (D-390), and chat's sidebar, which keeps its own ground. */
 const WORK_MENU: Readonly<Record<Theme, string>> = {
   light: 'rgb(228, 233, 245)',
-  dark: 'rgb(21, 21, 24)',
+  dark: 'rgb(25, 25, 29)',
 };
 const CHAT_MENU: Readonly<Record<Theme, string>> = {
   light: 'rgb(243, 245, 250)',

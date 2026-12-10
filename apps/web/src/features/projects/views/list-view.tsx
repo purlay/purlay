@@ -32,6 +32,7 @@ import { useWorkspace } from '../../shell/workspace';
 import { REFUSED, refusedFields, titleReason, useChange, type ItemField } from '../item-change';
 import { bodyProblem, characters, titleProblem } from '../work-item-text';
 import type { ItemViewProps } from './item-views';
+import { RAISED_CONTAINER } from '../parts/table-frame';
 import { WorkConfirmDialog } from '../parts/work-dialog';
 
 interface EditFormProps {
@@ -476,7 +477,7 @@ const ListView = ({
     : (items[0]?.id ?? null);
 
   return (
-    <section className="flex flex-col overflow-hidden rounded-xl border-hairline border-table-border bg-table-surface shadow-card">
+    <section className={cn('flex flex-col overflow-hidden', RAISED_CONTAINER)}>
       {/* The columns' names, as a table's head is read by the eye; each row says them again to a screen reader. */}
       <div
         aria-hidden="true"

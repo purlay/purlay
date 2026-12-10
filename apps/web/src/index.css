@@ -300,6 +300,16 @@
   }
 }
 
+/*
+ * The Projects product's left menu (D-388): its column reads its own ground and hover, a step apart from the tinted page,
+ * by pointing the navigation's ground and hover at them for everything inside it (the head's buttons, the rows). Chat's
+ * sidebar keeps `nav-surface` and `nav-hover`.
+ */
+@utility work-nav {
+  --nav-surface: var(--work-nav-surface);
+  --nav-hover: var(--work-nav-hover);
+}
+
 /* Inside the dark toast the keyboard's line is the light blue that reads on it, in both themes (polish v5.2). */
 @utility work-inverse {
   --focus-ring: var(--focus-on-inverse);

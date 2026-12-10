@@ -926,7 +926,7 @@ const ItemPanel = ({
         if (leaving && event.target === event.currentTarget) finish();
       }}
       className={cn(
-        'work-type absolute inset-y-0 right-0 z-overlay flex w-item-panel max-w-full flex-col border-table-border bg-table-surface text-ink shadow-work-panel work-surface max-phone:w-full phone:border-l-hairline',
+        'work-type absolute inset-y-0 right-0 z-overlay flex w-item-panel max-w-full flex-col border-edge-container bg-table-surface text-ink shadow-work-panel work-surface max-phone:w-full phone:border-l-hairline',
         !reduced && (leaving ? 'animate-work-panel-out' : 'animate-work-panel-in'),
       )}
     >

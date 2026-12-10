@@ -13,8 +13,9 @@ import { freeze } from '../../shell/nav-motion';
 
 const CHOSEN = '[aria-pressed="true"], [aria-selected="true"]';
 
+/** The track sits on the tinted page, so it carries a secondary control's 3:1 edge as the buttons beside it do (D-388). */
 const segmentTrackClasses =
-  'relative isolate inline-flex shrink-0 rounded-primary bg-surface-well p-0-5';
+  'relative isolate inline-flex shrink-0 rounded-primary bg-surface-well p-0-5 inset-ring inset-ring-control-edge';
 
 /** Where the key goes: under the chosen segment, measured from the track's own left edge. */
 const placeOf = (track: HTMLElement): { readonly left: number; readonly width: number } | null => {

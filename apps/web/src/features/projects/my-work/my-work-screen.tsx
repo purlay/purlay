@@ -41,8 +41,9 @@ import { healthShapeOf } from '../projects-sidebar';
 import { useToday } from '../today';
 import { useWorkspaceDays } from '../workspace-days';
 import { pillLook, type HealthShape } from '../parts/pill';
-import { TABLE_FRAME } from '../parts/table-frame';
+import { TABLE_FRAME, TABLE_GROUP, TABLE_HEAD } from '../parts/table-frame';
 import { WorkButton, WorkIconButton } from '../parts/work-button';
+import { toolbarSearchClasses } from '../parts/work-field';
 import { WorkGlyph } from '../parts/work-glyph';
 import { WorkPage, pageTitleClasses } from '../parts/work-page';
 import { SkeletonRows, WorkError, WorkState } from '../parts/work-states';
@@ -209,7 +210,7 @@ const MyWorkScreen = (): React.JSX.Element => {
               <Link
                 to="projectsOverview"
                 params={{ slug: workspace.slug }}
-                className="inline-flex h-control items-center rounded-md border-hairline border-table-border px-3 text-control text-ink hover:bg-button-hover"
+                className="inline-flex h-control items-center rounded-md border-hairline border-control-edge bg-table-surface px-3 text-control text-ink shadow-control hover:border-control-edge-hover hover:bg-button-hover"
               >
                 {t('projects.mine.firstUse.projects')}
               </Link>
@@ -583,7 +584,7 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
             onChange={(event) => {
               setSearch(event.target.value);
             }}
-            className="h-control w-search rounded-md border-hairline border-table-border bg-field pr-3 pl-8 text-control font-normal text-ink transition duration-hover ease-standard placeholder:text-ink-tertiary hover:border-edge-strong focus:border-accent focus:bg-table-surface focus:shadow-field-focus focus:outline-none max-phone:h-touch max-phone:w-full"
+            className={toolbarSearchClasses}
           />
         </label>
         <p
@@ -601,7 +602,7 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
         </p>
       </div>
       {canEdit ? null : (
-        <p className="m-0 mt-4 flex items-center gap-3 rounded-xl border-hairline border-table-border px-4 py-3 text-control font-normal text-ink-secondary">
+        <p className="m-0 mt-4 flex items-center gap-3 rounded-xl border-hairline border-edge-container bg-table-surface px-4 py-3 text-control font-normal text-ink-secondary">
           <WorkGlyph name="eye" className="shrink-0 text-ink-tertiary" />
           {t('projects.mine.guestBanner')}
         </p>
@@ -619,7 +620,12 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
         // On a phone the bar is a sheet over the page's foot: the list ends above it while it is up.
         style={phone && chosen.size > 0 ? { marginBottom: SHEET_HEIGHT } : undefined}
       >
-        <div className="flex h-9 shrink-0 items-center border-b-hairline border-table-border text-fine-loose font-medium whitespace-nowrap text-ink-secondary max-phone:hidden">
+        <div
+          className={cn(
+            'flex h-9 shrink-0 items-center text-fine-loose font-medium whitespace-nowrap text-ink-secondary max-phone:hidden',
+            TABLE_HEAD,
+          )}
+        >
           <div className={cn(MINE_COL.check, 'flex h-full items-center pl-3')}>
             {/* Every row drawn, a guest's too: a guest chooses rows to place them (D-386). */}
             <button
@@ -734,7 +740,7 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
                       className={cn(
                         'flex h-full items-end gap-3 border-b-hairline border-table-divider pr-3 pb-2 pl-3 transition-colors duration-hover ease-standard max-phone:min-h-touch max-phone:items-center max-phone:pb-0 max-phone:pl-1',
                         !line.first && 'max-phone:pt-8',
-                        whole && 'bg-table-selected',
+                        whole ? 'bg-table-selected' : TABLE_GROUP,
                       )}
                     >
                       <button

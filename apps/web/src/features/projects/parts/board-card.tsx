@@ -119,7 +119,7 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
             ? 'border-accent'
             : note?.refused === true
               ? 'border-pill-red-dot'
-              : 'border-table-border',
+              : 'border-edge-container',
           fixed && 'h-full overflow-hidden',
           className,
         )}

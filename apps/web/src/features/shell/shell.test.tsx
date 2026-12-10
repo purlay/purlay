@@ -217,6 +217,8 @@ describe('the frame', () => {
     // conversation.
     expect(rail.className).toContain('bg-nav-rail');
     expect(side.className).toContain('bg-nav-surface');
+    // Chat's sidebar keeps chat's grounds: the projects product's own menu ground and hover are for its column (D-388).
+    expect(side.className.split(' ')).not.toContain('work-nav');
     for (const region of [rail, side]) expect(region.getAttribute('data-theme')).toBeNull();
     expect(side.className).toContain('border-r-hairline');
     expect(view.getAllByRole('main')).toHaveLength(1);

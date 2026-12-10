@@ -156,7 +156,7 @@ const PageRow = ({
 };
 
 /**
- * A page's count after its name, a small neutral badge 16 high (D-390), the same on the current row. A count that changes lifts by a hair and settles (the
+ * A page's count after its name, a small white badge 16 high in the menu's hairline (D-390), on the current row too. A count that changes lifts by a hair and settles (the
  * step's length; nothing under reduced motion), so a number that moved is seen to; one that says only a number to a screen reader
  * is said in its words where the page gives them ("My work, 12 open").
  */
@@ -181,7 +181,7 @@ const PageCount = ({
     );
   }, [count]);
   return (
-    <span className="ml-auto inline-flex h-count-s min-w-count-s items-center justify-center rounded-pill bg-pill-neutral-bg px-1 text-pill-small text-pill-neutral-ink tabular-nums inset-ring inset-ring-pill-neutral-edge">
+    <span className="ml-auto inline-flex h-count-s min-w-count-s items-center justify-center rounded-pill bg-table-surface px-1 text-pill-small text-nav-ink-muted tabular-nums inset-ring inset-ring-work-nav-border">
       <span
         ref={shown}
         className="inline-block"

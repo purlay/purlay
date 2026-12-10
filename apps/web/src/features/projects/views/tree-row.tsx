@@ -461,9 +461,8 @@ export const RowBody = memo(function RowBody({
           {due === null ? (
             <span className="text-ink-tertiary">—</span>
           ) : overdue ? (
-            // Overdue is a red badge, as My work draws it (D-390): seen at a glance across the column.
             <span
-              className={pillLook('red', 'sm')}
+              className="font-medium text-pill-red-ink"
               title={t('projects.list.daysOverdue', { count: daysFrom(due, work.today) })}
             >
               {shortDay(locale, due)}
@@ -476,7 +475,11 @@ export const RowBody = memo(function RowBody({
       )}
       {hidden.has('priority') ? null : (
         <div role="gridcell" className={cn(COL.prio, cellClasses, phoneOff)}>
-          <PriorityMark priority={item.priority} label={t(`projects.priority.${item.priority}`)} />
+          <PriorityMark
+            priority={item.priority}
+            label={t(`projects.priority.${item.priority}`)}
+            compact
+          />
         </div>
       )}
       {hidden.has('createdBy') ? null : (

@@ -892,10 +892,6 @@
   box-shadow: var(--shadow-title-error-inset);
 }
 
-@utility shadow-pill-edge {
-  box-shadow: var(--shadow-pill-edge);
-}
-
 @utility shadow-pill-hover {
   box-shadow: var(--shadow-pill-hover);
 }

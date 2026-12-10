@@ -1207,7 +1207,7 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   left menu is `work-nav-selected` in semibold, and the Projects screens' navigation edges are `work-nav-border`. Chat keeps
   `nav-selected` and `nav-border`: the rail and the sidebar's frame take the Projects edge only while a module's own column
   is drawn beside them.
-- **Pills** are a richer tint with a 1px inner edge of their words' colour (`shadow-pill-edge`), a shape and not a stain.
+- **Pills** are a richer tint with a 1px inner edge in their hue (`inset-ring` with `pill-*-edge`, D-390), a shape and not a stain; under the pointer the edge turns to a share of their words' colour (`shadow-pill-hover`).
   A bar's empty part is `progress-track`.
 - **One type ladder**: 12 for captions (keys, counts, card lines), 13 for labels and column values, 14 for body and rows;
   an item panel's section heading is 14/600. No half pixel outside a glyph's initials.

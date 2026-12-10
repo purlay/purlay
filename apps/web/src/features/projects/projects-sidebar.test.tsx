@@ -201,13 +201,13 @@ describe('projects’ sidebar', () => {
     );
     const mine = (): HTMLElement => within(sidebarOf(view)).getByRole('link', { name: /^My work/ });
     expect(mine().textContent).toBe('My work4, 4 open');
-    // The count is a small neutral badge, 16 high, in a hairline of its hue (D-390).
+    // The count is a small white badge, 16 high, in the menu's hairline (D-390).
     const badge = within(mine()).getByText('4').parentElement;
     for (const wanted of [
       'h-count-s',
       'min-w-count-s',
-      'bg-pill-neutral-bg',
-      'inset-ring-pill-neutral-edge',
+      'bg-table-surface',
+      'inset-ring-work-nav-border',
     ]) {
       expect(badge?.className.split(' ')).toContain(wanted);
     }

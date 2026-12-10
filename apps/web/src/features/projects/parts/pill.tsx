@@ -275,10 +275,13 @@ export const priorityOfKey = (key: string): WorkItemPriority | undefined =>
 export const PriorityGlyph = ({
   priority,
   hue,
+  compact = false,
 }: {
   readonly priority: WorkItemPriority;
   /** Drawn inside a badge of this hue: its bars in the badge's words and edge, not the menu's greys. */
   readonly hue?: Hue;
+  /** In the List's priority column, which narrows below the desk width: the bars give way there to the word. */
+  readonly compact?: boolean;
 }): React.JSX.Element => {
   if (priority === 'none') {
     return (
@@ -301,11 +304,7 @@ export const PriorityGlyph = ({
   return (
     <span
       aria-hidden="true"
-      className={cn(
-        'inline-flex h-3 shrink-0 items-end gap-0-5',
-        // In a badge the List's priority column narrows below the desk width: the hue and the word carry it there.
-        hue !== undefined && 'max-desk:hidden',
-      )}
+      className={cn('inline-flex h-3 shrink-0 items-end gap-0-5', compact && 'max-desk:hidden')}
     >
       {BAR_HEIGHT.map((height, index) => (
         <i
@@ -341,9 +340,12 @@ const PRIORITY_HUE: Readonly<Record<Exclude<WorkItemPriority, 'none' | 'urgent'>
 export const PriorityMark = ({
   priority,
   label,
+  compact = false,
 }: {
   readonly priority: WorkItemPriority;
   readonly label: string;
+  /** In the List's priority column: the bars give way to the word below the desk width. */
+  readonly compact?: boolean;
 }): React.JSX.Element => {
   if (priority === 'none') return <PriorityGlyph priority="none" />;
   if (priority === 'urgent') {
@@ -362,7 +364,7 @@ export const PriorityMark = ({
   const hue = PRIORITY_HUE[priority];
   return (
     <span className={pillLook(hue, 'sm')}>
-      <PriorityGlyph priority={priority} hue={hue} />
+      <PriorityGlyph priority={priority} hue={hue} compact={compact} />
       {label}
     </span>
   );

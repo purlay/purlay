@@ -551,6 +551,15 @@ describe('the description', () => {
 });
 
 describe('the start and the estimate', () => {
+  test('empty, their dash is in the tertiary ink, as an empty priority’s and stage’s are (one look for no value)', async () => {
+    const { view } = await draw({ update: settles(ROW) });
+    const panel = within(panelOf(view));
+    for (const name of ['Start: —', 'Estimate: —']) {
+      const dash = within(panel.getByRole('button', { name })).getByText('—');
+      expect(dash.className.split(' '), name).toContain('text-ink-tertiary');
+    }
+  });
+
   test('the estimate is typed as the design writes it and sent in minutes; what cannot be read is said', async () => {
     const { view, asked } = await draw({
       update: (request) =>

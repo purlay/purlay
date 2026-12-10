@@ -199,7 +199,7 @@ export const DayField = ({
           aria-label={`${label}: ${words}`}
           className={cn(propButtonClasses, 'group', late && 'font-medium text-pill-red-ink')}
         >
-          <span className="tabular-nums">{words}</span>
+          <span className={cn('tabular-nums', day === null && 'text-ink-tertiary')}>{words}</span>
           {after}
         </button>
       }
@@ -307,7 +307,7 @@ export const EstimateField = ({
       }}
       className={propButtonClasses}
     >
-      <span className="tabular-nums">{words}</span>
+      <span className={cn('tabular-nums', minutes === null && 'text-ink-tertiary')}>{words}</span>
       {after}
     </button>
   );

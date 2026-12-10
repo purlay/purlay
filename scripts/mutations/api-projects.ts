@@ -321,6 +321,14 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
   },
   {
+    id: 'projects-completed-from-takes-a-wider-offset-than-any-zone',
+    why: '`completed_from` with an offset past `±14:00` is answered as a moment, though no place keeps that offset (plan G4.4)',
+    file: 'apps/api/src/features/projects/list.ts',
+    find: '    Number(offsetHour) * 60 + Number(offsetMinute) <= OFFSET_MINUTES_MAX;',
+    replace: '    true;',
+    tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
+  },
+  {
     id: 'projects-completed-from-takes-an-hour-of-24',
     why: '`completed_from` at an hour of 24 is read by PostgreSQL as the next midnight and answered, where it names no moment and is refused (plan G4.4)',
     file: 'apps/api/src/features/projects/list.ts',

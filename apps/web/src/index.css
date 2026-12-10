@@ -117,11 +117,16 @@
    * then faded from the text's own colour (near-black in the light theme, near-white in the dark) to the blue
    * over the hover duration, so each Tab stop flashed the wrong colour first. With the colour already the
    * ring's, only the style and the width change on focus, and neither animates.
+   *
+   * An edge's colour likewise: Tailwind's preflight sets `border: 0 solid` and leaves the colour `currentcolor`, so a
+   * border given a width and no colour of its own was drawn in the ink, black in the light theme (owner, 2026-12-10).
+   * Unless a class says otherwise, an edge is the soft separator.
    */
   *,
   ::before,
   ::after {
     outline-color: var(--focus-ring);
+    border-color: var(--border-subtle);
   }
 
   /* Keyboard focus is always visible and always the same (UX §8); a component never draws its own. */

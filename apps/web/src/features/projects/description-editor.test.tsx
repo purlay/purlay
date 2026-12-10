@@ -213,6 +213,11 @@ describe('the formatted description', () => {
     await waitFor(() => {
       expect(bold.getAttribute('aria-pressed')).toBe('true');
     });
+    // Pressed reads by its accent edge, not by a tint of 1.1:1 alone (audit 2 L6); an unpressed tool has none.
+    expect(bold.className.split(' ')).toContain('border-accent');
+    expect(
+      within(toolbar).getByRole('button', { name: 'Italic' }).className.split(' '),
+    ).not.toContain('border-accent');
     act(() => {
       within(toolbar).getByRole('button', { name: 'Italic' }).focus();
     });

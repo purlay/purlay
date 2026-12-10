@@ -131,7 +131,7 @@ describe('integration: find', () => {
       expect(found.skipped).toEqual([]);
       expect(titlesOf(found, 'messages')).toEqual(['the deploy is at noon']);
       expect(titlesOf(found, 'work_items')).toEqual(['Deploy checklist']);
-      const [message] = found.groups[0]?.hits ?? [];
+      const [message] = found.groups.find((group) => group.source === 'messages')?.hits ?? [];
       expect(message?.target).toEqual({
         type: 'message',
         channelId: world.room.channelId,

@@ -185,6 +185,15 @@ const world = async (
   return { made, name, busy };
 };
 
+/** A conversation's every kind of content: a link, code inline and in a block, a quote, a table, a rule, a list. */
+const RICH = [
+  'Plain words with a **bold** claim, then a link: https://example.com/a/path.',
+  'Inline `code`, a mention of @alice, and a block:\n```ts\nconst yanıt: number = 42;\n```',
+  '> quoted from the runbook\n\n- one\n- two',
+  '| Depo | Durum |\n| --- | --- |\n| Gebze | açık |\n| Iğdır | kapalı |',
+  'above the rule\n\n---\n\nbelow the rule',
+] as const;
+
 test.describe('no edge the screens draw is black', () => {
   test.beforeEach(({ page }) => {
     test.skip(isNarrow(page), 'the colours do not depend on the width');
@@ -279,6 +288,37 @@ test.describe('no edge the screens draw is black', () => {
         expect(edges.length, `${theme}: ${screen.name}’s edges were found`).toBeGreaterThan(3);
         expect(blackOf(theme, edges), `${theme}: ${screen.name}`).toEqual([]);
       }
+    }
+  });
+
+  test('a conversation with every kind of content, reactions and an open thread draws no black edge', async ({
+    page,
+    signIn,
+    room,
+    api,
+  }) => {
+    await page.route('**/api/messages/*/link-preview', async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: 'null' });
+    });
+    const made = await room({ members: ['dogancan', 'alice', 'bob'] });
+    const first = await api('alice').say(made.id, RICH[0]);
+    for (const text of RICH.slice(1)) await api('bob').say(made.id, text);
+    await api('bob').react(first.id, '🚀');
+    await api('alice').say(made.id, 'a first answer', { parentId: first.id });
+    await signIn();
+    await page.goto(`${made.path}?thread=${first.id}`);
+    await shellReady(page);
+    await expect(page.locator(`[data-thread-root="${first.id}"]`)).toBeVisible();
+    await expect(page.locator('[data-message-row] table').first()).toBeVisible();
+    await page.evaluate(() => {
+      (document.activeElement as HTMLElement | null)?.blur();
+    });
+    await page.mouse.move(0, 0);
+    for (const theme of THEMES) {
+      await setTheme(page, theme);
+      const edges = await edgesIn(page, 'body');
+      expect(edges.length, `${theme}: the conversation's edges were found`).toBeGreaterThan(3);
+      expect(blackOf(theme, edges), `${theme}: the conversation`).toEqual([]);
     }
   });
 });

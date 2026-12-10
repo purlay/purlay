@@ -1903,8 +1903,15 @@
   & [data-d~='hc'][data-d~='zero'] [data-d~='ct'] {
     font-weight: var(--weight-normal);
   }
+  /*
+   * Today is outlined in the accent, the dashboard's colour for today (the timeline's line), not in the ink: a black square
+   * on a grey scale (owner, 2026-12-10). A hairline of the card's surface inside the ring keeps it apart from any shade it
+   * sits on (the accent alone nears the middle greys), and apart from a chosen day's plain accent ring.
+   */
   & [data-d~='hc'][data-d~='today'] {
-    box-shadow: inset 0 0 0 var(--space-0-5) var(--ink);
+    box-shadow:
+      inset 0 0 0 var(--space-0-5) var(--accent),
+      inset 0 0 0 calc(var(--space-0-5) + var(--space-hair)) var(--table-surface);
   }
   & [data-d~='hc'][data-d~='we']:not([data-d~='past']) {
     background-image: repeating-linear-gradient(
@@ -1920,7 +1927,8 @@
   }
   & button[data-d~='hc'][data-d~='today']:hover {
     box-shadow:
-      inset 0 0 0 var(--space-0-5) var(--ink),
+      inset 0 0 0 var(--space-0-5) var(--accent),
+      inset 0 0 0 calc(var(--space-0-5) + var(--space-hair)) var(--table-surface),
       var(--shadow-card);
   }
   & button[data-d~='hc']:focus-visible {

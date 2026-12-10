@@ -50,8 +50,9 @@ const strip = async (
   });
 };
 
+// 12 a side around the figure's 24px line (its 16px step's, D-387 step 7) and a hairline each way.
 const STRIP = {
-  height: 48,
+  height: 50,
   radius: '12px',
   border: '1px',
   padding: '12px 16px',

@@ -204,7 +204,7 @@ describe('links', () => {
         },
       ],
     } as unknown as MessageTree;
-    const read = spyOn(Markdown, 'readMarkdown').mockReturnValue({ tree: forged });
+    const read = spyOn(Markdown, 'readChatMarkdown').mockReturnValue({ tree: forged });
     try {
       let view: Awaited<ReturnType<typeof mount>> | undefined;
       const reported = await reportedWhile(async () => {
@@ -917,6 +917,16 @@ describe('accessibility', () => {
 describe('a link label cannot lie about where it goes', () => {
   const RLO = '\u202E';
   const PDF = '\u202C';
+
+  test('a web address in an older formatted message is clickable and keeps surrounding text', async () => {
+    const url = 'https://purlay.app/w/mess/c/707f8a31-d58c-4d90-b9a2-b4223ae128af';
+    const view = await mount(`[Kanal: ${url}.]() and \`${url}\` and [elsewhere](javascript:void)`);
+    const links = view.getAllByRole('link');
+    expect(links).toHaveLength(1);
+    expect(links[0]?.getAttribute('href')).toBe(url);
+    expect(links[0]?.querySelector('bdi')?.textContent).toBe(url);
+    expect(view.getByText(url, { selector: 'code' })).toBeDefined();
+  });
 
   test('bidirectional controls are stripped from the label and the label is isolated', async () => {
     const view = await mount(`[evil${RLO}moc.elpmaxe${PDF}](https://good.example/path)`);

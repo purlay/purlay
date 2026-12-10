@@ -41,3 +41,7 @@ have it.
 - **Board** — A dragged card travels straight and flat, no longer tilted, and a card's edge stays soft under the pointer (D-366)
 
 ---
+
+### Fixed
+
+- **Messages** — Web addresses typed or pasted into formatted chat messages open as links, including channel addresses in earlier messages (D-101).

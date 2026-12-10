@@ -10,7 +10,7 @@ import { lift } from 'prosemirror-commands';
 import { liftListItem } from 'prosemirror-schema-list';
 import { closeHistory } from 'prosemirror-history';
 import { richSchema, writeRichDocument } from './rich-document';
-import { SafeHref } from '@purlay/markdown';
+import { literalWebLinks, SafeHref } from '@purlay/markdown';
 import type { Node as RichNode } from 'prosemirror-model';
 import { emoticonEndingAt } from './emoticons';
 
@@ -83,6 +83,21 @@ export const richMessageText = (state: EditorState, originalSource: string): str
     if (face !== null)
       tr.insertText(face.emoji, position.start() + face.start, position.start() + face.end);
   }
+  tr.doc.descendants((node, pos) => {
+    if (node.type.spec.code) return false;
+    if (
+      node.isText &&
+      node.text &&
+      !node.marks.some(
+        (mark) => mark.type === richSchema.marks.link || mark.type === richSchema.marks.code,
+      )
+    ) {
+      for (const { start, end, href } of literalWebLinks(node.text)) {
+        tr.addMark(pos + start, pos + end, richSchema.mark('link', { href: href.href }));
+      }
+    }
+    return true;
+  });
   return tr.docChanged ? writeRichDocument(tr.doc).text : originalSource;
 };
 

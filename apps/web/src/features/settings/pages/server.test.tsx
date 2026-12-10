@@ -857,6 +857,7 @@ describe('Settings → Server — single sign-on (D-200)', () => {
     const view = await render(aClient({ settings: () => Promise.resolve(WITH_OIDC) }));
     const sso = card(view, 'Single sign-on');
     expect(sso.getByText('Connected')).toBeDefined();
+    expect(sso.getByText('Continue with Acme SSO')).toBeDefined();
     expect(sso.getByText('Issuer https://login.example.test/tenant-1')).toBeDefined();
     expect(sso.getByText('Client ID purlay-client')).toBeDefined();
     expect(sso.getByRole('button', { name: 'Replace provider' })).toBeDefined();

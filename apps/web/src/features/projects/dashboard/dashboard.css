@@ -220,9 +220,10 @@
     grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: var(--space-hair);
     margin-top: var(--space-4);
-    background: var(--table-border);
-    border: var(--space-hair) solid var(--table-border);
+    background: var(--edge-container);
+    border: var(--space-hair) solid var(--edge-container);
     border-radius: var(--radius-2xl);
+    box-shadow: var(--shadow-container);
     overflow: hidden;
   }
   & [data-d~='dgrid'] {
@@ -236,9 +237,10 @@
     grid-column: span 12;
     min-width: 0;
     position: relative;
-    border: var(--space-hair) solid var(--table-border);
+    border: var(--space-hair) solid var(--edge-container);
     border-radius: var(--radius-2xl);
     background: var(--table-surface);
+    box-shadow: var(--shadow-container);
     padding: var(--space-3-5) var(--space-5) var(--space-5);
     transition: box-shadow var(--duration-panel) var(--easing-standard);
   }

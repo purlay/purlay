@@ -72,7 +72,7 @@ import { CloseStageDialog } from './close-stage-dialog';
 import { BulkBar } from './bulk-bar';
 import { outermostChosen, usePacedRun } from './bulk-changes';
 import { StageCell, type StageActions } from './stage-cell';
-import { TABLE_FRAME, TABLE_GROUP, TABLE_HEAD } from '../parts/table-frame';
+import { TABLE_FRAME, TABLE_HEAD } from '../parts/table-frame';
 import { timeWords } from '../estimate';
 import { DEFAULT_HIDDEN_SET } from '../parts/view-fields';
 import { useWorkspaceDays } from '../workspace-days';
@@ -1132,7 +1132,6 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                     role="gridcell"
                     className={cn(
                       'flex h-full items-end gap-3 border-b-hairline border-table-divider pb-2 pl-2',
-                      TABLE_GROUP,
                       !phone && keyOfLine(line) === firstKey
                         ? 'pt-3'
                         : density === 'compact'

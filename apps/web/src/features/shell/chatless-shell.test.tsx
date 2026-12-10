@@ -80,7 +80,7 @@ describe('the frame with projects alone', () => {
     await settle();
     expect(view.world.history.stack).toEqual(['/w/acme/projects']);
     expect(view.getByRole('navigation', { name: 'Projects' })).toBeDefined();
-    // Projects' column reads its own ground and hover, a step apart from its tinted page; chat's stay chat's (D-388).
+    // Projects' column reads its own ground and hover, a step apart from its tinted page; chat's stay chat's (D-390).
     expect(view.getByRole('complementary', { name: 'Workspace' }).className.split(' ')).toContain(
       'work-nav',
     );

@@ -27,6 +27,20 @@ const RAISED: Readonly<Record<Theme, string>> = {
   light: 'rgb(255, 255, 255)',
   dark: 'rgb(27, 27, 30)',
 };
+/** The projects' left menu, a step apart from its page (D-390), and chat's sidebar, which keeps its own ground. */
+const WORK_MENU: Readonly<Record<Theme, string>> = {
+  light: 'rgb(228, 233, 245)',
+  dark: 'rgb(21, 21, 24)',
+};
+const CHAT_MENU: Readonly<Record<Theme, string>> = {
+  light: 'rgb(243, 245, 250)',
+  dark: 'rgb(13, 13, 16)',
+};
+/** The band a table's column names sit on. */
+const HEAD: Readonly<Record<Theme, string>> = {
+  light: 'rgb(247, 248, 251)',
+  dark: 'rgb(22, 22, 25)',
+};
 const TEXT = 4.5;
 const NON_TEXT = 3;
 
@@ -400,6 +414,47 @@ test.describe('the projects’ screens hold the approved design’s colours', ()
         say('the focused card draws a ring'),
       ).not.toBe('none');
       expect(shortOf([...board, ...cardRing]), say('the Board')).toEqual([]);
+    }
+  });
+
+  test('the menu, the table’s frame and its head band each stand on their own ground, and chat’s sidebar keeps its own (D-390)', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    const owner = api('dogancan');
+    const name = uniqueName('Zemin');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name, {
+      leadId: tenant.userIds.dogancan,
+    });
+    await populate(owner, tenant.workspaceId, made, tenant.userIds.dogancan);
+    await signIn();
+    for (const theme of THEMES) {
+      const say = (what: string): string => `${theme}: ${what}`;
+      await page.goto(made.path);
+      await projectReady(page, name);
+      await setTheme(page, theme);
+      expect(await backgroundOf(page, '[data-shell="sidebar"]'), say('the projects’ menu')).toBe(
+        WORK_MENU[theme],
+      );
+      const frame = await page
+        .locator('[data-item-row]')
+        .first()
+        .evaluate((row) => {
+          let at: Element | null = row;
+          while (at !== null && !at.classList.contains('overflow-clip')) at = at.parentElement;
+          return at === null ? '' : getComputedStyle(at).backgroundColor;
+        });
+      expect(frame, say('the List’s frame')).toBe(RAISED[theme]);
+      expect(await backgroundOf(page, '.bg-table-head'), say('the head band')).toBe(HEAD[theme]);
+
+      await page.goto(`/w/${tenant.slug}`);
+      await shellReady(page);
+      await setTheme(page, theme);
+      expect(await backgroundOf(page, '[data-shell="sidebar"]'), say('chat’s sidebar')).toBe(
+        CHAT_MENU[theme],
+      );
     }
   });
 

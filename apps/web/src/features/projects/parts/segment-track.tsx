@@ -13,7 +13,7 @@ import { freeze } from '../../shell/nav-motion';
 
 const CHOSEN = '[aria-pressed="true"], [aria-selected="true"]';
 
-/** The track is the tinted page's own tone with a secondary control's 3:1 edge, as the buttons beside it have (D-388). */
+/** The track is the tinted page's own tone with a secondary control's 3:1 edge, as the buttons beside it have (D-390). */
 const segmentTrackClasses =
   'relative isolate inline-flex shrink-0 rounded-primary bg-table-page p-0-5 inset-ring inset-ring-control-edge';
 

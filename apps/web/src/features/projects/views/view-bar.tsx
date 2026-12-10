@@ -576,7 +576,7 @@ export const ViewBar = memo(function ViewBar({
       onFocus={onFocus}
       onBlur={onBlur}
       onKeyDown={onKeyDown}
-      className="relative mt-5 flex min-w-0 items-end gap-1 border-b-hairline border-table-divider max-phone:-mx-4 max-phone:gap-0 max-phone:px-2"
+      className="relative mt-5 flex min-w-0 items-end gap-1 border-b-hairline border-edge-container max-phone:-mx-4 max-phone:gap-0 max-phone:px-2"
     >
       <span id={`${currentId}-bar-hint`} hidden>
         {t('projects.views.hint')}

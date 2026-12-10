@@ -440,7 +440,7 @@ const Column = ({
           onCollapsed(false);
         }}
         className={cn(
-          'flex w-11 shrink-0 cursor-pointer flex-col items-center gap-2 self-stretch max-phone:snap-start rounded-xl border-hairline border-table-divider bg-surface-raised-2 py-3 text-ink-secondary transition-colors duration-hover ease-standard hover:bg-table-hover',
+          'flex w-11 shrink-0 cursor-pointer flex-col items-center gap-2 self-stretch max-phone:snap-start rounded-xl border-hairline border-edge-container bg-surface-raised-2 py-3 text-ink-secondary transition-colors duration-hover ease-standard hover:bg-table-hover',
           over && 'bg-accent-soft',
         )}
       >
@@ -1241,7 +1241,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
               {...blockedProps(work, lifted.id)}
               {...cardLook(lifted)}
               lifted
-              className="cursor-grabbing border-table-border"
+              className="cursor-grabbing border-edge-strong"
             />
           </div>
         </div>

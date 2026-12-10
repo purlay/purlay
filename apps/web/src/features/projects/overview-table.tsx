@@ -562,7 +562,7 @@ const HealthFilter = ({
   return (
     // On a phone the healths take the row and With overdue items the line under it, so neither is squeezed.
     // 2px over the tabs and 1px under them, as the design's (spec v1.7): the line under them then meets the filter line's top.
-    <div className="mt-6 flex items-center gap-3 border-b-hairline border-table-divider pt-0-5 pb-hair max-phone:flex-wrap max-phone:gap-y-2 max-phone:border-b-transparent max-phone:pt-0 max-phone:pb-0">
+    <div className="mt-6 flex items-center gap-3 border-b-hairline border-edge-container pt-0-5 pb-hair max-phone:flex-wrap max-phone:gap-y-2 max-phone:border-b-transparent max-phone:pt-0 max-phone:pb-0">
       <div
         ref={scroller}
         role="group"
@@ -577,7 +577,7 @@ const HealthFilter = ({
         }}
         // Where the healths do not all fit (a narrow window, Turkish words), they scroll, and their end fades to say so. A scroller
         // clips on every side, so it keeps 2px round the chips for the keyboard's ring, its margin taking them back: nothing moves.
-        className="-m-0-5 flex min-w-0 flex-1 gap-1 overflow-x-auto p-0-5 data-more:mask-r-from-85% max-phone:mb-0 max-phone:basis-full max-phone:border-b-hairline max-phone:border-table-divider"
+        className="-m-0-5 flex min-w-0 flex-1 gap-1 overflow-x-auto p-0-5 data-more:mask-r-from-85% max-phone:mb-0 max-phone:basis-full max-phone:border-b-hairline max-phone:border-edge-container"
       >
         {choice(null, t('projects.overview.filter.all'), rows.length)}
         {GROUPS.map((group) => {

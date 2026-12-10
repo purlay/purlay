@@ -30,6 +30,11 @@ export interface Pair {
   /** The colour it is drawn on. */
   readonly background: string;
   readonly minimum: number;
+  /**
+   * The most it may stand apart, where a firmer colour would be wrong rather than merely strong: a control's edge past
+   * this reads as a black line (the owner, "fix the black borders", D-390).
+   */
+  readonly maximum?: number;
   readonly why: string;
   /**
    * The one theme the pair is ever drawn in. Navigation is always drawn in the dark theme
@@ -107,6 +112,10 @@ const PANEL_FROM_PAGE = { light: 1.09, dark: 1.09, midnight: 1.09 } as const;
  * under the pointer. A chosen row and a pressed button are not among them: the control there has its fill and its words.
  */
 const CONTROL_GROUNDS = ['table-page', 'table-surface', 'table-head', 'table-hover'] as const;
+/** A control's edge at rest stays a grey line: at most this far from any of those grounds (D-390). */
+const CONTROL_EDGE_CEILING = 3.8;
+/** Under the pointer it firms a step, still short of black. */
+const CONTROL_EDGE_HOVER_CEILING = 4.3;
 const FACES = ['face-1', 'face-2', 'face-3', 'face-4', 'face-5', 'face-6'] as const;
 const HUES = ['red', 'amber', 'green', 'blue', 'violet', 'teal', 'pink', 'neutral'] as const;
 /** The solid counts (D-390): a number on a full fill where it must be seen first. */
@@ -227,11 +236,17 @@ export const PAIRS: readonly Pair[] = [
     why: 'a count on its solid fill',
   })),
   ...cross(
-    ['control-edge', 'control-edge-hover'],
+    ['control-edge'],
     CONTROL_GROUNDS,
     BOUNDARY,
-    'a secondary control’s edge, at rest and under the pointer, on the tinted page, in a container and on a table’s header band (D-390)',
-  ),
+    'a secondary control’s edge on the tinted page, in a container, on a table’s header band and on a hovered row, seen but never black (D-390)',
+  ).map((pair): Pair => ({ ...pair, maximum: CONTROL_EDGE_CEILING })),
+  ...cross(
+    ['control-edge-hover'],
+    CONTROL_GROUNDS,
+    BOUNDARY,
+    'the same edge under the pointer, a step firmer and still short of black (D-390)',
+  ).map((pair): Pair => ({ ...pair, maximum: CONTROL_EDGE_HOVER_CEILING })),
   ...cross(['face-ink'], FACES, TEXT, 'the initials in a person’s face'),
   ...cross(
     ['on-accent'],

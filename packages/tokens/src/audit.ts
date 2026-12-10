@@ -37,6 +37,11 @@ export const audit = (model: Model): readonly string[] => {
           `${pair.foreground} on ${pair.background} (${theme.id}) is ${ratio.toFixed(2)}:1, needs ${String(pair.minimum)}:1 — ${pair.why}`,
         );
       }
+      if (pair.maximum !== undefined && ratio > pair.maximum) {
+        problems.push(
+          `${pair.foreground} on ${pair.background} (${theme.id}) is ${ratio.toFixed(2)}:1, at most ${String(pair.maximum)}:1 — ${pair.why}`,
+        );
+      }
     }
   }
 

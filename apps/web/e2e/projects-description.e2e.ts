@@ -226,7 +226,11 @@ test.describe('the New item dialog’s pickers', () => {
     await last.click({ timeout: 5_000 });
     await expect(dialog.getByRole('button', { name: `Status: ${chosen}` })).toBeVisible();
     await dialog.getByRole('button', { name: /^Assignee:/ }).click();
-    await page.getByRole('option').first().click({ timeout: 5_000 });
+    await page
+      .getByRole('option')
+      .filter({ hasNotText: 'Nobody' })
+      .first()
+      .click({ timeout: 5_000 });
     await expect(dialog.getByRole('button', { name: /^Assignee:/ })).not.toHaveAccessibleName(
       /Nobody/,
     );

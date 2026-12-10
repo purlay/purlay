@@ -752,12 +752,13 @@ const NewItemDialog = ({
                 {/* On a phone the sheet scrolls under its buttons, which stay in reach at its foot. */}
                 <div className="flex flex-wrap items-center justify-end gap-2 border-t-hairline border-table-divider pt-4 max-phone:sticky max-phone:bottom-0 max-phone:bg-table-surface max-phone:pb-4">
                   <RadixDialog.Close asChild>
-                    <WorkButton tier="ghost" className="mr-auto">
+                    <WorkButton tier="ghost" height="primary" className="mr-auto">
                       {t('common.cancel')}
                     </WorkButton>
                   </RadixDialog.Close>
                   <WorkButton
                     tier="secondary"
+                    height="primary"
                     // Not while an item is on its way: a second press would make it twice (the cycle ignores it unsaid).
                     disabled={!ready || cycle.phase === 'waiting' || cycle.phase === 'pending'}
                     aria-keyshortcuts={mac ? 'Meta+Enter' : 'Control+Enter'}

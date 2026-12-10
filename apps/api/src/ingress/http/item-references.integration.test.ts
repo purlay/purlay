@@ -1,5 +1,5 @@
 /**
- * Item references across the two modules, through the real composition (D-388): a message sent over HTTP that refers to a work
+ * Item references across the two modules, through the real composition (D-391): a message sent over HTTP that refers to a work
  * item is asked of projects through chat's port and indexed, and the item's readers find it on chat's `record-mentions`; an item
  * of another workspace is chat's `404` there.
  *

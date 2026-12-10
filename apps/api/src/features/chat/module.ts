@@ -36,7 +36,7 @@ export const chatModule = {
   manifest: {
     id: 'chat',
     requires: [],
-    // A message refers to a work item where projects runs (D-388): chat asks it whether its author may see the item, and lists
+    // A message refers to a work item where projects runs (D-391): chat asks it whether its author may see the item, and lists
     // the messages that refer to one. Projects knows nothing of chat (design §6.9).
     optional: ['projects'],
     degrades: {

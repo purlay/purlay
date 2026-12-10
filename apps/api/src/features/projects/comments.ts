@@ -147,7 +147,7 @@ export const createComment = async (
   requireWriter(context);
   const item = await lockItemForFollowers(transaction, context, itemId);
   const mentioned = await requireMentions(transaction, context, body);
-  // The items it refers to, each of this workspace (D-388).
+  // The items it refers to, each of this workspace (D-391).
   const references = commentReferences(body);
   await requireReferable(transaction, context.workspaceId, references);
   const held = await transaction
@@ -274,7 +274,7 @@ export const updateComment = async (
     body,
     new Set(mentionsIn(row.body)),
   );
-  // An item it did not refer to is asked as a new comment's is; one it did is kept (D-388).
+  // An item it did not refer to is asked as a new comment's is; one it did is kept (D-391).
   const source = { workspaceId: context.workspaceId, itemId: row.item_id, commentId: row.id };
   const references = commentReferences(body);
   await requireReferable(

@@ -324,7 +324,7 @@ export const receivePost = async (
     log.warn('incoming webhook', { webhookId: hook.id, outcome: 'rate_limited' });
     throw new AppError({ code: 'RATE_LIMITED', message: 'Too many posts. Slow down.' });
   }
-  // A reference to a work item is checked against what its author may see (D-388), and a hook has no author: refused on the
+  // A reference to a work item is checked against what its author may see (D-391), and a hook has no author: refused on the
   // words, after the secret, so nobody without it learns how a post is read.
   const tree = parseMarkdown(post.text);
   if (itemReferencesOf(tree).length > 0) {

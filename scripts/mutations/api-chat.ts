@@ -558,7 +558,7 @@ export const API_CHAT: readonly Mutation[] = [
   },
   {
     id: 'mentions-of-an-item-not-seen',
-    why: 'the messages that mention an item the reader may not see are listed, saying the item exists (D-388)',
+    why: 'the messages that mention an item the reader may not see are listed, saying the item exists (D-391)',
     file: 'apps/api/src/features/chat/references/mentions.ts',
     find: "  if (target.status !== 'available') throw itemNotFound();\n",
     replace: '',
@@ -566,7 +566,7 @@ export const API_CHAT: readonly Mutation[] = [
   },
   {
     id: 'mentions-skip-the-channel-fence',
-    why: 'an item\'s "Mentioned in" lists messages of private channels the reader is not in and before a guest\'s history (D-388)',
+    why: 'an item\'s "Mentioned in" lists messages of private channels the reader is not in and before a guest\'s history (D-391)',
     file: 'apps/api/src/features/chat/references/mentions.ts',
     find: '    .where(withinMessageHistory(db, context))\n',
     replace: '',
@@ -817,7 +817,7 @@ export const API_CHAT: readonly Mutation[] = [
   },
   {
     id: 'references-skip-the-authors-scope',
-    why: "a message refers to an item its author may not see, of another workspace or none, and plants it in that item's backlinks (D-388)",
+    why: "a message refers to an item its author may not see, of another workspace or none, and plants it in that item's backlinks (D-391)",
     file: 'apps/api/src/features/chat/references/references.ts',
     find: '  if (fresh.length === 0) return;\n',
     replace: '  if (fresh.length >= 0) return;\n',

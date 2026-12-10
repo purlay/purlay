@@ -140,7 +140,7 @@ describe('integration: incoming webhooks over HTTP', () => {
     });
   });
 
-  test('a post that refers to a work item is a 400 on its text, and posts nothing: a hook has no author to ask (D-388)', async () => {
+  test('a post that refers to a work item is a 400 on its text, and posts nothing: a hook has no author to ask (D-391)', async () => {
     await withRollback(async (db) => {
       const world = await aWorld(db);
       const created = await made(world);

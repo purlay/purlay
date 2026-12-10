@@ -1,5 +1,5 @@
 /**
- * A reference to a work item, in any text a person writes about work (D-388): a chat message, an item's description, an item's
+ * A reference to a work item, in any text a person writes about work (D-391): a chat message, an item's description, an item's
  * comment. It is written as a Markdown link, `[WEB-12](purlay:item/<id>)`:
  *
  * - **The id, never the title.** A body travels to every reader of it (the feed, push, mail, search, versions, exports), so it

@@ -90,7 +90,7 @@ export const seedLifecycle = async (
       target_id: blockedId,
     })
     .execute();
-  // The blocked item's description refers to the first, written by nobody known (D-388).
+  // The blocked item's description refers to the first, written by nobody known (D-391).
   await transaction
     .insertInto('work_item_references')
     .values({

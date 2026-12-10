@@ -1,5 +1,5 @@
 /**
- * References to work items and their backlinks (D-388). A chat message, an item's description or a comment names an item by its
+ * References to work items and their backlinks (D-391). A chat message, an item's description or a comment names an item by its
  * id (`[WEB-12](purlay:item/<id>)`, `@purlay/markdown`'s `item-references.ts`); a reader's client asks projects what each id
  * is for that reader (`GET …/work-item-references`), and an item's "Mentioned in" asks projects for its descriptions and
  * comments and chat for its messages, each answering only what the reader may see.

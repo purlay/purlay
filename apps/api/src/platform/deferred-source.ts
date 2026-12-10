@@ -74,7 +74,7 @@ export const withinDeferredSource = async <T>(
       startedAt: performance.now(),
       ...(ambient?.module === undefined ? {} : { module: ambient.module }),
       ...(ambient?.signal === undefined ? {} : { signal: ambient.signal }),
-      // The workspace's grants as the worker reads them (D-289): a deferred send is held to them as the send it stands for is (D-388).
+      // The workspace's grants as the worker reads them (D-289): a deferred send is held to them as the send it stands for is (D-391).
       ...(ambient?.entitlements === undefined ? {} : { entitlements: ambient.entitlements }),
       ...(source.sessionId === null ? {} : { sessionId: source.sessionId }),
       ...(companyWorkspaceId === null

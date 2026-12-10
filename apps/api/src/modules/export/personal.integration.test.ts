@@ -862,7 +862,7 @@ describe('integration: a person’s export that fails', () => {
  * holds it, its `status` now `state`, D-364; with `projects` it holds what the person was given or leads as well as what
  * they made, and so no longer who made an item, which may be somebody else.)
  * The projects' tables come before chat's since chat lists projects as an optional partner and the registry starts a
- * module's partners first (D-388): the same tables and columns, written in another order, each its own file.
+ * module's partners first (D-391): the same tables and columns, written in another order, each its own file.
  */
 // D-300 adds membership/invitation access metadata so exports preserve the restricted authority.
 // Design §6.28 adds `work_items.rank`, an item's place among its siblings in the manual order.

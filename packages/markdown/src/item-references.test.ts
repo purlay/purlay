@@ -1,5 +1,5 @@
 /**
- * The grammar of a reference to a work item (D-388): `[KEY-12](purlay:item/<id>)`, read the same by the server that indexes it and
+ * The grammar of a reference to a work item (D-391): `[KEY-12](purlay:item/<id>)`, read the same by the server that indexes it and
  * the client that draws it as a chip. What is pinned here is where one is a reference and where it is only text.
  */
 import { describe, expect, test } from 'bun:test';

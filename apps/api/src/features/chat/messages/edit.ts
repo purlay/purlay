@@ -80,7 +80,7 @@ export const reviseMessage = async (
   content: string,
   engine?: Engine,
   capture?: PushCapture,
-  // The ports chat `uses`, for the items the new words refer to (D-388); without them they may refer to none it did not.
+  // The ports chat `uses`, for the items the new words refer to (D-391); without them they may refer to none it did not.
   ports: ModulePorts = noPorts,
 ): Promise<Revised> => {
   const { context, parentId } = await requireMessageById(executor, userId, messageId);
@@ -125,7 +125,7 @@ export const reviseMessage = async (
 
   // The reading a send does, or its refusal (D-12, D-101).
   const { names, reading, metadata } = readBody(content, engine);
-  // What the new words refer to: an item the message did not refer to is asked as a send's is (D-388).
+  // What the new words refer to: an item the message did not refer to is asked as a send's is (D-391).
   const references = itemReferencesOf(reading.tree);
   await requireReferencesSeen(
     executor,
@@ -328,7 +328,7 @@ export interface EditDependencies {
   readonly engine?: Engine;
   /** Devices told of a mention an edit added; absent where push is off (D-126). */
   readonly push?: PushSender | undefined;
-  /** The ports chat `uses`, for the items new words refer to (D-388); absent, they may refer to none the message did not. */
+  /** The ports chat `uses`, for the items new words refer to (D-391); absent, they may refer to none the message did not. */
   readonly ports?: ModulePorts;
 }
 

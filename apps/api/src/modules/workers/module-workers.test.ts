@@ -254,7 +254,7 @@ describe('a worker’s iterations', () => {
     await run.stop();
   });
 
-  test('read a workspace’s grants as a request does, where the process gives the policy (D-388)', async () => {
+  test('read a workspace’s grants as a request does, where the process gives the policy (D-391)', async () => {
     const policy = {
       effective: (): ReadonlySet<string> => new Set(['chat']),
       refused: (): void => undefined,

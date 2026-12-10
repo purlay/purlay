@@ -19,7 +19,7 @@ export type Inline =
   /** The address is one `SafeHref.of` allowed: no other code can make one. */
   | { readonly type: 'link'; readonly url: SafeHref; readonly children: readonly Inline[] }
   /**
-   * A reference to a work item (D-388, `item-references.ts`): its id, and the label its author typed, which is what a reader
+   * A reference to a work item (D-391, `item-references.ts`): its id, and the label its author typed, which is what a reader
    * without the chip sees. The item's key, title and status are never in the body; a client reads them for its reader.
    */
   | { readonly type: 'itemReference'; readonly id: string; readonly label: string }

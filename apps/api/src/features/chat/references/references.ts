@@ -1,5 +1,5 @@
 /**
- * Which messages refer to which work item (D-388, `chat/0023`): the rows the send and the edit derive from a body, in their
+ * Which messages refer to which work item (D-391, `chat/0023`): the rows the send and the edit derive from a body, in their
  * transaction, and the tombstone deletes with the words.
  *
  * **What a body may refer to.** At most `ITEM_REFERENCES_PER_TEXT_MAX` items, and each one new to the message must be an item its

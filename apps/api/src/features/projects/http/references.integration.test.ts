@@ -1,5 +1,5 @@
 /**
- * Item references through HTTP (D-388): a description and a comment refer to items of their workspace, held to the bound; the
+ * Item references through HTTP (D-391): a description and a comment refer to items of their workspace, held to the bound; the
  * resolve, the picker's candidates and an item's "Mentioned in" answer only what the reader may see. Chat's side, through the
  * composition, is `ingress/http/item-references.integration.test.ts`.
  *

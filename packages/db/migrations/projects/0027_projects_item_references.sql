@@ -1,6 +1,6 @@
 -- projects/0027_projects_item_references
 --
--- Which items' descriptions and comments refer to another item (D-388): a reference `[WEB-12](purlay:item/<id>)` written in an
+-- Which items' descriptions and comments refer to another item (D-391): a reference `[WEB-12](purlay:item/<id>)` written in an
 -- item's description or in a comment on it is a row here, so an item's "Mentioned in" is one index lookup. Derived: the body is
 -- the source, and the write of a description or a comment keeps these rows equal to it in its own transaction. One table made in
 -- this release, so nothing is in it yet and its indexes are built in the migrator's transaction.

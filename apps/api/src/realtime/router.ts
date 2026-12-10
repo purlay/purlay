@@ -93,7 +93,7 @@ export interface RouterDependencies {
    * frame belongs to one.
    */
   readonly moduleOfFrame?: (op: string) => string | undefined;
-  /** The composition's `portsFor`: a module's handler is given the ports its manifest `uses`, as its routes are (D-388). */
+  /** The composition's `portsFor`: a module's handler is given the ports its manifest `uses`, as its routes are (D-391). */
   readonly portsFor?: PortsFor;
   /** How long a module's frame may take, in ms, or `undefined` for one with no deadline; absent, none has (D-270). */
   readonly deadlineOf?: (module: string) => number | undefined;

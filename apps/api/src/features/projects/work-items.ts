@@ -230,7 +230,7 @@ export const createWorkItem = async (
   const assigneeId = input.assigneeId ?? null;
   if (assigneeId !== null) await requireAssignable(transaction, context, assigneeId);
   await requireRoom(transaction, context);
-  // The items its description refers to, each of this workspace (D-388).
+  // The items its description refers to, each of this workspace (D-391).
   const references = descriptionReferences(input.body ?? '', input.bodyFormat ?? 'plain');
   await requireReferable(transaction, context.workspaceId, references);
   const place = await placeOfNew(transaction, context, permissions, input);
@@ -519,7 +519,7 @@ export const updateWorkItem = async (
       message: 'Somebody changed this item since you read it: read it again.',
     });
   requireDatesInOrder(before, changes);
-  // A new description's references, each one it did not have an item of this workspace (D-388).
+  // A new description's references, each one it did not have an item of this workspace (D-391).
   const source = { workspaceId: context.workspaceId, itemId: before.id, commentId: null };
   const references =
     changes.body === undefined
@@ -533,7 +533,7 @@ export const updateWorkItem = async (
       // What the description referred to before, read from its words: an item deleted since is no longer a row.
       new Set(descriptionReferences(before.body, before.body_format)),
     );
-  // A finishing reason refers only to items of the workspace, as a comment does (D-388): asked after the item is held, as every
+  // A finishing reason refers only to items of the workspace, as a comment does (D-391): asked after the item is held, as every
   // reference's items are, and before anything is written.
   if (input.override !== undefined)
     await requireReferable(

@@ -44,7 +44,7 @@ export const PACKAGES_MARKDOWN: readonly Mutation[] = [
   },
   {
     id: 'item-reference-takes-any-address',
-    why: 'a link whose address only begins like a reference becomes a chip of an id with something after it (D-388)',
+    why: 'a link whose address only begins like a reference becomes a chip of an id with something after it (D-391)',
     file: 'packages/markdown/src/item-references.ts',
     find: 'const ADDRESS = new RegExp(`^${PREFIX}(${UUID})$`);',
     replace: 'const ADDRESS = new RegExp(`^${PREFIX}(${UUID})`);',

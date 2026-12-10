@@ -149,7 +149,7 @@ export const ErrorCode = Type.Union([
   /** A change of an item made against an older reading of it (`expectedUpdatedAt`): somebody changed it since (design §6.25). */
   Type.Literal('WORK_ITEM_CHANGED'),
   /**
-   * A text that refers to an item someone is changing, moving or deleting at this moment (D-388): the reference does not wait
+   * A text that refers to an item someone is changing, moving or deleting at this moment (D-391): the reference does not wait
    * on it, so the text is sent again. Not `WORK_ITEM_CHANGED`: the writer's own item is not stale.
    */
   Type.Literal('REFERENCED_ITEM_BUSY'),

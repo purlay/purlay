@@ -223,7 +223,7 @@ describe('integration: durable scheduled messages', () => {
     expect(await refusalOf(put())).toMatchObject({ body: { code: 'SCHEDULED_MESSAGE_SENT' } });
   });
 
-  test('a reference to a work item is asked at delivery under the workspace’s grants: refused without projects (D-388)', async () => {
+  test('a reference to a work item is asked at delivery under the workspace’s grants: refused without projects (D-391)', async () => {
     const deliverUnder = async (granted: readonly string[]): Promise<unknown> => {
       const { db, room, id, put, dependencies } = await setup();
       const item = await anItem(db, room.workspaceId, now);

@@ -483,7 +483,7 @@ const seed = async (database: DatabasePool, state: DatabaseState): Promise<World
       return sent.message.id;
     };
     const recent = await say('ada', new Date(NOW.getTime() - 1000), 'hello http://intranet/policy');
-    // A reference of ada's message to a work item (D-388): opaque, so it is written whether projects' set is there or not.
+    // A reference of ada's message to a work item (D-391): opaque, so it is written whether projects' set is there or not.
     await tx
       .insertInto('message_record_references')
       .values({

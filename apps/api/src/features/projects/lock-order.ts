@@ -19,7 +19,7 @@
  *    takes its row first and records nothing, so it never waits on a log it would then hold up. Two projects' logs are taken by
  *    id, as the date check takes them.
  *
- * A reference from a description or a comment to another item (`references.ts`, D-388) is taken after the writer's own item,
+ * A reference from a description or a comment to another item (`references.ts`, D-391) is taken after the writer's own item,
  * so out of this order, and so it never waits: the items it names are taken for key share with SKIP LOCKED, and one held for update
  * (a delete, a move, or any change of an item: `updateWorkItem` takes its row for update) is answered `409 REFERENCED_ITEM_BUSY`
  * instead of waited on. Its rows (level 4) follow, by the statement that

@@ -1,5 +1,5 @@
 /**
- * References between items, and what a reader is told of the items any text refers to (D-388, `projects/0027`).
+ * References between items, and what a reader is told of the items any text refers to (D-391, `projects/0027`).
  *
  * - **Written with the words.** A description (Markdown; a plain one was never written by the editor and names none) and a comment
  *   (plain text, the same spelling) are read for `[KEY](purlay:item/<id>)` when they are written, and `work_item_references`

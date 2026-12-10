@@ -1,5 +1,5 @@
 /**
- * Item references at volume (D-388): a workspace of 5 000 items, one of them referred to by 500 descriptions and comments. The
+ * Item references at volume (D-391): a workspace of 5 000 items, one of them referred to by 500 descriptions and comments. The
  * resolve of a page's 50 references is one statement, and "Mentioned in" is read a page at a time by its index, all 500 in ten
  * pages. Each time is the median of five runs, printed beside its line.
  *

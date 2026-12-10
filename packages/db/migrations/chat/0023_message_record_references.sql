@@ -1,6 +1,6 @@
 -- chat/0023_message_record_references
 --
--- Which messages refer to another module's record (D-388): a chat message that names a work item with `[WEB-12](purlay:item/<id>)`
+-- Which messages refer to another module's record (D-391): a chat message that names a work item with `[WEB-12](purlay:item/<id>)`
 -- is a row here, so the item's "Mentioned in" is one index lookup and not a read of every message. Chat-owned and derived: the
 -- message's body is the source, and the send, the edit and the tombstone keep these rows equal to the body in their own
 -- transaction. The roadmap's decision 11 (the owner, 2026-12-10) gave this number to item references; the record conversations of

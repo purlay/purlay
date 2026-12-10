@@ -121,7 +121,7 @@ describe('resolveRef', () => {
 });
 
 describe('the ports bound to another executor', () => {
-  test('ask the provider through it, so a question asked inside a transaction is asked on that transaction (D-388)', async () => {
+  test('ask the provider through it, so a question asked inside a transaction is asked on that transaction (D-391)', async () => {
     const asked: Executor[] = [];
     const recording: RecordResolver = {
       resolve: ({ database: through }) => {

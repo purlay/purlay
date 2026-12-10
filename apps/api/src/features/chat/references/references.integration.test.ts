@@ -1,5 +1,5 @@
 /**
- * A chat message's references to work items (D-388): the send and the edit index what the body names, in their transaction, and
+ * A chat message's references to work items (D-391): the send and the edit index what the body names, in their transaction, and
  * only items its author may see now in the same workspace; the tombstone takes the rows with the words. Every refusal is the one
  * `400` on the words, whatever the reason, so the author learns nothing they could not see.
  */
@@ -189,7 +189,7 @@ describe('integration: a message refers to work items', () => {
     });
   });
 
-  test('the item is asked on the send’s own transaction, never on a second connection (D-388)', async () => {
+  test('the item is asked on the send’s own transaction, never on a second connection (D-391)', async () => {
     await withRollback(async (db) => {
       const room = await aRoom(db, ['ada']);
       const ada = room.members['ada'];
@@ -208,7 +208,7 @@ describe('integration: a message refers to work items', () => {
     });
   });
 
-  test('a workspace not granted projects refers to nothing, whichever door the send came through (D-388)', async () => {
+  test('a workspace not granted projects refers to nothing, whichever door the send came through (D-391)', async () => {
     await withRollback(async (db) => {
       const room = await aRoom(db, ['ada']);
       const ada = room.members['ada'];

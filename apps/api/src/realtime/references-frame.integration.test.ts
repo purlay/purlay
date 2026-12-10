@@ -1,5 +1,5 @@
 /**
- * A message sent over the socket that refers to a work item (D-388): the router hands chat's handler the ports of chat, as its
+ * A message sent over the socket that refers to a work item (D-391): the router hands chat's handler the ports of chat, as its
  * routes are handed them, so the socket's send asks projects the same question as the HTTP send, and is refused the same way
  * where it has no port.
  */

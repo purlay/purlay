@@ -1,6 +1,6 @@
 /**
  * The find's sections in the palette: in the client's own order, messages first, whatever order the server's modules started
- * in (an optional partner starts first, D-388), so a server's start order never reorders the screen.
+ * in (an optional partner starts first, D-391), so a server's start order never reorders the screen.
  */
 import { describe, expect, test } from 'bun:test';
 import type { FindGroup } from '@purlay/types';

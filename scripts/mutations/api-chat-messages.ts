@@ -1228,7 +1228,7 @@ export const API_CHAT_MESSAGES: readonly Mutation[] = [
   },
   {
     id: 'tombstone-keeps-the-references',
-    why: "a deleted message still lists among an item's mentions, and an erased one's rows outlive its words (D-388, D-9)",
+    why: "a deleted message still lists among an item's mentions, and an erased one's rows outlive its words (D-391, D-9)",
     file: 'apps/api/src/features/chat/messages/tombstone.ts',
     find: "    await executor\n      .deleteFrom('message_record_references')\n      .where('message_id', 'in', removed)\n      .execute();\n",
     replace: '',

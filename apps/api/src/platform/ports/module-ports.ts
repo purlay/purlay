@@ -31,7 +31,7 @@ export interface ModulePorts {
   readonly resolveRef: (ref: ModuleRef, scope: WorkspaceScope) => Promise<ResolvedRef>;
   /**
    * The same view asking through `database`: a question asked inside a transaction is asked on that transaction's connection,
-   * never on a second one while the first is held (D-388). The pool's share is the transaction's.
+   * never on a second one while the first is held (D-391). The pool's share is the transaction's.
    */
   readonly on: (database: Executor) => ModulePorts;
 }

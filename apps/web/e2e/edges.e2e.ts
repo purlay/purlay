@@ -56,7 +56,8 @@ const edgesIn = (page: Page, scope: string): Promise<Edge[]> =>
       b: number;
       a: number;
     }
-    const parse = (value: string): Rgba | null => {
+    // A colour in any other notation (oklch, display-p3) throws: an edge left unread would pass unseen.
+    const parse = (value: string): Rgba => {
       const srgb = /color\(srgb ([^)]+)\)/.exec(value);
       if (srgb !== null) {
         const [r = 0, g = 0, b = 0, a = 1] = (srgb[1] ?? '')
@@ -66,7 +67,8 @@ const edgesIn = (page: Page, scope: string): Promise<Edge[]> =>
         return { r: r * 255, g: g * 255, b: b * 255, a };
       }
       const rgb = /rgba?\(([^)]+)\)/.exec(value);
-      if (rgb === null) return null;
+      if (rgb === null)
+        throw new Error(`the colour ${value} is in a notation this test does not read`);
       const [r = 0, g = 0, b = 0, a = 1] = (rgb[1] ?? '')
         .split(/[\s,/]+/)
         .filter((part) => part !== '')
@@ -90,7 +92,7 @@ const edgesIn = (page: Page, scope: string): Promise<Edge[]> =>
       let ground: Rgba = { r: 255, g: 255, b: 255, a: 1 };
       for (const node of chain.reverse()) {
         const background = parse(getComputedStyle(node).backgroundColor);
-        if (background !== null && background.a > 0) ground = over(background, ground);
+        if (background.a > 0) ground = over(background, ground);
       }
       return ground;
     };
@@ -100,7 +102,7 @@ const edgesIn = (page: Page, scope: string): Promise<Edge[]> =>
       const classes = (element.getAttribute('class') ?? '').split(' ').slice(0, 4).join('.');
       return `${element.tagName.toLowerCase()}${named === '' ? '' : `[${named.slice(0, 40)}]`}.${classes}`;
     };
-    const ink = hex(parse(getComputedStyle(document.body).color) ?? { r: 0, g: 0, b: 0, a: 1 });
+    const ink = hex(parse(getComputedStyle(document.body).color));
     const found: { what: string; drawn: string; ink: string }[] = [];
     for (const element of document.querySelectorAll(`${selector}, ${selector} *`)) {
       if (!element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
@@ -138,7 +140,7 @@ const edgesIn = (page: Page, scope: string): Promise<Edge[]> =>
       const ground = groundOf(element.parentElement ?? element);
       for (const { where, value } of colours) {
         const colour = parse(value);
-        if (colour === null || colour.a === 0) continue;
+        if (colour.a === 0) continue;
         found.push({
           what: `${where} of ${describe(element)}`,
           drawn: hex(over(colour, ground)),

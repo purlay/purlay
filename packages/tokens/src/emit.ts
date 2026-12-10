@@ -40,6 +40,8 @@ const SIZE_BINDING: Readonly<Record<string, string | readonly string[]>> = {
   'size-touch': ['--height-touch', '--container-touch', '--size-touch'],
   // A badge is a height and a minimum width: one digit is a circle, two are not.
   'size-badge': ['--height-badge', '--container-badge'],
+  // A small count is the same, a step smaller: in a menu row or a tab (D-388).
+  'size-count-s': ['--height-count-s', '--container-count-s'],
   // A key cap is the same: a height and a minimum width, square for one glyph, wider for a word.
   'size-kbd': ['--height-kbd', '--container-kbd'],
   'size-code-clamp': '--height-code',

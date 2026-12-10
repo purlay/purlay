@@ -20,10 +20,7 @@ export const myWorkTr: Words = {
   'projects.mine.workspaceDay': 'Çalışma alanı günü: {day}, {place}',
   'projects.mine.workspaceDayTip':
     'Gecikti ve Bugün, çalışma alanının {zone} saatindeki gününe göre okunur; herkes için aynı gündür.',
-  'projects.mine.tabs': 'İşlerimin görünümleri',
   'projects.mine.tab.list': 'Liste',
-  'projects.mine.tab.calendar': 'Takvim',
-  'projects.mine.tab.soon': 'Yakında',
   'projects.mine.search': 'İşlerimde ara',
   'projects.mine.hint.move': 'Taşı',
   'projects.mine.hint.step': 'Bir sıra kaydır',

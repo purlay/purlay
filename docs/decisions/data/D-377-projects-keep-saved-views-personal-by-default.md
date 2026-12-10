@@ -1,5 +1,7 @@
 # D-377. Projects keep saved views, personal by default and shared by choice, beside a person's and the project's default view
 
+*Amended by D-389: + View's menu lists the types not built yet, disabled with their release; a view's menu shows the actions the person may not take, disabled, with why.*
+
 **Decided (the owner, 2026-12-04).** The views leave the sidebar and sit above the tasks as a bar (plan G1.V, views spec v1
 §1 V1–V17). The owner approved the data it needs: one migration, `projects/0023`, with `project_saved_views`,
 `project_view_prefs` and two default columns on `projects`; views personal by default and shared by choice; the standard views

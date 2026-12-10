@@ -21,7 +21,6 @@ import { useWorkspace } from '../shell/workspace';
 import { useWorkCopier } from './parts/work-toast';
 import { shortDay } from './health-words';
 import { useProjectOverview } from './overview-query';
-import { BOARD_COLUMNS_ARE_STATUSES } from './parts/card-options';
 import { CardOptionsMenu } from './parts/card-options-menu';
 import { DensitySwitch } from './parts/density-switch';
 import { Face } from './parts/face';
@@ -447,6 +446,16 @@ const GROUP_CHOICES: readonly {
   })),
 ];
 
+/** The Board's: its columns by status (its own), or by person (views gap V2). */
+const BOARD_GROUP_CHOICES: readonly {
+  readonly value: TreeGrouping | null;
+  readonly glyph: WorkGlyphName;
+  readonly label: PlainKey;
+}[] = [
+  { value: null, glyph: 'task', label: 'projects.work.group.status' },
+  { value: 'assignee', glyph: 'user', label: 'projects.work.group.assignee' },
+];
+
 const groupWord = (grouping: TreeGrouping | null, staged: boolean): PlainKey =>
   grouping === null || grouping === 'stage'
     ? staged
@@ -621,6 +630,23 @@ export const ViewRow = memo(function ViewRow({
       ))}
     </>
   );
+  const boardGroupChoices = (
+    <>
+      <WorkMenuLabel>{t('projects.toolbar.groupLabel')}</WorkMenuLabel>
+      {BOARD_GROUP_CHOICES.map((choice) => (
+        <WorkMenuChoice
+          key={choice.value ?? 'status'}
+          checked={(toolbar.grouping === 'assignee' ? 'assignee' : null) === choice.value}
+          mark={<WorkGlyph name={choice.glyph} className="text-ink-tertiary" />}
+          onSelect={() => {
+            toolbar.onGrouping(choice.value);
+          }}
+        >
+          {t(choice.label)}
+        </WorkMenuChoice>
+      ))}
+    </>
+  );
   const sortChoices = (
     <>
       <WorkMenuLabel>{t('projects.toolbar.sortLabel')}</WorkMenuLabel>
@@ -648,6 +674,22 @@ export const ViewRow = memo(function ViewRow({
         </>
       ) : null}
     </>
+  );
+  const sortMenu = (
+    <WorkMenu
+      align="end"
+      label={t('projects.toolbar.sortLabel')}
+      trigger={
+        <WorkButton glyph="sort" className="max-phone:hidden">
+          {t('projects.toolbar.sort')}
+          <span className="font-normal text-ink-tertiary">
+            {t(`projects.work.sort.${toolbar.sort}`)}
+          </span>
+        </WorkButton>
+      }
+    >
+      {sortChoices}
+    </WorkMenu>
   );
   return (
     // The view's own controls, under the views bar (views spec §2): the search first, New item at the row's end.
@@ -713,20 +755,7 @@ export const ViewRow = memo(function ViewRow({
           >
             {groupChoices}
           </WorkMenu>
-          <WorkMenu
-            align="end"
-            label={t('projects.toolbar.sortLabel')}
-            trigger={
-              <WorkButton glyph="sort" className="max-phone:hidden">
-                {t('projects.toolbar.sort')}
-                <span className="font-normal text-ink-tertiary">
-                  {t(`projects.work.sort.${toolbar.sort}`)}
-                </span>
-              </WorkButton>
-            }
-          >
-            {sortChoices}
-          </WorkMenu>
+          {sortMenu}
           <FieldsPicker
             fields={LIST_FIELDS}
             hidden={toolbar.hidden}
@@ -736,23 +765,38 @@ export const ViewRow = memo(function ViewRow({
           <DensitySwitch className="max-phone:hidden" />
         </>
       ) : (
-        // The Board's own (UI-C): its Fields, the List's control with the card's lines, its card options, then, for who may
-        // move cards, how to move one.
+        // The Board's own (UI-C, views gap V2): Group (its columns by status or by person) and Sort, then its Fields, the List's
+        // control with the card's lines, and its card options, whose foot says how to move a card to who may move one.
         <>
+          <WorkMenu
+            align="end"
+            label={t('projects.toolbar.groupLabel')}
+            trigger={
+              <WorkButton glyph="group" className="max-phone:hidden">
+                {t('projects.toolbar.group')}
+                <span className="font-normal text-ink-tertiary">
+                  {t(
+                    toolbar.grouping === 'assignee'
+                      ? 'projects.work.group.assignee'
+                      : 'projects.work.group.status',
+                  )}
+                </span>
+              </WorkButton>
+            }
+          >
+            {boardGroupChoices}
+          </WorkMenu>
+          {sortMenu}
           <FieldsPicker
             fields={BOARD_FIELDS}
             hidden={toolbar.hidden}
             onHidden={toolbar.onHidden}
             className="max-phone:hidden"
           />
-          <CardOptionsMenu columnsAreStatuses={BOARD_COLUMNS_ARE_STATUSES} />
-          {!toolbar.editable ? null : (
-            // Under a laptop's width the hint gives way, so Card options and New item keep one line.
-            <span className="inline-flex items-center gap-1 text-meta-loose text-ink-tertiary max-laptop:hidden">
-              <WorkGlyph name="grip" size="sm" />
-              {t('projects.toolbar.dragHint')}
-            </span>
-          )}
+          <CardOptionsMenu
+            columnsAreStatuses={toolbar.grouping !== 'assignee'}
+            {...(toolbar.editable ? { moveHint: t('projects.toolbar.dragHint') } : {})}
+          />
         </>
       )}
       {toolbar.empty
@@ -778,14 +822,10 @@ export const ViewRow = memo(function ViewRow({
               }
             >
               {filterChoices('options')}
-              {list ? (
-                <>
-                  <WorkMenuSeparator />
-                  {groupChoices}
-                  <WorkMenuSeparator />
-                  {sortChoices}
-                </>
-              ) : null}
+              <WorkMenuSeparator />
+              {list ? groupChoices : boardGroupChoices}
+              <WorkMenuSeparator />
+              {sortChoices}
             </WorkMenu>,
           )}
       {toolbar.onNewItem === undefined || toolbar.empty ? null : toolbar.newItemKinds !==

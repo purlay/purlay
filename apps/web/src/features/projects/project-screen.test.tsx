@@ -1418,9 +1418,9 @@ describe('the toolbar', () => {
 
   test('on a phone one View options button holds the filter, the grouping and the sort, each still kept in the address (G0a O9)', async () => {
     const world = await open();
-    const options = within(world.main()).getByRole('button', { name: 'View options' });
+    const options = within(world.main()).getByRole('button', { name: 'Display options' });
     await person().click(options);
-    const menu = await world.view.findByRole('menu', { name: 'View options' });
+    const menu = await world.view.findByRole('menu', { name: 'Display options' });
     expect(within(menu).getByRole('menuitemradio', { name: /Assigned to me/ })).toBeDefined();
     expect(within(menu).getByRole('menuitemradio', { name: 'Status' })).toBeDefined();
     await person().click(within(menu).getByRole('menuitemradio', { name: 'Due' }));
@@ -1428,7 +1428,7 @@ describe('the toolbar', () => {
     expect(world.here()).toContain('sort=due');
     await person().click(options);
     await person().click(
-      within(await world.view.findByRole('menu', { name: 'View options' })).getByRole(
+      within(await world.view.findByRole('menu', { name: 'Display options' })).getByRole(
         'menuitemradio',
         { name: /Overdue/ },
       ),

@@ -79,6 +79,13 @@ const tabsOf = (world: World): string[] =>
     .map((link) => link.getAttribute('aria-label') ?? '');
 const currentOf = (world: World): string | null =>
   barOf(world).querySelector('[aria-current="page"]')?.getAttribute('aria-label') ?? null;
+/** + View's menu, then New view…: the form (D-389). */
+const openNewViewForm = async (world: World): Promise<void> => {
+  await person().click(within(barOf(world)).getByRole('button', { name: 'Add view' }));
+  const menu = await world.view.findByRole('menu', { name: 'Add view' });
+  await person().click(within(menu).getByRole('menuitem', { name: 'New view…' }));
+  await settle();
+};
 
 describe('the views bar (G1.V)', () => {
   test('List and Board are links in a bar above the tasks; the current one is the page, and choosing writes the address', async () => {
@@ -309,7 +316,7 @@ describe('the views bar (G1.V)', () => {
         },
       },
     });
-    await person().click(within(barOf(world)).getByRole('button', { name: 'Add view' }));
+    await openNewViewForm(world);
     const form = await world.view.findByRole('dialog', { name: 'New view' });
     await person().type(within(form).getByRole('textbox', { name: /Name/ }), 'Geciken işler');
     await person().click(within(form).getByRole('button', { name: 'Create view' }));
@@ -333,7 +340,7 @@ describe('the views bar (G1.V)', () => {
     const world = await open({
       over: { createSavedView: () => Promise.reject(new Error('down')) },
     });
-    await person().click(within(barOf(world)).getByRole('button', { name: 'Add view' }));
+    await openNewViewForm(world);
     const form = await world.view.findByRole('dialog', { name: 'New view' });
     await person().type(within(form).getByRole('textbox', { name: /Name/ }), 'Geciken işler');
     await person().click(within(form).getByRole('button', { name: 'Create view' }));
@@ -353,7 +360,7 @@ describe('the views bar (G1.V)', () => {
 
   test('a taken name is refused in the form, in words', async () => {
     const world = await open({ over: { projectViews: () => Promise.resolve(answer([MINE])) } });
-    await person().click(within(barOf(world)).getByRole('button', { name: 'Add view' }));
+    await openNewViewForm(world);
     const form = await world.view.findByRole('dialog', { name: 'New view' });
     await person().type(within(form).getByRole('textbox', { name: /Name/ }), 'BENİM İŞLERİM');
     await person().click(within(form).getByRole('button', { name: 'Create view' }));
@@ -611,7 +618,7 @@ describe('the views bar (G1.V)', () => {
 
   test('a view made under the name of one whose delete waits is made: the delete goes first (G9.6 V2)', async () => {
     const { world, asked } = await holding();
-    await person().click(within(barOf(world)).getByRole('button', { name: 'Add view' }));
+    await openNewViewForm(world);
     const form = await world.view.findByRole('dialog', { name: 'New view' });
     await person().type(within(form).getByRole('textbox', { name: /Name/ }), 'Benim işlerim');
     await person().click(within(form).getByRole('button', { name: 'Create view' }));
@@ -970,7 +977,7 @@ describe('the views bar (G1.V)', () => {
             Promise.reject(new ApiError(409, 'SAVED_VIEW_NAME_TAKEN', 'taken')),
         },
       });
-      await person().click(within(barOf(world)).getByRole('button', { name: 'Add view' }));
+      await openNewViewForm(world);
       const form = await world.view.findByRole('dialog', { name: 'New view' });
       await person().type(within(form).getByRole('textbox', { name: /Name/ }), 'Pazartesi');
       await person().click(within(form).getByRole('button', { name: 'Create view' }));
@@ -1028,7 +1035,11 @@ describe('the views bar (G1.V)', () => {
       value: { getItem: refuse, setItem: refuse, removeItem: refuse },
     });
     try {
-      const world = await open({ path: '?sort=due' });
+      // A project with a view someone else shared: one with only its standard views says it under the bar instead (D-389).
+      const world = await open({
+        path: '?sort=due',
+        over: { projectViews: () => Promise.resolve(answer([DUE_SOON])) },
+      });
       await world.view.findByText('Make a view of your own');
       await person().click(world.view.getByRole('button', { name: 'Got it' }));
       await settle();
@@ -1423,16 +1434,21 @@ describe('the views bar (G1.V)', () => {
 
   test('the first-use hint stands beside + the first time a view is changed; Got it keeps it away', async () => {
     window.localStorage.removeItem('purlay.projects.viewsHintSeen');
-    const reading = await open();
+    const shared = {
+      over: {
+        projectViews: (): Promise<ProjectViewsReceived> => Promise.resolve(answer([DUE_SOON])),
+      },
+    };
+    const reading = await open(shared);
     expect(reading.view.queryByText('Make a view of your own')).toBeNull();
     await leave(reading);
-    const first = await open({ path: '?sort=due' });
+    const first = await open({ ...shared, path: '?sort=due' });
     await first.view.findByText('Make a view of your own');
     await person().click(first.view.getByRole('button', { name: 'Got it' }));
     await settle();
     expect(first.view.queryByText('Make a view of your own')).toBeNull();
     await leave(first);
-    const again = await open({ path: '?sort=due' });
+    const again = await open({ ...shared, path: '?sort=due' });
     expect(again.view.queryByText('Make a view of your own')).toBeNull();
     await leave(again);
   });

@@ -23,9 +23,12 @@ const DENSITIES: readonly Density[] = ['comfortable', 'compact'];
 
 export const CardOptionsMenu = ({
   columnsAreStatuses,
+  moveHint,
 }: {
-  /** Whether the cards stand in columns of statuses, where a status colour is not offered (the Board's are, today always). */
+  /** Whether the cards stand in columns of statuses, where a status colour is not offered (by person, it is). */
   readonly columnsAreStatuses: boolean;
+  /** How a card is moved, said at the menu's foot for who may move one (views gap V2: no room for it on the toolbar). */
+  readonly moveHint?: string;
 }): React.JSX.Element => {
   const { t } = useI18n();
   const { user } = useSession();
@@ -96,6 +99,12 @@ export const CardOptionsMenu = ({
           </WorkMenuItem>
         </>
       ) : null}
+      {moveHint === undefined ? null : (
+        <>
+          <WorkMenuSeparator />
+          <WorkMenuLabel>{moveHint}</WorkMenuLabel>
+        </>
+      )}
     </WorkMenu>
   );
 };

@@ -12,10 +12,7 @@ export const myWorkEn = {
   'projects.mine.workspaceDay': 'Workspace day: {day}, {place}',
   'projects.mine.workspaceDayTip':
     'Overdue and Today are read by the workspace’s day in {zone}, the same day for everyone in it.',
-  'projects.mine.tabs': 'Views of my work',
   'projects.mine.tab.list': 'List',
-  'projects.mine.tab.calendar': 'Calendar',
-  'projects.mine.tab.soon': 'Soon',
   'projects.mine.search': 'Search my items',
   'projects.mine.hint.move': 'Move to',
   'projects.mine.hint.step': 'Move one place',

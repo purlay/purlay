@@ -7,7 +7,16 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { within } from '@testing-library/react';
 import { installDom } from '../../../testing/dom';
 import { person } from '../../../testing/user';
-import { clearToasts, leave, open, rowOf, settle, tallViewports } from '../testing/project-world';
+import {
+  PROJECT_ID,
+  clearToasts,
+  id,
+  leave,
+  open,
+  rowOf,
+  settle,
+  tallViewports,
+} from '../testing/project-world';
 
 installDom();
 tallViewports();
@@ -84,7 +93,25 @@ describe('the List’s Fields', () => {
 
   test('Escape closes Fields even when the first-use hint opens beside it: the hint first, then the menu', async () => {
     window.localStorage.removeItem('purlay.projects.viewsHintSeen');
-    const world = await open();
+    // A view someone else shared: a project with only its standard views says it under the bar instead (D-389).
+    const shared = {
+      id: id(501),
+      projectId: PROJECT_ID,
+      name: 'Haftalık',
+      kind: 'list' as const,
+      visibility: 'shared' as const,
+      definition: { v: 1 as const },
+      createdBy: id(611),
+      position: 0,
+      createdAt: '2026-12-04T10:00:00.000Z',
+      updatedAt: '2026-12-04T10:00:00.000Z',
+    };
+    const world = await open({
+      over: {
+        projectViews: () =>
+          Promise.resolve({ views: [shared], defaults: { project: null, mine: null } }),
+      },
+    });
     await person().click(within(world.main()).getByRole('button', { name: /^Fields/ }));
     await person().click(await world.view.findByRole('menuitemcheckbox', { name: 'Created by' }));
     await world.view.findByText('Make a view of your own');

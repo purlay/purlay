@@ -18,6 +18,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { lengthPx } from '@purlay/tokens';
 import * as Popover from '@radix-ui/react-popover';
 import * as RadixMenu from '@radix-ui/react-dropdown-menu';
+import type { ProjectViewKind } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { parseDuration } from '../../../ui/motion';
@@ -31,6 +32,7 @@ import { WorkButton, workButtonClasses } from '../parts/work-button';
 import { WorkGlyph, type WorkGlyphName } from '../parts/work-glyph';
 import { WorkMenu, WorkMenuContent, WorkMenuItem, WorkMenuLabel } from '../parts/work-menu';
 import { fitBar, type BarFit, type BarMeasures } from './view-fit';
+import { AddViewMenu } from './add-view-menu';
 
 /** Which part of the bar a view sits in: its order is standard · shared · personal. */
 export type BarPart = 'standard' | 'shared' | 'personal';
@@ -77,8 +79,10 @@ export interface ViewBarProps {
   readonly onReach?: (id: string) => void;
   /** A view's menu, its items; `null` for the bar with no menu (saved views not here). */
   readonly menuOf: ((id: string) => React.ReactNode) | null;
-  /** "+" and the form it opens, given a way to close it; `null` where no view may be added. */
+  /** The New view form, given whether it opens from + View or from Save as new view…; `null` where no view may be added. */
   readonly newView: ((mode: AddMode) => React.ReactNode) | null;
+  /** Makes a view of a built type at once, from + View's menu. */
+  readonly onMake: (kind: ProjectViewKind) => void;
   /** The New view form, open from "+" or from Save as new view…, or closed. */
   readonly adding: AddMode | null;
   readonly onAdding: (mode: AddMode | null) => void;
@@ -164,6 +168,7 @@ export const ViewBar = memo(function ViewBar({
   newView,
   adding,
   onAdding,
+  onMake,
   hint,
   rename,
   reorder,
@@ -173,6 +178,16 @@ export const ViewBar = memo(function ViewBar({
   const measure = useRef<HTMLDivElement | null>(null);
   const strip = useRef<HTMLDivElement | null>(null);
   const line = useRef<HTMLSpanElement | null>(null);
+  const addButton = useRef<HTMLButtonElement | null>(null);
+  // The New view form has no trigger of its own (it opens from + View's menu or from Save as new view…): closed with the focus
+  // left nowhere, the focus goes back to + View.
+  const wasAdding = useRef(adding);
+  useEffect(() => {
+    const closed = wasAdding.current !== null && adding === null;
+    wasAdding.current = adding;
+    if (closed && (document.activeElement === null || document.activeElement === document.body))
+      addButton.current?.focus({ preventScroll: true });
+  }, [adding]);
   const [fit, setFit] = useState<BarFit>({ hidden: new Set(), compact: new Set(), tight: false });
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [placement, setPlacement] = useState<TabMenuPlacement>(UNDER_TRIGGER);
@@ -617,31 +632,28 @@ export const ViewBar = memo(function ViewBar({
       {canAdd ? (
         <Popover.Root open={hint !== null && adding === null}>
           <Popover.Anchor asChild>
-            <span className="mb-1 inline-flex shrink-0 self-end">
+            {/* No margin of its own: the button's (SMALL's 4) sets it on the line as N more is. */}
+            <span className="inline-flex shrink-0 self-end">
               <Popover.Root
                 open={adding !== null}
                 onOpenChange={(open) => {
-                  onAdding(open ? 'add' : null);
+                  if (!open) onAdding(null);
                 }}
               >
-                <Tooltip look="slip" side="bottom" content={t('projects.views.add')}>
-                  <Popover.Trigger asChild>
-                    <button
-                      type="button"
-                      {...{ [ROVE]: '' }}
-                      tabIndex={-1}
-                      aria-label={t('projects.views.add')}
-                      aria-haspopup="dialog"
-                      onClick={() => hint?.onDismiss()}
-                      className={cn(
-                        SMALL,
-                        'mb-0 w-7 justify-center px-0 max-phone:relative max-phone:size-9 max-phone:after:absolute max-phone:after:-inset-1',
-                      )}
-                    >
-                      <WorkGlyph name="plus" size="md" className="text-ink-tertiary" />
-                    </button>
-                  </Popover.Trigger>
-                </Tooltip>
+                <Popover.Anchor asChild>
+                  <span className="flex">
+                    <AddViewMenu
+                      ref={addButton}
+                      rove={{ [ROVE]: '' }}
+                      onPress={() => hint?.onDismiss()}
+                      onMake={onMake}
+                      onCustomize={() => {
+                        onAdding('add');
+                      }}
+                      className={ADD}
+                    />
+                  </span>
+                </Popover.Anchor>
                 {adding === null ? null : newView(adding)}
               </Popover.Root>
             </span>
@@ -696,7 +708,10 @@ export const ViewBar = memo(function ViewBar({
         <span data-measure="more" className={SMALL}>
           {moreWords(moreCount)}
         </span>
-        <span data-measure="add" className={cn(SMALL, 'w-7 px-0')} />
+        <span data-measure="add" className={ADD}>
+          <WorkGlyph name="plus" size="md" />
+          {t('projects.views.addWord')}
+        </span>
         {changes === null ? null : (
           <>
             <ClusterRuler changes={changes} tight={false} />
@@ -720,9 +735,16 @@ const TAB =
  */
 const OPTIONS =
   'relative mr-1 inline-grid size-6 shrink-0 place-items-center self-center rounded-chip text-ink-tertiary press-icon hover:bg-button-hover hover:text-ink aria-expanded:bg-button-press aria-expanded:text-ink after:absolute after:top-1/2 after:left-1/2 after:size-control after:-translate-1/2 max-phone:z-raised max-phone:after:size-touch';
-/** N more and +: 28 tall, 4 above the line. */
+/** N more: 28 tall, 4 above the line. */
 const SMALL =
   'mb-1 inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-control whitespace-nowrap text-ink-secondary transition-colors duration-hover ease-standard hover:bg-button-hover hover:text-ink aria-expanded:bg-button-press aria-expanded:text-ink';
+
+/**
+ * + View: its plus and its word, as tall as a tab (36; 40 on a phone, its press grown to 48 by its frame), so its words sit on
+ * the tabs' line with no nudge. Whole, not over SMALL: `cn` does not merge a height or a margin.
+ */
+const ADD =
+  'inline-flex h-view-tab shrink-0 items-center gap-1 rounded-md px-2 text-control whitespace-nowrap text-ink-secondary transition-colors duration-hover ease-standard hover:bg-button-hover hover:text-ink aria-expanded:bg-button-press aria-expanded:text-ink max-phone:relative max-phone:h-10 max-phone:after:absolute max-phone:after:-inset-1';
 
 /** A view's menu, opened from its chevron or, for another view, from its tab; either way it opens under the tab. */
 const TabMenu = ({

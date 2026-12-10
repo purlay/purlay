@@ -4,7 +4,7 @@
  * is open in the panel — and derives its own shape (a tree, columns) in the browser. As the item views (`item-views.ts`), a
  * view is one file of its own, loaded the first time it is chosen, named here, its choice in the address (`?view=`).
  */
-import type { ProjectViewKind, TreeGrouping, TreeSort } from '@purlay/types';
+import type { ProjectViewKind, ProjectViewKindStored, TreeGrouping, TreeSort } from '@purlay/types';
 import type { PlainKey } from '../../../i18n/types';
 import type { WorkGlyphName } from '../parts/work-glyph';
 import type { OptimisticChanges } from '../optimistic-change';
@@ -170,8 +170,9 @@ export interface ProjectViewProps {
 
 /**
  * A standard view (views spec §3): fixed for every project, in the bar's order. A stage that builds one (Timeline, Calendar,
- * Workload) declares it here and in `BUILT_PROJECT_VIEW_KINDS`; the bar and the New view form list exactly what is declared,
- * so nothing ever says "soon".
+ * Workload) declares it here and in `BUILT_PROJECT_VIEW_KINDS`, and takes it out of `UPCOMING_VIEWS`; the bar's tabs and the
+ * New view form list exactly what is declared here. Only "+ View"'s menu names a type not built yet, disabled, with the release
+ * it comes in (D-389, amending D-377).
  */
 export interface StandardView {
   readonly id: ProjectViewKind;
@@ -183,6 +184,21 @@ export interface StandardView {
 export const PROJECT_VIEWS: readonly [StandardView, ...StandardView[]] = [
   { id: 'list', label: 'projects.view.list', glyph: 'list', load: () => import('./tree-view') },
   { id: 'board', label: 'projects.view.board', glyph: 'board', load: () => import('./board-view') },
+];
+
+/** A view type not built yet: "+ View"'s menu lists it, disabled, never the bar (D-389). */
+export interface UpcomingView {
+  readonly id: Exclude<ProjectViewKindStored, ProjectViewKind>;
+  readonly label: PlainKey;
+  readonly glyph: WorkGlyphName;
+}
+
+/** The release the upcoming types are planned for: the one place it is said, so a changed plan changes one word. */
+export const UPCOMING_VIEWS_RELEASE = '0.11';
+
+export const UPCOMING_VIEWS: readonly UpcomingView[] = [
+  { id: 'timeline', label: 'projects.view.timeline', glyph: 'timeline' },
+  { id: 'calendar', label: 'projects.view.calendar', glyph: 'calendar' },
 ];
 
 /** The standard view of that kind. */

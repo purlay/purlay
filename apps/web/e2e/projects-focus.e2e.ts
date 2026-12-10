@@ -573,7 +573,7 @@ test.describe('projects focus', () => {
     await projectReady(page, name);
     const options = page
       .getByRole('main')
-      .getByRole('button', { name: 'View options', exact: true });
+      .getByRole('button', { name: 'Display options', exact: true });
     await expect(options).toBeHidden();
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(options).toBeVisible();
@@ -1053,7 +1053,8 @@ const barStop = (page: Page): Promise<{ kind: string; style: string; offset: str
     const kind =
       element.dataset['tab'] !== undefined
         ? 'tab'
-        : element.getAttribute('aria-haspopup') === 'dialog'
+        : // + View opens a menu of the view types now (D-389), so it is known by its name, not by what it opens.
+          label === 'Add view'
           ? 'add'
           : label.endsWith('view options')
             ? 'options'
@@ -1467,7 +1468,11 @@ test.describe('the views bar (G1.V)', () => {
       await expect(page.getByRole('menu')).toBeVisible();
       await expectNoAxe(page.getByRole('menu'));
       await page.keyboard.press('Escape');
+      // + View's menu of the view types (D-389), then New view… for the form.
       await bar.getByRole('button', { name: 'Add view' }).click();
+      await expect(page.getByRole('menu', { name: 'Add view' })).toBeVisible();
+      await expectNoAxe(page.getByRole('menu', { name: 'Add view' }));
+      await page.getByRole('menuitem', { name: 'New view…' }).click();
       await expect(page.getByRole('dialog', { name: 'New view' })).toBeVisible();
       await expectNoAxe(page.getByRole('dialog', { name: 'New view' }));
       await page.keyboard.press('Escape');

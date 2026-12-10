@@ -13,7 +13,7 @@
  *   New item, and a line saying why.
  * - **States**: loading (the frame's skeleton), the list's read failed (Try again), nothing ever assigned (first use), all done,
  *   a section empty, the projects' shape not read.
- * - **Fixed tabs**: List, and Calendar drawn disabled until it is built; no saved views and no Board (MW5).
+ * - **One view**, List, so no tab row: no saved views and no Board (MW5); Calendar's tab comes with it, never before (D-389).
  */
 import { lazy, Suspense, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { WorkItem } from '@purlay/types';
@@ -144,42 +144,6 @@ const Lede = ({
   );
 };
 
-/** The fixed tabs (MW5): List, and Calendar drawn disabled with Soon until it is built. */
-const Tabs = (): React.JSX.Element => {
-  const { t } = useI18n();
-  const tab =
-    'relative inline-flex h-view-tab shrink-0 items-center gap-1 px-3 text-control whitespace-nowrap max-phone:h-touch';
-  return (
-    <div
-      role="tablist"
-      aria-label={t('projects.mine.tabs')}
-      className="mt-5 flex items-end gap-1 border-b-hairline border-table-divider max-phone:-mx-4 max-phone:px-2"
-    >
-      <span
-        role="tab"
-        aria-selected="true"
-        className={cn(
-          tab,
-          'text-ink after:absolute after:inset-x-0 after:-bottom-hair after:h-0-5 after:rounded-hair after:bg-accent',
-        )}
-      >
-        <WorkGlyph name="list" className="text-accent-text" />
-        {t('projects.mine.tab.list')}
-      </span>
-      <span
-        role="tab"
-        aria-selected="false"
-        aria-disabled="true"
-        className={cn(tab, 'cursor-not-allowed text-ink-tertiary')}
-      >
-        <WorkGlyph name="calendar" />
-        {t('projects.mine.tab.calendar')}
-        <span className="text-pill-small text-ink-tertiary">{t('projects.mine.tab.soon')}</span>
-      </span>
-    </div>
-  );
-};
-
 const MyWorkScreen = (): React.JSX.Element => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
@@ -259,7 +223,6 @@ const MyWorkScreen = (): React.JSX.Element => {
   return (
     <WorkPage title={t('projects.mine.title')} fill>
       {head}
-      <Tabs />
       {body}
       {canEdit && asked ? (
         <Suspense fallback={null}>
@@ -604,7 +567,8 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
 
   return (
     <>
-      <div className="mt-3-25 flex flex-wrap items-center gap-2">
+      {/* Under the head with no tab row between (D-389): a group's step (24) away from the lede, not a line's. */}
+      <div className="mt-6 flex flex-wrap items-center gap-2">
         <label className="relative flex items-center max-phone:flex-1">
           <VisuallyHidden>{t('projects.mine.search')}</VisuallyHidden>
           <WorkGlyph

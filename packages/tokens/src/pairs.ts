@@ -55,13 +55,22 @@ const SURFACES = ['surface-000', 'surface-050', 'surface-100', 'surface-200'] as
  * inks of the theme it is in, so each pair is computed in both themes like any other.
  */
 const NAV = ['nav-rail', 'nav-surface', 'nav-hover', 'nav-selected'] as const;
-/** The projects product's left menu: its ground, a row under the pointer and its own current row (polish v5.2). */
-const WORK_NAV = ['nav-surface', 'nav-hover', 'work-nav-selected'] as const;
+/**
+ * The projects product's left menu: its own ground, a row under the pointer and its current row (polish v5.2). Its ground is
+ * its own since the page took a tint (D-388): chat's sidebar keeps `nav-surface` and `nav-hover`.
+ */
+const WORK_NAV = ['work-nav-surface', 'work-nav-hover', 'work-nav-selected'] as const;
 const inNav = (pairs: readonly Pair[]): readonly Pair[] => pairs;
 const AVATARS = ['avatar-1', 'avatar-2', 'avatar-3', 'avatar-4', 'avatar-5', 'avatar-6'] as const;
 const READING = [...SURFACES, 'accent-subtle', 'code-bg'] as const;
 /** A data table's grounds under its rows (the Overview, No project): its panel, its group rows, a row under the pointer, the chosen row. */
-const TABLE_ROWS = ['table-surface', 'table-group', 'table-hover', 'table-selected'] as const;
+const TABLE_ROWS = [
+  'table-surface',
+  'table-head',
+  'table-group',
+  'table-hover',
+  'table-selected',
+] as const;
 /**
  * The projects product's grounds (approved design, 2026-11-30): its page, its raised surfaces, a row under the pointer, a
  * chosen row, a field, the well under a segmented control and the soft accent of a drop zone.
@@ -69,6 +78,8 @@ const TABLE_ROWS = ['table-surface', 'table-group', 'table-hover', 'table-select
 const WORK = [
   'table-page',
   'table-surface',
+  'table-head',
+  'table-group',
   'table-hover',
   'table-selected',
   'table-selected-hover',
@@ -81,17 +92,25 @@ const WORK = [
 /**
  * How far a raised surface of the projects product (a panel, a dialog, a menu, a card) stands from its page by tone alone
  * (D-368, approved design §1.2). In dark it is a step lighter: the design draws 1.10:1, held here as a floor so the surface
- * cannot sink into the page unseen. It was 1.6:1, for the grey slab the owner then rejected. In light both are white and a
- * soft shadow and the edge tell them apart, so nothing is asked of light. Midnight takes dark's values for these tokens
+ * cannot sink into the page unseen. It was 1.6:1, for the grey slab the owner then rejected. Light was white on white until
+ * the page took a tint (D-388), and is held to the same floor since. Midnight takes dark's values for these tokens
  * (D-368: the Projects screens are designed in light and dark only, and midnight is unverified for them).
  *
  * The rule that a panel's edge (`table-border`) stand 1.5:1 from its page is retired (D-368, design §1.2, the owner's call):
- * the edge is translucent ink now, which has no ratio of its own, and a boundary is never a control's only cue there — a
- * checkbox's edge and the focus ring, which are, keep their 3:1 below.
+ * the edge is translucent ink, which has no ratio of its own, and a boundary is never a control's only cue there — a
+ * checkbox's edge, the focus ring and a secondary control's edge (D-388), which are, keep their 3:1 below.
  */
-const PANEL_FROM_PAGE = { dark: 1.09, midnight: 1.09 } as const;
+const PANEL_FROM_PAGE = { light: 1.09, dark: 1.09, midnight: 1.09 } as const;
+/**
+ * A secondary control's edge (a button, a toolbar's field, a segmented control) where the page is tinted and the controls sit
+ * on it as well as in a container (D-388): opaque, and at 3:1 on every ground a toolbar or a header puts it on, at rest and
+ * under the pointer. A chosen row and a pressed button are not among them: the control there has its fill and its words.
+ */
+const CONTROL_GROUNDS = ['table-page', 'table-surface', 'table-head', 'table-hover'] as const;
 const FACES = ['face-1', 'face-2', 'face-3', 'face-4', 'face-5', 'face-6'] as const;
-const HUES = ['red', 'amber', 'green', 'blue', 'violet', 'neutral'] as const;
+const HUES = ['red', 'amber', 'green', 'blue', 'violet', 'teal', 'pink', 'neutral'] as const;
+/** The solid counts (D-388): a number on a full fill where it must be seen first. */
+const SOLIDS = ['red', 'blue', 'neutral'] as const;
 const SYNTAX = [
   'syntax-keyword',
   'syntax-string',
@@ -201,6 +220,18 @@ export const PAIRS: readonly Pair[] = [
     why: 'a pill: a health, a status, a priority, said in words on its own tint',
   })),
   ...cross(['pill-blue-ink'], ['pill-blue-bg'], TEXT, 'a mention in a comment'),
+  ...SOLIDS.map((hue): Pair => ({
+    foreground: `solid-${hue}-ink`,
+    background: `solid-${hue}-bg`,
+    minimum: TEXT,
+    why: 'a count on its solid fill',
+  })),
+  ...cross(
+    ['control-edge', 'control-edge-hover'],
+    CONTROL_GROUNDS,
+    BOUNDARY,
+    'a secondary control’s edge, at rest and under the pointer, on the tinted page, in a container and on a table’s header band (D-388)',
+  ),
   ...cross(['face-ink'], FACES, TEXT, 'the initials in a person’s face'),
   ...cross(
     ['on-accent'],
@@ -282,9 +313,9 @@ export const PAIRS: readonly Pair[] = [
   ),
   ...cross(
     ['nav-ink', 'nav-ink-muted', 'accent-text'],
-    ['work-nav-selected'],
+    WORK_NAV,
     TEXT,
-    'the current place in the projects product’s left menu: its name, its count and its glyph',
+    'the projects product’s left menu: a place’s name, its count and its glyph, at rest, under the pointer and current',
   ),
   ...cross(['focus-ring'], TABLE_ROWS, BOUNDARY, 'the keyboard focus ring on a table row'),
   ...cross(
@@ -394,9 +425,6 @@ export const EXEMPT: Readonly<Record<string, string>> = {
     'translucent: the edge of a header, a card, a panel, a dialog (D-368: the ≥1.5:1 edge rule retired, design §1.2); the surfaces are told apart by tone and a soft shadow',
   'edge-strong':
     'translucent: a card’s edge under the pointer, a step firmer than its rest; the card also has its fill and shadow',
-  'control-edge':
-    'translucent: a secondary button’s edge; the button also has its soft shadow and its words, so the edge is never the only cue',
-  'control-edge-hover': 'translucent: the same edge under the pointer',
   'ink-faint':
     'never for words that must be read: the dash of an empty value and a tab that is not here yet, whose name is also in its tooltip',
   'work-scrim':
@@ -429,6 +457,16 @@ export const EXEMPT: Readonly<Record<string, string>> = {
   'work-nav-border':
     'decorative: the projects product’s divider inside navigation, a step firmer than chat’s, carrying no meaning',
   'work-nav-selected': 'a background; it is the `background` of the pairs above',
+  'work-nav-surface': 'a background; it is the `background` of the pairs above',
+  'work-nav-hover': 'a background; it is the `background` of the pairs above',
+  'edge-container':
+    'decorative: the hairline round a raised container of the projects product (D-388); the container also stands a tone off the page and casts its shadow',
+  ...Object.fromEntries(
+    HUES.map((hue) => [
+      `pill-${hue}-edge`,
+      'decorative: a badge’s hairline in its own hue; its fill and its words carry it',
+    ]),
+  ),
   'progress-track':
     'decorative: a bar’s empty part; the percentage or the count is said in words beside it',
   'split-divider':

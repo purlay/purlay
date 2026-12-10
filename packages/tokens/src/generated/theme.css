@@ -35,6 +35,8 @@
   --color-nav-hover: var(--nav-hover);
   --color-nav-selected: var(--nav-selected);
   --color-work-nav-selected: var(--work-nav-selected);
+  --color-work-nav-surface: var(--work-nav-surface);
+  --color-work-nav-hover: var(--work-nav-hover);
   --color-nav-border: var(--nav-border);
   --color-work-nav-border: var(--work-nav-border);
   --color-nav-ink: var(--nav-ink);
@@ -90,6 +92,7 @@
   --color-ink-tertiary: var(--ink-tertiary);
   --color-ink-faint: var(--ink-faint);
   --color-edge-strong: var(--edge-strong);
+  --color-edge-container: var(--edge-container);
   --color-control-edge: var(--control-edge);
   --color-control-edge-hover: var(--control-edge-hover);
   --color-check-edge: var(--check-edge);
@@ -167,21 +170,39 @@
   --color-pill-red-ink: var(--pill-red-ink);
   --color-pill-red-bg: var(--pill-red-bg);
   --color-pill-red-dot: var(--pill-red-dot);
+  --color-pill-red-edge: var(--pill-red-edge);
   --color-pill-amber-ink: var(--pill-amber-ink);
   --color-pill-amber-bg: var(--pill-amber-bg);
   --color-pill-amber-dot: var(--pill-amber-dot);
+  --color-pill-amber-edge: var(--pill-amber-edge);
   --color-pill-green-ink: var(--pill-green-ink);
   --color-pill-green-bg: var(--pill-green-bg);
   --color-pill-green-dot: var(--pill-green-dot);
+  --color-pill-green-edge: var(--pill-green-edge);
   --color-pill-blue-ink: var(--pill-blue-ink);
   --color-pill-blue-bg: var(--pill-blue-bg);
   --color-pill-blue-dot: var(--pill-blue-dot);
+  --color-pill-blue-edge: var(--pill-blue-edge);
   --color-pill-violet-ink: var(--pill-violet-ink);
   --color-pill-violet-bg: var(--pill-violet-bg);
   --color-pill-violet-dot: var(--pill-violet-dot);
+  --color-pill-violet-edge: var(--pill-violet-edge);
   --color-pill-neutral-ink: var(--pill-neutral-ink);
   --color-pill-neutral-bg: var(--pill-neutral-bg);
   --color-pill-neutral-dot: var(--pill-neutral-dot);
+  --color-pill-neutral-edge: var(--pill-neutral-edge);
+  --color-pill-teal-ink: var(--pill-teal-ink);
+  --color-pill-teal-bg: var(--pill-teal-bg);
+  --color-pill-teal-edge: var(--pill-teal-edge);
+  --color-pill-pink-ink: var(--pill-pink-ink);
+  --color-pill-pink-bg: var(--pill-pink-bg);
+  --color-pill-pink-edge: var(--pill-pink-edge);
+  --color-solid-red-bg: var(--solid-red-bg);
+  --color-solid-red-ink: var(--solid-red-ink);
+  --color-solid-blue-bg: var(--solid-blue-bg);
+  --color-solid-blue-ink: var(--solid-blue-ink);
+  --color-solid-neutral-bg: var(--solid-neutral-bg);
+  --color-solid-neutral-ink: var(--solid-neutral-ink);
 
   /* Spacing: p-, m-, gap-, inset- … (the 4px grid; there is no multiplier) */
   --spacing-0: var(--space-0);
@@ -240,6 +261,8 @@
   --height-header: var(--size-header);
   --height-badge: var(--size-badge);
   --container-badge: var(--size-badge);
+  --height-count-s: var(--size-count-s);
+  --container-count-s: var(--size-count-s);
   --height-kbd: var(--size-kbd);
   --container-kbd: var(--size-kbd);
   --height-code: var(--size-code-clamp);
@@ -795,6 +818,10 @@
 
 @utility shadow-card {
   box-shadow: var(--shadow-card);
+}
+
+@utility shadow-container {
+  box-shadow: var(--shadow-container);
 }
 
 @utility shadow-work-card {

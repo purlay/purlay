@@ -7,6 +7,11 @@
 > values to build to and the clickable design the look. Light is the reference theme and midnight is not drawn (D-368); the
 > retired edge rule of §1.2 is recorded there too. The plan it amends is `docs/specs/2026-11-29-projects-module-design.md`.
 >
+> **Amended 2026-12-10 (D-388, "less white").** The light page is no longer white: `table-page` takes a cool tint and the
+> work sits on it in raised containers with an opaque edge (`edge-container`) and the card shadow; a secondary control's edge
+> is opaque at 3:1; the menu has its own ground (`work-nav-surface`); pills gain an edge in their hue. The values in §1.1 and
+> §1.2 that D-388 moves are `tokens.json`'s now, not this table's.
+>
 > **Names that landed differently.** Where this text marks a shared token **CHANGE**, the Projects screens got a token of
 > their own instead, so the chat screens keep their values:
 >

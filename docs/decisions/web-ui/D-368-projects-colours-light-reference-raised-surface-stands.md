@@ -1,5 +1,7 @@
 # D-368. Projects colours: light is the reference, the raised surface stands off the page by tone only in dark, the edge rule retired, midnight unverified
 
+*Amended by D-388: the light page takes a tint, the raised surface is held off it in light too, and a control's edge is opaque and held at 3:1.*
+
 **Decided (the owner, 2026-11-30, in the approved Projects design; recorded 2026-12-01).** The approved design
 (`docs/specs/2026-11-30-projects-approved-design.md`) is drawn in light and dark, says light is the default and the
 reference ("the owner judges in light"), and in its §1.2 retires the ≥1.5:1 rule for a panel's edge: borders are translucent

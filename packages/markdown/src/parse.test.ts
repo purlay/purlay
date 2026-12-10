@@ -10,6 +10,7 @@ import type { PhrasingContent, Root } from 'mdast';
 import {
   narrowTree,
   parseMarkdown,
+  readChatMarkdown,
   readMarkdown,
   readMarkdownDocument,
   withoutFencedCode,
@@ -61,6 +62,30 @@ const urls = (value: MessageTree): string[] => {
 };
 
 describe('what is rendered', () => {
+  test('chat restores the addresses in older labels and respects an explicit unlink', () => {
+    const url = 'https://purlay.app/w/mess/c/707f8a31-d58c-4d90-b9a2-b4223ae128af';
+    const source = `[open ${url} or http://example.org here]() [${url}](<> "no-autolink")`;
+    const chat = readChatMarkdown(source).tree;
+    expect(chat?.children).toEqual([
+      {
+        type: 'paragraph',
+        children: [
+          text('open '),
+          { type: 'link', url: SafeHref.of(url), children: [text(url)] },
+          text(' or '),
+          {
+            type: 'link',
+            url: SafeHref.of('http://example.org'),
+            children: [text('http://example.org')],
+          },
+          text(' here '),
+          { type: 'text', value: url, unlinked: true },
+        ],
+      },
+    ]);
+    expect(urls(tree(source))).toEqual([]);
+  });
+
   test('emphasis, strong, strikethrough and inline code', () => {
     expect(inline('*a* **b** ~~c~~ `d`')).toEqual([
       { type: 'emphasis', children: [text('a')] },

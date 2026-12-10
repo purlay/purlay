@@ -1347,11 +1347,19 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/references.integration.test.ts'],
   },
   {
+    id: 'references-wait-on-a-held-item',
+    why: 'a reference waits on an item a delete holds while the writer holds its own, and the two wait in a circle: a deadlock, a 500 (D-388)',
+    file: 'apps/api/src/features/projects/references.ts',
+    find: '    .forKeyShare()\n    .skipLocked()\n',
+    replace: '    .forKeyShare()\n',
+    tests: ['apps/api/src/features/projects/http/references.concurrency.integration.test.ts'],
+  },
+  {
     id: 'references-write-takes-any-item',
     why: "a description or comment refers to another workspace's item, which then lists it (D-388)",
     file: 'apps/api/src/features/projects/references.ts',
-    find: "    .where('workspace_id', '=', workspaceId)\n    .where('id', 'in', fresh)",
-    replace: "    .where('id', 'in', fresh)",
+    find: "    .where('workspace_id', '=', workspaceId)\n    .where('id', 'in', fresh)\n    .forKeyShare()",
+    replace: "    .where('id', 'in', fresh)\n    .forKeyShare()",
     tests: ['apps/api/src/features/projects/http/references.integration.test.ts'],
   },
 ];

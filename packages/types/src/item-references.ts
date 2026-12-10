@@ -20,8 +20,14 @@ export const ITEM_REFERENCES_RESOLVE_MAX = 100;
 /** The most items a picker's search answers. */
 export const ITEM_REFERENCE_CANDIDATES_MAX = 8;
 
-/** The shortest and longest search a picker sends. */
+/** The longest search a picker sends. */
 export const ITEM_REFERENCE_QUERY_MAX = 100;
+
+/**
+ * The fewest characters a picker's words are searched in titles by: fewer have no trigram to find them by, so a title search
+ * would read every item of the workspace on each keystroke; shorter words find an item by its key alone.
+ */
+export const ITEM_REFERENCE_TITLE_QUERY_MIN = 3;
 
 const UUID_TEXT = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 

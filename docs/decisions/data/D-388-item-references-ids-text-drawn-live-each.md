@@ -63,8 +63,8 @@ picker and the chip, then "Mentioned in" in the item panel.
     workers carry the workspace's grants as a request does (`entitlements` in their request scope), so the socket send, the
     HTTP send and a scheduled message's delivery ask the same question. Projects checks the items are its workspace's, held for
     key share so none is deleted between the check and the row; a finishing reason (`override_reason`) is checked before the
-    change writes anything and indexed as a comment. An edit asks only the items the text did not refer to before, read from
-    the old words, so fixing a typo does not fail because an item was deleted since, and a row is written only for an item
+    change writes anything and indexed as a comment. An edit asks only the items the text did not refer to before (projects reads them from the old words, chat from the
+    message's rows, which the send wrote from its words), so fixing a typo does not fail because an item was deleted since, and a row is written only for an item
     still there. An incoming webhook has no author to ask: a post that refers to an item is `400 VALIDATION_FAILED` on `text`
     (in code it is words and posts).
   - **Backlinks on both ends.** Chat answers its list only after projects says the reader may see the item; then it filters the
@@ -82,7 +82,8 @@ picker and the chip, then "Mentioned in" in the item panel.
   the palette orders the find's sections itself (messages, projects, items), so the screen does not move. What else follows the
   start order moves with it, and is said here so it is seen: the order in which the purge and an account's erasure visit the
   two modules' tables, and the order of the tables in a person's export and the workspace's export (each table its own file;
-  the same tables and columns), which `personal.integration.test.ts` pins anew. Number: the projects design (§6.9, plan line 2439)
+  the same tables and columns), which `personal.integration.test.ts` pins anew, and the order the administration's status page
+  lists the running modules in ("projects, chat"). Number: the projects design (§6.9, plan line 2439)
   named `chat/0023` for `record_conversations`; the roadmap's decision 11 gave 0023 to this, and record conversations take the next
   free number when G6 builds them. `projects/0027` was the roadmap's planning number for time (G3): whichever merges second
   takes the next number.

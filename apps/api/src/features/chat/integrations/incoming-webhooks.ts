@@ -326,7 +326,8 @@ export const receivePost = async (
   }
   // A reference to a work item is checked against what its author may see (D-388), and a hook has no author: refused on the
   // words, after the secret, so nobody without it learns how a post is read.
-  if (itemReferencesOf(parseMarkdown(post.text)).length > 0) {
+  const tree = parseMarkdown(post.text);
+  if (itemReferencesOf(tree).length > 0) {
     const says = 'A webhook post cannot refer to work items.';
     throw new AppError({
       code: 'VALIDATION_FAILED',
@@ -384,7 +385,7 @@ export const receivePost = async (
     await addSharedLinks(
       transaction,
       { messageId: id, workspaceId: hook.workspace_id, channelId: hook.channel_id },
-      sharedLinksOf(parseMarkdown(post.text)),
+      sharedLinksOf(tree),
     );
     // Unread for everybody, and needing nobody: a hook names nobody and tells nobody (D-245).
     const recipients = await countArrival(

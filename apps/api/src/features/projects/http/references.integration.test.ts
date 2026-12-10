@@ -495,6 +495,13 @@ describe('integration: what a reader is told of the items referred to', () => {
         'Ödeme hatası',
         'Ödeme sayfası',
       ]);
+      // Two letters are too few for a title: only a key is found by them.
+      const short = await world.call(
+        'GET',
+        `/api/workspaces/${world.workspace}/work-item-reference-candidates?q=od`,
+        world.mel,
+      );
+      expect((short.body as ReferencedItems).data).toEqual([]);
       const foreign = await world.call(
         'GET',
         `/api/workspaces/${world.workspace}/work-item-reference-candidates?q=yabanc`,

@@ -16,6 +16,7 @@
 import { parseMarkdown, itemReferencesInPlain, itemReferencesOf } from '@purlay/markdown';
 import {
   ITEM_REFERENCE_CANDIDATES_MAX,
+  ITEM_REFERENCE_TITLE_QUERY_MIN,
   ITEM_REFERENCES_PER_TEXT_MAX,
   STATUS_TONES,
   itemKeyOf,
@@ -26,6 +27,7 @@ import {
   type ReferencedItem,
   type StatusTone,
 } from '@purlay/types';
+import { AppError } from '../../platform/errors';
 import { literalPattern } from '../../platform/like-pattern';
 import { limitOf } from '../../platform/pagination';
 import type { WorkspaceContext } from '../../platform/tenancy';
@@ -62,17 +64,30 @@ export const requireReferable = async (
     throw invalid(field, `Refer to at most ${String(ITEM_REFERENCES_PER_TEXT_MAX)} items.`);
   const fresh = ids.filter((id) => !kept.has(id));
   if (fresh.length === 0) return;
-  // Held for key share, by id, so an item cannot be deleted between this read and the row that names it.
-  const found = await transaction
+  // Held for key share so an item cannot be deleted between this read and the row that names it, without waiting: the writer
+  // already holds its own item, and a delete or a move holds its branch deepest first, so waiting here on an item it holds would
+  // be a circle (`lock-order.ts`). An item held that way is changing; the writer is told so and may send again.
+  const held = await transaction
     .selectFrom('work_items')
     .select('id')
     .where('workspace_id', '=', workspaceId)
     .where('id', 'in', fresh)
-    .orderBy('id')
     .forKeyShare()
+    .skipLocked()
     .execute();
-  if (found.length !== fresh.length)
+  if (held.length === fresh.length) return;
+  const there = await transaction
+    .selectFrom('work_items')
+    .select('id')
+    .where('workspace_id', '=', workspaceId)
+    .where('id', 'in', fresh)
+    .execute();
+  if (there.length !== fresh.length)
     throw invalid(field, 'Refer only to items of this workspace that are still there.');
+  throw new AppError({
+    code: 'WORK_ITEM_CHANGED',
+    message: 'An item this refers to is changing right now: send it again.',
+  });
 };
 
 /** Makes the source's rows the items `ids` names, but itself: those it no longer names go, new ones are added as `by`'s at `at`. */
@@ -180,7 +195,8 @@ export const referencedItems = async (
 
 /**
  * What a picker offers for `words`: the item whose key they are first, then the newest items whose title holds them (by the
- * folded title's trigram index), or the newest items of the workspace for no words.
+ * folded title's trigram index, from `ITEM_REFERENCE_TITLE_QUERY_MIN` characters; shorter words find by key alone), or the
+ * newest items of the workspace for no words.
  */
 export const referenceCandidates = async (
   database: ProjectsDb,
@@ -201,6 +217,9 @@ export const referenceCandidates = async (
       .executeTakeFirst();
     if (named !== undefined) ids.push(named.id);
   }
+  // Words too short for the title's trigram index find by key alone; no words, the newest items.
+  if (typed !== '' && typed.length < ITEM_REFERENCE_TITLE_QUERY_MIN)
+    return await referencedItems(database, context.workspaceId, ids);
   let titled = database
     .selectFrom('work_items')
     .select('id')

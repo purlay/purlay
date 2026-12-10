@@ -1993,6 +1993,94 @@ describe('integration: work items in projects (design §6.1, §6.6)', () => {
     });
   });
 
+  test('`completed_from` keeps the work done at or after an instant, in either order, in pages that go on where the last stopped', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const ada = person(w, 'ada');
+      const project = await aShapedProject(call, w, ada);
+      const doneAt = async (title: string, dueOn: string | null, at: string): Promise<void> => {
+        const item = await make(call, w, ada, {
+          title,
+          projectId: project.id,
+          assigneeId: ada.userId,
+          dueOn,
+        });
+        expect((await call('PATCH', `${w.path}/${item.id}`, ada, { state: 'done' })).status).toBe(
+          200,
+        );
+        await db
+          .updateTable('work_items')
+          .set({ completed_at: new Date(at) })
+          .where('id', '=', item.id)
+          .execute();
+      };
+      await doneAt('long-ago', '2026-12-01', '2026-11-20T10:00:00Z');
+      await doneAt('at-the-instant', '2026-12-02', '2026-12-05T00:00:00Z');
+      await doneAt('a-moment-before', '2026-12-02', '2026-12-04T23:59:59.999Z');
+      await doneAt('undated', null, '2026-12-07T09:30:00Z');
+      await doneAt('later', '2026-12-03', '2026-12-06T08:00:00Z');
+      await make(call, w, ada, { title: 'open', projectId: project.id, assigneeId: ada.userId });
+      const reopened = await make(call, w, ada, {
+        title: 'reopened',
+        projectId: project.id,
+        statusId: statusNamed(project, 'Done'),
+      });
+      expect((await call('PATCH', `${w.path}/${reopened.id}`, ada, { state: 'open' })).status).toBe(
+        200,
+      );
+      const from = '2026-12-05T00:00:00Z';
+      const expected: readonly [string, 'before' | 'after', string[]][] = [
+        // Newest first: the order the items were made in, reversed.
+        [`completed_from=${from}`, 'before', ['later', 'undated', 'at-the-instant']],
+        // The same instant written with another offset (`+` encoded, as a query string must).
+        [
+          `completed_from=${encodeURIComponent('2026-12-05T03:00:00+03:00')}`,
+          'before',
+          ['later', 'undated', 'at-the-instant'],
+        ],
+        ['completed_from=2026-12-05T00:00:00.001Z', 'before', ['later', 'undated']],
+        // Done lately as My work asks it: only done work, by due day, the undated last.
+        [
+          `state=done&assignee=me&order=due&completed_from=${from}`,
+          'after',
+          ['at-the-instant', 'later', 'undated'],
+        ],
+        [`order=due&due_to=2026-12-02&completed_from=${from}`, 'after', ['at-the-instant']],
+        // Only done work has a moment it was done: open work, and blocked work (open), never match.
+        [`state=open&completed_from=${from}`, 'before', []],
+        [`blocked=true&completed_from=${from}`, 'before', []],
+        ['completed_from=2027-01-01T00:00:00Z', 'before', []],
+      ];
+      for (const [query, follow, titles] of expected) {
+        for (const limit of [1, 2, 100]) {
+          expect({
+            query,
+            limit,
+            titles: await allPages(call, ada, `${w.path}?${query}`, limit, follow),
+          }).toEqual({ query, limit, titles });
+        }
+      }
+      for (const value of [
+        '2026-02-30T00:00:00Z',
+        '2026-12-05T24:00:00Z',
+        '2026-12-05T00:61:00Z',
+        '2026-12-05T00:00:00+25:00',
+        '0000-01-01T00:00:00Z',
+        '2026-12-05',
+        // A `+` left raw in a query string is a space.
+        '2026-12-05T03:00:00+03:00',
+      ]) {
+        const answer = await call('GET', `${w.path}?completed_from=${value}`, ada);
+        expect({ value, status: answer.status, code: code(answer) }).toEqual({
+          value,
+          status: 400,
+          code: 'VALIDATION_FAILED',
+        });
+      }
+    });
+  });
+
   // This transaction inserts the full 5,000-row fixture before exercising the HTTP boundary.
   test('a project holds at most its limit of items: the next one made or moved in is refused, and another project has room', async () => {
     await withRollback(async (db) => {

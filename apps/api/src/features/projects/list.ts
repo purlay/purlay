@@ -30,6 +30,33 @@ const dueCursorOf = (after: string): { readonly day: string | null; readonly id:
   return { day: day === 'none' ? null : day, id };
 };
 
+/** An instant with its offset, its parts taken apart: the day, the hour, the minute, the second, the offset's hours and minutes. */
+const INSTANT = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:Z|[+-](\d{2}):(\d{2}))$/;
+/** The widest offset any place keeps (Kiribati's `+14:00`); a wider one is no zone, only a mistake. */
+const OFFSET_HOURS_MAX = 14;
+
+/**
+ * `completed_from` as the statement takes it, refused unless it names a moment: the contract's `date-time` is a pattern, which
+ * lets `2026-02-30T…`, an hour of 24 or an offset of `+25:00` through, and a moment PostgreSQL cannot read (the year 0000, which
+ * `isIsoDate` refuses) would fail the statement instead of the request. Handed to the database as written, so a fraction
+ * finer than a millisecond is kept.
+ */
+const completedFromOf = (value: string): string => {
+  const parts = INSTANT.exec(value);
+  const [, day = '', hour = '', minute = '', second = '', offsetHour = '0', offsetMinute = '0'] =
+    parts ?? [];
+  const named =
+    parts !== null &&
+    isIsoDate(day) &&
+    Number(hour) <= 23 &&
+    Number(minute) <= 59 &&
+    Number(second) <= 59 &&
+    Number(offsetHour) <= OFFSET_HOURS_MAX &&
+    Number(offsetMinute) <= 59;
+  if (!named) throw invalid('completed_from', 'Not a moment: a day, a time and its offset.');
+  return value;
+};
+
 /**
  * The workspace's items, narrowed by the filters given. Newest first, from the one before `query.before`; or in due order, by due
  * day and then id with the undated last, from the one after `query.after`. That cursor carries the day and the id, since the id
@@ -118,6 +145,13 @@ export const workItemPage = async (
     statement = statement.where((where) =>
       where('due_on', '<=', where.cast<Date>(where.val(query.due_to), 'date')),
     );
+  // Only done work has a moment it was done (`completed_at`, cleared when it reopens): open work never matches.
+  if (query.completed_from !== undefined) {
+    const from = completedFromOf(query.completed_from);
+    statement = statement.where((where) =>
+      where('completed_at', '>=', where.cast<Date>(where.val(from), 'timestamptz')),
+    );
+  }
   if (inDueOrder) {
     statement = statement
       .orderBy('due_on', (order) => order.asc().nullsLast())

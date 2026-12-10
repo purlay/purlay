@@ -37,7 +37,7 @@ import { idIn, requireItemInUse, requireProjectInUse } from '../write-rule';
 // whatever the body says.
 
 /**
- * `GET /api/workspaces/:workspaceId/work-items?project=&state=&status=&assignee=&parent=&due_from=&due_to=&order=&before=&after=&limit=`
+ * `GET /api/workspaces/:workspaceId/work-items?project=&state=&status=&assignee=&parent=&due_from=&due_to=&completed_from=&order=&before=&after=&limit=`
  * — newest first, or in due order.
  */
 export const listWorkItems = async (

@@ -314,6 +314,106 @@ describe('integration: My work, the caller’s own list with its placements (D-3
     });
   });
 
+  test('Done lately: `state=done&completed_from` keeps the caller’s own work done since, in due order and in pages, with its placement', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const doneAt = async (
+        title: string,
+        assignee: SignedInUser,
+        at: string,
+        extra: Record<string, unknown> = {},
+      ): Promise<WorkItem> => {
+        const item = await anItem(world, title, assignee, extra);
+        expect(
+          (
+            await world.call(
+              'PATCH',
+              `/api/workspaces/${world.workspace}/work-items/${item.id}`,
+              world.oz,
+              { state: 'done' },
+            )
+          ).status,
+        ).toBe(200);
+        await db
+          .updateTable('work_items')
+          .set({ completed_at: new Date(at) })
+          .where('id', '=', item.id)
+          .execute();
+        return item;
+      };
+      const placedThenDone = await anItem(world, 'Planlandı, bitti', world.ada, {
+        dueOn: '2026-12-03',
+      });
+      await placed(world, world.ada, placedThenDone.id, { section: 'today' });
+      await db
+        .updateTable('work_items')
+        .set({ state: 'done', completed_at: new Date('2026-12-08T12:00:00Z') })
+        .where('id', '=', placedThenDone.id)
+        .execute();
+      await doneAt('Dün bitti', world.ada, '2026-12-09T08:00:00Z', { dueOn: '2026-12-01' });
+      await doneAt('Tarihsiz bitti', world.ada, '2026-12-07T08:00:00Z');
+      await doneAt('Çoktan bitti', world.ada, '2026-10-01T08:00:00Z', { dueOn: '2026-09-01' });
+      await doneAt('Bora’nın bitirdiği', world.bora, '2026-12-09T08:00:00Z');
+      await doneAt('Gül’ün bitirdiği', world.gul, '2026-12-09T08:00:00Z');
+      await anItem(world, 'Hâlâ açık', world.ada, { dueOn: '2026-12-02' });
+      const query = `?state=done&completed_from=${encodeURIComponent('2026-12-07T11:00:00+03:00')}`;
+      for (const limit of [1, 2, 100]) {
+        const titles: string[] = [];
+        let after: string | null = null;
+        for (let pages = 0; pages < 10; pages += 1) {
+          const page: MyWorkPage = await pageOf(
+            world,
+            world.ada,
+            `${query}&limit=${String(limit)}${after === null ? '' : `&after=${encodeURIComponent(after)}`}`,
+          );
+          titles.push(...page.data.map((item) => item.title));
+          after = page.nextCursor;
+          if (after === null) break;
+        }
+        expect({ limit, titles }).toEqual({
+          limit,
+          titles: ['Dün bitti', 'Planlandı, bitti', 'Tarihsiz bitti'],
+        });
+      }
+      // A done item keeps its placement (D-386), so an Undo puts it back where it was.
+      const all = await pageOf(world, world.ada, query);
+      expect(all.placements[placedThenDone.id]?.section).toBe('today');
+      // Only ever the caller's own: a guest's Done lately is theirs alone.
+      expect((await pageOf(world, world.gul, query)).data.map((item) => item.title)).toEqual([
+        'Gül’ün bitirdiği',
+      ]);
+      expect(
+        outcome(
+          await world.call('GET', `${world.myWork}?completed_from=2026-02-30T00:00:00Z`, world.ada),
+        ),
+      ).toEqual({ status: 400, code: 'VALIDATION_FAILED' });
+    });
+  });
+
+  test('a page names its blocked open items, with their open blockers’ count and first, as the list does', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const waiting = await anItem(world, 'Bekleyen', world.ada, { dueOn: '2026-12-02' });
+      const free = await anItem(world, 'Serbest', world.ada, { dueOn: '2026-12-03' });
+      const blocker = await anItem(world, 'Engel', world.bora);
+      const linked = await world.call(
+        'POST',
+        `/api/workspaces/${world.workspace}/work-items/${blocker.id}/links`,
+        world.oz,
+        { kind: 'blocks', otherId: waiting.id },
+      );
+      expect(linked.status).toBe(201);
+      const page = await pageOf(world, world.ada, '?state=open');
+      expect(page.data.map((item) => item.id)).toEqual([waiting.id, free.id]);
+      expect(page.blocked).toEqual({
+        [waiting.id]: {
+          count: 1,
+          first: { id: blocker.id, key: expect.any(String) as string, title: 'Engel' },
+        },
+      });
+    });
+  });
+
   test('a stranger is not told the workspace is there, for a read or a write', async () => {
     await withRollback(async (db) => {
       const world = await aWorld(db);

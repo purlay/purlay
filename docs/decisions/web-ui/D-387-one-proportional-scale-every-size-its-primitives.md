@@ -244,7 +244,7 @@ step 7 (§11).
       | `text-door` | 11 | 14 | 16 | 0 | the rail's product names, a menu's and the new item dialog's key |
       | `text-display` | 24 | 31.2 | 32 | −0.01 → −0.02em | the headings of sign-in, setup, settings, administration, home and an empty state |
       | `text-dialog-title` | 18 | 26 | 24 | −0.01 → −0.015em | a Projects dialog's title |
-      | `text-summary-figure` | 16 | 22 | 24 | 0 → −0.011em | the summary strip's figures |
+      | `text-summary-figure` | 16 | 22 | 24 | 0 → −0.011em | the summary strip's figures; the strip stands 50 for 48, 12 a side and a hairline each way |
 
     - The chat feed measures its rows, so nothing there assumed a line: the scroll anchor reads each row where it is,
       the composer reads its line from the computed style, and a grouped message's time sits in a box with the body's

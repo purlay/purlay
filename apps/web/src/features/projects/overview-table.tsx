@@ -73,7 +73,7 @@ import {
   type TableSort,
 } from './overview-filter';
 import { useWorkspaceDays } from './workspace-days';
-import { TABLE_FRAME, TABLE_GROUP, TABLE_HEAD } from './parts/table-frame';
+import { TABLE_FRAME, TABLE_HEAD } from './parts/table-frame';
 
 /** The lead's face and name (the name dropped below 1360px, as the design does); nobody, or a former member, said as that. */
 const Lead = ({
@@ -1194,8 +1194,7 @@ const OverviewTable = ({
                       colSpan={shownColumns.length + 1}
                       // The first group sits 12 under the head row: the 32 above the others parts groups, not the head from them.
                       className={cn(
-                        'border-b-hairline border-table-divider px-3 pb-2 text-left align-bottom font-normal',
-                        TABLE_GROUP,
+                        'px-3 pb-2 text-left align-bottom font-normal',
                         at === 0 ? 'h-11 pt-3' : 'h-16 pt-8',
                       )}
                     >

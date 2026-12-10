@@ -41,7 +41,7 @@ import { healthShapeOf } from '../projects-sidebar';
 import { useToday } from '../today';
 import { useWorkspaceDays } from '../workspace-days';
 import { pillLook, type HealthShape } from '../parts/pill';
-import { TABLE_FRAME, TABLE_GROUP, TABLE_HEAD } from '../parts/table-frame';
+import { TABLE_FRAME, TABLE_HEAD } from '../parts/table-frame';
 import { WorkButton, WorkIconButton } from '../parts/work-button';
 import { toolbarSearchClasses } from '../parts/work-field';
 import { WorkGlyph } from '../parts/work-glyph';
@@ -740,7 +740,7 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
                       className={cn(
                         'flex h-full items-end gap-3 border-b-hairline border-table-divider pr-3 pb-2 pl-3 transition-colors duration-hover ease-standard max-phone:min-h-touch max-phone:items-center max-phone:pb-0 max-phone:pl-1',
                         !line.first && 'max-phone:pt-8',
-                        whole ? 'bg-table-selected' : TABLE_GROUP,
+                        whole && 'bg-table-selected',
                       )}
                     >
                       <button

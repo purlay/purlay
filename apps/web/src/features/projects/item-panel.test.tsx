@@ -603,8 +603,9 @@ describe('the start and the estimate', () => {
     );
     await settle();
     expect(asked).toEqual([]);
+    // A typed day refused is named as read: without a year it may be next year's.
     expect(within(picker).getByRole('alert').textContent).toBe(
-      'The start can’t be after the due date.',
+      'Read as Thursday, December 24, 2026. The start can’t be after the due date.',
     );
     await person().click(within(picker).getByRole('button', { name: /December 1, 2026/ }));
     await settle();
@@ -1109,7 +1110,7 @@ describe('its properties', () => {
     await person().type(within(picker).getByRole('textbox', { name: 'Due' }), '2026-12-01{Enter}');
     await settle();
     expect(within(picker).getByRole('alert').textContent).toBe(
-      'The start can’t be after the due date.',
+      'Read as Tuesday, December 1, 2026. The start can’t be after the due date.',
     );
     await person().keyboard('{Escape}');
     await person().click(panel.getByRole('button', { name: 'Estimate: —' }));

@@ -275,7 +275,7 @@ allow-list: no on-scale value draws them identically. It also asked for four tok
 | `features/projects/dashboard/dashboard.css:95` | `gap: var(--space-1-5);` | `gap: var(--space-1);` |
 | `features/projects/dashboard/dashboard.css:97` | `padding: 0 var(--space-1) 0 var(--space-2-5);` | `padding: 0 var(--space-1) 0 var(--space-2);` |
 | `features/projects/dashboard/dashboard.css:310` | `padding: var(--space-1) var(--space-1-5);` | `padding: var(--space-1) var(--space-2);` |
-| `features/projects/dashboard/dashboard.css:427` | `gap: var(--space-1-5); / margin-top: var(--space-1-5);` | `gap: var(--space-1); / margin-top: var(--space-2);` |
+| `features/projects/dashboard/dashboard.css:427` | `gap: var(--space-1-5); / margin-top: var(--space-1-5);` | `gap: var(--space-1); / margin-top: var(--space-1);` |
 | `features/projects/dashboard/dashboard.css:505` | `gap: var(--space-2-5);` | `gap: var(--space-2);` |
 | `features/projects/dashboard/dashboard.css:627` | `gap: var(--space-1-5);` | `gap: var(--space-1);` |
 | `features/projects/dashboard/dashboard.css:710` | `gap: var(--space-1-5);` | `gap: var(--space-1);` |

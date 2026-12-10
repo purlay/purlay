@@ -59,15 +59,12 @@ describe('integration: the messages that mention an item, at volume', () => {
       }
       const seen: string[] = [];
       const started = performance.now();
-      let before: string | null | undefined;
-      do {
-        const page = await messageMentionsOf(db, ports, context, {
-          ...query,
-          ...(before === undefined || before === null ? {} : { before }),
-        });
+      let page = await messageMentionsOf(db, ports, context, query);
+      seen.push(...page.data.map((line) => line.messageId));
+      while (page.nextCursor !== null) {
+        page = await messageMentionsOf(db, ports, context, { ...query, before: page.nextCursor });
         seen.push(...page.data.map((line) => line.messageId));
-        before = page.nextCursor;
-      } while (before !== null);
+      }
       const walk = performance.now() - started;
       expect(seen).toHaveLength(MENTIONS);
       expect(new Set(seen).size).toBe(MENTIONS);

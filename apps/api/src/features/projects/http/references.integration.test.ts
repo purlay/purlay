@@ -1,7 +1,9 @@
 /**
  * Item references through HTTP (D-388): a description and a comment refer to items of their workspace, held to the bound; the
- * resolve, the picker's candidates and an item's "Mentioned in" answer only what the reader may see; and chat's messages that
- * mention an item come through chat's own route, asked of projects through the real composition's port.
+ * resolve, the picker's candidates and an item's "Mentioned in" answer only what the reader may see. Chat's side, through the
+ * composition, is `ingress/http/item-references.integration.test.ts`.
+ *
+ * @needs-modules projects
  */
 import { afterAll, describe, expect, test } from 'bun:test';
 import { Value } from '@sinclair/typebox/value';
@@ -10,7 +12,6 @@ import { itemReferenceMarkdown } from '@purlay/markdown';
 import {
   ITEM_REFERENCES_PER_TEXT_MAX,
   ItemMentionPage,
-  MessageMentionPage,
   ReferencedItems,
   messageId,
   type ProjectDetail,
@@ -546,48 +547,6 @@ describe('integration: what a reader is told of the items referred to', () => {
       );
       expect(outcome(await mentionsOf(world, world.foreign)).code).toBe('WORK_ITEM_NOT_FOUND');
       expect(outcome(await mentionsOf(world, target, world.cem)).status).toBe(404);
-    });
-  });
-});
-
-describe('integration: chat’s messages that mention an item, through the composition', () => {
-  test('a message refers to an item over HTTP, and the item’s readers find it; a chat-only guest refers to none', async () => {
-    await withRollback(async (db) => {
-      const world = await aWorld(db);
-      const target = await anItem(world, 'Sohbette anılan');
-      const channel = await world.call(
-        'POST',
-        `/api/workspaces/${world.workspace}/channels`,
-        world.oz,
-        {
-          name: 'genel-atif',
-          type: 'public',
-        },
-      );
-      expect(channel.status).toBe(201);
-      const channelId = (channel.body as { id: string }).id;
-      await world.call('POST', `/api/channels/${channelId}/join`, world.mel);
-      const sent = await world.call('POST', `/api/channels/${channelId}/messages`, world.mel, {
-        id: messageId(new Date(NOW.getTime() + (tick += 5))),
-        content: `bakın ${ref(target)}`,
-      });
-      expect(outcome(sent)).toEqual({ status: 201, code: undefined });
-      const listed = await world.call(
-        'GET',
-        `/api/workspaces/${world.workspace}/record-mentions?module=projects&type=work_item&id=${target.id}`,
-        world.oz,
-      );
-      expect(outcome(listed)).toEqual({ status: 200, code: undefined });
-      if (!Value.Check(MessageMentionPage, listed.body))
-        throw new Error('not a MessageMentionPage');
-      expect(listed.body.data.map((line) => line.excerpt)).toEqual(['bakın X-1']);
-      // The item of another workspace is chat's 404 too.
-      const foreign = await world.call(
-        'GET',
-        `/api/workspaces/${world.workspace}/record-mentions?module=projects&type=work_item&id=${world.foreign.id}`,
-        world.oz,
-      );
-      expect(outcome(foreign)).toEqual({ status: 404, code: 'WORK_ITEM_NOT_FOUND' });
     });
   });
 });

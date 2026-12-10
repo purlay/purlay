@@ -447,8 +447,8 @@
   --ink-faint: #8a8a94;
   --edge-strong: #c3c9d5;
   --edge-container: #cfd5e0;
-  --control-edge: #868c9b;
-  --control-edge-hover: #6e7484;
+  --control-edge: #7a8090;
+  --control-edge-hover: #646a7a;
   --switch-track: #bebec6;
   --check-edge: #80808a;
   --toast-bg: #18181b;
@@ -458,8 +458,8 @@
   --toast-danger: #ff9b9b;
   --skeleton: #ececef;
   --skeleton-hi: #f7f7f8;
-  --button-hover: #eceef3;
-  --button-press: #e3e6ed;
+  --button-hover: #e4e7ee;
+  --button-press: #dde1ea;
   --accent-soft: #eff5ff;
   --work-focus: #2563eb;
   --focus-on-inverse: #8db4ff;

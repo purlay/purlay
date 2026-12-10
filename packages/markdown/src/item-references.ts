@@ -43,20 +43,10 @@ export const itemReferenceMarkdown = (id: string, label: string): string =>
 export const labelOfInlines = (nodes: readonly Inline[]): string =>
   nodes
     .map((node): string => {
-      switch (node.type) {
-        case 'text':
-        case 'inlineCode':
-          return node.value;
-        case 'itemReference':
-          return node.label;
-        case 'emphasis':
-        case 'strong':
-        case 'delete':
-        case 'link':
-          return labelOfInlines(node.children);
-        case 'break':
-          return ' ';
-      }
+      if (node.type === 'break') return ' ';
+      // Emphasis, strong, a deletion: their words, without the marks.
+      if ('children' in node) return labelOfInlines(node.children);
+      return node.type === 'itemReference' ? node.label : node.value;
     })
     .join('');
 
@@ -124,9 +114,8 @@ export interface PlainItemReference {
 
 /** Every reference of a plain text, in order, for a client that draws a comment with its chips. */
 export const plainItemReferences = (text: string): readonly PlainItemReference[] =>
-  [...text.matchAll(IN_PLAIN)].flatMap((match) => {
-    const [whole, label, id] = match;
-    return label === undefined || id === undefined
-      ? []
-      : [{ start: match.index, end: match.index + whole.length, label, id }];
+  [...text.matchAll(IN_PLAIN)].map((match) => {
+    // The pattern's two groups are always there when it matches: the label and the id.
+    const [whole, label = '', id = ''] = match;
+    return { start: match.index, end: match.index + whole.length, label, id };
   });

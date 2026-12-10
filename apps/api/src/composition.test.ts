@@ -574,9 +574,11 @@ describe('what the boot says about modules', () => {
     // What runs is reported in the order it starts, what does not in the order the bundle lists it.
     const carried = bundledModules.map((module) => module.manifest.id);
     for (const cell of moduleCells(started)) {
+      // The cell's own start order: without an optional partner, a module that waits on it starts in the first round (D-388).
+      const own = registry.resolve(cell.setting, SERVER_VERSION).map((manifest) => manifest.id);
       expect({ cell: cell.label, ...moduleReport(cell.composition) }).toEqual({
         cell: cell.label,
-        running: cell.ids,
+        running: own,
         notRun: carried.filter((id) => !cell.ids.includes(id)),
       });
     }

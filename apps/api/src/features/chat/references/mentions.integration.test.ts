@@ -5,7 +5,7 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { closeIntegrationDatabase, withRollback, type Executor } from '@purlay/db';
 import { itemReferenceMarkdown } from '@purlay/markdown';
-import { MESSAGE_MENTION_EXCERPT_MAX, messageId } from '@purlay/types';
+import { messageId } from '@purlay/types';
 import { fixedClock } from '../../../platform/clock';
 import { noPorts } from '../../../platform/ports/module-ports';
 import { requireWorkspaceMembership } from '../../../platform/tenancy';
@@ -38,7 +38,7 @@ const mentionsAs = async (
 };
 
 describe('integration: the messages that mention an item', () => {
-  test('newest first, with the channel, the sender and the words as a line reads them', async () => {
+  test('newest first, with the channel, the sender and the words as stored, for the client to read', async () => {
     await withRollback(async (db) => {
       const room = await aRoom(db, ['ada', 'bob']);
       const ada = room.members['ada'];
@@ -77,9 +77,8 @@ describe('integration: the messages that mention an item', () => {
         parentId: null,
         sender: { id: ada.userId },
         sentAt: at(1).toISOString(),
-        excerpt: 'see WEB-1',
+        content: `**see** ${itemReferenceMarkdown(item, 'WEB-1')}`,
       });
-      expect(page.data[0]?.excerpt.length).toBeLessThanOrEqual(MESSAGE_MENTION_EXCERPT_MAX);
       expect(page.nextCursor).toBeNull();
     });
   });

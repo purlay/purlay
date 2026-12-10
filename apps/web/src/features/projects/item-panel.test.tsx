@@ -654,6 +654,28 @@ describe('focus when the panel closes', () => {
     });
   });
 
+  test('Escape from the description, saving what was typed, gives focus to the item’s row (audit 2 L7)', async () => {
+    let closed = 0;
+    const { view, asked } = await draw({
+      onScreen: [ROW.id],
+      update: settles(ROW),
+      onClose: () => {
+        closed += 1;
+      },
+    });
+    await person().type(await descriptionOf(view), 'Üç teklif');
+    await person().keyboard('{Escape}');
+    fireEvent.animationEnd(panelOf(view));
+    await settle();
+    expect(closed).toBe(1);
+    expect(asked).toEqual([
+      { body: 'Üç teklif', bodyFormat: 'markdown', expectedUpdatedAt: SEEN_AT },
+    ]);
+    await waitFor(() => {
+      expectFocusOn(view.getByRole('row', { name: ROW.title }));
+    });
+  });
+
   test('a deleted item gives focus to the row after it', async () => {
     const NEXT = { ...ROW, id: id(16), number: 16, title: 'Elektrik projesi' };
     const { view } = await draw({

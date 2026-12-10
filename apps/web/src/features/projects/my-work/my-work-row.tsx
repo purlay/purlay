@@ -341,7 +341,12 @@ export const MyWorkRow = memo(function MyWorkRow({
         )}
       </div>
       <div role="gridcell" className={cn(MINE_COL.prio, cellClasses)}>
-        <PriorityMark priority={item.priority} label={t(`projects.priority.${item.priority}`)} />
+        {/* The same narrowing column as the List's: the bars give way to the word below the desk width. */}
+        <PriorityMark
+          priority={item.priority}
+          label={t(`projects.priority.${item.priority}`)}
+          compact
+        />
       </div>
     </div>
   );

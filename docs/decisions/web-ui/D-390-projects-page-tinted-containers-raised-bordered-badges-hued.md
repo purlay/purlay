@@ -1,4 +1,4 @@
-# D-388. Projects: the page takes a tint, work sits in raised bordered containers, badges get a hue and an edge — amends D-368
+# D-390. Projects: the page takes a tint, work sits in raised bordered containers, badges get a hue and an edge — amends D-368
 
 **Decided (the coordinator, 2026-12-10, pending the owner's choice between directions A and B).** The owner judged the
 Projects screens in light and called them too white: there was no contrast between areas, containers had no edge you could

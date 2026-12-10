@@ -25,7 +25,7 @@ import { Component, lazy, Suspense, useMemo } from 'react';
 import {
   codeLinksIn,
   mentionsIn,
-  readMarkdown,
+  readChatMarkdown,
   readMarkdownDocument,
   SafeHref,
   type Align,
@@ -442,7 +442,7 @@ interface BodyProps {
 const READINGS_KEPT = 1000;
 
 /** The real engine's readings, once per text. A test's engine is never cached: it is the test's. */
-export const readBody = readingCache((text: string) => readMarkdown(text), READINGS_KEPT);
+export const readBody = readingCache((text: string) => readChatMarkdown(text), READINGS_KEPT);
 
 const Body = ({
   content,
@@ -455,7 +455,7 @@ const Body = ({
   // Read inside render, so a defect in the reading is caught by the boundary around it.
   const reading = useMemo(() => {
     if (document) return readMarkdownDocument(content);
-    return engine === undefined ? readBody(content) : readMarkdown(content, engine);
+    return engine === undefined ? readBody(content) : readChatMarkdown(content, engine);
   }, [content, engine, document]);
   const scope = useMemo(
     () => ({ mentioned, me, repository, inLabel: false, glued: false }),

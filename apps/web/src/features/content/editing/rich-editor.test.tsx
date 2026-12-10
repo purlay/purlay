@@ -279,6 +279,40 @@ describe('the formatted editor adapter', () => {
     expect(editor.view.dom.querySelector('a')).toBeNull();
   });
 
+  test('removing a web link survives sending and reopening the draft', () => {
+    const url = 'https://example.com/channel';
+    const source = `[${url}](${url})`;
+    const editor = mount(source);
+    editor.load(source, 5);
+    editor.field.removeLink();
+    const unlinked = editor.field.value;
+    editor.load(unlinked, 5);
+    expect(editor.field.currentLink()).toBeNull();
+    expect(editor.field.forSend()).toBe(unlinked);
+    expect(
+      readRichDocument(unlinked).firstChild?.firstChild?.marks.map((mark) => mark.type.name),
+    ).toEqual(['unlinked']);
+  });
+
+  test('a typed or pasted channel URL is sent as a link with punctuation outside it', () => {
+    const url = 'https://purlay.app/w/mess/c/707f8a31-d58c-4d90-b9a2-b4223ae128af';
+    const editor = mount('');
+    const data = new DataTransfer();
+    data.setData('text/plain', url);
+    fireEvent.paste(editor.view.dom, { clipboardData: data });
+    editor.field.insertText(', then https://example.com/path?q=1.');
+    const doc = readRichDocument(editor.field.forSend());
+    const links: string[] = [];
+    doc.descendants((node) => {
+      if (node.isText && richSchema.marks.link.isInSet(node.marks))
+        links.push(
+          String(node.marks.find((mark) => mark.type === richSchema.marks.link)?.attrs['href']),
+        );
+    });
+    expect(links).toEqual([url, 'https://example.com/path?q=1']);
+    expect(doc.textContent).toBe(`${url}, then https://example.com/path?q=1.`);
+  });
+
   test('plain clipboard text never imports HTML and the composer may intercept a paste', () => {
     const paste = mock(
       (event: Parameters<ComponentProps<typeof RichEditor>['onPaste']>[0]): void => {

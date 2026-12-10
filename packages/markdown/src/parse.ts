@@ -9,6 +9,7 @@
 import type { Nodes, PhrasingContent, Root, RootContent } from 'mdast';
 import { blockTreeOf, codeRangesOf, syntaxTreeOf } from './engine';
 import { SafeHref } from './href';
+import { literalWebLinks } from './literal-web-links';
 import {
   MARKDOWN_DELIMITERS_MAX,
   MARKDOWN_RUN_MAX,
@@ -47,8 +48,8 @@ const joined = (nodes: readonly Inline[]): Inline[] => {
   const out: Inline[] = [];
   for (const node of nodes) {
     const last = out.at(-1);
-    if (node.type === 'text' && last?.type === 'text') {
-      out[out.length - 1] = { type: 'text', value: last.value + node.value };
+    if (node.type === 'text' && last?.type === 'text' && node.unlinked === last.unlinked) {
+      out[out.length - 1] = { ...last, value: last.value + node.value };
     } else out.push(node);
   }
   return out;
@@ -68,7 +69,7 @@ const sourceOf = (node: Nodes, text: string): string => {
  * The engine's tree, copied into the kinds the product draws. Exported so the second layer of the
  * sanitiser can be tested on nodes the engine is configured never to produce.
  */
-export const narrowTree = (root: Root, text: string): MessageTree => {
+export const narrowTree = (root: Root, text: string, chat = false): MessageTree => {
   const guard = (depth: number): void => {
     if (depth > MARKDOWN_DEPTH_MAX) throw new TooDeep();
   };
@@ -95,7 +96,35 @@ export const narrowTree = (root: Root, text: string): MessageTree => {
         case 'link': {
           const children = inlines(node.children, depth + 1);
           const url = SafeHref.of(node.url);
-          if (url === null) out.push(...children);
+          // The formatted chat editor used an empty destination to preserve literal prose.
+          // Recover only visible web addresses in those labels when displaying stored messages.
+          if (
+            node.url === '' &&
+            node.title === 'no-autolink' &&
+            children[0]?.type === 'text' &&
+            children.length === 1
+          ) {
+            out.push({ ...children[0], unlinked: true });
+          } else if (
+            chat &&
+            node.url === '' &&
+            children.length === 1 &&
+            children[0]?.type === 'text'
+          ) {
+            const label = children[0].value;
+            let from = 0;
+            for (const link of literalWebLinks(label)) {
+              if (link.start > from)
+                out.push({ type: 'text', value: label.slice(from, link.start) });
+              out.push({
+                type: 'link',
+                url: link.href,
+                children: [{ type: 'text', value: label.slice(link.start, link.end) }],
+              });
+              from = link.end;
+            }
+            if (from < label.length) out.push({ type: 'text', value: label.slice(from) });
+          } else if (url === null) out.push(...children);
           else out.push({ type: 'link', url, children });
           break;
         }
@@ -202,7 +231,7 @@ const inlineLimit = (prose: ProseMeasure): 'delimiters' | 'run' | null => {
  * A body's tree, or why it is shown as typed. The engine's own failures are caught and returned;
  * a defect in this package's code is not, and throws.
  */
-const read = (text: string, engine: Engine, document: boolean): Reading => {
+const read = (text: string, engine: Engine, document: boolean, chat = false): Reading => {
   if (nestsTooDeep(text)) return { tree: null, reason: 'nesting' };
   let blocks: Root;
   try {
@@ -237,7 +266,7 @@ const read = (text: string, engine: Engine, document: boolean): Reading => {
     return { tree: null, reason: 'engine', error };
   }
   try {
-    return { tree: narrowTree(root, text) };
+    return { tree: narrowTree(root, text, chat) };
   } catch (error) {
     if (error instanceof TooDeep) return { tree: null, reason: 'depth' };
     throw error;
@@ -246,6 +275,10 @@ const read = (text: string, engine: Engine, document: boolean): Reading => {
 
 export const readMarkdown = (text: string, engine: Engine = ENGINE): Reading =>
   read(text, engine, false);
+
+/** A displayed chat message, including literal web addresses stored by older formatted editors. */
+export const readChatMarkdown = (text: string, engine: Engine = ENGINE): Reading =>
+  read(text, engine, false, true);
 
 /** Read a Markdown preview with the same inline limits applied to independent blocks. */
 export const readMarkdownDocument = (text: string): Reading => read(text, ENGINE, true);

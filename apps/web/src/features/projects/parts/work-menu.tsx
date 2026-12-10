@@ -231,7 +231,8 @@ export const WorkMenu = ({
 };
 
 interface WorkMenuItemProps {
-  readonly onSelect: () => void;
+  /** What choosing it does; none for an item that is only ever off (a view type not built yet). */
+  readonly onSelect?: () => void;
   readonly glyph?: WorkGlyphName;
   /** A drawn mark in place of a glyph: a status's shape. */
   readonly mark?: React.ReactNode;
@@ -274,7 +275,7 @@ export const WorkMenuItem = ({
               event.preventDefault();
             },
           }
-        : { onSelect, disabled })}
+        : { ...(onSelect === undefined ? {} : { onSelect }), disabled })}
     >
       {mark ??
         (glyph === undefined ? null : (

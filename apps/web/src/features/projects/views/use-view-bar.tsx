@@ -673,12 +673,7 @@ export const useViewBar = ({
               {t('projects.views.rename')}
             </WorkMenuItem>
           ) : view !== undefined && rights.write ? (
-            <WorkMenuItem
-              glyph="edit"
-              disabled
-              description={t('projects.views.whyChange')}
-              onSelect={() => undefined}
-            >
+            <WorkMenuItem glyph="edit" disabled description={t('projects.views.whyChange')}>
               {t('projects.views.rename')}
             </WorkMenuItem>
           ) : null}
@@ -731,7 +726,6 @@ export const useViewBar = ({
                   glyph="flag"
                   disabled
                   description={t('projects.views.whyProjectDefault')}
-                  onSelect={() => undefined}
                 >
                   {t('projects.views.projectDefault')}
                 </WorkMenuItem>
@@ -775,12 +769,7 @@ export const useViewBar = ({
           ) : view !== undefined && rights.write && !ordering ? (
             <>
               <WorkMenuSeparator />
-              <WorkMenuItem
-                glyph="move"
-                disabled
-                description={t('projects.views.whyOrder')}
-                onSelect={() => undefined}
-              >
+              <WorkMenuItem glyph="move" disabled description={t('projects.views.whyOrder')}>
                 {t('projects.views.move')}
               </WorkMenuItem>
             </>
@@ -801,12 +790,7 @@ export const useViewBar = ({
           ) : view !== undefined && rights.write ? (
             <>
               <WorkMenuSeparator />
-              <WorkMenuItem
-                glyph="trash"
-                disabled
-                description={t('projects.views.whyChange')}
-                onSelect={() => undefined}
-              >
+              <WorkMenuItem glyph="trash" disabled description={t('projects.views.whyChange')}>
                 {t('projects.views.delete')}
               </WorkMenuItem>
             </>

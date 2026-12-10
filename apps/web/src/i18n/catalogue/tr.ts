@@ -2850,7 +2850,7 @@ export const tr = {
   'projects.day.nextWeek': 'Gelecek hafta',
   'projects.day.none': 'Tarih yok',
   'projects.day.chosen': 'seçili',
-  'projects.day.typePlaceholder': 'Bir tarih yazın, ör. 24 Ara veya 24.12',
+  'projects.day.typePlaceholder': 'Bir tarih yazın, ör. 24 Ara',
   'projects.day.unreadable': 'Bu bir tarih değil. 24 Aralık ya da 24.12.2026 gibi yazın.',
   'projects.day.refused': 'Bu gün burada seçilemez.',
   'projects.comments.mention': 'Bahset',

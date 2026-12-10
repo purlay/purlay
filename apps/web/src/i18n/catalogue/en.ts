@@ -2910,7 +2910,7 @@ export const en = {
   'projects.day.nextWeek': 'Next week',
   'projects.day.none': 'No date',
   'projects.day.chosen': 'selected',
-  'projects.day.typePlaceholder': 'Type a date, like Dec 24 or 24.12',
+  'projects.day.typePlaceholder': 'Type a date, like Dec 24',
   'projects.day.unreadable': 'That isn’t a date. Type it like Dec 24 or 24.12.2026.',
   'projects.day.refused': 'That day can’t be chosen here.',
   'projects.comments.mention': 'Mention',

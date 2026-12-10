@@ -113,15 +113,16 @@ describe('a finish refused on the Board', () => {
 });
 
 describe('a text style’s line in pixels, which a window’s arithmetic reads (D-387 step 7)', () => {
-  const root = document.documentElement.style;
+  // Read in each test: the document is installed for the tests, not while they are collected.
+  const root = (): CSSStyleDeclaration => document.documentElement.style;
   afterEach(() => {
-    root.removeProperty('--text-note-size');
-    root.removeProperty('--text-note-leading');
+    root().removeProperty('--text-note-size');
+    root().removeProperty('--text-note-leading');
   });
 
   test('is its size times its ratio, to the whole pixel the ratio is written for', () => {
-    root.setProperty('--text-note-size', '13px');
-    root.setProperty('--text-note-leading', '1.5385');
+    root().setProperty('--text-note-size', '13px');
+    root().setProperty('--text-note-leading', '1.5385');
     expect(textLinePixels('note')).toBe(20);
   });
 

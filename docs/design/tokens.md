@@ -111,33 +111,33 @@ A role is re-valued by pointing it at another primitive; nothing is renumbered.
 
 | Style | Size | Line height | Weight | Tracking | On the scale |
 | --- | --- | --- | --- | --- | --- |
-| `text-display` | 24px | 1.3 | 600 | -0.01em | no |
+| `text-display` | 24px | 1.3334 | 600 | -0.02em | yes |
 | `text-title` | 16px | 1.5 | 600 | -0.011em | yes |
 | `text-heading` | 15px | 1.47 | 600 | -0.008em | no |
-| `text-body` | 14px | 1.6 | 400 | 0em | no |
+| `text-body` | 14px | 1.7143 | 400 | 0em | yes |
 | `text-label` | 13px | 1.54 | 500 | 0em | yes |
 | `text-caption` | 12px | 1.34 | 400 | 0em | yes |
 | `text-code` | 13px | 1.54 | 400 | 0em | yes |
 | `text-page-title` | 24px | 1.3334 | 600 | -0.02em | yes |
 | `text-page-title-narrow` | 20px | 1.4 | 600 | -0.015em | yes |
 | `text-panel-title` | 20px | 1.4 | 600 | -0.015em | yes |
-| `text-dialog-title` | 18px | 1.4445 | 600 | -0.01em | no |
+| `text-dialog-title` | 18px | 1.3334 | 600 | -0.015em | yes |
 | `text-workspace` | 15px | 1.3334 | 600 | -0.008em | no |
 | `text-empty-title` | 15px | 1.3334 | 600 | 0em | no |
 | `text-control` | 13px | 1.5385 | 500 | 0em | yes |
 | `text-fine` | 12px | 1.3334 | 400 | 0em | yes |
 | `text-row` | 14px | 1.4286 | 400 | 0em | yes |
-| `text-prose` | 14px | 1.5715 | 400 | 0em | no |
-| `text-comment` | 14px | 1.5 | 400 | 0em | no |
+| `text-prose` | 14px | 1.7143 | 400 | 0em | yes |
+| `text-comment` | 14px | 1.4286 | 400 | 0em | yes |
 | `text-counter` | 14px | 1.4286 | 500 | 0em | yes |
-| `text-note` | 13px | 1.3847 | 400 | 0em | no |
-| `text-meta` | 13px | 1.3847 | 400 | 0em | no |
+| `text-note` | 13px | 1.5385 | 400 | 0em | yes |
+| `text-meta` | 13px | 1.5385 | 400 | 0em | yes |
 | `text-nav-count` | 12.5px | 1.44 | 400 | 0em | no |
 | `text-pill` | 12px | 1.3334 | 500 | 0em | yes |
 | `text-group-pill` | 13px | 1.2308 | 600 | 0em | no |
-| `text-summary-figure` | 16px | 1.375 | 600 | 0em | no |
+| `text-summary-figure` | 16px | 1.5 | 600 | -0.011em | yes |
 | `text-pill-small` | 12px | 1.3334 | 500 | 0em | yes |
-| `text-door` | 11px | 1.2728 | 500 | 0em | no |
+| `text-door` | 11px | 1.4546 | 500 | 0em | yes |
 | `text-soon` | 11px | 1.4546 | 500 | 0em | yes |
 | `text-badge-count` | 9.5px | 1.4737 | 600 | 0em | no |
 | `text-initials-xs` | 8px | 1.25 | 600 | 0em | no |
@@ -147,12 +147,12 @@ A role is re-valued by pointing it at another primitive; nothing is renumbered.
 | `text-initials-lg` | 13.5px | 1.2593 | 600 | 0em | no |
 | `text-fine-loose` | 12px | 1.6667 | 400 | 0em | yes |
 | `text-meta-loose` | 13px | 1.5385 | 400 | 0em | yes |
-| `text-card-line` | 13px | 1.3847 | 400 | 0em | no |
+| `text-card-line` | 13px | 1.5385 | 400 | 0em | yes |
 | `text-lede` | 14px | 1.4286 | 400 | 0em | yes |
 
 ## Off the scale
 
-63 tokens, each listed at its value in `packages/tokens/scale-debt.json`, a list that only shrinks. Uses
+53 tokens, each listed at its value in `packages/tokens/scale-debt.json`, a list that only shrinks. Uses
 off the scale are counted per file in `apps/web/scale-allowlist.json`.
 
 | Token | Family | Value |
@@ -201,22 +201,12 @@ off the scale are counted per file in `apps/web/scale-allowlist.json`.
 | `stroke-tick` | borderWidth | 1.6px |
 | `stroke-check-mark` | borderWidth | 2.25px |
 | `stroke-icon-light` | borderWidth | 1.25px |
-| `text-display` | text | 24px / 31.2px / -0.01em |
 | `text-heading` | text | 15px / 22.05px / -0.008em |
-| `text-body` | text | 14px / 22.4px / 0em |
-| `text-dialog-title` | text | 18px / 26px / -0.01em |
 | `text-workspace` | text | 15px / 20px / -0.008em |
 | `text-empty-title` | text | 15px / 20px / 0em |
-| `text-prose` | text | 14px / 22px / 0em |
-| `text-comment` | text | 14px / 21px / 0em |
-| `text-note` | text | 13px / 18px / 0em |
-| `text-meta` | text | 13px / 18px / 0em |
 | `text-nav-count` | text | 12.5px / 18px / 0em |
 | `text-group-pill` | text | 13px / 16px / 0em |
-| `text-summary-figure` | text | 16px / 22px / 0em |
-| `text-door` | text | 11px / 14px / 0em |
 | `text-badge-count` | text | 9.5px / 14px / 0em |
 | `text-initials-xs` | text | 8px / 10px / 0em |
 | `text-initials-sm` | text | 9.5px / 12px / 0em |
 | `text-initials-lg` | text | 13.5px / 17px / 0em |
-| `text-card-line` | text | 13px / 18px / 0em |

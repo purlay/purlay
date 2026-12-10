@@ -56,22 +56,26 @@ describe('UX.md §2 layout', () => {
 
 describe('UX.md §9 visual system', () => {
   const section = ux.slice(ux.indexOf('## 9. Visual system'));
-  const style = (name: string): { size: string; leading: number } => {
+  /** A style's size, and its line in whole px: the ratio is written to four places so that it lands on the grid. */
+  const style = (name: string): { size: string; line: string } => {
     const found = model.text.find((entry) => entry.name === name);
     if (found === undefined) throw new Error(`no text style ${name}`);
-    return { size: found.size, leading: found.leading };
+    return {
+      size: found.size,
+      line: `${String(Math.round(Number.parseFloat(found.size) * found.leading))}px`,
+    };
   };
 
   test('base type size and line height are the body style', () => {
     const body = style('body');
     expect(section).toContain(`Base ${body.size}`);
-    expect(section).toContain(String(body.leading));
+    expect(section).toContain(`${body.line} prose`);
   });
 
   test('code size and line height are the code style', () => {
     const code = style('code');
     expect(section).toContain(`code ${code.size}`);
-    expect(section).toContain(String(code.leading));
+    expect(section).toContain(`${code.line} code`);
   });
 
   test('the radius is the working radius', () => {

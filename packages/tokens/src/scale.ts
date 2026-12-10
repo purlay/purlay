@@ -6,7 +6,7 @@
  * does an entry whose token has gone, moved onto the scale or changed, so the list can only get shorter until it is
  * empty. An alias is not judged: it adds no value, and its target is.
  */
-import { isMotionException, type Model, type PlainToken } from './model';
+import { isMotionException, isStepLine, type Model, type PlainToken } from './model';
 
 export interface OffScale {
   /** `spacing`, `radius`, … or `text` for a text style, which is judged as a whole. */
@@ -17,8 +17,6 @@ export interface OffScale {
   readonly value: string;
 }
 
-/** A text style's line in px may round to its step's line within this: the ratios are written to four places. */
-const LEADING_TOLERANCE_PX = 0.1;
 /** Tracking in em compared as numbers: `0em` and `-0em` are one value. */
 const SAME_EM = 1e-9;
 
@@ -73,9 +71,7 @@ export const offScale = (model: Model): readonly OffScale[] => {
     const tracking = Number.parseFloat(style.tracking);
     const step = scale.type.steps.find((each) => each.size === size);
     const onScale =
-      step !== undefined &&
-      step.leading.some((each) => Math.abs(each - line) <= LEADING_TOLERANCE_PX) &&
-      Math.abs(step.tracking - tracking) < SAME_EM;
+      step !== undefined && isStepLine(step, line) && Math.abs(step.tracking - tracking) < SAME_EM;
     if (onScale) continue;
     found.push({
       family: 'text',

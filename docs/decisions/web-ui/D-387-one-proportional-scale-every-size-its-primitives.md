@@ -22,7 +22,8 @@ The same measurement found seven ways past the gates:
 
 The model also licensed off-grid spacing below 24px (`FINE_BELOW`). The migration has ten steps (#1694).
 This record covers its steps 0 to 3, which change no pixel, the durations and tracking of step 4 (§8), the
-widths, heights and opacity of step 5 (§9), and the 6 and 10px half steps of step 6 (§10).
+widths, heights and opacity of step 5 (§9), the 6 and 10px half steps of step 6 (§10), and the line heights of
+step 7 (§11).
 
 **What changed.**
 
@@ -227,10 +228,45 @@ widths, heights and opacity of step 5 (§9), and the 6 and 10px half steps of st
       - or a design change that drops the bleeds, which the owner signs off.
     - The allow-list fell from 997 uses to 690 (307 uses). Every use is under **Step 6, use by use** below.
 
+11. **Step 7: the text styles' line heights are on the 4px grid (2026-12-10).**
+    - A text style whose size is a step takes the nearest of its step's lines; each keeps its name and its ratio, which
+      is written to four places so it lands on the line. Three titles also take their step's tracking, which step 4
+      left waiting for this one (§8).
+
+      | Style | Size | Line before | Line after | Tracking | Where it shows |
+      |---|---|---|---|---|---|
+      | `text-body` | 14 | 22.4 | 24 | 0 | chat's messages and most body copy, in 128 files |
+      | `text-prose` | 14 | 22 | 24 | 0 | a project's and an item's description |
+      | `text-comment` | 14 | 21 | 20 | 0 | an item's comments |
+      | `text-meta` | 13 | 18 | 20 | 0 | Projects' stage line, group meta, the summary strip's words, a field's error |
+      | `text-note` | 13 | 18 | 20 | 0 | the Overview's reason and cause, notices, refusals |
+      | `text-card-line` | 13 | 18 | 20 | 0 | a template card's description line |
+      | `text-door` | 11 | 14 | 16 | 0 | the rail's product names, a menu's and the new item dialog's key |
+      | `text-display` | 24 | 31.2 | 32 | −0.01 → −0.02em | the headings of sign-in, setup, settings, administration, home and an empty state |
+      | `text-dialog-title` | 18 | 26 | 24 | −0.01 → −0.015em | a Projects dialog's title |
+      | `text-summary-figure` | 16 | 22 | 24 | 0 → −0.011em | the summary strip's figures |
+
+    - The chat feed measures its rows, so nothing there assumed a line: the scroll anchor reads each row where it is,
+      the composer reads its line from the computed style, and a grouped message's time sits in a box with the body's
+      line. Every windowed row (the List, the Board, My work) holds no text style that moved.
+    - The model kept a text style's ratio from 1.2 to 1.7; 14px on 24px is 1.7143. A style on one of its step's lines
+      is now judged by the step, and every other style keeps the band.
+    - UX §9 states the body and code lines in px, 24 and 20, and `ux-binding.test.ts` binds them.
+    - What stays listed, since the ratchet refuses a debt whose value moves while it is still off the scale:
+      - the styles whose size has no step: the 15px `heading`, `workspace` and `empty-title`, `nav-count` (12.5px),
+        `badge-count` and `initials-sm` (9.5px), `initials-xs` (8px) and `initials-lg` (13.5px). Their lines move with
+        their sizes, at step 10;
+      - `group-pill`, 13px on 16px: its line is on the grid but under the 13px step's 20, and its pill is drawn to it.
+    - The dashboard's own line heights are not text styles and stay as they are: the four `leading-dash-*` tokens (19,
+      26, 30 and 34px) and the 79 uses of a spacing token as a line height. The proposal leaves 26 and 30 as ties and
+      18 as 16 or 20, and the layout tests bind the no-match card's 22 and 18.
+    - Ten text styles left the debt list, which holds 53 tokens. The allow-list stays at 690 uses: a text style is judged
+      on the debt list, not use by use.
+
 **Rejected.**
 
-- **Hard gates now.** 1,320 uses and 105 tokens were off the scale (1,081 and 80 after step 4, 997 and 63 after step 5, 690 and 63 after step 6). Folding them moves
-  pixels on every screen, and the owner is still deciding the folds (13 and 15px type, radius 10 and 14, the control ladder, line heights on 4px). A ratchet keeps new ones out until then.
+- **Hard gates now.** 1,320 uses and 105 tokens were off the scale (1,081 and 80 after step 4, 997 and 63 after step 5, 690 and 63 after step 6, 690 and 53 after step 7). Folding them moves
+  pixels on every screen, and the owner is still deciding the folds (13 and 15px type, radius 10 and 14, the control ladder). A ratchet keeps new ones out until then.
 - **Renumbering, or dropping the half-step names.** Every class would move at once with its value. Instead the
   pixels stay first, and each value moves later as its own change with screenshots.
 - **A single type strand.** No single ratio of 1.125 or more holds more than two of 12, 13 and 14px. Those three sizes
@@ -258,6 +294,8 @@ allow-list: no on-scale value draws them identically. It also asked for four tok
   (schema, model, emit, version 6 → 5) and restore the three numbers.
 - Step 6: put each class back at its half step (the pull request lists every use) with its allow-list count, and
   `size-card-row-compact` back to 164.
+- Step 7: put each of the ten styles back at its ratio and tracking (§11) with its debt entry, the 1.2 to 1.7 band
+  for every style, and UX §9's 1.6 and 1.54.
 - The design-system artifact that once read this file unchanged (D-97 §1) needs the new keys or the resolved values.
   A re-sync has to teach it the `scale` block and the alias form.
 

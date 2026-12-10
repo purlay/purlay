@@ -103,6 +103,15 @@ export const isMotionException = (name: string): boolean =>
 const STEP_ROUNDING_PX = 0.5;
 /** How far a power may run either side of the base, in half powers: ±12 is six whole steps each way. */
 const MAX_HALF_POWERS = 12;
+/** A text style's line in px may round to its step's line within this: the ratios are written to four places. */
+const LEADING_TOLERANCE_PX = 0.1;
+/** The ratios a text style off its step's lines may take; a style on one of them is judged by the step (D-387). */
+const MIN_LEADING_RATIO = 1.2;
+const MAX_LEADING_RATIO = 1.7;
+
+/** Whether a line of `line` px is one of the step's lines on the 4px grid. */
+export const isStepLine = (step: TypeStep, line: number): boolean =>
+  step.leading.some((each) => Math.abs(each - line) <= LEADING_TOLERANCE_PX);
 
 /** The platform's `color-scheme` a theme is drawn in: Midnight is a dark theme. */
 export const schemeOf = (theme: string): 'light' | 'dark' => (theme === 'light' ? 'light' : 'dark');
@@ -660,6 +669,11 @@ export const parseTokens = (raw: unknown): Parsed => {
   const colorNames = new Set(file.color.tokens.map((token) => token.name));
   const styleNames = new Set<string>();
   const text: TextStyle[] = [];
+  const lines: {
+    readonly name: string;
+    readonly size: number | undefined;
+    readonly ratio: number;
+  }[] = [];
   for (const group of file.type.groups) {
     for (const style of group.styles) {
       if (styleNames.has(style.name)) problem(`type style "${style.name}": defined twice`);
@@ -686,11 +700,7 @@ export const parseTokens = (raw: unknown): Parsed => {
           `type style "${style.name}": font size "${style.fontSize}" is not 8px to 32px in half pixels`,
         );
       }
-      if (style.lineHeight < 1.2 || style.lineHeight > 1.7) {
-        problem(
-          `type style "${style.name}": line height ${String(style.lineHeight)} is not 1.2 to 1.7`,
-        );
-      }
+      lines.push({ name: style.name, size, ratio: style.lineHeight });
       if (!isWeight(style.fontWeight)) {
         problem(
           `type style "${style.name}": weight ${String(style.fontWeight)} is not 400, 500 or 600`,
@@ -717,6 +727,14 @@ export const parseTokens = (raw: unknown): Parsed => {
   }
 
   const scale = scaleOf(file.scale, { fontSize, leading, tracking, spacing, radius }, problem);
+  // 14px on 24px is 1.7143: a line the step names may pass the ratio band, which still holds every other style.
+  for (const { name, size, ratio } of lines) {
+    const step = scale.type.steps.find((each) => each.size === size);
+    if (step !== undefined && size !== undefined && isStepLine(step, size * ratio)) continue;
+    if (ratio < MIN_LEADING_RATIO || ratio > MAX_LEADING_RATIO) {
+      problem(`type style "${name}": line height ${String(ratio)} is not 1.2 to 1.7`);
+    }
+  }
 
   if (problems.length > 0) return { ok: false, problems };
   return {

@@ -57,6 +57,20 @@ const damage = (
   Object.assign(found, change);
 };
 
+/** Edit a text style in a copy: `restyle(file, 'body', { lineHeight: 1.8 })`. */
+const restyle = (
+  file: Record<string, unknown>,
+  name: string,
+  change: Record<string, unknown>,
+): void => {
+  const type = file['type'];
+  if (typeof type !== 'object' || type === null || !('groups' in type)) throw new Error('no type');
+  const groups = type.groups as readonly { styles: readonly Record<string, unknown>[] }[];
+  const found = groups.flatMap((group) => group.styles).find((style) => style['name'] === name);
+  if (found === undefined) throw new Error(`no text style ${name}`);
+  Object.assign(found, change);
+};
+
 const problemsOf = (file: unknown): readonly string[] => {
   const parsed = parseTokens(file);
   return parsed.ok ? [] : parsed.problems;
@@ -199,6 +213,22 @@ describe('the validator refuses', () => {
     }
     Object.assign(first.styles[0], { fontWeight: 700 });
     expect(problemsOf(file).join('\n')).toContain('is not 400, 500 or 600');
+  });
+
+  test("a text style's line height outside 1.2 to 1.7 that is not its step's line on the 4px grid", () => {
+    const loose = copy();
+    restyle(loose, 'body', { lineHeight: 1.8 });
+    expect(problemsOf(loose).join('\n')).toContain('line height 1.8 is not 1.2 to 1.7');
+    // 15px has no step, so 15 × 1.7334 (26px) is judged by the ratio alone.
+    const offStep = copy();
+    restyle(offStep, 'heading', { lineHeight: 1.7334 });
+    expect(problemsOf(offStep).join('\n')).toContain('line height 1.7334 is not 1.2 to 1.7');
+  });
+
+  test("but not a line height past 1.7 that is its step's line: 14px on 24px is 1.7143 (D-387 step 7)", () => {
+    const file = copy();
+    restyle(file, 'body', { lineHeight: 1.7143 });
+    expect(problemsOf(file)).toEqual([]);
   });
 
   test('a motion longer than the system allows: 300ms for a layout move, the longest (UX §9, D-366)', () => {

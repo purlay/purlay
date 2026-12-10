@@ -28,6 +28,19 @@ const withToken = (family: string, name: string, value: string): unknown => {
   return file;
 };
 
+/** A copy of the real file with one text style changed. */
+const withStyle = (name: string, change: Record<string, unknown>): unknown => {
+  const file = structuredClone(source) as {
+    type: { groups: { styles: Record<string, unknown>[] }[] };
+  };
+  const found = file.type.groups
+    .flatMap((group) => group.styles)
+    .find((style) => style['name'] === name);
+  if (found === undefined) throw new Error(`no text style ${name}`);
+  Object.assign(found, change);
+  return file;
+};
+
 const offNames = (file: unknown): readonly string[] =>
   offScale(modelOf(file)).map((one) => one.name);
 
@@ -74,16 +87,17 @@ describe('the scale', () => {
   );
 
   test('judges a text style as a whole: its size a step, its line on the step’s grid, its tracking the step’s', () => {
-    const found = offScale(modelOf(source));
-    const style = (name: string): string | undefined =>
-      found.find((one) => one.family === 'text' && one.name === name)?.value;
-    // body: 14px on 22.4px, between the step's 20 and 24.
-    expect(style('text-body')).toBe('14px / 22.4px / 0em');
+    const style = (file: unknown, name: string): string | undefined =>
+      offScale(modelOf(file)).find((one) => one.family === 'text' && one.name === name)?.value;
+    // body at 1.6: 14px on 22.4px, between the step's 20 and 24.
+    expect(style(withStyle('body', { lineHeight: 1.6 }), 'text-body')).toBe('14px / 22.4px / 0em');
     // label: 13px on 20.02px, the step's 20 to a hundredth; caption 12px on 16.08px, the step's 16.
-    expect(style('text-label')).toBeUndefined();
-    expect(style('text-caption')).toBeUndefined();
+    expect(style(source, 'text-label')).toBeUndefined();
+    expect(style(source, 'text-caption')).toBeUndefined();
     // display: on its size and line, at -0.01em where 24px's step tracks -0.02em.
-    expect(style('text-display')).toBe('24px / 31.2px / -0.01em');
+    expect(style(withStyle('display', { letterSpacing: '-0.01em' }), 'text-display')).toBe(
+      '24px / 32px / -0.01em',
+    );
   });
 
   // Migration step 4 (#1694): durations and tracking folded onto their ladders.
@@ -100,6 +114,22 @@ describe('the scale', () => {
     expect(sizes.map((one) => one.name)).toEqual([
       'size-stage-head',
       'size-stage-head-comfortable',
+    ]);
+  });
+
+  // Migration step 7 (#1694): line heights folded onto the 4px grid.
+  test('holds every text style on its step’s lines but those off a step, and the group pill’s 16 on 13px', () => {
+    const styles = offScale(modelOf(source)).filter((one) => one.family === 'text');
+    expect(styles.map((one) => one.name)).toEqual([
+      'text-heading',
+      'text-workspace',
+      'text-empty-title',
+      'text-nav-count',
+      'text-group-pill',
+      'text-badge-count',
+      'text-initials-xs',
+      'text-initials-sm',
+      'text-initials-lg',
     ]);
   });
 

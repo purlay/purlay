@@ -449,7 +449,8 @@ test.describe('the projects’ screens hold the approved design’s colours', ()
       expect(frame, say('the List’s frame')).toBe(RAISED[theme]);
       expect(await backgroundOf(page, '.bg-table-head'), say('the head band')).toBe(HEAD[theme]);
 
-      await page.goto(`/w/${tenant.slug}`);
+      // Saved is chat's own place and opens no conversation, so the seeded viewer's unread state is left as it was.
+      await page.goto(`/w/${tenant.slug}/saved`);
       await shellReady(page);
       await setTheme(page, theme);
       expect(await backgroundOf(page, '[data-shell="sidebar"]'), say('chat’s sidebar')).toBe(

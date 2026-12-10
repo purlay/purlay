@@ -546,6 +546,7 @@ const signInAs = async (context: BrowserContext, baseURL: string, token: string)
 
 /** A CSS selector for an element, for axe's `include`. */
 const selectorOf = (element: Element): string => {
+  if (element === element.ownerDocument.documentElement) return 'html';
   if (element.id !== '') return `#${element.id}`;
   const parts: string[] = [];
   for (

@@ -38,7 +38,7 @@ does not stop a queue entry. A workflow that is not listed (`mutations`, `board`
 - **The full suite runs.** `scope` says "not light, nothing reused" for any event but a pull request or a push to
   `main`, and `changes` says every area changed, so no heavy job is skipped on a queue entry. `image` and
   `restore-rehearsal` decide whether the image or the backups were touched from the group's diff
-  (`compare/<base_sha>...<head_sha>`), and fail closed (`relevant=true`) when it comes back empty.
+  (`git diff --name-only <base_sha> <head_sha>` on a full-depth checkout), and fail closed (`relevant=true`) when it comes back empty.
 - The pull request rules (`check:pr`, `check:cla`) stay on the pull request run: a queue entry has no pull request
   number, and its content is the one those rules judged. `check:branch` recognises `gh-readonly-queue/*`.
 - The scale ratchet runs against the group's base branch, `mutations-changed` against its base commit, and
@@ -57,7 +57,7 @@ Needs repository admin. Do it when no pull request is in the middle of a run you
    - Merge method: **Squash and merge** (the repository requires linear history; a merge commit is refused).
    - Build concurrency: 3 (each entry runs the full suite, so this is also the runner cost).
    - Group size: minimum 1, maximum 3; wait time 5 minutes. Use maximum 1 first to see one entry through.
-   - Status check timeout: 60 minutes (the longest job allows 30).
+   - Status check timeout: 90 minutes (`verify` takes 35 minutes or more, plus the wait for a runner).
    - Only merge non-failing pull requests: on.
 4. **Require branches to be up to date** may stay on; the queue makes it unnecessary, since it rebuilds on the
    current `main` itself.
@@ -78,8 +78,8 @@ To turn it off, clear **Require merge queue**; the workflows need no change.
   full one, and `deploy` waits for it. Reusing the queue run's proof is a follow-up.
 - Budgets: the browser measurements read `main`'s last measurement from the Actions cache, which a queue ref may
   not restore the way a pull request does. If a queue run reports "no baseline", the first merge to `main` writes one.
-- Code scanning upload (`analyze`) is off while the repository is private; if enabled, check that GitHub accepts
-  results for a queue ref.
+- The repository is public, so `analyze` uploads its results on every run, queue entries included. Watch the first
+  queue run for a refusal of results on a `gh-readonly-queue/...` ref.
 - A required check named in the rule that no queue run reports (a renamed or removed job) blocks the queue until the
   rule is edited. Renaming any job in the table is a protection change.
 - A failed entry removes itself and the entries behind it are rebuilt; rerun a flaky job from the queue run's page.

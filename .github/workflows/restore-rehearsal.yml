@@ -45,6 +45,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # A queue entry's files are diffed locally, which needs the group's base commit: the compare API lists at
+          # most 300 files, and a group bigger than that would read as touching nothing.
+          fetch-depth: ${{ github.event_name == 'merge_group' && 0 || 1 }}
           # No job pushes; the token stays out of .git/config where later steps could read it.
           persist-credentials: false
 
@@ -66,7 +69,7 @@ jobs:
                 | scripts/pr-touches.sh "$PATTERN" | tee -a "$GITHUB_OUTPUT"
               ;;
             merge_group)
-              gh api --paginate "repos/$REPOSITORY/compare/$GROUP_BASE...$GROUP_HEAD" --jq '.files[].filename' \
+              git diff --name-only "$GROUP_BASE" "$GROUP_HEAD" \
                 | scripts/pr-touches.sh "$PATTERN" | tee -a "$GITHUB_OUTPUT"
               ;;
             *)

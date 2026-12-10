@@ -42,7 +42,7 @@ import { PersonPicker } from './parts/person-picker';
 import {
   DOT_TEXT,
   PRIORITIES_MOST_FIRST,
-  PriorityMark,
+  PriorityGlyph,
   StatusGlyph,
   hueOfTone,
 } from './parts/pill';
@@ -684,12 +684,7 @@ const NewItemDialog = ({
                       label={t('projects.panel.priority')}
                       trigger={
                         <SelectButton
-                          glyph={
-                            <PriorityMark
-                              priority={priority}
-                              label={t(`projects.priority.${priority}`)}
-                            />
-                          }
+                          glyph={<PriorityGlyph priority={priority} />}
                           aria-label={`${t('projects.panel.priority')}: ${t(`projects.priority.${priority}`)}`}
                         >
                           {t(`projects.priority.${priority}`)}

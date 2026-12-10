@@ -378,7 +378,7 @@ describe('the validator refuses', () => {
 
   test('a share of the words’ colour mixed with anything but transparent', () => {
     const file = copy();
-    damage(file, 'shadow', 'shadow-pill-edge', {
+    damage(file, 'shadow', 'shadow-pill-hover', {
       value: 'inset 0 0 0 1px color-mix(in srgb, currentcolor 16%, #ff0000)',
     });
     expect(problemsOf(file).join('\n')).toContain('is not "x y blur spread colour"');

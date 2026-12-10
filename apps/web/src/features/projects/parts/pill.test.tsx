@@ -45,6 +45,20 @@ describe('a pill (D-390)', () => {
   });
 });
 
+describe('a badge’s edge', () => {
+  test('is never wiped at rest by a shadow class, which would replace the whole box-shadow and its ring (D-390)', () => {
+    const drawn = [
+      render(<Pill hue="blue">x</Pill>).container,
+      render(<PriorityMark priority="high" label="High" />).container,
+      render(<PriorityMark priority="urgent" label="Urgent" />).container,
+    ];
+    for (const container of drawn) {
+      const rest = classesOf(container.firstElementChild).filter((name) => !name.includes(':'));
+      expect(rest.filter((name) => name.startsWith('shadow-'))).toEqual([]);
+    }
+  });
+});
+
 describe('a priority mark', () => {
   test('urgent is a solid red badge, its word beside a "!" kept from a screen reader; none is a dash', () => {
     const urgent = render(<PriorityMark priority="urgent" label="Acil" />);

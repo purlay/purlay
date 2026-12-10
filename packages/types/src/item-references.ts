@@ -136,10 +136,10 @@ export const MessageMentionQuery = /* @__PURE__ */ FromClient({
 });
 export type MessageMentionQuery = Static<typeof MessageMentionQuery>;
 
-/** Longest excerpt of a message a line of "Mentioned in" carries, in characters of its body. */
-export const MESSAGE_MENTION_EXCERPT_MAX = 280;
-
-/** One message that refers to the record, as the reader may see it: where, who, when, and the start of its words. */
+/**
+ * One message that refers to the record, as the reader may see it: where, who, when, and its words as stored, which a client
+ * reads into a line as it does every list of messages (D-101: one reading of a body, the client's).
+ */
 export const MessageMention = /* @__PURE__ */ Type.Object({
   messageId: Uuid,
   parentId: /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
@@ -150,7 +150,7 @@ export const MessageMention = /* @__PURE__ */ Type.Object({
   ]),
   sender: /* @__PURE__ */ Type.Union([User, /* @__PURE__ */ Type.Null()]),
   sentAt: Timestamp,
-  excerpt: /* @__PURE__ */ Type.String(),
+  content: /* @__PURE__ */ Type.String(),
 });
 export type MessageMention = Static<typeof MessageMention>;
 

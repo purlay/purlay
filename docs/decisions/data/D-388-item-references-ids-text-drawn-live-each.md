@@ -23,8 +23,8 @@ picker and the chip, then "Mentioned in" in the item panel.
   (D-384): the editor writes Markdown, so a plain one was never written with a chip.
 - **Bounds.** At most `ITEM_REFERENCES_PER_TEXT_MAX` (20) items per message, description or comment (`400 VALIDATION_FAILED` on
   the words); a resolve asks at most `ITEM_REFERENCES_RESOLVE_MAX` (100) ids; a picker answers at most
-  `ITEM_REFERENCE_CANDIDATES_MAX` (8); a "Mentioned in" page is the usual page (50, at most 100), and a chat line carries at most
-  `MESSAGE_MENTION_EXCERPT_MAX` (280) characters of the message.
+  `ITEM_REFERENCE_CANDIDATES_MAX` (8); a "Mentioned in" page is the usual page (50, at most 100). A chat line carries the message's words as stored, which the client
+  reads into a line as it reads every list of messages (D-101); the server parses no body for it.
 - **Two derived tables, one per module (design §6.9: projects knows nothing of chat).**
   - `chat/0023` `message_record_references (message_id, workspace_id, channel_id, module, record_type, record_id)`: the opaque
     reference of D-291 §3, no key to projects and **no label**; both keys to the message carry its channel and workspace, so it
@@ -79,7 +79,10 @@ picker and the chip, then "Mentioned in" in the item panel.
 - **Chat lists projects as `optional`** (`uses: ['projects.records']`, `degrades`: no message refers to a work item), the first
   optional edge of the build; `features/chat/degradation.testing.ts` holds it. The registry starts a module's partners first,
   so projects now starts before chat: the server's lists (the running modules, the find's groups) follow that start order, and
-  the palette orders the find's sections itself (messages, projects, items), so the screen does not move. Number: the projects design (§6.9, plan line 2439)
+  the palette orders the find's sections itself (messages, projects, items), so the screen does not move. What else follows the
+  start order moves with it, and is said here so it is seen: the order in which the purge and an account's erasure visit the
+  two modules' tables, and the order of the tables in a person's export and the workspace's export (each table its own file;
+  the same tables and columns), which `personal.integration.test.ts` pins anew. Number: the projects design (§6.9, plan line 2439)
   named `chat/0023` for `record_conversations`; the roadmap's decision 11 gave 0023 to this, and record conversations take the next
   free number when G6 builds them. `projects/0027` was the roadmap's planning number for time (G3): whichever merges second
   takes the next number.

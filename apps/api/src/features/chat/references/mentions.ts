@@ -10,9 +10,7 @@
  *
  * One statement a page, by `idx_message_record_references_record` newest first.
  */
-import { excerptOf } from '@purlay/markdown';
 import {
-  MESSAGE_MENTION_EXCERPT_MAX,
   type MessageMention,
   type MessageMentionPage,
   type MessageMentionQuery,
@@ -21,7 +19,6 @@ import {
 import { sql } from '@purlay/db';
 import { AppError } from '../../../platform/errors';
 import { limitOf } from '../../../platform/pagination';
-import { oneLine } from '../../../platform/one-line';
 import type { ModulePorts } from '../../../platform/ports/module-ports';
 import type { WorkspaceContext } from '../../../platform/tenancy';
 import { withinMessageHistory } from '../channels/guard';
@@ -30,10 +27,6 @@ import type { ChatDb } from '../schema';
 
 const itemNotFound = (): AppError =>
   new AppError({ code: 'WORK_ITEM_NOT_FOUND', message: 'Work item not found.' });
-
-/** The start of a message's words as a line reads them, cut at the bound without halving a character. */
-const excerpt = (content: string): string =>
-  oneLine(excerptOf(content), MESSAGE_MENTION_EXCERPT_MAX);
 
 export const messageMentionsOf = async (
   db: ChatDb,
@@ -85,7 +78,7 @@ export const messageMentionsOf = async (
       channelName: row.channelName,
       sender: row.sender,
       sentAt: new Date(row.sentAt).toISOString(),
-      excerpt: excerpt(row.content),
+      content: row.content,
     })),
     nextCursor: found.length > limit && last !== undefined ? last.messageId : null,
   };

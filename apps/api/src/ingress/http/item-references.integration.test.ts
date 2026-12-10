@@ -103,7 +103,9 @@ describe('integration: chat’s messages that mention an item, through the compo
       expect(outcome(listed)).toEqual({ status: 200, code: undefined });
       if (!Value.Check(MessageMentionPage, listed.body))
         throw new Error('not a MessageMentionPage');
-      expect(listed.body.data.map((line) => line.excerpt)).toEqual(['bakın X-1']);
+      expect(listed.body.data.map((line) => line.content)).toEqual([
+        `bakın ${itemReferenceMarkdown(target.id, 'X-1')}`,
+      ]);
       const across = await call(
         'GET',
         `/api/workspaces/${workspace}/record-mentions?module=projects&type=work_item&id=${foreign.id}`,

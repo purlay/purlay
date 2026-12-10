@@ -37,6 +37,10 @@ const unsavedDescriptions = new Map<
 /** How long the toast saying a description over the limit was not saved stays: long enough to copy it. */
 const TOO_LONG_TOAST_MS = 12_000;
 
+/** One description is another when both its words and its format are: a list made a paragraph is a change to save. */
+const sameDescription = (one: DescriptionText, other: DescriptionText): boolean =>
+  one.text === other.text && one.format === other.format;
+
 /**
  * The description: saved by its button, not on every key, against the item as it was read, and saved as well when the person
  * leaves it, by moving the focus away, closing the panel or opening another item (G0c UX-H1). Somebody else's write since
@@ -159,6 +163,8 @@ export const Description = ({
           // kept from an earlier opening goes: Use mine holds it now, and theirs is what the next opening shows.
           unsavedDescriptions.delete(item.id);
           held.current = null;
+          // Not saved: the same words typed again over theirs are a change to send, not one already sent.
+          sent.current = null;
           setDraft(null);
           await reread();
           const by = people.find((person) => person.id === current.updatedBy);
@@ -187,7 +193,7 @@ export const Description = ({
       // What was asked for while this save was out goes now, against the item as this one left it.
       const next = held.current;
       held.current = null;
-      if (next !== null && next.text !== written.text) void save(next);
+      if (next !== null && !sameDescription(next, written)) void save(next);
     }
   };
 
@@ -195,7 +201,7 @@ export const Description = ({
   const leave = (): void => {
     const written = latestDraft.current;
     if (readOnly || written === null) return;
-    if (sent.current !== null && written.text === sent.current.text && !saving.current) return;
+    if (sent.current !== null && sameDescription(written, sent.current) && !saving.current) return;
     if (bodyProblem(written.text) === 'tooLong') {
       unsavedDescriptions.set(item.id, { written, against: against.current, base: base.current });
       show({
@@ -280,7 +286,7 @@ export const Description = ({
         <div className="mt-2 flex justify-end">
           <WorkButton
             tier="primary"
-            height="small"
+            height="control"
             disabled={tooLong}
             aria-busy={busy || undefined}
             // A press keeps the focus in the text, so the press is the one save, not a blur's save and then the press's.

@@ -504,6 +504,50 @@ describe('the description', () => {
     });
     await clearToasts();
   });
+
+  test('refused for theirs, the same words typed again over theirs are saved, not taken for already sent (audit L3)', async () => {
+    const theirs = recordOf(ROW, {
+      body: 'Ayşe’nin açıklaması',
+      updatedAt: THEIRS_AT,
+      updatedBy: AYSE.id,
+    });
+    let calls = 0;
+    const { view, asked } = await draw({
+      current: theirs,
+      update: () => {
+        calls += 1;
+        return calls === 1
+          ? Promise.reject(STALE)
+          : Promise.resolve(answerOf(ROW, '2026-11-30T10:00:00.000Z'));
+      },
+    });
+    const panel = within(panelOf(view));
+    await person().type(await descriptionOf(view), 'Üç teklif');
+    await person().click(panel.getByRole('button', { name: 'Save' }));
+    await settle();
+    await clearToasts();
+    const field = await descriptionOf(view);
+    await person().clear(field);
+    await person().type(field, 'Üç teklif');
+    // Left by closing the panel, which saves what was written: the path that compared with the last text sent.
+    await person().click(panel.getAllByRole('button', { name: 'Close' })[0] ?? document.body);
+    await settle();
+    expect(asked).toEqual([
+      { body: 'Üç teklif', bodyFormat: 'markdown', expectedUpdatedAt: SEEN_AT },
+      { body: 'Üç teklif', bodyFormat: 'markdown', expectedUpdatedAt: THEIRS_AT },
+    ]);
+  });
+
+  test('its Save is a control’s 32, the Fitts floor, not a small 28 (audit L11)', async () => {
+    const { view } = await draw({ update: settles(ROW) });
+    const panel = within(panelOf(view));
+    await person().type(await descriptionOf(view), 'Üç teklif');
+    const heights = panel
+      .getByRole('button', { name: 'Save' })
+      .className.split(' ')
+      .filter((each) => /^h-/.test(each));
+    expect(heights).toEqual(['h-control']);
+  });
 });
 
 describe('the start and the estimate', () => {

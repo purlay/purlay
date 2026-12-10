@@ -279,6 +279,21 @@ describe('the formatted editor adapter', () => {
     expect(editor.view.dom.querySelector('a')).toBeNull();
   });
 
+  test('removing a web link survives sending and reopening the draft', () => {
+    const url = 'https://example.com/channel';
+    const source = `[${url}](${url})`;
+    const editor = mount(source);
+    editor.load(source, 5);
+    editor.field.removeLink();
+    const unlinked = editor.field.value;
+    editor.load(unlinked, 5);
+    expect(editor.field.currentLink()).toBeNull();
+    expect(editor.field.forSend()).toBe(unlinked);
+    expect(
+      readRichDocument(unlinked).firstChild?.firstChild?.marks.map((mark) => mark.type.name),
+    ).toEqual(['unlinked']);
+  });
+
   test('a typed or pasted channel URL is sent as a link with punctuation outside it', () => {
     const url = 'https://purlay.app/w/mess/c/707f8a31-d58c-4d90-b9a2-b4223ae128af';
     const editor = mount('');

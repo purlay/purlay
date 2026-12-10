@@ -89,7 +89,10 @@ export const richMessageText = (state: EditorState, originalSource: string): str
       node.isText &&
       node.text &&
       !node.marks.some(
-        (mark) => mark.type === richSchema.marks.link || mark.type === richSchema.marks.code,
+        (mark) =>
+          mark.type === richSchema.marks.link ||
+          mark.type === richSchema.marks.code ||
+          mark.type === richSchema.marks.unlinked,
       )
     ) {
       for (const { start, end, href } of literalWebLinks(node.text)) {

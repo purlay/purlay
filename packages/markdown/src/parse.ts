@@ -48,8 +48,8 @@ const joined = (nodes: readonly Inline[]): Inline[] => {
   const out: Inline[] = [];
   for (const node of nodes) {
     const last = out.at(-1);
-    if (node.type === 'text' && last?.type === 'text') {
-      out[out.length - 1] = { type: 'text', value: last.value + node.value };
+    if (node.type === 'text' && last?.type === 'text' && node.unlinked === last.unlinked) {
+      out[out.length - 1] = { ...last, value: last.value + node.value };
     } else out.push(node);
   }
   return out;
@@ -98,7 +98,19 @@ export const narrowTree = (root: Root, text: string, chat = false): MessageTree 
           const url = SafeHref.of(node.url);
           // The formatted chat editor used an empty destination to preserve literal prose.
           // Recover only visible web addresses in those labels when displaying stored messages.
-          if (chat && node.url === '' && children.length === 1 && children[0]?.type === 'text') {
+          if (
+            node.url === '' &&
+            node.title === 'no-autolink' &&
+            children[0]?.type === 'text' &&
+            children.length === 1
+          ) {
+            out.push({ ...children[0], unlinked: true });
+          } else if (
+            chat &&
+            node.url === '' &&
+            children.length === 1 &&
+            children[0]?.type === 'text'
+          ) {
             const label = children[0].value;
             let from = 0;
             for (const link of literalWebLinks(label)) {

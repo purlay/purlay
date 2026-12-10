@@ -920,7 +920,9 @@ describe('a link label cannot lie about where it goes', () => {
 
   test('a web address in an older formatted message is clickable and keeps surrounding text', async () => {
     const url = 'https://purlay.app/w/mess/c/707f8a31-d58c-4d90-b9a2-b4223ae128af';
-    const view = await mount(`[Kanal: ${url}.]() and \`${url}\` and [elsewhere](javascript:void)`);
+    const view = await mount(
+      `[Kanal: ${url}.]() and \`${url}\` and [elsewhere](javascript:void) and [${url}](<> "no-autolink")`,
+    );
     const links = view.getAllByRole('link');
     expect(links).toHaveLength(1);
     expect(links[0]?.getAttribute('href')).toBe(url);

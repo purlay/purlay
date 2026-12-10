@@ -1,8 +1,8 @@
 # Runbook: the merge queue
 
-Status: **prepared, not enabled.** The workflows already answer a queue entry (the `merge_group` event); turning the
-queue on is a repository setting, and the owner's decision (#1713). Until then nothing here changes how a pull
-request is checked.
+Status: **enabled on `main` (2026-12-10)** by the ruleset `main merge queue`: rebase method, build concurrency 3, merge
+at most 1 entry at a time, wait 5 minutes, status check timeout 90 minutes (#1713). The workflows answer a queue entry
+(the `merge_group` event). To turn it off, delete that ruleset.
 
 ## What the queue replaces
 

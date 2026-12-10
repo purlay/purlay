@@ -116,7 +116,7 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
   never as "soon"), a hairline, the project's **shared** views in its lead's order, then the person's own (**personal** by
   default). Each tab is a link (`?view=list|board|<saved id>`; with none, the person's default, then the project's, then
   List); the current one is the page, its glyph in the accent and an accent line under it, with a chevron that opens its
-  menu (whose view it is; Rename F2, Duplicate, Copy link, Set as my default, Set as project default for the lead or an
+  menu under the tab (D-388; whose view it is; Rename F2, Duplicate, Copy link, Set as my default, Set as project default for the lead or an
   admin, Share with the project or Make personal for its maker, Move left/right, Delete with Undo in the toast, about twelve seconds; another change to the project's views in that
   time, or signing out, sends the delete first and ends the Undo). What does
   not fit goes to **N more**, labels first: the Modified cluster tightens, saved views leave from the end, then standard

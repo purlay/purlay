@@ -1250,6 +1250,21 @@ describe('My work’s bar for chosen rows (G1.5b)', () => {
     view.unmount();
   });
 
+  test('Tab leaves the bar’s Move to: the menu closes and nothing is moved', async () => {
+    const { view, sent } = await visit();
+    await choose(view, 'Sözleşme', 'release notes');
+    fireEvent.pointerDown(within(bar(view)).getByRole('button', { name: 'Move to' }), {
+      button: 0,
+    });
+    const menu = await view.findByRole('menu');
+    fireEvent.keyDown(menu, { key: 'Tab' });
+    await waitFor(() => {
+      expect(view.queryByRole('menu')).toBeNull();
+    });
+    expect(sent.placedMany).toEqual([]);
+    view.unmount();
+  });
+
   test('Move to says first that only the person sees it, sends one bulk placement, and Undo puts each back in its section', async () => {
     const { view, sent } = await visit();
     await choose(view, 'Sözleşme', 'release notes');

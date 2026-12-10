@@ -96,8 +96,6 @@ describe('the scale (D-387)', () => {
       'features/projects/item-fields.tsx',
       // The phone crumb drawn up into the page's top padding.
       'features/projects/project-head.tsx',
-      // The view options' button drawn into its tab's end.
-      'features/projects/views/view-bar.tsx',
     ]);
   });
 

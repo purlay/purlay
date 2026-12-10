@@ -29,6 +29,7 @@ import {
   tallViewports,
   type World,
 } from '../testing/project-world';
+import { tabMenuPlacement } from './view-bar';
 
 installDom();
 tallViewports();
@@ -834,6 +835,32 @@ describe('the views bar (G1.V)', () => {
     await settle();
     expect(currentOf(world)).toBe('Board');
     expect(world.here()).toContain('view=board');
+    await leave(world);
+  });
+
+  test('a view’s menu opens from its tab, not from its chevron: its edge under the tab’s, a step below the bar', () => {
+    const tab = { left: 368, bottom: 180 };
+    const chevron = { left: 426, bottom: 174 };
+    // Radix measures from the chevron; the offsets bring the menu back to the tab's left edge and under the bar's line.
+    expect(tabMenuPlacement(tab, chevron)).toEqual({ alignOffset: -58, sideOffset: 10 });
+    // Where the trigger is the tab's own corner (another view's menu, from a right-click), nothing moves but the step.
+    expect(tabMenuPlacement(tab, { left: 368, bottom: 180 })).toEqual({
+      alignOffset: 0,
+      sideOffset: 4,
+    });
+  });
+
+  test('a view’s defaults say what each does under its words, said after its name', async () => {
+    const world = await open({ over: { projectViews: () => Promise.resolve(answer([])) } });
+    await person().click(within(barOf(world)).getByRole('button', { name: 'List: view options' }));
+    const said = (name: string): string | undefined => {
+      const choice = world.view.getByRole('menuitemcheckbox', { name });
+      return document.getElementById(choice.getAttribute('aria-describedby') ?? '')?.textContent;
+    };
+    await world.view.findByRole('menu', { name: 'List: view options' });
+    expect(said('Set as my default')).toBe('Opens first for you');
+    expect(said('Set as project default')).toBe('For anyone without their own default');
+    await person().keyboard('{Escape}');
     await leave(world);
   });
 

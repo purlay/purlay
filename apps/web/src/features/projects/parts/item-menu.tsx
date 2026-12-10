@@ -34,7 +34,7 @@ import {
 import { stepItem, stepRefusal, stepTarget, type ListDrag, type Step } from '../views/manual-order';
 import type { ProjectWork, WorkActions } from '../views/project-views';
 import { PlacePicker } from './place-picker';
-import { WorkMenu, WorkMenuItem, WorkMenuLabel, WorkMenuSeparator } from './work-menu';
+import { WorkMenu, WorkMenuItem, WorkMenuNote, WorkMenuSeparator } from './work-menu';
 import { useWorkCopier } from './work-toast';
 
 /** Copies an item's address, as Projects opens it, and says so in the Projects toast. */
@@ -137,7 +137,7 @@ const StepEntries = ({
     <>
       {entry('up')}
       {entry('down')}
-      {refusal === null ? null : <WorkMenuLabel>{t(refusal)}</WorkMenuLabel>}
+      {refusal === null ? null : <WorkMenuNote>{t(refusal)}</WorkMenuNote>}
     </>
   );
 };
@@ -281,6 +281,9 @@ export const ItemMenu = ({
                 glyph="user"
                 shortcut="I"
                 disabled={item.assigneeId === me}
+                {...(item.assigneeId === me
+                  ? { description: t('projects.list.assignedToYou') }
+                  : {})}
                 onSelect={() => {
                   assignMe(item);
                 }}
@@ -315,7 +318,7 @@ export const ItemMenu = ({
             )}
             {!canMove ? null : (
               <ItemMenuOpener
-                glyph="arrow-right"
+                glyph="move"
                 onOpen={() => {
                   setPlacing(true);
                 }}

@@ -14,9 +14,10 @@ import { StatusGlyph } from '../parts/pill';
 import { workDialogOverlayClasses } from '../parts/work-dialog';
 import { WorkGlyph, type WorkGlyphName } from '../parts/work-glyph';
 import {
+  WorkMenuContent,
   WorkMenuLabel,
+  WorkMenuNote,
   WorkMenuSeparator,
-  workMenuContentClasses,
   workMenuItemClasses,
 } from '../parts/work-menu';
 import { quickDays } from '../parts/day-picker-model';
@@ -89,24 +90,19 @@ export const MoveMenu = ({
     <RadixMenu.Root open={open} onOpenChange={onOpenChange}>
       <RadixMenu.Trigger asChild>{trigger}</RadixMenu.Trigger>
       <RadixMenu.Portal>
-        <RadixMenu.Content
+        <WorkMenuContent
           align="end"
-          side="bottom"
-          sideOffset={4}
-          collisionPadding={8}
-          aria-label={label}
-          className={cn(workMenuContentClasses, 'min-w-menu-move')}
+          label={label}
+          className="min-w-menu-move"
+          onClose={() => {
+            onOpenChange(false);
+          }}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             onClosed();
           }}
         >
-          <WorkMenuLabel>
-            <span className="flex items-center gap-2">
-              <WorkGlyph name="eye" size="sm" className="shrink-0" />
-              {t('projects.mine.moveNote')}
-            </span>
-          </WorkMenuLabel>
+          <WorkMenuLabel glyph="eye">{t('projects.mine.moveNote')}</WorkMenuLabel>
           <WorkMenuSeparator />
           <RadixMenu.RadioGroup value={current}>
             {SECTION_KEYS.map((section) => (
@@ -137,13 +133,13 @@ export const MoveMenu = ({
           {current === 'plan' ? null : (
             <>
               <WorkMenuSeparator />
-              <p className="m-0 flex items-center gap-2 px-3 pt-1 pb-2 text-pill-small text-ink-tertiary">
+              <WorkMenuNote>
                 <StepKeys />
                 {t('projects.mine.hint.step')}
-              </p>
+              </WorkMenuNote>
             </>
           )}
-        </RadixMenu.Content>
+        </WorkMenuContent>
       </RadixMenu.Portal>
     </RadixMenu.Root>
   );

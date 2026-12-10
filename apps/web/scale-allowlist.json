@@ -458,16 +458,12 @@
       "negative -1px": 2,
       "negative -2px": 1,
       "negative -4px": 2,
-      "negative -6px": 2,
       "nudge -1px": 2,
       "nudge -2px": 1,
-      "nudge 1px": 1,
       "nudge 2px": 1,
       "off-scale radius 1px": 1,
       "off-scale radius 6px": 2,
-      "off-scale spacing -6px": 2,
       "off-scale spacing 14px": 1,
-      "off-scale spacing 7px": 1,
       "off-scale spacing 9px": 1
     },
     "features/settings/choices.tsx": {

@@ -394,6 +394,10 @@
 @utility max-h-popover-room {
   max-height: var(--radix-popover-content-available-height);
 }
+/* A menu or a submenu, likewise: a long one scrolls inside, never past the window's edge. */
+@utility max-h-menu-room {
+  max-height: var(--radix-dropdown-menu-content-available-height);
+}
 
 /* Words turned on their side, read bottom to top: a collapsed Board column's status pill (addendum Q5). */
 @utility text-sideways {

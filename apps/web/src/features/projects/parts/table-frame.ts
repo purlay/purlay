@@ -1,5 +1,5 @@
 /**
- * The surfaces work sits on (D-388, "less white"): the page takes a tint and what you work on rises from it, white, with an
+ * The surfaces work sits on (D-390, "less white"): the page takes a tint and what you work on rises from it, white, with an
  * edge of its own and the container's shadow. A table of work is such a container, its column names on a band near the
  * page's tone. The List's tree, My work and the Overview's table use them, the summary strip and the List's stages the
  * container alone. A group's heading as a shelf on the page's tone (`table-group`) comes with the List's grid, which sets

@@ -32,7 +32,7 @@ import { useWorkspace } from '../../shell/workspace';
 import { REFUSED, refusedFields, titleReason, useChange, type ItemField } from '../item-change';
 import { bodyProblem, characters, titleProblem } from '../work-item-text';
 import type { ItemViewProps } from './item-views';
-import { RAISED_CONTAINER } from '../parts/table-frame';
+import { RAISED_CONTAINER, TABLE_HEAD } from '../parts/table-frame';
 import { WorkConfirmDialog } from '../parts/work-dialog';
 
 interface EditFormProps {
@@ -481,7 +481,10 @@ const ListView = ({
       {/* The columns' names, as a table's head is read by the eye; each row says them again to a screen reader. */}
       <div
         aria-hidden="true"
-        className="flex items-center gap-3 border-b-hairline border-table-divider bg-table-head px-4 py-2 text-caption font-medium text-ink-muted max-narrow:hidden"
+        className={cn(
+          'flex items-center gap-3 px-4 py-2 text-caption font-medium text-ink-muted max-narrow:hidden',
+          TABLE_HEAD,
+        )}
       >
         <span className="w-8 shrink-0" />
         <span className="min-w-0 flex-1">{t('projects.items.column.item')}</span>

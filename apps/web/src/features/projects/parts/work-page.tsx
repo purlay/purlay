@@ -1,5 +1,5 @@
 /**
- * A Projects screen's frame (approved design, 2026-11-30): the work area on the page's tint (D-388), scrolling under nothing; its page padded 28
+ * A Projects screen's frame (approved design, 2026-11-30): the work area on the page's tint (D-390), scrolling under nothing; its page padded 28
  * above, 32 at the sides, 48 below (20 / 16 / 40 on a narrow window, where a bar with the menu button and the screen's name
  * heads it, as the rail and the sidebar become a drawer).
  */

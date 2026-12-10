@@ -301,7 +301,7 @@
 }
 
 /*
- * The Projects product's left menu (D-388): its column reads its own ground and hover, a step apart from the tinted page,
+ * The Projects product's left menu (D-390): its column reads its own ground and hover, a step apart from the tinted page,
  * by pointing the navigation's ground and hover at them for everything inside it (the head's buttons, the rows). Chat's
  * sidebar keeps `nav-surface` and `nav-hover`.
  */

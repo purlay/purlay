@@ -7,7 +7,7 @@ const expectClasses = (list: string, wanted: readonly string[]): void => {
   for (const one of wanted) expect(classes).toContain(one);
 };
 
-describe('the surfaces work sits on (D-388)', () => {
+describe('the surfaces work sits on (D-390)', () => {
   test('a raised container is white on the tinted page, with its own edge and shadow', () => {
     expectClasses(RAISED_CONTAINER, [
       'bg-table-surface',

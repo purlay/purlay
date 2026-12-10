@@ -19,7 +19,7 @@ export const fieldClasses = cn('h-input rounded-lg px-3', FIELD_LOOK);
 export const compactFieldClasses = cn('h-primary rounded-md px-3', FIELD_LOOK);
 
 /**
- * A toolbar's search on the tinted page (D-388): white, with a secondary control's 3:1 edge, so it reads as a control on the
+ * A toolbar's search on the tinted page (D-390): white, with a secondary control's 3:1 edge, so it reads as a control on the
  * page as the buttons beside it do; a search glyph sits in its left padding.
  */
 export const toolbarSearchClasses =

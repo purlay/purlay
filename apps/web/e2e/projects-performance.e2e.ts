@@ -462,9 +462,6 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
       // Rows carried among their siblings, the rows parting as they go, and dropped, the pointer moving as a hand does (addendum
       // A4, g1c triage §4): twice a sub-task six rows down among its siblings, then a task with its open branch of sub-tasks past
       // the next task and its branch. Each drop is held to have moved the place, so the frames are those of a parting List.
-      await grid.evaluate((element) => {
-        element.scrollTop = 0;
-      });
       const dragFrames: number[] = [];
       const dragLong: number[] = [];
       for (const [carried, rows] of [
@@ -472,21 +469,19 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
         ['[data-item-row][aria-level="3"]', 6],
         ['[data-item-row][aria-expanded="true"]', 15],
       ] as const) {
-        const row = grid.locator(carried).first();
-        // Edge scrolling can move the viewport while the pointer carries a row. Compare both
-        // positions in the List's content coordinates, and check the very row we picked up.
-        const from = await row.evaluate((element) => {
-          const grid = element.closest('[role="treegrid"]');
-          if (grid === null) throw new Error('drag source is outside the List');
-          const { x, y, height } = element.getBoundingClientRect();
-          return {
-            x,
-            y,
-            height,
-            top: y - grid.getBoundingClientRect().top + grid.scrollTop,
-            id: element.getAttribute('data-item-id'),
-          };
+        await grid.evaluate((element) => {
+          element.scrollTop = 0;
         });
+        const row = grid.locator(carried).first();
+        const id = await row.getAttribute('data-item-id');
+        if (id === null) throw new Error('drag source has no item id');
+        const path = `/api/workspaces/${workspaceId}/work-items/${id}`;
+        const readItem = (): Promise<{ rank: string; parentId: string | null }> => client.get(path);
+        const before = await readItem();
+        const source = grid.locator(`[data-item-id="${id}"]`);
+        await source.scrollIntoViewIfNeeded();
+        const from = await source.boundingBox();
+        if (!from) throw new Error('drag source is not visible');
         await page.mouse.move(from.x + 300, from.y + from.height / 2);
         await page.mouse.down();
         const moved = await framesWhile(page, async () => {
@@ -497,20 +492,18 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
         });
         dragFrames.push(...moved.frames);
         dragLong.push(...moved.long);
-        const place = grid.locator('[data-item-row][aria-hidden="true"]');
-        if (from.id === null) throw new Error('drag source has no item id');
-        await expect(place).toHaveAttribute('data-item-id', from.id);
-        const placeTop = await grid.evaluate((element) => {
-          const placeholder = element.querySelector('[data-item-row][aria-hidden="true"]');
-          if (placeholder === null) throw new Error('the carried row has no place');
-          return (
-            placeholder.getBoundingClientRect().top -
-            element.getBoundingClientRect().top +
-            element.scrollTop
-          );
-        });
-        expect(placeTop - from.top, 'the place moved down the List').toBeGreaterThan(from.height);
         await page.mouse.up();
+        // Edge scrolling can unmount the placeholder. Check the saved order of the
+        // same item after the drop, outside the frame measurement.
+        await expect
+          .poll(
+            async () => {
+              const after = await readItem();
+              return after.parentId === before.parentId && after.rank > before.rank;
+            },
+            { message: 'the carried item moved down among its siblings' },
+          )
+          .toBe(true);
         await page.waitForTimeout(600);
       }
       await slowed(cdp, 1);

@@ -132,10 +132,7 @@ const Lede = ({
         </>
       )}
       <Tooltip look="slip" side="bottom" content={t('projects.mine.workspaceDayTip', { zone })}>
-        <span
-          tabIndex={0}
-          className="inline-flex items-center gap-1-5 rounded-sm text-ink-tertiary"
-        >
+        <span tabIndex={0} className="inline-flex items-center gap-1 rounded-sm text-ink-tertiary">
           <WorkGlyph name="sun" size="sm" />
           {t('projects.mine.workspaceDay', {
             day: weekdayDay(locale, today),
@@ -151,7 +148,7 @@ const Lede = ({
 const Tabs = (): React.JSX.Element => {
   const { t } = useI18n();
   const tab =
-    'relative inline-flex h-view-tab shrink-0 items-center gap-1-5 px-2-5 text-control whitespace-nowrap max-phone:h-touch';
+    'relative inline-flex h-view-tab shrink-0 items-center gap-1 px-3 text-control whitespace-nowrap max-phone:h-touch';
   return (
     <div
       role="tablist"
@@ -612,7 +609,7 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
           <VisuallyHidden>{t('projects.mine.search')}</VisuallyHidden>
           <WorkGlyph
             name="search"
-            className="pointer-events-none absolute left-2-5 text-ink-tertiary"
+            className="pointer-events-none absolute left-3 text-ink-tertiary"
           />
           <input
             type="search"
@@ -622,18 +619,18 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
             onChange={(event) => {
               setSearch(event.target.value);
             }}
-            className="h-control w-search rounded-md border-hairline border-table-border bg-field pr-2-5 pl-8 text-control font-normal text-ink transition duration-hover ease-standard placeholder:text-ink-tertiary hover:border-edge-strong focus:border-accent focus:bg-table-surface focus:shadow-field-focus focus:outline-none max-phone:h-touch max-phone:w-full"
+            className="h-control w-search rounded-md border-hairline border-table-border bg-field pr-3 pl-8 text-control font-normal text-ink transition duration-hover ease-standard placeholder:text-ink-tertiary hover:border-edge-strong focus:border-accent focus:bg-table-surface focus:shadow-field-focus focus:outline-none max-phone:h-touch max-phone:w-full"
           />
         </label>
         <p
           aria-label={t('projects.mine.hints')}
           className="m-0 ml-auto flex items-center gap-4 text-control font-normal text-ink-tertiary max-phone:hidden"
         >
-          <span className="inline-flex items-center gap-1-5">
+          <span className="inline-flex items-center gap-1">
             <Kbd>M</Kbd>
             {t('projects.mine.hint.move')}
           </span>
-          <span className="inline-flex items-center gap-1-5">
+          <span className="inline-flex items-center gap-1">
             <StepKeys />
             {t('projects.mine.hint.step')}
           </span>
@@ -771,7 +768,7 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
                     <div
                       role="gridcell"
                       className={cn(
-                        'flex h-full items-end gap-3 border-b-hairline border-table-divider pr-3 pb-2-5 pl-3 transition-colors duration-hover ease-standard max-phone:min-h-touch max-phone:items-center max-phone:pb-0 max-phone:pl-1',
+                        'flex h-full items-end gap-3 border-b-hairline border-table-divider pr-3 pb-2 pl-3 transition-colors duration-hover ease-standard max-phone:min-h-touch max-phone:items-center max-phone:pb-0 max-phone:pl-1',
                         !line.first && 'max-phone:pt-8',
                         whole && 'bg-table-selected',
                       )}
@@ -817,7 +814,7 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
                         <VisuallyHidden>{`, ${t('projects.mine.sectionCount', { count: line.count })}`}</VisuallyHidden>
                       </span>
                       {line.section === 'plan' ? (
-                        <span className="mb-1-5 min-w-0 truncate text-control font-normal text-ink-tertiary max-phone:hidden">
+                        <span className="mb-1 min-w-0 truncate text-control font-normal text-ink-tertiary max-phone:hidden">
                           {t('projects.mine.planNote')}
                         </span>
                       ) : null}
@@ -1111,7 +1108,7 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
             <div
               aria-hidden="true"
               data-drop-line=""
-              className="pointer-events-none absolute right-3 left-3 z-sticky h-0-5 -translate-y-1/2 rounded-hair bg-focus-ring before:absolute before:top-1/2 before:-left-1-5 before:size-2 before:-translate-y-1/2 before:rounded-pill before:border-marker before:border-focus-ring before:bg-table-surface"
+              className="pointer-events-none absolute right-3 left-3 z-sticky h-0-5 -translate-y-1/2 rounded-hair bg-focus-ring before:absolute before:top-1/2 before:right-full before:size-2 before:-translate-y-1/2 before:rounded-pill before:border-marker before:border-focus-ring before:bg-table-surface"
               style={{ top: target.lineTop }}
             />
           ) : null}
@@ -1211,7 +1208,7 @@ const ProjectChip = ({
           onChange(event.target.value === '' ? null : event.target.value);
           event.currentTarget.form?.querySelector('input')?.focus();
         }}
-        className="h-7 max-w-col-health appearance-none truncate rounded-pill border-hairline border-table-border bg-table-surface pr-7 pl-2-5 text-fine-loose text-ink-secondary hover:border-edge-strong"
+        className="h-7 max-w-col-health appearance-none truncate rounded-pill border-hairline border-table-border bg-table-surface pr-7 pl-2 text-fine-loose text-ink-secondary hover:border-edge-strong"
       >
         <option value="">{t('projects.none.title')}</option>
         {projects.map((project) => (
@@ -1223,7 +1220,7 @@ const ProjectChip = ({
       <WorkGlyph
         name="chevron"
         size="xs"
-        className="pointer-events-none absolute right-2-5 text-ink-tertiary"
+        className="pointer-events-none absolute right-2 text-ink-tertiary"
       />
     </label>
   );

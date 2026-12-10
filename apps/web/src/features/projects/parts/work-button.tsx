@@ -22,7 +22,7 @@ export type PhoneHeight = 'touch';
 // on a fill (`work-on-fill`, buttons v1): the blue ring on the blue fill was 1:1.
 // On a phone every button is a finger's 40 (polish v5.2).
 const FRAME =
-  'press inline-flex shrink-0 items-center justify-center gap-1-5 whitespace-nowrap border-hairline text-control disabled:cursor-not-allowed disabled:border-transparent disabled:shadow-none';
+  'press inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap border-hairline text-control disabled:cursor-not-allowed disabled:border-transparent disabled:shadow-none';
 const BASE = cn(FRAME, 'max-phone:h-10');
 /** On a phone a finger's 44 instead (the bar for chosen rows, as a sheet): one height class, never two for the order to settle. */
 const BASE_TOUCH = cn(FRAME, 'max-phone:h-touch');

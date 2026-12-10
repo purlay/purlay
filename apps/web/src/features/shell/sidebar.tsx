@@ -73,7 +73,7 @@ export const Sidebar = ({ overlay = false }: SidebarProps): React.JSX.Element =>
         <>
           <div
             data-ring-on
-            className="work-type flex h-header shrink-0 items-center gap-0-5 pr-3 pl-4"
+            className="work-type flex h-header shrink-0 items-center gap-0-5 pr-3 pl-2"
           >
             <div className="mr-auto flex min-w-0 items-center">
               <WorkspaceMenu />
@@ -97,7 +97,7 @@ export const Sidebar = ({ overlay = false }: SidebarProps): React.JSX.Element =>
               first row of the sidebar and the first row of the screen read as one. */}
           <div
             data-ring-on
-            className="work-type flex h-header shrink-0 items-center gap-0-5 pr-3 pl-4"
+            className="work-type flex h-header shrink-0 items-center gap-0-5 pr-3 pl-2"
           >
             <div className="mr-auto flex min-w-0 items-center">
               <WorkspaceMenu />

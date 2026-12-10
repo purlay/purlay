@@ -13,7 +13,7 @@ import { blockerWords, type BlockedEntry } from '../blocking';
 import { WorkGlyph } from './work-glyph';
 
 const CHIP =
-  'inline-flex h-pill-sm shrink-0 cursor-default items-center gap-1 rounded-chip pr-1-75 pl-1-5 text-fine font-medium whitespace-nowrap';
+  'inline-flex h-pill-sm shrink-0 cursor-default items-center gap-1 rounded-chip pr-1-75 pl-2 text-fine font-medium whitespace-nowrap';
 
 /** The data attribute a Blocked chip carries its item's id in, which the one tooltip reads. */
 const TIP_ATTRIBUTE = 'data-blocked-tip';
@@ -132,7 +132,7 @@ export const BlockedTip = ({
     <div
       aria-hidden="true"
       data-blocked-tooltip=""
-      className="pointer-events-none fixed z-popover flex max-w-tip flex-col gap-0-5 rounded-lg bg-toast-bg px-2-5 py-2 text-fine text-toast-ink shadow-float"
+      className="pointer-events-none fixed z-popover flex max-w-tip flex-col gap-0-5 rounded-lg bg-toast-bg px-3 py-2 text-fine text-toast-ink shadow-float"
       style={{ left: shown.left, top: shown.top }}
     >
       <span className="text-toast-ink-muted">{t('projects.chip.tipTitle')}</span>
@@ -149,4 +149,4 @@ export const BlockedTip = ({
 };
 
 /** The gap between a chip and its tooltip. */
-const TIP_GAP = lengthPx['space-1-5'];
+const TIP_GAP = lengthPx['space-1'];

@@ -126,6 +126,6 @@ test.describe('a windowed Board column', () => {
     await page.evaluate(() => {
       localStorage.setItem('purlay.projects.density', 'compact');
     });
-    await check('10px', 8);
+    await check('8px', 8);
   });
 });

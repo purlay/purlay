@@ -17,8 +17,8 @@ const CHOICES = [
 /** A segment of a `SegmentTrack`: its raised key is the track's, sliding under the chosen one, so a segment is only its words. */
 export const segmentLook = (chosen: boolean, words: 'pill' | 'control' = 'pill'): string =>
   cn(
-    'press-icon inline-flex h-small items-center gap-1-5 rounded-segment',
-    words === 'pill' ? 'px-2-5 text-pill' : 'px-3 text-control',
+    'press-icon inline-flex h-small items-center gap-1 rounded-segment',
+    words === 'pill' ? 'px-2 text-pill' : 'px-3 text-control',
     chosen ? 'text-ink' : 'text-ink-secondary hover:text-ink',
   );
 

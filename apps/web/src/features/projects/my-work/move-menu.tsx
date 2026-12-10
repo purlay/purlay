@@ -137,7 +137,7 @@ export const MoveMenu = ({
           {current === 'plan' ? null : (
             <>
               <WorkMenuSeparator />
-              <p className="m-0 flex items-center gap-2 px-2-5 pt-1 pb-1-5 text-pill-small text-ink-tertiary">
+              <p className="m-0 flex items-center gap-2 px-3 pt-1 pb-2 text-pill-small text-ink-tertiary">
                 <StepKeys />
                 {t('projects.mine.hint.step')}
               </p>

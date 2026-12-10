@@ -164,7 +164,7 @@ const ShapeList = ({
                 ))}
               </WorkMenu>
             ) : (
-              <label className="order-last flex basis-full items-center gap-1-5 pb-2 pl-2 text-meta text-ink-tertiary">
+              <label className="order-last flex basis-full items-center gap-2 pb-2 pl-2 text-meta text-ink-tertiary">
                 <Checkbox
                   checked={row.contains === true}
                   onChange={(event) => {
@@ -394,7 +394,7 @@ const EditProjectDialog = ({
           }}
           className={cn(
             fieldClasses,
-            'field-sizing-content h-auto min-h-20 resize-none py-2-5 text-prose',
+            'field-sizing-content h-auto min-h-20 resize-none py-3 text-prose',
           )}
         />
         <div className="grid grid-cols-2 gap-x-4 max-phone:grid-cols-1">

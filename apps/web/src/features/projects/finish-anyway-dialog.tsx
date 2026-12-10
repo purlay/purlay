@@ -23,7 +23,7 @@ import type { BlockedRefusal } from './views/project-views';
 const STILL_OPEN_NAMED = 3;
 
 const FIELD =
-  'block w-full resize-y rounded-lg border-hairline border-table-border bg-field px-3 py-2-5 text-row text-ink transition duration-hover ease-standard placeholder:text-ink-tertiary hover:border-edge-strong focus:border-accent focus:bg-table-surface focus:shadow-input-focus focus:outline-none aria-[invalid=true]:border-pill-red-dot';
+  'block w-full resize-y rounded-lg border-hairline border-table-border bg-field px-3 py-3 text-row text-ink transition duration-hover ease-standard placeholder:text-ink-tertiary hover:border-edge-strong focus:border-accent focus:bg-table-surface focus:shadow-input-focus focus:outline-none aria-[invalid=true]:border-pill-red-dot';
 
 export const FinishAnywayDialog = ({
   item,
@@ -106,7 +106,7 @@ export const FinishAnywayDialog = ({
       <div className="mt-1 text-control font-medium text-ink">
         {t('projects.override.stillOpen')}
       </div>
-      <ul className="mt-2 flex flex-col gap-1-5">
+      <ul className="mt-2 flex flex-col gap-2">
         {named.map((blocker) => (
           <li key={blocker.id} className="flex min-w-0 items-center gap-2 text-row text-ink">
             <WorkGlyph name="lock" size="sm" className="shrink-0 text-pill-red-ink" />
@@ -143,7 +143,7 @@ export const FinishAnywayDialog = ({
       />
       <div
         id={`${fieldId}-hint`}
-        className="mt-1-5 flex items-start justify-between gap-3 text-meta text-ink-secondary"
+        className="mt-2 flex items-start justify-between gap-3 text-meta text-ink-secondary"
       >
         <span>{t('projects.override.hint')}</span>
         <span className={cn('shrink-0 tabular-nums', tooLong && 'font-medium text-pill-red-ink')}>

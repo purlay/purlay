@@ -1,7 +1,7 @@
 /**
  * Air in a project's List and Board (G1.density, dashboard spec v1.7 §8): comfortable, the default, gives a List row 48 px and
  * 32 px above a stage's heading; a Board's columns 20 px apart, its cards 16 px inside and 12 px apart. Compact keeps the v1.6
- * values (32 px rows since D-387 step 5, the polished 28 px above a heading, 10 px inside a card, 8 px between cards). Measured in the browser, both themes.
+ * values (32 px rows since D-387 step 5, the polished 28 px above a heading, 8 px inside a card since step 6, 8 px between cards). Measured in the browser, both themes.
  */
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';

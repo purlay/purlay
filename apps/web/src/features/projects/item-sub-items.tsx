@@ -84,7 +84,7 @@ export const SubItems = ({
   const share = children.length === 0 ? 0 : Math.round((done / children.length) * 100);
   return (
     <section aria-labelledby={id} className="mt-8">
-      <div className="mb-2-5 flex items-center gap-2">
+      <div className="mb-3 flex items-center gap-2">
         <h3 id={id} className="m-0 text-row font-semibold text-ink">
           {t('projects.panel.children')}
         </h3>
@@ -130,7 +130,7 @@ export const SubItems = ({
                     onClick={() => {
                       onOpen(child.id);
                     }}
-                    className="flex min-h-10 w-full items-center gap-2-5 border-b-hairline border-table-divider px-1 text-left text-row font-normal transition-colors duration-hover ease-standard hover:bg-table-hover focus-visible:-outline-offset-focus"
+                    className="flex min-h-10 w-full items-center gap-2 border-b-hairline border-table-divider px-1 text-left text-row font-normal transition-colors duration-hover ease-standard hover:bg-table-hover focus-visible:-outline-offset-focus"
                   >
                     <span className={DOT_TEXT[look.hue]}>
                       <StatusGlyph shape={look.shape} size="sm" />

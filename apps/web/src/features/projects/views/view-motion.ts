@@ -18,7 +18,7 @@ const css = (name: string): string =>
 const ms = (name: string): number => parseDuration(css(name));
 
 /** How far the old view moves away and the new one travels, in pixels. */
-const LEAVE_PX = lengthPx['space-1-5'];
+const LEAVE_PX = lengthPx['space-1'];
 const ARRIVE_PX = lengthPx['space-3'];
 
 export interface ViewMotion {

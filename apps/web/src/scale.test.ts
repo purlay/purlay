@@ -72,7 +72,7 @@ describe('the scale (D-387)', () => {
   });
 
   // Migration step 5 (#1694): widths and heights on the 4px grid.
-  test('draws every width and height on the grid but two skeletons and the List’s tree lines', async () => {
+  test('draws every width and height on the grid but two skeletons', async () => {
     const boxes = (await audit())
       .filter((finding) => finding.key.includes(' dimension '))
       .map((finding) => `${finding.file} ${finding.key}`);
@@ -80,9 +80,24 @@ describe('the scale (D-387)', () => {
       // A skeleton as tall as what it stands for, whose rules and hairlines are 1 and 2px (U1-H4).
       `${DASHBOARD_STYLESHEET} off-scale dimension 206px`,
       `${DASHBOARD_STYLESHEET} off-scale dimension 73px`,
-      // A branch's stroke and a heading's spacer, set on the half-step indents they join (step 6).
-      'features/projects/views/tree-row.tsx off-scale dimension 10px',
-      'features/projects/views/tree-view.tsx off-scale dimension 10px',
+    ]);
+  });
+
+  // Migration step 6 (#1694): the 6 and 10px half steps fold onto 4, 8 and 12.
+  test('spaces nothing by 6 or 10px but the bleeds whose negative the ratchet cannot move', async () => {
+    const halfSteps = (await audit())
+      .filter((finding) => / -?(6|10)px$/.test(finding.key) && !finding.key.includes(' radius '))
+      .map((finding) => finding.file);
+    expect([...new Set(halfSteps)].sort()).toEqual([
+      // A fill or a hover drawn past the column its words line up with: the negative and its padding are one pair.
+      DASHBOARD_STYLESHEET,
+      'features/projects/description-editor.tsx',
+      'features/projects/item-comments.tsx',
+      'features/projects/item-fields.tsx',
+      // The phone crumb drawn up into the page's top padding.
+      'features/projects/project-head.tsx',
+      // The view options' button drawn into its tab's end.
+      'features/projects/views/view-bar.tsx',
     ]);
   });
 

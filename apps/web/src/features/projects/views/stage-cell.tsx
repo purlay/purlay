@@ -72,7 +72,7 @@ export const StageCell = memo(function StageCell({
       }}
       role="gridcell"
       className={cn(
-        'flex h-full items-center gap-3 border-b-hairline border-table-divider pb-2 pl-2 max-phone:flex-wrap max-phone:gap-y-1-5 max-phone:pt-5',
+        'flex h-full items-center gap-3 border-b-hairline border-table-divider pb-2 pl-2 max-phone:flex-wrap max-phone:gap-y-1 max-phone:pt-5',
         first ? 'pt-3' : comfortable ? 'pt-8' : 'pt-7',
       )}
     >
@@ -83,7 +83,7 @@ export const StageCell = memo(function StageCell({
         onClick={() => {
           actions.toggle(line, !line.expanded);
         }}
-        className="inline-flex items-center gap-2 rounded-pill max-phone:relative max-phone:after:absolute max-phone:after:-inset-y-1-5"
+        className="inline-flex items-center gap-2 rounded-pill max-phone:relative max-phone:after:absolute max-phone:after:inset-x-0 max-phone:after:top-1/2 max-phone:after:h-touch max-phone:after:-translate-y-1/2"
       >
         <WorkGlyph
           name="chevron"

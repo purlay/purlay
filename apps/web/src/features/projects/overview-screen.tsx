@@ -133,7 +133,7 @@ const ZoneNotice = (): React.JSX.Element | null => {
         <Link
           to="settings"
           params={{ slug: workspace.slug, section: 'general' }}
-          className="relative rounded-sm font-medium whitespace-nowrap text-accent-text after:absolute after:-inset-x-0-5 after:-inset-y-1 hover:underline max-phone:after:-inset-y-1-5"
+          className="relative rounded-sm font-medium whitespace-nowrap text-accent-text after:absolute after:-inset-x-0-5 after:-inset-y-1 hover:underline max-phone:after:top-1/2 max-phone:after:bottom-auto max-phone:after:h-control max-phone:after:-translate-y-1/2"
         >
           {t('projects.dashboard.zone.set')}
         </Link>
@@ -456,7 +456,7 @@ export const OverviewScreen = (): React.JSX.Element => {
             <button
               type="button"
               onClick={showArchived}
-              className="relative rounded-sm font-medium text-accent-text after:absolute after:-inset-x-0-5 after:-inset-y-1 hover:underline max-phone:after:-inset-y-1-5"
+              className="relative rounded-sm font-medium text-accent-text after:absolute after:-inset-x-0-5 after:-inset-y-1 hover:underline max-phone:after:top-1/2 max-phone:after:bottom-auto max-phone:after:h-control max-phone:after:-translate-y-1/2"
             >
               {t('projects.overview.showArchived')}
             </button>

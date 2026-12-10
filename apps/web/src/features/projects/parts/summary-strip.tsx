@@ -63,7 +63,7 @@ const Figure = ({
   readonly label: string;
   readonly late?: boolean;
 }): React.JSX.Element => (
-  <span className="flex items-baseline gap-1-5 whitespace-nowrap">
+  <span className="flex items-baseline gap-1 whitespace-nowrap">
     <b className={cn('text-summary-figure tabular-nums', late ? 'text-pill-red-ink' : 'text-ink')}>
       {value}
     </b>{' '}
@@ -99,7 +99,7 @@ const SummaryStripView = ({
       <Figure value={format.number(total - done)} label={t('projects.summary.open')} />
       {hiddenFinished === 0 ? null : (
         // A stand-up sees what is missing and gets it back in one click.
-        <span className="inline-flex items-baseline gap-1-5 whitespace-nowrap">
+        <span className="inline-flex items-baseline gap-1 whitespace-nowrap">
           {t('projects.summary.finishedHidden', { count: hiddenFinished })}
           <span aria-hidden="true">·</span>
           <button

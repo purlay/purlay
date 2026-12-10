@@ -417,7 +417,7 @@ export const ViewBar = memo(function ViewBar({
         }}
         className={cn(
           TAB,
-          compact ? 'px-2' : 'px-2-5',
+          compact ? 'px-2' : 'px-3',
           isCurrent ? 'text-ink' : 'text-ink-secondary hover:bg-table-hover hover:text-ink',
           isCurrent && withMenu && 'pr-1',
         )}
@@ -527,7 +527,10 @@ export const ViewBar = memo(function ViewBar({
       >
         {standard.map(renderTab)}
         {savedTabs.length > 0 && savedShown ? (
-          <span aria-hidden="true" className="mx-1-5 mb-2-5 h-4 w-hair shrink-0 bg-edge-strong" />
+          <span
+            aria-hidden="true"
+            className="mx-2 h-4 w-hair shrink-0 self-center bg-edge-strong"
+          />
         ) : null}
         {savedTabs.map(renderTab)}
       </div>
@@ -630,7 +633,7 @@ export const ViewBar = memo(function ViewBar({
           <span key={tab.id} className="contents">
             <span
               data-full={tab.id}
-              className={cn(TAB, 'px-2-5', tab.id === currentId && withMenu && 'pr-1')}
+              className={cn(TAB, 'px-3', tab.id === currentId && withMenu && 'pr-1')}
             >
               {tabLook(tab, false)}
             </span>
@@ -640,7 +643,7 @@ export const ViewBar = memo(function ViewBar({
           </span>
         ))}
         <span data-measure="option" className="mr-1 -ml-1-5 inline-block size-6" />
-        <span data-measure="divider" className="mx-1-5 inline-block h-4 w-hair" />
+        <span data-measure="divider" className="mx-2 inline-block h-4 w-hair" />
         <span data-measure="more" className={SMALL}>
           {moreWords(moreCount)}
         </span>
@@ -661,7 +664,7 @@ const sameSet = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean =>
 
 /** A tab: 36 tall (40 on a phone), its top corners round, 13px medium words, a 16px glyph. */
 const TAB =
-  'relative inline-flex h-view-tab shrink-0 items-center gap-1-5 rounded-view-tab text-control whitespace-nowrap no-underline transition-colors duration-hover ease-standard select-none max-phone:h-10 touch-pan-x';
+  'relative inline-flex h-view-tab shrink-0 items-center gap-1 rounded-view-tab text-control whitespace-nowrap no-underline transition-colors duration-hover ease-standard select-none max-phone:h-10 touch-pan-x';
 /** N more and +: 28 tall, 4 above the line. */
 const SMALL =
   'mb-1 inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-control whitespace-nowrap text-ink-secondary transition-colors duration-hover ease-standard hover:bg-button-hover hover:text-ink aria-expanded:bg-button-press aria-expanded:text-ink';
@@ -722,7 +725,7 @@ export const MenuOwner = ({
   readonly words: string;
   readonly glyph: WorkGlyphName;
 }): React.JSX.Element => (
-  <p className="flex max-w-tip items-start gap-2 px-2-5 pt-2 pb-1-5 text-pill-small text-ink-tertiary">
+  <p className="flex max-w-tip items-start gap-2 px-3 pt-2 pb-2 text-pill-small text-ink-tertiary">
     <WorkGlyph name={glyph} size="sm" className="mt-hair shrink-0" />
     {words}
   </p>
@@ -750,7 +753,7 @@ const ClusterRuler = ({
       {tight ? null : <span className={MODIFIED_WORD}>{t('projects.views.modified')}</span>}
       {button(
         'ghost',
-        tight ? 'px-1-5' : '',
+        tight ? 'w-7 px-0' : '',
         <>
           <WorkGlyph name="reset" />
           {tight ? null : t('projects.views.reset')}
@@ -767,7 +770,7 @@ const ClusterRuler = ({
             ? null
             : button(
                 'secondary',
-                '-ml-px rounded-l-none px-1-5',
+                '-ml-px rounded-l-none w-7 px-0',
                 <WorkGlyph name="chevron" size="sm" />,
               )}
         </span>
@@ -823,7 +826,7 @@ export const ChangedCluster = ({
       glyph="reset"
       onClick={changes.onReset}
       {...(words ? {} : { 'aria-label': t('projects.views.reset') })}
-      className={cn('max-phone:h-10', !words && 'px-1-5')}
+      className={cn('max-phone:h-10', !words && 'w-7 px-0')}
     >
       {words ? t('projects.views.reset') : null}
     </WorkButton>
@@ -861,7 +864,7 @@ export const ChangedCluster = ({
                 <WorkButton
                   height="small"
                   aria-label={t('projects.views.saveMore')}
-                  className="-ml-hair rounded-l-none px-1-5 max-phone:h-10 focus-visible:z-raised"
+                  className="-ml-hair rounded-l-none w-7 px-0 max-phone:h-10 focus-visible:z-raised"
                 >
                   <WorkGlyph name="chevron" size="sm" className="text-ink-secondary" />
                 </WorkButton>
@@ -938,7 +941,7 @@ const RenameField = ({
           finish(problem(name) === null && name.trim() !== tab.label ? name.trim() : null);
         }}
         className={cn(
-          'h-6 w-view-rename rounded-chip border-hairline bg-table-surface px-1-5 text-control text-ink outline-none',
+          'h-6 w-view-rename rounded-chip border-hairline bg-table-surface px-2 text-control text-ink outline-none',
           refusal === null
             ? 'border-accent shadow-field-focus'
             : 'border-pill-red-dot shadow-title-error-inset',
@@ -974,11 +977,11 @@ const FirstUseHint = ({ onDismiss }: { readonly onDismiss: () => void }): React.
       >
         <p className="mb-0-5 font-semibold">{t('projects.views.hintTitle')}</p>
         <p className="text-toast-ink-muted">{t('projects.views.hintBody')}</p>
-        <div className="mt-2-5 flex justify-end">
+        <div className="mt-3 flex justify-end">
           <button
             type="button"
             onClick={onDismiss}
-            className="rounded-md px-1-5 py-1 font-semibold text-toast-action"
+            className="rounded-md px-2 py-1 font-semibold text-toast-action"
           >
             {t('projects.views.gotIt')}
           </button>

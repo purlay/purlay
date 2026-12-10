@@ -120,7 +120,7 @@ const focusLost = (): boolean =>
 const subContentClasses =
   'work-type work-surface z-popover max-h-palette-list min-w-menu overflow-y-auto rounded-xl bg-table-surface p-1 text-ink shadow-float-edge data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out';
 const subItemClasses =
-  'flex h-control w-full cursor-pointer items-center gap-2-5 rounded-md px-2-5 text-left text-control font-normal text-ink data-[highlighted]:bg-table-hover data-[state=open]:bg-table-hover';
+  'flex h-control w-full cursor-pointer items-center gap-2 rounded-md px-3 text-left text-control font-normal text-ink data-[highlighted]:bg-table-hover data-[state=open]:bg-table-hover';
 
 /** The ancestors of an item, top first. */
 const ancestorsOf = (items: readonly SnapshotItem[], item: SnapshotItem): SnapshotItem[] => {
@@ -528,7 +528,7 @@ const ItemPanel = ({
         {refusal !== null && (
           <p
             role="alert"
-            className="mt-2 flex items-start gap-2-5 rounded-lg bg-pill-red-bg px-3 py-2-5 text-note text-pill-red-ink"
+            className="mt-2 flex items-start gap-2 rounded-lg bg-pill-red-bg px-3 py-2 text-note text-pill-red-ink"
           >
             <WorkGlyph name="lock" className="mt-hair" />
             <span className="min-w-0 flex-1">{refusal}</span>
@@ -563,7 +563,7 @@ const ItemPanel = ({
                     })}
                     className={cn(
                       pillLook(look.hue, 'md'),
-                      'hover:shadow-pill-hover max-phone:relative max-phone:after:absolute max-phone:after:-inset-y-2-5',
+                      'hover:shadow-pill-hover max-phone:relative max-phone:after:absolute max-phone:after:inset-x-0 max-phone:after:top-1/2 max-phone:after:h-touch max-phone:after:-translate-y-1/2',
                     )}
                   >
                     <StatusGlyph shape={look.shape} />
@@ -810,7 +810,7 @@ const ItemPanel = ({
         />
         <ItemLinks work={work} item={row} canEdit={canEdit} actions={actions} />
         <section aria-labelledby={`activity-${row.id}`} className="mt-8">
-          <div className="mb-2-5 flex items-center gap-2">
+          <div className="mb-3 flex items-center gap-2">
             <h3 id={`activity-${row.id}`} className="m-0 text-row font-semibold text-ink">
               {t('projects.panel.activity')}
             </h3>
@@ -960,7 +960,7 @@ const ItemPanel = ({
           ref={heading}
           id={`panel-${itemId}`}
           tabIndex={-1}
-          className="flex min-w-0 items-center gap-1-5 text-control font-normal text-ink-tertiary outline-none"
+          className="flex min-w-0 items-center gap-1 text-control font-normal text-ink-tertiary outline-none"
         >
           <VisuallyHidden>{row?.title ?? t('projects.panel.label')}</VisuallyHidden>
           {stage !== undefined && (

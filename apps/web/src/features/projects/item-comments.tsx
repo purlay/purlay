@@ -245,7 +245,7 @@ const Composer = ({
   const named = picked.filter((person) => text.includes(`@${person.name}`));
   return (
     <form
-      className="relative mt-4 rounded-xl border-hairline border-table-border bg-field px-3 py-2-5 transition duration-hover ease-standard focus-within:border-accent focus-within:bg-table-surface focus-within:shadow-comment-focus"
+      className="relative mt-4 rounded-xl border-hairline border-table-border bg-field px-3 py-3 transition duration-hover ease-standard focus-within:border-accent focus-within:bg-table-surface focus-within:shadow-comment-focus"
       onSubmit={(event) => {
         event.preventDefault();
         send();
@@ -349,7 +349,7 @@ const Composer = ({
                 pick(member);
               }}
               className={cn(
-                'flex h-control cursor-default items-center gap-2-5 rounded-md px-2-5 text-control font-normal text-ink',
+                'flex h-control cursor-default items-center gap-2 rounded-md px-3 text-control font-normal text-ink',
                 at === active && 'bg-table-hover',
               )}
             >
@@ -380,7 +380,7 @@ const Composer = ({
           {problem}
         </p>
       )}
-      <div className="mt-1 flex items-center gap-1-5 text-fine-loose text-ink-tertiary">
+      <div className="mt-1 flex items-center gap-2 text-fine-loose text-ink-tertiary">
         <button
           type="button"
           disabled={busy}
@@ -396,7 +396,7 @@ const Composer = ({
             placeCaret.current = caretAt;
           }}
           // On a phone it is as tall as the row's 40px Comment beside it, so the press is 40 and overlaps nothing (G0a audit B4).
-          className="relative inline-flex items-center gap-1-5 rounded-sm after:absolute after:-inset-x-0-5 after:-inset-y-1 hover:text-ink max-phone:h-10 max-phone:after:inset-y-0"
+          className="relative inline-flex items-center gap-1 rounded-sm after:absolute after:-inset-x-0-5 after:-inset-y-1 hover:text-ink max-phone:h-10 max-phone:after:inset-y-0"
         >
           <WorkGlyph name="mentions" size="sm" />
           {t('projects.comments.mention')}
@@ -455,7 +455,7 @@ const CommentRow = ({
       queryKey: [...keys.workItems(workspace.id), 'comments', comment.itemId],
     });
   return (
-    <li {...arrival} className="group flex list-none gap-2-5 data-arrived:animate-arrive">
+    <li {...arrival} className="group flex list-none gap-3 data-arrived:animate-arrive">
       {author === undefined ? (
         <span aria-hidden="true" className="size-face-md shrink-0 rounded-pill bg-surface-well" />
       ) : (
@@ -576,7 +576,7 @@ const Created = ({
     date: day,
   }).split('\u0000');
   return (
-    <li className="flex list-none items-center gap-2-5 pl-1 text-control font-normal text-ink-tertiary">
+    <li className="flex list-none items-center gap-3 pl-1 text-control font-normal text-ink-tertiary">
       <span aria-hidden="true" className="grid w-5 place-items-center text-ink-faint">
         <WorkGlyph name="edit" size="sm" />
       </span>

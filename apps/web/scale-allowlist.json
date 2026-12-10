@@ -99,10 +99,7 @@
       "off-scale radius 10px": 2
     },
     "features/chat/sidebar/workspace-menu.tsx": {
-      "negative -6px": 1,
-      "off-scale radius 10px": 1,
-      "off-scale spacing -6px": 1,
-      "off-scale spacing 6px": 2
+      "off-scale radius 10px": 1
     },
     "features/chat/threads/github-issue.tsx": {
       "off-scale radius 10px": 1
@@ -133,13 +130,10 @@
     },
     "features/projects/dashboard/blocked-widget.tsx": {
       "off-scale radius 10px": 1,
-      "off-scale radius 3px": 2,
-      "off-scale spacing 10px": 2,
-      "off-scale spacing 6px": 5
+      "off-scale radius 3px": 2
     },
     "features/projects/dashboard/chart-tips.tsx": {
-      "off-scale radius 6px": 1,
-      "off-scale spacing 6px": 1
+      "off-scale radius 6px": 1
     },
     "features/projects/dashboard/dashboard.css": {
       "calc-factor * 2": 4,
@@ -192,7 +186,7 @@
       "negative -1px": 1,
       "negative -2px": 2,
       "negative -4px": 5,
-      "negative -6px": 5,
+      "negative -6px": 4,
       "negative -8px": 10,
       "nudge -1px": 1,
       "nudge -2px": 2,
@@ -216,14 +210,13 @@
       "off-scale radius 3px": 2,
       "off-scale radius 5px": 2,
       "off-scale radius 6px": 4,
-      "off-scale spacing -6px": 5,
-      "off-scale spacing 10px": 36,
+      "off-scale spacing -6px": 4,
       "off-scale spacing 11px": 1,
       "off-scale spacing 14px": 12,
       "off-scale spacing 28px": 2,
       "off-scale spacing 36px": 1,
       "off-scale spacing 3px": 2,
-      "off-scale spacing 6px": 43,
+      "off-scale spacing 6px": 2,
       "off-scale spacing 9px": 2,
       "off-scale z-index 1": 2,
       "off-scale z-index 2": 3
@@ -232,26 +225,19 @@
       "cross-family spacing borderWidth stroke-focus": 3,
       "nudge 2px": 3,
       "off-scale radius 10px": 3,
-      "off-scale spacing 10px": 3,
-      "off-scale spacing 18px": 3,
-      "off-scale spacing 6px": 3
+      "off-scale spacing 18px": 3
     },
     "features/projects/description-editor.tsx": {
       "negative -6px": 1,
       "off-scale spacing -6px": 1,
-      "off-scale spacing 10px": 2,
-      "off-scale spacing 6px": 5
+      "off-scale spacing 6px": 1
     },
     "features/projects/edit-project-dialog.tsx": {
       "off-scale radius 7px": 1,
-      "off-scale spacing 10px": 1,
-      "off-scale spacing 28px": 1,
-      "off-scale spacing 6px": 1
+      "off-scale spacing 28px": 1
     },
     "features/projects/finish-anyway-dialog.tsx": {
-      "off-scale radius 10px": 1,
-      "off-scale spacing 10px": 1,
-      "off-scale spacing 6px": 2
+      "off-scale radius 10px": 1
     },
     "features/projects/item-comments.tsx": {
       "negative -10px": 1,
@@ -262,69 +248,49 @@
       "off-scale duration 800ms": 1,
       "off-scale radius 5px": 2,
       "off-scale spacing -10px": 1,
-      "off-scale spacing 10px": 5,
-      "off-scale spacing 5px": 2,
-      "off-scale spacing 6px": 2
-    },
-    "features/projects/item-description.tsx": {
-      "off-scale spacing 10px": 1,
-      "off-scale spacing 6px": 1
+      "off-scale spacing 5px": 2
     },
     "features/projects/item-fields.tsx": {
-      "negative -6px": 2,
+      "negative -6px": 1,
       "negative -8px": 2,
       "off-scale radius 7px": 1,
-      "off-scale spacing -6px": 2,
-      "off-scale spacing 6px": 2
+      "off-scale spacing -6px": 1,
+      "off-scale spacing 6px": 1
     },
     "features/projects/item-links.tsx": {
       "off-scale duration 800ms": 1,
-      "off-scale radius 10px": 2,
-      "off-scale spacing 10px": 8,
-      "off-scale spacing 6px": 4
+      "off-scale radius 10px": 2
     },
     "features/projects/item-panel.tsx": {
-      "negative -10px": 1,
       "negative -2px": 1,
       "negative -4px": 2,
       "nudge -2px": 1,
       "nudge 1px": 1,
       "off-scale radius 10px": 1,
-      "off-scale spacing -10px": 1,
-      "off-scale spacing 10px": 5,
-      "off-scale spacing 6px": 1,
       "off-scale spacing 9px": 2
     },
     "features/projects/item-sub-items.tsx": {
-      "off-scale radius 3px": 2,
-      "off-scale spacing 10px": 2
+      "off-scale radius 3px": 2
     },
     "features/projects/my-work/move-menu.tsx": {
-      "negative -8px": 1,
-      "off-scale spacing 10px": 1,
-      "off-scale spacing 6px": 1
+      "negative -8px": 1
     },
     "features/projects/my-work/my-work-row.tsx": {
       "negative -8px": 1,
       "nudge 2px": 1,
-      "off-scale radius 10px": 1,
-      "off-scale spacing 10px": 2
+      "off-scale radius 10px": 1
     },
     "features/projects/my-work/my-work-screen.tsx": {
       "negative -16px": 2,
       "negative -1px": 1,
       "negative -2px": 1,
-      "negative -6px": 1,
       "nudge -1px": 1,
       "nudge -2px": 1,
       "off-scale radius 10px": 1,
       "off-scale radius 1px": 3,
-      "off-scale spacing -6px": 1,
-      "off-scale spacing 10px": 6,
       "off-scale spacing 13px": 1,
       "off-scale spacing 28px": 1,
       "off-scale spacing 44px": 2,
-      "off-scale spacing 6px": 5,
       "off-scale spacing 7px": 1
     },
     "features/projects/new-item-dialog.tsx": {
@@ -332,8 +298,7 @@
       "off-scale radius 14px": 1,
       "off-scale radius 5px": 1,
       "off-scale spacing 14px": 1,
-      "off-scale spacing 18px": 1,
-      "off-scale spacing 6px": 2
+      "off-scale spacing 18px": 1
     },
     "features/projects/new-project-dialog.tsx": {
       "nudge 1px": 1,
@@ -341,88 +306,56 @@
       "off-scale radius 10px": 1,
       "off-scale radius 14px": 1,
       "off-scale radius 3px": 1,
-      "off-scale spacing 10px": 3,
       "off-scale spacing 3px": 1,
-      "off-scale spacing 6px": 2,
       "off-scale spacing 7px": 1
-    },
-    "features/projects/no-project-head.tsx": {
-      "off-scale spacing 6px": 2
     },
     "features/projects/overview-screen.tsx": {
       "cross-family line-height spacing space-4-5": 1,
       "cross-family line-height spacing space-8": 1,
       "negative -2px": 3,
       "negative -4px": 3,
-      "negative -6px": 2,
       "nudge -2px": 3,
-      "nudge 2px": 2,
-      "off-scale spacing -6px": 2,
-      "off-scale spacing 10px": 2,
-      "off-scale spacing 6px": 1
+      "nudge 2px": 2
     },
     "features/projects/overview-table.tsx": {
       "negative -1px": 3,
       "negative -2px": 1,
       "negative -3px": 1,
-      "negative -6px": 1,
       "nudge -1px": 3,
       "nudge -2px": 1,
       "nudge -3px": 1,
       "nudge 2px": 3,
       "off-scale radius 3px": 4,
       "off-scale spacing -3px": 1,
-      "off-scale spacing -6px": 1,
-      "off-scale spacing 10px": 3,
-      "off-scale spacing 14px": 1,
-      "off-scale spacing 6px": 6
-    },
-    "features/projects/parts/action-button.tsx": {
-      "off-scale spacing 6px": 1
+      "off-scale spacing 14px": 1
     },
     "features/projects/parts/blocked-chip.tsx": {
       "off-scale radius 10px": 1,
       "off-scale radius 6px": 1,
-      "off-scale spacing 10px": 1,
-      "off-scale spacing 6px": 1,
       "off-scale spacing 7px": 1
     },
     "features/projects/parts/board-card.tsx": {
       "negative -12px": 1,
       "nudge 2px": 2,
-      "off-scale radius 10px": 1,
-      "off-scale spacing 10px": 4,
-      "off-scale spacing 6px": 5
+      "off-scale radius 10px": 1
     },
     "features/projects/parts/day-picker.tsx": {
       "negative -2px": 1,
       "nudge -2px": 1,
       "nudge 1px": 1,
-      "nudge 2px": 2,
-      "off-scale spacing 10px": 1,
-      "off-scale spacing 6px": 1
+      "nudge 2px": 2
     },
     "features/projects/parts/density-switch.tsx": {
-      "off-scale radius 7px": 1,
-      "off-scale spacing 10px": 1,
-      "off-scale spacing 6px": 1
-    },
-    "features/projects/parts/person-picker.tsx": {
-      "off-scale spacing 10px": 2,
-      "off-scale spacing 6px": 2
+      "off-scale radius 7px": 1
     },
     "features/projects/parts/pill.tsx": {
       "off-scale border-width 1.6px": 1,
       "off-scale radius 1px": 1,
-      "off-scale spacing 10px": 1,
-      "off-scale spacing 6px": 5,
       "off-scale spacing 7px": 1,
       "off-scale spacing 9px": 2
     },
     "features/projects/parts/place-picker.tsx": {
-      "off-scale spacing 10px": 2,
-      "off-scale spacing 36px": 1,
-      "off-scale spacing 6px": 2
+      "off-scale spacing 36px": 1
     },
     "features/projects/parts/segment-track.tsx": {
       "nudge 2px": 2,
@@ -430,29 +363,21 @@
       "off-scale radius 9px": 1,
       "off-scale z-index -10": 1
     },
-    "features/projects/parts/summary-strip.tsx": {
-      "off-scale spacing 6px": 2
-    },
     "features/projects/parts/work-button.tsx": {
-      "off-scale spacing 14px": 1,
-      "off-scale spacing 6px": 1
+      "off-scale spacing 14px": 1
     },
     "features/projects/parts/work-dialog.tsx": {
       "off-scale spacing 336px": 1
     },
     "features/projects/parts/work-field.tsx": {
-      "off-scale radius 10px": 2,
-      "off-scale spacing 10px": 2,
-      "off-scale spacing 6px": 2
+      "off-scale radius 10px": 2
     },
     "features/projects/parts/work-glyph.tsx": {
       "off-scale border-width 1.25px": 1,
       "off-scale border-width 1.75px": 3
     },
     "features/projects/parts/work-menu.tsx": {
-      "off-scale radius 5px": 2,
-      "off-scale spacing 10px": 3,
-      "off-scale spacing 6px": 2
+      "off-scale radius 5px": 2
     },
     "features/projects/parts/work-page.tsx": {
       "off-scale spacing 28px": 1
@@ -463,11 +388,8 @@
     },
     "features/projects/parts/work-toast.tsx": {
       "negative -4px": 1,
-      "negative -6px": 1,
       "nudge 1px": 1,
       "off-scale radius 5px": 1,
-      "off-scale spacing -6px": 1,
-      "off-scale spacing 10px": 1,
       "off-scale spacing 14px": 1
     },
     "features/projects/project-head.tsx": {
@@ -477,9 +399,7 @@
       "nudge -2px": 3,
       "off-scale radius 3px": 2,
       "off-scale spacing -10px": 1,
-      "off-scale spacing 10px": 3,
-      "off-scale spacing 13px": 1,
-      "off-scale spacing 6px": 3
+      "off-scale spacing 13px": 1
     },
     "features/projects/project-screen.tsx": {
       "off-scale radius 10px": 1
@@ -490,38 +410,27 @@
       "negative -4px": 1,
       "nudge -2px": 2,
       "off-scale radius 10px": 1,
-      "off-scale spacing 10px": 1,
-      "off-scale spacing 6px": 2,
       "off-scale transform 110%": 1
     },
     "features/projects/views/list-view.tsx": {
       "off-scale duration 800ms": 1
     },
     "features/projects/views/more-filters-panel.tsx": {
-      "negative -4px": 2,
-      "off-scale spacing 10px": 4,
-      "off-scale spacing 6px": 3
+      "negative -4px": 2
     },
     "features/projects/views/new-view.tsx": {
       "nudge 1px": 1,
       "nudge 2px": 1,
       "off-scale radius 10px": 2,
       "off-scale radius 14px": 1,
-      "off-scale spacing 10px": 3,
-      "off-scale spacing 14px": 3,
-      "off-scale spacing 6px": 4
+      "off-scale spacing 14px": 3
     },
     "features/projects/views/row-parts.tsx": {
-      "negative -10px": 1,
-      "negative -4px": 1,
-      "off-scale spacing -10px": 1
+      "negative -4px": 1
     },
     "features/projects/views/stage-cell.tsx": {
-      "negative -6px": 1,
       "off-scale radius 3px": 2,
-      "off-scale spacing -6px": 1,
       "off-scale spacing 28px": 1,
-      "off-scale spacing 6px": 1,
       "off-scale spacing 7px": 1
     },
     "features/projects/views/tree-row.tsx": {
@@ -531,22 +440,17 @@
       "negative -4px": 2,
       "negative -8px": 2,
       "nudge -2px": 1,
-      "off-scale dimension 10px": 1,
       "off-scale radius 10px": 2,
       "off-scale radius 5px": 3,
-      "off-scale spacing 10px": 2,
       "off-scale z-index -10": 1
     },
     "features/projects/views/tree-view.tsx": {
       "nudge 1px": 1,
-      "off-scale dimension 10px": 1,
       "off-scale radius 10px": 1,
       "off-scale radius 1px": 2,
-      "off-scale spacing 10px": 2,
       "off-scale spacing 28px": 1,
       "off-scale spacing 36px": 1,
       "off-scale spacing 44px": 2,
-      "off-scale spacing 6px": 1,
       "off-scale spacing 7px": 1
     },
     "features/projects/views/view-bar.tsx": {
@@ -562,9 +466,7 @@
       "off-scale radius 1px": 1,
       "off-scale radius 6px": 2,
       "off-scale spacing -6px": 2,
-      "off-scale spacing 10px": 5,
       "off-scale spacing 14px": 1,
-      "off-scale spacing 6px": 8,
       "off-scale spacing 7px": 1,
       "off-scale spacing 9px": 1
     },
@@ -603,24 +505,18 @@
       "off-scale radius 14px": 1
     },
     "features/shell/module-nav.tsx": {
-      "negative -10px": 1,
       "negative -4px": 1,
-      "nudge 2px": 1,
-      "off-scale spacing -10px": 1,
-      "off-scale spacing 10px": 8,
-      "off-scale spacing 6px": 2
+      "nudge 2px": 1
     },
     "features/shell/rail-item.tsx": {
       "nudge 1px": 1,
       "nudge 3px": 1,
       "off-scale radius 10px": 4,
       "off-scale spacing 3px": 4,
-      "off-scale spacing 5px": 2,
-      "off-scale spacing 6px": 2
+      "off-scale spacing 5px": 2
     },
     "features/shell/rail.tsx": {
-      "off-scale radius 10px": 2,
-      "off-scale spacing 6px": 1
+      "off-scale radius 10px": 2
     },
     "features/shell/standalone.tsx": {
       "off-scale radius 14px": 1
@@ -653,9 +549,7 @@
       "off-scale easing ease-in": 1,
       "off-scale radius 10px": 2,
       "off-scale radius 14px": 1,
-      "off-scale spacing 10px": 5,
-      "off-scale spacing 18px": 1,
-      "off-scale spacing 6px": 6
+      "off-scale spacing 18px": 1
     },
     "ui/avatar.tsx": {
       "negative -4px": 4,
@@ -703,8 +597,7 @@
     },
     "ui/tooltip.tsx": {
       "off-scale radius 10px": 1,
-      "off-scale radius 6px": 1,
-      "off-scale spacing 6px": 2
+      "off-scale radius 6px": 1
     }
   }
 }

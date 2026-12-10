@@ -152,9 +152,9 @@ export const PlacePicker = ({
               setActive(0);
             }}
             onKeyDown={onKeyDown}
-            className="mb-1 h-control w-full rounded-md bg-transparent px-2-5 text-control text-ink outline-none placeholder:text-ink-tertiary"
+            className="mb-1 h-control w-full rounded-md bg-transparent px-3 text-control text-ink outline-none placeholder:text-ink-tertiary"
           />
-          <div className="mx-1-5 mb-1 h-hair bg-table-divider" />
+          <div className="mx-2 mb-1 h-hair bg-table-divider" />
           <ul
             id={listId}
             role="listbox"
@@ -197,7 +197,7 @@ export const PlacePicker = ({
             })}
           </ul>
           {choices.length === 0 ? (
-            <p role="status" className="m-0 px-2-5 py-1-5 text-control text-ink-tertiary">
+            <p role="status" className="m-0 px-3 py-2 text-control text-ink-tertiary">
               {t('projects.place.none')}
             </p>
           ) : null}

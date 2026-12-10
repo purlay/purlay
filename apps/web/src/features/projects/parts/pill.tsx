@@ -34,11 +34,11 @@ export const DOT_TEXT: Readonly<Record<Hue, string>> = {
 };
 
 const PILL_SIZE = {
-  md: 'h-pill gap-1-5 pr-2-25 pl-2 text-pill',
-  sm: 'h-pill-sm gap-1 pr-1-75 pl-1-5 text-pill-small',
-  group: 'h-group-pill gap-1-5 pr-3 pl-2-5 text-group-pill',
+  md: 'h-pill gap-1 pr-2-25 pl-2 text-pill',
+  sm: 'h-pill-sm gap-1 pr-1-75 pl-2 text-pill-small',
+  group: 'h-group-pill gap-1 pr-3 pl-2 text-group-pill',
   // On its side, a collapsed Board column's (addendum Q5): as wide as \`md\` is tall, its words bottom to top.
-  side: 'w-6 justify-center gap-1-5 pt-2-25 pb-2 text-pill text-sideways',
+  side: 'w-6 justify-center gap-1 pt-2-25 pb-2 text-pill text-sideways',
 } as const;
 
 export const pillLook = (hue: Hue, size: keyof typeof PILL_SIZE): string =>
@@ -312,7 +312,7 @@ export const PriorityMark = ({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1-5 whitespace-nowrap text-meta-loose',
+        'inline-flex items-center gap-1 whitespace-nowrap text-meta-loose',
         priority === 'urgent' ? 'font-medium text-pill-red-ink' : 'text-ink-secondary',
       )}
     >

@@ -308,7 +308,7 @@ export const Rail = ({ overlay = false }: RailProps): React.JSX.Element => {
       </div>
       {places.length > 0 || core ? (
         <>
-          <div role="separator" className="my-1-5 h-hair w-8 shrink-0 bg-nav-border" />
+          <div role="separator" className="my-2 h-hair w-8 shrink-0 bg-nav-border" />
           {places.map(({ module, entry }) => (
             <RailItem
               key={`${module}.${entry.route}.${searchOf(entry) ?? ''}`}

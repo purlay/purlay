@@ -45,7 +45,7 @@ const PRIORITIES: readonly WorkItemPriority[] = PRIORITIES_MOST_FIRST.filter(
 
 /** A row of the popover: the menu's 32px item, its focus drawn inside it. */
 const rowClasses =
-  'flex h-control w-full cursor-pointer items-center gap-2-5 rounded-md px-2-5 text-left text-control font-normal text-ink transition-colors duration-hover ease-standard hover:bg-table-hover focus-visible:-outline-offset-focus max-narrow:h-touch';
+  'flex h-control w-full cursor-pointer items-center gap-2 rounded-md px-3 text-left text-control font-normal text-ink transition-colors duration-hover ease-standard hover:bg-table-hover focus-visible:-outline-offset-focus max-narrow:h-touch';
 
 const toggled = <Value,>(values: readonly Value[] | undefined, value: Value): Value[] => {
   const was = values ?? [];
@@ -309,7 +309,7 @@ export const MoreFiltersPanel = ({
         <Section label={t('projects.list.column.due')} first={false}>
           {dayRow('before')}
           {dayOpen === 'before' ? (
-            <div className="flex px-2-5 pt-0-5 pb-1-5">
+            <div className="flex px-3 pt-0-5 pb-2">
               <DayInput
                 label={t('projects.filter.dueBefore')}
                 day={due?.kind === 'before' ? due.day : ''}
@@ -321,7 +321,7 @@ export const MoreFiltersPanel = ({
           ) : null}
           {dayRow('between')}
           {dayOpen === 'between' ? (
-            <div className="flex gap-2 px-2-5 pt-0-5 pb-1-5">
+            <div className="flex gap-2 px-3 pt-0-5 pb-2">
               <DayInput
                 label={t('projects.filter.dueFrom')}
                 day={from}
@@ -354,7 +354,7 @@ export const MoreFiltersPanel = ({
         </Section>
         {/* On the panel's bottom edge, over its padding (`-bottom-1 -mb-1`, the padding moved inside): a sticky box stops at the
             scroller's padding, and a choice scrolled under it showed half cut in that strip (r5 M2). */}
-        <div className="sticky -bottom-1 -mb-1 mt-1 flex items-center justify-between border-t-hairline border-table-divider bg-table-surface pt-2 pr-1-5 pb-2 pl-0-5 text-fine-loose text-ink-tertiary tabular-nums">
+        <div className="sticky -bottom-1 -mb-1 mt-1 flex items-center justify-between border-t-hairline border-table-divider bg-table-surface pt-2 pr-2 pb-2 pl-0-5 text-fine-loose text-ink-tertiary tabular-nums">
           <WorkButton
             tier="ghost"
             height="small"

@@ -49,7 +49,7 @@ import { characters, titleProblem } from './work-item-text';
 const TEMPLATES = [
   {
     id: 'staged-delivery',
-    art: ['h-2-5', 'h-4', 'h-5-5', 'h-7', 'h-5-5'],
+    art: ['h-2', 'h-4', 'h-5-5', 'h-7', 'h-5-5'],
     creates: 'projects.template.creates.stages',
     parts: [
       'projects.template.staged-delivery.stage1',
@@ -61,7 +61,7 @@ const TEMPLATES = [
   },
   {
     id: 'software-team',
-    art: ['h-7', 'h-5', 'h-3-5', 'h-5', 'h-2-5'],
+    art: ['h-7', 'h-5', 'h-3-5', 'h-5', 'h-2'],
     creates: 'projects.template.creates.statuses',
     parts: [
       'projects.template.software-team.status1',
@@ -165,7 +165,7 @@ const TemplateCard = ({
       <span
         aria-hidden="true"
         className={cn(
-          'absolute top-2-5 right-2-5 inline-grid size-5 place-items-center rounded-pill bg-accent text-on-accent transition duration-opening ease-spring',
+          'absolute top-3 right-3 inline-grid size-5 place-items-center rounded-pill bg-accent text-on-accent transition duration-opening ease-spring',
           !chosen && 'mark-hidden',
         )}
       >
@@ -410,7 +410,7 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
           role="radiogroup"
           aria-labelledby={templatesLabel}
           // Four templates fill a row of four; two by two below the laptop width, as the design draws them.
-          className="grid grid-cols-4 gap-2-5 max-laptop:grid-cols-2"
+          className="grid grid-cols-4 gap-3 max-laptop:grid-cols-2"
         >
           {TEMPLATES.map((each) => (
             <TemplateCard
@@ -423,7 +423,7 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
             />
           ))}
         </div>
-        <div className="mt-3 flex flex-wrap items-center gap-1-5 text-meta-loose text-ink-tertiary">
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-meta-loose text-ink-tertiary">
           {chosen.creates === null ? (
             t(`projects.template.${chosen.id}.preview`)
           ) : (
@@ -432,7 +432,7 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
               {chosen.parts.map((part) => (
                 <span
                   key={part}
-                  className="inline-flex h-pill-sm items-center rounded-pill bg-surface-well pr-1-75 pl-1-5 text-pill-small whitespace-nowrap text-ink-secondary"
+                  className="inline-flex h-pill-sm items-center rounded-pill bg-surface-well pr-1-75 pl-2 text-pill-small whitespace-nowrap text-ink-secondary"
                 >
                   {t(part)}
                 </span>

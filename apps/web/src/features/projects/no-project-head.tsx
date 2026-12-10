@@ -23,7 +23,7 @@ export const NoProjectHead = ({
       {/* Named as the panel's trail is, not "Projects": the left menu's list of projects already has that name. */}
       <nav
         aria-label={t('projects.panel.breadcrumb')}
-        className="mb-1-5 flex items-center gap-1-5 text-control font-normal text-ink-tertiary"
+        className="mb-2 flex items-center gap-1 text-control font-normal text-ink-tertiary"
       >
         <Link
           to="projectsOverview"

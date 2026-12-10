@@ -118,7 +118,7 @@ const sameRow = (a: RowBodyProps, b: RowBodyProps): boolean =>
 export const chooseBoxClasses = (filled: boolean): string =>
   cn(
     'press-icon relative inline-grid size-check place-items-center rounded-check border-check text-on-accent after:absolute after:-inset-2',
-    filled ? 'border-accent bg-accent' : 'border-check-edge bg-table-surface',
+    filled ? 'border-check-fill bg-check-fill' : 'border-check-edge bg-table-surface',
   );
 
 /**

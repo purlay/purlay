@@ -374,7 +374,9 @@ export const CheckMark = ({ checked }: { readonly checked: boolean }): React.JSX
     aria-hidden="true"
     className={cn(
       'inline-grid size-check shrink-0 place-items-center rounded-check border-check',
-      checked ? 'border-accent bg-accent text-on-accent' : 'border-check-edge bg-table-surface',
+      checked
+        ? 'border-check-fill bg-check-fill text-on-accent'
+        : 'border-check-edge bg-table-surface',
     )}
   >
     {checked ? <WorkGlyph name="check" size="xs" /> : null}

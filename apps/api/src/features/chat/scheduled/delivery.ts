@@ -27,7 +27,7 @@ interface Dependencies {
   readonly log: Logger;
   readonly push?: PushSender | undefined;
   readonly sessionLifetime?: () => WorkspaceAccessLifetime;
-  /** The ports chat `uses`: a scheduled message's references are asked at delivery, as its author may see then (D-388). */
+  /** The ports chat `uses`: a scheduled message's references are asked at delivery, as its author may see then (D-391). */
   readonly ports?: ModulePorts;
 }
 

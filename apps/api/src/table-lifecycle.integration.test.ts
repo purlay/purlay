@@ -1642,7 +1642,7 @@ const KEPT_PROBES: Readonly<Record<Table, Probe>> = {
       })
       .execute();
   }),
-  // A reference ada wrote in an item's description stays the work's, under the anonymised account (D-388, `projects/0027`).
+  // A reference ada wrote in an item's description stays the work's, under the anonymised account (D-391, `projects/0027`).
   work_item_references: by('work_item_references', 'referenced_by', adas, async (db, world) => {
     const [source, target] = [anId(), anId()];
     await db

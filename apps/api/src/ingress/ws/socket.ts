@@ -76,7 +76,7 @@ export interface SocketDependencies {
   readonly portsFor?: PortsFor;
   /**
    * How a frame reads its workspace's grants (D-289), as a request does; absent, a frame is judged by no grant. A frame that
-   * refers to a work item is held to the workspace's grant of projects by it, as the HTTP send is (D-388).
+   * refers to a work item is held to the workspace's grant of projects by it, as the HTTP send is (D-391).
    */
   readonly entitlements?: EntitlementPolicy;
   /** How long a module's frame may take, in ms, or `undefined` for one with no deadline; absent, none has (D-270). */

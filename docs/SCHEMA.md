@@ -2815,7 +2815,7 @@ CREATE INDEX idx_urgent_message_repeats_due ON urgent_message_repeats (next_at, 
 
 #### Record references
 
-Which messages refer to another module's record, a work item today (D-388, chat/0023): derived from the message's body, written
+Which messages refer to another module's record, a work item today (D-391, chat/0023): derived from the message's body, written
 by the send and the edit and deleted by the tombstone in their transaction. The reference is opaque (D-291 §3), with no key to the
 record's table and no label, so a deleted record leaves rows that answer `unavailable`.
 
@@ -3533,7 +3533,7 @@ CREATE TABLE my_work_placements (
 CREATE INDEX idx_my_work_placements_section ON my_work_placements (workspace_id, user_id, section, rank); -- last key, spread, departure, purge
 CREATE INDEX idx_my_work_placements_item    ON my_work_placements (work_item_id);   -- given away, the cascade
 
--- projects/0027 (D-388): which items' descriptions and comments refer to another item, derived from the body and written with it.
+-- projects/0027 (D-391): which items' descriptions and comments refer to another item, derived from the body and written with it.
 -- The source is an item's description (no comment) or one of its comments; one row per source and target; who wrote the
 -- reference and when it was first written are what "Mentioned in" shows.
 CREATE TABLE work_item_references (
@@ -5122,7 +5122,7 @@ chat/0019_webhooks.sql             outgoing_webhooks, webhook_deliveries, webhoo
 chat/0020_webhook_retention_indexes.sql  indexes by attempt and completion age (D-312)
 chat/0021_channel_level_timers.sql channel_level_timers: a notification level for a while, its end and the level it gives way to (D-329)
 chat/0022_urgent_message_repeats.sql urgent_message_repeats: the next slot for an original Urgent notification (D-358)
-chat/0023_message_record_references.sql message_record_references: which messages refer to another module's record; a new table, no backfill; the way back in its header (D-388)
+chat/0023_message_record_references.sql message_record_references: which messages refer to another module's record; a new table, no backfill; the way back in its header (D-391)
 projects/0001_projects.sql         work_items: the projects module's set; renames the retired issues set's `issues` in place, or makes it  (D-364)
 projects/0002_projects_search.sql  work_items: the trigram indexes of the folded title and body, for the workspace-wide find  (D-285, D-364)
 projects/0003_projects_tables.sql  projects, project_types, project_statuses, project_templates; work_items gains its place and the shape check, NOT VALID  (D-364)
@@ -5149,7 +5149,7 @@ projects/0023_projects_saved_views.sql    project_saved_views and project_view_p
 projects/0024_projects_links.sql           work_item_link_kind and work_item_links, its pair key and indexes; a new table, no backfill; the way back in its header  (plan G2)
 projects/0025_projects_body_format.sql     work_items: body_format, plain or markdown, a constant default and no rewrite, its check NOT VALID then validated; outside a transaction; the way back in its header  (D-384)
 projects/0026_projects_my_work_placements.sql my_work_placements, its keys and indexes; a new table, no backfill, no rewrite; the way back in its header  (D-386)
-projects/0027_projects_item_references.sql work_item_references, its keys and indexes; a new table, no backfill; the way back in its header  (D-388)
+projects/0027_projects_item_references.sql work_item_references, its keys and indexes; a new table, no backfill; the way back in its header  (D-391)
 ```
 
 Unapplied numbers have moved several times: up by one when the administration migration was inserted,

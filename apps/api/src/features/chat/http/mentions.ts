@@ -1,5 +1,5 @@
 /**
- * `GET /api/workspaces/:workspaceId/record-mentions` — the messages that mention a work item, as the reader may read them (D-388,
+ * `GET /api/workspaces/:workspaceId/record-mentions` — the messages that mention a work item, as the reader may read them (D-391,
  * `../references/mentions.ts`). The membership is the guard's; the item is asked of projects through chat's ports.
  */
 import { Elysia, type AnyElysia } from 'elysia';

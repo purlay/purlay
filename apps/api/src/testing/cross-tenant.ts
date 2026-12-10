@@ -944,7 +944,7 @@ export const CROSS_TENANT: Readonly<Record<string, CrossTenantCase>> = {
     refusal: 'WORKSPACE_NOT_FOUND',
     visibility: { kind: 'none', reason: 'the workspace’s own link; no channel is named' },
   },
-  // Item references (D-388): the seed's placed item's description refers to the first item, and a message of the channel does.
+  // Item references (D-391): the seed's placed item's description refers to the first item, and a message of the channel does.
   'GET /api/workspaces/:workspaceId/work-item-references': {
     refusal: 'WORKSPACE_NOT_FOUND',
     query: 'ids=:itemId',

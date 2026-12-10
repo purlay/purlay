@@ -1,5 +1,5 @@
 /**
- * Item references through HTTP (D-388): `work-item-references?ids=` (what a reader is told of the items a text refers to),
+ * Item references through HTTP (D-391): `work-item-references?ids=` (what a reader is told of the items a text refers to),
  * `work-item-reference-candidates?q=` (what a picker offers) and `work-items/:itemId/mentions` (the item's "Mentioned in" from
  * projects). Reads only: who may ask is the guard's, which turns away whoever may not open projects as a path nobody has.
  */

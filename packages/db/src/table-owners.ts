@@ -127,7 +127,7 @@ export const TABLE_OWNERS = {
   message_attachments: 'chat',
   message_shared_links: 'chat',
   message_shared_jobs: 'chat',
-  // Messages that refer to another module's record, by an opaque reference (D-388, `chat/0023`).
+  // Messages that refer to another module's record, by an opaque reference (D-391, `chat/0023`).
   message_record_references: 'chat',
   shared_link_backfill: 'chat',
   messages: 'chat',
@@ -167,7 +167,7 @@ export const TABLE_OWNERS = {
   project_view_prefs: 'projects',
   // Links between items, blocking or related (plan G2, `projects/0024`).
   work_item_links: 'projects',
-  // References between items, from a description or a comment (D-388, `projects/0027`).
+  // References between items, from a description or a comment (D-391, `projects/0027`).
   work_item_references: 'projects',
   // Each person's own My work sections (D-386, `projects/0026`).
   my_work_placements: 'projects',

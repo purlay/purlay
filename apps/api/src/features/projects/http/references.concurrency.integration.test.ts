@@ -1,5 +1,5 @@
 /**
- * A reference's lock beside a delete (D-388): a comment on an item that names its own child, while the branch that holds both is
+ * A reference's lock beside a delete (D-391): a comment on an item that names its own child, while the branch that holds both is
  * being deleted. The delete takes the branch deepest first, the child before its parent; the comment holds the parent. Were the
  * reference to wait on the child it would wait in a circle with the delete; it does not wait on an item held for a delete or a
  * move or any change of it (each holds the item for update), and answers that the item is busy, so each side finishes.

@@ -263,7 +263,7 @@ export const sendMessage = async (
   input: OutgoingMessage,
   engine?: Engine,
   capture?: PushCapture,
-  // The ports chat `uses`, for the items a body refers to (D-388); without them a body refers to none.
+  // The ports chat `uses`, for the items a body refers to (D-391); without them a body refers to none.
   ports: ModulePorts = noPorts,
 ): Promise<Sent> => {
   const again = async (existing: MessageRow): Promise<Sent> => {
@@ -352,7 +352,7 @@ export const sendMessage = async (
     });
   }
 
-  // What the words refer to, each item one the author may see now (D-388): asked before anything is written.
+  // What the words refer to, each item one the author may see now (D-391): asked before anything is written.
   const references = itemReferencesOf(reading.tree);
   await requireReferencesSeen(executor, ports, context, references);
 
@@ -737,7 +737,7 @@ export interface SendDependencies {
   readonly engine?: Engine;
   /** Devices told of what needs their person; absent where push is off (D-126). */
   readonly push?: PushSender | undefined;
-  /** The ports chat `uses`, for the items a body refers to (D-388); absent, a body refers to none. */
+  /** The ports chat `uses`, for the items a body refers to (D-391); absent, a body refers to none. */
   readonly ports?: ModulePorts;
 }
 

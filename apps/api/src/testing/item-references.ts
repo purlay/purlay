@@ -1,5 +1,5 @@
 /**
- * What the tests of item references share across modules (D-388): the ports chat is handed where projects runs, and an item to
+ * What the tests of item references share across modules (D-391): the ports chat is handed where projects runs, and an item to
  * refer to, written straight into projects' table. Here, outside both modules, so chat's own folder never names projects' table.
  */
 import type { Executor } from '@purlay/db';

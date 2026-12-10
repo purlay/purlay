@@ -234,7 +234,7 @@ const InlineNode = ({
       );
     case 'break':
       return <br />;
-    // A reference to a work item reads as the label its author typed until the chip is drawn (D-388): never the item's title.
+    // A reference to a work item reads as the label its author typed until the chip is drawn (D-391): never the item's title.
     case 'itemReference':
       return <span>{node.label}</span>;
     case 'link': {

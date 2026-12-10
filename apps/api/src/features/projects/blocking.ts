@@ -400,7 +400,7 @@ export const recordOverride = async (
 ): Promise<void> => {
   const now = clock.now();
   const commentId = newId(now);
-  // The reason is words a person wrote, so a reference in it is indexed as a comment's is (D-388); `updateWorkItem` held it to
+  // The reason is words a person wrote, so a reference in it is indexed as a comment's is (D-391); `updateWorkItem` held it to
   // the workspace's items before anything was written.
   const references = commentReferences(override.reason);
   await transaction

@@ -120,7 +120,7 @@ describe('a frame of a module that runs', () => {
     expect(scope.module).toBe('notes');
   });
 
-  test('is given the ports of its own module, as its routes are (D-388), and none where the process gave none', async () => {
+  test('is given the ports of its own module, as its routes are (D-391), and none where the process gave none', async () => {
     const asked: string[] = [];
     const given: unknown[] = [];
     const notes = notesWith({

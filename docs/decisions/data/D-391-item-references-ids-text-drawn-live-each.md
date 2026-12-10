@@ -1,4 +1,4 @@
-# D-388. Item references are ids in the text, drawn live for each reader, and backlinks show only what the reader may see
+# D-391. Item references are ids in the text, drawn live for each reader, and backlinks show only what the reader may see
 
 **Decided (the owner, 2026-12-10).** The owner approved the Notion-gap package "item references with backlinks" (roadmap
 `.tmp/reports/roadmap-8w.md` lane D, decision 11) and the chat migration it needs, and asked for least privilege as the crux:

@@ -185,7 +185,7 @@ export interface WorkersDependencies {
   readonly portsFor?: PortsFor;
   /**
    * How an iteration reads a workspace's grants (D-289), as a request does; left out, it is judged by no grant. A scheduled
-   * message that refers to a work item is held to the workspace's grant of projects by it at its delivery (D-388).
+   * message that refers to a work item is held to the workspace's grant of projects by it at its delivery (D-391).
    */
   readonly entitlements?: EntitlementPolicy;
   /** What binds a module's `notify` and `publishFact`; left out, a worker's seams refuse every call. */

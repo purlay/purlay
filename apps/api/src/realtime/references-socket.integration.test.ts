@@ -1,5 +1,5 @@
 /**
- * A message sent over a real socket that refers to a work item is held to the workspace's grant of projects (D-388, D-289): the
+ * A message sent over a real socket that refers to a work item is held to the workspace's grant of projects (D-391, D-289): the
  * socket's frames carry the workspace's grants as a request does, so where the operator granted projects the send is taken, and
  * where projects is not granted it is refused on its words, as the HTTP send is.
  *

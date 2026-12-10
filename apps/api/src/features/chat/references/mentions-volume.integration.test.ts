@@ -1,5 +1,5 @@
 /**
- * The messages that mention an item, at volume (D-388): a channel of 20 000 messages, 500 of which refer to one item. A page of
+ * The messages that mention an item, at volume (D-391): a channel of 20 000 messages, 500 of which refer to one item. A page of
  * "Mentioned in" is one statement by `idx_message_record_references_record`, newest first, with the reader's visibility
  * checked per row; the time is the median of five runs, printed beside its line.
  */

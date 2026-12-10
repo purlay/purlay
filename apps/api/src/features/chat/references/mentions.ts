@@ -1,5 +1,5 @@
 /**
- * The messages that mention another module's record, a work item's "Mentioned in" (D-388): `GET …/record-mentions`.
+ * The messages that mention another module's record, a work item's "Mentioned in" (D-391): `GET …/record-mentions`.
  *
  * Least privilege on both ends. The record first: projects is asked, through the port chat `uses`, whether the reader may see it
  * now, and anything else — another workspace's, deleted, never one, projects not run or not the reader's — is the one

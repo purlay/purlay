@@ -1148,7 +1148,7 @@ beyond the threshold is held by review.
 
 The first module (D-250): what the product was before it was a set of modules, carved out of the core in the steps of §10.
 §1 to §10 and D-250 describe it, so this section says only what a section must. **Requires** nothing, **optional**
-`projects` (D-388: a message refers to a work item through `uses: ['projects.records']`, and without projects no message refers to
+`projects` (D-391: a message refers to a work item through `uses: ['projects.records']`, and without projects no message refers to
 one), **provides** nothing, as its row says.
 
 - **Removal threshold.** None, because chat is the product the other modules sit beside and an operator's choice to run a

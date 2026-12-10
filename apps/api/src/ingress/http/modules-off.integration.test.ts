@@ -93,7 +93,7 @@ describe('integration: an application with no module is the core alone', () => {
       const modulesOf = async (modules: typeof composition): Promise<unknown> =>
         ((await caller(db, modules)('GET', '/api/me', ada)).body as { modules: unknown }).modules;
       for (const cell of moduleCells(bundledModules)) {
-        // Which modules, in the registry's start order; a client draws them in its own (D-388).
+        // Which modules, in the registry's start order; a client draws them in its own (D-391).
         expect({ cell: cell.label, modules: await modulesOf(cell.composition) }).toEqual({
           cell: cell.label,
           modules: runningModuleIds(cell.composition),

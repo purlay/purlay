@@ -78,7 +78,7 @@ const SECTION_LABEL: Readonly<
 
 /**
  * The sections in the client's order, messages first: the server answers in its modules' start order, which puts an optional
- * partner first (chat lists projects, D-388), and that order is not the screen's. A source not named here follows, as sent.
+ * partner first (chat lists projects, D-391), and that order is not the screen's. A source not named here follows, as sent.
  */
 const SECTION_ORDER: readonly string[] = ['messages', 'projects', 'work_items'];
 

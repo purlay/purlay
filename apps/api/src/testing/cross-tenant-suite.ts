@@ -339,7 +339,7 @@ const aTenant = async (
     throw new Error('Simple list made no type or no statuses');
   // An item in it, so the project's snapshot holds a row (D-366).
   // Its description refers to the first item, and a message of the channel does, so each list of "Mentioned in" has a row
-  // (D-388).
+  // (D-391).
   const placed = await call(db, 'POST', `/api/workspaces/${workspaceId}/work-items`, cookie, {
     title: 'Crossing in a project',
     projectId,

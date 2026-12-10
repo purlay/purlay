@@ -45,7 +45,7 @@ export const richSchema = new Schema({
         },
       ],
     },
-    // A reference to a work item (D-388): one unit the caret steps over, kept as its id and the label its author typed. It
+    // A reference to a work item (D-391): one unit the caret steps over, kept as its id and the label its author typed. It
     // takes no mark, since a link cannot hold one and the chip draws its own look.
     item_reference: {
       inline: true,

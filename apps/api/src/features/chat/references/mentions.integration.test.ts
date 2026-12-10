@@ -1,5 +1,5 @@
 /**
- * The messages that mention a work item, for its "Mentioned in" (D-388): only messages the reader may read now, of an item the
+ * The messages that mention a work item, for its "Mentioned in" (D-391): only messages the reader may read now, of an item the
  * reader may see now. An item they may not see is the one `404`, so the list never says that an item they cannot see exists.
  */
 import { afterAll, describe, expect, test } from 'bun:test';

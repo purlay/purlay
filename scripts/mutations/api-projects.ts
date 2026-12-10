@@ -1332,7 +1332,7 @@ export const API_PROJECTS: readonly Mutation[] = [
   },
   {
     id: 'references-mentions-of-any-item',
-    why: 'the "Mentioned in" of another workspace\'s item answers, saying it exists (D-388)',
+    why: 'the "Mentioned in" of another workspace\'s item answers, saying it exists (D-391)',
     file: 'apps/api/src/features/projects/references.ts',
     find: '  if (target === undefined) throw itemNotFound();\n',
     replace: '',
@@ -1340,7 +1340,7 @@ export const API_PROJECTS: readonly Mutation[] = [
   },
   {
     id: 'references-resolve-crosses-workspaces',
-    why: "a reader asking for the ids of another workspace's items is told their titles and statuses (D-388)",
+    why: "a reader asking for the ids of another workspace's items is told their titles and statuses (D-391)",
     file: 'apps/api/src/features/projects/references.ts',
     find: "    .where('work_items.workspace_id', '=', workspaceId)\n    .where('work_items.id', 'in', wanted)",
     replace: "    .where('work_items.id', 'in', wanted)",
@@ -1348,7 +1348,7 @@ export const API_PROJECTS: readonly Mutation[] = [
   },
   {
     id: 'references-wait-on-a-held-item',
-    why: 'a reference waits on an item a delete holds while the writer holds its own, and the two wait in a circle: a deadlock, a 500 (D-388)',
+    why: 'a reference waits on an item a delete holds while the writer holds its own, and the two wait in a circle: a deadlock, a 500 (D-391)',
     file: 'apps/api/src/features/projects/references.ts',
     find: '    .forKeyShare()\n    .skipLocked()\n',
     replace: '    .forKeyShare()\n',
@@ -1356,7 +1356,7 @@ export const API_PROJECTS: readonly Mutation[] = [
   },
   {
     id: 'references-write-takes-any-item',
-    why: "a description or comment refers to another workspace's item, which then lists it (D-388)",
+    why: "a description or comment refers to another workspace's item, which then lists it (D-391)",
     file: 'apps/api/src/features/projects/references.ts',
     find: "    .where('workspace_id', '=', workspaceId)\n    .where('id', 'in', fresh)\n    .forKeyShare()",
     replace: "    .where('id', 'in', fresh)\n    .forKeyShare()",

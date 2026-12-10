@@ -15,7 +15,7 @@ const spell = (nodes: readonly Inline[]): string =>
         case 'text':
         case 'inlineCode':
           return node.value;
-        // A reference reads as the label its author typed (D-388): the item's title is never in the body.
+        // A reference reads as the label its author typed (D-391): the item's title is never in the body.
         case 'itemReference':
           return node.label;
         case 'emphasis':

@@ -9,12 +9,10 @@
  *   only to its lead or an admin.
  * - **The toasts stand above the bar** while it is shown (r3 M2), so what a change says never covers the next control.
  */
-import * as Popover from '@radix-ui/react-popover';
-import { Fragment, useMemo, useRef, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import type { ProjectStatus, SnapshotItem, WorkItemPriority } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
-import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { Face } from '../parts/face';
 import {
   DOT_TEXT,
@@ -30,15 +28,10 @@ import { shortDay } from '../health-words';
 import { useCanDelete } from '../item-change';
 import { assignableMembers } from '../parts/person-picker';
 import { PlacePicker } from '../parts/place-picker';
-import { WorkButton, WorkIconButton } from '../parts/work-button';
-import { useToastsAboveBar } from '../parts/work-toast';
-import {
-  WorkMenu,
-  WorkMenuChoice,
-  WorkMenuLabel,
-  WorkMenuSeparator,
-  workMenuContentClasses,
-} from '../parts/work-menu';
+import { BulkDuePicker } from '../parts/bulk-due-picker';
+import { BAR_ACTION, OPEN_PRESSED, SelectionBar } from '../parts/selection-bar';
+import { WorkButton } from '../parts/work-button';
+import { WorkMenu, WorkMenuChoice, WorkMenuLabel, WorkMenuSeparator } from '../parts/work-menu';
 import {
   allowedParents,
   branchOf,
@@ -55,9 +48,6 @@ import type { ProjectWork, WorkActions } from './project-views';
 
 /** Nothing is chosen in the Move picker: the chosen items may sit in many places. */
 const NOWHERE = '';
-
-/** A bar's button while what it opens is open: the pressed fill, the keyboard's ring left for focus (addendum Q1). */
-const OPEN_PRESSED = 'data-[state=open]:bg-button-press data-[state=open]:text-ink';
 
 export const BulkBar = ({
   work,
@@ -77,7 +67,6 @@ export const BulkBar = ({
   const all = work.allItems ?? work.items;
   const items = all.filter((item) => selected.has(item.id));
   const bulk = useBulkChange(work, actions);
-  useToastsAboveBar();
   const canDelete = useCanDelete();
   // As the item menu offers it: every chosen item the person's to delete, and a stage only to its lead or an admin.
   const mayDelete = items.every(
@@ -214,20 +203,7 @@ export const BulkBar = ({
     });
   };
   return (
-    <div
-      role="toolbar"
-      aria-label={t('projects.list.bulk')}
-      onKeyDown={(event) => {
-        // Escape lets the chosen rows go, from anywhere on the bar but an open menu or picker, which keeps its own.
-        if (event.key !== 'Escape' || event.defaultPrevented) return;
-        event.preventDefault();
-        onClear();
-      }}
-      className="absolute bottom-6 left-1/2 z-popover flex -translate-x-1/2 animate-rise-in items-center gap-1 rounded-xl bg-table-surface py-1-5 pr-1-5 pl-3-5 whitespace-nowrap shadow-float-edge max-phone:inset-x-0 max-phone:translate-x-0"
-    >
-      <span className="mr-2 text-control font-semibold tabular-nums">
-        {t('projects.list.selected', { count: selected.size })}
-      </span>
+    <SelectionBar count={selected.size} label={t('projects.list.bulk')} onClear={onClear}>
       <WorkMenu
         side="top"
         open={statusOpen}
@@ -242,7 +218,12 @@ export const BulkBar = ({
           setStatusOpen(false);
         }}
         trigger={
-          <WorkButton tier="ghost" glyph="task" className={OPEN_PRESSED}>
+          <WorkButton
+            tier="ghost"
+            glyph="task"
+            phone="touch"
+            className={cn(OPEN_PRESSED, BAR_ACTION)}
+          >
             {t('projects.list.column.status')}
           </WorkButton>
         }
@@ -270,7 +251,12 @@ export const BulkBar = ({
         side="top"
         label={t('projects.list.column.assignee')}
         trigger={
-          <WorkButton tier="ghost" glyph="user" className={OPEN_PRESSED}>
+          <WorkButton
+            tier="ghost"
+            glyph="user"
+            phone="touch"
+            className={cn(OPEN_PRESSED, BAR_ACTION)}
+          >
             {t('projects.list.column.assignee')}
           </WorkButton>
         }
@@ -331,7 +317,7 @@ export const BulkBar = ({
               checked={items.every((item) => item.priority === priority)}
               shortcut={priorityKey(priority)}
               mark={
-                <span className="inline-grid w-3-5 shrink-0 place-items-center">
+                <span className="inline-grid w-4 shrink-0 place-items-center">
                   <PriorityGlyph priority={priority} />
                 </span>
               }
@@ -344,7 +330,7 @@ export const BulkBar = ({
           </Fragment>
         ))}
       </WorkMenu>
-      <DuePicker onDue={setDue} />
+      <BulkDuePicker onDue={setDue} className="max-phone:hidden" />
       {work.noProject === undefined ? (
         <PlacePicker
           label={t('projects.bulk.move')}
@@ -370,85 +356,6 @@ export const BulkBar = ({
           {t('projects.list.delete')}
         </WorkButton>
       ) : null}
-      <span aria-hidden="true" className="mx-1 h-5 w-hair bg-table-divider" />
-      <WorkIconButton glyph="close" label={t('projects.list.clearSelection')} onClick={onClear} />
-      <VisuallyHidden>
-        <span role="status">{t('projects.list.selected', { count: selected.size })}</span>
-      </VisuallyHidden>
-    </div>
-  );
-};
-
-/**
- * The bar's Due date: the product's menu card holding the date field the panel uses, Set and No due date (built from drawn
- * parts; the design draws the button, not what it opens — owner question Q3).
- */
-const DuePicker = ({
-  onDue,
-}: {
-  readonly onDue: (day: string | null) => void;
-}): React.JSX.Element => {
-  const { t } = useI18n();
-  const [open, setOpen] = useState(false);
-  // Read when it is taken: a browser's date field says its value as it pleases while it is typed in.
-  const field = useRef<HTMLInputElement>(null);
-  const take = (chosen: string | null): void => {
-    if (chosen === '') return;
-    onDue(chosen);
-    setOpen(false);
-  };
-  return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Trigger asChild>
-        <WorkButton tier="ghost" glyph="calendar" className={cn(OPEN_PRESSED, 'max-phone:hidden')}>
-          {t('projects.bulk.due')}
-        </WorkButton>
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content
-          side="top"
-          sideOffset={4}
-          collisionPadding={8}
-          aria-label={t('projects.bulk.due')}
-          className={cn(workMenuContentClasses, 'flex flex-col gap-1 p-2')}
-        >
-          <label className="flex flex-col gap-1">
-            <VisuallyHidden>{t('projects.bulk.due')}</VisuallyHidden>
-            <input
-              ref={field}
-              type="date"
-              // The field is what the button asked for: it takes focus when it opens.
-              autoFocus
-              onKeyDown={(event) => {
-                if (event.key !== 'Enter') return;
-                event.preventDefault();
-                take(event.currentTarget.value);
-              }}
-              className="h-small rounded-md border-hairline border-table-border bg-table-surface px-2 text-control font-normal text-ink outline-none focus:border-accent focus:shadow-input-focus"
-            />
-          </label>
-          <div className="flex items-center justify-end gap-1">
-            <WorkButton
-              tier="ghost"
-              height="small"
-              onClick={() => {
-                take(null);
-              }}
-            >
-              {t('projects.bulk.noDue')}
-            </WorkButton>
-            <WorkButton
-              tier="primary"
-              height="small"
-              onClick={() => {
-                take(field.current?.value ?? '');
-              }}
-            >
-              {t('projects.bulk.setDue')}
-            </WorkButton>
-          </div>
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+    </SelectionBar>
   );
 };

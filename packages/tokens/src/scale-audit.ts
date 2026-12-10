@@ -6,7 +6,7 @@
  * `scale-110`, `-z-10`, a unitless `stroke-width: 12`, `calc(var(--space-1) * 3)`. This does. It follows every
  * value through its `var()` chain to the token and the literal underneath, and reports, with file and line:
  *
- * - `off-scale`: the literal is off its family's ladder (a 10px padding, a 13.5px size, a 120ms hover);
+ * - `off-scale`: the literal is off its family's ladder (a 10px padding, a 13.5px size, a 120ms transition);
  * - `cross-family`: the token belongs to another family (a `--space-*` as a line height, radius or border width);
  * - `negative` and `nudge`: a negative spacing, and a 1–3px margin, inset or translate, the hand alignments a layout
  *   primitive should own;

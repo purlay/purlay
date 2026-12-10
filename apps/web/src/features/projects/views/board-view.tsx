@@ -62,6 +62,7 @@ import { keys } from '../../../data/keys';
 import { useSession } from '../../session/session';
 import { useWorkspace } from '../../shell/workspace';
 import { useQueryClient } from '@tanstack/react-query';
+import { cssVar } from '@purlay/tokens';
 import { useNewTitle, useCreateItem } from '../item-change';
 import { FieldError } from '../parts/work-field';
 import { listDrag, type ListDrag } from './manual-order';
@@ -99,8 +100,8 @@ const DRAG_SLOP = 6;
  * (the owner, 2026-12-08; the approved design's 1.6° turn is gone).
  */
 const LIFT = 'scale(1.02)';
-/** The card's own place while it is carried: faint, so the column keeps its shape. */
-const LEFT_BEHIND = 0.35;
+/** The card's own place while it is carried: faint, so the column keeps its shape (as the List's row). */
+const LEFT_BEHIND = cssVar('opacity-carried');
 
 interface Drag {
   readonly itemId: string;
@@ -277,7 +278,7 @@ const AddCard = ({
     <div>
       <form
         className={cn(
-          'flex h-9 items-center gap-1-5 rounded-md bg-table-surface px-2',
+          'flex h-9 items-center gap-1 rounded-md bg-table-surface px-2',
           said ? 'shadow-title-error-inset' : 'shadow-title-focus-inset',
         )}
         onSubmit={(event) => {
@@ -394,7 +395,7 @@ const Column = ({
           onCollapsed(false);
         }}
         className={cn(
-          'flex w-11 shrink-0 cursor-pointer flex-col items-center gap-2-5 self-stretch max-phone:snap-start rounded-xl border-hairline border-table-divider bg-surface-raised-2 py-3 text-ink-secondary transition-colors duration-hover ease-standard hover:bg-table-hover',
+          'flex w-11 shrink-0 cursor-pointer flex-col items-center gap-2 self-stretch max-phone:snap-start rounded-xl border-hairline border-table-divider bg-surface-raised-2 py-3 text-ink-secondary transition-colors duration-hover ease-standard hover:bg-table-hover',
           over && 'bg-accent-soft',
         )}
       >
@@ -586,7 +587,7 @@ const Column = ({
               setAdding(true);
             }}
             className={cn(
-              'flex h-9 w-full items-center gap-1-5 rounded-lg px-2 text-control font-normal text-ink-tertiary transition-colors duration-hover ease-standard hover:bg-table-hover hover:text-ink max-phone:h-11',
+              'flex h-9 w-full items-center gap-1 rounded-lg px-2 text-control font-normal text-ink-tertiary transition-colors duration-hover ease-standard hover:bg-table-hover hover:text-ink max-phone:h-11',
               livelyIconClasses,
             )}
           >

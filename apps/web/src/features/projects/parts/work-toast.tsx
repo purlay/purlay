@@ -165,7 +165,7 @@ export const useToastsAboveBar = (): void => {
 const stackClasses =
   'pointer-events-none fixed inset-x-4 z-toast mx-auto flex max-w-toast-wide flex-col items-center gap-2 empty:hidden';
 const toastClasses =
-  'work-type work-inverse work-surface pointer-events-auto flex w-full items-start gap-2-5 rounded-xl bg-toast-bg py-3 pr-3 pl-3-5 text-note text-toast-ink shadow-float';
+  'work-type work-inverse work-surface pointer-events-auto flex w-full items-start gap-2 rounded-xl bg-toast-bg py-3 pr-3 pl-3-5 text-note text-toast-ink shadow-float';
 
 /** The Projects toasts, bottom centre; one stack, mounted once by the Projects page. */
 export const WorkToaster = ({
@@ -216,8 +216,12 @@ export const WorkToaster = ({
     <div
       aria-live="polite"
       data-work-toasts=""
-      // Above a bar: the bar's foot (`bottom-6`), its 44 (a 32 control, 6 above and below) and 12 between, 80.
-      className={cn(stackClasses, aboveBar ? 'bottom-20' : 'bottom-6')}
+      // Above a bar: the bar's foot (`bottom-6`), its 48 (a 32 control, 8 above and below) and 8 between, 80. On a phone the
+      // bar is a sheet of two lines along the foot, so the toasts come down from the top while it is shown.
+      className={cn(
+        stackClasses,
+        aboveBar ? 'bottom-20 max-phone:top-4 max-phone:bottom-auto' : 'bottom-6',
+      )}
       onKeyDown={(event) => {
         // While the item panel covers a phone's page, Tab goes from a toast back into it, round (`phone-cycle.ts`).
         const panel = document.querySelector(MODAL_PANEL);
@@ -281,7 +285,7 @@ export const WorkToaster = ({
             <button
               type="button"
               // 20 tall as words; the press it takes is 32 (polish v5.2: no target under 24).
-              className="relative h-5 shrink-0 rounded-check px-1 text-control font-semibold text-toast-action after:absolute after:-inset-x-1 after:-inset-y-1-5 hover:underline"
+              className="relative h-5 shrink-0 rounded-check px-1 text-control font-semibold text-toast-action after:absolute after:-inset-x-1 after:top-1/2 after:h-control after:-translate-y-1/2 hover:underline"
               onClick={() => {
                 toast.action?.run();
                 dismiss(toast.id);

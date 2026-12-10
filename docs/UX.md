@@ -106,7 +106,7 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
   folds a section; no type-ahead. **Hide sidebar** (⌘\ or Ctrl \, remembered on the device) leaves the rail; the open
   module's door or the key brings it back. A module switch, a fold, the hiding and the page a choice opens move on
   `transform` and `opacity` alone, interruptible; the phone's drawer slides in with its scrim fading in, and both leave the
-  same way. **Under reduced motion** each of these is a plain 120 ms fade (`duration-calm`, the one length reduced motion
+  same way. **Under reduced motion** each of these is a plain 100 ms fade (`duration-calm`, the one length reduced motion
   keeps, D-376): what arrives fades in at its place, what leaves fades out there, nothing slides, and the page itself is
   drawn at its new place at once. The current place keeps the approved polish's tint (`work-nav-selected`) and semibold
   label; the left menu v1 prototype draws a lighter tint at medium weight, and the product differs from it on purpose, so
@@ -128,8 +128,8 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
   only. Saved views that fail to load say so with Retry beside the standard views, which keep working; a link to a view the
   person cannot open opens the default and says so once. The bar is **one Tab stop** (→ ← Home End, Enter or Space opens,
   Shift F10 or the ContextMenu key opens a view's menu). Choosing a view slides the line from where it is drawn and moves
-  the content: the old view fades out a few pixels away (90 ms), the new one comes a little further from its tab's side (200 ms, 60 ms later; the distances are in `view-motion.ts`);
-  transform and opacity only, interruptible; under reduced motion a 120 ms fade and the line jumps. On a phone the bar is a
+  the content: the old view fades out a few pixels away (100 ms), the new one comes a little further from its tab's side (200 ms, 50 ms later; the distances are in `view-motion.ts`);
+  transform and opacity only, interruptible; under reduced motion a 100 ms fade and the line jumps. On a phone the bar is a
   strip that scrolls sideways, its edge fading while more waits, the current tab in its middle, and Modified · Reset · Save
   view take a line of their own under the controls; the phone's bar title is the section, "Projects".
 - **Sidebar options and folding** (D-195) — the column is the person's to arrange, by **what is shown**, never by how
@@ -1123,7 +1123,7 @@ field, a menu or a dialog (the item panel excepted) has the focus, never with a 
 | `C` | Anywhere in Projects | New item: the current stage's add line on a project's screen, No project's own there, and the **New item dialog** over the Overview anywhere else (Title, Project — No project to begin with —, Type, Create; ⌘/Ctrl Enter makes it and keeps the dialog open; a title closed unmade is back, with its project and type, when the dialog opens again; an item made in no project is said so in its toast). A pasted text of more than one line is refused with a reason under the field; one item per line is bulk create's (G8b) |
 | `1`…`9` | A focused row or card | Set the status at that place in the project's order, said with Undo |
 | `J` `K` | The open panel | The next / previous item in the view's order |
-| `Space`, `Shift+Space`, `Ctrl/⌘ A`, `Esc` | A List row | Choose it, choose the rows from the last one chosen, choose every row shown, let them go |
+| `Space`, `Shift+Space`, `Shift+↑` `Shift+↓`, `Ctrl/⌘ A`, `Esc` | A List or My work row | Choose it, choose the rows from the last one chosen, grow a range a row at a time (past headings), choose every row shown (in My work, of the focused section), let them go |
 | `Alt+↑` `Alt+↓` (`⌥` on macOS) | A focused List row, or a control in it | Move it up or down among its siblings in the manual order (design §6.28), the row keeping the focus; the row takes the chord, so chat's Previous / next unread channel is not run from there (the shortcuts sheet says each chord's scope). Also **Move up** / **Move down** in the item menu |
 
 **Order and filters of a project's List**: *Manual order* is the default sort (absent from the address), then Due, Priority
@@ -1135,7 +1135,7 @@ each choice applied at once, Clear and the live count in its footer). Its clause
 A search or a filter shows what it finds inside folded stages and parents. In Manual order, ungrouped and unfiltered, a row is
 **dragged** among its siblings of its kind: the rows part as it is carried — it and its open branch leave the List, its place (the
 row, faint, its branch folded) stands in the gap with a 2px line in the focus colour on its top edge, the rows moving by the
-layout FLIP (240 ms; under reduced motion at once, the place arriving by the 120 ms calm fade); the drop is one change said with
+layout FLIP (250 ms; under reduced motion at once, the place arriving by the 100 ms calm fade); the drop is one change said with
 one Undo, Escape puts it back; otherwise the Sort menu says why. A **Board column collapses** from its menu to a
 44px strip of its status and count, kept per person and project on the device; a click or Enter opens it again. The strip is a
 lone control: its ring sits on it (offset 0), and the board gives its controls 2px of room so the ring is never cut. The bulk bar
@@ -1208,10 +1208,10 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   toolbar's 32 (its primary too), a dialog's footer 36 for both, a small one 28, and 40 on a phone, where an icon button is
   44. A disabled primary is grey like every other disabled tier (`disabled-bg`, `disabled-ink`, the words kept legible); this reverses the G0a audit's light-tone decision B7a on 2026-12-05 (owner), since the light tone read as enabled.
 - **Glyphs** draw a 1.75 line at 14–20px and 2 at 12 (`stroke-work-icon`, `stroke-work-icon-sm`); chat keeps 1.5.
-  Icons come in four sizes, each a token: 12 beside a caption (`size-icon-sm`), 14 beside a control's or a row's
-  13–14px words (`size-icon-compact`), 16 a row's default (`size-icon-md`) and 20 beside a title (`size-icon-lg`). The 14 is
-  the approved design's small icon (`.i-sm`, 2026-11-30): the chevron after the workspace's name heading the sidebar, the
-  work glyphs' and the status marks' small size, drawn with `size-icon-compact` and not the 14px spacing step;
+  Icons come in three sizes on the 4px grid (D-387): 12 beside a caption (`size-icon-sm`), 16 beside a control's or a
+  row's words and a row's default (`size-icon-compact`, `size-icon-md`) and 20 beside a title (`size-icon-lg`). The
+  approved design's small icon (`.i-sm`, 2026-11-30) was 14: the chevron after the workspace's name heading the sidebar,
+  the work glyphs' and the status marks' small size. It is the scale's 16 since step 5, still named `size-icon-compact`;
   `tokens.e2e.ts` checks the sidebar's first icon against the tokens' scale as the page computes it.
 - **Depth**: crisp contact shadows (`shadow-control`, `shadow-primary`, `shadow-work-card`, `shadow-work-segment`), and in
   the dark theme a hairline of light along a raised surface's top edge.
@@ -1368,12 +1368,12 @@ and Turkish addresses the person as *siz*, with a control's command left as the 
   `easing-enter`, `easing-exit` and `easing-spring` beside the older ones, and the primitives are `ui/motion.ts` and
   `ui/flip.ts`). The interface moves so a person sees **where things went and what caused it**, and it
   stays fast: motion follows the change, never delays it.
-  - **What moves, and how long.** Feedback on the control itself — hover, focus, a press — in 80–120ms. What opens from a
+  - **What moves, and how long.** Feedback on the control itself — hover, focus, a press — in 100ms. What opens from a
     control — a menu, a submenu, a tip — grows out of it in 150ms and leaves in 100ms (D-211); the palette and a dialog in
     150ms with the backdrop fading alongside; a toast rises into its corner (D-211), above the sidebar's account row and not
-    over it (D-322). A panel that slides in beside a list (an item, a thread) in 200–240ms. **Layout moves** — a row or a
+    over it (D-322). A panel that slides in beside a list (an item, a thread) in 250ms. **Layout moves** — a row or a
     card changing place after a drag, a sort, a filter or an arrival; a tree branch opening or closing; a bar on a timeline
-    settling after it is let go — in 200–280ms by FLIP (measure first and last, animate the difference with `transform`),
+    settling after it is let go — in 250ms by FLIP (measure first and last, animate the difference with `transform`),
     so a thousand rows never animate their layout. The selected tab of a side-by-side group, and of every list's filter,
     slides to its new place in 200ms. What the person adds to a list — a work item, a bookmark, a reaction — rises into its
     place in 200ms over a fill of the accent that fades in four times that. Nothing but a celebration lasts longer than
@@ -1404,7 +1404,7 @@ and Turkish addresses the person as *siz*, with a control's command left as the 
   - **Reduced motion is honoured entirely.** Under `prefers-reduced-motion: reduce` every duration is 0ms, nothing slides,
     grows, springs or throws confetti, and a position changes at once (`ui/reduced-motion.ts`); a test asserts each moving
     component draws no movement class under it. The one exception is the left menu's transitions (§2), which fade over
-    `duration-calm` (120 ms) on opacity alone, so a change of module is still seen (D-376).
+    `duration-calm` (100 ms) on opacity alone, so a change of module is still seen (D-376).
 - **Dark first.** Screens are designed in the dark theme first and checked in all three — light, dark and midnight — with
   computed contrast and a visual snapshot each; the light theme is not the one that is right by default.
 - **Radius / elevation:** 8px for a control, 10px for a row, 12px for a card, 14px for the composer
@@ -1823,7 +1823,13 @@ first line says only the person sees it), by **Alt+↑/↓** one place and acros
 says "Move to a section first"), and on a phone by the row's ⋯ sheet; a move to another section is said with Undo. The quick
 actions are Mark done (the project's first done status), Due date (whose first line says the date changes for everyone on
 the project), Move to and Open. Each section has its add line (Enter adds and keeps it open, leaving adds once). A guest
-places their own items but changes none, and is told so. The tabs are fixed: List, and Calendar drawn as not yet; no saved
+places their own items but changes none, and is told so. **Choosing rows** (a row's box, Space, Shift for a range, Shift+↑/↓,
+Ctrl/⌘ A for the focused section's rows shown, Escape to let go; on a phone the row's sheet's Select, then a tap chooses another)
+opens the bar the List has, in the same frame: Mark done, Due date (saying first it changes the date for everyone on the items'
+projects) and Move to (saying first only the person sees it); a guest has Move to alone. Only rows drawn are acted on. Done and
+due go item by item at the server's pace, a move is one bulk placement a hundred items at a time; one toast says it with one
+Undo (a move put back to the sections it left, at their end), and what could not be changed is said as how many of how many,
+named, and stays chosen with Retry. The tabs are fixed: List, and Calendar drawn as not yet; no saved
 views, no Board. The client reads every page of the open work, up to 1 000 items, and says so when there are more.
 
 **Overview** (dashboard v1.7, D-375). The head names the workspace's projects, filters them (lead, type, health) and
@@ -1908,5 +1914,5 @@ error says what failed with **Retry**, and a failed request names its *Request I
 §7's. Every pointer action has a key; drag has Alt+arrows and the item menu's Move up and Move down.
 
 **Narrow.** On a phone the sidebar is a drawer, the views bar a strip that scrolls sideways, the panel covers the page and
-its Back returns to it, the bulk bar hides Due date and Move, controls take the touch height and the Overview shows its
+its Back returns to it, the bulk bar is a sheet along the foot with the touch height (the List's hides Due date and Move) and the toasts come down from the top while it is up, controls take the touch height and the Overview shows its
 short labels (*Review*, *Last 7 days*). Nothing needs a hover.

@@ -39,7 +39,7 @@ export const Prop = ({
 /** A property's value that opens its choices: the design's quiet button, its fill only under the pointer. */
 // On a phone each takes a finger's 40, over the row's own height (polish v5.2).
 export const propButtonClasses =
-  'max-phone:relative max-phone:after:absolute max-phone:after:-inset-1-5 -ml-2 inline-flex min-h-7 items-center gap-2 rounded-segment px-2 py-0-5 text-left text-control font-normal text-ink transition-colors duration-hover ease-standard hover:bg-table-hover data-[state=open]:bg-table-hover';
+  'max-phone:relative max-phone:after:absolute max-phone:after:inset-x-0 max-phone:after:top-1/2 max-phone:after:h-input max-phone:after:-translate-y-1/2 -ml-2 inline-flex min-h-7 items-center gap-2 rounded-segment px-2 py-0-5 text-left text-control font-normal text-ink transition-colors duration-hover ease-standard hover:bg-table-hover data-[state=open]:bg-table-hover';
 
 /** The amber note beside a field another person changed. */
 export const ChangedChip = ({
@@ -51,7 +51,7 @@ export const ChangedChip = ({
 }): React.JSX.Element => {
   const { t } = useI18n();
   return (
-    <span className="inline-flex h-5-5 animate-fade-in items-center gap-1-5 rounded-pill bg-pill-amber-bg pr-2 pl-1 text-pill text-pill-amber-ink">
+    <span className="inline-flex h-pill animate-fade-in items-center gap-1 rounded-pill bg-pill-amber-bg pr-2 pl-1 text-pill text-pill-amber-ink">
       <Face name={name} username={username} size="xs" />
       {t('projects.panel.changedBy', { name })}
     </span>

@@ -232,7 +232,7 @@ export const Description = ({
     <section aria-labelledby={id} className="mt-8">
       {readOnly ? (
         <>
-          <div className="mb-2-5 flex min-h-control items-center gap-2">{heading}</div>
+          <div className="mb-3 flex min-h-control items-center gap-2">{heading}</div>
           {item.body === '' ? (
             <p aria-labelledby={id} className="m-0 text-prose text-ink-tertiary">
               —
@@ -269,7 +269,7 @@ export const Description = ({
         />
       )}
       {tooLong && (
-        <p id={`${id}-hint`} role="alert" className="mt-1-5 text-meta text-pill-red-ink">
+        <p id={`${id}-hint`} role="alert" className="mt-2 text-meta text-pill-red-ink">
           {t('projects.items.body.tooLong', {
             max: WORK_ITEM_BODY_MAX,
             count: characters(draft.text),

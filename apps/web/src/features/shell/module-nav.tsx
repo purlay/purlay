@@ -62,7 +62,7 @@ interface NavModule {
 
 /** The approved design's navigation row (spec §5): 32px, 13px words, a 16px glyph in the muted navigation ink. */
 const rowClasses =
-  'flex h-control w-full min-w-0 shrink-0 items-center gap-2-5 rounded-md pr-2 pl-2-5 text-left text-control text-nav-ink transition-colors duration-hover ease-standard hover:bg-nav-hover max-narrow:h-touch';
+  'flex h-control w-full min-w-0 shrink-0 items-center gap-2 rounded-md pr-2 pl-3 text-left text-control text-nav-ink transition-colors duration-hover ease-standard hover:bg-nav-hover max-narrow:h-touch';
 /** Where you are reads at a glance (polish v5.2): a deeper fill than the pointer's, semibold words, the glyph in the accent. */
 const hereClasses =
   'bg-work-nav-selected font-semibold hover:bg-work-nav-selected [&>svg]:text-accent-text';
@@ -70,8 +70,8 @@ const hereClasses =
 const HERE = { 'data-rove-current': '', 'aria-current': 'page' } as const;
 /** A quarter turn back, written once: a folded section's chevron (the design's `rotate(-90deg)`). */
 const TURNED = { rotate: '-90deg' } as const;
-const headClasses =
-  'flex h-7 items-center pr-1 pl-2-5 text-fine-loose font-semibold text-nav-ink-muted';
+/** A section's heading; its left inset (the rows' glyph column) sits on the heading or, when it folds, on its button. */
+const headClasses = 'flex h-7 items-center pr-1 text-fine-loose font-semibold text-nav-ink-muted';
 /** The roving name a row the module handed up carries: `row:` and its id. */
 const ROW_PREFIX = 'row:';
 
@@ -230,7 +230,7 @@ const DataRow = ({
 const Waiting = (): React.JSX.Element => {
   const { t } = useI18n();
   return (
-    <LoadingStatus label={t('common.loading')} className="flex flex-col gap-2 px-2-5 py-2">
+    <LoadingStatus label={t('common.loading')} className="flex flex-col gap-2 px-3 py-2">
       <Skeleton />
       <Skeleton />
     </LoadingStatus>
@@ -253,7 +253,7 @@ const RowsBody = ({
   if (rows === undefined || rows.kind === 'loading') return <Waiting />;
   if (rows.kind === 'failed') {
     return (
-      <div role="alert" className="flex flex-col items-start gap-1 px-2-5 py-1">
+      <div role="alert" className="flex flex-col items-start gap-1 px-3 py-1">
         <p className="text-fine text-nav-ink-muted">{rows.words}</p>
         <button
           type="button"
@@ -268,7 +268,7 @@ const RowsBody = ({
     );
   }
   if (rows.rows.length === 0) {
-    return <p className="px-2-5 py-1 text-fine text-nav-ink-muted">{rows.empty}</p>;
+    return <p className="px-3 py-1 text-fine text-nav-ink-muted">{rows.empty}</p>;
   }
   return (
     <>
@@ -290,7 +290,7 @@ const RowsBody = ({
           data-ring-on
           disabled={rows.more.busy}
           onClick={rows.more.load}
-          className="press-icon inline-flex h-small items-center self-start rounded-md px-2-5 text-control font-medium text-nav-ink hover:bg-nav-hover disabled:text-nav-ink-muted"
+          className="press-icon inline-flex h-small items-center self-start rounded-md px-3 text-control font-medium text-nav-ink hover:bg-nav-hover disabled:text-nav-ink-muted"
         >
           {rows.more.label}
         </button>
@@ -342,7 +342,7 @@ const Sections = ({
             )}
           >
             {section.label === undefined ? null : (
-              <div className={cn(headClasses, 'mb-0-5')}>
+              <div className={cn(headClasses, 'mb-0-5', section.fold === undefined && 'pl-3')}>
                 {section.fold === undefined ? (
                   <h2 id={`${bodyId}-label`}>{t(section.label)}</h2>
                 ) : (
@@ -357,7 +357,7 @@ const Sections = ({
                       onClick={(event) => {
                         onFold(section.id, folded, event.currentTarget);
                       }}
-                      className="-ml-2-5 flex h-7 w-full items-center gap-1-5 rounded-md pr-1-5 pl-2-5 text-left font-semibold hover:text-nav-ink max-narrow:h-touch"
+                      className="flex h-7 w-full items-center gap-1 rounded-md pr-4 pl-3 text-left font-semibold hover:text-nav-ink max-narrow:h-touch"
                     >
                       <NavGlyph
                         name="chevron"

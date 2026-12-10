@@ -160,7 +160,7 @@ const ProjectRow = ({
   const to = href('project', { slug: workspace.slug, projectId: row.projectId });
   const cell = cn(
     'border-b-hairline border-table-divider px-3 align-middle',
-    compact ? 'h-row-overview-compact py-1-5' : 'h-row-overview py-3',
+    compact ? 'h-row-overview-compact py-2' : 'h-row-overview py-3',
   );
   const share = shareOf(row);
   const words = healthWords(t, locale, row, dayOf);
@@ -177,7 +177,7 @@ const ProjectRow = ({
             style={{ width: `${String(share)}%` }}
           />
         </span>
-        <span className="mt-1-5 flex items-baseline justify-between gap-2 text-fine-loose text-ink-tertiary">
+        <span className="mt-1 flex items-baseline justify-between gap-2 text-fine-loose text-ink-tertiary">
           <span className="truncate">
             {row.totalItems === 0
               ? t('projects.overview.noItems')
@@ -202,7 +202,7 @@ const ProjectRow = ({
         {plainHealth && !flat ? null : (
           <span
             className={cn(
-              'flex min-w-0 items-center gap-1-5 text-note font-medium text-ink',
+              'flex min-w-0 items-center gap-1 text-note font-medium text-ink',
               compact && 'shrink-0 self-center',
             )}
           >
@@ -366,7 +366,7 @@ const ProjectCard = ({
           {cause}
         </span>
       )}
-      <span className="mt-2-5 flex flex-wrap items-center gap-4 text-meta-loose text-ink-tertiary tabular-nums">
+      <span className="mt-3 flex flex-wrap items-center gap-4 text-meta-loose text-ink-tertiary tabular-nums">
         {row.dueOn === null ? null : (
           <span>{t('projects.overview.cardDue', { date: shortDay(locale, row.dueOn) })}</span>
         )}
@@ -593,7 +593,7 @@ const HealthFilter = ({
       {/* A filter of another kind than the healths, kept in view however far the healths scroll. */}
       <span
         aria-hidden="true"
-        className="my-2-5 w-hair shrink-0 self-stretch bg-table-divider max-phone:hidden"
+        className="my-3 w-hair shrink-0 self-stretch bg-table-divider max-phone:hidden"
       />
       <div className="flex shrink-0 items-center">
         <button
@@ -658,7 +658,7 @@ const GroupToggle = ({
       type="button"
       aria-expanded={open}
       onClick={onToggle}
-      className="inline-flex items-center gap-2 rounded-pill max-phone:relative max-phone:after:absolute max-phone:after:-inset-y-1-5"
+      className="inline-flex items-center gap-2 rounded-pill max-phone:relative max-phone:after:absolute max-phone:after:inset-x-0 max-phone:after:top-1/2 max-phone:after:h-touch max-phone:after:-translate-y-1/2"
     >
       <WorkGlyph
         name="chevron"
@@ -711,16 +711,16 @@ const GroupSummary = ({
       ? 0
       : Math.round(withWork.reduce((sum, row) => sum + shareOf(row), 0) / withWork.length);
   return (
-    <span className="ml-3 inline-flex min-w-0 items-center gap-4 align-middle text-control font-normal text-ink-tertiary max-phone:mt-1-5 max-phone:ml-0 max-phone:flex max-phone:flex-wrap max-phone:gap-y-1-5">
+    <span className="ml-3 inline-flex min-w-0 items-center gap-4 align-middle text-control font-normal text-ink-tertiary max-phone:mt-2 max-phone:ml-0 max-phone:flex max-phone:flex-wrap max-phone:gap-y-2">
       <span className="min-w-0 text-pretty">{GROUP_LINE[health](t)}</span>
       {withWork.length === 0 ? null : (
-        <span className="inline-flex shrink-0 items-center gap-2-5">
+        <span className="inline-flex shrink-0 items-center gap-2">
           <span
             role="img"
             aria-label={t('projects.overview.group.bars', {
               list: withWork.map((row) => `${row.name} ${String(shareOf(row))}%`).join(', '),
             })}
-            className="flex h-1-5 w-group-bar gap-0-5"
+            className="flex h-2 w-group-bar gap-0-5"
           >
             {withWork.map((row) => (
               <span

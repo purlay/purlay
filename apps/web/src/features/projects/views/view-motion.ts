@@ -2,7 +2,7 @@
  * The content's move when the view changes (views spec §8): the old view fades out moving 6px away, first and faster; the new one
  * comes 12px from the side its tab sits on and fades in a moment later. Only `transform` and `opacity` move, by the Web
  * Animations API: a new choice freezes whatever is running where it is drawn and starts from there. Under reduced motion both
- * are a 120 ms fade in place (`duration-calm`). A change inside a view (a filter, a sort) is drawn again in place, unmoved.
+ * are a 100 ms fade in place (`duration-calm`). A change inside a view (a filter, a sort) is drawn again in place, unmoved.
  *
  * The leaving view is a still copy of what was drawn — the views draw only their window of rows, so the copy is small — out of
  * reach of the keyboard and a screen reader, in a layer of its own that React never fills; the new view is drawn at once.
@@ -18,7 +18,7 @@ const css = (name: string): string =>
 const ms = (name: string): number => parseDuration(css(name));
 
 /** How far the old view moves away and the new one travels, in pixels. */
-const LEAVE_PX = lengthPx['space-1-5'];
+const LEAVE_PX = lengthPx['space-1'];
 const ARRIVE_PX = lengthPx['space-3'];
 
 export interface ViewMotion {

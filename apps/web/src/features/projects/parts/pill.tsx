@@ -34,11 +34,11 @@ export const DOT_TEXT: Readonly<Record<Hue, string>> = {
 };
 
 const PILL_SIZE = {
-  md: 'h-pill gap-1-5 pr-2-25 pl-2 text-pill',
-  sm: 'h-pill-sm gap-1 pr-1-75 pl-1-5 text-pill-small',
-  group: 'h-group-pill gap-1-5 pr-3 pl-2-5 text-group-pill',
+  md: 'h-pill gap-1 pr-2-25 pl-2 text-pill',
+  sm: 'h-pill-sm gap-1 pr-1-75 pl-2 text-pill-small',
+  group: 'h-group-pill gap-1 pr-3 pl-2 text-group-pill',
   // On its side, a collapsed Board column's (addendum Q5): as wide as \`md\` is tall, its words bottom to top.
-  side: 'w-6 justify-center gap-1-5 pt-2-25 pb-2 text-pill text-sideways',
+  side: 'w-6 justify-center gap-1 pt-2-25 pb-2 text-pill text-sideways',
 } as const;
 
 export const pillLook = (hue: Hue, size: keyof typeof PILL_SIZE): string =>
@@ -69,12 +69,12 @@ export const Pill = ({
 
 const STATUS_SIZE = {
   xs: { box: 12, className: 'size-icon-sm' },
-  sm: { box: 14, className: 'size-icon-compact' },
+  sm: { box: 16, className: 'size-icon-compact' },
   md: { box: 16, className: 'size-icon-md' },
 } as const;
 
 /**
- * A status's glyph, as the design draws it at 12, 14 or 16px: a dashed ring (to do), a ring half filled (in progress), three
+ * A status's glyph, at 12 or 16px (the design's 14 is the scale's 16, D-387 step 5): a dashed ring (to do), a ring half filled (in progress), three
  * quarters (in review), a filled disc with a check (done). The ring's radius leaves the 1.5 line inside the box.
  */
 export const StatusGlyph = ({
@@ -136,7 +136,7 @@ export const StatusGlyph = ({
 export type HealthShape = 'late' | 'at_risk' | 'on_track' | 'done' | 'empty';
 
 const HEALTH_SIZE = {
-  md: { box: 10, className: 'size-glyph' },
+  md: { box: 12, className: 'size-glyph' },
   sm: { box: 8, className: 'size-glyph-sm' },
 } as const;
 
@@ -277,7 +277,7 @@ export const PriorityGlyph = ({
     return (
       <span
         aria-hidden="true"
-        className="inline-grid size-3-5 shrink-0 place-items-center rounded-sm bg-danger-fill text-initials text-on-accent"
+        className="inline-grid size-4 shrink-0 place-items-center rounded-sm bg-danger-fill text-initials text-on-accent"
       >
         !
       </span>
@@ -290,7 +290,7 @@ export const PriorityGlyph = ({
         <i
           key={height}
           className={cn(
-            'w-0-75 rounded-hair',
+            'w-1 rounded-hair',
             height,
             index < filled ? 'bg-ink-secondary' : 'bg-progress-track',
           )}
@@ -312,7 +312,7 @@ export const PriorityMark = ({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1-5 whitespace-nowrap text-meta-loose',
+        'inline-flex items-center gap-1 whitespace-nowrap text-meta-loose',
         priority === 'urgent' ? 'font-medium text-pill-red-ink' : 'text-ink-secondary',
       )}
     >

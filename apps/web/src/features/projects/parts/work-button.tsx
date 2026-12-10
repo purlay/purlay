@@ -15,13 +15,17 @@ import { WorkGlyph, type WorkGlyphName } from './work-glyph';
 
 export type Tier = 'primary' | 'secondary' | 'ghost' | 'danger' | 'quiet';
 export type ButtonHeight = 'small' | 'control' | 'primary';
+/** A button's height on a phone, where it is not a finger's 40: the touch 44, where a row of them is a sheet's (G1.5b). */
+export type PhoneHeight = 'touch';
 
 // The keyboard's outline sits on the button (offset 0, `index.css`), a filled one's too (owner, 2026-12-03), in the ink that shows
 // on a fill (`work-on-fill`, buttons v1): the blue ring on the blue fill was 1:1.
 // On a phone every button is a finger's 40 (polish v5.2).
 const FRAME =
-  'press inline-flex shrink-0 items-center justify-center gap-1-5 whitespace-nowrap border-hairline text-control disabled:cursor-not-allowed disabled:border-transparent disabled:shadow-none';
+  'press inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap border-hairline text-control disabled:cursor-not-allowed disabled:border-transparent disabled:shadow-none';
 const BASE = cn(FRAME, 'max-phone:h-10');
+/** On a phone a finger's 44 instead (the bar for chosen rows, as a sheet): one height class, never two for the order to settle. */
+const BASE_TOUCH = cn(FRAME, 'max-phone:h-touch');
 
 /** A disabled primary is grey like every other disabled tier (owner, 2026-12-05, which reverses the G0a audit's B7a half tone). */
 const DISABLED_FILL = 'disabled:bg-disabled-bg disabled:text-disabled-ink';
@@ -113,8 +117,17 @@ const outcomeLook = (tier: Tier, outcome: Outcome): string =>
   (tier === 'primary' || tier === 'danger' ? FILLED_OUTCOME : PLAIN_OUTCOME)[outcome];
 
 /** A button's classes, at rest or (an action button) in the look its work ended in, in place of its tier's. */
-export const workButtonClasses = (tier: Tier, height?: ButtonHeight, outcome?: Outcome): string =>
-  cn(BASE, outcome === undefined ? TIER[tier] : outcomeLook(tier, outcome), heightOf(tier, height));
+export const workButtonClasses = (
+  tier: Tier,
+  height?: ButtonHeight,
+  outcome?: Outcome,
+  phone?: PhoneHeight,
+): string =>
+  cn(
+    phone === 'touch' ? BASE_TOUCH : BASE,
+    outcome === undefined ? TIER[tier] : outcomeLook(tier, outcome),
+    heightOf(tier, height),
+  );
 
 /**
  * The two parts of a split primary at a toolbar's height (buttons v1 §7): one shape, corners on its outer sides only, a finger's
@@ -142,17 +155,22 @@ export interface WorkButtonProps extends Omit<
   readonly tier?: Tier;
   /** The primary tier is a page head's 36 unless told otherwise; every other tier is 32. */
   readonly height?: ButtonHeight;
+  /** On a phone: a finger's 40 unless it asks for the touch 44. */
+  readonly phone?: PhoneHeight;
   readonly glyph?: WorkGlyphName;
   readonly children: React.ReactNode;
 }
 
 export const WorkButton = forwardRef<HTMLButtonElement, WorkButtonProps>(
-  ({ tier = 'secondary', height, glyph, type = 'button', className, children, ...rest }, ref) => (
+  (
+    { tier = 'secondary', height, phone, glyph, type = 'button', className, children, ...rest },
+    ref,
+  ) => (
     <button
       {...rest}
       ref={ref}
       type={type}
-      className={cn('group', workButtonClasses(tier, height), className)}
+      className={cn('group', workButtonClasses(tier, height, undefined, phone), className)}
     >
       {glyph === undefined ? null : <WorkGlyph name={glyph} className={GLYPH_TONE[tier]} />}
       {children}

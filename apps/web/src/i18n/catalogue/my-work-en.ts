@@ -74,4 +74,36 @@ export const myWorkEn = {
   'projects.mine.collapse': 'Collapse {section}',
   'projects.mine.expand': 'Expand {section}',
   'projects.mine.dropInto': 'Drop into {section}',
+  'projects.mine.select': 'Select',
+  'projects.mine.bulk.moved': {
+    one: 'Moved {count} item to {section}',
+    other: 'Moved {count} items to {section}',
+  },
+  'projects.mine.bulk.movedSome': {
+    one: 'Moved {done} of {count} to {section}, {failed} could not be changed',
+    other: 'Moved {done} of {count} to {section}, {failed} could not be changed',
+  },
+  'projects.mine.bulk.done': {
+    one: 'Marked {count} item done',
+    other: 'Marked {count} items done',
+  },
+  'projects.mine.bulk.doneSome': {
+    one: 'Marked {done} of {count} done, {failed} could not be changed',
+    other: 'Marked {done} of {count} done, {failed} could not be changed',
+  },
+  'projects.mine.bulk.datedSome': {
+    one: 'Changed the due date of {done} of {count}, {failed} could not be changed',
+    other: 'Changed the due date of {done} of {count}, {failed} could not be changed',
+  },
+  'projects.mine.bulk.blocked': 'blocked by an open item',
+  'projects.mine.bulk.notRead': 'its project is still loading',
+  'projects.mine.bulk.dated': {
+    one: 'Due date set to {date} on {count} item',
+    other: 'Due date set to {date} on {count} items',
+  },
+  'projects.mine.bulk.undated': {
+    one: 'Due date taken off {count} item',
+    other: 'Due date taken off {count} items',
+  },
+  'projects.mine.bulk.dueNote': 'Changes the due date for everyone on these items’ projects',
 } as const;

@@ -108,7 +108,7 @@ export const NewView = ({
           <p className="mt-1 text-pill-small text-ink-tertiary">{t('projects.views.newSub')}</p>
           <label
             htmlFor={ids.name}
-            className="mt-3-5 mb-1-5 flex text-pill-small font-medium text-ink"
+            className="mt-3-5 mb-1 flex text-pill-small font-medium text-ink"
           >
             {t('projects.views.name')}
             <span className="ml-auto font-normal text-ink-tertiary tabular-nums">
@@ -128,13 +128,13 @@ export const NewView = ({
               setName(event.target.value);
               setRefusal(null);
             }}
-            className="h-primary rounded-md px-2-5 text-row"
+            className="h-primary rounded-md px-3 text-row"
           />
           {refusal === null ? null : <FieldError id={ids.why}>{refusal}</FieldError>}
-          <p id={ids.type} className="mt-3-5 mb-1-5 text-pill-small font-medium text-ink">
+          <p id={ids.type} className="mt-3-5 mb-1 text-pill-small font-medium text-ink">
             {t('projects.views.type')}
           </p>
-          <div role="radiogroup" aria-labelledby={ids.type} className="grid grid-cols-2 gap-1-5">
+          <div role="radiogroup" aria-labelledby={ids.type} className="grid grid-cols-2 gap-2">
             {kinds.map((each) => (
               <button
                 key={each.id}
@@ -144,7 +144,7 @@ export const NewView = ({
                 onClick={() => {
                   setKind(each.id);
                 }}
-                className={cn(choiceClasses(kind === each.id), 'h-primary px-2-5')}
+                className={cn(choiceClasses(kind === each.id), 'h-primary px-3')}
               >
                 <WorkGlyph
                   name={each.glyph}
@@ -154,7 +154,7 @@ export const NewView = ({
               </button>
             ))}
           </div>
-          <p id={ids.who} className="mt-3-5 mb-1-5 text-pill-small font-medium text-ink">
+          <p id={ids.who} className="mt-3-5 mb-1 text-pill-small font-medium text-ink">
             {t('projects.views.who')}
           </p>
           <div role="radiogroup" aria-labelledby={ids.who} className="flex flex-col gap-1">
@@ -168,7 +168,7 @@ export const NewView = ({
                   setVisibility(each);
                   setRefusal(null);
                 }}
-                className={cn(choiceClasses(visibility === each), 'items-start px-2-5 py-2')}
+                className={cn(choiceClasses(visibility === each), 'items-start px-3 py-2')}
               >
                 <span
                   aria-hidden="true"

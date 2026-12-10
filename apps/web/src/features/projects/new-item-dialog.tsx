@@ -150,7 +150,7 @@ const Field = ({
   readonly wide?: boolean;
   readonly children: React.ReactNode;
 }): React.JSX.Element => (
-  <div className={cn('flex min-w-0 flex-col gap-1-5', wide && 'col-span-2 max-phone:col-span-1')}>
+  <div className={cn('flex min-w-0 flex-col gap-2', wide && 'col-span-2 max-phone:col-span-1')}>
     <span id={id} className="text-fine-loose font-medium text-ink-secondary">
       {label}
     </span>
@@ -441,7 +441,7 @@ const NewItemDialog = ({
                 <RadixDialog.Title className="m-0 text-title text-ink">
                   {t('projects.toolbar.newItem')}
                 </RadixDialog.Title>
-                <label className="flex flex-col gap-1-5">
+                <label className="flex flex-col gap-2">
                   <span id={titleId} className="text-fine-loose font-medium text-ink-secondary">
                     {t('projects.newItem.title')}
                   </span>
@@ -773,7 +773,7 @@ const NewItemDialog = ({
                       {anotherKeys.map((cap) => (
                         <kbd
                           key={cap}
-                          className="inline-grid h-4-5 min-w-4-5 place-items-center rounded-check bg-surface-well px-1 font-sans text-door text-ink-tertiary"
+                          className="inline-grid h-kbd min-w-kbd place-items-center rounded-check bg-surface-well px-1 font-sans text-door text-ink-tertiary"
                         >
                           {cap}
                         </kbd>

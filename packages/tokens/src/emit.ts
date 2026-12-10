@@ -77,6 +77,7 @@ const SIZE_BINDING: Readonly<Record<string, string | readonly string[]>> = {
   'size-dialog-wide': '--container-dialog-wide',
   'size-toast-wide': '--container-toast-wide',
   'size-menu': '--container-menu',
+  'size-menu-move': '--container-menu-move',
   'size-search': '--container-search',
   'size-board-column-max': '--container-board-column-max',
   'size-board-column-narrow': '--container-board-column-narrow',
@@ -118,7 +119,6 @@ const SIZE_BINDING: Readonly<Record<string, string | readonly string[]>> = {
   'size-check': '--size-check',
   'size-composer-field': '--height-composer-field',
   'size-refusal': '--height-refusal',
-  'size-stage-head-first': '--height-stage-head-first',
   'size-stage-head': '--height-stage-head',
   'size-stage-head-comfortable': '--height-stage-head-comfortable',
   'size-stage-head-phone': '--height-stage-head-phone',
@@ -129,6 +129,7 @@ const SIZE_BINDING: Readonly<Record<string, string | readonly string[]>> = {
   'size-list-due': '--container-list-due',
   'size-list-who-narrow': '--container-list-who-narrow',
   'size-list-who': '--container-list-who',
+  'size-col-due-badge': '--container-col-due-badge',
   'size-list-status-narrow': '--container-list-status-narrow',
   'size-list-status': '--container-list-status',
   'size-board-window': '--height-board-window',
@@ -261,6 +262,7 @@ const emitTokensCss = (model: Model): string => {
   family(model.radius);
   family(model.size);
   family(model.zIndex);
+  family(model.opacity);
   family(model.borderWidth);
   family(model.duration);
   family(model.easing);
@@ -472,6 +474,7 @@ const emitNamesTs = (model: Model): string => {
     ['shadowTokens', model.shadows.map((token) => token.name)],
     ['sizeTokens', model.size.map((token) => token.name)],
     ['zIndexTokens', model.zIndex.map((token) => token.name)],
+    ['opacityTokens', model.opacity.map((token) => token.name)],
     ['borderWidthTokens', model.borderWidth.map((token) => token.name)],
     ['durationTokens', model.duration.map((token) => token.name)],
     ['easingTokens', model.easing.map((token) => token.name)],
@@ -487,6 +490,7 @@ const emitNamesTs = (model: Model): string => {
     'shadowTokens',
     'sizeTokens',
     'zIndexTokens',
+    'opacityTokens',
     'borderWidthTokens',
     'durationTokens',
     'easingTokens',

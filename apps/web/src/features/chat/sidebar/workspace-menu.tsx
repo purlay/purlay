@@ -65,7 +65,7 @@ const WorkspaceMark = ({
   </span>
 );
 
-/** The design's 14px chevron beside the workspace's name. */
+/** The chevron beside the workspace's name: the design's 14px, on the scale's 16 (`size-icon-compact`, D-387 step 5). */
 const RailChevron = (): React.JSX.Element => (
   <svg
     viewBox="0 0 24 24"
@@ -120,9 +120,10 @@ export const WorkspaceMenu = (): React.JSX.Element => {
           // The workspace's mark and name in the sidebar's top band: the one door to the workspace says which, at a
           // glance. One line, a row's height, so the band has room above and below it; who you are in the workspace
           // heads the menu it opens. Hover tints the fill and nothing else (D-188); open takes the selected tone.
+          // The band's 8 and its own 8 set the name at 16, and its fill starts where the rows' fills do.
           <button
             type="button"
-            className="-ml-1-5 flex min-w-0 items-center gap-1-5 rounded-md px-1-5 py-1 text-left text-workspace text-nav-ink transition-colors duration-hover ease-standard hover:bg-nav-hover data-[state=open]:bg-nav-selected max-narrow:h-touch"
+            className="flex min-w-0 items-center gap-1 rounded-md px-2 py-1 text-left text-workspace text-nav-ink transition-colors duration-hover ease-standard hover:bg-nav-hover data-[state=open]:bg-nav-selected max-narrow:h-touch"
           >
             {/* The approved design (2026-11-30): the name and a chevron; the workspace's mark heads the rail beside it. */}
             <span className="min-w-0 truncate">{workspace.name}</span>

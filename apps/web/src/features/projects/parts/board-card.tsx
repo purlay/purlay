@@ -112,7 +112,7 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
           'group relative cursor-grab rounded-xl border-hairline bg-table-surface text-left select-none transition duration-hover ease-standard active:cursor-grabbing',
           // One shadow or the other, never both: the later rule of two in the same layer would win whatever the order here.
           lifted ? 'shadow-lift' : 'shadow-work-card hover:shadow-raised',
-          compact ? 'p-2-5' : 'p-4',
+          compact ? 'p-2' : 'p-4',
           // Compact, the edge's bar would touch the words: the left side takes the comfortable 16, its height unchanged.
           compact && accent !== null && 'pl-4',
           chosen
@@ -130,14 +130,14 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
             data-card-accent={accent}
             className={cn(
               // High contrast keeps the chosen colour: repainted to the canvas, the bar would vanish into the card.
-              'pointer-events-none absolute left-1 w-0-75 rounded-pill forced-color-adjust-none',
-              // From the first line to the last, as the padding sets them: 10 when compact, 12 otherwise.
-              compact ? 'inset-y-2-5' : 'inset-y-3',
+              'pointer-events-none absolute left-1 w-1 rounded-pill forced-color-adjust-none',
+              // From the first line to the last, as the padding sets them: 8 when compact, 12 otherwise.
+              compact ? 'inset-y-2' : 'inset-y-3',
               ACCENT_FILL[accent],
             )}
           />
         )}
-        <div className="flex items-center gap-1-5 text-fine-loose text-ink-tertiary tabular-nums">
+        <div className="flex items-center gap-1 text-fine-loose text-ink-tertiary tabular-nums">
           {facts.sub ? <WorkGlyph name="sub" size="xs" /> : <WorkGlyph name="task" size="sm" />}
           <span>{facts.key}</span>
           {/* On a phone its menu is 44 to the touch; the line keeps the key's height, the button reaching into the padding. */}
@@ -145,7 +145,7 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
         </div>
         <div
           className={cn(
-            'mt-1-5 text-row font-medium wrap-anywhere text-ink',
+            'mt-1 text-row font-medium wrap-anywhere text-ink',
             fixed ? 'truncate' : 'line-clamp-3',
           )}
         >
@@ -167,7 +167,7 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
           </div>
         )}
         {tag === null ? null : (
-          <div className="mt-2-5 flex flex-wrap gap-1-5">
+          <div className="mt-3 flex flex-wrap gap-2">
             <Pill hue={tag} size="sm">
               {t(tag === 'red' ? 'projects.priority.urgent' : 'projects.priority.high')}
             </Pill>
@@ -186,7 +186,7 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
             className={cn(
               'flex min-w-0 flex-1 items-center gap-x-3',
               // One line: each fact keeps its width and its words together, and those past the edge are cut, never folded.
-              fixed ? 'overflow-hidden whitespace-nowrap *:shrink-0' : 'flex-wrap gap-y-1-5',
+              fixed ? 'overflow-hidden whitespace-nowrap *:shrink-0' : 'flex-wrap gap-y-2',
             )}
           >
             {item.dueOn === null || !shows('due') ? null : (
@@ -241,7 +241,7 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
         {note !== undefined && refusalActions !== undefined ? (
           <div
             data-refusal-line={item.id}
-            className="mt-3 flex flex-col gap-1-5 rounded-lg bg-pill-red-bg px-2-5 py-2 text-fine-loose text-pill-red-ink"
+            className="mt-3 flex flex-col gap-2 rounded-lg bg-pill-red-bg px-3 py-2 text-fine-loose text-pill-red-ink"
           >
             <b title={note.words} className="font-semibold">
               {note.words}

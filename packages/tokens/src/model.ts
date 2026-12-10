@@ -47,6 +47,7 @@ const PREFIX = {
   shadow: 'shadow-',
   size: 'size-',
   zIndex: 'z-',
+  opacity: 'opacity-',
   borderWidth: 'stroke-',
   duration: 'duration-',
   easing: 'easing-',
@@ -56,7 +57,7 @@ const PREFIX = {
 const RESERVED = [...Object.values(PREFIX), 'text-', 'font-'];
 
 /**
- * The longest transition the system allows, in ms: a layout move (`UX.md` §9's 200–280ms, D-366). It was 200 while motion was
+ * The longest transition the system allows, in ms: a layout move (`UX.md` §9's 250ms, D-366, on the D-387 scale). It was 200 while motion was
  * "effectively none"; a row or a card that changes place needs a little longer to be followed by the eye, and no more.
  */
 const MAX_DURATION_MS = 300;
@@ -199,6 +200,7 @@ export interface Model {
   readonly radius: readonly PlainToken[];
   readonly size: readonly PlainToken[];
   readonly zIndex: readonly PlainToken[];
+  readonly opacity: readonly PlainToken[];
   readonly borderWidth: readonly PlainToken[];
   readonly duration: readonly PlainToken[];
   readonly easing: readonly PlainToken[];
@@ -615,6 +617,13 @@ export const parseTokens = (raw: unknown): Parsed => {
     }
   });
 
+  // A share from 0 to 1 in hundredths, as `opacity` takes it: no percent, no third place no eye tells apart.
+  const opacity = plain('opacity', file.opacity.tokens, ({ value }) =>
+    /^(?:0(?:\.\d{1,2})?|1)$/.test(value)
+      ? undefined
+      : `"${value}" is not a share from 0 to 1 in hundredths`,
+  );
+
   // ---- shadows (themed) ------------------------------------------------------------
   const shadows: ThemedToken[] = [];
   for (const token of file.shadow.tokens) {
@@ -726,6 +735,7 @@ export const parseTokens = (raw: unknown): Parsed => {
       radius,
       size,
       zIndex,
+      opacity,
       borderWidth,
       duration,
       easing,

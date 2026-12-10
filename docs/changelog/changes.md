@@ -33,7 +33,7 @@ have it.
 
 ### Added
 
-- **My work** — Your open work in To plan, Do today, Do next week and Do later, placed by a drag, M or Alt+arrow and seen only by you; Overdue and Today read by the workspace’s day, with Mark done and the due date at hand (D-386)
+- **My work** — Your open work in To plan, Do today, Do next week and Do later, placed by a drag, M or Alt+arrow and seen only by you; Overdue and Today read by the workspace’s day, with Mark done and the due date at hand; choose rows to mark them done, date them or move them at once, with one Undo and Retry for what could not be changed (D-386)
 - **Board** — Fields choose which lines a card shows, kept with the view like the List's columns; Card options colour a card's edge by priority and set the density; a column's heading also says how many of its cards are late and their estimated time (D-366)
 
 ### Changed

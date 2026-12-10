@@ -11,16 +11,19 @@
  *   presses lands as pressed; the server's answer replaces the drawn key once no later move of the item waits, and once every
  *   move has landed the list is read again (a section the server spread again has new keys). A refused move is said, and the
  *   read puts the rows back where the server holds them.
+ * - **Many at once** (the bar for chosen rows): one bulk placement a hundred items at most, in the same turns, each last of its
+ *   section in the order given. The route is all or nothing, so what a refused request named is what could not be moved.
  */
 import { useCallback, useMemo, useRef } from 'react';
 import { useQueries, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
-import type {
-  CreateWorkItemRequest,
-  MyWorkPlacement,
-  ProjectDetail,
-  ProjectStatus,
-  UpdateWorkItemRequest,
-  WorkItem,
+import {
+  MY_WORK_PLACEMENTS_PER_REQUEST_MAX,
+  type CreateWorkItemRequest,
+  type MyWorkPlacement,
+  type ProjectDetail,
+  type ProjectStatus,
+  type UpdateWorkItemRequest,
+  type WorkItem,
 } from '@purlay/types';
 import { codeOf, useDescribeFailure } from '../../../data/failure';
 import { keys } from '../../../data/keys';
@@ -156,8 +159,32 @@ const aboveIn = (data: MyWorkData, itemId: string): string | null => {
   return at <= 0 ? null : (rows[at - 1]?.id ?? null);
 };
 
-/** Moves the person's items between and within their sections (D-386), one at a time, each drawn at once. */
-export const useMyWorkMoves = (words: MoveWords): ((move: Move) => void) => {
+/** Where each of many items goes: a section, To plan unplacing it. */
+interface ManyMove {
+  readonly itemId: string;
+  readonly section: SectionKey;
+}
+
+/** What a move of many did: the items the server took, and those a refused request named, with its failure. */
+interface ManyMoved {
+  readonly moved: readonly string[];
+  readonly failed: readonly { readonly itemId: string; readonly failure: unknown }[];
+}
+
+export interface MyWorkMoves {
+  /** One item, drawn at once, said with Undo when it changes section. */
+  readonly move: (move: Move) => void;
+  /** Many items, each last of its section in the order given, drawn at once; said by the caller. */
+  readonly moveMany: (moves: readonly ManyMove[]) => Promise<ManyMoved>;
+}
+
+const asMove = ({ itemId, section }: ManyMove): Move =>
+  section === 'plan'
+    ? { kind: 'unplace', itemId }
+    : { kind: 'place', itemId, request: { section } };
+
+/** Moves the person's items between and within their sections (D-386), in turns, each drawn at once. */
+export const useMyWorkMoves = (words: MoveWords): MyWorkMoves => {
   const api = useProjectsApi();
   const client = useQueryClient();
   const { workspace } = useWorkspace();
@@ -264,12 +291,79 @@ export const useMyWorkMoves = (words: MoveWords): ((move: Move) => void) => {
     [client, key, send, show, t, describe],
   );
 
-  return useCallback(
-    (move: Move): void => {
-      run(move, false);
+  const moveMany = useCallback(
+    (moves: readonly ManyMove[]): Promise<ManyMoved> => {
+      const before = client.getQueryData<MyWorkRead>(key);
+      if (before === undefined || moves.length === 0)
+        return Promise.resolve({ moved: [], failed: [] });
+      void client.cancelQueries({ queryKey: key });
+      client.setQueryData<MyWorkRead>(
+        key,
+        moves.reduce((data, each) => applyMove(data, asMove(each)), before),
+      );
+      for (const { itemId } of moves)
+        waiting.current.set(itemId, (waiting.current.get(itemId) ?? 0) + 1);
+      inFlight.current += 1;
+      const done = chain.current.then(async (): Promise<ManyMoved> => {
+        const moved: string[] = [];
+        const failed: { readonly itemId: string; readonly failure: unknown }[] = [];
+        const settled = (itemId: string): number => {
+          const left = (waiting.current.get(itemId) ?? 1) - 1;
+          waiting.current.set(itemId, left);
+          return left;
+        };
+        try {
+          for (let at = 0; at < moves.length; at += MY_WORK_PLACEMENTS_PER_REQUEST_MAX) {
+            const part = moves.slice(at, at + MY_WORK_PLACEMENTS_PER_REQUEST_MAX);
+            try {
+              const answer = await api.placeMyWorkItems(workspace.id, {
+                placements: part.map(({ itemId, section }) => ({
+                  itemId,
+                  section: section === 'plan' ? null : section,
+                })),
+              });
+              const drawn = answer.placements.filter((each) => settled(each.itemId) === 0);
+              moved.push(...part.map((each) => each.itemId));
+              client.setQueryData<MyWorkRead>(key, (data) =>
+                data === undefined
+                  ? data
+                  : {
+                      ...data,
+                      placements: {
+                        ...data.placements,
+                        ...Object.fromEntries(drawn.map((each) => [each.itemId, each.placement])),
+                      },
+                    },
+              );
+            } catch (failure: unknown) {
+              // All or nothing: every item the request named stays where the server holds it, which the read draws again.
+              for (const { itemId } of part) settled(itemId);
+              failed.push(...part.map((each) => ({ itemId: each.itemId, failure })));
+            }
+          }
+        } finally {
+          inFlight.current -= 1;
+          if (inFlight.current === 0) await client.invalidateQueries({ queryKey: key });
+        }
+        return { moved, failed };
+      });
+      // The next turn waits for this one however it ended.
+      chain.current = done.then(
+        () => undefined,
+        () => undefined,
+      );
+      return done;
+    },
+    [api, client, key, workspace.id],
+  );
+
+  const move = useCallback(
+    (one: Move): void => {
+      run(one, false);
     },
     [run],
   );
+  return useMemo(() => ({ move, moveMany }), [move, moveMany]);
 };
 
 /** A change of one item from My work: its finish or its due date, shown at once and taken back if refused. */

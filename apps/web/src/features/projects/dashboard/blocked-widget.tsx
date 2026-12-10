@@ -83,7 +83,7 @@ const BlockedDrill = ({
                 onClick={() => {
                   openItem(item.projectId, item.id);
                 }}
-                className="flex min-h-control w-full items-center gap-2-5 rounded-md px-1-5 text-left text-control hover:bg-table-hover focus-visible:-outline-offset-focus max-phone:min-h-touch"
+                className="flex min-h-control w-full items-center gap-2 rounded-md px-2 text-left text-control hover:bg-table-hover focus-visible:-outline-offset-focus max-phone:min-h-touch"
               >
                 <span className="shrink-0 text-fine-loose text-ink-tertiary tabular-nums">
                   {item.key}
@@ -212,7 +212,7 @@ export const BlockedWidget = (): React.JSX.Element => {
                         to="project"
                         params={{ slug: workspace.slug, projectId: row.projectId }}
                         search="blocked=1"
-                        className="flex min-h-control items-center gap-2-5 rounded-md px-1-5 text-control text-ink hover:bg-table-hover focus-visible:-outline-offset-focus max-phone:min-h-touch"
+                        className="flex min-h-control items-center gap-2 rounded-md px-2 text-control text-ink hover:bg-table-hover focus-visible:-outline-offset-focus max-phone:min-h-touch"
                       >
                         <span
                           aria-hidden="true"
@@ -221,7 +221,7 @@ export const BlockedWidget = (): React.JSX.Element => {
                         <span className="min-w-0 flex-1 truncate">{row.name}</span>
                         <span
                           aria-hidden="true"
-                          className="h-1-5 w-progress shrink-0 overflow-hidden rounded-bar bg-dash-viz-track max-phone:w-progress-sm"
+                          className="h-2 w-progress shrink-0 overflow-hidden rounded-bar bg-dash-viz-track max-phone:w-progress-sm"
                         >
                           <i
                             className="block h-full rounded-bar bg-dash-st-review"
@@ -258,11 +258,11 @@ export const BlockedWidget = (): React.JSX.Element => {
                         onClick={() => {
                           openItem(row.projectId, first.id);
                         }}
-                        className="flex w-full items-start gap-3 rounded-md px-1-5 py-1-5 text-left hover:bg-table-hover focus-visible:-outline-offset-focus max-phone:min-h-touch"
+                        className="flex w-full items-start gap-3 rounded-md p-2 text-left hover:bg-table-hover focus-visible:-outline-offset-focus max-phone:min-h-touch"
                       >
                         <span
                           className={cn(
-                            'grid min-w-11 shrink-0 place-items-center rounded-lg px-1-5 py-1 text-fine-loose font-medium tabular-nums',
+                            'grid min-w-11 shrink-0 place-items-center rounded-lg px-2 py-1 text-fine-loose font-medium tabular-nums',
                             late
                               ? 'bg-danger-subtle text-danger-text'
                               : 'bg-surface-well text-ink-secondary',

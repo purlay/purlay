@@ -17,11 +17,11 @@ export const workMenuContentClasses =
  * 2px inside it (`index.css`, focus v5.1), since the hover tint alone barely shows on the card; after a pointer it draws none.
  */
 export const workMenuItemClasses =
-  'flex h-control w-full cursor-pointer items-center gap-2-5 rounded-md px-2-5 text-left text-control font-normal data-[highlighted]:bg-table-hover data-[disabled]:cursor-not-allowed data-[disabled]:text-ink-faint max-narrow:h-touch';
+  'flex h-control w-full cursor-pointer items-center gap-2 rounded-md px-3 text-left text-control font-normal data-[highlighted]:bg-table-hover data-[disabled]:cursor-not-allowed data-[disabled]:text-ink-faint max-narrow:h-touch';
 
-/** A key at the end of an item, as the design draws its kbd: 18px, a well, 11px words. */
+/** A key at the end of an item, as the design draws its kbd, on the kbd's 20px (`size-kbd`, D-387 step 5): a well, 11px words. */
 const MenuKey = ({ children }: { readonly children: React.ReactNode }): React.JSX.Element => (
-  <span className="ml-auto inline-grid h-4-5 min-w-4-5 place-items-center rounded-check bg-surface-well px-1 text-door text-ink-tertiary">
+  <span className="ml-auto inline-grid h-kbd min-w-kbd place-items-center rounded-check bg-surface-well px-1 text-door text-ink-tertiary">
     {children}
   </span>
 );
@@ -200,9 +200,9 @@ export const CheckMark = ({ checked }: { readonly checked: boolean }): React.JSX
 );
 
 /** A menu's small label over a group, for a popover drawn as the menu is (More filters). */
-export const workMenuLabelClasses = 'px-2-5 pt-1-5 pb-1 text-pill-small text-ink-tertiary';
+export const workMenuLabelClasses = 'px-3 pt-2 pb-1 text-pill-small text-ink-tertiary';
 /** A menu's line between groups, likewise. */
-export const workMenuSeparatorClasses = 'mx-1-5 my-1 h-hair bg-table-divider';
+export const workMenuSeparatorClasses = 'mx-2 my-1 h-hair bg-table-divider';
 
 export const WorkMenuLabel = ({
   children,

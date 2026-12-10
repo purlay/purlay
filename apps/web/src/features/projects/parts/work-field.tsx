@@ -16,7 +16,7 @@ const FIELD_LOOK =
 export const fieldClasses = cn('h-input rounded-lg px-3', FIELD_LOOK);
 
 /** A small dialog's field (addendum Q6): as tall as the dialog's primary, 36, its corners a control's. */
-export const compactFieldClasses = cn('h-primary rounded-md px-2-5', FIELD_LOOK);
+export const compactFieldClasses = cn('h-primary rounded-md px-3', FIELD_LOOK);
 
 /** What is wrong with a field, under it: an alert glyph and the words, in red. */
 export const FieldError = ({
@@ -29,7 +29,7 @@ export const FieldError = ({
   <div
     {...(id === undefined ? {} : { id })}
     role="alert"
-    className="mt-1-5 flex items-center gap-1-5 text-meta text-pill-red-ink"
+    className="mt-2 flex items-center gap-1 text-meta text-pill-red-ink"
   >
     <WorkGlyph name="alert" size="sm" />
     {children}

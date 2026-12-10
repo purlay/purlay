@@ -158,7 +158,7 @@ export const RowBody = memo(function RowBody({
       }}
       className={cn(
         // Its tint layer, under its words: a new row's highlight plays on it (`tree-view.tsx`, addendum Q8).
-        'relative isolate flex h-full items-center border-b-hairline border-table-divider text-row transition-colors duration-hover ease-standard after:pointer-events-none after:absolute after:inset-0 after:-z-10 after:bg-table-selected after:opacity-0 max-phone:items-start max-phone:py-2-5',
+        'relative isolate flex h-full items-center border-b-hairline border-table-divider text-row transition-colors duration-hover ease-standard after:pointer-events-none after:absolute after:inset-0 after:-z-10 after:bg-table-selected after:opacity-0 max-phone:items-start max-phone:py-2',
         opened
           ? 'bg-table-selected shadow-open-row hover:bg-table-selected-hover'
           : isChosen
@@ -209,9 +209,10 @@ export const RowBody = memo(function RowBody({
           />
         ))}
         {line.depth > 1 && (
+          // From its parent's stroke to 2px short of where the row's own content starts (its 4px inset).
           <span
             aria-hidden="true"
-            className="absolute top-1/2 h-hair w-2-5 bg-table-divider"
+            className="absolute top-1/2 h-hair w-3 bg-table-divider"
             style={{
               left: `calc(var(--space-6) * ${String(line.depth - 2)} + var(--space-3-5))`,
             }}
@@ -324,7 +325,7 @@ export const RowBody = memo(function RowBody({
               )
             )}
           </span>
-          <span className="hidden items-center gap-2-5 text-fine text-ink-tertiary tabular-nums max-phone:flex">
+          <span className="hidden items-center gap-2 text-fine text-ink-tertiary tabular-nums max-phone:flex">
             {blockedCount > 0 ? <BlockedChip itemId={item.id} count={blockedCount} /> : null}
             {blocksCount > 0 ? <BlocksChip count={blocksCount} /> : null}
             {noted === undefined && !line.expanded && line.overdueBelow > 0 ? (

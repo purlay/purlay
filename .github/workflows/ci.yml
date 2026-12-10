@@ -6,11 +6,14 @@ on:
   pull_request:
   push:
     branches: [main]
+  # A GitHub merge queue entry: the same checks, on the queued commit (docs/runbooks/merge-queue.md).
+  merge_group:
 
 concurrency:
   group: ci-${{ github.ref }}
   # Only a pull request's superseded run is cancelled. On main every commit is
-  # checked: cancelling the first of two quick merges left it never verified (#202).
+  # checked: cancelling the first of two quick merges left it never verified (#202). A merge queue entry has a ref
+  # of its own, so it never shares a group, and is never cancelled by a newer one.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -80,9 +83,11 @@ jobs:
       # `ref_name` is the branch pushed to — so this judges a real name on both
       # triggers rather than failing on every merge to main. Passed as an
       # environment variable rather than interpolated into the shell, because a
-      # branch name is attacker-controlled text.
+      # branch name is attacker-controlled text. A merge queue entry's ref is the queue's own branch,
+      # which `check:branch` recognises as such.
       # One task, of a reviewable size, touching what it is about (#126). Only a
-      # pull request has a body, labels and linked issues to judge.
+      # pull request has a body, labels and linked issues to judge; a queue entry has none, and its pull request
+      # was judged by its own run, on content the queue does not change.
       - name: the pull request names its task, fits the budget, and stays in scope
         if: github.event_name == 'pull_request'
         env:
@@ -162,10 +167,11 @@ jobs:
       # higher count or a new entry is a new deviation, so a list only ever shrinks. The shallow checkout has no base
       # branch; the ratchet fetches its one commit.
       - name: the scale's lists only shrink
-        if: github.event_name == 'pull_request'
+        # A pull request merges into `base_ref`; a queue entry has none, and is judged against the group's base.
+        if: github.event_name != 'push'
         env:
-          BASE: ${{ github.base_ref }}
-        run: bun run scale:ratchet "origin/${BASE}"
+          BASE: ${{ github.base_ref || github.event.merge_group.base_ref }}
+        run: bun run scale:ratchet "origin/${BASE#refs/heads/}"
 
   # Whether this change can move what the browser tests see. Four browser jobs are most of a run's
   # minutes; a change to documents, the API alone or the scripts cannot change a screen, so on a pull
@@ -348,8 +354,9 @@ jobs:
 
       - name: every mutation this change adds or changes is caught
         env:
-          # A pull request is measured against its base branch; a push to main against the commit it moved on from.
-          BASE: ${{ github.base_ref && format('origin/{0}', github.base_ref) || github.event.before }}
+          # A pull request is measured against its base branch, a queue entry against the commit its group is built on,
+          # a push to main against the commit it moved on from.
+          BASE: ${{ github.base_ref && format('origin/{0}', github.base_ref) || github.event.merge_group.base_sha || github.event.before }}
         run: bun run mutate --changed="$BASE" --shard=${{ matrix.index }}/${{ strategy.job-total }}
 
   # The browser tests: the production build and a seeded real API, in real Chromium,
@@ -688,24 +695,25 @@ jobs:
       - name: the API's idle memory is inside its budget
         run: bun run budget:api
 
-      # A PR compares with its actual main base on this runner, so host speed is not a code regression.
+      # A PR compares with its actual main base on this runner, so host speed is not a code regression. A merge queue
+      # entry does the same against its group's base commit: every step below is for a push or for anything else.
       # Separate checkouts install their own pinned dependencies and run sequential fresh API processes.
       - name: check out main's comparison source
-        if: github.event_name == 'pull_request'
+        if: github.event_name != 'push'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
           path: .budget/main-source
           persist-credentials: false
       - name: install main's pinned dependencies
-        if: github.event_name == 'pull_request'
+        if: github.event_name != 'push'
         working-directory: .budget/main-source
         run: bun install --frozen-lockfile
       - name: create main's isolated measurement database
-        if: github.event_name == 'pull_request'
+        if: github.event_name != 'push'
         run: docker compose exec -T postgres createdb --username=purlay --owner=purlay purlay_main_control
       - name: measure main on the same runner
-        if: github.event_name == 'pull_request'
+        if: github.event_name != 'push'
         working-directory: .budget/main-source
         env:
           DATABASE_URL: postgres://purlay:purlay@localhost:5432/purlay_main_control
@@ -717,7 +725,7 @@ jobs:
       # downward); only main writes one, and only after its own run passed, so a regression that
       # reached main fails there and does not become the new normal (#73).
       - name: the last latency measured on main
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'push'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .budget/latency.json
@@ -726,7 +734,7 @@ jobs:
       - name: the latency budgets hold against main's last measurement
         id: latency
         run: |
-          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+          if [ "$GITHUB_EVENT_NAME" != "push" ]; then
             bun run budget:latency -- --baseline .budget/main-latency.json --record .budget/latency-current.json
           else
             bun run budget:latency -- --keep .budget/latency.json --record .budget/latency-current.json

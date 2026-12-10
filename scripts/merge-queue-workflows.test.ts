@@ -1,0 +1,228 @@
+/**
+ * The workflows are ready for a GitHub merge queue (#1713). A queue entry runs the required checks on a `merge_group`
+ * event, which has no pull request: no number, no `base_ref`, no `head_ref`. A job that read those would break, and a
+ * job gated on `pull_request` would be skipped, which a required check counts as passed. Enabling the queue is the
+ * owner's repository setting; this holds the workflows to it beforehand.
+ */
+import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { main as changes } from './ci-changes';
+import { judge } from './ci-gate';
+import { main as scope } from './ci-scope';
+
+interface Step {
+  name?: string;
+  if?: string;
+  env?: Record<string, string>;
+  run?: string;
+  with?: Record<string, unknown>;
+}
+interface Job {
+  if?: string;
+  name?: string;
+  steps: Step[];
+}
+interface Workflow {
+  on: Record<string, unknown>;
+  concurrency: { group: string; 'cancel-in-progress': string };
+  jobs: Record<string, Job>;
+}
+
+const load = (file: string): Workflow =>
+  Bun.YAML.parse(readFileSync(`.github/workflows/${file}`, 'utf8')) as Workflow;
+
+/** The branch-protection check names a queue entry has to report, and the workflow each comes from. */
+const REQUIRED: Readonly<Record<string, readonly string[]>> = {
+  'ci.yml': ['verify', 'documents', 'schema'],
+  'supply-chain.yml': ['audit'],
+  'licences.yml': ['licences'],
+  'codeql.yml': ['analyze'],
+  'image.yml': ['build'],
+  'restore-rehearsal.yml': ['rehearse'],
+};
+
+const workflows = Object.keys(REQUIRED);
+
+/** What reads the pull request, which a queue entry does not have. */
+const READS_PULL_REQUEST = /github\.event\.pull_request|github\.(base|head)_ref|PULL_REQUEST/;
+
+describe('every workflow with a required check runs on the merge queue', () => {
+  test.each(workflows)('%s triggers on merge_group and keeps its other triggers', (file) => {
+    const { on } = load(file);
+    expect(Object.keys(on)).toContain('merge_group');
+    expect(Object.keys(on)).toContain('pull_request');
+  });
+
+  test.each(workflows)('%s keeps every required job under its name', (file) => {
+    const { jobs } = load(file);
+    for (const name of REQUIRED[file] ?? []) {
+      expect(jobs[name]).toBeDefined();
+      // A renamed `name:` would be a new check that branch protection has never heard of.
+      expect(jobs[name]?.name).toBeUndefined();
+    }
+  });
+
+  test.each(workflows)('%s never cancels a queue entry for a newer one', (file) => {
+    const { concurrency } = load(file);
+    expect(concurrency['cancel-in-progress']).toBe("${{ github.event_name == 'pull_request' }}");
+    // A queue entry's ref is its own, so two entries never share a group and cancel each other.
+    expect(concurrency.group).toContain('github.ref');
+  });
+
+  test.each(workflows)(
+    '%s: no required job is skipped for a merge_group by an event condition',
+    (file) => {
+      const { jobs } = load(file);
+      for (const name of REQUIRED[file] ?? []) {
+        const condition = jobs[name]?.if;
+        if (condition?.includes("'pull_request'") === true) {
+          expect(condition).toContain("'merge_group'");
+        }
+      }
+    },
+  );
+
+  test.each(workflows)(
+    '%s: a step that reads the pull request is guarded to pull requests, or reads the merge group too',
+    (file) => {
+      const { jobs } = load(file);
+      for (const [jobName, job] of Object.entries(jobs)) {
+        for (const step of job.steps) {
+          const text = JSON.stringify(step);
+          if (!READS_PULL_REQUEST.test(text)) continue;
+          const guarded = step.if?.includes("github.event_name == 'pull_request'") === true;
+          // A step that hands the event, or the branch, to a script leaves the judging to it; both are tested below.
+          const aware =
+            text.includes('merge_group') ||
+            step.env?.['EVENT'] === '${{ github.event_name }}' ||
+            step.run === 'bun run check:branch';
+          if (!guarded && !aware) throw new Error(`${file} ${jobName}: ${step.name ?? text}`);
+        }
+      }
+    },
+  );
+});
+
+describe('what a queue entry judges against', () => {
+  const ci = load('ci.yml');
+  const step = (job: string, name: RegExp): Step => {
+    const found = ci.jobs[job]?.steps.find((candidate) => name.test(candidate.name ?? ''));
+    if (found === undefined) throw new Error(`${job} has no step ${String(name)}`);
+    return found;
+  };
+
+  test('the scale ratchet runs on a queue entry, against the merge group base branch', () => {
+    const ratchet = step('static', /scale's lists/);
+    expect(ratchet.if).toBe("github.event_name != 'push'");
+    expect(ratchet.env?.['BASE']).toContain('github.event.merge_group.base_ref');
+    expect(ratchet.run).toContain('${BASE#refs/heads/}');
+  });
+
+  test('the changed mutations are judged against the merge group base commit', () => {
+    const mutate = step('mutations-changed', /every mutation this change/);
+    expect(mutate.env?.['BASE']).toContain('github.event.merge_group.base_sha');
+  });
+
+  test('the API measurement compares with main on the same runner, as a pull request does', () => {
+    const jobSteps = ci.jobs['api-measurements']?.steps ?? [];
+    const checkout = jobSteps.find((candidate) => candidate.name?.startsWith('check out main'));
+    expect(checkout?.if).toBe("github.event_name != 'push'");
+    expect(JSON.stringify(checkout?.with)).toContain('github.event.merge_group.base_sha');
+    for (const candidate of jobSteps) {
+      expect(candidate.if ?? '').not.toContain("github.event_name != 'pull_request'");
+      expect(candidate.if ?? '').not.toContain("github.event_name == 'pull_request'");
+    }
+    const latency = jobSteps.find((candidate) => candidate.name?.includes('latency budgets hold'));
+    expect(latency?.run).toContain('!= "push"');
+  });
+
+  test('the pull request rules stay on pull requests: a queue entry has no number to read', () => {
+    for (const script of ['check:pr', 'check:cla']) {
+      const found = ci.jobs['static']?.steps.find((candidate) =>
+        candidate.run?.startsWith(`bun run ${script}`),
+      );
+      expect(found?.if).toBe("github.event_name == 'pull_request'");
+    }
+  });
+
+  test.each(['image.yml', 'restore-rehearsal.yml'])(
+    '%s asks the merge group diff what changed, not a pull request',
+    (file) => {
+      const workflow = load(file);
+      const job = Object.values(workflow.jobs).find((candidate) =>
+        candidate.steps.some((one) => one.name?.includes('does this')),
+      );
+      const detect = job?.steps.find((candidate) => candidate.name?.includes('does this'));
+      expect(detect?.run).toContain('compare/');
+      expect(JSON.stringify(detect?.env)).toContain('github.event.merge_group.base_sha');
+      expect(JSON.stringify(detect?.env)).toContain('github.event.merge_group.head_sha');
+    },
+  );
+});
+
+describe('the scripts on a merge_group event', () => {
+  const nothingAsked = (): never => {
+    throw new Error('a queue entry reads no pull request');
+  };
+
+  test('scope proves everything: not light, nothing reused, and GitHub is not asked', () => {
+    expect(
+      scope(
+        { EVENT: 'merge_group', REPOSITORY: 'o/r', BRANCH: 'gh-readonly-queue/main/pr-1-a' },
+        nothingAsked,
+      ),
+    ).toBe('light=false\nreuse=false');
+  });
+
+  test('changes runs every job it can skip, and GitHub is not asked', () => {
+    expect(changes({ EVENT: 'merge_group', REPOSITORY: 'o/r' }, nothingAsked)).toBe(
+      'browser=true\nmodules=true\nmutations=true',
+    );
+  });
+
+  const needs = (over: Record<string, string> = {}): string => {
+    const names = [
+      'static',
+      'schema',
+      'schema-area',
+      'api-measurements',
+      'browser',
+      'modules',
+      'module-suites',
+      'cohort-measurements',
+      'mutations-changed',
+    ];
+    const jobs: Record<string, unknown> = {
+      scope: { result: 'success', outputs: { light: 'false', reuse: 'false' } },
+      changes: {
+        result: 'success',
+        outputs: { browser: 'true', modules: 'true', mutations: 'true' },
+      },
+      'light-suite': { result: 'skipped', outputs: {} },
+    };
+    for (const name of names) jobs[name] = { result: over[name] ?? 'success', outputs: {} };
+    return JSON.stringify(jobs);
+  };
+
+  test('the gate passes a full queue run and refuses a cancelled or skipped job in it', () => {
+    expect(judge(needs())).toEqual([]);
+    expect(judge(needs({ browser: 'cancelled' }))).toEqual(['browser ended cancelled']);
+    expect(judge(needs({ schema: 'skipped' }))).toEqual(['schema ended skipped']);
+  });
+
+  const branch = (name: string): { status: number; out: string } => {
+    const done = Bun.spawnSync(['./scripts/check-branch.sh'], {
+      env: { PATH: process.env['PATH'] ?? '', CI: 'true', BRANCH: name },
+    });
+    return { status: done.exitCode, out: done.stdout.toString() + done.stderr.toString() };
+  };
+
+  test('the branch check judges a queue branch as the queue, and still refuses a badly named one', () => {
+    const queue = branch('gh-readonly-queue/main/pr-1718-0123abcd');
+    expect(queue.status).toBe(0);
+    expect(queue.out).toContain('merge queue');
+    expect(branch('feat/x').status).toBe(0);
+    expect(branch('wip-stuff').status).toBe(1);
+    expect(branch('gh-readonly-queue-evil/x').status).toBe(1);
+  });
+});

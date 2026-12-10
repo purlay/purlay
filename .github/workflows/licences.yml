@@ -7,6 +7,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  # A GitHub merge queue entry: the same checks, on the queued commit (docs/runbooks/merge-queue.md).
+  merge_group:
 
 # A pull request's superseded run is cancelled; on main and on the schedule every run finishes.
 concurrency:

@@ -368,7 +368,8 @@ jobs:
         project: [chromium-dark, chromium-light, chromium-dark-narrow, chromium-light-narrow]
         part: [suite, measurements]
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # The suite also boots the app with no modules and with Projects alone after the full browser run.
+    timeout-minutes: ${{ matrix.part == 'suite' && 30 || 20 }}
     env:
       DATABASE_URL: postgres://purlay:purlay@localhost:5432/purlay
     steps:

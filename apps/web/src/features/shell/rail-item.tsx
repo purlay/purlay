@@ -44,7 +44,7 @@ export const railItemClasses = (current: boolean): string =>
  */
 export const railDoorClasses = (current: boolean): string =>
   cn(
-    'relative flex w-door flex-col items-center gap-0-75 rounded-lg pt-1-5 pb-1-25 text-door transition-colors duration-hover ease-standard max-narrow:min-h-touch',
+    'relative flex w-door flex-col items-center gap-0-75 rounded-lg pt-1 pb-1-25 text-door transition-colors duration-hover ease-standard max-narrow:min-h-touch',
     current ? 'text-accent-text' : 'text-nav-ink-muted hover:bg-nav-hover hover:text-nav-ink',
   );
 

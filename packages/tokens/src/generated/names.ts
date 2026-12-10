@@ -696,7 +696,7 @@ export const lengthPx = {
   'size-rail-item': 40,
   'size-row': 32,
   'size-card-row': 180,
-  'size-card-row-compact': 164,
+  'size-card-row-compact': 160,
   'size-board-column': 240,
   'size-item-panel': 540,
   'size-dialog-wide': 720,

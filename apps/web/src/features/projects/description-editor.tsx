@@ -320,7 +320,7 @@ export const DescriptionEditor = ({
       }}
       className={cn(
         surfaceClasses,
-        'cursor-text py-1-5 outline-none [&_a]:pointer-events-none',
+        'cursor-text py-2 outline-none [&_a]:pointer-events-none',
         value === '' && 'text-ink-tertiary',
       )}
     >
@@ -386,7 +386,7 @@ export const DescriptionEditor = ({
           setReady(true);
         }}
         bounds={framed ? FORM_BOUNDS : PANEL_BOUNDS}
-        className={cn(surfaceClasses, 'min-w-0 overflow-y-auto py-1-5 scrollbar-thin')}
+        className={cn(surfaceClasses, 'min-w-0 overflow-y-auto py-2 scrollbar-thin')}
       />
     );
     // Being made, the editor lies unseen under the stand-in, which keeps the focus until the editor can take it.
@@ -426,7 +426,7 @@ export const DescriptionEditor = ({
       <div
         className={cn(
           'flex items-center gap-2 max-phone:flex-wrap',
-          framed ? 'mb-1-5' : 'mb-2-5 min-h-control',
+          framed ? 'mb-2' : 'mb-3 min-h-control',
         )}
       >
         {heading}
@@ -445,7 +445,7 @@ export const DescriptionEditor = ({
           'relative transition duration-hover ease-standard',
           framed
             ? // In a form, a field like its neighbours: their fill and edge, the accent edge while written in.
-              'rounded-md border-hairline border-table-border bg-field px-2-5 py-1-5 hover:border-edge-strong focus-within:border-accent focus-within:bg-table-surface focus-within:shadow-input-focus'
+              'rounded-md border-hairline border-table-border bg-field px-3 py-1 hover:border-edge-strong focus-within:border-accent focus-within:bg-table-surface focus-within:shadow-input-focus'
             : // In the panel, the panel's quiet text, filled under the pointer as the title is.
               '-mx-1-5 rounded-md px-1-5 hover:bg-table-hover focus-within:bg-table-surface focus-within:shadow-title-focus',
           // Too long is said in red, and stays red while it is written in: never the focus's blue.

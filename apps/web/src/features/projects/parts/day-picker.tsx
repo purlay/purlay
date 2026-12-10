@@ -49,7 +49,7 @@ export interface DayPickerProps {
 
 /** A quick choice: a quiet row with its glyph, its words and the weekday it lands on. */
 const quickRowClasses =
-  'group flex h-control w-full items-center gap-2-5 rounded-md px-2 text-left text-control font-normal text-ink transition-colors duration-hover ease-standard enabled:hover:bg-table-hover disabled:cursor-not-allowed disabled:text-ink-faint max-narrow:h-touch';
+  'group flex h-control w-full items-center gap-2 rounded-md px-2 text-left text-control font-normal text-ink transition-colors duration-hover ease-standard enabled:hover:bg-table-hover disabled:cursor-not-allowed disabled:text-ink-faint max-narrow:h-touch';
 
 /** A month button: the design's quiet square, its chevron leaning the way it turns under the pointer. */
 const monthButtonClasses =
@@ -234,7 +234,7 @@ export const DayPicker = ({
             }}
           >
             {note === undefined ? null : (
-              <p className="m-0 flex max-w-tip items-start gap-2 px-1 pt-1 pb-1-5 text-pill-small text-ink-tertiary">
+              <p className="m-0 flex max-w-tip items-start gap-2 px-1 pt-1 pb-2 text-pill-small text-ink-tertiary">
                 <WorkGlyph name="people" size="sm" className="mt-hair shrink-0" />
                 {note}
               </p>

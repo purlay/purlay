@@ -278,7 +278,7 @@ const AddCard = ({
     <div>
       <form
         className={cn(
-          'flex h-9 items-center gap-1-5 rounded-md bg-table-surface px-2',
+          'flex h-9 items-center gap-1 rounded-md bg-table-surface px-2',
           said ? 'shadow-title-error-inset' : 'shadow-title-focus-inset',
         )}
         onSubmit={(event) => {
@@ -395,7 +395,7 @@ const Column = ({
           onCollapsed(false);
         }}
         className={cn(
-          'flex w-11 shrink-0 cursor-pointer flex-col items-center gap-2-5 self-stretch max-phone:snap-start rounded-xl border-hairline border-table-divider bg-surface-raised-2 py-3 text-ink-secondary transition-colors duration-hover ease-standard hover:bg-table-hover',
+          'flex w-11 shrink-0 cursor-pointer flex-col items-center gap-2 self-stretch max-phone:snap-start rounded-xl border-hairline border-table-divider bg-surface-raised-2 py-3 text-ink-secondary transition-colors duration-hover ease-standard hover:bg-table-hover',
           over && 'bg-accent-soft',
         )}
       >
@@ -587,7 +587,7 @@ const Column = ({
               setAdding(true);
             }}
             className={cn(
-              'flex h-9 w-full items-center gap-1-5 rounded-lg px-2 text-control font-normal text-ink-tertiary transition-colors duration-hover ease-standard hover:bg-table-hover hover:text-ink max-phone:h-11',
+              'flex h-9 w-full items-center gap-1 rounded-lg px-2 text-control font-normal text-ink-tertiary transition-colors duration-hover ease-standard hover:bg-table-hover hover:text-ink max-phone:h-11',
               livelyIconClasses,
             )}
           >

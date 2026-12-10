@@ -222,7 +222,7 @@ export const ItemLinks = ({
     data === undefined ? 0 : data.blockedBy.length + data.blocks.length + data.related.length;
   return (
     <section aria-labelledby={headingId} className="mt-8">
-      <div className="mb-2-5 flex items-center gap-2">
+      <div className="mb-3 flex items-center gap-2">
         <h3 id={headingId} className="m-0 text-row font-semibold text-ink">
           {t('projects.links.title')}
         </h3>
@@ -268,7 +268,7 @@ export const ItemLinks = ({
             const entries = data[group].filter((entry) => !removing.has(entry.linkId));
             return (
               <div key={group}>
-                <h4 className="m-0 mb-1 flex items-center gap-1-5 text-fine-loose font-medium text-ink-secondary">
+                <h4 className="m-0 mb-1 flex items-center gap-1 text-fine-loose font-medium text-ink-secondary">
                   {t(`projects.links.${group}`)}
                   <span className="text-ink-tertiary tabular-nums">
                     {format.number(entries.length)}
@@ -754,12 +754,12 @@ const AddLink = ({
               setRefusal(null);
             }}
             onKeyDown={onKeyDown}
-            className="h-control w-full rounded-md border-hairline border-table-border bg-field px-2-5 text-control text-ink outline-none placeholder:text-ink-tertiary focus:border-accent focus:bg-table-surface max-phone:h-touch"
+            className="h-control w-full rounded-md border-hairline border-table-border bg-field px-3 text-control text-ink outline-none placeholder:text-ink-tertiary focus:border-accent focus:bg-table-surface max-phone:h-touch"
           />
           {refusal === null ? null : (
             <div
               role="alert"
-              className="rounded-lg bg-pill-red-bg px-3 py-2-5 text-meta text-pill-red-ink"
+              className="rounded-lg bg-pill-red-bg px-3 py-2 text-meta text-pill-red-ink"
             >
               {refusal.kind === 'words' ? (
                 refusal.words
@@ -769,7 +769,7 @@ const AddLink = ({
                   <span className="text-ink-secondary"> {t('projects.links.cycleWhy')}</span>
                   <ol
                     aria-label={t('projects.links.cycleLabel')}
-                    className="m-0 mt-1-5 list-decimal pl-5 text-ink-secondary"
+                    className="m-0 mt-2 list-decimal pl-5 text-ink-secondary"
                   >
                     {refusal.path.map((step, at) => (
                       <li key={step.id}>
@@ -785,7 +785,7 @@ const AddLink = ({
                       </li>
                     ))}
                   </ol>
-                  <span className="mt-1-5 block text-ink-secondary">
+                  <span className="mt-2 block text-ink-secondary">
                     {t('projects.links.cycleFix')}
                   </span>
                 </>
@@ -799,14 +799,14 @@ const AddLink = ({
             className="max-h-palette-list overflow-y-auto"
           >
             {typed.trim() === '' && groups.length > 0 ? (
-              <div className="px-2-5 py-1 text-fine-loose font-medium text-ink-tertiary">
+              <div className="px-3 py-1 text-fine-loose font-medium text-ink-tertiary">
                 {t('projects.links.recent')}
               </div>
             ) : null}
             {groups.map(([name, found]) => (
               <div key={name} role="group" aria-label={name}>
                 {typed.trim() === '' ? null : (
-                  <div className="px-2-5 py-1 text-fine-loose font-medium text-ink-tertiary">
+                  <div className="px-3 py-1 text-fine-loose font-medium text-ink-tertiary">
                     {name}
                   </div>
                 )}
@@ -825,7 +825,7 @@ const AddLink = ({
                       pick(each);
                     }}
                     className={cn(
-                      'flex h-control cursor-pointer items-center gap-2 rounded-md px-2-5 text-control text-ink data-[highlighted]:bg-surface-well max-phone:h-touch',
+                      'flex h-control cursor-pointer items-center gap-2 rounded-md px-3 text-control text-ink data-[highlighted]:bg-surface-well max-phone:h-touch',
                       each.why !== null && 'cursor-not-allowed text-ink-faint',
                     )}
                   >
@@ -854,7 +854,7 @@ const AddLink = ({
           ) : remote.isError ? (
             <p
               role="status"
-              className="m-0 flex items-center gap-2 px-2-5 text-meta text-pill-red-ink"
+              className="m-0 flex items-center gap-2 px-3 text-meta text-pill-red-ink"
             >
               {t('projects.links.searchFailed')}
               <WorkButton
@@ -868,7 +868,7 @@ const AddLink = ({
               </WorkButton>
             </p>
           ) : typed.trim() !== '' && results.length === 0 && !remote.isPending ? (
-            <p role="status" className="m-0 px-2-5 py-1-5 text-meta text-ink-tertiary">
+            <p role="status" className="m-0 px-3 py-2 text-meta text-ink-tertiary">
               {t('projects.links.noMatch', { q: typed.trim() })}
             </p>
           ) : null}

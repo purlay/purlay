@@ -81,7 +81,7 @@ interface TooltipProps {
 }
 
 const slipClasses =
-  'work-type z-popover flex max-w-tip items-center gap-1-5 rounded-chip bg-toast-bg px-2 py-1-5 text-fine text-toast-ink animate-pop-in data-[state=closed]:animate-pop-out';
+  'work-type z-popover flex max-w-tip items-center gap-1 rounded-chip bg-toast-bg px-2 py-1 text-fine text-toast-ink animate-pop-in data-[state=closed]:animate-pop-out';
 
 export const Tooltip = ({
   content,

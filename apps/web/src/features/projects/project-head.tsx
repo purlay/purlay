@@ -181,7 +181,7 @@ export const ProjectCrumbs = ({ trail }: { readonly trail?: string }): React.JSX
       aria-label={t('projects.title')}
       // On a phone the crumb is a finger's 40 tall, drawn up into the page's empty top padding so the title moves 10, not 20
       // (G0a audit B4).
-      className="mb-1-5 flex items-center gap-1-5 text-control font-normal text-ink-tertiary max-phone:-mt-2-5"
+      className="mb-2 flex items-center gap-1 text-control font-normal text-ink-tertiary max-phone:-mt-2-5"
     >
       <Link
         to="projectsOverview"
@@ -283,7 +283,7 @@ export const ProjectHead = ({
           <h1 tabIndex={-1} className={pageTitleClasses}>
             {titleWords(project.name)}
           </h1>
-          <div className="mt-3 flex flex-wrap items-center gap-5 text-control font-normal text-ink-secondary max-phone:gap-x-4 max-phone:gap-y-2-5">
+          <div className="mt-3 flex flex-wrap items-center gap-5 text-control font-normal text-ink-secondary max-phone:gap-x-4 max-phone:gap-y-3">
             {row === undefined ? null : <HealthPill row={row} />}
             <span className="inline-flex items-center gap-2">
               <span className={metaLabel}>{t('projects.work.lead')}</span>
@@ -656,7 +656,7 @@ export const ViewRow = memo(function ViewRow({
         <VisuallyHidden>{t('projects.toolbar.search')}</VisuallyHidden>
         <WorkGlyph
           name="search"
-          className="pointer-events-none absolute left-2-5 text-ink-tertiary"
+          className="pointer-events-none absolute left-3 text-ink-tertiary"
         />
         <input
           type="search"
@@ -666,7 +666,7 @@ export const ViewRow = memo(function ViewRow({
           onChange={(event) => {
             toolbar.onQuery(event.target.value);
           }}
-          className="h-control w-search rounded-md border-hairline border-table-border bg-field pr-2-5 pl-8 text-control font-normal text-ink transition duration-hover ease-standard placeholder:text-ink-tertiary hover:border-edge-strong focus:border-accent focus:bg-table-surface focus:shadow-field-focus focus:outline-none max-phone:h-touch max-phone:w-full"
+          className="h-control w-search rounded-md border-hairline border-table-border bg-field pr-3 pl-8 text-control font-normal text-ink transition duration-hover ease-standard placeholder:text-ink-tertiary hover:border-edge-strong focus:border-accent focus:bg-table-surface focus:shadow-field-focus focus:outline-none max-phone:h-touch max-phone:w-full"
         />
       </label>
       {toolbar.empty
@@ -748,7 +748,7 @@ export const ViewRow = memo(function ViewRow({
           <CardOptionsMenu columnsAreStatuses={BOARD_COLUMNS_ARE_STATUSES} />
           {!toolbar.editable ? null : (
             // Under a laptop's width the hint gives way, so Card options and New item keep one line.
-            <span className="inline-flex items-center gap-1-5 text-meta-loose text-ink-tertiary max-laptop:hidden">
+            <span className="inline-flex items-center gap-1 text-meta-loose text-ink-tertiary max-laptop:hidden">
               <WorkGlyph name="grip" size="sm" />
               {t('projects.toolbar.dragHint')}
             </span>

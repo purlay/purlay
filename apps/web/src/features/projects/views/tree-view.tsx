@@ -1130,7 +1130,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                   >
                     {line.statusId === null && line.glyph === null ? (
                       // The heading of items in no stage lines its pill up with the stages' pills, which follow a chevron.
-                      <span aria-hidden="true" className="w-2-5 shrink-0" />
+                      <span aria-hidden="true" className="w-3 shrink-0" />
                     ) : null}
                     <span
                       data-group-pill=""
@@ -1146,7 +1146,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                     </span>
                     {line.summary === undefined ? null : (
                       // What the group's work comes to, beside its count (notion-gap #3): late, estimate, share done.
-                      <span className="mb-1-5 flex min-w-0 items-center gap-3 text-fine-loose whitespace-nowrap text-ink-tertiary tabular-nums">
+                      <span className="mb-1 flex min-w-0 items-center gap-3 text-fine-loose whitespace-nowrap text-ink-tertiary tabular-nums">
                         {line.summary.overdue === 0 ? null : (
                           <span className="font-medium text-pill-red-ink">
                             {t('projects.list.groupLate', { count: line.summary.overdue })}
@@ -1184,7 +1184,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                       {...(line.blocked === undefined
                         ? { role: 'alert' }
                         : { 'data-refusal-line': line.stage.id })}
-                      className="flex items-start gap-2-5 rounded-lg bg-pill-red-bg px-3 py-2-5 text-note text-pill-red-ink max-phone:flex-wrap"
+                      className="flex items-start gap-2 rounded-lg bg-pill-red-bg px-3 py-2 text-note text-pill-red-ink max-phone:flex-wrap"
                     >
                       <WorkGlyph name="lock" className="mt-hair" />
                       <div className="min-w-0 flex-1">

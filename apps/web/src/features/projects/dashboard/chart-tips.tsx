@@ -11,7 +11,7 @@ import { createPortal } from 'react-dom';
 const FAST_MS = 60;
 const SLOW_MS = 400;
 /** The tip's distance from its mark, and from the window's edges. */
-const GAP = lengthPx['space-1-5'];
+const GAP = lengthPx['space-1'];
 const EDGE = lengthPx['space-2'];
 
 interface Shown {
@@ -115,7 +115,7 @@ export const ChartTips = ({
       data-on={place === null ? undefined : ''}
       style={place ?? { left: 0, top: 0 }}
       // Unseen until it is placed beside its mark, so it never shows for a frame at the corner.
-      className="work-type pointer-events-none invisible fixed z-popover max-w-tip rounded-chip bg-toast-bg px-2 py-1-5 text-fine text-toast-ink data-on:visible"
+      className="work-type pointer-events-none invisible fixed z-popover max-w-tip rounded-chip bg-toast-bg px-2 py-1 text-fine text-toast-ink data-on:visible"
     >
       {shown.text}
     </div>,

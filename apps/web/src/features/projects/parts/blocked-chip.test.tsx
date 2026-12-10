@@ -127,7 +127,8 @@ describe('the tooltip of a List or a Board', () => {
     const shown = tip(container);
     expect(shown?.getAttribute('aria-hidden')).toBe('true');
     expect(shown?.style.left).toBe('40px');
-    expect(shown?.style.top).toBe('126px');
+    // 4px under the chip's foot (100 + 20), the scale's step (D-387).
+    expect(shown?.style.top).toBe('124px');
     expect(shown?.textContent).toContain('IZM-1 Blocker 1');
     expect(shown?.textContent).toContain('IZM-2 Blocker 2 (Depo)');
     expect(shown?.textContent).toContain('IZM-3 Blocker 3');

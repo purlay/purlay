@@ -142,7 +142,7 @@ export const MyWorkRow = memo(function MyWorkRow({
   };
 
   return (
-    <div className="relative flex h-full items-center border-b-hairline border-table-divider text-row max-phone:items-start max-phone:py-2-5">
+    <div className="relative flex h-full items-center border-b-hairline border-table-divider text-row max-phone:items-start max-phone:py-2">
       {/* The grip shows where the row is taken from: under the pointer, in the box's column's gutter. */}
       <span
         aria-hidden="true"
@@ -195,7 +195,7 @@ export const MyWorkRow = memo(function MyWorkRow({
             </span>
           </span>
           {/* A phone's second line: the project, then the due badge and date. */}
-          <span className="hidden min-w-0 items-center gap-2-5 text-fine text-ink-tertiary tabular-nums max-phone:flex">
+          <span className="hidden min-w-0 items-center gap-2 text-fine text-ink-tertiary tabular-nums max-phone:flex">
             <span className="min-w-0 truncate">{projectName}</span>
             {badge}
             {dueWords === null ? null : (

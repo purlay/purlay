@@ -124,15 +124,17 @@ describe('integration: item references at volume', () => {
       );
       const walked: string[] = [];
       const started = performance.now();
-      let cursor: string | null | undefined;
-      do {
-        const page = await itemMentionsOf(db, context, target, {
+      const lineOf = (line: { item: { id: string }; commentId: string | null }): string =>
+        `${line.item.id}/${line.commentId ?? ''}`;
+      let page = await itemMentionsOf(db, context, target, { limit: PAGE_LIMIT.default });
+      walked.push(...page.data.map(lineOf));
+      while (page.nextCursor !== null) {
+        page = await itemMentionsOf(db, context, target, {
           limit: PAGE_LIMIT.default,
-          ...(cursor === undefined || cursor === null ? {} : { cursor }),
+          cursor: page.nextCursor,
         });
-        walked.push(...page.data.map((line) => `${line.item.id}/${line.commentId ?? ''}`));
-        cursor = page.nextCursor;
-      } while (cursor !== null);
+        walked.push(...page.data.map(lineOf));
+      }
       const walk = performance.now() - started;
       expect(walked).toHaveLength(MENTIONS);
       expect(new Set(walked).size).toBe(MENTIONS);

@@ -248,10 +248,15 @@ export const WorkIconButton = forwardRef<HTMLButtonElement, WorkIconButtonProps>
         className={cn(
           // A finger's 44 on a phone, whatever its size at a desk (polish v5.2).
           'press-icon inline-grid shrink-0 place-items-center rounded-md text-ink-secondary max-phone:size-touch',
+          // Disabled reads apart from enabled (a list's first Move up beside its live Move down), and lights up under nothing.
+          'disabled:cursor-not-allowed disabled:text-disabled-ink',
           ICON_SIZE[size],
           inNav
-            ? 'text-nav-ink-muted hover:bg-nav-hover hover:text-nav-ink'
-            : cn('hover:bg-button-hover hover:text-ink active:bg-button-press', OPEN_LOOK),
+            ? 'text-nav-ink-muted enabled:hover:bg-nav-hover enabled:hover:text-nav-ink'
+            : cn(
+                'enabled:hover:bg-button-hover enabled:hover:text-ink enabled:active:bg-button-press',
+                OPEN_LOOK,
+              ),
           className,
         )}
       >

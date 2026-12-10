@@ -229,6 +229,15 @@ describe('on a narrow window', () => {
     expect(localStorage.getItem(HIDDEN_KEY)).toBeNull();
   });
 
+  test('in Projects the drawer’s rail keeps the hairline that parts it from the menu, which shares its tone in light (D-390)', async () => {
+    const view = await open('/w/acme/projects', true);
+    await pressSidebarKey();
+    const panel = view.getByRole('dialog', { name: 'Workspace' });
+    const rail = within(panel).getByRole('navigation', { name: 'Places' }).className.split(' ');
+    expect(rail).toContain('border-r-hairline');
+    expect(rail).toContain('border-work-nav-border');
+  });
+
   test('the band offers Close navigation in place of Hide, and it closes the overlay', async () => {
     const view = await open('/w/acme/projects', true);
     await pressSidebarKey();

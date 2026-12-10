@@ -276,7 +276,11 @@ export const Rail = ({ overlay = false }: RailProps): React.JSX.Element => {
       data-ring-on
       className={
         overlay
-          ? 'work-type flex h-full w-rail shrink-0 flex-col items-center gap-1 bg-nav-rail py-3'
+          ? cn(
+              'work-type flex h-full w-rail shrink-0 flex-col items-center gap-1 bg-nav-rail py-3',
+              // In the drawer too, Projects' menu shares the rail's tone in light, so the hairline parts them (D-390).
+              own && 'border-r-hairline border-work-nav-border',
+            )
           : cn(
               'work-type flex w-rail shrink-0 flex-col items-center gap-1 border-r-hairline bg-nav-rail py-3',
               own ? 'border-work-nav-border' : 'border-nav-border',

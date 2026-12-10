@@ -169,3 +169,34 @@ test.describe('an item’s description, written formatted', () => {
     await expect(panel).toBeHidden();
   });
 });
+
+test.describe('the day picker', () => {
+  test('Escape gives the focus back to its button at once, not to the page while it fades (audit 2 L10)', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(60_000);
+    const owner = api('dogancan');
+    const name = uniqueName('Gün seçici odak');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
+    const task = await addItem(owner, tenant.workspaceId, made.detail.id, 'Teslim tarihi', {
+      parentId: made.stages[0]?.id,
+    });
+    await signIn();
+    await page.goto(`${made.path}?item=${task.id}`);
+    await projectReady(page, name);
+    const due = panelOf(page).getByRole('button', { name: /^Due:/ });
+    for (let round = 0; round < 3; round += 1) {
+      await due.click();
+      await expect(page.getByRole('dialog', { name: 'Due' })).toBeVisible();
+      await page.keyboard.press('Escape');
+      // Read in the same turn as the key: a key pressed in the picker's fade must not land on the page.
+      const focused = await page.evaluate(
+        () => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.tagName,
+      );
+      expect(focused, `round ${String(round + 1)}`).toMatch(/^Due:/);
+    }
+  });
+});

@@ -96,7 +96,13 @@ const useWords = (
           {children}
         </span>
         {description === undefined ? null : (
-          <span id={lineId} className="text-pill-small font-normal text-ink-tertiary">
+          // Out of the item's name (axe: its visible words must be in its name, which is its first line) and read as its
+          // description through `aria-describedby`, which reads a hidden element: said once, after the name.
+          <span
+            id={lineId}
+            aria-hidden="true"
+            className="text-pill-small font-normal text-ink-tertiary"
+          >
             {description}
           </span>
         )}

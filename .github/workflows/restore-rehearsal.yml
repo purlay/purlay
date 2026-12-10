@@ -17,6 +17,8 @@ name: restore-rehearsal
 
 on:
   pull_request:
+  # A GitHub merge queue entry: the same checks, on the queued commit (docs/runbooks/merge-queue.md).
+  merge_group:
   schedule:
     # Weekly, Wednesday morning UTC.
     - cron: '23 5 * * 3'
@@ -54,13 +56,23 @@ jobs:
           REPOSITORY: ${{ github.repository }}
           PULL_REQUEST: ${{ github.event.pull_request.number }}
           EVENT: ${{ github.event_name }}
+          # A queue entry has no pull request: its files are what its group adds to the commit it is built on.
+          GROUP_BASE: ${{ github.event.merge_group.base_sha }}
+          GROUP_HEAD: ${{ github.event.merge_group.head_sha }}
         run: |
-          if [ "$EVENT" != pull_request ]; then
-            echo "relevant=true" | tee -a "$GITHUB_OUTPUT"
-          else
-            gh api --paginate "repos/$REPOSITORY/pulls/$PULL_REQUEST/files" --jq '.[].filename' \
-              | scripts/pr-touches.sh "$PATTERN" | tee -a "$GITHUB_OUTPUT"
-          fi
+          case "$EVENT" in
+            pull_request)
+              gh api --paginate "repos/$REPOSITORY/pulls/$PULL_REQUEST/files" --jq '.[].filename' \
+                | scripts/pr-touches.sh "$PATTERN" | tee -a "$GITHUB_OUTPUT"
+              ;;
+            merge_group)
+              gh api --paginate "repos/$REPOSITORY/compare/$GROUP_BASE...$GROUP_HEAD" --jq '.files[].filename' \
+                | scripts/pr-touches.sh "$PATTERN" | tee -a "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "relevant=true" | tee -a "$GITHUB_OUTPUT"
+              ;;
+          esac
 
       - if: steps.changes.outputs.relevant == 'true'
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1

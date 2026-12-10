@@ -10,6 +10,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  # A GitHub merge queue entry: the same checks, on the queued commit (docs/runbooks/merge-queue.md).
+  merge_group:
   schedule:
     # Weekly, Monday morning UTC. Advisories arrive without a commit.
     - cron: '17 5 * * 1'

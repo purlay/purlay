@@ -29,6 +29,11 @@ case "$branch" in
     echo "'${branch}' is not a topic branch — no prefix to check"
     exit 0
     ;;
+  # A merge queue entry is built on a branch GitHub names itself; the pull request in it was judged by its own run.
+  gh-readonly-queue/*)
+    echo "'${branch}' is a merge queue branch — the pull request's own run judged its name"
+    exit 0
+    ;;
   feat/* | fix/* | chore/* | refactor/* | docs/*)
     echo "branch '${branch}' is named correctly"
     exit 0

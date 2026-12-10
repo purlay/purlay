@@ -1,0 +1,85 @@
+# Runbook: the merge queue
+
+Status: **prepared, not enabled.** The workflows already answer a queue entry (the `merge_group` event); turning the
+queue on is a repository setting, and the owner's decision (#1713). Until then nothing here changes how a pull
+request is checked.
+
+## What the queue replaces
+
+Today `main` requires every check to pass on a head that is up to date with `main`, so each merge sends every open
+pull request back through a 25–45 minute run. With a queue, GitHub builds a temporary branch
+(`gh-readonly-queue/main/pr-<number>-<sha>`) of `main` plus the queued pull requests, runs the required checks on it,
+and merges it only if they pass. Strict semantics stay: what lands on `main` is what was tested.
+
+## The required checks
+
+The queue waits for the same check names branch protection requires today. None was renamed for it:
+
+| Check | Workflow |
+|---|---|
+| `verify` | `ci.yml` (the roll-up of `scope`, `static`, `schema-area`, `schema`, `light-suite`, `api-measurements`, `changes`, `browser`, `modules`, `module-suites`, `cohort-measurements`, `mutations-changed`) |
+| `documents` | `ci.yml` |
+| `schema` | `ci.yml` |
+| `audit` | `supply-chain.yml` |
+| `licences` | `licences.yml` |
+| `analyze` | `codeql.yml` |
+| `build` | `image.yml` |
+| `rehearse` | `restore-rehearsal.yml` |
+
+`webkit` is reported and **not** required (`CONTRIBUTING.md` §5); it is not in `verify`'s `needs`, so a red WebKit run
+does not stop a queue entry. A workflow that is not listed (`mutations`, `board`, `deploy`) does not run for the queue.
+
+## How a queue entry is checked
+
+`scripts/merge-queue-workflows.test.ts` holds each of these:
+
+- Every workflow above has `merge_group` beside `pull_request`. A required check that never reports would block the
+  queue forever, one that is skipped would count as passed.
+- **The full suite runs.** `scope` says "not light, nothing reused" for any event but a pull request or a push to
+  `main`, and `changes` says every area changed, so no heavy job is skipped on a queue entry. `image` and
+  `restore-rehearsal` decide whether the image or the backups were touched from the group's diff
+  (`compare/<base_sha>...<head_sha>`), and fail closed (`relevant=true`) when it comes back empty.
+- The pull request rules (`check:pr`, `check:cla`) stay on the pull request run: a queue entry has no pull request
+  number, and its content is the one those rules judged. `check:branch` recognises `gh-readonly-queue/*`.
+- The scale ratchet runs against the group's base branch, `mutations-changed` against its base commit, and
+  `api-measurements` compares with the base commit on the same runner, as a pull request does.
+- A cancelled job is a refusal in the `verify` gate, exactly as before. Concurrency never cancels a queue entry:
+  each has a ref of its own, and `cancel-in-progress` is for pull requests only.
+- `deploy` and `release-image` react only to a `push` run on `main`; a queue run is not one.
+
+## Turning it on (owner)
+
+Needs repository admin. Do it when no pull request is in the middle of a run you care about.
+
+1. **Settings, Rules, Rulesets** (or **Settings, Branches**, the rule for `main` if branch protection is used).
+2. Keep the existing rule: no direct pushes, linear history, the eight required checks above.
+3. Enable **Require merge queue**. Suggested starting values, all the owner's call:
+   - Merge method: **Squash and merge** (the repository requires linear history; a merge commit is refused).
+   - Build concurrency: 3 (each entry runs the full suite, so this is also the runner cost).
+   - Group size: minimum 1, maximum 3; wait time 5 minutes. Use maximum 1 first to see one entry through.
+   - Status check timeout: 60 minutes (the longest job allows 30).
+   - Only merge non-failing pull requests: on.
+4. **Require branches to be up to date** may stay on; the queue makes it unnecessary, since it rebuilds on the
+   current `main` itself.
+5. Check that the required checks above are **selected by name** in the rule, with no app restriction that the
+   `merge_group` run could not satisfy.
+6. Try it with a small documents pull request: **Merge when ready** puts it in the queue; watch the
+   `gh-readonly-queue/...` run of `ci`, then `main`.
+
+To turn it off, clear **Require merge queue**; the workflows need no change.
+
+## Caveats
+
+- **Every entry runs the full suite**, 25–45 minutes, with the browser jobs, measurements and the rehearsal. The
+  documents-only shortcut (`light`) and the reuse of a pull request's proof (`reuse`) apply to pull requests and
+  pushes only. Plan runner minutes accordingly.
+- **After the merge, `ci` runs again on the push to `main`.** The pushed commit is the queue's tested head, but
+  `scope`'s reuse looks for a pull request whose tree equals it, which a queued merge never is. So the push run is a
+  full one, and `deploy` waits for it. Reusing the queue run's proof is a follow-up.
+- Budgets: the browser measurements read `main`'s last measurement from the Actions cache, which a queue ref may
+  not restore the way a pull request does. If a queue run reports "no baseline", the first merge to `main` writes one.
+- Code scanning upload (`analyze`) is off while the repository is private; if enabled, check that GitHub accepts
+  results for a queue ref.
+- A required check named in the rule that no queue run reports (a renamed or removed job) blocks the queue until the
+  rule is edited. Renaming any job in the table is a protection change.
+- A failed entry removes itself and the entries behind it are rebuilt; rerun a flaky job from the queue run's page.

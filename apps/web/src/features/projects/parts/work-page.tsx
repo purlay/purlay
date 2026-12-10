@@ -1,5 +1,5 @@
 /**
- * A Projects screen's frame (approved design, 2026-11-30): the white work area, scrolling under nothing; its page padded 28
+ * A Projects screen's frame (approved design, 2026-11-30): the work area on the page's tint (D-388), scrolling under nothing; its page padded 28
  * above, 32 at the sides, 48 below (20 / 16 / 40 on a narrow window, where a bar with the menu button and the screen's name
  * heads it, as the rail and the sidebar become a drawer).
  */
@@ -18,7 +18,7 @@ const NarrowBar = memo(function NarrowBar({
   readonly title: string;
 }): React.JSX.Element {
   return (
-    <div className="hidden h-13 shrink-0 items-center gap-2 border-b-hairline border-table-divider pr-4 pl-2 max-narrow:flex print:hidden">
+    <div className="hidden h-13 shrink-0 items-center gap-2 border-b-hairline border-work-nav-border bg-work-nav-surface pr-4 pl-2 max-narrow:flex print:hidden">
       <NavToggle />
       <span className="min-w-0 truncate text-empty-title">{title}</span>
     </div>

@@ -18,6 +18,13 @@ export const fieldClasses = cn('h-input rounded-lg px-3', FIELD_LOOK);
 /** A small dialog's field (addendum Q6): as tall as the dialog's primary, 36, its corners a control's. */
 export const compactFieldClasses = cn('h-primary rounded-md px-3', FIELD_LOOK);
 
+/**
+ * A toolbar's search on the tinted page (D-388): white, with a secondary control's 3:1 edge, so it reads as a control on the
+ * page as the buttons beside it do; a search glyph sits in its left padding.
+ */
+export const toolbarSearchClasses =
+  'h-control w-search rounded-md border-hairline border-control-edge bg-table-surface pr-3 pl-8 text-control font-normal text-ink transition duration-hover ease-standard placeholder:text-ink-tertiary hover:border-control-edge-hover focus:border-accent focus:shadow-field-focus focus:outline-none max-phone:h-touch max-phone:w-full';
+
 /** What is wrong with a field, under it: an alert glyph and the words, in red. */
 export const FieldError = ({
   id,

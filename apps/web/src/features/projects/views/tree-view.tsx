@@ -72,7 +72,7 @@ import { CloseStageDialog } from './close-stage-dialog';
 import { BulkBar } from './bulk-bar';
 import { outermostChosen, usePacedRun } from './bulk-changes';
 import { StageCell, type StageActions } from './stage-cell';
-import { TABLE_FRAME } from '../parts/table-frame';
+import { TABLE_FRAME, TABLE_GROUP, TABLE_HEAD } from '../parts/table-frame';
 import { timeWords } from '../estimate';
 import { DEFAULT_HIDDEN_SET } from '../parts/view-fields';
 import { useWorkspaceDays } from '../workspace-days';
@@ -990,7 +990,12 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
 
   return (
     <div className={cn(TABLE_FRAME, 'relative flex min-h-0 flex-1 flex-col')}>
-      <div className="flex h-9 shrink-0 items-center border-b-hairline border-table-border text-fine-loose font-medium whitespace-nowrap text-ink-secondary max-phone:hidden">
+      <div
+        className={cn(
+          'flex h-9 shrink-0 items-center text-fine-loose font-medium whitespace-nowrap text-ink-secondary max-phone:hidden',
+          TABLE_HEAD,
+        )}
+      >
         <div className={cn(COL.check, 'flex h-full items-center px-2')}>
           {/* Every row shown chosen, or let go: empty, mixed while some are, checked (addendum Q2). */}
           {!work.rights.edit || !lines.some((line) => line.kind === 'item') ? null : (
@@ -1127,6 +1132,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                     role="gridcell"
                     className={cn(
                       'flex h-full items-end gap-3 border-b-hairline border-table-divider pb-2 pl-2',
+                      TABLE_GROUP,
                       !phone && keyOfLine(line) === firstKey
                         ? 'pt-3'
                         : density === 'compact'

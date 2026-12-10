@@ -7,6 +7,7 @@ import { memo } from 'react';
 import type { ProjectDetail, ProjectStatus, SnapshotItem, StatusTone } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
+import { RAISED_CONTAINER } from './table-frame';
 import { useWorkSummary } from './work-summary';
 
 interface SummaryStripProps {
@@ -92,7 +93,8 @@ const SummaryStripView = ({
       aria-label={t('projects.summary.label')}
       data-work-summary
       className={cn(
-        'mt-5 flex shrink-0 flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border-hairline border-table-border bg-table-surface px-4 py-3 text-meta text-ink-tertiary',
+        'mt-5 flex shrink-0 flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 text-meta text-ink-tertiary',
+        RAISED_CONTAINER,
         board && 'mb-1',
       )}
     >

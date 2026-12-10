@@ -459,6 +459,8 @@ export const EXEMPT: Readonly<Record<string, string>> = {
   'work-nav-selected': 'a background; it is the `background` of the pairs above',
   'work-nav-surface': 'a background; it is the `background` of the pairs above',
   'work-nav-hover': 'a background; it is the `background` of the pairs above',
+  'switch-track':
+    'the track of a switch that is off, under its white knob: the switch also has its words beside it and its knob’s place, and it looks as it did before the control edge turned opaque (D-388)',
   'edge-container':
     'decorative: the hairline round a raised container of the projects product (D-388); the container also stands a tone off the page and casts its shadow',
   ...Object.fromEntries(

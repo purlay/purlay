@@ -96,6 +96,7 @@ export const colorTokens = [
   'edge-container',
   'control-edge',
   'control-edge-hover',
+  'switch-track',
   'check-edge',
   'toast-bg',
   'toast-ink',

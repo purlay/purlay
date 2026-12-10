@@ -31,6 +31,11 @@ case "$branch" in
     ;;
   # A merge queue entry is built on a branch GitHub names itself; the pull request in it was judged by its own run.
   gh-readonly-queue/*)
+    # Only the queue names a branch so: a pull request from a fork may not claim the name to skip the prefix rule.
+    if [ "${GITHUB_EVENT_NAME:-}" != merge_group ]; then
+      echo "'${branch}' is a merge queue branch name, but this is not a merge_group event" >&2
+      exit 1
+    fi
     echo "'${branch}' is a merge queue branch — the pull request's own run judged its name"
     exit 0
     ;;

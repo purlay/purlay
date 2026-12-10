@@ -12,6 +12,7 @@ import { main as scope } from './ci-scope';
 
 interface Step {
   name?: string;
+  uses?: string;
   if?: string;
   env?: Record<string, string>;
   run?: string;
@@ -153,7 +154,14 @@ describe('what a queue entry judges against', () => {
         candidate.steps.some((one) => one.name?.includes('does this')),
       );
       const detect = job?.steps.find((candidate) => candidate.name?.includes('does this'));
-      expect(detect?.run).toContain('compare/');
+      // The compare API lists at most 300 files on its first page: a large group could read as "nothing relevant".
+      // The diff is made locally from a full-depth checkout, and an empty or failed one fails closed.
+      expect(detect?.run).toContain('git diff --name-only "$GROUP_BASE" "$GROUP_HEAD"');
+      expect(detect?.run).not.toContain('compare/');
+      const checkout = job?.steps.find((candidate) =>
+        candidate.uses?.startsWith('actions/checkout'),
+      );
+      expect(JSON.stringify(checkout?.with)).toContain("github.event_name == 'merge_group' && 0");
       expect(JSON.stringify(detect?.env)).toContain('github.event.merge_group.base_sha');
       expect(JSON.stringify(detect?.env)).toContain('github.event.merge_group.head_sha');
     },
@@ -212,7 +220,12 @@ describe('the scripts on a merge_group event', () => {
 
   const branch = (name: string): { status: number; out: string } => {
     const done = Bun.spawnSync(['./scripts/check-branch.sh'], {
-      env: { PATH: process.env['PATH'] ?? '', CI: 'true', BRANCH: name },
+      env: {
+        PATH: process.env['PATH'] ?? '',
+        CI: 'true',
+        BRANCH: name,
+        GITHUB_EVENT_NAME: 'merge_group',
+      },
     });
     return { status: done.exitCode, out: done.stdout.toString() + done.stderr.toString() };
   };
@@ -224,5 +237,20 @@ describe('the scripts on a merge_group event', () => {
     expect(branch('feat/x').status).toBe(0);
     expect(branch('wip-stuff').status).toBe(1);
     expect(branch('gh-readonly-queue-evil/x').status).toBe(1);
+  });
+
+  test('only a merge_group event may use a queue branch name: a pull request from a fork cannot', () => {
+    const named = (event: string): number =>
+      Bun.spawnSync(['./scripts/check-branch.sh'], {
+        env: {
+          PATH: process.env['PATH'] ?? '',
+          CI: 'true',
+          BRANCH: 'gh-readonly-queue/main/pr-1-a',
+          GITHUB_EVENT_NAME: event,
+        },
+      }).exitCode;
+    expect(named('merge_group')).toBe(0);
+    expect(named('pull_request')).toBe(1);
+    expect(named('push')).toBe(1);
   });
 });

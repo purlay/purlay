@@ -21,6 +21,7 @@ import { movementClass } from '../../../ui/motion';
 import { useReducedMotion } from '../../../ui/reduced-motion';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { dayAfterKey, quickDays, rangePart, readTypedDay } from './day-picker-model';
+import { useWorkPopoverLayer } from './work-menu';
 import { shortDay } from '../health-words';
 import { compactFieldClasses, FieldError } from './work-field';
 import { WorkGlyph, type WorkGlyphName } from './work-glyph';
@@ -98,6 +99,7 @@ export const DayPicker = ({
   note,
 }: DayPickerProps): React.JSX.Element => {
   const { t, locale } = useI18n();
+  const layer = useWorkPopoverLayer();
   const reduced = useReducedMotion();
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -194,7 +196,8 @@ export const DayPicker = ({
     }
     const { day } = read;
     if (day !== null && !allowed(day)) {
-      setProblem(refused);
+      // The day as read is named: without a year it is the next such day, which may be next year's.
+      setProblem(t('projects.day.readAs', { day: dayName.format(asUtc(day)), reason: refused }));
       return;
     }
     choose(day);
@@ -254,7 +257,10 @@ export const DayPicker = ({
               event.currentTarget.querySelector<HTMLElement>(`[data-day="${focused}"]`)?.focus();
           }}
           // Its edge is clear until forced colours draw it, where the shadow that sets it apart is dropped.
-          className="work-type work-surface z-popover rounded-xl border-hairline border-transparent bg-table-surface p-2 text-ink shadow-float-edge data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out"
+          className={cn(
+            layer,
+            'work-type work-surface rounded-xl border-hairline border-transparent bg-table-surface p-2 text-ink shadow-float-edge data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out',
+          )}
         >
           {/* Escape is the picker's: Radix closes it, and nothing under it (the item panel) must close too. */}
           <div
@@ -290,7 +296,12 @@ export const DayPicker = ({
                 className={cn(compactFieldClasses, 'tabular-nums max-narrow:h-touch')}
               />
             </label>
-            {problem !== null && <FieldError id={problemId}>{problem}</FieldError>}
+            {/* As wide as the month, never wider: a long message wraps instead of widening the picker. */}
+            {problem !== null && (
+              <div className="w-0 min-w-full">
+                <FieldError id={problemId}>{problem}</FieldError>
+              </div>
+            )}
             <div className="flex flex-col py-1">
               {quickChoices.map((choice) => (
                 <button

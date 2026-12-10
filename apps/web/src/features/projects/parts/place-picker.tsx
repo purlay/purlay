@@ -15,7 +15,7 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import type { Place } from '../project-work';
 import { WorkGlyph } from './work-glyph';
-import { workMenuContentClasses, workMenuItemClasses } from './work-menu';
+import { useWorkMenuContentClasses, workMenuItemClasses } from './work-menu';
 
 /** How far a place is set in, by its level: a top place's 10, then 24 and 36. */
 const INDENT: Readonly<Record<Place['level'], string>> = { 1: '', 2: 'pl-6', 3: 'pl-9' };
@@ -52,6 +52,7 @@ export const PlacePicker = ({
   readonly onOpenChange?: (open: boolean) => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
+  const menuCard = useWorkMenuContentClasses();
   const listId = useId();
   const anchor = useRef<HTMLSpanElement>(null);
   const [own, setOwn] = useState(false);
@@ -128,7 +129,7 @@ export const PlacePicker = ({
           sideOffset={4}
           collisionPadding={8}
           aria-label={label}
-          className={cn(workMenuContentClasses, 'flex flex-col')}
+          className={cn(menuCard, 'flex flex-col')}
           onCloseAutoFocus={(event) => {
             if (held === undefined) return;
             event.preventDefault();

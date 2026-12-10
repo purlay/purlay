@@ -200,3 +200,41 @@ test.describe('the day picker', () => {
     }
   });
 });
+
+test.describe('the New item dialog’s pickers', () => {
+  test('open over the dialog and take a pointer: a status, an assignee and a due day are chosen by clicking', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.skip(isNarrow(page), 'the toolbar’s New item at the wide width');
+    test.setTimeout(60_000);
+    const owner = api('dogancan');
+    const name = uniqueName('Seçiciler üstte');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
+    await signIn();
+    await page.goto(made.path);
+    await projectReady(page, name);
+    await page.getByRole('main').getByRole('button', { name: 'New item', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'New item' });
+    // A click, not a key: a picker under the dialog's scrim is drawn but the scrim takes the press.
+    await dialog.getByRole('button', { name: /^Status:/ }).click();
+    const statuses = page.getByRole('menuitemradio');
+    const last = statuses.last();
+    const chosen = (await last.innerText()).trim();
+    await last.click({ timeout: 5_000 });
+    await expect(dialog.getByRole('button', { name: `Status: ${chosen}` })).toBeVisible();
+    await dialog.getByRole('button', { name: /^Assignee:/ }).click();
+    await page.getByRole('option').first().click({ timeout: 5_000 });
+    await expect(dialog.getByRole('button', { name: /^Assignee:/ })).not.toHaveAccessibleName(
+      /Nobody/,
+    );
+    await dialog.getByRole('button', { name: /^Due:/ }).click();
+    await page
+      .getByRole('dialog', { name: 'Due' })
+      .getByRole('button', { name: /^Tomorrow/ })
+      .click({ timeout: 5_000 });
+    await expect(dialog.getByRole('button', { name: /^Due:/ })).not.toHaveAccessibleName(/No date/);
+  });
+});

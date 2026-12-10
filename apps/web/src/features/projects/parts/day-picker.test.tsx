@@ -244,6 +244,31 @@ describe('the quick choices and a typed day', () => {
     expect(chosen).toEqual(['2026-12-24']);
   });
 
+  test('a typed day past a bound, left by a click outside, changes nothing; typed and refused, the day as read is named', async () => {
+    const { view, chosen } = await draw({ first: '2026-12-10', max: '2026-12-20' });
+    const picker = await open(view);
+    const field = within(picker).getByRole('textbox', { name: 'Due' });
+    // Typed on December 9 without a year, 8.12 is next year's December 8: past the bound, and said as that day.
+    await person().type(field, '8.12{Enter}');
+    expect(within(picker).getByRole('alert').textContent).toContain('December 8, 2027');
+    await person().click(document.body);
+    await waitFor(() => {
+      expect(view.queryByRole('dialog')).toBeNull();
+    });
+    expect(chosen).toEqual([]);
+  });
+
+  test('a typed day is picked when the picker is left by a press on its own button', async () => {
+    const { view, chosen } = await draw();
+    const picker = await open(view);
+    await person().type(within(picker).getByRole('textbox', { name: 'Due' }), '24.12');
+    await person().click(view.getByRole('button', { name: /^Due:/ }));
+    await waitFor(() => {
+      expect(view.queryByRole('dialog')).toBeNull();
+    });
+    expect(chosen).toEqual(['2026-12-24']);
+  });
+
   test('what is typed and is no day, left by a click outside, changes nothing', async () => {
     const { view, chosen } = await draw({ first: '2026-12-24' });
     const picker = await open(view);

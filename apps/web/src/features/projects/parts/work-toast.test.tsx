@@ -110,6 +110,27 @@ describe('the Projects toast', () => {
     ]);
   });
 
+  test('a toast dismissed and another shown at once: the first still sinks away and goes', async () => {
+    const { container, toast } = mount();
+    let first = 0;
+    act(() => {
+      first = toast().show({ message: 'First' });
+    });
+    act(() => {
+      toast().dismiss(first);
+      toast().show({ message: 'Second' });
+    });
+    act(() => {
+      toast().show({ message: 'Third' });
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    });
+    const texts = stack(container).map((each) => each.textContent);
+    expect(texts).not.toContain('First');
+    expect(texts.slice(-2)).toEqual(['Second', 'Third']);
+  });
+
   test('stays while the pointer or the focus is on it, goes once both have left, and Escape closes it', async () => {
     const { container, toast } = mount();
     const wait = async (ms: number): Promise<void> => {

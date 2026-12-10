@@ -128,6 +128,8 @@ import {
 import { componentOf, preloadView } from './views/view-chunks';
 import { ChangedCluster, ViewBar } from './views/view-bar';
 import { useViewBar } from './views/use-view-bar';
+import { ViewsEmptyHint } from './views/add-view-menu';
+import { boardGroupsByPerson } from './views/board-lanes';
 import { hiddenOf } from './views/view-state';
 import { useViewArrival, useViewMotion } from './views/view-motion';
 import { preloadable, usePreloadWhenIdle } from './parts/preloadable';
@@ -689,7 +691,13 @@ const WorkScreen = ({
   useViewArrival(motion, views.currentId);
   const view = standardView(views.kind);
   const { filter, only, sort } = views.state;
-  const grouping = view.id === 'list' ? views.state.grouping : null;
+  // The List groups by any of its groupings; the Board by person or, for anything else a view holds, by status (views gap V2).
+  const grouping =
+    view.id === 'list'
+      ? views.state.grouping
+      : boardGroupsByPerson(views.state.grouping)
+        ? 'assignee'
+        : null;
   // What blocks what, from the last answer where a patch touched no linked item (plan G2.6): one pass, never per row.
   const blockingKept = useRef<Blocking | null>(null);
   const links = snapshot.data?.links ?? NO_LINKS;
@@ -1363,6 +1371,7 @@ const WorkScreen = ({
           />
         )}
         <ViewBar {...views.bar} />
+        {views.emptyHint ? <ViewsEmptyHint /> : null}
         <ViewRow toolbar={toolbar} />
         {views.changes === null ? null : (
           // On a phone Modified · Reset · Save view have a line of their own under the controls (views spec §2).

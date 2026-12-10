@@ -193,18 +193,26 @@ export const WorkToaster = ({
   // A toast gone from the store stays drawn while it sinks away.
   const [leaving, setLeaving] = useState<readonly Toast[]>([]);
   const shown = useRef<readonly Toast[]>([]);
+  // Each sinking toast's own timer, kept past the next change of the stack: one shown just after another was dismissed (a view
+  // renamed as it is made) once cleared the timer, and the dismissed toast stayed drawn for good. Cleared only as the stack goes.
+  const sinking = useRef(new Set<ReturnType<typeof setTimeout>>());
   useEffect(() => {
     const gone = shown.current.filter((was) => !live.some((toast) => toast.id === was.id));
     shown.current = live;
     if (gone.length === 0) return;
     setLeaving((was) => [...was, ...gone]);
     const timer = setTimeout(() => {
+      sinking.current.delete(timer);
       setLeaving((was) => was.filter((toast) => !gone.includes(toast)));
     }, LEAVE_MS);
-    return (): void => {
-      clearTimeout(timer);
-    };
+    sinking.current.add(timer);
   }, [live]);
+  useEffect(() => {
+    const timers = sinking.current;
+    return (): void => {
+      for (const timer of timers) clearTimeout(timer);
+    };
+  }, []);
   useEffect(() => {
     for (const old of live.slice(0, Math.max(0, live.length - WORK_TOAST_MAX))) dismiss(old.id);
   }, [live, dismiss]);

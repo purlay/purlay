@@ -24,9 +24,6 @@ export const offeredAccents = (columnsAreStatuses: boolean): readonly CardAccent
 export const shownAccent = (accent: CardAccent, columnsAreStatuses: boolean): CardAccent =>
   offeredAccents(columnsAreStatuses).includes(accent) ? accent : 'none';
 
-/** The Board groups its columns by status and by nothing else yet: the one place that says so for its card options. */
-export const BOARD_COLUMNS_ARE_STATUSES = true;
-
 export interface CardOptions {
   readonly accent: CardAccent;
 }

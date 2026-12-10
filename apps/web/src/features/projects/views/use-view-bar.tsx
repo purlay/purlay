@@ -99,6 +99,8 @@ export interface ViewBarModel {
   readonly bar: ViewBarProps;
   /** Modified · Reset · Save view for a phone, on their own line under the controls; null while nothing is changed. */
   readonly changes: BarChanges | null;
+  /** Whether the line that says how a view is made stands under the bar: a project with no saved view, for who may make one. */
+  readonly emptyHint: boolean;
 }
 
 const addressWith = (
@@ -389,14 +391,49 @@ export const useViewBar = ({
     if (settling !== null && settling !== currentId) setSettling(null);
   }, [settling, currentId]);
 
+  /** The toast of the view just made from + View's menu: said again under the name its rename gives it. */
+  const madeToast = useRef<{ readonly viewId: string; readonly toast: number } | null>(null);
+  const sayMade = useCallback(
+    (viewId: string, name: string): void => {
+      const toast = show({
+        glyph: 'check',
+        message: t('projects.views.createdPersonal', { name }),
+        actionLabel: t('projects.views.shareShort'),
+        onAction: (): void => {
+          // Shared, it is no longer the view "only you see": a rename after says nothing of it.
+          madeToast.current = null;
+          writes.share(viewId, true).then(
+            () => {
+              show({ glyph: 'people', message: t('projects.views.sharedDone', { name }) });
+            },
+            (failure: unknown) => {
+              failed(failure, 'shared');
+            },
+          );
+        },
+      });
+      madeToast.current = { viewId, toast };
+      // Gone (its time up, dismissed or shared), it is not said again under a later name.
+      whenGone(toast, () => {
+        if (madeToast.current?.toast === toast) madeToast.current = null;
+      });
+    },
+    [show, t, writes, failed, whenGone],
+  );
+
   const finishRename = useCallback(
     (id: string, name: string | null): void => {
       setRenaming(null);
       const view = viewOf(id);
       if (name === null || view === undefined) return;
-      writes.update(id, { name, expectedUpdatedAt: view.updatedAt }).catch(failed);
+      writes.update(id, { name, expectedUpdatedAt: view.updatedAt }).then(() => {
+        // The view just made, renamed while its toast stands: the toast says the name it has now.
+        if (madeToast.current?.viewId !== id) return;
+        dismiss(madeToast.current.toast);
+        sayMade(id, name);
+      }, failed);
     },
-    [viewOf, writes, failed],
+    [viewOf, writes, failed, dismiss, sayMade],
   );
 
   /** A personal copy, put in rename: of a saved view by the server, of a standard view as a new plain view of its kind. */
@@ -431,6 +468,34 @@ export const useViewBar = ({
       setRenaming(made);
     },
     [viewOf, views, t, writes, failed, goTo],
+  );
+
+  /**
+   * A view of a built type made from + View's menu (D-389): the person's own, plain, named for its type ("My board", then
+   * "My board 2", so it never reads as the standard Board beside it), opened and put in rename; the toast says only the person
+   * sees it, offers to share it, and says it again under the name the rename gives it.
+   */
+  const make = useCallback(
+    (kind: ProjectViewKind): void => {
+      const first = t(`projects.views.newName.${kind}`);
+      const mine = views.filter((each) => each.visibility === 'personal').map((each) => each.name);
+      const name = freeName(
+        (n) => (n === 1 ? first : t('projects.views.newNameN', { name: first, n })),
+        mine,
+      );
+      const made = messageId(systemClock.now());
+      writes.create({ id: made, name, kind, visibility: 'personal', definition: { v: 1 } }).then(
+        () => {
+          sayMade(made, name);
+          goTo(made);
+          setRenaming(made);
+        },
+        (failure: unknown) => {
+          failed(failure, 'personal');
+        },
+      );
+    },
+    [t, views, writes, sayMade, failed, goTo],
   );
 
   const setDefault = useCallback(
@@ -505,6 +570,10 @@ export const useViewBar = ({
    */
   const remove = useCallback(
     (view: BarView): void => {
+      // The tab beside it takes the focus, which its menu would hand back to a tab that is gone (D-389).
+      const order = orderRef.current;
+      const at = order.indexOf(view.id);
+      focusAfterDelete(order[at - 1] ?? order[at + 1] ?? null);
       if (view.id === currentId) navigate(addressWith(pathname, '', {}), { replace: true });
       const toast = show({
         glyph: 'trash',
@@ -583,7 +652,9 @@ export const useViewBar = ({
       const changeable = view !== undefined && mayChange(view, rights);
       const ids = view === undefined ? [] : partIds(view.visibility);
       const at = view === undefined ? -1 : ids.indexOf(view.id);
-      const movable = view !== undefined && mayReorder(view.visibility, rights) && at !== -1;
+      const ordering = view !== undefined && mayReorder(view.visibility, rights);
+      // A view alone in its part has nowhere to go: no Move at all, rather than two that do nothing.
+      const movable = ordering && at !== -1 && ids.length > 1;
       const forProject = mayDefaultForProject(view ?? (isStandardId(id) ? id : 'list'), rights);
       return (
         <>
@@ -598,6 +669,15 @@ export const useViewBar = ({
               onSelect={() => {
                 setRenaming(id);
               }}
+            >
+              {t('projects.views.rename')}
+            </WorkMenuItem>
+          ) : view !== undefined && rights.write ? (
+            <WorkMenuItem
+              glyph="edit"
+              disabled
+              description={t('projects.views.whyChange')}
+              onSelect={() => undefined}
             >
               {t('projects.views.rename')}
             </WorkMenuItem>
@@ -645,6 +725,16 @@ export const useViewBar = ({
                 >
                   {t('projects.views.projectDefault')}
                 </WorkMenuChoice>
+              ) : !rights.leads && view?.visibility !== 'personal' ? (
+                // A personal view is never a project's default, whoever asks: nothing to explain there.
+                <WorkMenuItem
+                  glyph="flag"
+                  disabled
+                  description={t('projects.views.whyProjectDefault')}
+                  onSelect={() => undefined}
+                >
+                  {t('projects.views.projectDefault')}
+                </WorkMenuItem>
               ) : null}
             </>
           ) : null}
@@ -682,6 +772,18 @@ export const useViewBar = ({
                 {t('projects.views.moveRight')}
               </WorkMenuItem>
             </>
+          ) : view !== undefined && rights.write && !ordering ? (
+            <>
+              <WorkMenuSeparator />
+              <WorkMenuItem
+                glyph="move"
+                disabled
+                description={t('projects.views.whyOrder')}
+                onSelect={() => undefined}
+              >
+                {t('projects.views.move')}
+              </WorkMenuItem>
+            </>
           ) : null}
           {changeable ? (
             <>
@@ -692,6 +794,18 @@ export const useViewBar = ({
                 onSelect={() => {
                   remove(view);
                 }}
+              >
+                {t('projects.views.delete')}
+              </WorkMenuItem>
+            </>
+          ) : view !== undefined && rights.write ? (
+            <>
+              <WorkMenuSeparator />
+              <WorkMenuItem
+                glyph="trash"
+                disabled
+                description={t('projects.views.whyChange')}
+                onSelect={() => undefined}
               >
                 {t('projects.views.delete')}
               </WorkMenuItem>
@@ -737,8 +851,15 @@ export const useViewBar = ({
 
   // The hint comes once, at the moment it answers something: the first time a person with no view of their own changes one,
   // so it never stands over the controls of somebody only reading the project.
+  // While the project has only its standard views, the line under the bar says how a view of one's own is made (D-389), and
+  // stays while a view is changed, so the controls never move under the pointer; the first-use note is then not needed.
+  const emptyHint = mayAdd && views.length === 0;
   const firstUse =
-    mayAdd && modified && !hintSeen && !views.some((view) => view.createdBy === user.id);
+    mayAdd &&
+    modified &&
+    !emptyHint &&
+    !hintSeen &&
+    !views.some((view) => view.createdBy === user.id);
   orderRef.current = tabs.map((tab) => tab.id);
   const { refetch } = query;
   // One object while nothing it shows changes: the screen draws again for an item's change, the bar does not (D-369).
@@ -772,6 +893,7 @@ export const useViewBar = ({
         : null,
       adding,
       onAdding: setAdding,
+      onMake: make,
       hint: firstUse
         ? {
             onDismiss: (): void => {
@@ -816,6 +938,7 @@ export const useViewBar = ({
       nameProblem,
       create,
       adding,
+      make,
       firstUse,
       user.id,
       renaming,
@@ -824,7 +947,28 @@ export const useViewBar = ({
     ],
   );
 
-  return { pending, kind, currentId, state, change, bar, changes };
+  return { pending, kind, currentId, state, change, bar, changes, emptyHint };
+};
+
+/** While a menu that closed over a deleted tab may still hand its focus back, how long the tab beside it waits to take it. */
+const FOCUS_SETTLE_MS = [0, 150, 300] as const;
+
+/**
+ * Puts the focus on a tab of the bar (or + View, with none), once the deleted tab's menu has closed: each try leaves a focus that
+ * has landed somewhere real alone, so it takes only what would otherwise fall to the page.
+ */
+const focusAfterDelete = (tabId: string | null): void => {
+  for (const wait of FOCUS_SETTLE_MS)
+    window.setTimeout(() => {
+      const active = document.activeElement;
+      if (active !== null && active !== document.body && active.isConnected) return;
+      const bar = document.querySelector('[data-view-bar]');
+      const tab =
+        tabId === null
+          ? null
+          : bar?.querySelector<HTMLElement>(`[data-tab="${CSS.escape(tabId)}"]`);
+      (tab ?? bar?.querySelector<HTMLElement>('[data-add-view]'))?.focus();
+    }, wait);
 };
 
 /** A view's name by its id: a standard view's words, or a saved view's name. */

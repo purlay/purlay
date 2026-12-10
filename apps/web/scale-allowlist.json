@@ -281,14 +281,11 @@
       "off-scale radius 10px": 1
     },
     "features/projects/my-work/my-work-screen.tsx": {
-      "negative -16px": 2,
-      "negative -1px": 1,
+      "negative -16px": 1,
       "negative -2px": 1,
-      "nudge -1px": 1,
       "nudge -2px": 1,
       "off-scale radius 10px": 1,
-      "off-scale radius 1px": 3,
-      "off-scale spacing 13px": 1,
+      "off-scale radius 1px": 2,
       "off-scale spacing 28px": 1,
       "off-scale spacing 44px": 2,
       "off-scale spacing 7px": 1

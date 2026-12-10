@@ -654,7 +654,10 @@ test('on a phone the bulk bar folds Priority away and More filters opens from th
   await signIn();
   await page.goto(made.path);
   await projectReady(page, made.detail.name);
-  await page.getByRole('main').getByRole('button', { name: 'View options', exact: true }).click();
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: 'Display options', exact: true })
+    .click();
   await page.getByRole('menuitem', { name: 'More filters…' }).click();
   const panel = page.getByRole('dialog', { name: 'More filters' });
   await expect(panel).toBeVisible();
@@ -765,10 +768,16 @@ test('on a phone the view options, Add view and a row’s expand each take a 44 
       left: 10,
       right: 10,
     },
-    { control: main.getByRole('button', { name: 'Add view', exact: true }), left: 4, right: 4 },
+    // + View carries its word (D-389): wider than 44, its press 44 tall, 4 past each side of what is drawn.
+    {
+      control: main.getByRole('button', { name: 'Add view', exact: true }),
+      left: 4,
+      right: 4,
+      wide: true,
+    },
     { control: main.getByRole('button', { name: /what is under/ }).first(), left: 4, right: 20 },
   ];
-  for (const { control, left, right } of targets) {
+  for (const { control, left, right, wide = false } of targets) {
     await control.scrollIntoViewIfNeeded();
     const box = await control.boundingBox();
     if (box === null) throw new Error('a control is not drawn');
@@ -785,7 +794,8 @@ test('on a phone the view options, Add view and a row’s expand each take a 44 
         bottom: box.y + box.height / 2 + 21,
       },
     );
-    expect(box.width + left + right).toBe(44);
+    if (wide) expect(box.width + left + right).toBeGreaterThanOrEqual(44);
+    else expect(box.width + left + right).toBe(44);
     expect(reached, `${String(await control.getAttribute('aria-label'))} from its corners`).toEqual(
       [true, true, true, true],
     );

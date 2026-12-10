@@ -116,7 +116,7 @@ describe('the New view form', () => {
       'true',
     );
     expect(
-      within(form).getByText('Everyone on the project sees it; you can change it'),
+      within(form).getByText('Everyone in this project sees it; you can change it'),
     ).toBeDefined();
     view.unmount();
   });

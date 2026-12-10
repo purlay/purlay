@@ -20,12 +20,7 @@ import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { WINDOW_ALL_BELOW, WindowedRows, type WindowedRowsHandle } from '../../../ui/windowed-rows';
 import { useDensity } from '../parts/density';
 import { BoardCard, type CardFacts } from '../parts/board-card';
-import {
-  BOARD_COLUMNS_ARE_STATUSES,
-  accentHue,
-  shownAccent,
-  useCardOptions,
-} from '../parts/card-options';
+import { accentHue, shownAccent, useCardOptions } from '../parts/card-options';
 import { DEFAULT_HIDDEN_SET } from '../parts/view-fields';
 import { StatusGlyph, pillLook, type Hue } from '../parts/pill';
 import { WorkIconButton } from '../parts/work-button';
@@ -71,6 +66,15 @@ import { RefusalActions, lookOf, refusalToastAction, useRowHeight } from './row-
 import { blockedProps } from '../blocking';
 import { BlockedTip } from '../parts/blocked-chip';
 import { useCollapsedColumns } from './collapsed-columns';
+import { Face } from '../parts/face';
+import {
+  boardGroupsByPerson,
+  boardLanes,
+  laneIdOf,
+  laneTakesCards,
+  type BoardLane,
+} from './board-lanes';
+import { useAssigneeMove } from './assignee-move';
 import { columnSummary, estimateHours } from './column-summary';
 import { timeWords } from '../estimate';
 
@@ -255,14 +259,17 @@ const DOT = {
   neutral: 'text-pill-neutral-dot',
 } as const;
 
-/** The new item a column's Add item opens: a title and Enter, made in this status; Escape lets it go. */
+/**
+ * The new item a column's Add item opens: a title and Enter, made in this status, or given to this person in the project's first
+ * status; Escape lets it go.
+ */
 const AddCard = ({
   work,
-  status,
+  lane,
   onDone,
 }: {
   readonly work: ProjectWork;
-  readonly status: ProjectStatus;
+  readonly lane: BoardLane;
   readonly onDone: () => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
@@ -287,7 +294,11 @@ const AddCard = ({
             (asked) => ({
               title: asked,
               projectId: work.project.id,
-              statusId: status.id,
+              ...(lane.kind === 'status'
+                ? { statusId: lane.status.id }
+                : lane.assigneeId === null
+                  ? {}
+                  : { assigneeId: lane.assigneeId }),
               ...(stage === undefined ? {} : { parentId: stage.id }),
             }),
             {
@@ -335,9 +346,42 @@ const AddCard = ({
   );
 };
 
+/** A column's name: its status's pill, or the person's face and name in a neutral pill (nobody's: a person's outline). */
+const LaneName = ({
+  work,
+  lane,
+  side = false,
+}: {
+  readonly work: ProjectWork;
+  readonly lane: BoardLane;
+  /** On its side, a collapsed column's strip. */
+  readonly side?: boolean;
+}): React.JSX.Element => {
+  const size = side ? 'side' : 'md';
+  if (lane.kind === 'status') {
+    const look = lookOf(work, lane.status.id);
+    return (
+      <span className={pillLook(look.hue, size)}>
+        <StatusGlyph shape={look.shape} />
+        {lane.name}
+      </span>
+    );
+  }
+  return (
+    <span className={cn(pillLook('neutral', size), 'min-w-0')}>
+      {lane.face === null ? (
+        <WorkGlyph name="user" size="sm" className="shrink-0 text-ink-tertiary" />
+      ) : (
+        <Face name={lane.face.name} username={lane.face.username} size="xs" />
+      )}
+      <span className="truncate">{lane.name}</span>
+    </span>
+  );
+};
+
 interface ColumnProps {
   readonly work: ProjectWork;
-  readonly status: ProjectStatus;
+  readonly lane: BoardLane;
   readonly cards: readonly SnapshotItem[];
   readonly drag: Drag | null;
   readonly body: (element: HTMLElement | null) => void;
@@ -352,7 +396,7 @@ interface ColumnProps {
 
 const Column = ({
   work,
-  status,
+  lane,
   cards,
   drag,
   body,
@@ -373,11 +417,12 @@ const Column = ({
   const addNext = useRef(false);
   // Collapse column was chosen: the column folds once the menu has gone, as Add item here opens its field then.
   const collapseNext = useRef(false);
-  const look = lookOf(work, status.id);
-  const label = t('projects.board.column', { status: status.name, count: cards.length });
+  const label = t('projects.board.column', { status: lane.name, count: cards.length });
   // Counted once per change of the column's cards, not on every move of a dragged card's pointer.
   const summary = useMemo(() => columnSummary(cards, work.today), [cards, work.today]);
-  const over = drag !== null && drag.over === status.id && drag.from !== status.id;
+  const over = drag !== null && drag.over === lane.id && drag.from !== lane.id;
+  // Someone no longer in the workspace takes no new work: their column has no Add, and a card dropped on it goes back.
+  const adds = work.rights.edit && laneTakesCards(lane);
   if (collapsed) {
     return (
       // A 44px strip, the status's pill on its side and the count under it; a click or Enter opens the column again. A card
@@ -388,9 +433,9 @@ const Column = ({
           element(strip);
           body(strip);
         }}
-        data-board-column={status.id}
+        data-board-column={lane.id}
         data-board-strip=""
-        aria-label={t('projects.board.expandColumn', { status: status.name, count: cards.length })}
+        aria-label={t('projects.board.expandColumn', { status: lane.name, count: cards.length })}
         onClick={() => {
           onCollapsed(false);
         }}
@@ -399,10 +444,7 @@ const Column = ({
           over && 'bg-accent-soft',
         )}
       >
-        <span className={pillLook(look.hue, 'side')}>
-          <StatusGlyph shape={look.shape} />
-          {status.name}
-        </span>
+        <LaneName work={work} lane={lane} side />
         <span className="text-fine-loose font-semibold text-ink-tertiary tabular-nums">
           {format.number(cards.length)}
         </span>
@@ -423,15 +465,12 @@ const Column = ({
     <section
       ref={element}
       aria-label={label}
-      data-board-column={status.id}
+      data-board-column={lane.id}
       className="flex max-w-board-column-max min-w-board-column flex-1 shrink-0 flex-col rounded-xl max-phone:w-board-column-narrow max-phone:max-w-none max-phone:min-w-0 max-phone:flex-none max-phone:snap-start"
     >
       {/* On a phone its buttons are 44 to the touch: 48 tall, so their 2px ring is whole inside the board's scroller (r3 M12). */}
       <header className="flex h-10 items-center gap-2 pr-1 pl-0-5 max-phone:h-12">
-        <span className={pillLook(look.hue, 'md')}>
-          <StatusGlyph shape={look.shape} />
-          {status.name}
-        </span>
+        <LaneName work={work} lane={lane} />
         {/* Its count, then what of it needs an eye (Notion gap #3): the late ones, and the time its cards are estimated at. */}
         <span className="flex min-w-0 items-center gap-2 overflow-hidden text-fine-loose whitespace-nowrap text-ink-tertiary tabular-nums">
           {/* The count belongs to the status; its metrics stand a step further off, a group of their own. */}
@@ -473,12 +512,12 @@ const Column = ({
             </span>
           )}
         </span>
-        {!work.rights.edit ? null : (
+        {!adds ? null : (
           <WorkIconButton
             glyph="plus"
             size="sm"
             className={cn('ml-auto', livelyIconClasses)}
-            label={t('projects.board.addTo', { status: status.name })}
+            label={t('projects.board.addTo', { status: lane.name })}
             onClick={() => {
               setAdding(true);
             }}
@@ -488,7 +527,7 @@ const Column = ({
             choice kept on their device, no write (triage C12), so theirs holds Collapse column alone. */}
         <WorkMenu
           align="end"
-          label={t('projects.board.columnMenu', { status: status.name })}
+          label={t('projects.board.columnMenu', { status: lane.name })}
           onCloseAutoFocus={(event) => {
             if (collapseNext.current) {
               collapseNext.current = false;
@@ -507,12 +546,12 @@ const Column = ({
               size="sm"
               data-column-menu=""
               // Beside Add, the two buttons sit as one pair, so the heading's numbers keep that room.
-              className={cn(work.rights.edit ? '-ml-1' : 'ml-auto', livelyIconClasses)}
-              label={t('projects.board.columnMenu', { status: status.name })}
+              className={cn(adds ? '-ml-1' : 'ml-auto', livelyIconClasses)}
+              label={t('projects.board.columnMenu', { status: lane.name })}
             />
           }
         >
-          {!work.rights.edit ? null : (
+          {!adds ? null : (
             <WorkMenuItem
               glyph="plus"
               onSelect={() => {
@@ -572,10 +611,10 @@ const Column = ({
             {over && drag.at >= cards.length ? placeholder : null}
           </div>
         )}
-        {!work.rights.edit ? null : adding ? (
+        {!adds ? null : adding ? (
           <AddCard
             work={work}
-            status={status}
+            lane={lane}
             onDone={() => {
               setAdding(false);
             }}
@@ -611,6 +650,10 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   const describe = useDescribeFailure();
   const moveUnder = useMoveUnder(work, actions, screenParentChange(actions));
   const moveStatus = useStatusMove(work, actions);
+  const moveAssignee = useAssigneeMove(work, actions);
+  // Columns by status, or by person (views gap V2): every column lookup below goes through the card's lane.
+  const byPerson = boardGroupsByPerson(view.grouping);
+  const laneOf = useCallback((item: SnapshotItem): string => laneIdOf(byPerson, item), [byPerson]);
   // Cards sorted or narrowed do not show the manual order a card's Move up or Move down changes (G9.6 W2).
   const order = listDrag({
     sort: view.sort,
@@ -645,42 +688,53 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     card: SnapshotItem,
   ): { readonly hiddenFields: ReadonlySet<string>; readonly accent: Hue | null } => ({
     hiddenFields: view.hidden ?? DEFAULT_HIDDEN_SET,
-    // The Board's columns are statuses: a Status kept from before draws no colour here (`shownAccent`).
+    // By status, the columns say the status: a Status colour kept is drawn as none there (`shownAccent`); by person it shows.
     accent: accentHue(
-      shownAccent(cardOptions.accent, BOARD_COLUMNS_ARE_STATUSES),
+      shownAccent(cardOptions.accent, !byPerson),
       card.priority,
       lookOf(work, card.statusId).hue,
     ),
   });
   const statuses = work.project.statuses;
   const { collapsed, setCollapsed } = useCollapsedColumns(user.id, work.project.id);
-  // The columns whose cards are drawn: what the arrows, J and K and the first tab stop walk; a collapsed one is passed by.
-  const open = useMemo(
-    () => statuses.filter((status) => !collapsed.has(status.id)),
-    [statuses, collapsed],
+  // A stage is the List's grouping, closed at its gate: it has no card here.
+  const cardItems = useMemo(
+    () => work.items.filter((item) => !isContainer(work.project, item)),
+    [work.items, work.project],
   );
+  const lanes = useMemo(
+    () =>
+      boardLanes({
+        byPerson,
+        statuses,
+        cards: cardItems,
+        members: work.members,
+        me: user.id,
+        compare: collator.compare,
+        words: { nobody: t('projects.items.nobody'), former: t('projects.board.formerMember') },
+      }),
+    [byPerson, statuses, cardItems, work.members, user.id, collator, t],
+  );
+  // The columns whose cards are drawn: what the arrows, J and K and the first tab stop walk; a collapsed one is passed by.
+  const open = useMemo(() => lanes.filter((lane) => !collapsed.has(lane.id)), [lanes, collapsed]);
   const columns = useMemo(() => {
-    const by = new Map<string, SnapshotItem[]>(statuses.map((status) => [status.id, []]));
-    for (const item of work.items) {
-      // A stage is the List's grouping, closed at its gate: it has no card here.
-      if (isContainer(work.project, item)) continue;
-      by.get(item.statusId)?.push(item);
-    }
+    const by = new Map<string, SnapshotItem[]>(lanes.map((lane) => [lane.id, []]));
+    for (const item of cardItems) by.get(laneOf(item))?.push(item);
     // In the List's chosen order (design §6.28), manual by default; by due date, the undated last, as the Board always was.
     const order = view.sort === 'due' ? byDue : itemOrder(work.items, view.sort, collator.compare);
     for (const cards of by.values()) cards.sort(order);
     return by;
-  }, [work.items, work.project, statuses, view.sort, collator]);
+  }, [work.items, cardItems, lanes, laneOf, view.sort, collator]);
 
   const cards = useRef(new Map<string, HTMLElement>());
   // The board's sideways scroller: a card the keyboard reaches partly past its edge is brought whole into it (r5 M1).
   const boardRef = useRef<HTMLDivElement>(null);
   // Each column's outer element by status, a section or its strip: measured before a fold, the others slide into the space.
   const columnElements = useRef(new Map<string, HTMLElement>());
-  const folding = useRef<{ readonly boxes: Boxes; readonly statusId: string } | null>(null);
-  const fold = (statusId: string, to: boolean): void => {
-    folding.current = { boxes: captureBoxes(columnElements.current.values()), statusId };
-    setCollapsed(statusId, to);
+  const folding = useRef<{ readonly boxes: Boxes; readonly laneId: string } | null>(null);
+  const fold = (laneId: string, to: boolean): void => {
+    folding.current = { boxes: captureBoxes(columnElements.current.values()), laneId };
+    setCollapsed(laneId, to);
   };
   useLayoutEffect(() => {
     const done = folding.current;
@@ -691,7 +745,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
       layoutMotion(reduced),
     );
     // The focus goes to what now stands for the column: its strip, or the menu that folds it again.
-    const column = columnElements.current.get(done.statusId);
+    const column = columnElements.current.get(done.laneId);
     const target = column?.matches('[data-board-strip]')
       ? column
       : column?.querySelector<HTMLElement>('[data-column-menu]');
@@ -777,11 +831,23 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
       }
       // Already drawn back where it was: focused now; else by the render that draws it there.
       const now = latestWork.current.items.find((each) => each.id === item.id);
-      if (now?.statusId === item.statusId && cards.current.get(item.id)?.isConnected === true) {
+      if (
+        now !== undefined &&
+        laneOf(now) === laneOf(item) &&
+        cards.current.get(item.id)?.isConnected === true
+      ) {
         following.current = null;
         actions.focusItem.current?.(item.id);
-      } else following.current = { itemId: item.id, statusId: item.statusId };
+      } else following.current = { itemId: item.id, laneId: laneOf(item) };
     });
+  };
+
+  /** A card carried to another person's column: given to them (or to nobody), said with Undo once taken. */
+  const assign = (item: SnapshotItem, lane: BoardLane, box: DOMRect): void => {
+    if (lane.kind !== 'person') return;
+    remember(item.id, box);
+    setSettling(item.id);
+    moveAssignee(item, { assigneeId: lane.assigneeId, name: lane.name });
   };
 
   // The screen's handle to this view, set once it is drawn: focus a card as the panel closes.
@@ -790,10 +856,10 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
       actions.showItem.current = (itemId): void => {
         const item = latestWork.current.items.find((each) => each.id === itemId);
         if (item === undefined) return;
-        const column = columns.get(item.statusId) ?? [];
+        const column = columns.get(laneOf(item)) ?? [];
         if (column.length >= WINDOW_ALL_BELOW) {
           // A column of thousands draws a window: the card is its row there.
-          handles.current.get(item.statusId)?.showRow(column.indexOf(item));
+          handles.current.get(laneOf(item))?.showRow(column.indexOf(item));
           return;
         }
         cards.current.get(itemId)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -802,7 +868,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     if (actions.stepItem !== undefined) {
       // J and K in the panel: the next or the previous card, down a column and on into the next.
       actions.stepItem.current = (itemId, by): string | null => {
-        const order = open.flatMap((status) => columns.get(status.id) ?? []);
+        const order = open.flatMap((lane) => columns.get(lane.id) ?? []);
         const at = order.findIndex((card) => card.id === itemId);
         return at === -1 ? null : (order[at + by]?.id ?? null);
       };
@@ -810,14 +876,15 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     actions.focusItem.current = (itemId): void => {
       const item = work.items.find((each) => each.id === itemId);
       if (item === undefined) return;
-      if (collapsed.has(item.statusId)) {
+      const laneId = laneOf(item);
+      if (collapsed.has(laneId)) {
         // Its column is folded: the strip stands for the card.
-        columnElements.current.get(item.statusId)?.focus();
+        columnElements.current.get(laneId)?.focus();
         return;
       }
-      const column = columns.get(item.statusId) ?? [];
+      const column = columns.get(laneId) ?? [];
       if (column.length >= WINDOW_ALL_BELOW) {
-        handles.current.get(item.statusId)?.focusRow(column.indexOf(item));
+        handles.current.get(laneId)?.focusRow(column.indexOf(item));
         return;
       }
       setFocused(itemId);
@@ -827,19 +894,19 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
 
   // A card moved from the keyboard is drawn anew in its new column: the focus follows it there, so the keys carry on from it.
   // Held until a render draws it in that column: one drawn before the move reaches the board must not spend it.
-  const following = useRef<{ readonly itemId: string; readonly statusId: string } | null>(null);
+  const following = useRef<{ readonly itemId: string; readonly laneId: string } | null>(null);
   /** The card last moved from the keys, until its move is answered: a refusal takes the focus back with it. */
   const keyed = useRef<string | null>(null);
   useLayoutEffect(() => {
     const moved = following.current;
     if (moved === null) return;
-    if (collapsed.has(moved.statusId)) {
+    if (collapsed.has(moved.laneId)) {
       // Into a folded column: the card is not drawn there, so the focus stays with the strip that stands for it.
       following.current = null;
-      columnElements.current.get(moved.statusId)?.focus();
+      columnElements.current.get(moved.laneId)?.focus();
       return;
     }
-    const drawn = columns.get(moved.statusId)?.some((card) => card.id === moved.itemId) ?? false;
+    const drawn = columns.get(moved.laneId)?.some((card) => card.id === moved.itemId) ?? false;
     if (!drawn) return;
     following.current = null;
     actions.focusItem.current?.(moved.itemId);
@@ -847,19 +914,19 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
 
   // The roving tab stop: the focused card, or the first card of the board.
   const firstCard = open
-    .map((status) => columns.get(status.id)?.[0])
+    .map((lane) => columns.get(lane.id)?.[0])
     .find((card) => card !== undefined);
   // A focused card in a column folded since is not drawn: the stop goes back to the first card shown.
   const tabStop =
     focused !== null &&
-    work.items.some((item) => item.id === focused && !collapsed.has(item.statusId))
+    work.items.some((item) => item.id === focused && !collapsed.has(laneOf(item)))
       ? focused
       : (firstCard?.id ?? null);
 
-  const focusAt = (statusIndex: number, index: number): void => {
-    const status = open[statusIndex];
-    if (status === undefined) return;
-    const column = columns.get(status.id) ?? [];
+  const focusAt = (laneIndex: number, index: number): void => {
+    const lane = open[laneIndex];
+    if (lane === undefined) return;
+    const column = columns.get(lane.id) ?? [];
     const card = column[Math.min(index, column.length - 1)];
     if (card === undefined) return;
     setFocused(card.id);
@@ -876,8 +943,8 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
 
   const onKey = (event: React.KeyboardEvent<HTMLElement>, item: SnapshotItem): void => {
     if (event.target !== event.currentTarget) return;
-    const statusIndex = open.findIndex((status) => status.id === item.statusId);
-    const index = (columns.get(item.statusId) ?? []).indexOf(item);
+    const laneIndex = open.findIndex((lane) => lane.id === laneOf(item));
+    const index = (columns.get(laneOf(item)) ?? []).indexOf(item);
     if (event.key === 'Enter') {
       event.preventDefault();
       actions.open(item.id);
@@ -889,16 +956,16 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     }
     const step: Readonly<Record<string, () => void>> = {
       ArrowDown: () => {
-        focusAt(statusIndex, index + 1);
+        focusAt(laneIndex, index + 1);
       },
       ArrowUp: () => {
-        focusAt(statusIndex, Math.max(0, index - 1));
+        focusAt(laneIndex, Math.max(0, index - 1));
       },
       ArrowRight: () => {
-        focusAt(statusIndex + 1, index);
+        focusAt(laneIndex + 1, index);
       },
       ArrowLeft: () => {
-        focusAt(statusIndex - 1, index);
+        focusAt(laneIndex - 1, index);
       },
     };
     const go = step[event.key];
@@ -913,7 +980,8 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     if (to !== undefined) {
       if (to.id === item.statusId) return;
       event.preventDefault();
-      following.current = { itemId: item.id, statusId: to.id };
+      // By person, a card changed in status stays in its column.
+      following.current = { itemId: item.id, laneId: byPerson ? laneOf(item) : to.id };
       keyed.current = item.id;
       move(item, to);
     }
@@ -921,15 +989,15 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
 
   /** Where the pointer is over the board: the column under it, and the place among its cards. */
   const placeAt = (x: number, y: number, itemId: string): { over: string | null; at: number } => {
-    for (const [statusId, element] of bodies.current) {
+    for (const [laneId, element] of bodies.current) {
       const box = element.getBoundingClientRect();
       if (x < box.left || x > box.right) continue;
-      const column = (columns.get(statusId) ?? []).filter((card) => card.id !== itemId);
+      const column = (columns.get(laneId) ?? []).filter((card) => card.id !== itemId);
       const at = column.findIndex((card) => {
         const cardBox = cards.current.get(card.id)?.getBoundingClientRect();
         return cardBox !== undefined && y < cardBox.top + cardBox.height / 2;
       });
-      return { over: statusId, at: at === -1 ? column.length : at };
+      return { over: laneId, at: at === -1 ? column.length : at };
     }
     return { over: null, at: 0 };
   };
@@ -946,7 +1014,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
         dragged.current = true;
         setDrag({
           itemId: item.id,
-          from: item.statusId,
+          from: laneOf(item),
           dx: pressed.x - pressed.box.left,
           dy: pressed.y - pressed.box.top,
           width: pressed.box.width,
@@ -968,16 +1036,19 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
       press.current = null;
       if (drag === null) return;
       const item = work.items.find((each) => each.id === drag.itemId);
-      const to = statuses.find((status) => status.id === drag.over);
+      const to = lanes.find((lane) => lane.id === drag.over);
       setDrag(null);
       if (item === undefined) return;
-      if (to === undefined || to.id === item.statusId) {
-        // Let go where it came from, or off the board: it settles back into its place.
-        remember(item.id, new DOMRect(drag.x - drag.dx, drag.y - drag.dy, drag.width, drag.height));
+      const box = new DOMRect(drag.x - drag.dx, drag.y - drag.dy, drag.width, drag.height);
+      // Let go where it came from, off the board, or on someone no longer in the workspace (nobody may be given work then):
+      // it settles back into its place.
+      if (to === undefined || to.id === laneOf(item) || !laneTakesCards(to)) {
+        remember(item.id, box);
         setSettling(item.id);
         return;
       }
-      move(item, to, new DOMRect(drag.x - drag.dx, drag.y - drag.dy, drag.width, drag.height));
+      if (to.kind === 'status') move(item, to.status, box);
+      else assign(item, to, box);
     };
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key !== 'Escape' || drag === null) return;
@@ -1086,7 +1157,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
             onMove={(to) => {
               // As from the keys: the card is drawn anew in its column, and the focus the menu held goes with it.
               if (to.id !== card.statusId) {
-                following.current = { itemId: card.id, statusId: to.id };
+                following.current = { itemId: card.id, laneId: byPerson ? laneOf(card) : to.id };
                 keyed.current = card.id;
               }
               move(card, to);
@@ -1124,29 +1195,29 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
       )}
     >
       <BlockedTip root={boardRef} entryOf={(itemId) => work.blockedBy.get(itemId)} />
-      {statuses.map((status) => (
+      {lanes.map((lane) => (
         <Column
-          key={status.id}
+          key={lane.id}
           work={work}
-          status={status}
-          cards={columns.get(status.id) ?? []}
+          lane={lane}
+          cards={columns.get(lane.id) ?? []}
           drag={drag}
           body={(element) => {
-            if (element === null) bodies.current.delete(status.id);
-            else bodies.current.set(status.id, element);
+            if (element === null) bodies.current.delete(lane.id);
+            else bodies.current.set(lane.id, element);
           }}
           handle={(element) => {
-            if (element === null) handles.current.delete(status.id);
-            else handles.current.set(status.id, element);
+            if (element === null) handles.current.delete(lane.id);
+            else handles.current.set(lane.id, element);
           }}
           renderCard={renderCard}
-          collapsed={collapsed.has(status.id)}
+          collapsed={collapsed.has(lane.id)}
           onCollapsed={(to) => {
-            fold(status.id, to);
+            fold(lane.id, to);
           }}
           element={(element) => {
-            if (element === null) columnElements.current.delete(status.id);
-            else columnElements.current.set(status.id, element);
+            if (element === null) columnElements.current.delete(lane.id);
+            else columnElements.current.set(lane.id, element);
           }}
         />
       ))}

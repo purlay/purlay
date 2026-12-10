@@ -3,7 +3,7 @@
  * project, and says what it did in the words of the place the item went, with Undo.
  */
 import { afterEach, describe, expect, test } from 'bun:test';
-import { within } from '@testing-library/react';
+import { waitFor, within } from '@testing-library/react';
 import { installDom } from '../../testing/dom';
 import { person } from '../../testing/user';
 import {
@@ -35,7 +35,7 @@ const FLAT_ITEMS = [
 ];
 
 const placeOf = async (world: World, title: string): Promise<HTMLElement> => {
-  const row = rowOf(world, title);
+  const row = await waitFor(() => rowOf(world, title));
   await person().click(
     within(within(row).getByRole('group', { name: 'Quick actions' })).getByRole('button', {
       name: /^More for IZM-\d+$/,

@@ -69,6 +69,7 @@ import {
 } from './board-lanes';
 import { useAssigneeMove } from './assignee-move';
 import { columnSummary } from './column-summary';
+import { useColumnChange, type ColumnChange } from './column-change';
 import { COLUMN_HUE } from './column-hues';
 import { ColumnCount, ColumnHead, ColumnMark, laneHue } from './board-column-head';
 
@@ -342,6 +343,8 @@ const AddCard = ({
 
 interface ColumnProps {
   readonly work: ProjectWork;
+  /** Renames a status or gives it another tone, from its column's menu. */
+  readonly change: (statusId: string, change: ColumnChange) => void;
   readonly lane: BoardLane;
   readonly cards: readonly SnapshotItem[];
   readonly drag: Drag | null;
@@ -361,6 +364,7 @@ interface ColumnProps {
  */
 const Column = ({
   work,
+  change,
   lane,
   cards,
   drag,
@@ -446,6 +450,7 @@ const Column = ({
           onCollapsed(true);
         }}
         lively={livelyIconClasses}
+        change={change}
       />
       <div
         ref={body}
@@ -538,6 +543,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   const moveUnder = useMoveUnder(work, actions, screenParentChange(actions));
   const moveStatus = useStatusMove(work, actions);
   const moveAssignee = useAssigneeMove(work, actions);
+  const changeColumn = useColumnChange(work);
   // Columns by status, or by person (views gap V2): every column lookup below goes through the card's lane.
   const byPerson = boardGroupsByPerson(view.grouping);
   const laneOf = useCallback((item: SnapshotItem): string => laneIdOf(byPerson, item), [byPerson]);
@@ -1090,6 +1096,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
         <Column
           key={lane.id}
           work={work}
+          change={changeColumn}
           lane={lane}
           cards={columns.get(lane.id) ?? []}
           drag={drag}

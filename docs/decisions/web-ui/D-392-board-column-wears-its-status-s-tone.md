@@ -18,9 +18,12 @@ tone, and B, a neutral column under a 4px rule in the tone. The owner chose A.
    says so ("Nothing in Done"), and to whoever may add, how it fills. While the Board loads, its skeleton is the columns in
    their tones.
 4. **The column's menu renames the status and gives it another tone** through the existing whole-list write
-   (`PUT …/statuses`), sending every status's id, name and category and a tone only on the one changed, so a colour another
-   person gave another status meanwhile is not put back. Only whoever may change the project's items sees them; a reader's menu
-   keeps Collapse column alone.
+   (`PUT …/statuses`). The list is built from the project read fresh at that moment, not from the screen's copy: every status
+   with its id, name and category, a tone only on the one changed, so a status someone added, a name they changed or a colour
+   they gave meanwhile is kept. The change is drawn at once; a refusal puts the screen back and says so, and the project is
+   read again either way. What remains is the write's own rule, last write wins: two people changing the same status in the
+   same moment, or a status added between the fresh read and the write, as with Edit project. Only whoever may change the
+   project's items sees these choices; a reader's menu keeps Collapse column alone.
 5. **What the tokens must hold** is in `pairs.ts`, checked in every theme: a card a raised surface's step off the tint, the
    words drawn on the tint and the head at the text ratio, the keyboard ring on both at the boundary ratio, and the count on
    its white badge. The hairlines are decorative, as the badge's edge is (D-390): the band, its words and the tint carry the

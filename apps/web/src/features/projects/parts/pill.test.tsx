@@ -1,4 +1,4 @@
-/** A priority's mark as the List draws it: urgent is a red "!" beside its word, no priority a dash. */
+/** A pill and a priority's mark as the List draws them: a pill is a tint with a hairline of its hue; urgent is a red "!" beside its word, no priority a dash. */
 import { describe, expect, test } from 'bun:test';
 import { render } from '@testing-library/react';
 import { installDom } from '../../../testing/dom';

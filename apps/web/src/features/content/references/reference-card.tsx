@@ -28,12 +28,12 @@ const OPEN_AFTER_MS = 400;
 const CLOSE_AFTER_MS = 100;
 
 const PILL: Readonly<Record<NonNullable<ReferencedItem['statusTone']>, string>> = {
-  neutral: 'bg-pill-neutral-bg text-pill-neutral-ink',
-  blue: 'bg-pill-blue-bg text-pill-blue-ink',
-  violet: 'bg-pill-violet-bg text-pill-violet-ink',
-  green: 'bg-pill-green-bg text-pill-green-ink',
-  amber: 'bg-pill-amber-bg text-pill-amber-ink',
-  red: 'bg-pill-red-bg text-pill-red-ink',
+  neutral: 'bg-pill-neutral-bg text-pill-neutral-ink inset-ring inset-ring-pill-neutral-edge',
+  blue: 'bg-pill-blue-bg text-pill-blue-ink inset-ring inset-ring-pill-blue-edge',
+  violet: 'bg-pill-violet-bg text-pill-violet-ink inset-ring inset-ring-pill-violet-edge',
+  green: 'bg-pill-green-bg text-pill-green-ink inset-ring inset-ring-pill-green-edge',
+  amber: 'bg-pill-amber-bg text-pill-amber-ink inset-ring inset-ring-pill-amber-edge',
+  red: 'bg-pill-red-bg text-pill-red-ink inset-ring inset-ring-pill-red-edge',
 };
 const TICK: Readonly<Record<NonNullable<ReferencedItem['statusTone']>, string>> = {
   neutral: 'stroke-pill-neutral-bg',
@@ -189,7 +189,7 @@ const ReferenceCard = ({
           <dd className="m-0 flex min-w-0">
             <span
               className={cn(
-                'inline-flex h-pill-sm min-w-0 items-center gap-1 rounded-pill pr-2 pl-1 text-pill font-medium shadow-pill-edge',
+                'inline-flex h-pill-sm min-w-0 items-center gap-1 rounded-pill pr-2 pl-1 text-pill font-medium',
                 PILL[tone],
               )}
             >

@@ -200,7 +200,8 @@ for (const width of [1440, 1280] as const) {
       await expect(strip).toBeFocused();
       await expectRing(page, 'strip', 'control');
       await page.keyboard.press('Enter');
-      await expect(column.getByRole('button', { name: `More for ${done.name}` })).toBeFocused();
+      // Opened, the focus is on what folds it again: its head's Collapse (D-392).
+      await expect(column.getByRole('button', { name: `Collapse ${done.name}` })).toBeFocused();
     });
 
     test('More filters narrows the List from Filter, kept in the address, counted live; the summary says what Hide finished keeps out', async ({

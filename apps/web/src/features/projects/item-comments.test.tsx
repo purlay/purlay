@@ -18,7 +18,7 @@ import { ApiError } from '../../data/errors';
 import { installDom } from '../../testing/dom';
 import { anApi } from '../../testing/fake-api';
 import { memoryStorage } from '../../testing/fakes';
-import { IDS, NO_PROFILE, WHEN, aSignedInApi, aUser } from '../../testing/fixtures';
+import { IDS, NO_PROFILE, WHEN, aSession, aSignedInApi, aUser } from '../../testing/fixtures';
 import { renderApp } from '../../testing/render';
 import { person } from '../../testing/user';
 import { SessionGate } from '../session/session';
@@ -206,6 +206,51 @@ const page = (data: WorkItemComment[], nextCursor: string | null = null): WorkIt
 });
 
 describe('the comments', () => {
+  test('a reference in a comment is the item’s chip, among its mentions and links; one it may not see is “Unavailable”', async () => {
+    const target = '0199155c-9001-7b7f-8c11-2a4d3f9e1b71';
+    const gone = '0199155c-9001-7b7f-8c11-2a4d3f9e1b72';
+    const asked: (readonly string[])[] = [];
+    const view = await drawComments({
+      me: () => Promise.resolve({ ...aSession(), modules: ['chat', 'projects'] }),
+      itemComments: () =>
+        Promise.resolve(
+          page([
+            aComment(1, {
+              body: `<@${DOGANCAN.id}> bak [WEB-12](purlay:item/${target}) ve [HR-4](purlay:item/${gone}): https://example.test/x`,
+            }),
+          ]),
+        ),
+      referencedItems: (_workspace, ids) => {
+        asked.push(ids);
+        return Promise.resolve([
+          {
+            id: target,
+            key: 'WEB-12',
+            title: 'Girişi düzelt',
+            state: 'open',
+            statusName: 'Sürüyor',
+            statusTone: 'blue',
+            statusGlyph: 'half',
+            assigneeId: null,
+            dueOn: null,
+            projectId: null,
+            projectName: null,
+            archived: false,
+          },
+        ]);
+      },
+    });
+    const list = within(view.getByRole('list', { name: 'Comments' }));
+    expect(asked).toEqual([[target, gone]]);
+    expect(list.getByRole('link', { name: 'WEB-12, Girişi düzelt, Sürüyor' })).toBeDefined();
+    expect(list.getByText('@Doğancan Yılmaz')).toBeDefined();
+    expect(list.getByRole('link', { name: 'https://example.test/x' })).toBeDefined();
+    const unavailable = view.container.querySelector('[data-item-reference="unavailable"]');
+    expect(unavailable?.textContent).toBe('HR-4Unavailable');
+    // Never the address written out.
+    expect(view.container.textContent).not.toContain('purlay:item');
+  });
+
   test('are listed oldest first after the making, mentions as names, links as links, a former member said as one', async () => {
     const view = await drawComments(
       {

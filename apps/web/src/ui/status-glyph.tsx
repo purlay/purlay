@@ -58,7 +58,7 @@ export const StatusGlyph = ({
         <path
           d={`M${String(c - 2.4)} ${String(c)}l1.7 1.7 3.2-3.4`}
           fill="none"
-          className={cn('glyph-tick', tick)}
+          className={cn('icon-stroke', tick)}
           strokeLinecap="round"
           strokeLinejoin="round"
         />

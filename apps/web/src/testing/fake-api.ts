@@ -222,6 +222,7 @@ export const anApi = (overrides: Partial<Api> = {}): Api => ({
   revokeIncomingWebhook: unexpected('revokeIncomingWebhook'),
   regenerateGitHubFeedSecret: unexpected('regenerateGitHubFeedSecret'),
   unfurl: unexpected('unfurl'),
+  referencedItems: unexpected('referencedItems'),
   members: unexpected('members'),
   guests: unexpected('guests'),
   updateGuestAccess: unexpected('updateGuestAccess'),

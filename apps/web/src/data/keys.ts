@@ -192,6 +192,15 @@ export const keys = {
   archivedProjects: (workspaceId: string) => ['work-items', workspaceId, 'archived'] as const,
   /** The caller's own open work with its placements (D-386), in the items' family: a change to any item reads it again. */
   myWork: (workspaceId: string) => ['work-items', workspaceId, 'my-work'] as const,
+  /**
+   * What one id a text refers to is for this reader (D-391), under the workspace's items: a change to an item that refreshes
+   * them refreshes the chips, and an access change that forgets them forgets these. `null` is an id the reader may not see.
+   */
+  referencedItem: (workspaceId: string, itemId: string) =>
+    ['work-items', workspaceId, 'reference', itemId] as const,
+  /** The workspace answered the resolve as a route nobody has (a guest let into chat alone): its texts draw labels. */
+  referencesClosed: (workspaceId: string) =>
+    ['work-items', workspaceId, 'references-closed'] as const,
   /** The Overview's dashboard, in the items' family too: a change to any item reads it again. */
   projectDashboard: (workspaceId: string, today: string, zone: string) =>
     ['work-items', workspaceId, 'dashboard', today, zone] as const,

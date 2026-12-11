@@ -7,7 +7,7 @@
  * a press elsewhere. A touch never opens it: a tap is the chip's click, and nothing on a phone hovers. Focus stays on the
  * chip (the card is a preview, not a place to go), which names the card as its description while it is open.
  *
- * The card is mounted only while open, so a page of chips holds no card.
+ * The card is mounted only while open, and while it fades out (Radix's presence), so a page of chips holds no card.
  */
 import * as Popover from '@radix-ui/react-popover';
 import { useEffect, useRef, useState } from 'react';
@@ -109,38 +109,36 @@ export const ReferenceCardLayer = ({
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Anchor asChild>{children(trigger)}</Popover.Anchor>
-      {open && (
-        <Popover.Portal>
-          <Popover.Content
-            id={cardId}
-            role="group"
-            aria-label={item.title}
-            side="bottom"
-            align="start"
-            sideOffset={8}
-            collisionPadding={16}
-            onOpenAutoFocus={(event) => {
-              event.preventDefault();
-            }}
-            onCloseAutoFocus={(event) => {
-              event.preventDefault();
-            }}
-            onPointerEnter={() => {
-              clearTimeout(timer.current);
-            }}
-            // A press in the card keeps the focus where it is: on the chip that opened it, so the card stays for the click.
-            onPointerDown={(event) => {
-              event.preventDefault();
-            }}
-            onPointerLeave={() => {
-              later(false, CLOSE_AFTER_MS);
-            }}
-            className="z-popover grid w-hovercard gap-3 rounded-xl border-hairline border-border-subtle bg-surface-100 p-4 text-ink shadow-float animate-pop-in"
-          >
-            <ReferenceCard item={item} href={href} workspaceId={workspaceId} onOpen={close} />
-          </Popover.Content>
-        </Popover.Portal>
-      )}
+      <Popover.Portal>
+        <Popover.Content
+          id={cardId}
+          role="group"
+          aria-label={item.title}
+          side="bottom"
+          align="start"
+          sideOffset={8}
+          collisionPadding={16}
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+          }}
+          onPointerEnter={() => {
+            clearTimeout(timer.current);
+          }}
+          // A press in the card keeps the focus where it is: on the chip that opened it, so the card stays for the click.
+          onPointerDown={(event) => {
+            event.preventDefault();
+          }}
+          onPointerLeave={() => {
+            later(false, CLOSE_AFTER_MS);
+          }}
+          className="z-popover grid w-hovercard gap-3 rounded-xl border-hairline border-border-subtle bg-surface-100 p-4 text-ink shadow-float animate-pop-in data-[state=closed]:animate-pop-out"
+        >
+          <ReferenceCard item={item} href={href} workspaceId={workspaceId} onOpen={close} />
+        </Popover.Content>
+      </Popover.Portal>
     </Popover.Root>
   );
 };

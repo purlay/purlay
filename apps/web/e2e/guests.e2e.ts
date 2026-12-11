@@ -18,6 +18,7 @@ import {
   type WorkspaceGuestPage,
 } from '@purlay/types';
 import { expect, test, workspaceFor } from './fixtures';
+import { admitGuest } from './guest-fixture';
 import { isNarrow, openSettings, skipReleaseNotes, wallClock } from './support';
 
 const run = promisify(execFile);
@@ -50,59 +51,6 @@ const verifyAddressFixture = async (database: string, userId: string): Promise<v
   );
 };
 
-/** Runs the actual named/verified invitation services on this project's scratch DB, never a production path. */
-const admitFixture = async (
-  database: string,
-  workspaceId: string,
-  ownerId: string,
-  guestId: string,
-  channelIds: readonly string[],
-): Promise<void> => {
-  if (!/^\/purlay_e2e_[a-zA-Z0-9_]+$/.test(new URL(database).pathname))
-    throw new Error('Guest browser fixture needs a scratch database');
-  await run(
-    'bun',
-    [
-      '--no-env-file',
-      '-e',
-      `
-    import { createDatabase } from './packages/db/src/index.ts';
-    import { systemClock } from './apps/api/src/platform/clock.ts';
-    import { requireWorkspaceMembership } from './apps/api/src/platform/tenancy.ts';
-    import { chatWorkspaceChannels } from './apps/api/src/features/chat/channels/workspace-channels.ts';
-    import { createGuestInvitation } from './apps/api/src/modules/workspaces/guest-invitations.ts';
-    import { acceptInvitation } from './apps/api/src/modules/workspaces/invitations.ts';
-    const url = new URL(process.env.DATABASE_URL);
-    if (!/^\\/purlay_e2e_[a-zA-Z0-9_]+$/.test(url.pathname)) throw new Error('Not a scratch database');
-    const db = createDatabase({ connectionString: url.toString(), poolSize: 1 });
-    try {
-      await db.transaction().execute(async (tx) => {
-        const recipient = await tx.updateTable('users').set({ email_verified: true })
-          .where('id', '=', process.env.GUEST_USER_ID).returning('email').executeTakeFirstOrThrow();
-        const owner = await requireWorkspaceMembership(tx, process.env.GUEST_OWNER_ID, process.env.GUEST_WORKSPACE_ID);
-        const invitation = await createGuestInvitation(tx, systemClock, owner,
-          { email: recipient.email, channelIds: JSON.parse(process.env.GUEST_CHANNEL_IDS), accessExpiresAt: null }, chatWorkspaceChannels);
-        await acceptInvitation(tx, systemClock, process.env.GUEST_USER_ID, invitation.token, undefined, chatWorkspaceChannels, true);
-      });
-    } catch { console.error('Guest fixture admission failed'); process.exitCode = 1; }
-    finally { await db.destroy(); }
-  `,
-    ],
-    {
-      cwd: ROOT,
-      env: {
-        ...process.env,
-        DATABASE_URL: database,
-        GUEST_WORKSPACE_ID: workspaceId,
-        GUEST_OWNER_ID: ownerId,
-        GUEST_USER_ID: guestId,
-        GUEST_CHANNEL_IDS: JSON.stringify(channelIds),
-      },
-      maxBuffer: 64 * 1024,
-    },
-  );
-};
-
 test('an administrator edits a real guest without learning private scope; live revocation hides the removed conversation', async ({
   newcomer,
   world,
@@ -126,7 +74,7 @@ test('an administrator edits a real guest without learning private scope; live r
   const before = 'Message before restricted admission';
   const after = 'Message after restricted admission';
   await owner.api.say(publicChannel.id, before);
-  await admitFixture(world.database, workspace.id, owner.userId, guest.userId, [
+  await admitGuest(world.database, workspace.id, owner.userId, guest.userId, [
     publicChannel.id,
     privateChannel.id,
   ]);
@@ -255,7 +203,7 @@ test('deliberate conversion refreshes old history and the live subscription whil
     type: 'public',
   });
   const old = await owner.api.say(channel.id, 'Earlier content requires explicit full access');
-  await admitFixture(world.database, workspace.id, owner.userId, guest.userId, [channel.id]);
+  await admitGuest(world.database, workspace.id, owner.userId, guest.userId, [channel.id]);
   const fresh = await owner.api.say(channel.id, 'Visible after joining');
   const guestPage = await guest.page();
   const page = await owner.page();
@@ -329,7 +277,7 @@ test('guest channel links and incident words respect admission while fresh shari
     content: 'Private earlier incident writeup',
     version: 0,
   });
-  await admitFixture(world.database, workspace.id, owner.userId, guest.userId, [channel.id]);
+  await admitGuest(world.database, workspace.id, owner.userId, guest.userId, [channel.id]);
   await owner.api.say(channel.id, 'Current conversation is available');
   const page = await guest.page();
   await skipReleaseNotes(page.context());
@@ -542,7 +490,7 @@ test('a live new reply opens an earlier hidden thread without granting its old c
   if (file === undefined) throw new Error('Missing old attachment fixture');
   await owner.api.say(channel.id, 'Private earlier reply', { parentId: oldRoot.id });
   await owner.api.resolve(oldRoot.id);
-  await admitFixture(world.database, workspace.id, owner.userId, guest.userId, [channel.id]);
+  await admitGuest(world.database, workspace.id, owner.userId, guest.userId, [channel.id]);
   const page = await guest.page();
   await skipReleaseNotes(page.context());
   const errors: string[] = [];

@@ -25,6 +25,7 @@ import {
 import { composition, compositionFor } from '../../../composition';
 import { fixedClock } from '../../../platform/clock';
 import { NOW, testDependencies } from '../../../testing/doubles';
+import { analyzed } from '../../../testing/planner-statistics';
 import { aSignedInUser, type SignedInUser } from '../../../testing/signed-in';
 import { aUniqueSlug } from '../../../testing/users';
 import { createApp } from '../../../ingress/http/app';
@@ -2122,6 +2123,14 @@ describe('integration: work items in projects (design §6.1, §6.6)', () => {
                ${w.id}, 'filler', ${ada.userId}, ${full.id}, ${typeNamed(full, 'Task')}, ${statusNamed(full, 'To do')}, n,
                lpad(to_hex(n), 4, '0') || 'V'
         from generate_series(1, ${WORK_ITEMS_PER_PROJECT_MAX}) as n`.execute(db);
+      // The project has numbered them, as it does what it makes: the next it makes takes the next number, never a filler's.
+      await db
+        .updateTable('projects')
+        .set({ last_item_number: WORK_ITEMS_PER_PROJECT_MAX })
+        .where('id', '=', full.id)
+        .execute();
+      // Planned on statistics that never saw the filler, every read of the project scans it once a row (#1710).
+      await analyzed(db, ['work_items']);
       const refused = await call('POST', w.path, ada, {
         title: 'one too many',
         projectId: full.id,
@@ -2139,11 +2148,12 @@ describe('integration: work items in projects (design §6.1, §6.6)', () => {
       expect(
         (await call('PATCH', `${w.path}/${loose.id}`, ada, { projectId: roomy.id })).status,
       ).toBe(200);
-      // One out makes room for one in.
+      // One out makes room for one in: the last numbered, named, not whichever row the plan reads first.
       const filler = await db
         .selectFrom('work_items')
         .select('id')
         .where('project_id', '=', full.id)
+        .orderBy('number', 'desc')
         .limit(1)
         .executeTakeFirstOrThrow();
       expect((await call('PATCH', `${w.path}/${filler.id}`, ada, { projectId: null })).status).toBe(

@@ -134,7 +134,7 @@ describe('a reference chip', () => {
     const view = await show(`see ${ref(GONE, 'HR-4')}`, referencedItems);
     const [chip] = chips(view);
     expect(chip?.dataset['itemReference']).toBe('unavailable');
-    expect(chip?.textContent).toBe('HR-4Unavailable');
+    expect(chip?.textContent).toBe('HR-4 Unavailable');
     expect(view.queryByRole('link')).toBeNull();
     expect(chip?.tabIndex).toBe(-1);
   });
@@ -151,7 +151,7 @@ describe('a reference chip', () => {
     const [chip] = chips(view);
     expect(chip?.dataset['itemReference']).toBe('loading');
     // The key is shown at once; a screen reader hears that the rest is on its way.
-    expect(chip?.querySelector('[aria-hidden="true"]')?.textContent).toBe('WEB-12');
+    expect(chip?.querySelector('.font-mono')?.textContent).toBe('WEB-12');
     expect(chip?.textContent).toContain('WEB-12, loading');
     act(() => {
       answer([anItem()]);
@@ -181,7 +181,7 @@ describe('a reference chip', () => {
       }),
     ]);
     const view = await show(ref(LOGIN), referencedItems);
-    const link = view.getByRole('link', { name: 'Fix login, Open' });
+    const link = view.getByRole('link', { name: 'Fix login, Not done' });
     expect(link.getAttribute('href')).toBe(`/w/acme/projects/none?item=${LOGIN}`);
     expect(chips(view)[0]?.dataset['glyph']).toBe('dashed');
   });
@@ -213,7 +213,7 @@ describe('a reference chip', () => {
   test('the author’s label is drawn without the controls that could reorder it', async () => {
     const { referencedItems } = aResolve([]);
     const view = await show(ref(GONE, 'WEB‮-21'), referencedItems);
-    expect(chips(view)[0]?.textContent).toBe('WEB-21Unavailable');
+    expect(chips(view)[0]?.textContent).toBe('WEB-21 Unavailable');
   });
 
   test('Turkish words for the status-less, the unavailable and the loading', async () => {
@@ -224,7 +224,7 @@ describe('a reference chip', () => {
       locale: 'tr',
     });
     expect(view.getByRole('link', { name: 'WEB-12, Fix login, Bitti' })).toBeTruthy();
-    expect(chips(view)[1]?.textContent).toBe('HR-4Erişilemiyor');
+    expect(chips(view)[1]?.textContent).toBe('HR-4 Erişilemiyor');
   });
 });
 
@@ -322,6 +322,12 @@ describe('a reference’s hover card', () => {
     );
     await waitFor(450);
     expect(view.getByRole('group', { name: 'Fix login' })).toBeTruthy();
+    // A press in the card keeps the focus on the chip, so the card stays for the click it begins.
+    const open = view.getByRole('link', { name: 'Open' });
+    expect(fireEvent.pointerDown(open)).toBe(false);
+    expect(document.activeElement?.getAttribute('aria-label')).toBe(
+      'WEB-12, Fix login, In progress',
+    );
     await user.tab();
     await settle();
     expect(view.queryByRole('group', { name: 'Fix login' })).toBeNull();

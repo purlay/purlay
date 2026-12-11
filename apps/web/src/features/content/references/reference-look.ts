@@ -12,10 +12,10 @@ export const lookOf = (
   shape: item.statusGlyph ?? (item.state === 'done' ? 'check' : 'dashed'),
 });
 
-/** The status in words: its name, or its state's where it has none. */
+/** The status in words: its name, or its state's where it has none ("Not done", never "Open", which is the card's button). */
 export const statusWords = (item: ReferencedItem, t: Translate): string =>
   item.statusName ??
-  t(item.state === 'done' ? 'projects.items.state.done' : 'projects.items.state.open');
+  t(item.state === 'done' ? 'projects.items.state.done' : 'reference.state.open');
 
 /** Where the item opens: its project's screen with its panel, or the items with no project's. */
 export const itemAddress = (slug: string, item: ReferencedItem): string =>

@@ -3338,6 +3338,7 @@ export const en = {
   'message.link.external': 'Opens in a new tab',
   'message.table': 'Table',
   'reference.loading': '{label}, loading',
+  'reference.state.open': 'Not done',
   'reference.unavailable': 'Unavailable',
   'reference.archived': 'archived project',
   'reference.card.archived': 'Archived project',

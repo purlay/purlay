@@ -79,7 +79,7 @@ const TONE: Readonly<
 
 /** 20px in the 24px line of a message, squared like a key so it never reads as a status pill; one unit that never wraps. */
 const CHIP =
-  'inline-flex h-pill-sm max-w-full items-center gap-1 whitespace-nowrap rounded-sm pr-2 pl-1 align-middle text-label font-normal text-ink no-underline inset-ring';
+  'inline-flex h-pill-sm max-w-full items-baseline gap-1 whitespace-nowrap rounded-sm pr-2 pl-1 align-baseline text-label font-normal text-ink no-underline inset-ring';
 const KEY = 'shrink-0 font-mono text-caption font-medium';
 const TITLE = 'min-w-0 max-w-ref-title-max truncate';
 
@@ -99,7 +99,7 @@ const Mark = ({
     if (shape !== first.current) setChanged(true);
   }, [shape]);
   return (
-    <span key={shape} className={cn('inline-flex', changed && 'animate-mark-settle')}>
+    <span key={shape} className={cn('inline-flex self-center', changed && 'animate-mark-settle')}>
       <StatusGlyph shape={shape} className={ink} tick={tick} />
     </span>
   );
@@ -154,7 +154,7 @@ const ItemChip = ({
           }}
         >
           {item.archived ? (
-            <span className={cn('inline-flex', tone.ink)}>
+            <span className={cn('inline-flex self-center', tone.ink)}>
               <Icon name="archive" size="sm" />
             </span>
           ) : (
@@ -202,12 +202,14 @@ const LiveReference = ({
     case 'loading':
       return (
         <span data-item-reference="loading" className={cn(CHIP, 'cursor-default', neutral.fill)}>
+          {/* The mark's place, kept, so the key does not move when the item arrives. */}
+          <span aria-hidden="true" className="size-icon-sm shrink-0 self-center" />
           <span aria-hidden="true" className={cn(KEY, neutral.ink)}>
             {label}
           </span>
           <span
             aria-hidden="true"
-            className="block h-2 w-16 shrink-0 rounded-pill bg-pill-neutral-edge"
+            className="block h-2 w-16 shrink-0 self-center rounded-pill bg-pill-neutral-edge"
           />
           <VisuallyHidden>{t('reference.loading', { label })}</VisuallyHidden>
         </span>
@@ -218,10 +220,10 @@ const LiveReference = ({
           data-item-reference="unavailable"
           className={cn(CHIP, 'cursor-default', neutral.fill)}
         >
-          <span className={cn('inline-flex', neutral.ink)}>
+          <span className={cn('inline-flex self-center', neutral.ink)}>
             <Icon name="unavailable" size="sm" />
           </span>
-          <span className={cn(KEY, neutral.ink)}>{label}</span>
+          <span className={cn(KEY, neutral.ink)}>{label}</span>{' '}
           <span className={cn(TITLE, 'text-ink-tertiary')}>{t('reference.unavailable')}</span>
         </span>
       );

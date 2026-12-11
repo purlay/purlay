@@ -408,8 +408,11 @@ const Column = ({
         }}
         className={cn(
           'flex w-11 shrink-0 cursor-pointer flex-col items-center gap-2 self-stretch rounded-3xl py-3 transition-colors duration-hover ease-standard max-phone:snap-start',
-          look.ink,
-          over ? 'bg-accent-soft inset-ring inset-ring-drop-edge' : cn(look.band, look.stripHover),
+          // Under the pointer it turns the surface, as the head's buttons on the band do; a card carried over it, the drop's
+          // soft accent, its words the ink that reads there.
+          over
+            ? 'bg-accent-soft text-ink inset-ring inset-ring-drop-edge'
+            : cn(look.band, look.ink, 'hover:bg-table-surface'),
         )}
       >
         <ColumnMark work={work} lane={lane} />

@@ -15,8 +15,6 @@ export const COLUMN_HUE: Readonly<
       readonly band: string;
       readonly ink: string;
       readonly tint: string;
-      /** A folded strip under the pointer: a step toward its body's tint, its hue kept. */
-      readonly stripHover: string;
       readonly edge: string;
       readonly count: string;
     }
@@ -26,7 +24,6 @@ export const COLUMN_HUE: Readonly<
     band: 'bg-pill-red-bg inset-ring inset-ring-pill-red-edge',
     ink: 'text-pill-red-ink',
     tint: 'bg-board-tint-red',
-    stripHover: 'hover:bg-board-tint-red',
     edge: 'border-pill-red-edge',
     count: 'text-pill-red-ink inset-ring-pill-red-edge',
   },
@@ -34,7 +31,6 @@ export const COLUMN_HUE: Readonly<
     band: 'bg-pill-amber-bg inset-ring inset-ring-pill-amber-edge',
     ink: 'text-pill-amber-ink',
     tint: 'bg-board-tint-amber',
-    stripHover: 'hover:bg-board-tint-amber',
     edge: 'border-pill-amber-edge',
     count: 'text-pill-amber-ink inset-ring-pill-amber-edge',
   },
@@ -42,7 +38,6 @@ export const COLUMN_HUE: Readonly<
     band: 'bg-pill-green-bg inset-ring inset-ring-pill-green-edge',
     ink: 'text-pill-green-ink',
     tint: 'bg-board-tint-green',
-    stripHover: 'hover:bg-board-tint-green',
     edge: 'border-pill-green-edge',
     count: 'text-pill-green-ink inset-ring-pill-green-edge',
   },
@@ -50,7 +45,6 @@ export const COLUMN_HUE: Readonly<
     band: 'bg-pill-blue-bg inset-ring inset-ring-pill-blue-edge',
     ink: 'text-pill-blue-ink',
     tint: 'bg-board-tint-blue',
-    stripHover: 'hover:bg-board-tint-blue',
     edge: 'border-pill-blue-edge',
     count: 'text-pill-blue-ink inset-ring-pill-blue-edge',
   },
@@ -58,7 +52,6 @@ export const COLUMN_HUE: Readonly<
     band: 'bg-pill-violet-bg inset-ring inset-ring-pill-violet-edge',
     ink: 'text-pill-violet-ink',
     tint: 'bg-board-tint-violet',
-    stripHover: 'hover:bg-board-tint-violet',
     edge: 'border-pill-violet-edge',
     count: 'text-pill-violet-ink inset-ring-pill-violet-edge',
   },
@@ -66,7 +59,6 @@ export const COLUMN_HUE: Readonly<
     band: 'bg-pill-neutral-bg inset-ring inset-ring-pill-neutral-edge',
     ink: 'text-pill-neutral-ink',
     tint: 'bg-board-tint-neutral',
-    stripHover: 'hover:bg-board-tint-neutral',
     edge: 'border-pill-neutral-edge',
     count: 'text-pill-neutral-ink inset-ring-pill-neutral-edge',
   },

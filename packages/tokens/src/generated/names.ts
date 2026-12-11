@@ -188,6 +188,12 @@ export const colorTokens = [
   'pill-neutral-bg',
   'pill-neutral-dot',
   'pill-neutral-edge',
+  'board-tint-red',
+  'board-tint-amber',
+  'board-tint-green',
+  'board-tint-blue',
+  'board-tint-violet',
+  'board-tint-neutral',
   'solid-red-bg',
   'solid-red-ink',
 ] as const;

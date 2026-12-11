@@ -392,9 +392,10 @@ test.describe('the projects’ screens hold the approved design’s colours', ()
         RAISED[theme],
       );
       const board = [
-        ...(await read(page, '[data-board-column] header [class*="bg-pill-"]', 'status pill')),
+        // A column's head is its status's tonal band (D-392): its name, its count and what needs an eye are read on it.
+        ...(await read(page, '[data-board-column] header', 'column head')),
       ].filter((one) => one.words);
-      expect(board.length, say('the Board’s status pills were found')).toBeGreaterThan(0);
+      expect(board.length, say('the Board’s column heads were found')).toBeGreaterThan(0);
       // A card reached from the keyboard draws the ring too.
       await page.locator('[data-board-column] [role="listitem"]').first().focus();
       await page.keyboard.press('ArrowRight');

@@ -120,6 +120,7 @@ const ItemChip = ({
   const look = lookOf(item);
   const tone = item.archived ? TONE.neutral : TONE[look.tone];
   const href = itemAddress(slug, item);
+  // What is drawn, then the status: "WEB-12, Fix login, In progress".
   const name = [
     item.key,
     item.title,
@@ -159,7 +160,12 @@ const ItemChip = ({
           ) : (
             <Mark shape={look.shape} ink={tone.ink} tick={tone.tick} />
           )}
-          {item.key !== null && <span className={cn(KEY, tone.ink)}>{item.key}</span>}
+          {item.key !== null && (
+            <>
+              <span className={cn(KEY, tone.ink)}>{item.key}</span>
+              {/* Not drawn in a flex row, but read: the visible words are "WEB-12 Fix login", inside the name. */}{' '}
+            </>
+          )}
           <span
             data-title=""
             className={cn(

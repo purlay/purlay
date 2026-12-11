@@ -117,7 +117,7 @@ describe('a reference chip', () => {
     expect(asked).toEqual([[LOGIN, DONE]]);
     const login = view.getAllByRole('link', { name: 'WEB-12, Fix login, In progress' });
     expect(login).toHaveLength(2);
-    expect(login[0]?.textContent).toBe('WEB-12Fix login');
+    expect(login[0]?.querySelector('[data-title]')?.textContent).toBe('Fix login');
     expect(login[0]?.getAttribute('href')).toBe(`/w/acme/projects/p/${PROJECT}?item=${LOGIN}`);
     expect(view.getByRole('link', { name: 'WEB-9, Ship it, Done' })).toBeTruthy();
     // The status's own mark, the Board's: half for under way, a check for done.
@@ -229,6 +229,64 @@ describe('a reference chip', () => {
 });
 
 describe('a reference’s hover card', () => {
+  test('a click on the chip opens the item’s panel in the page, and a status changed since settles its mark in', async () => {
+    let status: Partial<ReferencedItem> = {};
+    const referencedItems: Api['referencedItems'] = () => Promise.resolve([anItem(status)]);
+    const view = await show(ref(LOGIN), referencedItems);
+    const chip = view.getByRole('link', { name: 'WEB-12, Fix login, In progress' });
+    expect(chip.querySelector('.animate-mark-settle')).toBeNull();
+    fireEvent.click(chip);
+    expect(view.world.history.stack.at(-1)).toBe(`/w/acme/projects/p/${PROJECT}?item=${LOGIN}`);
+    // The item moves on under the reader: the chip's mark is the new status's, and settles in.
+    status = { statusName: 'Done', statusTone: 'green', statusGlyph: 'check', state: 'done' };
+    await act(async () => {
+      await view.world.client.invalidateQueries({ queryKey: ['work-items'] });
+    });
+    await settle();
+    const done = view.getByRole('link', { name: 'WEB-12, Fix login, Done' });
+    expect(done.querySelector('.animate-mark-settle')).not.toBeNull();
+  });
+
+  test('says nobody, no due day and an archived project; keeps open while the pointer crosses to it; Open goes there', async () => {
+    const { referencedItems } = aResolve([
+      anItem({ assigneeId: null, dueOn: null, archived: true }),
+    ]);
+    const view = await show(ref(LOGIN), referencedItems);
+    const chip = view.getByRole('link', { name: /archived project$/ });
+    fireEvent.pointerEnter(chip, { pointerType: 'mouse' });
+    await waitFor(450);
+    await settle();
+    const card = view.getByRole('group', { name: 'Fix login' });
+    expect(card.textContent).toContain('Nobody');
+    expect(card.textContent).toContain('No due date');
+    expect(card.textContent).toContain('Archived project');
+    // Leaving the chip for the card does not close it; leaving the card does, a moment later.
+    fireEvent.pointerLeave(chip, { pointerType: 'mouse' });
+    fireEvent.pointerEnter(card);
+    await waitFor(150);
+    expect(view.queryByRole('group', { name: 'Fix login' })).not.toBeNull();
+    fireEvent.click(view.getByRole('link', { name: 'Open' }));
+    await settle();
+    expect(view.world.history.stack.at(-1)).toBe(`/w/acme/projects/p/${PROJECT}?item=${LOGIN}`);
+    expect(view.queryByRole('group', { name: 'Fix login' })).toBeNull();
+  });
+
+  test('an assignee no longer in the workspace is “a former member”; leaving card and chip closes it', async () => {
+    const { referencedItems } = aResolve([
+      anItem({ assigneeId: '00000000-0000-4000-8000-0000000000f9' }),
+    ]);
+    const view = await show(ref(LOGIN), referencedItems);
+    const chip = view.getByRole('link', { name: 'WEB-12, Fix login, In progress' });
+    fireEvent.pointerEnter(chip, { pointerType: 'mouse' });
+    await waitFor(450);
+    await settle();
+    const card = view.getByRole('group', { name: 'Fix login' });
+    expect(card.textContent).toContain('A former member');
+    fireEvent.pointerLeave(card);
+    await waitFor(150);
+    expect(view.queryByRole('group', { name: 'Fix login' })).toBeNull();
+  });
+
   test('a pointer resting on the chip for 400ms shows the item: title, status, assignee, due day, project and Open', async () => {
     const { referencedItems } = aResolve([anItem()]);
     const view = await show(ref(LOGIN), referencedItems);

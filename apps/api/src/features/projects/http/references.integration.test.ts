@@ -13,6 +13,7 @@ import {
   ITEM_REFERENCES_PER_TEXT_MAX,
   ItemMentionPage,
   ReferencedItems,
+  type ReferencedItem,
   messageId,
   type ProjectDetail,
   type WorkItem,
@@ -454,14 +455,19 @@ describe('integration: what a reader is told of the items referred to', () => {
           title: 'Canlı',
           state: 'open',
           statusName: expect.any(String) as string,
-          statusTone: status.tone,
-          statusGlyph: status.glyph,
+          statusTone: expect.any(String) as ReferencedItem['statusTone'],
+          statusGlyph: expect.any(String) as ReferencedItem['statusGlyph'],
           assigneeId: world.mel.userId,
           dueOn: '2026-12-31',
           projectId: world.izmir.id,
           projectName: 'İzmir',
           archived: false,
         },
+      ]);
+      const [drawn] = answer.body.data;
+      expect([String(drawn?.statusTone), String(drawn?.statusGlyph)]).toEqual([
+        status.tone,
+        status.glyph,
       ]);
       // A guest let into chat alone, and a stranger, are answered as for a path nobody has.
       expect(outcome(await resolve(world, world.cem, [item.id])).status).toBe(404);

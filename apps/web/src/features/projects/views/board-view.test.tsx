@@ -612,12 +612,15 @@ describe('a collapsed column (addendum Q5)', () => {
     await person().click(within(done).getByRole('button', { name: 'More for Done' }));
     expect((await view.findAllByRole('menuitem')).map((each) => each.textContent)).toEqual([
       'Add item here',
+      'Rename column',
+      'Colour',
       'Collapse column',
     ]);
     await person().click(view.getByRole('menuitem', { name: 'Collapse column' }));
     await settle();
     const folded = strip(view, /^Done, 1 item\. Expand column$/);
-    expect(folded.textContent).toBe('Done1');
+    // Its glyph, its count, then its name on its side.
+    expect(folded.textContent).toBe('1Done');
     // Its cards are not drawn; the focus is on the strip that stands for it.
     expect(view.queryByRole('listitem', { name: /^IZM-15 / })).toBeNull();
     expect(document.activeElement === folded).toBe(true);
@@ -628,8 +631,9 @@ describe('a collapsed column (addendum Q5)', () => {
     await person().click(strip(again.view, /^Done, 1 item\. Expand column$/));
     await settle();
     expect(card(again.view, 'IZM-15')).toBeDefined();
+    // The focus is on what folds it again: its head's Collapse, at a desk (the menu on a phone, where that button is not drawn).
     expect(
-      document.activeElement === again.view.getByRole('button', { name: 'More for Done' }),
+      document.activeElement === again.view.getByRole('button', { name: 'Collapse Done' }),
     ).toBe(true);
     again.view.unmount();
     const another = await draw({ project: { ...PROJECT, id: id(701) } });
@@ -881,6 +885,166 @@ describe('deleting a card', () => {
     await person().click(within(dialog).getByRole('button', { name: 'Delete' }));
     expect(await view.findByText(/^The item was not deleted\./)).toBeDefined();
     expect(card(view, 'IZM-19')).toBeDefined();
+    view.unmount();
+  });
+});
+
+describe('coloured columns (D-392)', () => {
+  const head = (column: HTMLElement): HTMLElement => {
+    const found = column.querySelector<HTMLElement>('header');
+    if (found === null) throw new Error('no head');
+    return found;
+  };
+  const body = (column: HTMLElement): HTMLElement => {
+    const found = column.querySelector<HTMLElement>('[data-board-body]');
+    if (found === null) throw new Error('no body');
+    return found;
+  };
+  const classes = (element: Element): string[] => element.className.split(' ');
+
+  test('a column wears its status’s tone: its head the tone’s badge, its body the tone’s tint, its count on a white badge', async () => {
+    const { view } = await draw();
+    const [todo, doing, done] = columns(view);
+    if (todo === undefined || doing === undefined || done === undefined)
+      throw new Error('no column');
+    expect(classes(head(doing))).toContain('bg-pill-blue-bg');
+    expect(classes(body(doing))).toContain('bg-board-tint-blue');
+    expect(classes(head(done))).toContain('bg-pill-green-bg');
+    expect(classes(body(done))).toContain('bg-board-tint-green');
+    expect(classes(head(todo))).toContain('bg-pill-neutral-bg');
+    const count = within(head(doing)).getByText('1');
+    expect(classes(count)).toContain('bg-table-surface');
+    expect(classes(count)).toContain('text-pill-blue-ink');
+    // The status's name is the head's words in its tone, beside its glyph.
+    const name = within(head(doing)).getByText('In progress').parentElement;
+    if (name === null) throw new Error('no name');
+    expect(classes(name)).toContain('text-pill-blue-ink');
+    view.unmount();
+  });
+
+  test('an empty column says so, and how to fill it to whoever may add', async () => {
+    const items = ITEMS.filter((item) => item.statusId !== DONE);
+    const { view } = await draw({ items, allItems: items });
+    const done = columns(view)[2];
+    if (done === undefined) throw new Error('no column');
+    expect(within(done).getByText('Nothing in Done')).toBeDefined();
+    expect(within(done).getByText('Drop an item here or add one')).toBeDefined();
+    view.unmount();
+    const reader = await draw({
+      items,
+      allItems: items,
+      rights: { edit: false, containers: false },
+    });
+    const read = columns(reader.view)[2];
+    if (read === undefined) throw new Error('no column');
+    expect(within(read).getByText('Nothing in Done')).toBeDefined();
+    expect(within(read).queryByText('Drop an item here or add one')).toBeNull();
+    reader.view.unmount();
+  });
+
+  test('its head has a Collapse button of its own, as its menu’s Collapse column', async () => {
+    localStorage.clear();
+    const { view } = await draw();
+    const done = columns(view)[2];
+    if (done === undefined) throw new Error('no column');
+    await person().click(within(done).getByRole('button', { name: 'Collapse Done' }));
+    await settle();
+    expect(view.getByRole('button', { name: /^Done, 1 item\. Expand column$/ })).toBeDefined();
+    view.unmount();
+    localStorage.clear();
+  });
+
+  test('Colour in its menu offers the six tones, the status’s own checked, and sends the statuses whole with the new tone on that one alone', async () => {
+    const sent: unknown[] = [];
+    const { view } = await draw(
+      {},
+      {
+        putProjectStatuses: (_workspace, _project, input) => {
+          sent.push(input);
+          return Promise.resolve(PROJECT);
+        },
+      },
+    );
+    const doing = columns(view)[1];
+    if (doing === undefined) throw new Error('no column');
+    await person().click(within(doing).getByRole('button', { name: 'More for In progress' }));
+    await person().click(await view.findByRole('menuitem', { name: 'Colour' }));
+    const tones = await view.findAllByRole('menuitemradio');
+    expect(tones.map((tone) => tone.textContent)).toEqual([
+      'Grey',
+      'Blue',
+      'Violet',
+      'Green',
+      'Amber',
+      'Red',
+    ]);
+    expect(tones[1]?.getAttribute('aria-checked')).toBe('true');
+    await person().click(view.getByRole('menuitemradio', { name: 'Violet' }));
+    await settle();
+    expect(sent).toEqual([
+      {
+        statuses: [
+          { id: TODO, name: 'To do', category: 'open' },
+          { id: DOING, name: 'In progress', category: 'open', tone: 'violet' },
+          { id: DONE, name: 'Done', category: 'done' },
+        ],
+      },
+    ]);
+    view.unmount();
+  });
+
+  test('Rename column edits the name in its head: Enter sends the statuses whole with the new name, Escape keeps the old one', async () => {
+    const sent: unknown[] = [];
+    const { view } = await draw(
+      {},
+      {
+        putProjectStatuses: (_workspace, _project, input) => {
+          sent.push(input);
+          return Promise.resolve(PROJECT);
+        },
+      },
+    );
+    const doing = columns(view)[1];
+    if (doing === undefined) throw new Error('no column');
+    await person().click(within(doing).getByRole('button', { name: 'More for In progress' }));
+    await person().click(await view.findByRole('menuitem', { name: 'Rename column' }));
+    const field = await within(doing).findByRole('textbox', { name: 'Column name' });
+    await waitFor(() => {
+      expect(document.activeElement === field).toBe(true);
+    });
+    await person().keyboard('{Escape}');
+    await settle();
+    expect(within(doing).queryByRole('textbox', { name: 'Column name' })).toBeNull();
+    expect(sent).toEqual([]);
+    await person().click(within(doing).getByRole('button', { name: 'More for In progress' }));
+    await person().click(await view.findByRole('menuitem', { name: 'Rename column' }));
+    const again = await within(doing).findByRole('textbox', { name: 'Column name' });
+    await person().clear(again);
+    await person().type(again, 'Sürüyor{Enter}');
+    await settle();
+    expect(sent).toEqual([
+      {
+        statuses: [
+          { id: TODO, name: 'To do', category: 'open' },
+          { id: DOING, name: 'Sürüyor', category: 'open' },
+          { id: DONE, name: 'Done', category: 'done' },
+        ],
+      },
+    ]);
+    view.unmount();
+  });
+
+  test('a change of a column the server refuses is said in a toast', async () => {
+    const { view } = await draw(
+      {},
+      { putProjectStatuses: () => Promise.reject(new ApiError(500, 'INTERNAL', 'no')) },
+    );
+    const doing = columns(view)[1];
+    if (doing === undefined) throw new Error('no column');
+    await person().click(within(doing).getByRole('button', { name: 'More for In progress' }));
+    await person().click(await view.findByRole('menuitem', { name: 'Colour' }));
+    await person().click(await view.findByRole('menuitemradio', { name: 'Red' }));
+    expect(await view.findByText(/^The column wasn’t changed\./)).toBeDefined();
     view.unmount();
   });
 });

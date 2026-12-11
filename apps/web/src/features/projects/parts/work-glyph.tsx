@@ -16,6 +16,13 @@ const GLYPHS = {
     </>
   ),
   'chevron-up': <path d="m6 15 6-6 6 6" />,
+  // A Board column's Colour (D-392): a painter's palette.
+  palette: (
+    <>
+      <path d="M12 21a9 9 0 1 1 9-9c0 2.2-1.8 3.5-4 3.5h-1.8a1.7 1.7 0 0 0-1.3 2.8 1.7 1.7 0 0 1-1.3 2.7Z" />
+      <path d="M7.5 11.5h.01M10 7.5h.01M14.5 7.5h.01M17 11h.01" />
+    </>
+  ),
   // My work (D-386): Do today's sun, and Move to's arrow into a bar.
   sun: (
     <>

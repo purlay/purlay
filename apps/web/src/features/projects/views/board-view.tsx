@@ -22,7 +22,7 @@ import { useDensity } from '../parts/density';
 import { BoardCard, type CardFacts } from '../parts/board-card';
 import { accentHue, shownAccent, useCardOptions } from '../parts/card-options';
 import { DEFAULT_HIDDEN_SET } from '../parts/view-fields';
-import { StatusGlyph, pillLook, type Hue } from '../parts/pill';
+import { StatusGlyph, type Hue } from '../parts/pill';
 import { WorkIconButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
 import {
@@ -32,13 +32,7 @@ import {
   openItemMenu,
   useCopyItemLink,
 } from '../parts/item-menu';
-import {
-  WorkMenu,
-  WorkMenuChoice,
-  WorkMenuItem,
-  WorkMenuLabel,
-  WorkMenuSeparator,
-} from '../parts/work-menu';
+import { WorkMenuChoice, WorkMenuLabel, WorkMenuSeparator } from '../parts/work-menu';
 import {
   branchOf,
   currentStageOf,
@@ -66,7 +60,6 @@ import { RefusalActions, lookOf, refusalToastAction, useRowHeight } from './row-
 import { blockedProps } from '../blocking';
 import { BlockedTip } from '../parts/blocked-chip';
 import { useCollapsedColumns } from './collapsed-columns';
-import { Face } from '../parts/face';
 import {
   boardGroupsByPerson,
   boardLanes,
@@ -75,8 +68,9 @@ import {
   type BoardLane,
 } from './board-lanes';
 import { useAssigneeMove } from './assignee-move';
-import { columnSummary, estimateHours } from './column-summary';
-import { timeWords } from '../estimate';
+import { columnSummary } from './column-summary';
+import { COLUMN_HUE } from './column-hues';
+import { ColumnCount, ColumnHead, ColumnMark, laneHue } from './board-column-head';
 
 /** Cards by due day, the undated last, then in the order they were made. */
 const byDue = (a: SnapshotItem, b: SnapshotItem): number => {
@@ -346,39 +340,6 @@ const AddCard = ({
   );
 };
 
-/** A column's name: its status's pill, or the person's face and name in a neutral pill (nobody's: a person's outline). */
-const LaneName = ({
-  work,
-  lane,
-  side = false,
-}: {
-  readonly work: ProjectWork;
-  readonly lane: BoardLane;
-  /** On its side, a collapsed column's strip. */
-  readonly side?: boolean;
-}): React.JSX.Element => {
-  const size = side ? 'side' : 'md';
-  if (lane.kind === 'status') {
-    const look = lookOf(work, lane.status.id);
-    return (
-      <span className={pillLook(look.hue, size)}>
-        <StatusGlyph shape={look.shape} />
-        {lane.name}
-      </span>
-    );
-  }
-  return (
-    <span className={cn(pillLook('neutral', size), 'min-w-0')}>
-      {lane.face === null ? (
-        <WorkGlyph name="user" size="sm" className="shrink-0 text-ink-tertiary" />
-      ) : (
-        <Face name={lane.face.name} username={lane.face.username} size="xs" />
-      )}
-      <span className="truncate">{lane.name}</span>
-    </span>
-  );
-};
-
 interface ColumnProps {
   readonly work: ProjectWork;
   readonly lane: BoardLane;
@@ -394,6 +355,10 @@ interface ColumnProps {
   readonly element: (element: HTMLElement | null) => void;
 }
 
+/**
+ * A column in its status's tone (D-392): the tonal head (`board-column-head.tsx`), then a body tinted toward the tone inside
+ * the tone's hairline, its cards on it; folded, a strip in the head's colours.
+ */
 const Column = ({
   work,
   lane,
@@ -406,27 +371,25 @@ const Column = ({
   onCollapsed,
   element,
 }: ColumnProps): React.JSX.Element => {
-  const { t, format } = useI18n();
+  const { t } = useI18n();
   const compact = useDensity() === 'compact';
   // A windowed row is the card and the gap under it, so the density's air is the same as in a column that is not windowed.
   const cardRow = compact ? '--size-card-row-compact' : '--size-card-row';
   const rowHeight = useRowHeight(cardRow, cardRow);
   const [adding, setAdding] = useState(false);
-  // Add item here was chosen: the field opens once the menu has gone, in place of the menu's return of focus to its button,
-  // which at the end of the menu's exit motion took the focus from the new field, and its leaving empty closed it (r3 M1).
-  const addNext = useRef(false);
-  // Collapse column was chosen: the column folds once the menu has gone, as Add item here opens its field then.
-  const collapseNext = useRef(false);
   const label = t('projects.board.column', { status: lane.name, count: cards.length });
   // Counted once per change of the column's cards, not on every move of a dragged card's pointer.
   const summary = useMemo(() => columnSummary(cards, work.today), [cards, work.today]);
   const over = drag !== null && drag.over === lane.id && drag.from !== lane.id;
   // Someone no longer in the workspace takes no new work: their column has no Add, and a card dropped on it goes back.
   const adds = work.rights.edit && laneTakesCards(lane);
+  const hue = laneHue(work, lane);
+  const look = COLUMN_HUE[hue];
   if (collapsed) {
     return (
-      // A 44px strip, the status's pill on its side and the count under it; a click or Enter opens the column again. A card
-      // dropped on it moves to its status, as on the column. Its ring is drawn inside it: the board's scroller clips its edges.
+      // A 44px strip in the head's colours: the status's glyph, its count and its name on its side; a click or Enter opens the
+      // column again. A card dropped on it moves to its status, as on the column. Its ring is drawn inside it: the board's
+      // scroller clips its edges.
       <button
         type="button"
         ref={(strip) => {
@@ -440,13 +403,15 @@ const Column = ({
           onCollapsed(false);
         }}
         className={cn(
-          'flex w-11 shrink-0 cursor-pointer flex-col items-center gap-2 self-stretch max-phone:snap-start rounded-xl border-hairline border-edge-container bg-surface-raised-2 py-3 text-ink-secondary transition-colors duration-hover ease-standard hover:bg-table-hover',
-          over && 'bg-accent-soft',
+          'flex w-11 shrink-0 cursor-pointer flex-col items-center gap-2 self-stretch rounded-3xl py-3 transition-colors duration-hover ease-standard max-phone:snap-start',
+          look.ink,
+          over ? 'bg-accent-soft inset-ring inset-ring-drop-edge' : cn(look.band, look.stripHover),
         )}
       >
-        <LaneName work={work} lane={lane} side />
-        <span className="text-fine-loose font-semibold text-ink-tertiary tabular-nums">
-          {format.number(cards.length)}
+        <ColumnMark work={work} lane={lane} />
+        <ColumnCount hue={hue} count={cards.length} />
+        <span className="text-sideways text-control font-semibold whitespace-nowrap">
+          {lane.name}
         </span>
       </button>
     );
@@ -466,116 +431,29 @@ const Column = ({
       ref={element}
       aria-label={label}
       data-board-column={lane.id}
-      className="flex max-w-board-column-max min-w-board-column flex-1 shrink-0 flex-col rounded-xl max-phone:w-board-column-narrow max-phone:max-w-none max-phone:min-w-0 max-phone:flex-none max-phone:snap-start"
+      className="flex max-w-board-column-max min-w-board-column flex-1 shrink-0 flex-col max-phone:w-board-column-narrow max-phone:max-w-none max-phone:min-w-0 max-phone:flex-none max-phone:snap-start"
     >
-      {/* On a phone its buttons are 44 to the touch: 48 tall, so their 2px ring is whole inside the board's scroller (r3 M12). */}
-      <header className="flex h-10 items-center gap-2 pr-1 pl-0-5 max-phone:h-12">
-        <LaneName work={work} lane={lane} />
-        {/* Its count, then what of it needs an eye (Notion gap #3): the late ones, and the time its cards are estimated at. */}
-        <span className="flex min-w-0 items-center gap-2 overflow-hidden text-fine-loose whitespace-nowrap text-ink-tertiary tabular-nums">
-          {/* The count belongs to the status; its metrics stand a step further off, a group of their own. */}
-          <span className="mr-1 shrink-0 font-medium">{format.number(summary.count)}</span>
-          {summary.late === 0 ? null : (
-            <span
-              title={t('projects.board.lateTitle', { count: summary.late })}
-              className="inline-flex shrink-0 items-center gap-1 font-medium text-pill-red-ink"
-            >
-              {/* A mark and a number, as narrow in every language; the sentence is the screen reader's. */}
-              <span aria-hidden="true" className="inline-flex items-center gap-1">
-                <WorkGlyph name="alert" size="xs" />
-                {format.number(summary.late)}
-              </span>
-              <VisuallyHidden>
-                {t('projects.board.lateTitle', { count: summary.late })}
-              </VisuallyHidden>
-            </span>
-          )}
-          {summary.estimateMinutes === null ? null : (
-            <span
-              title={t('projects.board.estimateTitle', {
-                time: timeWords(t, summary.estimateMinutes),
-              })}
-              // The one that gives way where a narrow column has no room: cut with an ellipsis, whole in its title.
-              className="inline-flex min-w-0 items-center gap-1"
-            >
-              <WorkGlyph name="clock" size="xs" />
-              <span aria-hidden="true" className="truncate">
-                {t('projects.board.estimateShort', {
-                  hours: format.number(estimateHours(summary.estimateMinutes)),
-                })}
-              </span>
-              <VisuallyHidden>
-                {t('projects.board.estimateTitle', {
-                  time: timeWords(t, summary.estimateMinutes),
-                })}
-              </VisuallyHidden>
-            </span>
-          )}
-        </span>
-        {!adds ? null : (
-          <WorkIconButton
-            glyph="plus"
-            size="sm"
-            className={cn('ml-auto', livelyIconClasses)}
-            label={t('projects.board.addTo', { status: lane.name })}
-            onClick={() => {
-              setAdding(true);
-            }}
-          />
-        )}
-        {/* The column's menu (design §6.34, addendum Q5): Add item here, Collapse column. A reader may fold a column too: a view
-            choice kept on their device, no write (triage C12), so theirs holds Collapse column alone. */}
-        <WorkMenu
-          align="end"
-          label={t('projects.board.columnMenu', { status: lane.name })}
-          onCloseAutoFocus={(event) => {
-            if (collapseNext.current) {
-              collapseNext.current = false;
-              event.preventDefault();
-              onCollapsed(true);
-              return;
-            }
-            if (!addNext.current) return;
-            addNext.current = false;
-            event.preventDefault();
-            setAdding(true);
-          }}
-          trigger={
-            <WorkIconButton
-              glyph="more"
-              size="sm"
-              data-column-menu=""
-              // Beside Add, the two buttons sit as one pair, so the heading's numbers keep that room.
-              className={cn(adds ? '-ml-1' : 'ml-auto', livelyIconClasses)}
-              label={t('projects.board.columnMenu', { status: lane.name })}
-            />
-          }
-        >
-          {!adds ? null : (
-            <WorkMenuItem
-              glyph="plus"
-              onSelect={() => {
-                addNext.current = true;
-              }}
-            >
-              {t('projects.board.addHere')}
-            </WorkMenuItem>
-          )}
-          <WorkMenuItem
-            glyph="chevron-left"
-            onSelect={() => {
-              collapseNext.current = true;
-            }}
-          >
-            {t('projects.board.collapse')}
-          </WorkMenuItem>
-        </WorkMenu>
-      </header>
+      <ColumnHead
+        work={work}
+        lane={lane}
+        hue={hue}
+        summary={summary}
+        adds={adds}
+        onAdd={() => {
+          setAdding(true);
+        }}
+        onCollapse={() => {
+          onCollapsed(true);
+        }}
+        lively={livelyIconClasses}
+      />
       <div
         ref={body}
+        data-board-body=""
         className={cn(
-          'flex min-h-30 flex-col gap-2 rounded-xl px-0-5 pt-1 pb-3 transition-colors duration-hover ease-standard',
-          over && 'bg-accent-soft',
+          'flex min-h-30 flex-col gap-2 rounded-3xl rounded-t-none border-x-hairline border-b-hairline p-2 transition-colors duration-hover ease-standard',
+          look.edge,
+          over ? 'bg-accent-soft' : look.tint,
         )}
       >
         {windowed ? (
@@ -611,6 +489,15 @@ const Column = ({
             {over && drag.at >= cards.length ? placeholder : null}
           </div>
         )}
+        {cards.length > 0 || over || adding ? null : (
+          // An empty column says so, and how it fills to whoever may add (the design's empty state).
+          <div className="flex flex-col items-center gap-1 rounded-2 border-hairline border-dashed border-edge-strong px-3 py-4 text-center text-control text-ink-tertiary">
+            {t('projects.board.emptyColumn', { status: lane.name })}
+            {!adds ? null : (
+              <span className="text-fine-loose">{t('projects.board.emptyHint')}</span>
+            )}
+          </div>
+        )}
         {!adds ? null : adding ? (
           <AddCard
             work={work}
@@ -626,7 +513,7 @@ const Column = ({
               setAdding(true);
             }}
             className={cn(
-              'flex h-9 w-full items-center gap-1 rounded-lg px-2 text-control font-normal text-ink-tertiary transition-colors duration-hover ease-standard hover:bg-table-hover hover:text-ink max-phone:h-11',
+              'flex h-9 w-full items-center gap-1 rounded-2 px-2 text-control font-normal text-ink-secondary transition-colors duration-hover ease-standard hover:bg-table-surface hover:text-ink max-phone:h-11',
               livelyIconClasses,
             )}
           >
@@ -744,11 +631,15 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
       new Map([...done.boxes].filter(([element]) => element.isConnected)),
       layoutMotion(reduced),
     );
-    // The focus goes to what now stands for the column: its strip, or the menu that folds it again.
+    // The focus goes to what now stands for the column: its strip, or its head's Collapse that folds it again, the menu where
+    // that button is not drawn (a phone).
     const column = columnElements.current.get(done.laneId);
+    const collapse = column?.querySelector<HTMLElement>('[data-column-collapse]') ?? null;
     const target = column?.matches('[data-board-strip]')
       ? column
-      : column?.querySelector<HTMLElement>('[data-column-menu]');
+      : collapse !== null && collapse.offsetParent !== null
+        ? collapse
+        : column?.querySelector<HTMLElement>('[data-column-menu]');
     target?.focus({ preventScroll: true });
     // Brought whole into the board's view: on a phone the columns snap, and a strip left past the edge has its ring cut.
     target?.scrollIntoView({

@@ -1927,6 +1927,59 @@ describe('waiting and failing', () => {
     expect(within(world.main()).queryByRole('heading', { level: 1 })).toBeNull();
     await leave(world);
   });
+
+  test('a Board column renamed or recoloured shows its change at once, and goes back with a toast when the server refuses it (D-392)', async () => {
+    let answer: (refused: boolean) => void = () => undefined;
+    const world = await open({
+      path: '?view=board',
+      over: {
+        putProjectStatuses: () =>
+          new Promise((resolve, reject) => {
+            answer = (refused) => {
+              if (refused) reject(new ApiError(500, 'INTERNAL', 'no'));
+              else resolve(PROJECT);
+            };
+          }),
+      },
+    });
+    const column = (name: string): HTMLElement =>
+      must(
+        [...world.main().querySelectorAll<HTMLElement>('section[data-board-column]')].find(
+          (section) => section.getAttribute('aria-label')?.startsWith(`${name},`) === true,
+        ),
+      );
+    await person().click(
+      within(column('In progress')).getByRole('button', { name: 'More for In progress' }),
+    );
+    await person().click(await world.view.findByRole('menuitem', { name: 'Rename column' }));
+    const field = await within(column('In progress')).findByRole('textbox', {
+      name: 'Column name',
+    });
+    await person().clear(field);
+    await person().type(field, 'Sürüyor{Enter}');
+    await settle();
+    // Drawn with its new name while the server has not answered yet.
+    expect(column('Sürüyor').querySelector('header')?.textContent).toContain('Sürüyor');
+    await act(async () => {
+      answer(true);
+      await Promise.resolve();
+    });
+    await settle();
+    expect(column('In progress')).toBeDefined();
+    expect(await world.view.findByText(/^The column wasn’t changed\./)).toBeDefined();
+    await leave(world);
+  });
+
+  test('on the Board, while its items come, the skeleton is its columns in their statuses’ tones (D-392)', async () => {
+    const world = await open({
+      path: '?view=board',
+      over: { projectSnapshot: () => new Promise(() => undefined) },
+    });
+    const columns = world.main().querySelectorAll('[data-skeleton-column]');
+    expect(columns.length).toBe(PROJECT.statuses.length);
+    expect(world.main().querySelector('[data-skeleton-row]')).toBeNull();
+    await leave(world);
+  });
 });
 
 describe('somebody else’s write', () => {

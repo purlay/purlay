@@ -1143,9 +1143,13 @@ A search or a filter shows what it finds inside folded stages and parents. In Ma
 **dragged** among its siblings of its kind: the rows part as it is carried — it and its open branch leave the List, its place (the
 row, faint, its branch folded) stands in the gap with a 2px line in the focus colour on its top edge, the rows moving by the
 layout FLIP (250 ms; under reduced motion at once, the place arriving by the 100 ms calm fade); the drop is one change said with
-one Undo, Escape puts it back; otherwise the Sort menu says why. A **Board column collapses** from its menu to a
-44px strip of its status and count, kept per person and project on the device; a click or Enter opens it again. The strip is a
-lone control: its ring sits on it (offset 0), and the board gives its controls 2px of room so the ring is never cut. The bulk bar
+one Undo, Escape puts it back; otherwise the Sort menu says why. A **Board column wears its status's tone** (D-392): a head
+in the tone's badge colours with the glyph, the name, the count on a white badge and a line of late cards and estimate, then a
+body tinted toward the tone inside its hairline; its menu renames the status and gives it another of the six tones, and an
+empty column says so. A **Board column collapses** from its head or its menu to a
+44px strip in the head's colours, of its glyph, count and name, kept per person and project on the device; a click or Enter
+opens it again. The strip is a lone control: its ring sits on it (offset 0), and the board gives its controls 2px of room so
+the ring is never cut. The bulk bar
 sets **Priority** too (keys 1–4, 0), hidden on a phone with Due date and Move.
 
 `T` binds nothing. **What a change says**: a status, a stage move, a bulk change, Follow and a

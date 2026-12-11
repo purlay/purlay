@@ -1,0 +1,342 @@
+/**
+ * A Board column's head and its colours (approved Board design v1, variant A; D-392): a band in its status's tone, the badge's
+ * own colours, the status's glyph and name in the tone's words, its count on a white badge and what of it needs an eye; then
+ * Collapse, Add item and the column's menu, which also renames the status and gives it another of the six tones. A column by
+ * person is grey, and its menu changes no status.
+ */
+import { useEffect, useRef, useState } from 'react';
+import { PROJECT_SHAPE_NAME_MAX, STATUS_TONES } from '@purlay/types';
+import { useI18n } from '../../../i18n/i18n-provider';
+import { cn } from '../../../ui/cn';
+import { VisuallyHidden } from '../../../ui/visually-hidden';
+import { timeWords } from '../estimate';
+import { Face } from '../parts/face';
+import { DOT_TEXT, StatusGlyph, hueOfTone, type Hue, type StatusTone } from '../parts/pill';
+import { WorkIconButton } from '../parts/work-button';
+import { WorkGlyph } from '../parts/work-glyph';
+import {
+  WorkMenu,
+  WorkMenuChoice,
+  WorkMenuItem,
+  WorkMenuSeparator,
+  WorkMenuSub,
+} from '../parts/work-menu';
+import type { BoardLane } from './board-lanes';
+import { COLUMN_HEAD, COLUMN_HUE } from './column-hues';
+import { useColumnChange } from './column-change';
+import { estimateHours, type ColumnSummary } from './column-summary';
+import type { ProjectWork } from './project-views';
+import { lookOf } from './row-parts';
+
+/** A column's hue: its status's tone; a person's column is grey. */
+export const laneHue = (work: ProjectWork, lane: BoardLane): Hue =>
+  lane.kind === 'status' ? lookOf(work, lane.status.id).hue : 'neutral';
+
+/** The tones' names in the Colour menu, by tone. */
+const TONE_WORDS = {
+  neutral: 'projects.board.tone.neutral',
+  blue: 'projects.board.tone.blue',
+  violet: 'projects.board.tone.violet',
+  green: 'projects.board.tone.green',
+  amber: 'projects.board.tone.amber',
+  red: 'projects.board.tone.red',
+} as const satisfies Record<StatusTone, string>;
+
+/** A column's count, on a white badge in its hue's words and edge: the folded strip's too. */
+export const ColumnCount = ({
+  hue,
+  count,
+}: {
+  readonly hue: Hue;
+  readonly count: number;
+}): React.JSX.Element => {
+  const { format } = useI18n();
+  return (
+    <span
+      className={cn(
+        'inline-flex h-count-s min-w-count-s shrink-0 items-center justify-center rounded-pill bg-table-surface px-1 text-pill-small font-medium tabular-nums inset-ring',
+        COLUMN_HUE[hue].count,
+      )}
+    >
+      {format.number(count)}
+    </span>
+  );
+};
+
+/** A column's mark: its status's glyph, or the person's face (nobody's: a person's outline). */
+export const ColumnMark = ({
+  work,
+  lane,
+}: {
+  readonly work: ProjectWork;
+  readonly lane: BoardLane;
+}): React.JSX.Element => {
+  if (lane.kind === 'status') return <StatusGlyph shape={lookOf(work, lane.status.id).shape} />;
+  return lane.face === null ? (
+    <WorkGlyph name="user" size="sm" className="shrink-0" />
+  ) : (
+    <Face name={lane.face.name} username={lane.face.username} size="xs" />
+  );
+};
+
+/** The status's name, edited in place: Enter or leaving it keeps a changed name, Escape the old one. */
+const RenameField = ({
+  name,
+  onDone,
+}: {
+  readonly name: string;
+  /** The new name, or `null` when the name stays as it is. */
+  readonly onDone: (name: string | null) => void;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const [value, setValue] = useState(name);
+  const done = useRef(false);
+  const field = useRef<HTMLInputElement>(null);
+  // A field opened by the person's own choice takes the focus it was opened for, its name chosen whole to be typed over.
+  useEffect(() => {
+    field.current?.focus();
+    field.current?.select();
+  }, []);
+  const finish = (to: string | null): void => {
+    if (done.current) return;
+    done.current = true;
+    const trimmed = to?.trim() ?? '';
+    onDone(trimmed === '' || trimmed === name ? null : trimmed);
+  };
+  return (
+    <input
+      ref={field}
+      value={value}
+      maxLength={PROJECT_SHAPE_NAME_MAX}
+      autoComplete="off"
+      aria-label={t('projects.board.renameLabel')}
+      onChange={(event) => {
+        setValue(event.target.value);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          event.stopPropagation();
+          finish(null);
+          return;
+        }
+        if (event.key !== 'Enter') return;
+        event.preventDefault();
+        finish(value);
+      }}
+      onBlur={() => {
+        finish(value);
+      }}
+      className="h-7 min-w-0 flex-1 rounded-2 border-hairline border-accent bg-table-surface px-2 text-control font-semibold text-ink shadow-field-focus outline-none"
+    />
+  );
+};
+
+interface ColumnHeadProps {
+  readonly work: ProjectWork;
+  readonly lane: BoardLane;
+  readonly hue: Hue;
+  readonly summary: ColumnSummary;
+  /** Whether the person may add a card here: the head's Add and its menu's Add item here. */
+  readonly adds: boolean;
+  readonly onAdd: () => void;
+  readonly onCollapse: () => void;
+  /** The board's icon buttons' answer to the pointer (`livelyIconClasses`). */
+  readonly lively: string;
+}
+
+export const ColumnHead = ({
+  work,
+  lane,
+  hue,
+  summary,
+  adds,
+  onAdd,
+  onCollapse,
+  lively,
+}: ColumnHeadProps): React.JSX.Element => {
+  const { t, format } = useI18n();
+  const change = useColumnChange(work);
+  const [renaming, setRenaming] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  // What the menu's choice opens once the menu has gone, in place of its return of focus to its button (r3 M1): the new item's
+  // field, the column folded, the name's field.
+  const next = useRef<'add' | 'collapse' | 'rename' | null>(null);
+  // A status's own name and colour are the project's: changed by whoever may change its items, never in a column by person.
+  const statusLane =
+    lane.kind === 'status' && work.rights.edit && work.noProject === undefined ? lane : null;
+  const look = COLUMN_HUE[hue];
+  return (
+    // On a phone its buttons are 44 to the touch, so its first line is too.
+    <header className={cn(COLUMN_HEAD.frame, look.band)}>
+      <div className={COLUMN_HEAD.first}>
+        {renaming && lane.kind === 'status' ? (
+          <RenameField
+            name={lane.name}
+            onDone={(name) => {
+              setRenaming(false);
+              if (name !== null) change(lane.status.id, { name });
+              menuButton.current?.focus({ preventScroll: true });
+            }}
+          />
+        ) : (
+          <span
+            className={cn(
+              'inline-flex min-w-0 items-center gap-2 text-control font-semibold',
+              look.ink,
+            )}
+          >
+            <ColumnMark work={work} lane={lane} />
+            {/* Cut with an ellipsis where the column is narrow: whole in its title and in the column's name. */}
+            <span title={lane.name} className="truncate">
+              {lane.name}
+            </span>
+          </span>
+        )}
+        {renaming ? null : <ColumnCount hue={hue} count={summary.count} />}
+        <span className="ml-auto flex shrink-0 items-center gap-0-5">
+          {/* Folded from its head at a desk; on a phone the columns snap one by one, and its menu folds it. */}
+          <WorkIconButton
+            glyph="chevron-left"
+            size="sm"
+            data-column-collapse=""
+            className={cn('enabled:hover:bg-table-surface max-phone:hidden', lively)}
+            label={t('projects.board.collapseNamed', { status: lane.name })}
+            onClick={onCollapse}
+          />
+          {!adds ? null : (
+            <WorkIconButton
+              glyph="plus"
+              size="sm"
+              className={cn('enabled:hover:bg-table-surface', lively)}
+              label={t('projects.board.addTo', { status: lane.name })}
+              onClick={onAdd}
+            />
+          )}
+          {/* The column's menu (design §6.34, addendum Q5): Add item here, Rename, Colour, Collapse column. A reader may fold a
+              column too: a view choice kept on their device, no write (triage C12), so theirs holds Collapse column alone. */}
+          <WorkMenu
+            align="end"
+            label={t('projects.board.columnMenu', { status: lane.name })}
+            onCloseAutoFocus={(event) => {
+              const asked = next.current;
+              if (asked === null) return;
+              next.current = null;
+              event.preventDefault();
+              if (asked === 'add') onAdd();
+              else if (asked === 'collapse') onCollapse();
+              else setRenaming(true);
+            }}
+            trigger={
+              <WorkIconButton
+                ref={menuButton}
+                glyph="more"
+                size="sm"
+                data-column-menu=""
+                className={cn('enabled:hover:bg-table-surface', lively)}
+                label={t('projects.board.columnMenu', { status: lane.name })}
+              />
+            }
+          >
+            {!adds ? null : (
+              <WorkMenuItem
+                glyph="plus"
+                onSelect={() => {
+                  next.current = 'add';
+                }}
+              >
+                {t('projects.board.addHere')}
+              </WorkMenuItem>
+            )}
+            {statusLane === null ? null : (
+              <>
+                <WorkMenuItem
+                  glyph="edit"
+                  onSelect={() => {
+                    next.current = 'rename';
+                  }}
+                >
+                  {t('projects.board.rename')}
+                </WorkMenuItem>
+                <WorkMenuSub glyph="palette" label={t('projects.board.colour')}>
+                  {STATUS_TONES.map((tone) => (
+                    <WorkMenuChoice
+                      key={tone}
+                      checked={tone === statusLane.status.tone}
+                      mark={
+                        <StatusGlyph
+                          shape={statusLane.status.glyph}
+                          size="sm"
+                          className={DOT_TEXT[hueOfTone(tone)]}
+                        />
+                      }
+                      onSelect={() => {
+                        if (tone !== statusLane.status.tone) change(statusLane.status.id, { tone });
+                      }}
+                    >
+                      {t(TONE_WORDS[tone])}
+                    </WorkMenuChoice>
+                  ))}
+                </WorkMenuSub>
+              </>
+            )}
+            {!adds && statusLane === null ? null : <WorkMenuSeparator />}
+            <WorkMenuItem
+              glyph="chevron-left"
+              onSelect={() => {
+                next.current = 'collapse';
+              }}
+            >
+              {t('projects.board.collapse')}
+            </WorkMenuItem>
+          </WorkMenu>
+        </span>
+      </div>
+      {/* What of it needs an eye (Notion gap #3): the late ones, and the time its cards are estimated at. A line of its own,
+          held when empty, so every column's cards start at one height. */}
+      <div
+        className={cn(
+          COLUMN_HEAD.second,
+          'overflow-hidden text-fine-loose whitespace-nowrap text-ink-secondary tabular-nums',
+        )}
+      >
+        {summary.late === 0 ? null : (
+          <span
+            title={t('projects.board.lateTitle', { count: summary.late })}
+            className="inline-flex shrink-0 items-center gap-1 font-medium text-pill-red-ink"
+          >
+            {/* A mark and a number, as narrow in every language; the sentence is the screen reader's. */}
+            <span aria-hidden="true" className="inline-flex items-center gap-1">
+              <WorkGlyph name="alert" size="xs" />
+              {format.number(summary.late)}
+            </span>
+            <VisuallyHidden>
+              {t('projects.board.lateTitle', { count: summary.late })}
+            </VisuallyHidden>
+          </span>
+        )}
+        {summary.estimateMinutes === null ? null : (
+          <span
+            title={t('projects.board.estimateTitle', {
+              time: timeWords(t, summary.estimateMinutes),
+            })}
+            // The one that gives way where a narrow column has no room: cut with an ellipsis, whole in its title.
+            className="inline-flex min-w-0 items-center gap-1"
+          >
+            <WorkGlyph name="clock" size="xs" />
+            <span aria-hidden="true" className="truncate">
+              {t('projects.board.estimateShort', {
+                hours: format.number(estimateHours(summary.estimateMinutes)),
+              })}
+            </span>
+            <VisuallyHidden>
+              {t('projects.board.estimateTitle', {
+                time: timeWords(t, summary.estimateMinutes),
+              })}
+            </VisuallyHidden>
+          </span>
+        )}
+      </div>
+    </header>
+  );
+};

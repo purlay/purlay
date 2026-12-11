@@ -404,9 +404,7 @@
     "features/projects/views/board-view.tsx": {
       "negative -16px": 1,
       "negative -2px": 2,
-      "negative -4px": 1,
       "nudge -2px": 2,
-      "off-scale radius 10px": 1,
       "off-scale transform 110%": 1
     },
     "features/projects/views/list-view.tsx": {

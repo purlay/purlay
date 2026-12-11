@@ -15,7 +15,7 @@ import { requestIdOf, shortRequestId, useWorkCopier } from './work-toast';
 import { useI18n } from '../../../i18n/i18n-provider';
 
 /** One bar of a skeleton: 12px tall, round ends, the shimmer across it. */
-const SkeletonBar = ({ className }: { readonly className?: string }): React.JSX.Element => (
+export const SkeletonBar = ({ className }: { readonly className?: string }): React.JSX.Element => (
   <span aria-hidden="true" className={cn('skeleton-shimmer block h-3 rounded-check', className)} />
 );
 

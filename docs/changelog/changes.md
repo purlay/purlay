@@ -27,8 +27,6 @@ have it.
 
 ## Unreleased
 
-### Added
-
-- **Projects** — The API lists work done since a moment, the work items list and My work's alike (`completed_from`), what My work's Done lately will show (D-386)
+_Nothing yet._
 
 ---

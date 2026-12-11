@@ -37,6 +37,7 @@ import { createNotificationsApi, type NotificationsApi } from './endpoints/notif
 import { createGitHubApi, type GitHubApi } from './endpoints/github';
 import { createAccountApi, type AccountApi } from './endpoints/account';
 import { createRetentionApi, type RetentionApi } from './endpoints/retention';
+import { createItemReferencesApi, type ItemReferencesApi } from './endpoints/item-references';
 import { createCompanyIdentityApi, type CompanyIdentityApi } from './endpoints/company-identity';
 
 export type { SetupStatusAnswer } from './endpoints/server';
@@ -60,7 +61,8 @@ export interface ShellApi
     RetentionApi,
     WorkspaceSecurityApi,
     WorkspaceProvisioningApi,
-    WorkspaceDirectoryApi {}
+    WorkspaceDirectoryApi,
+    ItemReferencesApi {}
 
 /** The shell's endpoints and the modules' clients together: what a test hands the provider, faked by hand. */
 export interface Api extends ShellApi, ProjectsApi {}
@@ -83,4 +85,5 @@ export const createApi = (http: Http): ShellApi => ({
   ...createWorkspaceSecurityApi(http),
   ...createWorkspaceProvisioningApi(http),
   ...createWorkspaceDirectoryApi(http),
+  ...createItemReferencesApi(http),
 });

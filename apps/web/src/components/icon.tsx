@@ -23,6 +23,7 @@
 import {
   AlarmClock,
   Archive,
+  Ban,
   ArrowLeft,
   AtSign,
   BadgeCheck,
@@ -210,6 +211,8 @@ const glyphs = {
   saved: BookmarkCheck,
   /** Put away, kept but out of the way: a saved message archived. */
   archive: Archive,
+  /** Something referred to that the reader may not see, or that is gone: one sign for both (D-391). */
+  unavailable: Ban,
   pin: Pin,
   unpin: PinOff,
   'deep-work': BellOff,

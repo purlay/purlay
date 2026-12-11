@@ -1,0 +1,290 @@
+/**
+ * A reference to a work item in a message or a description, as the reader sees it (D-391): a chip drawn live from the one
+ * resolve for the whole screen, its key, title and status mark; one neutral "Unavailable" chip for an id the reader may not
+ * see, which names nothing of the item; the label its author typed wherever no chip can be drawn.
+ */
+import { describe, expect, test } from 'bun:test';
+import { act, fireEvent } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { MeResponse, ReferencedItem } from '@purlay/types';
+import type { Api } from '../../../data/api';
+import { ApiError } from '../../../data/errors';
+import { expectNoAxeViolations } from '../../../testing/axe';
+import { installDom } from '../../../testing/dom';
+import { aSession, aSignedInApi, IDS, ALICE } from '../../../testing/fixtures';
+import { renderApp } from '../../../testing/render';
+import { SessionGate } from '../../session/session';
+import { WorkspaceScopeProvider } from '../../shell/workspace';
+import { renderContent } from '../render-content';
+
+installDom();
+
+const PROJECT = '0199155c-8100-7b7f-8c11-2a4d3f9e1b70';
+const LOGIN = '0199155c-8100-7b7f-8c11-2a4d3f9e1b71';
+const GONE = '0199155c-8100-7b7f-8c11-2a4d3f9e1b72';
+const DONE = '0199155c-8100-7b7f-8c11-2a4d3f9e1b73';
+const OLD = '0199155c-8100-7b7f-8c11-2a4d3f9e1b74';
+
+const ref = (id: string, label = 'WEB-12'): string => `[${label}](purlay:item/${id})`;
+
+const anItem = (over: Partial<ReferencedItem> = {}): ReferencedItem => ({
+  id: LOGIN,
+  key: 'WEB-12',
+  title: 'Fix login',
+  state: 'open',
+  statusName: 'In progress',
+  statusTone: 'blue',
+  statusGlyph: 'half',
+  assigneeId: ALICE.id,
+  dueOn: '2026-12-31',
+  projectId: PROJECT,
+  projectName: 'Web',
+  archived: false,
+  ...over,
+});
+
+const withProjects = (): MeResponse => ({ ...aSession(), modules: ['chat', 'projects'] });
+
+/** One turn for the batch's flush, then the answer and React's commit of it. */
+const settle = async (): Promise<void> => {
+  for (let turn = 0; turn < 4; turn++) {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+  }
+};
+
+const waitFor = async (milliseconds: number): Promise<void> => {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, milliseconds));
+  });
+};
+
+const show = async (
+  content: string,
+  referencedItems: Api['referencedItems'],
+  {
+    locale = 'en',
+    session = withProjects(),
+  }: { readonly locale?: 'en' | 'tr'; readonly session?: MeResponse } = {},
+): Promise<Awaited<ReturnType<typeof renderApp>>> => {
+  const view = await renderApp(
+    <SessionGate>
+      <WorkspaceScopeProvider slug="acme" notFound={null}>
+        {renderContent(content)}
+      </WorkspaceScopeProvider>
+    </SessionGate>,
+    { api: aSignedInApi({ me: () => Promise.resolve(session), referencedItems }), locale },
+  );
+  await settle();
+  return view;
+};
+
+/** A resolve that answers what it knows and records each ask. */
+const aResolve = (
+  known: readonly ReferencedItem[],
+): { readonly asked: (readonly string[])[]; readonly referencedItems: Api['referencedItems'] } => {
+  const asked: (readonly string[])[] = [];
+  const referencedItems: Api['referencedItems'] = (workspaceId, ids) => {
+    expect(workspaceId).toBe(IDS.workspace);
+    asked.push(ids);
+    return Promise.resolve(known.filter((item) => ids.includes(item.id)));
+  };
+  return { asked, referencedItems };
+};
+
+const chips = (view: Awaited<ReturnType<typeof show>>): HTMLElement[] =>
+  Array.from(view.container.querySelectorAll<HTMLElement>('[data-item-reference]'));
+
+describe('a reference chip', () => {
+  test('every reference of a text is one request, each id once, and each draws its key, title and status', async () => {
+    const { asked, referencedItems } = aResolve([
+      anItem(),
+      anItem({
+        id: DONE,
+        key: 'WEB-9',
+        title: 'Ship it',
+        state: 'done',
+        statusName: 'Done',
+        statusTone: 'green',
+        statusGlyph: 'check',
+      }),
+    ]);
+    const view = await show(
+      `${ref(LOGIN)} blocks ${ref(DONE, 'WEB-9')}, and ${ref(LOGIN)} again`,
+      referencedItems,
+    );
+    expect(asked).toEqual([[LOGIN, DONE]]);
+    const login = view.getAllByRole('link', { name: 'WEB-12, Fix login, In progress' });
+    expect(login).toHaveLength(2);
+    expect(login[0]?.textContent).toBe('WEB-12Fix login');
+    expect(login[0]?.getAttribute('href')).toBe(`/w/acme/projects/p/${PROJECT}?item=${LOGIN}`);
+    expect(view.getByRole('link', { name: 'WEB-9, Ship it, Done' })).toBeTruthy();
+    // The status's own mark, the Board's: half for under way, a check for done.
+    expect(chips(view).map((chip) => chip.dataset['glyph'])).toEqual(['half', 'check', 'half']);
+    // The check is cut out of its disc in the chip's own fill, not the page's.
+    expect(chips(view)[1]?.querySelector('path')?.getAttribute('class')).toContain(
+      'stroke-pill-green-bg',
+    );
+    await expectNoAxeViolations(view.container);
+  });
+
+  test('an id the reader may not see is one neutral “Unavailable” chip with the author’s label and nothing of the item', async () => {
+    const { referencedItems } = aResolve([]);
+    const view = await show(`see ${ref(GONE, 'HR-4')}`, referencedItems);
+    const [chip] = chips(view);
+    expect(chip?.dataset['itemReference']).toBe('unavailable');
+    expect(chip?.textContent).toBe('HR-4Unavailable');
+    expect(view.queryByRole('link')).toBeNull();
+    expect(chip?.tabIndex).toBe(-1);
+  });
+
+  test('while the batch is out the label the body holds shows at once, with a placeholder for the title', async () => {
+    let answer: (items: readonly ReferencedItem[]) => void = () => undefined;
+    const view = await show(
+      ref(LOGIN),
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const [chip] = chips(view);
+    expect(chip?.dataset['itemReference']).toBe('loading');
+    // The key is shown at once; a screen reader hears that the rest is on its way.
+    expect(chip?.querySelector('[aria-hidden="true"]')?.textContent).toBe('WEB-12');
+    expect(chip?.textContent).toContain('WEB-12, loading');
+    act(() => {
+      answer([anItem()]);
+    });
+    await settle();
+    expect(view.getByRole('link', { name: 'WEB-12, Fix login, In progress' })).toBeTruthy();
+  });
+
+  test('an item of an archived project keeps its link, its title struck, and says so', async () => {
+    const { referencedItems } = aResolve([anItem({ id: OLD, archived: true })]);
+    const view = await show(ref(OLD), referencedItems);
+    const link = view.getByRole('link', {
+      name: 'WEB-12, Fix login, In progress, archived project',
+    });
+    expect(link.querySelector('[data-title]')?.className).toContain('line-through');
+  });
+
+  test('an item in no project is its title alone, and opens where the items with no project are', async () => {
+    const { referencedItems } = aResolve([
+      anItem({
+        key: null,
+        projectId: null,
+        projectName: null,
+        statusName: null,
+        statusTone: null,
+        statusGlyph: null,
+      }),
+    ]);
+    const view = await show(ref(LOGIN), referencedItems);
+    const link = view.getByRole('link', { name: 'Fix login, Open' });
+    expect(link.getAttribute('href')).toBe(`/w/acme/projects/none?item=${LOGIN}`);
+    expect(chips(view)[0]?.dataset['glyph']).toBe('dashed');
+  });
+
+  test('a workspace whose resolve is a route nobody has draws the labels, and is not asked again', async () => {
+    let asks = 0;
+    const closed: Api['referencedItems'] = () => {
+      asks += 1;
+      return Promise.reject(new ApiError(404, 'ROUTE_NOT_FOUND', 'Not found.'));
+    };
+    const first = await show(`see ${ref(LOGIN)}`, closed);
+    expect(chips(first)).toHaveLength(0);
+    expect(first.container.textContent).toBe('see WEB-12');
+    expect(asks).toBe(1);
+  });
+
+  test('a failed resolve draws the label, never “Unavailable”: a network failure says nothing of the item', async () => {
+    const view = await show(ref(LOGIN), () => Promise.reject(new TypeError('offline')));
+    expect(chips(view)).toHaveLength(0);
+    expect(view.container.textContent).toBe('WEB-12');
+  });
+
+  test('outside a workspace (release notes, a bare preview) a reference is its label and asks nothing', async () => {
+    const view = await renderApp(<>{renderContent(`see ${ref(LOGIN)}`)}</>);
+    expect(view.container.textContent).toBe('see WEB-12');
+    expect(view.container.querySelector('[data-item-reference]')).toBeNull();
+  });
+
+  test('the author’s label is drawn without the controls that could reorder it', async () => {
+    const { referencedItems } = aResolve([]);
+    const view = await show(ref(GONE, 'WEB‮-21'), referencedItems);
+    expect(chips(view)[0]?.textContent).toBe('WEB-21Unavailable');
+  });
+
+  test('Turkish words for the status-less, the unavailable and the loading', async () => {
+    const { referencedItems } = aResolve([
+      anItem({ statusName: null, statusTone: null, statusGlyph: null, state: 'done' }),
+    ]);
+    const view = await show(`${ref(LOGIN)} ${ref(GONE, 'HR-4')}`, referencedItems, {
+      locale: 'tr',
+    });
+    expect(view.getByRole('link', { name: 'WEB-12, Fix login, Bitti' })).toBeTruthy();
+    expect(chips(view)[1]?.textContent).toBe('HR-4Erişilemiyor');
+  });
+});
+
+describe('a reference’s hover card', () => {
+  test('a pointer resting on the chip for 400ms shows the item: title, status, assignee, due day, project and Open', async () => {
+    const { referencedItems } = aResolve([anItem()]);
+    const view = await show(ref(LOGIN), referencedItems);
+    const user = userEvent.setup({ document });
+    const chip = view.getByRole('link', { name: 'WEB-12, Fix login, In progress' });
+    await user.hover(chip);
+    await waitFor(200);
+    expect(view.queryByRole('group', { name: 'Fix login' })).toBeNull();
+    await waitFor(300);
+    await settle();
+    const card = view.getByRole('group', { name: 'Fix login' });
+    expect(card.textContent).toContain('In progress');
+    expect(card.textContent).toContain(ALICE.displayName);
+    expect(card.textContent).toContain('Dec 31, 2026');
+    expect(card.textContent).toContain('Web');
+    const open = view.getByRole('link', { name: 'Open' });
+    expect(open.getAttribute('href')).toBe(chip.getAttribute('href'));
+    expect(chip.getAttribute('aria-describedby')).toBe(card.id);
+    await expectNoAxeViolations(view.baseElement);
+    // Escape closes the card and only the card: the chip keeps its place.
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    await settle();
+    expect(view.queryByRole('group', { name: 'Fix login' })).toBeNull();
+  });
+
+  test('keyboard focus shows it too, and leaving the chip hides it', async () => {
+    const { referencedItems } = aResolve([anItem()]);
+    const view = await show(ref(LOGIN), referencedItems);
+    const user = userEvent.setup({ document });
+    await user.tab();
+    expect(document.activeElement?.getAttribute('aria-label')).toBe(
+      'WEB-12, Fix login, In progress',
+    );
+    await waitFor(450);
+    expect(view.getByRole('group', { name: 'Fix login' })).toBeTruthy();
+    await user.tab();
+    await settle();
+    expect(view.queryByRole('group', { name: 'Fix login' })).toBeNull();
+  });
+
+  test('a touch never opens it: a tap is the chip’s click, nothing to hover', async () => {
+    const { referencedItems } = aResolve([anItem()]);
+    const view = await show(ref(LOGIN), referencedItems);
+    const chip = view.getByRole('link', { name: 'WEB-12, Fix login, In progress' });
+    fireEvent.pointerEnter(chip, { pointerType: 'touch' });
+    await waitFor(450);
+    expect(view.queryByRole('group', { name: 'Fix login' })).toBeNull();
+  });
+
+  test('an unavailable chip has no card', async () => {
+    const { referencedItems } = aResolve([]);
+    const view = await show(ref(GONE, 'HR-4'), referencedItems);
+    const [chip] = chips(view);
+    if (chip === undefined) throw new Error('no chip');
+    fireEvent.pointerEnter(chip, { pointerType: 'mouse' });
+    await waitFor(450);
+    expect(view.queryByRole('group')).toBeNull();
+  });
+});

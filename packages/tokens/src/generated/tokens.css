@@ -935,6 +935,8 @@
   --size-small: var(--size-control-s);
   --size-pill: 24px;
   --size-pill-sm: 20px;
+  --size-ref-title-max: 192px;
+  --size-hovercard: 320px;
   --size-door: 56px;
   --size-face-xs: 16px;
   --size-face-sm: 20px;
@@ -1045,7 +1047,6 @@
   --stroke-work-icon: 1.75px;
   --stroke-work-icon-sm: 2px;
   --stroke-check: 1.5px;
-  --stroke-tick: 1.6px;
   --stroke-check-mark: 2.25px;
   --stroke-icon-light: 1.25px;
   --duration-collapse: 100ms;

@@ -10,6 +10,7 @@
  */
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import { plainItemReferences } from '@purlay/markdown';
 import {
   WORK_ITEM_COMMENT_MAX,
   type User,
@@ -17,6 +18,7 @@ import {
   type WorkspaceMember,
 } from '@purlay/types';
 import { keys } from '../../data/keys';
+import { ItemReference } from '../content/references/item-reference';
 import { useClientStorage } from '../../data/storage-provider';
 import { useI18n } from '../../i18n/i18n-provider';
 import type { Translate } from '../../i18n/types';
@@ -78,7 +80,50 @@ const commentProblem = (t: Translate, text: string, body: string): string | null
     : null;
 };
 
-/** A comment's words with its mentions as chips and its links as links. */
+/** A run of a comment's words, its mentions as chips and its links as links. */
+const Words = ({
+  text,
+  people,
+  at,
+}: {
+  readonly text: string;
+  readonly people: readonly User[];
+  readonly at: number;
+}): React.ReactNode => {
+  const { t } = useI18n();
+  return text.split(MENTION).map((part, index) => {
+    if (index % 2 === 1) {
+      const person = people.find((each) => each.id === part);
+      return (
+        <span
+          key={`${String(at)}-${String(index)}`}
+          className="inline-flex items-center rounded-check bg-pill-blue-bg px-1-25 font-medium text-pill-blue-ink"
+        >
+          {`@${person === undefined ? t('projects.comments.former') : person.displayName}`}
+        </span>
+      );
+    }
+    return part.split(LINK).map((piece, inner) =>
+      inner % 2 === 1 ? (
+        <a
+          key={`${String(at)}-${String(index)}-${String(inner)}`}
+          href={piece}
+          {...EXTERNAL_LINK}
+          className="text-accent-text underline"
+        >
+          {piece}
+        </a>
+      ) : (
+        piece
+      ),
+    );
+  });
+};
+
+/**
+ * A comment's words: its references to items as chips drawn for the reader (D-391; a comment is plain text, so read with the
+ * plain spelling), and between them its mentions and links.
+ */
 const Body = ({
   body,
   people,
@@ -86,38 +131,27 @@ const Body = ({
   readonly body: string;
   readonly people: readonly User[];
 }): React.JSX.Element => {
-  const { t } = useI18n();
-  const parts = body.split(MENTION);
+  const parts: React.ReactNode[] = [];
+  let from = 0;
+  for (const reference of plainItemReferences(body)) {
+    parts.push(
+      <Words
+        key={`w${String(from)}`}
+        text={body.slice(from, reference.start)}
+        people={people}
+        at={from}
+      />,
+      <ItemReference
+        key={`r${String(reference.start)}`}
+        id={reference.id}
+        label={reference.label}
+      />,
+    );
+    from = reference.end;
+  }
+  parts.push(<Words key={`w${String(from)}`} text={body.slice(from)} people={people} at={from} />);
   return (
-    <p className="m-0 mt-0-5 text-comment break-words whitespace-pre-wrap text-ink">
-      {parts.map((part, at) => {
-        if (at % 2 === 1) {
-          const person = people.find((each) => each.id === part);
-          return (
-            <span
-              key={String(at)}
-              className="inline-flex items-center rounded-check bg-pill-blue-bg px-1-25 font-medium text-pill-blue-ink"
-            >
-              {`@${person === undefined ? t('projects.comments.former') : person.displayName}`}
-            </span>
-          );
-        }
-        return part.split(LINK).map((piece, inner) =>
-          inner % 2 === 1 ? (
-            <a
-              key={`${String(at)}-${String(inner)}`}
-              href={piece}
-              {...EXTERNAL_LINK}
-              className="text-accent-text underline"
-            >
-              {piece}
-            </a>
-          ) : (
-            piece
-          ),
-        );
-      })}
-    </p>
+    <p className="m-0 mt-0-5 text-comment break-words whitespace-pre-wrap text-ink">{parts}</p>
   );
 };
 

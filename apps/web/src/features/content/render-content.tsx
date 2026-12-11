@@ -41,6 +41,7 @@ import { VisuallyHidden } from '../../ui/visually-hidden';
 import { CodeBlock } from './code-block';
 import { readingCache } from './reading-cache';
 import { EXTERNAL_LINK } from '../../ui/external-link';
+import { ItemReference } from './references/item-reference';
 
 /**
  * A diff's viewer, a chunk of its own (#687): a ```diff block is rare, and until the viewer arrives the
@@ -234,9 +235,10 @@ const InlineNode = ({
       );
     case 'break':
       return <br />;
-    // A reference to a work item reads as the label its author typed until the chip is drawn (D-391): never the item's title.
+    // A reference to a work item (D-391): a chip drawn live for this reader, or the label its author typed where none can be
+    // drawn; never a title from the body, which holds none.
     case 'itemReference':
-      return <span>{node.label}</span>;
+      return <ItemReference id={node.id} label={node.label} />;
     case 'link': {
       const label = <Inlines nodes={node.children} scope={{ ...scope, inLabel: true }} />;
       // The type says the check made it; a cast somewhere could still lie, and this is where an

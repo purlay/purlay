@@ -42,7 +42,8 @@ import { useSession } from '../../session/session';
 import { useWorkspace } from '../../shell/workspace';
 import { useDensity } from '../parts/density';
 import { useRowChoice } from '../parts/row-choice';
-import { StatusGlyph, pillLook } from '../parts/pill';
+import { pillLook } from '../parts/pill';
+import { StatusGlyph } from '../../../ui/status-glyph';
 import { WorkIconButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
 import {

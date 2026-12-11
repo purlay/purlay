@@ -10,7 +10,7 @@ import type { WorkItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { Kbd } from '../../../ui/kbd';
-import { StatusGlyph } from '../parts/pill';
+import { StatusGlyph } from '../../../ui/status-glyph';
 import { workDialogOverlayClasses } from '../parts/work-dialog';
 import { WorkGlyph, type WorkGlyphName } from '../parts/work-glyph';
 import {

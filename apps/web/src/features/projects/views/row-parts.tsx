@@ -7,14 +7,8 @@ import type { ProjectStatus, SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { Face } from '../parts/face';
-import {
-  DOT_TEXT,
-  StatusGlyph,
-  hueOfTone,
-  pillLook,
-  type Hue,
-  type StatusShape,
-} from '../parts/pill';
+import { DOT_TEXT, hueOfTone, pillLook, type Hue } from '../parts/pill';
+import { StatusGlyph, type StatusShape } from '../../../ui/status-glyph';
 import { WorkMenu, WorkMenuChoice, WorkMenuLabel } from '../parts/work-menu';
 import { useNarrow } from '../../shell/narrow';
 import { statusOfKey } from '../project-work';

@@ -12,13 +12,8 @@ import { cn } from '../../../ui/cn';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { shortDay } from '../health-words';
 import { Face } from '../parts/face';
-import {
-  PRIORITIES_MOST_FIRST,
-  PriorityMark,
-  StatusGlyph,
-  hueOfTone,
-  pillLook,
-} from '../parts/pill';
+import { PRIORITIES_MOST_FIRST, PriorityMark, hueOfTone, pillLook } from '../parts/pill';
+import { StatusGlyph } from '../../../ui/status-glyph';
 import { WorkButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
 import {

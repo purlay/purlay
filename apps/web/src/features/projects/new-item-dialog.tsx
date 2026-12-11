@@ -39,13 +39,8 @@ import { useActionCycle } from './parts/action-cycle';
 import { DayPicker } from './parts/day-picker';
 import { Face } from './parts/face';
 import { PersonPicker } from './parts/person-picker';
-import {
-  DOT_TEXT,
-  PRIORITIES_MOST_FIRST,
-  PriorityGlyph,
-  StatusGlyph,
-  hueOfTone,
-} from './parts/pill';
+import { DOT_TEXT, PRIORITIES_MOST_FIRST, PriorityGlyph, hueOfTone } from './parts/pill';
+import { StatusGlyph } from '../../ui/status-glyph';
 import { PlacePicker } from './parts/place-picker';
 import { InWorkDialog, WorkButton } from './parts/work-button';
 import { workDialogOverlayClasses } from './parts/work-dialog';

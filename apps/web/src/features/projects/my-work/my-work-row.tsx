@@ -16,14 +16,8 @@ import { movementClass } from '../../../ui/motion';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { daysFrom, shortDay } from '../health-words';
 import { DayPicker } from '../parts/day-picker';
-import {
-  HealthGlyph,
-  PriorityMark,
-  StatusGlyph,
-  hueOfTone,
-  pillLook,
-  type HealthShape,
-} from '../parts/pill';
+import { HealthGlyph, PriorityMark, hueOfTone, pillLook, type HealthShape } from '../parts/pill';
+import { StatusGlyph } from '../../../ui/status-glyph';
 import { WorkIconButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
 import { chooseBoxClasses } from '../views/tree-row';

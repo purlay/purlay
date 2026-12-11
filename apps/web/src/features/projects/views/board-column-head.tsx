@@ -11,7 +11,8 @@ import { cn } from '../../../ui/cn';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { timeWords } from '../estimate';
 import { Face } from '../parts/face';
-import { DOT_TEXT, StatusGlyph, hueOfTone, type Hue, type StatusTone } from '../parts/pill';
+import { DOT_TEXT, hueOfTone, type Hue, type StatusTone } from '../parts/pill';
+import { StatusGlyph } from '../../../ui/status-glyph';
 import { WorkIconButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
 import {

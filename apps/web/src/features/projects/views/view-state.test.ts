@@ -3,6 +3,7 @@ import {
   PLAIN_STATE,
   addressOf,
   definitionOf,
+  densityOf,
   hiddenOf,
   isModified,
   readDefinition,
@@ -158,6 +159,29 @@ describe('the saved definition (D-377, version 1)', () => {
     const everything = stateOfDefinition({ v: 1, fields: { hidden: [] } });
     expect(hiddenOf(stateIn('', everything))).toEqual([]);
     expect(isModified(everything, stateIn('', everything))).toBe(false);
+  });
+
+  test('a Board’s density (D-394): comfortable by default and never written, the others kept in the address and the definition', () => {
+    expect(densityOf(stateIn('', PLAIN_STATE))).toBe('comfortable');
+    expect(definitionOf(SAVED).density).toBeUndefined();
+    const compact: ViewState = { ...PLAIN_STATE, density: 'compact' };
+    expect(addressOf(PLAIN_STATE, compact).density).toBe('compact');
+    expect(isModified(PLAIN_STATE, compact)).toBe(true);
+    expect(stateIn('?density=compact', PLAIN_STATE)).toEqual(compact);
+    // Comfortable asked outright is the default: the same view, nothing written.
+    expect(isModified(PLAIN_STATE, { ...PLAIN_STATE, density: 'comfortable' })).toBe(false);
+    expect(definitionOf({ ...PLAIN_STATE, density: 'comfortable' })).toEqual({ v: 1 });
+    // A word the definition cannot keep is the default, so Save never sends what the server refuses.
+    expect(densityOf(stateIn('?density=default', PLAIN_STATE))).toBe('comfortable');
+    // Saved where it differs, opened as the same state; over a spacious view, comfortable is an explicit change back.
+    const spacious = stateOfDefinition({ v: 1, density: 'spacious' });
+    expect(definitionOf(spacious)).toEqual({ v: 1, density: 'spacious' });
+    expect(densityOf(stateIn('', spacious))).toBe('spacious');
+    const back = { ...spacious, density: 'comfortable' as const };
+    expect(addressOf(spacious, back).density).toBe('');
+    expect(densityOf(stateIn(applied('', addressOf(spacious, back)), spacious))).toBe(
+      'comfortable',
+    );
   });
 
   test('a definition this build can read is read; a newer version or a broken one is not, and never throws', () => {

@@ -1,6 +1,6 @@
 /**
- * What a view shows the items as (plan G1.V, views spec §2, D-377): the quick filter, More filters, the grouping, the sort and the
- * fields it hides.
+ * What a view shows the items as (plan G1.V, views spec §2, D-377): the quick filter, More filters, the grouping, the sort, the
+ * fields it hides and a Board's density (D-394).
  * One codec writes it to the address and to a saved view's definition, so a saved view opens the same address and a link with
  * parameters reproduces a changed view exactly.
  *
@@ -14,10 +14,12 @@
  */
 import { Value } from '@sinclair/typebox/value';
 import {
+  SAVED_VIEW_DENSITIES,
   SAVED_VIEW_HIDDEN_FIELDS_MAX,
   SAVED_VIEW_SORTS,
   SavedViewDefinition,
   type ItemFilter,
+  type SavedViewDensity,
   type TreeGrouping,
   type TreeSort,
 } from '@purlay/types';
@@ -33,7 +35,22 @@ export interface ViewState {
   readonly sort: TreeSort;
   /** The fields it hides (`parts/view-fields.ts`); left out, the default set. Read through `hiddenOf`. */
   readonly hidden?: readonly string[];
+  /** How much air a Board gives its cards; left out, comfortable. Read through `densityOf`. */
+  readonly density?: SavedViewDensity;
 }
+
+/** The density a view's cards stand in when nothing else is asked. */
+const DEFAULT_DENSITY: SavedViewDensity = 'comfortable';
+
+/** A state's Board density, comfortable where it says nothing. */
+export const densityOf = (state: ViewState): SavedViewDensity => state.density ?? DEFAULT_DENSITY;
+
+/** The density an address names, left out for the default or a word a definition cannot keep. */
+const densityIn = (search: string): { readonly density?: SavedViewDensity } => {
+  const named = new URLSearchParams(search).get('density');
+  const density = SAVED_VIEW_DENSITIES.find((each) => each === named);
+  return density === undefined || density === DEFAULT_DENSITY ? {} : { density };
+};
 
 /** The fields a state hides, the default set where it says nothing. */
 export const hiddenOf = (state: ViewState): readonly string[] =>
@@ -59,6 +76,7 @@ const STATE_PARAMS = [
   'done',
   'blocked',
   'fields',
+  'density',
 ] as const;
 type StateParam = (typeof STATE_PARAMS)[number];
 /** What the screen's address takes for a state: a value, `''` for a clause cleared on purpose, `null` to leave it out. */
@@ -77,6 +95,7 @@ export const CLEARED_STATE: StateAddress = {
   done: null,
   blocked: null,
   fields: null,
+  density: null,
 };
 
 /** The lists whose order says nothing: written sorted, so the same choice is the same address. */
@@ -111,6 +130,7 @@ const paramsOf = (state: ViewState): StateAddress => {
     sort: state.sort === 'manual' ? null : state.sort,
     ...filterAddress(state.filter),
     fields: fieldsAddress(hiddenOf(state)),
+    density: densityOf(state) === DEFAULT_DENSITY ? null : densityOf(state),
   };
   for (const param of STATE_PARAMS) written[param] = canonical(param, written[param]);
   return written;
@@ -132,6 +152,7 @@ export const stateIn = (search: string, base: ViewState): ViewState => {
     grouping: groupingIn(read),
     sort: sortIn(read),
     ...fieldsIn(read),
+    ...densityIn(read),
   };
 };
 
@@ -177,6 +198,7 @@ export const definitionOf = (state: ViewState): SavedViewDefinition => {
     ...(state.grouping === null ? {} : { group: state.grouping }),
     ...(sort === undefined || sort === 'manual' ? {} : { sort }),
     ...(sameHidden(hidden, DEFAULT_HIDDEN) ? {} : { fields: { hidden: [...hidden] } }),
+    ...(densityOf(state) === DEFAULT_DENSITY ? {} : { density: densityOf(state) }),
   };
 };
 
@@ -188,6 +210,9 @@ export const stateOfDefinition = (definition: SavedViewDefinition): ViewState =>
   ...(definition.fields === undefined || sameHidden(definition.fields.hidden, DEFAULT_HIDDEN)
     ? {}
     : { hidden: canonicalHidden(definition.fields.hidden) }),
+  ...(definition.density === undefined || definition.density === DEFAULT_DENSITY
+    ? {}
+    : { density: definition.density }),
 });
 
 /** A definition this build reads, or `null` for one it cannot: a later version, or one that is not a definition. */

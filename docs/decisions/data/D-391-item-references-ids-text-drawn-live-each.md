@@ -54,7 +54,7 @@ picker and the chip, then "Mentioned in" in the item panel.
 
   - **One answer for what may not be seen.** An id of another workspace, of a deleted item, of nothing, and of an item the reader
     may not see are the same: absent from a resolve, the same `400` at a write, the same `404` on a mentions route. A client draws
-    an absent id as one neutral chip ("Item unavailable"), so a deleted item and a private one look alike and nothing says that
+    an absent id as one neutral chip ("Unavailable"), so a deleted item and a private one look alike and nothing says that
     an item exists.
   - **A write may refer only to what its author may see now.** Chat asks projects through the port it `uses`
     (`projects.records`, `resolveRef`) under the author's own scope as the guard mints it, so a guest let into chat alone, a

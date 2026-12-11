@@ -125,6 +125,14 @@ const HUES = ['red', 'amber', 'green', 'blue', 'violet', 'neutral'] as const;
  */
 const STEP = 1.08;
 const MENU_FROM_PAGE = 1.09;
+/**
+ * A Board column's body, tinted toward its status's hue (D-392): the cards on it, its Add item and its empty line are drawn
+ * there, and its keyboard ring. Its head is the hue's badge colours (`pill-*-bg`), its hairline the badge's edge.
+ */
+const BOARD_TINTS = HUES.map((hue) => `board-tint-${hue}`);
+const BOARD_BANDS = HUES.map((hue) => `pill-${hue}-bg`);
+/** A card on its column stands off the tint as a raised surface off its page (D-368, D-390), in every theme. */
+const CARD_FROM_COLUMN = { light: 1.09, dark: 1.09, midnight: 1.09 } as const;
 const SYNTAX = [
   'syntax-keyword',
   'syntax-string',
@@ -349,6 +357,39 @@ export const PAIRS: readonly Pair[] = [
     BOUNDARY,
     'a checkbox, whose edge is its only cue, on every ground a row can have, a chosen row hovered too',
   ),
+  ...Object.entries(CARD_FROM_COLUMN).flatMap(([theme, minimum]) =>
+    BOARD_TINTS.map((background): Pair => ({
+      foreground: 'table-surface',
+      background,
+      minimum,
+      why: 'a Board card a tone off its tinted column, as a raised surface off its page (D-392); a surface’s ratio, not a text’s',
+      theme,
+    })),
+  ),
+  ...cross(
+    ['ink', 'ink-secondary', 'ink-tertiary'],
+    BOARD_TINTS,
+    TEXT,
+    'a Board column’s body: its Add item and the line an empty column says (D-392)',
+  ),
+  ...cross(
+    ['work-focus'],
+    [...BOARD_TINTS, ...BOARD_BANDS],
+    BOUNDARY,
+    'the keyboard ring on a Board column’s body and on the buttons of its tonal head (D-392)',
+  ),
+  ...cross(
+    ['ink-secondary', 'ink-tertiary', 'pill-red-ink'],
+    BOARD_BANDS,
+    TEXT,
+    'a Board column’s tonal head: its late count, its estimate and its buttons’ glyphs, on any status’s hue (D-392)',
+  ),
+  ...HUES.map((hue): Pair => ({
+    foreground: `pill-${hue}-ink`,
+    background: 'table-surface',
+    minimum: TEXT,
+    why: 'a Board column’s count, in its hue’s words on a white badge in the tonal head (D-392)',
+  })),
   ...cross(['work-focus'], WORK, BOUNDARY, 'the keyboard focus ring in the projects product'),
   ...cross(
     ['work-focus'],

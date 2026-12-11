@@ -193,6 +193,12 @@
   --color-pill-neutral-bg: var(--pill-neutral-bg);
   --color-pill-neutral-dot: var(--pill-neutral-dot);
   --color-pill-neutral-edge: var(--pill-neutral-edge);
+  --color-board-tint-red: var(--board-tint-red);
+  --color-board-tint-amber: var(--board-tint-amber);
+  --color-board-tint-green: var(--board-tint-green);
+  --color-board-tint-blue: var(--board-tint-blue);
+  --color-board-tint-violet: var(--board-tint-violet);
+  --color-board-tint-neutral: var(--board-tint-neutral);
   --color-solid-red-bg: var(--solid-red-bg);
   --color-solid-red-ink: var(--solid-red-ink);
 

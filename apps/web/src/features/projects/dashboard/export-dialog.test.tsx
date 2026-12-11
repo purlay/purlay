@@ -3,7 +3,7 @@
  * with the focus there, the CSV choices go away for Markdown, a sheet never loses its last column, the preview names the filter,
  * a Turkish reader's file is split by semicolons, and Escape closes it and gives the focus back.
  */
-import { afterEach, describe, expect, spyOn, test } from 'bun:test';
+import { afterEach, describe, expect, jest, spyOn, test } from 'bun:test';
 import { act, fireEvent, within } from '@testing-library/react';
 import { useState } from 'react';
 import type { OverviewRow, ProjectEvent, ProjectEventPage } from '@purlay/types';
@@ -999,39 +999,65 @@ describe('the export dialog', () => {
       expect(view.getByText('Download it as Markdown instead.')).toBeTruthy();
     });
 
+    /**
+     * The print's wait on a clock of the test's own, from the press on (`open` waits on real time, so it comes first).
+     * On the real clock a "not yet" was a race: a slow run let the 16 ms wait of an unset token pass inside `settle` (#1739).
+     * Whatever was set on it runs before the real clock is back, failed or not: a timer left on it never runs, and the
+     * focus scope a closing dialog clears on one (Radix, after 0 ms) would stay behind and hang the next test's dialog.
+     */
+    const onItsOwnClock = async (
+      steps: (tick: (ms: number) => Promise<void>) => Promise<void>,
+    ): Promise<void> => {
+      jest.useFakeTimers();
+      try {
+        await steps(async (ms) => {
+          await act(async () => {
+            jest.advanceTimersByTime(ms);
+            await Promise.resolve();
+          });
+        });
+      } finally {
+        act(() => {
+          jest.runOnlyPendingTimers();
+        });
+        jest.useRealTimers();
+      }
+    };
+    /** The exit token as the stylesheet would set it, taken away after the test. */
+    const exitLasts = (duration: string): void => {
+      const root = document.documentElement.style;
+      root.setProperty('--duration-exit', duration);
+      restore.push(() => {
+        root.removeProperty('--duration-exit');
+      });
+    };
+
     test('Print closes the dialog first, then prints', async () => {
+      exitLasts('200ms');
       const prints = catchPrints();
       const view = await open('print');
       const dialog = dialogOf(view);
       expect(within(dialog).queryByRole('group', { name: 'Include' })).toBeNull();
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Print' }));
-      await settle();
-      expect(view.queryByRole('dialog')).toBeNull();
-      expect(prints.count()).toBe(0);
-      await act(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 300));
+      await onItsOwnClock(async (tick) => {
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Print' }));
+        expect(view.queryByRole('dialog')).toBeNull();
+        expect(prints.count()).toBe(0);
+        await tick(216);
+        expect(prints.count()).toBe(1);
       });
-      expect(prints.count()).toBe(1);
     });
 
-    test('Print waits as long as the dialog takes to leave, which is the exit token’s length', async () => {
-      const root = document.documentElement.style;
-      root.setProperty('--duration-exit', '400ms');
-      try {
-        const prints = catchPrints();
-        const view = await open('print');
+    test('Print waits as long as the dialog takes to leave, which is the exit token’s length, and a frame', async () => {
+      exitLasts('400ms');
+      const prints = catchPrints();
+      const view = await open('print');
+      await onItsOwnClock(async (tick) => {
         fireEvent.click(within(dialogOf(view)).getByRole('button', { name: 'Print' }));
-        await act(async () => {
-          await new Promise((resolve) => setTimeout(resolve, 300));
-        });
+        await tick(415);
         expect(prints.count()).toBe(0);
-        await act(async () => {
-          await new Promise((resolve) => setTimeout(resolve, 250));
-        });
+        await tick(1);
         expect(prints.count()).toBe(1);
-      } finally {
-        root.removeProperty('--duration-exit');
-      }
+      });
     });
   });
 });

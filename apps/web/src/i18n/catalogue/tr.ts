@@ -2790,6 +2790,7 @@ export const tr = {
   'projects.board.tone.amber': 'Turuncu',
   'projects.board.tone.red': 'Kırmızı',
   'projects.board.columnFailed': 'Sütun değiştirilemedi.',
+  'projects.board.columnGone': 'Bu arada biri onu kaldırdı.',
   'projects.board.emptyColumn': '{status} boş',
   'projects.board.emptyHint': 'Buraya bir iş bırakın ya da yenisini ekleyin',
   'projects.board.expandColumn': {

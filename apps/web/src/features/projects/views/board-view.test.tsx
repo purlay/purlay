@@ -1058,6 +1058,34 @@ describe('coloured columns (D-392)', () => {
     view.unmount();
   });
 
+  test('a column whose status someone removed meanwhile sends nothing, and says it is gone', async () => {
+    const sent: unknown[] = [];
+    const { view } = await draw(
+      {},
+      {
+        project: () =>
+          Promise.resolve({
+            ...PROJECT,
+            statuses: PROJECT.statuses.filter((status) => status.id !== DOING),
+          }),
+        putProjectStatuses: (_workspace, _project, input) => {
+          sent.push(input);
+          return Promise.resolve(PROJECT);
+        },
+      },
+    );
+    const doing = columns(view)[1];
+    if (doing === undefined) throw new Error('no column');
+    await person().click(within(doing).getByRole('button', { name: 'More for In progress' }));
+    await person().click(await view.findByRole('menuitem', { name: 'Colour' }));
+    await person().click(await view.findByRole('menuitemradio', { name: 'Red' }));
+    expect(
+      await view.findByText('The column wasn’t changed. Someone removed it meanwhile.'),
+    ).toBeDefined();
+    expect(sent).toEqual([]);
+    view.unmount();
+  });
+
   test('a change of a column the server refuses is said in a toast', async () => {
     const { view } = await draw(
       {},
@@ -1071,7 +1099,9 @@ describe('coloured columns (D-392)', () => {
     await person().click(within(doing).getByRole('button', { name: 'More for In progress' }));
     await person().click(await view.findByRole('menuitem', { name: 'Colour' }));
     await person().click(await view.findByRole('menuitemradio', { name: 'Red' }));
-    expect(await view.findByText(/^The column wasn’t changed\./)).toBeDefined();
+    expect(
+      await view.findByText(/^The column wasn’t changed\. Something went wrong/),
+    ).toBeDefined();
     view.unmount();
   });
 });

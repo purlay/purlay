@@ -393,7 +393,11 @@ test.describe('the projects’ screens hold the approved design’s colours', ()
       );
       const board = [
         // A column's head is its status's tonal band (D-392): its name, its count and what needs an eye are read on it.
-        ...(await read(page, '[data-board-column] header', 'column head')),
+        ...(await read(
+          page,
+          '[data-board-column] header [class*="text-pill-"], [data-board-column] header [class*="text-ink-secondary"]',
+          'column head',
+        )),
       ].filter((one) => one.words);
       expect(board.length, say('the Board’s column heads were found')).toBeGreaterThan(0);
       // A card reached from the keyboard draws the ring too.

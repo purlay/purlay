@@ -150,6 +150,18 @@ const sameAccess = (
   return previous.historySince === current.historySince && previous.expiresAt === current.expiresAt;
 };
 
+const sameModules = (before: readonly string[], after: readonly string[]): boolean =>
+  before.length === after.length && before.every((module) => after.includes(module));
+
+/**
+ * A workspace granted other modules may now answer the item references it refused as a route nobody has (D-391): the refusal
+ * is forgotten and the references are asked again, and nothing else of the workspace is.
+ */
+const referencesReopened = (client: QueryClient, workspaceId: string): void => {
+  client.removeQueries({ queryKey: keys.referencesClosed(workspaceId) });
+  void client.resetQueries({ queryKey: [...keys.workItems(workspaceId), 'reference'] });
+};
+
 /** A reconnect or new admission may be the first current evidence after a missed control hint. */
 export const accountAccessChanged = (
   client: QueryClient,
@@ -173,6 +185,8 @@ export const accountAccessChanged = (
       resetContent(client, { workspaceId: previous.workspace.id }, false);
     else if (!sameAccess(previous.access, next.access))
       workspaceAccessChanged(client, previous.workspace.id);
+    else if (!sameModules(previous.modules ?? before.modules, next.modules ?? after.modules))
+      referencesReopened(client, previous.workspace.id);
   }
 };
 

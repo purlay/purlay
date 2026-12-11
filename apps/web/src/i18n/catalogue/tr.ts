@@ -3281,6 +3281,7 @@ export const tr = {
   'reference.card.nobody': 'Kimse',
   'reference.card.noDue': 'Son tarih yok',
   'reference.card.open': 'Aç',
+  'reference.card.unknown': 'Bilinmiyor',
   'reference.card.former': 'Eski bir üye',
   'message.task.done': 'Tamamlandı',
   'message.task.open': 'Tamamlanmadı',

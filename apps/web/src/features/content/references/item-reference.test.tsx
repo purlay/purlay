@@ -9,6 +9,7 @@ import { act, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { MeResponse, ReferencedItem } from '@purlay/types';
 import type { Api } from '../../../data/api';
+import { accountAccessChanged, workspaceAccessChanged } from '../../../data/access-change';
 import { ApiError } from '../../../data/errors';
 import { expectNoAxeViolations } from '../../../testing/axe';
 import { installDom } from '../../../testing/dom';
@@ -225,6 +226,50 @@ describe('a reference chip', () => {
     expect(asks).toBe(1);
   });
 
+  test('a workspace closed to the reader is asked again once its access changes (a guest let into projects)', async () => {
+    let open = false;
+    let asks = 0;
+    const referencedItems: Api['referencedItems'] = () => {
+      asks += 1;
+      return open
+        ? Promise.resolve([anItem()])
+        : Promise.reject(new ApiError(404, 'ROUTE_NOT_FOUND', 'Not found.'));
+    };
+    const view = await show(`see ${ref(LOGIN)}`, referencedItems);
+    expect(chips(view)).toHaveLength(0);
+    expect(asks).toBe(1);
+    // The server says the workspace's access changed (`WORKSPACE_UPDATED`, `accessChanged`): what was closed is asked again.
+    open = true;
+    act(() => {
+      workspaceAccessChanged(view.world.client, IDS.workspace);
+    });
+    await settle();
+    expect(asks).toBe(2);
+    expect(view.getByRole('link', { name: 'WEB-12, Fix login, In progress' })).toBeTruthy();
+  });
+
+  test('a workspace closed to the reader is asked again when its modules change', async () => {
+    let open = false;
+    let asks = 0;
+    const referencedItems: Api['referencedItems'] = () => {
+      asks += 1;
+      return open
+        ? Promise.resolve([anItem()])
+        : Promise.reject(new ApiError(404, 'ROUTE_NOT_FOUND', 'Not found.'));
+    };
+    const view = await show(`see ${ref(LOGIN)}`, referencedItems);
+    expect(asks).toBe(1);
+    // The session read again grants the workspace another set of modules: what was closed is asked again.
+    open = true;
+    const before = withProjects();
+    act(() => {
+      accountAccessChanged(view.world.client, { ...before, modules: ['chat'] }, before);
+    });
+    await settle();
+    expect(asks).toBe(2);
+    expect(view.getByRole('link', { name: 'WEB-12, Fix login, In progress' })).toBeTruthy();
+  });
+
   test('a failed resolve draws the label, never “Unavailable”: a network failure says nothing of the item', async () => {
     const view = await show(ref(LOGIN), () => Promise.reject(new TypeError('offline')));
     expect(chips(view)).toHaveLength(0);
@@ -367,6 +412,32 @@ describe('a reference’s hover card', () => {
     fireEvent.pointerEnter(chip, { pointerType: 'touch' });
     await waitFor(450);
     expect(view.queryByRole('group', { name: 'Fix login' })).toBeNull();
+  });
+
+  test('when the members cannot be read, the assignee is “Unknown”, not a placeholder that never ends', async () => {
+    const { referencedItems } = aResolve([anItem()]);
+    const view = await renderApp(
+      <SessionGate>
+        <WorkspaceScopeProvider slug="acme" notFound={null}>
+          {renderContent(ref(LOGIN))}
+        </WorkspaceScopeProvider>
+      </SessionGate>,
+      {
+        api: aSignedInApi({
+          me: () => Promise.resolve(withProjects()),
+          referencedItems,
+          members: () => Promise.reject(new ApiError(500, 'INTERNAL', 'Broken.')),
+        }),
+      },
+    );
+    await settle();
+    const chip = view.getByRole('link', { name: 'WEB-12, Fix login, In progress' });
+    fireEvent.pointerEnter(chip, { pointerType: 'mouse' });
+    await waitFor(450);
+    await settle();
+    const card = view.getByRole('group', { name: 'Fix login' });
+    expect(card.textContent).toContain('Unknown');
+    expect(card.querySelector('[aria-hidden="true"].bg-surface-200')).toBeNull();
   });
 
   test('an unavailable chip has no card', async () => {

@@ -3345,6 +3345,7 @@ export const en = {
   'reference.card.nobody': 'Nobody',
   'reference.card.noDue': 'No due date',
   'reference.card.open': 'Open',
+  'reference.card.unknown': 'Unknown',
   'reference.card.former': 'A former member',
   'message.task.done': 'Done',
   'message.task.open': 'Not done',

@@ -156,13 +156,17 @@ const ReferenceCard = ({
 }): React.JSX.Element => {
   const { t, format } = useI18n();
   const { navigate } = useRoute();
-  const members = useMembers(workspaceId).data;
-  // `null` nobody, `undefined` a person no longer in the workspace, `'pending'` while the members are read.
+  const people = useMembers(workspaceId);
+  const members = people.data;
+  // `null` nobody, `undefined` a person no longer in the workspace, `'pending'` while the members are read, `'unknown'` when
+  // they could not be.
   const assignee =
     item.assigneeId === null
       ? null
       : members === undefined
-        ? 'pending'
+        ? people.isError
+          ? 'unknown'
+          : 'pending'
         : members.find((member) => member.user.id === item.assigneeId)?.user;
   const { tone, shape } = lookOf(item);
   const status = statusWords(item, t);
@@ -201,6 +205,8 @@ const ReferenceCard = ({
           <dd className="m-0 flex min-w-0 items-center gap-2">
             {assignee === 'pending' ? (
               <Skeleton className="w-24" />
+            ) : assignee === 'unknown' ? (
+              <span className={label}>{t('reference.card.unknown')}</span>
             ) : assignee === null ? (
               <span className={label}>{t('reference.card.nobody')}</span>
             ) : assignee === undefined ? (

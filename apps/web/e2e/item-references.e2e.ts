@@ -117,11 +117,36 @@ test.describe('a reference to a work item in a message', () => {
       await page.keyboard.press('Escape');
       await expect(card).toBeHidden();
       await page.mouse.move(0, 0);
+
+      // Opened by the keyboard and used with the mouse: a press on Open leaves the focus on the chip, so the card stays for
+      // the click, which opens the item.
+      await chip.focus();
+      await page.keyboard.press('Tab');
+      const next = page.getByRole('group', { name: titles[1] ?? '' });
+      await expect(next).toBeVisible();
+      await next.getByRole('link', { name: 'Open' }).click();
+      await expect(page).toHaveURL(new RegExp(`\\?item=${second.id}$`));
+      await page.goto(`/w/${world.workspace.slug}/c/${world.channel.id}`);
+      await expect(chip).toBeVisible();
     }
 
     await chip.click();
     await expect(page).toHaveURL(new RegExp(`\\?item=${first.id}$`));
     await expect(page.locator('[data-item-panel]')).toContainText(titles[0] ?? '');
+
+    // A description that refers: its chip opens the item, not the editor, and the panel holding it is clean.
+    await world.owner.api.patch(`/api/workspaces/${world.workspace.id}/work-items/${third.id}`, {
+      body: `Önce ${ref(world.made, fourth)} bitsin.`,
+      bodyFormat: 'markdown',
+    });
+    await page.goto(`${world.made.path}?item=${third.id}`);
+    const panel = page.locator('[data-item-panel]');
+    const described = panel.locator('[data-description-stand-in] a[data-item-reference]');
+    await expect(described).toBeVisible();
+    await expectNoAxe(panel);
+    await described.click();
+    await expect(page).toHaveURL(new RegExp(`\\?item=${fourth.id}$`));
+    await expect(page.locator('[contenteditable="true"]')).toHaveCount(0);
   });
 
   test('photographed: a chip in each of the project’s statuses, one with no project, “Unavailable”, and the hover card', async ({
@@ -215,6 +240,15 @@ test.describe('a reference to a work item in a message', () => {
       expect(answer.status()).toBe(404);
       expect(await answer.text()).not.toContain(secret);
     }
+    // Asked straight, the resolve is the route nobody has, and says nothing of the item.
+    const asked = await guest.api
+      .get(`/api/workspaces/${world.workspace.id}/work-item-references?ids=${kept.id}`)
+      .then(
+        () => 'answered',
+        (error: unknown) => String(error),
+      );
+    expect(asked).toContain('answered 404');
+    expect(asked).not.toContain(secret);
     expect(await guestPage.content()).not.toContain(secret);
   });
 });

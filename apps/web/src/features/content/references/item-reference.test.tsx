@@ -4,6 +4,7 @@
  * see, which names nothing of the item; the label its author typed wherever no chip can be drawn.
  */
 import { describe, expect, test } from 'bun:test';
+import { useEffect, useState } from 'react';
 import { act, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { MeResponse, ReferencedItem } from '@purlay/types';
@@ -192,9 +193,35 @@ describe('a reference chip', () => {
       asks += 1;
       return Promise.reject(new ApiError(404, 'ROUTE_NOT_FOUND', 'Not found.'));
     };
-    const first = await show(`see ${ref(LOGIN)}`, closed);
-    expect(chips(first)).toHaveLength(0);
-    expect(first.container.textContent).toBe('see WEB-12');
+    // A second text arrives later, as a new message would: its reference is not asked for either.
+    const Later = (): React.ReactNode => {
+      const [shown, setShown] = useState(false);
+      useEffect(() => {
+        const timer = setTimeout(() => {
+          setShown(true);
+        }, 20);
+        return (): void => {
+          clearTimeout(timer);
+        };
+      }, []);
+      return shown ? renderContent(`and ${ref(DONE, 'WEB-9')}`) : null;
+    };
+    const view = await renderApp(
+      <SessionGate>
+        <WorkspaceScopeProvider slug="acme" notFound={null}>
+          {renderContent(`see ${ref(LOGIN)}`)}
+          <Later />
+        </WorkspaceScopeProvider>
+      </SessionGate>,
+      {
+        api: aSignedInApi({ me: () => Promise.resolve(withProjects()), referencedItems: closed }),
+      },
+    );
+    await settle();
+    await waitFor(50);
+    await settle();
+    expect(chips(view)).toHaveLength(0);
+    expect(view.container.textContent).toBe('see WEB-12and WEB-9');
     expect(asks).toBe(1);
   });
 

@@ -119,6 +119,23 @@ describe('the Board’s Group and Sort (views gap V1)', () => {
     await leave(world);
   });
 
+  test('by person, a column is grey and its menu changes no status: no Rename, no Colour (D-392)', async () => {
+    const world = await open({ path: '?view=board&group=assignee' });
+    const first = must(world.main().querySelector<HTMLElement>('section[data-board-column]'));
+    expect(must(first.querySelector('header')).className.split(' ')).toContain(
+      'bg-pill-neutral-bg',
+    );
+    await person().click(must(first.querySelector<HTMLElement>('[data-column-menu]')));
+    const menu = await world.view.findByRole('menu');
+    const items = within(menu)
+      .getAllByRole('menuitem')
+      .map((each) => each.textContent);
+    expect(items).toContain('Collapse column');
+    expect(items).not.toContain('Rename column');
+    expect(items).not.toContain('Colour');
+    await leave(world);
+  });
+
   test('Sort is on the Board too, and writes the address', async () => {
     const world = await open({ path: '?view=board' });
     await choose(world, /^Sort/, 'Due');

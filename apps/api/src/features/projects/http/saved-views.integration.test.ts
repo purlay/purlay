@@ -183,6 +183,8 @@ const DEFINITION: SavedViewDefinition = {
   group: 'status',
   sort: 'due',
   fields: { hidden: ['priority'] },
+  // A Board view's cards' density (D-394), additive: kept and answered as any clause is.
+  density: 'spacious',
 };
 
 /** Makes a view and answers it; the make must succeed. */
@@ -880,6 +882,11 @@ describe('integration: the limits of a saved view (spec §4)', () => {
         code: 'VALIDATION_FAILED',
       });
       expect(outcome(await make({ v: 1, sort: 'remaining' }))).toEqual({
+        status: 400,
+        code: 'VALIDATION_FAILED',
+      });
+      // The design's word for the middle density is not one the contract takes: comfortable is.
+      expect(outcome(await make({ v: 1, density: 'default' }))).toEqual({
         status: 400,
         code: 'VALIDATION_FAILED',
       });

@@ -2848,6 +2848,7 @@ export const en = {
   'projects.board.tone.amber': 'Amber',
   'projects.board.tone.red': 'Red',
   'projects.board.columnFailed': 'The column wasn’t changed.',
+  'projects.board.columnGone': 'Someone removed it meanwhile.',
   'projects.board.emptyColumn': 'Nothing in {status}',
   'projects.board.emptyHint': 'Drop an item here or add one',
   'projects.board.expandColumn': {

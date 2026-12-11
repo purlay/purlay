@@ -35,6 +35,14 @@ const statusesWith = (
   }),
 });
 
+/** The status a column's menu changes was removed by someone since the board was drawn. */
+class StatusGone extends Error {
+  constructor() {
+    super('The status was removed meanwhile.');
+    this.name = 'StatusGone';
+  }
+}
+
 /** The project's statuses with one changed, as the server will hold them once it takes the change. */
 const changedStatuses = (
   statuses: readonly ProjectStatus[],
@@ -72,13 +80,15 @@ export const useColumnChange = (
         });
       void api
         .project(workspace.id, projectId)
-        .then((fresh) =>
-          api.putProjectStatuses(
+        .then((fresh) => {
+          // Removed by someone since the board was drawn: a list without it would be taken as changing nothing.
+          if (!fresh.statuses.some((status) => status.id === statusId)) throw new StatusGone();
+          return api.putProjectStatuses(
             workspace.id,
             projectId,
             statusesWith(fresh.statuses, statusId, change),
-          ),
-        )
+          );
+        })
         .then((answer) => {
           client.setQueryData(queryKey, answer);
         })
@@ -86,7 +96,9 @@ export const useColumnChange = (
           if (before !== undefined) client.setQueryData(queryKey, before);
           show({
             tone: 'error',
-            message: `${t('projects.board.columnFailed')} ${describe(failure)}`,
+            message: `${t('projects.board.columnFailed')} ${
+              failure instanceof StatusGone ? t('projects.board.columnGone') : describe(failure)
+            }`,
             ...requestDetail(t, failure),
           });
         })

@@ -1935,7 +1935,7 @@ describe('waiting and failing', () => {
       over: {
         putProjectStatuses: () =>
           new Promise((resolve, reject) => {
-            answer = (refused) => {
+            answer = (refused): void => {
               if (refused) reject(new ApiError(500, 'INTERNAL', 'no'));
               else resolve(PROJECT);
             };

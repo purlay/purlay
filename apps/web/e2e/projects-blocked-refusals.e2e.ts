@@ -63,8 +63,21 @@ test.describe('the rules of blocking, as a member meets them', () => {
     const sibling = main.getByRole('listitem', {
       name: `${keyOf(made.detail, blocker)} Tedarikçi onayı`,
     });
-    const siblingBefore = await sibling.boundingBox();
-    const cardBefore = await card.boundingBox();
+    // Boxes in their column: the focused card grown by its note is brought whole into view, which may scroll the page under
+    // a column's taller tonal head (D-392); what must hold is that nothing moves inside the column.
+    const inColumn = async (
+      element: Locator,
+    ): Promise<{ x: number; y: number; width: number; height: number } | null> => {
+      const [box, frame] = await Promise.all([
+        element.boundingBox(),
+        column('Not started').boundingBox(),
+      ]);
+      return box === null || frame === null
+        ? null
+        : { ...box, x: box.x - frame.x, y: box.y - frame.y };
+    };
+    const siblingBefore = await inColumn(sibling);
+    const cardBefore = await inColumn(card);
 
     // Done by the number key: refused by the server, the card is back in its column and keeps the focus.
     await card.focus();
@@ -86,8 +99,8 @@ test.describe('the rules of blocking, as a member meets them', () => {
       page.locator('[role="status"], [role="alert"]').filter({ hasText: reason }),
     ).toHaveCount(1);
     // Nothing else moves under the note: the other card keeps its box, and this one its place (it grows by the note's line).
-    expect(await sibling.boundingBox()).toEqual(siblingBefore);
-    const cardAfter = await card.boundingBox();
+    expect(await inColumn(sibling)).toEqual(siblingBefore);
+    const cardAfter = await inColumn(card);
     expect(cardAfter?.x).toBe(cardBefore?.x);
     expect(cardAfter?.y).toBe(cardBefore?.y);
     test.info().annotations.push({

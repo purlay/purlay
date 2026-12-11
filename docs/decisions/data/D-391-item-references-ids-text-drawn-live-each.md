@@ -72,7 +72,7 @@ picker and the chip, then "Mentioned in" in the item panel.
     messages by the predicates the feed and Shared use (`withinMessageHistory`: channel visibility and a guest's history window;
     `notHiddenBy`; no tombstone), before the page and its cursor. A private channel the reader is not in leaves no trace, not even
     a count. Projects' list is the target's workspace's descriptions and comments, all of which the reader may read.
-- **Live data, batched.** A chip's key, title, status, assignee and due day are never stored with the reference; a client asks
+- **Live data, batched.** A chip's key, title, status (its name, tone and glyph, so a chip draws the mark the Board does; the owner, 2026-12-11), assignee and due day are never stored with the reference; a client asks
   projects once for every id on the screen (one statement, `id = any(...)`, at most 100), and a page of "Mentioned in" is one
   statement by its index. Socket frames reach chat's handler with the module's ports (`FrameContext.ports`, wired by the
   composition as for routes and workers), so the socket send and the HTTP send ask the same question; a scheduled message is

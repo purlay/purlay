@@ -15,7 +15,6 @@ import {
   ReferencedItems,
   messageId,
   type ProjectDetail,
-  type ReferencedItem,
   type WorkItem,
   type WorkItemComment,
 } from '@purlay/types';
@@ -438,6 +437,13 @@ describe('integration: what a reader is told of the items referred to', () => {
           dueOn: '2026-12-31',
         },
       );
+      // The status's own look, so a chip draws the glyph the Board does.
+      const status = await db
+        .selectFrom('work_items')
+        .innerJoin('project_statuses', 'project_statuses.id', 'work_items.status_id')
+        .select(['project_statuses.tone', 'project_statuses.glyph'])
+        .where('work_items.id', '=', item.id)
+        .executeTakeFirstOrThrow();
       const answer = await resolve(world, world.gul, [item.id, world.foreign.id, messageId(NOW)]);
       expect(outcome(answer)).toEqual({ status: 200, code: undefined });
       if (!Value.Check(ReferencedItems, answer.body)) throw new Error('not ReferencedItems');
@@ -448,7 +454,8 @@ describe('integration: what a reader is told of the items referred to', () => {
           title: 'Canlı',
           state: 'open',
           statusName: expect.any(String) as string,
-          statusTone: expect.any(String) as ReferencedItem['statusTone'],
+          statusTone: status.tone,
+          statusGlyph: status.glyph,
           assigneeId: world.mel.userId,
           dueOn: '2026-12-31',
           projectId: world.izmir.id,

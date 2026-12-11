@@ -9,6 +9,7 @@ import {
   ProjectViewsReceived,
   PutViewDefaultRequest,
   SAVED_VIEW_DEFINITION_MAX_BYTES,
+  SAVED_VIEW_DENSITIES,
   SAVED_VIEW_NAME_MAX,
   SHARED_VIEWS_PER_PROJECT_MAX,
   SavedViewDefinition,
@@ -125,8 +126,11 @@ describe('a saved view’s definition (version 1)', () => {
         group: 'stage',
         sort: 'manual',
         fields: { hidden: ['priority', 'timeSpent'] },
+        density: 'spacious',
       }),
     ).toBe(true);
+    for (const density of SAVED_VIEW_DENSITIES)
+      expect(Value.Check(SavedViewDefinition, { v: 1, density })).toBe(true);
     for (const wrong of [
       {},
       { v: 2 },
@@ -136,6 +140,8 @@ describe('a saved view’s definition (version 1)', () => {
       { v: 1, filter: { statuses: [ID, ID] } },
       { v: 1, filter: { due: { kind: 'before' } } },
       { v: 1, filter: { blocked: 'yes' } },
+      { v: 1, density: 'default' },
+      { v: 1, density: 'Compact' },
       { v: 1, fields: { hidden: ['Priority'] } },
       { v: 1, fields: { hidden: ['a'.repeat(33)] } },
     ])

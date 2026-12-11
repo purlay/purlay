@@ -71,6 +71,13 @@ export const SAVED_VIEW_SORTS = [
   'created',
 ] as const satisfies readonly TreeSort[];
 
+/**
+ * How much air a saved Board view gives its cards (D-394): compact (one line of title), comfortable (the default, two lines) or
+ * spacious (two larger lines and what the card is in). Additive and optional, so a view saved before it reads as comfortable.
+ */
+export const SAVED_VIEW_DENSITIES = ['compact', 'comfortable', 'spacious'] as const;
+export type SavedViewDensity = (typeof SAVED_VIEW_DENSITIES)[number];
+
 const Day = /* @__PURE__ */ Type.String({ format: 'date' });
 
 /** A due-day clause, as More filters keeps it (`DueClause`). */
@@ -111,8 +118,8 @@ const SavedFilter = /* @__PURE__ */ FromClient({
 const FieldKey = /* @__PURE__ */ Type.String({ pattern: '^[a-z][A-Za-z]{0,31}$' });
 
 /**
- * What a saved view holds besides its name and type, version 1: the quick filter (`only`), More filters, the grouping, the sort
- * and the fields it hides. A clause left out is the view type's default. Nothing else is taken (`additionalProperties: false`).
+ * What a saved view holds besides its name and type, version 1: the quick filter (`only`), More filters, the grouping, the sort,
+ * the fields it hides and its cards' density. A clause left out is the view type's default. Nothing else is taken (`additionalProperties: false`).
  */
 export const SavedViewDefinition = /* @__PURE__ */ FromClient({
   v: /* @__PURE__ */ Type.Literal(1),
@@ -138,6 +145,11 @@ export const SavedViewDefinition = /* @__PURE__ */ FromClient({
         uniqueItems: true,
       }),
     }),
+  ),
+  density: /* @__PURE__ */ Type.Optional(
+    /* @__PURE__ */ Type.Union(
+      SAVED_VIEW_DENSITIES.map((density) => /* @__PURE__ */ Type.Literal(density)),
+    ),
   ),
 });
 export type SavedViewDefinition = Static<typeof SavedViewDefinition>;

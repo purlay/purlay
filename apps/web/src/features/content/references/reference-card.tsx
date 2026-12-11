@@ -128,10 +128,14 @@ export const ReferenceCardLayer = ({
             onPointerEnter={() => {
               clearTimeout(timer.current);
             }}
+            // A press in the card keeps the focus where it is: on the chip that opened it, so the card stays for the click.
+            onPointerDown={(event) => {
+              event.preventDefault();
+            }}
             onPointerLeave={() => {
               later(false, CLOSE_AFTER_MS);
             }}
-            className="z-popover grid w-hovercard gap-3 rounded-xl border-hairline border-border-subtle bg-surface-100 p-4 text-ink shadow-float animate-pop-in data-[state=closed]:animate-pop-out"
+            className="z-popover grid w-hovercard gap-3 rounded-xl border-hairline border-border-subtle bg-surface-100 p-4 text-ink shadow-float animate-pop-in"
           >
             <ReferenceCard item={item} href={href} workspaceId={workspaceId} onOpen={close} />
           </Popover.Content>
@@ -178,14 +182,14 @@ const ReferenceCard = ({
           </span>
         )}
       </div>
-      <p className="m-0 text-row font-semibold text-balance break-words">{item.title}</p>
+      <p className="m-0 text-title text-balance break-words">{item.title}</p>
       <dl className="m-0 flex flex-col gap-2 text-label font-normal">
         <div className={ROW}>
           <dt className={TERM}>{t('projects.panel.status')}</dt>
           <dd className="m-0 flex min-w-0">
             <span
               className={cn(
-                'inline-flex h-pill-sm min-w-0 items-center gap-1 rounded-pill pr-2 pl-1 shadow-pill-edge',
+                'inline-flex h-pill-sm min-w-0 items-center gap-1 rounded-pill pr-2 pl-1 text-pill font-medium shadow-pill-edge',
                 PILL[tone],
               )}
             >

@@ -246,9 +246,11 @@ describe('the comments', () => {
     expect(list.getByText('@Doğancan Yılmaz')).toBeDefined();
     expect(list.getByRole('link', { name: 'https://example.test/x' })).toBeDefined();
     const unavailable = view.container.querySelector('[data-item-reference="unavailable"]');
-    expect(unavailable?.textContent).toBe('HR-4Unavailable');
+    expect(unavailable?.textContent).toBe('HR-4 Unavailable');
     // Never the address written out.
     expect(view.container.textContent).not.toContain('purlay:item');
+    // A comment that holds a chip reads in the 24px line; one that holds none keeps its own.
+    expect(unavailable?.closest('p')?.className).toContain('text-prose');
   });
 
   test('are listed oldest first after the making, mentions as names, links as links, a former member said as one', async () => {

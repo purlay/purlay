@@ -8,6 +8,9 @@ import { useState } from 'react';
 import { installDom } from '../../testing/dom';
 import { renderApp } from '../../testing/render';
 import { person } from '../../testing/user';
+import { aSession, aSignedInApi } from '../../testing/fixtures';
+import { SessionGate } from '../session/session';
+import { WorkspaceScopeProvider } from '../shell/workspace';
 import { DescriptionEditor, type DescriptionText } from './description-editor';
 
 installDom();
@@ -105,6 +108,59 @@ describe('the formatted description', () => {
     await waitFor(() => {
       expect(document.activeElement === box).toBe(true);
     });
+  });
+
+  test('a reference’s chip in the words is the item’s way in: pressing or focusing it never makes the editor (D-391)', async () => {
+    const id = '0199155c-8100-7b7f-8c11-2a4d3f9e1b71';
+    const view = await renderApp(
+      <SessionGate>
+        <WorkspaceScopeProvider slug="acme" notFound={null}>
+          <DescriptionEditor
+            heading={<h3>Description</h3>}
+            source={{ text: `Önce [WEB-12](purlay:item/${id}) bitsin`, format: 'markdown' }}
+            draft={null}
+            maxLength={10_000}
+            label="Description"
+            placeholder="Add a description"
+            invalid={false}
+            describedBy={undefined}
+            onChange={() => undefined}
+            onLeave={() => undefined}
+          />
+        </WorkspaceScopeProvider>
+      </SessionGate>,
+      {
+        api: aSignedInApi({
+          me: () => Promise.resolve({ ...aSession(), modules: ['chat', 'projects'] }),
+          referencedItems: () =>
+            Promise.resolve([
+              {
+                id,
+                key: 'WEB-12',
+                title: 'Girişi düzelt',
+                state: 'open',
+                statusName: 'Sürüyor',
+                statusTone: 'blue',
+                statusGlyph: 'half',
+                assigneeId: null,
+                dueOn: null,
+                projectId: null,
+                projectName: null,
+                archived: false,
+              },
+            ]),
+        }),
+      },
+    );
+    const chip = await view.findByRole('link', { name: 'WEB-12, Girişi düzelt, Sürüyor' });
+    const standIn = view.getByRole('textbox', { name: 'Description' });
+    fireEvent.pointerDown(chip);
+    act(() => {
+      chip.focus();
+    });
+    await new Promise((settle) => setTimeout(settle, 50));
+    expect(standIn.isConnected).toBe(true);
+    expect(view.container.querySelector('[contenteditable="true"]')).toBeNull();
   });
 
   test('reached by Tab and left by the next Tab before the editor is made there, the focus stays where the person took it', async () => {

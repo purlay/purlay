@@ -52,6 +52,10 @@ const loadEditor = async (): Promise<EditorModule> => {
   return loaded;
 };
 
+/** Whether an event began on a reference's chip in the words (D-391), which is a way to the item and not into the field. */
+const onReference = (target: EventTarget): boolean =>
+  target instanceof Element && target.closest('[data-item-reference]') !== null;
+
 /** How long a page may stay busy before the field is made anyway, where the browser has no idle callback to say so. */
 const IDLE_FALLBACK_MS = 600;
 /** Runs `work` once the page is idle; gives back how to call it off. */
@@ -310,17 +314,20 @@ export const DescriptionEditor = ({
       aria-invalid={invalid ? true : undefined}
       tabIndex={0}
       data-description-stand-in=""
-      onFocus={() => {
+      // A reference's chip is the item's own way in (D-391): a press or the focus on it opens the item, not the editor.
+      onFocus={(event) => {
+        if (onReference(event.target)) return;
         setWanted(true);
       }}
       // A press only fetches: the field changes on the focus the press gives it. Changed as the press begins, the stand-in
       // would be gone before the press focuses it, and the focus would land on the page instead of the editor.
-      onPointerDown={() => {
+      onPointerDown={(event) => {
+        if (onReference(event.target)) return;
         void loadEditor();
       }}
       className={cn(
         surfaceClasses,
-        'cursor-text py-2 outline-none [&_a]:pointer-events-none',
+        'cursor-text py-2 outline-none [&_a:not([data-item-reference])]:pointer-events-none',
         value === '' && 'text-ink-tertiary',
       )}
     >

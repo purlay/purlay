@@ -3274,6 +3274,7 @@ export const tr = {
   'message.link.external': 'Yeni sekmede açılır',
   'message.table': 'Tablo',
   'reference.loading': '{label}, yükleniyor',
+  'reference.state.open': 'Tamamlanmadı',
   'reference.unavailable': 'Erişilemiyor',
   'reference.archived': 'arşivlenmiş proje',
   'reference.card.archived': 'Arşivlenmiş proje',

@@ -195,7 +195,7 @@ test.describe('a reference to a work item in a message', () => {
     await memberPage.goto(path);
     await expect(memberPage.locator('[data-item-reference="item"]')).toHaveCount(1);
     const unavailable = memberPage.locator('[data-item-reference="unavailable"]');
-    await expect(unavailable).toHaveText(`${keyOf(world.made, doomed)}Unavailable`);
+    await expect(unavailable).toHaveText(`${keyOf(world.made, doomed)} Unavailable`);
     await expect(memberPage.getByText('Silinecek iş')).toHaveCount(0);
     const answered = (await memberResolves[0]?.json()) as ReferencedItems;
     expect(answered.data.map((item) => item.id)).toEqual([kept.id]);

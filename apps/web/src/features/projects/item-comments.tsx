@@ -132,8 +132,9 @@ const Body = ({
   readonly people: readonly User[];
 }): React.JSX.Element => {
   const parts: React.ReactNode[] = [];
+  const references = plainItemReferences(body);
   let from = 0;
-  for (const reference of plainItemReferences(body)) {
+  for (const reference of references) {
     parts.push(
       <Words
         key={`w${String(from)}`}
@@ -151,7 +152,16 @@ const Body = ({
   }
   parts.push(<Words key={`w${String(from)}`} text={body.slice(from)} people={people} at={from} />);
   return (
-    <p className="m-0 mt-0-5 text-comment break-words whitespace-pre-wrap text-ink">{parts}</p>
+    // A comment that holds a chip reads in the 24px line, as a message does: a 20px chip in a 20px line would grow it, and
+    // chips on two wrapped lines would touch.
+    <p
+      className={cn(
+        'm-0 mt-0-5 break-words whitespace-pre-wrap text-ink',
+        references.length === 0 ? 'text-comment' : 'text-prose',
+      )}
+    >
+      {parts}
+    </p>
   );
 };
 

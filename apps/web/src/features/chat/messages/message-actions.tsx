@@ -38,6 +38,7 @@ import { holdRow } from './active-row';
 import { useEditing } from './editing';
 import { ReactMenu } from './reactions';
 import { ConfirmDialog } from '../../../ui/confirm-dialog';
+import { selectedIn } from './selected-words';
 
 /** The list a row is drawn in: a menu opened from the row stays inside it, above the composer. */
 const LIST = '[data-message-list]';
@@ -132,22 +133,6 @@ const useQuoteReply = (): ((message: Message, selected: string | null) => boolea
     if (!sent) show({ message: t('message.quoteNowhere') });
     return sent;
   };
-};
-
-/**
- * The words the person selected inside this message, or null when the selection is elsewhere. Read
- * as the menu opens: choosing an item can move the selection before the item is told.
- */
-const selectedIn = (messageId: string): string | null => {
-  const selection = window.getSelection();
-  if (selection === null || selection.isCollapsed) return null;
-  const inside = (node: Node | null): boolean =>
-    (node instanceof Element ? node : node?.parentElement)
-      ?.closest('[data-message-id]')
-      ?.getAttribute('data-message-id') === messageId;
-  if (!inside(selection.anchorNode) || !inside(selection.focusNode)) return null;
-  const words = selection.toString().trim();
-  return words === '' ? null : words;
 };
 
 const MoreMenu = ({

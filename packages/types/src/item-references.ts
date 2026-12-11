@@ -7,7 +7,7 @@
 import { Type, type Static } from '@sinclair/typebox';
 import { PAGE_LIMIT } from './api';
 import { FromClient, Timestamp, User, Uuid } from './models';
-import { StatusTone, WorkItemState } from './projects';
+import { StatusGlyph, StatusTone, WorkItemState } from './projects';
 
 const Day = /* @__PURE__ */ Type.String({ format: 'date' });
 
@@ -44,7 +44,8 @@ export type ReferencedItemsQuery = Static<typeof ReferencedItemsQuery>;
 
 /**
  * An item as a reference chip and its hover card draw it, for one reader: its key (`null` in no project), title, state, its
- * status's name and tone, its assignee, due day, and its project, with whether that is archived.
+ * status's name, tone and glyph (the Board's mark: dashed, half, three quarters, check; `null` with no status, when `state`
+ * alone says open or done), its assignee, due day, and its project, with whether that is archived.
  */
 export const ReferencedItem = /* @__PURE__ */ Type.Object({
   id: Uuid,
@@ -56,6 +57,7 @@ export const ReferencedItem = /* @__PURE__ */ Type.Object({
     /* @__PURE__ */ Type.Null(),
   ]),
   statusTone: /* @__PURE__ */ Type.Union([StatusTone, /* @__PURE__ */ Type.Null()]),
+  statusGlyph: /* @__PURE__ */ Type.Union([StatusGlyph, /* @__PURE__ */ Type.Null()]),
   assigneeId: /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
   dueOn: /* @__PURE__ */ Type.Union([Day, /* @__PURE__ */ Type.Null()]),
   projectId: /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),

@@ -18,6 +18,7 @@ import {
   ITEM_REFERENCE_CANDIDATES_MAX,
   ITEM_REFERENCE_TITLE_QUERY_MIN,
   ITEM_REFERENCES_PER_TEXT_MAX,
+  STATUS_GLYPHS,
   STATUS_TONES,
   itemKeyOf,
   parseItemKey,
@@ -25,6 +26,7 @@ import {
   type ItemMentionPage,
   type ItemMentionQuery,
   type ReferencedItem,
+  type StatusGlyph,
   type StatusTone,
 } from '@purlay/types';
 import { AppError } from '../../platform/errors';
@@ -143,6 +145,9 @@ export const replaceReferences = async (
 const toneOf = (tone: string | null): StatusTone | null =>
   STATUS_TONES.find((known) => known === tone) ?? null;
 
+const glyphOf = (glyph: string | null): StatusGlyph | null =>
+  STATUS_GLYPHS.find((known) => known === glyph) ?? null;
+
 /** The items of `ids` in the workspace, as a chip and its card draw them; any other id is left out. One statement. */
 export const referencedItems = async (
   database: ProjectsDb,
@@ -168,6 +173,7 @@ export const referencedItems = async (
       'projects.archived_at',
       'project_statuses.name as status_name',
       'project_statuses.tone as status_tone',
+      'project_statuses.glyph as status_glyph',
     ])
     .where('work_items.workspace_id', '=', workspaceId)
     .where('work_items.id', 'in', wanted)
@@ -184,6 +190,7 @@ export const referencedItems = async (
         state: row.state,
         statusName: row.status_name,
         statusTone: toneOf(row.status_tone),
+        statusGlyph: glyphOf(row.status_glyph),
         assigneeId: row.assignee_id,
         dueOn: dayOf(row.due_on),
         projectId: row.project_id,

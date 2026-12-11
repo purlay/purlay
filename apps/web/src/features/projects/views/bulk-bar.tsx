@@ -18,11 +18,11 @@ import {
   DOT_TEXT,
   PRIORITIES_MOST_FIRST,
   PriorityGlyph,
-  StatusGlyph,
   hueOfTone,
   priorityKey,
   priorityOfKey,
 } from '../parts/pill';
+import { StatusGlyph } from '../../../ui/status-glyph';
 import { useSession } from '../../session/session';
 import { shortDay } from '../health-words';
 import { useCanDelete } from '../item-change';

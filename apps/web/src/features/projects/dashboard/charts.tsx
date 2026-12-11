@@ -10,7 +10,7 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { percentOf } from './days';
 import { HEALTH_WORD } from '../health';
 import { shortDay } from '../health-words';
-import { StatusGlyph } from '../parts/pill';
+import { StatusGlyph } from '../../../ui/status-glyph';
 import {
   busiestDay,
   burnUp,

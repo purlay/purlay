@@ -22,7 +22,8 @@ import { useDensity } from '../parts/density';
 import { BoardCard, type CardFacts } from '../parts/board-card';
 import { accentHue, shownAccent, useCardOptions } from '../parts/card-options';
 import { DEFAULT_HIDDEN_SET } from '../parts/view-fields';
-import { StatusGlyph, type Hue } from '../parts/pill';
+import { type Hue } from '../parts/pill';
+import { StatusGlyph } from '../../../ui/status-glyph';
 import { WorkIconButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
 import {

@@ -34,7 +34,7 @@ import { useProjectOverview } from './overview-query';
 import { projectSnapshotKey } from './project-store';
 import { useProjectsApi } from './projects-api';
 import { branchOf, mayUnlink, useUnlinkRights } from './project-work';
-import { StatusGlyph } from './parts/pill';
+import { StatusGlyph } from '../../ui/status-glyph';
 import { WorkButton, WorkIconButton } from './parts/work-button';
 import { workMenuContentClasses } from './parts/work-menu';
 import { useWorkToast } from './parts/work-toast';

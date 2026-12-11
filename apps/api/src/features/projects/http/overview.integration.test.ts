@@ -31,6 +31,7 @@ import { composition } from '../../../composition';
 import { fixedClock } from '../../../platform/clock';
 import { requireWorkspaceMembership } from '../../../platform/tenancy';
 import { NOW, testDependencies } from '../../../testing/doubles';
+import { analyzed } from '../../../testing/planner-statistics';
 import { aSignedInUser, type SignedInUser } from '../../../testing/signed-in';
 import { aUniqueSlug } from '../../../testing/users';
 import { createApp } from '../../../ingress/http/app';
@@ -858,6 +859,8 @@ describe('integration: the overview', () => {
                date '2026-09-05' + copy, copy + case when types.contains then 2 else 0 end, 'V'
         from types join statuses using (project_id), generate_series(1, 2) as copy
         where not types.contains or copy = 1`.execute(db);
+      // Planned on statistics that never saw these rows, the overview joins them once a row (#1710).
+      await analyzed(db, ['projects', 'project_types', 'project_statuses', 'work_items']);
 
       const answer = await call(overviewPath(w), ada);
       expect(answer.status).toBe(200);

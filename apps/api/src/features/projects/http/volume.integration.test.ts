@@ -1,7 +1,8 @@
 /**
  * A project at the cap (D-366, design §6.19, §6.23): 5 000 items over three levels, made by SQL. The 5 000th item is made and
  * the 5 001st refused; the project's delete, with every item held first in the lock order, ends inside the module's statement
- * timeout. On a cloned database: the delete commits, which the harness's rolled-back transaction would hide.
+ * timeout. On a cloned database: the delete commits, which the harness's rolled-back transaction would hide. Last, the
+ * statistics a world is planned on once analysed (`analyzed`, #1710).
  */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import {
@@ -9,6 +10,7 @@ import {
   CLONE_HOOK_MS,
   DROP_HOOK_MS,
   sql,
+  withRollback,
   type ClonedDatabase,
 } from '@purlay/db';
 import { WORK_ITEMS_PER_PROJECT_MAX } from '@purlay/types';
@@ -19,6 +21,7 @@ import { AppError } from '../../../platform/errors';
 import { requireWorkspaceMembership } from '../../../platform/tenancy';
 import { atomicallyOn } from '../../../platform/transactions';
 import { NOW } from '../../../testing/doubles';
+import { analyzed } from '../../../testing/planner-statistics';
 import { aProjectWorld, itemsOf, PROJECT_WORLDS } from '../../../testing/projects-volume';
 import { aUserRow } from '../../../testing/users';
 import { PROJECTS_STATEMENT_TIMEOUT_MS } from '../budget';
@@ -124,6 +127,8 @@ describe('integration: a project of 5 000 items', () => {
 
   test('a project at the cap is deleted, every item locked first, within the module’s statement timeout', async () => {
     const world = await aProjectWorld(cloned.db, PROJECT_WORLDS.large);
+    // Before the clock starts: planned on statistics that never saw the world, each item's delete scans the table (#1710).
+    await analyzed(cloned.db, ['work_items']);
     const started = performance.now();
     await atomicallyOn(cloned.db)(async (transaction) => {
       await sql`set local statement_timeout = ${sql.lit(PROJECTS_STATEMENT_TIMEOUT_MS)}`.execute(
@@ -145,4 +150,28 @@ describe('integration: a project of 5 000 items', () => {
     expect(took).toBeLessThan(PROJECTS_STATEMENT_TIMEOUT_MS);
     process.stdout.write(`deleting a project of 5 000 items took ${took.toFixed(0)} ms\n`);
   }, 120_000);
+
+  // Last in the file: it records the clone's items as pages with no row, and a test after it would be planned on that.
+  test('a world analysed in its own transaction is planned at its size, where the statistics said the table held no row (#1710)', async () => {
+    // What autovacuum records when it analyses the table while worlds are in flight and never committed: pages, no row in them.
+    await sql`
+      update pg_class set reltuples = 0, relpages = greatest(1, pg_relation_size(oid) / current_setting('block_size')::int)
+      where oid = 'work_items'::regclass`.execute(cloned.db);
+    // As the shared database's tests build a world: uncommitted, in the transaction that reads it.
+    await withRollback(async (transaction) => {
+      const world = await aProjectWorld(transaction, PROJECT_WORLDS.large);
+      const estimated = async (): Promise<number> => {
+        const { rows } = await sql<{
+          'QUERY PLAN': readonly { readonly Plan: { readonly 'Plan Rows': number } }[];
+        }>`explain (format json) select id from work_items where project_id = ${world.projectId}`.execute(
+          transaction,
+        );
+        return rows[0]?.['QUERY PLAN'][0]?.Plan['Plan Rows'] ?? Number.NaN;
+      };
+      // Planned on that, a join over the world's items runs once a row (#1710: 504s and statement timeouts).
+      expect(await estimated()).toBe(1);
+      await analyzed(transaction, ['work_items']);
+      expect(await estimated()).toBeGreaterThanOrEqual(WORK_ITEMS_PER_PROJECT_MAX / 2);
+    }, cloned.db);
+  }, 60_000);
 });

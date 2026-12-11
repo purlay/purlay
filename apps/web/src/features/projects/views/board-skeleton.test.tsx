@@ -1,0 +1,30 @@
+/** The Board while it loads (D-392): a column per status in its tone, so nothing changes colour when the cards arrive. */
+import { describe, expect, test } from 'bun:test';
+import { installDom } from '../../../testing/dom';
+import { renderApp } from '../../../testing/render';
+import { SkeletonBoard } from './board-skeleton';
+
+installDom();
+
+describe('the Board’s skeleton', () => {
+  test('says it is loading, and draws a column per status in its tone, its head the badge’s colours and its body the tint', async () => {
+    const view = await renderApp(
+      <SkeletonBoard label="Loading the project" hues={['neutral', 'blue', 'green']} />,
+    );
+    const status = view.getByRole('status');
+    expect(status.getAttribute('aria-busy')).toBe('true');
+    expect(status.textContent).toBe('Loading the project');
+    const columns = [...view.container.querySelectorAll<HTMLElement>('[data-skeleton-column]')];
+    expect(
+      columns.map((column) => column.firstElementChild?.className.includes('bg-pill-blue-bg')),
+    ).toEqual([false, true, false]);
+    expect(
+      columns.map((column) =>
+        column.lastElementChild?.className
+          .split(' ')
+          .find((name) => name.startsWith('bg-board-tint-')),
+      ),
+    ).toEqual(['bg-board-tint-neutral', 'bg-board-tint-blue', 'bg-board-tint-green']);
+    view.unmount();
+  });
+});

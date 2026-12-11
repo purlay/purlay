@@ -27,6 +27,7 @@ import {
   itemKeyOf,
   type ItemFilter,
   type ProjectDetail,
+  type ProjectStatus,
   type ProjectSnapshot,
   type SnapshotItem,
   type UpdateWorkItemRequest,
@@ -60,6 +61,8 @@ import {
 } from './parts/work-menu';
 import { WorkPage, pageTitleClasses } from './parts/work-page';
 import { SkeletonRows, WorkError, WorkState } from './parts/work-states';
+import { hueOfTone } from './parts/pill';
+import { SkeletonBoard } from './views/board-skeleton';
 import { WorkButton, workButtonClasses } from './parts/work-button';
 import {
   ProjectCrumbs,
@@ -200,10 +203,24 @@ const addressWith = (
 };
 
 /** What the screen looks like while the project comes: its header's lines and indented rows, so nothing moves. */
-/** A project's screen while it loads: the List's rows in their shape (the approved design's skeleton). */
-const ProjectSkeleton = (): React.JSX.Element => {
+/**
+ * A project's screen while it loads: the List's rows in their shape (the approved design's skeleton), or on the Board its
+ * columns in their statuses' tones once the project's statuses are known (D-392).
+ */
+const ProjectSkeleton = ({
+  board,
+}: {
+  readonly board?: readonly ProjectStatus[];
+}): React.JSX.Element => {
   const { t } = useI18n();
-  return <SkeletonRows label={t('projects.work.loading')} rows={8} />;
+  return board === undefined ? (
+    <SkeletonRows label={t('projects.work.loading')} rows={8} />
+  ) : (
+    <SkeletonBoard
+      label={t('projects.work.loading')}
+      hues={board.map((status) => hueOfTone(status.tone))}
+    />
+  );
 };
 
 /**
@@ -1265,11 +1282,13 @@ const WorkScreen = ({
     );
   }
 
+  // The Board's skeleton is its columns, in the statuses' tones, as soon as the project says what they are.
+  const boardSkeleton = shape !== undefined && view.id === 'board' ? { board: shape.statuses } : {};
   if (shape === undefined || (work === null && !snapshot.isError)) {
     return (
       <WorkPage title={shape?.name ?? t('projects.title')}>
         <div data-screen="project">
-          <ProjectSkeleton />
+          <ProjectSkeleton {...boardSkeleton} />
         </div>
       </WorkPage>
     );
@@ -1419,7 +1438,7 @@ const WorkScreen = ({
           />
           <div ref={motion.content} data-view-content="" className="flex min-h-0 flex-1 flex-col">
             {views.pending ? (
-              <ProjectSkeleton />
+              <ProjectSkeleton {...boardSkeleton} />
             ) : snapshot.isError || work === null || allItems === undefined ? (
               <WorkError
                 className="mt-6"
@@ -1505,7 +1524,7 @@ const WorkScreen = ({
                 </button>
               </p>
             ) : (
-              <Suspense fallback={<ProjectSkeleton />}>
+              <Suspense fallback={<ProjectSkeleton {...boardSkeleton} />}>
                 <View
                   work={work}
                   view={shown}

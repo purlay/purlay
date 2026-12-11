@@ -23,7 +23,7 @@ import {
 } from '../parts/work-menu';
 import type { BoardLane } from './board-lanes';
 import { COLUMN_HEAD, COLUMN_HUE } from './column-hues';
-import { useColumnChange } from './column-change';
+import type { ColumnChange } from './column-change';
 import { estimateHours, type ColumnSummary } from './column-summary';
 import type { ProjectWork } from './project-views';
 import { lookOf } from './row-parts';
@@ -143,6 +143,8 @@ interface ColumnHeadProps {
   readonly onCollapse: () => void;
   /** The board's icon buttons' answer to the pointer (`livelyIconClasses`). */
   readonly lively: string;
+  /** Renames the status or gives it another tone (`useColumnChange`, one for the board). */
+  readonly change: (statusId: string, change: ColumnChange) => void;
 }
 
 export const ColumnHead = ({
@@ -154,9 +156,9 @@ export const ColumnHead = ({
   onAdd,
   onCollapse,
   lively,
+  change,
 }: ColumnHeadProps): React.JSX.Element => {
   const { t, format } = useI18n();
-  const change = useColumnChange(work);
   const [renaming, setRenaming] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   // What the menu's choice opens once the menu has gone, in place of its return of focus to its button (r3 M1): the new item's

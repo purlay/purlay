@@ -35,6 +35,15 @@ const TASK_TYPE = id(901);
 const TODO = id(800);
 const DOING = id(801);
 const DONE = id(802);
+/** A status someone else added since the board was drawn. */
+const REVIEW = {
+  id: id(803),
+  name: 'Review',
+  position: 3,
+  category: 'open',
+  tone: 'violet',
+  glyph: 'three_quarters',
+} as const;
 
 const PROJECT: ProjectDetail = {
   id: id(700),
@@ -959,6 +968,8 @@ describe('coloured columns (D-392)', () => {
     const { view } = await draw(
       {},
       {
+        // Someone added a status since the board was drawn: the list sent is the project as the server has it now.
+        project: () => Promise.resolve({ ...PROJECT, statuses: [...PROJECT.statuses, REVIEW] }),
         putProjectStatuses: (_workspace, _project, input) => {
           sent.push(input);
           return Promise.resolve(PROJECT);
@@ -987,6 +998,7 @@ describe('coloured columns (D-392)', () => {
           { id: TODO, name: 'To do', category: 'open' },
           { id: DOING, name: 'In progress', category: 'open', tone: 'violet' },
           { id: DONE, name: 'Done', category: 'done' },
+          { id: REVIEW.id, name: 'Review', category: 'open' },
         ],
       },
     ]);
@@ -998,6 +1010,7 @@ describe('coloured columns (D-392)', () => {
     const { view } = await draw(
       {},
       {
+        project: () => Promise.resolve(PROJECT),
         putProjectStatuses: (_workspace, _project, input) => {
           sent.push(input);
           return Promise.resolve(PROJECT);
@@ -1015,6 +1028,17 @@ describe('coloured columns (D-392)', () => {
     await person().keyboard('{Escape}');
     await settle();
     expect(within(doing).queryByRole('textbox', { name: 'Column name' })).toBeNull();
+    // The focus is back on the menu it was opened from.
+    expect(
+      document.activeElement ===
+        within(doing).getByRole('button', { name: 'More for In progress' }),
+    ).toBe(true);
+    // A name emptied keeps the old one, and nothing is sent.
+    await person().click(within(doing).getByRole('button', { name: 'More for In progress' }));
+    await person().click(await view.findByRole('menuitem', { name: 'Rename column' }));
+    await person().clear(await within(doing).findByRole('textbox', { name: 'Column name' }));
+    await person().keyboard('{Enter}');
+    await settle();
     expect(sent).toEqual([]);
     await person().click(within(doing).getByRole('button', { name: 'More for In progress' }));
     await person().click(await view.findByRole('menuitem', { name: 'Rename column' }));
@@ -1037,7 +1061,10 @@ describe('coloured columns (D-392)', () => {
   test('a change of a column the server refuses is said in a toast', async () => {
     const { view } = await draw(
       {},
-      { putProjectStatuses: () => Promise.reject(new ApiError(500, 'INTERNAL', 'no')) },
+      {
+        project: () => Promise.resolve(PROJECT),
+        putProjectStatuses: () => Promise.reject(new ApiError(500, 'INTERNAL', 'no')),
+      },
     );
     const doing = columns(view)[1];
     if (doing === undefined) throw new Error('no column');

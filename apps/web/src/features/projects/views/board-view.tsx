@@ -311,6 +311,8 @@ const CardToolbar = ({
       onDoubleClick={stop}
       className={cn(
         'absolute top-2 right-2 z-raised flex items-center gap-0-5 rounded-2 bg-table-surface p-0-5 shadow-raised ring-1 ring-edge-container',
+        // On a phone only the menu stands, a finger's 44 in the card's corner over its key line, with no strip over the title.
+        'max-phone:top-0 max-phone:right-0 max-phone:bg-transparent max-phone:p-0 max-phone:shadow-none max-phone:ring-0',
         'opacity-0 transition-opacity duration-hover ease-standard group-hover:opacity-100 group-focus-within:opacity-100 has-aria-expanded:opacity-100 touch-only:opacity-100',
       )}
     >

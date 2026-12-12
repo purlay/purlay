@@ -3,7 +3,9 @@
     {
       "id": "chat",
       "requires": [],
-      "optional": [],
+      "optional": [
+        "projects"
+      ],
       "provides": [],
       "routes": [
         "/api/channels/**",
@@ -28,6 +30,7 @@
         "/api/workspaces/:workspaceId/integrations/github",
         "/api/workspaces/:workspaceId/presence",
         "/api/workspaces/:workspaceId/read",
+        "/api/workspaces/:workspaceId/record-mentions",
         "/api/workspaces/:workspaceId/reminders",
         "/api/workspaces/:workspaceId/saved",
         "/api/workspaces/:workspaceId/saved-searches",
@@ -77,6 +80,8 @@
         "/api/workspaces/:workspaceId/projects/**",
         "/api/workspaces/:workspaceId/work-item-comments/**",
         "/api/workspaces/:workspaceId/work-item-links/**",
+        "/api/workspaces/:workspaceId/work-item-reference-candidates",
+        "/api/workspaces/:workspaceId/work-item-references",
         "/api/workspaces/:workspaceId/work-items",
         "/api/workspaces/:workspaceId/work-items/**"
       ],

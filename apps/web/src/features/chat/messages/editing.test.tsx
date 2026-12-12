@@ -223,6 +223,30 @@ describe('editing', () => {
     view.unmountAll();
   });
 
+  test('editing words beside a reference keeps the reference as it was stored, the id and the key (D-393)', async () => {
+    const reference = '[WEB-12](purlay:item/0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b)';
+    const referring = aMessage(3, { sender: ME, content: `teh fix is ${reference}` });
+    const asked: string[] = [];
+    const view = await mountChannel({
+      messages: page([referring]),
+      api: {
+        editMessage: (_id, content) => {
+          asked.push(content);
+          return Promise.resolve({ ...referring, content });
+        },
+      },
+    });
+    open(view);
+    await openMenu(view, referring);
+    await person().click(view.getByRole('menuitem', { name: /Edit/ }));
+    const box = view.getByRole('textbox', { name: 'Edit your message' }) as HTMLTextAreaElement;
+    expect(box.value).toBe(`teh fix is ${reference}`);
+    const user = person();
+    await user.keyboard('{Home}{Delete}{Delete}{Delete}the{Enter}');
+    expect(asked).toEqual([`the fix is ${reference}`]);
+    view.unmountAll();
+  });
+
   test('Esc lets go and nothing is asked; Shift+Enter is a new line', async () => {
     const view = await mountChannel({ messages: page([mine]) });
     open(view);

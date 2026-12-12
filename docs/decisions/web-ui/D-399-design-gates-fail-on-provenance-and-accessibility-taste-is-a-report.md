@@ -27,7 +27,7 @@ Taste is measured and reported before a release.
 2. **The named exception is the only way past a hard gate.** `packages/tokens/exceptions.json`: an id, the gate, the sites
    it covers, the value, the reason and this kind of record, which must exist and name the id. A site is the finding's
    content: what was found and what wrote it (`raw-value z-index -10 -z-10 in SegmentTrack`, `local-raw --heat-0:
-   #222226`, `NEW_ROW_TINT_MS = 1_200`, `contrast border-strong on surface-000 (light)`), never a file and a count. A site
+   #222226`, `NEW_ROW_TINT_MS = 1_200 in TreeView`, `contrast border-strong on surface-000 (light)`), never a file and a count. A site
    that matches nothing fails, so an entry leaves with its value. Lint's allowed constants are the `constant` sites. The
    token page (`docs/design/tokens.md`) lists every exception, generated, so the owner reads them with the tokens.
    `apps/web/scale-allowlist.json` and its 670 counted uses are removed.
@@ -77,6 +77,8 @@ pixel, which this record does not do. The reasons are in `exceptions.json` and t
 | `follow-tone-surgery` | not-understood | Follow's class list cut by `.replace` |
 | `runtime-class-choices` | not-understood | a class chosen on mount, a template's art |
 | `table-frame-join` | not-understood | `overflow-clip ${RAISED_CONTAINER}` |
+| `popover-placement` | raw-value | Radix's `sideOffset` and `collisionPadding` in px |
+| `feed-motion-class` | not-understood | the chat feed's motion class picked by name through `classList` |
 | `timeline-skeleton-widths` | unknown-class | fifteen of the Timeline skeleton's width and offset classes, which build to nothing |
 | `scroll-thresholds`, `drag-thresholds` | constant | distances that are thresholds, not drawn |
 | `svg-user-units` | constant | the hero ring, chart dots and QR quiet zone in viewBox units |

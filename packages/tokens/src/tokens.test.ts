@@ -522,6 +522,13 @@ describe('the audit refuses', () => {
 });
 
 describe('the contrast report: taste, measured, never failing (D-399)', () => {
+  test('only a surface step is taste: no pair held to a text’s or a boundary’s floor is in the surface tier', () => {
+    const surfaces = PAIRS.filter((pair) => pair.tier === 'surface');
+    expect(surfaces.length).toBeGreaterThan(0);
+    for (const pair of surfaces)
+      expect([pair.foreground, pair.minimum < 3]).toEqual([pair.foreground, true]);
+  });
+
   test('a button’s edge so dark it reads as an outline is reported past its ceiling, not refused (D-390, D-400)', () => {
     const file = copy();
     // D-390's resting control edge, 3.37:1 on white: the line the owner called black.

@@ -128,7 +128,8 @@ export const judgeExceptions = (
     const record = decisionText(one.decision);
     if (record === undefined)
       problems.push(`${one.id}: ${one.decision} does not exist in docs/decisions`);
-    else if (!record.includes(one.id))
+    // Named as an id (`soft-control-edge`), not as a word a record happens to use.
+    else if (!record.includes(`\`${one.id}\``))
       problems.push(
         `${one.id}: ${one.decision} does not name it; the record that allows an exception says so`,
       );

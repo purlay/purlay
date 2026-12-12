@@ -74,6 +74,7 @@ export interface Scan {
 }
 
 const CLASS_HELPERS = new Set(['cn', 'clsx', 'cva', 'tv']);
+const CLASS_LIST_METHODS = new Set(['add', 'remove', 'toggle', 'replace']);
 /** Names whose value is a class list: an attribute, a prop, a constant. */
 const CLASS_NAME = /^(?:className|classes|[a-zA-Z]+ClassName|[a-zA-Z]+Classes)$/;
 /** A constant named for a class list (`iconClasses`): read whole, a typo in it found like any other. */
@@ -121,7 +122,13 @@ const DRAWN_ATTRIBUTES = new Set([
   'fillOpacity',
   'strokeOpacity',
 ]);
-const MOTION_KEYS = new Set(['duration', 'delay', 'easing']);
+/**
+ * Attributes whose number counts or orders rather than draws: anything else with a number in it is a drawn value
+ * (`markerWidth={13}`), so a new SVG attribute is judged without being listed.
+ */
+const COUNTING_ATTRIBUTE =
+  /^(?:tabIndex|rows|cols|maxLength|minLength|min|max|step|colSpan|rowSpan|span|start|value|level|key|index|count|total|page|limit|aria-.*|data-.*)$/;
+const MOTION_KEYS = new Set(['duration', 'delay', 'easing', 'ease']);
 const COMPARISONS = new Set<ts.SyntaxKind>([
   ts.SyntaxKind.LessThanToken,
   ts.SyntaxKind.LessThanEqualsToken,
@@ -562,14 +569,16 @@ export const scanSources = (sources: readonly Source[]): Scan => {
       return ts.isIdentifier(array) && follow(target.info, array, walk, kind);
     // A destructured prop named for classes (or a style) is its caller's: every `<Component className=…>` and
     // `…Style=` is read where it is written. A positional parameter is followed to its calls, whatever its name.
-    if (!ts.isParameter(node) && (kind === 'class' ? CLASS_NAME : STYLE_NAME).test(use.text))
-      return true;
+    const named = (kind === 'class' ? CLASS_NAME : STYLE_NAME).test(use.text);
+    if (!ts.isParameter(node) && named && kind === 'style') return true;
     const initializer = (node as ts.ParameterDeclaration | ts.BindingElement).initializer;
     if (initializer !== undefined) walk(target.info, initializer);
     let fn: ts.Node = node;
     while (!isFunctionLike(fn) && !ts.isSourceFile(fn)) fn = fn.parent;
     const name = functionName(fn);
-    if (name === undefined) return initializer !== undefined;
+    // A wrapped component (`forwardRef(({ className }) => …)`) has no name to find its callers by; a prop named for
+    // classes is still its caller's, whose attribute is read where it is written.
+    if (name === undefined) return initializer !== undefined || (named && !ts.isParameter(node));
     if (ts.isParameter(node) && ts.isIdentifier(node.name)) {
       const index = (fn as ts.SignatureDeclaration).parameters.indexOf(node);
       const given = callersOf(target.info, name, index);
@@ -577,14 +586,15 @@ export const scanSources = (sources: readonly Source[]): Scan => {
       return given.length > 0 || initializer !== undefined;
     }
     if (kind === 'style') return initializer !== undefined;
-    // A destructured prop: every `<Component prop=…>` is a class position, read once the callers are.
+    // A destructured prop: every `<Component prop=…>` and every `component({ prop: … })` is a class position, read once
+    // the callers are. One named for classes may go unpassed; any other is not read when nothing passes it.
     const key = `${name} ${use.text}`;
     if (!classProps.has(key))
       classProps.set(key, {
         info: target.info,
         site: use,
         found: false,
-        defaulted: initializer !== undefined,
+        defaulted: initializer !== undefined || named,
       });
     return true;
   };
@@ -650,6 +660,10 @@ export const scanSources = (sources: readonly Source[]): Scan => {
     }
     if (ts.isArrayLiteralExpression(node)) {
       for (const element of node.elements) classLeaf(info, element);
+      return;
+    }
+    if (ts.isSpreadElement(node)) {
+      classLeaf(info, node.expression);
       return;
     }
     if (ts.isObjectLiteralExpression(node)) {
@@ -792,6 +806,19 @@ export const scanSources = (sources: readonly Source[]): Scan => {
           styleLeaf(info, value);
           return;
         }
+      } else if (ts.isJsxSpreadAttribute(node) && ts.isObjectLiteralExpression(node.expression)) {
+        // `{...{ className: 'x' }}`: an object spread as attributes is read as the attributes it holds.
+        for (const property of node.expression.properties) {
+          if (!ts.isPropertyAssignment(property)) continue;
+          const name = property.name.getText(info.tree);
+          if (CLASS_NAME.test(name)) {
+            classPositions += 1;
+            classLeaf(info, property.initializer);
+          } else if (STYLE_NAME.test(name)) {
+            styles += 1;
+            styleLeaf(info, property.initializer);
+          }
+        }
       } else if (
         ts.isCallExpression(node) &&
         ts.isIdentifier(node.expression) &&
@@ -799,6 +826,18 @@ export const scanSources = (sources: readonly Source[]): Scan => {
       ) {
         classPositions += 1;
         classLeaf(info, node);
+        return;
+      } else if (
+        ts.isCallExpression(node) &&
+        ts.isPropertyAccessExpression(node.expression) &&
+        CLASS_LIST_METHODS.has(node.expression.name.text) &&
+        /(?:^|\.)classList$/.test(node.expression.expression.getText(info.tree))
+      ) {
+        // `el.classList.add(...DRAGGING)`: classes set by hand are classes too. A toggle's second argument is its switch.
+        classPositions += 1;
+        const given =
+          node.expression.name.text === 'toggle' ? node.arguments.slice(0, 1) : node.arguments;
+        for (const argument of given) classLeaf(info, argument);
         return;
       } else if (
         ts.isVariableDeclaration(node) &&
@@ -842,6 +881,21 @@ export const scanSources = (sources: readonly Source[]): Scan => {
                 ? attribute.initializer.expression
                 : attribute.initializer;
               if (value !== undefined) classLeaf(info, value);
+            }
+          }
+          if (
+            ts.isCallExpression(node) &&
+            ts.isIdentifier(node.expression) &&
+            node.expression.text === component
+          ) {
+            const [first] = node.arguments;
+            if (first !== undefined && ts.isObjectLiteralExpression(first)) {
+              for (const property of first.properties) {
+                if (property.name?.getText(info.tree) !== name) continue;
+                prop.found = true;
+                if (ts.isPropertyAssignment(property)) classLeaf(info, property.initializer);
+                else if (ts.isShorthandPropertyAssignment(property)) classLeaf(info, property.name);
+              }
             }
           }
           node.forEachChild(visit);
@@ -894,7 +948,8 @@ const rawNumbersIn = (info: FileInfo): readonly RawNumber[] => {
       ts.isJsxAttribute(node) &&
       ts.isIdentifier(node.name) &&
       node.name.text !== 'style' &&
-      DRAWN_ATTRIBUTES.has(node.name.text) &&
+      !COUNTING_ATTRIBUTE.test(node.name.text) &&
+      !CLASS_NAME.test(node.name.text) &&
       node.initializer !== undefined &&
       ts.isJsxExpression(node.initializer) &&
       node.initializer.expression !== undefined &&
@@ -907,6 +962,22 @@ const rawNumbersIn = (info: FileInfo): readonly RawNumber[] => {
       scalesBy(node.initializer)
     )
       add(node, `${node.name.getText(info.tree)}: ${node.initializer.getText(info.tree)}`);
+    // A style written as text: `el.style.cssText = '…'`, `el.setAttribute('style', '…')`.
+    const styleText =
+      ts.isBinaryExpression(node) &&
+      node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+      node.left.getText(info.tree).endsWith('.style.cssText')
+        ? node.right
+        : ts.isCallExpression(node) &&
+            ts.isPropertyAccessExpression(node.expression) &&
+            node.expression.name.text === 'setAttribute' &&
+            node.arguments[0] !== undefined &&
+            ts.isStringLiteralLike(node.arguments[0]) &&
+            node.arguments[0].text === 'style'
+          ? node.arguments[1]
+          : undefined;
+    if (styleText !== undefined && /\d/.test(styleText.getText(info.tree)))
+      add(node, node.getText(info.tree));
     node.forEachChild(visit);
   };
   visit(info.tree);
@@ -917,7 +988,7 @@ const rawNumbersIn = (info: FileInfo): readonly RawNumber[] => {
 
 interface NumericConstant {
   readonly info: FileInfo;
-  readonly declaration: ts.VariableDeclaration;
+  readonly declaration: ts.VariableDeclaration | ts.ParameterDeclaration | ts.BindingElement;
   readonly name: string;
   /** A table's numbers, when the constant is a table. */
   readonly table?: readonly number[];
@@ -950,12 +1021,11 @@ const tableNumbers = (value: ts.Node): readonly number[] => {
 const numericConstants = (info: FileInfo): readonly NumericConstant[] => {
   const found: NumericConstant[] = [];
   const visit = (node: ts.Node): void => {
+    // A `const`, a `let`, and a parameter's or a destructured name's default (`{ w = 13 }`).
     if (
-      ts.isVariableDeclaration(node) &&
+      (ts.isVariableDeclaration(node) || ts.isParameter(node) || ts.isBindingElement(node)) &&
       ts.isIdentifier(node.name) &&
-      node.initializer !== undefined &&
-      ts.isVariableDeclarationList(node.parent) &&
-      (node.parent.flags & ts.NodeFlags.Const) !== 0
+      node.initializer !== undefined
     ) {
       let value: ts.Expression = node.initializer;
       while (
@@ -964,8 +1034,16 @@ const numericConstants = (info: FileInfo): readonly NumericConstant[] => {
         ts.isParenthesizedExpression(value)
       )
         value = value.expression;
-      if (isNumber(value)) found.push({ info, declaration: node, name: node.name.text });
-      else if (ts.isObjectLiteralExpression(value) || ts.isArrayLiteralExpression(value)) {
+      if (isNumber(value)) {
+        // Nothing, one, a half: a start or a step, not a drawn value.
+        // A length by its name is judged whatever it holds, as lint does.
+        const lengthByName = LENGTH_NAME.test(node.name.text) && !node.name.text.endsWith('_MS');
+        if (
+          lengthByName ||
+          !NEUTRAL.has(Math.abs(Number(value.getText(info.tree).replace(/_/g, ''))))
+        )
+          found.push({ info, declaration: node, name: node.name.text });
+      } else if (ts.isObjectLiteralExpression(value) || ts.isArrayLiteralExpression(value)) {
         const numbers = tableNumbers(value);
         if (numbers.length > 0)
           found.push({ info, declaration: node, name: node.name.text, table: numbers });
@@ -1052,7 +1130,8 @@ const sinkOf = (info: FileInfo, use: ts.Node): string | undefined => {
  */
 const visualConstants = (infos: ReadonlyMap<string, FileInfo>): readonly VisualConstant[] => {
   const constants = [...infos.values()].flatMap(numericConstants);
-  const sinks = new Map<NumericConstant, string>();
+  /** Each constant's drawn places: the symbol that draws it, and what it reaches there. */
+  const sinks = new Map<NumericConstant, Map<string, string>>();
   for (const info of infos.values()) {
     // Which constants each name in this file carries: a constant itself, an import of one, a name computed from one.
     const carries = new Map<string, Set<NumericConstant>>();
@@ -1104,7 +1183,11 @@ const visualConstants = (infos: ReadonlyMap<string, FileInfo>): readonly VisualC
       if (ts.isIdentifier(node) && carries.has(node.text) && isReference(node)) {
         const sink = sinkOf(info, node);
         if (sink !== undefined)
-          for (const one of carries.get(node.text) ?? []) if (!sinks.has(one)) sinks.set(one, sink);
+          for (const one of carries.get(node.text) ?? []) {
+            const drawn = sinks.get(one) ?? new Map<string, string>();
+            if (!drawn.has(symbolOf(node))) drawn.set(symbolOf(node), sink);
+            sinks.set(one, drawn);
+          }
       }
       node.forEachChild(visit);
     };
@@ -1112,20 +1195,26 @@ const visualConstants = (infos: ReadonlyMap<string, FileInfo>): readonly VisualC
   }
   return constants.flatMap((constant) => {
     const named = LENGTH_NAME.test(constant.name) && !constant.name.endsWith('_MS');
-    const sink = sinks.get(constant) ?? (named ? 'name' : undefined);
-    if (sink === undefined) return [];
     const value = constant.declaration.initializer?.getText(constant.info.tree) ?? '';
-    return [
-      {
-        file: constant.info.file,
-        line: lineOf(constant.info, constant.declaration),
-        name: constant.name,
-        key:
-          constant.table === undefined
-            ? `${constant.name} = ${oneLine(value)}`
-            : `${constant.name} holds ${constant.table.map(String).join(' ')}`,
-        sink,
-      },
-    ];
+    const held =
+      constant.table === undefined
+        ? `${constant.name} = ${oneLine(value)}`
+        : `${constant.name} holds ${constant.table.map(String).join(' ')}`;
+    // A site is the constant and the symbol that draws it, so the same name and value drawn elsewhere is a new site. One
+    // only its name calls a length is placed by its file's name.
+    const drawn = [...(sinks.get(constant) ?? new Map<string, string>())];
+    const places: readonly (readonly [string, string])[] =
+      drawn.length > 0
+        ? drawn
+        : named
+          ? [[constant.info.file.split('/').at(-1) ?? '', 'name']]
+          : [];
+    return places.map(([where, sink]) => ({
+      file: constant.info.file,
+      line: lineOf(constant.info, constant.declaration),
+      name: constant.name,
+      key: `${held} in ${where}`,
+      sink,
+    }));
   });
 };

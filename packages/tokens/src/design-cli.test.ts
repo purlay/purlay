@@ -31,7 +31,7 @@ const repository = (exceptions: readonly object[], record = ''): string => {
   writeFileSync(join(root, 'apps/web/src/index.css'), STYLESHEET);
   writeFileSync(
     join(root, 'apps/web/src/a.tsx'),
-    'export const A = () => <div className="flex -z-10" />;\n',
+    'export const A = () => <div className="flex rounded-lg -z-10" />;\n',
   );
   writeFileSync(join(root, 'packages/tokens/exceptions.json'), JSON.stringify({ exceptions }));
   writeFileSync(join(root, 'docs/decisions/web-ui/D-7-layers.md'), `# D-7. Layers\n\n${record}\n`);
@@ -64,7 +64,7 @@ describe('design:check', () => {
   });
 
   test('passes when a named exception covers it and its record names it', () => {
-    const { status, out } = run('check', '--root', repository([LAYER], 'layer-below'));
+    const { status, out } = run('check', '--root', repository([LAYER], '`layer-below`'));
     expect(out).toContain('every hard finding is a named exception');
     expect(status).toBe(0);
   });
@@ -76,6 +76,8 @@ describe('design:report', () => {
     expect(status).toBe(0);
     expect(out).toContain('# Design report (D-399): measured, never failing');
     expect(out).toContain('hard findings 1');
+    // An off-scale token's use (`rounded-lg`, 10px) is reported, and the run still passes.
+    expect(out).toContain('off-scale radius 10px rounded-lg in A');
   });
 
   test('fails when it cannot run: a base that is no commit', () => {

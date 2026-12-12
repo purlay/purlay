@@ -175,7 +175,7 @@ describe('the verdict', () => {
       ],
     }),
   );
-  const record = (): string => 'box soft';
+  const record = (): string => '`box` `soft`';
 
   test('says what it scanned and what it could not read, and refuses each hard finding no exception names', () => {
     const verdict = judgeApplication(audit, exceptions, record);

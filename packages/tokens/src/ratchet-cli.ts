@@ -1,5 +1,5 @@
 /**
- * `bun run scale:ratchet <base>`: the debt list, held to the base branch (`ratchet.ts`, D-387, D-399).
+ * `bun run scale:ratchet <base>`: the debt list, held to the base branch (`ratchet.ts`, D-387, D-401).
  *
  * The root `package.json` names the list's path; the base comes last. A remote branch that is not fetched yet
  * (CI's shallow checkout) is fetched, one commit deep. Run as a process, as `tokens:check` is, and tested so
@@ -52,7 +52,7 @@ const main = (args: readonly string[]): number => {
   const problems = grown(lists);
   if (problems.length > 0) {
     process.stderr.write(
-      `The debt list only shrinks, or moves toward the scale (D-387, D-399). Against ${base} it grew:\n${problems.map((line) => `  - ${line}`).join('\n')}\nUse a value on the scale, or one nearer it; the list never takes a new entry.\n`,
+      `The debt list only shrinks, or moves toward the scale (D-387, D-401). Against ${base} it grew:\n${problems.map((line) => `  - ${line}`).join('\n')}\nUse a value on the scale, or one nearer it; the list never takes a new entry.\n`,
     );
     return 1;
   }

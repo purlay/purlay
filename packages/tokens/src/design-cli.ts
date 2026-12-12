@@ -1,5 +1,5 @@
 /**
- * The design gate and its report (D-399).
+ * The design gate and its report (D-401).
  *
  * - `bun run design:check`: the hard gate. Prints `scanned N, not understood M` and every hard finding no named
  *   exception covers, and fails on one. The same judgement `apps/web/src/provenance.test.ts` makes in the test run.
@@ -36,11 +36,11 @@ const check = async (): Promise<number> => {
   );
   process.stdout.write(`design gate: ${verdict.summary}\n`);
   if (verdict.problems.length === 0) {
-    process.stdout.write('design gate: every hard finding is a named exception (D-399)\n');
+    process.stdout.write('design gate: every hard finding is a named exception (D-401)\n');
     return 0;
   }
   process.stderr.write(
-    `design gate: ${String(verdict.problems.length)} refused (D-399):\n${verdict.problems.map((line) => `  - ${line}`).join('\n')}\n`,
+    `design gate: ${String(verdict.problems.length)} refused (D-401):\n${verdict.problems.map((line) => `  - ${line}`).join('\n')}\n`,
   );
   return 1;
 };
@@ -97,7 +97,7 @@ const report = async (args: readonly string[]): Promise<number> => {
   const findings: readonly ReportFinding[] = [...head.report, ...contrast];
   const { classPositions, styles, constants, stylesheets } = head.scanned;
   const lines: string[] = [
-    '# Design report (D-399): measured, never failing',
+    '# Design report (D-401): measured, never failing',
     '',
     `Scanned ${String(classPositions + styles + constants + stylesheets)}, not understood ${String(head.notUnderstood)}; hard findings ${String(head.hard.length)}, each a named exception or \`design:check\` fails.`,
     '',

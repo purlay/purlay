@@ -117,7 +117,7 @@ describe('tokens:check', () => {
   });
 });
 
-describe('tokens:check and the named contrast exceptions (D-399)', () => {
+describe('tokens:check and the named contrast exceptions (D-401)', () => {
   const edit = (
     root: string,
     change: (exceptions: { id: string; sites: string[] }[]) => void,

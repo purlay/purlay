@@ -1,6 +1,6 @@
 /**
  * The debt list is seen to refuse growth against its base, and to let a shrink and a move toward the scale through
- * (D-387, D-399).
+ * (D-387, D-401).
  */
 import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';

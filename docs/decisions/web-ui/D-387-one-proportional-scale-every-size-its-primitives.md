@@ -1,6 +1,6 @@
 # D-387. One proportional scale for every size, its primitives and roles, and a list of what is off it that only shrinks — amends D-97
 
-*Amended by D-399: only a value with no token behind it, a local raw property, a calc() factor and a place the scanner cannot read fail, unless a named exception covers them; the counted allow-list is gone, and the other findings are a measured report. A debt may move toward the scale.*
+*Amended by D-401: only a value with no token behind it, a local raw property, a calc() factor and a place the scanner cannot read fail, unless a named exception covers them; the counted allow-list is gone, and the other findings are a measured report. A debt may move toward the scale.*
 
 **Decided (the owner, 2026-12-09).** The owner's rule is that no size, spacing, alignment or type value is hard-coded.
 Each one comes from a token system built on a proportional scale with a stated ratio.

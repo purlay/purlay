@@ -1,4 +1,4 @@
-# D-399. The design gates fail on provenance and accessibility only, past them only by a named exception; taste is a measured report — amends D-387
+# D-401. The design gates fail on provenance and accessibility only, past them only by a named exception; taste is a measured report — amends D-387
 
 **Decided (the owner, 2026-12-12, polish round 2 §10 and #1694).** A design gate once made the design worse: it refused a
 negative bleed moving from 10 to 8px, a debt moving toward its step, and a file that was renamed, so the work went around it

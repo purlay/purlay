@@ -1,5 +1,5 @@
 /**
- * The design gate on the real application (D-399): every value comes from the tokens, every place is read, or a named
+ * The design gate on the real application (D-401): every value comes from the tokens, every place is read, or a named
  * exception says why not.
  *
  * `@purlay/tokens/provenance` scans every source file and stylesheet: the classes (followed through constants, tables,
@@ -19,7 +19,7 @@ const exceptions = parseExceptions(
 );
 const decisions = decisionReader(new URL('../../../docs/decisions', import.meta.url).pathname);
 
-describe('the design gate (D-399)', () => {
+describe('the design gate (D-401)', () => {
   test('reads the whole application, and says what it could not read', async () => {
     const audit = await auditApplication(root);
     // A check that found nothing proves nothing (CONTRIBUTING §6.4).
@@ -30,5 +30,6 @@ describe('the design gate (D-399)', () => {
     const verdict = judgeApplication(audit, exceptions, decisions);
     process.stdout.write(`design gate: ${verdict.summary}\n`);
     expect(verdict.problems).toEqual([]);
-  });
+    // The scan reads every source file: some 2 s alone, over 5 s beside the rest of the suite on a CI runner.
+  }, 30_000);
 });

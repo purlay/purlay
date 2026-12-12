@@ -23,7 +23,7 @@ on 4px, radius, sizes, strokes and durations. A value is a step of it, or it is 
 - **A value the scale lacks is not added by hand.** `scale-debt.json` lists the tokens off the scale at
   their values; `tokens:check` and CI's `scale:ratchet` refuse a new entry, and a value that moves away
   from its step. A move toward its step passes; when a value reaches the scale, remove its entry.
-- **The design gate is provenance and accessibility only (D-399).** A raw value that bypasses the tokens,
+- **The design gate is provenance and accessibility only (D-401).** A raw value that bypasses the tokens,
   a place the scanner cannot read, and a contrast under 4.5:1 (text) or 3:1 (a ring, a boundary) fail
   `bun run design:check`, `apps/web/src/provenance.test.ts` and `tokens:check`, unless a named exception in
   `exceptions.json` covers the site, with its value, reason and the record that names it. Taste (an
@@ -57,10 +57,10 @@ two independently.
 | `src/schema.ts` | the shape |
 | `src/model.ts` | soundness: weights, motion, themes, aliases, names, the scale's own rule; reports every problem at once |
 | `src/scale.ts`, `scale-debt.json` | which tokens are off the scale, and the list of them that only shrinks (D-387) |
-| `src/scale-audit.ts` | each use's value through its `var()` chain: raw, off the scale, another family's (D-387, D-399) |
+| `src/scale-audit.ts` | each use's value through its `var()` chain: raw, off the scale, another family's (D-387, D-401) |
 | `src/scan.ts` | what the application writes as a class, a style and a drawn number, and what it cannot read |
 | `src/provenance.ts`, `src/design-cli.ts` | the design gate and the measured report (`design:check`, `design:report`) |
-| `src/exceptions.ts`, `exceptions.json` | the named exceptions, the only way past a hard gate (D-399) |
+| `src/exceptions.ts`, `exceptions.json` | the named exceptions, the only way past a hard gate (D-401) |
 | `src/ratchet.ts`, `src/ratchet-cli.ts` | `bun run scale:ratchet <base>`: the debt list did not grow against the base branch |
 | `src/docs.ts` | `docs/design/tokens.md` |
 | `src/contrast.ts`, `src/pairs.ts`, `src/audit.ts` | readability, computed, and complete |

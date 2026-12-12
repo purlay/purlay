@@ -128,7 +128,7 @@ export const emitDocs = (model: Model, exceptions: readonly Exception[]): string
     '## Off the scale',
     '',
     `${String(off.length)} tokens, each listed at its value in \`packages/tokens/scale-debt.json\`, a list that only shrinks or`,
-    'moves toward the scale. A use of one is reported by `bun run design:report`, not refused (D-399).',
+    'moves toward the scale. A use of one is reported by `bun run design:report`, not refused (D-401).',
     '',
     table(
       ['Token', 'Family', 'Value'],
@@ -137,7 +137,7 @@ export const emitDocs = (model: Model, exceptions: readonly Exception[]): string
     '',
     '## Named exceptions',
     '',
-    `${String(exceptions.length)} exceptions in \`packages/tokens/exceptions.json\`, the only way past a hard design gate (D-399): a raw`,
+    `${String(exceptions.length)} exceptions in \`packages/tokens/exceptions.json\`, the only way past a hard design gate (D-401): a raw`,
     'value, a place the scanner cannot read, a contrast under its floor. Each names its sites by content, its value, why, and the',
     'record that allows it and names it.',
     '',

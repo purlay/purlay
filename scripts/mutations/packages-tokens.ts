@@ -13,7 +13,7 @@ export const PACKAGES_TOKENS: readonly Mutation[] = [
   },
   {
     id: 'audit-bare-number-local-passes',
-    why: 'a stylesheet’s own opacity or layer as a bare number passes as if it were a token (D-399)',
+    why: 'a stylesheet’s own opacity or layer as a bare number passes as if it were a token (D-401)',
     file: 'packages/tokens/src/scale-audit.ts',
     find: '(RAW_LOCAL.test(value) || BARE_NUMBER.test(value))',
     replace: 'RAW_LOCAL.test(value)',
@@ -21,7 +21,7 @@ export const PACKAGES_TOKENS: readonly Mutation[] = [
   },
   {
     id: 'audit-raw-value-is-a-debt',
-    why: 'a value with no token behind it is reported as a token’s debt, and never fails (D-399)',
+    why: 'a value with no token behind it is reported as a token’s debt, and never fails (D-401)',
     file: 'packages/tokens/src/scale-audit.ts',
     find: "add(token === undefined ? 'raw-value' : 'off-scale', `${family} ${label}`);",
     replace: "add('off-scale', `${family} ${label}`);",
@@ -37,7 +37,7 @@ export const PACKAGES_TOKENS: readonly Mutation[] = [
   },
   {
     id: 'audit-site-keyed-by-file',
-    why: 'a finding’s site names its file, so a rename or a move breaks every exception for it (wrong refusal 3, D-399)',
+    why: 'a finding’s site names its file, so a rename or a move breaks every exception for it (wrong refusal 3, D-401)',
     file: 'packages/tokens/src/scale-audit.ts',
     find: 'site: (_rule, key) => `${key} ${use.candidate} in ${use.symbol}`,',
     replace: 'site: (_rule, key) => `${use.file} ${key} ${use.candidate} in ${use.symbol}`,',
@@ -45,7 +45,7 @@ export const PACKAGES_TOKENS: readonly Mutation[] = [
   },
   {
     id: 'audit-site-without-selector',
-    why: 'a stylesheet exception admits the same declaration in any rule (D-399)',
+    why: 'a stylesheet exception admits the same declaration in any rule (D-401)',
     file: 'packages/tokens/src/scale-audit.ts',
     find: "const written = `${selectorAt(text, match.index)} { ${property}: ${value.replace(/\\s+/g, ' ')} }`;",
     replace:
@@ -54,7 +54,7 @@ export const PACKAGES_TOKENS: readonly Mutation[] = [
   },
   {
     id: 'audit-unresolved-dropped',
-    why: 'a var() chain that ends nowhere passes unjudged: the swallow D-399 closes',
+    why: 'a var() chain that ends nowhere passes unjudged: the swallow D-401 closes',
     file: 'packages/tokens/src/scale-audit.ts',
     find: "if (missing.length === 0 || !missing.every((name) => name.startsWith('--tw-')))",
     replace: "if (missing.length > 0 && !missing.every((name) => name.startsWith('--tw-')))",
@@ -78,7 +78,7 @@ export const PACKAGES_TOKENS: readonly Mutation[] = [
   },
   {
     id: 'contrast-ceiling-unreported',
-    why: 'an edge past its ceiling reads black and the report never says so (D-390, D-399)',
+    why: 'an edge past its ceiling reads black and the report never says so (D-390, D-401)',
     file: 'packages/tokens/src/audit.ts',
     find: 'if (pair.maximum !== undefined && ratio > pair.maximum)',
     replace: 'if (pair.maximum !== undefined && ratio > pair.maximum * 10)',
@@ -86,7 +86,7 @@ export const PACKAGES_TOKENS: readonly Mutation[] = [
   },
   {
     id: 'contrast-exception-ignored',
-    why: 'a named contrast exception does not pass its pair, so the soft edge is refused though the owner allowed it (D-399)',
+    why: 'a named contrast exception does not pass its pair, so the soft edge is refused though the owner allowed it (D-401)',
     file: 'packages/tokens/src/audit.ts',
     find: "exceptions.filter((one) => one.gate === 'contrast').flatMap((one) => one.sites),",
     replace: "exceptions.filter((one) => one.gate === 'raw-value').flatMap((one) => one.sites),",
@@ -94,7 +94,7 @@ export const PACKAGES_TOKENS: readonly Mutation[] = [
   },
   {
     id: 'contrast-surface-step-is-hard',
-    why: 'a surface’s step off its page refuses a change again: taste as a hard gate (D-399)',
+    why: 'a surface’s step off its page refuses a change again: taste as a hard gate (D-401)',
     file: 'packages/tokens/src/audit.ts',
     find: "  one.pair.tier !== 'surface' && one.ratio !== undefined && one.ratio < one.pair.minimum;",
     replace: '  one.ratio !== undefined && one.ratio < one.pair.minimum;',
@@ -102,7 +102,7 @@ export const PACKAGES_TOKENS: readonly Mutation[] = [
   },
   {
     id: 'control-edge-soft-again',
-    why: 'an input’s boundary is held to 1.6 again, under WCAG 1.4.11, with no exception to say so (D-399)',
+    why: 'an input’s boundary is held to 1.6 again, under WCAG 1.4.11, with no exception to say so (D-401)',
     file: 'packages/tokens/src/pairs.ts',
     find: 'const CONTROL_EDGE = BOUNDARY;',
     replace: 'const CONTROL_EDGE = 1.6;',
@@ -118,7 +118,7 @@ export const PACKAGES_TOKENS: readonly Mutation[] = [
   },
   {
     id: 'debt-move-toward-refused',
-    why: 'a debt moving toward its step is refused again: the wrong refusal that held D-387 step 6 back (D-399)',
+    why: 'a debt moving toward its step is refused again: the wrong refusal that held D-387 step 6 back (D-401)',
     file: 'packages/tokens/src/ratchet.ts',
     find: 'else if (before !== value && !towardScale(model, name, before, value))',
     replace: 'else if (before !== value)',
@@ -126,7 +126,7 @@ export const PACKAGES_TOKENS: readonly Mutation[] = [
   },
   {
     id: 'debt-moves-anywhere',
-    why: 'a debt moves away from its step, or to another value no nearer, and the list stops shrinking (D-399)',
+    why: 'a debt moves away from its step, or to another value no nearer, and the list stops shrinking (D-401)',
     file: 'packages/tokens/src/ratchet.ts',
     find: 'else if (before !== value && !towardScale(model, name, before, value))',
     replace: 'else if (before !== value && false)',
@@ -134,7 +134,7 @@ export const PACKAGES_TOKENS: readonly Mutation[] = [
   },
   {
     id: 'design-check-passes-refusals',
-    why: 'design:check exits 0 with a raw value no exception names: the gate stops failing in CI (D-399)',
+    why: 'design:check exits 0 with a raw value no exception names: the gate stops failing in CI (D-401)',
     file: 'packages/tokens/src/design-cli.ts',
     find: '  return 1;\n};',
     replace: '  return 0;\n};',
@@ -142,7 +142,7 @@ export const PACKAGES_TOKENS: readonly Mutation[] = [
   },
   {
     id: 'design-report-fails-on-findings',
-    why: 'the measured report fails on taste, which is the hard gate D-399 retired',
+    why: 'the measured report fails on taste, which is the hard gate D-401 retired',
     file: 'packages/tokens/src/design-cli.ts',
     find: '  return 0;\n};\n\nconst main',
     replace: '  return findings.length > 0 ? 1 : 0;\n};\n\nconst main',
@@ -150,7 +150,7 @@ export const PACKAGES_TOKENS: readonly Mutation[] = [
   },
   {
     id: 'exception-covers-every-gate',
-    why: 'an exception of one gate is judged by a check that cannot see it, and is called stale or covers what it should not (D-399)',
+    why: 'an exception of one gate is judged by a check that cannot see it, and is called stale or covers what it should not (D-401)',
     file: 'packages/tokens/src/exceptions.ts',
     find: 'const judged = exceptions.filter((one) => gates.includes(one.gate));',
     replace: 'const judged = exceptions;',
@@ -158,7 +158,7 @@ export const PACKAGES_TOKENS: readonly Mutation[] = [
   },
   {
     id: 'exception-id-as-a-word',
-    why: 'a record that only uses a word like the id is taken as naming the exception (D-399)',
+    why: 'a record that only uses a word like the id is taken as naming the exception (D-401)',
     file: 'packages/tokens/src/exceptions.ts',
     find: 'else if (!record.includes(`\\`${one.id}\\``))',
     replace: 'else if (!record.includes(one.id))',
@@ -166,7 +166,7 @@ export const PACKAGES_TOKENS: readonly Mutation[] = [
   },
   {
     id: 'exception-ignores-its-gate',
-    why: 'an exception for a stylesheet property also passes a calc() factor with the same text (D-399)',
+    why: 'an exception for a stylesheet property also passes a calc() factor with the same text (D-401)',
     file: 'packages/tokens/src/exceptions.ts',
     find: 'const refused = findings.filter((one) => !covered.has(`${one.gate} ${one.site}`));',
     replace:
@@ -175,7 +175,7 @@ export const PACKAGES_TOKENS: readonly Mutation[] = [
   },
   {
     id: 'exception-record-not-read',
-    why: 'an exception cites a record that never mentions it, so nobody decided it (D-399)',
+    why: 'an exception cites a record that never mentions it, so nobody decided it (D-401)',
     file: 'packages/tokens/src/exceptions.ts',
     find: 'else if (!record.includes(`\\`${one.id}\\``))',
     replace: 'else if (record.length < 0)',
@@ -183,7 +183,7 @@ export const PACKAGES_TOKENS: readonly Mutation[] = [
   },
   {
     id: 'exception-stale-site-kept',
-    why: 'an exception whose value changed or left keeps its place, covering nothing anyone sees (D-399)',
+    why: 'an exception whose value changed or left keeps its place, covering nothing anyone sees (D-401)',
     file: 'packages/tokens/src/exceptions.ts',
     find: '        problems.push(`${one.id}: ${site} matches nothing now; remove it, or name the new value`);',
     replace: '        void site;',
@@ -191,7 +191,7 @@ export const PACKAGES_TOKENS: readonly Mutation[] = [
   },
   {
     id: 'gate-drops-visual-constants',
-    why: 'the design gate on the real application stops judging the constants that draw (D-399)',
+    why: 'the design gate on the real application stops judging the constants that draw (D-401)',
     file: 'packages/tokens/src/provenance.ts',
     find: '  ...input.constants.map((constant): HardFinding => ({',
     replace: '  ...input.constants.slice(input.constants.length).map((constant): HardFinding => ({',
@@ -199,7 +199,7 @@ export const PACKAGES_TOKENS: readonly Mutation[] = [
   },
   {
     id: 'gate-verdict-forgets-refusals',
-    why: 'a hard finding no exception names is counted and still passes (D-399)',
+    why: 'a hard finding no exception names is counted and still passes (D-401)',
     file: 'packages/tokens/src/provenance.ts',
     find: '      ...judged.refused.map(',
     replace: '      ...judged.refused.slice(judged.refused.length).map(',
@@ -215,7 +215,7 @@ export const PACKAGES_TOKENS: readonly Mutation[] = [
   },
   {
     id: 'scan-attributes-by-allow-list',
-    why: 'a number in an attribute no list names (markerWidth) passes as if it counted (D-399)',
+    why: 'a number in an attribute no list names (markerWidth) passes as if it counted (D-401)',
     file: 'packages/tokens/src/scan.ts',
     find: '!COUNTING_ATTRIBUTE.test(node.name.text) &&',
     replace: 'DRAWN_ATTRIBUTES.has(node.name.text) &&',
@@ -223,7 +223,7 @@ export const PACKAGES_TOKENS: readonly Mutation[] = [
   },
   {
     id: 'scan-constant-site-without-symbol',
-    why: 'a constant’s exception admits the same name and value drawn anywhere (D-399)',
+    why: 'a constant’s exception admits the same name and value drawn anywhere (D-401)',
     file: 'packages/tokens/src/scan.ts',
     find: 'key: `${held} in ${where}`,',
     replace: 'key: held,',
@@ -231,7 +231,7 @@ export const PACKAGES_TOKENS: readonly Mutation[] = [
   },
   {
     id: 'scan-drawn-attribute-not-a-sink',
-    why: 'a constant that sets an SVG radius or a width is taken for a count, and its number is never judged (D-399)',
+    why: 'a constant that sets an SVG radius or a width is taken for a count, and its number is never judged (D-401)',
     file: 'packages/tokens/src/scan.ts',
     find: '      DRAWN_ATTRIBUTES.has(parent.name.text)\n',
     replace: '      DRAWN_ATTRIBUTES.has(`${parent.name.text}-`)\n',
@@ -239,7 +239,7 @@ export const PACKAGES_TOKENS: readonly Mutation[] = [
   },
   {
     id: 'scan-drops-an-unread-name',
-    why: 'a name the scanner cannot follow passes silently: the swallow D-399 closes',
+    why: 'a name the scanner cannot follow passes silently: the swallow D-401 closes',
     file: 'packages/tokens/src/scan.ts',
     find: "if (!follow(info, node, classLeaf, 'class')) unread(info, 'class', node);",
     replace: "follow(info, node, classLeaf, 'class');",
@@ -247,7 +247,7 @@ export const PACKAGES_TOKENS: readonly Mutation[] = [
   },
   {
     id: 'scan-follows-a-let',
-    why: 'a `let` is read by its first value, and a class assigned later ships unread (D-399)',
+    why: 'a `let` is read by its first value, and a class assigned later ships unread (D-401)',
     file: 'packages/tokens/src/scan.ts',
     find: 'ts.isVariableDeclarationList(node.parent) && (node.parent.flags & ts.NodeFlags.Const) !== 0;',
     replace: 'ts.isVariableDeclarationList(node.parent);',
@@ -255,7 +255,7 @@ export const PACKAGES_TOKENS: readonly Mutation[] = [
   },
   {
     id: 'scan-map-element-unread',
-    why: 'a row a .map callback is handed is not followed to its array, so its classes are unread (D-399)',
+    why: 'a row a .map callback is handed is not followed to its array, so its classes are unread (D-401)',
     file: 'packages/tokens/src/scan.ts',
     find: '    const array = elementSource(node);',
     replace: '    const array = elementSource(node) === undefined ? undefined : undefined;',
@@ -263,7 +263,7 @@ export const PACKAGES_TOKENS: readonly Mutation[] = [
   },
   {
     id: 'scan-number-never-scales',
-    why: 'a number written into a style, an SVG attribute or a motion passes as if it were a token (D-399)',
+    why: 'a number written into a style, an SVG attribute or a motion passes as if it were a token (D-401)',
     file: 'packages/tokens/src/scan.ts',
     find: '    if (ts.isNumericLiteral(node) && !NEUTRAL.has(Number(node.text))) found = true;',
     replace: '    if (ts.isNumericLiteral(node) && Number.isNaN(Number(node.text))) found = true;',
@@ -271,7 +271,7 @@ export const PACKAGES_TOKENS: readonly Mutation[] = [
   },
   {
     id: 'scan-prop-without-caller-passes',
-    why: 'a component prop no caller passes and nothing defaults is taken as read (D-399)',
+    why: 'a component prop no caller passes and nothing defaults is taken as read (D-401)',
     file: 'packages/tokens/src/scan.ts',
     find: "if (!prop.found && !prop.defaulted) unread(prop.info, 'class', prop.site);",
     replace: 'void prop;',
@@ -279,7 +279,7 @@ export const PACKAGES_TOKENS: readonly Mutation[] = [
   },
   {
     id: 'scan-props-only-from-jsx',
-    why: 'a prop handed by a call, not a JSX attribute, passes unread (D-399)',
+    why: 'a prop handed by a call, not a JSX attribute, passes unread (D-401)',
     file: 'packages/tokens/src/scan.ts',
     find: 'node.expression.text === component',
     replace: 'node.expression.text === `${component}-`',
@@ -287,7 +287,7 @@ export const PACKAGES_TOKENS: readonly Mutation[] = [
   },
   {
     id: 'scan-reads-only-style',
-    why: 'a style handed as `barStyle` is never read, and its numbers pass (D-399)',
+    why: 'a style handed as `barStyle` is never read, and its numbers pass (D-401)',
     file: 'packages/tokens/src/scan.ts',
     find: 'STYLE_NAME.test(node.name.text) && value !== undefined',
     replace: "node.name.text === 'style' && value !== undefined",
@@ -295,7 +295,7 @@ export const PACKAGES_TOKENS: readonly Mutation[] = [
   },
   {
     id: 'scan-skips-class-list',
-    why: 'classes set by hand through classList are never judged, as DRAGGING was not (D-399)',
+    why: 'classes set by hand through classList are never judged, as DRAGGING was not (D-401)',
     file: 'packages/tokens/src/scan.ts',
     find: 'CLASS_LIST_METHODS.has(node.expression.name.text)',
     replace: 'CLASS_LIST_METHODS.has(`${node.expression.name.text}-`)',
@@ -303,7 +303,7 @@ export const PACKAGES_TOKENS: readonly Mutation[] = [
   },
   {
     id: 'scan-style-text-unread',
-    why: 'a style written as text (cssText, setAttribute) passes unjudged (D-399)',
+    why: 'a style written as text (cssText, setAttribute) passes unjudged (D-401)',
     file: 'packages/tokens/src/scan.ts',
     find: 'if (styleText !== undefined && /\\d/.test(styleText.getText(info.tree)))',
     replace: 'if (styleText !== undefined && /^\\b$/.test(styleText.getText(info.tree)))',
@@ -311,7 +311,7 @@ export const PACKAGES_TOKENS: readonly Mutation[] = [
   },
   {
     id: 'scan-table-keys-are-classes',
-    why: 'a table’s keys are taken for classes, so a name like step-in is refused as a typo (D-399)',
+    why: 'a table’s keys are taken for classes, so a name like step-in is refused as a typo (D-401)',
     file: 'packages/tokens/src/scan.ts',
     find: 'if (ts.isStringLiteralLike(property.name) && isHelperArgument(node))',
     replace: 'if (ts.isStringLiteralLike(property.name))',
@@ -319,7 +319,7 @@ export const PACKAGES_TOKENS: readonly Mutation[] = [
   },
   {
     id: 'scan-trusts-a-positional-classname',
-    why: "a function’s parameter named className is taken as the caller’s, so `cap('z-50')` passes unread (D-399)",
+    why: "a function’s parameter named className is taken as the caller’s, so `cap('z-50')` passes unread (D-401)",
     file: 'packages/tokens/src/scan.ts',
     find: "    const named = (kind === 'class' ? CLASS_NAME : STYLE_NAME).test(use.text);\n",
     replace:

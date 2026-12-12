@@ -282,7 +282,7 @@ const commentText = (comment) => comment.value.trim();
 
 /**
  * The numeric constants lint lets through: the sites of the named exceptions to the `constant` gate, each `NAME = value`
- * (D-399). One list for lint and the design gate, by content, so a move or a rename of the file keeps it.
+ * (D-401). One list for lint and the design gate, by content, so a move or a rename of the file keeps it.
  */
 const ALLOWED_CONSTANTS = JSON.parse(
   readFileSync(new URL('./packages/tokens/exceptions.json', import.meta.url), 'utf8'),
@@ -378,7 +378,7 @@ const purlay = {
          * string, so nothing above sees it (D-387). It is refused where it is declared when its name says it is a
          * length, and where it is read when a `style` reads it; the number comes from the tokens instead
          * (`lengthPx` in `@purlay/tokens`). The constants that are thresholds rather than layout stay, each a named
-         * exception in `packages/tokens/exceptions.json` with its reason and decision (D-399).
+         * exception in `packages/tokens/exceptions.json` with its reason and decision (D-401).
          */
         const LENGTH_NAME = /(?:_PX$|GAP|HEIGHT)/;
         const NOT_A_LENGTH = /_MS$/;

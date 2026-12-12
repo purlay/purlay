@@ -1,5 +1,5 @@
 /**
- * The application's design gate (D-399): hard on provenance and accessibility, a measured report on taste.
+ * The application's design gate (D-401): hard on provenance and accessibility, a measured report on taste.
  *
  * Hard, each one refused unless a named exception (`exceptions.json`) covers it:
  * - a class that builds to nothing or to a raw value, and a class list assembled at runtime (`vocabulary.ts`);
@@ -387,7 +387,7 @@ export const judgeApplication = (
     problems: [
       ...judged.refused.map(
         (one) =>
-          `${one.where}  ${one.gate}  ${one.site}: a raw value that bypasses the tokens, or a place the scanner cannot read. Use a token, or name it in packages/tokens/exceptions.json with its reason and decision (D-399)`,
+          `${one.where}  ${one.gate}  ${one.site}: a raw value that bypasses the tokens, or a place the scanner cannot read. Use a token, or name it in packages/tokens/exceptions.json with its reason and decision (D-401)`,
       ),
       ...judged.problems,
     ],

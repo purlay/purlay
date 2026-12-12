@@ -1,5 +1,5 @@
 /**
- * The debt list only shrinks, or moves toward the scale (D-387, D-399).
+ * The debt list only shrinks, or moves toward the scale (D-387, D-401).
  *
  * `tokens:check` holds `scale-debt.json` to what the tokens have *now*; it cannot see that a change added a debt in the
  * same breath as listing it. This compares the list with the base branch's: a new entry is refused, and so is a value

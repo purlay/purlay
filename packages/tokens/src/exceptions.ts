@@ -1,5 +1,5 @@
 /**
- * The named exceptions to the hard design gates (D-399).
+ * The named exceptions to the hard design gates (D-401).
  *
  * The gates hard-fail on provenance and accessibility only: a raw value that bypasses the tokens, a place the scanner
  * cannot read, a contrast under WCAG's floor. The one way past them is an entry in `packages/tokens/exceptions.json`:
@@ -30,7 +30,7 @@ export interface Exception {
   readonly sites: readonly string[];
   readonly value: string;
   readonly reason: string;
-  /** `D-399`: the record that allows it, and names its id. */
+  /** `D-401`: the record that allows it, and names its id. */
   readonly decision: string;
 }
 
@@ -137,7 +137,7 @@ export const judgeExceptions = (
   return { refused, problems };
 };
 
-/** The decision records under `docs/decisions`, read by id (`D-399`): the text of `<area>/D-399-*.md`, or undefined. */
+/** The decision records under `docs/decisions`, read by id (`D-401`): the text of `<area>/D-401-*.md`, or undefined. */
 export const decisionReader = (root: string): ((id: string) => string | undefined) => {
   const files = new Map<string, string>();
   for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {

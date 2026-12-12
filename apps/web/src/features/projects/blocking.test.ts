@@ -16,6 +16,7 @@ const far: LinkedItem = {
   key: 'TED-9',
   title: 'Tedarikçi onayı',
   state: 'open',
+  startsOn: null,
   dueOn: '2026-11-01',
   projectId: '30000000-0000-7000-8000-000000000001',
   projectName: 'Tedarik',

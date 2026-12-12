@@ -6,7 +6,7 @@
  * @needs-modules projects
  */
 import { afterAll, describe, expect, test } from 'bun:test';
-import { closeIntegrationDatabase, withRollback, type Executor } from '@purlay/db';
+import { closeIntegrationDatabase, sql, withRollback, type Executor } from '@purlay/db';
 import {
   ESTIMATE_MAX_MINUTES,
   type ProjectDetail,
@@ -149,6 +149,73 @@ describe('integration: an item’s start and estimate', () => {
 
       const cleared = await call('PATCH', path, ada, { startsOn: null, estimateMinutes: null });
       expect(cleared.body).toMatchObject({ startsOn: null, estimateMinutes: null });
+    });
+  });
+});
+
+describe('integration: an item made with its start (D-397)', () => {
+  test('keeps startsOn with dueOn, alone or with neither, in a project or out of one; a start after the due day is refused by name and makes nothing', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const ada = person(w, 'ada');
+      const project = (
+        await call('POST', w.projects, ada, { templateId: 'simple-list', name: 'Plan' })
+      ).body as ProjectDetail;
+
+      const both = await call('POST', w.items, ada, {
+        title: 'Span',
+        projectId: project.id,
+        startsOn: '2026-12-10',
+        dueOn: '2026-12-20',
+      });
+      expect(both.status).toBe(201);
+      expect(both.body).toMatchObject({ startsOn: '2026-12-10', dueOn: '2026-12-20' });
+      const stored = await db
+        .selectFrom('work_items')
+        .select([sql<string>`to_char(starts_on, 'YYYY-MM-DD')`.as('starts')])
+        .where('id', '=', (both.body as WorkItem).id)
+        .executeTakeFirstOrThrow();
+      expect(stored.starts).toBe('2026-12-10');
+
+      const sameDay = await call('POST', w.items, ada, {
+        title: 'One day',
+        startsOn: '2026-12-10',
+        dueOn: '2026-12-10',
+      });
+      expect(sameDay.body).toMatchObject({ startsOn: '2026-12-10', dueOn: '2026-12-10' });
+      const startOnly = await call('POST', w.items, ada, { title: 'Open', startsOn: '2026-12-10' });
+      expect(startOnly.body).toMatchObject({ startsOn: '2026-12-10', dueOn: null });
+      const nulled = await call('POST', w.items, ada, { title: 'None', startsOn: null });
+      expect(nulled.body).toMatchObject({ startsOn: null });
+      const plain = await call('POST', w.items, ada, { title: 'Plain', dueOn: '2026-12-20' });
+      expect(plain.body).toMatchObject({ startsOn: null, dueOn: '2026-12-20' });
+
+      const before = await db
+        .selectFrom('work_items')
+        .select((eb) => eb.fn.countAll<string>().as('count'))
+        .where('workspace_id', '=', w.id)
+        .executeTakeFirstOrThrow();
+      const late = await call('POST', w.items, ada, {
+        title: 'Backwards',
+        startsOn: '2026-12-21',
+        dueOn: '2026-12-20',
+      });
+      expect(late.status).toBe(400);
+      expect(errorOf(late).code).toBe('VALIDATION_FAILED');
+      expect(errorOf(late).details?.fields).toEqual({
+        startsOn: 'The start is on or before the due date.',
+      });
+      const after = await db
+        .selectFrom('work_items')
+        .select((eb) => eb.fn.countAll<string>().as('count'))
+        .where('workspace_id', '=', w.id)
+        .executeTakeFirstOrThrow();
+      expect(after.count).toBe(before.count);
+      for (const startsOn of ['2026-02-30', '2026-1-1', 'soon']) {
+        const refused = await call('POST', w.items, ada, { title: 'Bad', startsOn });
+        expect({ startsOn, status: refused.status }).toEqual({ startsOn, status: 400 });
+      }
     });
   });
 });

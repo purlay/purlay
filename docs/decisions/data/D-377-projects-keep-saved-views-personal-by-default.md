@@ -1,6 +1,7 @@
 # D-377. Projects keep saved views, personal by default and shared by choice, beside a person's and the project's default view
 
 *Amended by D-389: + View's menu lists the types not built yet, disabled with their release; a view's menu shows the actions the person may not take, disabled, with why.*
+*Amended by D-397: the API also stores Timeline and Calendar views and defaults, ahead of their screens; the web draws only the kinds it has shipped.*
 
 **Decided (the owner, 2026-12-04).** The views leave the sidebar and sit above the tasks as a bar (plan G1.V, views spec v1
 §1 V1–V17). The owner approved the data it needs: one migration, `projects/0023`, with `project_saved_views`,

@@ -150,6 +150,7 @@ describe('integration: what is blocked, as the reads say it (plan G2)', () => {
         key: `${world.igdir.key}-1`,
         title: 'Tedarikçi onayı',
         state: 'open',
+        startsOn: null,
         dueOn: null,
         projectId: world.igdir.id,
         projectName: 'Iğdır',
@@ -234,6 +235,33 @@ describe('integration: what is blocked, as the reads say it (plan G2)', () => {
       expect((unlinked.body as ProjectSnapshot).linkedItems?.map((item) => item.title)).toEqual([
         'Tedarikçi onayı',
       ]);
+    });
+  });
+
+  test('a far item carries its start, so an arrow reaches it; moving that start alone changes the validator (D-397)', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const supplier = await anItem(world, 'Tedarikçi onayı', world.igdir);
+      const install = await anItem(world, 'Kurulum', world.izmir);
+      await blocks(world, supplier, install);
+      const itemPath = `/api/workspaces/${world.workspace}/work-items/${supplier.id}`;
+      await world.call('PATCH', itemPath, world.oz, {
+        startsOn: '2026-12-07',
+        dueOn: '2026-12-09',
+      });
+      const first = await world.call('GET', snapshotPath(world, world.izmir), world.oz);
+      expect(
+        (first.body as ProjectSnapshot).linkedItems?.map((far) => [far.startsOn, far.dueOn]),
+      ).toEqual([['2026-12-07', '2026-12-09']]);
+
+      await world.call('PATCH', itemPath, world.oz, { startsOn: '2026-12-08' });
+      const moved = await world.call('GET', snapshotPath(world, world.izmir), world.oz, undefined, {
+        'if-none-match': first.etag ?? '',
+      });
+      expect(moved.status).toBe(200);
+      expect(
+        (moved.body as ProjectSnapshot).linkedItems?.map((far) => [far.startsOn, far.dueOn]),
+      ).toEqual([['2026-12-08', '2026-12-09']]);
     });
   });
 

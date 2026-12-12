@@ -8,21 +8,20 @@
  * - **The opening view**: the person's default, else the project's, else List, skipping a step that cannot be opened.
  */
 import {
-  BUILT_PROJECT_VIEW_KINDS,
   SAVED_VIEW_NAME_MAX,
   savedViewNameKey,
-  type ProjectViewKind,
   type ProjectViewsReceived,
   type SavedViewDefinition,
   type SavedViewVisibility,
   type ViewChoice,
 } from '@purlay/types';
+import { isShippedViewKind, type ShippedViewKind } from './shipped-views';
 import { readDefinition } from './view-state';
 
 export interface BarView {
   readonly id: string;
   readonly name: string;
-  readonly kind: ProjectViewKind;
+  readonly kind: ShippedViewKind;
   readonly visibility: SavedViewVisibility;
   /** Who made it (a personal view's maker is the person); `null` once nobody is known. */
   readonly createdBy: string | null;
@@ -43,20 +42,17 @@ export interface ViewsRead {
 }
 
 /** The standard view a project opens on when nothing else is chosen. */
-const FIRST_VIEW: ProjectViewKind = 'list';
-
-const isBuiltKind = (kind: string): kind is ProjectViewKind =>
-  (BUILT_PROJECT_VIEW_KINDS as readonly string[]).includes(kind);
+const FIRST_VIEW: ShippedViewKind = 'list';
 
 const choiceOf = (choice: ProjectViewsReceived['defaults']['mine']): ViewChoice | null => {
   if (choice === null) return null;
   if ('viewId' in choice) return { viewId: choice.viewId };
-  return isBuiltKind(choice.kind) ? { kind: choice.kind } : null;
+  return isShippedViewKind(choice.kind) ? { kind: choice.kind } : null;
 };
 
 export const readViews = (received: ProjectViewsReceived): ViewsRead => ({
   views: received.views.flatMap((view): BarView[] =>
-    isBuiltKind(view.kind)
+    isShippedViewKind(view.kind)
       ? [
           {
             id: view.id,
@@ -114,7 +110,7 @@ export const mayReorder = (visibility: SavedViewVisibility, rights: ViewRights):
 
 /** The project's default: a lead's or an admin's, and a standard view or a shared one, never someone's personal view. */
 export const mayDefaultForProject = (
-  view: BarView | ProjectViewKind,
+  view: BarView | ShippedViewKind,
   rights: ViewRights,
 ): boolean =>
   rights.write && rights.leads && (typeof view === 'string' || view.visibility === 'shared');

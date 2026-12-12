@@ -3,9 +3,9 @@
  * from what is on screen — is what is asked of `onCreate`; a name refused is said under it and the form stays open.
  */
 import { describe, expect, test } from 'bun:test';
+import type { ShippedViewKind } from './shipped-views';
 import * as Popover from '@radix-ui/react-popover';
 import { within } from '@testing-library/react';
-import type { ProjectViewKind } from '@purlay/types';
 import { installDom } from '../../../testing/dom';
 import { aSignedInApi } from '../../../testing/fixtures';
 import { renderApp } from '../../../testing/render';
@@ -18,7 +18,7 @@ installDom();
 
 interface Options {
   readonly mode?: AddMode;
-  readonly kind?: ProjectViewKind;
+  readonly kind?: ShippedViewKind;
   readonly modified?: boolean;
   readonly leads?: boolean;
   readonly problem?: (name: string) => string | null;

@@ -37,9 +37,9 @@ describe('the limits of saved views (D-377, spec §4)', () => {
     });
   });
 
-  test('the stored kinds are the five standard views in the bar’s order; only List and Board are built', () => {
+  test('the stored kinds are the five standard views in the bar’s order; only List, Board, Timeline and Calendar are built', () => {
     expect(PROJECT_VIEW_KINDS).toEqual(['list', 'board', 'timeline', 'calendar', 'workload']);
-    expect(BUILT_PROJECT_VIEW_KINDS).toEqual(['list', 'board']);
+    expect(BUILT_PROJECT_VIEW_KINDS).toEqual(['list', 'board', 'timeline', 'calendar']);
   });
 });
 
@@ -169,7 +169,8 @@ describe('the requests of saved views', () => {
       definition: { v: 1 },
     };
     expect(Value.Check(CreateSavedViewRequest, make)).toBe(true);
-    expect(Value.Check(CreateSavedViewRequest, { ...make, kind: 'timeline' })).toBe(false);
+    expect(Value.Check(CreateSavedViewRequest, { ...make, kind: 'timeline' })).toBe(true);
+    expect(Value.Check(CreateSavedViewRequest, { ...make, kind: 'workload' })).toBe(false);
     expect(Value.Check(CreateSavedViewRequest, { ...make, name: '' })).toBe(false);
     expect(Value.Check(CreateSavedViewRequest, { ...make, name: 'a‮b' })).toBe(false);
   });

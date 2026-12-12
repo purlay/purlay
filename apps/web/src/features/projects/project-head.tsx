@@ -9,6 +9,7 @@
 import * as Popover from '@radix-ui/react-popover';
 import { memo, useMemo, useRef, useState } from 'react';
 import type { ProjectDetail, SnapshotItem, WorkspaceMember } from '@purlay/types';
+import type { ShippedViewKind } from './views/shipped-views';
 import { useI18n } from '../../i18n/i18n-provider';
 import type { Formatters } from '../../i18n/format';
 import type { PlainKey, Translate } from '../../i18n/types';
@@ -39,13 +40,7 @@ import {
 import { pageTitleClasses } from './parts/work-page';
 import { rowChangesBetween } from './project-store';
 import { containerLabel } from './project-work';
-import type {
-  ItemFilter,
-  ProjectViewKind,
-  SavedViewDensity,
-  TreeGrouping,
-  TreeSort,
-} from '@purlay/types';
+import type { ItemFilter, SavedViewDensity, TreeGrouping, TreeSort } from '@purlay/types';
 import { GROUPINGS, SORTS } from './views/project-views';
 import type { ListDrag } from './views/manual-order';
 import { MoreFiltersPanel, type FilterChoices } from './views/more-filters-panel';
@@ -382,7 +377,7 @@ interface NewItemKinds {
 
 export interface Toolbar {
   /** The type of the view on screen: the List's controls (group, sort, density) or the Board's. */
-  readonly view: ProjectViewKind;
+  readonly view: ShippedViewKind;
   readonly query: string;
   readonly onQuery: (query: string) => void;
   readonly only: 'mine' | 'overdue' | null;

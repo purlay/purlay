@@ -51,6 +51,7 @@ const linked = (n: number, over: Partial<LinkedItem> = {}): LinkedItem => ({
   key: `IZM-${String(n)}`,
   title: `Item ${String(n)}`,
   state: 'open',
+  startsOn: null,
   dueOn: null,
   projectId: id(700),
   projectName: 'Yeni şube açılışı — İzmir',

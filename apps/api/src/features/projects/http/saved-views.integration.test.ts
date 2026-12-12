@@ -483,8 +483,42 @@ describe('integration: saved views, made, read, changed and deleted (D-377)', ()
       expect((cleared.body as ProjectViews).defaults.mine).toBeNull();
       // A kind not built yet is refused by the contract.
       expect(
-        outcome(await world.call('PUT', path, world.mel, { scope: 'me', kind: 'timeline' })),
+        outcome(await world.call('PUT', path, world.mel, { scope: 'me', kind: 'workload' })),
       ).toEqual({ status: 400, code: 'VALIDATION_FAILED' });
+    });
+  });
+
+  test('Timeline and Calendar views are saved, listed and made a default; Workload is refused (D-397)', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      for (const kind of ['timeline', 'calendar'] as const) {
+        const answer = await world.call('POST', world.views, world.mel, {
+          id: anId(),
+          name: `Plan ${kind}`,
+          kind,
+          visibility: 'personal',
+          definition: { v: 1 },
+        });
+        expect({ kind, ...outcome(answer) }).toEqual({ kind, status: 201, code: undefined });
+        expect((answer.body as SavedView).kind).toBe(kind);
+        const standard = await world.call('PUT', `${world.views}/default`, world.mel, {
+          scope: 'me',
+          kind,
+        });
+        expect({ kind, status: standard.status }).toEqual({ kind, status: 200 });
+      }
+      expect((await listOf(world, world.mel)).views.map((view) => view.kind).toSorted()).toEqual([
+        'calendar',
+        'timeline',
+      ]);
+      const workload = await world.call('POST', world.views, world.mel, {
+        id: anId(),
+        name: 'Yük',
+        kind: 'workload',
+        visibility: 'personal',
+        definition: { v: 1 },
+      });
+      expect(outcome(workload)).toEqual({ status: 400, code: 'VALIDATION_FAILED' });
     });
   });
 });

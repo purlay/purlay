@@ -16,9 +16,9 @@ import {
   isStandardViewName,
   messageId,
   savedViewNameKey,
-  type ProjectViewKind,
   type SavedViewVisibility,
 } from '@purlay/types';
+import type { ShippedViewKind } from './shipped-views';
 import { codeOf } from '../../../data/failure';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { systemClock } from '../../../system-clock';
@@ -66,7 +66,7 @@ import {
 /** The parameters a view's address may hold beyond its state: which view, and the item open in the panel. */
 const ITEM = 'item';
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const isStandardId = (id: string): id is ProjectViewKind =>
+const isStandardId = (id: string): id is ShippedViewKind =>
   PROJECT_VIEWS.some((view) => view.id === id);
 /** Where the once-only first-use hint is remembered as seen, per person. */
 const HINT_SEEN = 'purlay.projects.viewsHintSeen';
@@ -91,7 +91,7 @@ export interface ViewBarInputs {
 export interface ViewBarModel {
   /** The view the address asks for waits on the saved views: the screen draws its skeleton meanwhile. */
   readonly pending: boolean;
-  readonly kind: ProjectViewKind;
+  readonly kind: ShippedViewKind;
   readonly currentId: string;
   readonly state: ViewState;
   /** Shows another state of the current view (a filter, a grouping, a sort): written to the address over the view's own. */
@@ -195,7 +195,7 @@ export const useViewBar = ({
           ? standardView('list').id
           : opening;
   const current = views.find((view) => view.id === currentId);
-  const kind: ProjectViewKind = current?.kind ?? (isStandardId(currentId) ? currentId : 'list');
+  const kind: ShippedViewKind = current?.kind ?? (isStandardId(currentId) ? currentId : 'list');
 
   // The view's own state, its clauses read against what the project holds: a clause dropped is never a change.
   const baseRaw = current?.definition == null ? PLAIN_STATE : stateOfDefinition(current.definition);
@@ -476,7 +476,7 @@ export const useViewBar = ({
    * sees it, offers to share it, and says it again under the name the rename gives it.
    */
   const make = useCallback(
-    (kind: ProjectViewKind): void => {
+    (kind: ShippedViewKind): void => {
       const first = t(`projects.views.newName.${kind}`);
       const mine = views.filter((each) => each.visibility === 'personal').map((each) => each.name);
       const name = freeName(

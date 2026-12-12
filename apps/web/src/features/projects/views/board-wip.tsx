@@ -318,7 +318,7 @@ const WipLimitForm = ({
               className={cn(
                 'flex h-small flex-1 items-center justify-center rounded-1 px-2 text-control font-medium max-phone:h-touch',
                 chosen === each.mode
-                  ? 'bg-table-surface text-ink shadow-work-card'
+                  ? 'bg-table-surface text-ink shadow-work-card inset-ring inset-ring-button-edge'
                   : 'text-ink-secondary hover:text-ink',
               )}
             >

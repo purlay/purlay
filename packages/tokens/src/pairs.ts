@@ -661,6 +661,12 @@ export const EXEMPT: Readonly<Record<string, string>> = {
     'the track of a switch that is off, under its white knob: the switch also has its words beside it and its knob’s place, and it looks as it did before the control edge turned opaque (D-390)',
   ...Object.fromEntries(
     HUES.map((hue) => [
+      `column-edge-${hue}`,
+      'decorative: a Board column’s hairline in its hue, soft in dark (D-400); the column is told by its band, its tint and its name',
+    ]),
+  ),
+  ...Object.fromEntries(
+    HUES.map((hue) => [
       `pill-${hue}-edge`,
       'decorative: a badge’s hairline in its own hue; its fill and its words carry it',
     ]),

@@ -13,7 +13,10 @@ import { freeze } from '../../shell/nav-motion';
 
 const CHOSEN = '[aria-pressed="true"], [aria-selected="true"]';
 
-/** The track is a well, a tone below what it sits on, with no line round it; the chosen segment's raised key says the choice (D-400). */
+/**
+ * The track is a well, a tone below what it sits on, with no line round it; the chosen segment's key is raised and wears a
+ * button's soft edge (D-400), so the choice reads by more than its shadow.
+ */
 const segmentTrackClasses =
   'relative isolate inline-flex shrink-0 rounded-primary bg-surface-well p-0-5';
 
@@ -93,7 +96,7 @@ export const SegmentTrack = ({
       <span
         ref={key}
         aria-hidden="true"
-        className="pointer-events-none absolute top-0-5 bottom-0-5 left-0 -z-10 origin-left rounded-segment bg-table-surface opacity-0 shadow-work-segment"
+        className="pointer-events-none absolute top-0-5 bottom-0-5 left-0 -z-10 origin-left rounded-segment bg-table-surface opacity-0 shadow-work-segment inset-ring inset-ring-button-edge"
       />
       {children}
     </div>

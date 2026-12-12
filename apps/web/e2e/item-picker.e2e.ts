@@ -240,7 +240,8 @@ test.describe('the item picker', () => {
       await page.keyboard.press('Backspace');
       await box.pressSequentially('#');
       const list = picker(page);
-      await expect(list.getByRole('option')).toHaveCount(TITLES.length);
+      // The project's stages are items too: the newest eight of them all.
+      await expect(list.getByRole('option')).toHaveCount(8);
       await page.evaluate(() => document.fonts.ready);
       for (const theme of ['light', 'dark', 'midnight'] as const) {
         await page.evaluate((chosen) => {

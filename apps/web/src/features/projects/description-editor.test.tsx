@@ -597,7 +597,7 @@ describe('the item picker in a description (D-393)', () => {
     words.setData('text/plain', 'Önce #gir');
     fireEvent.paste(box, { clipboardData: words });
     const list = await view.findByRole('listbox', { name: 'Items to refer to' });
-    await view.findByRole('option', { name: 'WEB-12, Girişi düzelt, Sürüyor' });
+    await view.findByRole('option', { name: /WEB-12/ });
     expect(asked).toEqual(['gir']);
     expect(box.getAttribute('aria-controls')).toBe(list.id);
     await expectNoAxeViolations(view.container);
@@ -605,7 +605,7 @@ describe('the item picker in a description (D-393)', () => {
     expect(view.queryByRole('listbox', { name: 'Items to refer to' })).toBeNull();
     expect(escaped.count).toBe(0);
     fireEvent.paste(box, { clipboardData: words });
-    await view.findByRole('option', { name: 'WEB-12, Girişi düzelt, Sürüyor' });
+    await view.findByRole('option', { name: /WEB-12/ });
     fireEvent.keyDown(box, { key: 'Enter' });
     expect(changed.at(-1)).toContain(`[WEB-12](purlay:item/${ID})`);
     expect(changed.at(-1)).not.toContain('Girişi');

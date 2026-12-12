@@ -45,7 +45,7 @@ describe('the seven ways past the scale are each found', () => {
   test('a stylesheet’s own custom property holding a raw length or colour', () => {
     expect(inSheet('.a { --dash-fs-why: 13.5px; }')).toContain('local-raw --dash-fs-why 13.5px');
     expect(inSheet('.a { --heat-0: #222226; }')).toContain('local-raw --heat-0 #222226');
-    // A bare number is an opacity, a layer or a ratio nobody named (D-399): raw too. Zero is nothing.
+    // A bare number is an opacity, a layer or a ratio nobody named (D-401): raw too. Zero is nothing.
     expect(inSheet('.a { --dash-dim: 0.35; --dash-z-over: 2; --none: 0; }')).toEqual([
       'local-raw --dash-dim 0.35',
       'local-raw --dash-z-over 2',
@@ -118,7 +118,7 @@ describe('what is on the scale passes', () => {
   });
 });
 
-describe('what fails and what is reported (D-399)', () => {
+describe('what fails and what is reported (D-401)', () => {
   test('a value no token holds, a local raw property and a calc() factor are hard; the rest is reported', () => {
     expect([...HARD_RULES].toSorted()).toEqual([
       'calc-factor',

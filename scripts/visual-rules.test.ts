@@ -185,7 +185,7 @@ describe('a number kept in a constant (D-387)', () => {
     expect(await reasons(code)).toEqual([]);
   });
 
-  // A named exception (D-399) allows the constant by its content, name and value, wherever its file is: the value
+  // A named exception (D-401) allows the constant by its content, name and value, wherever its file is: the value
   // it names, and no other.
   test('a constant a named exception covers passes at its value, and is refused at any other', async () => {
     const allowing = new ESLint({

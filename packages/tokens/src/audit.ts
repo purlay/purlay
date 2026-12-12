@@ -62,7 +62,7 @@ export const contrastFindings = (model: Model): readonly HardFinding[] =>
 
 /**
  * The taste a pair holds, measured: a surface under its step, an edge past its ceiling. Reported by
- * `design:report`, never refused (D-399).
+ * `design:report`, never refused (D-401).
  */
 export const pairReport = (model: Model): readonly string[] =>
   measure(model).flatMap((one) => {

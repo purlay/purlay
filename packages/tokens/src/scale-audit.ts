@@ -14,7 +14,7 @@
  * - `calc-factor`: a `calc()` that multiplies or divides by anything but −1 and ½, an off-scale value made from a token.
  *
  * A value with no token behind it, a local raw property, a calc() factor and a chain it cannot follow are provenance
- * and fail unless a named exception covers them (`HARD_RULES`, D-399); the rest is the measured report. Pure: the
+ * and fail unless a named exception covers them (`HARD_RULES`, D-401); the rest is the measured report. Pure: the
  * caller reads the files and compiles the classes.
  */
 import { readFileSync } from 'node:fs';
@@ -47,7 +47,7 @@ export type Rule =
   | 'calc-factor';
 
 /**
- * The rules that are provenance, and fail (D-399): a value no token holds, a stylesheet's own raw property, a `calc()`
+ * The rules that are provenance, and fail (D-401): a value no token holds, a stylesheet's own raw property, a `calc()`
  * that makes a value no token names, and a chain the audit cannot follow. Everything else is a measured report: an
  * off-scale token's use (its debt is the token's, in `scale-debt.json`), a token of another family, a negative, a nudge.
  */
@@ -173,7 +173,8 @@ const RAW_LOCAL =
   /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab|lab|lch|color|color-mix)\(|(?<![\w.-])-?(?:\d+(?:\.\d+)?|\.\d+)(?:px|rem|em|ch|ex|ms|s|deg|turn|rad)\b/i;
 
 /** A local property holding a bare number (an opacity, a layer, a ratio); zero is nothing. */
-const BARE_NUMBER = /^-?(?:0*[1-9]\d*(?:\.\d+)?|0*\.\d*[1-9]\d*)$/;
+const NUMBER_SHAPE = /^-?(?:\d+(?:\.\d+)?|\.\d+)$/;
+const isBareNumber = (value: string): boolean => NUMBER_SHAPE.test(value) && Number(value) !== 0;
 
 // ---- reading values ----------------------------------------------------------------
 
@@ -608,7 +609,7 @@ export const auditScale = (input: AuditInput): readonly Finding[] => {
         });
       }
       if (property.startsWith('--')) {
-        if (!property.startsWith('--tw-') && (RAW_LOCAL.test(value) || BARE_NUMBER.test(value)))
+        if (!property.startsWith('--tw-') && (RAW_LOCAL.test(value) || isBareNumber(value)))
           findings.push({
             file: sheet.file,
             line,

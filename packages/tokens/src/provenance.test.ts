@@ -1,5 +1,5 @@
 /**
- * The application's design gate, piece by piece (D-399): what is hard (provenance), and what the measured report says
+ * The application's design gate, piece by piece (D-401): what is hard (provenance), and what the measured report says
  * (taste). The real application is judged in `apps/web/src/provenance.test.ts`; this plants one of each.
  */
 import { describe, expect, test } from 'bun:test';
@@ -162,7 +162,7 @@ describe('the verdict', () => {
           sites: ['style box in B'],
           value: 'v',
           reason: 'r',
-          decision: 'D-399',
+          decision: 'D-401',
         },
         {
           id: 'soft',
@@ -170,7 +170,7 @@ describe('the verdict', () => {
           sites: ['contrast a on b (light)'],
           value: 'v',
           reason: 'r',
-          decision: 'D-399',
+          decision: 'D-401',
         },
       ],
     }),
@@ -183,7 +183,7 @@ describe('the verdict', () => {
       'scanned 18 (10 class positions, 2 styles, 5 numeric constants, 1 stylesheet), not understood 1 (named exceptions: 1)',
     );
     expect(verdict.problems).toEqual([
-      'c.ts:1  constant  TINT_MS = 1_200: a raw value that bypasses the tokens, or a place the scanner cannot read. Use a token, or name it in packages/tokens/exceptions.json with its reason and decision (D-399)',
+      'c.ts:1  constant  TINT_MS = 1_200: a raw value that bypasses the tokens, or a place the scanner cannot read. Use a token, or name it in packages/tokens/exceptions.json with its reason and decision (D-401)',
     ]);
   });
 

@@ -1,5 +1,5 @@
 /**
- * `bun run design:check` and `design:report`, run for real against a small application they may judge (D-399): the
+ * `bun run design:check` and `design:report`, run for real against a small application they may judge (D-401): the
  * gate closes on a raw value no exception names and opens on one that is named; the report never fails on a finding
  * and fails when it cannot run.
  */
@@ -74,7 +74,7 @@ describe('design:report', () => {
   test('prints its findings and passes: taste is measured, not refused', () => {
     const { status, out } = run('report', '--root', repository([]));
     expect(status).toBe(0);
-    expect(out).toContain('# Design report (D-399): measured, never failing');
+    expect(out).toContain('# Design report (D-401): measured, never failing');
     expect(out).toContain('hard findings 1');
     // An off-scale token's use (`rounded-lg`, 10px) is reported, and the run still passes.
     expect(out).toContain('off-scale radius 10px rounded-lg in A');

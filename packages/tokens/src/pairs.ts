@@ -7,7 +7,7 @@
  * may say is *where* a colour goes; whether it is legible there is arithmetic, and
  * the arithmetic is `tokens.test.ts` running this table over every theme.
  *
- * Two thresholds, WCAG 2.x, and both are hard (D-399):
+ * Two thresholds, WCAG 2.x, and both are hard (D-401):
  *
  * - **4.5** for text, and for anything that carries meaning as text would.
  * - **3** for a boundary or a ring that must be seen to operate a control
@@ -28,7 +28,7 @@ const TEXT = 4.5;
 const BOUNDARY = 3;
 /**
  * A control's own edge. It was 1.6, soft by design (D-247): the field's fill and its label already say it is a control.
- * An input's boundary is accessibility (WCAG 1.4.11), so it is held to 3:1 like any other (D-399); the soft edges that
+ * An input's boundary is accessibility (WCAG 1.4.11), so it is held to 3:1 like any other (D-401); the soft edges that
  * stay under it are named exceptions.
  */
 const CONTROL_EDGE = BOUNDARY;
@@ -47,7 +47,7 @@ export interface Pair {
   readonly why: string;
   /**
    * A surface step rather than a reading: a tone that keeps two grounds apart. Its floor is taste, measured and
-   * reported, never refused (D-399).
+   * reported, never refused (D-401).
    */
   readonly tier?: 'surface';
   /**
@@ -57,7 +57,7 @@ export interface Pair {
   readonly theme?: string;
 }
 
-/** A surface step: measured and reported, never refused (D-399). */
+/** A surface step: measured and reported, never refused (D-401). */
 const surface = (pair: Pair): Pair => ({ ...pair, tier: 'surface' });
 
 const cross = (

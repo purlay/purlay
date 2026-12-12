@@ -168,14 +168,14 @@ jobs:
       - name: the generated tokens are what the source produces
         run: bun run tokens:check
 
-      # The design gate (D-399): a raw value that bypasses the tokens, or a place the scanner cannot read, fails unless a
+      # The design gate (D-401): a raw value that bypasses the tokens, or a place the scanner cannot read, fails unless a
       # named exception in `packages/tokens/exceptions.json` covers it. It prints what it scanned and what it could not
       # read. `provenance.test.ts` makes the same judgement in the test run; this says it by name in the job's log.
       - name: the design gate (provenance only)
         run: bun run design:check
 
       # The debt list (`scale-debt.json`, D-387) held to the branch the pull request merges into: a new entry, or a value
-      # moved away from its step, is refused; a move toward the step passes (D-399). The shallow checkout has no base
+      # moved away from its step, is refused; a move toward the step passes (D-401). The shallow checkout has no base
       # branch; the ratchet fetches its one commit.
       - name: the debt list only shrinks or moves toward the scale
         # A pull request merges into `base_ref`; a queue entry has none, and is judged against the group's base.
@@ -184,7 +184,7 @@ jobs:
           BASE: ${{ github.base_ref || github.event.merge_group.base_ref }}
         run: bun run scale:ratchet "origin/${BASE#refs/heads/}"
 
-      # Taste is measured, not refused (D-399): an off-scale token's use, role misuse, proportion, a surface's step. The
+      # Taste is measured, not refused (D-401): an off-scale token's use, role misuse, proportion, a surface's step. The
       # report goes to the run's summary with what is new since the base; it fails only when it cannot run.
       - name: the design report (measured, never failing)
         if: github.event_name != 'push'

@@ -1,5 +1,5 @@
 {
-  "note": "The named exceptions to the hard design gates (D-399). Each covers its sites by content: what was found and what wrote it, never a file and a count. A site that matches nothing fails, so an entry leaves with its value. The record named in decision must name the id. Listed in docs/design/tokens.md.",
+  "note": "The named exceptions to the hard design gates (D-401). Each covers its sites by content: what was found and what wrote it, never a file and a count. A site that matches nothing fails, so an entry leaves with its value. The record named in decision must name the id. Listed in docs/design/tokens.md.",
   "exceptions": [
     {
       "id": "dashboard-dark-ramps",
@@ -25,7 +25,7 @@
       ],
       "value": "the dark theme’s chart greys: heat #222226–#d2d2db, status #45454e–#b9b9c4, burn-up #4a4a54–#d6d6de",
       "reason": "The Overview dashboard’s chart ramps in the dark theme, written in its own stylesheet (approved v1.5, v1.6) before the token file had a chart family. Moving them into tokens.json is a colour change with its own contrast review, not this gate’s.",
-      "decision": "D-399"
+      "decision": "D-401"
     },
     {
       "id": "dashboard-opacities",
@@ -38,8 +38,8 @@
         "local-raw @utility work-dash { --dash-hover-fill: 0.85 }"
       ],
       "value": "0.35, 0.5, 0.55, 0.7, 0.85",
-      "reason": "The opacities the dashboard’s marks fade by, written in its stylesheet before the opacity family existed. A bare number in a stylesheet’s own property is raw since D-399; moving them into the opacity family is the follow-up.",
-      "decision": "D-399"
+      "reason": "The opacities the dashboard’s marks fade by, written in its stylesheet before the opacity family existed. A bare number in a stylesheet’s own property is raw since D-401; moving them into the opacity family is the follow-up.",
+      "decision": "D-401"
     },
     {
       "id": "angles",
@@ -53,7 +53,7 @@
       ],
       "value": "-90deg, 45deg, 135deg, 1turn, 0deg",
       "reason": "Angles: a chart’s start, a hatch, a spinner’s turn. The token file has no angle family (polish round 2 §9).",
-      "decision": "D-399"
+      "decision": "D-401"
     },
     {
       "id": "dashboard-layers",
@@ -64,7 +64,7 @@
       ],
       "value": "1 and 2",
       "reason": "Layers inside one chart’s own stacking context. The zIndex tokens are the page’s layers; these never meet them.",
-      "decision": "D-399"
+      "decision": "D-401"
     },
     {
       "id": "dashboard-layer-uses",
@@ -77,7 +77,7 @@
       ],
       "value": "1 and 2",
       "reason": "Where the chart reads its two local layers (`dashboard-layers`).",
-      "decision": "D-399"
+      "decision": "D-401"
     },
     {
       "id": "dashboard-measure",
@@ -85,7 +85,7 @@
       "sites": ["local-raw @utility work-dash { --dash-nm-measure: 64ch }"],
       "value": "64ch",
       "reason": "A reading measure in characters, which no length token can say.",
-      "decision": "D-399"
+      "decision": "D-401"
     },
     {
       "id": "skeleton-shimmer",
@@ -95,7 +95,7 @@
       ],
       "value": "gradient stops 0 40% 50% 60% 100%, 90deg",
       "reason": "The skeleton shimmer’s band: its stops are where the light passes, not lengths.",
-      "decision": "D-399"
+      "decision": "D-401"
     },
     {
       "id": "pdf-text-layer",
@@ -106,7 +106,7 @@
       ],
       "value": "1",
       "reason": "pdf.js’s text layer reads these properties; the values are its contract, set to identity.",
-      "decision": "D-399"
+      "decision": "D-401"
     },
     {
       "id": "pdf-text-layer-runtime",
@@ -117,7 +117,7 @@
       ],
       "value": "var(--pdf-text-height)",
       "reason": "pdf.js sets the text layer’s height at runtime, per line of the document.",
-      "decision": "D-399"
+      "decision": "D-401"
     },
     {
       "id": "dashboard-ring-strokes",
@@ -131,7 +131,7 @@
       ],
       "value": "11, 12, 15, 16",
       "reason": "The ring’s and the arcs’ widths in their SVG’s own user units (its viewBox), not CSS px.",
-      "decision": "D-399"
+      "decision": "D-401"
     },
     {
       "id": "layer-below-content",
@@ -142,7 +142,7 @@
       ],
       "value": "-10 (-z-10, after:-z-10)",
       "reason": "A fill drawn under its own content inside an isolated stacking context; the zIndex tokens have no layer below the base.",
-      "decision": "D-399"
+      "decision": "D-401"
     },
     {
       "id": "scale-transforms",
@@ -153,7 +153,7 @@
       ],
       "value": "110% (hover), 50% (checked)",
       "reason": "A glyph’s lift under the pointer and a radio’s dot. The token file has no scale family.",
-      "decision": "D-399"
+      "decision": "D-401"
     },
     {
       "id": "confetti-fall",
@@ -161,7 +161,7 @@
       "sites": ["raw-value 38% { animation-timing-function: ease-in }"],
       "value": "ease-in",
       "reason": "The celebration’s fall, a motion with its own cap (D-387 §1); the easing tokens name entries and exits, not a fall.",
-      "decision": "D-399"
+      "decision": "D-401"
     },
     {
       "id": "joined-button-overlap",
@@ -169,7 +169,7 @@
       "sites": ["raw-value -ml-px in ClusterRuler"],
       "value": "-1px",
       "reason": "Two joined buttons overlap by a hairline. `-ml-hair` is the token for it (view-bar.tsx already uses it beside this); found by the scanner’s new reach, fixed in a follow-up so this PR changes no class.",
-      "decision": "D-399"
+      "decision": "D-401"
     },
     {
       "id": "skeleton-heights",
@@ -183,7 +183,7 @@
       ],
       "value": "sums of space tokens: 5 legend rows, two label lines, ring room",
       "reason": "A skeleton as tall as what it stands for, summed from the tokens of what it stands for, so nothing moves when the content lands.",
-      "decision": "D-399"
+      "decision": "D-401"
     },
     {
       "id": "arrival-glow",
@@ -193,7 +193,7 @@
       ],
       "value": "800ms (4 × duration-arrive)",
       "reason": "The arrival’s glow fades in four times the rise (UX §9, D-387 §8); no step holds it.",
-      "decision": "D-399"
+      "decision": "D-401"
     },
     {
       "id": "confetti-spin",
@@ -203,7 +203,7 @@
       ],
       "value": "0.45 of a piece’s spin",
       "reason": "A confetti piece turns less than it travels; the celebration has its own cap.",
-      "decision": "D-399"
+      "decision": "D-401"
     },
     {
       "id": "flex-basis-pair",
@@ -213,7 +213,7 @@
       ],
       "value": "160px (2 × space-20)",
       "reason": "Two columns’ basis, a step doubled.",
-      "decision": "D-399"
+      "decision": "D-401"
     },
     {
       "id": "radix-room",
@@ -227,7 +227,7 @@
       ],
       "value": "the room left in the viewport",
       "reason": "Radix sets this at runtime to the room under or over the trigger; a menu’s and a popover’s height stops there.",
-      "decision": "D-399"
+      "decision": "D-401"
     },
     {
       "id": "drag-transform",
@@ -239,7 +239,7 @@
       ],
       "value": "the drag library’s transform",
       "reason": "dnd-kit sets the dragged row’s transform at runtime.",
-      "decision": "D-399"
+      "decision": "D-401"
     },
     {
       "id": "measured-positions",
@@ -250,7 +250,7 @@
       ],
       "value": "a position measured at runtime",
       "reason": "A tip placed beside its mark, a confetti piece’s flight: measured or randomised when drawn.",
-      "decision": "D-399"
+      "decision": "D-401"
     },
     {
       "id": "heat-stagger-index",
@@ -258,7 +258,7 @@
       "sites": ["style ['--i' as string]: week * 7 + index in Heat"],
       "value": "a cell’s index (week × 7 + day)",
       "reason": "The heat calendar’s stagger: the stylesheet multiplies a duration token by it.",
-      "decision": "D-399"
+      "decision": "D-401"
     },
     {
       "id": "outline-indents",
@@ -269,7 +269,7 @@
       ],
       "value": "a token × depth, at most 3 levels",
       "reason": "The Timeline’s outline indents a level by a space token, capped at three levels.",
-      "decision": "D-399"
+      "decision": "D-401"
     },
     {
       "id": "follow-tone-surgery",
@@ -279,7 +279,7 @@
       ],
       "value": "a ghost button’s tone swapped by string replace",
       "reason": "Follow swaps the ghost tier’s ink for the accent by replacing text in its class list; its own tier replaces this in the button follow-up.",
-      "decision": "D-399"
+      "decision": "D-401"
     },
     {
       "id": "runtime-class-choices",
@@ -290,7 +290,7 @@
       ],
       "value": "a class chosen when the component mounts, or from a template’s art",
       "reason": "The step’s movement is chosen once on mount from `movementClass`, whose table is judged; a template card’s art heights come from its data.",
-      "decision": "D-399"
+      "decision": "D-401"
     },
     {
       "id": "table-frame-join",
@@ -298,7 +298,7 @@
       "sites": ["class `overflow-clip ${RAISED_CONTAINER}` in TABLE_FRAME"],
       "value": "`overflow-clip ${RAISED_CONTAINER}`",
       "reason": "Two class lists joined with ${}; `overflow-clip` is not read where it is written. `cn()` fixes it in a follow-up; found by the scanner’s new reach.",
-      "decision": "D-399"
+      "decision": "D-401"
     },
     {
       "id": "timeline-skeleton-widths",
@@ -322,7 +322,7 @@
       ],
       "value": "w-32 … w-72, ml-40 … ml-96",
       "reason": "Fifteen of the Timeline skeleton’s bar widths and offsets name no token: the Tailwind compiler emits no rule for them, so those bars do not get the length or the place the table gives them. Found by the scanner’s new reach; the fix changes pixels, so it follows in the Timeline polish, not here.",
-      "decision": "D-399"
+      "decision": "D-401"
     },
     {
       "id": "scroll-thresholds",
@@ -334,7 +334,7 @@
       ],
       "value": "80, 48, 80 px",
       "reason": "Scroll distances: how near the end a feed counts as at the end. Thresholds, not drawn lengths.",
-      "decision": "D-399"
+      "decision": "D-401"
     },
     {
       "id": "drag-thresholds",
@@ -342,7 +342,7 @@
       "sites": ["EDGE_PX = 2 in view-bar.tsx", "DRAG_FROM_PX = 4 in view-bar.tsx"],
       "value": "2, 4 px",
       "reason": "How far a pointer moves before a drag starts, and the edge it reads: thresholds, not drawn lengths.",
-      "decision": "D-399"
+      "decision": "D-401"
     },
     {
       "id": "svg-user-units",
@@ -357,7 +357,7 @@
       ],
       "value": "56, 48, 2.5, 4, 4, 4",
       "reason": "Geometry in an SVG’s own user units (its viewBox): the hero ring, the chart’s dots, the QR code’s quiet zone in modules.",
-      "decision": "D-399"
+      "decision": "D-401"
     },
     {
       "id": "overscan-rows",
@@ -373,7 +373,7 @@
       ],
       "value": "4, 6 rows",
       "reason": "How many rows a window draws past its edge: a count, which places rows at their token heights.",
-      "decision": "D-399"
+      "decision": "D-401"
     },
     {
       "id": "new-row-tint",
@@ -381,7 +381,7 @@
       "sites": ["NEW_ROW_TINT_MS = 1_200 in TreeView"],
       "value": "1200ms",
       "reason": "The new row’s tint fades over 1.2s; no step holds it. Its motion moves onto the tokens in polish round 2’s motion PR.",
-      "decision": "D-399"
+      "decision": "D-401"
     },
     {
       "id": "lifted-row-opacity",
@@ -389,7 +389,7 @@
       "sites": ["LIFTED_OPACITY = 0.96 in DraggedCopy"],
       "value": "0.96",
       "reason": "A dragged row’s opacity, kept in a constant; it moves into the opacity family (`cssVar`) in a follow-up.",
-      "decision": "D-399"
+      "decision": "D-401"
     },
     {
       "id": "popover-placement",
@@ -428,7 +428,7 @@
       ],
       "value": "4, 6, 8 px off the trigger; 8 or 16 px from the viewport edge",
       "reason": "Radix places a menu, a popover and a tooltip by a number of px and takes no custom property. Found by the scanner’s new reach (any numeric attribute is judged now); reading them from lengthPx is the follow-up.",
-      "decision": "D-399"
+      "decision": "D-401"
     },
     {
       "id": "feed-motion-class",
@@ -436,7 +436,7 @@
       "sites": ["class `animate-feed-${movement}` in play"],
       "value": "`animate-feed-${movement}`",
       "reason": "The chat feed’s arrival motion picks its animation class by name at runtime, through classList, which no gate read before. Found by the scanner’s new reach; a table of whole class names replaces it in a follow-up.",
-      "decision": "D-399"
+      "decision": "D-401"
     },
     {
       "id": "burn-up-label-offsets",
@@ -455,7 +455,7 @@
       ],
       "value": "4, 8 and 16 off a point or the plot",
       "reason": "The burn-up chart’s labels sit a few px off the point or the plot they name, in the chart’s own SVG space.",
-      "decision": "D-399"
+      "decision": "D-401"
     },
     {
       "id": "burn-up-margins",
@@ -468,7 +468,7 @@
       ],
       "value": "margins 10, 26, 34; right 64 or 140; the tip 70 above",
       "reason": "The burn-up chart’s plot margins and its tip’s offset, in the chart’s own SVG space.",
-      "decision": "D-399"
+      "decision": "D-401"
     },
     {
       "id": "glyph-geometry",
@@ -481,7 +481,7 @@
       ],
       "value": "r ± 0.75, the tick’s path, an edge at 0.7",
       "reason": "A health or status glyph drawn in its own viewBox: a ring’s radius, a tick’s path, an edge’s opacity.",
-      "decision": "D-399"
+      "decision": "D-401"
     },
     {
       "id": "glyph-sizes",
@@ -493,7 +493,7 @@
       ],
       "value": "boxes 8, 12, 16; a ring 1.25 inside",
       "reason": "A glyph’s viewBox at each size, the box its classes size it to; its ring set in by half a stroke.",
-      "decision": "D-399"
+      "decision": "D-401"
     },
     {
       "id": "chart-grid-placement",
@@ -507,7 +507,7 @@
       ],
       "value": "day and column counts",
       "reason": "Counts that place a mark on the burn-up’s days and the heat calendar’s columns: a grid’s places, not lengths.",
-      "decision": "D-399"
+      "decision": "D-401"
     },
     {
       "id": "timeline-zoom-presets",
@@ -522,7 +522,7 @@
       ],
       "value": "4, 16, 48 px a day",
       "reason": "A day’s width at the Timeline’s Day, Week and Month presets (D-398); the zoom between them is continuous.",
-      "decision": "D-399"
+      "decision": "D-401"
     },
     {
       "id": "soft-control-edge",
@@ -537,7 +537,7 @@
       ],
       "value": "1.67–1.89:1 in light (3:1 and over in dark and midnight)",
       "reason": "A control’s resting edge in the light theme is soft by design (D-247): the field’s fill and its label say it is a control, which WCAG 1.4.11 accepts when the boundary is not the only cue. It was held to 1.6 in pairs.ts; the floor is 3:1 now, so the soft edge is a decision the owner sees here instead of a lower number in a table.",
-      "decision": "D-399"
+      "decision": "D-401"
     },
     {
       "id": "composer-focus-edge",
@@ -558,7 +558,7 @@
       ],
       "value": "1.65–2.77:1",
       "reason": "The focused composer’s edge is a neutral grey a step firmer than at rest; the caret is the other focus cue. It was held to 1.6 in pairs.ts; under the 3:1 floor it is a named exception until the composer’s focus is reviewed.",
-      "decision": "D-399"
+      "decision": "D-401"
     }
   ]
 }

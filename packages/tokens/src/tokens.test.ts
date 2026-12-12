@@ -87,11 +87,11 @@ describe('the real token file', () => {
     expect(problemsOf(source)).toEqual([]);
   });
 
-  test('is readable: every pair in pairs.ts meets its ratio in every theme, or a named exception says why (D-399)', () => {
+  test('is readable: every pair in pairs.ts meets its ratio in every theme, or a named exception says why (D-401)', () => {
     expect(audit(sound(), realExceptions)).toEqual([]);
   });
 
-  test('every contrast exception still matches a pair under its floor, and its record names it (D-399)', () => {
+  test('every contrast exception still matches a pair under its floor, and its record names it (D-401)', () => {
     expect(
       judgeExceptions(contrastFindings(sound()), realExceptions, decisions, ['contrast']).problems,
     ).toEqual([]);
@@ -491,7 +491,7 @@ describe('the audit refuses', () => {
     expect(audit(parsed.model).join('\n')).toContain('ink-muted on surface-100 (dark)');
   });
 
-  test('a field’s edge so faint it cannot be found, and its bottom edge under 3:1, which are accessibility and hard (WCAG 1.4.11, D-399)', () => {
+  test('a field’s edge so faint it cannot be found, and its bottom edge under 3:1, which are accessibility and hard (WCAG 1.4.11, D-401)', () => {
     const faint = copy();
     damage(faint, 'color', 'field-edge', {
       value: { dark: '#232327', midnight: '#232327', light: '#eceef2' },
@@ -512,7 +512,7 @@ describe('the audit refuses', () => {
     expect(said).toContain('field-edge-bottom on table-surface (dark)');
   });
 
-  test('an input’s edge under 3:1 fails unless a named exception covers that pair (D-399)', () => {
+  test('an input’s edge under 3:1 fails unless a named exception covers that pair (D-401)', () => {
     const findings = contrastFindings(sound());
     expect(findings.map((one) => one.site)).toContain(
       'contrast border-strong on surface-000 (light)',
@@ -521,7 +521,7 @@ describe('the audit refuses', () => {
   });
 });
 
-describe('the contrast report: taste, measured, never failing (D-399)', () => {
+describe('the contrast report: taste, measured, never failing (D-401)', () => {
   test('only a surface step is taste: no pair held to a text’s or a boundary’s floor is in the surface tier', () => {
     const surfaces = PAIRS.filter((pair) => pair.tier === 'surface');
     expect(surfaces.length).toBeGreaterThan(0);

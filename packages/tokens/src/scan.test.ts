@@ -1,5 +1,5 @@
 /**
- * What the scanner reads in the application's source, and what it says it cannot (D-399). A place it cannot read is
+ * What the scanner reads in the application's source, and what it says it cannot (D-401). A place it cannot read is
  * never dropped: it is a `notUnderstood` site, which the provenance gate refuses unless an exception names it.
  */
 import { describe, expect, test } from 'bun:test';
@@ -366,7 +366,7 @@ describe('one rule for a length’s name', () => {
   });
 });
 
-describe('the auditor’s counterexamples (D-399): each is read, or named as not read', () => {
+describe('the auditor’s counterexamples (D-401): each is read, or named as not read', () => {
   test('a class list handed to classList, and one assembled there', () => {
     const result = scan({
       'a.ts':

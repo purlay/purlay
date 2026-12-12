@@ -2,7 +2,7 @@
  * The interface speaks the token vocabulary, and only that.
  *
  * That every class the code writes builds to a token, not to nothing and not to a raw value, is the design gate's
- * (`provenance.test.ts`, D-399), which reads the classes through every name and file they pass; the edge grammar
+ * (`provenance.test.ts`, D-401), which reads the classes through every name and file they pass; the edge grammar
  * (D-188) is its measured report. What is left here:
  *
  * 1. the accent is a fill, never a text colour;

@@ -1,6 +1,6 @@
 /**
  * What the application's source writes as a class, a style and a visual number, and where the scanner cannot tell
- * (D-399).
+ * (D-401).
  *
  * A class is a string in a place that is *for* classes: a JSX `className` (or any attribute named `…ClassName` or
  * `…Classes`), an argument of `cn`/`clsx`/`cva`/`tv`, a constant named `…Classes`. A name in such a place is followed to
@@ -1108,7 +1108,7 @@ const sinkOf = (info: FileInfo, use: ts.Node): string | undefined => {
     if (
       ts.isBinaryExpression(parent) &&
       parent.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
-      /\.style\.|\.style$/.test(parent.left.getText(info.tree))
+      /\.style(?:\.|$)/.test(parent.left.getText(info.tree))
     )
       return 'style';
     if (ts.isStatement(parent) || isFunctionLike(parent)) {

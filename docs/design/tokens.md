@@ -156,7 +156,7 @@ A role is re-valued by pointing it at another primitive; nothing is renumbered.
 ## Off the scale
 
 52 tokens, each listed at its value in `packages/tokens/scale-debt.json`, a list that only shrinks or
-moves toward the scale. A use of one is reported by `bun run design:report`, not refused (D-399).
+moves toward the scale. A use of one is reported by `bun run design:report`, not refused (D-401).
 
 | Token | Family | Value |
 | --- | --- | --- |
@@ -215,55 +215,55 @@ moves toward the scale. A use of one is reported by `bun run design:report`, not
 
 ## Named exceptions
 
-43 exceptions in `packages/tokens/exceptions.json`, the only way past a hard design gate (D-399): a raw
+43 exceptions in `packages/tokens/exceptions.json`, the only way past a hard design gate (D-401): a raw
 value, a place the scanner cannot read, a contrast under its floor. Each names its sites by content, its value, why, and the
 record that allows it and names it.
 
 | Exception | Gate | Value | Why | Record | Sites |
 | --- | --- | --- | --- | --- | --- |
-| `dashboard-dark-ramps` | local-raw | the dark theme’s chart greys: heat #222226–#d2d2db, status #45454e–#b9b9c4, burn-up #4a4a54–#d6d6de | The Overview dashboard’s chart ramps in the dark theme, written in its own stylesheet (approved v1.5, v1.6) before the token file had a chart family. Moving them into tokens.json is a colour change with its own contrast review, not this gate’s. | D-399 | 17 |
-| `dashboard-opacities` | local-raw | 0.35, 0.5, 0.55, 0.7, 0.85 | The opacities the dashboard’s marks fade by, written in its stylesheet before the opacity family existed. A bare number in a stylesheet’s own property is raw since D-399; moving them into the opacity family is the follow-up. | D-399 | 5 |
-| `angles` | local-raw | -90deg, 45deg, 135deg, 1turn, 0deg | Angles: a chart’s start, a hatch, a spinner’s turn. The token file has no angle family (polish round 2 §9). | D-399 | 5 |
-| `dashboard-layers` | local-raw | 1 and 2 | Layers inside one chart’s own stacking context. The zIndex tokens are the page’s layers; these never meet them. | D-399 | 2 |
-| `dashboard-layer-uses` | raw-value | 1 and 2 | Where the chart reads its two local layers (`dashboard-layers`). | D-399 | 4 |
-| `dashboard-measure` | local-raw | 64ch | A reading measure in characters, which no length token can say. | D-399 | 1 |
-| `skeleton-shimmer` | local-raw | gradient stops 0 40% 50% 60% 100%, 90deg | The skeleton shimmer’s band: its stops are where the light passes, not lengths. | D-399 | 1 |
-| `pdf-text-layer` | local-raw | 1 | pdf.js’s text layer reads these properties; the values are its contract, set to identity. | D-399 | 2 |
-| `pdf-text-layer-runtime` | not-understood | var(--pdf-text-height) | pdf.js sets the text layer’s height at runtime, per line of the document. | D-399 | 2 |
-| `dashboard-ring-strokes` | raw-value | 11, 12, 15, 16 | The ring’s and the arcs’ widths in their SVG’s own user units (its viewBox), not CSS px. | D-399 | 5 |
-| `layer-below-content` | raw-value | -10 (-z-10, after:-z-10) | A fill drawn under its own content inside an isolated stacking context; the zIndex tokens have no layer below the base. | D-399 | 2 |
-| `scale-transforms` | raw-value | 110% (hover), 50% (checked) | A glyph’s lift under the pointer and a radio’s dot. The token file has no scale family. | D-399 | 2 |
-| `confetti-fall` | raw-value | ease-in | The celebration’s fall, a motion with its own cap (D-387 §1); the easing tokens name entries and exits, not a fall. | D-399 | 1 |
-| `joined-button-overlap` | raw-value | -1px | Two joined buttons overlap by a hairline. `-ml-hair` is the token for it (view-bar.tsx already uses it beside this); found by the scanner’s new reach, fixed in a follow-up so this PR changes no class. | D-399 | 1 |
-| `skeleton-heights` | calc-factor | sums of space tokens: 5 legend rows, two label lines, ring room | A skeleton as tall as what it stands for, summed from the tokens of what it stands for, so nothing moves when the content lands. | D-399 | 5 |
-| `arrival-glow` | calc-factor | 800ms (4 × duration-arrive) | The arrival’s glow fades in four times the rise (UX §9, D-387 §8); no step holds it. | D-399 | 1 |
-| `confetti-spin` | calc-factor | 0.45 of a piece’s spin | A confetti piece turns less than it travels; the celebration has its own cap. | D-399 | 1 |
-| `flex-basis-pair` | calc-factor | 160px (2 × space-20) | Two columns’ basis, a step doubled. | D-399 | 1 |
-| `radix-room` | not-understood | the room left in the viewport | Radix sets this at runtime to the room under or over the trigger; a menu’s and a popover’s height stops there. | D-399 | 5 |
-| `drag-transform` | not-understood | the drag library’s transform | dnd-kit sets the dragged row’s transform at runtime. | D-399 | 3 |
-| `measured-positions` | not-understood | a position measured at runtime | A tip placed beside its mark, a confetti piece’s flight: measured or randomised when drawn. | D-399 | 2 |
-| `heat-stagger-index` | not-understood | a cell’s index (week × 7 + day) | The heat calendar’s stagger: the stylesheet multiplies a duration token by it. | D-399 | 1 |
-| `outline-indents` | not-understood | a token × depth, at most 3 levels | The Timeline’s outline indents a level by a space token, capped at three levels. | D-399 | 2 |
-| `follow-tone-surgery` | not-understood | a ghost button’s tone swapped by string replace | Follow swaps the ghost tier’s ink for the accent by replacing text in its class list; its own tier replaces this in the button follow-up. | D-399 | 1 |
-| `runtime-class-choices` | not-understood | a class chosen when the component mounts, or from a template’s art | The step’s movement is chosen once on mount from `movementClass`, whose table is judged; a template card’s art heights come from its data. | D-399 | 2 |
-| `table-frame-join` | not-understood | `overflow-clip ${RAISED_CONTAINER}` | Two class lists joined with ${}; `overflow-clip` is not read where it is written. `cn()` fixes it in a follow-up; found by the scanner’s new reach. | D-399 | 1 |
-| `timeline-skeleton-widths` | unknown-class | w-32 … w-72, ml-40 … ml-96 | Fifteen of the Timeline skeleton’s bar widths and offsets name no token: the Tailwind compiler emits no rule for them, so those bars do not get the length or the place the table gives them. Found by the scanner’s new reach; the fix changes pixels, so it follows in the Timeline polish, not here. | D-399 | 15 |
-| `scroll-thresholds` | constant | 80, 48, 80 px | Scroll distances: how near the end a feed counts as at the end. Thresholds, not drawn lengths. | D-399 | 3 |
-| `drag-thresholds` | constant | 2, 4 px | How far a pointer moves before a drag starts, and the edge it reads: thresholds, not drawn lengths. | D-399 | 2 |
-| `svg-user-units` | constant | 56, 48, 2.5, 4, 4, 4 | Geometry in an SVG’s own user units (its viewBox): the hero ring, the chart’s dots, the QR code’s quiet zone in modules. | D-399 | 6 |
-| `overscan-rows` | constant | 4, 6 rows | How many rows a window draws past its edge: a count, which places rows at their token heights. | D-399 | 7 |
-| `new-row-tint` | constant | 1200ms | The new row’s tint fades over 1.2s; no step holds it. Its motion moves onto the tokens in polish round 2’s motion PR. | D-399 | 1 |
-| `lifted-row-opacity` | constant | 0.96 | A dragged row’s opacity, kept in a constant; it moves into the opacity family (`cssVar`) in a follow-up. | D-399 | 1 |
-| `popover-placement` | raw-value | 4, 6, 8 px off the trigger; 8 or 16 px from the viewport edge | Radix places a menu, a popover and a tooltip by a number of px and takes no custom property. Found by the scanner’s new reach (any numeric attribute is judged now); reading them from lengthPx is the follow-up. | D-399 | 30 |
-| `feed-motion-class` | not-understood | `animate-feed-${movement}` | The chat feed’s arrival motion picks its animation class by name at runtime, through classList, which no gate read before. Found by the scanner’s new reach; a table of whole class names replaces it in a follow-up. | D-399 | 1 |
-| `burn-up-label-offsets` | raw-value | 4, 8 and 16 off a point or the plot | The burn-up chart’s labels sit a few px off the point or the plot they name, in the chart’s own SVG space. | D-399 | 10 |
-| `burn-up-margins` | constant | margins 10, 26, 34; right 64 or 140; the tip 70 above | The burn-up chart’s plot margins and its tip’s offset, in the chart’s own SVG space. | D-399 | 4 |
-| `glyph-geometry` | raw-value | r ± 0.75, the tick’s path, an edge at 0.7 | A health or status glyph drawn in its own viewBox: a ring’s radius, a tick’s path, an edge’s opacity. | D-399 | 4 |
-| `glyph-sizes` | constant | boxes 8, 12, 16; a ring 1.25 inside | A glyph’s viewBox at each size, the box its classes size it to; its ring set in by half a stroke. | D-399 | 3 |
-| `chart-grid-placement` | constant | day and column counts | Counts that place a mark on the burn-up’s days and the heat calendar’s columns: a grid’s places, not lengths. | D-399 | 5 |
-| `timeline-zoom-presets` | constant | 4, 16, 48 px a day | A day’s width at the Timeline’s Day, Week and Month presets (D-398); the zoom between them is continuous. | D-399 | 6 |
-| `soft-control-edge` | contrast | 1.67–1.89:1 in light (3:1 and over in dark and midnight) | A control’s resting edge in the light theme is soft by design (D-247): the field’s fill and its label say it is a control, which WCAG 1.4.11 accepts when the boundary is not the only cue. It was held to 1.6 in pairs.ts; the floor is 3:1 now, so the soft edge is a decision the owner sees here instead of a lower number in a table. | D-399 | 6 |
-| `composer-focus-edge` | contrast | 1.65–2.77:1 | The focused composer’s edge is a neutral grey a step firmer than at rest; the caret is the other focus cue. It was held to 1.6 in pairs.ts; under the 3:1 floor it is a named exception until the composer’s focus is reviewed. | D-399 | 12 |
+| `dashboard-dark-ramps` | local-raw | the dark theme’s chart greys: heat #222226–#d2d2db, status #45454e–#b9b9c4, burn-up #4a4a54–#d6d6de | The Overview dashboard’s chart ramps in the dark theme, written in its own stylesheet (approved v1.5, v1.6) before the token file had a chart family. Moving them into tokens.json is a colour change with its own contrast review, not this gate’s. | D-401 | 17 |
+| `dashboard-opacities` | local-raw | 0.35, 0.5, 0.55, 0.7, 0.85 | The opacities the dashboard’s marks fade by, written in its stylesheet before the opacity family existed. A bare number in a stylesheet’s own property is raw since D-401; moving them into the opacity family is the follow-up. | D-401 | 5 |
+| `angles` | local-raw | -90deg, 45deg, 135deg, 1turn, 0deg | Angles: a chart’s start, a hatch, a spinner’s turn. The token file has no angle family (polish round 2 §9). | D-401 | 5 |
+| `dashboard-layers` | local-raw | 1 and 2 | Layers inside one chart’s own stacking context. The zIndex tokens are the page’s layers; these never meet them. | D-401 | 2 |
+| `dashboard-layer-uses` | raw-value | 1 and 2 | Where the chart reads its two local layers (`dashboard-layers`). | D-401 | 4 |
+| `dashboard-measure` | local-raw | 64ch | A reading measure in characters, which no length token can say. | D-401 | 1 |
+| `skeleton-shimmer` | local-raw | gradient stops 0 40% 50% 60% 100%, 90deg | The skeleton shimmer’s band: its stops are where the light passes, not lengths. | D-401 | 1 |
+| `pdf-text-layer` | local-raw | 1 | pdf.js’s text layer reads these properties; the values are its contract, set to identity. | D-401 | 2 |
+| `pdf-text-layer-runtime` | not-understood | var(--pdf-text-height) | pdf.js sets the text layer’s height at runtime, per line of the document. | D-401 | 2 |
+| `dashboard-ring-strokes` | raw-value | 11, 12, 15, 16 | The ring’s and the arcs’ widths in their SVG’s own user units (its viewBox), not CSS px. | D-401 | 5 |
+| `layer-below-content` | raw-value | -10 (-z-10, after:-z-10) | A fill drawn under its own content inside an isolated stacking context; the zIndex tokens have no layer below the base. | D-401 | 2 |
+| `scale-transforms` | raw-value | 110% (hover), 50% (checked) | A glyph’s lift under the pointer and a radio’s dot. The token file has no scale family. | D-401 | 2 |
+| `confetti-fall` | raw-value | ease-in | The celebration’s fall, a motion with its own cap (D-387 §1); the easing tokens name entries and exits, not a fall. | D-401 | 1 |
+| `joined-button-overlap` | raw-value | -1px | Two joined buttons overlap by a hairline. `-ml-hair` is the token for it (view-bar.tsx already uses it beside this); found by the scanner’s new reach, fixed in a follow-up so this PR changes no class. | D-401 | 1 |
+| `skeleton-heights` | calc-factor | sums of space tokens: 5 legend rows, two label lines, ring room | A skeleton as tall as what it stands for, summed from the tokens of what it stands for, so nothing moves when the content lands. | D-401 | 5 |
+| `arrival-glow` | calc-factor | 800ms (4 × duration-arrive) | The arrival’s glow fades in four times the rise (UX §9, D-387 §8); no step holds it. | D-401 | 1 |
+| `confetti-spin` | calc-factor | 0.45 of a piece’s spin | A confetti piece turns less than it travels; the celebration has its own cap. | D-401 | 1 |
+| `flex-basis-pair` | calc-factor | 160px (2 × space-20) | Two columns’ basis, a step doubled. | D-401 | 1 |
+| `radix-room` | not-understood | the room left in the viewport | Radix sets this at runtime to the room under or over the trigger; a menu’s and a popover’s height stops there. | D-401 | 5 |
+| `drag-transform` | not-understood | the drag library’s transform | dnd-kit sets the dragged row’s transform at runtime. | D-401 | 3 |
+| `measured-positions` | not-understood | a position measured at runtime | A tip placed beside its mark, a confetti piece’s flight: measured or randomised when drawn. | D-401 | 2 |
+| `heat-stagger-index` | not-understood | a cell’s index (week × 7 + day) | The heat calendar’s stagger: the stylesheet multiplies a duration token by it. | D-401 | 1 |
+| `outline-indents` | not-understood | a token × depth, at most 3 levels | The Timeline’s outline indents a level by a space token, capped at three levels. | D-401 | 2 |
+| `follow-tone-surgery` | not-understood | a ghost button’s tone swapped by string replace | Follow swaps the ghost tier’s ink for the accent by replacing text in its class list; its own tier replaces this in the button follow-up. | D-401 | 1 |
+| `runtime-class-choices` | not-understood | a class chosen when the component mounts, or from a template’s art | The step’s movement is chosen once on mount from `movementClass`, whose table is judged; a template card’s art heights come from its data. | D-401 | 2 |
+| `table-frame-join` | not-understood | `overflow-clip ${RAISED_CONTAINER}` | Two class lists joined with ${}; `overflow-clip` is not read where it is written. `cn()` fixes it in a follow-up; found by the scanner’s new reach. | D-401 | 1 |
+| `timeline-skeleton-widths` | unknown-class | w-32 … w-72, ml-40 … ml-96 | Fifteen of the Timeline skeleton’s bar widths and offsets name no token: the Tailwind compiler emits no rule for them, so those bars do not get the length or the place the table gives them. Found by the scanner’s new reach; the fix changes pixels, so it follows in the Timeline polish, not here. | D-401 | 15 |
+| `scroll-thresholds` | constant | 80, 48, 80 px | Scroll distances: how near the end a feed counts as at the end. Thresholds, not drawn lengths. | D-401 | 3 |
+| `drag-thresholds` | constant | 2, 4 px | How far a pointer moves before a drag starts, and the edge it reads: thresholds, not drawn lengths. | D-401 | 2 |
+| `svg-user-units` | constant | 56, 48, 2.5, 4, 4, 4 | Geometry in an SVG’s own user units (its viewBox): the hero ring, the chart’s dots, the QR code’s quiet zone in modules. | D-401 | 6 |
+| `overscan-rows` | constant | 4, 6 rows | How many rows a window draws past its edge: a count, which places rows at their token heights. | D-401 | 7 |
+| `new-row-tint` | constant | 1200ms | The new row’s tint fades over 1.2s; no step holds it. Its motion moves onto the tokens in polish round 2’s motion PR. | D-401 | 1 |
+| `lifted-row-opacity` | constant | 0.96 | A dragged row’s opacity, kept in a constant; it moves into the opacity family (`cssVar`) in a follow-up. | D-401 | 1 |
+| `popover-placement` | raw-value | 4, 6, 8 px off the trigger; 8 or 16 px from the viewport edge | Radix places a menu, a popover and a tooltip by a number of px and takes no custom property. Found by the scanner’s new reach (any numeric attribute is judged now); reading them from lengthPx is the follow-up. | D-401 | 30 |
+| `feed-motion-class` | not-understood | `animate-feed-${movement}` | The chat feed’s arrival motion picks its animation class by name at runtime, through classList, which no gate read before. Found by the scanner’s new reach; a table of whole class names replaces it in a follow-up. | D-401 | 1 |
+| `burn-up-label-offsets` | raw-value | 4, 8 and 16 off a point or the plot | The burn-up chart’s labels sit a few px off the point or the plot they name, in the chart’s own SVG space. | D-401 | 10 |
+| `burn-up-margins` | constant | margins 10, 26, 34; right 64 or 140; the tip 70 above | The burn-up chart’s plot margins and its tip’s offset, in the chart’s own SVG space. | D-401 | 4 |
+| `glyph-geometry` | raw-value | r ± 0.75, the tick’s path, an edge at 0.7 | A health or status glyph drawn in its own viewBox: a ring’s radius, a tick’s path, an edge’s opacity. | D-401 | 4 |
+| `glyph-sizes` | constant | boxes 8, 12, 16; a ring 1.25 inside | A glyph’s viewBox at each size, the box its classes size it to; its ring set in by half a stroke. | D-401 | 3 |
+| `chart-grid-placement` | constant | day and column counts | Counts that place a mark on the burn-up’s days and the heat calendar’s columns: a grid’s places, not lengths. | D-401 | 5 |
+| `timeline-zoom-presets` | constant | 4, 16, 48 px a day | A day’s width at the Timeline’s Day, Week and Month presets (D-398); the zoom between them is continuous. | D-401 | 6 |
+| `soft-control-edge` | contrast | 1.67–1.89:1 in light (3:1 and over in dark and midnight) | A control’s resting edge in the light theme is soft by design (D-247): the field’s fill and its label say it is a control, which WCAG 1.4.11 accepts when the boundary is not the only cue. It was held to 1.6 in pairs.ts; the floor is 3:1 now, so the soft edge is a decision the owner sees here instead of a lower number in a table. | D-401 | 6 |
+| `composer-focus-edge` | contrast | 1.65–2.77:1 | The focused composer’s edge is a neutral grey a step firmer than at rest; the caret is the other focus cue. It was held to 1.6 in pairs.ts; under the 3:1 floor it is a named exception until the composer’s focus is reviewed. | D-401 | 12 |
 
 ### `dashboard-dark-ramps`
 

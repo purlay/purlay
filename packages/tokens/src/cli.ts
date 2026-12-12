@@ -38,7 +38,7 @@ if (!parsed.ok) fail('tokens.json is not a sound token file:', parsed.problems);
 const model = parsed.ok ? parsed.model : undefined;
 if (model === undefined) process.exit(1);
 
-// The named exceptions (D-399): a pair under its floor passes only when one names it, and each names a pair still under
+// The named exceptions (D-401): a pair under its floor passes only when one names it, and each names a pair still under
 // it and is named by its record.
 const exceptions = parseExceptions(readFileSync(new URL('exceptions.json', root), 'utf8'));
 const unreadable = audit(model, exceptions);

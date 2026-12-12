@@ -1,5 +1,5 @@
 /**
- * The named exceptions (D-399): the only way past a hard design gate, each one a value, a reason and the decision record
+ * The named exceptions (D-401): the only way past a hard design gate, each one a value, a reason and the decision record
  * that names it. Planted here; the real file is judged by `tokens:check` and the application's provenance test.
  */
 import { describe, expect, test } from 'bun:test';
@@ -14,7 +14,7 @@ const entry = (overrides: object = {}): object => ({
   sites: ['local-raw --heat-0: #222226'],
   value: '#222226',
   reason: 'the dashboard heat ramp is drawn in its own stylesheet',
-  decision: 'D-399',
+  decision: 'D-401',
   ...overrides,
 });
 const file = (...entries: object[]): string => JSON.stringify({ note: 'x', exceptions: entries });
@@ -25,7 +25,7 @@ const finding = (site: string, gate: HardFinding['gate'] = 'local-raw'): HardFin
   where: 'features/x.css:3',
 });
 const records: Readonly<Record<string, string>> = {
-  'D-399': 'The exceptions: `heat-ramp`, `soft-edge`.',
+  'D-401': 'The exceptions: `heat-ramp`, `soft-edge`.',
   // Uses the word, never names the id.
   'D-247': 'A control edge is soft; the heat-ramp is a ramp.',
 };
@@ -40,7 +40,7 @@ describe('the exceptions file', () => {
       sites: ['local-raw --heat-0: #222226'],
       value: '#222226',
       reason: 'the dashboard heat ramp is drawn in its own stylesheet',
-      decision: 'D-399',
+      decision: 'D-401',
     });
   });
 
@@ -133,10 +133,10 @@ describe('reading the decision records', () => {
     const root = mkdtempSync(join(tmpdir(), 'decisions-'));
     try {
       mkdirSync(join(root, 'web-ui'));
-      writeFileSync(join(root, 'web-ui', 'D-399-gates-hard-on-provenance.md'), '# D-399 heat-ramp');
+      writeFileSync(join(root, 'web-ui', 'D-401-gates-hard-on-provenance.md'), '# D-401 heat-ramp');
       writeFileSync(join(root, 'web-ui', 'D-40-older.md'), '# D-40');
       const read = decisionReader(root);
-      expect(read('D-399')).toBe('# D-399 heat-ramp');
+      expect(read('D-401')).toBe('# D-401 heat-ramp');
       expect(read('D-40')).toBe('# D-40');
       expect(read('D-4')).toBeUndefined();
     } finally {

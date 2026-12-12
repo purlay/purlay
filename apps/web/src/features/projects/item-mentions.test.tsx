@@ -5,7 +5,13 @@
  */
 import { describe, expect, test } from 'bun:test';
 import { act, fireEvent, within } from '@testing-library/react';
-import type { ItemMention, MeResponse, MessageMention } from '@purlay/types';
+import type {
+  ItemMention,
+  ItemMentionPage,
+  MeResponse,
+  MessageMention,
+  MessageMentionPage,
+} from '@purlay/types';
 import type { Api } from '../../data/api';
 import { ApiError } from '../../data/errors';
 import { expectNoAxeViolations } from '../../testing/axe';
@@ -72,21 +78,17 @@ const show = async (
         me: () => Promise.resolve(session),
         itemMentions: (workspace, item, page, signal) => {
           asked.projects.push(page ?? {});
-          return (over.itemMentions ?? (() => Promise.resolve({ data: [], nextCursor: null })))(
-            workspace,
-            item,
-            page,
-            signal,
-          );
+          return (
+            over.itemMentions ??
+            ((): Promise<ItemMentionPage> => Promise.resolve({ data: [], nextCursor: null }))
+          )(workspace, item, page, signal);
         },
         recordMentions: (workspace, item, page, signal) => {
           asked.chat.push(page ?? {});
-          return (over.recordMentions ?? (() => Promise.resolve({ data: [], nextCursor: null })))(
-            workspace,
-            item,
-            page,
-            signal,
-          );
+          return (
+            over.recordMentions ??
+            ((): Promise<MessageMentionPage> => Promise.resolve({ data: [], nextCursor: null }))
+          )(workspace, item, page, signal);
         },
       }),
       locale,

@@ -659,7 +659,7 @@ const LANDED_MS = 2_000;
 const useLandedComment = (
   comments: readonly WorkItemComment[],
   pages: Pick<
-    UseInfiniteQueryResult<unknown>,
+    UseInfiniteQueryResult,
     'isPending' | 'hasNextPage' | 'isFetchingNextPage' | 'fetchNextPage'
   >,
 ): string | null => {
@@ -699,7 +699,7 @@ const useLandedComment = (
     const timer = setTimeout(() => {
       setLanded(null);
     }, LANDED_MS);
-    return () => {
+    return (): void => {
       clearTimeout(timer);
     };
   }, [landed]);

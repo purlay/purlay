@@ -15,11 +15,14 @@ const CARDS_BY_PLACE = [3, 2, 2, 1] as const;
 export const SkeletonBoard = ({
   label,
   hues,
+  wipRow = false,
 }: {
   /** What is loading, in a sentence, for a screen reader. */
   readonly label: string;
   /** Each column's hue, in the board's order. */
   readonly hues: readonly Hue[];
+  /** Whether some column has a work-in-progress limit, so every head holds the meter's line, as the Board's do (D-396). */
+  readonly wipRow?: boolean;
 }): React.JSX.Element => (
   <LoadingStatus label={label} className="flex items-start gap-5 overflow-hidden">
     {hues.map((hue, place) => (
@@ -37,6 +40,7 @@ export const SkeletonBoard = ({
           <span className={COLUMN_HEAD.second}>
             <SkeletonBar className="h-2 w-16" />
           </span>
+          {wipRow ? <span className={COLUMN_HEAD.third} /> : null}
         </span>
         <span
           className={cn(

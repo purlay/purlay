@@ -27,4 +27,19 @@ describe('the Board’s skeleton', () => {
     ).toEqual(['bg-board-tint-neutral', 'bg-board-tint-blue', 'bg-board-tint-green']);
     view.unmount();
   });
+
+  test('holds the meter’s line under every head where a column has a work-in-progress limit, so nothing moves (D-396)', async () => {
+    const heads = async (wipRow: boolean): Promise<number[]> => {
+      const view = await renderApp(
+        <SkeletonBoard label="Loading" hues={['neutral', 'blue']} wipRow={wipRow} />,
+      );
+      const counts = [
+        ...view.container.querySelectorAll<HTMLElement>('[data-skeleton-column]'),
+      ].map((column) => column.firstElementChild?.children.length ?? 0);
+      view.unmount();
+      return counts;
+    };
+    expect(await heads(false)).toEqual([2, 2]);
+    expect(await heads(true)).toEqual([3, 3]);
+  });
 });

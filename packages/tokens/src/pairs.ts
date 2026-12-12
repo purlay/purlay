@@ -97,15 +97,20 @@ const WORK = [
 /**
  * How far a raised surface of the projects product (a panel, a dialog, a menu, a card) stands from its page by tone alone
  * (D-368, approved design §1.2). In dark it is a step lighter: the design draws 1.10:1, held here as a floor so the surface
- * cannot sink into the page unseen. It was 1.6:1, for the grey slab the owner then rejected. Light was white on white until
- * the page took a tint (D-390), and is held to the same floor since. Midnight takes dark's values for these tokens
- * (D-368: the Projects screens are designed in light and dark only, and midnight is unverified for them).
+ * cannot sink into the page unseen. It was 1.6:1, for the grey slab the owner then rejected. Midnight takes dark's values for
+ * these tokens (D-368: the Projects screens are designed in light and dark only, and midnight is unverified for them).
+ *
+ * Light holds no tone step: the page is white again, as its containers are (D-400, the owner: the tint of D-390 read too dark
+ * behind the work). A container stands off it by its hairline and its shadow, and the hairline is held below
+ * (`CONTAINER_EDGE_ON_WHITE`), so the separation still has a floor; the left menu keeps its tone off the page (`MENU_FROM_PAGE`).
  *
  * The rule that a panel's edge (`table-border`) stand 1.5:1 from its page is retired (D-368, design §1.2, the owner's call):
  * the edge is translucent ink, which has no ratio of its own, and a boundary is never a control's only cue there — a
  * checkbox's edge, the focus ring and a secondary control's edge (D-390), which are, keep their 3:1 below.
  */
-const PANEL_FROM_PAGE = { light: 1.09, dark: 1.09, midnight: 1.09 } as const;
+const PANEL_FROM_PAGE = { dark: 1.09, midnight: 1.09 } as const;
+/** A container's hairline on the white page in light, the separation a tone gave before (D-400). */
+const CONTAINER_EDGE_ON_WHITE = 1.3;
 /**
  * A secondary control's edge (a button, a toolbar's field, a segmented control) where the page is tinted and the controls sit
  * on it as well as in a container (D-390): opaque, and at 3:1 on every ground a toolbar or a header puts it on, at rest and
@@ -436,6 +441,13 @@ export const PAIRS: readonly Pair[] = [
     why: 'a raised surface of the projects product, a tone apart from its page (D-368); not a text’s ratio, a surface’s',
     theme,
   })),
+  {
+    foreground: 'edge-container',
+    background: 'table-page',
+    minimum: CONTAINER_EDGE_ON_WHITE,
+    why: 'a raised container on the white page of light: its hairline, with its shadow, is what parts it from the page (D-400)',
+    theme: 'light',
+  },
   ...cross(
     ['check-edge'],
     ['table-page', 'table-surface', 'table-hover', 'table-selected', 'table-selected-hover'],
@@ -669,8 +681,6 @@ export const EXEMPT: Readonly<Record<string, string>> = {
   'work-nav-hover': 'a background; it is the `background` of the pairs above',
   'switch-track':
     'the track of a switch that is off, under its white knob: the switch also has its words beside it and its knob’s place, and it looks as it did before the control edge turned opaque (D-390)',
-  'edge-container':
-    'decorative: the hairline round a raised container of the projects product (D-390); the container also stands a tone off the page and casts its shadow',
   ...Object.fromEntries(
     HUES.map((hue) => [
       `pill-${hue}-edge`,

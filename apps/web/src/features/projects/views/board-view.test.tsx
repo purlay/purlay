@@ -1196,6 +1196,25 @@ describe('a card’s densities, quick actions and changes in place (D-394)', () 
     expect(changes).toEqual([]);
   });
 
+  test('a title left for somewhere else is kept, and the focus stays where it went', async () => {
+    const { view, changes } = await draw();
+    act(() => {
+      card(view, 'IZM-19').focus();
+    });
+    await person().keyboard('{F2}');
+    await person().keyboard('{Control>}a{/Control}Aydınlatma');
+    const elsewhere = view.getByRole('button', { name: 'Add an item to To do' });
+    act(() => {
+      elsewhere.focus();
+    });
+    await settle();
+    await act(async () => {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    });
+    expect(changes).toEqual([{ title: 'Aydınlatma' }]);
+    expect(document.activeElement === elsewhere).toBe(true);
+  });
+
   test('a reader cannot change a title in place', async () => {
     const { view } = await draw({ rights: { edit: false, containers: false } });
     act(() => {

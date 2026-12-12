@@ -1,6 +1,6 @@
 # D-390. Projects: the page takes a tint, work sits in raised bordered containers, badges get a hue and an edge — amends D-368
 
-*Amended by D-400: the light page is white again, its containers parted by their hairline; a button's edge is soft (1.3 to 1.8:1) and a field's is one edge with chat's (1.6 to 2.4:1), `control-edge` retired; a Board count is a solid badge in its hue.*
+*Amended by D-400: the light page is white again, its containers parted by their hairline; a button's edge is soft (1.3 to 1.8:1) and a field's soft sides are one edge with chat's (1.6 to 2.4:1) over a 3:1 bottom, `control-edge` retired; a Board count is a solid badge in its hue.*
 
 **Decided (the owner, 2026-12-11, choosing direction A; drawn and proposed 2026-12-10).** The owner judged the
 Projects screens in light and called them too white: there was no contrast between areas, containers had no edge you could

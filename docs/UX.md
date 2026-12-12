@@ -1214,7 +1214,7 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
 
 - **Lines in three tiers**, translucent ink a step firmer: a row's divider (`table-divider`), a surface's or a field's edge
   (`table-border`, a step firmer under the pointer, `edge-strong`), and a secondary button's edge (`button-edge`, soft, of the
-  containers' family, D-400; a field's is `field-edge`, shared with chat). A
+  containers' family, D-400; a field's sides are `field-edge`, shared with chat, over its 3:1 bottom, `field-edge-bottom`). A
   chosen row (`table-selected`) differs from the pointer's (`table-hover`) by hue and by step; the current place in the
   left menu is `work-nav-selected` in semibold, and the Projects screens' navigation edges are `work-nav-border`. Chat keeps
   `nav-selected` and `nav-border`: the rail and the sidebar's frame take the Projects edge only while a module's own column

@@ -1,16 +1,23 @@
 /**
  * Item references at volume (D-391): a workspace of 5 000 items, one of them referred to by 500 descriptions and comments. The
  * resolve of a page's 50 references is one statement, and "Mentioned in" is read a page at a time by its index, all 500 in ten
- * pages. Each time is the median of five runs, printed beside its line.
+ * pages. A picker's search of a project of 5 000 items, by a key's start, a whole key, a title's words and none, is read by its
+ * indexes: its plans are printed with the times. Each time is the median of five runs, printed beside its line.
  *
  * @needs-modules projects
  */
 import { afterAll, describe, expect, test } from 'bun:test';
 import { closeIntegrationDatabase, sql, withRollback, type Executor } from '@purlay/db';
-import { ITEM_REFERENCES_RESOLVE_MAX, PAGE_LIMIT, messageId } from '@purlay/types';
+import {
+  ITEM_REFERENCE_CANDIDATES_MAX,
+  ITEM_REFERENCES_RESOLVE_MAX,
+  PAGE_LIMIT,
+  messageId,
+} from '@purlay/types';
 import { requireWorkspaceMembership } from '../../../platform/tenancy';
+import { PROJECT_WORLDS, aProjectWorld } from '../../../testing/projects-volume';
 import { aUserRow, aUniqueSlug } from '../../../testing/users';
-import { itemMentionsOf, referencedItems } from '../references';
+import { itemMentionsOf, referenceCandidates, referencedItems } from '../references';
 
 afterAll(closeIntegrationDatabase);
 
@@ -21,6 +28,8 @@ const RESOLVED = 50;
 const RESOLVE_BUDGET_MS = 50;
 /** One page of "Mentioned in". */
 const PAGE_BUDGET_MS = 50;
+/** One answer of the picker, asked 120 ms after the last key: well inside that pause. */
+const PICKER_BUDGET_MS = 50;
 const RUNS = 5;
 
 const median = (values: readonly number[]): number =>
@@ -144,6 +153,54 @@ describe('integration: item references at volume', () => {
       );
       expect(resolve).toBeLessThan(RESOLVE_BUDGET_MS);
       expect(firstPage).toBeLessThan(PAGE_BUDGET_MS);
+    });
+  }, 120_000);
+});
+
+describe('integration: a picker’s search at volume', () => {
+  test(`finds by a key's start, a whole key, a title and none among ${String(ITEMS)} items, each by an index`, async () => {
+    await withRollback(async (db) => {
+      // A project of 5 000 items over three levels, titled in Turkish and English (`testing/projects-volume.ts`).
+      const world = await aProjectWorld(db, PROJECT_WORLDS.large);
+      expect(world.items).toBe(ITEMS);
+      await sql`analyze work_items`.execute(db);
+      await sql`analyze projects`.execute(db);
+      const context = await requireWorkspaceMembership(db, world.ownerId, world.workspaceId);
+      const { key } = await db
+        .selectFrom('projects')
+        .select('key')
+        .where('id', '=', world.projectId)
+        .executeTakeFirstOrThrow();
+      const asked = { start: `${key}-1`, whole: `${key}-4321`, title: 'şema', none: '' } as const;
+      const keys = async (q: string): Promise<string[]> =>
+        (await referenceCandidates(db, context, q)).map((item) => item.key ?? '');
+      expect(await keys(asked.start)).toEqual(
+        [1, 10, 11, 12, 13, 14, 15, 16].map((n) => `${key}-${String(n)}`),
+      );
+      expect((await keys(asked.whole))[0]).toBe(`${key}-4321`);
+      expect(await keys(asked.title)).toHaveLength(ITEM_REFERENCE_CANDIDATES_MAX);
+      expect(await keys(asked.none)).toHaveLength(ITEM_REFERENCE_CANDIDATES_MAX);
+      const times: Record<string, number> = {};
+      for (const [name, q] of Object.entries(asked))
+        times[name] = await timed(async () => await referenceCandidates(db, context, q));
+      // The key's start is read by the (project_id, number) index, never by reading every item of the project.
+      const plan = (
+        await sql<{ 'QUERY PLAN': string }>`
+          explain analyze select id from work_items
+          where project_id = ${world.projectId}::uuid and workspace_id = ${world.workspaceId}::uuid
+            and (number between 1 and 1 or number between 10 and 19 or number between 100 and 199
+                 or number between 1000 and 1999 or number between 10000 and 19999)
+          order by number limit 8`.execute(db)
+      ).rows
+        .map((row) => row['QUERY PLAN'])
+        .join('\n');
+      process.stdout.write(
+        `picker: ${Object.entries(times)
+          .map(([name, ms]) => `${name} median ${ms.toFixed(1)} ms`)
+          .join(', ')} (of ${String(ITEMS)} items)\nplan of a key's start:\n${plan}\n`,
+      );
+      expect(plan).toContain('idx_work_items_project_number');
+      for (const ms of Object.values(times)) expect(ms).toBeLessThan(PICKER_BUDGET_MS);
     });
   }, 120_000);
 });

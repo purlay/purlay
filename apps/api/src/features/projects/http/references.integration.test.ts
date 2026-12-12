@@ -10,6 +10,7 @@ import { Value } from '@sinclair/typebox/value';
 import { closeIntegrationDatabase, withRollback, type Executor } from '@purlay/db';
 import { itemReferenceMarkdown } from '@purlay/markdown';
 import {
+  ITEM_REFERENCE_CANDIDATES_MAX,
   ITEM_REFERENCES_PER_TEXT_MAX,
   ItemMentionPage,
   ReferencedItems,
@@ -74,6 +75,7 @@ interface World {
   readonly workspace: string;
   readonly izmir: ProjectDetail;
   readonly foreign: WorkItem;
+  readonly foreignWorkspace: string;
 }
 
 const aWorld = async (db: Executor): Promise<World> => {
@@ -141,7 +143,18 @@ const aWorld = async (db: Executor): Promise<World> => {
       title: 'Yabancı iş',
     })
   ).body as WorkItem;
-  return { call, oz, mel, gul, cem, stranger, workspace, izmir, foreign };
+  return {
+    call,
+    oz,
+    mel,
+    gul,
+    cem,
+    stranger,
+    workspace,
+    izmir,
+    foreign,
+    foreignWorkspace: otherWorkspace,
+  };
 };
 
 const anItem = async (world: World, title: string, body?: string): Promise<WorkItem> => {
@@ -530,6 +543,64 @@ describe('integration: what a reader is told of the items referred to', () => {
           ),
         ).status,
       ).toBe(404);
+    });
+  });
+
+  test('the start of a key finds that project’s items whose number starts so, the whole key first, only of this workspace', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const made: WorkItem[] = [];
+      for (let n = 1; n <= 12; n++) made.push(await anItem(world, `Madde ${String(n)}`));
+      // Another workspace whose project has the same key: keys are one per workspace, not one for all.
+      const other = (
+        await world.call(
+          'POST',
+          `/api/workspaces/${world.foreignWorkspace}/projects`,
+          world.stranger,
+          {
+            templateId: 'simple-list',
+            name: 'İzmir',
+          },
+        )
+      ).body as ProjectDetail;
+      expect(other.key).toBe(world.izmir.key);
+      for (let n = 1; n <= 12; n++)
+        await world.call(
+          'POST',
+          `/api/workspaces/${world.foreignWorkspace}/work-items`,
+          world.stranger,
+          {
+            title: `Yabancı ${String(n)}`,
+            projectId: other.id,
+          },
+        );
+      const candidates = async (q: string): Promise<readonly ReferencedItem[]> => {
+        const answer = await world.call(
+          'GET',
+          `/api/workspaces/${world.workspace}/work-item-reference-candidates?q=${encodeURIComponent(q)}`,
+          world.mel,
+        );
+        expect(outcome(answer)).toEqual({ status: 200, code: undefined });
+        return (answer.body as ReferencedItems).data;
+      };
+      const key = world.izmir.key;
+      const numbers = (items: readonly ReferencedItem[]): string[] =>
+        items.map((item) => item.key ?? '');
+      expect(numbers(await candidates(`${key}-1`))).toEqual(
+        [1, 10, 11, 12].map((n) => `${key}-${String(n)}`),
+      );
+      expect(numbers(await candidates(`${key.toLowerCase()}-1`))).toEqual(
+        [1, 10, 11, 12].map((n) => `${key}-${String(n)}`),
+      );
+      // A hyphen and no digits yet: the project's items, the most a picker shows.
+      const started = await candidates(`${key}-`);
+      expect(started).toHaveLength(ITEM_REFERENCE_CANDIDATES_MAX);
+      expect(numbers(started)[0]).toBe(`${key}-1`);
+      const mine = new Set(made.map((item) => item.id));
+      for (const item of [...(await candidates(`${key}-1`)), ...started])
+        expect(mine.has(item.id)).toBe(true);
+      // A number no item has yet finds nothing.
+      expect(await candidates(`${key}-13`)).toEqual([]);
     });
   });
 

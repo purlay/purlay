@@ -1,5 +1,6 @@
 /** The existing, bounded message grammar is also the formatted editor's import boundary. */
 import {
+  ITEM_REFERENCE_LABEL_MAX,
   itemReferenceMarkdown,
   parseMarkdown,
   SafeHref,
@@ -15,6 +16,20 @@ export const editorValue = <T>(value: T | null | undefined): T => {
     throw new Error('The editor document violated its schema');
   return value;
 };
+/** Control and bidirectional characters (U+202A–202E, U+2066–2069): in a label they could hide or reorder what is drawn. */
+const UNSAFE_IN_LABEL = /[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/gu;
+
+/**
+ * A reference's label as one safe line (D-393): a line break or a tab is a space, any other control or bidirectional character
+ * is dropped, spaces are one, and it is at most `ITEM_REFERENCE_LABEL_MAX` long. The stored grammar escapes the rest.
+ */
+export const referenceLabel = (raw: string): string =>
+  raw
+    .replace(UNSAFE_IN_LABEL, (character) => (/[\t\n\r]/.test(character) ? ' ' : ''))
+    .replace(/\s+/gu, ' ')
+    .trim()
+    .slice(0, ITEM_REFERENCE_LABEL_MAX);
+
 export const richSchema = new Schema({
   nodes: {
     doc: { content: 'block+' },
@@ -67,8 +82,9 @@ export const richSchema = new Schema({
           tag: 'span[data-item-reference]',
           getAttrs: (element): false | Record<string, unknown> => {
             const id = element.getAttribute('data-item-reference') ?? '';
-            const label = element.getAttribute('data-label') ?? '';
-            return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)
+            const label = referenceLabel(element.getAttribute('data-label') ?? '');
+            return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id) &&
+              label !== ''
               ? { id, label }
               : false;
           },
@@ -359,6 +375,8 @@ export const writeRichDocument = (doc: RichNode): RichSource => {
       marks: readonly Mark[];
       literal: boolean;
       hardBreak: boolean;
+      /** A line break, which whitespace beside it is at the edge of: not an atom such as a reference, which sits in the line. */
+      lineBreak: boolean;
       protect: boolean;
     }[] = [];
     parent.forEach((child, offset) => {
@@ -382,6 +400,7 @@ export const writeRichDocument = (doc: RichNode): RichSource => {
           marks: child.marks,
           literal,
           hardBreak: !child.isText,
+          lineBreak: child.type.name === 'hard_break',
           protect: false,
         });
       else
@@ -392,6 +411,7 @@ export const writeRichDocument = (doc: RichNode): RichSource => {
             marks: child.marks,
             literal: false,
             hardBreak: false,
+            lineBreak: false,
             protect,
           });
     });
@@ -412,8 +432,8 @@ export const writeRichDocument = (doc: RichNode): RichSource => {
       const boundary =
         first === 0 ||
         i === tokens.length - 1 ||
-        tokens[first - 1]?.hardBreak === true ||
-        tokens[i + 1]?.hardBreak === true ||
+        tokens[first - 1]?.lineBreak === true ||
+        tokens[i + 1]?.lineBreak === true ||
         tokens.slice(first, i + 1).some((token) => token.value === '\n');
       for (let at = first; at <= i; at++) {
         const token = editorValue(tokens[at]);

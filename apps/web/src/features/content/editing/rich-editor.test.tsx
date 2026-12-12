@@ -508,3 +508,155 @@ describe('the formatted editor adapter', () => {
     }).toThrow('schema');
   });
 });
+
+describe('a reference to a work item in the formatted editor (D-393)', () => {
+  const ID = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
+  const OTHER = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5c';
+  const stored = `[WEB-12](purlay:item/${ID})`;
+  const references = (editor: Mounted): { id: unknown; label: unknown }[] => {
+    const found: { id: unknown; label: unknown }[] = [];
+    editor.view.state.doc.descendants((node) => {
+      if (node.type === richSchema.nodes.item_reference)
+        found.push({ id: node.attrs['id'], label: node.attrs['label'] });
+    });
+    return found;
+  };
+
+  test('says the words before the caret, whether they start the message, and nothing in code', () => {
+    const editor = mount('first\n\nsee #che');
+    expect(editor.field.referenceText()).toEqual({
+      before: 'see #che',
+      after: '',
+      atMessageStart: false,
+    });
+    editor.load('#che and more', 4);
+    expect(editor.field.referenceText()).toEqual({
+      before: '#che',
+      after: ' and more',
+      atMessageStart: true,
+    });
+    editor.load('`code #che`', 9);
+    expect(editor.field.referenceText()).toBeNull();
+    editor.load('```\n#che\n```', 8);
+    expect(editor.field.referenceText()).toBeNull();
+    editor.load('one two', 0, 3);
+    expect(editor.field.referenceText()).toBeNull();
+  });
+
+  test('a choice replaces the trigger with one chip and a space, stored as the id and the key alone', () => {
+    const editor = mount('see #che');
+    act(() => {
+      editor.field.insertReference(4, ID, 'WEB-12');
+    });
+    // The space after it waits for the next word; kept in the draft as the editor keeps an edge's space, dropped at send.
+    expect(editor.field.value).toBe(`see ${stored}[ ]()`);
+    expect(editor.changed.at(-1)).toBe(`see ${stored}[ ]()`);
+    expect(editor.field.forSend()).toBe(`see ${stored}`);
+    expect(references(editor)).toEqual([{ id: ID, label: 'WEB-12' }]);
+    // Drawn as the chip's stand-in where no workspace is: the label, one unit the caret cannot enter.
+    const chip = editorValue(editor.view.dom.querySelector<HTMLElement>('[data-editor-reference]'));
+    expect(chip.getAttribute('contenteditable')).toBe('false');
+    expect(chip.textContent).toContain('WEB-12');
+    // Before words that follow, no second space.
+    editor.load('#che rest', 4);
+    act(() => {
+      editor.field.insertReference(0, ID, 'WEB-12');
+    });
+    expect(editor.field.value).toBe(`${stored} rest`);
+  });
+
+  test('Backspace after a chip and Delete before one take all of it; ⌘Z brings it back', () => {
+    const editor = mount(`a ${stored} b`);
+    editor.load(editor.field.value, `a ${stored}`.length);
+    editor.key('Backspace');
+    expect(references(editor)).toEqual([]);
+    expect(editor.view.state.doc.textContent).toBe('a  b');
+    editor.key('z', mod());
+    expect(references(editor)).toHaveLength(1);
+    editor.load(editor.field.value, 2);
+    editor.key('Delete');
+    expect(references(editor)).toEqual([]);
+    expect(editor.view.state.doc.textContent).toBe('a  b');
+  });
+
+  test('the arrow keys step over a chip in one step', () => {
+    const editor = mount(`a ${stored} b`);
+    // The caret just after the chip: paragraph start (1) + "a " (2) + the chip (1).
+    act(() => {
+      editor.view.dispatch(
+        editor.view.state.tr.setSelection(TextSelection.create(editor.view.state.doc, 4)),
+      );
+    });
+    editor.key('ArrowLeft');
+    expect(editor.view.state.selection.from).toBe(3);
+    expect(editor.view.state.selection.empty).toBe(true);
+    editor.key('ArrowRight');
+    expect(editor.view.state.selection.from).toBe(4);
+  });
+
+  test('a copy puts the stored reference in the words and the label alone in the HTML, never more', () => {
+    const editor = mount(`see ${stored} now`);
+    all(editor);
+    const copied = editor.view.serializeForClipboard(editor.view.state.selection.content());
+    expect(copied.text).toBe(`see ${stored} now`);
+    expect(copied.dom.innerHTML).toContain('WEB-12');
+    expect(copied.dom.innerHTML).toContain(ID);
+  });
+
+  test('a paste of stored references makes chips, with each label made one safe line', () => {
+    const editor = mount('');
+    const data = new DataTransfer();
+    data.setData(
+      'text/plain',
+      `see [WEB-12](purlay:item/${ID}) and [PAY\u0007‮-7](purlay:item/${OTHER})\nnext`,
+    );
+    fireEvent.paste(editor.view.dom, { clipboardData: data });
+    expect(references(editor)).toEqual([
+      { id: ID, label: 'WEB-12' },
+      { id: OTHER, label: 'PAY-7' },
+    ]);
+    expect(editor.field.value).toBe(
+      `see [WEB-12](purlay:item/${ID}) and [PAY-7](purlay:item/${OTHER})  \nnext`,
+    );
+  });
+
+  test('a pasted address of an item the author may see becomes its chip; any other stays words', async () => {
+    let answer: string | null = 'WEB-12';
+    const editor = mount('', {
+      itemLinks: {
+        idOf: (text) =>
+          text.trim() === `https://purlay.test/w/a/projects/none?item=${ID}` ? ID : null,
+        labelOf: () => Promise.resolve(answer),
+      },
+    });
+    const paste = (words: string): void => {
+      const data = new DataTransfer();
+      data.setData('text/plain', words);
+      fireEvent.paste(editor.view.dom, { clipboardData: data });
+    };
+    paste(`https://purlay.test/w/a/projects/none?item=${ID}`);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(references(editor)).toEqual([{ id: ID, label: 'WEB-12' }]);
+    answer = null;
+    editor.load('');
+    paste(`https://purlay.test/w/a/projects/none?item=${ID}`);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(references(editor)).toEqual([]);
+    expect(editor.view.state.doc.textContent).toBe(
+      `https://purlay.test/w/a/projects/none?item=${ID}`,
+    );
+  });
+
+  test('a label read back from the editor’s own HTML is one safe line too', () => {
+    const html = document.createElement('div');
+    html.innerHTML = `<p><span data-item-reference="${ID}" data-label="WEB&#10;12&#8238;">x</span></p>`;
+    const doc = DOMParser.fromSchema(richSchema).parse(html);
+    const node = doc.firstChild?.firstChild;
+    expect(node?.attrs['label']).toBe('WEB 12');
+    expect(writeRichDocument(doc).text).toBe(`[WEB 12](purlay:item/${ID})`);
+  });
+});

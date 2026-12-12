@@ -1,8 +1,10 @@
 /** A formatted editing surface; Markdown remains the draft and transport format. */
-import { literalWebLinks } from '@purlay/markdown';
-import { useLayoutEffect, useRef, type RefObject } from 'react';
+import { itemReferenceMarkdown, literalWebLinks, plainItemReferences } from '@purlay/markdown';
+import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
+import { Fragment, Slice, type Node as RichNode } from 'prosemirror-model';
 import { AllSelection, EditorState, TextSelection, type Command } from 'prosemirror-state';
-import { EditorView } from 'prosemirror-view';
+import { EditorView, type NodeView } from 'prosemirror-view';
 import {
   baseKeymap,
   chainCommands,
@@ -24,8 +26,11 @@ import {
 } from 'prosemirror-inputrules';
 import { liftListItem, sinkListItem, splitListItem, wrapInList } from 'prosemirror-schema-list';
 import { goToNextCell, tableEditing } from 'prosemirror-tables';
+import { ItemReference } from '../references/item-reference';
+import type { TriggerText } from '../references/reference-trigger';
 import {
   readRichDocument,
+  referenceLabel,
   originalRichSource,
   richPosition,
   richOffset,
@@ -63,7 +68,21 @@ export interface RichInput extends ComposerInput {
   currentLink(): EditorLink | null;
   removeLink(): void;
   leaveCode(): void;
+  /** The words around the caret an item picker reads (D-393), or null where none may open: a selection, code. */
+  referenceText(): TriggerText | null;
+  /** Puts a reference in place of the words from `start` (in `referenceText().before`) to the caret, and a space after it. */
+  insertReference(start: number, id: string, label: string): void;
 }
+
+/**
+ * How a pasted address becomes a reference (D-393): `idOf` reads an item's address of this workspace, `labelOf` asks what the
+ * author may see of it, the key to write, or null where the author may not see it or it has none to write.
+ */
+export interface ItemLinks {
+  readonly idOf: (words: string) => string | null;
+  readonly labelOf: (id: string) => Promise<string | null>;
+}
+
 interface Props {
   readonly value: string;
   readonly input: RefObject<RichInput | null>;
@@ -89,6 +108,8 @@ interface Props {
   ) => { readonly minimum: number; readonly maximum: number };
   /** The surface's type and its scrolling, as the place that holds it draws them. */
   readonly className: string;
+  /** Where pasting an item's address makes its chip; without it an address is words. */
+  readonly itemLinks?: ItemLinks;
 }
 const markNames = { bold: 'strong', italic: 'em', strike: 'strike', inlineCode: 'code' } as const;
 const markRule = (
@@ -134,7 +155,81 @@ const openFenceOnEnter: Command = (state, dispatch) => {
   }
   return true;
 };
+const reference = richSchema.nodes.item_reference;
+
+/** Each leaf one character, so an offset in these words is a position in the block: a line break a line, any other a mark. */
+const leafCharacter = (leaf: RichNode): string =>
+  leaf.type === richSchema.nodes.hard_break ? '\n' : '\ufffc';
+
+/** The caret steps over a reference in one step (`direction` -1 left, 1 right), never into it. */
+const stepOverReference =
+  (direction: -1 | 1): Command =>
+  (state, dispatch) => {
+    const { selection } = state;
+    if (!selection.empty) return false;
+    const beside = direction < 0 ? selection.$from.nodeBefore : selection.$from.nodeAfter;
+    if (beside?.type !== reference) return false;
+    dispatch?.(
+      state.tr
+        .setSelection(TextSelection.create(state.doc, selection.from + direction * beside.nodeSize))
+        .scrollIntoView(),
+    );
+    return true;
+  };
+
+/** Backspace after a reference or Delete before one takes all of it. */
+const deleteReference =
+  (direction: -1 | 1): Command =>
+  (state, dispatch) => {
+    const { selection } = state;
+    if (!selection.empty) return false;
+    const beside = direction < 0 ? selection.$from.nodeBefore : selection.$from.nodeAfter;
+    if (beside?.type !== reference) return false;
+    const from = direction < 0 ? selection.from - beside.nodeSize : selection.from;
+    dispatch?.(state.tr.delete(from, from + beside.nodeSize).scrollIntoView());
+    return true;
+  };
+
+/** Pasted words with the stored grammar in them, as inline content: each reference a chip, a line break a line. */
+const pastedReferences = (words: string): RichNode[] | null => {
+  const found = plainItemReferences(words);
+  if (found.length === 0) return null;
+  const nodes: RichNode[] = [];
+  const text = (value: string): void => {
+    value.split('\n').forEach((line, index) => {
+      if (index > 0) nodes.push(richSchema.node('hard_break'));
+      if (line !== '') nodes.push(richSchema.text(line));
+    });
+  };
+  let at = 0;
+  for (const each of found) {
+    text(words.slice(at, each.start));
+    const label = referenceLabel(each.label);
+    if (label === '') text(words.slice(each.start, each.end));
+    else nodes.push(reference.create({ id: each.id, label }));
+    at = each.end;
+  }
+  text(words.slice(at));
+  return nodes;
+};
+
+/** The words copied out: as the editor shows them, a reference as its stored grammar, so it pastes back as one (D-393). */
+const copiedWords = (slice: Slice): string =>
+  slice.content.textBetween(0, slice.content.size, '\n\n', (leaf) =>
+    leaf.type === reference
+      ? itemReferenceMarkdown(String(leaf.attrs['id']), String(leaf.attrs['label']))
+      : (leaf.type.spec.leafText?.(leaf) ?? ''),
+  );
+
+interface DrawnReference {
+  readonly key: number;
+  readonly id: string;
+  readonly label: string;
+}
+
 export const RichEditor = (props: Props): React.JSX.Element => {
+  // Each reference in the document is drawn by React into its node's own element, with the page's data and words.
+  const [drawn, setDrawn] = useState<ReadonlyMap<HTMLElement, DrawnReference>>(new Map());
   const host = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const current = useRef(props);
@@ -146,6 +241,42 @@ export const RichEditor = (props: Props): React.JSX.Element => {
     let source: RichSource;
     let applyingExternal = false;
     let madeFace: { from: number; to: number; typed: string; caret: number } | null = null;
+    // Item addresses pasted and being asked about: where they are now, mapped through every change since.
+    let pastedLinks: { from: number; to: number; readonly words: string; readonly id: string }[] =
+      [];
+    let drawnKey = 0;
+    const referenceView = (node: RichNode): NodeView => {
+      const dom = document.createElement('span');
+      dom.contentEditable = 'false';
+      dom.setAttribute('data-editor-reference', String(node.attrs['id']));
+      const key = (drawnKey += 1);
+      const show = (current: RichNode): void => {
+        const entry = {
+          key,
+          id: String(current.attrs['id']),
+          label: String(current.attrs['label']),
+        };
+        setDrawn((all) => new Map(all).set(dom, entry));
+      };
+      show(node);
+      return {
+        dom,
+        update: (next): boolean => {
+          if (next.type !== reference) return false;
+          show(next);
+          return true;
+        },
+        // What React draws inside is the chip's, not the document's.
+        ignoreMutation: () => true,
+        destroy: (): void => {
+          setDrawn((all) => {
+            const rest = new Map(all);
+            rest.delete(dom);
+            return rest;
+          });
+        },
+      };
+    };
     const selection = (state: EditorState): Selection => ({
       start: richOffset(
         source,
@@ -246,6 +377,12 @@ export const RichEditor = (props: Props): React.JSX.Element => {
             ],
           }),
           keymap({
+            ArrowLeft: stepOverReference(-1),
+            ArrowRight: stepOverReference(1),
+            Backspace: deleteReference(-1),
+            Delete: deleteReference(1),
+          }),
+          keymap({
             'Mod-z': undo,
             'Mod-Shift-z': redo,
             'Mod-y': redo,
@@ -281,6 +418,8 @@ export const RichEditor = (props: Props): React.JSX.Element => {
           tableEditing(),
         ],
       }),
+      nodeViews: { item_reference: referenceView },
+      clipboardTextSerializer: copiedWords,
       attributes: (state): Record<string, string> => ({
         role: 'textbox',
         tabindex: '0',
@@ -296,6 +435,13 @@ export const RichEditor = (props: Props): React.JSX.Element => {
       dispatchTransaction(transaction): void {
         const state = view.state.apply(transaction);
         view.updateState(state);
+        pastedLinks = applyingExternal
+          ? []
+          : pastedLinks.map((link) => ({
+              ...link,
+              from: transaction.mapping.map(link.from, 1),
+              to: transaction.mapping.map(link.to, -1),
+            }));
         if (madeFace !== null) {
           if (applyingExternal) madeFace = null;
           else {
@@ -409,13 +555,56 @@ export const RichEditor = (props: Props): React.JSX.Element => {
           // already passed through the composer's existing clipboard policy above.
           if (!event.defaultPrevented) {
             event.preventDefault();
-            input.insertText(event.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n'));
+            pasteWords(event.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n'));
           }
           return true;
         },
       },
     });
     viewRef.current = view;
+    /**
+     * Pasted words: the stored grammar of references makes chips (D-393); an item's address is put in as words and becomes its
+     * chip once the author may see it, if those words are still there then; anything else is words. Code takes words alone.
+     */
+    const pasteWords = (words: string): void => {
+      const { $from } = view.state.selection;
+      const inCode =
+        $from.parent.type.spec.code === true ||
+        richSchema.marks.code.isInSet(view.state.storedMarks ?? $from.marks()) !== undefined;
+      const chips = inCode ? null : pastedReferences(words);
+      if (chips !== null) {
+        view.dispatch(
+          view.state.tr
+            .replaceSelection(new Slice(Fragment.fromArray(chips), 0, 0))
+            .scrollIntoView(),
+        );
+        view.focus();
+        return;
+      }
+      const links = current.current.itemLinks;
+      const id = inCode || links === undefined ? null : links.idOf(words);
+      const from = view.state.selection.from;
+      input.insertText(words);
+      if (id === null || links === undefined) return;
+      const pasted = { from, to: from + words.length, words, id };
+      pastedLinks.push(pasted);
+      void links.labelOf(id).then(
+        (label) => {
+          const link = pastedLinks.find((each) => each === pasted || each.words === words);
+          pastedLinks = pastedLinks.filter((each) => each !== link);
+          if (link === undefined || label === null || viewRef.current !== view) return;
+          const safe = referenceLabel(label);
+          if (safe === '' || view.state.doc.textBetween(link.from, link.to) !== link.words) return;
+          view.dispatch(
+            view.state.tr.replaceWith(link.from, link.to, reference.create({ id, label: safe })),
+          );
+        },
+        () => {
+          // Not asked: the address stays as it was pasted, a link the author may follow.
+          pastedLinks = pastedLinks.filter((each) => each !== pasted);
+        },
+      );
+    };
     const initialSource = originalRichSource(
       view.state.doc,
       current.current.hidden ? '' : current.current.value,
@@ -514,6 +703,41 @@ export const RichEditor = (props: Props): React.JSX.Element => {
       },
       leaveCode: () => {
         run(leaveCode);
+      },
+      referenceText: () => {
+        const { selection } = view.state;
+        if (!selection.empty) return null;
+        const { $from } = selection;
+        const block = $from.parent;
+        if (
+          block.type.spec.code === true ||
+          richSchema.marks.code.isInSet(view.state.storedMarks ?? $from.marks()) !== undefined
+        )
+          return null;
+        const after = block.textBetween(
+          $from.parentOffset,
+          block.content.size,
+          null,
+          leafCharacter,
+        );
+        return {
+          before: block.textBetween(0, $from.parentOffset, null, leafCharacter),
+          after: after.slice(0, Math.max(0, after.indexOf('\n')) || after.length),
+          atMessageStart: $from.start() === 1,
+        };
+      },
+      insertReference: (start, id, label) => {
+        const { $from } = view.state.selection;
+        const from = $from.start() + start;
+        const chip = reference.create({ id, label: referenceLabel(label) });
+        const tr = view.state.tr.replaceWith(from, $from.pos, chip);
+        const end = from + chip.nodeSize;
+        const next = tr.doc.resolve(end).nodeAfter;
+        const spaced = next?.isText === true && /^\s/.test(next.text ?? '');
+        if (!spaced) tr.insertText(' ', end);
+        tr.setSelection(TextSelection.create(tr.doc, end + 1));
+        view.dispatch(closeHistory(tr).scrollIntoView());
+        view.focus();
       },
       forSend: () => {
         return richMessageText(view.state, source.text);
@@ -691,5 +915,16 @@ export const RichEditor = (props: Props): React.JSX.Element => {
       window.visualViewport?.removeEventListener('resize', fit);
     };
   }, []);
-  return <div ref={host} hidden={props.hidden} className={props.className} />;
+  return (
+    <>
+      <div ref={host} hidden={props.hidden} className={props.className} />
+      {[...drawn].map(([element, each]) =>
+        createPortal(
+          <ItemReference id={each.id} label={each.label} written />,
+          element,
+          String(each.key),
+        ),
+      )}
+    </>
+  );
 };

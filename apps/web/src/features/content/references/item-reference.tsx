@@ -14,6 +14,9 @@
  *
  * The label is the author's, so it is drawn without the bidirectional controls that could reorder it, and only where the
  * item's own key is not known.
+ *
+ * **Being written** (D-393), in the formatted editor: the same chip, drawn live, as no link and with no card, since a press
+ * there places the caret; the editor keeps it one unit.
  */
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReferencedItem, StatusTone } from '@purlay/types';
@@ -182,16 +185,47 @@ const ItemChip = ({
   );
 };
 
+/** The chip as the formatted editor draws it while it is written: the item's look, no link, no card. */
+const WrittenChip = ({ item }: { readonly item: ReferencedItem }): React.JSX.Element => {
+  const look = lookOf(item);
+  const tone = item.archived ? TONE.neutral : TONE[look.tone];
+  return (
+    <span
+      data-item-reference="written"
+      data-glyph={item.archived ? undefined : look.shape}
+      className={cn(CHIP, 'cursor-default', tone.fill)}
+    >
+      {item.archived ? (
+        <span className={cn('inline-flex self-center', tone.ink)}>
+          <Icon name="archive" size="sm" />
+        </span>
+      ) : (
+        <Mark shape={look.shape} ink={tone.ink} tick={tone.tick} />
+      )}
+      {item.key !== null && (
+        <>
+          <span className={cn(KEY, tone.ink)}>{item.key}</span>{' '}
+        </>
+      )}
+      <span data-title="" className={cn(TITLE, item.archived && 'text-ink-tertiary line-through')}>
+        {item.title}
+      </span>
+    </span>
+  );
+};
+
 const LiveReference = ({
   workspaceId,
   slug,
   id,
   label,
+  written,
 }: {
   readonly workspaceId: string;
   readonly slug: string;
   readonly id: string;
   readonly label: string;
+  readonly written: boolean;
 }): React.ReactNode => {
   const { t } = useI18n();
   const view = useReferencedItem(workspaceId, id);
@@ -228,17 +262,26 @@ const LiveReference = ({
         </span>
       );
     case 'item':
-      return <ItemChip item={view.item} slug={slug} workspaceId={workspaceId} />;
+      return written ? (
+        <WrittenChip item={view.item} />
+      ) : (
+        <ItemChip item={view.item} slug={slug} workspaceId={workspaceId} />
+      );
   }
 };
 
-/** A reference as the renderer draws it: a chip in a workspace that runs projects, the author's label anywhere else. */
+/**
+ * A reference as the renderer draws it: a chip in a workspace that runs projects, the author's label anywhere else; `written`,
+ * as the formatted editor draws it while it is written.
+ */
 export const ItemReference = ({
   id,
   label,
+  written = false,
 }: {
   readonly id: string;
   readonly label: string;
+  readonly written?: boolean;
 }): React.ReactNode => {
   const scope = useWorkspaceIfAny();
   const runs = useRunsIfAny('projects');
@@ -250,6 +293,7 @@ export const ItemReference = ({
       slug={scope.workspace.slug}
       id={id}
       label={shown}
+      written={written}
     />
   );
 };

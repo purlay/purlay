@@ -4,6 +4,7 @@ import { CellSelection } from 'prosemirror-tables';
 import {
   originalRichSource,
   readRichDocument,
+  referenceLabel,
   richOffset,
   richSchema,
   writeRichDocument,
@@ -107,4 +108,29 @@ describe('formatted editing uses the message grammar', () => {
       expect(readRichDocument(writeRichDocument(doc).text).eq(doc)).toBe(true);
     });
   }
+});
+
+describe('a reference’s label (D-393)', () => {
+  const ID = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
+  test('with Markdown’s characters in it, is written escaped and read back as the one reference it was', () => {
+    for (const typed of ['W*B_[1]`~<x>\\', 'WEB\n12', ' WEB‮-12 ']) {
+      const label = referenceLabel(typed);
+      const doc = richSchema.node('doc', null, [
+        richSchema.node('paragraph', null, [
+          richSchema.text('a '),
+          richSchema.nodes.item_reference.create({ id: ID, label }),
+          richSchema.text(' b'),
+        ]),
+      ]);
+      const written = writeRichDocument(doc).text;
+      const found: unknown[] = [];
+      readRichDocument(written).descendants((node) => {
+        if (node.type === richSchema.nodes.item_reference) found.push(node.attrs);
+      });
+      expect(found).toEqual([{ id: ID, label }]);
+      expect(label).not.toMatch(/[\n‮]/);
+    }
+    expect(referenceLabel('WEB\n12')).toBe('WEB 12');
+    expect(referenceLabel('x'.repeat(300))).toHaveLength(200);
+  });
 });

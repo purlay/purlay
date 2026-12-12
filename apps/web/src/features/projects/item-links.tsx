@@ -754,7 +754,7 @@ const AddLink = ({
               setRefusal(null);
             }}
             onKeyDown={onKeyDown}
-            className="h-control w-full rounded-md border-hairline border-field-edge bg-field px-3 text-control text-ink outline-none placeholder:text-ink-tertiary hover:border-field-edge-hover focus:border-accent focus:bg-table-surface max-phone:h-touch"
+            className="h-control w-full rounded-md border-hairline border-field-edge border-b-field-edge-bottom bg-field px-3 text-control text-ink outline-none placeholder:text-ink-tertiary hover:border-field-edge-hover hover:border-b-field-edge-bottom focus:border-accent focus:bg-table-surface max-phone:h-touch"
           />
           {refusal === null ? null : (
             <div

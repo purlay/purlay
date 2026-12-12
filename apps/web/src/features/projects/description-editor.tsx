@@ -486,7 +486,7 @@ export const DescriptionEditor = ({
           'relative transition duration-hover ease-standard',
           framed
             ? // In a form, a field like its neighbours: their fill and edge, the accent edge while written in.
-              'rounded-md border-hairline border-field-edge bg-field px-3 py-1 hover:border-field-edge-hover focus-within:border-accent focus-within:bg-table-surface focus-within:shadow-input-focus'
+              'rounded-md border-hairline border-field-edge border-b-field-edge-bottom bg-field px-3 py-1 hover:border-field-edge-hover hover:border-b-field-edge-bottom focus-within:border-accent focus-within:bg-table-surface focus-within:shadow-input-focus'
             : // In the panel, the panel's quiet text, filled under the pointer as the title is.
               '-mx-1-5 rounded-md px-1-5 hover:bg-table-hover focus-within:bg-table-surface focus-within:shadow-title-focus',
           // Too long is said in red, and stays red while it is written in: never the focus's blue.

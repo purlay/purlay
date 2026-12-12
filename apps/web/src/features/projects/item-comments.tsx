@@ -296,7 +296,7 @@ const Composer = ({
   const named = picked.filter((person) => text.includes(`@${person.name}`));
   return (
     <form
-      className="relative mt-4 rounded-xl border-hairline border-field-edge bg-field px-3 py-3 transition duration-hover ease-standard hover:border-field-edge-hover focus-within:border-accent focus-within:bg-table-surface focus-within:shadow-comment-focus"
+      className="relative mt-4 rounded-xl border-hairline border-field-edge border-b-field-edge-bottom bg-field px-3 py-3 transition duration-hover ease-standard hover:border-field-edge-hover hover:border-b-field-edge-bottom focus-within:border-accent focus-within:bg-table-surface focus-within:shadow-comment-focus"
       onSubmit={(event) => {
         event.preventDefault();
         send();

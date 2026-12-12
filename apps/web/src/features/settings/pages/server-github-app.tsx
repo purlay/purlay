@@ -249,7 +249,7 @@ export const GitHubAppCard = ({
                   maxLength={GITHUB_APP_PRIVATE_KEY_MAX}
                   aria-invalid={field === 'privateKey' ? true : undefined}
                   aria-describedby={`${keyId}-hint`}
-                  className="w-full resize-y rounded-md border-hairline border-field-edge bg-surface-100 px-3 py-2 font-mono text-caption text-ink aria-invalid:border-danger max-narrow:text-title max-narrow:font-normal"
+                  className="w-full resize-y rounded-md border-hairline border-field-edge border-b-field-edge-bottom bg-surface-100 px-3 py-2 font-mono text-caption text-ink aria-invalid:border-danger max-narrow:text-title max-narrow:font-normal"
                   onChange={change('privateKey')}
                 />
                 <p id={`${keyId}-hint`} className="text-caption text-ink-muted">

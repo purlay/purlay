@@ -994,8 +994,11 @@ const Inner = ({
             'relative flex flex-col rounded-2xl border-hairline bg-surface-100 shadow-raised transition-colors duration-hover ease-standard',
             // One line of one weight, at rest and focused: the focused edge is the same hairline in a firmer
             // neutral grey, not a second, thicker ring (D-207). A blue held for as long as somebody types is the
-            // brightest thing on the screen; the caret says where the typing is.
-            focused ? 'border-composer-focus' : 'border-composer-rest hover:border-composer-hover',
+            // brightest thing on the screen; the caret says where the typing is. Its bottom is a field's 3:1
+            // boundary in every state (D-400).
+            focused
+              ? 'border-composer-focus border-b-field-edge-bottom'
+              : 'border-composer-rest border-b-field-edge-bottom hover:border-composer-hover hover:border-b-field-edge-bottom',
           )}
         >
           {unknown !== null && (

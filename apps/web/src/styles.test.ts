@@ -81,6 +81,8 @@ describe('the edges (D-188)', () => {
     'hover:border-button-edge-hover',
     // A Projects field finds its edge a step firmer under the pointer (D-400); chat's fields answer with their fill (D-188).
     'hover:border-field-edge-hover',
+    // A field's 3:1 bottom edge holds under the pointer, where its soft sides firm (D-400); the composer's too.
+    'hover:border-b-field-edge-bottom',
     'hover:border-edge-strong',
   ]);
   /** An edge colour that depends on hover, on a group's or a peer's hover too, whichever sides it draws. */
@@ -190,5 +192,43 @@ describe('the page', () => {
   test('starts in the theme the tokens call the default', () => {
     const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
     expect(html).toContain(`data-theme="${defaultTheme}"`);
+  });
+});
+
+describe('a field’s boundary (D-400)', () => {
+  // A field's soft sides (`field-edge`, 1.6 to 2.4:1) are not its 3:1 boundary: its bottom edge is (WCAG 1.4.11). So every class
+  // string that draws a field's soft edge draws the bottom edge with it, and every stylesheet rule does the same.
+  const strings = application.flatMap((path) =>
+    [...readFileSync(path, 'utf8').matchAll(/(['"`])((?:(?!\1).)*?)\1/gs)].map((found) => ({
+      path: relative(root, path),
+      text: found[2] ?? '',
+    })),
+  );
+  const soft = /(^|\s)border-field-edge(\s|$)/;
+
+  test('a class string with a field’s soft edge also draws its 3:1 bottom', () => {
+    const drawn = strings.filter((one) => soft.test(one.text));
+    expect(drawn.length).toBeGreaterThan(10);
+    expect(
+      drawn
+        .filter((one) => !one.text.includes('border-b-field-edge-bottom'))
+        .map((one) => one.path),
+    ).toEqual([]);
+  });
+
+  test('a stylesheet rule with a field’s soft edge also draws its 3:1 bottom', () => {
+    const rules = files(/\.css$/).flatMap((path) =>
+      [...readFileSync(path, 'utf8').matchAll(/\{[^{}]*\}/g)].map((found) => ({
+        path: relative(root, path),
+        body: found[0],
+      })),
+    );
+    const drawn = rules.filter((rule) => rule.body.includes('solid var(--field-edge)'));
+    expect(drawn.length).toBeGreaterThan(0);
+    expect(
+      drawn
+        .filter((rule) => !rule.body.includes('var(--field-edge-bottom)'))
+        .map((rule) => rule.path),
+    ).toEqual([]);
   });
 });

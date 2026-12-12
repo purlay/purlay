@@ -192,7 +192,7 @@ export const QuietHoursCard = (): React.JSX.Element => {
                 aria-invalid={invalidFrom || undefined}
                 aria-describedby={invalidFrom ? timeProblemId : undefined}
                 value={typed.from ?? asClock(shown.from)}
-                className="h-control rounded-md border-hairline border-field-edge bg-surface-100 px-3 text-body text-ink aria-invalid:border-danger disabled:cursor-not-allowed disabled:border-border-subtle disabled:bg-surface-200 disabled:text-ink-muted max-narrow:h-touch max-narrow:text-title max-narrow:font-normal"
+                className="h-control rounded-md border-hairline border-field-edge border-b-field-edge-bottom bg-surface-100 px-3 text-body text-ink aria-invalid:border-danger disabled:cursor-not-allowed disabled:border-border-subtle disabled:bg-surface-200 disabled:text-ink-muted max-narrow:h-touch max-narrow:text-title max-narrow:font-normal"
                 onChange={(event) => {
                   setTyped({ ...typed, from: event.target.value });
                   const from = fromClock(event.target.value);
@@ -209,7 +209,7 @@ export const QuietHoursCard = (): React.JSX.Element => {
                 aria-invalid={invalidTo || undefined}
                 aria-describedby={invalidTo ? timeProblemId : undefined}
                 value={typed.to ?? asClock(shown.to)}
-                className="h-control rounded-md border-hairline border-field-edge bg-surface-100 px-3 text-body text-ink aria-invalid:border-danger disabled:cursor-not-allowed disabled:border-border-subtle disabled:bg-surface-200 disabled:text-ink-muted max-narrow:h-touch max-narrow:text-title max-narrow:font-normal"
+                className="h-control rounded-md border-hairline border-field-edge border-b-field-edge-bottom bg-surface-100 px-3 text-body text-ink aria-invalid:border-danger disabled:cursor-not-allowed disabled:border-border-subtle disabled:bg-surface-200 disabled:text-ink-muted max-narrow:h-touch max-narrow:text-title max-narrow:font-normal"
                 onChange={(event) => {
                   setTyped({ ...typed, to: event.target.value });
                   const to = fromClock(event.target.value);

@@ -274,7 +274,7 @@ const WipLimitForm = ({
             setTyped(event.target.value);
             setWrong(false);
           }}
-          className="h-small w-16 rounded-md border-hairline border-table-border bg-table-surface px-2 text-control text-ink tabular-nums outline-none focus:border-accent focus:shadow-input-focus aria-invalid:border-danger max-phone:h-touch"
+          className="h-small w-16 rounded-md border-hairline border-field-edge bg-field px-2 text-control text-ink tabular-nums outline-none hover:border-field-edge-hover focus:border-accent focus:bg-table-surface focus:shadow-input-focus aria-invalid:border-danger max-phone:h-touch"
         />
       </div>
       {wrong ? (

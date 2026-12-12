@@ -109,11 +109,12 @@ const seedLargeProject = (
   workspaceId: string,
   personId: string,
   links: number,
+  dated = false,
 ): string => {
   const script = `
     const { createDatabase, sql } = await import('./packages/db/src/index.ts');
     const { aProjectWorld, PROJECT_WORLDS } = await import('./apps/api/src/testing/projects-volume.ts');
-    const [workspaceId, ownerId, links, ...people] = process.argv.slice(1);
+    const [workspaceId, ownerId, links, dated, ...people] = process.argv.slice(1);
     const database = createDatabase({ connectionString: process.env.DATABASE_URL, poolSize: 1 });
     try {
       const world = await database.transaction().execute(async (tx) => {
@@ -129,6 +130,15 @@ const seedLargeProject = (
             select gen_random_uuid(), \${workspaceId}, 'blocks', source.id, target.id, \${ownerId}
             from leaves as source join leaves as target on target.at = source.at + 1
             order by source.at limit \${sql.lit(Number(links))}\`.execute(tx);
+        // The Timeline's run: the world writes due days only, every item a milestone; most get a start a few days before
+        // their due day, one in five keeps its due day alone with an estimate (a bar whose start is assumed), one in five a
+        // due day alone. So the grid draws what a real plan has: bars, assumed bars and milestones (D-398).
+        if (dated === 'dated')
+          await sql\`
+            update work_items set
+              starts_on = case when number % 5 in (0, 1) then null else due_on - (number % 9) end,
+              estimate_minutes = case when number % 5 = 0 then 480 * (1 + number % 4) else estimate_minutes end
+            where project_id = \${made.projectId} and depth > 1\`.execute(tx);
         return made;
       });
       console.log(JSON.stringify({ projectId: world.projectId, items: world.items }));
@@ -138,7 +148,16 @@ const seedLargeProject = (
   `;
   const ran = spawnSync(
     'bun',
-    ['--no-env-file', '-e', script, workspaceId, personId, String(links), personId],
+    [
+      '--no-env-file',
+      '-e',
+      script,
+      workspaceId,
+      personId,
+      String(links),
+      dated ? 'dated' : 'due-only',
+      personId,
+    ],
     {
       cwd: join(import.meta.dirname, '../../..'),
       env: { ...process.env, DATABASE_URL: database },
@@ -322,11 +341,55 @@ const fling = (page: Page, selector: string): Promise<number> =>
     { selector, speed: SCROLL_PX_PER_SECOND, seconds: SCROLL_SECONDS_EACH_WAY },
   );
 
+/**
+ * `fling` across: the Timeline's days scrolled right at the same speed and back, for as long as the days reach (at most the
+ * time a fling down takes), so no frame is spent pressed against the end.
+ */
+const flingAcross = (page: Page, selector: string, seconds: number): Promise<number> =>
+  page.evaluate(
+    ({ selector: scrolled, speed, seconds }) =>
+      new Promise<number>((resolve, reject) => {
+        const scroller = document.querySelector<HTMLElement>(scrolled);
+        if (scroller === null) {
+          reject(new Error(`nothing to scroll at ${scrolled}`));
+          return;
+        }
+        const from = scroller.scrollLeft;
+        const each = seconds * 1000;
+        let started = 0;
+        const travel = (now: number): void => {
+          if (started === 0) started = now;
+          const elapsed = Math.min(now - started, each * 2);
+          const out = elapsed <= each ? elapsed : each * 2 - elapsed;
+          scroller.scrollLeft = from + (out / 1000) * speed;
+          if (elapsed >= each * 2) {
+            resolve(speed * seconds);
+            return;
+          }
+          requestAnimationFrame(travel);
+        };
+        requestAnimationFrame(travel);
+      }),
+    { selector, speed: SCROLL_PX_PER_SECOND, seconds },
+  );
+
+/**
+ * The Timeline's zoom swept by Ctrl + wheel as a trackpad pinch sends it: in and out between a week and about a day, three times
+ * each way and in once more, so it ends zoomed in; every notch a real wheel event at the pointer.
+ */
+const ZOOM_TURNS = 7;
+/** After the last notch the zoom rests and the bars' labels are laid out again: measured too, with a few frames after it. */
+const ZOOM_REST_MS = 400;
+/** One notch of the sweep, and how many go one way before it turns: about 2.7 times in, then as far out. */
+const ZOOM_NOTCH = 5;
+const ZOOM_NOTCHES_EACH_WAY = 20;
+
 /** A newcomer with a workspace of their own holding the large project; their browser, signed in. */
 const aLargeWorld = async (
   newcomer: (label: string) => Promise<Newcomer>,
   database: string,
   links: number,
+  dated = false,
 ): Promise<{
   page: Page;
   slug: string;
@@ -339,7 +402,7 @@ const aLargeWorld = async (
     name: 'Hacim',
     slug: `hacim-${crypto.randomUUID().slice(0, 8)}`,
   });
-  const projectId = seedLargeProject(database, workspace.id, person.userId, links);
+  const projectId = seedLargeProject(database, workspace.id, person.userId, links, dated);
   return {
     page: await person.page(),
     slug: workspace.slug,
@@ -704,6 +767,104 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
         return;
       }
       underTheLine(numbers.viewSwitch.cachedToFrame.p95, SWITCH_CACHED_MS, 'cached view switch');
+    });
+  }
+
+  // The Timeline (D-398): every branch open, its 5 000 rows scrolled down and back, its days across and back, and its zoom
+  // swept in and out by Ctrl + wheel around the pointer; at each speed, the frames held to the same lines as the List's.
+  for (const profile of PROFILES) {
+    test(`the Timeline at ${String(profile.cpu)}× CPU: scrolling every branch open, down and across, and the zoom swept by Ctrl + wheel`, async ({
+      newcomer,
+      world,
+    }, info) => {
+      test.setTimeout(300_000);
+      const { page, slug, projectId, client, workspaceId } = await aLargeWorld(
+        newcomer,
+        world.database,
+        0,
+        true,
+      );
+      const items = await snapshotOf(client, workspaceId, projectId);
+      const parents = new Set(items.map((item) => item.parentId).filter((id) => id !== null));
+      await page.addInitScript(
+        ({ key, open }) => {
+          localStorage.setItem(key, JSON.stringify(open));
+        },
+        { key: EXPANDED_KEY + projectId, open: [...parents] },
+      );
+      const cdp = await page.context().newCDPSession(page);
+      await slowed(cdp, profile.cpu);
+      await page.goto(`/w/${slug}/projects/p/${projectId}?view=timeline`);
+      const grid = page.getByRole('main').getByRole('treegrid');
+      await expect(grid.locator('[data-timeline-row]').first()).toBeVisible({ timeout: 30_000 });
+      // Every item a row, under the row that names the columns.
+      await expect(grid).toHaveAttribute('aria-rowcount', String(ITEMS + 1));
+      await page.waitForTimeout(LOOK_BEFORE_ACTING_MS);
+      const refresh = await refreshInterval(page);
+      const scroller = '[data-timeline-scroller]';
+
+      const down = await framesWhile(page, async () => {
+        await fling(page, scroller);
+      });
+      // Across at a day's zoom, where the days reach furthest: from the first day, as far as they go, at least a second of
+      // travel each way.
+      const zoom = page.getByRole('main').getByRole('group', { name: 'Zoom' });
+      await zoom.getByRole('button', { name: 'Day' }).click();
+      await page.waitForTimeout(LOOK_BEFORE_ACTING_MS);
+      const room = await page.locator(scroller).evaluate((element) => {
+        element.scrollLeft = 0;
+        return element.scrollWidth - element.clientWidth;
+      });
+      const acrossSeconds = Math.min(SCROLL_SECONDS_EACH_WAY, room / SCROLL_PX_PER_SECOND);
+      expect(acrossSeconds).toBeGreaterThanOrEqual(2);
+      await page.waitForTimeout(LOOK_BEFORE_ACTING_MS);
+      const across = await framesWhile(page, async () => {
+        await flingAcross(page, scroller, acrossSeconds);
+      });
+      // Back at a week's zoom, into the middle of the rows, over the lane, where a person zooms.
+      await zoom.getByRole('button', { name: 'Week' }).click();
+      await grid.evaluate((element) => {
+        element.scrollTop = element.scrollHeight / 2;
+      });
+      // The jump draws a new window of rows; what is measured is the zoom, from a grid at rest.
+      await page.waitForTimeout(LOOK_BEFORE_ACTING_MS);
+      const box = await grid.boundingBox();
+      if (box === null) throw new Error('the Timeline is not on the page');
+      await page.mouse.move(box.x + box.width * 0.6, box.y + box.height / 2);
+      await page.keyboard.down('Control');
+      let notches = 0;
+      const swept = await framesWhile(page, async () => {
+        for (; notches < ZOOM_NOTCHES_EACH_WAY * ZOOM_TURNS; notches += 1) {
+          const inward = Math.floor(notches / ZOOM_NOTCHES_EACH_WAY) % 2 === 0;
+          await page.mouse.wheel(0, inward ? -ZOOM_NOTCH : ZOOM_NOTCH);
+        }
+        await page.waitForTimeout(ZOOM_REST_MS);
+      });
+      await page.keyboard.up('Control');
+      // The sweep ends zoomed in: a day is wider than the week's 16 px it opened at.
+      const width = await grid.evaluate((element) =>
+        Number.parseFloat(element.style.getPropertyValue('--day')),
+      );
+      expect(width).toBeGreaterThan(16 * 2);
+      await slowed(cdp, 1);
+
+      const numbers = {
+        items: ITEMS,
+        rows: items.length,
+        cpuSlowdown: profile.cpu,
+        refreshIntervalMs: refresh,
+        scrollPxPerSecond: SCROLL_PX_PER_SECOND,
+        scrollSecondsEachWay: SCROLL_SECONDS_EACH_WAY,
+        acrossSeconds: tenth(acrossSeconds),
+        zoomNotches: notches,
+        scroll: framesOf(down.frames, down.long),
+        across: framesOf(across.frames, across.long),
+        zoom: framesOf(swept.frames, swept.long),
+      };
+      say(`projects-timeline-cpu${String(profile.cpu)}`, info.project.name, numbers);
+      framesUnderTheLine(numbers.scroll, profile, 'Timeline scroll down');
+      framesUnderTheLine(numbers.across, profile, 'Timeline scroll across');
+      framesUnderTheLine(numbers.zoom, profile, 'Timeline zoom');
     });
   }
 });

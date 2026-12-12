@@ -88,6 +88,17 @@ const MEASURES = [
     file: 'projects-board-cpu4',
     at: ['viewSwitch', 'cachedToFrame', 'p50'],
   },
+  // The Timeline (D-398): its rows scrolled every branch open, and its zoom swept by Ctrl + wheel, at 4× CPU.
+  {
+    name: 'projects Timeline scroll at 4× CPU, frame median',
+    file: 'projects-timeline-cpu4',
+    at: ['scroll', 'frames', 'p50'],
+  },
+  {
+    name: 'projects Timeline zoom at 4× CPU, frame median',
+    file: 'projects-timeline-cpu4',
+    at: ['zoom', 'frames', 'p50'],
+  },
   {
     name: 'projects first Board at 1× CPU',
     file: 'projects-board-cpu1',

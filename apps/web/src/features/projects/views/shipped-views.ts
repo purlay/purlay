@@ -5,7 +5,11 @@
  */
 import type { ProjectViewKind } from '@purlay/types';
 
-export const SHIPPED_VIEW_KINDS = ['list', 'board'] as const satisfies readonly ProjectViewKind[];
+export const SHIPPED_VIEW_KINDS = [
+  'list',
+  'board',
+  'timeline',
+] as const satisfies readonly ProjectViewKind[];
 export type ShippedViewKind = (typeof SHIPPED_VIEW_KINDS)[number];
 
 export const isShippedViewKind = (kind: string): kind is ShippedViewKind =>

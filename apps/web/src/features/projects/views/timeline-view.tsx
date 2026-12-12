@@ -1,0 +1,374 @@
+/**
+ * A project's Timeline (design 2026-12-12 `timeline-calendar-v1`, D-397, D-398): the List's rows down the left, each item on
+ * the days it spans, the project's plan read at a glance. Derived in the browser from the snapshot, as every view is.
+ *
+ * - **Its controls** are its own line under the screen's toolbar: the zoom's four presets, Today, and on the right the No dates
+ *   tray's switch with how many items wait there. A phone has Chart | List, Week | Month and Today.
+ * - **Its zoom and its tray** are the person's, per view, on this device (`timeline-prefs.ts`).
+ * - **The rows** are the List's tree, opened and closed as the List's (the same store), with what a search finds opened.
+ * - **Read only in this stage** (D-398): a guest is told so; on a phone it is for reading, with a list beside the chart.
+ *
+ * Not drawn yet: the arrows between blockers and the critical path (next), moving and making items on the grid (after).
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { buildTree, itemKeyOf, type SnapshotItem } from '@purlay/types';
+import { useI18n } from '../../../i18n/i18n-provider';
+import { cn } from '../../../ui/cn';
+import { useReducedMotion } from '../../../ui/reduced-motion';
+import { VisuallyHidden } from '../../../ui/visually-hidden';
+import { useSession } from '../../session/session';
+import { usePhone } from '../../shell/narrow';
+import { isContainer, useExpanded } from '../project-work';
+import { hueOfTone } from '../parts/pill';
+import { SegmentTrack } from '../parts/segment-track';
+import { TABLE_FRAME } from '../parts/table-frame';
+import { WorkButton } from '../parts/work-button';
+import { WorkGlyph } from '../parts/work-glyph';
+import { WorkState } from '../parts/work-states';
+import { segmentLook } from '../parts/density-switch';
+import type { ProjectViewProps } from './project-views';
+import { inPlanOrder } from './tree-lines';
+import { useRevealed } from './revealed';
+import { TimelineGrid, type TimelineGridHandle } from './timeline-grid';
+import {
+  ZOOMS,
+  dayNumber,
+  rangeOf,
+  rollupsOf,
+  spanOf,
+  timelineRows,
+  undatedOf,
+  weekStartOf,
+  type Span,
+  type ZoomId,
+} from './timeline-model';
+import { timelinePrefsKey, useTimelinePrefs } from './timeline-prefs';
+import { TimelineList, TimelineTray } from './timeline-tray';
+import { timelineWords } from './timeline-words';
+import type { CardPerson } from './timeline-card';
+import type { StatusShape } from '../../../ui/status-glyph';
+import type { BarHue } from './timeline-look';
+
+/** A project this large opens with its branches closed, as the List does. */
+const OPEN_AT_FIRST_UP_TO = 300;
+/** The tray is open at first from this width of the window on; narrower, the grid keeps the room. */
+const TRAY_FROM_WIDTH = 1200;
+/** A phone offers the zooms a thumb can read. */
+const PHONE_ZOOMS: readonly ZoomId[] = ['week', 'month'];
+interface StatusLook {
+  readonly hue: BarHue;
+  readonly shape: StatusShape;
+  readonly name: string;
+}
+
+const NO_STATUS: StatusLook = { hue: 'neutral', shape: 'dashed', name: '' };
+
+const TimelineBody = ({ work, view, actions, label }: ProjectViewProps): React.JSX.Element => {
+  const { t, locale } = useI18n();
+  const { user } = useSession();
+  const phone = usePhone();
+  const reduced = useReducedMotion();
+  const { project } = work;
+  const words = useMemo(
+    () => timelineWords(locale, t, dayNumber(work.today)),
+    [locale, t, work.today],
+  );
+  const weekStart = useMemo(() => weekStartOf(locale), [locale]);
+  const today = dayNumber(work.today);
+  const collator = useMemo(() => new Intl.Collator(locale), [locale]);
+  const container = useCallback((item: SnapshotItem) => isContainer(project, item), [project]);
+
+  const tree = useMemo(
+    () => inPlanOrder(buildTree(work.items, view.sort, collator.compare), container),
+    [work.items, view.sort, collator, container],
+  );
+  const stored = useExpanded(project.id, () =>
+    work.items.length > OPEN_AT_FIRST_UP_TO
+      ? []
+      : tree.roots.filter((root) => tree.children.has(root.id)).map((root) => root.id),
+  );
+  const { expanded, toggle } = useRevealed(
+    stored,
+    tree,
+    work.finding === true && work.allItems !== undefined && work.items !== work.allItems,
+  );
+  const rows = useMemo(() => timelineRows(tree, expanded), [tree, expanded]);
+  const rollups = useMemo(() => rollupsOf(tree), [tree]);
+  const spans = useMemo(() => {
+    const made = new Map<string, Span>();
+    for (const item of work.items) {
+      if (container(item)) continue;
+      const span = spanOf(item);
+      if (span !== null) made.set(item.id, span);
+    }
+    return made;
+  }, [work.items, container]);
+  const range = useMemo(
+    () => rangeOf([...spans.values()], today, weekStart),
+    [spans, today, weekStart],
+  );
+  const undated = useMemo(() => undatedOf(work.items, container), [work.items, container]);
+  const itemCount = useMemo(
+    () => work.items.reduce((count, item) => (container(item) ? count : count + 1), 0),
+    [work.items, container],
+  );
+
+  const looks = useMemo(
+    () =>
+      new Map(
+        project.statuses.map((status): [string, StatusLook] => [
+          status.id,
+          { hue: hueOfTone(status.tone), shape: status.glyph, name: status.name },
+        ]),
+      ),
+    [project.statuses],
+  );
+  const statusOf = useCallback((statusId: string) => looks.get(statusId) ?? NO_STATUS, [looks]);
+  const people = useMemo(
+    () =>
+      new Map(
+        work.members.map((member): [string, CardPerson] => [
+          member.user.id,
+          { name: member.user.displayName, username: member.user.username },
+        ]),
+      ),
+    [work.members],
+  );
+  const personOf = useCallback(
+    (userId: string | null) => (userId === null ? null : (people.get(userId) ?? null)),
+    [people],
+  );
+  const keyOf = useCallback(
+    (item: SnapshotItem) => itemKeyOf(project.key, item.number),
+    [project.key],
+  );
+
+  const [prefs, setPrefs] = useTimelinePrefs(
+    timelinePrefsKey(user.id, project.id, view.id ?? 'timeline'),
+  );
+  const [wide] = useState(
+    () => typeof window === 'undefined' || window.innerWidth >= TRAY_FROM_WIDTH,
+  );
+  // Open at first on a wide window while something waits there; an empty tray would only take the chart's room.
+  const trayOpen = !phone && (prefs.tray ?? (wide && undated.length > 0));
+  // A phone offers week and month: a kept day or quarter opens at a week there.
+  const [zoom, setZoom] = useState<ZoomId>(() =>
+    phone && !PHONE_ZOOMS.includes(prefs.zoom) ? 'week' : prefs.zoom,
+  );
+  const [shownAs, setShownAs] = useState<'chart' | 'list'>('chart');
+  const [said, setSaid] = useState('');
+  const grid = useRef<TimelineGridHandle>(null);
+
+  const onZoom = useCallback(
+    (next: ZoomId) => {
+      setZoom(next);
+      if (next !== prefs.zoom) setPrefs({ zoom: next });
+    },
+    [prefs.zoom, setPrefs],
+  );
+  const trayToggle = useRef<HTMLButtonElement>(null);
+  // Closed from inside, the tray takes its close button with it: the focus goes back to the switch that opens it.
+  const closeTray = useCallback(() => {
+    setPrefs({ tray: false });
+    trayToggle.current?.focus();
+  }, [setPrefs]);
+  const open = useCallback(
+    (itemId: string) => {
+      actions.open(itemId);
+    },
+    [actions],
+  );
+
+  // The panel gives the focus back to the item's row, and J and K step through the rows in the order they are drawn.
+  useEffect(() => {
+    actions.focusItem.current = (itemId): void => {
+      grid.current?.focusItem(itemId);
+    };
+    if (actions.stepItem !== undefined)
+      actions.stepItem.current = (itemId, by): string | null => {
+        const at = rows.findIndex((row) => row.item.id === itemId);
+        if (at === -1) return null;
+        return rows[at + by]?.item.id ?? null;
+      };
+    return (): void => {
+      actions.focusItem.current = null;
+      if (actions.stepItem !== undefined) actions.stepItem.current = null;
+    };
+  }, [actions, rows]);
+
+  const dated = spans.size > 0;
+  const zooms = phone ? ZOOMS.filter((each) => PHONE_ZOOMS.includes(each.id)) : ZOOMS;
+  // A guest reads the plan; an archived project says it is archived in the screen's own head, so it adds nothing here.
+  const guest = !work.rights.edit && project.archivedAt === null;
+  const note = guest
+    ? t('projects.timeline.guestNote')
+    : phone
+      ? t('projects.timeline.phoneNote')
+      : null;
+
+  return (
+    <div
+      // On a phone the screen's head leaves the view little height: the view scrolls as one, the chart a Board's height in it.
+      className="flex min-h-0 flex-1 flex-col gap-3 max-phone:overflow-y-auto"
+      data-timeline=""
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        {phone ? (
+          <SegmentTrack chosen={shownAs} role="group" aria-label={t('projects.timeline.showAs')}>
+            {(['chart', 'list'] as const).map((each) => (
+              <button
+                key={each}
+                type="button"
+                aria-pressed={shownAs === each}
+                onClick={() => {
+                  setShownAs(each);
+                }}
+                className={cn(segmentLook(shownAs === each, 'control'), 'max-phone:h-touch')}
+              >
+                {t(`projects.timeline.${each}`)}
+              </button>
+            ))}
+          </SegmentTrack>
+        ) : null}
+        {phone && shownAs === 'list' ? null : (
+          <SegmentTrack chosen={zoom} role="group" aria-label={t('projects.timeline.zoom')}>
+            {zooms.map((each) => (
+              <button
+                key={each.id}
+                type="button"
+                aria-pressed={zoom === each.id}
+                onClick={() => {
+                  setZoom(each.id);
+                  setPrefs({ zoom: each.id });
+                  grid.current?.zoomTo(each.id);
+                }}
+                className={cn(segmentLook(zoom === each.id, 'control'), 'max-phone:h-touch')}
+              >
+                {t(`projects.timeline.zoom.${each.id}`)}
+              </button>
+            ))}
+          </SegmentTrack>
+        )}
+        {phone && shownAs === 'list' ? null : (
+          <WorkButton
+            glyph="calendar"
+            phone="touch"
+            onClick={() => {
+              grid.current?.showToday();
+            }}
+          >
+            {t('projects.timeline.today')}
+          </WorkButton>
+        )}
+        {phone ? null : (
+          <WorkButton
+            ref={trayToggle}
+            glyph="tray"
+            aria-pressed={trayOpen}
+            {...(trayOpen ? { 'aria-controls': 'timeline-tray' } : {})}
+            onClick={() => {
+              setPrefs({ tray: !trayOpen });
+            }}
+            className="ml-auto aria-pressed:border-control-edge-hover aria-pressed:bg-button-press"
+          >
+            {t('projects.timeline.noDates')}
+            <span className="font-normal text-ink-tertiary tabular-nums">
+              {words.number(undated.length)}
+            </span>
+          </WorkButton>
+        )}
+      </div>
+      {note === null ? null : (
+        <p className="m-0 flex items-center gap-2 rounded-2 border-hairline border-pill-neutral-edge bg-pill-neutral-bg px-3 py-2 text-row text-pill-neutral-ink">
+          <WorkGlyph name="lock" size="sm" />
+          {note}
+        </p>
+      )}
+      <div className="flex min-h-0 flex-1 gap-3">
+        <div
+          className={cn(
+            'relative flex min-h-0 min-w-0 flex-1 flex-col max-phone:min-h-board-min max-phone:shrink-0',
+            TABLE_FRAME,
+          )}
+        >
+          {phone && shownAs === 'list' ? (
+            <TimelineList
+              label={t('projects.timeline.label', { name: label })}
+              tree={tree}
+              spans={spans}
+              rollups={rollups}
+              today={today}
+              words={words}
+              isContainer={container}
+              statusOf={statusOf}
+              keyOf={keyOf}
+              open={open}
+            />
+          ) : (
+            <TimelineGrid
+              ref={grid}
+              rows={rows}
+              spans={spans}
+              rollups={rollups}
+              range={range}
+              today={today}
+              weekStart={weekStart}
+              phone={phone}
+              reduced={reduced}
+              zoom={zoom}
+              onZoom={onZoom}
+              words={words}
+              label={t('projects.timeline.label', { name: label })}
+              itemCount={itemCount}
+              isContainer={container}
+              statusOf={statusOf}
+              personOf={personOf}
+              keyOf={keyOf}
+              open={open}
+              fold={toggle}
+              say={setSaid}
+            />
+          )}
+          {dated || rows.length === 0 ? null : (
+            <div className="pointer-events-none absolute inset-x-0 top-12 bottom-0 grid place-items-center p-6">
+              <div className="pointer-events-auto rounded-3 border-hairline border-edge-container bg-table-surface p-6 shadow-raised">
+                <WorkState
+                  glyph="timeline"
+                  title={t('projects.timeline.emptyTitle')}
+                  body={
+                    work.rights.edit
+                      ? t('projects.timeline.emptyBody')
+                      : t('projects.timeline.emptyBodyRead')
+                  }
+                />
+              </div>
+            </div>
+          )}
+        </div>
+        {trayOpen ? (
+          <TimelineTray
+            items={undated}
+            words={words}
+            statusOf={statusOf}
+            keyOf={keyOf}
+            open={open}
+            onClose={closeTray}
+          />
+        ) : null}
+      </div>
+      <VisuallyHidden>
+        <span role="status">{said}</span>
+      </VisuallyHidden>
+    </div>
+  );
+};
+
+/**
+ * One Timeline per view: the standard tab and each saved Timeline keep their own zoom, tray and scroll, so moving between two
+ * of them draws the other afresh rather than carrying the first's over (D-398).
+ */
+const TimelineView = (props: ProjectViewProps): React.JSX.Element => (
+  <TimelineBody key={props.view.id ?? 'timeline'} {...props} />
+);
+
+export default TimelineView;

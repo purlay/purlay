@@ -111,8 +111,8 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
   drawn at its new place at once. The current place keeps the approved polish's tint (`work-nav-selected`) and semibold
   label; the left menu v1 prototype draws a lighter tint at medium weight, and the product differs from it on purpose, so
   every module's current row reads the same. A **My work** row sits at the workspace level, under Overview (D-386).
-- **A project's views bar** (views v1, plan G1.V, D-377, D-379, D-389) — one row of tabs under the project's head, above its
-  tasks, at every width: the standard views (List, Board; Timeline, Calendar and Workload become tabs the day their stage
+- **A project's views bar** (views v1, plan G1.V, D-377, D-379, D-389, D-398) — one row of tabs under the project's head, above its
+  tasks, at every width: the standard views (List, Board, Timeline; Calendar and Workload become tabs the day their stage
   ships, never before), a hairline, the project's **shared** views in its lead's order, then the person's own (**personal** by
   default). Each tab is a link (`?view=list|board|<saved id>`; with none, the person's default, then the project's, then
   List); the current one is the page, its glyph in the accent and an accent line under it, with a chevron that opens its
@@ -122,8 +122,8 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
   time, or signing out, sends the delete first and ends the Undo). What does
   not fit goes to **N more**, labels first: the Modified cluster tightens, saved views leave from the end, then standard
   views not current show their glyph alone; the current view never leaves and no tab is cut. **+ View** (its plus and
-  its word) opens a menu of the view types: List and Board make a personal view at once ("My board"), opened in
-  rename, its toast offering Share; Timeline and Calendar are there, disabled, with "Coming in 0.11"; New view… opens the form
+  its word) opens a menu of the view types: List, Board and Timeline make a personal view at once ("My board"), opened in
+  rename, its toast offering Share; Calendar is there, disabled, with "Coming in 0.11"; New view… opens the form
   (a name, a type, who sees it, whether it starts from what is on screen). While a project has only its standard views, a
   line under the bar says how to make one's own; otherwise a once-only hint stands beside + View the first time a view is
   changed. The Board has Group (its
@@ -139,6 +139,13 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
   transform and opacity only, interruptible; under reduced motion a 100 ms fade and the line jumps. On a phone the bar is a
   strip that scrolls sideways, its edge fading while more waits, the current tab in its middle, and Modified · Reset · Save
   view take a line of their own under the controls; the phone's bar title is the section, "Projects".
+- **A project's Timeline** (D-397, D-398) — the List's rows down an outline on the left, each item on its days under a sticky scale:
+  a bar in its status's tone with its sub-items' progress as a thin line and done/total, a milestone for a due day alone, a
+  hatched bar whose start is assumed from its estimate, an open bar fading out for a start alone; a stage spans its work.
+  Weekends shaded, today a blue line with its label. Its own line under the toolbar holds Day · Week · Month · Quarter (Ctrl
+  with the wheel, or a pinch, zooms around the pointer), Today, and the No dates tray's switch with its count. A bar's card
+  shows under the pointer and for the focused row; the keys walk the rows as the List's tree does, T goes to today, + and −
+  zoom. Read only in 0.11's second step: a guest is told members change dates, a phone reads it as a chart or a list.
 - **Sidebar options and folding** (D-195) — the column is the person's to arrange, by **what is shown**, never by how
   tightly (D-118 §6). Each section's heading is a button that folds it; a folded section keeps listed what is unread,
   what mentions the person, a channel with an incident open and the open row, so a fold never hides what is waiting or

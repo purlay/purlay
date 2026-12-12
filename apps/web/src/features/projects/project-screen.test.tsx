@@ -727,7 +727,7 @@ describe('New item and Add stage', () => {
     ).toBeDefined();
     expect(world.here()).not.toContain('item=');
     await leave(world);
-    const view = await open({ path: '?view=timeline' });
+    const view = await open({ path: '?view=calendar' });
     expect(view.here()).not.toContain('view=');
     await leave(view);
   });

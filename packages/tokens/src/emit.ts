@@ -112,6 +112,13 @@ const SIZE_BINDING: Readonly<Record<string, string | readonly string[]>> = {
   // A reference chip's title is cut at a width; its hover card is one (D-391).
   'size-ref-title-max': '--container-ref-title-max',
   'size-hovercard': '--container-hovercard',
+  // The Timeline (D-398): its outline and its tray are widths, its scale, rows and bars heights.
+  'size-timeline-outline': '--container-timeline-outline',
+  'size-timeline-outline-phone': '--container-timeline-outline-phone',
+  'size-timeline-tray': '--container-timeline-tray',
+  'size-timeline-head': '--height-timeline-head',
+  'size-timeline-row': '--height-timeline-row',
+  'size-timeline-bar': '--height-timeline-bar',
   // The item picker's width and its row (D-393).
   'size-picker': '--container-picker',
   'size-picker-row': '--height-picker-row',

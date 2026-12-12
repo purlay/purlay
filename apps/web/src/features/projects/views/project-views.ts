@@ -125,6 +125,11 @@ export interface WorkView {
   readonly hidden?: ReadonlySet<string>;
   /** How much air a Board gives its cards (D-394); left out, comfortable. */
   readonly density?: SavedViewDensity;
+  /**
+   * Which tab is shown: a standard view's kind or a saved view's id. A Timeline keeps its zoom and tray per view under it
+   * (D-398); left out, the view's kind.
+   */
+  readonly id?: string;
 }
 
 /**
@@ -192,6 +197,12 @@ export interface StandardView {
 export const PROJECT_VIEWS: readonly [StandardView, ...StandardView[]] = [
   { id: 'list', label: 'projects.view.list', glyph: 'list', load: () => import('./tree-view') },
   { id: 'board', label: 'projects.view.board', glyph: 'board', load: () => import('./board-view') },
+  {
+    id: 'timeline',
+    label: 'projects.view.timeline',
+    glyph: 'timeline',
+    load: () => import('./timeline-view'),
+  },
 ];
 
 /** A view type not built yet: "+ View"'s menu lists it, disabled, never the bar (D-389). */
@@ -205,7 +216,6 @@ export interface UpcomingView {
 export const UPCOMING_VIEWS_RELEASE = '0.11';
 
 export const UPCOMING_VIEWS: readonly UpcomingView[] = [
-  { id: 'timeline', label: 'projects.view.timeline', glyph: 'timeline' },
   { id: 'calendar', label: 'projects.view.calendar', glyph: 'calendar' },
 ];
 

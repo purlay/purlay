@@ -131,6 +131,21 @@ const MENU_FROM_PAGE = 1.09;
  */
 const BOARD_TINTS = HUES.map((hue) => `board-tint-${hue}`);
 const BOARD_BANDS = HUES.map((hue) => `pill-${hue}-bg`);
+/**
+ * A Timeline bar's edge (D-398): its hue's dot, except green and amber, whose dot is too light on white in the light theme and
+ * take their words' colour there (`bar-edge-*`). The grounds a bar sits on: a row, a weekend column, a row under the pointer.
+ */
+const TIMELINE_BAR_EDGES = [
+  'pill-neutral-dot',
+  'pill-blue-dot',
+  'pill-violet-dot',
+  'pill-red-dot',
+  'pill-teal-dot',
+  'pill-pink-dot',
+  'bar-edge-green',
+  'bar-edge-amber',
+];
+const TIMELINE_GROUNDS = ['table-surface', 'timeline-weekend', 'table-hover'];
 /** A card on its column stands off the tint as a raised surface off its page (D-368, D-390), in every theme. */
 const CARD_FROM_COLUMN = { light: 1.09, dark: 1.09, midnight: 1.09 } as const;
 const SYNTAX = [
@@ -472,6 +487,37 @@ export const PAIRS: readonly Pair[] = [
     BOUNDARY,
     'a chart’s line or a status segment on the widget: a graphical object that carries the reading (1.4.11)',
   ),
+  // The Timeline (D-398): a bar is its tint and its edge, and the edge is what draws its shape on every ground a row has.
+  ...cross(
+    TIMELINE_BAR_EDGES,
+    TIMELINE_GROUNDS,
+    BOUNDARY,
+    'a Timeline bar’s edge and its progress line, on a row, a weekend column and a row under the pointer (D-398)',
+  ),
+  ...cross(
+    ['timeline-today'],
+    [...TIMELINE_GROUNDS, 'table-selected'],
+    BOUNDARY,
+    'the Timeline’s today line, on every ground a row can have, a chosen row too (D-398)',
+  ),
+  ...cross(
+    ['timeline-summary'],
+    TIMELINE_GROUNDS,
+    BOUNDARY,
+    'the span a stage’s work covers on the Timeline, its only shape (D-398)',
+  ),
+  ...cross(
+    ['ink-secondary', 'ink-tertiary', 'danger-text'],
+    ['timeline-weekend'],
+    TEXT,
+    'the words after a Timeline bar, and a late count, where they fall on a weekend column (D-398)',
+  ),
+  ...cross(
+    ['timeline-today-ink'],
+    ['timeline-today'],
+    TEXT,
+    'the Timeline’s Today label on its blue: white in the light theme, the page’s near-black on the dark themes’ lighter blue (D-398)',
+  ),
 ];
 
 /**
@@ -595,6 +641,8 @@ export const EXEMPT: Readonly<Record<string, string>> = {
     'a health or status glyph’s colour, never its only cue: its shape says it (filled, half, ring, dashed, check) and its words are beside it or in its name',
   'pill-pink-dot':
     'a health or status glyph’s colour, never its only cue: its shape says it (filled, half, ring, dashed, check) and its words are beside it or in its name',
+  'timeline-hatch':
+    'the stripes of a Timeline bar whose start is assumed from its estimate: a texture over the bar’s tint, never its only cue — the words after the bar say the start is assumed (D-398)',
   scrim: 'translucent, so it has the contrast of what it covers; it dims the page behind a layer',
   'dash-viz-late': DASH_VIZ,
   'dash-viz-risk': DASH_VIZ,

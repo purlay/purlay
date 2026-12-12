@@ -26,14 +26,14 @@ export interface ItemReferencesApi {
   readonly itemMentions: (
     workspaceId: string,
     itemId: string,
-    cursor?: string,
+    page?: { readonly cursor?: string; readonly limit?: number },
     signal?: AbortSignal,
   ) => Promise<ItemMentionPage>;
   /** The messages that refer to an item, as the reader may read them, newest first, a page before `before`. */
   readonly recordMentions: (
     workspaceId: string,
     itemId: string,
-    before?: string,
+    page?: { readonly before?: string; readonly limit?: number },
     signal?: AbortSignal,
   ) => Promise<MessageMentionPage>;
 }
@@ -57,18 +57,29 @@ export const createItemReferencesApi = (http: Http): ItemReferencesApi => ({
         options({ query: { q: words } }, signal),
       )
     ).data,
-  itemMentions: (workspaceId, itemId, cursor, signal) =>
+  itemMentions: (workspaceId, itemId, page, signal) =>
     http.request(
       'GET',
       `/api/workspaces/${at(workspaceId)}/work-items/${at(itemId)}/mentions`,
       ItemMentionPage,
-      options({ query: { cursor } }, signal),
+      options({ query: { cursor: page?.cursor, limit: page?.limit } }, signal),
     ),
-  recordMentions: (workspaceId, itemId, before, signal) =>
+  recordMentions: (workspaceId, itemId, page, signal) =>
     http.request(
       'GET',
       `/api/workspaces/${at(workspaceId)}/record-mentions`,
       MessageMentionPage,
-      options({ query: { module: 'projects', type: 'work_item', id: itemId, before } }, signal),
+      options(
+        {
+          query: {
+            module: 'projects',
+            type: 'work_item',
+            id: itemId,
+            before: page?.before,
+            limit: page?.limit,
+          },
+        },
+        signal,
+      ),
     ),
 });

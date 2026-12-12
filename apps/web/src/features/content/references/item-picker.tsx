@@ -31,6 +31,7 @@ import { buttonStyle } from '../../../ui/button';
 import { cn } from '../../../ui/cn';
 import { Kbd } from '../../../ui/kbd';
 import { StatusGlyph } from '../../../ui/status-glyph';
+import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { useRunsIfAny } from '../../session/session';
 import { useWorkspaceIfAny } from '../../shell/workspace';
 import { SuggestionPopover } from '../editing/suggestion-popover';
@@ -209,7 +210,6 @@ const Option = ({
       id={id}
       role="option"
       aria-selected={active}
-      aria-label={[item.key, item.title, statusWords(item, t)].filter(Boolean).join(', ')}
       onClick={onChoose}
       onPointerMove={() => {
         if (!active) onHover();
@@ -226,6 +226,8 @@ const Option = ({
       </span>
       <span className="min-w-0 flex-1 truncate text-label text-ink">
         {byKey ? item.title : <Highlighted text={item.title} query={query} fromStart={false} />}
+        {/* Its status is heard with its name; the mark says it to the eye. */}
+        <VisuallyHidden>{`, ${statusWords(item, t)}`}</VisuallyHidden>
       </span>
       <span className="max-w-24 shrink-0 truncate text-caption text-ink-tertiary max-phone:hidden">
         {item.projectName ?? t('picker.noProject')}

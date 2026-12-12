@@ -3856,8 +3856,8 @@ describe('the item picker (D-393)', () => {
     expect(asked).toEqual(['che']);
     expect(box().getAttribute('aria-controls')).toBe(list?.id ?? '');
     const options = optionsOf(view);
-    expect(options.map((option) => option.getAttribute('aria-label'))).toEqual([
-      'WEB-12, Checkout fails with 3-D Secure, In progress',
+    expect(options.map((option) => option.textContent)).toEqual([
+      'WEB-12Checkout fails with 3-D Secure, In progressWeb',
     ]);
     expect(box().getAttribute('aria-activedescendant')).toBe(options[0]?.id ?? '');
     await user.keyboard('{Enter}');

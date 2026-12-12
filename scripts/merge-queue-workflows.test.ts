@@ -118,7 +118,7 @@ describe('what a queue entry judges against', () => {
   test('the scale ratchet and the design report run on a queue entry, against the merge group base branch', () => {
     const queueOrPullRequest =
       "github.event_name == 'pull_request' || github.event_name == 'merge_group'";
-    const judgements: Array<[RegExp, string]> = [
+    const judgements: [RegExp, string][] = [
       [/debt list only shrinks/, queueOrPullRequest],
       [/design report/, "github.event_name != 'push'"],
     ];

@@ -353,6 +353,7 @@ describe("where each module's code is", () => {
       'features/projects/item-description.tsx',
       'features/projects/item-fields.tsx',
       'features/projects/item-links.tsx',
+      'features/projects/item-mentions.tsx',
       'features/projects/item-moves.ts',
       'features/projects/item-panel.tsx',
       'features/projects/item-route.tsx',

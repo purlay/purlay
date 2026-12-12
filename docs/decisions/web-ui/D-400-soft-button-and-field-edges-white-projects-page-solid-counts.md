@@ -1,0 +1,68 @@
+# D-400. Soft button edges, one field edge for chat and Projects, a white Projects page and solid counts — amends D-390, D-247
+
+**Decided (the owner, 2026-12-12: "the black-bordered buttons annoy me", "the work area behind the List is too dark", "the
+badges in My work and in projects are white and look strange", "the borders look bad in the dark theme too", with a reference
+he likes: a white work canvas in a light frame, soft-edged buttons, solid coloured counts; the values are the builder's,
+measured, recorded here).** D-390 made a secondary control's edge opaque and held it at 3:1 on every Projects ground, under a
+ceiling of 3.8:1 so it would not read black. Measured on the running product (Playwright, every Projects and chat screen,
+1440 and 390, light, dark and midnight), that edge was 3.06 to 3.40:1 in light and 3.36 to 4.00:1 in dark on the buttons, the
+toolbar search, the segmented tracks, the export dialog's cards and the drill chips: at its floor in light and still called
+black. Chat's fields in dark stood at 4.33:1 (`border-strong`).
+
+**What changed.**
+
+- **A button's edge is soft** (`button-edge`): light `#cdd3e3`, chat's own secondary edge, dark and midnight `#3a3a42`;
+  1.37 to 1.50:1 on the Projects grounds in light, 1.37 to 1.71:1 in dark. It firms under the pointer, pressed and open
+  (`button-edge-hover`, light `#b4bac6`, dark `#4a4a53`: 1.57 to 1.95:1 and 1.76 to 2.20:1), with the hover's fill. The pairs
+  hold it in a band, 1.3 to 1.8:1 at rest and 1.4 to 2.5:1 under the pointer, so it is drawn and never an outline again, and a
+  hovered button's fill a step (1.05:1) off its container. WCAG 1.4.11 asks a 3:1 boundary of a control only where the
+  boundary is what identifies it; a button is found by its words, its glyph and its place in a toolbar, as chat's have been
+  since D-247. The primary keeps its fill, a ghost has no edge, the focus ring stays the 2px ring on the control, at 3:1.
+- **One field edge** (`field-edge`) for Projects' fields, its toolbar search, the Overview's phone sort, and chat's and
+  settings' text fields, selects, date field, pickers, address field and text areas: light `#b9c0cd`, dark `#4a4a53`, midnight
+  `#4b4b6e`, held between 1.6 and 2.4:1 on the Projects page, a container, a field's fill and chat's surfaces (1.71 to 1.83:1
+  in light, 1.96 to 2.20:1 in dark, 2.04 to 2.32:1 in midnight). This is option (a) of the two the owner was offered: a
+  Projects field is found by its fill (`field`), its edge, its label and its placeholder, firms its edge under the pointer
+  (`field-edge-hover`, a step, short of 3:1), and says it is focused with the accent edge and its inner line, at 3:1
+  (`work-focus`, `focus-ring`); an invalid field has the red edge and the words under it. Option (b), a 3:1 edge in a lighter
+  family, is what D-390 drew and the owner rejected. Every Projects field took it: WorkInput, the toolbar search, the comment
+  box, the link and filter fields, the work-in-progress limit, the weekly review's notes, the finish-anyway reason, the
+  description in a form (most were on the translucent `table-border`, 1.26 to 1.35:1, under D-247's floor; now 1.71 to
+  1.83:1 in light).
+- **Chat's and settings' fields: a named exception, open for the owner.** They take the same edge (1.83:1 in light, were
+  1.89; about 2:1 in dark and midnight, were 4.33) but no fill of their own: they sit white on white, as D-247 drew them, and
+  answer the pointer with their fill (D-188), not their edge. So their edge, their label and their placeholder find them, at
+  D-247's 1.6 floor, not a fill. In dark this lowers a cue that stood at 4.33:1; the settings members search, whose label is
+  visually hidden, has only its edge, its glyph and its placeholder. Giving chat's fields a fill changes chat's look, which
+  waits for its own redesign (D-390); the owner decides whether it comes now. Checkboxes and radios keep their edges: there
+  the edge is the only cue.
+- **The Projects page is white in light** (`table-page` `#ffffff`): its containers stand on it by their hairline
+  (`edge-container`, 1.47:1, held at 1.3) and their shadow, the frame by the left menu's tone (1.22:1). D-390's light floor of
+  1.09:1 between a container and its page is retired with the tint; dark and midnight keep theirs. A group's heading keeps its
+  cool shelf inside a container; the faces' ring paints the white page.
+- **A segmented control's track is a well** (`surface-well`) with no line round it; its chosen segment's raised key wears a
+  button's soft edge (`button-edge`) beside its shadow, so the choice reads by more than a 1.10:1 tone. The work-in-progress
+  mode switch too.
+- **A Board column's hairline is its own** (`column-edge-*`): the badge's edge in light, a step off the page in dark and
+  midnight (about 1.64:1, where the badge's edge stood 2.0 to 2.2:1 and read as the brightest line on the Board). The badges
+  keep theirs, so the blue one still stands 1.4:1 off a chosen row.
+- **Counts.** A Board column's count is a solid badge in its status's hue (`solid-*-bg`, `solid-*-ink`: light a deep tone
+  with a white number, 5.0 to 7.7:1; dark a light tone with a dark number, 5.9 to 10.3:1); a passed limit keeps the hue's tint
+  and edge, so it still reads apart. My work's count in the left menu sits on `work-nav-count`, a tone off the menu, not a white
+  chip in a hairline; its number is held at AA there.
+- `control-edge` and `control-edge-hover` are retired with their 3:1 floor and their ceilings.
+
+**Rejected.** *Keeping a 3:1 button edge in a lighter hue* — at 3:1 any grey edge on white is the line the owner called black.
+*A tinted resting fill for the secondary button* — on the white page it reads as a disabled or hovered one (`disabled-bg`,
+`button-hover`), and the owner's reference draws white buttons with a soft edge. *Pill-shaped buttons as the reference draws
+them* — held back: a change of the approved button shapes, for the owner to decide apart from the edges. *A white toolbar
+search beside the white buttons* (the visual review's suggestion) — it would leave it found by its edge alone; it keeps the
+fill every Projects field has. *Softening the badges' hue edges in dark* to quiet the
+Board's columns — the blue one must stay 1.4:1 off a chosen row (D-390); the columns took their own edge instead. *Chat's fields answering the pointer with their edge* — D-188's grammar for chat is the fill.
+
+**The builder's choices, for the owner to see.** The Board columns' own hairline (`column-edge-*`) rather than softer badge
+edges; the count badge kept at the scale's 16px (`size-count-s`) though the reference draws a larger circle; the menu count's
+chip a quiet tone off the menu (1.13:1) rather than a stronger fill.
+
+**Cost of reversing.** Values in `tokens.json` and the bands in `packages/tokens/src/pairs.ts`; the components read the
+roles, so a firmer edge is a change of values. The screenshot baselines move with them.

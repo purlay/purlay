@@ -299,7 +299,7 @@ Authentication, sessions, permissions, privacy, tenant isolation, abuse limits
 | [D-371](security/D-371-projects-one-write-rule-guest-and-archived.md) | Projects' one write rule: a guest and an archived project are refused before the body is read | 2026-12-01 |  |
 | [D-373](security/D-373-projects-key-archive-governed-due-told-trail-named.md) | Projects: a project's key and its archive are its governors', its lead is told of a moved due date, and the trail names what changed | 2026-12-02 |  |
 
-### web-ui (84)
+### web-ui (85)
 
 The web client: design system, layout, screens, interaction, accessibility, copy
 
@@ -351,7 +351,7 @@ The web client: design system, layout, screens, interaction, accessibility, copy
 | [D-211](web-ui/D-211-opening-motion-grows-from-control.md) | What opens from a control grows out of it, and leaves faster than it came | 2026-10-30 |  |
 | [D-230](web-ui/D-230-installable-application-manifest.md) | Purlay installs as an application: a manifest, pictures drawn from the favicon, and no offline copy | 2026-10-31 | D-339 |
 | [D-238](web-ui/D-238-mark-every-channel-read.md) | Every channel read at once: `Shift+Esc`, the palette and the workspace menu | 2026-11-01 |  |
-| [D-247](web-ui/D-247-interface-polish-native-select.md) | Interface polish: two gate exceptions, one native-first select |  | D-361 |
+| [D-247](web-ui/D-247-interface-polish-native-select.md) | Interface polish: two gate exceptions, one native-first select |  | D-361, D-400 |
 | [D-253](web-ui/D-253-typed-face-becomes-emoji.md) | A typed face becomes its emoji, and Backspace takes it back |  |  |
 | [D-259](web-ui/D-259-composer-reads-paste-shape.md) | The composer reads what a paste is by its shape, and offers a file for what is too long |  |  |
 | [D-284](web-ui/D-284-personal-channel-groups-named-headings.md) | A person groups their own channels under named headings across devices — #1198; amends D-195 and preserves D-132 |  |  |
@@ -381,7 +381,7 @@ The web client: design system, layout, screens, interaction, accessibility, copy
 | [D-387](web-ui/D-387-one-proportional-scale-every-size-its-primitives.md) | One proportional scale for every size, its primitives and roles, and a list of what is off it that only shrinks | 2026-12-09 |  |
 | [D-388](web-ui/D-388-projects-menus-one-component-tab-leaves-menu.md) | Projects menus are one component; Tab leaves a menu and a view's menu opens under its tab | 2026-12-10 |  |
 | [D-389](web-ui/D-389-plus-view-lists-every-view-type-ones.md) | Plus View lists every view type, the ones not built disabled with their release | 2026-12-10 | D-397 |
-| [D-390](web-ui/D-390-projects-page-tinted-containers-raised-bordered-badges-hued.md) | Projects: the page takes a tint, work sits in raised bordered containers, badges get a hue and an edge | 2026-12-11 |  |
+| [D-390](web-ui/D-390-projects-page-tinted-containers-raised-bordered-badges-hued.md) | Projects: the page takes a tint, work sits in raised bordered containers, badges get a hue and an edge | 2026-12-11 | D-400 |
 | [D-392](web-ui/D-392-board-column-wears-its-status-s-tone.md) | A Board column wears its status's tone: a tonal head, a tinted body and the tone's hairline | 2026-12-10 |  |
 | [D-393](web-ui/D-393-item-picker-writes-id-key-opened-by.md) | The item picker writes the id and the key, opened by a key, # or /item; a key is found by its start | 2026-12-11 |  |
 | [D-394](web-ui/D-394-board-card-three-densities-quick-actions-edits-in-place.md) | A Board card in three densities kept with the view, with quick actions and its title, due day and assignee changed in place | 2026-12-10 |  |
@@ -389,6 +389,7 @@ The web client: design system, layout, screens, interaction, accessibility, copy
 | [D-396](web-ui/D-396-board-column-work-in-progress-limit-soft-warns-hard-server-refuses.md) | A Board column's work-in-progress limit: soft warns, hard is refused by the server on every path into the status | 2026-12-10 |  |
 | [D-397](web-ui/D-397-timeline-and-calendar-groundwork-and-the-owners-design-decisions.md) | Timeline and Calendar: the groundwork the server and the shared types carry first, and what the owner decided in the design review | 2026-12-12 |  |
 | [D-398](web-ui/D-398-timeline-view-drawn-read-only-windowed-on-both-axes.md) | The Timeline view is drawn, read only, windowed on both axes, its zoom one custom property | 2026-12-12 |  |
+| [D-400](web-ui/D-400-soft-button-and-field-edges-white-projects-page-solid-counts.md) | Soft button edges, one field edge for chat and Projects, a white Projects page and solid counts | 2026-12-12 |  |
 
 ### mobile (15)
 

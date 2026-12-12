@@ -256,9 +256,21 @@ describe('what each family leaves out', () => {
     },
     {
       family: 'api-measurements',
-      files: 'packages/tokens/src/{cli,docs}.ts',
+      files: 'packages/tokens/src/{cli,design-cli,docs,exceptions}.ts',
       named: '*',
-      why: 'the tokens’ generator, which `tokens:check` runs and the API never loads',
+      why: 'the tokens’ generator and design gate, which `tokens:check` and `design:check` run and the API never loads',
+    },
+    {
+      family: 'browser',
+      files: 'packages/tokens/src/{cli,design-cli,exceptions}.ts',
+      named: 'docs/decisions/**',
+      why: 'the tokens’ commands read the decision record (`tokens:check`, `design:check`); the client build imports the tokens, not these commands',
+    },
+    {
+      family: 'module-suites',
+      files: 'packages/tokens/src/{cli,design-cli,exceptions}.ts',
+      named: '*',
+      why: 'the tokens’ commands, run by `tokens:check` and `design:check`: no integration suite loads them',
     },
     {
       family: 'browser',

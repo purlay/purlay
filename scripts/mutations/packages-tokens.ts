@@ -15,7 +15,7 @@ export const PACKAGES_TOKENS: readonly Mutation[] = [
     id: 'audit-bare-number-local-passes',
     why: 'a stylesheet’s own opacity or layer as a bare number passes as if it were a token (D-401)',
     file: 'packages/tokens/src/scale-audit.ts',
-    find: '(RAW_LOCAL.test(value) || BARE_NUMBER.test(value))',
+    find: '(RAW_LOCAL.test(value) || isBareNumber(value))',
     replace: 'RAW_LOCAL.test(value)',
     tests: ['packages/tokens/src/scale-audit.test.ts'],
   },

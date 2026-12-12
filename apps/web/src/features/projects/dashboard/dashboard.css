@@ -942,6 +942,7 @@
     resize: vertical;
     padding: var(--space-2) var(--space-3);
     border: var(--space-hair) solid var(--field-edge);
+    border-bottom-color: var(--field-edge-bottom);
     border-radius: var(--space-2);
     background: var(--field);
     color: var(--ink);
@@ -950,6 +951,7 @@
   }
   & [data-d~='wr-side'] textarea:hover {
     border-color: var(--field-edge-hover);
+    border-bottom-color: var(--field-edge-bottom);
   }
   & [data-d~='wr-side'] textarea:focus {
     outline: none;
@@ -2390,6 +2392,7 @@
     resize: vertical;
     padding: var(--space-2) var(--space-3);
     border: var(--space-hair) solid var(--field-edge);
+    border-bottom-color: var(--field-edge-bottom);
     border-radius: var(--radius-md);
     background: var(--field);
     color: var(--ink);
@@ -2398,6 +2401,7 @@
   }
   & [data-d~='wr-side'] textarea:hover {
     border-color: var(--field-edge-hover);
+    border-bottom-color: var(--field-edge-bottom);
   }
   & [data-d~='wr-side'] textarea:focus {
     outline: none;
@@ -4212,6 +4216,7 @@
     max-width: var(--dash-sort-menu);
     padding: 0 var(--space-7) 0 var(--space-8);
     border: var(--stroke-hairline) solid var(--field-edge);
+    border-bottom-color: var(--field-edge-bottom);
     border-radius: var(--radius-md);
     background: var(--table-surface);
     font: inherit;
@@ -4219,6 +4224,7 @@
   }
   & [data-d~='sortsel'] select:hover {
     border-color: var(--field-edge-hover);
+    border-bottom-color: var(--field-edge-bottom);
   }
   & [data-d~='sortsel'] select:focus-visible {
     outline-style: none;

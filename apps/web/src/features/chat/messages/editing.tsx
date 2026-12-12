@@ -187,7 +187,7 @@ export const MessageEditor = ({ message }: { readonly message: Message }): React
           }
         }}
         rows={Math.min(8, draft.split('\n').length + 1)}
-        className="w-full resize-none rounded-md border-hairline border-field-edge bg-surface-100 px-2 py-1 text-body text-ink"
+        className="w-full resize-none rounded-md border-hairline border-field-edge border-b-field-edge-bottom bg-surface-100 px-2 py-1 text-body text-ink"
       />
       <div className="flex items-center justify-between gap-2 text-caption text-ink-muted">
         <span className="flex flex-col">

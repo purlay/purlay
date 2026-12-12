@@ -360,7 +360,7 @@ const GitHubIssueDialog = ({
               value={body}
               maxLength={GITHUB_ISSUE_BODY_MAX}
               disabled={locked}
-              className="w-full resize-y rounded-md border-hairline border-field-edge bg-surface-100 px-3 py-2 font-mono text-caption text-ink"
+              className="w-full resize-y rounded-md border-hairline border-field-edge border-b-field-edge-bottom bg-surface-100 px-3 py-2 font-mono text-caption text-ink"
               onChange={(event) => {
                 edited(() => {
                   setBody(event.target.value);

@@ -61,7 +61,11 @@ export const TextField = ({
         id={id}
         aria-invalid={wrong ? true : undefined}
         aria-describedby={describedBy === '' ? undefined : describedBy}
-        className={cn(inputClasses, wrong ? 'border-danger' : 'border-field-edge', className)}
+        className={cn(
+          inputClasses,
+          wrong ? 'border-danger' : 'border-field-edge border-b-field-edge-bottom',
+          className,
+        )}
       />
       {hint === undefined ? null : (
         <p id={hintId} className="text-caption text-ink-muted">

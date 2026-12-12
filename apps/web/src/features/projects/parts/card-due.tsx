@@ -31,7 +31,10 @@ export const dueState = (dueOn: string, today: string, open: boolean): DueState 
 
 const weekdayFormats = new Map<Locale, Intl.DateTimeFormat>();
 
-/** "Mon 14", "Pzt 14": a near day by its weekday and date, read as UTC so no zone moves it. */
+/**
+ * "Mon 14", "Pzt 14": a near day by its weekday, then its date, read as UTC so no zone moves it. Put together from its parts,
+ * since a browser's own order for the pair differs ("14 Mon" in Chrome's English).
+ */
 const weekdayDay = (locale: Locale, day: string): string => {
   let format = weekdayFormats.get(locale);
   if (format === undefined) {
@@ -39,7 +42,10 @@ const weekdayDay = (locale: Locale, day: string): string => {
     weekdayFormats.set(locale, format);
   }
   const [year = 1970, month = 1, date = 1] = day.split('-').map(Number);
-  return format.format(Date.UTC(year, month - 1, date));
+  const parts = format.formatToParts(Date.UTC(year, month - 1, date));
+  const part = (type: Intl.DateTimeFormatPartTypes): string =>
+    parts.find((each) => each.type === type)?.value ?? '';
+  return `${part('weekday')} ${part('day')}`;
 };
 
 /** The due day's words as the card shows them, and as its name and its button say them. */

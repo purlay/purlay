@@ -298,8 +298,9 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
             'relative inline-grid shrink-0 cursor-pointer place-items-center rounded-pill',
             // A finger's 44 on a phone, over the foot's own height.
             'max-phone:after:absolute max-phone:after:top-1/2 max-phone:after:left-1/2 max-phone:after:size-touch max-phone:after:-translate-1/2',
+            // Nobody yet: an empty face, quiet until the card is under the pointer or holds the focus (always to the touch).
             facts.assignee === null &&
-              'size-face-sm text-ink-tertiary inset-ring inset-ring-control-edge hover:text-ink',
+              'size-face-sm text-ink-tertiary opacity-0 inset-ring inset-ring-control-edge group-focus-within:opacity-100 group-hover:opacity-100 hover:text-ink focus-visible:opacity-100 touch-only:opacity-100',
           )}
         >
           {facts.assignee === null ? (
@@ -383,7 +384,7 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
           <div
             data-card-facts=""
             className={cn(
-              'flex min-w-0 flex-1 items-center gap-x-3',
+              'flex min-w-0 flex-1 items-center gap-x-2',
               // One line: each fact keeps its width and its words together, and those past the edge are cut, never folded.
               fixed ? 'overflow-hidden whitespace-nowrap *:shrink-0' : 'flex-wrap gap-y-2',
             )}

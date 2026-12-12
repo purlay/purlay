@@ -1,5 +1,11 @@
 import { describe, expect, test } from 'bun:test';
-import { itemHref, itemIdOfAddress, projectItemHref } from './project-addresses';
+import {
+  commentInSearch,
+  itemHref,
+  itemIdOfAddress,
+  projectItemHref,
+  withoutComment,
+} from './project-addresses';
 
 const ITEM = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
 const PROJECT = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5c';
@@ -27,5 +33,22 @@ describe('an item’s address read back (D-393)', () => {
     expect(itemIdOfAddress(`see ${ORIGIN}${itemHref('acme', ITEM)}`, 'acme', ORIGIN)).toBeNull();
     expect(itemIdOfAddress('not an address', 'acme', ORIGIN)).toBeNull();
     expect(itemIdOfAddress('notanaddress', 'acme', ORIGIN)).toBeNull();
+  });
+});
+
+describe('an item’s address that points at a comment (D-395)', () => {
+  const COMMENT = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5d';
+
+  test('is the item’s address with the comment, in a project or with none, read back and dropped', () => {
+    expect(itemHref('acme', ITEM, COMMENT)).toBe(
+      `/w/acme/projects/none?item=${ITEM}&comment=${COMMENT}`,
+    );
+    expect(projectItemHref('acme', PROJECT, ITEM, COMMENT)).toBe(
+      `/w/acme/projects/p/${PROJECT}?item=${ITEM}&comment=${COMMENT}`,
+    );
+    expect(commentInSearch(`?item=${ITEM}&comment=${COMMENT}`)).toBe(COMMENT);
+    expect(commentInSearch('?comment=not-an-id')).toBeNull();
+    expect(withoutComment(`?item=${ITEM}&comment=${COMMENT}`)).toBe(`?item=${ITEM}`);
+    expect(withoutComment(`?comment=${COMMENT}`)).toBe('');
   });
 });

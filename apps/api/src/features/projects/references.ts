@@ -388,8 +388,10 @@ export const itemMentionsOf = async (
       : (
           await database
             .selectFrom('users')
-            .select(['id', 'display_name'])
-            .where('id', 'in', people)
+            .innerJoin('workspace_members', 'workspace_members.user_id', 'users.id')
+            .select(['users.id', 'users.display_name'])
+            .where('workspace_members.workspace_id', '=', context.workspaceId)
+            .where('users.id', 'in', people)
             .execute()
         ).map((person) => [person.id, person.display_name] as const),
   );

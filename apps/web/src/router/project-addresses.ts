@@ -15,9 +15,12 @@ const ID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
 export const itemPath = (itemId: string): string =>
   `projects/none?${ITEM_PARAM}=${encodeURIComponent(itemId)}`;
 
+const commentQuery = (commentId: string | undefined): string =>
+  commentId === undefined ? '' : `&${COMMENT_PARAM}=${encodeURIComponent(commentId)}`;
+
 /** An item's address; with a comment, the panel scrolls to it and marks it for a moment (D-395). */
 export const itemHref = (slug: string, itemId: string, commentId?: string): string =>
-  `/w/${slug}/${itemPath(itemId)}${commentId === undefined ? '' : `&${COMMENT_PARAM}=${encodeURIComponent(commentId)}`}`;
+  `/w/${slug}/${itemPath(itemId)}${commentQuery(commentId)}`;
 
 /**
  * The Overview with one project marked and in view, relative to the workspace, as a notice spells a place (D-373's due notice:
@@ -32,11 +35,16 @@ export const projectPath = (projectId: string): string =>
  */
 export const NO_PROJECT_ID = '00000000-0000-4000-8000-000000000000';
 
-/** A project's screen with one of its items open in the panel. */
-export const projectItemHref = (slug: string, projectId: string, itemId: string): string =>
+/** A project's screen with one of its items open in the panel; with a comment, the panel scrolls to it (D-395). */
+export const projectItemHref = (
+  slug: string,
+  projectId: string,
+  itemId: string,
+  commentId?: string,
+): string =>
   projectId === NO_PROJECT_ID
-    ? itemHref(slug, itemId)
-    : `/w/${slug}/projects/p/${encodeURIComponent(projectId)}?${ITEM_PARAM}=${encodeURIComponent(itemId)}`;
+    ? itemHref(slug, itemId, commentId)
+    : `/w/${slug}/projects/p/${encodeURIComponent(projectId)}?${ITEM_PARAM}=${encodeURIComponent(itemId)}${commentQuery(commentId)}`;
 
 /** A project's own screen (D-366). */
 export const projectHref = (slug: string, projectId: string): string =>

@@ -93,7 +93,7 @@ export const useReferenceRefusals = ({
           );
         },
         () => {
-          refuse(t('reference.send.refusedSome'));
+          // Not known which rule refused the words: nothing is claimed of the items, the message stays the feed's.
         },
       );
     }

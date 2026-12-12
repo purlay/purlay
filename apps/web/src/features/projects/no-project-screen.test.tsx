@@ -508,6 +508,22 @@ describe('an item a link opens', () => {
     view.unmount();
   });
 
+  test('an address that points at a comment keeps it through the move to the item’s project (D-395)', async () => {
+    const far = anItem(183, { projectId: PROJECT, title: 'Legal approval' });
+    const comment = '0199155c-9009-7b7f-8c11-2a4d3f9e1b70';
+    const view = await visit(
+      {
+        workItems: () => Promise.resolve(page([anItem(1)])),
+        workItem: () => Promise.resolve(far),
+      },
+      { path: `/w/acme/projects/none?item=${far.id}&comment=${comment}` },
+    );
+    expect(view.world.history.stack).toEqual([
+      `/w/acme/projects/p/${PROJECT}?item=${far.id}&comment=${comment}`,
+    ]);
+    view.unmount();
+  });
+
   test('one that is gone, or out of reach, is said, and the address forgets it; the List stays', async () => {
     const view = await visit(
       {

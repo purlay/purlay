@@ -4140,7 +4140,7 @@ describe('a message refused for the items it refers to (D-393)', () => {
     expect(view.getByRole('alert').textContent).toContain('WEB-12 can no longer be referred to.');
   });
 
-  test('refused with the resolve failing, it says an item can no longer be referred to', async () => {
+  test('refused with the resolve failing, nothing is claimed of the items: the message stays the feed’s, the box empty with no reason under it', async () => {
     const { view, box, user } = await mount({
       api: aSignedInApi({
         referencedItems: () => Promise.reject(new ApiError(503, 'DATABASE_UNAVAILABLE', 'down')),
@@ -4149,10 +4149,26 @@ describe('a message refused for the items it refers to (D-393)', () => {
     await user.type(box(), `${literally(words)}{Enter}`);
     refuse(view, view.world.sockets.sent('MESSAGE_SEND')[0]?.id ?? '', 'VALIDATION_FAILED');
     await settle();
-    expect(box().value).toBe(words);
-    expect(view.getByRole('alert').textContent).toContain(
-      'An item this refers to can no longer be referred to.',
-    );
+    expect(box().value).toBe('');
+    expect(view.queryByRole('alert')).toBeNull();
+  });
+
+  test('refused with no reference in the words, the resolve is not asked and the message stays the feed’s', async () => {
+    let asked = 0;
+    const { view, box, user } = await mount({
+      api: aSignedInApi({
+        referencedItems: () => {
+          asked += 1;
+          return Promise.resolve([]);
+        },
+      }),
+    });
+    await user.type(box(), 'only words{Enter}');
+    refuse(view, view.world.sockets.sent('MESSAGE_SEND')[0]?.id ?? '', 'VALIDATION_FAILED');
+    await settle();
+    expect(asked).toBe(0);
+    expect(box().value).toBe('');
+    expect(view.queryByRole('alert')).toBeNull();
   });
 
   test('refused for another words-rule while every item is still there: not the references, so it stays the feed’s, and the box stays empty with no reason under it', async () => {

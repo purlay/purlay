@@ -40,7 +40,7 @@ import { keys } from '../../data/keys';
 import { useMembers } from '../../data/queries';
 import { useI18n } from '../../i18n/i18n-provider';
 import type { PlainKey } from '../../i18n/types';
-import { itemInSearch, projectItemHref } from '../../router/project-addresses';
+import { commentInSearch, itemInSearch, projectItemHref } from '../../router/project-addresses';
 import { href } from '../../router/routes';
 import { Link, useRoute } from '../../router/router-provider';
 import { useWorkToast, requestDetail } from './parts/work-toast';
@@ -1564,7 +1564,9 @@ const WorkScreen = ({
 const useElsewhere = (itemId: string | null): 'looking' | 'gone' => {
   const api = useProjectsApi();
   const { workspace } = useWorkspace();
-  const { navigate } = useRoute();
+  const { navigate, search } = useRoute();
+  // A comment the address points at is kept through the move: the item's project is where it is shown (D-395).
+  const comment = commentInSearch(search) ?? undefined;
   const [gone, setGone] = useState<string | null>(null);
   useEffect(() => {
     if (itemId === null) return;
@@ -1574,7 +1576,10 @@ const useElsewhere = (itemId: string | null): 'looking' | 'gone' => {
       .then((item) => {
         if (!live) return;
         if (item.projectId === null) setGone(itemId);
-        else navigate(projectItemHref(workspace.slug, item.projectId, itemId), { replace: true });
+        else
+          navigate(projectItemHref(workspace.slug, item.projectId, itemId, comment), {
+            replace: true,
+          });
       })
       .catch(() => {
         if (live) setGone(itemId);
@@ -1582,7 +1587,7 @@ const useElsewhere = (itemId: string | null): 'looking' | 'gone' => {
     return (): void => {
       live = false;
     };
-  }, [api, itemId, navigate, workspace.id, workspace.slug]);
+  }, [api, itemId, comment, navigate, workspace.id, workspace.slug]);
   return itemId !== null && gone === itemId ? 'gone' : 'looking';
 };
 

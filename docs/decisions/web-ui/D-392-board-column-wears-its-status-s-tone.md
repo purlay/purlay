@@ -1,5 +1,7 @@
 # D-392. A Board column wears its status's tone: a tonal head, a tinted body and the tone's hairline
 
+*Amended by D-402: a column is calm on the page: no band and no tinted body at rest, a solid count and a 2px line in its hue, the tint only on the column a card is carried over.*
+
 **Decided (the owner, 2026-12-10, choosing variant A of the approved Board design v1; the rest are the builder's choices
 within it).** The Board's columns were the page's grey with a status pill at the top. The owner asked for coloured columns, and
 the design drew two treatments with the same tokens: A, a head in the status's badge colours over a body tinted toward the

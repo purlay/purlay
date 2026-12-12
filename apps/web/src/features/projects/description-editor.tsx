@@ -499,9 +499,11 @@ export const DescriptionEditor = ({
         {field}
         {picker.popover}
         {/* There while the editor is written in, so a list's count is heard when it comes. */}
-        <VisuallyHidden role="status" aria-live="polite">
-          {editing ? picker.announcement : ''}
-        </VisuallyHidden>
+        {formatted && (
+          <VisuallyHidden role="status" aria-live="polite">
+            {editing ? picker.announcement : ''}
+          </VisuallyHidden>
+        )}
       </div>
       {unavailable && (
         <p role="status" className="m-0 mt-1 text-pill-small text-ink-tertiary">

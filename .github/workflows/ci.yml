@@ -915,14 +915,9 @@ jobs:
           key: budget-latency-passed-${{ github.sha }}
           restore-keys: budget-latency-passed-
       # The weekly run is on main's head, whose own push may be the last that passed: it compares with the commit before.
-      - name: the commit before main's head
-        id: parent
-        if: github.event_name == 'schedule'
-        run: echo "commit=$(git rev-parse HEAD^)" >> "$GITHUB_OUTPUT"
       - name: which commit is main for this comparison
         id: reference
         env:
-          SCHEDULE_PARENT: ${{ steps.parent.outputs.commit }}
           EVENT: ${{ github.event_name }}
           PULL_REQUEST_BASE: ${{ github.event.pull_request.base.sha }}
           MERGE_GROUP_BASE: ${{ github.event.merge_group.base_sha }}

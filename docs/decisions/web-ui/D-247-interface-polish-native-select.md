@@ -2,6 +2,8 @@
 
 *Amended by D-361: the party popper sets off nothing; the one celebration is the release confetti.*
 
+*Amended by D-400: a field's edge is one soft token (`field-edge`) with Projects', 1.6 to 2.4:1 in every theme, so the dark themes no longer keep the stronger edge.*
+
 **Context.** Using the product day to day showed seams in how it feels: a ring on a button the mouse had just pressed,
 a date field that was three spinning segments, a view switch that jumped and sat at a different place on each screen,
 light-blue chrome in the dark themes, hard black-looking control edges in the light theme, and a list of choices that

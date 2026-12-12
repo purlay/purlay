@@ -1,6 +1,8 @@
 import { describe, expect, spyOn, test } from 'bun:test';
 import { createServer } from 'node:net';
-import { main, report } from './budget-latency';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { COMMAND, main, report, spawnCommand } from './budget-latency';
 
 describe('the latency budget’s door', () => {
   test('no database: a banner locally, a refusal in CI, and nothing run', async () => {
@@ -36,6 +38,26 @@ describe('the latency budget’s door', () => {
     server.close();
     expect(given).toEqual([['--record', 'kept.json']]);
     expect(result).toEqual({ line: null, code: 1 });
+  });
+
+  test('the command it spawns is the API’s own, and a process of its own gets the arguments and answers its exit code', async () => {
+    expect(await Bun.file(COMMAND).exists()).toBe(true);
+    // The measurement itself is held by the API's tests and the api-measurements job; what is held here is the door's wiring.
+    const stub = join(tmpdir(), `latency-door-${crypto.randomUUID()}.ts`);
+    const kept = join(tmpdir(), `latency-door-${crypto.randomUUID()}.json`);
+    await Bun.write(
+      stub,
+      `const [, , , file, code] = process.argv;
+       await Bun.write(file, JSON.stringify({ argv: process.argv.slice(2)}));
+       process.exit(Number(code));`,
+    );
+    try {
+      expect(await spawnCommand(stub, ['--record', kept, '3'])).toBe(3);
+      expect(await Bun.file(kept).json()).toEqual({ argv: ['--record', kept, '3'] });
+      expect(await spawnCommand(stub, ['--record', kept, '0'])).toBe(0);
+    } finally {
+      await Promise.all([Bun.file(stub).delete(), Bun.file(kept).delete()]);
+    }
   });
 
   test('what it says goes out, or to the error stream when it fails; a run that says nothing prints nothing', () => {

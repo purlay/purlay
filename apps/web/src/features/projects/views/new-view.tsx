@@ -45,7 +45,7 @@ const choiceClasses = (chosen: boolean): string =>
     'flex items-center gap-2 rounded-lg border-hairline text-left text-control font-normal text-ink transition duration-hover ease-standard',
     chosen
       ? 'border-accent bg-table-selected'
-      : 'border-control-edge bg-table-surface hover:border-control-edge-hover',
+      : 'border-button-edge bg-table-surface hover:border-button-edge-hover',
   );
 
 export const NewView = ({

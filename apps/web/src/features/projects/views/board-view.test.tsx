@@ -969,7 +969,7 @@ describe('coloured columns (D-392)', () => {
   };
   const classes = (element: Element): string[] => element.className.split(' ');
 
-  test('a column wears its status’s tone: its head the tone’s badge, its body the tone’s tint, its count on a white badge', async () => {
+  test('a column wears its status’s tone: its head the tone’s badge, its body the tone’s tint, its count a solid badge in the tone (D-400)', async () => {
     const { view } = await draw();
     const [todo, doing, done] = columns(view);
     if (todo === undefined || doing === undefined || done === undefined)
@@ -980,8 +980,10 @@ describe('coloured columns (D-392)', () => {
     expect(classes(body(done))).toContain('bg-board-tint-green');
     expect(classes(head(todo))).toContain('bg-pill-neutral-bg');
     const count = within(head(doing)).getByText('1');
-    expect(classes(count)).toContain('bg-table-surface');
-    expect(classes(count)).toContain('text-pill-blue-ink');
+    expect(classes(count)).toContain('bg-solid-blue-bg');
+    expect(classes(count)).toContain('text-solid-blue-ink');
+    expect(classes(count)).not.toContain('bg-table-surface');
+    expect(classes(within(head(todo)).getByText('2'))).toContain('bg-solid-neutral-bg');
     // The status's name is the head's words in its tone, beside its glyph.
     const name = within(head(doing)).getByText('In progress').parentElement;
     if (name === null) throw new Error('no name');

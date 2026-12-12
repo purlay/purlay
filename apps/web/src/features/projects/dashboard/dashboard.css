@@ -2083,7 +2083,7 @@
     height: var(--space-7);
     padding: 0 var(--space-2);
     border-radius: var(--radius-pill);
-    border: var(--space-hair) solid var(--control-edge);
+    border: var(--space-hair) solid var(--button-edge);
     font-size: var(--text-nav-count-size);
     font-weight: var(--weight-medium);
     color: var(--ink-secondary);
@@ -2096,7 +2096,7 @@
   }
   & [data-d~='dchip']:hover {
     background: var(--button-hover);
-    border-color: var(--control-edge-hover);
+    border-color: var(--button-edge-hover);
   }
   & [data-d~='dchip'][aria-pressed='true'] {
     background: var(--table-selected);
@@ -4205,11 +4205,14 @@
     height: var(--space-10);
     max-width: var(--dash-sort-menu);
     padding: 0 var(--space-7) 0 var(--space-8);
-    border: var(--stroke-hairline) solid var(--control-edge);
+    border: var(--stroke-hairline) solid var(--field-edge);
     border-radius: var(--radius-md);
     background: var(--table-surface);
     font: inherit;
     color: var(--ink);
+  }
+  & [data-d~='sortsel'] select:hover {
+    border-color: var(--field-edge-hover);
   }
   & [data-d~='sortsel'] select:focus-visible {
     outline-style: none;

@@ -1,6 +1,6 @@
 /**
  * The approved design's button hierarchy (spec §1.4.1, polish v5.2), for the Projects screens: one primary per region (filled,
- * a calmer blue than the accent), secondary (raised, an edge you can see and a crisp shadow), ghost (no edge), destructive (filled only in a
+ * a calmer blue than the accent), secondary (white, a soft edge of the containers' family and a crisp shadow, D-400), ghost (no edge), destructive (filled only in a
  * confirmation step) and its quiet form; and the icon button, which always shows its name as a tip. Chat keeps the shared
  * `ui/button`; these are the Projects product's.
  *
@@ -57,15 +57,15 @@ const TIER: Readonly<Record<Tier, string>> = {
     'not-focus-visible:hover:bg-primary-hover not-focus-visible:active:bg-primary-press',
   ),
   secondary: cn(
-    'border-control-edge bg-table-surface text-ink shadow-control hover:border-control-edge-hover hover:bg-button-hover active:bg-button-press disabled:bg-disabled-bg disabled:text-disabled-ink',
+    'border-button-edge bg-table-surface text-ink shadow-control hover:border-button-edge-hover hover:bg-button-hover active:border-button-edge-hover active:bg-button-press disabled:bg-disabled-bg disabled:text-disabled-ink',
     OPEN_LOOK,
-    'aria-expanded:border-control-edge-hover',
+    'aria-expanded:border-button-edge-hover',
   ),
   // A ghost has no edge at rest; open, it takes a secondary's, so it reads apart from a disabled one by more than its ink.
   ghost: cn(
     'border-transparent text-ink-secondary hover:bg-button-hover hover:text-ink active:bg-button-press disabled:bg-disabled-bg disabled:text-disabled-ink',
     OPEN_LOOK,
-    'aria-expanded:border-control-edge',
+    'aria-expanded:border-button-edge',
   ),
   danger:
     'work-on-fill border-transparent bg-danger-fill font-semibold text-on-accent not-focus-visible:hover:bg-danger-fill-hover disabled:bg-disabled-bg disabled:text-disabled-ink',

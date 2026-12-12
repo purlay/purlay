@@ -153,7 +153,7 @@ const EditForm = ({ item, members, onDone }: EditFormProps): React.JSX.Element =
           aria-describedby={bodySaid === null ? `${bodyId}-hint` : `${bodyId}-hint ${bodyId}-error`}
           className={cn(
             'w-full resize-y rounded-md border-hairline bg-surface-100 px-3 py-2 text-body text-ink max-narrow:text-title max-narrow:font-normal',
-            bodySaid === null ? 'border-border-strong' : 'border-danger',
+            bodySaid === null ? 'border-field-edge' : 'border-danger',
           )}
           onChange={(event) => {
             setBody(event.target.value);

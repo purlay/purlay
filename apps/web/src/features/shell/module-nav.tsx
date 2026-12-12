@@ -181,7 +181,7 @@ const PageCount = ({
     );
   }, [count]);
   return (
-    <span className="ml-auto inline-flex h-count-s min-w-count-s items-center justify-center rounded-pill bg-table-surface px-1 text-pill-small text-nav-ink-muted tabular-nums inset-ring inset-ring-work-nav-border">
+    <span className="ml-auto inline-flex h-count-s min-w-count-s items-center justify-center rounded-pill bg-work-nav-count px-1 text-pill-small text-nav-ink-muted tabular-nums">
       <span
         ref={shown}
         className="inline-block"

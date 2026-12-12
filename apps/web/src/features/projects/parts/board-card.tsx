@@ -320,7 +320,7 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
         {facts.assignee === null ? (
           <span
             aria-hidden="true"
-            className="inline-grid size-face-sm place-items-center rounded-pill text-ink-tertiary inset-ring inset-ring-control-edge"
+            className="inline-grid size-face-sm place-items-center rounded-pill text-ink-tertiary inset-ring inset-ring-button-edge"
           >
             <WorkGlyph name="user" size="xs" />
           </span>

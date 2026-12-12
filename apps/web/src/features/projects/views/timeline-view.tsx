@@ -269,7 +269,7 @@ const TimelineBody = ({ work, view, actions, label }: ProjectViewProps): React.J
             onClick={() => {
               setPrefs({ tray: !trayOpen });
             }}
-            className="ml-auto aria-pressed:border-control-edge-hover aria-pressed:bg-button-press"
+            className="ml-auto aria-pressed:border-button-edge-hover aria-pressed:bg-button-press"
           >
             {t('projects.timeline.noDates')}
             <span className="font-normal text-ink-tertiary tabular-nums">

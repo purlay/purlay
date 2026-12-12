@@ -1,6 +1,6 @@
 /**
  * A Board column's head and its colours (approved Board design v1, variant A; D-392): a band in its status's tone, the badge's
- * own colours, the status's glyph and name in the tone's words, its count on a white badge and what of it needs an eye; then
+ * own colours, the status's glyph and name in the tone's words, its count on a solid badge in the tone and what of it needs an eye; then
  * Collapse, Add item and the column's menu, which also renames the status, gives it another of the eight tones and sets its
  * work-in-progress limit (D-396), metered on a third line. A column by person is grey, and its menu changes no status.
  */
@@ -48,7 +48,7 @@ const TONE_WORDS = {
 } as const satisfies Record<StatusTone, string>;
 
 /**
- * A column's count, on a white badge in its hue's words and edge: the folded strip's too. With a work-in-progress limit it is
+ * A column's count, on a solid badge in its hue (D-400): the folded strip's too. With a work-in-progress limit it is
  * the cards and the limit (`3/4`), amber or red where the limit is passed (`wipCountLook`).
  */
 export const ColumnCount = ({
@@ -68,8 +68,8 @@ export const ColumnCount = ({
         ? {}
         : { title: t('projects.board.wip.countTitle', { count: wip.count, limit: wip.limit }) })}
       className={cn(
-        'inline-flex h-count-s min-w-count-s shrink-0 items-center justify-center rounded-pill px-1 text-pill-small font-medium tabular-nums inset-ring',
-        warned ?? cn('bg-table-surface', COLUMN_HUE[hue].count),
+        'inline-flex h-count-s min-w-count-s shrink-0 items-center justify-center rounded-pill px-1 text-pill-small font-medium tabular-nums',
+        warned ?? COLUMN_HUE[hue].count,
       )}
     >
       {wip === null

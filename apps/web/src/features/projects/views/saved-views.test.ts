@@ -41,7 +41,7 @@ describe('the saved views as the bar reads them', () => {
     const read = readViews(
       answer([
         received(1),
-        received(2, { kind: 'timeline' }),
+        received(2, { kind: 'calendar' }),
         received(3, { definition: { v: 2, zoom: 'week' } }),
       ]),
     );

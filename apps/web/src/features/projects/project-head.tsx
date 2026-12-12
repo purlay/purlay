@@ -503,6 +503,8 @@ export const ViewRow = memo(function ViewRow({
 }): React.JSX.Element {
   const { t, format } = useI18n();
   const list = toolbar.view === 'list';
+  // The Timeline has no group or sort of its own: its controls (zoom, Today, No dates) are drawn by the view (D-398).
+  const board = toolbar.view === 'board';
   // More filters… opens once the menu has gone, anchored on the button whose menu asked for it: Filter, or a phone's options.
   const [moreAt, setMoreAt] = useState<MoreAt | null>(null);
   const moreNext = useRef<MoreAt | null>(null);
@@ -742,7 +744,7 @@ export const ViewRow = memo(function ViewRow({
               {filterChoices('filter')}
             </WorkMenu>,
           )}
-      {toolbar.empty ? null : list ? (
+      {toolbar.empty || !(list || board) ? null : list ? (
         <>
           <WorkMenu
             align="end"
@@ -827,10 +829,14 @@ export const ViewRow = memo(function ViewRow({
               }
             >
               {filterChoices('options')}
-              <WorkMenuSeparator />
-              {list ? groupChoices : boardGroupChoices}
-              <WorkMenuSeparator />
-              {sortChoices}
+              {list || board ? (
+                <>
+                  <WorkMenuSeparator />
+                  {list ? groupChoices : boardGroupChoices}
+                  <WorkMenuSeparator />
+                  {sortChoices}
+                </>
+              ) : null}
             </WorkMenu>,
           )}
       {toolbar.onNewItem === undefined || toolbar.empty ? null : toolbar.newItemKinds !==

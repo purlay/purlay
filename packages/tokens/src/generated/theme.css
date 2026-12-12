@@ -211,6 +211,13 @@
   --color-board-tint-pink: var(--board-tint-pink);
   --color-solid-red-bg: var(--solid-red-bg);
   --color-solid-red-ink: var(--solid-red-ink);
+  --color-timeline-today: var(--timeline-today);
+  --color-timeline-today-ink: var(--timeline-today-ink);
+  --color-timeline-weekend: var(--timeline-weekend);
+  --color-timeline-hatch: var(--timeline-hatch);
+  --color-timeline-summary: var(--timeline-summary);
+  --color-bar-edge-green: var(--bar-edge-green);
+  --color-bar-edge-amber: var(--bar-edge-amber);
 
   /* Spacing: p-, m-, gap-, inset- … (the 4px grid; there is no multiplier) */
   --spacing-0: var(--space-0);
@@ -357,6 +364,12 @@
   --height-stage-head-phone: var(--size-stage-head-phone);
   --height-refusal: var(--size-refusal);
   --height-composer-field: var(--size-composer-field);
+  --container-timeline-outline: var(--size-timeline-outline);
+  --container-timeline-outline-phone: var(--size-timeline-outline-phone);
+  --height-timeline-head: var(--size-timeline-head);
+  --height-timeline-row: var(--size-timeline-row);
+  --height-timeline-bar: var(--size-timeline-bar);
+  --container-timeline-tray: var(--size-timeline-tray);
   --breakpoint-narrow: 900px;
   --breakpoint-phone: 720px;
   --breakpoint-laptop: 1180px;

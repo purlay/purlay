@@ -63,6 +63,7 @@ import { WorkPage, pageTitleClasses } from './parts/work-page';
 import { SkeletonRows, WorkError, WorkState } from './parts/work-states';
 import { hueOfTone } from './parts/pill';
 import { SkeletonBoard } from './views/board-skeleton';
+import { SkeletonTimeline } from './views/timeline-skeleton';
 import { WorkButton, workButtonClasses } from './parts/work-button';
 import {
   ProjectCrumbs,
@@ -209,10 +210,14 @@ const addressWith = (
  */
 const ProjectSkeleton = ({
   board,
+  timeline = false,
 }: {
   readonly board?: readonly ProjectStatus[];
+  /** The Timeline's own: its outline and its scale, a few bars on the lanes (D-398). */
+  readonly timeline?: boolean;
 }): React.JSX.Element => {
   const { t } = useI18n();
+  if (timeline) return <SkeletonTimeline label={t('projects.timeline.loading')} />;
   return board === undefined ? (
     <SkeletonRows label={t('projects.work.loading')} rows={8} />
   ) : (
@@ -710,10 +715,11 @@ const WorkScreen = ({
   const view = standardView(views.kind);
   const { filter, only, sort } = views.state;
   // The List groups by any of its groupings; the Board by person or, for anything else a view holds, by status (views gap V2).
+  // The Timeline groups by nothing: its rows are the List's tree (D-398).
   const grouping =
     view.id === 'list'
       ? views.state.grouping
-      : boardGroupsByPerson(views.state.grouping)
+      : view.id === 'board' && boardGroupsByPerson(views.state.grouping)
         ? 'assignee'
         : null;
   // What blocks what, from the last answer where a patch touched no linked item (plan G2.6): one pass, never per row.
@@ -957,8 +963,8 @@ const WorkScreen = ({
   );
   const density = densityOf(views.state);
   const shown: WorkView = useMemo(
-    () => ({ grouping, sort, openId, hidden, density }),
-    [grouping, sort, openId, hidden, density],
+    () => ({ grouping, sort, openId, hidden, density, id: views.currentId }),
+    [grouping, sort, openId, hidden, density, views.currentId],
   );
   // What the views and the panel do, one object while the screen shows the project: each reads the screen's latest state.
   const latestActions = useRef({ go, change, containerType, navigate, slug: workspace.slug });
@@ -1290,7 +1296,12 @@ const WorkScreen = ({
   }
 
   // The Board's skeleton is its columns, in the statuses' tones, as soon as the project says what they are.
-  const boardSkeleton = shape !== undefined && view.id === 'board' ? { board: shape.statuses } : {};
+  const boardSkeleton =
+    shape !== undefined && view.id === 'board'
+      ? { board: shape.statuses }
+      : view.id === 'timeline'
+        ? { timeline: true }
+        : {};
   if (shape === undefined || (work === null && !snapshot.isError)) {
     return (
       <WorkPage title={shape?.name ?? t('projects.title')}>

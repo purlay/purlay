@@ -206,6 +206,13 @@ export const colorTokens = [
   'board-tint-pink',
   'solid-red-bg',
   'solid-red-ink',
+  'timeline-today',
+  'timeline-today-ink',
+  'timeline-weekend',
+  'timeline-hatch',
+  'timeline-summary',
+  'bar-edge-green',
+  'bar-edge-amber',
 ] as const;
 
 export const fontSizeTokens = [
@@ -504,6 +511,12 @@ export const sizeTokens = [
   'size-dash-head-icon',
   'size-dash-xd-chrome',
   'size-dash-xd-chrome-phone',
+  'size-timeline-outline',
+  'size-timeline-outline-phone',
+  'size-timeline-head',
+  'size-timeline-row',
+  'size-timeline-bar',
+  'size-timeline-tray',
 ] as const;
 
 export const zIndexTokens = [
@@ -853,4 +866,10 @@ export const lengthPx = {
   'size-dash-head-icon': 40,
   'size-dash-xd-chrome': 248,
   'size-dash-xd-chrome-phone': 200,
+  'size-timeline-outline': 300,
+  'size-timeline-outline-phone': 96,
+  'size-timeline-head': 48,
+  'size-timeline-row': 40,
+  'size-timeline-bar': 24,
+  'size-timeline-tray': 280,
 } as const;

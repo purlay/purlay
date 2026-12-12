@@ -46,6 +46,13 @@ const GLYPHS = {
       <path d="M4 3v18" opacity=".5" />
     </>
   ),
+  // The Timeline's No dates (D-398): a tray, where the items wait for a day.
+  tray: (
+    <>
+      <path d="M3.75 14.25 6 5.25h12l2.25 9v4.5a1.5 1.5 0 0 1 -1.5 1.5h-13.5a1.5 1.5 0 0 1 -1.5 -1.5Z" />
+      <path d="M3.75 14.25h4.5l1.5 2.25h4.5l1.5 -2.25h4.5" />
+    </>
+  ),
   calendar: (
     <>
       <path d="M5.5 5h13a2 2 0 0 1 2 2v11a2 2 0 0 1 -2 2h-13a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2Z" />

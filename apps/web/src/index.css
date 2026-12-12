@@ -413,6 +413,38 @@
   transform: scale(-1);
 }
 
+/*
+ * A Timeline bar whose start is assumed from its estimate (D-398): its tint crossed by thin stripes of the hatch colour, a
+ * texture and never the only cue (the words after the bar say it).
+ */
+@utility timeline-hatch {
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--timeline-hatch) 0 var(--stroke-hairline),
+    transparent var(--stroke-hairline) var(--space-2)
+  );
+}
+
+/* A Timeline bar with a start and no due day (D-398): it fades out where its end is not known, as the design draws it. */
+@utility timeline-open-end {
+  mask-image: linear-gradient(to right, black 60%, transparent);
+}
+
+/*
+ * A Timeline row is as wide as every day it spans, so a ring on the row would run out of sight both ways (D-398). The ring is
+ * drawn instead by the row's first child, held to the viewport's width at its left edge: 2px inward, as a row's is (UX §7).
+ */
+.work-type [data-timeline-row]:focus-visible {
+  outline-style: none;
+}
+.work-type [data-timeline-row]:focus-visible > [data-row-ring] {
+  outline: var(--stroke-focus) solid var(--work-focus);
+  outline-offset: calc(var(--stroke-focus) * -1);
+}
+:root[data-pointer] .work-type [data-timeline-row]:focus-visible > [data-row-ring] {
+  outline-style: none;
+}
+
 /* A mark that is not there yet: shrunk and clear, so it springs in when its choice is made (a template's tick). */
 @utility mark-hidden {
   opacity: 0;

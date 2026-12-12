@@ -16,4 +16,9 @@ describe('the view types this build draws (D-397)', () => {
       stored.filter((kind) => !shipped.includes(kind) && kind !== 'workload'),
     );
   });
+
+  test('Timeline is drawn (D-398): a tab and a type of + View; Calendar stays upcoming', () => {
+    expect<readonly string[]>(SHIPPED_VIEW_KINDS).toContain('timeline');
+    expect(UPCOMING_VIEWS.map((view) => view.id)).toEqual(['calendar']);
+  });
 });

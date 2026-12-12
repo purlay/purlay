@@ -66,18 +66,19 @@ describe('+ View (views gap V0)', () => {
     await leave(world);
   });
 
-  test('opens a menu of the view types: List and Board to make, Timeline and Calendar disabled with the reason, and New view…', async () => {
+  test('opens a menu of the view types: List, Board and Timeline to make, Calendar disabled with the reason, and New view…', async () => {
     const world = await open();
     const menu = await openAddMenu(world);
     const items = within(menu).getAllByRole('menuitem');
     expect(items.map(nameOf)).toEqual(['List', 'Board', 'Timeline', 'Calendar', 'New view…']);
-    const timeline = within(menu).getByRole('menuitem', { name: /Timeline/ });
-    expect(timeline.getAttribute('aria-disabled')).toBe('true');
-    const reasonId = timeline.getAttribute('aria-describedby') ?? '';
+    const calendar = within(menu).getByRole('menuitem', { name: /Calendar/ });
+    expect(calendar.getAttribute('aria-disabled')).toBe('true');
+    const reasonId = calendar.getAttribute('aria-describedby') ?? '';
     expect(document.getElementById(reasonId)?.textContent).toBe('Coming in 0.11');
-    expect(
-      within(menu).getByRole('menuitem', { name: /Board/ }).getAttribute('aria-disabled'),
-    ).toBeNull();
+    for (const built of [/Board/, /Timeline/])
+      expect(
+        within(menu).getByRole('menuitem', { name: built }).getAttribute('aria-disabled'),
+      ).toBeNull();
     await leave(world);
   });
 
@@ -92,8 +93,8 @@ describe('+ View (views gap V0)', () => {
       },
     });
     const menu = await openAddMenu(world);
-    await person().keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
-    expect(nameOf(document.activeElement)).toBe('Timeline');
+    await person().keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}');
+    expect(nameOf(document.activeElement)).toBe('Calendar');
     await person().keyboard('{Enter}');
     await settle();
     expect(made).toEqual([]);
@@ -123,6 +124,26 @@ describe('+ View (views gap V0)', () => {
     // Who sees it is said, with the way to share it.
     expect(await world.view.findByText('“My board 2” created. Only you see it.')).toBeDefined();
     expect(world.view.getAllByRole('button', { name: 'Share' }).length).toBeGreaterThan(0);
+    await leave(world);
+  });
+
+  test('Timeline makes a personal Timeline view at once, named My timeline (D-398)', async () => {
+    const made: CreateSavedViewRequest[] = [];
+    const world = await open({
+      over: {
+        createSavedView: (_w, _p, input) => {
+          made.push(input);
+          return Promise.resolve(view(9, { ...input, id: input.id }));
+        },
+      },
+    });
+    const menu = await openAddMenu(world);
+    await person().click(within(menu).getByRole('menuitem', { name: /Timeline/ }));
+    await settle();
+    expect(made).toMatchObject([
+      { name: 'My timeline', kind: 'timeline', visibility: 'personal', definition: { v: 1 } },
+    ]);
+    expect(world.here()).toContain(`view=${made[0]?.id ?? ''}`);
     await leave(world);
   });
 
@@ -289,7 +310,7 @@ describe('a view deleted from its menu (views gap V1)', () => {
     await person().click(await world.view.findByRole('menuitem', { name: 'Delete view' }));
     await settle();
     await new Promise((resolve) => setTimeout(resolve, 200));
-    expect(document.activeElement?.getAttribute('aria-label')).toBe('Board');
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Timeline');
     await leave(world);
   });
 });

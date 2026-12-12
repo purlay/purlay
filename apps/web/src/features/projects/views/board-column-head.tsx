@@ -1,7 +1,7 @@
 /**
- * A Board column's head and its colours (approved Board design v1, variant A; D-392): a band in its status's tone, the badge's
- * own colours, the status's glyph and name in the tone's words, its count on a solid badge in the tone and what of it needs an eye; then
- * Collapse, Add item and the column's menu, which also renames the status, gives it another of the eight tones and sets its
+ * A Board column's head (approved Board design, option C; D-402, amending D-392): calm on the page, the status's glyph and name
+ * in the page's ink, its count on a solid badge in the status's hue and what of it needs an eye, the hue's 2px line along
+ * its foot; then Collapse, Add item and the column's menu, which also renames the status, gives it another of the eight tones and sets its
  * work-in-progress limit (D-396), metered on a third line. A column by person is grey, and its menu changes no status.
  */
 import { useEffect, useRef, useState } from 'react';
@@ -193,7 +193,7 @@ export const ColumnHead = ({
   const look = COLUMN_HUE[hue];
   return (
     // On a phone its buttons are 44 to the touch, so its first line is too.
-    <header className={cn(COLUMN_HEAD.frame, look.band)}>
+    <header className={cn(COLUMN_HEAD.frame, look.line)}>
       <div className={COLUMN_HEAD.first}>
         {renaming && lane.kind === 'status' ? (
           <RenameField
@@ -205,12 +205,7 @@ export const ColumnHead = ({
             }}
           />
         ) : (
-          <span
-            className={cn(
-              'inline-flex min-w-0 items-center gap-2 text-control font-semibold',
-              look.ink,
-            )}
-          >
+          <span className="inline-flex min-w-0 items-center gap-2 text-control font-semibold text-ink">
             <ColumnMark work={work} lane={lane} />
             {/* Cut with an ellipsis where the column is narrow: whole in its title and in the column's name. */}
             <span title={lane.name} className="truncate">
@@ -240,7 +235,7 @@ export const ColumnHead = ({
               glyph="chevron-left"
               size="sm"
               data-column-collapse=""
-              className={cn('enabled:hover:bg-table-surface max-phone:hidden', lively)}
+              className={cn('max-phone:hidden', lively)}
               label={t('projects.board.collapseNamed', { status: lane.name })}
               onClick={onCollapse}
             />
@@ -248,7 +243,7 @@ export const ColumnHead = ({
               <WorkIconButton
                 glyph="plus"
                 size="sm"
-                className={cn('enabled:hover:bg-table-surface', lively)}
+                className={lively}
                 label={t('projects.board.addTo', { status: lane.name })}
                 onClick={onAdd}
               />
@@ -274,7 +269,7 @@ export const ColumnHead = ({
                   glyph="more"
                   size="sm"
                   data-column-menu=""
-                  className={cn('enabled:hover:bg-table-surface', lively)}
+                  className={lively}
                   label={t('projects.board.columnMenu', { status: lane.name })}
                 />
               }
@@ -388,7 +383,7 @@ export const ColumnHead = ({
           </span>
         )}
       </div>
-      {wipRow ? <WipLine wip={wip} hue={hue} /> : null}
+      {wipRow ? <WipLine wip={wip} /> : null}
     </header>
   );
 };

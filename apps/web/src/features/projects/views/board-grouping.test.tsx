@@ -119,11 +119,11 @@ describe('the Board’s Group and Sort (views gap V1)', () => {
     await leave(world);
   });
 
-  test('by person, a column is grey and its menu changes no status: no Rename, no Colour (D-392)', async () => {
+  test('by person, a column is grey and its menu changes no status: no Rename, no Colour (D-392, D-402)', async () => {
     const world = await open({ path: '?view=board&group=assignee' });
     const first = must(world.main().querySelector<HTMLElement>('section[data-board-column]'));
     expect(must(first.querySelector('header')).className.split(' ')).toContain(
-      'bg-pill-neutral-bg',
+      'after:bg-pill-neutral-dot',
     );
     await person().click(must(first.querySelector<HTMLElement>('[data-column-menu]')));
     const menu = await world.view.findByRole('menu');

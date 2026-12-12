@@ -49,9 +49,6 @@
     "features/chat/composer/file-offer.tsx": {
       "off-scale radius 10px": 1
     },
-    "features/chat/composer/suggestion-lists.tsx": {
-      "off-scale radius 14px": 1
-    },
     "features/chat/composer/uploads.tsx": {
       "off-scale radius 10px": 1
     },

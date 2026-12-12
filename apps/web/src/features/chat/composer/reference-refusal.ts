@@ -1,12 +1,11 @@
 /**
  * A message the server refused for the items it refers to (D-393, D-391): `400 VALIDATION_FAILED` on its words (an item the
- * author may no longer refer to, or too many) or `409 REFERENCED_ITEM_BUSY` (an item being changed at that moment). Its words
+ * author may no longer refer to; too many is refused before sending) or `409 REFERENCED_ITEM_BUSY` (an item being changed at that moment). Its words
  * come back into the composer they were sent from, if that is still empty, and the composer says why under it: the keys that
  * can no longer be referred to, or, for a busy item, Send again. With other words written meanwhile, the failed message stays
  * in the feed with its own Retry, and nothing written is replaced.
  */
 import { itemReferencesOf, parseMarkdown, plainItemReferences } from '@purlay/markdown';
-import { ITEM_REFERENCES_PER_TEXT_MAX } from '@purlay/types';
 import { useEffect, useRef } from 'react';
 import { useApi } from '../../../data/api-provider';
 import { useI18n } from '../../../i18n/i18n-provider';
@@ -51,7 +50,7 @@ export const useReferenceRefusals = ({
   useEffect(() => {
     for (const [id, content] of watched.current) {
       const message = pending.find((each) => each.id === id);
-      if (message === undefined) {
+      if (message === undefined || message.delivery === 'sent') {
         // Delivered, or discarded by the person: nothing more to watch.
         watched.current.delete(id);
         continue;
@@ -69,13 +68,6 @@ export const useReferenceRefusals = ({
       const ids = itemReferencesOf(parseMarkdown(content));
       // The labels as written, where a label has no Markdown character escaped in it.
       const labels = new Map(plainItemReferences(content).map((each) => [each.id, each.label]));
-      if (ids.length > ITEM_REFERENCES_PER_TEXT_MAX) {
-        latest.current.onRefused({
-          message: t('reference.send.tooMany', { max: ITEM_REFERENCES_PER_TEXT_MAX }),
-          again: false,
-        });
-        continue;
-      }
       // Which of them the author may no longer refer to: those the server leaves out of the resolve.
       void api.referencedItems(workspaceId, ids).then(
         (seen) => {

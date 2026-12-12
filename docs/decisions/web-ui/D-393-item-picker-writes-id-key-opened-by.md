@@ -13,7 +13,8 @@ without it; a refusal at send (`409 REFERENCED_ITEM_BUSY`) is a button to send a
   field: a `#` at the start or after a space, then the words up to the caret (no space; `#` and a space is still a heading);
   a word shaped like a key's start, in capitals (`WEB-`, `WEB-12`); `/item` and its words at the start of a message. Never in
   code. One pure reading of the text before the caret, shared by both editors (`content/references/reference-trigger.ts`).
-  It never converts on its own: a key typed and left stays words (D-391 refuses autolinking); only Enter, Tab or a press makes
+  A key's start typed bare is a search for keys alone and opens only when a key starts so, so a word such as `UTF-8` stays a
+  word and Enter still sends it. It never converts on its own: a key typed and left stays words (D-391 refuses autolinking); only Enter, Tab or a press makes
   a reference.
 - **What it asks.** `GET …/work-item-reference-candidates?q=`, 120 ms after the last key, a newer answer replacing an older
   one, the last list kept on screen while the next loads. The server now finds a key by its start: the project by

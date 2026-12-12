@@ -3999,6 +3999,57 @@ describe('the item picker (D-393)', () => {
     expect(view.getByRole('alert').textContent).toContain('at most 20 items');
   });
 
+  test('the mouse chooses too: a hover moves the active option, a press writes it, and the focus stays in the box', async () => {
+    const { view, box, user } = await mount({ api: aSearch().api });
+    await user.type(box(), '#');
+    await pause();
+    const [, second] = optionsOf(view);
+    if (second === undefined) throw new Error('two options');
+    fireEvent.pointerMove(second);
+    expect(second.getAttribute('aria-selected')).toBe('true');
+    await user.click(second);
+    expect(box().value).toBe(`[WEB-14](purlay:item/${WEB14}) `);
+    expectFocusOn(box());
+  });
+
+  test('its Retry asks again, and Done closes it', async () => {
+    let fail = true;
+    const { asked, api } = aSearch(() =>
+      fail ? Promise.reject(new ApiError(500, 'INTERNAL', 'down')) : Promise.resolve(ITEMS),
+    );
+    const { view, box, user } = await mount({ api });
+    await user.type(box(), '#che');
+    await pause();
+    fail = false;
+    await user.click(view.getByRole('button', { name: 'Retry' }));
+    await pause();
+    expect(asked).toEqual(['che', 'che']);
+    await user.click(view.getByRole('button', { name: 'Done' }));
+    expect(listOf(view)).toBeNull();
+  });
+
+  test('no match says what to try; an item in no project says it has no key, and its assignee is drawn by face', async () => {
+    const loose = { ...anItem(WEB14, null, 'Projesiz iş'), assigneeId: ALICE_USER.id };
+    const { view, box, user } = await mount({
+      api: aSearch((words) => Promise.resolve(words === 'zzq' ? [] : [loose])).api,
+    });
+    await user.type(box(), '#zzq');
+    await pause();
+    expect(listOf(view)?.textContent).toContain('No item matches “zzq”.');
+    expect(listOf(view)?.textContent).toContain('Try fewer letters');
+    await user.type(box(), ' #pro');
+    await pause();
+    const [option] = optionsOf(view);
+    expect(option?.textContent).toContain('No key');
+    expect(option?.textContent).toContain('No project');
+    expect(
+      option?.querySelector('[data-avatar]') ?? option?.querySelector('[aria-hidden="true"]'),
+    ).not.toBeNull();
+    await user.keyboard('{Enter}');
+    // In no project, its label is the word for an item: never its title.
+    expect(box().value).toBe(`#zzq [item](purlay:item/${WEB14}) `);
+  });
+
   test('passes the accessibility audit while open', async () => {
     const { view, box, user } = await mount({ api: aSearch().api });
     await user.type(box(), '#che');
@@ -4054,6 +4105,66 @@ describe('a message refused for the items it refers to (D-393)', () => {
     await settle();
     expect(box().value).toBe(words);
     expect(view.getByRole('alert').textContent).toContain('WEB-12 can no longer be referred to.');
+  });
+
+  test('refused while every item is still there, or with the resolve failing, it says an item can no longer be referred to', async () => {
+    for (const referencedItems of [
+      (): Promise<readonly ReferencedItem[]> =>
+        Promise.resolve([
+          {
+            id: WEB12,
+            key: 'WEB-12',
+            title: 'x',
+            state: 'open',
+            statusName: null,
+            statusTone: null,
+            statusGlyph: null,
+            assigneeId: null,
+            dueOn: null,
+            projectId: null,
+            projectName: null,
+            archived: false,
+          },
+        ]),
+      (): Promise<readonly ReferencedItem[]> =>
+        Promise.reject(new ApiError(503, 'DATABASE_UNAVAILABLE', 'down')),
+    ]) {
+      const { view, box, user } = await mount({ api: aSignedInApi({ referencedItems }) });
+      await user.type(box(), `${literally(words)}{Enter}`);
+      refuse(view, view.world.sockets.sent('MESSAGE_SEND')[0]?.id ?? '', 'VALIDATION_FAILED');
+      await settle();
+      expect(box().value).toBe(words);
+      expect(view.getByRole('alert').textContent).toContain(
+        'An item this refers to can no longer be referred to.',
+      );
+      view.unmount();
+    }
+  });
+
+  test('a message delivered is no longer watched: a later refusal of its id changes nothing', async () => {
+    const { view, box, user } = await mount();
+    await user.type(box(), `${literally(words)}{Enter}`);
+    const id = view.world.sockets.sent('MESSAGE_SEND')[0]?.id ?? '';
+    act(() => {
+      view.world.sockets.deliver({
+        event: 'ACK',
+        data: { id },
+        refId: id,
+        ts: new Date(WHEN).getTime(),
+      });
+    });
+    await settle();
+    refuse(view, id, 'REFERENCED_ITEM_BUSY');
+    await settle();
+    expect(box().value).toBe('');
+  });
+
+  test('a refusal for another reason is the feed’s, with its own Retry: the box stays empty', async () => {
+    const { view, box, user } = await mount();
+    await user.type(box(), `${literally(words)}{Enter}`);
+    refuse(view, view.world.sockets.sent('MESSAGE_SEND')[0]?.id ?? '', 'RATE_LIMITED');
+    await settle();
+    expect(box().value).toBe('');
   });
 
   test('with other words written meanwhile, nothing is replaced: the message stays failed in the feed', async () => {

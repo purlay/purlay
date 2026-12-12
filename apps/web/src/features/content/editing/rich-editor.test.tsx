@@ -579,6 +579,27 @@ describe('a reference to a work item in the formatted editor (D-393)', () => {
     expect(editor.view.state.doc.textContent).toBe('a  b');
   });
 
+  test('a chip chosen and then taken by Backspace comes back with one ⌘Z, not the words it replaced', () => {
+    const editor = mount('see #che');
+    act(() => {
+      editor.field.insertReference(4, ID, 'WEB-12');
+    });
+    // The caret after the space the choice wrote: Backspace takes the space, then the chip.
+    act(() => {
+      editor.view.dispatch(
+        editor.view.state.tr.delete(
+          editor.view.state.selection.from - 1,
+          editor.view.state.selection.from,
+        ),
+      );
+    });
+    editor.key('Backspace');
+    expect(references(editor)).toEqual([]);
+    editor.key('z', mod());
+    expect(references(editor)).toEqual([{ id: ID, label: 'WEB-12' }]);
+    expect(editor.view.state.doc.textContent).not.toContain('#che');
+  });
+
   test('the arrow keys step over a chip in one step', () => {
     const editor = mount(`a ${stored} b`);
     // The caret just after the chip: paragraph start (1) + "a " (2) + the chip (1).

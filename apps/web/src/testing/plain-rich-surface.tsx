@@ -3,13 +3,17 @@
  * browser's contenteditable input (Chat's composer suite says why), and has its own tests (`description-editor.test.tsx`).
  * It answers as the editor does: its handle in `input`, `onReady` once it is there, and every typed text through `onChange`.
  */
+import { itemReferenceMarkdown } from '@purlay/markdown';
 import { useEffect, useRef } from 'react';
 import type { RichEditor, RichInput } from '../features/content/editing/rich-editor';
 
 type Props = React.ComponentProps<typeof RichEditor>;
 
 /** The editor's handle over a textarea: the text and the caret are the field's; formatting is the real editor's to test. */
-const handleOver = (field: HTMLTextAreaElement): RichInput => ({
+const handleOver = (
+  field: HTMLTextAreaElement,
+  change: (text: string, caret: number) => void,
+): RichInput => ({
   element: field,
   get value(): string {
     return field.value;
@@ -46,16 +50,35 @@ const handleOver = (field: HTMLTextAreaElement): RichInput => ({
   currentLink: () => null,
   removeLink: () => undefined,
   leaveCode: () => undefined,
+  // The words before the caret as one block, and a reference written as its stored grammar, as the editor stores it.
+  referenceText: (): ReturnType<RichInput['referenceText']> =>
+    field.selectionStart === field.selectionEnd
+      ? {
+          before: field.value.slice(0, field.selectionStart),
+          after: field.value.slice(field.selectionStart).split('\n')[0] ?? '',
+          atMessageStart: true,
+        }
+      : null,
+  insertReference: (start, id, label) => {
+    const written = `${itemReferenceMarkdown(id, label)} `;
+    change(
+      field.value.slice(0, start) + written + field.value.slice(field.selectionStart),
+      start + written.length,
+    );
+  },
 });
 
 export const PlainRichSurface = (props: Props): React.JSX.Element => {
   const field = useRef<HTMLTextAreaElement>(null);
   // Made once, as the real editor's view is, with the props of the draw that made it.
   const made = useRef(props);
+  made.current = props;
   useEffect(() => {
     const { input, onReady, autoFocus } = made.current;
     if (field.current === null) return;
-    input.current = handleOver(field.current);
+    input.current = handleOver(field.current, (text, caret) => {
+      made.current.onChange(text, { start: caret, end: caret });
+    });
     if (autoFocus) field.current.focus();
     onReady();
     return (): void => {

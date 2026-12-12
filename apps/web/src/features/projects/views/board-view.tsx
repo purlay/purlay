@@ -277,10 +277,13 @@ const CARD_GAP: Readonly<
 /**
  * A card's quick actions (Board design v1): Assign to me, Change due date and Open, then its menu, small buttons on a raised
  * strip at its top right, shown on hover and on focus within the card; on a touch screen always, and on a phone its menu
- * alone, which holds the same actions at a finger's size. Who may not change the item has Open and the menu.
+ * alone, which holds the same actions at a finger's size. Who may not change the item has Open and the menu. The quick
+ * buttons are drawn only for the card the person is at (`live`): a board of thousands mounts their tips and pickers for one card,
+ * not every one (the Board's 4× CPU budget, `projects-performance.e2e.ts`).
  */
 const CardToolbar = ({
   label,
+  live,
   edit,
   mine,
   onAssignMe,
@@ -289,6 +292,8 @@ const CardToolbar = ({
   menu,
 }: {
   readonly label: string;
+  /** The card is under the pointer, pressed or focused: its quick buttons are drawn. */
+  readonly live: boolean;
   readonly edit: boolean;
   /** Already the person's own: Assign to me does nothing then, and is not offered. */
   readonly mine: boolean;
@@ -318,7 +323,7 @@ const CardToolbar = ({
         'opacity-0 transition-opacity duration-hover ease-standard group-hover:opacity-100 group-focus-within:opacity-100 has-aria-expanded:opacity-100 touch-only:opacity-100',
       )}
     >
-      {edit && !mine ? (
+      {live && edit && !mine ? (
         <WorkIconButton
           glyph="user"
           size="sm"
@@ -328,7 +333,7 @@ const CardToolbar = ({
           onClick={onAssignMe}
         />
       ) : null}
-      {edit
+      {live && edit
         ? pickDue(
             <WorkIconButton
               glyph="calendar"
@@ -339,14 +344,16 @@ const CardToolbar = ({
             />,
           )
         : null}
-      <WorkIconButton
-        glyph="arrow-right"
-        size="sm"
-        tabIndex={-1}
-        label={t('projects.list.open')}
-        className={quick}
-        onClick={onOpen}
-      />
+      {live ? (
+        <WorkIconButton
+          glyph="arrow-right"
+          size="sm"
+          tabIndex={-1}
+          label={t('projects.list.open')}
+          className={quick}
+          onClick={onOpen}
+        />
+      ) : null}
       {menu}
     </div>
   );
@@ -800,6 +807,10 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   const bodies = useRef(new Map<string, HTMLElement>());
   const handles = useRef(new Map<string, WindowedRowsHandle>());
   const [focused, setFocused] = useState<string | null>(null);
+  // The card under the pointer and the one last pressed: with the focused one, the cards whose quick buttons and pickers are
+  // drawn. The pressed one holds while its picker is open and the pointer crosses other cards on its way there.
+  const [hovered, setHovered] = useState<string | null>(null);
+  const [pressed, setPressed] = useState<string | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [settling, setSettling] = useState<string | null>(null);
   const press = useRef<{ itemId: string; x: number; y: number; box: DOMRect } | null>(null);
@@ -1165,6 +1176,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     const refusal = work.notes.get(card.id)?.blocked;
     const movingBack = work.movingBack.has(card.id);
     const edit = work.rights.edit;
+    const live = card.id === hovered || card.id === pressed || card.id === focused;
     return (
       <BoardCard
         key={card.id}
@@ -1182,8 +1194,8 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
         today={work.today}
         fixed={fixed}
         density={density}
-        pickDue={edit ? pickDueOf(card) : undefined}
-        pickAssignee={edit ? pickAssigneeOf(card) : undefined}
+        pickDue={edit && live ? pickDueOf(card) : undefined}
+        pickAssignee={edit && live ? pickAssigneeOf(card) : undefined}
         rename={
           renaming === card.id
             ? (title: string | null, byKeys: boolean): void => {
@@ -1216,6 +1228,12 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
         {...blockedProps(work, card.id)}
         {...cardLook(card)}
         {...(drag?.itemId === card.id ? { style: { opacity: LEFT_BEHIND } } : {})}
+        onPointerEnter={() => {
+          setHovered(card.id);
+        }}
+        onPointerDownCapture={() => {
+          setPressed(card.id);
+        }}
         onFocus={(event) => {
           setFocused(card.id);
           if (boardRef.current !== null) revealFocused(boardRef.current, event.currentTarget);
@@ -1277,6 +1295,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
           drag !== null ? null : (
             <CardToolbar
               label={t('projects.board.quickActions', { key: cardFacts.key })}
+              live={live}
               edit={edit}
               mine={card.assigneeId === user.id}
               onAssignMe={() => {

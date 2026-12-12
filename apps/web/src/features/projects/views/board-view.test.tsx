@@ -226,6 +226,15 @@ const columns = (view: Awaited<ReturnType<typeof renderApp>>): HTMLElement[] => 
 const card = (view: Awaited<ReturnType<typeof renderApp>>, key: string): HTMLElement =>
   view.getByRole('listitem', { name: new RegExp(`^${key} `) });
 
+/** A card under the pointer: its quick buttons and its pickers are drawn for it alone (D-394). */
+const hovered = async (
+  view: Awaited<ReturnType<typeof renderApp>>,
+  key: string,
+): Promise<HTMLElement> => {
+  await person().hover(card(view, key));
+  return card(view, key);
+};
+
 describe('the board', () => {
   test('a column per status, named with its count; a stage has no card; cards by due date', async () => {
     const { view } = await draw();
@@ -288,7 +297,7 @@ describe('the board', () => {
     expect(card(view, 'IZM-16').textContent).not.toMatch(/Urgent|High|Medium|Low/);
     expect(within(task).getByTitle('1 of 2 sub-items done').textContent).toBe('1/2');
     expect(within(task).getByTitle('4 comments').textContent).toBe('4');
-    expect(within(task).getByRole('button', { name: 'Assignee: Alice' })).toBeDefined();
+    expect(within(task).getByRole('img', { name: 'Alice' })).toBeDefined();
     // Past its due day and open: the day is the warning's red.
     expect(within(task).getByText('Nov 18').className).toContain('text-pill-red-ink');
   });
@@ -521,7 +530,7 @@ describe('a saved view on the Board', () => {
     expect(card(view, 'IZM-19').textContent).not.toContain('Dec 2');
     // The rest of the card is as it was.
     expect(within(task).getByTitle('4 comments')).toBeDefined();
-    expect(within(task).getByRole('button', { name: 'Assignee: Alice' })).toBeDefined();
+    expect(within(task).getByRole('img', { name: 'Alice' })).toBeDefined();
     expect(task.textContent).toContain('High');
   });
 });
@@ -571,7 +580,7 @@ describe('the cards as the person chose them', () => {
         new Set(['assignee', 'comments', 'priority', 'createdBy']),
       );
       const task = card(view, 'IZM-14');
-      expect(within(task).queryByRole('button', { name: 'Assignee: Alice' })).toBeNull();
+      expect(within(task).queryByRole('img', { name: 'Alice' })).toBeNull();
       expect(within(task).queryByTitle('4 comments')).toBeNull();
       expect(task.textContent).not.toContain('High');
       // What is left still says the rest.
@@ -1135,7 +1144,7 @@ describe('a card’s densities, quick actions and changes in place (D-394)', () 
 
   test('its quick actions: Assign to me, Change due date and Open for whoever may change it; a reader has Open alone', async () => {
     const { view, changes, opened } = await draw();
-    const bar = within(card(view, 'IZM-19')).getByRole('toolbar', {
+    const bar = within(await hovered(view, 'IZM-19')).getByRole('toolbar', {
       name: 'Quick actions for IZM-19',
     });
     expect(
@@ -1149,7 +1158,7 @@ describe('a card’s densities, quick actions and changes in place (D-394)', () 
     expect(changes).toEqual([{ assigneeId: IDS.me }]);
     view.unmount();
     const reader = await draw({ rights: { edit: false, containers: false } });
-    const readerBar = within(card(reader.view, 'IZM-19')).getByRole('toolbar');
+    const readerBar = within(await hovered(reader.view, 'IZM-19')).getByRole('toolbar');
     expect(
       within(readerBar)
         .getAllByRole('button')
@@ -1157,11 +1166,24 @@ describe('a card’s densities, quick actions and changes in place (D-394)', () 
     ).toEqual(['Open', 'More for IZM-19']);
     // Its due day and its face are words, not buttons.
     expect(
-      within(card(reader.view, 'IZM-19')).queryByRole('button', { name: /^Due date/ }),
+      within(await hovered(reader.view, 'IZM-19')).queryByRole('button', { name: /^Due date/ }),
     ).toBeNull();
     expect(
-      within(card(reader.view, 'IZM-14')).queryByRole('button', { name: /^Assignee/ }),
+      within(await hovered(reader.view, 'IZM-14')).queryByRole('button', { name: /^Assignee/ }),
     ).toBeNull();
+  });
+
+  test('only the card the person is at draws its quick buttons and pickers; the rest keep their menu alone', async () => {
+    const { view } = await draw();
+    const resting = card(view, 'IZM-16');
+    expect(
+      within(within(resting).getByRole('toolbar'))
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['More for IZM-16']);
+    expect(within(resting).queryByRole('button', { name: /^Due date/ })).toBeNull();
+    await person().hover(resting);
+    expect(within(card(view, 'IZM-16')).getByRole('button', { name: /^Due date/ })).toBeDefined();
   });
 
   test('F2 changes its title in place: Enter sends it, and once taken a toast says so with Undo', async () => {
@@ -1229,7 +1251,7 @@ describe('a card’s densities, quick actions and changes in place (D-394)', () 
   test('its due day opens the day picker: a day chosen is sent, and once taken said with Undo', async () => {
     const { view, changes, ends } = await draw();
     await person().click(
-      within(card(view, 'IZM-19')).getByRole('button', { name: 'Due date: Dec 2' }),
+      within(await hovered(view, 'IZM-19')).getByRole('button', { name: 'Due date: Dec 2' }),
     );
     const picker = await view.findByRole('dialog');
     await person().click(within(picker).getByRole('button', { name: /^Tomorrow/ }));
@@ -1246,7 +1268,7 @@ describe('a card’s densities, quick actions and changes in place (D-394)', () 
   test('No date in the picker clears its due day, said so with Undo', async () => {
     const { view, changes, ends } = await draw();
     await person().click(
-      within(card(view, 'IZM-19')).getByRole('button', { name: 'Due date: Dec 2' }),
+      within(await hovered(view, 'IZM-19')).getByRole('button', { name: 'Due date: Dec 2' }),
     );
     const picker = await view.findByRole('dialog');
     await person().click(within(picker).getByRole('button', { name: /^No date/ }));
@@ -1261,7 +1283,7 @@ describe('a card’s densities, quick actions and changes in place (D-394)', () 
   test('a person chosen from an empty face is given it, by name', async () => {
     const { view, changes, ends } = await draw();
     await person().click(
-      within(card(view, 'IZM-19')).getByRole('button', { name: 'Assignee: Nobody' }),
+      within(await hovered(view, 'IZM-19')).getByRole('button', { name: 'Assignee: Nobody' }),
     );
     await person().click(await view.findByRole('option', { name: /Alice/ }));
     expect(changes).toEqual([{ assigneeId: IDS.alice }]);
@@ -1283,7 +1305,7 @@ describe('a card’s densities, quick actions and changes in place (D-394)', () 
     // A double click on a control inside the card is the control's, not a rename.
     await person().keyboard('{Escape}');
     await person().dblClick(
-      within(card(view, 'IZM-19')).getByRole('button', { name: 'Due date: Dec 2' }),
+      within(await hovered(view, 'IZM-19')).getByRole('button', { name: 'Due date: Dec 2' }),
     );
     await person().keyboard('{Escape}');
     expect(view.queryByRole('textbox', { name: 'Title of IZM-19' })).toBeNull();
@@ -1292,12 +1314,12 @@ describe('a card’s densities, quick actions and changes in place (D-394)', () 
   test('a click on its due day or its face opens that picker alone, not the card', async () => {
     const { view, opened } = await draw();
     await person().click(
-      within(card(view, 'IZM-19')).getByRole('button', { name: 'Due date: Dec 2' }),
+      within(await hovered(view, 'IZM-19')).getByRole('button', { name: 'Due date: Dec 2' }),
     );
     await view.findByRole('dialog');
     await person().keyboard('{Escape}');
     await person().click(
-      within(card(view, 'IZM-14')).getByRole('button', { name: 'Assignee: Alice' }),
+      within(await hovered(view, 'IZM-14')).getByRole('button', { name: 'Assignee: Alice' }),
     );
     await view.findByRole('listbox');
     await person().keyboard('{Escape}');
@@ -1307,7 +1329,7 @@ describe('a card’s densities, quick actions and changes in place (D-394)', () 
   test('its face opens the person picker: who is chosen is sent', async () => {
     const { view, changes } = await draw();
     await person().click(
-      within(card(view, 'IZM-14')).getByRole('button', { name: 'Assignee: Alice' }),
+      within(await hovered(view, 'IZM-14')).getByRole('button', { name: 'Assignee: Alice' }),
     );
     await person().click(await view.findByRole('option', { name: /Nobody/ }));
     expect(changes).toEqual([{ assigneeId: null }]);

@@ -16,8 +16,9 @@ export const editorValue = <T>(value: T | null | undefined): T => {
     throw new Error('The editor document violated its schema');
   return value;
 };
-/** Control and bidirectional characters (the marks U+200E, U+200F, U+061C, U+202A–202E, U+2066–2069): in a label they could hide or reorder what is drawn. */
-const UNSAFE_IN_LABEL = /[\u0000-\u001f\u007f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu;
+/** Control and bidirectional characters (the marks U+200E, U+200F, U+061C, U+202A–202E, U+2066–2069) and the zero-width ones (U+200B–200D, U+2060, U+FEFF): in a label they could hide or reorder what is drawn. */
+const UNSAFE_IN_LABEL =
+  /[\u0000-\u001f\u007f\u061c\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/gu;
 
 /**
  * A reference's label as one safe line (D-393): a line break or a tab is a space, any other control or bidirectional character

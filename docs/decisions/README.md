@@ -382,7 +382,7 @@ The web client: design system, layout, screens, interaction, accessibility, copy
 | [D-388](web-ui/D-388-projects-menus-one-component-tab-leaves-menu.md) | Projects menus are one component; Tab leaves a menu and a view's menu opens under its tab | 2026-12-10 |  |
 | [D-389](web-ui/D-389-plus-view-lists-every-view-type-ones.md) | Plus View lists every view type, the ones not built disabled with their release | 2026-12-10 | D-397 |
 | [D-390](web-ui/D-390-projects-page-tinted-containers-raised-bordered-badges-hued.md) | Projects: the page takes a tint, work sits in raised bordered containers, badges get a hue and an edge | 2026-12-11 | D-400 |
-| [D-392](web-ui/D-392-board-column-wears-its-status-s-tone.md) | A Board column wears its status's tone: a tonal head, a tinted body and the tone's hairline | 2026-12-10 |  |
+| [D-392](web-ui/D-392-board-column-wears-its-status-s-tone.md) | A Board column wears its status's tone: a tonal head, a tinted body and the tone's hairline | 2026-12-10 | D-402 |
 | [D-393](web-ui/D-393-item-picker-writes-id-key-opened-by.md) | The item picker writes the id and the key, opened by a key, # or /item; a key is found by its start | 2026-12-11 |  |
 | [D-394](web-ui/D-394-board-card-three-densities-quick-actions-edits-in-place.md) | A Board card in three densities kept with the view, with quick actions and its title, due day and assignee changed in place | 2026-12-10 |  |
 | [D-395](web-ui/D-395-mentioned-in-two-groups-an-excerpt-a-jump.md) | "Mentioned in" is two groups that fail apart, each row a jump to where the item was named, with an excerpt of the words | 2026-12-12 |  |
@@ -390,7 +390,11 @@ The web client: design system, layout, screens, interaction, accessibility, copy
 | [D-397](web-ui/D-397-timeline-and-calendar-groundwork-and-the-owners-design-decisions.md) | Timeline and Calendar: the groundwork the server and the shared types carry first, and what the owner decided in the design review | 2026-12-12 |  |
 | [D-398](web-ui/D-398-timeline-view-drawn-read-only-windowed-on-both-axes.md) | The Timeline view is drawn, read only, windowed on both axes, its zoom one custom property | 2026-12-12 |  |
 | [D-400](web-ui/D-400-soft-button-and-field-edges-white-projects-page-solid-counts.md) | Soft button edges, one field edge for chat and Projects, a white Projects page and solid counts | 2026-12-12 |  |
+<<<<<<< HEAD
 | [D-401](web-ui/D-401-design-gates-fail-on-provenance-and-accessibility-taste-is-a-report.md) | The design gates fail on provenance and accessibility only, past them only by a named exception; taste is a measured report | 2026-12-12 |  |
+=======
+| [D-402](web-ui/D-402-board-columns-calm-on-the-page-a-hue-line-and-a-drop-tint-amends-d-392.md) | Board columns are calm on the page: a solid count, a 2px hue line, a tint only on the drop target | 2026-12-12 |  |
+>>>>>>> 461241331 (docs(decisions): D-402 amends D-392, the Board column is calm; UX.md says so)
 
 ### mobile (15)
 

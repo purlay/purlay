@@ -4,6 +4,7 @@
  * for a message is left in the box with a file offered. It changes the box only through `change`, so
  * the composer stays the one place that writes its text.
  */
+import { plainItemReferences } from '@purlay/markdown';
 import { useContext, useEffect, useRef } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { RealtimePortsContext } from '../../../realtime/realtime-provider';
@@ -121,7 +122,9 @@ export const usePasteHandler = (target: PasteTarget): PasteHandler => {
     // Mod+Shift+V asked for the words as they are (D-210), and inside code the words are what is
     // written: nothing is turned into anything (D-205).
     const inCode = insideFence(text.slice(0, selection.start));
-    const plain = plainNext.current || inCode;
+    // A copied reference's words are its stored grammar; its HTML is only its label, which would drop the item (D-393).
+    const referring = plainItemReferences(pasted).length > 0;
+    const plain = plainNext.current || inCode || referring;
     plainNext.current = false;
     const converted = plain
       ? null
@@ -130,7 +133,7 @@ export const usePasteHandler = (target: PasteTarget): PasteHandler => {
     const fileOffer = inCode ? null : fileOfferFor(pasted, clock.now());
     // The box takes the words as they are written here — not as the browser would insert them, which
     // keeps a byte-order mark and may keep a CR — whenever the offer must find them again, or they differ.
-    const manual = converted === null && (fileOffer !== null || pasted !== raw);
+    const manual = converted === null && (fileOffer !== null || pasted !== raw || referring);
     if (converted === null && !manual) {
       // The words the browser inserts. A picture the clipboard carried with them is left out; one press
       // attaches it, since words winning was a guess about what was meant.

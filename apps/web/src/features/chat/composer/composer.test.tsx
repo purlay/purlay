@@ -795,6 +795,21 @@ describe('pasting', () => {
     expect(view.getByText('Pasted text kept its formatting')).toBeDefined();
   });
 
+  test('a copied reference is pasted as its stored words, never as the formatting of its chip (D-393)', async () => {
+    const { view, box, user } = await mount();
+    const stored = '[WEB-12](purlay:item/0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b)';
+    await user.type(box(), 'See ');
+    act(() => {
+      pasteOf(
+        box(),
+        `${stored} now`,
+        '<p><span data-item-reference="0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b" data-label="WEB-12">WEB-12</span> <b>now</b></p>',
+      );
+    });
+    expect(box().value).toBe(`See ${stored} now`);
+    expect(view.queryByText('Pasted text kept its formatting')).toBeNull();
+  });
+
   test('Mod+Shift+V pastes the words as they are: no table, no formatting, no block', async () => {
     const { view, box, user } = await mount();
     await user.click(box());

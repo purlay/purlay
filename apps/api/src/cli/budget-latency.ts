@@ -123,7 +123,7 @@ const READ_PACE_MS = 50;
 /**
  * The overview is read at both depths one read in this many (`timeWorkItemsList`): twice a trial. Over the graph's fifty thousand
  * items and hundred thousand links it is the run's heaviest answer, and the door's run, some 120 s on a CI runner before it, must
- * stay within its 150 s (`budget-latency.integration.test.ts`).
+ * stay within the budget of its trials.
  */
 const OVERVIEW_EVERY = 30;
 

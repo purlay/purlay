@@ -109,7 +109,7 @@ interface Props {
   /** The surface's type and its scrolling, as the place that holds it draws them. */
   readonly className: string;
   /** Where pasting an item's address makes its chip; without it an address is words. */
-  readonly itemLinks?: ItemLinks;
+  readonly itemLinks?: ItemLinks | undefined;
 }
 const markNames = { bold: 'strong', italic: 'em', strike: 'strike', inlineCode: 'code' } as const;
 const markRule = (

@@ -49,3 +49,26 @@ export const itemInSearch = (search: string): string | null => idIn(search, ITEM
 
 /** The project an address opens, or null. */
 export const projectInSearch = (search: string): string | null => idIn(search, PROJECT_PARAM);
+
+/** An item's place on a page: the items with no project's, or a project's own screen. */
+const ITEM_PLACE = /^\/w\/([^/]+)\/projects\/(?:none|p\/[^/]+)$/;
+
+/**
+ * The item a pasted address opens in the workspace `slug` on this site (`origin`), or null for anything else: another
+ * workspace, another site, another page, or more words than the address (D-393: a pasted item's link becomes its chip).
+ */
+export const itemIdOfAddress = (words: string, slug: string, origin: string): string | null => {
+  const text = words.trim();
+  if (/\s/.test(text)) return null;
+  let address: URL;
+  try {
+    address = new URL(text);
+  } catch {
+    return null;
+  }
+  if (address.origin !== origin) return null;
+  const place = ITEM_PLACE.exec(address.pathname);
+  if (place?.[1] !== encodeURIComponent(slug)) return null;
+  const id = address.searchParams.get(ITEM_PARAM) ?? '';
+  return ID_SHAPE.test(id) ? id.toLowerCase() : null;
+};

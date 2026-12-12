@@ -27,7 +27,7 @@
  * with that place's draft and the old one's is saved as it goes.
  */
 import { Value } from '@sinclair/typebox/value';
-import { MessageContent, type MessagePriority } from '@purlay/types';
+import { ITEM_REFERENCES_PER_TEXT_MAX, MessageContent, type MessagePriority } from '@purlay/types';
 import { useChannelType } from '../../../data/queries';
 import { RenderBoundary } from '../../shell/failure-boundary';
 import { useWorkspace } from '../../shell/workspace';
@@ -44,7 +44,12 @@ import {
   useRef,
   useState,
 } from 'react';
-import { formattingRanges } from '@purlay/markdown';
+import {
+  formattingRanges,
+  itemReferenceMarkdown,
+  itemReferencesOf,
+  parseMarkdown,
+} from '@purlay/markdown';
 import { Icon } from '../../../components/icon';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { useEngine } from '../../../realtime/realtime-provider';
@@ -112,6 +117,10 @@ import { useScheduleMessage } from '../scheduled/use-schedule-message';
 import { UploadList, useUploads } from './uploads';
 import type { ComposerInput, ComposerKeyEvent } from '../../content/editing/composer-input';
 import type { RichInput } from '../../content/editing/rich-editor';
+import { useItemPicker } from '../../content/references/item-picker';
+import { referenceTrigger, type TriggerText } from '../../content/references/reference-trigger';
+import { useItemLinks } from '../../content/references/use-item-links';
+import { useReferenceRefusals, type ReferenceRefusal } from './reference-refusal';
 
 const RichEditor = lazy(() =>
   import('../../content/editing/rich-editor').then((module) => ({ default: module.RichEditor })),
@@ -163,6 +172,8 @@ const Inner = ({
   const card = useRef<HTMLDivElement>(null);
   const [text, setText] = useState(() => readDraft(ports.storage, key));
   const [error, setError] = useState<string | null>(null);
+  // A message refused for the items it refers to, its words back in the box (D-393): why, and whether to send it again.
+  const [refusedSend, setRefusedSend] = useState<ReferenceRefusal | null>(null);
   // How much the next message asks of its recipient (#1381); it goes back to the usual once sent.
   const [chosenPriority, setChosenPriority] = useState<MessagePriority>('normal');
   const { workspace, urgentMessagesEnabled } = useWorkspace();
@@ -277,6 +288,7 @@ const Inner = ({
   );
   const candidates = useMentionCandidates(channelId);
   const { refresh: refreshCandidates } = candidates;
+  const itemLinks = useItemLinks();
 
   const draft = useDraftWriter(
     { ...ports, userId: session.user.id, key, isCurrent: engine.isCurrent },
@@ -308,7 +320,18 @@ const Inner = ({
       engine.announceTyping(channelId);
     // What was wrong with the old text is not known to be wrong with the new.
     setError(null);
+    setRefusedSend(null);
   };
+
+  const refusals = useReferenceRefusals({
+    workspaceId: workspace.id,
+    isEmpty: () => latest.current.trim() === '',
+    restore: (content) => {
+      caret.current = content.length;
+      change(content, false);
+    },
+    onRefused: setRefusedSend,
+  });
 
   const fileOffer = useFileOffer({
     text,
@@ -407,8 +430,43 @@ const Inner = ({
     change(next.text);
   };
 
+  // The item picker (D-393): a `#`, a key's start or `/item` before the caret, read from the formatted editor's own words
+  // (its Markdown escapes a `#` that starts a line) or the Markdown field's line.
+  const referenceWords = ((): TriggerText | null => {
+    if (!focused) return null;
+    if (!sourceMode) return richField.current?.referenceText() ?? null;
+    if (selection.start !== selection.end || insideFence(text.slice(0, caretAt))) return null;
+    const lineStart = text.lastIndexOf('\n', caretAt - 1) + 1;
+    return {
+      before: text.slice(lineStart, caretAt),
+      after: text.slice(caretAt).split('\n')[0] ?? '',
+      atMessageStart: lineStart === 0,
+    };
+  })();
+  const trigger = referenceWords === null ? null : referenceTrigger(referenceWords);
+  const referenceCount = useMemo(() => itemReferencesOf(parseMarkdown(text)).length, [text]);
+  const itemPicker = useItemPicker({
+    listId: `${listId}-items`,
+    trigger,
+    references: referenceCount,
+    placement: 'above',
+    onChoose: (item, label, chosen) => {
+      if (!sourceMode && richField.current !== null) {
+        richField.current.insertReference(chosen.start, item.id, label);
+        return;
+      }
+      const from = text.lastIndexOf('\n', caretAt - 1) + 1 + chosen.start;
+      const rest = text.slice(caretAt);
+      const written = `${itemReferenceMarkdown(item.id, label)}${/^\s/.test(rest) ? '' : ' '}`;
+      const at = from + written.length;
+      inserted.current = { start: at, end: at };
+      setCaretAt(at);
+      change(text.slice(0, from) + written + rest);
+    },
+  });
+
   // The list is drawn only while the box has focus: a person who has moved on is not asked.
-  const mention = focused ? mentionQuery(text, caretAt) : null;
+  const mention = focused && !itemPicker.open ? mentionQuery(text, caretAt) : null;
   const asking = mention !== null && mention.start !== dismissedAt;
   const suggestions = asking ? suggest(candidates.people, mention.query) : [];
   const open = suggestions.length > 0;
@@ -436,7 +494,11 @@ const Inner = ({
   // The commands, while a `/` and letters are all that is written before the caret (D-214).
   const typedCommand = slashQuery(text, caretAt);
   const slash = focused ? typedCommand : null;
-  const commands = slash !== null && !commandsDismissed ? commandsFor(slash) : [];
+  // `/item` is offered where the picker is; typed whole, the picker it opens is the one list.
+  const commands =
+    slash !== null && !commandsDismissed && !itemPicker.open
+      ? commandsFor(slash).filter((name) => name !== 'item' || itemLinks !== undefined)
+      : [];
   const commandsOpen = commands.length > 0;
   const currentCommand = Math.min(commandActive, commands.length - 1);
   // Shut until the `/` is gone from the text — not until focus leaves, which the mount also is.
@@ -506,6 +568,8 @@ const Inner = ({
       return t('composer.uploadFailed');
     const over = unitsOver(content);
     if (over > 0) return t('composer.tooLong', { count: over });
+    if (itemReferencesOf(parseMarkdown(content)).length > ITEM_REFERENCES_PER_TEXT_MAX)
+      return t('reference.send.tooMany', { max: ITEM_REFERENCES_PER_TEXT_MAX });
     if (content !== '' && !Value.Check(MessageContent, content)) return t('composer.invalid');
     const mention = broadcastMention(content);
     return mention === null ? null : t('composer.broadcast', { mention });
@@ -520,6 +584,7 @@ const Inner = ({
     latest.current = '';
     setText('');
     setError(null);
+    setRefusedSend(null);
     writeDraft(ports.storage, key, '');
     field.current?.focus();
   };
@@ -529,9 +594,16 @@ const Inner = ({
     const typed = written ?? writtenWords();
     // A line that starts with `/` asks for a command (D-214) — unless files go with it, when it is words.
     const line = written === undefined && uploads.items.length === 0 ? parseSlash(typed) : null;
-    if (line?.kind === 'unknown') {
+    // `/item` where no picker is offered is a command there is not (D-393).
+    const offeredCommands = SLASH_COMMANDS.filter(
+      (name) => name !== 'item' || itemLinks !== undefined,
+    );
+    if (
+      line?.kind === 'unknown' ||
+      (line?.kind === 'command' && !offeredCommands.includes(line.name))
+    ) {
       setError(
-        t('slash.unknown', { name: line.name, all: SLASH_COMMANDS.map((c) => `/${c}`).join(' ') }),
+        t('slash.unknown', { name: line.name, all: offeredCommands.map((c) => `/${c}`).join(' ') }),
       );
       return;
     }
@@ -585,6 +657,7 @@ const Inner = ({
       setError(t('composer.accountChanged'));
       return;
     }
+    refusals.watch(id, content);
     setChosenPriority('normal');
     clearWritten();
     onSent?.(id);
@@ -663,6 +736,7 @@ const Inner = ({
       event.preventDefault();
       return;
     }
+    if (itemPicker.handleKey(event)) return;
     if (commandsOpen) {
       const plain = !event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey;
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -866,20 +940,24 @@ const Inner = ({
   const pendingOffer = fileOffer.offer;
   const fieldLabel = t('composer.label', { channel: channelName });
   const fieldPlaceholder = t('composer.placeholder', { channel: channelName });
-  const controls = commandsOpen
-    ? commandListId(listId)
-    : open
-      ? mentionListId(listId)
-      : shortcodesOpen
-        ? shortcodeListId(listId)
-        : undefined;
-  const activeDescendant = commandsOpen
-    ? commandOptionId(listId, commands[currentCommand] ?? '')
-    : open
-      ? mentionOptionId(listId, current)
-      : shortcodesOpen
-        ? shortcodeOptionId(listId, currentShortcode)
-        : undefined;
+  const controls = itemPicker.open
+    ? itemPicker.controls
+    : commandsOpen
+      ? commandListId(listId)
+      : open
+        ? mentionListId(listId)
+        : shortcodesOpen
+          ? shortcodeListId(listId)
+          : undefined;
+  const activeDescendant = itemPicker.open
+    ? itemPicker.activeDescendant
+    : commandsOpen
+      ? commandOptionId(listId, commands[currentCommand] ?? '')
+      : open
+        ? mentionOptionId(listId, current)
+        : shortcodesOpen
+          ? shortcodeOptionId(listId, currentShortcode)
+          : undefined;
 
   return (
     <div className="shrink-0 pb-4 pt-2">
@@ -944,6 +1022,7 @@ const Inner = ({
               )}
             </div>
           )}
+          {itemPicker.popover}
           {commandsOpen && (
             <CommandList
               listId={listId}
@@ -972,11 +1051,13 @@ const Inner = ({
             />
           )}
           <VisuallyHidden role="status" aria-live="polite">
-            {open
-              ? t('mention.results', { count: suggestions.length })
-              : shortcodesOpen
-                ? t('shortcode.results', { count: shortcodeChoices.length })
-                : ''}
+            {itemPicker.open
+              ? itemPicker.announcement
+              : open
+                ? t('mention.results', { count: suggestions.length })
+                : shortcodesOpen
+                  ? t('shortcode.results', { count: shortcodeChoices.length })
+                  : ''}
           </VisuallyHidden>
           {/* Always drawn: a person finds the formatting where it is, not after clicking into the box. A press on a
               tool must not take the focus from the box: Safari and Firefox on a Mac do not focus a button they
@@ -1054,6 +1135,7 @@ const Inner = ({
                 >
                   <RichEditor
                     input={richField}
+                    itemLinks={itemLinks}
                     hidden={sourceMode}
                     autoFocus={autoFocus}
                     value={text}
@@ -1219,7 +1301,17 @@ const Inner = ({
           offer={pendingOffer}
           onKeepOffer={fileOffer.keep}
           onAcceptOffer={fileOffer.accept}
-          error={error}
+          error={error ?? refusedSend?.message ?? null}
+          {...(error === null && refusedSend?.again === true
+            ? {
+                errorAction: {
+                  label: t('reference.send.again'),
+                  run: (): void => {
+                    send();
+                  },
+                },
+              }
+            : {})}
         />
       </div>
     </div>

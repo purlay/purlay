@@ -8,7 +8,8 @@ import type { User } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { Avatar } from '../../../ui/avatar';
 import { cn } from '../../../ui/cn';
-import { Kbd, keyHintsClasses } from '../../../ui/kbd';
+import { Kbd } from '../../../ui/kbd';
+import { SuggestionPopover } from '../../content/editing/suggestion-popover';
 import type { SlashName } from './slash';
 
 /** The element ids a list and its options carry, derived from one id per composer so the box can point at them. */
@@ -21,39 +22,6 @@ export const shortcodeOptionId = (listId: string, index: number): string =>
 export const commandListId = (listId: string): string => `${listId}-commands`;
 export const commandOptionId = (listId: string, name: string): string =>
   `${listId}-command-${name}`;
-
-export interface SuggestionPopoverProps {
-  readonly id: string;
-  readonly label: string;
-  /** The keys that drive the list, as `Kbd`s in spans. */
-  readonly hints: React.ReactNode;
-  readonly hintsClassName?: string;
-  readonly children: React.ReactNode;
-}
-
-export const SuggestionPopover = ({
-  id,
-  label,
-  hints,
-  hintsClassName,
-  children,
-}: SuggestionPopoverProps): React.JSX.Element => (
-  <div className="absolute bottom-full left-0 z-popover mb-2 w-full max-w-dialog overflow-hidden rounded-2xl border-hairline border-border-subtle bg-surface-100 shadow-float">
-    <div
-      id={id}
-      role="listbox"
-      aria-label={label}
-      // Choosing with the mouse must not take focus from the box: typing goes on there.
-      onMouseDown={(event) => {
-        event.preventDefault();
-      }}
-      className="max-h-palette-list overflow-y-auto p-1"
-    >
-      {children}
-    </div>
-    <div className={cn(keyHintsClasses, hintsClassName)}>{hints}</div>
-  </div>
-);
 
 export interface MentionListProps {
   readonly listId: string;

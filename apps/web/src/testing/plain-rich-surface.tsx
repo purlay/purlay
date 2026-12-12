@@ -59,7 +59,7 @@ const handleOver = (
           atMessageStart: true,
         }
       : null,
-  insertReference: (start, id, label) => {
+  insertReference: (start, id, label): void => {
     const written = `${itemReferenceMarkdown(id, label)} `;
     change(
       field.value.slice(0, start) + written + field.value.slice(field.selectionStart),

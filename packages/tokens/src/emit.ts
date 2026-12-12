@@ -111,6 +111,9 @@ const SIZE_BINDING: Readonly<Record<string, string | readonly string[]>> = {
   // A reference chip's title is cut at a width; its hover card is one (D-391).
   'size-ref-title-max': '--container-ref-title-max',
   'size-hovercard': '--container-hovercard',
+  // The item picker's width and its row (D-393).
+  'size-picker': '--container-picker',
+  'size-picker-row': '--height-picker-row',
   'size-template': '--height-template',
   'size-board-min': '--height-board-min',
   'size-face-xs': '--size-face-xs',

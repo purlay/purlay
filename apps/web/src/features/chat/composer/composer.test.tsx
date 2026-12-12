@@ -14,6 +14,7 @@ import {
   type Attachment,
   type ServerFrame,
   type MeResponse,
+  type ReferencedItem,
 } from '@purlay/types';
 import { ApiError } from '../../../data/errors';
 import { keys } from '../../../data/keys';
@@ -3766,5 +3767,287 @@ describe('active formatting controls', () => {
     });
     expect(view.getByRole('button', { name: 'Bold' }).getAttribute('aria-pressed')).toBe('false');
     expect(box().value).toBe('');
+  });
+});
+
+describe('the item picker (D-393)', () => {
+  const WEB12 = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
+  const WEB14 = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5c';
+  const anItem = (id: string, key: string | null, title: string): ReferencedItem => ({
+    id,
+    key,
+    title,
+    state: 'open',
+    statusName: 'In progress',
+    statusTone: 'blue',
+    statusGlyph: 'half',
+    assigneeId: null,
+    dueOn: null,
+    projectId: key === null ? null : '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a50',
+    projectName: key === null ? null : 'Web',
+    archived: false,
+  });
+  const ITEMS = [
+    anItem(WEB12, 'WEB-12', 'Checkout fails with 3-D Secure'),
+    anItem(WEB14, 'WEB-14', 'Ödeme sayfası çift tıklanıyor'),
+  ];
+  const withProjects = (): MeResponse => ({ ...aSession(), modules: ['chat', 'projects'] });
+  /** A search that answers what holds the words, and records each ask. */
+  const aSearch = (
+    answer: (words: string) => Promise<readonly ReferencedItem[]> = (words) =>
+      Promise.resolve(
+        ITEMS.filter(
+          (item) =>
+            words === '' ||
+            item.key?.startsWith(words.toUpperCase()) === true ||
+            item.title.toLocaleLowerCase('tr').includes(words.toLocaleLowerCase('tr')),
+        ),
+      ),
+  ): { readonly asked: string[]; readonly api: Api } => {
+    const asked: string[] = [];
+    return {
+      asked,
+      api: aSignedInApi({
+        me: () => Promise.resolve(withProjects()),
+        referenceCandidates: (_workspaceId, words) => {
+          asked.push(words);
+          return answer(words);
+        },
+        referencedItems: (_workspaceId, ids) =>
+          Promise.resolve(ITEMS.filter((item) => ids.includes(item.id))),
+      }),
+    };
+  };
+  const pause = async (): Promise<void> => {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    });
+    await settle();
+  };
+  /** What user-event types as it is: its `[` and `{` start key names. */
+  const literally = (words: string): string => words.replace(/[[{]/g, '$&$&');
+  const listOf = (view: Mounted['view']): HTMLElement | null =>
+    view.queryByRole('listbox', { name: 'Items to refer to' });
+  const optionsOf = (view: Mounted['view']): HTMLElement[] =>
+    within(view.getByRole('listbox', { name: 'Items to refer to' })).getAllByRole('option');
+
+  test('# and letters offer the items holding them, asked once after a pause; Enter writes the reference, never sends', async () => {
+    const { asked, api } = aSearch();
+    const { view, box, user, sent } = await mount({ api });
+    await user.type(box(), 'see #che');
+    await pause();
+    const list = listOf(view);
+    expect(list).not.toBeNull();
+    expect(asked).toEqual(['che']);
+    expect(box().getAttribute('aria-controls')).toBe(list?.id ?? '');
+    const options = optionsOf(view);
+    expect(options.map((option) => option.getAttribute('aria-label'))).toEqual([
+      'WEB-12, Checkout fails with 3-D Secure, In progress',
+    ]);
+    expect(box().getAttribute('aria-activedescendant')).toBe(options[0]?.id ?? '');
+    await user.keyboard('{Enter}');
+    expect(box().value).toBe(`see [WEB-12](purlay:item/${WEB12}) `);
+    expect(sent()).toEqual([]);
+    expect(listOf(view)).toBeNull();
+    // The title is never written: the stored words hold the key and the id.
+    expect(box().value).not.toContain('Checkout');
+    await user.keyboard('{Enter}');
+    expect(sent()[0]?.content).toBe(`see [WEB-12](purlay:item/${WEB12})`);
+  });
+
+  test('Turkish words are searched as typed, and the arrows and Tab choose among them', async () => {
+    const { asked, api } = aSearch();
+    const { view, box, user } = await mount({ api, locale: 'tr' });
+    await user.type(box(), '#');
+    await pause();
+    expect(view.getByText('En yeni işler')).toBeDefined();
+    await user.type(box(), 'Ödeme');
+    await pause();
+    expect(asked.at(-1)).toBe('Ödeme');
+    expect(view.getByText('“Ödeme” geçen anahtarlar ve başlıklar')).toBeDefined();
+    await user.keyboard('{Backspace>5/}');
+    await pause();
+    await user.keyboard('{ArrowDown}{Tab}');
+    expect(box().value).toBe(`[WEB-14](purlay:item/${WEB14}) `);
+  });
+
+  test('a key’s start offers the keys that start so; a word only shaped like a key opens nothing and Enter sends', async () => {
+    const { api } = aSearch((words) =>
+      Promise.resolve(words === 'UTF-8' ? [anItem(WEB12, 'WEB-12', 'UTF-8 names')] : ITEMS),
+    );
+    const { view, box, user, sent } = await mount({ api });
+    await user.type(box(), 'WEB-1');
+    await pause();
+    expect(optionsOf(view)).toHaveLength(2);
+    view.unmount();
+    const again = await mount({ api });
+    await again.user.type(again.box(), 'UTF-8');
+    await pause();
+    expect(listOf(again.view)).toBeNull();
+    await again.user.keyboard('{Enter}');
+    expect(again.sent()[0]?.content).toBe('UTF-8');
+    expect(sent()).toEqual([]);
+  });
+
+  test('Esc closes it until the trigger is gone; /item opens it as the one list', async () => {
+    const { api } = aSearch();
+    const { view, box, user } = await mount({ api });
+    await user.type(box(), '#we');
+    await pause();
+    expect(listOf(view)).not.toBeNull();
+    await user.keyboard('{Escape}');
+    expect(listOf(view)).toBeNull();
+    await user.type(box(), 'b');
+    await pause();
+    expect(listOf(view)).toBeNull();
+    view.unmount();
+    const again = await mount({ api });
+    await again.user.type(again.box(), '/item');
+    await pause();
+    expect(listOf(again.view)).not.toBeNull();
+    expect(again.view.queryByRole('listbox', { name: 'Commands' })).toBeNull();
+    await again.user.keyboard('{Enter}');
+    expect(again.box().value).toBe(`[WEB-12](purlay:item/${WEB12}) `);
+  });
+
+  test('a failed search says so and keeps the words; Enter asks again', async () => {
+    let fail = true;
+    const { asked, api } = aSearch(() =>
+      fail ? Promise.reject(new ApiError(500, 'INTERNAL', 'down')) : Promise.resolve(ITEMS),
+    );
+    const { view, box, user, sent } = await mount({ api });
+    await user.type(box(), '#che');
+    await pause();
+    expect(view.getByRole('alert').textContent).toContain('Items did not load.');
+    fail = false;
+    await user.keyboard('{Enter}');
+    await pause();
+    expect(asked).toEqual(['che', 'che']);
+    expect(optionsOf(view)).toHaveLength(2);
+    expect(box().value).toBe('#che');
+    expect(sent()).toEqual([]);
+  });
+
+  test('is not offered where projects is not, and asks nothing there; /item is no command there', async () => {
+    const asked: string[] = [];
+    const api = aSignedInApi({
+      referenceCandidates: (_workspaceId, words) => {
+        asked.push(words);
+        return Promise.resolve(ITEMS);
+      },
+    });
+    const { view, box, user, sent } = await mount({ api });
+    await user.type(box(), '#che WEB-1');
+    await pause();
+    expect(listOf(view)).toBeNull();
+    expect(asked).toEqual([]);
+    view.unmount();
+    const again = await mount({ api });
+    await again.user.type(again.box(), '/item{Enter}');
+    expect(again.sent()).toEqual([]);
+    expect(sent()).toEqual([]);
+    expect(again.view.getByRole('alert').textContent).toContain('There is no /item.');
+    expect(again.view.getByRole('alert').textContent).not.toContain('/item /');
+  });
+
+  test('a workspace whose search is closed to the reader is asked once, and nothing opens again', async () => {
+    const { asked, api } = aSearch(() =>
+      Promise.reject(new ApiError(404, 'ROUTE_NOT_FOUND', 'no')),
+    );
+    const { view, box, user } = await mount({ api });
+    await user.type(box(), '#che');
+    await pause();
+    expect(listOf(view)).toBeNull();
+    await user.type(box(), ' #web');
+    await pause();
+    expect(asked).toEqual(['che']);
+  });
+
+  test('at twenty references it says the limit, and a twenty-first is refused before sending', async () => {
+    const { view, box, user, sent } = await mount({
+      api: aSearch().api,
+      storage: drafted(
+        Array.from(
+          { length: 20 },
+          (_, n) =>
+            `[WEB-${String(n + 1)}](purlay:item/0193a1b2-c3d4-7e5f-8a9b-${String(n).padStart(12, '0')})`,
+        ).join(' '),
+      ),
+    });
+    await user.click(box());
+    await user.keyboard('{End} #');
+    await pause();
+    expect(view.getByRole('alert').textContent).toContain('This already refers to 20 items.');
+    await user.keyboard('{Escape}');
+    await user.type(box(), `${literally(` x [WEB-99](purlay:item/${WEB12})`)}{Enter}`);
+    expect(sent()).toEqual([]);
+    expect(view.getByRole('alert').textContent).toContain('at most 20 items');
+  });
+
+  test('passes the accessibility audit while open', async () => {
+    const { view, box, user } = await mount({ api: aSearch().api });
+    await user.type(box(), '#che');
+    await pause();
+    await expectNoAxeViolations(view.container);
+  });
+});
+
+describe('a message refused for the items it refers to (D-393)', () => {
+  const WEB12 = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
+  const words = `see [WEB-12](purlay:item/${WEB12})`;
+  const literally = (text: string): string => text.replace(/[[{]/g, '$&$&');
+  const refuse = (view: Mounted['view'], id: string, code: string): void => {
+    act(() => {
+      view.world.sockets.deliver({
+        event: 'ERROR',
+        data:
+          code === 'VALIDATION_FAILED'
+            ? {
+                code,
+                message: 'refused',
+                details: { fields: { content: 'Refer only to items of this workspace.' } },
+              }
+            : { code, message: 'refused' },
+        refId: id,
+        ts: new Date(WHEN).getTime(),
+      } as ServerFrame);
+    });
+  };
+
+  test('busy: the words come back into the empty box, and Send again sends them', async () => {
+    const { view, box, user, sent } = await mount();
+    await user.type(box(), `${literally(words)}{Enter}`);
+    const first = view.world.sockets.sent('MESSAGE_SEND')[0]?.id ?? '';
+    expect(box().value).toBe('');
+    refuse(view, first, 'REFERENCED_ITEM_BUSY');
+    await settle();
+    expect(box().value).toBe(words);
+    expect(view.getByRole('alert').textContent).toContain(
+      'An item this refers to is being changed right now.',
+    );
+    await user.click(view.getByRole('button', { name: 'Send again' }));
+    expect(sent().map((frame) => frame.content)).toEqual([words, words]);
+    expect(box().value).toBe('');
+  });
+
+  test('refused: the words come back and the key no longer referable is named', async () => {
+    const { view, box, user } = await mount({
+      api: aSignedInApi({ referencedItems: () => Promise.resolve([]) }),
+    });
+    await user.type(box(), `${literally(words)}{Enter}`);
+    refuse(view, view.world.sockets.sent('MESSAGE_SEND')[0]?.id ?? '', 'VALIDATION_FAILED');
+    await settle();
+    expect(box().value).toBe(words);
+    expect(view.getByRole('alert').textContent).toContain('WEB-12 can no longer be referred to.');
+  });
+
+  test('with other words written meanwhile, nothing is replaced: the message stays failed in the feed', async () => {
+    const { view, box, user } = await mount();
+    await user.type(box(), `${literally(words)}{Enter}`);
+    await user.type(box(), 'next thought');
+    refuse(view, view.world.sockets.sent('MESSAGE_SEND')[0]?.id ?? '', 'REFERENCED_ITEM_BUSY');
+    await settle();
+    expect(box().value).toBe('next thought');
+    expect(view.queryByRole('button', { name: 'Send again' })).toBeNull();
   });
 });

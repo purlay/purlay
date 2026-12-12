@@ -11,6 +11,7 @@ export * from './item-references';
 export * from './mentions';
 export * from './prose';
 export * from './plain';
+export * from './excerpt-around';
 export * from './corpus';
 export * from './code-references';
 export { endsInOpenCode } from './engine';

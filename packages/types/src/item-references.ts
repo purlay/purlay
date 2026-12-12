@@ -91,7 +91,14 @@ export const ItemMentionSource = /* @__PURE__ */ Type.Union([
 ]);
 export type ItemMentionSource = Static<typeof ItemMentionSource>;
 
-/** One line of an item's "Mentioned in" from projects: the item whose description or comment refers, who wrote it and when. */
+/** The longest excerpt of a "Mentioned in" row, in characters, before the ellipses of a cut. */
+export const ITEM_MENTION_EXCERPT_MAX = 160;
+
+/**
+ * One line of an item's "Mentioned in" from projects: the item whose description or comment refers, who wrote it and when, and
+ * `excerpt`, one line of plain text around the reference: the stored words with every reference shown as the label its author
+ * typed, never an item's title (D-395).
+ */
 export const ItemMention = /* @__PURE__ */ Type.Object({
   source: ItemMentionSource,
   item: /* @__PURE__ */ Type.Object({
@@ -102,6 +109,7 @@ export const ItemMention = /* @__PURE__ */ Type.Object({
   commentId: /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
   referencedBy: /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
   referencedAt: Timestamp,
+  excerpt: /* @__PURE__ */ Type.String(),
 });
 export type ItemMention = Static<typeof ItemMention>;
 

@@ -560,8 +560,10 @@ export const scanSources = (sources: readonly Source[]): Scan => {
     const array = elementSource(node);
     if (array !== undefined)
       return ts.isIdentifier(array) && follow(target.info, array, walk, kind);
-    // A prop named for classes (or a style) is its caller's, read where the caller writes it.
-    if ((kind === 'class' ? CLASS_NAME : STYLE_NAME).test(use.text)) return true;
+    // A destructured prop named for classes (or a style) is its caller's: every `<Component className=…>` and
+    // `…Style=` is read where it is written. A positional parameter is followed to its calls, whatever its name.
+    if (!ts.isParameter(node) && (kind === 'class' ? CLASS_NAME : STYLE_NAME).test(use.text))
+      return true;
     const initializer = (node as ts.ParameterDeclaration | ts.BindingElement).initializer;
     if (initializer !== undefined) walk(target.info, initializer);
     let fn: ts.Node = node;
@@ -785,7 +787,7 @@ export const scanSources = (sources: readonly Source[]): Scan => {
           classLeaf(info, value);
           return;
         }
-        if (ts.isIdentifier(node.name) && node.name.text === 'style' && value !== undefined) {
+        if (ts.isIdentifier(node.name) && STYLE_NAME.test(node.name.text) && value !== undefined) {
           styles += 1;
           styleLeaf(info, value);
           return;

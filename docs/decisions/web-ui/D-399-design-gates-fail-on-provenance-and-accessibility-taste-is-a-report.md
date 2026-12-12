@@ -77,7 +77,7 @@ pixel, which this record does not do. The reasons are in `exceptions.json` and t
 | `follow-tone-surgery` | not-understood | Follow's class list cut by `.replace` |
 | `runtime-class-choices` | not-understood | a class chosen on mount, a template's art |
 | `table-frame-join` | not-understood | `overflow-clip ${RAISED_CONTAINER}` |
-| `timeline-skeleton-widths` | unknown-class | the Timeline skeleton's widths, which build to nothing |
+| `timeline-skeleton-widths` | unknown-class | fifteen of the Timeline skeleton's width and offset classes, which build to nothing |
 | `scroll-thresholds`, `drag-thresholds` | constant | distances that are thresholds, not drawn |
 | `svg-user-units` | constant | the hero ring, chart dots and QR quiet zone in viewBox units |
 | `overscan-rows` | constant | rows drawn past a window's edge |
@@ -90,8 +90,8 @@ pixel, which this record does not do. The reasons are in `exceptions.json` and t
 | `soft-control-edge` | contrast | `border-strong` at 1.67–1.89:1 in light (D-247's soft edge) |
 | `composer-focus-edge` | contrast | the focused composer's edge at 1.65–2.77:1 |
 
-Three of them are defects the old gates could not see, found by the new reach: the Timeline skeleton's bars draw at no
-width (`timeline-skeleton-widths`), `-ml-px` is a raw value (`joined-button-overlap`), and `overflow-clip` in
+Three of them are defects the old gates could not see, found by the new reach: fifteen of the Timeline skeleton's width and offset classes build to
+nothing, so those bars lose the length and place their table gives them (`timeline-skeleton-widths`), `-ml-px` is a raw value (`joined-button-overlap`), and `overflow-clip` in
 `TABLE_FRAME` was never checked (`table-frame-join`). Each is fixed in a follow-up; the fix of the first changes pixels.
 
 **Rejected.**

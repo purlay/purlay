@@ -210,7 +210,7 @@ const MyWorkScreen = (): React.JSX.Element => {
               <Link
                 to="projectsOverview"
                 params={{ slug: workspace.slug }}
-                className="inline-flex h-control items-center rounded-md border-hairline border-control-edge bg-table-surface px-3 text-control text-ink shadow-control hover:border-control-edge-hover hover:bg-button-hover"
+                className="inline-flex h-control items-center rounded-md border-hairline border-button-edge bg-table-surface px-3 text-control text-ink shadow-control hover:border-button-edge-hover hover:bg-button-hover"
               >
                 {t('projects.mine.firstUse.projects')}
               </Link>

@@ -1572,7 +1572,7 @@
     flex-direction: column;
     gap: var(--space-0-5);
     padding: var(--space-3);
-    border: var(--stroke-hairline) solid var(--control-edge);
+    border: var(--stroke-hairline) solid var(--button-edge);
     border-radius: var(--radius-lg);
     cursor: pointer;
     transition:
@@ -1580,7 +1580,7 @@
       background-color var(--duration-hover) var(--easing-standard);
   }
   & [data-d~='opt']:hover {
-    border-color: var(--control-edge-hover);
+    border-color: var(--button-edge-hover);
     background: var(--button-hover);
   }
   & [data-d~='opt']:has(input:checked) {

@@ -1781,7 +1781,7 @@ describe('the project’s menu', () => {
     expect(ask.closest('.work-type')).not.toBeNull();
     const cancel = within(ask).getByRole('button', { name: 'Cancel' });
     const remove = within(ask).getByRole('button', { name: 'Delete project' });
-    expect(cancel.className).toContain('border-control-edge');
+    expect(cancel.className).toContain('border-button-edge');
     expect(cancel.className).toContain('h-primary');
     expect(remove.className).toContain('bg-danger-fill');
     expect(remove.className).toContain('h-primary');

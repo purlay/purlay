@@ -77,8 +77,10 @@ describe('the edges (D-188)', () => {
     // The composer's one fine line firms a hair under the pointer: the product's only box you type in.
     'hover:border-composer-hover',
     // The approved Projects design (2026-11-30, spec §1.4.1, §5): a secondary button's soft edge firms under the pointer,
-    // with its fill; the board's card does the same with its raised shadow.
-    'hover:border-control-edge-hover',
+    // with its fill (D-400: of the containers' family); the board's card does the same with its raised shadow.
+    'hover:border-button-edge-hover',
+    // A Projects field finds its edge a step firmer under the pointer (D-400); chat's fields answer with their fill (D-188).
+    'hover:border-field-edge-hover',
     'hover:border-edge-strong',
   ]);
   /** An edge colour that depends on hover, on a group's or a peer's hover too, whichever sides it draws. */

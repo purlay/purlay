@@ -46,14 +46,14 @@ const SEVERITY = {
 
 /**
  * The count's badge in the head when the column has a limit: its cards and its limit (`3/4`), amber past a warning limit,
- * red at or past a refusing one, as the design draws it. `null` keeps the plain white badge.
+ * red at or past a refusing one, as the design draws it: the hue's tint and edge, apart from the solid badge `null` keeps (D-400).
  */
 export const wipCountLook = (wip: WipState | null): string | null => {
   if (wip === null) return null;
   if (wip.mode === 'hard' && (wip.level === 'at' || wip.level === 'over'))
-    return 'bg-pill-red-bg text-pill-red-ink inset-ring-pill-red-edge';
+    return 'bg-pill-red-bg text-pill-red-ink inset-ring inset-ring-pill-red-edge';
   if (wip.mode === 'soft' && wip.level === 'over')
-    return 'bg-pill-amber-bg text-pill-amber-ink inset-ring-pill-amber-edge';
+    return 'bg-pill-amber-bg text-pill-amber-ink inset-ring inset-ring-pill-amber-edge';
   return null;
 };
 
@@ -290,7 +290,7 @@ const WipLimitForm = ({
           role="radiogroup"
           aria-labelledby={legendId}
           aria-describedby={hintId}
-          className="flex gap-0-5 rounded-2 bg-table-page p-0-5 inset-ring inset-ring-control-edge"
+          className="flex gap-0-5 rounded-2 bg-surface-well p-0-5"
         >
           {MODES.map((each, at) => (
             <button

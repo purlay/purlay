@@ -133,7 +133,7 @@ export const DateField = ({
             aria-describedby={describedBy === '' ? undefined : describedBy}
             className={cn(
               'flex h-control w-full items-center justify-between gap-2 rounded-md border-hairline bg-surface-100 px-3 text-body transition-colors duration-hover ease-standard hover:bg-surface-050 max-narrow:h-touch',
-              error === undefined ? 'border-border-strong' : 'border-danger',
+              error === undefined ? 'border-field-edge' : 'border-danger',
               value === '' ? 'text-ink-muted' : 'text-ink',
             )}
           >

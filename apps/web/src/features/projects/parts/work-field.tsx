@@ -1,6 +1,6 @@
 /**
  * The approved design's form fields (spec §1.2, §3, 2026-11-30; polish v5.2): a 40px field with a fill tone and an edge that
- * firms under the pointer, white with its own edge turned the accent and a pixel thicker when focused, a red edge when
+ * firms under the pointer (`field-edge`, chat's fields' too, D-400), white with its own edge turned the accent and a pixel thicker when focused, a red edge when
  * invalid; its label 13/500 in the main ink above it; what is wrong said under it in red with an alert glyph.
  */
 import { forwardRef } from 'react';
@@ -11,7 +11,7 @@ export const fieldLabelClasses = 'mt-5 mb-2 block text-control font-medium text-
 
 /** How a field looks at any size: its fill, its edge and how they answer the pointer, the focus and a wrong value. */
 const FIELD_LOOK =
-  'w-full border-hairline border-table-border bg-field text-row text-ink transition duration-hover ease-standard placeholder:text-ink-tertiary hover:border-edge-strong focus:border-accent focus:bg-table-surface focus:shadow-input-focus focus:outline-none focus-within:bg-table-surface aria-[invalid=true]:border-pill-red-dot';
+  'w-full border-hairline border-field-edge bg-field text-row text-ink transition duration-hover ease-standard placeholder:text-ink-tertiary hover:border-field-edge-hover focus:border-accent focus:bg-table-surface focus:shadow-input-focus focus:outline-none focus-within:bg-table-surface aria-[invalid=true]:border-pill-red-dot';
 
 export const fieldClasses = cn('h-input rounded-lg px-3', FIELD_LOOK);
 
@@ -19,11 +19,11 @@ export const fieldClasses = cn('h-input rounded-lg px-3', FIELD_LOOK);
 export const compactFieldClasses = cn('h-primary rounded-md px-3', FIELD_LOOK);
 
 /**
- * A toolbar's search on the tinted page (D-390): white, with a secondary control's 3:1 edge, so it reads as a control on the
- * page as the buttons beside it do; a search glyph sits in its left padding.
+ * A toolbar's search: a field like every other (D-400), its fill and its soft edge at a toolbar's height, white with the accent
+ * edge when focused; a search glyph sits in its left padding.
  */
 export const toolbarSearchClasses =
-  'h-control w-search rounded-md border-hairline border-control-edge bg-table-surface pr-3 pl-8 text-control font-normal text-ink transition duration-hover ease-standard placeholder:text-ink-tertiary hover:border-control-edge-hover focus:border-accent focus:shadow-field-focus focus:outline-none max-phone:h-touch max-phone:w-full';
+  'h-control w-search rounded-md border-hairline border-field-edge bg-field pr-3 pl-8 text-control font-normal text-ink transition duration-hover ease-standard placeholder:text-ink-tertiary hover:border-field-edge-hover focus:border-accent focus:bg-table-surface focus:shadow-field-focus focus:outline-none max-phone:h-touch max-phone:w-full';
 
 /** What is wrong with a field, under it: an alert glyph and the words, in red. */
 export const FieldError = ({

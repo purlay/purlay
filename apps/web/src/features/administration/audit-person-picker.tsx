@@ -38,7 +38,7 @@ export const AuditPersonPicker = ({
         <button
           type="button"
           aria-label={t('admin.audit.personChoice', { name: name ?? t('search.anyone') })}
-          className="relative flex h-control w-full min-w-0 cursor-pointer items-center rounded-md border-hairline border-border-strong bg-surface-100 pr-8 pl-3 text-left text-label text-ink transition-colors duration-hover ease-standard hover:bg-surface-050 max-narrow:h-touch max-narrow:text-title max-narrow:font-normal"
+          className="relative flex h-control w-full min-w-0 cursor-pointer items-center rounded-md border-hairline border-field-edge bg-surface-100 pr-8 pl-3 text-left text-label text-ink transition-colors duration-hover ease-standard hover:bg-surface-050 max-narrow:h-touch max-narrow:text-title max-narrow:font-normal"
           onClick={() => {
             setOpen(true);
           }}

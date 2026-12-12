@@ -1,6 +1,6 @@
 /**
- * A message the server refused for the items it refers to (D-393, D-391): `400 VALIDATION_FAILED` on its words (an item the
- * author may no longer refer to; too many is refused before sending) or `409 REFERENCED_ITEM_BUSY` (an item being changed at that moment). Its words
+ * A message the server refused for the items it refers to (D-393, D-391): `400 VALIDATION_FAILED` on its words that names an item the
+ * author may no longer refer to (too many is refused before sending; any other refusal of the words is the feed's) or `409 REFERENCED_ITEM_BUSY` (an item being changed at that moment). Its words
  * come back into the composer they were sent from, if that is still empty, and the composer says why under it: the keys that
  * can no longer be referred to, or, for a busy item, Send again. With other words written meanwhile, the failed message stays
  * in the feed with its own Retry, and nothing written is replaced.
@@ -59,34 +59,41 @@ export const useReferenceRefusals = ({
       watched.current.delete(id);
       if (message.reason === null || !REFUSED_FOR_REFERENCES.has(message.reason)) continue;
       if (!latest.current.isEmpty()) continue;
-      engine.discard(id);
-      latest.current.restore(content);
       if (message.reason === 'REFERENCED_ITEM_BUSY') {
+        engine.discard(id);
+        latest.current.restore(content);
         latest.current.onRefused({ message: t('reference.send.busy'), again: true });
         continue;
       }
       const ids = itemReferencesOf(parseMarkdown(content));
       // The labels as written, where a label has no Markdown character escaped in it.
       const labels = new Map(plainItemReferences(content).map((each) => [each.id, each.label]));
-      // Which of them the author may no longer refer to: those the server leaves out of the resolve.
+      // The refusal carries no more than the field it names (`content`), which other rules of the words share: it is the
+      // references' only if an item is left out of the resolve, those the author may no longer refer to. Otherwise
+      // the message stays failed in the feed with its own Retry.
+      const refuse = (text: string): void => {
+        if (!latest.current.isEmpty()) return;
+        engine.discard(id);
+        latest.current.restore(content);
+        latest.current.onRefused({ message: text, again: false });
+      };
       void api.referencedItems(workspaceId, ids).then(
         (seen) => {
           const there = new Set(seen.map((item) => item.id));
           const missing = ids.filter((each) => !there.has(each));
+          if (missing.length === 0) return;
           const gone = missing.flatMap((each) => {
             const label = labels.get(each);
             return label === undefined ? [] : [label];
           });
-          latest.current.onRefused({
-            message:
-              gone.length === 0 || gone.length !== missing.length
-                ? t('reference.send.refusedSome')
-                : t('reference.send.refused', { keys: gone.join(', ') }),
-            again: false,
-          });
+          refuse(
+            gone.length !== missing.length
+              ? t('reference.send.refusedSome')
+              : t('reference.send.refused', { keys: gone.join(', ') }),
+          );
         },
         () => {
-          latest.current.onRefused({ message: t('reference.send.refusedSome'), again: false });
+          refuse(t('reference.send.refusedSome'));
         },
       );
     }

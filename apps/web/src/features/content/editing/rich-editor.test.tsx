@@ -617,11 +617,17 @@ describe('a reference to a work item in the formatted editor (D-393)', () => {
 
   test('a copy puts the stored reference in the words and the label alone in the HTML, never more', () => {
     const editor = mount(`see ${stored} now`);
+    // The title the page resolved and drew into the chip is the page's: the copy is made from the document alone.
+    const title = document.createElement('span');
+    title.textContent = 'Fix login';
+    editor.view.dom.querySelector('[data-editor-reference]')?.append(title);
     all(editor);
     const copied = editor.view.serializeForClipboard(editor.view.state.selection.content());
     expect(copied.text).toBe(`see ${stored} now`);
     expect(copied.dom.innerHTML).toContain('WEB-12');
     expect(copied.dom.innerHTML).toContain(ID);
+    expect(copied.dom.innerHTML).not.toContain('Fix login');
+    expect(copied.text).not.toContain('Fix login');
   });
 
   test('a paste of stored references makes chips, with each label made one safe line', () => {

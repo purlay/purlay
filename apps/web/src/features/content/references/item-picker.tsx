@@ -445,6 +445,8 @@ export const useItemPicker = ({
             byKey={trigger.kind === 'key'}
             workspaceId={workspaceId}
             onChoose={() => {
+              // A row of the last list, before the answer to what is typed now, is held like Enter on it.
+              if (waiting) return;
               choose(item);
             }}
             onHover={() => {

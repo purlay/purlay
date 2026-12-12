@@ -4068,6 +4068,21 @@ describe('the item picker (D-393)', () => {
     expect(sent()).toEqual([]);
   });
 
+  test('a click on a row of the last list, before the answer to what is typed now, picks nothing', async () => {
+    const { view, box, user, sent } = await mount({ api: aSearch().api });
+    await user.type(box(), '#che');
+    await pause();
+    expect(optionsOf(view)).toHaveLength(1);
+    await user.type(box(), 'ck');
+    expect(listOf(view)?.getAttribute('aria-busy')).toBe('true');
+    await user.click(view.getByRole('option'));
+    expect(box().value).toBe('#check');
+    expect(sent()).toEqual([]);
+    await pause();
+    await user.click(view.getByRole('option'));
+    expect(box().value).toBe(`[WEB-12](purlay:item/${WEB12}) `);
+  });
+
   test('passes the accessibility audit while open', async () => {
     const { view, box, user } = await mount({ api: aSearch().api });
     await user.type(box(), '#che');
@@ -4125,38 +4140,44 @@ describe('a message refused for the items it refers to (D-393)', () => {
     expect(view.getByRole('alert').textContent).toContain('WEB-12 can no longer be referred to.');
   });
 
-  test('refused while every item is still there, or with the resolve failing, it says an item can no longer be referred to', async () => {
-    for (const referencedItems of [
-      (): Promise<readonly ReferencedItem[]> =>
-        Promise.resolve([
-          {
-            id: WEB12,
-            key: 'WEB-12',
-            title: 'x',
-            state: 'open',
-            statusName: null,
-            statusTone: null,
-            statusGlyph: null,
-            assigneeId: null,
-            dueOn: null,
-            projectId: null,
-            projectName: null,
-            archived: false,
-          },
-        ]),
-      (): Promise<readonly ReferencedItem[]> =>
-        Promise.reject(new ApiError(503, 'DATABASE_UNAVAILABLE', 'down')),
-    ]) {
-      const { view, box, user } = await mount({ api: aSignedInApi({ referencedItems }) });
-      await user.type(box(), `${literally(words)}{Enter}`);
-      refuse(view, view.world.sockets.sent('MESSAGE_SEND')[0]?.id ?? '', 'VALIDATION_FAILED');
-      await settle();
-      expect(box().value).toBe(words);
-      expect(view.getByRole('alert').textContent).toContain(
-        'An item this refers to can no longer be referred to.',
-      );
-      view.unmount();
-    }
+  test('refused with the resolve failing, it says an item can no longer be referred to', async () => {
+    const { view, box, user } = await mount({
+      api: aSignedInApi({
+        referencedItems: () => Promise.reject(new ApiError(503, 'DATABASE_UNAVAILABLE', 'down')),
+      }),
+    });
+    await user.type(box(), `${literally(words)}{Enter}`);
+    refuse(view, view.world.sockets.sent('MESSAGE_SEND')[0]?.id ?? '', 'VALIDATION_FAILED');
+    await settle();
+    expect(box().value).toBe(words);
+    expect(view.getByRole('alert').textContent).toContain(
+      'An item this refers to can no longer be referred to.',
+    );
+  });
+
+  test('refused for another words-rule while every item is still there: not the references, so it stays the feed’s, and the box stays empty with no reason under it', async () => {
+    const still: ReferencedItem = {
+      id: WEB12,
+      key: 'WEB-12',
+      title: 'x',
+      state: 'open',
+      statusName: null,
+      statusTone: null,
+      statusGlyph: null,
+      assigneeId: null,
+      dueOn: null,
+      projectId: null,
+      projectName: null,
+      archived: false,
+    };
+    const { view, box, user } = await mount({
+      api: aSignedInApi({ referencedItems: () => Promise.resolve([still]) }),
+    });
+    await user.type(box(), `${literally(words)}{Enter}`);
+    refuse(view, view.world.sockets.sent('MESSAGE_SEND')[0]?.id ?? '', 'VALIDATION_FAILED');
+    await settle();
+    expect(box().value).toBe('');
+    expect(view.queryByRole('alert')).toBeNull();
   });
 
   test('a message delivered is no longer watched: a later refusal of its id changes nothing', async () => {

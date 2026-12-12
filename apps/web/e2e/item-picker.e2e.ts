@@ -159,13 +159,13 @@ test.describe('the item picker', () => {
     const box = composer(page);
     await box.click();
     await box.pressSequentially(`Bu #ödeme ve ${keyOf(world, payment)}`);
-    await page.waitForTimeout(400);
-    await expect(picker(page)).toHaveCount(0);
-    expect(searches).toEqual([]);
+    // The words are sent as they are: once the message is drawn, the search's pause has long passed with nothing asked.
     await page.keyboard.press('Enter');
     await expect(page.locator('[data-message-body]').last()).toHaveText(
       `Bu #ödeme ve ${keyOf(world, payment)}`,
     );
+    await expect(picker(page)).toHaveCount(0);
+    expect(searches).toEqual([]);
     expect(await page.content()).not.toContain(TITLES[0] ?? '');
   });
 
@@ -268,7 +268,19 @@ test.describe('the item picker', () => {
         await page.evaluate((chosen) => {
           document.documentElement.dataset['theme'] = chosen;
         }, theme);
-        await page.waitForTimeout(250);
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        await expect(list).not.toHaveAttribute('aria-busy', 'true');
+        // The theme is painted before the picture is taken.
+        await page.evaluate(
+          () =>
+            new Promise<void>((resolve) => {
+              requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                  resolve();
+                });
+              });
+            }),
+        );
         // The card and the list over it, as one picture: the list is drawn outside the card's box.
         const card = await page.locator('[data-composer-card]').boundingBox();
         const shown = await list.locator('..').boundingBox();

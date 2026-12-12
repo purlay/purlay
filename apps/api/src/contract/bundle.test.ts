@@ -431,13 +431,11 @@ describe('the assembled bundle', () => {
         [1.05, 1.08, 1.09, 1.3, 1.4, 1.6, 2, 3, 4.5].includes(pair.minimum),
       ),
     ).toBe(true);
-    // A ceiling is named only where a firmer colour would be wrong: a control's edge, which must never read black (D-390), and
-    // a button's and a field's edge, which must never read as an outline (D-400).
+    // A ceiling is named only where a firmer colour would be wrong: a button's and a field's edge, which must never read as a
+    // dark outline (D-390, D-400).
     const capped = pairs.pairs.filter((pair) => 'maximum' in pair);
     expect(capped.length).toBeGreaterThan(0);
-    expect(
-      capped.every((pair) => /^(control-edge|button-edge|field-edge)/.test(pair.foreground)),
-    ).toBe(true);
+    expect(capped.every((pair) => /^(button-edge|field-edge)/.test(pair.foreground))).toBe(true);
   });
 
   test('is never assembled from a contract the generator is not taught: it throws, naming the keyword', () => {

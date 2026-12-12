@@ -19,7 +19,8 @@ without it; a refusal at send (`409 REFERENCED_ITEM_BUSY`) is a button to send a
 - **What it asks.** `GET …/work-item-reference-candidates?q=`, 120 ms after the last key, a newer answer replacing an older
   one, the last list kept on screen while the next loads. The server now finds a key by its start: the project by
   `(workspace_id, key)`, then its items whose number starts with the digits typed, as one range per length of number on
-  `(project_id, number)`, lowest number first, so the whole key is first; no migration. At 5 000 items of one project the
+  `(project_id, number)`, lowest number first, so the whole key is first; no migration. A rare start reads the project's numbers in order until
+  its eighth match, at most the 5 000 items a project may hold (D-366). At 5 000 items of one project the
   search answers in a few milliseconds (`references-volume.integration.test.ts` prints the medians and the plan).
 - **What it writes.** the reference, the key in brackets and `purlay:item/<id>` as its address, and a space: the key the server answered, escaped by `itemReferenceMarkdown`,
   never the title. An item in no project has no key; its label is the word for an item in the author's language.

@@ -79,7 +79,14 @@ export interface ItemPicker {
 type Candidates =
   | { readonly kind: 'loading' }
   | { readonly kind: 'error' }
-  | { readonly kind: 'ready'; readonly items: readonly ReferencedItem[]; readonly query: string };
+  | {
+      readonly kind: 'ready';
+      readonly items: readonly ReferencedItem[];
+      /** The words these items answer. */
+      readonly query: string;
+      /** Whether they answer what is typed now: the last list stays on screen while the next is asked. */
+      readonly current: boolean;
+    };
 
 const pickerOptionId = (listId: string, index: number): string => `${listId}-item-${String(index)}`;
 
@@ -150,13 +157,15 @@ const useCandidates = (
     queryFn:
       workspaceId === null || words === null
         ? skipToken
-        : async ({ signal }): Promise<readonly ReferencedItem[]> => {
+        : async ({
+            signal,
+          }): Promise<{ readonly words: string; readonly items: readonly ReferencedItem[] }> => {
             try {
               const items = await api.referenceCandidates(workspaceId, words, signal);
               // What a chip of these items draws: the one chosen is whole at once.
               for (const item of items)
                 client.setQueryData(keys.referencedItem(workspaceId, item.id), item);
-              return items;
+              return { words, items };
             } catch (error) {
               if (isApiError(error) && error.code === 'ROUTE_NOT_FOUND')
                 client.setQueryData(keys.referencesClosed(workspaceId), true);
@@ -172,7 +181,15 @@ const useCandidates = (
   };
   if (query === null) return { view: null, retry };
   if (answer.data !== undefined && !answer.isError)
-    return { view: { kind: 'ready', items: answer.data, query: words ?? query }, retry };
+    return {
+      view: {
+        kind: 'ready',
+        items: answer.data.items,
+        query: answer.data.words,
+        current: !answer.isPlaceholderData && answer.data.words === query,
+      },
+      retry,
+    };
   return { view: answer.isError ? { kind: 'error' } : { kind: 'loading' }, retry };
 };
 
@@ -372,6 +389,8 @@ export const useItemPicker = ({
     setDismissed(at);
   };
   const shownQuery = candidates?.kind === 'ready' ? candidates.query : trigger.query;
+  // Asked again and not answered yet: the list on screen is for other words, and is not chosen from.
+  const waiting = state === 'loading' || (candidates?.kind === 'ready' && !candidates.current);
   const typed = trigger.query.trim();
   const body = ((): React.ReactNode => {
     switch (state) {
@@ -439,7 +458,7 @@ export const useItemPicker = ({
     <SuggestionPopover
       id={listId}
       label={t('picker.label')}
-      busy={state === 'loading'}
+      busy={waiting}
       head={<Head state={state} kind={trigger.kind} query={shownQuery} onDone={dismiss} />}
       hintsClassName="touch-only:hidden max-phone:hidden"
       hints={
@@ -482,6 +501,11 @@ export const useItemPicker = ({
         event.preventDefault();
         const step = event.key === 'ArrowDown' ? 1 : -1;
         setActive((current + step + items.length) % items.length);
+        return true;
+      }
+      // Enter or Tab before the answer to what is typed is held: it neither sends the words nor takes an older answer.
+      if (waiting && plain && (event.key === 'Enter' || event.key === 'Tab')) {
+        event.preventDefault();
         return true;
       }
       const chosen = items[current];

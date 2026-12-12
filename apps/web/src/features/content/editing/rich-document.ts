@@ -16,8 +16,8 @@ export const editorValue = <T>(value: T | null | undefined): T => {
     throw new Error('The editor document violated its schema');
   return value;
 };
-/** Control and bidirectional characters (U+202A–202E, U+2066–2069): in a label they could hide or reorder what is drawn. */
-const UNSAFE_IN_LABEL = /[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/gu;
+/** Control and bidirectional characters (the marks U+200E, U+200F, U+061C, U+202A–202E, U+2066–2069): in a label they could hide or reorder what is drawn. */
+const UNSAFE_IN_LABEL = /[\u0000-\u001f\u007f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu;
 
 /**
  * A reference's label as one safe line (D-393): a line break or a tab is a space, any other control or bidirectional character
@@ -28,7 +28,9 @@ export const referenceLabel = (raw: string): string =>
     .replace(UNSAFE_IN_LABEL, (character) => (/[\t\n\r]/.test(character) ? ' ' : ''))
     .replace(/\s+/gu, ' ')
     .trim()
-    .slice(0, ITEM_REFERENCE_LABEL_MAX);
+    .slice(0, ITEM_REFERENCE_LABEL_MAX)
+    // Never half of a character two code units long (an emoji) at the cut.
+    .replace(/[\ud800-\udbff]$/u, '');
 
 export const richSchema = new Schema({
   nodes: {

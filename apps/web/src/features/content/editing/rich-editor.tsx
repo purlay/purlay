@@ -243,6 +243,7 @@ export const RichEditor = (props: Props): React.JSX.Element => {
     let applyingExternal = false;
     let madeFace: { from: number; to: number; typed: string; caret: number } | null = null;
     // Item addresses pasted and being asked about: where they are now, mapped through every change since.
+    // Mapped in place, so the paste's own record is the one its answer finds.
     let pastedLinks: { from: number; to: number; readonly words: string; readonly id: string }[] =
       [];
     let drawnKey = 0;
@@ -257,7 +258,13 @@ export const RichEditor = (props: Props): React.JSX.Element => {
           id: String(current.attrs['id']),
           label: String(current.attrs['label']),
         };
-        setDrawn((all) => new Map(all).set(dom, entry));
+        // Drawn again only when what it refers to changed, not on every edit of its paragraph.
+        setDrawn((all) => {
+          const was = all.get(dom);
+          return was?.id === entry.id && was.label === entry.label
+            ? all
+            : new Map(all).set(dom, entry);
+        });
       };
       show(node);
       return {
@@ -436,13 +443,11 @@ export const RichEditor = (props: Props): React.JSX.Element => {
       dispatchTransaction(transaction): void {
         const state = view.state.apply(transaction);
         view.updateState(state);
-        pastedLinks = applyingExternal
-          ? []
-          : pastedLinks.map((link) => ({
-              ...link,
-              from: transaction.mapping.map(link.from, 1),
-              to: transaction.mapping.map(link.to, -1),
-            }));
+        if (applyingExternal) pastedLinks = [];
+        for (const link of pastedLinks) {
+          link.from = transaction.mapping.map(link.from, 1);
+          link.to = transaction.mapping.map(link.to, -1);
+        }
         if (madeFace !== null) {
           if (applyingExternal) madeFace = null;
           else {
@@ -589,22 +594,24 @@ export const RichEditor = (props: Props): React.JSX.Element => {
       if (id === null || links === undefined) return;
       const pasted = { from, to: from + words.length, words, id };
       pastedLinks.push(pasted);
-      void links.labelOf(id).then(
-        (label) => {
-          const link = pastedLinks.find((each) => each === pasted || each.words === words);
-          pastedLinks = pastedLinks.filter((each) => each !== link);
-          if (link === undefined || label === null || viewRef.current !== view) return;
-          const safe = referenceLabel(label);
-          if (safe === '' || view.state.doc.textBetween(link.from, link.to) !== link.words) return;
-          view.dispatch(
-            view.state.tr.replaceWith(link.from, link.to, reference.create({ id, label: safe })),
-          );
-        },
-        () => {
-          // Not asked: the address stays as it was pasted, a link the author may follow.
-          pastedLinks = pastedLinks.filter((each) => each !== pasted);
-        },
-      );
+      // `labelOf` answers null for anything it could not ask: the address then stays the link it was pasted as.
+      void links.labelOf(id).then((label) => {
+        const tracked = pastedLinks.includes(pasted);
+        pastedLinks = pastedLinks.filter((each) => each !== pasted);
+        if (!tracked || label === null || viewRef.current !== view) return;
+        const safe = referenceLabel(label);
+        if (safe === '' || view.state.doc.textBetween(pasted.from, pasted.to) !== words) return;
+        // A step of its own: ⌘Z gives the address back, and the paste stays.
+        view.dispatch(
+          closeHistory(
+            view.state.tr.replaceWith(
+              pasted.from,
+              pasted.to,
+              reference.create({ id, label: safe }),
+            ),
+          ),
+        );
+      });
     };
     const initialSource = originalRichSource(
       view.state.doc,

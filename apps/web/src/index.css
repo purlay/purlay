@@ -414,19 +414,21 @@
 }
 
 /*
- * A Timeline bar whose start is assumed from its estimate (D-398): its tint crossed by thin stripes of the hatch colour, a
- * texture and never the only cue (the words after the bar say it).
+ * A Timeline bar whose start is assumed from its estimate (D-398): its tint crossed by thin upright stripes of the hatch
+ * colour (upright because the scale holds no angle), a texture and never the only cue (the words after the bar say it).
  */
 @utility timeline-hatch {
-  background-image: repeating-linear-gradient(
-    135deg,
+  --timeline-hatch-band: repeating-linear-gradient(
+    to right,
     var(--timeline-hatch) 0 var(--stroke-hairline),
     transparent var(--stroke-hairline) var(--space-2)
   );
+  background-image: var(--timeline-hatch-band);
 }
 
 /* A Timeline bar with a start and no due day (D-398): it fades out where its end is not known, as the design draws it. */
 @utility timeline-open-end {
+  border-right-style: none;
   mask-image: linear-gradient(to right, black 60%, transparent);
 }
 

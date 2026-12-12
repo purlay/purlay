@@ -482,7 +482,7 @@ const Bar = ({
           look.tint,
           look.edge,
           span.kind === 'assumed' && 'timeline-hatch',
-          span.kind === 'open' && 'timeline-open-end rounded-r-none border-r-0',
+          span.kind === 'open' && 'timeline-open-end rounded-r-none',
         )}
       >
         {width >= GLYPH_FROM ? (

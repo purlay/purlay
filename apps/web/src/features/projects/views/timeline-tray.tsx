@@ -77,7 +77,7 @@ export const TimelineTray = memo(function TimelineTray({
                   onClick={() => {
                     open(item.id);
                   }}
-                  className="flex min-h-control-l w-full items-center gap-2 rounded-2 px-2 py-2 text-left text-row text-ink hover:bg-table-hover"
+                  className="flex min-h-picker-row w-full items-center gap-2 rounded-2 px-2 py-2 text-left text-row text-ink hover:bg-table-hover"
                 >
                   <StatusGlyph shape={status.shape} className={BAR_LOOK[status.hue].glyph} />
                   <span className="shrink-0 text-fine-loose text-ink-tertiary tabular-nums">

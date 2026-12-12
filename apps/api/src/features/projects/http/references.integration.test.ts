@@ -624,9 +624,9 @@ describe('integration: what a reader is told of the items referred to', () => {
       expect(outcome(commented)).toEqual({ status: 201, code: undefined });
       const lines = mentionPage(await mentionsOf(world, target, world.gul)).data;
       const byKind = Object.fromEntries(lines.map((line) => [line.source, line.excerpt]));
-      expect(byKind.description).toBe('Kalın IZM-9 ve X-1 şğü');
-      expect(byKind.comment).toStartWith(`@oz şuna bak X-1 ikinci satır`);
-      expect(byKind.comment?.endsWith('…')).toBe(true);
+      expect(byKind['description']).toBe('Kalın IZM-9 ve X-1 şğü');
+      expect(byKind['comment']).toStartWith(`@oz şuna bak X-1 ikinci satır`);
+      expect(byKind['comment']?.endsWith('…')).toBe(true);
       expect(JSON.stringify(lines)).not.toContain('Gizli başlık');
       expect(JSON.stringify(lines)).not.toContain('purlay:item');
     });

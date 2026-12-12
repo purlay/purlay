@@ -71,7 +71,7 @@ describe('the item references endpoint', () => {
 
   test('asks projects for an item’s mentions from a cursor and checks the answer, excerpt included (D-395)', async () => {
     const line = {
-      source: 'comment',
+      source: 'comment' as const,
       item: { id: A, key: 'WEB-3', title: 'Kaynak' },
       commentId: B,
       referencedBy: null,
@@ -79,8 +79,13 @@ describe('the item references endpoint', () => {
       excerpt: 'bkz. WEB-12',
     };
     const { api, urls } = harness({ data: [line], nextCursor: 'c1' });
-    expect(await api.itemMentions(WORKSPACE, A, 'abc')).toEqual({ data: [line], nextCursor: 'c1' });
-    expect(urls).toEqual([`/api/workspaces/${WORKSPACE}/work-items/${A}/mentions?cursor=abc`]);
+    expect(await api.itemMentions(WORKSPACE, A, { cursor: 'abc', limit: 5 })).toEqual({
+      data: [line],
+      nextCursor: 'c1',
+    });
+    expect(urls).toEqual([
+      `/api/workspaces/${WORKSPACE}/work-items/${A}/mentions?cursor=abc&limit=5`,
+    ]);
     const old = harness({ data: [{ ...line, excerpt: undefined }], nextCursor: null });
     const failure = await old.api.itemMentions(WORKSPACE, A).catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(ApiError);
@@ -97,12 +102,12 @@ describe('the item references endpoint', () => {
       content: 'bkz. WEB-12',
     };
     const { api, urls } = harness({ data: [message], nextCursor: null });
-    expect(await api.recordMentions(WORKSPACE, A, B)).toEqual({
+    expect(await api.recordMentions(WORKSPACE, A, { before: B, limit: 5 })).toEqual({
       data: [message],
       nextCursor: null,
     });
     expect(urls).toEqual([
-      `/api/workspaces/${WORKSPACE}/record-mentions?module=projects&type=work_item&id=${A}&before=${B}`,
+      `/api/workspaces/${WORKSPACE}/record-mentions?module=projects&type=work_item&id=${A}&before=${B}&limit=5`,
     ]);
   });
 });

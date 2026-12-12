@@ -1,7 +1,9 @@
 /**
  * The messages that mention an item, at volume (D-391): a channel of 20 000 messages, 500 of which refer to one item. A page of
  * "Mentioned in" is one statement by `idx_message_record_references_record`, newest first, with the reader's visibility
- * checked per row; the time is the median of five runs, printed beside its line.
+ * checked per row; the time is the median of five runs, printed beside its line. Every table the page reads is analysed after the
+ * build (`analyzed`, #1710): left at the shared database's statistics, the small ones read as unknown and the plan scans all 20 000
+ * messages (21 ms) instead of walking the 51 references of the page (6 ms).
  */
 import { afterAll, describe, expect, test } from 'bun:test';
 import { closeIntegrationDatabase, sql, withRollback } from '@purlay/db';
@@ -9,6 +11,7 @@ import { itemReferenceMarkdown } from '@purlay/markdown';
 import { PAGE_LIMIT } from '@purlay/types';
 import { requireWorkspaceMembership } from '../../../platform/tenancy';
 import { anItem, projectsPorts } from '../../../testing/item-references';
+import { analyzed } from '../../../testing/planner-statistics';
 import { aRoom } from '../../../testing/rooms';
 import { messageMentionsOf } from './mentions';
 
@@ -46,8 +49,16 @@ describe('integration: the messages that mention an item, at volume', () => {
         from messages where channel_id = ${room.channelId}::uuid and content = ${content}`.execute(
         db,
       );
-      await sql`analyze messages`.execute(db);
-      await sql`analyze message_record_references`.execute(db);
+      await analyzed(db, [
+        'messages',
+        'message_record_references',
+        'channels',
+        'channel_members',
+        'workspaces',
+        'workspace_members',
+        'users',
+        'hidden_messages',
+      ]);
       const context = await requireWorkspaceMembership(db, bob.userId, room.workspaceId);
       const ports = projectsPorts(db);
       const query = { module: 'projects', type: 'work_item', id: item, limit: PAGE_LIMIT.default };

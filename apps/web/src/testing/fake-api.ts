@@ -224,6 +224,8 @@ export const anApi = (overrides: Partial<Api> = {}): Api => ({
   unfurl: unexpected('unfurl'),
   referencedItems: unexpected('referencedItems'),
   referenceCandidates: unexpected('referenceCandidates'),
+  itemMentions: unexpected('itemMentions'),
+  recordMentions: unexpected('recordMentions'),
   members: unexpected('members'),
   guests: unexpected('guests'),
   updateGuestAccess: unexpected('updateGuestAccess'),

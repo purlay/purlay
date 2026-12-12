@@ -78,6 +78,7 @@ import type { ListDrag } from './views/manual-order';
 import type { BlockedRefusal, PanelAsk, ProjectWork, WorkActions } from './views/project-views';
 import { RefusalActions } from './views/row-parts';
 import { ItemLinks } from './item-links';
+import { ItemMentions } from './item-mentions';
 import { BlockedChip, BlocksChip } from './parts/blocked-chip';
 import { isApiError } from '../../data/errors';
 import { WorkConfirmDialog } from './parts/work-dialog';
@@ -785,6 +786,7 @@ const ItemPanel = ({
           {...(ask?.what === 'sub-item' ? { asked: ask.at } : {})}
         />
         <ItemLinks work={work} item={row} canEdit={canEdit} actions={actions} />
+        <ItemMentions itemId={row.id} itemKey={key === '' ? null : key} people={people} />
         <section aria-labelledby={`activity-${row.id}`} className="mt-8">
           <div className="mb-3 flex items-center gap-2">
             <h3 id={`activity-${row.id}`} className="m-0 text-row font-semibold text-ink">

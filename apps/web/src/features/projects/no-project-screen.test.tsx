@@ -138,6 +138,8 @@ const visit = async (
         projectOverview: () => Promise.resolve({ rows: [], noProjectCount: 0, myOpenCount: 0 }),
         projects: () => Promise.resolve({ data: [], nextCursor: null }),
         itemComments: () => Promise.resolve({ data: [], nextCursor: null }),
+        itemMentions: () => Promise.resolve({ data: [], nextCursor: null }),
+        recordMentions: () => Promise.resolve({ data: [], nextCursor: null }),
         itemFollow: () => Promise.resolve({ following: false }),
         ...api,
       }),

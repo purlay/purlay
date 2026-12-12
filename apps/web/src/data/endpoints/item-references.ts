@@ -1,6 +1,11 @@
 // What a reader is told of the work items a text refers to (D-391): one resolve for every chip on the screen. The shell's,
 // not the projects module's: a message draws its chips without that module's chunk.
-import { ReferencedItems, type ReferencedItem } from '@purlay/types';
+import {
+  ItemMentionPage,
+  MessageMentionPage,
+  ReferencedItems,
+  type ReferencedItem,
+} from '@purlay/types';
 import type { Http } from '../http';
 import { at, options } from './request';
 
@@ -17,6 +22,20 @@ export interface ItemReferencesApi {
     words: string,
     signal?: AbortSignal,
   ) => Promise<readonly ReferencedItem[]>;
+  /** The descriptions, comments and finishing reasons that refer to an item (D-391), newest first, a page from `cursor` (D-395). */
+  readonly itemMentions: (
+    workspaceId: string,
+    itemId: string,
+    cursor?: string,
+    signal?: AbortSignal,
+  ) => Promise<ItemMentionPage>;
+  /** The messages that refer to an item, as the reader may read them, newest first, a page before `before`. */
+  readonly recordMentions: (
+    workspaceId: string,
+    itemId: string,
+    before?: string,
+    signal?: AbortSignal,
+  ) => Promise<MessageMentionPage>;
 }
 
 export const createItemReferencesApi = (http: Http): ItemReferencesApi => ({
@@ -38,4 +57,18 @@ export const createItemReferencesApi = (http: Http): ItemReferencesApi => ({
         options({ query: { q: words } }, signal),
       )
     ).data,
+  itemMentions: (workspaceId, itemId, cursor, signal) =>
+    http.request(
+      'GET',
+      `/api/workspaces/${at(workspaceId)}/work-items/${at(itemId)}/mentions`,
+      ItemMentionPage,
+      options({ query: { cursor } }, signal),
+    ),
+  recordMentions: (workspaceId, itemId, before, signal) =>
+    http.request(
+      'GET',
+      `/api/workspaces/${at(workspaceId)}/record-mentions`,
+      MessageMentionPage,
+      options({ query: { module: 'projects', type: 'work_item', id: itemId, before } }, signal),
+    ),
 });

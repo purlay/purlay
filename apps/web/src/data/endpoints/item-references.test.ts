@@ -68,4 +68,41 @@ describe('the item references endpoint', () => {
       `/api/workspaces/${WORKSPACE}/work-item-reference-candidates?q=%C3%B6deme+%231`,
     ]);
   });
+
+  test('asks projects for an item’s mentions from a cursor and checks the answer, excerpt included (D-395)', async () => {
+    const line = {
+      source: 'comment',
+      item: { id: A, key: 'WEB-3', title: 'Kaynak' },
+      commentId: B,
+      referencedBy: null,
+      referencedAt: '2026-12-10T10:00:00.000Z',
+      excerpt: 'bkz. WEB-12',
+    };
+    const { api, urls } = harness({ data: [line], nextCursor: 'c1' });
+    expect(await api.itemMentions(WORKSPACE, A, 'abc')).toEqual({ data: [line], nextCursor: 'c1' });
+    expect(urls).toEqual([`/api/workspaces/${WORKSPACE}/work-items/${A}/mentions?cursor=abc`]);
+    const old = harness({ data: [{ ...line, excerpt: undefined }], nextCursor: null });
+    const failure = await old.api.itemMentions(WORKSPACE, A).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(ApiError);
+  });
+
+  test('asks chat for the messages that refer to the item, before a message id (D-391)', async () => {
+    const message = {
+      messageId: B,
+      parentId: null,
+      channelId: A,
+      channelName: 'web',
+      sender: null,
+      sentAt: '2026-12-10T10:00:00.000Z',
+      content: 'bkz. WEB-12',
+    };
+    const { api, urls } = harness({ data: [message], nextCursor: null });
+    expect(await api.recordMentions(WORKSPACE, A, B)).toEqual({
+      data: [message],
+      nextCursor: null,
+    });
+    expect(urls).toEqual([
+      `/api/workspaces/${WORKSPACE}/record-mentions?module=projects&type=work_item&id=${A}&before=${B}`,
+    ]);
+  });
 });

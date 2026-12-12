@@ -106,21 +106,17 @@ const WORK = [
  *
  * The rule that a panel's edge (`table-border`) stand 1.5:1 from its page is retired (D-368, design §1.2, the owner's call):
  * the edge is translucent ink, which has no ratio of its own, and a boundary is never a control's only cue there — a
- * checkbox's edge, the focus ring and a secondary control's edge (D-390), which are, keep their 3:1 below.
+ * checkbox's edge and the focus ring, which are, keep their 3:1 below; a button's and a field's edges are held in a soft band
+ * (D-400).
  */
 const PANEL_FROM_PAGE = { dark: 1.09, midnight: 1.09 } as const;
 /** A container's hairline on the white page in light, the separation a tone gave before (D-400). */
 const CONTAINER_EDGE_ON_WHITE = 1.3;
 /**
- * A secondary control's edge (a button, a toolbar's field, a segmented control) where the page is tinted and the controls sit
- * on it as well as in a container (D-390): opaque, and at 3:1 on every ground a toolbar or a header puts it on, at rest and
- * under the pointer. A chosen row and a pressed button are not among them: the control there has its fill and its words.
+ * The grounds a toolbar or a header puts a button on (D-390): the page, a container, a header band and a hovered row. A chosen
+ * row and a pressed button are not among them: the control there has its fill and its words.
  */
 const CONTROL_GROUNDS = ['table-page', 'table-surface', 'table-head', 'table-hover'] as const;
-/** A control's edge at rest stays a grey line: at most this far from any of those grounds (D-390). */
-const CONTROL_EDGE_CEILING = 3.8;
-/** Under the pointer it firms a step, still short of black. */
-const CONTROL_EDGE_HOVER_CEILING = 4.3;
 /**
  * A secondary button's edge (D-400, which softens D-390's): of the containers' family, never a dark outline. A button is found by
  * its words, its glyph and its place in a toolbar, so WCAG 1.4.11 asks no 3:1 line of it (the line is not what identifies it); the
@@ -328,18 +324,6 @@ export const PAIRS: readonly Pair[] = [
   ),
   ...cross(['on-accent'], ['check-fill'], BOUNDARY, 'the tick on a ticked checkbox (D-390)'),
   ...cross(
-    ['control-edge'],
-    CONTROL_GROUNDS,
-    BOUNDARY,
-    'a secondary control’s edge on the tinted page, in a container, on a table’s header band and on a hovered row, seen but never black (D-390)',
-  ).map((pair): Pair => ({ ...pair, maximum: CONTROL_EDGE_CEILING })),
-  ...cross(
-    ['control-edge-hover'],
-    CONTROL_GROUNDS,
-    BOUNDARY,
-    'the same edge under the pointer, a step firmer and still short of black (D-390)',
-  ).map((pair): Pair => ({ ...pair, maximum: CONTROL_EDGE_HOVER_CEILING })),
-  ...cross(
     ['button-edge'],
     CONTROL_GROUNDS,
     BUTTON_EDGE.minimum,
@@ -481,12 +465,6 @@ export const PAIRS: readonly Pair[] = [
     TEXT,
     'a Board column’s tonal head: its late count, its estimate and its buttons’ glyphs, on any status’s hue (D-392)',
   ),
-  ...HUES.map((hue): Pair => ({
-    foreground: `pill-${hue}-ink`,
-    background: 'table-surface',
-    minimum: TEXT,
-    why: 'a Board column’s count, in its hue’s words on a white badge in the tonal head (D-392)',
-  })),
   ...cross(['work-focus'], WORK, BOUNDARY, 'the keyboard focus ring in the projects product'),
   ...cross(
     ['work-focus'],

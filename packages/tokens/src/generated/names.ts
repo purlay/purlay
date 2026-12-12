@@ -95,8 +95,6 @@ export const colorTokens = [
   'ink-faint',
   'edge-strong',
   'edge-container',
-  'control-edge',
-  'control-edge-hover',
   'button-edge',
   'button-edge-hover',
   'field-edge',

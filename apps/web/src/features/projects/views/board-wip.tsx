@@ -12,6 +12,7 @@ import type { Hue } from '../parts/pill';
 import { WorkButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
 import { workMenuContentClasses } from '../parts/work-menu';
+import { COLUMN_HEAD } from './column-hues';
 import type { WipState } from './wip-meter';
 
 /** Past this many places the meter is one bar: a segment each would be thinner than a hairline in a column. */
@@ -143,7 +144,7 @@ export const WipLine = ({
   readonly wip: WipState | null;
   readonly hue: Hue;
 }): React.JSX.Element => (
-  <div className="flex h-4 min-w-0 items-center gap-2 text-fine-loose tabular-nums">
+  <div className={cn(COLUMN_HEAD.third, 'text-fine-loose tabular-nums')}>
     {wip === null ? null : (
       <>
         <Meter wip={wip} hue={hue} />

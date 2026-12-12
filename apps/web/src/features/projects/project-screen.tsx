@@ -219,6 +219,7 @@ const ProjectSkeleton = ({
     <SkeletonBoard
       label={t('projects.work.loading')}
       hues={board.map((status) => hueOfTone(status.tone))}
+      wipRow={board.some((status) => status.wipLimit !== null)}
     />
   );
 };

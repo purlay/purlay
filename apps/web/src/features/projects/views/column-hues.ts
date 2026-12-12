@@ -87,4 +87,6 @@ export const COLUMN_HEAD = {
   frame: 'flex flex-col gap-2 rounded-3xl rounded-b-none pt-2 pr-2 pb-3 pl-3',
   first: 'flex h-7 items-center gap-2 max-phone:h-11',
   second: 'flex h-4 min-w-0 items-center gap-3',
+  /** The work-in-progress meter's line (D-396), held under every head where a column has a limit. */
+  third: 'flex h-4 min-w-0 items-center gap-2',
 } as const;

@@ -451,6 +451,42 @@
       "value": "4, 16, 48 px a day",
       "reason": "A day’s width at the Timeline’s Day, Week and Month presets (D-398); the zoom between them is continuous.",
       "decision": "D-399"
+    },
+    {
+      "id": "soft-control-edge",
+      "gate": "contrast",
+      "sites": [
+        "contrast border-strong on surface-000 (light)",
+        "contrast border-strong on surface-050 (light)",
+        "contrast border-strong on surface-100 (light)",
+        "contrast border-strong on surface-200 (light)",
+        "contrast border-strong on accent-subtle (light)",
+        "contrast border-strong on code-bg (light)"
+      ],
+      "value": "1.67–1.89:1 in light (3:1 and over in dark and midnight)",
+      "reason": "A control’s resting edge in the light theme is soft by design (D-247): the field’s fill and its label say it is a control, which WCAG 1.4.11 accepts when the boundary is not the only cue. It was held to 1.6 in pairs.ts; the floor is 3:1 now, so the soft edge is a decision the owner sees here instead of a lower number in a table.",
+      "decision": "D-399"
+    },
+    {
+      "id": "composer-focus-edge",
+      "gate": "contrast",
+      "sites": [
+        "contrast composer-focus on surface-000 (dark)",
+        "contrast composer-focus on surface-000 (light)",
+        "contrast composer-focus on surface-000 (midnight)",
+        "contrast composer-focus on surface-050 (dark)",
+        "contrast composer-focus on surface-050 (light)",
+        "contrast composer-focus on surface-050 (midnight)",
+        "contrast composer-focus on surface-100 (dark)",
+        "contrast composer-focus on surface-100 (light)",
+        "contrast composer-focus on surface-100 (midnight)",
+        "contrast composer-focus on surface-200 (dark)",
+        "contrast composer-focus on surface-200 (light)",
+        "contrast composer-focus on surface-200 (midnight)"
+      ],
+      "value": "1.65–2.77:1",
+      "reason": "The focused composer’s edge is a neutral grey a step firmer than at rest; the caret is the other focus cue. It was held to 1.6 in pairs.ts; under the 3:1 floor it is a named exception until the composer’s focus is reviewed.",
+      "decision": "D-399"
     }
   ]
 }

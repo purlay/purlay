@@ -26,8 +26,12 @@
 
 const TEXT = 4.5;
 const BOUNDARY = 3;
-/** A control's own edge, soft by design (D-247): the field's fill and its label already say it is a control. */
-const CONTROL_EDGE = 1.6;
+/**
+ * A control's own edge. It was 1.6, soft by design (D-247): the field's fill and its label already say it is a control.
+ * An input's boundary is accessibility (WCAG 1.4.11), so it is held to 3:1 like any other (D-399); the soft edges that
+ * stay under it are named exceptions.
+ */
+const CONTROL_EDGE = BOUNDARY;
 
 export interface Pair {
   /** The colour that is drawn: text, an icon, a border, a ring. */

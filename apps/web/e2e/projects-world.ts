@@ -85,12 +85,16 @@ const VIEW_NAMES = [
   'Kickoff checklist',
 ] as const;
 
-/** `count` saved views made through the API on a project, the first two shared; each a List or a Board with a sort or filter. */
+/**
+ * `count` saved views made through the API on a project, the first `shared` (two unless said) shared; each a List or a Board
+ * with a sort or filter.
+ */
 export const saveViews = async (
   client: ApiClient,
   workspaceId: string,
   projectId: string,
   count: number,
+  shared = 2,
 ): Promise<readonly SavedView[]> => {
   const made: SavedView[] = [];
   for (let n = 0; n < count; n++)
@@ -99,7 +103,7 @@ export const saveViews = async (
         id: messageId(wallClock()),
         name: VIEW_NAMES[n % VIEW_NAMES.length] ?? `View ${String(n)}`,
         kind: n % 4 === 3 ? 'board' : 'list',
-        visibility: n < 2 ? 'shared' : 'personal',
+        visibility: n < shared ? 'shared' : 'personal',
         definition: n % 2 === 0 ? { v: 1, sort: 'due' } : { v: 1, only: 'overdue' },
       }),
     );

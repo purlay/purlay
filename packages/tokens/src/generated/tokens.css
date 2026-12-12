@@ -400,7 +400,7 @@
   --surface-050: #f9fafd;
   --surface-100: #ffffff;
   --surface-200: #eef1f8;
-  --table-page: #f2f4f8;
+  --table-page: #ffffff;
   --table-surface: #ffffff;
   --table-head: #f7f8fb;
   --table-group: #f2f4f8;
@@ -629,7 +629,7 @@
   --shadow-work-panel: 0 1px 3px 0 rgba(16, 16, 24, 0.06), 0 8px 24px 0 rgba(16, 16, 24, 0.09), 0 20px 48px 0 rgba(16, 16, 24, 0.06);
   --shadow-float-edge: 0 1px 3px 0 rgba(16, 16, 24, 0.06), 0 8px 24px 0 rgba(16, 16, 24, 0.09), 0 20px 48px 0 rgba(16, 16, 24, 0.06), 0 0 0 1px rgba(28, 28, 52, 0.15);
   --shadow-raised-edge: 0 1px 2px 0 rgba(16, 16, 24, 0.05), 0 4px 12px 0 rgba(16, 16, 24, 0.06), 0 12px 28px 0 rgba(16, 16, 24, 0.04), 0 0 0 1px rgba(28, 28, 52, 0.11);
-  --shadow-face-ring: 0 0 0 2px #f2f4f8;
+  --shadow-face-ring: 0 0 0 2px #ffffff;
   --shadow-open-row: inset 3px 0 0 0 #2563eb;
   --shadow-selected-template: 0 0 0 1px #2563eb;
   --shadow-field-focus: inset 0 0 0 1px #2563eb;

@@ -19,8 +19,9 @@ import { isNarrow, onEngine, shellReady, uniqueName } from './support';
 
 const THEMES = ['light', 'dark'] as const;
 type Theme = (typeof THEMES)[number];
+/** In light the page is white, as its containers are (D-400): they stand off it by their hairline and shadow. */
 const PAGE: Readonly<Record<Theme, string>> = {
-  light: 'rgb(242, 244, 248)',
+  light: 'rgb(255, 255, 255)',
   dark: 'rgb(14, 14, 16)',
 };
 const RAISED: Readonly<Record<Theme, string>> = {

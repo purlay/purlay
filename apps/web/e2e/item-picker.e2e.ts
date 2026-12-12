@@ -57,6 +57,12 @@ const composer = (page: Page): ReturnType<Page['locator']> => page.locator('[dat
 const picker = (page: Page): ReturnType<Page['getByRole']> =>
   page.getByRole('listbox', { name: 'Items to refer to' });
 
+/** The picker's list answers what is typed now: Enter and Tab are held until it does. */
+const answered = async (page: Page): Promise<void> => {
+  await expect(picker(page)).toBeVisible();
+  await expect(picker(page)).not.toHaveAttribute('aria-busy', 'true');
+};
+
 /** Every ask of the picker's search, as it leaves. */
 const searchesOf = (page: Page): Request[] => {
   const seen: Request[] = [];
@@ -91,6 +97,7 @@ test.describe('the item picker', () => {
     await box.pressSequentially('Bakın #ödeme');
     const list = picker(page);
     await expect(list.getByRole('option')).toHaveCount(1);
+    await answered(page);
     await expect(list.getByRole('option').first()).toContainText(TITLES[0] ?? '');
     await expect(box).toHaveAttribute('aria-controls', (await list.getAttribute('id')) ?? '');
     await expectNoAxe(page.locator('[data-composer-card]'));
@@ -107,6 +114,7 @@ test.describe('the item picker', () => {
     // A key's start: the project's keys that start so.
     await box.pressSequentially(`ve ${world.made.detail.key}-`);
     await expect(picker(page).getByRole('option')).not.toHaveCount(0);
+    await answered(page);
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Tab');
     await expect(box.locator('[data-editor-reference]')).toHaveCount(2);
@@ -208,6 +216,7 @@ test.describe('the item picker', () => {
     await box.click();
     await box.pressSequentially('Şuna bakın #iade');
     await expect(picker(page).getByRole('option')).toHaveCount(1);
+    await answered(page);
     await page.keyboard.press('Enter');
     await page.keyboard.press('Enter');
     const alert = page.locator('[data-composer-card]').locator('..').getByRole('alert');

@@ -712,10 +712,7 @@ export const API_INGRESS_HTTP: readonly Mutation[] = [
     file: 'apps/api/src/ingress/http/request-hooks.ts',
     find: 'if (owner !== CORE_OWNER && owner !== NO_OWNER) noteModule(owner, deadlineSignals.get(request));',
     replace: 'void noteModule;',
-    tests: [
-      'apps/api/src/features/projects/http/budget.integration.test.ts',
-      'scripts/budget-latency.integration.test.ts',
-    ],
+    tests: ['apps/api/src/features/projects/http/budget.integration.test.ts'],
   },
   {
     id: 'ordinary-assets-get-worker-csp',

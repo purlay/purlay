@@ -1228,10 +1228,7 @@ export const API_PROJECTS: readonly Mutation[] = [
     file: 'apps/api/src/features/projects/budget.ts',
     find: 'Math.min(Math.floor(poolMax / POOL_SHARE_DIVISOR), poolMax - 1)',
     replace: 'poolMax',
-    tests: [
-      'apps/api/src/features/projects/http/budget.integration.test.ts',
-      'scripts/budget-latency.integration.test.ts',
-    ],
+    tests: ['apps/api/src/features/projects/http/budget.integration.test.ts'],
   },
   {
     id: 'projects-snapshot-validator-misses-far-items',

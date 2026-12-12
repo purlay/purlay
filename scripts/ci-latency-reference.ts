@@ -20,7 +20,7 @@ export interface ReferenceInput {
   readonly pullRequestBase?: string | undefined;
   readonly mergeGroupBase?: string | undefined;
   readonly before?: string | undefined;
-  /** On a scheduled run, the commit before main's head (the checkout's `HEAD^`). */
+  /** On a scheduled run, the commit before main's head (`git rev-parse HEAD^`). */
   readonly scheduleParent?: string | undefined;
   /** The kept file's contents: the last commit whose push passed, if one was kept. */
   readonly passed?: string | undefined;
@@ -60,6 +60,12 @@ const keepPassed = (environment: Readonly<Record<string, string | undefined>>): 
   return `kept ${commit}`;
 };
 
+/** The commit before the checkout's head: a scheduled run's base (the checkout is two commits deep). */
+const parentOfHead = (): string | undefined => {
+  const done = Bun.spawnSync(['git', 'rev-parse', 'HEAD^'], { stdout: 'pipe', stderr: 'pipe' });
+  return done.exitCode === 0 ? done.stdout.toString() : undefined;
+};
+
 /** The line CI reads: written to `GITHUB_OUTPUT` when there is one, and returned; with `--passed`, the commit kept. */
 export const main = (
   environment: Readonly<Record<string, string | undefined>>,
@@ -72,7 +78,7 @@ export const main = (
     pullRequestBase: environment['PULL_REQUEST_BASE'],
     mergeGroupBase: environment['MERGE_GROUP_BASE'],
     before: environment['BEFORE'],
-    scheduleParent: environment['SCHEDULE_PARENT'],
+    scheduleParent: environment['EVENT'] === 'schedule' ? parentOfHead() : undefined,
     passed: kept !== undefined && existsSync(kept) ? readFileSync(kept, 'utf8') : undefined,
   })}`;
   const output = environment['GITHUB_OUTPUT'];

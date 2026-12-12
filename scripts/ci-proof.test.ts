@@ -1072,11 +1072,10 @@ describe('the workflow', () => {
 
   test('a scheduled run measures against the commit before main’s head', () => {
     const measuring = workflow.jobs['api-measurements']?.steps ?? [];
-    const parent = measuring.find((step) => step.id === 'parent');
-    expect(parent?.if).toBe("github.event_name == 'schedule'");
-    expect(parent?.run).toContain('git rev-parse HEAD^');
     const reference = measuring.find((step) => step.id === 'reference');
-    expect(reference?.env?.['SCHEDULE_PARENT']).toBe('${{ steps.parent.outputs.commit }}');
+    expect(reference?.run).toBe('bun run ci:latency-reference');
+    const checkout = measuring.find((step) => step.uses?.startsWith('actions/checkout@'));
+    expect(String(checkout?.with?.['fetch-depth'])).toContain("github.event_name == 'schedule'");
     const mutating = workflow.jobs['mutations-changed']?.steps.find((step) =>
       step.run?.startsWith('bun run mutate'),
     );

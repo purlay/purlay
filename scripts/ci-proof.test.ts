@@ -1102,6 +1102,7 @@ describe('the workflow', () => {
 
       test('names the step that does the work, which only a leg that did it can have succeeded', () => {
         const work = steps[proof]?.env?.['PROOF_WORK_STEP'];
+        expect(work ?? '').not.toBe('');
         const step = steps.slice(proof + 1).find((candidate) => candidate.name === work);
         expect(step, `no step named "${String(work)}"`).toBeDefined();
         expect(step?.if ?? '').toContain("steps.proof.outputs.reused != 'true'");

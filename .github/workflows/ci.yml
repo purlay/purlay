@@ -615,6 +615,7 @@ jobs:
           REPOSITORY: ${{ github.repository }}
           PROOF_FAMILY: browser
           PROOF_LEG: webkit (${{ matrix.shard }})
+          PROOF_WORK_STEP: the browser tests on WebKit
           # The switch: the repository variable CI_PROOF_REUSE=off makes every leg run, and still keep proofs.
           REUSE: ${{ vars.CI_PROOF_REUSE }}
         run: bun run ci:proof

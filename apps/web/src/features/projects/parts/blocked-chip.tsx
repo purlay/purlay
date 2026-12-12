@@ -22,10 +22,13 @@ const TIP_ATTRIBUTE = 'data-blocked-tip';
 export const BlockedChip = ({
   itemId,
   count,
+  short = false,
   className,
 }: {
   readonly itemId: string;
   readonly count: number;
+  /** Its lock and its count alone, where a compact card has no room for the word (Board design v1). */
+  readonly short?: boolean;
   readonly className?: string;
 }): React.JSX.Element => {
   const { t, format } = useI18n();
@@ -37,11 +40,12 @@ export const BlockedChip = ({
       className={cn(
         CHIP,
         'bg-pill-red-bg text-pill-red-ink inset-ring inset-ring-pill-red-edge',
+        short && 'px-1',
         className,
       )}
     >
       <WorkGlyph name="lock" size="xs" />
-      {t('projects.chip.blocked')}
+      {short ? null : t('projects.chip.blocked')}
       {count > 1 ? (
         <span className="pl-0-5 font-semibold tabular-nums">{format.number(count)}</span>
       ) : null}
@@ -52,9 +56,12 @@ export const BlockedChip = ({
 /** "Blocks n": how many open items wait on this one. */
 export const BlocksChip = ({
   count,
+  short = false,
   className,
 }: {
   readonly count: number;
+  /** Its glyph and its count alone, on a compact card. */
+  readonly short?: boolean;
   readonly className?: string;
 }): React.JSX.Element => {
   const { t, format } = useI18n();
@@ -62,10 +69,15 @@ export const BlocksChip = ({
     <span
       aria-hidden="true"
       data-chip="blocks"
-      className={cn(CHIP, 'text-ink-secondary inset-ring inset-ring-pill-neutral-edge', className)}
+      className={cn(
+        CHIP,
+        'text-ink-secondary inset-ring inset-ring-pill-neutral-edge',
+        short && 'px-1',
+        className,
+      )}
     >
       <WorkGlyph name="blocks" size="xs" />
-      {t('projects.chip.blocks')}
+      {short ? null : t('projects.chip.blocks')}
       <span className="pl-0-5 font-semibold tabular-nums">{format.number(count)}</span>
     </span>
   );

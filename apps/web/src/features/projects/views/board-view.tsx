@@ -310,9 +310,10 @@ const CardToolbar = ({
       onClick={stop}
       onDoubleClick={stop}
       className={cn(
-        'absolute top-2 right-2 z-raised flex items-center gap-0-5 rounded-2 bg-table-surface p-0-5 shadow-raised ring-1 ring-edge-container',
-        // On a phone only the menu stands, a finger's 44 in the card's corner over its key line, with no strip over the title.
-        'max-phone:top-0 max-phone:right-0 max-phone:bg-transparent max-phone:p-0 max-phone:shadow-none max-phone:ring-0',
+        // Raised with its own edge, so it stands off the card in every theme, a dark one too.
+        'absolute top-2 right-2 z-raised flex items-center gap-0-5 rounded-2 bg-table-surface p-0-5 shadow-raised-edge',
+        // On a phone only the menu stands, a finger's 44 in the card's corner, centred on its key line and short of its title.
+        'max-phone:-top-1 max-phone:right-0 max-phone:bg-transparent max-phone:p-0 max-phone:shadow-none',
         'opacity-0 transition-opacity duration-hover ease-standard group-hover:opacity-100 group-focus-within:opacity-100 has-aria-expanded:opacity-100 touch-only:opacity-100',
       )}
     >
@@ -1111,6 +1112,11 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     };
   });
 
+  /** By person, a card given to someone moves to their column: the focus goes with it, as with a move from its menu. */
+  const followIfMoved = (card: SnapshotItem, assigneeId: string | null): void => {
+    if (!byPerson || assigneeId === card.assigneeId) return;
+    following.current = { itemId: card.id, laneId: laneIdOf(true, { ...card, assigneeId }) };
+  };
   /** The day picker over a card's trigger: its due day, its start the earliest it may be. */
   const pickDueOf =
     (card: SnapshotItem) =>
@@ -1144,7 +1150,9 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
           const name =
             assigneeId === null
               ? t('projects.items.nobody')
-              : (people.find((each) => each.id === assigneeId)?.displayName ?? '');
+              : (people.find((each) => each.id === assigneeId)?.displayName ??
+                t('projects.work.former'));
+          followIfMoved(card, assigneeId);
           moveAssignee(card, { assigneeId, name });
         }}
         trigger={trigger}
@@ -1177,13 +1185,14 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
         pickAssignee={edit ? pickAssigneeOf(card) : undefined}
         rename={
           renaming === card.id
-            ? (title: string | null): void => {
+            ? (title: string | null, byKeys: boolean): void => {
                 setRenaming(null);
                 if (title !== null) rename(card, title);
-                // The focus goes back to the card, so the keys carry on from it.
-                requestAnimationFrame(() => {
-                  cards.current.get(card.id)?.focus({ preventScroll: true });
-                });
+                // Ended by the keys, the focus goes back to the card, so they carry on from it; a blur leaves it where it went.
+                if (byKeys)
+                  requestAnimationFrame(() => {
+                    cards.current.get(card.id)?.focus({ preventScroll: true });
+                  });
               }
             : undefined
         }
@@ -1238,6 +1247,12 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
             dragged.current = false;
             return;
           }
+          // A control on the card (its due day, its face, its quick actions) or its title's field is its own: not the card.
+          if (
+            event.target instanceof Element &&
+            event.target.closest('button, textarea, [data-card-toolbar]') !== null
+          )
+            return;
           if (renaming === card.id) return;
           actions.open(card.id);
         }}
@@ -1264,6 +1279,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
               edit={edit}
               mine={card.assigneeId === user.id}
               onAssignMe={() => {
+                followIfMoved(card, user.id);
                 assignMe(card);
               }}
               pickDue={pickDueOf(card)}

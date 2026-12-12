@@ -652,7 +652,7 @@ export const EXEMPT: Readonly<Record<string, string>> = {
     'decorative: the composer’s resting edge, one fine line; the box also has its fill, its words and its caret',
   'composer-hover': 'decorative: the composer’s edge under the pointer, a hair firmer than at rest',
   'border-default':
-    'decorative: the resting edge of a secondary button and the composer, a step firmer than a divider; the control also has its fill and its words (a field whose edge is the only cue uses `border-strong`)',
+    'decorative: the resting edge of a secondary button and the composer, a step firmer than a divider; the control also has its fill and its words (a field’s edge is `field-edge`, D-400; a checkbox’s and a radio’s `border-strong`)',
   'nav-rail': 'a background; it is the `background` of the pairs above',
   'nav-surface': 'a background; it is the `background` of the pairs above',
   'nav-hover': 'a background; it is the `background` of the pairs above',

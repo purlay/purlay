@@ -941,12 +941,15 @@
     min-height: var(--dash-fig-col);
     resize: vertical;
     padding: var(--space-2) var(--space-3);
-    border: var(--space-hair) solid var(--table-border);
+    border: var(--space-hair) solid var(--field-edge);
     border-radius: var(--space-2);
     background: var(--field);
     color: var(--ink);
     font-size: var(--text-control-size);
     line-height: var(--space-4-5);
+  }
+  & [data-d~='wr-side'] textarea:hover {
+    border-color: var(--field-edge-hover);
   }
   & [data-d~='wr-side'] textarea:focus {
     outline: none;
@@ -2386,12 +2389,15 @@
     min-height: var(--dash-fig-col);
     resize: vertical;
     padding: var(--space-2) var(--space-3);
-    border: var(--space-hair) solid var(--table-border);
+    border: var(--space-hair) solid var(--field-edge);
     border-radius: var(--radius-md);
     background: var(--field);
     color: var(--ink);
     font-size: var(--text-control-size);
     line-height: var(--space-4-5);
+  }
+  & [data-d~='wr-side'] textarea:hover {
+    border-color: var(--field-edge-hover);
   }
   & [data-d~='wr-side'] textarea:focus {
     outline: none;

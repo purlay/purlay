@@ -124,7 +124,7 @@ const DayInput = ({
         event.preventDefault();
         if (event.currentTarget.value !== day) onDay(event.currentTarget.value);
       }}
-      className="h-small w-full min-w-0 rounded-md border-hairline border-table-border bg-field px-2 text-control font-normal text-ink outline-none focus:border-accent focus:bg-table-surface focus:shadow-input-focus"
+      className="h-small w-full min-w-0 rounded-md border-hairline border-field-edge bg-field px-2 text-control font-normal text-ink outline-none hover:border-field-edge-hover focus:border-accent focus:bg-table-surface focus:shadow-input-focus"
     />
   </label>
 );

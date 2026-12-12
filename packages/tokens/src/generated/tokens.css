@@ -237,6 +237,7 @@
   --button-edge-hover: #4a4a53;
   --field-edge: #4a4a53;
   --field-edge-hover: #5c5c66;
+  --field-edge-bottom: #66666f;
   --switch-track: #4f4f51;
   --check-edge: #7a7a84;
   --check-fill: #5b8cf5;
@@ -490,6 +491,7 @@
   --button-edge-hover: #b4bac6;
   --field-edge: #b9c0cd;
   --field-edge-hover: #a8afbd;
+  --field-edge-bottom: #888e9b;
   --switch-track: #bebec6;
   --check-edge: #80808a;
   --check-fill: #2563eb;
@@ -743,6 +745,7 @@
   --button-edge-hover: #4a4a53;
   --field-edge: #4b4b6e;
   --field-edge-hover: #58587c;
+  --field-edge-bottom: #6a6a8c;
   --switch-track: #4f4f51;
   --check-edge: #7a7a84;
   --check-fill: #5b8cf5;

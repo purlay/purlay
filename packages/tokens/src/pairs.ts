@@ -135,6 +135,11 @@ const BUTTON_HOVER_STEP = 1.05;
 const FIELD_EDGE = { minimum: 1.6, maximum: 2.4 } as const;
 /** The same edge under the pointer, a step firmer and still short of 3:1 (D-400). */
 const FIELD_EDGE_HOVER = { minimum: 2, maximum: 3 } as const;
+/**
+ * A field's bottom edge (D-400): its 3:1 boundary (WCAG 1.4.11), the one side drawn firm while the others stay soft, on every
+ * ground a field or the composer sits on and on the field's own fill. A ceiling keeps it the lightest grey that reaches 3:1.
+ */
+const FIELD_EDGE_BOTTOM = { minimum: BOUNDARY, maximum: 3.8 } as const;
 /** Where a field sits: the projects product's page and containers, its own fill, chat's and settings' surfaces. */
 const FIELD_GROUNDS = [
   'table-page',
@@ -353,6 +358,12 @@ export const PAIRS: readonly Pair[] = [
     FIELD_EDGE_HOVER.minimum,
     'a field’s edge under the pointer, a step firmer and short of 3:1 (D-400)',
   ).map((pair): Pair => ({ ...pair, maximum: FIELD_EDGE_HOVER.maximum })),
+  ...cross(
+    ['field-edge-bottom'],
+    [...FIELD_GROUNDS, 'surface-000'],
+    FIELD_EDGE_BOTTOM.minimum,
+    'a field’s and the composer’s bottom edge: the 3:1 boundary of a place to type, on its fill and on what is around it (D-400)',
+  ).map((pair): Pair => ({ ...pair, maximum: FIELD_EDGE_BOTTOM.maximum })),
   ...SOLID_HUES.map((hue): Pair => ({
     foreground: `solid-${hue}-ink`,
     background: `solid-${hue}-bg`,

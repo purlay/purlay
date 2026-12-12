@@ -98,6 +98,7 @@
   --color-button-edge-hover: var(--button-edge-hover);
   --color-field-edge: var(--field-edge);
   --color-field-edge-hover: var(--field-edge-hover);
+  --color-field-edge-bottom: var(--field-edge-bottom);
   --color-switch-track: var(--switch-track);
   --color-check-edge: var(--check-edge);
   --color-check-fill: var(--check-fill);

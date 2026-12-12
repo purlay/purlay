@@ -1373,8 +1373,9 @@ test.describe('the views bar (G1.V)', () => {
     const made = await makeProject(api('dogancan'), workspace, name, {
       leadId: tenant.userIds.dogancan,
     });
-    const views = await saveViews(api('dogancan'), tenant.workspaceId, made.detail.id, 5);
-    const personal = views.slice(2);
+    // Three personal views and no shared ones: with List, Board and Timeline, the six tabs the bar draws whole; one more and
+    // the last goes to "N more", where a tab has no box to drag.
+    const personal = await saveViews(api('dogancan'), tenant.workspaceId, made.detail.id, 3, 0);
     const [a, , c] = personal;
     if (a === undefined || c === undefined) throw new Error('no views were made');
     await signIn();

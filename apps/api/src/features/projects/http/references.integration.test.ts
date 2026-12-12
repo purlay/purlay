@@ -632,6 +632,30 @@ describe('integration: what a reader is told of the items referred to', () => {
     });
   });
 
+  test('a person mentioned in an excerpt is named only while a member of the workspace: one who left is the bare mark', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const target = await anItem(world, 'Hedef');
+      const source = await anItem(world, 'Kaynak');
+      const commented = await world.call(
+        'POST',
+        `/api/workspaces/${world.workspace}/work-items/${source.id}/comments`,
+        world.oz,
+        { body: `<@${world.mel.userId}> ve <@${world.oz.userId}> bakın ${ref(target)}` },
+      );
+      expect(outcome(commented)).toEqual({ status: 201, code: undefined });
+      const named = mentionPage(await mentionsOf(world, target, world.gul)).data[0];
+      expect(named?.excerpt).toBe('@mel ve @oz bakın X-1');
+      await db
+        .deleteFrom('workspace_members')
+        .where('workspace_id', '=', world.workspace)
+        .where('user_id', '=', world.mel.userId)
+        .execute();
+      const left = mentionPage(await mentionsOf(world, target, world.gul)).data[0];
+      expect(left?.excerpt).toBe('@ ve @oz bakın X-1');
+    });
+  });
+
   test('"Mentioned in" pages newest first, and is the item’s 404 for one the reader may not see', async () => {
     await withRollback(async (db) => {
       const world = await aWorld(db);

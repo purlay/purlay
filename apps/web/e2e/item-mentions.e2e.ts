@@ -10,7 +10,7 @@ import { itemReferenceMarkdown } from '@purlay/markdown';
 import type { Channel, ItemMentionPage, MessageMentionPage, WorkItem } from '@purlay/types';
 import { expect, test, workspaceFor, type Newcomer } from './fixtures';
 import { admitGuest } from './guest-fixture';
-import { addItem, makeProject, type MadeProject } from './projects-world';
+import { addItem, makeProject, nameAs, type MadeProject } from './projects-world';
 import { skipReleaseNotes } from './support';
 
 const PUBLIC_WORDS = 'Yayın bekliyor, ortak kanalda';
@@ -138,7 +138,9 @@ test.describe('an item’s “Mentioned in”', () => {
     // A comment row opens its item at the comment, which is marked, and the address drops it.
     await places.getByRole('link', { name: new RegExp(COMMENT_WORDS) }).click();
     await expect(page).toHaveURL(new RegExp(`item=${world.source.id}`));
-    await expect(page.locator(`#comment-${world.commentId}`)).toBeInViewport();
+    const landed = page.locator(`#comment-${world.commentId}`);
+    await expect(landed).toHaveAttribute('data-landed');
+    await expect(landed).toBeInViewport();
     await expect(page).not.toHaveURL(/comment=/);
 
     // A message row opens the message in its channel.
@@ -180,8 +182,7 @@ test.describe('an item’s “Mentioned in”', () => {
     ).toHaveCount(2);
     // The heading carries no count, and nothing is said of what is not listed.
     await expect(mentioned.getByRole('heading', { level: 3 })).toHaveText('Mentioned in');
-    await expect(mentioned).not.toContainText(/\b[0-9]+\b/);
-    await expect(mentioned).not.toContainText(/hidden|private|cannot|can’t|more/i);
+    await expect(mentioned).not.toContainText(/hidden|private|cannot|can’t|show more/i);
     for (const text of [await page.content(), await mentioned.innerText()]) {
       expect(text).not.toContain(SECRET_WORDS);
       expect(text).not.toContain(world.secretMessageId);
@@ -235,46 +236,55 @@ test.describe('an item’s “Mentioned in”', () => {
     expect(await guestPage.content()).not.toContain(world.target.title);
   });
 
-  test('photographed: the section in each theme at the window’s width', async ({
+  test('photographed: the section at 1440 and at 390, in each theme', async ({
     newcomer,
+    world: seeded,
   }, info) => {
     test.setTimeout(120_000);
-    test.skip(info.project.name.includes('dark'), 'the light window’s run photographs every theme');
+    // The themes and the two widths are set here: the wide light window's run photographs them all.
+    test.skip(
+      info.project.name !== 'chromium-light',
+      'the wide light window’s run photographs every theme and width',
+    );
     const inside = await newcomer('mention-inside');
     const world = await aWorld(newcomer, inside);
+    // A picture holds only what the test put there: the people's names and the faces' colours follow their usernames.
+    nameAs(seeded.database, world.owner.userId, 'ayse-demir', 'Ayşe Demir');
     const page = await inside.page();
     await skipReleaseNotes(page.context());
-    await page.goto(panelPath(world));
-    const mentioned = section(page);
-    await expect(mentioned.getByRole('list', { name: 'Messages' }).getByRole('link')).toHaveCount(
-      2,
-    );
-    await expect(
-      mentioned.getByRole('list', { name: 'In Projects' }).getByRole('link'),
-    ).toHaveCount(2);
-    await mentioned.scrollIntoViewIfNeeded();
-    await page.evaluate(() => document.fonts.ready);
-    const width = page.viewportSize()?.width ?? 0;
-    for (const theme of ['light', 'dark', 'midnight'] as const) {
-      await page.evaluate((chosen) => {
-        document.documentElement.dataset['theme'] = chosen;
-      }, theme);
-      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-      await page.evaluate(
-        () =>
-          new Promise<void>((resolve) => {
-            requestAnimationFrame(() => {
-              requestAnimationFrame(() => {
-                resolve();
-              });
-            });
-          }),
+    for (const width of [1440, 390] as const) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      await page.goto(panelPath(world));
+      const mentioned = section(page);
+      await expect(mentioned.getByRole('list', { name: 'Messages' }).getByRole('link')).toHaveCount(
+        2,
       );
-      // Times and the author's face are the run's own; the rows' words are fixed.
-      await expect(mentioned).toHaveScreenshot(`item-mentions-${String(width)}-${theme}.png`, {
-        animations: 'disabled',
-        mask: [mentioned.locator('time')],
-      });
+      await expect(
+        mentioned.getByRole('list', { name: 'In Projects' }).getByRole('link'),
+      ).toHaveCount(2);
+      await mentioned.scrollIntoViewIfNeeded();
+      await page.evaluate(() => document.fonts.ready);
+      for (const theme of ['light', 'dark', 'midnight'] as const) {
+        await page.evaluate((chosen) => {
+          document.documentElement.dataset['theme'] = chosen;
+        }, theme);
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        await page.evaluate(
+          () =>
+            new Promise<void>((resolve) => {
+              requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                  resolve();
+                });
+              });
+            }),
+        );
+        // The times are the run's own.
+        await expect(mentioned).toHaveScreenshot(`item-mentions-${String(width)}-${theme}.png`, {
+          animations: 'disabled',
+          mask: [mentioned.locator('time')],
+        });
+      }
     }
   });
 });

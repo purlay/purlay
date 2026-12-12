@@ -25,8 +25,9 @@ of what was written. The owner answered it with a small additive change: an `exc
   This replaces the design's "the chip is the action": one target for the row, not two.
 - **The excerpt (API, additive, no migration).** `ItemMention.excerpt`: one line of plain text of at most
   `ITEM_MENTION_EXCERPT_MAX` (160) characters around the first reference to the target, ellipsis where cut, on whole characters.
-  Built from the stored body, never from a lookup: every reference reads as the label its author typed (a description is read as
-  Markdown, a comment as plain text), a mentioned person by name, direction marks and zero-width spaces dropped. So it holds no
+  Built from the stored body, never from a lookup of items: every reference reads as the label its author typed (a description is read as
+  Markdown, a comment as plain text), a mentioned person by name only while a member of the workspace (one who left is the bare
+  mark), direction marks and zero-width spaces dropped. So it holds no
   item's title and nothing the reader may not read: the text of a description or comment is what any reader of the workspace's
   projects may read already. Chat's rows carry the message as stored and the client reads it into a line as it reads every list
   of messages (`excerptOf`, then the same cut, `excerptAround` in `@purlay/markdown`).
@@ -45,6 +46,10 @@ of what was written. The owner answered it with a small additive change: an `exc
   to see it; the label is what the author typed.
 - **All pages at once, or 50 rows open at first:** a panel is not a feed; the list asks five.
 - **The chip as the row's only action:** two targets in one row (the chip and the row) and a smaller press area on a phone.
+
+**Open for the owner.** The first page of five rows and 25 more at each Show more (the design's page of 50 was a product number
+beside its three rows); the whole row as one link, replacing the design's chip as the only action; the group name "In Projects"
+for descriptions, comments and finishing reasons; the "Messages" group hidden where chat is not run rather than drawn empty.
 
 **Cost of reversing.** The section is one component and one line in the panel; the excerpt is one function and one field the
 client may ignore. No stored data changes.

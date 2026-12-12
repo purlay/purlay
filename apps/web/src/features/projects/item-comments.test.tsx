@@ -675,7 +675,7 @@ describe('a comment an address points at (D-395)', () => {
     const target = view.container.querySelector(`#comment-${commentId(3)}`);
     expect(target).not.toBeNull();
     expect(scrolled).toHaveLength(1);
-    expect(scrolled[0]).toBe(target);
+    expect(scrolled[0]).toBe(target ?? undefined);
     expect(target?.hasAttribute('data-landed')).toBe(true);
     expect(
       view.container.querySelector(`#comment-${commentId(1)}`)?.hasAttribute('data-landed'),

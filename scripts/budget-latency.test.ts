@@ -26,17 +26,17 @@ describe('the latency budget’s door', () => {
     });
     const address = server.address();
     if (address === null || typeof address === 'string') throw new Error('no port');
-    const given: (readonly string[])[] = [];
+    const given: { readonly command: string; readonly args: readonly string[] }[] = [];
     const result = await main(
       { DATABASE_URL: `postgres://x:y@127.0.0.1:${String(address.port)}/z` },
       ['--record', 'kept.json'],
-      async (args) => {
-        given.push(args);
+      async (command, args) => {
+        given.push({ command, args });
         return await Promise.resolve(1);
       },
     );
     server.close();
-    expect(given).toEqual([['--record', 'kept.json']]);
+    expect(given).toEqual([{ command: COMMAND, args: ['--record', 'kept.json'] }]);
     expect(result).toEqual({ line: null, code: 1 });
   });
 

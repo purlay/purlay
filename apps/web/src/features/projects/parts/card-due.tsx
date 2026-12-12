@@ -71,8 +71,9 @@ const LOOK: Readonly<Record<DueState['kind'], string>> = {
   late: 'bg-pill-red-bg px-2 text-pill-red-ink inset-ring inset-ring-pill-red-edge font-medium',
   today:
     'bg-pill-amber-bg px-2 text-pill-amber-ink inset-ring inset-ring-pill-amber-edge font-medium',
-  soon: 'px-1 text-ink-secondary font-medium',
-  later: 'px-1 text-ink-tertiary',
+  // A quiet day has no fill: its glyph lines up with the key's and the foot's glyphs, its padding only for the hover's.
+  soon: 'px-1 text-ink-secondary font-medium first:-ml-1',
+  later: 'px-1 text-ink-tertiary first:-ml-1',
 };
 
 interface DueChipProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -104,6 +105,8 @@ export const DueChip = forwardRef<HTMLButtonElement, DueChipProps>(
         {...rest}
         ref={ref}
         type="button"
+        // Not a stop of its own: the card is the board's one stop, D and its menu the keys' way to its due day.
+        tabIndex={-1}
         data-card-due={state.kind}
         aria-label={t('projects.board.dueOf', { words: words.said })}
         className={cn(

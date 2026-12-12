@@ -1270,6 +1270,21 @@ describe('a card’s densities, quick actions and changes in place (D-394)', () 
     expect(view.queryByRole('textbox', { name: 'Title of IZM-19' })).toBeNull();
   });
 
+  test('a click on its due day or its face opens that picker alone, not the card', async () => {
+    const { view, opened } = await draw();
+    await person().click(
+      within(card(view, 'IZM-19')).getByRole('button', { name: 'Due date: Dec 2' }),
+    );
+    await view.findByRole('dialog');
+    await person().keyboard('{Escape}');
+    await person().click(
+      within(card(view, 'IZM-14')).getByRole('button', { name: 'Assignee: Alice' }),
+    );
+    await view.findByRole('listbox');
+    await person().keyboard('{Escape}');
+    expect(opened).toEqual([]);
+  });
+
   test('its face opens the person picker: who is chosen is sent', async () => {
     const { view, changes } = await draw();
     await person().click(

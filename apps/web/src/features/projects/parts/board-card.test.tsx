@@ -119,6 +119,19 @@ describe('a card of the Board', () => {
     expect(container.querySelector('[data-meter]')?.className).toContain('bg-pill-green-ink');
   });
 
+  test('spacious draws no line for what it is in when it is in nothing', async () => {
+    const { container } = await renderApp(
+      <BoardCard
+        item={ITEM}
+        facts={{ ...FACTS, within: null }}
+        today={TODAY}
+        toolbar={null}
+        density="spacious"
+      />,
+    );
+    expect(container.querySelector('[data-card-within]')).toBeNull();
+  });
+
   test('compact keeps the priority and blocked as marks in the foot, no badge row', async () => {
     const { container } = await renderApp(
       <BoardCard
@@ -133,7 +146,8 @@ describe('a card of the Board', () => {
     expect(container.querySelector('[data-card-badges]')).toBeNull();
     const foot = container.querySelector('[data-card-foot]');
     expect(foot?.querySelector('[data-card-priority]')).not.toBeNull();
-    expect(foot?.querySelector('[data-chip="blocked"]')).not.toBeNull();
+    // Blocked is its lock alone there, the words left to the card's sentence (Board design v1).
+    expect(foot?.querySelector('[data-chip="blocked"]')?.textContent).toBe('');
     expect(foot?.textContent).toContain('High');
   });
 
@@ -200,8 +214,9 @@ describe('a card of the Board', () => {
     expect(asked).toEqual(['due', 'assignee']);
     expect(getByRole('button', { name: 'Due date: Nov 25, 6 days late' })).toBeTruthy();
     const face = getByRole('button', { name: 'Assignee: Ayşe Demir' });
-    // Its initials are drawn, not said: the button's name says who, so what is read and what is seen never disagree (axe).
-    expect(face.firstElementChild?.getAttribute('aria-hidden')).toBe('true');
+    // Its initials are drawn beside it, under it: the button holds no words, so what is read and what is seen never disagree
+    // (axe's label-content-name-mismatch).
+    expect(face.textContent).toBe('');
   });
 
   test('compact keeps its foot one line wherever it stands, so every compact card is one height', async () => {

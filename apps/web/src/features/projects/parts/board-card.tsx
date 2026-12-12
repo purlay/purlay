@@ -10,7 +10,7 @@
  * than a line of its own, the foot stays one line and the title its lines, so every row keeps its height.
  */
 import type { SavedViewDensity, SnapshotItem } from '@purlay/types';
-import { forwardRef, useRef } from 'react';
+import { forwardRef, useEffect, useRef } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
@@ -65,8 +65,11 @@ interface BoardCardProps extends React.HTMLAttributes<HTMLDivElement> {
   readonly pickDue?: Picker | undefined;
   /** For whoever may change it: its face (or an empty one) a button the person picker opens from. */
   readonly pickAssignee?: Picker | undefined;
-  /** Its title is being changed in place: told the new title, or `null` for no change, when the field is left. */
-  readonly rename?: ((title: string | null) => void) | undefined;
+  /**
+   * Its title is being changed in place: told the new title, or `null` for no change, when the field is left, and whether by
+   * the keys (Enter, Escape), whose focus goes back to the card.
+   */
+  readonly rename?: ((title: string | null, byKeys: boolean) => void) | undefined;
 }
 
 const NOTHING_HIDDEN: ReadonlySet<string> = new Set();
@@ -107,53 +110,66 @@ export const renamed = (asked: string, was: string): string | null => {
   return title === '' || title === was ? null : title;
 };
 
-/** The title changed in place: the words as they are, Enter keeps them, Escape and a blank or unchanged title do nothing. */
+/**
+ * The title changed in place: the words as they are, Enter keeps them, Escape and a blank or unchanged title do nothing; a
+ * blur keeps them too. Told how it ended: by the keys, whose focus goes back to the card, or by the focus leaving for
+ * somewhere the person chose. A field taken off the page unanswered (its row scrolled out of a windowed column) is no change.
+ */
 const TitleField = ({
   item,
   label,
   className,
-  rows,
   onDone,
 }: {
   readonly item: SnapshotItem;
   readonly label: string;
   readonly className: string;
-  /** One line compact, two otherwise: the card keeps its lines while its title is typed. */
-  readonly rows: number;
-  readonly onDone: (title: string | null) => void;
+  readonly onDone: (title: string | null, byKeys: boolean) => void;
 }): React.JSX.Element => {
   // Told once: Enter or Escape ends it, and the blur of the field leaving then is not a second answer.
   const ended = useRef(false);
-  const end = (title: string | null): void => {
+  const field = useRef<HTMLTextAreaElement | null>(null);
+  const latest = useRef(onDone);
+  latest.current = onDone;
+  const end = (title: string | null, byKeys: boolean): void => {
     if (ended.current) return;
     ended.current = true;
-    onDone(title);
+    latest.current(title, byKeys);
   };
+  const endRef = useRef(end);
+  endRef.current = end;
+  useEffect(() => {
+    // Opened by the person's own F2 or double click: it takes the focus, its words chosen to be typed over.
+    field.current?.focus();
+    field.current?.select();
+    return (): void => {
+      // Gone from the page without an answer: no change. Read once the page has settled, since a development build
+      // takes an effect down and up again with its element still in place.
+      const element = field.current;
+      queueMicrotask(() => {
+        if (element !== null && !element.isConnected) endRef.current(null, false);
+      });
+    };
+  }, []);
   return (
     <textarea
-      ref={(field) => {
-        // Opened by the person's own F2 or double click: it takes the focus, its words chosen to be typed over.
-        if (field !== null && document.activeElement !== field) {
-          field.focus();
-          field.select();
-        }
-      }}
+      ref={field}
       aria-label={label}
       defaultValue={item.title}
-      rows={rows}
+      rows={1}
       autoComplete="off"
       onKeyDown={(event) => {
         event.stopPropagation();
         if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
           event.preventDefault();
-          end(renamed(event.currentTarget.value, item.title));
+          end(renamed(event.currentTarget.value, item.title), true);
         } else if (event.key === 'Escape') {
           event.preventDefault();
-          end(null);
+          end(null, true);
         }
       }}
       onBlur={(event) => {
-        end(renamed(event.currentTarget.value, item.title));
+        end(renamed(event.currentTarget.value, item.title), false);
       }}
       onPointerDown={(event) => {
         event.stopPropagation();
@@ -163,7 +179,9 @@ const TitleField = ({
       }}
       className={cn(
         className,
-        'line-clamp-none block w-full resize-none rounded-1 bg-table-surface text-ink outline-none select-text inset-ring inset-ring-work-focus',
+        // As tall as its words, from one line: the card does not jump as the field opens. Its 2px inside, given back by a
+        // margin, keeps the words where they stood and off the field's edge.
+        'field-sizing-content -mx-0-5 line-clamp-none block resize-none rounded-1 bg-table-surface px-0-5 text-ink outline-none select-text inset-ring inset-ring-work-focus',
       )}
     />
   );
@@ -256,8 +274,8 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
       );
     const chips = (
       <>
-        {blocked > 0 ? <BlockedChip itemId={item.id} count={blocked} /> : null}
-        {blocks > 0 ? <BlocksChip count={blocks} /> : null}
+        {blocked > 0 ? <BlockedChip itemId={item.id} count={blocked} short={compact} /> : null}
+        {blocks > 0 ? <BlocksChip count={blocks} short={compact} /> : null}
       </>
     );
     const badges =
@@ -288,36 +306,35 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
         />
       )
     ) : (
-      pickAssignee(
-        <button
-          type="button"
-          aria-label={t('projects.board.assigneeOf', {
-            name: facts.assignee?.name ?? t('projects.items.nobody'),
-          })}
-          className={cn(
-            'relative inline-grid shrink-0 cursor-pointer place-items-center rounded-pill',
-            // A finger's 44 on a phone, over the foot's own height.
-            'max-phone:after:absolute max-phone:after:top-1/2 max-phone:after:left-1/2 max-phone:after:size-touch max-phone:after:-translate-1/2',
-            // Nobody yet: an empty face, quiet until the card is under the pointer or holds the focus (always to the touch).
-            facts.assignee === null &&
-              'size-face-sm text-ink-tertiary opacity-0 inset-ring inset-ring-control-edge group-focus-within:opacity-100 group-hover:opacity-100 hover:text-ink focus-visible:opacity-100 touch-only:opacity-100',
-          )}
-        >
-          {facts.assignee === null ? (
+      // The face is drawn beside the button, under it, not inside: the button holds no words of its own, so what is seen (the
+      // initials) and what is said (who) never disagree (axe's label-content-name-mismatch), and its name says who.
+      <span className="relative inline-grid shrink-0 place-items-center">
+        {facts.assignee === null ? (
+          <span
+            aria-hidden="true"
+            className="inline-grid size-face-sm place-items-center rounded-pill text-ink-tertiary inset-ring inset-ring-control-edge"
+          >
             <WorkGlyph name="user" size="xs" />
-          ) : (
-            // Its initials are drawn, not said: the button's name says who (axe's label-content-name-mismatch).
-            <span aria-hidden="true" className="flex">
-              <Face
-                name={facts.assignee.name}
-                username={facts.assignee.username}
-                size="sm"
-                label={facts.assignee.name}
-              />
-            </span>
-          )}
-        </button>,
-      )
+          </span>
+        ) : (
+          <Face name={facts.assignee.name} username={facts.assignee.username} size="sm" />
+        )}
+        {pickAssignee(
+          <button
+            type="button"
+            // Not a stop of its own: the card is the board's one stop, its menu and F2 the keys' way to the same.
+            tabIndex={-1}
+            aria-label={t('projects.board.assigneeOf', {
+              name: facts.assignee?.name ?? t('projects.items.nobody'),
+            })}
+            className={cn(
+              'absolute inset-0 cursor-pointer rounded-pill transition-shadow duration-hover ease-standard hover:shadow-pill-hover',
+              // A finger's 44 on a phone, over the foot's own height.
+              'max-phone:after:absolute max-phone:after:top-1/2 max-phone:after:left-1/2 max-phone:after:size-touch max-phone:after:-translate-1/2',
+            )}
+          />,
+        )}
+      </span>
     );
     return (
       <div
@@ -367,13 +384,14 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
             item={item}
             label={t('projects.board.renameField', { key: facts.key })}
             className={TITLE[density]}
-            rows={compact ? 1 : 2}
             onDone={rename}
           />
         )}
         {ownLine && !fixed ? noteWords : null}
-        {density === 'spacious' && !(ownLine && !fixed) ? (
-          <div className="truncate text-fine text-ink-tertiary">{facts.within ?? ''}</div>
+        {density === 'spacious' && !(ownLine && !fixed) && facts.within !== null ? (
+          <div data-card-within="" className="truncate text-fine text-ink-tertiary">
+            {facts.within}
+          </div>
         ) : null}
         {badges}
         {/*

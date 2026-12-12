@@ -16,7 +16,7 @@ power of the ratio, rounded; the second strand (half powers) gives two steps. Li
 | `text-sm` | 12 | ^-1 | 16 / 20 | 0 | caption, fine, pill, pill-small, initials-md, fine-loose |
 | `text-ui` | 13 | ^-0.5 | 20 | 0 | label, code, control, note, meta, group-pill, meta-loose, card-line |
 | `text-md` | 14 | ^0 | 20 / 24 | 0 | body, row, prose, comment, counter, lede |
-| `text-lg` | 16 | ^1 | 24 | -0.011 | title, summary-figure |
+| `text-lg` | 16 | ^1 | 24 | -0.011 | title, summary-figure, card-title-spacious |
 | `text-xl` | 18 | ^2 | 24 / 28 | -0.015 | dialog-title |
 | `text-2xl` | 20 | ^3 | 28 | -0.015 | page-title-narrow, panel-title |
 | `text-2xl-plus` | 22 | ^4 | 28 | -0.02 |  |
@@ -106,6 +106,7 @@ A role is re-valued by pointing it at another primitive; nothing is renumbered.
 | `text-fine-loose` | text style size | `text-sm` | 12px |
 | `text-meta-loose` | text style size | `text-ui` | 13px |
 | `text-card-line` | text style size | `text-ui` | 13px |
+| `text-card-title-spacious` | text style size | `text-lg` | 16px |
 | `text-lede` | text style size | `text-md` | 14px |
 
 ## Text styles
@@ -149,6 +150,7 @@ A role is re-valued by pointing it at another primitive; nothing is renumbered.
 | `text-fine-loose` | 12px | 1.6667 | 400 | 0em | yes |
 | `text-meta-loose` | 13px | 1.5385 | 400 | 0em | yes |
 | `text-card-line` | 13px | 1.5385 | 400 | 0em | yes |
+| `text-card-title-spacious` | 16px | 1.5 | 500 | -0.011em | yes |
 | `text-lede` | 14px | 1.4286 | 400 | 0em | yes |
 
 ## Off the scale

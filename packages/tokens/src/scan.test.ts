@@ -269,11 +269,11 @@ describe('the numeric constants', () => {
       ].join('\n'),
     });
     expect(result.constants.map((one) => `${one.key} ${one.sink}`)).toEqual([
-      'TINT_MS = 1_200 duration',
-      'RADIUS = 48 r',
-      'QUIET = 4 viewBox',
+      'TINT_MS = 1_200 in A duration',
+      'RADIUS = 48 in A r',
+      'QUIET = 4 in A viewBox',
       // The 21 is written where the side is computed, and drawn.
-      'side = 21 + QUIET * 2 viewBox',
+      'side = 21 + QUIET * 2 in A viewBox',
     ]);
     expect(result.scanned.constants).toBe(5);
   });
@@ -292,7 +292,7 @@ describe('the numeric constants', () => {
     });
     // Only the margin is drawn: its 8 and 16 are raw; the breakpoint and the count decide, and draw nothing.
     expect(result.constants.map((one) => `${one.key} ${one.sink}`)).toEqual([
-      'margin = narrow ? 8 : 16 x',
+      'margin = narrow ? 8 : 16 in A x',
     ]);
   });
 
@@ -303,7 +303,7 @@ describe('the numeric constants', () => {
         "import { LIFT } from './a';\nexport const B = () => <div style={{ opacity: LIFT }} />;\n",
     });
     expect(result.constants.map((one) => `${one.file} ${one.key} ${one.sink}`)).toEqual([
-      'a.ts LIFT = 0.6 style',
+      'a.ts LIFT = 0.6 in B style',
     ]);
   });
 
@@ -313,8 +313,8 @@ describe('the numeric constants', () => {
         'const NEAR_END_PX = 80;\nconst ROW_GAP = 6;\nconst LEAVE_MS = 150;\nconst TIP_HEIGHT_MS = 9;\nexport const near = (y: number) => y < NEAR_END_PX + ROW_GAP || setTimeout(go, LEAVE_MS + TIP_HEIGHT_MS);\n',
     });
     expect(result.constants.map((one) => `${one.key} ${one.sink}`)).toEqual([
-      'NEAR_END_PX = 80 name',
-      'ROW_GAP = 6 name',
+      'NEAR_END_PX = 80 in a.ts name',
+      'ROW_GAP = 6 in a.ts name',
     ]);
   });
 
@@ -331,9 +331,9 @@ describe('the numeric constants', () => {
       ].join('\n'),
     });
     expect(result.constants.map((one) => `${one.key} ${one.sink}`)).toEqual([
-      'STATUS_SIZE holds 12 16 width',
-      'inset = 3 r',
-      'r = side / 2 - 1.25 cx',
+      'STATUS_SIZE holds 12 16 in Glyph width',
+      'inset = 3 in Glyph r',
+      'r = side / 2 - 1.25 in Glyph cx',
     ]);
   });
 });
@@ -363,5 +363,87 @@ describe('one rule for a length’s name', () => {
       )?.[1];
     expect(rule('../../../eslint.config.mjs')).toBeDefined();
     expect(rule('./scan.ts')).toBe(rule('../../../eslint.config.mjs'));
+  });
+});
+
+describe('the auditor’s counterexamples (D-399): each is read, or named as not read', () => {
+  test('a class list handed to classList, and one assembled there', () => {
+    const result = scan({
+      'a.ts':
+        "const DRAGGING = ['z-sticky', 'cursor-grabbing'];\nexport const go = (el: HTMLElement, m: string) => {\n  el.classList.add(...DRAGGING);\n  el.classList.add(`animate-feed-${m}`);\n};\n",
+    });
+    expect(
+      result.classes.filter((use) => use.dynamic !== true).map((use) => use.candidate),
+    ).toEqual(['z-sticky', 'cursor-grabbing']);
+    expect(
+      result.classes.filter((use) => use.dynamic === true).map((use) => use.candidate),
+    ).toEqual(['`animate-feed-${m}`']);
+  });
+
+  test('a prop named for classes handed by a call, not a JSX attribute', () => {
+    const result = scan({
+      'a.tsx':
+        "const make = ({ iconClassName }: { iconClassName: string }) => <i className={iconClassName} />;\nexport const A = () => make({ iconClassName: 'scale-110' });\n",
+    });
+    expect(classes(result)).toEqual(['scale-110']);
+  });
+
+  test('a class in an object spread as attributes', () => {
+    const result = scan({
+      'a.tsx': "export const A = () => <div {...{ className: 'scale-110' }} />;\n",
+    });
+    expect(classes(result)).toEqual(['scale-110']);
+  });
+
+  test('a let, and a parameter’s default, holding a number a style draws', () => {
+    const result = scan({
+      'a.tsx': [
+        'let W = 13;',
+        'export const A = () => <div style={{ width: W }} />;',
+        'export const B = ({ w = 13 }: Props) => <div style={{ width: w }} />;',
+      ].join('\n'),
+    });
+    expect(result.constants.map((one) => `${one.key} ${one.sink}`)).toEqual([
+      'W = 13 in A style',
+      'w = 13 in B style',
+    ]);
+  });
+
+  test('a number in any attribute that is not named as counting, and in a motion’s ease', () => {
+    const result = scan({
+      'a.tsx': [
+        'export const A = () => {',
+        '  animate(el, { ease: [0.3, 0.1, 0.2, 1] });',
+        '  return <marker markerWidth={13} refX={13} tabIndex={-1} rows={3} />;',
+        '};',
+      ].join('\n'),
+    });
+    expect(result.rawNumbers.map((one) => one.key)).toEqual([
+      'raw-value ease: [0.3, 0.1, 0.2, 1] in A',
+      'raw-value markerWidth={13} in A',
+      'raw-value refX={13} in A',
+    ]);
+  });
+
+  test('a style written as text', () => {
+    const result = scan({
+      'a.ts':
+        "export const A = (el: HTMLElement) => {\n  el.style.cssText = 'height:13px';\n  el.setAttribute('style', 'width: 9px');\n};\n",
+    });
+    expect(result.rawNumbers.map((one) => one.key)).toEqual([
+      "raw-value el.style.cssText = 'height:13px' in A",
+      "raw-value el.setAttribute('style', 'width: 9px') in A",
+    ]);
+  });
+
+  test('a constant’s site names where it is drawn, so the same name and value elsewhere is a new site', () => {
+    const result = scan({
+      'a.tsx': 'const RADIUS = 48;\nexport const Ring = () => <circle r={RADIUS} />;\n',
+      'b.tsx': 'const RADIUS = 48;\nexport const Dot = () => <circle r={RADIUS} />;\n',
+    });
+    expect(result.constants.map((one) => one.key)).toEqual([
+      'RADIUS = 48 in Ring',
+      'RADIUS = 48 in Dot',
+    ]);
   });
 });

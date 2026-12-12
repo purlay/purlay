@@ -286,7 +286,10 @@ const commentText = (comment) => comment.value.trim();
  */
 const ALLOWED_CONSTANTS = JSON.parse(
   readFileSync(new URL('./packages/tokens/exceptions.json', import.meta.url), 'utf8'),
-).exceptions.flatMap((exception) => (exception.gate === 'constant' ? exception.sites : []));
+).exceptions.flatMap((exception) =>
+  // A site is `NAME = value in Symbol`; lint sees the declaration, so it reads the constant's part.
+  exception.gate === 'constant' ? exception.sites.map((site) => site.replace(/ in \S+$/, '')) : [],
+);
 
 const purlay = {
   rules: {

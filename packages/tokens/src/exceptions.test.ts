@@ -25,8 +25,9 @@ const finding = (site: string, gate: HardFinding['gate'] = 'local-raw'): HardFin
   where: 'features/x.css:3',
 });
 const records: Readonly<Record<string, string>> = {
-  'D-399': 'The exceptions: heat-ramp, soft-edge.',
-  'D-247': 'A control edge is soft.',
+  'D-399': 'The exceptions: `heat-ramp`, `soft-edge`.',
+  // Uses the word, never names the id.
+  'D-247': 'A control edge is soft; the heat-ramp is a ramp.',
 };
 const decision = (id: string): string | undefined => records[id];
 

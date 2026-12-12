@@ -215,7 +215,7 @@ moves toward the scale. A use of one is reported by `bun run design:report`, not
 
 ## Named exceptions
 
-41 exceptions in `packages/tokens/exceptions.json`, the only way past a hard design gate (D-399): a raw
+43 exceptions in `packages/tokens/exceptions.json`, the only way past a hard design gate (D-399): a raw
 value, a place the scanner cannot read, a contrast under its floor. Each names its sites by content, its value, why, and the
 record that allows it and names it.
 
@@ -251,15 +251,17 @@ record that allows it and names it.
 | `scroll-thresholds` | constant | 80, 48, 80 px | Scroll distances: how near the end a feed counts as at the end. Thresholds, not drawn lengths. | D-399 | 3 |
 | `drag-thresholds` | constant | 2, 4 px | How far a pointer moves before a drag starts, and the edge it reads: thresholds, not drawn lengths. | D-399 | 2 |
 | `svg-user-units` | constant | 56, 48, 2.5, 4, 4, 4 | Geometry in an SVG’s own user units (its viewBox): the hero ring, the chart’s dots, the QR code’s quiet zone in modules. | D-399 | 6 |
-| `overscan-rows` | constant | 4, 6 rows | How many rows a window draws past its edge: a count, which places rows at their token heights. | D-399 | 2 |
+| `overscan-rows` | constant | 4, 6 rows | How many rows a window draws past its edge: a count, which places rows at their token heights. | D-399 | 7 |
 | `new-row-tint` | constant | 1200ms | The new row’s tint fades over 1.2s; no step holds it. Its motion moves onto the tokens in polish round 2’s motion PR. | D-399 | 1 |
 | `lifted-row-opacity` | constant | 0.96 | A dragged row’s opacity, kept in a constant; it moves into the opacity family (`cssVar`) in a follow-up. | D-399 | 1 |
+| `popover-placement` | raw-value | 4, 6, 8 px off the trigger; 8 or 16 px from the viewport edge | Radix places a menu, a popover and a tooltip by a number of px and takes no custom property. Found by the scanner’s new reach (any numeric attribute is judged now); reading them from lengthPx is the follow-up. | D-399 | 30 |
+| `feed-motion-class` | not-understood | `animate-feed-${movement}` | The chat feed’s arrival motion picks its animation class by name at runtime, through classList, which no gate read before. Found by the scanner’s new reach; a table of whole class names replaces it in a follow-up. | D-399 | 1 |
 | `burn-up-label-offsets` | raw-value | 4, 8 and 16 off a point or the plot | The burn-up chart’s labels sit a few px off the point or the plot they name, in the chart’s own SVG space. | D-399 | 10 |
-| `burn-up-margins` | constant | margins 10, 26, 34; right 64 or 140; the tip 70 above | The burn-up chart’s plot margins and its tip’s offset, in the chart’s own SVG space. | D-399 | 3 |
+| `burn-up-margins` | constant | margins 10, 26, 34; right 64 or 140; the tip 70 above | The burn-up chart’s plot margins and its tip’s offset, in the chart’s own SVG space. | D-399 | 4 |
 | `glyph-geometry` | raw-value | r ± 0.75, the tick’s path, an edge at 0.7 | A health or status glyph drawn in its own viewBox: a ring’s radius, a tick’s path, an edge’s opacity. | D-399 | 4 |
 | `glyph-sizes` | constant | boxes 8, 12, 16; a ring 1.25 inside | A glyph’s viewBox at each size, the box its classes size it to; its ring set in by half a stroke. | D-399 | 3 |
-| `chart-grid-placement` | constant | day and column counts | Counts that place a mark on the burn-up’s days and the heat calendar’s columns: a grid’s places, not lengths. | D-399 | 4 |
-| `timeline-zoom-presets` | constant | 4, 16, 48 px a day | A day’s width at the Timeline’s Day, Week and Month presets (D-398); the zoom between them is continuous. | D-399 | 1 |
+| `chart-grid-placement` | constant | day and column counts | Counts that place a mark on the burn-up’s days and the heat calendar’s columns: a grid’s places, not lengths. | D-399 | 5 |
+| `timeline-zoom-presets` | constant | 4, 16, 48 px a day | A day’s width at the Timeline’s Day, Week and Month presets (D-398); the zoom between them is continuous. | D-399 | 6 |
 | `soft-control-edge` | contrast | 1.67–1.89:1 in light (3:1 and over in dark and midnight) | A control’s resting edge in the light theme is soft by design (D-247): the field’s fill and its label say it is a control, which WCAG 1.4.11 accepts when the boundary is not the only cue. It was held to 1.6 in pairs.ts; the floor is 3:1 now, so the soft edge is a decision the owner sees here instead of a lower number in a table. | D-399 | 6 |
 | `composer-focus-edge` | contrast | 1.65–2.77:1 | The focused composer’s edge is a neutral grey a step firmer than at rest; the caret is the other focus cue. It was held to 1.6 in pairs.ts; under the 3:1 floor it is a named exception until the composer’s focus is reviewed. | D-399 | 12 |
 
@@ -436,36 +438,78 @@ record that allows it and names it.
 
 ### `scroll-thresholds`
 
-- `STICK_TO_BOTTOM_PX = 80`
-- `MARKER_MARGIN_PX = 48`
-- `NEAR_END_PX = 80`
+- `STICK_TO_BOTTOM_PX = 80 in scroll.ts`
+- `MARKER_MARGIN_PX = 48 in scroll.ts`
+- `NEAR_END_PX = 80 in thread.tsx`
 
 ### `drag-thresholds`
 
-- `EDGE_PX = 2`
-- `DRAG_FROM_PX = 4`
+- `EDGE_PX = 2 in view-bar.tsx`
+- `DRAG_FROM_PX = 4 in view-bar.tsx`
 
 ### `svg-user-units`
 
-- `FUTURE_RADIUS = 4`
-- `DOT_RADIUS = 4`
-- `RING_CENTER = 56`
-- `RADIUS = 48`
-- `ARC_GAP = 2.5`
-- `QUIET_ZONE = 4`
+- `FUTURE_RADIUS = 4 in BurnUp`
+- `DOT_RADIUS = 4 in BurnUp`
+- `RING_CENTER = 56 in PortfolioHero`
+- `RADIUS = 48 in PortfolioHero`
+- `ARC_GAP = 2.5 in PortfolioHero`
+- `QUIET_ZONE = 4 in TwoFactorQr`
 
 ### `overscan-rows`
 
-- `OVERSCAN = 4`
-- `OVERSCAN = 6`
+- `OVERSCAN = 4 in DrillSheet`
+- `OVERSCAN = 6 in RowView`
+- `OVERSCAN = 6 in Summary`
+- `OVERSCAN = 6 in Bar`
+- `OVERSCAN = 6 in Scale`
+- `OVERSCAN = 6 in Backdrop`
+- `OVERSCAN = 6 in TimelineGrid`
 
 ### `new-row-tint`
 
-- `NEW_ROW_TINT_MS = 1_200`
+- `NEW_ROW_TINT_MS = 1_200 in TreeView`
 
 ### `lifted-row-opacity`
 
-- `LIFTED_OPACITY = 0.96`
+- `LIFTED_OPACITY = 0.96 in DraggedCopy`
+
+### `popover-placement`
+
+- `raw-value sideOffset={8} in ReferenceCardLayer`
+- `raw-value collisionPadding={16} in ReferenceCardLayer`
+- `raw-value sideOffset={4} in WhoCanRemove`
+- `raw-value collisionPadding={8} in WhoCanRemove`
+- `raw-value sideOffset={4} in AddLink`
+- `raw-value collisionPadding={8} in AddLink`
+- `raw-value sideOffset={4} in BulkDuePicker`
+- `raw-value collisionPadding={8} in BulkDuePicker`
+- `raw-value sideOffset={4} in DayPicker`
+- `raw-value collisionPadding={8} in DayPicker`
+- `raw-value sideOffset={4} in PersonPicker`
+- `raw-value collisionPadding={8} in PersonPicker`
+- `raw-value sideOffset={4} in PlacePicker`
+- `raw-value collisionPadding={8} in PlacePicker`
+- `raw-value sideOffset={4} in WipLimitCard`
+- `raw-value collisionPadding={8} in WipLimitCard`
+- `raw-value sideOffset={4} in MoreFiltersPanel`
+- `raw-value collisionPadding={8} in MoreFiltersPanel`
+- `raw-value sideOffset={6} in NewView`
+- `raw-value collisionPadding={16} in NewView`
+- `raw-value sideOffset={8} in FirstUseHint`
+- `raw-value collisionPadding={16} in FirstUseHint`
+- `raw-value sideOffset={4} in DateField`
+- `raw-value collisionPadding={8} in DateField`
+- `raw-value sideOffset={4} in Menu`
+- `raw-value collisionPadding={8} in Menu`
+- `raw-value sideOffset={4} in AnchoredMenu`
+- `raw-value collisionPadding={8} in AnchoredMenu`
+- `raw-value sideOffset={look === 'slip' ? (side === 'right' ? 8 : 6) : 4} in Tooltip`
+- `raw-value collisionPadding={8} in Tooltip`
+
+### `feed-motion-class`
+
+- `class 'animate-feed-${movement}' in play`
 
 ### `burn-up-label-offsets`
 
@@ -482,9 +526,10 @@ record that allows it and names it.
 
 ### `burn-up-margins`
 
-- `MARGIN holds 10 26 34`
-- `right = narrow ? 64 : 140`
-- `tipTop = geometry === null || hovered === null ? 0 : Math.max(0, geometry.y(hovered.done) - 70)`
+- `MARGIN holds 10 26 34 in BurnUp`
+- `MARGIN holds 10 26 34 in Timeline`
+- `right = narrow ? 64 : 140 in BurnUp`
+- `tipTop = geometry === null || hovered === null ? 0 : Math.max(0, geometry.y(hovered.done) - 70) in BurnUp`
 
 ### `glyph-geometry`
 
@@ -495,20 +540,26 @@ record that allows it and names it.
 
 ### `glyph-sizes`
 
-- `HEALTH_SIZE holds 8 12`
-- `STATUS_SIZE holds 12 16`
-- `r = c - 1.25`
+- `HEALTH_SIZE holds 8 12 in HealthGlyph`
+- `STATUS_SIZE holds 12 16 in StatusGlyph`
+- `r = c - 1.25 in StatusGlyph`
 
 ### `chart-grid-placement`
 
-- `span = (points.length - 1) * 7 + daysAhead`
-- `start = 3 + offset`
-- `room = Math.min(4, lastColumn - start + 1)`
-- `HEAT_STEP holds 7`
+- `span = (points.length - 1) * 7 + daysAhead in BurnUp`
+- `start = 3 + offset in Timeline`
+- `room = Math.min(4, lastColumn - start + 1) in Timeline`
+- `HEAT_STEP holds 7 in BurnUp`
+- `HEAT_STEP holds 7 in Timeline`
 
 ### `timeline-zoom-presets`
 
-- `ZOOMS holds 4 16 48`
+- `ZOOMS holds 4 16 48 in RowView`
+- `ZOOMS holds 4 16 48 in Summary`
+- `ZOOMS holds 4 16 48 in Bar`
+- `ZOOMS holds 4 16 48 in Scale`
+- `ZOOMS holds 4 16 48 in Backdrop`
+- `ZOOMS holds 4 16 48 in TimelineGrid`
 
 ### `soft-control-edge`
 

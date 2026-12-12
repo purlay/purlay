@@ -39,8 +39,8 @@ export interface ViewState {
   readonly density?: SavedViewDensity;
 }
 
-/** The density a view's cards stand in when nothing else is asked. */
-const DEFAULT_DENSITY: SavedViewDensity = 'comfortable';
+/** The density a view's cards stand in when nothing else is asked; a Board's own when a view says none. */
+export const DEFAULT_DENSITY: SavedViewDensity = 'comfortable';
 
 /** A state's Board density, comfortable where it says nothing. */
 export const densityOf = (state: ViewState): SavedViewDensity => state.density ?? DEFAULT_DENSITY;

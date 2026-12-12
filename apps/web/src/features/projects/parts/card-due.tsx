@@ -71,9 +71,9 @@ const LOOK: Readonly<Record<DueState['kind'], string>> = {
   late: 'bg-pill-red-bg px-2 text-pill-red-ink inset-ring inset-ring-pill-red-edge font-medium',
   today:
     'bg-pill-amber-bg px-2 text-pill-amber-ink inset-ring inset-ring-pill-amber-edge font-medium',
-  // A quiet day has no fill: its glyph lines up with the key's and the foot's glyphs, its padding only for the hover's.
-  soon: 'px-1 text-ink-secondary font-medium first:-ml-1',
-  later: 'px-1 text-ink-tertiary first:-ml-1',
+  // A quiet day has no fill: its glyph lines up with the key's and the foot's glyphs, its padding on the right for the hover's.
+  soon: 'pr-1 text-ink-secondary font-medium',
+  later: 'pr-1 text-ink-tertiary',
 };
 
 interface DueChipProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {

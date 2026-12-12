@@ -39,7 +39,13 @@ import {
 import { pageTitleClasses } from './parts/work-page';
 import { rowChangesBetween } from './project-store';
 import { containerLabel } from './project-work';
-import type { ItemFilter, ProjectViewKind, TreeGrouping, TreeSort } from '@purlay/types';
+import type {
+  ItemFilter,
+  ProjectViewKind,
+  SavedViewDensity,
+  TreeGrouping,
+  TreeSort,
+} from '@purlay/types';
 import { GROUPINGS, SORTS } from './views/project-views';
 import type { ListDrag } from './views/manual-order';
 import { MoreFiltersPanel, type FilterChoices } from './views/more-filters-panel';
@@ -408,6 +414,9 @@ export interface Toolbar {
   /** The fields the view hides, and how the Fields menu changes them (notion-gap #1). */
   readonly hidden: ReadonlySet<string>;
   readonly onHidden: (hidden: readonly string[]) => void;
+  /** A Board's density (D-394), kept with the view, and how Card options changes it. */
+  readonly density: SavedViewDensity;
+  readonly onDensity: (density: SavedViewDensity) => void;
   /** Whether a List row can be dragged, and if not why (`listDrag`): the Sort menu says it (addendum A4). */
   readonly drag: ListDrag;
   /** Absent where an item cannot be added (an archived project, a guest). Makes the default kind. */
@@ -788,13 +797,13 @@ export const ViewRow = memo(function ViewRow({
             {boardGroupChoices}
           </WorkMenu>
           {sortMenu}
-          <FieldsPicker
+          {/* The card's fields and density, the view's, are in Card options with its colour, the person's (Board design v1). */}
+          <CardOptionsMenu
             fields={BOARD_FIELDS}
             hidden={toolbar.hidden}
             onHidden={toolbar.onHidden}
-            className="max-phone:hidden"
-          />
-          <CardOptionsMenu
+            density={toolbar.density}
+            onDensity={toolbar.onDensity}
             columnsAreStatuses={toolbar.grouping !== 'assignee'}
             {...(toolbar.editable ? { moveHint: t('projects.toolbar.dragHint') } : {})}
           />

@@ -1,13 +1,14 @@
 /**
- * A card of the Board as the approved design draws it: its key and title, what it is in, its priority, its foot of due day,
- * blocking, sub-items, comments and assignee, and the refusal said on it while it stands.
+ * A card of the Board as the approved Board design v1 draws it (D-394): its key and title, what it is in when spacious, its
+ * badges, its foot of due day, sub-items, comments and assignee, the refusal said on it while it stands, its three densities,
+ * its title changed in place, and its due day and assignee as buttons for whoever may change them.
  */
 import { describe, expect, test } from 'bun:test';
-import { within } from '@testing-library/react';
+import { fireEvent, within } from '@testing-library/react';
 import type { SnapshotItem } from '@purlay/types';
 import { installDom } from '../../../testing/dom';
 import { renderApp } from '../../../testing/render';
-import { BoardCard, type CardFacts } from './board-card';
+import { BoardCard, renamed, type CardFacts } from './board-card';
 
 installDom();
 
@@ -45,44 +46,160 @@ const FACTS: CardFacts = {
 const TODAY = '2026-12-01';
 
 describe('a card of the Board', () => {
-  test('shows its key, title and what it is in, with no foot facts it has none of', async () => {
-    const { getByText, container } = await renderApp(
-      <BoardCard item={ITEM} facts={FACTS} today={TODAY} menu={null} />,
+  test('shows its key and title; what it is in only when spacious; no foot facts it has none of', async () => {
+    const plain = await renderApp(
+      <BoardCard item={ITEM} facts={FACTS} today={TODAY} toolbar={null} />,
     );
-    expect(getByText('IZM-6')).toBeTruthy();
-    expect(getByText('Raf montajı')).toBeTruthy();
-    expect(getByText('Hazırlık')).toBeTruthy();
-    expect(container.querySelector('[data-chip]')).toBeNull();
-    expect(container.querySelector('[title]')).toBeNull();
+    expect(plain.getByText('IZM-6')).toBeTruthy();
+    expect(plain.getByText('Raf montajı')).toBeTruthy();
+    expect(plain.queryByText('Hazırlık')).toBeNull();
+    expect(plain.container.querySelector('[data-chip]')).toBeNull();
+    expect(plain.container.querySelector('[data-card-due]')).toBeNull();
+    plain.unmount();
+    const spacious = await renderApp(
+      <BoardCard item={ITEM} facts={FACTS} today={TODAY} toolbar={null} density="spacious" />,
+    );
+    expect(spacious.getByText('Hazırlık')).toBeTruthy();
   });
 
-  test('names a high priority, its due day, its sub-items done, its comments and its assignee; a day past is the red one', async () => {
+  test('each density has its own air and title lines: compact one line, comfortable two, spacious two larger', async () => {
+    const titleOf = async (density: 'compact' | 'comfortable' | 'spacious'): Promise<string> => {
+      const view = await renderApp(
+        <BoardCard item={ITEM} facts={FACTS} today={TODAY} toolbar={null} density={density} />,
+      );
+      const card = view.container.firstElementChild as HTMLElement;
+      expect(card.dataset['density']).toBe(density);
+      const title = view.getByText('Raf montajı').className;
+      view.unmount();
+      return title;
+    };
+    expect(await titleOf('compact')).toContain('line-clamp-1');
+    expect(await titleOf('comfortable')).toContain('line-clamp-2');
+    const spacious = await titleOf('spacious');
+    expect(spacious).toContain('line-clamp-2');
+    expect(spacious).toContain('text-card-title-spacious');
+  });
+
+  test('a priority is a badge, a blocked item says so in a badge, sub-items done with a bar, comments and its assignee', async () => {
     const { getByText, container } = await renderApp(
       <BoardCard
-        item={{ ...ITEM, priority: 'urgent', dueOn: '2026-11-25', commentCount: 3 }}
+        item={{ ...ITEM, priority: 'urgent', commentCount: 3 }}
         facts={{
           ...FACTS,
           subItems: { done: 1, total: 4 },
           assignee: { name: 'Ayşe Demir', username: 'ayse' },
         }}
         today={TODAY}
-        menu={null}
+        toolbar={null}
+        blockedCount={1}
+        firstBlocker="IZM-2 Boya"
       />,
     );
     expect(getByText('Urgent')).toBeTruthy();
-    expect(getByText('Nov 25').className).toContain('text-pill-red-ink');
-    expect(getByText('1/4').getAttribute('title')).toBe('1 of 4 sub-items done');
-    expect(getByText('3').getAttribute('title')).toBe('3 comments');
-    expect(
-      container.querySelector('[aria-label="Ayşe Demir"], [title="Ayşe Demir"]'),
-    ).not.toBeNull();
+    const badges = container.querySelector('[data-card-badges]');
+    expect(badges?.textContent).toContain('Urgent');
+    expect(badges?.querySelector('[data-chip="blocked"]')).not.toBeNull();
+    const progress = container.querySelector<HTMLElement>('[data-card-progress]');
+    expect(progress?.getAttribute('title')).toBe('1 of 4 sub-items done');
+    expect(progress?.textContent).toBe('1/4');
+    expect(progress?.querySelector('[data-meter]')?.getAttribute('style')).toContain('25%');
+    expect(getByText('3').closest('[title]')?.getAttribute('title')).toBe('3 comments');
+    expect(container.querySelector('[aria-label="Ayşe Demir"]')).not.toBeNull();
   });
 
-  test('a day still to come is not red', async () => {
-    const { getByText } = await renderApp(
-      <BoardCard item={{ ...ITEM, dueOn: '2026-12-09' }} facts={FACTS} today={TODAY} menu={null} />,
+  test('all sub-items done fills the bar in green', async () => {
+    const { container } = await renderApp(
+      <BoardCard
+        item={ITEM}
+        facts={{ ...FACTS, subItems: { done: 2, total: 2 } }}
+        today={TODAY}
+        toolbar={null}
+      />,
     );
-    expect(getByText('Dec 9').className).not.toContain('text-pill-red-ink');
+    expect(container.querySelector('[data-meter]')?.className).toContain('bg-pill-green-ink');
+  });
+
+  test('compact keeps the priority and blocked as marks in the foot, no badge row', async () => {
+    const { container } = await renderApp(
+      <BoardCard
+        item={{ ...ITEM, priority: 'high' }}
+        facts={FACTS}
+        today={TODAY}
+        toolbar={null}
+        density="compact"
+        blockedCount={1}
+      />,
+    );
+    expect(container.querySelector('[data-card-badges]')).toBeNull();
+    const foot = container.querySelector('[data-card-foot]');
+    expect(foot?.querySelector('[data-card-priority]')).not.toBeNull();
+    expect(foot?.querySelector('[data-chip="blocked"]')).not.toBeNull();
+    expect(foot?.textContent).toContain('High');
+  });
+
+  test('its due day: late a red badge with the days late, today amber, within three days its weekday, later its day', async () => {
+    const dueOf = async (dueOn: string): Promise<HTMLElement> => {
+      const view = await renderApp(
+        <BoardCard item={{ ...ITEM, dueOn }} facts={FACTS} today={TODAY} toolbar={null} />,
+      );
+      const chip = view.container.querySelector<HTMLElement>('[data-card-due]');
+      if (chip === null) throw new Error('no due chip');
+      const copy = chip.cloneNode(true) as HTMLElement;
+      view.unmount();
+      return copy;
+    };
+    const late = await dueOf('2026-11-25');
+    expect(late.dataset['cardDue']).toBe('late');
+    expect(late.className).toContain('text-pill-red-ink');
+    expect(late.textContent).toBe('Nov 25');
+    const today = await dueOf(TODAY);
+    expect(today.dataset['cardDue']).toBe('today');
+    expect(today.className).toContain('text-pill-amber-ink');
+    expect(today.textContent).toBe('Today');
+    const soon = await dueOf('2026-12-03');
+    expect(soon.dataset['cardDue']).toBe('soon');
+    expect(soon.textContent).toBe('Thu 3');
+    const later = await dueOf('2026-12-09');
+    expect(later.dataset['cardDue']).toBe('later');
+    expect(later.textContent).toBe('Dec 9');
+    expect(later.className).not.toContain('text-pill-red-ink');
+  });
+
+  test('a finished item’s past day is not late', async () => {
+    const { container } = await renderApp(
+      <BoardCard
+        item={{ ...ITEM, dueOn: '2026-11-25', state: 'done' }}
+        facts={FACTS}
+        today={TODAY}
+        toolbar={null}
+      />,
+    );
+    expect(container.querySelector<HTMLElement>('[data-card-due]')?.dataset['cardDue']).toBe(
+      'later',
+    );
+  });
+
+  test('for whoever may change them, its due day and its face are buttons the pickers open from', async () => {
+    const asked: string[] = [];
+    const { getByRole } = await renderApp(
+      <BoardCard
+        item={{ ...ITEM, dueOn: '2026-11-25' }}
+        facts={{ ...FACTS, assignee: { name: 'Ayşe Demir', username: 'ayse' } }}
+        today={TODAY}
+        toolbar={null}
+        pickDue={(trigger) => {
+          asked.push('due');
+          return trigger;
+        }}
+        pickAssignee={(trigger) => {
+          asked.push('assignee');
+          return trigger;
+        }}
+      />,
+    );
+    expect(asked).toEqual(['due', 'assignee']);
+    expect(getByRole('button', { name: 'Due date: Nov 25, 6 days late' })).toBeTruthy();
+    expect(getByRole('button', { name: 'Assignee: Ayşe Demir' })).toBeTruthy();
   });
 
   test('says what blocks it and what it holds back: chips for the eye, one sentence each for a screen reader', async () => {
@@ -91,7 +208,7 @@ describe('a card of the Board', () => {
         item={ITEM}
         facts={FACTS}
         today={TODAY}
-        menu={null}
+        toolbar={null}
         blockedCount={3}
         firstBlocker="IZM-2 Boya"
         blocksCount={2}
@@ -103,20 +220,19 @@ describe('a card of the Board', () => {
     expect(container.textContent).toContain('Blocks 2 open items');
   });
 
-  test('a refusal is said under the title in place of what it is in; red when refused, amber when only warned', async () => {
+  test('a refusal is said under the title; red when refused, amber when only warned', async () => {
     const refused = await renderApp(
       <BoardCard
         item={ITEM}
         facts={FACTS}
         today={TODAY}
-        menu={null}
+        toolbar={null}
         note={{ words: 'Not moved: it is blocked', refused: true }}
       />,
     );
     const refusedLine = refused.getByText('Not moved: it is blocked');
     expect(refusedLine.className).toContain('text-pill-red-ink');
     expect(refusedLine.getAttribute('title')).toBe('Not moved: it is blocked');
-    expect(refused.queryByText('Hazırlık')).toBeNull();
     refused.unmount();
 
     const warned = await renderApp(
@@ -124,11 +240,27 @@ describe('a card of the Board', () => {
         item={ITEM}
         facts={FACTS}
         today={TODAY}
-        menu={null}
+        toolbar={null}
         note={{ words: 'Finished anyway', refused: false }}
       />,
     );
     expect(warned.getByText('Finished anyway').className).toContain('text-pill-amber-ink');
+  });
+
+  test('in a windowed column a refusal takes the foot’s facts’ place, so the card keeps its row’s height', async () => {
+    const { container } = await renderApp(
+      <BoardCard
+        item={{ ...ITEM, dueOn: '2026-11-25', commentCount: 2 }}
+        facts={FACTS}
+        today={TODAY}
+        toolbar={null}
+        fixed
+        note={{ words: 'Not moved: it is blocked', refused: true }}
+      />,
+    );
+    const facts = container.querySelector('[data-card-foot] > [data-card-facts]');
+    expect(facts?.textContent).toBe('Not moved: it is blocked');
+    expect(container.querySelector('[data-card-due]')).toBeNull();
   });
 
   test('a refused finish over open blockers has a line of its own with its actions, under the card’s foot', async () => {
@@ -137,7 +269,8 @@ describe('a card of the Board', () => {
         item={ITEM}
         facts={FACTS}
         today={TODAY}
-        menu={null}
+        toolbar={null}
+        density="spacious"
         note={{ words: 'It has open blockers', more: 'Finish them first', refused: true }}
         refusalActions={<button type="button">Finish anyway</button>}
       />,
@@ -162,7 +295,7 @@ describe('a card of the Board', () => {
         item={ITEM}
         facts={FACTS}
         today={TODAY}
-        menu={null}
+        toolbar={null}
         refusalActions={<button type="button">Finish anyway</button>}
       />,
     );
@@ -182,36 +315,84 @@ describe('a card of the Board', () => {
       return foot;
     };
     const windowed = await renderApp(
-      <BoardCard
-        item={full}
-        facts={facts}
-        today={TODAY}
-        menu={null}
-        fixed
-        blockedCount={2}
-        firstBlocker="IZM-2 Kira sözleşmesi"
-        blocksCount={3}
-      />,
+      <BoardCard item={full} facts={facts} today={TODAY} toolbar={null} fixed blocksCount={3} />,
     );
     const foot = footOf(windowed.container);
     expect(foot.className).not.toContain('flex-wrap');
     expect(foot.className).toContain('overflow-hidden');
-    // Its facts never fold their own words onto a second line either: a shrunk "Jan 6" made the foot two lines tall.
     expect(foot.className).toContain('whitespace-nowrap');
     expect(foot.className).toContain('*:shrink-0');
     // The face is never the one cut.
     expect(windowed.container.querySelector('[data-card-foot] > .shrink-0')).not.toBeNull();
     windowed.unmount();
     const listed = await renderApp(
-      <BoardCard
-        item={full}
-        facts={facts}
-        today={TODAY}
-        menu={null}
-        blockedCount={2}
-        blocksCount={3}
-      />,
+      <BoardCard item={full} facts={facts} today={TODAY} toolbar={null} blocksCount={3} />,
     );
     expect(footOf(listed.container).className).toContain('flex-wrap');
+  });
+
+  test('its title changed in place: Enter keeps the words, Turkish ones too; Escape puts it back', async () => {
+    const done: (string | null)[] = [];
+    const view = await renderApp(
+      <BoardCard
+        item={ITEM}
+        facts={FACTS}
+        today={TODAY}
+        toolbar={null}
+        rename={(title) => {
+          done.push(title);
+        }}
+      />,
+    );
+    const field = view.getByRole('textbox', { name: 'Title of IZM-6' });
+    expect((field as HTMLTextAreaElement).value).toBe('Raf montajı');
+    fireEvent.input(field, { target: { value: 'Iğdır şubesi rafları' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(done).toEqual(['Iğdır şubesi rafları']);
+    // Answered once: the blur as the field leaves says nothing more.
+    fireEvent.blur(field);
+    expect(done).toEqual(['Iğdır şubesi rafları']);
+    view.unmount();
+    const again = await renderApp(
+      <BoardCard
+        item={ITEM}
+        facts={FACTS}
+        today={TODAY}
+        toolbar={null}
+        rename={(title) => {
+          done.push(title);
+        }}
+      />,
+    );
+    const next = again.getByRole('textbox', { name: 'Title of IZM-6' });
+    fireEvent.input(next, { target: { value: 'Başka' } });
+    fireEvent.keyDown(next, { key: 'Escape' });
+    fireEvent.blur(next);
+    expect(done).toEqual(['Iğdır şubesi rafları', null]);
+  });
+
+  test('a press or a click in the title’s field is the field’s, never the card’s', async () => {
+    const reached: string[] = [];
+    const view = await renderApp(
+      <BoardCard
+        item={ITEM}
+        facts={FACTS}
+        today={TODAY}
+        toolbar={null}
+        rename={() => undefined}
+        onPointerDown={() => reached.push('press')}
+        onClick={() => reached.push('click')}
+      />,
+    );
+    const field = view.getByRole('textbox', { name: 'Title of IZM-6' });
+    fireEvent.pointerDown(field);
+    fireEvent.click(field);
+    expect(reached).toEqual([]);
+  });
+
+  test('a title left blank or unchanged is no change; a pasted line break is a space', () => {
+    expect(renamed('   ', 'Raf montajı')).toBeNull();
+    expect(renamed(' Raf montajı ', 'Raf montajı')).toBeNull();
+    expect(renamed('Raf\n  montajı — İzmir', 'Raf montajı')).toBe('Raf montajı — İzmir');
   });
 });

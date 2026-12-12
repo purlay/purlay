@@ -5,7 +5,12 @@
  */
 import { describe, expect, test } from 'bun:test';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
-import type { ProjectDetail, SnapshotItem, UpdateWorkItemRequest } from '@purlay/types';
+import type {
+  ProjectDetail,
+  SavedViewDensity,
+  SnapshotItem,
+  UpdateWorkItemRequest,
+} from '@purlay/types';
 import { installDom } from '../../../testing/dom';
 import { ALICE, IDS, aSignedInApi } from '../../../testing/fixtures';
 import { renderApp } from '../../../testing/render';
@@ -134,6 +139,7 @@ const draw = async (
   extra: Partial<WorkActions> = {},
   sort: ProjectViewProps['view']['sort'] = 'created',
   hidden?: ReadonlySet<string>,
+  density?: SavedViewDensity,
 ): Promise<{
   view: Awaited<ReturnType<typeof renderApp>>;
   changes: UpdateWorkItemRequest[];
@@ -193,7 +199,13 @@ const draw = async (
       <WorkspaceScopeProvider slug="acme" notFound={<p>missing</p>}>
         <BoardView
           work={work}
-          view={{ grouping: null, sort, openId: null, ...(hidden === undefined ? {} : { hidden }) }}
+          view={{
+            grouping: null,
+            sort,
+            openId: null,
+            ...(hidden === undefined ? {} : { hidden }),
+            ...(density === undefined ? {} : { density }),
+          }}
           actions={actions}
           items={work.items}
           label="Yeni şube açılışı"
@@ -229,7 +241,11 @@ describe('the board', () => {
       within(first)
         .getAllByRole('listitem')
         .map((each) => each.getAttribute('aria-label')),
-    ).toEqual(['IZM-14 Tadilat firması seçimi', 'IZM-19 Elektrik projesi']);
+    ).toEqual([
+      // Its name says its status, who has it and when it is due, as the card shows them (D-394).
+      'IZM-14 Tadilat firması seçimi, To do, assigned to Alice, due Nov 18, 12 days late',
+      'IZM-19 Elektrik projesi, To do, due Dec 2',
+    ]);
   });
 
   test('a column’s menu adds an item there; a reader’s holds Collapse column alone, a view choice of their own (triage C12)', async () => {
@@ -255,7 +271,8 @@ describe('the board', () => {
   });
 
   test('a card says its key, what it is in, its priority when high or urgent, its due day, sub-items, comments and assignee', async () => {
-    const { view } = await draw();
+    // What a card is in shows when it is spacious (Board design v1).
+    const { view } = await draw({}, {}, {}, 'created', undefined, 'spacious');
     const task = card(view, 'IZM-14');
     expect(task.textContent).toContain('IZM-14');
     // A task is in its stage; a sub-item is in its task, by key.
@@ -708,7 +725,8 @@ describe('the board, its order and its hand-offs to the screen', () => {
     expect(
       within(first)
         .getAllByRole('listitem')
-        .map((each) => each.getAttribute('aria-label')),
+        // Its name begins with its key and title; what follows (status, due day) is another test's.
+        .map((each) => each.getAttribute('aria-label')?.split(',')[0]),
     ).toEqual([
       'IZM-50 Erken',
       'IZM-40 Aynı gün birinci',
@@ -1103,5 +1121,199 @@ describe('coloured columns (D-392)', () => {
       await view.findByText(/^The column wasn’t changed\. Something went wrong/),
     ).toBeDefined();
     view.unmount();
+  });
+});
+
+describe('a card’s densities, quick actions and changes in place (D-394)', () => {
+  test('the view’s density is the cards’: comfortable when it says none', async () => {
+    const plain = await draw();
+    expect(card(plain.view, 'IZM-19').dataset['density']).toBe('comfortable');
+    plain.view.unmount();
+    const compact = await draw({}, {}, {}, 'created', undefined, 'compact');
+    expect(card(compact.view, 'IZM-19').dataset['density']).toBe('compact');
+  });
+
+  test('its quick actions: Assign to me, Change due date and Open for whoever may change it; a reader has Open alone', async () => {
+    const { view, changes, opened } = await draw();
+    const bar = within(card(view, 'IZM-19')).getByRole('toolbar', {
+      name: 'Quick actions for IZM-19',
+    });
+    expect(
+      within(bar)
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['Assign to me', 'Change due date', 'Open', 'More for IZM-19']);
+    await person().click(within(bar).getByRole('button', { name: 'Open' }));
+    expect(opened).toEqual([id(19)]);
+    await person().click(within(bar).getByRole('button', { name: 'Assign to me' }));
+    expect(changes).toEqual([{ assigneeId: IDS.me }]);
+    view.unmount();
+    const reader = await draw({ rights: { edit: false, containers: false } });
+    const readerBar = within(card(reader.view, 'IZM-19')).getByRole('toolbar');
+    expect(
+      within(readerBar)
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['Open', 'More for IZM-19']);
+    // Its due day and its face are words, not buttons.
+    expect(
+      within(card(reader.view, 'IZM-19')).queryByRole('button', { name: /^Due date/ }),
+    ).toBeNull();
+    expect(
+      within(card(reader.view, 'IZM-14')).queryByRole('button', { name: /^Assignee/ }),
+    ).toBeNull();
+  });
+
+  test('F2 changes its title in place: Enter sends it, and once taken a toast says so with Undo', async () => {
+    const { view, changes, ends } = await draw();
+    act(() => {
+      card(view, 'IZM-19').focus();
+    });
+    await person().keyboard('{F2}');
+    const field = view.getByRole('textbox', { name: 'Title of IZM-19' });
+    expect(document.activeElement === field).toBe(true);
+    await person().keyboard('{Control>}a{/Control}Şalt panosu ve aydınlatma{Enter}');
+    expect(changes).toEqual([{ title: 'Şalt panosu ve aydınlatma' }]);
+    expect(view.queryByRole('textbox', { name: 'Title of IZM-19' })).toBeNull();
+    act(() => {
+      ends[0]?.('accepted');
+    });
+    await settle();
+    expect(view.getByText('IZM-19 renamed')).toBeDefined();
+    await person().click(view.getByRole('button', { name: 'Undo' }));
+    expect(changes).toEqual([
+      { title: 'Şalt panosu ve aydınlatma' },
+      { title: 'Elektrik projesi' },
+    ]);
+  });
+
+  test('a double click on its title changes it in place too; Escape leaves it as it was', async () => {
+    const { view, changes } = await draw();
+    await person().dblClick(within(card(view, 'IZM-19')).getByText('Elektrik projesi'));
+    expect(view.getByRole('textbox', { name: 'Title of IZM-19' })).toBeDefined();
+    await person().keyboard('Başka{Escape}');
+    expect(view.queryByRole('textbox', { name: 'Title of IZM-19' })).toBeNull();
+    expect(changes).toEqual([]);
+  });
+
+  test('a reader cannot change a title in place', async () => {
+    const { view } = await draw({ rights: { edit: false, containers: false } });
+    act(() => {
+      card(view, 'IZM-19').focus();
+    });
+    await person().keyboard('{F2}');
+    expect(view.queryByRole('textbox', { name: 'Title of IZM-19' })).toBeNull();
+    await person().dblClick(within(card(view, 'IZM-19')).getByText('Elektrik projesi'));
+    expect(view.queryByRole('textbox', { name: 'Title of IZM-19' })).toBeNull();
+  });
+
+  test('its due day opens the day picker: a day chosen is sent, and once taken said with Undo', async () => {
+    const { view, changes, ends } = await draw();
+    await person().click(
+      within(card(view, 'IZM-19')).getByRole('button', { name: 'Due date: Dec 2' }),
+    );
+    const picker = await view.findByRole('dialog');
+    await person().click(within(picker).getByRole('button', { name: /^Tomorrow/ }));
+    expect(changes).toEqual([{ dueOn: '2026-12-01' }]);
+    act(() => {
+      ends[0]?.('accepted');
+    });
+    await settle();
+    expect(view.getByText('IZM-19 is due Dec 1')).toBeDefined();
+    await person().click(view.getByRole('button', { name: 'Undo' }));
+    expect(changes).toEqual([{ dueOn: '2026-12-01' }, { dueOn: '2026-12-02' }]);
+  });
+
+  test('No date in the picker clears its due day, said so with Undo', async () => {
+    const { view, changes, ends } = await draw();
+    await person().click(
+      within(card(view, 'IZM-19')).getByRole('button', { name: 'Due date: Dec 2' }),
+    );
+    const picker = await view.findByRole('dialog');
+    await person().click(within(picker).getByRole('button', { name: /^No date/ }));
+    expect(changes).toEqual([{ dueOn: null }]);
+    act(() => {
+      ends[0]?.('accepted');
+    });
+    await settle();
+    expect(view.getByText('IZM-19 has no due date')).toBeDefined();
+  });
+
+  test('a person chosen from an empty face is given it, by name', async () => {
+    const { view, changes, ends } = await draw();
+    await person().click(
+      within(card(view, 'IZM-19')).getByRole('button', { name: 'Assignee: Nobody' }),
+    );
+    await person().click(await view.findByRole('option', { name: /Alice/ }));
+    expect(changes).toEqual([{ assigneeId: IDS.alice }]);
+    act(() => {
+      ends[0]?.('accepted');
+    });
+    await settle();
+    expect(view.getByText(/IZM-19.*Alice/)).toBeDefined();
+  });
+
+  test('a press in the title’s field is the field’s: it neither opens the card nor starts a drag', async () => {
+    const { view, opened } = await draw();
+    act(() => {
+      card(view, 'IZM-19').focus();
+    });
+    await person().keyboard('{F2}');
+    await person().click(view.getByRole('textbox', { name: 'Title of IZM-19' }));
+    expect(opened).toEqual([]);
+    // A double click on a control inside the card is the control's, not a rename.
+    await person().keyboard('{Escape}');
+    await person().dblClick(
+      within(card(view, 'IZM-19')).getByRole('button', { name: 'Due date: Dec 2' }),
+    );
+    await person().keyboard('{Escape}');
+    expect(view.queryByRole('textbox', { name: 'Title of IZM-19' })).toBeNull();
+  });
+
+  test('its face opens the person picker: who is chosen is sent', async () => {
+    const { view, changes } = await draw();
+    await person().click(
+      within(card(view, 'IZM-14')).getByRole('button', { name: 'Assignee: Alice' }),
+    );
+    await person().click(await view.findByRole('option', { name: /Nobody/ }));
+    expect(changes).toEqual([{ assigneeId: null }]);
+  });
+
+  test('quick add at a column’s top from its head, at its foot from Add item: Enter keeps it open, Escape lets it go', async () => {
+    const made: { title: string; statusId: string | undefined }[] = [];
+    const { view } = await draw(
+      {},
+      {
+        createWorkItem: (_workspace, input) => {
+          made.push({ title: input.title, statusId: input.statusId });
+          return Promise.resolve({ title: input.title } as Awaited<
+            ReturnType<Api['createWorkItem']>
+          >);
+        },
+      },
+    );
+    const [first] = columns(view);
+    if (first === undefined) throw new Error('no column');
+    await person().click(view.getByRole('button', { name: 'Add an item to To do' }));
+    const top = within(first).getByRole('textbox', { name: 'New item title' });
+    // At the top: before the column's first card.
+    const firstCard = within(first).getAllByRole('listitem')[0];
+    expect(
+      firstCard !== undefined &&
+        (top.compareDocumentPosition(firstCard) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+    ).toBe(true);
+    await person().keyboard('Çatı onarımı{Enter}');
+    await settle();
+    expect(made).toEqual([{ title: 'Çatı onarımı', statusId: TODO }]);
+    expect(within(first).getByRole('textbox', { name: 'New item title' })).toBeDefined();
+    await person().keyboard('{Escape}');
+    expect(within(first).queryByRole('textbox', { name: 'New item title' })).toBeNull();
+    await person().click(within(first).getByRole('button', { name: 'Add item' }));
+    const bottom = within(first).getByRole('textbox', { name: 'New item title' });
+    const lastCard = within(first).getAllByRole('listitem').at(-1);
+    expect(
+      lastCard !== undefined &&
+        (bottom.compareDocumentPosition(lastCard) & Node.DOCUMENT_POSITION_PRECEDING) !== 0,
+    ).toBe(true);
   });
 });

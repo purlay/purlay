@@ -1,30 +1,43 @@
 /**
- * The Board's card options (UI-C, 2026-12-08), in its toolbar after Fields (the view's, shared with the List): the colour of a
- * card's left edge, and the density, which every Projects table shares (`density.ts`). Every choice keeps the
- * menu open and shows on the board at once, as Linear's Display and Asana's Customize do; Escape, a click outside or the button
- * closes it. A person's own, kept on this device (`card-options.ts`); a reader has them too, since they change nothing but how
- * the Board looks to them. Changed from the defaults, the button carries a dot and the menu ends with Reset. On a phone the
- * button is its glyph alone.
+ * The Board's card options (Board design v1, D-394), in its toolbar after Sort: the cards' density and the fields they show,
+ * which are the view's (kept with a saved view and said Modified as any change of it is), then the colour of a card's left
+ * edge, the person's own on this device (`card-options.ts`). Every choice keeps the menu open and shows on the board at once,
+ * as Linear's Display and Asana's Customize do; Escape, a click outside or the button closes it. A reader has it too: it
+ * changes nothing but how the Board looks to them. A colour changed from the default puts a dot on the button and Reset at the
+ * menu's foot. On a phone the button is its glyph alone, and the only way to the fields there.
  */
+import type { SavedViewDensity } from '@purlay/types';
+import { SAVED_VIEW_DENSITIES } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { useSession } from '../../session/session';
 import { DEFAULT_CARD_OPTIONS, offeredAccents, shownAccent, useCardOptions } from './card-options';
-import { setDensity, useDensity, type Density } from './density';
+import { DEFAULT_HIDDEN, canonicalHidden, sameHidden, type ViewField } from './view-fields';
 import { WorkButton } from './work-button';
 import {
   WorkMenu,
+  WorkMenuCheck,
   WorkMenuChoice,
   WorkMenuItem,
   WorkMenuLabel,
   WorkMenuSeparator,
 } from './work-menu';
 
-const DENSITIES: readonly Density[] = ['comfortable', 'compact'];
-
 export const CardOptionsMenu = ({
+  fields,
+  hidden,
+  onHidden,
+  density,
+  onDensity,
   columnsAreStatuses,
   moveHint,
 }: {
+  /** The card's fields (`BOARD_FIELDS`), and those the view hides. */
+  readonly fields: readonly ViewField[];
+  readonly hidden: ReadonlySet<string>;
+  readonly onHidden: (next: readonly string[]) => void;
+  /** The view's density. */
+  readonly density: SavedViewDensity;
+  readonly onDensity: (density: SavedViewDensity) => void;
   /** Whether the cards stand in columns of statuses, where a status colour is not offered (by person, it is). */
   readonly columnsAreStatuses: boolean;
   /** How a card is moved, said at the menu's foot for who may move one (views gap V2: no room for it on the toolbar). */
@@ -33,7 +46,6 @@ export const CardOptionsMenu = ({
   const { t } = useI18n();
   const { user } = useSession();
   const [options, choose] = useCardOptions(user.id);
-  const density = useDensity();
   const accent = shownAccent(options.accent, columnsAreStatuses);
   const changed = accent !== DEFAULT_CARD_OPTIONS.accent;
   const label = changed
@@ -59,6 +71,46 @@ export const CardOptionsMenu = ({
         </WorkButton>
       }
     >
+      <WorkMenuLabel>{t('projects.board.density')}</WorkMenuLabel>
+      {SAVED_VIEW_DENSITIES.map((choice) => (
+        <WorkMenuChoice
+          key={choice}
+          keepOpen
+          checked={density === choice}
+          onSelect={() => {
+            if (choice !== density) onDensity(choice);
+          }}
+        >
+          {t(`projects.board.density.${choice}`)}
+        </WorkMenuChoice>
+      ))}
+      <WorkMenuSeparator />
+      <WorkMenuLabel>{t('projects.board.fields')}</WorkMenuLabel>
+      {fields.map((field) => (
+        <WorkMenuCheck
+          key={field.key}
+          checked={!hidden.has(field.key)}
+          onCheckedChange={(shown) => {
+            const next = new Set(hidden);
+            if (shown) next.delete(field.key);
+            else next.add(field.key);
+            onHidden(canonicalHidden([...next]));
+          }}
+        >
+          {t(field.label)}
+        </WorkMenuCheck>
+      ))}
+      {sameHidden([...hidden], DEFAULT_HIDDEN) ? null : (
+        <WorkMenuItem
+          glyph="reset"
+          onSelect={() => {
+            onHidden(DEFAULT_HIDDEN);
+          }}
+        >
+          {t('projects.toolbar.fieldsReset')}
+        </WorkMenuItem>
+      )}
+      <WorkMenuSeparator />
       <WorkMenuLabel>{t('projects.board.accent')}</WorkMenuLabel>
       {offeredAccents(columnsAreStatuses).map((choice) => (
         <WorkMenuChoice
@@ -70,20 +122,6 @@ export const CardOptionsMenu = ({
           }}
         >
           {t(`projects.board.accent.${choice}`)}
-        </WorkMenuChoice>
-      ))}
-      <WorkMenuSeparator />
-      <WorkMenuLabel>{t('projects.board.density')}</WorkMenuLabel>
-      {DENSITIES.map((choice) => (
-        <WorkMenuChoice
-          key={choice}
-          keepOpen
-          checked={density === choice}
-          onSelect={() => {
-            setDensity(choice);
-          }}
-        >
-          {t(`projects.board.density.${choice}`)}
         </WorkMenuChoice>
       ))}
       {changed ? (

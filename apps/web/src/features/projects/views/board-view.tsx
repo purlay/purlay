@@ -7,7 +7,7 @@
  * and says why. A column of thousands is drawn in windows. On a phone the columns are 280px and snap as they scroll.
  */
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { ProjectStatus, SnapshotItem } from '@purlay/types';
+import type { ProjectStatus, SavedViewDensity, SnapshotItem } from '@purlay/types';
 import { itemKeyOf, itemOrder } from '@purlay/types';
 import { useDescribeFailure } from '../../../data/failure';
 import { useI18n } from '../../../i18n/i18n-provider';
@@ -18,8 +18,13 @@ import { useReducedMotion } from '../../../ui/reduced-motion';
 import { useWorkToast, requestDetail } from '../parts/work-toast';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { WINDOW_ALL_BELOW, WindowedRows, type WindowedRowsHandle } from '../../../ui/windowed-rows';
-import { useDensity } from '../parts/density';
 import { BoardCard, type CardFacts } from '../parts/board-card';
+import { dueState, useDueWords } from '../parts/card-due';
+import { DayPicker } from '../parts/day-picker';
+import { PersonPicker } from '../parts/person-picker';
+import { useAssignMe } from '../assign-me';
+import { knownPeople } from '../projects-api';
+import { useDueChange, useRename } from './card-changes';
 import { accentHue, shownAccent, useCardOptions } from '../parts/card-options';
 import { DEFAULT_HIDDEN_SET } from '../parts/view-fields';
 import { type Hue } from '../parts/pill';
@@ -202,11 +207,8 @@ const CardMenu = ({
       trigger={
         <WorkIconButton
           glyph="more"
-          size="xs"
-          className={cn(
-            'opacity-0 transition-opacity duration-hover ease-standard group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100',
-            livelyIconClasses,
-          )}
+          size="sm"
+          className={livelyIconClasses}
           label={t('projects.board.cardMenu', { key: facts.key })}
           tabIndex={-1}
           {...ITEM_MENU_TRIGGER}
@@ -254,6 +256,97 @@ const DOT = {
   violet: 'text-pill-violet-dot',
   neutral: 'text-pill-neutral-dot',
 } as const;
+
+/** A windowed column's row per density: the card and the gap under it (`size-card-row*`, D-394). */
+const CARD_ROW: Readonly<Record<SavedViewDensity, string>> = {
+  compact: '--size-card-row-compact',
+  comfortable: '--size-card-row',
+  spacious: '--size-card-row-spacious',
+};
+
+/** The gap under a card, in a list and in a windowed row alike: 4 compact, 8 otherwise (Board design v1). */
+const CARD_GAP: Readonly<
+  Record<SavedViewDensity, { readonly list: string; readonly row: string }>
+> = {
+  compact: { list: 'gap-1', row: 'pb-1' },
+  comfortable: { list: 'gap-2', row: 'pb-2' },
+  spacious: { list: 'gap-2', row: 'pb-2' },
+};
+
+/**
+ * A card's quick actions (Board design v1): Assign to me, Change due date and Open, then its menu, small buttons on a raised
+ * strip at its top right, shown on hover and on focus within the card; on a touch screen always, and on a phone its menu
+ * alone, which holds the same actions at a finger's size. Who may not change the item has Open and the menu.
+ */
+const CardToolbar = ({
+  label,
+  edit,
+  mine,
+  onAssignMe,
+  pickDue,
+  onOpen,
+  menu,
+}: {
+  readonly label: string;
+  readonly edit: boolean;
+  /** Already the person's own: Assign to me does nothing then, and is not offered. */
+  readonly mine: boolean;
+  readonly onAssignMe: () => void;
+  readonly pickDue: (trigger: React.ReactElement) => React.ReactNode;
+  readonly onOpen: () => void;
+  readonly menu: React.ReactNode;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const quick = cn('max-phone:hidden', livelyIconClasses);
+  const stop = (event: React.SyntheticEvent): void => {
+    event.stopPropagation();
+  };
+  return (
+    <div
+      role="toolbar"
+      aria-label={label}
+      data-card-toolbar=""
+      onPointerDown={stop}
+      onClick={stop}
+      onDoubleClick={stop}
+      className={cn(
+        'absolute top-2 right-2 z-raised flex items-center gap-0-5 rounded-2 bg-table-surface p-0-5 shadow-raised ring-1 ring-edge-container',
+        'opacity-0 transition-opacity duration-hover ease-standard group-hover:opacity-100 group-focus-within:opacity-100 has-aria-expanded:opacity-100 touch-only:opacity-100',
+      )}
+    >
+      {edit && !mine ? (
+        <WorkIconButton
+          glyph="user"
+          size="sm"
+          tabIndex={-1}
+          label={t('projects.list.assignMe')}
+          className={quick}
+          onClick={onAssignMe}
+        />
+      ) : null}
+      {edit
+        ? pickDue(
+            <WorkIconButton
+              glyph="calendar"
+              size="sm"
+              tabIndex={-1}
+              label={t('projects.menu.changeDue')}
+              className={quick}
+            />,
+          )
+        : null}
+      <WorkIconButton
+        glyph="arrow-right"
+        size="sm"
+        tabIndex={-1}
+        label={t('projects.list.open')}
+        className={quick}
+        onClick={onOpen}
+      />
+      {menu}
+    </div>
+  );
+};
 
 /**
  * The new item a column's Add item opens: a title and Enter, made in this status, or given to this person in the project's first
@@ -351,6 +444,8 @@ interface ColumnProps {
   readonly drag: Drag | null;
   readonly body: (element: HTMLElement | null) => void;
   readonly renderCard: (card: SnapshotItem, fixed: boolean) => React.ReactNode;
+  /** The view's density: each card's air and its windowed row (D-394). */
+  readonly density: SavedViewDensity;
   readonly handle: (element: WindowedRowsHandle | null) => void;
   /** Folded to a strip of its name and count (addendum Q5). */
   readonly collapsed: boolean;
@@ -371,17 +466,17 @@ const Column = ({
   drag,
   body,
   renderCard,
+  density,
   handle,
   collapsed,
   onCollapsed,
   element,
 }: ColumnProps): React.JSX.Element => {
   const { t } = useI18n();
-  const compact = useDensity() === 'compact';
   // A windowed row is the card and the gap under it, so the density's air is the same as in a column that is not windowed.
-  const cardRow = compact ? '--size-card-row-compact' : '--size-card-row';
-  const rowHeight = useRowHeight(cardRow, cardRow);
-  const [adding, setAdding] = useState(false);
+  const rowHeight = useRowHeight(CARD_ROW[density], CARD_ROW[density]);
+  // Where the quick add stands: at the top from the head's Add item, at the foot from the column's own (Board design v1).
+  const [adding, setAdding] = useState<'top' | 'bottom' | null>(null);
   const label = t('projects.board.column', { status: lane.name, count: cards.length });
   // Counted once per change of the column's cards, not on every move of a dragged card's pointer.
   const summary = useMemo(() => columnSummary(cards, work.today), [cards, work.today]);
@@ -431,7 +526,7 @@ const Column = ({
         key="placeholder"
         aria-hidden="true"
         style={{ height: drag.height }}
-        className="shrink-0 rounded-xl border-check border-dashed border-drop-edge bg-accent-soft"
+        className="shrink-0 rounded-2 border-check border-dashed border-drop-edge bg-accent-soft"
       />
     ) : null;
   return (
@@ -448,7 +543,7 @@ const Column = ({
         summary={summary}
         adds={adds}
         onAdd={() => {
-          setAdding(true);
+          setAdding('top');
         }}
         onCollapse={() => {
           onCollapsed(true);
@@ -465,6 +560,15 @@ const Column = ({
           over ? 'bg-accent-soft' : look.tint,
         )}
       >
+        {adds && adding === 'top' ? (
+          <AddCard
+            work={work}
+            lane={lane}
+            onDone={() => {
+              setAdding(null);
+            }}
+          />
+        ) : null}
         {windowed ? (
           <div className="h-board-window">
             <WindowedRows
@@ -477,7 +581,7 @@ const Column = ({
                 <div
                   {...attributes}
                   role="row"
-                  className={cn(attributes.className, compact ? 'pb-2' : 'pb-3')}
+                  className={cn(attributes.className, CARD_GAP[density].row)}
                 >
                   {renderCard(card, true)}
                 </div>
@@ -485,11 +589,11 @@ const Column = ({
             />
           </div>
         ) : (
-          // 12 between cards when comfortable, 8 when compact (G1.density, spec v1.7 §8).
+          // 8 between cards, 4 when compact (Board design v1).
           <div
             role="list"
             aria-label={label}
-            className={cn('flex flex-col', compact ? 'gap-2' : 'gap-3')}
+            className={cn('flex flex-col', CARD_GAP[density].list)}
           >
             {cards.map((card, index) => [
               drag !== null && over && drag.at === index ? placeholder : null,
@@ -498,7 +602,7 @@ const Column = ({
             {over && drag.at >= cards.length ? placeholder : null}
           </div>
         )}
-        {cards.length > 0 || over || adding ? null : (
+        {cards.length > 0 || over || adding !== null ? null : (
           // An empty column says so, and how it fills to whoever may add (the design's empty state).
           <div className="flex flex-col items-center gap-1 rounded-2 border-hairline border-dashed border-edge-strong px-3 py-4 text-center text-control text-ink-tertiary">
             {t('projects.board.emptyColumn', { status: lane.name })}
@@ -507,19 +611,19 @@ const Column = ({
             )}
           </div>
         )}
-        {!adds ? null : adding ? (
+        {!adds ? null : adding === 'bottom' ? (
           <AddCard
             work={work}
             lane={lane}
             onDone={() => {
-              setAdding(false);
+              setAdding(null);
             }}
           />
         ) : (
           <button
             type="button"
             onClick={() => {
-              setAdding(true);
+              setAdding('bottom');
             }}
             className={cn(
               'flex h-9 w-full items-center gap-1 rounded-2 px-2 text-control font-normal text-ink-secondary transition-colors duration-hover ease-standard hover:bg-table-surface hover:text-ink max-phone:h-11',
@@ -564,8 +668,39 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   // The card whose Delete is being asked about.
   const [deleting, setDeleting] = useState<SnapshotItem | null>(null);
   const reduced = useReducedMotion();
-  const density = useDensity();
+  const density = view.density ?? 'comfortable';
   const facts = useFacts(work);
+  const assignMe = useAssignMe(work, actions, user.id);
+  const rename = useRename(work, actions);
+  const changeDue = useDueChange(work, actions);
+  const dueWords = useDueWords();
+  // The card whose title is being changed in place (F2, a double click): one at a time.
+  const [renaming, setRenaming] = useState<string | null>(null);
+  // Everyone a card's assignee may be named from: the members, and the people the project names, whom a guest's list lacks.
+  const people = useMemo(
+    () => knownPeople(work.members, work.project.people) ?? [],
+    [work.members, work.project.people],
+  );
+  /** A card's name: its key and title, its status, who has it and when it is due, as the card shows them (D-394). */
+  const cardName = (card: SnapshotItem, cardFacts: CardFacts): string => {
+    const shows = (field: string): boolean => !(view.hidden ?? DEFAULT_HIDDEN_SET).has(field);
+    const parts = [
+      t('projects.board.cardName', {
+        key: cardFacts.key,
+        title: card.title,
+        status: lookOf(work, card.statusId).name,
+      }),
+    ];
+    if (cardFacts.assignee !== null && shows('assignee'))
+      parts.push(t('projects.board.cardAssignee', { name: cardFacts.assignee.name }));
+    if (card.dueOn !== null && shows('due'))
+      parts.push(
+        t('projects.board.cardDue', {
+          day: dueWords(card.dueOn, dueState(card.dueOn, work.today, card.state === 'open')).said,
+        }),
+      );
+    return parts.join(', ');
+  };
   // Picked up, the carried card grows to its lift on the layout spring from the size it was, rather than jumping to it: once, as
   // it is drawn, the ref being the same function on every move of the pointer.
   const liftIn = useCallback(
@@ -851,6 +986,12 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
       actions.open(item.id);
       return;
     }
+    // F2 changes its title in place, for whoever may (D-394).
+    if (event.key === 'F2' && work.rights.edit) {
+      event.preventDefault();
+      setRenaming(item.id);
+      return;
+    }
     if (isMenuKey(event) && openItemMenu(event.currentTarget)) {
       event.preventDefault();
       return;
@@ -968,10 +1109,51 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     };
   });
 
+  /** The day picker over a card's trigger: its due day, its start the earliest it may be. */
+  const pickDueOf =
+    (card: SnapshotItem) =>
+    (trigger: React.ReactElement): React.ReactNode => (
+      <DayPicker
+        label={t('projects.panel.due')}
+        value={card.dueOn}
+        today={work.today}
+        {...(card.startsOn === null ? {} : { min: card.startsOn })}
+        range={{ from: card.startsOn, to: card.dueOn }}
+        refusal={t('projects.panel.startAfterDue')}
+        onChange={(dueOn) => {
+          changeDue(card, dueOn);
+        }}
+        trigger={trigger}
+      />
+    );
+  /** The person picker over a card's face: a choice is an assignment, said with Undo, by person a move of column too. */
+  const pickAssigneeOf =
+    (card: SnapshotItem) =>
+    (trigger: React.ReactElement): React.ReactNode => (
+      <PersonPicker
+        label={t('projects.panel.assignee')}
+        members={work.members}
+        meId={user.id}
+        leadId={work.project.leadId}
+        value={card.assigneeId}
+        people={people}
+        onChange={(assigneeId) => {
+          if (assigneeId === card.assigneeId) return;
+          const name =
+            assigneeId === null
+              ? t('projects.items.nobody')
+              : (people.find((each) => each.id === assigneeId)?.displayName ?? '');
+          moveAssignee(card, { assigneeId, name });
+        }}
+        trigger={trigger}
+      />
+    );
+
   const renderCard = (card: SnapshotItem, fixed: boolean): React.ReactNode => {
     const cardFacts = facts(card);
     const refusal = work.notes.get(card.id)?.blocked;
     const movingBack = work.movingBack.has(card.id);
+    const edit = work.rights.edit;
     return (
       <BoardCard
         key={card.id}
@@ -982,13 +1164,27 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
         role={fixed ? 'gridcell' : 'listitem'}
         data-item-id={card.id}
         data-board-card=""
-        aria-label={t('projects.board.card', { key: cardFacts.key, title: card.title })}
+        aria-label={cardName(card, cardFacts)}
         tabIndex={card.id === tabStop ? 0 : -1}
         item={card}
         facts={cardFacts}
         today={work.today}
         fixed={fixed}
-        compact={density === 'compact'}
+        density={density}
+        pickDue={edit ? pickDueOf(card) : undefined}
+        pickAssignee={edit ? pickAssigneeOf(card) : undefined}
+        rename={
+          renaming === card.id
+            ? (title: string | null): void => {
+                setRenaming(null);
+                if (title !== null) rename(card, title);
+                // The focus goes back to the card, so the keys carry on from it.
+                requestAnimationFrame(() => {
+                  cards.current.get(card.id)?.focus({ preventScroll: true });
+                });
+              }
+            : undefined
+        }
         chosen={view.openId === card.id}
         note={work.notes.get(card.id)}
         {...(refusal === undefined || fixed
@@ -1020,7 +1216,11 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
           // one in the card's menu, which is drawn elsewhere in the page but bubbles here.
           if (event.button !== 0 || event.pointerType === 'touch' || !work.rights.edit) return;
           if (!event.currentTarget.contains(event.target as Node)) return;
-          if (event.target instanceof Element && event.target.closest('button') !== null) return;
+          if (
+            event.target instanceof Element &&
+            event.target.closest('button, textarea, [data-card-toolbar]') !== null
+          )
+            return;
           dragged.current = false;
           press.current = {
             itemId: card.id,
@@ -1036,7 +1236,15 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
             dragged.current = false;
             return;
           }
+          if (renaming === card.id) return;
           actions.open(card.id);
+        }}
+        onDoubleClick={(event) => {
+          // A double click changes the title in place, for whoever may: not one on a control inside, nor in the card's menu.
+          if (!edit || !event.currentTarget.contains(event.target as Node)) return;
+          if (event.target instanceof Element && event.target.closest('button, textarea') !== null)
+            return;
+          setRenaming(card.id);
         }}
         onAnimationEnd={() => {
           if (movingBack) actions.movedBack(card.id);
@@ -1047,29 +1255,48 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
             ? movementClass('card-reject', reduced)
             : settling === card.id && drag === null && movementClass('card-settle', reduced),
         )}
-        menu={
-          <CardMenu
-            work={work}
-            actions={actions}
-            item={card}
-            facts={cardFacts}
-            me={user.id}
-            order={order}
-            onMove={(to) => {
-              // As from the keys: the card is drawn anew in its column, and the focus the menu held goes with it.
-              if (to.id !== card.statusId) {
-                following.current = { itemId: card.id, laneId: byPerson ? laneOf(card) : to.id };
-                keyed.current = card.id;
+        toolbar={
+          drag !== null ? null : (
+            <CardToolbar
+              label={t('projects.board.quickActions', { key: cardFacts.key })}
+              edit={edit}
+              mine={card.assigneeId === user.id}
+              onAssignMe={() => {
+                assignMe(card);
+              }}
+              pickDue={pickDueOf(card)}
+              onOpen={() => {
+                actions.open(card.id);
+              }}
+              menu={
+                <CardMenu
+                  work={work}
+                  actions={actions}
+                  item={card}
+                  facts={cardFacts}
+                  me={user.id}
+                  order={order}
+                  onMove={(to) => {
+                    // As from the keys: the card is drawn anew in its column, and the focus the menu held goes with it.
+                    if (to.id !== card.statusId) {
+                      following.current = {
+                        itemId: card.id,
+                        laneId: byPerson ? laneOf(card) : to.id,
+                      };
+                      keyed.current = card.id;
+                    }
+                    move(card, to);
+                  }}
+                  onMoveUnder={(parent) => {
+                    moveUnder(card, parent);
+                  }}
+                  onDelete={() => {
+                    setDeleting(card);
+                  }}
+                />
               }
-              move(card, to);
-            }}
-            onMoveUnder={(parent) => {
-              moveUnder(card, parent);
-            }}
-            onDelete={() => {
-              setDeleting(card);
-            }}
-          />
+            />
+          )
         }
       />
     );
@@ -1086,12 +1313,10 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
       role="region"
       aria-label={label}
       className={cn(
-        // 20 between columns when comfortable (G1.density, spec v1.7 §8), 12 when compact: at 1440 four columns of 240 and three
-        // gaps of 16 ran past the toolbar's right edge (polish v5.2). The board clips sideways, so it gives a collapsed column's
+        // 12 between columns in every density (Board design v1, D-394). The board clips sideways, so it gives a collapsed column's
         // strip, a button at its edge, 2px of room for the ring on it, cancelled by a margin so nothing moves, and on a phone snaps
         // the columns that far in (UX §7).
-        'relative -mx-0-5 -mt-0-5 flex min-h-board-min items-start overflow-x-auto px-0-5 pt-0-5 pb-4 max-phone:-mr-4 max-phone:scroll-pl-0-5 max-phone:snap-x max-phone:snap-mandatory max-phone:pr-4',
-        density === 'compact' ? 'gap-3' : 'gap-5',
+        'relative -mx-0-5 -mt-0-5 flex min-h-board-min items-start gap-3 overflow-x-auto px-0-5 pt-0-5 pb-4 max-phone:-mr-4 max-phone:scroll-pl-0-5 max-phone:snap-x max-phone:snap-mandatory max-phone:pr-4',
         drag !== null && 'cursor-grabbing select-none',
       )}
     >
@@ -1113,6 +1338,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
             else handles.current.set(lane.id, element);
           }}
           renderCard={renderCard}
+          density={density}
           collapsed={collapsed.has(lane.id)}
           onCollapsed={(to) => {
             fold(lane.id, to);
@@ -1138,8 +1364,8 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
               item={lifted}
               facts={facts(lifted)}
               today={work.today}
-              compact={density === 'compact'}
-              menu={null}
+              density={density}
+              toolbar={null}
               {...blockedProps(work, lifted.id)}
               {...cardLook(lifted)}
               lifted

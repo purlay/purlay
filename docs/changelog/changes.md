@@ -27,12 +27,6 @@ have it.
 
 ## Unreleased
 
-### Added
-
-- **Projects** — A Board column can have a work-in-progress limit from its menu, metered in its head: one that warns, or one the server holds, refusing a card more from any screen; and a status can be teal or pink (D-396)
-- **Projects** — A Board card comes in three densities kept with a saved view (compact, comfortable, spacious), with its due day as a badge late or today, its sub-items done as a bar, quick actions on hover, its title changed in place with F2 or a double click, its due day and assignee from its own pickers, each with Undo, and an item added at a column's top or foot (D-394)
-- **Projects** — An item's panel lists where it is mentioned: the messages and the Projects comments, descriptions and finishing reasons that refer to it, each with its line and a jump to it, only the places the reader can open and no count of the others (D-395)
-- **Projects** — An item can be made with a start day as well as a due day, and a dependency on an item of another project carries that item's start, for the Timeline view that draws them, and the Calendar view that comes later (D-397)
-- **Projects** — A Timeline view draws a project's plan: the List's rows on the left, each item a bar, a milestone or a bar whose start is assumed from its estimate, in its status's tone, stages spanning their work, weekends shaded and today's line, zoomed by day, week, month or quarter or with Ctrl and the wheel, and a No dates tray; read only for now (D-398)
+_Nothing yet._
 
 ---

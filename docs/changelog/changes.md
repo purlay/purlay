@@ -27,8 +27,6 @@ have it.
 
 ## Unreleased
 
-_Nothing yet._
-
 ### Changed
 
 - **Projects** — Buttons and fields wear soft edges instead of dark outlines, in chat and settings too, the work area is white again in the light theme, and a Board column's count is a solid badge in its status's colour (D-400)

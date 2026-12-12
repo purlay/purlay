@@ -78,6 +78,18 @@ const TONE: Readonly<
     ink: 'text-pill-red-ink',
     tick: 'stroke-pill-red-bg',
   },
+  teal: {
+    fill: 'bg-pill-teal-bg inset-ring-pill-teal-edge',
+    hover: 'hover:inset-ring-pill-teal-ink',
+    ink: 'text-pill-teal-ink',
+    tick: 'stroke-pill-teal-bg',
+  },
+  pink: {
+    fill: 'bg-pill-pink-bg inset-ring-pill-pink-edge',
+    hover: 'hover:inset-ring-pill-pink-ink',
+    ink: 'text-pill-pink-ink',
+    tick: 'stroke-pill-pink-bg',
+  },
 };
 
 /** 20px in the 24px line of a message, squared like a key so it never reads as a status pill; one unit that never wraps. */

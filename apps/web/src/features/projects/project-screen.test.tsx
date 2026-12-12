@@ -970,6 +970,8 @@ describe('a closed stage, and closing one (G0 M1)', () => {
           category: 'done',
           tone: 'neutral',
           glyph: 'check',
+          wipLimit: null,
+          wipMode: 'soft',
         },
       ],
     };
@@ -1003,6 +1005,8 @@ describe('a closed stage, and closing one (G0 M1)', () => {
           category: 'done',
           tone: 'neutral',
           glyph: 'check',
+          wipLimit: null,
+          wipMode: 'soft',
         },
       ],
     };

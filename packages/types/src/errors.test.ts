@@ -79,6 +79,16 @@ describe('the error contract', () => {
     const deep = { code: 'DEPTH_LIMIT', message: 'Too deep.', details: { depth: 4, height: 2 } };
     expect(Value.Check(AppErrorBody, deep)).toBe(true);
     expect(Value.Check(AppErrorBody, { ...deep, details: { depth: 4 } })).toBe(false);
+    // A hard work-in-progress limit's refusal names the status, its limit and its count (D-396).
+    expect(statusFor('WIP_LIMIT_REACHED')).toBe(409);
+    const full = {
+      code: 'WIP_LIMIT_REACHED',
+      message: 'Full.',
+      details: { statusId: '0199155c-0000-7b7f-8c11-000000000001', limit: 3, count: 3 },
+    };
+    expect(Value.Check(AppErrorBody, full)).toBe(true);
+    expect(Value.Check(AppErrorBody, { ...full, details: { limit: 3, count: 3 } })).toBe(false);
+    expect(Value.Check(AppErrorBody, { code: 'WIP_LIMIT_REACHED', message: 'Full.' })).toBe(false);
     const done = { code: 'CONTAINER_DONE', message: 'Done.', details: { container: true } };
     expect(Value.Check(AppErrorBody, done)).toBe(true);
     expect(Value.Check(AppErrorBody, { code: 'CONTAINER_DONE', message: 'Done.' })).toBe(false);

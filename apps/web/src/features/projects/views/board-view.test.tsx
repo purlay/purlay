@@ -15,6 +15,7 @@ import { installDom } from '../../../testing/dom';
 import { ALICE, IDS, aSignedInApi } from '../../../testing/fixtures';
 import { renderApp } from '../../../testing/render';
 import { WorkToaster } from '../parts/work-toast';
+import { expectFocusOn } from '../../../testing/focus';
 import { person } from '../../../testing/user';
 import { SessionGate } from '../../session/session';
 import { WorkspaceScopeProvider } from '../../shell/workspace';
@@ -48,6 +49,8 @@ const REVIEW = {
   category: 'open',
   tone: 'violet',
   glyph: 'three_quarters',
+  wipLimit: null,
+  wipMode: 'soft',
 } as const;
 
 const PROJECT: ProjectDetail = {
@@ -68,9 +71,36 @@ const PROJECT: ProjectDetail = {
     { id: TASK_TYPE, name: 'Task', position: 1, glyph: 'task', contains: false },
   ],
   statuses: [
-    { id: TODO, name: 'To do', position: 0, category: 'open', tone: 'neutral', glyph: 'dashed' },
-    { id: DOING, name: 'In progress', position: 1, category: 'open', tone: 'blue', glyph: 'half' },
-    { id: DONE, name: 'Done', position: 2, category: 'done', tone: 'green', glyph: 'check' },
+    {
+      id: TODO,
+      name: 'To do',
+      position: 0,
+      category: 'open',
+      tone: 'neutral',
+      glyph: 'dashed',
+      wipLimit: null,
+      wipMode: 'soft',
+    },
+    {
+      id: DOING,
+      name: 'In progress',
+      position: 1,
+      category: 'open',
+      tone: 'blue',
+      glyph: 'half',
+      wipLimit: null,
+      wipMode: 'soft',
+    },
+    {
+      id: DONE,
+      name: 'Done',
+      position: 2,
+      category: 'done',
+      tone: 'green',
+      glyph: 'check',
+      wipLimit: null,
+      wipMode: 'soft',
+    },
   ],
   itemCounts: { total: 5, open: 4, done: 1, finishedAt: null },
 };
@@ -649,6 +679,7 @@ describe('a collapsed column (addendum Q5)', () => {
       'Add item here',
       'Rename column',
       'Colour',
+      'WIP limit…',
       'Collapse column',
     ]);
     await person().click(view.getByRole('menuitem', { name: 'Collapse column' }));
@@ -990,7 +1021,7 @@ describe('coloured columns (D-392)', () => {
     localStorage.clear();
   });
 
-  test('Colour in its menu offers the six tones, the status’s own checked, and sends the statuses whole with the new tone on that one alone', async () => {
+  test('Colour in its menu offers the eight tones, the status’s own checked, and sends the statuses whole with the new tone on that one alone', async () => {
     const sent: unknown[] = [];
     const { view } = await draw(
       {},
@@ -1012,9 +1043,11 @@ describe('coloured columns (D-392)', () => {
       'Grey',
       'Blue',
       'Violet',
+      'Teal',
       'Green',
       'Amber',
       'Red',
+      'Pink',
     ]);
     expect(tones[1]?.getAttribute('aria-checked')).toBe('true');
     await person().click(view.getByRole('menuitemradio', { name: 'Violet' }));
@@ -1371,5 +1404,216 @@ describe('a card’s densities, quick actions and changes in place (D-394)', () 
       lastCard !== undefined &&
         (bottom.compareDocumentPosition(lastCard) & Node.DOCUMENT_POSITION_PRECEDING) !== 0,
     ).toBe(true);
+  });
+});
+
+describe('a column’s work-in-progress limit (D-396)', () => {
+  /** The project with one status given a limit. */
+  const limited = (
+    statusId: string,
+    wipLimit: number,
+    wipMode: 'soft' | 'hard',
+  ): ProjectDetail => ({
+    ...PROJECT,
+    statuses: PROJECT.statuses.map((status) =>
+      status.id === statusId ? { ...status, wipLimit, wipMode } : status,
+    ),
+  });
+  const headOf = (view: Awaited<ReturnType<typeof renderApp>>, at: number): HTMLElement => {
+    const found = columns(view)[at]?.querySelector('header');
+    if (found === null || found === undefined) throw new Error('no head');
+    return found;
+  };
+
+  test('a column with no limit shows its count alone and no meter', async () => {
+    const { view } = await draw();
+    expect(within(headOf(view, 0)).queryByRole('meter')).toBeNull();
+    expect(within(headOf(view, 0)).getByText('2')).toBeDefined();
+    view.unmount();
+  });
+
+  test('its meter says its cards against its limit in words, as a screen reader hears it; a stage is not counted', async () => {
+    // To do holds two cards and a stage.
+    const { view } = await draw({ project: limited(TODO, 4, 'soft') });
+    const head = headOf(view, 0);
+    const meter = within(head).getByRole('meter');
+    expect(meter.getAttribute('aria-valuenow')).toBe('2');
+    expect(meter.getAttribute('aria-valuemax')).toBe('4');
+    expect(meter.getAttribute('aria-label')).toBe('2 of 4 in progress, a limit that warns');
+    expect(within(head).getByText('2/4')).toBeDefined();
+    expect(within(head).getByText('2 of 4')).toBeDefined();
+    view.unmount();
+  });
+
+  test('the last place, the limit and past it are said in words, amber where it warns and red where it refuses', async () => {
+    const last = await draw({ project: limited(TODO, 3, 'hard') });
+    expect(within(headOf(last.view, 0)).getByText('1 place left')).toBeDefined();
+    last.view.unmount();
+
+    const atHard = await draw({ project: limited(TODO, 2, 'hard') });
+    const full = within(headOf(atHard.view, 0)).getByText('At limit');
+    expect(full.className).toContain('text-pill-red-ink');
+    expect(within(headOf(atHard.view, 0)).getByText('2/2').className).toContain('bg-pill-red-bg');
+    atHard.view.unmount();
+
+    const atSoft = await draw({ project: limited(TODO, 2, 'soft') });
+    expect(within(headOf(atSoft.view, 0)).getByText('At limit').className).not.toContain(
+      'text-pill-red-ink',
+    );
+    atSoft.view.unmount();
+
+    const over = await draw({ project: limited(TODO, 1, 'soft') });
+    const past = within(headOf(over.view, 0)).getByText('1 over limit');
+    expect(past.className).toContain('text-pill-amber-ink');
+    expect(within(headOf(over.view, 0)).getByText('2/1').className).toContain('bg-pill-amber-bg');
+    over.view.unmount();
+  });
+
+  test('the meter counts every card of the status, those the view’s filter hides too, as the server does', async () => {
+    const shown = ITEMS.filter((item) => item.id !== id(19));
+    const { view } = await draw({
+      project: limited(TODO, 4, 'hard'),
+      items: shown,
+      allItems: ITEMS,
+    });
+    expect(within(headOf(view, 0)).getByRole('meter').getAttribute('aria-valuenow')).toBe('2');
+    view.unmount();
+  });
+
+  test('WIP limit… in its menu sets a limit and its mode, sending the statuses whole with the limit on that one alone', async () => {
+    const sent: unknown[] = [];
+    const { view } = await draw(
+      {},
+      {
+        project: () => Promise.resolve(PROJECT),
+        putProjectStatuses: (_workspace, _project, input) => {
+          sent.push(input);
+          return Promise.resolve(PROJECT);
+        },
+      },
+    );
+    const doing = columns(view)[1];
+    if (doing === undefined) throw new Error('no column');
+    await person().click(within(doing).getByRole('button', { name: 'More for In progress' }));
+    await person().click(await view.findByRole('menuitem', { name: 'WIP limit…' }));
+    const dialog = await view.findByRole('dialog', {
+      name: 'Work-in-progress limit for In progress',
+    });
+    const field = within(dialog).getByRole('spinbutton', { name: 'Limit' });
+    await person().type(field, '3');
+    await person().click(within(dialog).getByRole('radio', { name: /Refuse/ }));
+    await person().click(within(dialog).getByRole('button', { name: 'Save' }));
+    await settle();
+    expect(sent).toEqual([
+      {
+        statuses: [
+          { id: TODO, name: 'To do', category: 'open' },
+          { id: DOING, name: 'In progress', category: 'open', wipLimit: 3, wipMode: 'hard' },
+          { id: DONE, name: 'Done', category: 'done' },
+        ],
+      },
+    ]);
+    expect(view.queryByRole('dialog')).toBeNull();
+    view.unmount();
+  });
+
+  test('a limit outside 1 to 99 is said in the field and not sent; Clear limit sends none', async () => {
+    const sent: unknown[] = [];
+    const project = limited(DOING, 2, 'soft');
+    const { view } = await draw(
+      { project },
+      {
+        project: () => Promise.resolve(project),
+        putProjectStatuses: (_workspace, _project, input) => {
+          sent.push(input);
+          return Promise.resolve(project);
+        },
+      },
+    );
+    const doing = columns(view)[1];
+    if (doing === undefined) throw new Error('no column');
+    await person().click(within(doing).getByRole('button', { name: 'More for In progress' }));
+    await person().click(await view.findByRole('menuitem', { name: 'WIP limit…' }));
+    const dialog = await view.findByRole('dialog');
+    const field = within(dialog).getByRole('spinbutton', { name: 'Limit' });
+    expect((field as HTMLInputElement).value).toBe('2');
+    expect(within(dialog).getByRole('radio', { name: /Warn/ }).getAttribute('aria-checked')).toBe(
+      'true',
+    );
+    await person().clear(field);
+    await person().type(field, '100');
+    await person().click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect(within(dialog).getByText('Give a whole number from 1 to 99.')).toBeDefined();
+    expect(sent).toEqual([]);
+    await person().click(within(dialog).getByRole('button', { name: 'Clear limit' }));
+    await settle();
+    expect(sent).toEqual([
+      {
+        statuses: [
+          { id: TODO, name: 'To do', category: 'open' },
+          { id: DOING, name: 'In progress', category: 'open', wipLimit: null },
+          { id: DONE, name: 'Done', category: 'done' },
+        ],
+      },
+    ]);
+    view.unmount();
+  });
+
+  test('a limit past twelve places is metered as one bar, filled as far as the cards reach', async () => {
+    const { view } = await draw({ project: limited(TODO, 20, 'soft') });
+    const meter = within(headOf(view, 0)).getByRole('meter');
+    expect(meter.children).toHaveLength(1);
+    expect(meter.querySelector<HTMLElement>('[style]')?.style.width).toBe('10%');
+    view.unmount();
+  });
+
+  test('the mode is a radio group the arrows walk, its words saying what the choice does', async () => {
+    const { view } = await draw(
+      {},
+      {
+        project: () => Promise.resolve(PROJECT),
+        putProjectStatuses: () => Promise.resolve(PROJECT),
+      },
+    );
+    const doing = columns(view)[1];
+    if (doing === undefined) throw new Error('no column');
+    await person().click(within(doing).getByRole('button', { name: 'More for In progress' }));
+    await person().click(await view.findByRole('menuitem', { name: 'WIP limit…' }));
+    const dialog = await view.findByRole('dialog');
+    const warn = within(dialog).getByRole('radio', { name: /^Warn/ });
+    const refuse = within(dialog).getByRole('radio', { name: /^Refuse/ });
+    expect(warn.getAttribute('tabindex')).toBe('0');
+    expect(refuse.getAttribute('tabindex')).toBe('-1');
+    expect(
+      within(dialog).getByText('Cards still come in, and the column says it is over.'),
+    ).toBeDefined();
+    warn.focus();
+    fireEvent.keyDown(warn, { key: 'ArrowRight' });
+    expect(refuse.getAttribute('aria-checked')).toBe('true');
+    expectFocusOn(refuse);
+    expect(
+      within(dialog).getByText('No one can add or move a card in past the limit.'),
+    ).toBeDefined();
+    fireEvent.keyDown(refuse, { key: 'ArrowLeft' });
+    expect(warn.getAttribute('aria-checked')).toBe('true');
+    // Another key is not the group's.
+    fireEvent.keyDown(warn, { key: 'a' });
+    expect(warn.getAttribute('aria-checked')).toBe('true');
+    view.unmount();
+  });
+
+  test('whoever may not change the project sees the meter, and no WIP limit… in the menu', async () => {
+    const { view } = await draw({
+      project: limited(TODO, 4, 'hard'),
+      rights: { edit: false, containers: false },
+    });
+    expect(within(headOf(view, 0)).getByRole('meter')).toBeDefined();
+    await person().click(
+      within(columns(view)[0] ?? document.body).getByRole('button', { name: 'More for To do' }),
+    );
+    await view.findByRole('menuitem', { name: 'Collapse column' });
+    expect(view.queryByRole('menuitem', { name: 'WIP limit…' })).toBeNull();
+    view.unmount();
   });
 });

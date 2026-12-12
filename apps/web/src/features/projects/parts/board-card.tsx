@@ -82,6 +82,8 @@ const ACCENT_FILL: Record<Hue, string> = {
   blue: 'bg-pill-blue-dot',
   violet: 'bg-pill-violet-dot',
   neutral: 'bg-pill-neutral-dot',
+  teal: 'bg-pill-teal-dot',
+  pink: 'bg-pill-pink-dot',
 };
 
 /** Each density's air (Board design v1): its padding and the gap between its lines; with an edge bar, more on the left. */

@@ -158,6 +158,11 @@ export const ErrorCode = Type.Union([
    * restore — refused before its body is read (D-371): the project is restored first.
    */
   Type.Literal('PROJECT_ARCHIVED'),
+  /**
+   * A make, a change of status or state, or a move from another project that would put one card more into a status at its hard
+   * work-in-progress limit (D-396): the status, its limit and the cards it holds are said.
+   */
+  Type.Literal('WIP_LIMIT_REACHED'),
   /** A comment of an item that is not there, or not in this workspace (D-366). */
   Type.Literal('COMMENT_NOT_FOUND'),
   /** A saved view that is not there, not this project's, or somebody else's personal view, which nobody else reads (D-377). */
@@ -453,6 +458,7 @@ export const ERROR_STATUS: Record<ErrorCode, HttpStatus> = {
   WORK_ITEM_CHANGED: 409,
   REFERENCED_ITEM_BUSY: 409,
   PROJECT_ARCHIVED: 409,
+  WIP_LIMIT_REACHED: 409,
   COMMENT_NOT_FOUND: 404,
   SAVED_VIEW_NOT_FOUND: 404,
   SAVED_VIEWS_LIMIT: 409,
@@ -662,6 +668,17 @@ export const DepthLimitDetails = Type.Object({
 });
 export type DepthLimitDetails = Static<typeof DepthLimitDetails>;
 
+/**
+ * The status a refused write would have put one card more into, its hard work-in-progress limit, and the cards it holds now
+ * (`409 WIP_LIMIT_REACHED`, D-396): at the limit, or past it where the limit was lowered below the count.
+ */
+export const WipLimitReachedDetails = Type.Object({
+  statusId: Uuid,
+  limit: Type.Integer({ minimum: 1 }),
+  count: Type.Integer({ minimum: 1 }),
+});
+export type WipLimitReachedDetails = Static<typeof WipLimitReachedDetails>;
+
 /** Whether the done parent an item was put under, or reopened under, is a container or a task (`409 CONTAINER_DONE`, D-366). */
 export const ContainerDoneDetails = Type.Object({
   container: Type.Boolean(),
@@ -791,6 +808,11 @@ export const AppErrorBody = Type.Union([
     details: ContainerDoneDetails,
   }),
   Type.Object({
+    code: Type.Literal('WIP_LIMIT_REACHED'),
+    message: Type.String(),
+    details: WipLimitReachedDetails,
+  }),
+  Type.Object({
     code: Type.Literal('LINK_EXISTS'),
     message: Type.String(),
     details: LinkExistsDetails,
@@ -828,6 +850,7 @@ export const AppErrorBody = Type.Union([
         Type.Literal('STAGE_HAS_OPEN_ITEMS'),
         Type.Literal('DEPTH_LIMIT'),
         Type.Literal('CONTAINER_DONE'),
+        Type.Literal('WIP_LIMIT_REACHED'),
         Type.Literal('LINK_EXISTS'),
         Type.Literal('LINK_CYCLE'),
         Type.Literal('BLOCKED_BY_OPEN_ITEM'),

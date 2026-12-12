@@ -62,6 +62,20 @@ export const COLUMN_HUE: Readonly<
     edge: 'border-pill-neutral-edge',
     count: 'text-pill-neutral-ink inset-ring-pill-neutral-edge',
   },
+  teal: {
+    band: 'bg-pill-teal-bg inset-ring inset-ring-pill-teal-edge',
+    ink: 'text-pill-teal-ink',
+    tint: 'bg-board-tint-teal',
+    edge: 'border-pill-teal-edge',
+    count: 'text-pill-teal-ink inset-ring-pill-teal-edge',
+  },
+  pink: {
+    band: 'bg-pill-pink-bg inset-ring inset-ring-pill-pink-edge',
+    ink: 'text-pill-pink-ink',
+    tint: 'bg-board-tint-pink',
+    edge: 'border-pill-pink-edge',
+    count: 'text-pill-pink-ink inset-ring-pill-pink-edge',
+  },
 };
 
 /**
@@ -73,4 +87,6 @@ export const COLUMN_HEAD = {
   frame: 'flex flex-col gap-2 rounded-3xl rounded-b-none pt-2 pr-2 pb-3 pl-3',
   first: 'flex h-7 items-center gap-2 max-phone:h-11',
   second: 'flex h-4 min-w-0 items-center gap-3',
+  /** The work-in-progress meter's line (D-396), held under every head where a column has a limit. */
+  third: 'flex h-4 min-w-0 items-center gap-2',
 } as const;

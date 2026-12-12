@@ -138,12 +138,22 @@ const statusesOf = async (
 ): Promise<ProjectDetail['statuses']> =>
   await executor
     .selectFrom('project_statuses')
-    .select(['id', 'name', 'position', 'category', 'tone', 'glyph'])
+    .select([
+      'id',
+      'name',
+      'position',
+      'category',
+      'tone',
+      'glyph',
+      'wip_limit as wipLimit',
+      'wip_mode as wipMode',
+    ])
     .where('project_id', '=', projectId)
     .orderBy('position')
     .$narrowType<{
       tone: ProjectDetail['statuses'][number]['tone'];
       glyph: ProjectDetail['statuses'][number]['glyph'];
+      wipMode: ProjectDetail['statuses'][number]['wipMode'];
     }>()
     .execute();
 
@@ -883,6 +893,9 @@ export const replaceProjectStatuses = async (
       ...status,
       tone: status.tone ?? held?.tone ?? looks[at]?.tone ?? 'neutral',
       glyph: status.glyph ?? held?.glyph ?? looks[at]?.glyph ?? 'dashed',
+      // Its work-in-progress limit the same way (D-396): left out, kept; `null` clears it; a new status has none.
+      wipLimit: status.wipLimit === undefined ? (held?.wipLimit ?? null) : status.wipLimit,
+      wipMode: status.wipMode ?? held?.wipMode ?? 'soft',
     });
   });
   const plan = planned(STATUS_RULES, current, wanted, used);
@@ -896,7 +909,8 @@ export const replaceProjectStatuses = async (
   );
   if (plan.removed.length > 0)
     await transaction.deleteFrom('project_statuses').where('id', 'in', plan.removed).execute();
-  for (const { id, ...status } of plan.rows) {
+  for (const { id, wipLimit, wipMode, ...look } of plan.rows) {
+    const status = { ...look, wip_limit: wipLimit, wip_mode: wipMode };
     if (id === undefined) {
       await transaction
         .insertInto('project_statuses')

@@ -657,9 +657,19 @@ export type ProjectType = Static<typeof ProjectType>;
 /**
  * What a status looks like (design §6.26): a tone of a small fixed palette, the pill's and the column heading's colour, and a
  * glyph, how far along the item is: a dashed ring not started, a half under way, three quarters nearly there, a check
- * finished. A project's own, as the status's name is; the database holds a status to both lists (`projects/0014`).
+ * finished. A project's own, as the status's name is; the database holds a status to both lists (`projects/0014`, teal and pink
+ * since `projects/0028`).
  */
-export const STATUS_TONES = ['neutral', 'blue', 'violet', 'green', 'amber', 'red'] as const;
+export const STATUS_TONES = [
+  'neutral',
+  'blue',
+  'violet',
+  'teal',
+  'green',
+  'amber',
+  'red',
+  'pink',
+] as const;
 export const StatusTone = /* @__PURE__ */ Type.Union(
   STATUS_TONES.map((tone) => /* @__PURE__ */ Type.Literal(tone)),
 );
@@ -696,6 +706,25 @@ export const statusLooks = (
   });
 };
 
+/**
+ * A status's work-in-progress limit (D-396, `projects/0028`): how many cards its Board column may hold, 1 to 99, or none. A
+ * card is an item whose type holds no others, as the Board draws them; a stage is not counted. `soft` only warns past it;
+ * `hard` has the server refuse a make, a change of status or state, or a move from another project that would put one card
+ * more into a status already at or over it (`409 WIP_LIMIT_REACHED`). A limit lowered below the count is kept: the status is
+ * over it until cards leave.
+ */
+export const WIP_LIMIT_MIN = 1;
+export const WIP_LIMIT_MAX = 99;
+export const WipLimit = /* @__PURE__ */ Type.Integer({
+  minimum: WIP_LIMIT_MIN,
+  maximum: WIP_LIMIT_MAX,
+});
+export const STATUS_WIP_MODES = ['soft', 'hard'] as const;
+export const WipMode = /* @__PURE__ */ Type.Union(
+  STATUS_WIP_MODES.map((mode) => /* @__PURE__ */ Type.Literal(mode)),
+);
+export type WipMode = Static<typeof WipMode>;
+
 /** A status of a project's items. Its `category` is what every derived rule reads; its name and look are what a person sees. */
 export const ProjectStatus = /* @__PURE__ */ Type.Object({
   id: Uuid,
@@ -704,6 +733,9 @@ export const ProjectStatus = /* @__PURE__ */ Type.Object({
   category: WorkItemState,
   tone: StatusTone,
   glyph: StatusGlyph,
+  /** `null` for no limit. */
+  wipLimit: /* @__PURE__ */ Type.Union([WipLimit, /* @__PURE__ */ Type.Null()]),
+  wipMode: WipMode,
 });
 export type ProjectStatus = Static<typeof ProjectStatus>;
 
@@ -850,7 +882,9 @@ export type PutProjectTypesRequest = Static<typeof PutProjectTypesRequest>;
 
 /**
  * `PUT /api/workspaces/:workspaceId/projects/:projectId/statuses` — the whole list in its order, as the types'. A status kept
- * without a `tone` or a `glyph` keeps the one it has; a new one without takes the one `statusLooks` gives its place.
+ * without a `tone` or a `glyph` keeps the one it has; a new one without takes the one `statusLooks` gives its place. So with
+ * its work-in-progress limit (D-396): left out, a kept status keeps its `wipLimit` and `wipMode` and a new one has none and
+ * `soft`; `wipLimit: null` clears the limit.
  */
 export const PutProjectStatusesRequest = /* @__PURE__ */ FromClient({
   statuses: /* @__PURE__ */ Type.Array(
@@ -860,6 +894,10 @@ export const PutProjectStatusesRequest = /* @__PURE__ */ FromClient({
       category: WorkItemState,
       tone: /* @__PURE__ */ Type.Optional(StatusTone),
       glyph: /* @__PURE__ */ Type.Optional(StatusGlyph),
+      wipLimit: /* @__PURE__ */ Type.Optional(
+        /* @__PURE__ */ Type.Union([WipLimit, /* @__PURE__ */ Type.Null()]),
+      ),
+      wipMode: /* @__PURE__ */ Type.Optional(WipMode),
     }),
     { minItems: 1 },
   ),

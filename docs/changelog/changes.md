@@ -29,6 +29,7 @@ have it.
 
 ### Added
 
+- **Projects** — A Board column can have a work-in-progress limit from its menu, metered in its head: one that warns, or one the server holds, refusing a card more from any screen; and a status can be teal or pink (D-396)
 - **Projects** — A Board card comes in three densities kept with a saved view (compact, comfortable, spacious), with its due day as a badge late or today, its sub-items done as a bar, quick actions on hover, its title changed in place with F2 or a double click, its due day and assignee from its own pickers, each with Undo, and an item added at a column's top or foot (D-394)
 
 ---

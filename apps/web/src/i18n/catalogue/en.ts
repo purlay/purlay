@@ -2773,6 +2773,12 @@ export const en = {
   'projects.work.refused.parentDone': 'What it is under is done. Reopen that first.',
   'projects.work.refused.depth':
     'Items nest three levels at most, and this branch is {height} levels deep.',
+  'projects.work.refused.wipLimit': {
+    one: '{status} is at its limit of {count} item.',
+    other: '{status} is at its limit of {count} items.',
+  },
+  'projects.work.refused.wipLimitMore':
+    'Move one out of it first, or raise the limit in the column’s menu.',
   'projects.work.refused.blocked': '{key} can’t be done yet: something it waits on is still open.',
   'projects.work.refused.blockedMore':
     'Finish that first. Only the project’s lead, an owner or an admin can finish it anyway.',
@@ -2847,6 +2853,31 @@ export const en = {
   'projects.board.tone.green': 'Green',
   'projects.board.tone.amber': 'Amber',
   'projects.board.tone.red': 'Red',
+  'projects.board.tone.teal': 'Teal',
+  'projects.board.tone.pink': 'Pink',
+  'projects.board.wip.menu': 'WIP limit…',
+  'projects.board.wip.heading': 'Work-in-progress limit',
+  'projects.board.wip.dialog': 'Work-in-progress limit for {status}',
+  'projects.board.wip.limit': 'Limit',
+  'projects.board.wip.none': 'None',
+  'projects.board.wip.mode': 'When the column is full',
+  'projects.board.wip.soft': 'Warn',
+  'projects.board.wip.softHint': 'Cards still come in, and the column says it is over.',
+  'projects.board.wip.hard': 'Refuse',
+  'projects.board.wip.hardHint': 'No one can add or move a card in past the limit.',
+  'projects.board.wip.save': 'Save',
+  'projects.board.wip.clear': 'Clear limit',
+  'projects.board.wip.invalid': 'Give a whole number from 1 to 99.',
+  'projects.board.wip.meterSoft': '{count} of {limit} in progress, a limit that warns',
+  'projects.board.wip.meterHard': '{count} of {limit} in progress, a limit that refuses',
+  'projects.board.wip.room': '{count} of {limit}',
+  'projects.board.wip.last': '1 place left',
+  'projects.board.wip.at': 'At limit',
+  'projects.board.wip.over': '{count} over limit',
+  'projects.board.wip.countTitle': {
+    one: '{count} card, limit {limit}',
+    other: '{count} cards, limit {limit}',
+  },
   'projects.board.columnFailed': 'The column wasn’t changed.',
   'projects.board.columnGone': 'Someone removed it meanwhile.',
   'projects.board.emptyColumn': 'Nothing in {status}',
@@ -4043,6 +4074,8 @@ export const en = {
   'failure.blockingDeleteNoLead':
     'This holds back open work. Only an owner or an admin can delete it.',
   'failure.depthLimit': 'Items nest three levels at most: put it under an item higher up.',
+  'failure.wipLimit':
+    'That column is at its work-in-progress limit. Move an item out of it first, or raise the limit.',
   'failure.workItemChanged':
     'Someone changed this item while you were editing. Its current version is shown.',
   'failure.referencedItemBusy':

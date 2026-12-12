@@ -38,10 +38,10 @@ import { lookOf, statusWords } from './reference-look';
 import type { ReferenceTrigger } from './reference-trigger';
 
 /** How long the picker waits after the last key before it asks. */
-export const PICKER_DEBOUNCE_MS = 120;
+const PICKER_DEBOUNCE_MS = 120;
 
 /** The keys a field hands the picker first, as its keydown has them. */
-export interface PickerKey {
+interface PickerKey {
   readonly key: string;
   readonly shiftKey: boolean;
   readonly metaKey: boolean;
@@ -80,7 +80,7 @@ type Candidates =
   | { readonly kind: 'error' }
   | { readonly kind: 'ready'; readonly items: readonly ReferencedItem[]; readonly query: string };
 
-export const pickerOptionId = (listId: string, index: number): string =>
+const pickerOptionId = (listId: string, index: number): string =>
   `${listId}-item-${String(index)}`;
 
 /** For comparison only: no case, no marks, the dotless ı as i; each character of `text` to its folded letters. */

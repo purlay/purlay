@@ -12,7 +12,7 @@
  */
 import { ITEM_REFERENCE_QUERY_MAX } from '@purlay/types';
 
-export type ReferenceTriggerKind = 'hash' | 'key' | 'command';
+type ReferenceTriggerKind = 'hash' | 'key' | 'command';
 
 export interface ReferenceTrigger {
   readonly kind: ReferenceTriggerKind;

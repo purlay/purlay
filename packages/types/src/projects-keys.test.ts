@@ -4,6 +4,8 @@ import {
   isProjectKey,
   itemKeyOf,
   parseItemKey,
+  parseItemKeyStart,
+  itemNumberRangesFrom,
   projectKeyFrom,
   uniqueProjectKey,
 } from './projects-keys';
@@ -98,5 +100,33 @@ describe('an item’s key', () => {
     'İZM-14',
   ])('%p is no item’s key', (text) => {
     expect(parseItemKey(text)).toBeNull();
+  });
+});
+
+describe('the start of an item’s key', () => {
+  test('is the project’s key, a hyphen and the first digits of a number, or none yet', () => {
+    expect(parseItemKeyStart('WEB-1')).toEqual({ projectKey: 'WEB', digits: '1' });
+    expect(parseItemKeyStart(' web-12 ')).toEqual({ projectKey: 'WEB', digits: '12' });
+    expect(parseItemKeyStart('WEB-')).toEqual({ projectKey: 'WEB', digits: '' });
+  });
+
+  test.each(['WEB', 'WEB-0', 'WEB-01', '-1', '1EB-1', 'WEB-1-2', 'WEB-1234567890', 'İZM-1'])(
+    '%p is no key’s start',
+    (text) => {
+      expect(parseItemKeyStart(text)).toBeNull();
+    },
+  );
+
+  test('names the numbers that start with its digits, as ranges an index reads, smallest first', () => {
+    expect(itemNumberRangesFrom('12').slice(0, 3)).toEqual([
+      [12, 12],
+      [120, 129],
+      [1200, 1299],
+    ]);
+    // Up to nine digits, the longest number a key has.
+    expect(itemNumberRangesFrom('12').at(-1)).toEqual([120_000_000, 129_999_999]);
+    expect(itemNumberRangesFrom('123456789')).toEqual([[123_456_789, 123_456_789]]);
+    // No digits yet: every number.
+    expect(itemNumberRangesFrom('')).toEqual([[1, 999_999_999]]);
   });
 });

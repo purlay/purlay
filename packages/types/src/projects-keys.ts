@@ -19,6 +19,10 @@ export const PROJECT_KEY_FALLBACK = 'PRJ';
 export const WORK_ITEM_KEY_PATTERN = '^[A-Z][A-Z0-9]{1,9}-[1-9][0-9]{0,8}$';
 
 const KEY = new RegExp(PROJECT_KEY_PATTERN);
+/** The start of an item's key: the project's, a hyphen, and none or the first digits of a number (`WEB-1` for WEB-12). */
+const ITEM_KEY_START = /^([A-Z][A-Z0-9]{1,9})-((?:[1-9][0-9]{0,8})?)$/;
+/** The most digits an item's number has (`WORK_ITEM_KEY_PATTERN`). */
+const ITEM_NUMBER_DIGITS = 9;
 const ITEM_KEY = new RegExp(WORK_ITEM_KEY_PATTERN);
 /** How many words' first letters a key of several words takes, and how many letters of one word. */
 const KEY_LETTERS = 3;
@@ -79,4 +83,26 @@ export const parseItemKey = (
   if (!ITEM_KEY.test(key)) return null;
   const at = key.lastIndexOf('-');
   return { projectKey: key.slice(0, at), number: Number(key.slice(at + 1)) };
+};
+
+/** The start of an item's key a person typed, `WEB-1` or `WEB-`: its edges trimmed and `a`–`z` raised; `null` for anything else. */
+export const parseItemKeyStart = (
+  text: string,
+): { readonly projectKey: string; readonly digits: string } | null => {
+  const match = ITEM_KEY_START.exec(asciiUpper(text.trim()));
+  if (match === null) return null;
+  return { projectKey: match[1] ?? '', digits: match[2] ?? '' };
+};
+
+/**
+ * The item numbers whose digits start with `digits`, as inclusive ranges, smallest first: `12` is 12, 120–129, 1200–1299 and
+ * so on to nine digits, so a search reads them by the `(project_id, number)` index instead of as text. No digits is every number.
+ */
+export const itemNumberRangesFrom = (digits: string): readonly (readonly [number, number])[] => {
+  if (digits === '') return [[1, 10 ** ITEM_NUMBER_DIGITS - 1]];
+  const start = Number(digits);
+  return Array.from({ length: ITEM_NUMBER_DIGITS - digits.length + 1 }, (_, extra) => {
+    const scale = 10 ** extra;
+    return [start * scale, (start + 1) * scale - 1] as const;
+  });
 };

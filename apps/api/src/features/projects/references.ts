@@ -21,7 +21,8 @@ import {
   STATUS_GLYPHS,
   STATUS_TONES,
   itemKeyOf,
-  parseItemKey,
+  itemNumberRangesFrom,
+  parseItemKeyStart,
   type ItemMention,
   type ItemMentionPage,
   type ItemMentionQuery,
@@ -202,9 +203,46 @@ export const referencedItems = async (
 };
 
 /**
- * What a picker offers for `words`: the item whose key they are first, then the newest items whose title holds them (by the
- * folded title's trigram index, from `ITEM_REFERENCE_TITLE_QUERY_MIN` characters; shorter words find by key alone), or the
- * newest items of the workspace for no words.
+ * The items of the workspace whose key starts as `typed` does (`WEB-1`: WEB-1, WEB-10 to WEB-19, WEB-100…; `WEB-`: any), lowest
+ * number first: the whole key is the first when it is there. Read by the `(project_id, number)` index, one range per length of
+ * number (`itemNumberRangesFrom`), never as text.
+ */
+const itemsByKeyStart = async (
+  database: ProjectsDb,
+  workspaceId: string,
+  typed: string,
+): Promise<readonly string[]> => {
+  const start = parseItemKeyStart(typed);
+  if (start === null) return [];
+  // The project first, by `(workspace_id, key)`; then its items in number order by `(project_id, number)`, which stops at the
+  // eighth match instead of sorting every item whose number starts so.
+  const project = await database
+    .selectFrom('projects')
+    .select('id')
+    .where('workspace_id', '=', workspaceId)
+    .where('key', '=', start.projectKey)
+    .executeTakeFirst();
+  if (project === undefined) return [];
+  const rows = await database
+    .selectFrom('work_items')
+    .select('id')
+    .where('project_id', '=', project.id)
+    .where('workspace_id', '=', workspaceId)
+    .where((eb) =>
+      eb.or(
+        itemNumberRangesFrom(start.digits).map(([low, high]) => eb.between('number', low, high)),
+      ),
+    )
+    .orderBy('number')
+    .limit(ITEM_REFERENCE_CANDIDATES_MAX)
+    .execute();
+  return rows.map((row) => row.id);
+};
+
+/**
+ * What a picker offers for `words`: the items whose key starts so, the whole key first (`itemsByKeyStart`), then the newest
+ * items whose title holds them (by the folded title's trigram index, from `ITEM_REFERENCE_TITLE_QUERY_MIN` characters; shorter
+ * words find by key alone), or the newest items of the workspace for no words. At most `ITEM_REFERENCE_CANDIDATES_MAX`.
  */
 export const referenceCandidates = async (
   database: ProjectsDb,
@@ -212,21 +250,12 @@ export const referenceCandidates = async (
   words: string,
 ): Promise<readonly ReferencedItem[]> => {
   const typed = words.trim();
-  const ids: string[] = [];
-  const key = parseItemKey(typed);
-  if (key !== null) {
-    const named = await database
-      .selectFrom('work_items')
-      .innerJoin('projects', 'projects.id', 'work_items.project_id')
-      .select('work_items.id')
-      .where('projects.workspace_id', '=', context.workspaceId)
-      .where('projects.key', '=', key.projectKey)
-      .where('work_items.number', '=', key.number)
-      .executeTakeFirst();
-    if (named !== undefined) ids.push(named.id);
-  }
+  const ids = [...(await itemsByKeyStart(database, context.workspaceId, typed))];
   // Words too short for the title's trigram index find by key alone; no words, the newest items.
-  if (typed !== '' && typed.length < ITEM_REFERENCE_TITLE_QUERY_MIN)
+  if (
+    (typed !== '' && typed.length < ITEM_REFERENCE_TITLE_QUERY_MIN) ||
+    ids.length >= ITEM_REFERENCE_CANDIDATES_MAX
+  )
     return await referencedItems(database, context.workspaceId, ids);
   let titled = database
     .selectFrom('work_items')

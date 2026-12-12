@@ -969,28 +969,30 @@ describe('coloured columns (D-392)', () => {
   };
   const classes = (element: Element): string[] => element.className.split(' ');
 
-  test('a column wears its status’s tone: its head the tone’s badge, its body the tone’s tint, its count a solid badge in the tone (D-400)', async () => {
+  test('a column is calm on the page (D-402): no band on its head, no tint on its body, a 2px line in its status’s hue under the head and a solid count in the hue (D-400)', async () => {
     const { view } = await draw();
     const [todo, doing, done] = columns(view);
     if (todo === undefined || doing === undefined || done === undefined)
       throw new Error('no column');
-    expect(classes(head(doing))).toContain('bg-pill-blue-bg');
-    expect(classes(body(doing))).toContain('bg-board-tint-blue');
-    // Its hairline is the column's own, softer than a badge's in dark (D-400).
-    expect(classes(head(doing))).toContain('inset-ring-column-edge-blue');
-    expect(classes(body(doing))).toContain('border-column-edge-blue');
-    expect(classes(head(done))).toContain('bg-pill-green-bg');
-    expect(classes(body(done))).toContain('bg-board-tint-green');
-    expect(classes(head(todo))).toContain('bg-pill-neutral-bg');
+    for (const column of [todo, doing, done]) {
+      expect(classes(head(column)).some((name) => name.startsWith('bg-pill-'))).toBe(false);
+      expect(classes(head(column)).some((name) => name.startsWith('inset-ring'))).toBe(false);
+      expect(classes(body(column)).some((name) => name.startsWith('bg-board-tint-'))).toBe(false);
+      expect(classes(body(column)).some((name) => name.includes('column-edge'))).toBe(false);
+    }
+    // The hue line: under the head, in the status's dot colour.
+    expect(classes(head(doing))).toContain('after:bg-pill-blue-dot');
+    expect(classes(head(done))).toContain('after:bg-pill-green-dot');
+    expect(classes(head(todo))).toContain('after:bg-pill-neutral-dot');
     const count = within(head(doing)).getByText('1');
     expect(classes(count)).toContain('bg-solid-blue-bg');
     expect(classes(count)).toContain('text-solid-blue-ink');
-    expect(classes(count)).not.toContain('bg-table-surface');
     expect(classes(within(head(todo)).getByText('2'))).toContain('bg-solid-neutral-bg');
-    // The status's name is the head's words in its tone, beside its glyph.
+    // The status's name is in the page's ink, not the tone's.
     const name = within(head(doing)).getByText('In progress').parentElement;
     if (name === null) throw new Error('no name');
-    expect(classes(name)).toContain('text-pill-blue-ink');
+    expect(classes(name)).toContain('text-ink');
+    expect(classes(name)).not.toContain('text-pill-blue-ink');
     view.unmount();
   });
 
@@ -1458,7 +1460,7 @@ describe('a column’s work-in-progress limit (D-396)', () => {
     const atHard = await draw({ project: limited(TODO, 2, 'hard') });
     const full = within(headOf(atHard.view, 0)).getByText('At limit');
     expect(full.className).toContain('text-pill-red-ink');
-    expect(within(headOf(atHard.view, 0)).getByText('2/2').className).toContain('bg-pill-red-bg');
+    expect(within(headOf(atHard.view, 0)).getByText('2/2').className).toContain('bg-solid-red-bg');
     atHard.view.unmount();
 
     const atSoft = await draw({ project: limited(TODO, 2, 'soft') });
@@ -1470,7 +1472,7 @@ describe('a column’s work-in-progress limit (D-396)', () => {
     const over = await draw({ project: limited(TODO, 1, 'soft') });
     const past = within(headOf(over.view, 0)).getByText('1 over limit');
     expect(past.className).toContain('text-pill-amber-ink');
-    expect(within(headOf(over.view, 0)).getByText('2/1').className).toContain('bg-pill-amber-bg');
+    expect(within(headOf(over.view, 0)).getByText('2/1').className).toContain('bg-solid-amber-bg');
     over.view.unmount();
   });
 

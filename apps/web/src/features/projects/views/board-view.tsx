@@ -78,7 +78,7 @@ import { useAssigneeMove } from './assignee-move';
 import { columnSummary } from './column-summary';
 import { wipCards, wipState } from './wip-meter';
 import { useColumnChange, type ColumnChange } from './column-change';
-import { COLUMN_HUE } from './column-hues';
+import { COLUMN_DROP_RING, COLUMN_HUE } from './column-hues';
 import { ColumnCount, ColumnHead, ColumnMark, laneHue } from './board-column-head';
 
 /** Cards by due day, the undated last, then in the order they were made. */
@@ -506,9 +506,9 @@ const Column = ({
   const look = COLUMN_HUE[hue];
   if (collapsed) {
     return (
-      // A 44px strip in the head's colours: the status's glyph, its count and its name on its side; a click or Enter opens the
-      // column again. A card dropped on it moves to its status, as on the column. Its ring is drawn inside it: the board's
-      // scroller clips its edges.
+      // A 44px strip, calm as the column is: its status's glyph, its count and its name on its side, the hue's line along its top;
+      // a click or Enter opens the column again. A card dropped on it moves to its status, as on the column. Its ring is drawn
+      // inside it: the board's scroller clips its edges.
       <button
         type="button"
         ref={(strip) => {
@@ -522,12 +522,10 @@ const Column = ({
           onCollapsed(false);
         }}
         className={cn(
-          'flex w-11 shrink-0 cursor-pointer flex-col items-center gap-2 self-stretch rounded-3xl py-3 transition-colors duration-hover ease-standard max-phone:snap-start',
-          // Under the pointer it turns the surface, as the head's buttons on the band do; a card carried over it, the drop's
-          // soft accent, its words the ink that reads there.
-          over
-            ? 'bg-accent-soft text-ink inset-ring inset-ring-drop-edge'
-            : cn(look.band, look.ink, 'hover:bg-table-surface'),
+          'relative flex w-11 shrink-0 cursor-pointer flex-col items-center gap-2 self-stretch rounded-3xl py-3 text-ink inset-ring inset-ring-edge-container transition-colors duration-hover ease-standard after:absolute after:inset-x-3 after:top-0 after:h-0-5 after:rounded-pill max-phone:snap-start',
+          look.line,
+          // Under the pointer it turns the hover grey; a card carried over it, the hue's tint in a ring.
+          over ? cn(look.drop, COLUMN_DROP_RING) : 'hover:bg-table-hover',
         )}
       >
         <ColumnMark work={work} lane={lane} />
@@ -576,9 +574,9 @@ const Column = ({
         ref={body}
         data-board-body=""
         className={cn(
-          'flex min-h-30 flex-col gap-2 rounded-3xl rounded-t-none border-x-hairline border-b-hairline p-2 transition-colors duration-hover ease-standard',
-          look.edge,
-          over ? 'bg-accent-soft' : look.tint,
+          'flex min-h-30 flex-col gap-2 rounded-3xl p-2 transition-colors duration-hover ease-standard',
+          // The hue's tint appears only on the column a card is carried over (D-402).
+          over && cn(look.drop, COLUMN_DROP_RING),
         )}
       >
         {adds && adding === 'top' ? (

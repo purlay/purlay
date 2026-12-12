@@ -1,5 +1,5 @@
 /**
- * A Board column's work-in-progress limit (approved Board design v1, variant A; D-396): the line under its head that meters
+ * A Board column's work-in-progress limit (approved Board design; D-396, calm in D-402): the line under its head that meters
  * its cards against the limit and says where it stands in words, and the small card its menu's WIP limit… opens to set the
  * limit, from 1 to 99, and whether a full column only warns or refuses one card more.
  */
@@ -8,7 +8,6 @@ import { useId, useRef, useState } from 'react';
 import { WIP_LIMIT_MAX, WIP_LIMIT_MIN, type WipMode } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
-import type { Hue } from '../parts/pill';
 import { WorkButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
 import { workMenuContentClasses } from '../parts/work-menu';
@@ -18,18 +17,6 @@ import type { WipState } from './wip-meter';
 /** Past this many places the meter is one bar: a segment each would be thinner than a hairline in a column. */
 const SEGMENTS_MAX = 12;
 
-/** A place of the meter, by the hue of its column: empty, the badge's edge; filled, its words' colour. */
-const PLACE: Readonly<Record<Hue, { readonly empty: string; readonly filled: string }>> = {
-  red: { empty: 'bg-pill-red-edge', filled: 'bg-pill-red-ink' },
-  amber: { empty: 'bg-pill-amber-edge', filled: 'bg-pill-amber-ink' },
-  green: { empty: 'bg-pill-green-edge', filled: 'bg-pill-green-ink' },
-  blue: { empty: 'bg-pill-blue-edge', filled: 'bg-pill-blue-ink' },
-  violet: { empty: 'bg-pill-violet-edge', filled: 'bg-pill-violet-ink' },
-  neutral: { empty: 'bg-pill-neutral-edge', filled: 'bg-pill-neutral-ink' },
-  teal: { empty: 'bg-pill-teal-edge', filled: 'bg-pill-teal-ink' },
-  pink: { empty: 'bg-pill-pink-edge', filled: 'bg-pill-pink-ink' },
-};
-
 /** Whether the column's state is a warning (amber), a refusal (red), or neither. */
 const severityOf = (wip: WipState): 'warn' | 'refuse' | null => {
   if (wip.level === 'over') return wip.mode === 'hard' ? 'refuse' : 'warn';
@@ -38,32 +25,31 @@ const severityOf = (wip: WipState): 'warn' | 'refuse' | null => {
   return null;
 };
 
-/** The words of a state that needs an eye, on the white of the table so they read on every hue (pairs.ts). */
+/** The words of a state that needs an eye, on the page (pairs.ts). */
 const SEVERITY = {
-  warn: 'rounded-1 bg-table-surface px-1 text-pill-amber-ink',
-  refuse: 'rounded-1 bg-table-surface px-1 text-pill-red-ink',
+  warn: 'text-pill-amber-ink',
+  refuse: 'text-pill-red-ink',
 } as const;
 
 /**
- * The count's badge in the head when the column has a limit: its cards and its limit (`3/4`), amber past a warning limit,
- * red at or past a refusing one, as the design draws it: the hue's tint and edge, apart from the solid badge `null` keeps (D-400).
+ * The count's badge in the head when the column has a limit: its cards and its limit (`3/4`), solid amber past a warning
+ * limit and solid red at or past a refusing one (the design's over-limit circle); `null` keeps the status's own hue (D-400).
  */
 export const wipCountLook = (wip: WipState | null): string | null => {
   if (wip === null) return null;
   if (wip.mode === 'hard' && (wip.level === 'at' || wip.level === 'over'))
-    return 'bg-pill-red-bg text-pill-red-ink inset-ring inset-ring-pill-red-edge';
-  if (wip.mode === 'soft' && wip.level === 'over')
-    return 'bg-pill-amber-bg text-pill-amber-ink inset-ring inset-ring-pill-amber-edge';
+    return 'bg-solid-red-bg text-solid-red-ink';
+  if (wip.mode === 'soft' && wip.level === 'over') return 'bg-solid-amber-bg text-solid-amber-ink';
   return null;
 };
 
 /** The meter: a place per card the limit holds, filled by the cards; one bar where the limit is large. */
-const Meter = ({ wip, hue }: { readonly wip: WipState; readonly hue: Hue }): React.JSX.Element => {
+const Meter = ({ wip }: { readonly wip: WipState }): React.JSX.Element => {
   const { t } = useI18n();
   const severity = severityOf(wip);
-  // Within the limit the hue's own fill (red once a refusing limit is reached); past it, the places over it in the warning's
+  // Within the limit the page's quiet grey (red once a refusing limit is reached); past it, the places over it in the warning's
   // amber, or red for a refusing limit lowered below its count.
-  const filled = severity === 'refuse' ? 'bg-pill-red-ink' : PLACE[hue].filled;
+  const filled = severity === 'refuse' ? 'bg-pill-red-ink' : 'bg-ink-tertiary';
   const past = wip.mode === 'hard' ? 'bg-pill-red-ink' : 'bg-pill-amber-dot';
   const places = Math.max(wip.limit, wip.count);
   return (
@@ -83,7 +69,7 @@ const Meter = ({ wip, hue }: { readonly wip: WipState; readonly hue: Hue }): Rea
       className="flex h-1 min-w-0 flex-1 gap-0-5"
     >
       {places > SEGMENTS_MAX ? (
-        <span className={cn('relative h-1 flex-1 overflow-hidden rounded-pill', PLACE[hue].empty)}>
+        <span className="relative h-1 flex-1 overflow-hidden rounded-pill bg-progress-track">
           <span
             className={cn(
               'absolute inset-y-0 left-0 rounded-pill',
@@ -98,7 +84,7 @@ const Meter = ({ wip, hue }: { readonly wip: WipState; readonly hue: Hue }): Rea
             key={at}
             className={cn(
               'h-1 flex-1 rounded-pill',
-              at >= wip.count ? PLACE[hue].empty : at >= wip.limit ? past : filled,
+              at >= wip.count ? 'bg-progress-track' : at >= wip.limit ? past : filled,
             )}
           />
         ))
@@ -137,17 +123,11 @@ const StateWords = ({ wip }: { readonly wip: WipState }): React.JSX.Element => {
  * The head's third line on a Board where some column has a limit: held empty in a column without one, so every column's
  * cards start at one height, as the second line is.
  */
-export const WipLine = ({
-  wip,
-  hue,
-}: {
-  readonly wip: WipState | null;
-  readonly hue: Hue;
-}): React.JSX.Element => (
+export const WipLine = ({ wip }: { readonly wip: WipState | null }): React.JSX.Element => (
   <div className={cn(COLUMN_HEAD.third, 'text-fine-loose tabular-nums')}>
     {wip === null ? null : (
       <>
-        <Meter wip={wip} hue={hue} />
+        <Meter wip={wip} />
         <StateWords wip={wip} />
       </>
     )}

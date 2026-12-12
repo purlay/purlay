@@ -11,6 +11,22 @@ export const PACKAGES_TYPES: readonly Mutation[] = [
     tests: ['apps/api/src/modules/attachments/bounds.integration.test.ts'],
   },
   {
+    id: 'critical-path-ends-at-the-earliest-finish',
+    why: 'the critical path follows the blocker that finishes first, so the chain it rings is not the one that sets the end (D-397)',
+    file: 'packages/types/src/projects-critical-path.ts',
+    find: 'if (endOf(node) > endOf(best) ||',
+    replace: 'if (endOf(node) < endOf(best) ||',
+    tests: ['packages/types/src/projects-critical-path.test.ts'],
+  },
+  {
+    id: 'critical-path-slack-counts-the-weekend',
+    why: "an item's slack counts Saturdays, Sundays and holidays as working days, so a bar looks free to slip when it is not (D-397)",
+    file: 'packages/types/src/projects-critical-path.ts',
+    find: '(isWorkday(dayName(day)) ? 1 : 0)',
+    replace: '1',
+    tests: ['packages/types/src/projects-critical-path.test.ts'],
+  },
+  {
     id: 'cursor-time-impossible-day-accepted',
     why: 'A normalized impossible calendar day is accepted as a cursor. (D-290)',
     file: 'packages/types/src/formats.ts',

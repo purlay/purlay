@@ -497,6 +497,7 @@ interface LinkedRow {
   readonly id: string;
   readonly title: string;
   readonly state: 'open' | 'done';
+  readonly starts_on: Date | null;
   readonly due_on: Date | null;
   readonly number: number | null;
   readonly project_id: string | null;
@@ -510,6 +511,7 @@ const toLinkedItem = (row: LinkedRow): LinkedItem => ({
   key: row.key === null || row.number === null ? null : itemKeyOf(row.key, row.number),
   title: row.title,
   state: row.state,
+  startsOn: dayOf(row.starts_on),
   dueOn: dayOf(row.due_on),
   projectId: row.project_id,
   projectName: row.name,
@@ -529,6 +531,7 @@ export const linkedItemsOf = async (
       'work_items.id',
       'work_items.title',
       'work_items.state',
+      'work_items.starts_on',
       'work_items.due_on',
       'work_items.number',
       'work_items.project_id',

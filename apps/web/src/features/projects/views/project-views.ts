@@ -5,12 +5,12 @@
  * view is one file of its own, loaded the first time it is chosen, named here, its choice in the address (`?view=`).
  */
 import type {
-  ProjectViewKind,
   ProjectViewKindStored,
   SavedViewDensity,
   TreeGrouping,
   TreeSort,
 } from '@purlay/types';
+import type { ShippedViewKind } from './shipped-views';
 import type { PlainKey } from '../../../i18n/types';
 import type { WorkGlyphName } from '../parts/work-glyph';
 import type { OptimisticChanges } from '../optimistic-change';
@@ -178,12 +178,12 @@ export interface ProjectViewProps {
 
 /**
  * A standard view (views spec §3): fixed for every project, in the bar's order. A stage that builds one (Timeline, Calendar,
- * Workload) declares it here and in `BUILT_PROJECT_VIEW_KINDS`, and takes it out of `UPCOMING_VIEWS`; the bar's tabs and the
+ * Workload) declares it here, in `SHIPPED_VIEW_KINDS` (D-397) and in `BUILT_PROJECT_VIEW_KINDS`, and takes it out of `UPCOMING_VIEWS`; the bar's tabs and the
  * New view form list exactly what is declared here. Only "+ View"'s menu names a type not built yet, disabled, with the release
  * it comes in (D-389, amending D-377).
  */
 export interface StandardView {
-  readonly id: ProjectViewKind;
+  readonly id: ShippedViewKind;
   readonly label: PlainKey;
   readonly glyph: WorkGlyphName;
   readonly load: ItemView<ProjectViewProps>['load'];
@@ -196,7 +196,7 @@ export const PROJECT_VIEWS: readonly [StandardView, ...StandardView[]] = [
 
 /** A view type not built yet: "+ View"'s menu lists it, disabled, never the bar (D-389). */
 export interface UpcomingView {
-  readonly id: Exclude<ProjectViewKindStored, ProjectViewKind>;
+  readonly id: Exclude<ProjectViewKindStored, ShippedViewKind>;
   readonly label: PlainKey;
   readonly glyph: WorkGlyphName;
 }
@@ -210,7 +210,7 @@ export const UPCOMING_VIEWS: readonly UpcomingView[] = [
 ];
 
 /** The standard view of that kind. */
-export const standardView = (kind: ProjectViewKind): StandardView =>
+export const standardView = (kind: ShippedViewKind): StandardView =>
   PROJECT_VIEWS.find((view) => view.id === kind) ?? PROJECT_VIEWS[0];
 
 export const GROUPINGS: readonly TreeGrouping[] = ['status', 'assignee', 'stage'];

@@ -228,6 +228,7 @@ export const createWorkItem = async (
 ): Promise<WorkItemWrite> => {
   requireWriter(context);
   const title = titleOf(input.title);
+  requireStartNotAfterDue(input.startsOn ?? null, input.dueOn ?? null, true);
   const assigneeId = input.assigneeId ?? null;
   if (assigneeId !== null) await requireAssignable(transaction, context, assigneeId);
   await requireRoom(transaction, context);
@@ -269,6 +270,7 @@ export const createWorkItem = async (
       ...placeColumns(place),
       // Made done, it was finished as it was made.
       completed_at: place.state === 'done' ? now : null,
+      starts_on: input.startsOn ?? null,
       due_on: input.dueOn ?? null,
     })
     .returning(ITEM_COLUMNS)
@@ -369,13 +371,22 @@ interface Changes {
  * A start after the due day is refused here by the field the change gave, rather than by the table's check as a 500: the start
  * when it gave one, else the due day.
  */
-const requireDatesInOrder = (before: ItemRow, changes: Changes): void => {
-  const startsOn = changes.starts_on === undefined ? dayOf(before.starts_on) : changes.starts_on;
-  const dueOn = changes.due_on === undefined ? dayOf(before.due_on) : changes.due_on;
+const requireStartNotAfterDue = (
+  startsOn: string | null,
+  dueOn: string | null,
+  startGiven: boolean,
+): void => {
   if (startsOn === null || dueOn === null || startsOn <= dueOn) return;
-  if (changes.starts_on !== undefined)
-    throw invalid('startsOn', 'The start is on or before the due date.');
+  if (startGiven) throw invalid('startsOn', 'The start is on or before the due date.');
   throw invalid('dueOn', 'The due date is on or after the start.');
+};
+
+const requireDatesInOrder = (before: ItemRow, changes: Changes): void => {
+  requireStartNotAfterDue(
+    changes.starts_on === undefined ? dayOf(before.starts_on) : changes.starts_on,
+    changes.due_on === undefined ? dayOf(before.due_on) : changes.due_on,
+    changes.starts_on !== undefined,
+  );
 };
 
 /** Whether a change leaves the item as it was: every field it gives already holds that value, and it stays where it is. */

@@ -5,7 +5,7 @@
  * so a view is something visibly added, and keeps a finger's 44px on a phone, where the menu's rows grow to 44px too.
  */
 import { forwardRef, useRef } from 'react';
-import type { ProjectViewKind } from '@purlay/types';
+import type { ShippedViewKind } from './shipped-views';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { WorkGlyph } from '../parts/work-glyph';
 import { WorkMenu, WorkMenuItem, WorkMenuSeparator } from '../parts/work-menu';
@@ -15,7 +15,7 @@ interface AddViewMenuProps {
   /** The button's classes and its place in the bar's roving: the bar's own. */
   readonly className: string;
   readonly rove: Readonly<Record<string, string>>;
-  readonly onMake: (kind: ProjectViewKind) => void;
+  readonly onMake: (kind: ShippedViewKind) => void;
   readonly onCustomize: () => void;
   /** Told when the button is pressed: the first-use note beside it goes. */
   readonly onPress?: () => void;

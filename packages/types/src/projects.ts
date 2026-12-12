@@ -273,8 +273,8 @@ export const WorkItemLink = /* @__PURE__ */ Type.Object({
 export type WorkItemLink = Static<typeof WorkItemLink>;
 
 /**
- * An item at a link's end, as another project draws it (design §6.29): its key (`null` in no project), title, state and due
- * day, and its project's id and name with whether it is archived ("(archived project)" beside it), so it is named without
+ * An item at a link's end, as another project draws it (design §6.29): its key (`null` in no project), title, state and its
+ * start and due days (D-397: a dependency arrow reaches it on Timeline), and its project's id and name with whether it is archived ("(archived project)" beside it), so it is named without
  * opening it.
  */
 export const LinkedItem = /* @__PURE__ */ Type.Object({
@@ -282,6 +282,7 @@ export const LinkedItem = /* @__PURE__ */ Type.Object({
   key: /* @__PURE__ */ Type.Union([/* @__PURE__ */ Type.String(), /* @__PURE__ */ Type.Null()]),
   title: /* @__PURE__ */ Type.String(),
   state: WorkItemState,
+  startsOn: /* @__PURE__ */ Type.Union([Day, /* @__PURE__ */ Type.Null()]),
   dueOn: /* @__PURE__ */ Type.Union([Day, /* @__PURE__ */ Type.Null()]),
   projectId: /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
   projectName: /* @__PURE__ */ Type.Union([
@@ -469,6 +470,10 @@ export const CreateWorkItemRequest = /* @__PURE__ */ FromClient({
   typeId: /* @__PURE__ */ Type.Optional(Uuid),
   statusId: /* @__PURE__ */ Type.Optional(Uuid),
   parentId: /* @__PURE__ */ Type.Optional(Uuid),
+  /** On or before the due day when both are given (D-397): a drag-create or a quick add on Timeline and Calendar is one write. */
+  startsOn: /* @__PURE__ */ Type.Optional(
+    /* @__PURE__ */ Type.Union([Day, /* @__PURE__ */ Type.Null()]),
+  ),
   dueOn: /* @__PURE__ */ Type.Optional(
     /* @__PURE__ */ Type.Union([Day, /* @__PURE__ */ Type.Null()]),
   ),

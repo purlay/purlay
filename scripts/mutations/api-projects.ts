@@ -28,6 +28,22 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/core-columns.test.ts'],
   },
   {
+    id: 'item-make-takes-a-start-after-its-due',
+    why: "a make with a start after its due day reaches the table's check and answers 500, where a change is refused by name (D-397)",
+    file: 'apps/api/src/features/projects/work-items.ts',
+    find: '  requireStartNotAfterDue(input.startsOn ?? null, input.dueOn ?? null, true);\n',
+    replace: '',
+    tests: ['apps/api/src/features/projects/http/item-edit.integration.test.ts'],
+  },
+  {
+    id: 'linked-item-forgets-its-start',
+    why: 'a far item of another project is drawn with no start, so a dependency arrow cannot reach it on Timeline (D-397)',
+    file: 'apps/api/src/features/projects/links.ts',
+    find: '  startsOn: dayOf(row.starts_on),\n',
+    replace: '  startsOn: null,\n',
+    tests: ['apps/api/src/features/projects/http/blocked-reads.integration.test.ts'],
+  },
+  {
     id: 'module-names-the-inbox-table',
     why: 'a module writes a notice around the sink, skipping its checks of the kind, the recipient and the size (D-286)',
     file: 'apps/api/src/features/projects/item-row.ts',
@@ -1361,6 +1377,14 @@ export const API_PROJECTS: readonly Mutation[] = [
     find: "    .where('workspace_id', '=', workspaceId)\n    .where('id', 'in', fresh)\n    .forKeyShare()",
     replace: "    .where('id', 'in', fresh)\n    .forKeyShare()",
     tests: ['apps/api/src/features/projects/http/references.integration.test.ts'],
+  },
+  {
+    id: 'snapshot-validator-forgets-a-far-start',
+    why: "a far item's start moved alone answers 304 over a snapshot whose arrows have moved (D-397)",
+    file: 'apps/api/src/features/projects/snapshot.ts',
+    find: "                  inner.ref('far.starts_on'),\n",
+    replace: '',
+    tests: ['apps/api/src/features/projects/http/blocked-reads.integration.test.ts'],
   },
   {
     id: 'wip-limit-counted-without-the-status-held',

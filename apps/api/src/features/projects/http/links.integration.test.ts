@@ -223,6 +223,7 @@ describe('integration: links between items, made, read and removed (plan G2)', (
             key: `${world.igdir.key}-1`,
             title: 'Tedarikçi onayı',
             state: 'open',
+            startsOn: null,
             dueOn: null,
             projectId: world.igdir.id,
             projectName: 'Iğdır',

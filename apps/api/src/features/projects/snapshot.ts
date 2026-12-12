@@ -198,7 +198,7 @@ const linksOf = async (
 
 /**
  * The links' share of the validator: a sum of each link's own hash, and of each far item's as `LinkedItem` names it (its key's
- * project key and number, title, state, due day, project, the project's name and whether it is archived), summed as the items'
+ * project key and number, title, state, start and due days, project, the project's name and whether it is archived), summed as the items'
  * rows are, so nothing is sorted or sent for a `304`. One statement, the links touching the project read once (audit F7).
  */
 const hashOfLinks = async (transaction: ProjectsTx, projectId: string): Promise<string> => {
@@ -253,6 +253,7 @@ const hashOfLinks = async (transaction: ProjectsTx, projectId: string): Promise<
                   inner.ref('far.number'),
                   inner.ref('far.title'),
                   inner.ref('far.state'),
+                  inner.ref('far.starts_on'),
                   inner.ref('far.due_on'),
                   inner.ref('far.project_id'),
                   inner.ref('projects.key'),

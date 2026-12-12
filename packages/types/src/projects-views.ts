@@ -36,12 +36,15 @@ export const PROJECT_VIEW_KINDS = ['list', 'board', 'timeline', 'calendar', 'wor
 export type ProjectViewKindStored = (typeof PROJECT_VIEW_KINDS)[number];
 
 /**
- * The view types built so far: the only ones a saved view or a default is made of. A stage that ships Timeline, Calendar or
- * Workload adds it here, and nothing says "soon" before (spec §3).
+ * The view types the server accepts: the only ones a saved view or a default is made of. A stage that ships Workload adds it
+ * here. Timeline and Calendar are accepted ahead of their screens (D-397): the web draws only `SHIPPED_VIEW_KINDS`
+ * (`apps/web/.../shipped-views.ts`) until they land, so nothing says "soon" before it is true (spec §3).
  */
 export const BUILT_PROJECT_VIEW_KINDS = [
   'list',
   'board',
+  'timeline',
+  'calendar',
 ] as const satisfies readonly ProjectViewKindStored[];
 export const ProjectViewKind = /* @__PURE__ */ Type.Union(
   BUILT_PROJECT_VIEW_KINDS.map((kind) => /* @__PURE__ */ Type.Literal(kind)),

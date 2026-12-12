@@ -419,6 +419,7 @@ describe('a block’s refusal in words (D-378, G2 design §3.5)', () => {
     key: 'TED-9',
     title: 'Tedarik',
     state: 'open' as const,
+    startsOn: null,
     dueOn: null,
     projectId: 'p-far',
     projectName: 'Tedarik projesi',

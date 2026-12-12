@@ -15,10 +15,10 @@
  *   way; Escape puts it back.
  */
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { ShippedViewKind } from './shipped-views';
 import { lengthPx } from '@purlay/tokens';
 import * as Popover from '@radix-ui/react-popover';
 import * as RadixMenu from '@radix-ui/react-dropdown-menu';
-import type { ProjectViewKind } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { parseDuration } from '../../../ui/motion';
@@ -82,7 +82,7 @@ export interface ViewBarProps {
   /** The New view form, given whether it opens from + View or from Save as new view…; `null` where no view may be added. */
   readonly newView: ((mode: AddMode) => React.ReactNode) | null;
   /** Makes a view of a built type at once, from + View's menu. */
-  readonly onMake: (kind: ProjectViewKind) => void;
+  readonly onMake: (kind: ShippedViewKind) => void;
   /** The New view form, open from "+" or from Save as new view…, or closed. */
   readonly adding: AddMode | null;
   readonly onAdding: (mode: AddMode | null) => void;

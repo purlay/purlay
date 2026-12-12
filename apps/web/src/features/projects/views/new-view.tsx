@@ -5,7 +5,8 @@
  */
 import { useId, useState } from 'react';
 import * as Popover from '@radix-ui/react-popover';
-import { SAVED_VIEW_NAME_MAX, type ProjectViewKind, type SavedViewVisibility } from '@purlay/types';
+import { SAVED_VIEW_NAME_MAX, type SavedViewVisibility } from '@purlay/types';
+import type { ShippedViewKind } from './shipped-views';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { Checkbox } from '../../../ui/checkbox';
 import { cn } from '../../../ui/cn';
@@ -19,7 +20,7 @@ import type { StandardView } from './project-views';
 
 export interface NewViewAsk {
   readonly name: string;
-  readonly kind: ProjectViewKind;
+  readonly kind: ShippedViewKind;
   readonly visibility: SavedViewVisibility;
   readonly fromCurrent: boolean;
 }
@@ -28,7 +29,7 @@ interface NewViewProps {
   readonly mode: AddMode;
   readonly kinds: readonly StandardView[];
   /** The type on screen now: what a view made from it starts as. */
-  readonly kind: ProjectViewKind;
+  readonly kind: ShippedViewKind;
   readonly modified: boolean;
   /** Whether the person leads the project: the Everyone choice then says they alone change it. */
   readonly leads: boolean;
@@ -60,7 +61,7 @@ export const NewView = ({
   const { t, format } = useI18n();
   const ids = { title: useId(), name: useId(), why: useId(), type: useId(), who: useId() };
   const [name, setName] = useState('');
-  const [kind, setKind] = useState<ProjectViewKind>(onScreen);
+  const [kind, setKind] = useState<ShippedViewKind>(onScreen);
   const [visibility, setVisibility] = useState<SavedViewVisibility>('personal');
   const [fromCurrent, setFromCurrent] = useState(modified || mode === 'save');
   const [refusal, setRefusal] = useState<string | null>(null);

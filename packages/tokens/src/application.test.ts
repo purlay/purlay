@@ -10,12 +10,12 @@
  */
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { decisionReader, parseExceptions } from '@purlay/tokens/exceptions';
-import { auditApplication, judgeApplication } from '@purlay/tokens/provenance';
+import { decisionReader, parseExceptions } from './exceptions';
+import { auditApplication, judgeApplication } from './provenance';
 
-const root = new URL('.', import.meta.url).pathname;
+const root = new URL('../../../apps/web/src', import.meta.url).pathname;
 const exceptions = parseExceptions(
-  readFileSync(new URL('../../../packages/tokens/exceptions.json', import.meta.url), 'utf8'),
+  readFileSync(new URL('../exceptions.json', import.meta.url), 'utf8'),
 );
 const decisions = decisionReader(new URL('../../../docs/decisions', import.meta.url).pathname);
 

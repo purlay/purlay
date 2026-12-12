@@ -8,7 +8,7 @@ Taste is measured and reported before a release.
 
 **What changed.**
 
-1. **Hard, in CI (`design:check`, `apps/web/src/provenance.test.ts`, `tokens:check`).**
+1. **Hard, in CI (`design:check`, `packages/tokens/src/application.test.ts`, `tokens:check`).**
    - **Provenance.** A class that builds to nothing or to a raw value, a use with no token behind it (`-z-10`, `scale-110`, a
      unitless `stroke-width`), a stylesheet's own raw property (a length, a colour, an angle, and now a bare number such as an
      opacity), and a `calc()` factor that makes a value no token names. A use of a token that is off its ladder is not

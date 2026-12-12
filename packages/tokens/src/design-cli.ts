@@ -2,7 +2,7 @@
  * The design gate and its report (D-401).
  *
  * - `bun run design:check`: the hard gate. Prints `scanned N, not understood M` and every hard finding no named
- *   exception covers, and fails on one. The same judgement `apps/web/src/provenance.test.ts` makes in the test run.
+ *   exception covers, and fails on one. The same judgement `packages/tokens/src/application.test.ts` makes in the test run.
  * - `bun run design:report [--base <ref>] [--summary <file>]`: the measured report, per screen: an off-scale token's
  *   use, a token of another family, a negative, a nudge, role misuse, the edge grammar, proportion, and the contrast
  *   floors and ceilings that are taste. It never fails on a finding; it fails only when it cannot run. With `--base`,

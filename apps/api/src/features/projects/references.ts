@@ -36,6 +36,7 @@ import { limitOf } from '../../platform/pagination';
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { dayOf } from './dates';
 import { invalid, itemNotFound } from './item-row';
+import { mentionExcerpt, mentionedPeopleIn } from './mention-excerpt';
 import type { ProjectsDb, ProjectsTx } from './schema';
 
 /** Where a text that refers is: an item's description, or a comment on it. */
@@ -338,6 +339,7 @@ export const itemMentionsOf = async (
     .selectFrom('work_item_references as reference')
     .innerJoin('work_items as source', 'source.id', 'reference.source_item_id')
     .leftJoin('projects', 'projects.id', 'source.project_id')
+    .leftJoin('work_item_comments as comment', 'comment.id', 'reference.source_comment_id')
     .select([
       'reference.source_item_id',
       'reference.source_comment_id',
@@ -345,6 +347,9 @@ export const itemMentionsOf = async (
       'reference.referenced_at',
       'source.title',
       'source.number',
+      'source.body as description',
+      'source.body_format as descriptionFormat',
+      'comment.body as comment',
       'projects.key',
     ])
     .where('reference.workspace_id', '=', context.workspaceId)
@@ -374,6 +379,20 @@ export const itemMentionsOf = async (
   const rows = await lines.execute();
   const page = rows.slice(0, limit);
   const last = page.at(-1);
+  const bodyOf = (row: (typeof page)[number]): string =>
+    row.source_comment_id === null ? row.description : (row.comment ?? '');
+  const people = [...new Set(page.flatMap((row) => mentionedPeopleIn(bodyOf(row))))];
+  const names = new Map(
+    people.length === 0
+      ? []
+      : (
+          await database
+            .selectFrom('users')
+            .select(['id', 'display_name'])
+            .where('id', 'in', people)
+            .execute()
+        ).map((person) => [person.id, person.display_name] as const),
+  );
   return {
     data: page.map((row): ItemMention => ({
       source: row.source_comment_id === null ? 'description' : 'comment',
@@ -385,6 +404,15 @@ export const itemMentionsOf = async (
       commentId: row.source_comment_id,
       referencedBy: row.referenced_by,
       referencedAt: row.referenced_at.toISOString(),
+      excerpt: mentionExcerpt({
+        body: bodyOf(row),
+        format:
+          row.source_comment_id === null && row.descriptionFormat === 'markdown'
+            ? 'markdown'
+            : 'plain',
+        targetId: itemId,
+        names,
+      }),
     })),
     nextCursor:
       rows.length > limit && last !== undefined

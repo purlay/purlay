@@ -218,6 +218,7 @@ describe('integration: a description and a comment refer to items', () => {
           commentId: null,
           referencedBy: world.mel.userId,
           referencedAt: expect.any(String) as string,
+          excerpt: 'bkz. X-1 ve X-1',
         },
       ]);
       // The description no longer refers to the target: it is gone from the target's list, and kept on the other's.
@@ -601,6 +602,33 @@ describe('integration: what a reader is told of the items referred to', () => {
         expect(mine.has(item.id)).toBe(true);
       // A number no item has yet finds nothing.
       expect(await candidates(`${key}-13`)).toEqual([]);
+    });
+  });
+
+  test('a row’s excerpt is the words around the reference with labels, never a title, for a description and a comment', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const target = await anItem(world, 'Hedef');
+      const secret = await anItem(world, 'Gizli başlık');
+      const source = await anItem(
+        world,
+        'Kaynak',
+        `**Kalın** ${itemReferenceMarkdown(secret.id, 'IZM-9')} ve ${ref(target)} şğü`,
+      );
+      const commented = await world.call(
+        'POST',
+        `/api/workspaces/${world.workspace}/work-items/${source.id}/comments`,
+        world.oz,
+        { body: `<@${world.oz.userId}> şuna bak ${ref(target)}\nikinci satır ${'x'.repeat(400)}` },
+      );
+      expect(outcome(commented)).toEqual({ status: 201, code: undefined });
+      const lines = mentionPage(await mentionsOf(world, target, world.gul)).data;
+      const byKind = Object.fromEntries(lines.map((line) => [line.source, line.excerpt]));
+      expect(byKind.description).toBe('Kalın IZM-9 ve X-1 şğü');
+      expect(byKind.comment).toStartWith(`@oz şuna bak X-1 ikinci satır`);
+      expect(byKind.comment?.endsWith('…')).toBe(true);
+      expect(JSON.stringify(lines)).not.toContain('Gizli başlık');
+      expect(JSON.stringify(lines)).not.toContain('purlay:item');
     });
   });
 

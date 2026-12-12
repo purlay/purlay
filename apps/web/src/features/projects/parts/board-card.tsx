@@ -306,12 +306,15 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
           {facts.assignee === null ? (
             <WorkGlyph name="user" size="xs" />
           ) : (
-            <Face
-              name={facts.assignee.name}
-              username={facts.assignee.username}
-              size="sm"
-              label={facts.assignee.name}
-            />
+            // Its initials are drawn, not said: the button's name says who (axe's label-content-name-mismatch).
+            <span aria-hidden="true" className="flex">
+              <Face
+                name={facts.assignee.name}
+                username={facts.assignee.username}
+                size="sm"
+                label={facts.assignee.name}
+              />
+            </span>
           )}
         </button>,
       )
@@ -385,8 +388,11 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
             data-card-facts=""
             className={cn(
               'flex min-w-0 flex-1 items-center gap-x-2',
-              // One line: each fact keeps its width and its words together, and those past the edge are cut, never folded.
-              fixed ? 'overflow-hidden whitespace-nowrap *:shrink-0' : 'flex-wrap gap-y-2',
+              // One line where the card is one height (a window, and compact everywhere): each fact keeps its width and its words
+              // together, and those past the edge are cut, never folded.
+              fixed || compact
+                ? 'overflow-hidden whitespace-nowrap *:shrink-0'
+                : 'flex-wrap gap-y-2',
             )}
           >
             {ownLine && fixed ? (

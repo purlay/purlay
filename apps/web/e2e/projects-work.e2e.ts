@@ -407,8 +407,9 @@ test.describe('work inside a project', () => {
     await page.mouse.up();
     await expect(card(dragged)).toBeVisible();
     await expect(column('In progress').getByRole('listitem')).toHaveCount(1);
+    // Its name begins with its key and title, then its status (D-394).
     await expect(column('In progress').getByRole('listitem').first()).toHaveAccessibleName(
-      `${keyOf(made.detail, dragged)} Sürüklenen`,
+      `${keyOf(made.detail, dragged)} Sürüklenen, In progress`,
     );
     await expect(
       page.getByText(`Moved ${keyOf(made.detail, dragged)} to In progress`),

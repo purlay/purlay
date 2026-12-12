@@ -199,7 +199,26 @@ describe('a card of the Board', () => {
     );
     expect(asked).toEqual(['due', 'assignee']);
     expect(getByRole('button', { name: 'Due date: Nov 25, 6 days late' })).toBeTruthy();
-    expect(getByRole('button', { name: 'Assignee: Ayşe Demir' })).toBeTruthy();
+    const face = getByRole('button', { name: 'Assignee: Ayşe Demir' });
+    // Its initials are drawn, not said: the button's name says who, so what is read and what is seen never disagree (axe).
+    expect(face.firstElementChild?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  test('compact keeps its foot one line wherever it stands, so every compact card is one height', async () => {
+    const { container } = await renderApp(
+      <BoardCard
+        item={{ ...ITEM, priority: 'urgent', dueOn: '2026-11-25', commentCount: 4 }}
+        facts={{ ...FACTS, subItems: { done: 1, total: 3 } }}
+        today={TODAY}
+        toolbar={null}
+        density="compact"
+        blockedCount={2}
+        blocksCount={1}
+      />,
+    );
+    const facts = container.querySelector('[data-card-foot] > [data-card-facts]');
+    expect(facts?.className).toContain('whitespace-nowrap');
+    expect(facts?.className).not.toContain('flex-wrap');
   });
 
   test('says what blocks it and what it holds back: chips for the eye, one sentence each for a screen reader', async () => {

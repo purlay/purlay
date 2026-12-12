@@ -288,7 +288,7 @@ describe('the board', () => {
     expect(card(view, 'IZM-16').textContent).not.toMatch(/Urgent|High|Medium|Low/);
     expect(within(task).getByTitle('1 of 2 sub-items done').textContent).toBe('1/2');
     expect(within(task).getByTitle('4 comments').textContent).toBe('4');
-    expect(within(task).getByRole('img', { name: 'Alice' })).toBeDefined();
+    expect(within(task).getByRole('button', { name: 'Assignee: Alice' })).toBeDefined();
     // Past its due day and open: the day is the warning's red.
     expect(within(task).getByText('Nov 18').className).toContain('text-pill-red-ink');
   });
@@ -521,7 +521,7 @@ describe('a saved view on the Board', () => {
     expect(card(view, 'IZM-19').textContent).not.toContain('Dec 2');
     // The rest of the card is as it was.
     expect(within(task).getByTitle('4 comments')).toBeDefined();
-    expect(within(task).getByRole('img', { name: 'Alice' })).toBeDefined();
+    expect(within(task).getByRole('button', { name: 'Assignee: Alice' })).toBeDefined();
     expect(task.textContent).toContain('High');
   });
 });
@@ -571,7 +571,7 @@ describe('the cards as the person chose them', () => {
         new Set(['assignee', 'comments', 'priority', 'createdBy']),
       );
       const task = card(view, 'IZM-14');
-      expect(within(task).queryByRole('img', { name: 'Alice' })).toBeNull();
+      expect(within(task).queryByRole('button', { name: 'Assignee: Alice' })).toBeNull();
       expect(within(task).queryByTitle('4 comments')).toBeNull();
       expect(task.textContent).not.toContain('High');
       // What is left still says the rest.

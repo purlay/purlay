@@ -184,4 +184,31 @@ describe('a number kept in a constant (D-387)', () => {
   ])('%s is accepted', async (code) => {
     expect(await reasons(code)).toEqual([]);
   });
+
+  // A named exception (D-399) allows the constant by its content, name and value, wherever its file is: the value
+  // it names, and no other.
+  test('a constant a named exception covers passes at its value, and is refused at any other', async () => {
+    const allowing = new ESLint({
+      overrideConfig: [
+        {
+          files: ['**/*.mjs'],
+          languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
+          rules: {
+            'purlay/no-raw-visual-value': ['error', { allowConstants: ['NEAR_END_PX = 80'] }],
+            'unused-imports/no-unused-vars': 'off',
+          },
+        },
+      ],
+    });
+    const said = async (code: string): Promise<readonly string[]> => {
+      const [result] = await allowing.lintText(code, { filePath: 'eslint.config.mjs' });
+      return (result?.messages ?? [])
+        .filter((message) => message.ruleId === 'purlay/no-raw-visual-value')
+        .map((message) => message.message);
+    };
+    expect(await said('const NEAR_END_PX = 80;')).toEqual([]);
+    expect((await said('const NEAR_END_PX = 81;')).join('\n')).toContain(
+      'keeps a length as a bare number',
+    );
+  });
 });

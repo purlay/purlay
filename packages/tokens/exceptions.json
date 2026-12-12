@@ -321,7 +321,7 @@
         "unknown-class ml-96 in ROWS"
       ],
       "value": "w-32 … w-72, ml-40 … ml-96",
-      "reason": "The Timeline skeleton’s bar widths and offsets name no token, so they build to nothing and its bars draw at no width. Found by the scanner’s new reach; the fix changes pixels, so it follows in the Timeline polish, not here.",
+      "reason": "Fifteen of the Timeline skeleton’s bar widths and offsets name no token: the Tailwind compiler emits no rule for them, so those bars do not get the length or the place the table gives them. Found by the scanner’s new reach; the fix changes pixels, so it follows in the Timeline polish, not here.",
       "decision": "D-399"
     },
     {

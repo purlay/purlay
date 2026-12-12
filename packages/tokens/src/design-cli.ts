@@ -19,7 +19,12 @@ import { auditApplication, judgeApplication, type ReportFinding } from './proven
 import { ensure } from './ratchet-cli';
 import { readModel } from './scale-audit';
 
-const repository = new URL('../../../', import.meta.url).pathname;
+/** The repository judged: this one, or another copy (`--root <dir>`, as the tests run it). */
+const rootFlag = process.argv.indexOf('--root');
+const repository =
+  rootFlag === -1
+    ? new URL('../../../', import.meta.url).pathname
+    : (process.argv[rootFlag + 1] ?? '');
 const source = (root: string): string => join(root, 'apps/web/src');
 
 const check = async (): Promise<number> => {

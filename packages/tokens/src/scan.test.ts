@@ -201,6 +201,23 @@ describe('each way a name is followed', () => {
   });
 });
 
+describe('a name is trusted as the caller’s only where the caller’s attribute is read', () => {
+  test('a function’s positional parameter named className is followed to the arguments its calls pass', () => {
+    const result = scan({
+      'a.tsx':
+        "export const A = () => {\n  const cap = (className: string) => <b className={cn('px-1', className)} />;\n  return cap('z-50');\n};\n",
+    });
+    expect(classes(result)).toEqual(['px-1', 'z-50']);
+  });
+
+  test('an attribute named …Style is read as a style where it is written', () => {
+    const result = scan({
+      'a.tsx': 'export const A = ({ n }: Props) => <Row barStyle={{ padding: n * 13 }} />;\n',
+    });
+    expect(unread(result)).toEqual(['style padding: n * 13 in A']);
+  });
+});
+
 describe('the style objects it reads', () => {
   test('a token, a zero, a measured value and a grid placement are read; a branch is followed', () => {
     const result = scan({

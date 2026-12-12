@@ -465,6 +465,12 @@ export const PAIRS: readonly Pair[] = [
     TEXT,
     'a Board column’s tonal head: its late count, its estimate and its buttons’ glyphs, on any status’s hue (D-392)',
   ),
+  ...HUES.map((hue): Pair => ({
+    foreground: `pill-${hue}-ink`,
+    background: 'table-surface',
+    minimum: TEXT,
+    why: 'a folded Board column’s strip under the pointer: its name and count in its hue’s words on the white it turns to (D-392, D-400)',
+  })),
   ...cross(['work-focus'], WORK, BOUNDARY, 'the keyboard focus ring in the projects product'),
   ...cross(
     ['work-focus'],

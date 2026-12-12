@@ -15,12 +15,14 @@
  *   (`item-description.tsx`) runs once, when the focus goes elsewhere.
  * - **Paste is plain words**: the editor inserts the clipboard's text, never its HTML.
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { itemReferencesOf, parseMarkdown } from '@purlay/markdown';
 import type { WorkItemBodyFormat } from '@purlay/types';
 import { useI18n } from '../../i18n/i18n-provider';
 import { cn } from '../../ui/cn';
 import { Icon, type GlyphName } from '../../components/icon';
 import { Tooltip } from '../../ui/tooltip';
+import { VisuallyHidden } from '../../ui/visually-hidden';
 import { currentPlatformIsMac, formatShortcut } from '../../ui/keys';
 import { formatKey, type MarkdownKind } from '../content/editing/editing-text';
 import type { RichEditor as RichEditorComponent, RichInput } from '../content/editing/rich-editor';
@@ -30,6 +32,9 @@ import type {
   plainAsMarkdown as PlainAsMarkdown,
 } from '../content/editing/plain-text';
 import { MarkdownText } from './markdown-text';
+import { useItemPicker } from '../content/references/item-picker';
+import { referenceTrigger } from '../content/references/reference-trigger';
+import { useItemLinks } from '../content/references/use-item-links';
 import { DescriptionLink } from './description-link';
 import { fetchEditorChunks } from './description-editor-chunks';
 import { characters } from './work-item-text';
@@ -205,6 +210,10 @@ export const DescriptionEditor = ({
   const [active, setActive] = useState<ReadonlySet<MarkdownKind>>(new Set());
   const [writing, setWriting] = useState(false);
   const [linking, setLinking] = useState<Linking | null>(null);
+  // Moved on every change of the text or the caret, so what is typed before the caret is read again (D-393).
+  const [, setCaretMoves] = useState(0);
+  const pickerId = useId();
+  const itemLinks = useItemLinks();
 
   useEffect(
     () =>
@@ -274,6 +283,23 @@ export const DescriptionEditor = ({
   };
 
   const value = draft?.text ?? surface?.clean ?? source.text;
+  // The item picker (D-393), in the formatted editor only: a `#`, a key's start or `/item` before the caret. It opens below
+  // the text, where a description has room; choosing keeps the focus in the description, so nothing is left.
+  const editing = surface?.kind === 'editor' && ready && writing;
+  const referenceWords = editing ? (input.current?.referenceText() ?? null) : null;
+  const references = useMemo(
+    () => (editing ? itemReferencesOf(parseMarkdown(value)).length : 0),
+    [editing, value],
+  );
+  const picker = useItemPicker({
+    listId: pickerId,
+    trigger: referenceWords === null ? null : referenceTrigger(referenceWords),
+    references,
+    placement: 'below',
+    onChoose: (item, label, chosen) => {
+      input.current?.insertReference(chosen.start, item.id, label);
+    },
+  });
   // Written back to what it was, the description is as stored: nothing to save.
   const emit = (written: DescriptionText): void => {
     onChange(surface !== null && written.text === surface.clean ? null : written);
@@ -363,15 +389,19 @@ export const DescriptionEditor = ({
         placeholder={placeholder}
         taskLabel={t('composer.tasks')}
         invalid={invalid}
-        controls={undefined}
-        activeDescendant={undefined}
+        controls={picker.controls}
+        activeDescendant={picker.activeDescendant}
+        itemLinks={itemLinks}
         onChange={(text) => {
           emit({ text, format: 'markdown' });
         }}
         onSelect={(_selection, formats) => {
           setActive(formats);
+          setCaretMoves((moves) => moves + 1);
         }}
         onKeyDown={(event) => {
+          // The picker's keys first: its Esc closes it, not the panel.
+          if (!event.nativeEvent.isComposing && picker.handleKey(event)) return;
           if (event.key === 'Escape' && !event.nativeEvent.isComposing && onEscape !== undefined) {
             event.preventDefault();
             onEscape();
@@ -463,6 +493,13 @@ export const DescriptionEditor = ({
         )}
       >
         {field}
+        {picker.popover}
+        {/* There while the editor is written in, so a list's count is heard when it comes. */}
+        {editing && (
+          <VisuallyHidden role="status" aria-live="polite">
+            {picker.announcement}
+          </VisuallyHidden>
+        )}
       </div>
       {unavailable && (
         <p role="status" className="m-0 mt-1 text-pill-small text-ink-tertiary">

@@ -5,6 +5,7 @@
 import { describe, expect, test } from 'bun:test';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
+import { expectNoAxeViolations } from '../../testing/axe';
 import { installDom } from '../../testing/dom';
 import { renderApp } from '../../testing/render';
 import { person } from '../../testing/user';
@@ -519,5 +520,94 @@ describe('the editor fetched when the page is idle', () => {
       delete idle.requestIdleCallback;
       delete idle.cancelIdleCallback;
     }
+  });
+});
+
+describe('the item picker in a description (D-393)', () => {
+  const ID = '0199155c-8100-7b7f-8c11-2a4d3f9e1b71';
+  const item = {
+    id: ID,
+    key: 'WEB-12',
+    title: 'Girişi düzelt',
+    state: 'open',
+    statusName: 'Sürüyor',
+    statusTone: 'blue',
+    statusGlyph: 'half',
+    assigneeId: null,
+    dueOn: null,
+    projectId: null,
+    projectName: null,
+    archived: false,
+  } as const;
+
+  test('a # offers the items below the text; Enter writes the reference there, Esc closes it and not the panel', async () => {
+    const changed: string[] = [];
+    const escaped = { count: 0 };
+    const asked: string[] = [];
+    const Harness = (): React.JSX.Element => {
+      const [draft, setDraft] = useState<DescriptionText | null>(null);
+      return (
+        <SessionGate>
+          <WorkspaceScopeProvider slug="acme" notFound={null}>
+            <DescriptionEditor
+              heading={<h3>Description</h3>}
+              source={{ text: '', format: 'markdown' }}
+              draft={draft}
+              maxLength={10_000}
+              label="Description"
+              placeholder="Add a description"
+              invalid={false}
+              describedBy={undefined}
+              onChange={(next) => {
+                changed.push(next?.text ?? '');
+                setDraft(next);
+              }}
+              onLeave={() => undefined}
+              onEscape={() => {
+                escaped.count += 1;
+              }}
+            />
+          </WorkspaceScopeProvider>
+        </SessionGate>
+      );
+    };
+    const view = await renderApp(<Harness />, {
+      api: aSignedInApi({
+        me: () => Promise.resolve({ ...aSession(), modules: ['chat', 'projects'] }),
+        referenceCandidates: (_workspace, words) => {
+          asked.push(words);
+          return Promise.resolve([item]);
+        },
+        referencedItems: () => Promise.resolve([item]),
+      }),
+    });
+    const standIn = await view.findByRole('textbox', { name: 'Description' });
+    act(() => {
+      standIn.focus();
+    });
+    const box = await waitFor(() => {
+      const made = view.container.querySelector<HTMLElement>('[contenteditable="true"]');
+      if (made === null) throw new Error('the editor has not been made');
+      return made;
+    });
+    act(() => {
+      box.focus();
+    });
+    const words = new DataTransfer();
+    words.setData('text/plain', 'Önce #gir');
+    fireEvent.paste(box, { clipboardData: words });
+    const list = await view.findByRole('listbox', { name: 'Items to refer to' });
+    await view.findByRole('option', { name: 'WEB-12, Girişi düzelt, Sürüyor' });
+    expect(asked).toEqual(['gir']);
+    expect(box.getAttribute('aria-controls')).toBe(list.id);
+    await expectNoAxeViolations(view.container);
+    fireEvent.keyDown(box, { key: 'Escape' });
+    expect(view.queryByRole('listbox', { name: 'Items to refer to' })).toBeNull();
+    expect(escaped.count).toBe(0);
+    fireEvent.paste(box, { clipboardData: words });
+    await view.findByRole('option', { name: 'WEB-12, Girişi düzelt, Sürüyor' });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(changed.at(-1)).toContain(`[WEB-12](purlay:item/${ID})`);
+    expect(changed.at(-1)).not.toContain('Girişi');
   });
 });

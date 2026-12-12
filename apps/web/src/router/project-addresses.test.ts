@@ -26,5 +26,6 @@ describe('an item’s address read back (D-393)', () => {
     expect(itemIdOfAddress(`${ORIGIN}/w/acme/projects/none?item=12`, 'acme', ORIGIN)).toBeNull();
     expect(itemIdOfAddress(`see ${ORIGIN}${itemHref('acme', ITEM)}`, 'acme', ORIGIN)).toBeNull();
     expect(itemIdOfAddress('not an address', 'acme', ORIGIN)).toBeNull();
+    expect(itemIdOfAddress('notanaddress', 'acme', ORIGIN)).toBeNull();
   });
 });

@@ -36,7 +36,7 @@ export const SuggestionPopover = ({
 }: SuggestionPopoverProps): React.JSX.Element => (
   <div
     className={cn(
-      'overflow-hidden rounded-2xl border-hairline border-border-subtle bg-surface-100 shadow-float',
+      'overflow-hidden rounded-xl border-hairline border-border-subtle bg-surface-100 shadow-float',
       className ?? PLACED,
     )}
     // Choosing with the mouse must not take focus from the field: typing goes on there.

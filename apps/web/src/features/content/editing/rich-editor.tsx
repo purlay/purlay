@@ -186,7 +186,8 @@ const deleteReference =
     const beside = direction < 0 ? selection.$from.nodeBefore : selection.$from.nodeAfter;
     if (beside?.type !== reference) return false;
     const from = direction < 0 ? selection.from - beside.nodeSize : selection.from;
-    dispatch?.(state.tr.delete(from, from + beside.nodeSize).scrollIntoView());
+    // A step of its own, so ⌘Z brings the chip back and not the words before it was chosen.
+    dispatch?.(closeHistory(state.tr.delete(from, from + beside.nodeSize)).scrollIntoView());
     return true;
   };
 

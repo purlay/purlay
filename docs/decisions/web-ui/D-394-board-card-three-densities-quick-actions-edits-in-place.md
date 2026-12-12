@@ -26,6 +26,9 @@ fields in a Fields button of their own, and every change of it a trip to the ite
    to them), then the colour of a card's edge, the person's own on this device. Each section says which it is.
 5. **Quick actions** at a card's top right on hover and focus, always on a touch screen: Assign to me, Change due date, Open
    and the card's menu; who may not change the item has Open and the menu; on a phone the menu alone, which holds the same.
+   The quick buttons and the due day's and the face's pickers are drawn only for the card under the pointer, pressed or
+   focused: mounted on every card they doubled the Board's first switch at 4× CPU (5 000 items: 344 ms against main's 181;
+   drawn for one card, 179).
 6. **Changes in place**, for whoever may change the item: F2 or a double click puts the title in a field (Enter keeps it,
    Escape leaves it, a blank or unchanged one is no change); the due day opens the day picker; the face, or an empty one,
    opens the person picker. Each is shown at once and said with Undo once the server takes it; by person, an assignment moves

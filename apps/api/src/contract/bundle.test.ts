@@ -421,16 +421,23 @@ describe('the assembled bundle', () => {
       pairs: { foreground: string; minimum: number }[];
     };
     expect(pairs.pairs.length).toBeGreaterThan(20);
-    // 3 and 4.5 are WCAG's; 1.6 is the one named softer edge of a control (D-247); 1.09 is a raised projects surface's tone
-    // apart from its page, not a text's ratio (D-368, D-390); 1.08 is a step between grounds that sit side by side and 1.4 a
-    // blue badge's edge off a chosen row (D-390).
-    expect(pairs.pairs.every((pair) => [1.08, 1.09, 1.4, 1.6, 3, 4.5].includes(pair.minimum))).toBe(
-      true,
-    );
-    // A ceiling is named only where a firmer colour would be wrong: a control's edge, which must never read black (D-390).
+    // 3 and 4.5 are WCAG's; 1.6 is the one named softer edge of a control (D-247) and a field's edge's floor (D-400); 1.09 is a
+    // raised projects surface's tone apart from its page, not a text's ratio (D-368, D-390); 1.08 is a step between grounds
+    // that sit side by side and 1.4 a blue badge's edge off a chosen row (D-390); 1.3 and 1.4 a button's soft edge at rest and
+    // under the pointer, 1.3 a container's hairline on the white page, 2 a field's edge under the pointer and 1.05 a button's
+    // fill under the pointer off its container (D-400).
+    expect(
+      pairs.pairs.every((pair) =>
+        [1.05, 1.08, 1.09, 1.3, 1.4, 1.6, 2, 3, 4.5].includes(pair.minimum),
+      ),
+    ).toBe(true);
+    // A ceiling is named only where a firmer colour would be wrong: a control's edge, which must never read black (D-390), and
+    // a button's and a field's edge, which must never read as an outline (D-400).
     const capped = pairs.pairs.filter((pair) => 'maximum' in pair);
     expect(capped.length).toBeGreaterThan(0);
-    expect(capped.every((pair) => pair.foreground.startsWith('control-edge'))).toBe(true);
+    expect(
+      capped.every((pair) => /^(control-edge|button-edge|field-edge)/.test(pair.foreground)),
+    ).toBe(true);
   });
 
   test('is never assembled from a contract the generator is not taught: it throws, naming the keyword', () => {

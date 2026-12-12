@@ -374,6 +374,7 @@ export const sizeTokens = [
   'size-row',
   'size-card-row',
   'size-card-row-compact',
+  'size-card-row-spacious',
   'size-board-column',
   'size-item-panel',
   'size-dialog-wide',
@@ -615,6 +616,7 @@ export const textStyles = [
   'fine-loose',
   'meta-loose',
   'card-line',
+  'card-title-spacious',
   'lede',
 ] as const;
 
@@ -719,8 +721,9 @@ export const lengthPx = {
   'size-avatar-lg': 36,
   'size-rail-item': 40,
   'size-row': 32,
-  'size-card-row': 180,
-  'size-card-row-compact': 160,
+  'size-card-row': 156,
+  'size-card-row-compact': 88,
+  'size-card-row-spacious': 212,
   'size-board-column': 240,
   'size-item-panel': 540,
   'size-dialog-wide': 720,

@@ -281,6 +281,7 @@
   --height-row: var(--size-row);
   --height-card-row: var(--size-card-row);
   --height-card-row-compact: var(--size-card-row-compact);
+  --height-card-row-spacious: var(--size-card-row-spacious);
   --container-board-column: var(--size-board-column);
   --container-item-panel: var(--size-item-panel);
   --container-dialog-wide: var(--size-dialog-wide);
@@ -724,6 +725,14 @@
   line-height: var(--text-card-line-leading);
   font-weight: var(--text-card-line-weight);
   letter-spacing: var(--text-card-line-tracking);
+}
+
+@utility text-card-title-spacious {
+  font-family: var(--text-card-title-spacious-family);
+  font-size: var(--text-card-title-spacious-size);
+  line-height: var(--text-card-title-spacious-leading);
+  font-weight: var(--text-card-title-spacious-weight);
+  letter-spacing: var(--text-card-title-spacious-tracking);
 }
 
 @utility text-lede {

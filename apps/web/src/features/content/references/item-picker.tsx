@@ -80,8 +80,7 @@ type Candidates =
   | { readonly kind: 'error' }
   | { readonly kind: 'ready'; readonly items: readonly ReferencedItem[]; readonly query: string };
 
-const pickerOptionId = (listId: string, index: number): string =>
-  `${listId}-item-${String(index)}`;
+const pickerOptionId = (listId: string, index: number): string => `${listId}-item-${String(index)}`;
 
 /** For comparison only: no case, no marks, the dotless ı as i; each character of `text` to its folded letters. */
 const folded = (text: string): { readonly value: string; readonly at: readonly number[] } => {
@@ -267,7 +266,11 @@ const Head = ({
         : typed === ''
           ? [t('picker.head.newest'), null]
           : kind === 'key' || /^[a-z][a-z0-9]{1,9}-[0-9]*$/i.test(typed)
-            ? [t('picker.head.key', { query: typed.toUpperCase() }), t('picker.head.keyHint')]
+            ? [
+                t('picker.head.key', { query: typed.toUpperCase() }),
+                // A key's start typed bare is a search for keys alone.
+                kind === 'key' ? null : t('picker.head.keyHint'),
+              ]
             : typed.length < ITEM_REFERENCE_TITLE_QUERY_MIN
               ? [t('picker.head.short'), t('picker.head.shortHint')]
               : [t('picker.head.words', { query: typed }), null];
@@ -276,13 +279,11 @@ const Head = ({
       <span className="truncate font-medium text-ink-muted">{title}</span>
       {hint !== null && <span className="truncate">{hint}</span>}
       {/* A sheet on a phone is closed by Done, as the trigger's going closes it anywhere. */}
-      <button
-        type="button"
-        onClick={onDone}
-        className={cn(buttonStyle('ghost'), 'ml-auto hidden max-phone:inline-flex')}
-      >
-        {t('picker.done')}
-      </button>
+      <span className="ml-auto hidden max-phone:inline-flex">
+        <button type="button" onClick={onDone} className={buttonStyle('ghost')}>
+          {t('picker.done')}
+        </button>
+      </span>
     </div>
   );
 };
@@ -402,11 +403,13 @@ export const useItemPicker = ({
         return (
           <Note
             alert={false}
-            title={t('picker.empty', { query: typed })}
+            title={typed === '' ? t('picker.empty.none') : t('picker.empty', { query: typed })}
             hint={t(
-              typed.length < ITEM_REFERENCE_TITLE_QUERY_MIN
-                ? 'picker.empty.short'
-                : 'picker.empty.words',
+              typed === ''
+                ? 'picker.empty.noneHint'
+                : typed.length < ITEM_REFERENCE_TITLE_QUERY_MIN
+                  ? 'picker.empty.short'
+                  : 'picker.empty.words',
             )}
           />
         );
@@ -453,8 +456,8 @@ export const useItemPicker = ({
       className={cn(
         'absolute left-0 z-popover w-picker max-w-full animate-picker-in',
         placement === 'above' ? 'bottom-full mb-2' : 'top-full mt-2',
-        // On a phone, a sheet as wide as the field, docked to it, its top corners rounded.
-        'max-phone:w-full max-phone:rounded-b-none max-phone:shadow-float',
+        // On a phone, a sheet as wide as the field, over it, with rows a finger reaches.
+        'max-phone:w-full',
       )}
     >
       {body}

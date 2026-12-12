@@ -1,6 +1,6 @@
 /**
  * The per-use audit, seen to find each way past the scale the token-system proposal measured (D-387), and seen to
- * pass what is on it. The real application is judged in `apps/web/src/provenance.test.ts`; this plants one of each.
+ * pass what is on it. The real application is judged in `packages/tokens/src/application.test.ts`; this plants one of each.
  */
 import { describe, expect, test } from 'bun:test';
 import {

@@ -57,6 +57,25 @@ describe('the scale ratchet', () => {
     ]);
   });
 
+  // A far value measures its own distance: one pixel further from every ladder is no nearer, one pixel closer is.
+  test.each(['radius', 'size', 'stroke', 'duration'])(
+    'judges a %s debt by its own ladder: further is refused, nearer passes',
+    (family) => {
+      const name = `${family}-odd`;
+      const far = debt({ [name]: '977px' });
+      expect(grown(lists(far, debt({ [name]: '978px' })))).toEqual([
+        `packages/tokens/scale-debt.json: ${name} moved from 977px to 978px, no nearer the scale`,
+      ]);
+      expect(grown(lists(far, debt({ [name]: '976px' })))).toEqual([]);
+    },
+  );
+
+  test('refuses a move of a debt whose family has no ladder', () => {
+    expect(grown(lists(debt({ 'colour-odd': '977px' }), debt({ 'colour-odd': '976px' })))).toEqual([
+      'packages/tokens/scale-debt.json: colour-odd moved from 977px to 976px, no nearer the scale',
+    ]);
+  });
+
   test('lets the change that introduces the list through: its base has none', () => {
     expect(grown(lists(undefined, before))).toEqual([]);
   });

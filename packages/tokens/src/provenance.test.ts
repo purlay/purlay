@@ -1,6 +1,6 @@
 /**
  * The application's design gate, piece by piece (D-401): what is hard (provenance), and what the measured report says
- * (taste). The real application is judged in `apps/web/src/provenance.test.ts`; this plants one of each.
+ * (taste). The real application is judged in `packages/tokens/src/application.test.ts`; this plants one of each.
  */
 import { describe, expect, test } from 'bun:test';
 import { parseExceptions } from './exceptions';

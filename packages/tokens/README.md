@@ -25,7 +25,7 @@ on 4px, radius, sizes, strokes and durations. A value is a step of it, or it is 
   from its step. A move toward its step passes; when a value reaches the scale, remove its entry.
 - **The design gate is provenance and accessibility only (D-401).** A raw value that bypasses the tokens,
   a place the scanner cannot read, and a contrast under 4.5:1 (text) or 3:1 (a ring, a boundary) fail
-  `bun run design:check`, `apps/web/src/provenance.test.ts` and `tokens:check`, unless a named exception in
+  `bun run design:check`, `packages/tokens/src/application.test.ts` and `tokens:check`, unless a named exception in
   `exceptions.json` covers the site, with its value, reason and the record that names it. Taste (an
   off-scale token's use, role misuse, proportion, a surface's step) is `bun run design:report`, which
   never fails.

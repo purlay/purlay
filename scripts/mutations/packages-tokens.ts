@@ -195,7 +195,7 @@ export const PACKAGES_TOKENS: readonly Mutation[] = [
     file: 'packages/tokens/src/provenance.ts',
     find: '  ...input.constants.map((constant): HardFinding => ({',
     replace: '  ...input.constants.slice(input.constants.length).map((constant): HardFinding => ({',
-    tests: ['packages/tokens/src/provenance.test.ts', 'apps/web/src/provenance.test.ts'],
+    tests: ['packages/tokens/src/provenance.test.ts', 'packages/tokens/src/application.test.ts'],
   },
   {
     id: 'gate-verdict-forgets-refusals',

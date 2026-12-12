@@ -230,7 +230,7 @@ Trade-offs we knowingly accepted: `ARCHITECTURE.md` §2.
     would ship an illegible interface fails before it is committed.
   - **A class that is not a token does not exist.** Tailwind's default theme is not imported, so
     `bg-red-500` and `p-7` build to nothing; the design gate (`bun run design:check`,
-    `apps/web/src/provenance.test.ts`) fails on them, on a typo, on the classes Tailwind builds from
+    `packages/tokens/src/application.test.ts`) fails on them, on a typo, on the classes Tailwind builds from
     a bare number (`z-50`, `duration-300`), and on a place it cannot read, unless a named exception
     in `packages/tokens/exceptions.json` covers the site (D-401). Taste is measured, not refused:
     `bun run design:report` prints it per screen before a release.

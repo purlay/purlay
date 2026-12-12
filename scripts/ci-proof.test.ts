@@ -261,6 +261,12 @@ describe('what each family leaves out', () => {
       why: 'the tokens’ generator and design gate, which `tokens:check` and `design:check` run and the API never loads',
     },
     {
+      family: 'schema-web',
+      files: 'packages/tokens/src/{cli,design-cli,exceptions}.ts',
+      named: 'docs/decisions/**',
+      why: 'the tokens’ commands read the decision record; the client’s tests import the tokens, not these commands (the whole-application test is in `packages/tokens`, an `api` area test)',
+    },
+    {
       family: 'browser',
       files: 'packages/tokens/src/{cli,design-cli,exceptions}.ts',
       named: 'docs/decisions/**',

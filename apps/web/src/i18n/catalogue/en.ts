@@ -3356,6 +3356,9 @@ export const en = {
   'picker.head.words': 'Keys and titles with “{query}”',
   'picker.head.loading': 'Looking for items',
   'picker.empty': 'No item matches “{query}”.',
+  'picker.empty.none': 'No items in this workspace yet.',
+  'picker.empty.noneHint':
+    'Items made in a project can be referred to here by their key, like WEB-12.',
   'picker.empty.short': 'Titles are searched from 3 letters. Keys look like WEB-12.',
   'picker.empty.words': 'Try fewer letters, or a key like WEB-12.',
   'picker.error': 'Items did not load.',

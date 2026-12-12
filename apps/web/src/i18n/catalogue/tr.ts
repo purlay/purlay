@@ -3292,6 +3292,9 @@ export const tr = {
   'picker.head.words': '“{query}” geçen anahtarlar ve başlıklar',
   'picker.head.loading': 'İşler aranıyor',
   'picker.empty': '“{query}” ile eşleşen iş yok.',
+  'picker.empty.none': 'Bu çalışma alanında henüz iş yok.',
+  'picker.empty.noneHint':
+    'Bir projede açılan işlere burada WEB-12 gibi anahtarlarıyla atıf yapılır.',
   'picker.empty.short': 'Başlıklar 3 harften itibaren aranır. Anahtarlar WEB-12 gibidir.',
   'picker.empty.words': 'Daha az harf ya da WEB-12 gibi bir anahtar deneyin.',
   'picker.error': 'İşler yüklenemedi.',

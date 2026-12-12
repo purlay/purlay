@@ -237,6 +237,18 @@ test.describe('the item picker', () => {
     // The themes are set here, one by one: one window's run photographs them all.
     test.skip(info.project.name.includes('dark'), 'the light window’s run photographs every theme');
     const world = await aWorld(newcomer);
+    // The project's stages are made in one instant, so their order by newest is not fixed; five items after them are the
+    // newest, in the order they were made, and the list's eight are these and the world's three.
+    for (const title of [
+      'Kasa fişi',
+      'Vardiya planı',
+      'Stok sayımı',
+      'Raf etiketi',
+      'Tedarik formu',
+    ])
+      await addItem(world.owner.api, world.workspace.id, world.made.detail.id, title, {
+        parentId: world.made.stages[0]?.id,
+      });
     const page = await world.owner.page();
     test.skip(isNarrow(page), 'the picker’s baselines are the wide window’s and the phone’s');
     await skipReleaseNotes(page.context());
@@ -249,7 +261,7 @@ test.describe('the item picker', () => {
       await page.keyboard.press('Backspace');
       await box.pressSequentially('#');
       const list = picker(page);
-      // The project's stages are items too: the newest eight of them all.
+      // The newest eight of the workspace's items.
       await expect(list.getByRole('option')).toHaveCount(8);
       await page.evaluate(() => document.fonts.ready);
       for (const theme of ['light', 'dark', 'midnight'] as const) {

@@ -35,6 +35,7 @@ import { literalPattern } from '../../platform/like-pattern';
 import { limitOf } from '../../platform/pagination';
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { dayOf } from './dates';
+import { membersAmong } from './dashboard';
 import { invalid, itemNotFound } from './item-row';
 import { mentionExcerpt, mentionedPeopleIn } from './mention-excerpt';
 import type { ProjectsDb, ProjectsTx } from './schema';
@@ -383,17 +384,10 @@ export const itemMentionsOf = async (
     row.source_comment_id === null ? row.description : (row.comment ?? '');
   const people = [...new Set(page.flatMap((row) => mentionedPeopleIn(bodyOf(row))))];
   const names = new Map(
-    people.length === 0
-      ? []
-      : (
-          await database
-            .selectFrom('users')
-            .innerJoin('workspace_members', 'workspace_members.user_id', 'users.id')
-            .select(['users.id', 'users.display_name'])
-            .where('workspace_members.workspace_id', '=', context.workspaceId)
-            .where('users.id', 'in', people)
-            .execute()
-        ).map((person) => [person.id, person.display_name] as const),
+    (await membersAmong(database, context, people)).map((person) => [
+      person.id,
+      person.displayName,
+    ]),
   );
   return {
     data: page.map((row): ItemMention => ({

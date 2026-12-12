@@ -223,7 +223,9 @@ for figure, homes in sorted(figure_homes.items()):
 # History keeps what was true on its date, and the module guide's `acme` is an example, so both are left out; the few
 # paths below are named on purpose as what is not there (a build output, a rejected directory, the file a decision removed).
 PATH_HISTORY_PREFIXES = ('docs/changelog/', 'docs/spikes/', 'docs/specs/', 'docs/plans/', '.')
-PATH_ABSENT_ON_PURPOSE = {'.github/dependabot.yml', 'apps/macos', 'apps/desktop', 'apps/web/dist'}
+PATH_ABSENT_ON_PURPOSE = {'.github/dependabot.yml', 'apps/macos', 'apps/desktop', 'apps/web/dist',
+                          # removed by D-399, named by D-387 and D-399 as what was there
+                          'apps/web/scale-allowlist.json', 'apps/web/src/scale.test.ts'}
 path_re = re.compile(r'`((?:apps|packages|scripts|docs|docker)/[A-Za-z0-9_./@-]+?)(?::\d+)?`')
 for f, s in docs.items():
     if f.startswith(PATH_HISTORY_PREFIXES) or f == 'docs/MODULE-GUIDE.md':

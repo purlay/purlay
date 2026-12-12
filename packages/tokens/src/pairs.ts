@@ -7,11 +7,16 @@
  * may say is *where* a colour goes; whether it is legible there is arithmetic, and
  * the arithmetic is `tokens.test.ts` running this table over every theme.
  *
- * Two thresholds, WCAG 2.x:
+ * Two thresholds, WCAG 2.x, and both are hard (D-399):
  *
  * - **4.5** for text, and for anything that carries meaning as text would.
  * - **3** for a boundary or a ring that must be seen to operate a control
  *   (1.4.11): an input's edge, the focus ring.
+ *
+ * A pair under its floor fails `tokens:check` unless a named exception in `exceptions.json` covers it, with its reason
+ * and its record. What is taste rather than accessibility is a `surface` pair (a raised surface a tone off its page, a
+ * row under the pointer off its container) and every `maximum` (an edge that must not read black): both are measured
+ * and reported by `bun run design:report`, never refused.
  *
  * **Completeness is checked the other way too.** Every colour token must appear in
  * a pair or in `EXEMPT` with a reason, so adding a colour without deciding what it
@@ -37,11 +42,19 @@ export interface Pair {
   readonly maximum?: number;
   readonly why: string;
   /**
+   * A surface step rather than a reading: a tone that keeps two grounds apart. Its floor is taste, measured and
+   * reported, never refused (D-399).
+   */
+  readonly tier?: 'surface';
+  /**
    * The one theme the pair is ever drawn in. Navigation is always drawn in the dark theme
    * (`data-theme="dark"` on the rail and the sidebar), so what sits there is judged there.
    */
   readonly theme?: string;
 }
+
+/** A surface step: measured and reported, never refused (D-399). */
+const surface = (pair: Pair): Pair => ({ ...pair, tier: 'surface' });
 
 const cross = (
   foregrounds: readonly string[],
@@ -302,25 +315,25 @@ export const PAIRS: readonly Pair[] = [
     ['table-page'],
     MENU_FROM_PAGE,
     'the projects product’s left menu a tone apart from its page; a surface’s ratio, not a text’s (D-390)',
-  ),
+  ).map(surface),
   ...cross(
     ['work-nav-hover'],
     ['work-nav-selected'],
     STEP,
     'a menu row under the pointer told apart from the current one (D-390)',
-  ),
+  ).map(surface),
   ...cross(
     ['table-hover'],
     ['table-surface'],
     STEP,
     'a row under the pointer told apart from the container it sits in (D-390)',
-  ),
+  ).map(surface),
   ...cross(
     ['pill-blue-edge'],
     ['table-selected', 'table-selected-hover'],
     1.4,
     'a blue badge keeps its shape on a chosen row, whose blue its fill shares (D-390)',
-  ),
+  ).map(surface),
   ...cross(
     ['check-fill'],
     ['table-surface', 'table-hover', 'table-selected', 'table-selected-hover'],
@@ -435,6 +448,7 @@ export const PAIRS: readonly Pair[] = [
     minimum,
     why: 'a raised surface of the projects product, a tone apart from its page (D-368); not a text’s ratio, a surface’s',
     theme,
+    tier: 'surface',
   })),
   {
     foreground: 'edge-container',
@@ -456,6 +470,7 @@ export const PAIRS: readonly Pair[] = [
       minimum,
       why: 'a Board card a tone off its tinted column, as a raised surface off its page (D-392); a surface’s ratio, not a text’s',
       theme,
+      tier: 'surface',
     })),
   ),
   ...cross(

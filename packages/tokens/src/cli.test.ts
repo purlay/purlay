@@ -23,6 +23,7 @@ const aCopy = (): string => {
   copies.push(root);
   cpSync(join(real, 'tokens.json'), join(root, 'tokens.json'));
   cpSync(join(real, 'scale-debt.json'), join(root, 'scale-debt.json'));
+  cpSync(join(real, 'exceptions.json'), join(root, 'exceptions.json'));
   cpSync(join(real, '../../docs/design/tokens.md'), join(root, 'tokens.md'));
   cpSync(join(real, 'src/generated'), join(root, 'src/generated'), { recursive: true });
   return root;

@@ -170,11 +170,12 @@ const label = 'not classes';
 const a = <a className={link} />;
 const b = <span className={cn(sizes[size], open && 'text-ink')} title={label} />;`,
     );
+    // In the order the class positions read them: a name is followed where it is read.
     expect(uses.map((use) => [use.candidate, use.line])).toEqual([
-      ['text-ink', 5],
       ['underline', 1],
       ['underline-offset-2', 1],
       ['h-4', 2],
+      ['text-ink', 5],
     ]);
   });
 

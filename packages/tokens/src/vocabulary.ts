@@ -27,13 +27,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { __unstable__loadDesignSystem } from 'tailwindcss';
-import ts from 'typescript';
-
-/** Variables whose strings are class lists: `iconClasses`, `buttonClasses`. */
-const CLASS_LISTS = /(?:Classes|ClassNames)$/;
-
-/** Calls whose string arguments are class lists. */
-const CLASS_HELPERS = new Set(['cn', 'clsx', 'cva', 'tv']);
+import { scanSources } from './scan';
 
 export interface ClassUse {
   readonly file: string;
@@ -46,120 +40,12 @@ export interface ClassUse {
 /** Classes that mark an element for a variant (`group-hover:`) and generate no CSS of their own. */
 export const MARKERS = /^(?:group|peer)(?:\/[\w-]+)?$/;
 
-const isClassHelperCall = (node: ts.Node): node is ts.CallExpression =>
-  ts.isCallExpression(node) &&
-  ts.isIdentifier(node.expression) &&
-  CLASS_HELPERS.has(node.expression.text);
-
 /**
- * Every string reachable from `node` that could be part of a class list, and every
- * template literal with a hole in it (which cannot be judged).
+ * The classes one source file writes down, with where: the scanner (`scan.ts`) run on that file alone. The application
+ * is scanned as a whole (`provenance.ts`), so a class list imported from another file is read there too.
  */
-const stringsIn = (node: ts.Node, found: ts.LiteralLikeNode[], dynamic: ts.Node[]): void => {
-  if (ts.isStringLiteralLike(node)) found.push(node);
-  else if (ts.isTemplateExpression(node)) dynamic.push(node);
-  // A condition chooses classes and is not one: \`status === 'failed' ? 'a' : 'b'\` writes a or b.
-  else if (ts.isConditionalExpression(node)) {
-    stringsIn(node.whenTrue, found, dynamic);
-    stringsIn(node.whenFalse, found, dynamic);
-    return;
-  } else if (ts.isBinaryExpression(node) && COMPARISONS.has(node.operatorToken.kind)) return;
-  // A function that is not a class helper is handed a name (\`buttonStyle('primary')\`), not
-  // classes; its classes are judged where it writes them (a \`…Classes\` table).
-  else if (ts.isCallExpression(node) && !isClassHelperCall(node)) return;
-  node.forEachChild((child) => {
-    stringsIn(child, found, dynamic);
-  });
-};
-
-/**
- * The names a class position reads directly, or through a lookup (`sizes[size]`) or a choice. A
- * property's name (`a.b`'s `b`) is not one, and neither is anything inside a call that is not a class
- * helper, whose argument is a name, not classes.
- */
-const namesIn = (node: ts.Node, names: Set<string>): void => {
-  if (ts.isIdentifier(node)) {
-    names.add(node.text);
-    return;
-  }
-  if (ts.isPropertyAccessExpression(node)) {
-    namesIn(node.expression, names);
-    return;
-  }
-  if (ts.isCallExpression(node) && !isClassHelperCall(node)) return;
-  node.forEachChild((child) => {
-    namesIn(child, names);
-  });
-};
-
-const COMPARISONS = new Set<ts.SyntaxKind>([
-  ts.SyntaxKind.EqualsEqualsEqualsToken,
-  ts.SyntaxKind.ExclamationEqualsEqualsToken,
-  ts.SyntaxKind.EqualsEqualsToken,
-  ts.SyntaxKind.ExclamationEqualsToken,
-]);
-
-/** The classes a source file writes down, with where. Tests and type-only files have none worth judging. */
-export const classesIn = (file: string, source: string): readonly ClassUse[] => {
-  const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-  const uses: ClassUse[] = [];
-  // The names a class position reads (`className={link}`, `cn(cell, …)`): whatever they hold is a
-  // class list too, whatever it is called (#572).
-  const named = new Set<string>();
-  const take = (root: ts.Node): void => {
-    const literals: ts.LiteralLikeNode[] = [];
-    const dynamic: ts.Node[] = [];
-    stringsIn(root, literals, dynamic);
-    namesIn(root, named);
-    for (const hole of dynamic) {
-      const { line } = tree.getLineAndCharacterOfPosition(hole.getStart(tree));
-      uses.push({ file, line: line + 1, candidate: hole.getText(tree), dynamic: true });
-    }
-    for (const literal of literals) {
-      const { line } = tree.getLineAndCharacterOfPosition(literal.getStart(tree));
-      for (const candidate of literal.text.split(/\s+/)) {
-        if (candidate !== '') uses.push({ file, line: line + 1, candidate });
-      }
-    }
-  };
-  const visit = (node: ts.Node): void => {
-    if (ts.isJsxAttribute(node) && ts.isIdentifier(node.name) && node.name.text === 'className') {
-      // Taken whole: visiting inside it too would find a helper's classes a second time.
-      if (node.initializer !== undefined) take(node.initializer);
-      return;
-    } else if (
-      ts.isVariableDeclaration(node) &&
-      ts.isIdentifier(node.name) &&
-      CLASS_LISTS.test(node.name.text) &&
-      node.initializer !== undefined
-    ) {
-      // A table of class lists (`iconClasses = { sm: 'size-icon-sm …' }`) is where a
-      // variant component keeps its classes. The name is the contract: anything
-      // called `…Classes` is read as classes, so a typo in it is found like any other.
-      take(node.initializer);
-    } else if (isClassHelperCall(node)) {
-      node.arguments.forEach(take);
-      return;
-    }
-    node.forEachChild(visit);
-  };
-  visit(tree);
-  // Then every constant one of those names holds, unless its name already had it read.
-  const constants = (node: ts.Node): void => {
-    if (
-      ts.isVariableDeclaration(node) &&
-      ts.isIdentifier(node.name) &&
-      named.has(node.name.text) &&
-      !CLASS_LISTS.test(node.name.text) &&
-      node.initializer !== undefined
-    ) {
-      take(node.initializer);
-    }
-    node.forEachChild(constants);
-  };
-  constants(tree);
-  return uses;
-};
+export const classesIn = (file: string, source: string): readonly ClassUse[] =>
+  scanSources([{ file, text: source }]).classes;
 
 // ---- what counts as a raw value, in Tailwind's output ------------------------------
 
@@ -251,33 +137,53 @@ export const loadDeclarations = async (
   };
 };
 
-export const checkVocabulary = async (input: VocabularyInput): Promise<readonly string[]> => {
-  const problems: string[] = [];
-  const judged = new Map<string, string | undefined>();
+/** What the vocabulary says of one class use: a typo, a raw value, a list assembled at runtime. */
+export interface VocabularyFinding<Use extends ClassUse = ClassUse> {
+  readonly use: Use;
+  readonly verdict: 'unknown' | 'raw' | 'dynamic';
+  readonly message: string;
+}
+
+export const judgeClasses = async <Use extends ClassUse>(
+  input: VocabularyInput & { readonly classes: readonly Use[] },
+): Promise<readonly VocabularyFinding<Use>[]> => {
+  const found: VocabularyFinding<Use>[] = [];
+  const judged = new Map<string, Omit<VocabularyFinding, 'use'> | undefined>();
   let declarationsOf: Declarations | undefined;
-  const judge = async (candidate: string): Promise<string | undefined> => {
+  const judge = async (candidate: string): Promise<Omit<VocabularyFinding, 'use'> | undefined> => {
     declarationsOf ??= await loadDeclarations(input.entry, input.resolve);
     const declarations = declarationsOf(candidate);
     if (declarations.length === 0)
-      return 'builds to nothing: not in the token vocabulary, or a typo';
+      return {
+        verdict: 'unknown',
+        message: 'builds to nothing: not in the token vocabulary, or a typo',
+      };
     for (const [property, value] of declarations) {
       const raw = rawValueIn(property, value);
-      if (raw !== undefined) return `builds to ${raw} instead of a token`;
+      if (raw !== undefined)
+        return { verdict: 'raw', message: `builds to ${raw} instead of a token` };
     }
     return undefined;
   };
   for (const use of input.classes) {
     if (use.dynamic === true) {
-      problems.push(
-        `${use.file}:${String(use.line)}  ${use.candidate}  is assembled at runtime: write each whole class so it can be checked (and so Tailwind can build it)`,
-      );
+      found.push({
+        use,
+        verdict: 'dynamic',
+        message:
+          'is assembled at runtime: write each whole class so it can be checked (and so Tailwind can build it)',
+      });
       continue;
     }
     if (MARKERS.test(use.candidate)) continue;
     if (!judged.has(use.candidate)) judged.set(use.candidate, await judge(use.candidate));
     const verdict = judged.get(use.candidate);
-    if (verdict !== undefined)
-      problems.push(`${use.file}:${String(use.line)}  ${use.candidate}  ${verdict}`);
+    if (verdict !== undefined) found.push({ use, ...verdict });
   }
-  return problems;
+  return found;
 };
+
+export const checkVocabulary = async (input: VocabularyInput): Promise<readonly string[]> =>
+  (await judgeClasses(input)).map(
+    ({ use, message }) => `${use.file}:${String(use.line)}  ${use.candidate}  ${message}`,
+  );

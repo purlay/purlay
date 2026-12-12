@@ -3,6 +3,7 @@
  * off the scale, written from the model (D-387). Generated, so it cannot say a thing the file does not; `tokens:check`
  * fails when the committed page differs. Deterministic for the same reason the CSS is.
  */
+import type { Exception } from './exceptions';
 import type { Model, PlainToken } from './model';
 import { offScale } from './scale';
 
@@ -45,7 +46,7 @@ const aliases = (model: Model): readonly (readonly string[])[] => {
   return [...plain, ...styles];
 };
 
-export const emitDocs = (model: Model): string => {
+export const emitDocs = (model: Model, exceptions: readonly Exception[]): string => {
   const { scale } = model;
   const off = offScale(model);
   const offNames = new Set(off.map((one) => one.name));
@@ -126,14 +127,38 @@ export const emitDocs = (model: Model): string => {
     '',
     '## Off the scale',
     '',
-    `${String(off.length)} tokens, each listed at its value in \`packages/tokens/scale-debt.json\`, a list that only shrinks. Uses`,
-    'off the scale are counted per file in `apps/web/scale-allowlist.json`.',
+    `${String(off.length)} tokens, each listed at its value in \`packages/tokens/scale-debt.json\`, a list that only shrinks or`,
+    'moves toward the scale. A use of one is reported by `bun run design:report`, not refused (D-399).',
     '',
     table(
       ['Token', 'Family', 'Value'],
       off.map((one) => [code(one.name), one.family, one.value]),
     ),
     '',
+    '## Named exceptions',
+    '',
+    `${String(exceptions.length)} exceptions in \`packages/tokens/exceptions.json\`, the only way past a hard design gate (D-399): a raw`,
+    'value, a place the scanner cannot read, a contrast under its floor. Each names its sites by content, its value, why, and the',
+    'record that allows it and names it.',
+    '',
+    table(
+      ['Exception', 'Gate', 'Value', 'Why', 'Record', 'Sites'],
+      exceptions.map((one) => [
+        code(one.id),
+        one.gate,
+        one.value.replaceAll('|', '\\|'),
+        one.reason.replaceAll('|', '\\|'),
+        one.decision,
+        String(one.sites.length),
+      ]),
+    ),
+    '',
+    ...exceptions.flatMap((one) => [
+      `### \`${one.id}\``,
+      '',
+      ...one.sites.map((site) => `- ${code(site.replaceAll('`', "'"))}`),
+      '',
+    ]),
   ];
   return sections.join('\n');
 };

@@ -9,8 +9,9 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { audit } from './audit';
+import { audit, contrastFindings } from './audit';
 import { emitDocs } from './docs';
+import { decisionReader, judgeExceptions, parseExceptions } from './exceptions';
 import { emit } from './emit';
 import { parseTokens } from './model';
 import { debtProblems, offScale, readDebt } from './scale';
@@ -37,8 +38,18 @@ if (!parsed.ok) fail('tokens.json is not a sound token file:', parsed.problems);
 const model = parsed.ok ? parsed.model : undefined;
 if (model === undefined) process.exit(1);
 
-const unreadable = audit(model);
+// The named exceptions (D-399): a pair under its floor passes only when one names it, and each names a pair still under
+// it and is named by its record.
+const exceptions = parseExceptions(readFileSync(new URL('exceptions.json', root), 'utf8'));
+const unreadable = audit(model, exceptions);
 if (unreadable.length > 0) fail('tokens.json is well formed but not usable:', unreadable);
+const unbacked = judgeExceptions(
+  contrastFindings(model),
+  exceptions,
+  decisionReader(fileURLToPath(new URL('../../../docs/decisions', import.meta.url))),
+  ['contrast'],
+).problems;
+if (unbacked.length > 0) fail('exceptions.json does not match the pairs:', unbacked);
 
 // The ratchet on the scale (D-387): what is off it is exactly what the debt list names, so the list only shrinks.
 const owed = debtProblems(
@@ -64,7 +75,7 @@ const targets: readonly (readonly [string, URL, string])[] = [
   ...Object.entries(files).map(
     ([name, content]) => [name, new URL(name, generated), content] as const,
   ),
-  ['tokens.md', docsPage, emitDocs(model)],
+  ['tokens.md', docsPage, emitDocs(model, exceptions)],
 ];
 for (const [name, target, content] of targets) {
   const current = readIfPresent(target);

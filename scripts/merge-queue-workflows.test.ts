@@ -115,13 +115,19 @@ describe('what a queue entry judges against', () => {
     return found;
   };
 
-  test('the scale ratchet runs on a queue entry, against the merge group base branch', () => {
-    const ratchet = step('static', /scale's lists/);
-    expect(ratchet.if).toBe(
-      "github.event_name == 'pull_request' || github.event_name == 'merge_group'",
-    );
-    expect(ratchet.env?.['BASE']).toContain('github.event.merge_group.base_ref');
-    expect(ratchet.run).toContain('${BASE#refs/heads/}');
+  test('the scale ratchet and the design report run on a queue entry, against the merge group base branch', () => {
+    const queueOrPullRequest =
+      "github.event_name == 'pull_request' || github.event_name == 'merge_group'";
+    const judgements: Array<[RegExp, string]> = [
+      [/debt list only shrinks/, queueOrPullRequest],
+      [/design report/, "github.event_name != 'push'"],
+    ];
+    for (const [name, condition] of judgements) {
+      const judged = step('static', name);
+      expect(judged.if).toBe(condition);
+      expect(judged.env?.['BASE']).toContain('github.event.merge_group.base_ref');
+      expect(judged.run).toContain('${BASE#refs/heads/}');
+    }
   });
 
   test('the changed mutations are judged against the merge group base commit', () => {

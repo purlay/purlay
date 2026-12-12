@@ -19,11 +19,11 @@ export const fieldClasses = cn('h-input rounded-lg px-3', FIELD_LOOK);
 export const compactFieldClasses = cn('h-primary rounded-md px-3', FIELD_LOOK);
 
 /**
- * A toolbar's search: a field like every other (D-400), its fill and its soft edge at a toolbar's height, white with the accent
- * edge when focused; a search glyph sits in its left padding.
+ * A toolbar's search: a field's edge (D-400) on white, as the buttons beside it are, so the toolbar reads as one row; the edge,
+ * its glyph and its placeholder say it is a field, the accent edge that it is focused. The glyph sits in its left padding.
  */
 export const toolbarSearchClasses =
-  'h-control w-search rounded-md border-hairline border-field-edge bg-field pr-3 pl-8 text-control font-normal text-ink transition duration-hover ease-standard placeholder:text-ink-tertiary hover:border-field-edge-hover focus:border-accent focus:bg-table-surface focus:shadow-field-focus focus:outline-none max-phone:h-touch max-phone:w-full';
+  'h-control w-search rounded-md border-hairline border-field-edge bg-table-surface pr-3 pl-8 text-control font-normal text-ink transition duration-hover ease-standard placeholder:text-ink-tertiary hover:border-field-edge-hover focus:border-accent focus:shadow-field-focus focus:outline-none max-phone:h-touch max-phone:w-full';
 
 /** What is wrong with a field, under it: an alert glyph and the words, in red. */
 export const FieldError = ({

@@ -976,6 +976,9 @@ describe('coloured columns (D-392)', () => {
       throw new Error('no column');
     expect(classes(head(doing))).toContain('bg-pill-blue-bg');
     expect(classes(body(doing))).toContain('bg-board-tint-blue');
+    // Its hairline is the column's own, softer than a badge's in dark (D-400).
+    expect(classes(head(doing))).toContain('inset-ring-column-edge-blue');
+    expect(classes(body(doing))).toContain('border-column-edge-blue');
     expect(classes(head(done))).toContain('bg-pill-green-bg');
     expect(classes(body(done))).toContain('bg-board-tint-green');
     expect(classes(head(todo))).toContain('bg-pill-neutral-bg');

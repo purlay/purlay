@@ -5,7 +5,7 @@
 import type { Hue } from '../parts/pill';
 
 /**
- * A column's colours by its hue: the head's band and hairline (the badge's), its words, the body's tint and hairline, and its
+ * A column's colours by its hue: the head's band and hairline (the badge's in light, softer in dark, D-400), its words, the body's tint and hairline, and its
  * count's solid badge in the hue, its number white in light (D-400). Written out whole, so the stylesheet keeps every one.
  */
 export const COLUMN_HUE: Readonly<
@@ -21,59 +21,59 @@ export const COLUMN_HUE: Readonly<
   >
 > = {
   red: {
-    band: 'bg-pill-red-bg inset-ring inset-ring-pill-red-edge',
+    band: 'bg-pill-red-bg inset-ring inset-ring-column-edge-red',
     ink: 'text-pill-red-ink',
     tint: 'bg-board-tint-red',
-    edge: 'border-pill-red-edge',
+    edge: 'border-column-edge-red',
     count: 'bg-solid-red-bg text-solid-red-ink',
   },
   amber: {
-    band: 'bg-pill-amber-bg inset-ring inset-ring-pill-amber-edge',
+    band: 'bg-pill-amber-bg inset-ring inset-ring-column-edge-amber',
     ink: 'text-pill-amber-ink',
     tint: 'bg-board-tint-amber',
-    edge: 'border-pill-amber-edge',
+    edge: 'border-column-edge-amber',
     count: 'bg-solid-amber-bg text-solid-amber-ink',
   },
   green: {
-    band: 'bg-pill-green-bg inset-ring inset-ring-pill-green-edge',
+    band: 'bg-pill-green-bg inset-ring inset-ring-column-edge-green',
     ink: 'text-pill-green-ink',
     tint: 'bg-board-tint-green',
-    edge: 'border-pill-green-edge',
+    edge: 'border-column-edge-green',
     count: 'bg-solid-green-bg text-solid-green-ink',
   },
   blue: {
-    band: 'bg-pill-blue-bg inset-ring inset-ring-pill-blue-edge',
+    band: 'bg-pill-blue-bg inset-ring inset-ring-column-edge-blue',
     ink: 'text-pill-blue-ink',
     tint: 'bg-board-tint-blue',
-    edge: 'border-pill-blue-edge',
+    edge: 'border-column-edge-blue',
     count: 'bg-solid-blue-bg text-solid-blue-ink',
   },
   violet: {
-    band: 'bg-pill-violet-bg inset-ring inset-ring-pill-violet-edge',
+    band: 'bg-pill-violet-bg inset-ring inset-ring-column-edge-violet',
     ink: 'text-pill-violet-ink',
     tint: 'bg-board-tint-violet',
-    edge: 'border-pill-violet-edge',
+    edge: 'border-column-edge-violet',
     count: 'bg-solid-violet-bg text-solid-violet-ink',
   },
   neutral: {
-    band: 'bg-pill-neutral-bg inset-ring inset-ring-pill-neutral-edge',
+    band: 'bg-pill-neutral-bg inset-ring inset-ring-column-edge-neutral',
     ink: 'text-pill-neutral-ink',
     tint: 'bg-board-tint-neutral',
-    edge: 'border-pill-neutral-edge',
+    edge: 'border-column-edge-neutral',
     count: 'bg-solid-neutral-bg text-solid-neutral-ink',
   },
   teal: {
-    band: 'bg-pill-teal-bg inset-ring inset-ring-pill-teal-edge',
+    band: 'bg-pill-teal-bg inset-ring inset-ring-column-edge-teal',
     ink: 'text-pill-teal-ink',
     tint: 'bg-board-tint-teal',
-    edge: 'border-pill-teal-edge',
+    edge: 'border-column-edge-teal',
     count: 'bg-solid-teal-bg text-solid-teal-ink',
   },
   pink: {
-    band: 'bg-pill-pink-bg inset-ring inset-ring-pill-pink-edge',
+    band: 'bg-pill-pink-bg inset-ring inset-ring-column-edge-pink',
     ink: 'text-pill-pink-ink',
     tint: 'bg-board-tint-pink',
-    edge: 'border-pill-pink-edge',
+    edge: 'border-column-edge-pink',
     count: 'bg-solid-pink-bg text-solid-pink-ink',
   },
 };

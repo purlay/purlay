@@ -204,6 +204,14 @@
   --color-pill-pink-bg: var(--pill-pink-bg);
   --color-pill-pink-dot: var(--pill-pink-dot);
   --color-pill-pink-edge: var(--pill-pink-edge);
+  --color-column-edge-red: var(--column-edge-red);
+  --color-column-edge-amber: var(--column-edge-amber);
+  --color-column-edge-green: var(--column-edge-green);
+  --color-column-edge-blue: var(--column-edge-blue);
+  --color-column-edge-violet: var(--column-edge-violet);
+  --color-column-edge-neutral: var(--column-edge-neutral);
+  --color-column-edge-teal: var(--column-edge-teal);
+  --color-column-edge-pink: var(--column-edge-pink);
   --color-board-tint-red: var(--board-tint-red);
   --color-board-tint-amber: var(--board-tint-amber);
   --color-board-tint-green: var(--board-tint-green);

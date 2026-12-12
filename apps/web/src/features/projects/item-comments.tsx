@@ -513,7 +513,7 @@ const CommentRow = ({
       {...arrival}
       id={`comment-${comment.id}`}
       data-landed={landed ? '' : undefined}
-      className="group -mx-2 -my-1 flex list-none gap-3 rounded-lg px-2 py-1 data-arrived:animate-arrive data-landed:bg-warning-subtle"
+      className="group flex list-none gap-3 rounded-md data-arrived:animate-arrive data-landed:bg-warning-subtle"
     >
       {author === undefined ? (
         <span aria-hidden="true" className="size-face-md shrink-0 rounded-pill bg-surface-well" />

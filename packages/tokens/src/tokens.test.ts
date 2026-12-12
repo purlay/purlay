@@ -570,7 +570,7 @@ describe('the contrast report: taste, measured, never failing (D-401)', () => {
       'table-surface on table-page',
     );
     expect(pairReport(parsed.model).join('\n')).toContain(
-      'table-surface on table-page (light) is 1.00:1',
+      'table-surface on table-page (dark) is 1.00:1',
     );
   });
 

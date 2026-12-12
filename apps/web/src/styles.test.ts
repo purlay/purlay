@@ -21,6 +21,11 @@ const files = (extension: RegExp): readonly string[] =>
     .filter((entry) => entry.isFile() && extension.test(entry.name))
     .map((entry) => join(entry.parentPath, entry.name));
 
+/** Source the user can see: not tests, and not the test harness. */
+const application = files(/\.tsx?$/).filter(
+  (path) => !/\.test\.tsx?$/.test(path) && !relative(root, path).startsWith('testing/'),
+);
+
 /** The Overview dashboard's stylesheet, loaded with the Overview's code. */
 const DASHBOARD_STYLESHEET = 'features/projects/dashboard/dashboard.css';
 

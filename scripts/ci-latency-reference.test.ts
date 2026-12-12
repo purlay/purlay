@@ -27,6 +27,13 @@ describe('the commit the latency budgets measure as main, on the same runner (#1
     expect(referenceOf({ event: 'push', passed: '', before: BEFORE })).toBe(BEFORE);
   });
 
+  test('a scheduled run measures the commit before main’s head, whatever push passed last', () => {
+    expect(referenceOf({ event: 'schedule', scheduleParent: `${BEFORE}\n`, passed: PASSED })).toBe(
+      BEFORE,
+    );
+    expect(() => referenceOf({ event: 'schedule' })).toThrow(/not a full commit hash/);
+  });
+
   test('anything but a full commit hash is refused, never measured against nothing', () => {
     expect(() => referenceOf({ event: 'push', passed: 'main', before: BEFORE })).toThrow(
       /not a full commit hash/,

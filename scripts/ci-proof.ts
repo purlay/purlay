@@ -240,6 +240,7 @@ export interface Context {
 }
 
 const MAIN = 'refs/heads/main';
+/** Whole-string: a prefix, a suffix or a deeper path is no queue ref. */
 const QUEUE = /^refs\/heads\/gh-readonly-queue\/main\/[^/]+$/;
 const PULL = /^refs\/pull\/(\d+)\/merge$/;
 
@@ -288,7 +289,11 @@ interface Lookup {
   readonly prefix: string;
   /** The leg as GitHub names its check: `module-suites (chat)`. */
   readonly leg: string;
-  /** An artifact the leg hands on, which the proving run must still have. */
+  /** The ISO week in the key: the proving run must have begun in it. */
+  readonly week: string;
+  /** The step that does the leg's work: it must have succeeded, not been skipped, in the proving attempt. */
+  readonly workStep: string;
+  /** An artifact the leg hands on, which the proving job must have uploaded and the run still have. */
   readonly artifact?: string | undefined;
   readonly context: Context;
   /** What the fingerprint is made of, to make it again from the proving run's own commit. */
@@ -334,14 +339,27 @@ const treeOf = (repository: string, commit: string, spawn: Run): TrackedFile[] =
   });
 };
 
-/** Whether run `proof` is a run GitHub vouches for, on `ref`, whose `leg` ran and succeeded. */
+/** Whether a moment GitHub gave is inside [from, to]; a moment that is not a date is outside. */
+const within = (moment: unknown, from: unknown, to: unknown): boolean => {
+  const [at, start, end] = [moment, from, to].map((value) =>
+    typeof value === 'string' ? Date.parse(value) : Number.NaN,
+  ) as [number, number, number];
+  return at >= start && at <= end;
+};
+
+/**
+ * Whether the attempt `proof` names, of a run GitHub vouches for, on `ref`, began in the week of the key, and ran `leg`
+ * with its work step succeeded. Everything is read for that attempt: the run, its jobs and the artifact's time are the
+ * ones of the attempt the key names, never of the run's latest.
+ */
 const vouched = (lookup: Lookup, ref: string, proof: Proof, spawn: Run): boolean => {
   const base = `repos/${lookup.repository}/actions/runs/${proof.run}`;
+  const attempt = `${base}/attempts/${proof.attempt}`;
   const workflowRun = JSON.parse(
     ask(spawn, [
-      base,
+      attempt,
       '--jq',
-      '{event, path, repository: .repository.full_name, head_sha} | tojson',
+      '{event, path, repository: .repository.full_name, head_sha, run_started_at} | tojson',
     ]),
   ) as unknown;
   if (
@@ -351,6 +369,10 @@ const vouched = (lookup: Lookup, ref: string, proof: Proof, spawn: Run): boolean
   ) {
     return false;
   }
+  // The key names the week; a run that began in another one is not the run that wrote it, or wrote it a week late.
+  const startedAt = fieldOf(workflowRun, 'run_started_at');
+  if (typeof startedAt !== 'string' || Number.isNaN(Date.parse(startedAt))) return false;
+  if (isoWeek(new Date(startedAt)) !== lookup.week) return false;
   // A pull request's run checked out a merge commit GitHub does not report, so its inputs cannot be made again here: a
   // pull request believes its own runs on their word, and nobody else ever does (`trusts`).
   if (eventOf(ref) !== 'pull_request') {
@@ -358,23 +380,29 @@ const vouched = (lookup: Lookup, ref: string, proof: Proof, spawn: Run): boolean
     if (typeof commit !== 'string' || !sameInputs(lookup, commit, spawn)) return false;
   }
   const marker = JSON.stringify(REUSED_STEP);
+  const work = JSON.stringify(lookup.workStep);
   const jobs = linesOf(
     ask(spawn, [
-      `${base}/attempts/${proof.attempt}/jobs`,
+      `${attempt}/jobs`,
       '--paginate',
       '--jq',
-      `.jobs[] | {name, conclusion, reused: ([.steps[]? | select(.name == ${marker} and .conclusion == "success")] | length > 0)} | tojson`,
+      `.jobs[] | {name, conclusion, started_at, completed_at, reused: ([.steps[]? | select(.name == ${marker} and .conclusion == "success")] | length > 0), worked: ([.steps[]? | select(.name == ${work} and .conclusion == "success")] | length > 0)} | tojson`,
     ]),
   );
   const job = jobs.find((entry) => fieldOf(entry, 'name') === lookup.leg);
   if (fieldOf(job, 'conclusion') !== 'success' || fieldOf(job, 'reused') !== false) return false;
+  // A job whose steps were all skipped concludes `success` too: only the work step's own success is a proof.
+  if (fieldOf(job, 'worked') !== true) return false;
   if (lookup.artifact === undefined) return true;
-  const kept = ask(spawn, [
+  // An artifact belongs to the run, not to an attempt: this one is the attempt's when its job uploaded it.
+  const uploads = ask(spawn, [
     `${base}/artifacts?name=${encodeURIComponent(lookup.artifact)}`,
     '--jq',
-    '[.artifacts[] | select(.expired | not)] | length',
+    '.artifacts[] | select(.expired | not) | .created_at',
   ]);
-  return Number(kept) > 0;
+  return uploads
+    .split('\n')
+    .some((moment) => within(moment, fieldOf(job, 'started_at'), fieldOf(job, 'completed_at')));
 };
 
 const PROOF_SUFFIX = /^-(\d+)-(\d+)$/;
@@ -426,6 +454,9 @@ export const main = (
       `PROOF_FAMILY must be one of ${Object.keys(FAMILIES).join(', ')}, got "${family}"`,
     );
   if (leg === '') throw new Error('PROOF_LEG is unset: the check this leg reports as');
+  const workStep = environment['PROOF_WORK_STEP'] ?? '';
+  if (workStep === '')
+    throw new Error('PROOF_WORK_STEP is unset: the step that does this leg’s work');
   const index = spawn(['git', 'ls-files', '--stage', '-z']);
   if (index.exitCode !== 0) throw new Error(`git ls-files failed: ${index.stderr}`);
   // The image family and the architecture, as the runner sets them: a new image family is a new machine.
@@ -441,6 +472,8 @@ export const main = (
             repository: environment['REPOSITORY'] ?? '',
             prefix: key,
             leg,
+            week: isoWeek(now),
+            workStep,
             artifact:
               environment['PROOF_ARTIFACT'] === '' ? undefined : environment['PROOF_ARTIFACT'],
             context: { event, number: environment['NUMBER'] },
@@ -493,8 +526,8 @@ export const fetchArtifact = (
  * Whether the base a measurement compares with has exactly this tree's inputs for the family (D-399): then the two
  * sides are the same code, and a difference between them is the runner's noise, never a regression, so there is
  * nothing to measure. The base is `BASE_COMMIT` (the commit `api-measurements` measures as main) or the commit in
- * `MATCHED_KEY` (the kept browser measurement a leg is judged against). No base, an unreadable answer or
- * `REUSE=off` is "changed": the measurement runs.
+ * `MATCHED_KEY` (the kept browser measurement a leg is judged against). No base, an unreadable answer,
+ * `REUSE=off` or a scheduled run (the weekly one runs everything) is "changed": the measurement runs.
  */
 export const measuredBaseIsThis = (
   environment: Readonly<Record<string, string | undefined>>,
@@ -510,7 +543,7 @@ export const measuredBaseIsThis = (
     /([0-9a-f]{40})$/.exec(environment['MATCHED_KEY'] ?? '')?.[1] ??
     '';
   let same = false;
-  if (environment['REUSE'] !== 'off' && base !== '') {
+  if (environment['REUSE'] !== 'off' && environment['EVENT'] !== 'schedule' && base !== '') {
     try {
       const index = spawn(['git', 'ls-files', '--stage', '-z']);
       if (index.exitCode !== 0) throw new Error(`git ls-files failed: ${index.stderr}`);

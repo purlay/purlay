@@ -117,7 +117,9 @@ describe('what a queue entry judges against', () => {
 
   test('the scale ratchet runs on a queue entry, against the merge group base branch', () => {
     const ratchet = step('static', /scale's lists/);
-    expect(ratchet.if).toBe("github.event_name != 'push'");
+    expect(ratchet.if).toBe(
+      "github.event_name == 'pull_request' || github.event_name == 'merge_group'",
+    );
     expect(ratchet.env?.['BASE']).toContain('github.event.merge_group.base_ref');
     expect(ratchet.run).toContain('${BASE#refs/heads/}');
   });

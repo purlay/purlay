@@ -15,6 +15,7 @@ import { installDom } from '../../../testing/dom';
 import { ALICE, IDS, aSignedInApi } from '../../../testing/fixtures';
 import { renderApp } from '../../../testing/render';
 import { WorkToaster } from '../parts/work-toast';
+import { expectFocusOn } from '../../../testing/focus';
 import { person } from '../../../testing/user';
 import { SessionGate } from '../../session/session';
 import { WorkspaceScopeProvider } from '../../shell/workspace';
@@ -1556,6 +1557,49 @@ describe('a column’s work-in-progress limit (D-396)', () => {
         ],
       },
     ]);
+    view.unmount();
+  });
+
+  test('a limit past twelve places is metered as one bar, filled as far as the cards reach', async () => {
+    const { view } = await draw({ project: limited(TODO, 20, 'soft') });
+    const meter = within(headOf(view, 0)).getByRole('meter');
+    expect(meter.children).toHaveLength(1);
+    expect(meter.querySelector<HTMLElement>('[style]')?.style.width).toBe('10%');
+    view.unmount();
+  });
+
+  test('the mode is a radio group the arrows walk, its words saying what the choice does', async () => {
+    const { view } = await draw(
+      {},
+      {
+        project: () => Promise.resolve(PROJECT),
+        putProjectStatuses: () => Promise.resolve(PROJECT),
+      },
+    );
+    const doing = columns(view)[1];
+    if (doing === undefined) throw new Error('no column');
+    await person().click(within(doing).getByRole('button', { name: 'More for In progress' }));
+    await person().click(await view.findByRole('menuitem', { name: 'WIP limit…' }));
+    const dialog = await view.findByRole('dialog');
+    const warn = within(dialog).getByRole('radio', { name: /^Warn/ });
+    const refuse = within(dialog).getByRole('radio', { name: /^Refuse/ });
+    expect(warn.getAttribute('tabindex')).toBe('0');
+    expect(refuse.getAttribute('tabindex')).toBe('-1');
+    expect(
+      within(dialog).getByText('Cards still come in, and the column says it is over.'),
+    ).toBeDefined();
+    warn.focus();
+    fireEvent.keyDown(warn, { key: 'ArrowRight' });
+    expect(refuse.getAttribute('aria-checked')).toBe('true');
+    expectFocusOn(refuse);
+    expect(
+      within(dialog).getByText('No one can add or move a card in past the limit.'),
+    ).toBeDefined();
+    fireEvent.keyDown(refuse, { key: 'ArrowLeft' });
+    expect(warn.getAttribute('aria-checked')).toBe('true');
+    // Another key is not the group's.
+    fireEvent.keyDown(warn, { key: 'a' });
+    expect(warn.getAttribute('aria-checked')).toBe('true');
     view.unmount();
   });
 

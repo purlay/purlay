@@ -148,6 +148,8 @@ describe('integration: a hard work-in-progress limit under two writes at once (D
     expect(await inToDo(board)).toBe(2);
   }, 60_000);
 
+  // A make holds its project's row to number its item and a reopen holds it for its gate's say, so these two take turns before
+  // the count; kept as the paths a person mixes, with the two moves above the race the status's row alone decides.
   test('a make and a reopen into the last free place: exactly one lands', async () => {
     const board = await aBoardWithOneFreePlace('wip-mixed');
     const make = as(board, async (transaction, context) => {
@@ -186,5 +188,47 @@ describe('integration: a hard work-in-progress limit under two writes at once (D
       .where('id', '=', board.project.id)
       .executeTakeFirstOrThrow();
     expect(numbers.last_item_number).toBe(outcomes.includes('made') ? 4 : 3);
+  }, 60_000);
+
+  test('a limit lowered while a card moves in: neither waits on the other in a circle; the move lands before the change, or is refused after it', async () => {
+    const board = await aBoardWithOneFreePlace('wip-lowered');
+    const move = as(board, async (transaction, context) => {
+      await updateWorkItem(
+        transaction,
+        fixedClock(NOW),
+        context,
+        noPermissions,
+        board.finished[0],
+        { status: board.toDo },
+        noInbox,
+        facts,
+      );
+      await new Promise((resolve) => setTimeout(resolve, HELD_MS));
+      return 'moved';
+    }).catch(outcome);
+    const lowered = as(board, async (transaction, context) => {
+      const [toDo, done] = board.project.statuses;
+      if (toDo === undefined || done === undefined) throw new Error('no statuses');
+      await replaceProjectStatuses(transaction, fixedClock(NOW), context, board.project.id, {
+        statuses: [
+          { id: toDo.id, name: toDo.name, category: 'open', wipLimit: 1, wipMode: 'hard' },
+          { id: done.id, name: done.name, category: 'done' },
+        ],
+      });
+      return 'lowered';
+    }).catch(outcome);
+    const outcomes = (await Promise.all([move, lowered])).toSorted();
+    // Either order is right; a deadlock's victim or a lock that is never let go is not.
+    expect([
+      ['lowered', 'moved'],
+      ['WIP_LIMIT_REACHED', 'lowered'],
+    ]).toContainEqual(outcomes);
+    expect(await inToDo(board)).toBe(outcomes.includes('moved') ? 2 : 1);
+    const held = await cloned.db
+      .selectFrom('project_statuses')
+      .select(['wip_limit', 'wip_mode'])
+      .where('id', '=', board.toDo)
+      .executeTakeFirstOrThrow();
+    expect(held).toEqual({ wip_limit: 1, wip_mode: 'hard' });
   }, 60_000);
 });

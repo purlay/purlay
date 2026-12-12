@@ -469,7 +469,7 @@ export const refusalLines = (
     return {
       words: t('projects.work.refused.wipLimit', {
         status: full.name,
-        limit: failure.wipLimit.limit,
+        count: failure.wipLimit.limit,
       }),
       more: t('projects.work.refused.wipLimitMore'),
     };

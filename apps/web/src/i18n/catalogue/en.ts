@@ -2773,7 +2773,10 @@ export const en = {
   'projects.work.refused.parentDone': 'What it is under is done. Reopen that first.',
   'projects.work.refused.depth':
     'Items nest three levels at most, and this branch is {height} levels deep.',
-  'projects.work.refused.wipLimit': '{status} is at its limit of {limit} items.',
+  'projects.work.refused.wipLimit': {
+    one: '{status} is at its limit of {count} item.',
+    other: '{status} is at its limit of {count} items.',
+  },
   'projects.work.refused.wipLimitMore':
     'Move one out of it first, or raise the limit in the column’s menu.',
   'projects.work.refused.blocked': '{key} can’t be done yet: something it waits on is still open.',

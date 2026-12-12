@@ -8,7 +8,6 @@ import { useId, useRef, useState } from 'react';
 import { WIP_LIMIT_MAX, WIP_LIMIT_MIN, type WipMode } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
-import { VisuallyHidden } from '../../../ui/visually-hidden';
 import type { Hue } from '../parts/pill';
 import { WorkButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
@@ -70,7 +69,8 @@ const Meter = ({ wip, hue }: { readonly wip: WipState; readonly hue: Hue }): Rea
     <span
       role="meter"
       aria-valuemin={0}
-      aria-valuemax={wip.limit}
+      // Past its limit the count is the most it holds, so the value stays within the range a meter has.
+      aria-valuemax={Math.max(wip.limit, wip.count)}
       aria-valuenow={wip.count}
       aria-label={t(
         wip.mode === 'hard' ? 'projects.board.wip.meterHard' : 'projects.board.wip.meterSoft',
@@ -233,6 +233,7 @@ const WipLimitForm = ({
   const fieldId = useId();
   const errorId = useId();
   const legendId = useId();
+  const hintId = useId();
   const save = (): void => {
     const wanted = limitOf(typed);
     if (wanted === null) {
@@ -287,6 +288,7 @@ const WipLimitForm = ({
         <div
           role="radiogroup"
           aria-labelledby={legendId}
+          aria-describedby={hintId}
           className="flex gap-0-5 rounded-2 bg-table-page p-0-5 inset-ring inset-ring-control-edge"
         >
           {MODES.map((each, at) => (
@@ -320,11 +322,10 @@ const WipLimitForm = ({
               )}
             >
               {t(each.words)}
-              <VisuallyHidden>{`. ${t(each.hint)}`}</VisuallyHidden>
             </button>
           ))}
         </div>
-        <p className="m-0 text-fine-loose text-ink-tertiary">
+        <p id={hintId} className="m-0 text-fine-loose text-ink-tertiary">
           {t(MODES.find((each) => each.mode === chosen)?.hint ?? 'projects.board.wip.softHint')}
         </p>
       </div>

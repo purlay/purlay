@@ -204,7 +204,7 @@ describe('a refusal in words', () => {
     expect(
       refusalLines(t, describe_, full('doing'), named, items, item('task-1', 'stage-a', 2)),
     ).toEqual({
-      words: 'projects.work.refused.wipLimit {"status":"Sürüyor","limit":3}',
+      words: 'projects.work.refused.wipLimit {"status":"Sürüyor","count":3}',
       more: 'projects.work.refused.wipLimitMore',
     });
     // A status removed since: the refusal as any is described.

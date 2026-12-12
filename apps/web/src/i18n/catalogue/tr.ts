@@ -2718,7 +2718,10 @@ export const tr = {
   'projects.work.refused.parentDone': 'Bağlı olduğu iş bitmiş. Önce onu yeniden açın.',
   'projects.work.refused.depth':
     'İşler en çok üç düzey iç içe olabilir; bu dal {height} düzey derinliğinde.',
-  'projects.work.refused.wipLimit': '{status} sütunu {limit} iş sınırına ulaştı.',
+  'projects.work.refused.wipLimit': {
+    one: '{status} sütunu {count} iş sınırına ulaştı.',
+    other: '{status} sütunu {count} iş sınırına ulaştı.',
+  },
   'projects.work.refused.wipLimitMore':
     'Önce oradan bir işi çıkarın ya da sütunun menüsünden sınırı yükseltin.',
   'projects.work.refused.blocked': '{key} henüz bitemez: beklediği bir iş hâlâ açık.',

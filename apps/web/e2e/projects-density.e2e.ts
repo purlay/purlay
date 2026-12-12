@@ -1,6 +1,7 @@
 /**
  * Air in a project's List and Board (G1.density, dashboard spec v1.7 §8): comfortable, the default, gives a List row 48 px and
- * 32 px above a stage's heading; a Board's columns 20 px apart, its cards 16 px inside and 12 px apart. Compact keeps the v1.6
+ * 32 px above a stage's heading; a Board's columns 12 px apart, its cards 12 px inside and 8 px apart, the view's own density
+ * (Board design v1, D-394; `projects-board-window.e2e.ts` measures the Board's three). Compact keeps the v1.6
  * values (32 px rows since D-387 step 5, the polished 28 px above a heading, 8 px inside a card since step 6, 8 px between cards). Measured in the browser, both themes.
  */
 import type { Page } from '@playwright/test';
@@ -111,14 +112,14 @@ test.describe('the density of a project’s List and Board', () => {
     expect(await strip(page)).toMatchObject({ ...STRIP, below: 20 });
     const first = await box(page, '[data-board-column]', 0);
     const second = await box(page, '[data-board-column]', 1);
-    expect(Math.round(second.x - (first.x + first.width))).toBe(20);
+    expect(Math.round(second.x - (first.x + first.width))).toBe(12);
     const card = page.locator('[data-board-card]').first();
     const padding = await card.evaluate((element) => getComputedStyle(element).paddingTop);
-    expect(padding).toBe('16px');
+    expect(padding).toBe('12px');
     const cards = page.locator('[data-board-column]').first().locator('[data-board-card]');
     const a = await cards.nth(0).boundingBox();
     const b = await cards.nth(1).boundingBox();
-    expect(Math.round((b?.y ?? 0) - ((a?.y ?? 0) + (a?.height ?? 0)))).toBe(12);
+    expect(Math.round((b?.y ?? 0) - ((a?.y ?? 0) + (a?.height ?? 0)))).toBe(8);
     // Four columns at their narrowest and three gaps fit beside the sidebar at a desk, so a board of four never scrolls sideways
     // (this one has five statuses, and may).
     const scroller = page.locator('[data-board-column]').first().locator('xpath=..');
@@ -126,7 +127,7 @@ test.describe('the density of a project’s List and Board', () => {
       .locator('[data-board-column]')
       .first()
       .evaluate((element) => Number.parseFloat(getComputedStyle(element).minWidth));
-    expect(4 * narrowest + 3 * 20).toBeLessThanOrEqual(
+    expect(4 * narrowest + 3 * 12).toBeLessThanOrEqual(
       await scroller.evaluate((element) => element.clientWidth),
     );
 

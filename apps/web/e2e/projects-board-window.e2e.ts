@@ -1,7 +1,7 @@
 /**
  * A Board column of `WINDOW_ALL_BELOW` cards or more draws only the cards in sight, each in a row of one fixed height
- * (`--size-card-row`, `ui/windowed-rows.tsx`). Its cards keep the density's air (G1.density, dashboard spec v1.7 §8): 16 px
- * inside and 12 px apart when comfortable, 10 and 8 when compact, and the fullest card is whole, as tall as the same card in a
+ * (`--size-card-row*`, `ui/windowed-rows.tsx`). Its cards keep the view's density's air (Board design v1, D-394): 8 px inside
+ * and 4 apart compact, 12 and 8 comfortable, 16 and 8 spacious, and the fullest card is whole, as tall as the same card in a
  * column that is not windowed. Measured in the browser, both themes.
  */
 import type { Locator, Page } from '@playwright/test';
@@ -67,7 +67,8 @@ test.describe('a windowed Board column', () => {
       owner,
       tenant.workspaceId,
       made.detail.id,
-      'Raf sistemi kurulumu — Iğdır',
+      // Long enough to take the title's lines in every density, as the fullest card does.
+      'Raf sistemi kurulumu, depo ve arşiv odası, yangın merdiveni — Iğdır şubesi',
       {
         ...fullest,
       },
@@ -76,7 +77,7 @@ test.describe('a windowed Board column', () => {
       owner,
       tenant.workspaceId,
       made.detail.id,
-      'Yangın tüpü denetimi',
+      'Yangın tüpü denetimi, acil çıkış levhaları ve tahliye planı — Iğdır şubesi',
       {
         ...fullest,
         statusId: statusNamed('In progress'),
@@ -98,8 +99,8 @@ test.describe('a windowed Board column', () => {
     await links(leadItem.id, aloneItem.id);
     await signIn();
 
-    const check = async (padding: string, gap: number): Promise<void> => {
-      await page.goto(`${made.path}?view=board`);
+    const check = async (density: string, padding: string, gap: number): Promise<void> => {
+      await page.goto(`${made.path}?view=board&density=${density}`);
       const windowed = column(page, 0).locator('[data-board-card]');
       await expect(windowed.first()).toBeVisible();
       // Windowed: its cards are cells of a grid's rows, not items of a list.
@@ -122,10 +123,8 @@ test.describe('a windowed Board column', () => {
       expect(await gapBetween(windowed.nth(1), windowed.nth(2))).toBe(gap);
     };
 
-    await check('16px', 12);
-    await page.evaluate(() => {
-      localStorage.setItem('purlay.projects.density', 'compact');
-    });
-    await check('8px', 8);
+    await check('comfortable', '12px', 8);
+    await check('compact', '8px', 4);
+    await check('spacious', '16px', 8);
   });
 });

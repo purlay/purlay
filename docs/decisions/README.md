@@ -378,7 +378,7 @@ The web client: design system, layout, screens, interaction, accessibility, copy
 | [D-383](web-ui/D-383-list-settles-add-line-by-leaving-it.md) | The List settles an add line by leaving it, shows its checkboxes and frames its table | 2026-12-08 |  |
 | [D-384](web-ui/D-384-item-s-description-written-formatted-stored-as.md) | An item's description is written formatted, and each says whether it is plain or Markdown | 2026-12-08 |  |
 | [D-385](web-ui/D-385-new-item-opens-item-full-dialog-c.md) | New item opens the item in full in a dialog, C stays the quick line | 2026-12-08 |  |
-| [D-387](web-ui/D-387-one-proportional-scale-every-size-its-primitives.md) | One proportional scale for every size, its primitives and roles, and a list of what is off it that only shrinks | 2026-12-09 |  |
+| [D-387](web-ui/D-387-one-proportional-scale-every-size-its-primitives.md) | One proportional scale for every size, its primitives and roles, and a list of what is off it that only shrinks | 2026-12-09 | D-399 |
 | [D-388](web-ui/D-388-projects-menus-one-component-tab-leaves-menu.md) | Projects menus are one component; Tab leaves a menu and a view's menu opens under its tab | 2026-12-10 |  |
 | [D-389](web-ui/D-389-plus-view-lists-every-view-type-ones.md) | Plus View lists every view type, the ones not built disabled with their release | 2026-12-10 | D-397 |
 | [D-390](web-ui/D-390-projects-page-tinted-containers-raised-bordered-badges-hued.md) | Projects: the page takes a tint, work sits in raised bordered containers, badges get a hue and an edge | 2026-12-11 | D-400 |
@@ -390,6 +390,7 @@ The web client: design system, layout, screens, interaction, accessibility, copy
 | [D-397](web-ui/D-397-timeline-and-calendar-groundwork-and-the-owners-design-decisions.md) | Timeline and Calendar: the groundwork the server and the shared types carry first, and what the owner decided in the design review | 2026-12-12 |  |
 | [D-398](web-ui/D-398-timeline-view-drawn-read-only-windowed-on-both-axes.md) | The Timeline view is drawn, read only, windowed on both axes, its zoom one custom property | 2026-12-12 |  |
 | [D-400](web-ui/D-400-soft-button-and-field-edges-white-projects-page-solid-counts.md) | Soft button edges, one field edge for chat and Projects, a white Projects page and solid counts | 2026-12-12 |  |
+| [D-399](web-ui/D-399-design-gates-fail-on-provenance-and-accessibility-taste-is-a-report.md) | The design gates fail on provenance and accessibility only, past them only by a named exception; taste is a measured report | 2026-12-12 |  |
 
 ### mobile (15)
 

@@ -1,5 +1,6 @@
 /**
- * The scale's lists are seen to refuse growth against their base, and to let a shrink through (D-387).
+ * The debt list is seen to refuse growth against its base, and to let a shrink and a move toward the scale through
+ * (D-387, D-399).
  */
 import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -7,55 +8,57 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { grown, type Lists } from './ratchet';
 
-const allowList = (uses: object, constants: readonly string[] = []): string =>
-  JSON.stringify({ note: 'x', constants, uses });
 const debt = (tokens: object): string => JSON.stringify({ note: 'x', tokens });
 
-const lists = (
-  base: { readonly allow?: string; readonly debt?: string },
-  head: { readonly allow: string; readonly debt: string },
-): Lists => ({
-  allowList: { path: 'apps/web/scale-allowlist.json', base: base.allow, head: head.allow },
-  debt: { path: 'packages/tokens/scale-debt.json', base: base.debt, head: head.debt },
+const lists = (base: string | undefined, head: string): Lists => ({
+  debt: { path: 'packages/tokens/scale-debt.json', base, head },
 });
 
-const before = {
-  allow: allowList({ 'a.tsx': { 'off-scale spacing 10px': 2 } }, ['a.tsx GAP']),
-  debt: debt({ 'space-2-5': '10px' }),
-};
+const before = debt({
+  'space-2-5': '10px',
+  'space-1-25': '5px',
+  'text-heading': '15px / 22.05px / -0.008em',
+});
 
 describe('the scale ratchet', () => {
-  test('passes lists that held, and lists that shrank', () => {
-    expect(grown(lists(before, { allow: before.allow, debt: before.debt }))).toEqual([]);
-    expect(
-      grown(
-        lists(before, {
-          allow: allowList({ 'a.tsx': { 'off-scale spacing 10px': 1 } }),
-          debt: debt({}),
-        }),
-      ),
-    ).toEqual([]);
+  test('passes a list that held, and one that shrank', () => {
+    expect(grown(lists(before, before))).toEqual([]);
+    expect(grown(lists(before, debt({ 'space-2-5': '10px' })))).toEqual([]);
   });
 
-  test('refuses a higher count, a new key, a new constant, a new debt and a moved one', () => {
-    const head = {
-      allow: allowList({ 'a.tsx': { 'off-scale spacing 10px': 3 }, 'b.tsx': { 'nudge 1px': 1 } }, [
-        'a.tsx GAP',
-        'b.tsx ROW_HEIGHT',
-      ]),
-      debt: debt({ 'space-2-5': '11px', 'space-1-5': '6px' }),
-    };
+  test('refuses a new debt, and a debt moved away from the scale or no nearer it', () => {
+    const head = debt({
+      'space-2-5': '14px',
+      'space-1-25': '6px',
+      'text-heading': '15px / 22.05px / -0.008em',
+      'space-1-5': '6px',
+    });
     expect(grown(lists(before, head))).toEqual([
-      'apps/web/scale-allowlist.json: a.tsx  off-scale spacing 10px: 2 → 3',
-      'apps/web/scale-allowlist.json: b.tsx  nudge 1px: 0 → 1',
-      'apps/web/scale-allowlist.json: a new constant, b.tsx ROW_HEIGHT',
-      'packages/tokens/scale-debt.json: space-2-5 moved from 10px to 11px, still off the scale',
+      'packages/tokens/scale-debt.json: space-2-5 moved from 10px to 14px, no nearer the scale',
+      'packages/tokens/scale-debt.json: space-1-25 moved from 5px to 6px, no nearer the scale',
       'packages/tokens/scale-debt.json: a new debt, space-1-5 (6px)',
     ]);
   });
 
-  test('lets the change that introduces the lists through: its base has none', () => {
-    expect(grown(lists({}, { allow: before.allow, debt: before.debt }))).toEqual([]);
+  // Wrong refusal 2 (polish round 2 §10): a debt whose value moves toward the scale was refused as a move.
+  test('lets a debt move toward the scale: a space nearer its step, a style’s line nearer the grid', () => {
+    const head = debt({
+      'space-2-5': '9px',
+      'space-1-25': '5px',
+      'text-heading': '15px / 21px / -0.008em',
+    });
+    expect(grown(lists(before, head))).toEqual([]);
+  });
+
+  test('refuses a style moved nearer in one part and further in another', () => {
+    const head = debt({ 'text-heading': '15px / 21px / -0.05em' });
+    expect(grown(lists(before, head))).toEqual([
+      'packages/tokens/scale-debt.json: text-heading moved from 15px / 22.05px / -0.008em to 15px / 21px / -0.05em, no nearer the scale',
+    ]);
+  });
+
+  test('lets the change that introduces the list through: its base has none', () => {
+    expect(grown(lists(undefined, before))).toEqual([]);
   });
 });
 
@@ -73,9 +76,8 @@ describe('bun run scale:ratchet, run for real in a repository it may change', ()
     if (done.exitCode !== 0) throw new Error(done.stderr.toString());
     return done.stdout.toString().trim();
   };
-  const write = (root: string, allow: string, owed: string): void => {
+  const write = (root: string, owed: string): void => {
     mkdirSync(join(root, 'lists'), { recursive: true });
-    writeFileSync(join(root, 'lists/allow.json'), allow);
     writeFileSync(join(root, 'lists/debt.json'), owed);
   };
   /** A repository whose first commit holds the lists `before` has, or none. */
@@ -84,20 +86,17 @@ describe('bun run scale:ratchet, run for real in a repository it may change', ()
     made.push(root);
     git(root, 'init', '-q', '-b', 'main');
     writeFileSync(join(root, 'README'), 'x');
-    if (withLists) write(root, before.allow, before.debt);
+    if (withLists) write(root, before);
     git(root, 'add', '-A');
     git(root, 'commit', '-q', '-m', 'base');
     return root;
   };
   const run = (cwd: string, ...args: readonly string[]): { status: number; out: string } => {
-    const done = Bun.spawnSync(
-      ['bun', '--no-env-file', cli, 'lists/allow.json', 'lists/debt.json', ...args],
-      {
-        cwd,
-        stdout: 'pipe',
-        stderr: 'pipe',
-      },
-    );
+    const done = Bun.spawnSync(['bun', '--no-env-file', cli, 'lists/debt.json', ...args], {
+      cwd,
+      stdout: 'pipe',
+      stderr: 'pipe',
+    });
     return { status: done.exitCode, out: done.stdout.toString() + done.stderr.toString() };
   };
 
@@ -105,13 +104,13 @@ describe('bun run scale:ratchet, run for real in a repository it may change', ()
     const root = repository(true);
     expect(run(root, 'main')).toEqual({
       status: 0,
-      out: 'scale: the lists held or shrank against main\n',
+      out: 'scale: the debt list held, shrank or moved toward the scale against main\n',
     });
   });
 
   test('refuses a list that grew, naming the entry', () => {
     const root = repository(true);
-    write(root, before.allow, debt({ 'space-2-5': '10px', 'space-1-5': '6px' }));
+    write(root, debt({ 'space-2-5': '10px', 'space-1-5': '6px' }));
     const { status, out } = run(root, 'main');
     expect(status).toBe(1);
     expect(out).toContain('lists/debt.json: a new debt, space-1-5 (6px)');
@@ -119,9 +118,9 @@ describe('bun run scale:ratchet, run for real in a repository it may change', ()
 
   test('lets the change that introduces the lists through', () => {
     const root = repository(false);
-    write(root, before.allow, before.debt);
+    write(root, before);
     expect(run(root, 'main').out).toBe(
-      'scale: main has no list yet; this change introduces them\n',
+      'scale: main has no debt list yet; this change introduces it\n',
     );
   });
 
@@ -131,10 +130,10 @@ describe('bun run scale:ratchet, run for real in a repository it may change', ()
     made.push(root);
     git(root, 'init', '-q', '-b', 'topic');
     git(root, 'remote', 'add', 'origin', upstream);
-    write(root, before.allow, before.debt);
+    write(root, before);
     expect(run(root, 'origin/main')).toEqual({
       status: 0,
-      out: 'scale: the lists held or shrank against origin/main\n',
+      out: 'scale: the debt list held, shrank or moved toward the scale against origin/main\n',
     });
   });
 

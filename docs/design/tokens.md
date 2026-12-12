@@ -155,8 +155,8 @@ A role is re-valued by pointing it at another primitive; nothing is renumbered.
 
 ## Off the scale
 
-52 tokens, each listed at its value in `packages/tokens/scale-debt.json`, a list that only shrinks. Uses
-off the scale are counted per file in `apps/web/scale-allowlist.json`.
+52 tokens, each listed at its value in `packages/tokens/scale-debt.json`, a list that only shrinks or
+moves toward the scale. A use of one is reported by `bun run design:report`, not refused (D-399).
 
 | Token | Family | Value |
 | --- | --- | --- |
@@ -212,3 +212,298 @@ off the scale are counted per file in `apps/web/scale-allowlist.json`.
 | `text-initials-xs` | text | 8px / 10px / 0em |
 | `text-initials-sm` | text | 9.5px / 12px / 0em |
 | `text-initials-lg` | text | 13.5px / 17px / 0em |
+
+## Named exceptions
+
+39 exceptions in `packages/tokens/exceptions.json`, the only way past a hard design gate (D-399): a raw
+value, a place the scanner cannot read, a contrast under its floor. Each names its sites by content, its value, why, and the
+record that allows it and names it.
+
+| Exception | Gate | Value | Why | Record | Sites |
+| --- | --- | --- | --- | --- | --- |
+| `dashboard-dark-ramps` | local-raw | the dark theme’s chart greys: heat #222226–#d2d2db, status #45454e–#b9b9c4, burn-up #4a4a54–#d6d6de | The Overview dashboard’s chart ramps in the dark theme, written in its own stylesheet (approved v1.5, v1.6) before the token file had a chart family. Moving them into tokens.json is a colour change with its own contrast review, not this gate’s. | D-399 | 17 |
+| `dashboard-opacities` | local-raw | 0.35, 0.5, 0.55, 0.7, 0.85 | The opacities the dashboard’s marks fade by, written in its stylesheet before the opacity family existed. A bare number in a stylesheet’s own property is raw since D-399; moving them into the opacity family is the follow-up. | D-399 | 5 |
+| `angles` | local-raw | -90deg, 45deg, 135deg, 1turn, 0deg | Angles: a chart’s start, a hatch, a spinner’s turn. The token file has no angle family (polish round 2 §9). | D-399 | 5 |
+| `dashboard-layers` | local-raw | 1 and 2 | Layers inside one chart’s own stacking context. The zIndex tokens are the page’s layers; these never meet them. | D-399 | 2 |
+| `dashboard-layer-uses` | raw-value | 1 and 2 | Where the chart reads its two local layers (`dashboard-layers`). | D-399 | 4 |
+| `dashboard-measure` | local-raw | 64ch | A reading measure in characters, which no length token can say. | D-399 | 1 |
+| `skeleton-shimmer` | local-raw | gradient stops 0 40% 50% 60% 100%, 90deg | The skeleton shimmer’s band: its stops are where the light passes, not lengths. | D-399 | 1 |
+| `pdf-text-layer` | local-raw | 1 | pdf.js’s text layer reads these properties; the values are its contract, set to identity. | D-399 | 2 |
+| `pdf-text-layer-runtime` | not-understood | var(--pdf-text-height) | pdf.js sets the text layer’s height at runtime, per line of the document. | D-399 | 2 |
+| `dashboard-ring-strokes` | raw-value | 11, 12, 15, 16 | The ring’s and the arcs’ widths in their SVG’s own user units (its viewBox), not CSS px. | D-399 | 5 |
+| `layer-below-content` | raw-value | -10 (-z-10, after:-z-10) | A fill drawn under its own content inside an isolated stacking context; the zIndex tokens have no layer below the base. | D-399 | 2 |
+| `scale-transforms` | raw-value | 110% (hover), 50% (checked) | A glyph’s lift under the pointer and a radio’s dot. The token file has no scale family. | D-399 | 2 |
+| `confetti-fall` | raw-value | ease-in | The celebration’s fall, a motion with its own cap (D-387 §1); the easing tokens name entries and exits, not a fall. | D-399 | 1 |
+| `joined-button-overlap` | raw-value | -1px | Two joined buttons overlap by a hairline. `-ml-hair` is the token for it (view-bar.tsx already uses it beside this); found by the scanner’s new reach, fixed in a follow-up so this PR changes no class. | D-399 | 1 |
+| `skeleton-heights` | calc-factor | sums of space tokens: 5 legend rows, two label lines, ring room | A skeleton as tall as what it stands for, summed from the tokens of what it stands for, so nothing moves when the content lands. | D-399 | 5 |
+| `arrival-glow` | calc-factor | 800ms (4 × duration-arrive) | The arrival’s glow fades in four times the rise (UX §9, D-387 §8); no step holds it. | D-399 | 1 |
+| `confetti-spin` | calc-factor | 0.45 of a piece’s spin | A confetti piece turns less than it travels; the celebration has its own cap. | D-399 | 1 |
+| `flex-basis-pair` | calc-factor | 160px (2 × space-20) | Two columns’ basis, a step doubled. | D-399 | 1 |
+| `radix-room` | not-understood | the room left in the viewport | Radix sets this at runtime to the room under or over the trigger; a menu’s and a popover’s height stops there. | D-399 | 5 |
+| `drag-transform` | not-understood | the drag library’s transform | dnd-kit sets the dragged row’s transform at runtime. | D-399 | 3 |
+| `measured-positions` | not-understood | a position measured at runtime | A tip placed beside its mark, a confetti piece’s flight: measured or randomised when drawn. | D-399 | 2 |
+| `heat-stagger-index` | not-understood | a cell’s index (week × 7 + day) | The heat calendar’s stagger: the stylesheet multiplies a duration token by it. | D-399 | 1 |
+| `outline-indents` | not-understood | a token × depth, at most 3 levels | The Timeline’s outline indents a level by a space token, capped at three levels. | D-399 | 2 |
+| `follow-tone-surgery` | not-understood | a ghost button’s tone swapped by string replace | Follow swaps the ghost tier’s ink for the accent by replacing text in its class list; its own tier replaces this in the button follow-up. | D-399 | 1 |
+| `runtime-class-choices` | not-understood | a class chosen when the component mounts, or from a template’s art | The step’s movement is chosen once on mount from `movementClass`, whose table is judged; a template card’s art heights come from its data. | D-399 | 2 |
+| `table-frame-join` | not-understood | `overflow-clip ${RAISED_CONTAINER}` | Two class lists joined with ${}; `overflow-clip` is not read where it is written. `cn()` fixes it in a follow-up; found by the scanner’s new reach. | D-399 | 1 |
+| `timeline-skeleton-widths` | unknown-class | w-32 … w-72, ml-40 … ml-96 | The Timeline skeleton’s bar widths and offsets name no token, so they build to nothing and its bars draw at no width. Found by the scanner’s new reach; the fix changes pixels, so it follows in the Timeline polish, not here. | D-399 | 15 |
+| `scroll-thresholds` | constant | 80, 48, 80 px | Scroll distances: how near the end a feed counts as at the end. Thresholds, not drawn lengths. | D-399 | 3 |
+| `drag-thresholds` | constant | 2, 4 px | How far a pointer moves before a drag starts, and the edge it reads: thresholds, not drawn lengths. | D-399 | 2 |
+| `svg-user-units` | constant | 56, 48, 2.5, 4, 4, 4 | Geometry in an SVG’s own user units (its viewBox): the hero ring, the chart’s dots, the QR code’s quiet zone in modules. | D-399 | 6 |
+| `overscan-rows` | constant | 4, 6 rows | How many rows a window draws past its edge: a count, which places rows at their token heights. | D-399 | 2 |
+| `new-row-tint` | constant | 1200ms | The new row’s tint fades over 1.2s; no step holds it. Its motion moves onto the tokens in polish round 2’s motion PR. | D-399 | 1 |
+| `lifted-row-opacity` | constant | 0.96 | A dragged row’s opacity, kept in a constant; it moves into the opacity family (`cssVar`) in a follow-up. | D-399 | 1 |
+| `burn-up-label-offsets` | raw-value | 4, 8 and 16 off a point or the plot | The burn-up chart’s labels sit a few px off the point or the plot they name, in the chart’s own SVG space. | D-399 | 10 |
+| `burn-up-margins` | constant | margins 10, 26, 34; right 64 or 140; the tip 70 above | The burn-up chart’s plot margins and its tip’s offset, in the chart’s own SVG space. | D-399 | 3 |
+| `glyph-geometry` | raw-value | r ± 0.75, the tick’s path, an edge at 0.7 | A health or status glyph drawn in its own viewBox: a ring’s radius, a tick’s path, an edge’s opacity. | D-399 | 4 |
+| `glyph-sizes` | constant | boxes 8, 12, 16; a ring 1.25 inside | A glyph’s viewBox at each size, the box its classes size it to; its ring set in by half a stroke. | D-399 | 3 |
+| `chart-grid-placement` | constant | day and column counts | Counts that place a mark on the burn-up’s days and the heat calendar’s columns: a grid’s places, not lengths. | D-399 | 4 |
+| `timeline-zoom-presets` | constant | 4, 16, 48 px a day | A day’s width at the Timeline’s Day, Week and Month presets (D-398); the zoom between them is continuous. | D-399 | 1 |
+
+### `dashboard-dark-ramps`
+
+- `local-raw & :root:not([data-theme='light']) { --heat-0: #222226 }`
+- `local-raw & :root:not([data-theme='light']) { --heat-1: #2b2b31 }`
+- `local-raw & :root:not([data-theme='light']) { --heat-2: #4c4c57 }`
+- `local-raw & :root:not([data-theme='light']) { --heat-3: #6d6d79 }`
+- `local-raw & :root:not([data-theme='light']) { --heat-4: #9d9daa }`
+- `local-raw & :root:not([data-theme='light']) { --heat-5: #d2d2db }`
+- `local-raw & :root:not([data-theme='light']) { --heat-ink-lo: #f4f4f5 }`
+- `local-raw & :root:not([data-theme='light']) { --heat-ink-hi: #111113 }`
+- `local-raw & :root:not([data-theme='light']) { --st-todo: #45454e }`
+- `local-raw & :root:not([data-theme='light']) { --st-prog: #7a7a86 }`
+- `local-raw & :root:not([data-theme='light']) { --st-review: #b9b9c4 }`
+- `local-raw & :root:not([data-theme='light']) { --burn-done: #d6d6de }`
+- `local-raw & :root:not([data-theme='light']) { --burn-fill: rgba(214, 214, 222, 0.08) }`
+- `local-raw & :root:not([data-theme='light']) { --burn-scope: #75757f }`
+- `local-raw & :root:not([data-theme='light']) { --burn-proj: #9a9aa4 }`
+- `local-raw & :root:not([data-theme='light']) { --burn-bar: #4a4a54 }`
+- `local-raw & :root:not([data-theme='light']) { --burn-bar-now: #d6d6de }`
+
+### `dashboard-opacities`
+
+- `local-raw @utility work-dash { --dash-dim: 0.35 }`
+- `local-raw @utility work-dash { --dash-half: 0.5 }`
+- `local-raw @utility work-dash { --dash-soft: 0.55 }`
+- `local-raw @utility work-dash { --dash-prev-hover: 0.7 }`
+- `local-raw @utility work-dash { --dash-hover-fill: 0.85 }`
+
+### `angles`
+
+- `local-raw @utility work-dash { --dash-quarter-back: -90deg }`
+- `local-raw @utility work-dash { --dash-eighth: 45deg }`
+- `local-raw @utility work-dash { --dash-hatch-angle: 135deg }`
+- `local-raw @utility action-spin { --whole-turn: 1turn }`
+- `local-raw [data-pdf-text-layer] > :not(.markedContent), [data-pdf-text-layer] .markedContent span:not(.markedContent) { --rotate: 0deg }`
+
+### `dashboard-layers`
+
+- `local-raw @utility work-dash { --dash-z-mark: 1 }`
+- `local-raw @utility work-dash { --dash-z-over: 2 }`
+
+### `dashboard-layer-uses`
+
+- `raw-value & [data-d~='tl-ev'] { z-index: var(--dash-z-over) }`
+- `raw-value & [data-d~='tl-today'] { z-index: var(--dash-z-mark) }`
+- `raw-value & [data-d~='att-row'] [data-d~='pill'], & [data-d~='att-row'] [data-d~='nx'], & [data-d~='att-row'] [data-d~='av'] { z-index: var(--dash-z-mark) }`
+- `raw-value & [data-d~='burn-tip'] { z-index: var(--dash-z-over) }`
+
+### `dashboard-measure`
+
+- `local-raw @utility work-dash { --dash-nm-measure: 64ch }`
+
+### `skeleton-shimmer`
+
+- `local-raw @utility skeleton-shimmer { --shimmer-band: linear-gradient( 90deg, var(--skeleton) 0 40%, var(--skeleton-hi) 50%, var(--skeleton) 60% 100% ) }`
+
+### `pdf-text-layer`
+
+- `local-raw [data-pdf-text-layer] { --min-font-size: 1 }`
+- `local-raw [data-pdf-text-layer] > :not(.markedContent), [data-pdf-text-layer] .markedContent span:not(.markedContent) { --scale-x: 1 }`
+
+### `pdf-text-layer-runtime`
+
+- `unresolved [data-pdf-text-layer] > :not(.markedContent), [data-pdf-text-layer] .markedContent span:not(.markedContent) { font-size: var(--pdf-text-height) }`
+- `unresolved [data-pdf-text-layer] > :not(.markedContent), [data-pdf-text-layer] .markedContent span:not(.markedContent) { line-height: var(--pdf-text-height) }`
+
+### `dashboard-ring-strokes`
+
+- `raw-value & [data-d~='ring'] [data-d~='arc'] { stroke-width: 12 }`
+- `raw-value & [data-d~='ring'] [data-d~='arc'][data-d~='hot'] { stroke-width: 16 }`
+- `raw-value & [data-d~='hero'] [data-d~='ring'] [data-d~='arc'] { stroke-width: 12 }`
+- `raw-value & [data-d~='hero'] [data-d~='ring'] [data-d~='arc'][data-d~='hot'] { stroke-width: 15 }`
+- `raw-value & [data-d~='hero'] [data-d~='ring'] [data-d~='arc'] { stroke-width: 11 }`
+
+### `layer-below-content`
+
+- `raw-value z-index -10 -z-10 in SegmentTrack`
+- `raw-value z-index -10 after:-z-10 in RowBody`
+
+### `scale-transforms`
+
+- `raw-value transform 110% motion-safe:hover:[&_svg]:scale-110 in livelyIconClasses`
+- `raw-value transform 50% peer-checked:scale-50 in Radio`
+
+### `confetti-fall`
+
+- `raw-value 38% { animation-timing-function: ease-in }`
+
+### `joined-button-overlap`
+
+- `raw-value -ml-px in ClusterRuler`
+
+### `skeleton-heights`
+
+- `calc-factor & [data-d~='sk-legend'] { min-height: calc(var(--dash-leg-row) * 5 + var(--space-2)) }`
+- `calc-factor & [data-d~='sk-legend'] { min-height: calc(var(--space-10) * 5 + var(--space-1-5)) }`
+- `calc-factor & [data-d~='sk-fbar'] { min-height: calc(var(--space-10) + var(--stroke-focus) * 2) }`
+- `calc-factor & [data-d~='sk-figs'] { height: calc(var(--space-4) * 2 + var(--space-6) + var(--space-2) * 2 + var(--space-hair)) }`
+- `calc-factor & [data-d~='hfigs'] { grid-template-rows: minmax(calc(var(--space-4) * 2 + var(--space-1)), auto) auto auto }`
+
+### `arrival-glow`
+
+- `calc-factor @utility animate-arrive { animation: arrive-rise var(--duration-arrive) var(--easing-standard), arrive-glow calc(var(--duration-arrive) * 4) var(--easing-standard) }`
+
+### `confetti-spin`
+
+- `calc-factor 38% { transform: translate(var(--x1), var(--y1)) rotate(calc(var(--spin) * 0.45)) }`
+
+### `flex-basis-pair`
+
+- `calc-factor & [data-d~='row'] [data-d~='opt'] { flex: 1 1 calc(var(--space-20) * 2) }`
+
+### `radix-room`
+
+- `unresolved max-height var(--radix-dropdown-menu-content-available-height) max-h-menu-room in ROOM`
+- `unresolved max-height var(--radix-popover-content-available-height) max-h-popover-room in MoreFiltersPanel`
+- `unresolved max-height var(--radix-dropdown-menu-content-available-height) max-h-menu-room in contentClasses`
+- `unresolved @utility max-h-popover-room { max-height: var(--radix-popover-content-available-height) }`
+- `unresolved @utility max-h-menu-room { max-height: var(--radix-dropdown-menu-content-available-height) }`
+
+### `drag-transform`
+
+- `style ...attributes.style in MyWorkList`
+- `style attributes.style in MyWorkList`
+- `style ...attributes.style in TimelineList`
+
+### `measured-positions`
+
+- `style useState<{ left: number; top: number } | null>(null) in ChartTips`
+- `style ...piece.style in Confetti`
+
+### `heat-stagger-index`
+
+- `style ['--i' as string]: week * 7 + index in Heat`
+
+### `outline-indents`
+
+- `style paddingLeft: phone ? 'calc(var(--space-2) + var(--space-2) * ${String(Math.min(row.depth, 3))})' : 'calc(var(--space-3) + var(--space-5) * ${String(Math.min(row.depth, 3))})' in RowView`
+- `style paddingLeft: 'calc(var(--space-4) + var(--space-3) * ${String(Math.min(line.depth, 3))})' in TimelineList`
+
+### `follow-tone-surgery`
+
+- `class workButtonClasses('ghost').replace( 'text-ink-secondary hover:bg-button-hover hover:text-ink', 'text-accent-text hover:bg-button-hover', ) in FollowButton`
+
+### `runtime-class-choices`
+
+- `class height in TemplateCard`
+- `class useState(() => animate ? movementClass(back ? 'step-back' : 'step-in', reduced) : '', ) in DoorStep`
+
+### `table-frame-join`
+
+- `class 'overflow-clip ${RAISED_CONTAINER}' in TABLE_FRAME`
+
+### `timeline-skeleton-widths`
+
+- `unknown-class w-32 in ROWS`
+- `unknown-class w-40 in ROWS`
+- `unknown-class w-56 in ROWS`
+- `unknown-class w-36 in ROWS`
+- `unknown-class ml-48 in ROWS`
+- `unknown-class ml-40 in ROWS`
+- `unknown-class w-72 in ROWS`
+- `unknown-class w-44 in ROWS`
+- `unknown-class ml-56 in ROWS`
+- `unknown-class ml-72 in ROWS`
+- `unknown-class w-48 in ROWS`
+- `unknown-class ml-80 in ROWS`
+- `unknown-class ml-64 in ROWS`
+- `unknown-class w-60 in ROWS`
+- `unknown-class ml-96 in ROWS`
+
+### `scroll-thresholds`
+
+- `STICK_TO_BOTTOM_PX = 80`
+- `MARKER_MARGIN_PX = 48`
+- `NEAR_END_PX = 80`
+
+### `drag-thresholds`
+
+- `EDGE_PX = 2`
+- `DRAG_FROM_PX = 4`
+
+### `svg-user-units`
+
+- `FUTURE_RADIUS = 4`
+- `DOT_RADIUS = 4`
+- `RING_CENTER = 56`
+- `RADIUS = 48`
+- `ARC_GAP = 2.5`
+- `QUIET_ZONE = 4`
+
+### `overscan-rows`
+
+- `OVERSCAN = 4`
+- `OVERSCAN = 6`
+
+### `new-row-tint`
+
+- `NEW_ROW_TINT_MS = 1_200`
+
+### `lifted-row-opacity`
+
+- `LIFTED_OPACITY = 0.96`
+
+### `burn-up-label-offsets`
+
+- `raw-value x2={width - right + (narrow ? 0 : 8)} in BurnUp`
+- `raw-value x={MARGIN.left - 8} in BurnUp`
+- `raw-value y={y(tick) + 4} in BurnUp`
+- `raw-value y={plotBottom + 16} in BurnUp`
+- `raw-value x={lastX + 8} in BurnUp`
+- `raw-value y={lastY + 4} in BurnUp`
+- `raw-value x={xAt(span) + 8} in BurnUp`
+- `raw-value y={y(last.scope) + 4} in BurnUp`
+- `raw-value y={y(projected) + 4} in BurnUp`
+- `raw-value y={lastY + 16} in BurnUp`
+
+### `burn-up-margins`
+
+- `MARGIN holds 10 26 34`
+- `right = narrow ? 64 : 140`
+- `tipTop = geometry === null || hovered === null ? 0 : Math.max(0, geometry.y(hovered.done) - 70)`
+
+### `glyph-geometry`
+
+- `raw-value r={c - 0.75} in HealthGlyph`
+- `raw-value strokeOpacity={0.7} in HealthGlyph`
+- `raw-value r={r + 0.75} in StatusGlyph`
+- `raw-value d={'M${String(c - 2.4)} ${String(c)}l1.7 1.7 3.2-3.4'} in StatusGlyph`
+
+### `glyph-sizes`
+
+- `HEALTH_SIZE holds 8 12`
+- `STATUS_SIZE holds 12 16`
+- `r = c - 1.25`
+
+### `chart-grid-placement`
+
+- `span = (points.length - 1) * 7 + daysAhead`
+- `start = 3 + offset`
+- `room = Math.min(4, lastColumn - start + 1)`
+- `HEAT_STEP holds 7`
+
+### `timeline-zoom-presets`
+
+- `ZOOMS holds 4 16 48`

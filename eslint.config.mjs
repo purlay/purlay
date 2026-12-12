@@ -280,10 +280,13 @@ const BRAND_SELECTORS = [
 const ISSUE_LINK = /#\d+/;
 const commentText = (comment) => comment.value.trim();
 
-/** The constants lint lets through, and every other use off the scale, counted (D-387): a list that only shrinks. */
-const SCALE_ALLOWLIST = JSON.parse(
-  readFileSync(new URL('./apps/web/scale-allowlist.json', import.meta.url), 'utf8'),
-);
+/**
+ * The numeric constants lint lets through: the sites of the named exceptions to the `constant` gate, each `NAME = value`
+ * (D-399). One list for lint and the design gate, by content, so a move or a rename of the file keeps it.
+ */
+const ALLOWED_CONSTANTS = JSON.parse(
+  readFileSync(new URL('./packages/tokens/exceptions.json', import.meta.url), 'utf8'),
+).exceptions.flatMap((exception) => (exception.gate === 'constant' ? exception.sites : []));
 
 const purlay = {
   rules: {
@@ -371,14 +374,15 @@ const purlay = {
          * A pixel kept in a module constant (`const GAP = 6`) reaches a `style` or a positioner without ever being a
          * string, so nothing above sees it (D-387). It is refused where it is declared when its name says it is a
          * length, and where it is read when a `style` reads it; the number comes from the tokens instead
-         * (`lengthPx` in `@purlay/tokens`). The constants that are thresholds rather than layout stay, named one by
-         * one in `apps/web/scale-allowlist.json`, a list that only shrinks.
+         * (`lengthPx` in `@purlay/tokens`). The constants that are thresholds rather than layout stay, each a named
+         * exception in `packages/tokens/exceptions.json` with its reason and decision (D-399).
          */
         const LENGTH_NAME = /(?:_PX$|GAP|HEIGHT)/;
         const NOT_A_LENGTH = /_MS$/;
         const allowedConstants = new Set(context.options[0]?.allowConstants ?? []);
-        const where = context.filename.replace(/^.*?apps\/web\/src\//, '');
-        const allowed = (name) => allowedConstants.has(`${where} ${name}`);
+        /** A constant by content, `NAME = value`, as the exception names it. */
+        const allowed = (name, init) =>
+          allowedConstants.has(`${name} = ${context.sourceCode.getText(init)}`);
         const bareNumber = (node) =>
           (node?.type === 'Literal' && typeof node.value === 'number' && node.value !== 0) ||
           (node?.type === 'UnaryExpression' &&
@@ -401,7 +405,7 @@ const purlay = {
                     definition.parent.kind === 'const' &&
                     bareNumber(definition.node.init)
                   ) {
-                    found.push(node);
+                    found.push({ node, init: definition.node.init });
                   }
                   return;
                 }
@@ -496,7 +500,7 @@ const purlay = {
               LENGTH_NAME.test(node.id.name) &&
               !NOT_A_LENGTH.test(node.id.name) &&
               bareNumber(node.init) &&
-              !allowed(node.id.name)
+              !allowed(node.id.name, node.init)
             ) {
               refuse(node.id, `"${node.id.name}" keeps a length as a bare number`);
             }
@@ -530,8 +534,8 @@ const purlay = {
                   if (given.type === 'Literal' && !isZero(given) && !isToken(given)) {
                     refuse(given, 'a literal in a style object');
                   }
-                  for (const name of constantsIn(given)) {
-                    if (!allowed(name.name))
+                  for (const { node: name, init } of constantsIn(given)) {
+                    if (!allowed(name.name, init))
                       refuse(
                         name,
                         `"${name.name}" is a number kept in a constant, read by a style`,
@@ -913,7 +917,7 @@ export default defineConfig([
     files: ['apps/web/src/**/*.ts', 'apps/web/src/**/*.tsx'],
     ignores: ['**/*.test.ts', '**/*.test.tsx', 'apps/web/src/testing/**'],
     rules: {
-      'purlay/no-raw-visual-value': ['error', { allowConstants: SCALE_ALLOWLIST.constants }],
+      'purlay/no-raw-visual-value': ['error', { allowConstants: ALLOWED_CONSTANTS }],
     },
   },
   {

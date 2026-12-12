@@ -11,7 +11,9 @@
     "./vocabulary": "./src/vocabulary.ts",
     "./pairs": "./src/pairs.ts",
     "./contrast": "./src/contrast.ts",
-    "./scale-audit": "./src/scale-audit.ts"
+    "./scale-audit": "./src/scale-audit.ts",
+    "./exceptions": "./src/exceptions.ts",
+    "./provenance": "./src/provenance.ts"
   },
   "dependencies": {
     "@sinclair/typebox": "0.34.52"

@@ -1,28 +1,19 @@
 /**
  * The interface speaks the token vocabulary, and only that.
  *
- * Three claims, each checked against the real application rather than a sample:
+ * That every class the code writes builds to a token, not to nothing and not to a raw value, is the design gate's
+ * (`provenance.test.ts`, D-399), which reads the classes through every name and file they pass; the edge grammar
+ * (D-188) is its measured report. What is left here:
  *
- * 1. every class the code writes down exists in the vocabulary and builds to a
- *    token, not to a raw value — so a typo, a palette colour and a bare `z-50`
- *    fail here, not in a user's browser;
- * 2. the one stylesheet holds no literal colour, length or duration — it reads
- *    tokens like everything else;
+ * 1. the accent is a fill, never a text colour;
+ * 2. the one stylesheet holds no literal colour, length or duration — it reads tokens like everything else;
  * 3. the page starts in the theme the tokens call the default.
- *
- * What lint cannot see (a class that Tailwind builds from a bare number) and what
- * the type checker cannot see (a class that is a typo) are exactly what 1 is for.
  */
 import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { defaultTheme } from '@purlay/tokens';
-import {
-  checkVocabulary,
-  classesIn,
-  rawValueIn,
-  resolveStylesheet,
-} from '@purlay/tokens/vocabulary';
+import { checkVocabulary, rawValueIn, resolveStylesheet } from '@purlay/tokens/vocabulary';
 
 const root = new URL('.', import.meta.url).pathname;
 const files = (extension: RegExp): readonly string[] =>
@@ -30,112 +21,8 @@ const files = (extension: RegExp): readonly string[] =>
     .filter((entry) => entry.isFile() && extension.test(entry.name))
     .map((entry) => join(entry.parentPath, entry.name));
 
-/** Source the user can see: not tests, and not the test harness. */
-const application = files(/\.tsx?$/).filter(
-  (path) => !/\.test\.tsx?$/.test(path) && !relative(root, path).startsWith('testing/'),
-);
-
-/** The Overview dashboard's stylesheet, loaded with the Overview's code, and the one class it defines. */
+/** The Overview dashboard's stylesheet, loaded with the Overview's code. */
 const DASHBOARD_STYLESHEET = 'features/projects/dashboard/dashboard.css';
-const DASHBOARD_CLASS = 'work-dash';
-
-describe('the application’s classes', () => {
-  test('are all in the token vocabulary, and none builds to a raw value', async () => {
-    const classes = application.flatMap((path) =>
-      classesIn(relative(root, path), readFileSync(path, 'utf8')),
-    );
-    // A check that found nothing proves nothing (CONTRIBUTING §6.4): the shell
-    // alone writes down classes, so an empty list means the extraction broke.
-    expect(classes.length).toBeGreaterThan(0);
-    const problems = await checkVocabulary({
-      entry: join(root, 'index.css'),
-      resolve: resolveStylesheet,
-      classes: classes.filter((use) => use.candidate !== DASHBOARD_CLASS),
-    });
-    expect(problems).toEqual([]);
-    // The dashboard's class is its own stylesheet's, judged there by the same rule.
-    const dashboard = classes.filter((use) => use.candidate === DASHBOARD_CLASS);
-    expect(dashboard.length).toBeGreaterThan(0);
-    expect(
-      await checkVocabulary({
-        entry: join(root, DASHBOARD_STYLESHEET),
-        resolve: resolveStylesheet,
-        classes: dashboard,
-      }),
-    ).toEqual([]);
-  });
-});
-
-describe('the edges (D-188)', () => {
-  // One grammar for a line: at rest `border-subtle` (a card, a divider) or `border-strong` (a control the
-  // line is the only cue for); hover changes the *fill*, never the line; selected is `accent`, a fault is
-  // `danger`. A line that darkens on hover in one place and goes blue in another is the inconsistency this
-  // refuses, so the few hover edges that exist are named, and a new one has to be added here on purpose.
-  const HOVER_EDGES = new Set([
-    'hover:border-accent-hover',
-    'group-hover:border-nav-hover',
-    // The composer's one fine line firms a hair under the pointer: the product's only box you type in.
-    'hover:border-composer-hover',
-    // The approved Projects design (2026-11-30, spec §1.4.1, §5): a secondary button's soft edge firms under the pointer,
-    // with its fill (D-400: of the containers' family); the board's card does the same with its raised shadow.
-    'hover:border-button-edge-hover',
-    // A Projects field finds its edge a step firmer under the pointer (D-400); chat's fields answer with their fill (D-188).
-    'hover:border-field-edge-hover',
-    // A field's 3:1 bottom edge holds under the pointer, where its soft sides firm (D-400); the composer's too.
-    'hover:border-b-field-edge-bottom',
-    'hover:border-edge-strong',
-  ]);
-  /** An edge colour that depends on hover, on a group's or a peer's hover too, whichever sides it draws. */
-  const hoverEdge = (name: string): boolean => /(^|[:-])hover:border-/.test(name);
-  /**
-   * An edge drawn in the ink colour, with any variant before it. The muted ink is not it: it is the
-   * grey of the away ring (D-257), which reads on a surface where the faint border tokens do not.
-   */
-  const inkEdge = (name: string): boolean => /(^|:)border(-[trblxy])?-ink(?!-muted)/.test(name);
-  const classes = application
-    .flatMap((path) => classesIn(relative(root, path), readFileSync(path, 'utf8')))
-    .map((found) => found.candidate);
-
-  test('the classes were found at all, and so are the hover edges that are named', () => {
-    expect(classes.some((name) => name === 'border-hairline')).toBe(true);
-    // A filter that matches nothing proves nothing (CONTRIBUTING §6.4): each exemption is really there.
-    for (const named of HOVER_EDGES) expect(classes, named).toContain(named);
-  });
-
-  test('the filters see what they are for', () => {
-    for (const name of [
-      'hover:border-ink-muted',
-      'group-hover:border-danger',
-      'peer-hover:border-accent',
-      'hover:border-b-accent',
-      'md:hover:border-border-strong',
-    ]) {
-      expect(hoverEdge(name), name).toBe(true);
-    }
-    for (const name of ['border-accent', 'hover:bg-surface-200', 'hover:text-ink']) {
-      expect(hoverEdge(name), name).toBe(false);
-    }
-    for (const name of [
-      'border-ink',
-      'border-b-ink',
-      'hover:border-ink',
-      'max-narrow:border-t-ink',
-    ]) {
-      expect(inkEdge(name), name).toBe(true);
-    }
-    for (const name of ['border-border-strong', 'border-accent', 'border-ink-muted']) {
-      expect(inkEdge(name), name).toBe(false);
-    }
-  });
-
-  test('no edge changes colour on hover except the two that are named', () => {
-    expect(classes.filter((name) => hoverEdge(name) && !HOVER_EDGES.has(name))).toEqual([]);
-  });
-
-  test('no edge is the ink colour: selected is the accent, not black', () => {
-    expect(classes.filter(inkEdge)).toEqual([]);
-  });
-});
 
 describe('the accent', () => {
   // `accent` is a fill: dark navy in both themes, so the words a dark page needs

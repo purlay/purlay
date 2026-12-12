@@ -13,8 +13,9 @@
  * - `local-raw`: a stylesheet's own custom property holding a raw length, colour, duration or angle;
  * - `calc-factor`: a `calc()` that multiplies or divides by anything but −1 and ½, an off-scale value made from a token.
  *
- * Everything found today is the allow-list (`apps/web/scale-allowlist.json`), counted per file; the count may only
- * fall. Pure: the caller reads the files and compiles the classes.
+ * A value with no token behind it, a local raw property, a calc() factor and a chain it cannot follow are provenance
+ * and fail unless a named exception covers them (`HARD_RULES`, D-399); the rest is the measured report. Pure: the
+ * caller reads the files and compiles the classes.
  */
 import { readFileSync } from 'node:fs';
 import type { Model } from './model';
@@ -36,14 +37,38 @@ export const generatedStylesheets = (): readonly string[] =>
   );
 
 export type Rule =
-  'off-scale' | 'cross-family' | 'negative' | 'nudge' | 'local-raw' | 'calc-factor';
+  | 'raw-value'
+  | 'unresolved'
+  | 'off-scale'
+  | 'cross-family'
+  | 'negative'
+  | 'nudge'
+  | 'local-raw'
+  | 'calc-factor';
+
+/**
+ * The rules that are provenance, and fail (D-399): a value no token holds, a stylesheet's own raw property, a `calc()`
+ * that makes a value no token names, and a chain the audit cannot follow. Everything else is a measured report: an
+ * off-scale token's use (its debt is the token's, in `scale-debt.json`), a token of another family, a negative, a nudge.
+ */
+export const HARD_RULES: ReadonlySet<Rule> = new Set<Rule>([
+  'raw-value',
+  'local-raw',
+  'calc-factor',
+  'unresolved',
+]);
 
 export interface Finding {
   readonly file: string;
   readonly line: number;
   readonly rule: Rule;
-  /** What was found, without its place: the allow-list counts these per file. */
+  /** What was found: `off-scale spacing 10px`. */
   readonly key: string;
+  /**
+   * What was found and what wrote it, without the file: the class and its symbol (`… p-2-5 in Row`), or the
+   * declaration (`local-raw --heat-0: #222226`). An exception names this, so a move or a rename keeps it.
+   */
+  readonly site: string;
 }
 
 export interface Stylesheet {
@@ -55,6 +80,9 @@ export interface Stylesheet {
 export interface ClassDeclarations {
   readonly file: string;
   readonly line: number;
+  /** The class as written, and the top-level declaration that writes it: a finding's site. */
+  readonly candidate: string;
+  readonly symbol: string;
   readonly declarations: readonly (readonly [string, string])[];
 }
 
@@ -143,6 +171,9 @@ const NUDGE = /^(?:margin|inset|top|right|bottom|left)(?:-|$)|^--tw-translate-/;
 const TEXT_STYLE_PART = /^--text-([\w-]+)-(?:size|leading|tracking|weight|family)$/;
 const RAW_LOCAL =
   /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab|lab|lch|color|color-mix)\(|(?<![\w.-])-?(?:\d+(?:\.\d+)?|\.\d+)(?:px|rem|em|ch|ex|ms|s|deg|turn|rad)\b/i;
+
+/** A local property holding a bare number (an opacity, a layer, a ratio); zero is nothing. */
+const BARE_NUMBER = /^-?(?:0*[1-9]\d*(?:\.\d+)?|0*\.\d*[1-9]\d*)$/;
 
 // ---- reading values ----------------------------------------------------------------
 
@@ -296,6 +327,30 @@ const offFactors = (value: string): readonly string[] =>
       .map(([, operator = '', number = '']) => `${operator} ${number}`),
   );
 
+/** The selector of the rule a declaration at `index` sits in, its whitespace folded: `.a`, `& [data-d~='ring'] .arc`. */
+const selectorAt = (text: string, index: number): string => {
+  let depth = 0;
+  for (let at = index - 1; at >= 0; at -= 1) {
+    if (text[at] === '}') depth += 1;
+    else if (text[at] === '{') {
+      if (depth > 0) depth -= 1;
+      else {
+        const before = text.slice(0, at);
+        const start = Math.max(
+          before.lastIndexOf('}'),
+          before.lastIndexOf('{'),
+          before.lastIndexOf(';'),
+        );
+        return before
+          .slice(start + 1)
+          .replace(/\s+/g, ' ')
+          .trim();
+      }
+    }
+  }
+  return '';
+};
+
 /** Round away float noise: `calc(13px * 1.5)` is 19.5, not 19.499999. */
 const tidy = (n: number): number => Math.round(n * 1000) / 1000;
 
@@ -364,6 +419,21 @@ export const auditScale = (input: AuditInput): readonly Finding[] => {
     return text.includes('var(') ? undefined : text.trim();
   };
 
+  /** The names in a part's chain that nothing declares. */
+  const unresolvedNames = (part: string): readonly string[] => {
+    const missing: string[] = [];
+    const walk = (text: string, depth: number): void => {
+      if (depth > MAX_DEPTH) return;
+      for (const [, name = '', fallback] of text.matchAll(VAR)) {
+        const held = valueOfToken.get(name) ?? variables.get(name) ?? fallback;
+        if (held === undefined) missing.push(name);
+        else walk(held, depth + 1);
+      }
+    };
+    walk(part, 0);
+    return missing;
+  };
+
   const typeSizes = new Set(scale.type.steps.map((step) => step.size));
   const trackings = scale.type.steps.map((step) => step.tracking);
   const spacingSteps = new Set([0, ...scale.spacing.steps, scale.spacing.hairline]);
@@ -422,15 +492,21 @@ export const auditScale = (input: AuditInput): readonly Finding[] => {
   };
 
   const findings: Finding[] = [];
-  const judge = (
-    file: string,
-    line: number,
-    property: string,
-    family: Family,
-    part: string,
-  ): void => {
+  /** Where a finding is, by content: the class that wrote it, or the declaration. */
+  interface Place {
+    readonly file: string;
+    readonly line: number;
+    readonly site: (rule: Rule, key: string) => string;
+  }
+  const judge = (place: Place, property: string, family: Family, part: string): void => {
     const add = (rule: Rule, key: string): void => {
-      findings.push({ file, line, rule, key: `${rule} ${key}` });
+      findings.push({
+        file: place.file,
+        line: place.line,
+        rule,
+        key: `${rule} ${key}`,
+        site: place.site(rule, `${rule} ${key}`),
+      });
     };
     // Tailwind's composition variables (`var(--tw-ease, ease)`) are set by another class on the element, where that
     // class is judged; their fallback is not a choice anyone wrote.
@@ -443,11 +519,21 @@ export const auditScale = (input: AuditInput): readonly Finding[] => {
       return;
     }
     const literal = resolved(part);
-    if (literal === undefined) return;
+    if (literal === undefined) {
+      // A Tailwind composition variable inside a value (`* var(--tw-divide-y-reverse)`) is set by another class, judged
+      // there. Any other chain that leaves the files (a name nothing declares) is not read, and says so.
+      const missing = unresolvedNames(part);
+      // A chain that ends nowhere (a cycle, or deeper than the audit follows) names nothing missing: not read either.
+      if (missing.length === 0 || !missing.every((name) => name.startsWith('--tw-')))
+        add('unresolved', `${property} ${part}`);
+      return;
+    }
     const verdict = onScale(family, literal, token?.name);
     const shown = numberOf(literal);
     const label = shown === undefined ? literal : `${String(tidy(shown.n))}${shown.unit}`;
-    if (verdict === false) add('off-scale', `${family} ${label}`);
+    // Off the ladder through a token is the token's debt, reported; with no token behind it, a raw value.
+    if (verdict === false)
+      add(token === undefined ? 'raw-value' : 'off-scale', `${family} ${label}`);
     if (family === 'spacing' && shown !== undefined && shown.n < 0) add('negative', label);
     if (
       family === 'spacing' &&
@@ -460,7 +546,7 @@ export const auditScale = (input: AuditInput): readonly Finding[] => {
     }
   };
 
-  const declaration = (file: string, line: number, property: string, value: string): void => {
+  const declaration = (place: Place, property: string, value: string): void => {
     const family = familyOf(property);
     if (family === undefined) return;
     if (family === 'motion' || family === 'line') {
@@ -469,26 +555,30 @@ export const auditScale = (input: AuditInput): readonly Finding[] => {
         const literal = resolved(part) ?? '';
         if (family === 'motion') {
           if (token?.family === 'duration' || /^-?(?:\d+(?:\.\d+)?|\.\d+)m?s$/.test(literal))
-            judge(file, line, property, 'duration', part);
+            judge(place, property, 'duration', part);
         } else if (
           (token !== undefined && token.family !== 'text' && token.family !== 'zIndex') ||
           /^-?(?:\d+(?:\.\d+)?|\.\d+)px$/.test(literal)
         ) {
           // A line's width; its style (`solid`) and its colour are not lengths.
           if (token === undefined || ['spacing', 'borderWidth', 'size'].includes(token.family))
-            judge(file, line, property, 'border-width', part);
+            judge(place, property, 'border-width', part);
         }
       }
       return;
     }
-    for (const part of partsOf(value)) judge(file, line, property, family, part);
+    for (const part of partsOf(value)) judge(place, property, family, part);
   };
 
   // One class is one use: `size-x` sets a width and a height, `scale-110` three axes, and each is one finding.
   for (const use of input.classes) {
     const from = findings.length;
-    for (const [property, value] of use.declarations)
-      declaration(use.file, use.line, property, value);
+    const place: Place = {
+      file: use.file,
+      line: use.line,
+      site: (_rule, key) => `${key} ${use.candidate} in ${use.symbol}`,
+    };
+    for (const [property, value] of use.declarations) declaration(place, property, value);
     const keys = new Set<string>();
     const own = findings.splice(from).filter((finding) => {
       if (keys.has(finding.key)) return false;
@@ -506,132 +596,30 @@ export const auditScale = (input: AuditInput): readonly Finding[] => {
       const [, property = '', raw = ''] = match;
       const value = raw.trim();
       const line = text.slice(0, match.index).split('\n').length;
+      const written = `${selectorAt(text, match.index)} { ${property}: ${value.replace(/\s+/g, ' ')} }`;
+      const place: Place = { file: sheet.file, line, site: (rule) => `${rule} ${written}` };
       for (const factor of offFactors(value)) {
         findings.push({
           file: sheet.file,
           line,
           rule: 'calc-factor',
           key: `calc-factor ${factor}`,
+          site: place.site('calc-factor', ''),
         });
       }
       if (property.startsWith('--')) {
-        if (!property.startsWith('--tw-') && RAW_LOCAL.test(value))
+        if (!property.startsWith('--tw-') && (RAW_LOCAL.test(value) || BARE_NUMBER.test(value)))
           findings.push({
             file: sheet.file,
             line,
             rule: 'local-raw',
             key: `local-raw ${property} ${value.replace(/\s+/g, ' ')}`,
+            site: place.site('local-raw', ''),
           });
         if (!/^--tw-(?:scale|rotate|translate|space)-/.test(property)) continue;
       }
-      declaration(sheet.file, line, property, value);
+      declaration(place, property, value);
     }
   }
   return findings;
-};
-
-// ---- the ratchet ---------------------------------------------------------------------
-
-/** `{ file: { key: count } }`: what the allow-list holds, and what an audit found. */
-export type Tally = Readonly<Record<string, Readonly<Record<string, number>>>>;
-
-export const tally = (findings: readonly Finding[]): Tally => {
-  // Maps, not objects: a file or a finding is any string, `__proto__` among them.
-  const counted = new Map<string, Map<string, number>>();
-  for (const finding of findings) {
-    const file = counted.get(finding.file) ?? new Map<string, number>();
-    counted.set(finding.file, file);
-    file.set(finding.key, (file.get(finding.key) ?? 0) + 1);
-  }
-  const sorted = <T>(entries: Iterable<readonly [string, T]>): (readonly [string, T])[] =>
-    [...entries].toSorted(([a], [b]) => (a < b ? -1 : 1));
-  return Object.fromEntries(
-    sorted(counted).map(([file, keys]) => [file, Object.fromEntries(sorted(keys))]),
-  );
-};
-
-/**
- * Where the audit and the allow-list disagree. More than listed is a new deviation, named with its lines; fewer is
- * a list that must shrink with the code, in the same change.
- */
-export const allowListProblems = (
-  findings: readonly Finding[],
-  allowed: Tally,
-): readonly string[] => {
-  const found = tally(findings);
-  const problems: string[] = [];
-  const files = new Set([...Object.keys(found), ...Object.keys(allowed)]);
-  for (const file of [...files].toSorted()) {
-    const now = found[file] ?? {};
-    const listed = allowed[file] ?? {};
-    for (const key of new Set([...Object.keys(now), ...Object.keys(listed)])) {
-      const count = now[key] ?? 0;
-      const limit = listed[key] ?? 0;
-      if (count > limit) {
-        const lines = findings
-          .filter((finding) => finding.file === file && finding.key === key)
-          .map((finding) => String(finding.line));
-        problems.push(
-          `${file}:${lines.join(',')}  ${key}  is ${String(count)}, the allow-list holds ${String(limit)}: use a token on the scale (D-387)`,
-        );
-      } else if (count < limit) {
-        problems.push(
-          `${file}  ${key}  is ${String(count)} now: lower the allow-list from ${String(limit)} to ${String(count)}`,
-        );
-      }
-    }
-  }
-  return problems;
-};
-
-/** Where `head` holds more than `base`: an allow-list that grew, which a change may never do. */
-export const growth = (base: Tally, head: Tally): readonly string[] => {
-  const grown: string[] = [];
-  for (const [file, keys] of Object.entries(head)) {
-    for (const [key, count] of Object.entries(keys)) {
-      const before = base[file]?.[key] ?? 0;
-      if (count > before) grown.push(`${file}  ${key}: ${String(before)} → ${String(count)}`);
-    }
-  }
-  return grown;
-};
-
-/** `apps/web/scale-allowlist.json`: the uses counted per file, and the numeric constants lint lets through. */
-export interface AllowList {
-  readonly uses: Tally;
-  /** `file NAME`: a module constant holding a bare number that lint refuses anywhere else (D-387). */
-  readonly constants: readonly string[];
-}
-
-const isCounts = (value: unknown): value is Readonly<Record<string, number>> =>
-  typeof value === 'object' &&
-  value !== null &&
-  !Array.isArray(value) &&
-  Object.values(value).every((count) => Number.isInteger(count) && Number(count) > 0);
-
-export const parseAllowList = (text: string): AllowList => {
-  const parsed: unknown = JSON.parse(text);
-  if (typeof parsed !== 'object' || parsed === null)
-    throw new Error('scale-allowlist.json: not an object');
-  const uses = 'uses' in parsed ? parsed.uses : undefined;
-  const constants = 'constants' in parsed ? parsed.constants : undefined;
-  if (
-    typeof uses !== 'object' ||
-    uses === null ||
-    Array.isArray(uses) ||
-    !Object.values(uses).every(isCounts)
-  ) {
-    throw new Error(
-      'scale-allowlist.json: "uses" must map each file to { finding: count }, counts above zero',
-    );
-  }
-  if (
-    !Array.isArray(constants) ||
-    !constants.every((entry) => typeof entry === 'string' && /^\S+ [A-Z][A-Z0-9_]*$/.test(entry))
-  ) {
-    throw new Error('scale-allowlist.json: "constants" must list "file NAME" entries');
-  }
-  const counted: Record<string, Readonly<Record<string, number>>> = {};
-  for (const [file, keys] of Object.entries(uses)) if (isCounts(keys)) counted[file] = keys;
-  return { uses: counted, constants: constants.filter((entry) => typeof entry === 'string') };
 };

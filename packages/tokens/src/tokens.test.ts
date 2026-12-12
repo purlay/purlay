@@ -8,11 +8,17 @@
  */
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { audit } from './audit';
+import { audit, contrastFindings, pairReport } from './audit';
 import { contrastRatio } from './contrast';
 import { emit } from './emit';
 import { CALM_TOKEN, parseTokens, type Model } from './model';
+import { decisionReader, judgeExceptions, parseExceptions } from './exceptions';
 import { EXEMPT, PAIRS } from './pairs';
+
+const realExceptions = parseExceptions(
+  readFileSync(new URL('../exceptions.json', import.meta.url), 'utf8'),
+);
+const decisions = decisionReader(new URL('../../../docs/decisions', import.meta.url).pathname);
 
 const read = (path: string): string => readFileSync(new URL(path, import.meta.url), 'utf8');
 const source: unknown = JSON.parse(read('../tokens.json'));
@@ -81,8 +87,14 @@ describe('the real token file', () => {
     expect(problemsOf(source)).toEqual([]);
   });
 
-  test('is readable: every pair in pairs.ts meets its ratio in every theme, and every colour is decided', () => {
-    expect(audit(sound())).toEqual([]);
+  test('is readable: every pair in pairs.ts meets its ratio in every theme, or a named exception says why (D-399)', () => {
+    expect(audit(sound(), realExceptions)).toEqual([]);
+  });
+
+  test('every contrast exception still matches a pair under its floor, and its record names it (D-399)', () => {
+    expect(
+      judgeExceptions(contrastFindings(sound()), realExceptions, decisions, ['contrast']).problems,
+    ).toEqual([]);
   });
 
   test('a disabled control’s words stay legible on its grey fill in every theme, and no half-tone primary is left (owner, 2026-12-05)', () => {
@@ -130,7 +142,7 @@ describe('the committed generated files', () => {
 });
 
 describe('the validator refuses', () => {
-  // Whether a whole pixel is on the ladder is the scale's question, with its debt list (`scale.test.ts`, D-387); no
+  // Whether a whole pixel is on the ladder is the scale's question, with its debt list (`scale.ts`, D-387); no
   // nudge below 24px is licensed here any more.
   test('a spacing step that is not a whole pixel', () => {
     const half = copy();
@@ -479,21 +491,7 @@ describe('the audit refuses', () => {
     expect(audit(parsed.model).join('\n')).toContain('ink-muted on surface-100 (dark)');
   });
 
-  test('a button’s edge so dark it reads as an outline: past its ceiling, not only under its floor (D-390, D-400)', () => {
-    const file = copy();
-    // D-390's resting control edge, 3.37:1 on white: the line the owner called black.
-    damage(file, 'color', 'button-edge', {
-      value: { dark: '#6d6d78', midnight: '#6d6d78', light: '#868c9b' },
-    });
-    const parsed = parseTokens(file);
-    if (!parsed.ok) throw new Error(parsed.problems.join('\n'));
-    const said = audit(parsed.model).join('\n');
-    expect(said).toContain('button-edge on table-surface (light)');
-    expect(said).toContain('button-edge on table-surface (dark)');
-    expect(said).toContain('at most');
-  });
-
-  test('a field’s edge so faint it cannot be found, and one so dark it reads as an outline (D-400)', () => {
+  test('a field’s edge so faint it cannot be found, and its bottom edge under 3:1, which are accessibility and hard (WCAG 1.4.11, D-399)', () => {
     const faint = copy();
     damage(faint, 'color', 'field-edge', {
       value: { dark: '#232327', midnight: '#232327', light: '#eceef2' },
@@ -502,18 +500,6 @@ describe('the audit refuses', () => {
     if (!parsedFaint.ok) throw new Error(parsedFaint.problems.join('\n'));
     expect(audit(parsedFaint.model).join('\n')).toContain('field-edge on surface-100 (light)');
 
-    const dark = copy();
-    damage(dark, 'color', 'field-edge', {
-      value: { dark: '#797981', midnight: '#7d7da0', light: '#868c9b' },
-    });
-    const parsedDark = parseTokens(dark);
-    if (!parsedDark.ok) throw new Error(parsedDark.problems.join('\n'));
-    const said = audit(parsedDark.model).join('\n');
-    expect(said).toContain('field-edge on surface-100 (dark)');
-    expect(said).toContain('at most');
-  });
-
-  test('a field’s bottom edge under 3:1, the boundary a field must have (D-400)', () => {
     const file = copy();
     // The soft sides' own value: a bottom drawn in it would leave the field without a 3:1 boundary.
     damage(file, 'color', 'field-edge-bottom', {
@@ -524,6 +510,53 @@ describe('the audit refuses', () => {
     const said = audit(parsed.model).join('\n');
     expect(said).toContain('field-edge-bottom on field (light)');
     expect(said).toContain('field-edge-bottom on table-surface (dark)');
+  });
+});
+
+describe('the contrast report: taste, measured, never failing (D-399)', () => {
+  test('a button’s edge so dark it reads as an outline is reported past its ceiling, not refused (D-390, D-400)', () => {
+    const file = copy();
+    // D-390's resting control edge, 3.37:1 on white: the line the owner called black.
+    damage(file, 'color', 'button-edge', {
+      value: { dark: '#6d6d78', midnight: '#6d6d78', light: '#868c9b' },
+    });
+    const parsed = parseTokens(file);
+    if (!parsed.ok) throw new Error(parsed.problems.join('\n'));
+    expect(audit(parsed.model, realExceptions)).toEqual([]);
+    const said = pairReport(parsed.model).join('\n');
+    expect(said).toContain('button-edge on table-surface (light)');
+    expect(said).toContain('button-edge on table-surface (dark)');
+    expect(said).toContain('at most');
+  });
+
+  test('a field’s edge so dark it reads as an outline is reported past its ceiling, not refused (D-400)', () => {
+    const dark = copy();
+    damage(dark, 'color', 'field-edge', {
+      value: { dark: '#797981', midnight: '#7d7da0', light: '#868c9b' },
+    });
+    const parsedDark = parseTokens(dark);
+    if (!parsedDark.ok) throw new Error(parsedDark.problems.join('\n'));
+    expect(audit(parsedDark.model, realExceptions)).toEqual([]);
+    const said = pairReport(parsedDark.model).join('\n');
+    expect(said).toContain('field-edge on surface-100 (dark)');
+    expect(said).toContain('at most');
+  });
+
+  test('a surface that sinks into its page is reported under its step, not refused (D-368, D-390)', () => {
+    const file = copy();
+    const page = parseTokens(file);
+    if (!page.ok) throw new Error(page.problems.join('\n'));
+    const tablePage = page.model.colors.find((color) => color.name === 'table-page');
+    damage(file, 'color', 'table-surface', { value: tablePage?.resolved });
+    const parsed = parseTokens(file);
+    if (!parsed.ok) throw new Error(parsed.problems.join('\n'));
+    // A chart's line drawn on the surface may now fail its own 3:1 floor, which is hard; the step is not.
+    expect(audit(parsed.model, realExceptions).join('\n')).not.toContain(
+      'table-surface on table-page',
+    );
+    expect(pairReport(parsed.model).join('\n')).toContain(
+      'table-surface on table-page (light) is 1.00:1',
+    );
   });
 
   test('a colour nobody decided anything about', () => {

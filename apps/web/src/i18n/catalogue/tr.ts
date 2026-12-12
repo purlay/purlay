@@ -2718,6 +2718,9 @@ export const tr = {
   'projects.work.refused.parentDone': 'Bağlı olduğu iş bitmiş. Önce onu yeniden açın.',
   'projects.work.refused.depth':
     'İşler en çok üç düzey iç içe olabilir; bu dal {height} düzey derinliğinde.',
+  'projects.work.refused.wipLimit': '{status} sütunu {limit} iş sınırına ulaştı.',
+  'projects.work.refused.wipLimitMore':
+    'Önce oradan bir işi çıkarın ya da sütunun menüsünden sınırı yükseltin.',
   'projects.work.refused.blocked': '{key} henüz bitemez: beklediği bir iş hâlâ açık.',
   'projects.work.refused.blockedMore':
     'Önce onu bitirin. Onu beklemeden yalnızca projenin sorumlusu, bir sahip ya da yönetici bitirebilir.',
@@ -2789,6 +2792,31 @@ export const tr = {
   'projects.board.tone.green': 'Yeşil',
   'projects.board.tone.amber': 'Turuncu',
   'projects.board.tone.red': 'Kırmızı',
+  'projects.board.tone.teal': 'Camgöbeği',
+  'projects.board.tone.pink': 'Pembe',
+  'projects.board.wip.menu': 'Süren iş sınırı…',
+  'projects.board.wip.heading': 'Süren iş sınırı',
+  'projects.board.wip.dialog': '{status} için süren iş sınırı',
+  'projects.board.wip.limit': 'Sınır',
+  'projects.board.wip.none': 'Yok',
+  'projects.board.wip.mode': 'Sütun dolunca',
+  'projects.board.wip.soft': 'Uyar',
+  'projects.board.wip.softHint': 'Kartlar yine girer, sütun sınırı aştığını söyler.',
+  'projects.board.wip.hard': 'Reddet',
+  'projects.board.wip.hardHint': 'Sınırdan sonra kimse kart ekleyemez ya da taşıyamaz.',
+  'projects.board.wip.save': 'Kaydet',
+  'projects.board.wip.clear': 'Sınırı kaldır',
+  'projects.board.wip.invalid': '1 ile 99 arasında bir tam sayı yazın.',
+  'projects.board.wip.meterSoft': '{limit} yerin {count} tanesi dolu, uyaran sınır',
+  'projects.board.wip.meterHard': '{limit} yerin {count} tanesi dolu, reddeden sınır',
+  'projects.board.wip.room': '{count} / {limit}',
+  'projects.board.wip.last': '1 yer kaldı',
+  'projects.board.wip.at': 'Sınırda',
+  'projects.board.wip.over': 'Sınırı {count} aştı',
+  'projects.board.wip.countTitle': {
+    one: '{count} kart, sınır {limit}',
+    other: '{count} kart, sınır {limit}',
+  },
   'projects.board.columnFailed': 'Sütun değiştirilemedi.',
   'projects.board.columnGone': 'Bu arada biri onu kaldırdı.',
   'projects.board.emptyColumn': '{status} boş',
@@ -3958,6 +3986,8 @@ export const tr = {
     'Bu, açık bir işi bekletiyor. Bunu yalnızca bir sahip ya da yönetici silebilir.',
   'failure.depthLimit':
     'İşler en çok üç düzey iç içe olabilir: daha üst düzeydeki bir işin altına koyun.',
+  'failure.wipLimit':
+    'Bu sütun süren iş sınırında. Önce içinden bir işi çıkarın ya da sınırı yükseltin.',
   'failure.workItemChanged':
     'Siz düzenlerken bu işi başka biri değiştirdi. Güncel hâli gösteriliyor.',
   'failure.referencedItemBusy':

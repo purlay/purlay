@@ -121,6 +121,8 @@ export const noProjectDetail = (
         category: 'open',
         tone: 'neutral',
         glyph: 'dashed',
+        wipLimit: null,
+        wipMode: 'soft',
       },
       {
         id: NO_PROJECT_DONE,
@@ -129,6 +131,8 @@ export const noProjectDetail = (
         category: 'done',
         tone: 'green',
         glyph: 'check',
+        wipLimit: null,
+        wipMode: 'soft',
       },
     ],
     itemCounts: { total, open: total - done, done, finishedAt: null },

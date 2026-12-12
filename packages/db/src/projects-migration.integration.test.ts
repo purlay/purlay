@@ -1299,8 +1299,26 @@ describe('integration: an item’s priority and comments counted, a status’s l
         const restyle = (set: string): Promise<unknown> =>
           sql.raw(`update project_statuses set ${set} where id = '${STATUSES[0][0]}'`).execute(db);
         expect(await refusal(restyle(`tone = 'amber', glyph = 'half'`))).toBe('none');
-        expect(await refusal(restyle(`tone = 'pink'`))).toBe(CHECK_VIOLATION_CODE);
+        // projects/0028: teal and pink are tones too, and nothing else is.
+        expect(await refusal(restyle(`tone = 'teal'`))).toBe('none');
+        expect(await refusal(restyle(`tone = 'pink'`))).toBe('none');
+        expect(await refusal(restyle(`tone = 'orange'`))).toBe(CHECK_VIOLATION_CODE);
         expect(await refusal(restyle(`glyph = 'star'`))).toBe(CHECK_VIOLATION_CODE);
+        // projects/0028: every status upgraded has no work-in-progress limit and a soft mode; a limit is 1 to 99.
+        const limits = await sql<{
+          wip_limit: number | null;
+          wip_mode: string;
+        }>`select wip_limit, wip_mode from project_statuses order by position`.execute(db);
+        expect(limits.rows.map((row) => [row.wip_limit, row.wip_mode])).toEqual(
+          STATUSES.map(() => [null, 'soft']),
+        );
+        expect(await refusal(restyle(`wip_limit = 1, wip_mode = 'hard'`))).toBe('none');
+        expect(await refusal(restyle('wip_limit = 99'))).toBe('none');
+        expect(await refusal(restyle('wip_limit = NULL'))).toBe('none');
+        expect(await refusal(restyle('wip_limit = 0'))).toBe(CHECK_VIOLATION_CODE);
+        expect(await refusal(restyle('wip_limit = 100'))).toBe(CHECK_VIOLATION_CODE);
+        expect(await refusal(restyle(`wip_mode = 'strict'`))).toBe(CHECK_VIOLATION_CODE);
+        expect(await refusal(restyle('wip_mode = NULL'))).not.toBe('none');
       } finally {
         await db.destroy();
       }

@@ -36,6 +36,9 @@ import {
   WorkItemQuery,
   STATUS_GLYPHS,
   STATUS_TONES,
+  STATUS_WIP_MODES,
+  WIP_LIMIT_MAX,
+  WIP_LIMIT_MIN,
   WORK_ITEM_PRIORITIES,
   statusLooks,
 } from './projects';
@@ -466,16 +469,29 @@ describe('what the approved screens add to an item and a project (design §6.26)
   });
 
   test('the tones and glyphs a status may have are the ones the database lets it hold', () => {
-    const migration = readFileSync(
+    const looks = readFileSync(
       'packages/db/migrations/projects/0014_projects_status_looks.sql',
       'utf8',
     );
-    const listed = (column: string): (string | undefined)[] => {
-      const known = new RegExp(`CHECK \\(${column} IN \\(([^)]*)\\)\\)`).exec(migration)?.[1] ?? '';
+    // Teal and pink widened the tones, and the limit's modes came, with `projects/0028` (D-396).
+    const limits = readFileSync(
+      'packages/db/migrations/projects/0028_projects_status_wip.sql',
+      'utf8',
+    );
+    const listed = (migration: string, column: string): (string | undefined)[] => {
+      // The last check of the file: a rollback in its comment names the narrower list before it.
+      const known =
+        [...migration.matchAll(new RegExp(`CHECK \\(${column} IN \\(([^)]*)\\)\\)`, 'g'))].at(
+          -1,
+        )?.[1] ?? '';
       return [...known.matchAll(/'([a-z_]+)'/g)].map((match) => match[1]);
     };
-    expect(listed('tone')).toEqual([...STATUS_TONES]);
-    expect(listed('glyph')).toEqual([...STATUS_GLYPHS]);
+    expect(listed(limits, 'tone')).toEqual([...STATUS_TONES]);
+    expect(listed(looks, 'glyph')).toEqual([...STATUS_GLYPHS]);
+    expect(listed(limits, 'wip_mode')).toEqual([...STATUS_WIP_MODES]);
+    expect(limits).toContain(
+      `CHECK (wip_limit BETWEEN ${String(WIP_LIMIT_MIN)} AND ${String(WIP_LIMIT_MAX)})`,
+    );
     expect(
       Value.Check(PutProjectStatusesRequest, {
         statuses: [{ name: 'Bekliyor', category: 'open', tone: 'amber', glyph: 'half' }],
@@ -483,9 +499,16 @@ describe('what the approved screens add to an item and a project (design §6.26)
     ).toBe(true);
     expect(
       Value.Check(PutProjectStatusesRequest, {
-        statuses: [{ name: 'Bekliyor', category: 'open', tone: 'pink' }],
+        statuses: [{ name: 'Bekliyor', category: 'open', tone: 'orange' }],
       }),
     ).toBe(false);
+    // A limit is a whole number from 1 to 99 or none, its mode soft or hard (D-396).
+    const limited = (limit: unknown): boolean =>
+      Value.Check(PutProjectStatusesRequest, {
+        statuses: [{ name: 'Sürüyor', category: 'open', wipLimit: limit, wipMode: 'hard' }],
+      });
+    expect([1, 99, null].map(limited)).toEqual([true, true, true]);
+    expect([0, 100, 2.5, '3'].map(limited)).toEqual([false, false, false, false]);
   });
 });
 

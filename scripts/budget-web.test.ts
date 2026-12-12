@@ -441,6 +441,7 @@ describe("where each module's code is", () => {
       'features/projects/views/board-lanes.ts',
       'features/projects/views/board-skeleton.tsx',
       'features/projects/views/board-view.tsx',
+      'features/projects/views/board-wip.tsx',
       'features/projects/views/bulk-bar.tsx',
       'features/projects/views/bulk-changes.ts',
       'features/projects/views/card-changes.ts',
@@ -472,6 +473,7 @@ describe("where each module's code is", () => {
       'features/projects/views/view-fit.ts',
       'features/projects/views/view-motion.ts',
       'features/projects/views/view-state.ts',
+      'features/projects/views/wip-meter.ts',
       'features/projects/work-item-text.ts',
       'features/projects/workspace-days.ts',
     ]);

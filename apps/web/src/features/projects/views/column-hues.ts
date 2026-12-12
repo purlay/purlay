@@ -62,6 +62,20 @@ export const COLUMN_HUE: Readonly<
     edge: 'border-pill-neutral-edge',
     count: 'text-pill-neutral-ink inset-ring-pill-neutral-edge',
   },
+  teal: {
+    band: 'bg-pill-teal-bg inset-ring inset-ring-pill-teal-edge',
+    ink: 'text-pill-teal-ink',
+    tint: 'bg-board-tint-teal',
+    edge: 'border-pill-teal-edge',
+    count: 'text-pill-teal-ink inset-ring-pill-teal-edge',
+  },
+  pink: {
+    band: 'bg-pill-pink-bg inset-ring inset-ring-pill-pink-edge',
+    ink: 'text-pill-pink-ink',
+    tint: 'bg-board-tint-pink',
+    edge: 'border-pill-pink-edge',
+    count: 'text-pill-pink-ink inset-ring-pill-pink-edge',
+  },
 };
 
 /**

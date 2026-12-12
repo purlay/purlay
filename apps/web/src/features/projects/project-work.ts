@@ -460,6 +460,19 @@ export const refusalLines = (
       ),
     };
   if (failure.code === 'CONTAINER_DONE') return only(t('projects.work.refused.parentDone'));
+  // A hard work-in-progress limit (D-396): the status by its name, and where its limit is raised.
+  const full =
+    failure.wipLimit === null
+      ? undefined
+      : project.statuses.find((status) => status.id === failure.wipLimit?.statusId);
+  if (full !== undefined && failure.wipLimit !== null)
+    return {
+      words: t('projects.work.refused.wipLimit', {
+        status: full.name,
+        limit: failure.wipLimit.limit,
+      }),
+      more: t('projects.work.refused.wipLimitMore'),
+    };
   if (failure.code === 'DEPTH_LIMIT')
     return only(t('projects.work.refused.depth', { height: branchHeight(items, item.id) }));
   if (failure.code === 'FORBIDDEN' && container) return only(t('projects.work.refused.gatekeeper'));

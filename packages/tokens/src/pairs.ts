@@ -117,7 +117,7 @@ const CONTROL_EDGE_CEILING = 3.8;
 /** Under the pointer it firms a step, still short of black. */
 const CONTROL_EDGE_HOVER_CEILING = 4.3;
 const FACES = ['face-1', 'face-2', 'face-3', 'face-4', 'face-5', 'face-6'] as const;
-const HUES = ['red', 'amber', 'green', 'blue', 'violet', 'neutral'] as const;
+const HUES = ['red', 'amber', 'green', 'blue', 'violet', 'neutral', 'teal', 'pink'] as const;
 /**
  * Grounds that sit side by side and must not merge (D-390): each pair is a surface step, not a text's ratio, held so a
  * change of one tone cannot make two areas one. The menu stands off the page, its row under the pointer off its current
@@ -590,6 +590,10 @@ export const EXEMPT: Readonly<Record<string, string>> = {
   'pill-violet-dot':
     'a health or status glyph’s colour, never its only cue: its shape says it (filled, half, ring, dashed, check) and its words are beside it or in its name',
   'pill-neutral-dot':
+    'a health or status glyph’s colour, never its only cue: its shape says it (filled, half, ring, dashed, check) and its words are beside it or in its name',
+  'pill-teal-dot':
+    'a health or status glyph’s colour, never its only cue: its shape says it (filled, half, ring, dashed, check) and its words are beside it or in its name',
+  'pill-pink-dot':
     'a health or status glyph’s colour, never its only cue: its shape says it (filled, half, ring, dashed, check) and its words are beside it or in its name',
   scrim: 'translucent, so it has the contrast of what it covers; it dims the page behind a layer',
   'dash-viz-late': DASH_VIZ,

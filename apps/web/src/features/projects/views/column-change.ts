@@ -1,10 +1,15 @@
 /**
- * A Board column's name and colour are its status's (D-392): changed through the one write a project's statuses have, the
- * whole list replaced (`PUT …/statuses`), as Edit project changes them.
+ * A Board column's name, colour and work-in-progress limit are its status's (D-392, D-396): changed through the one write a
+ * project's statuses have, the whole list replaced (`PUT …/statuses`), as Edit project changes them.
  */
 import { useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import type { ProjectDetail, ProjectStatus, PutProjectStatusesRequest } from '@purlay/types';
+import type {
+  ProjectDetail,
+  ProjectStatus,
+  PutProjectStatusesRequest,
+  WipMode,
+} from '@purlay/types';
 import { useDescribeFailure } from '../../../data/failure';
 import { keys } from '../../../data/keys';
 import { useI18n } from '../../../i18n/i18n-provider';
@@ -15,13 +20,16 @@ import { projectQuery } from '../project-work';
 import { useProjectsApi } from '../projects-api';
 import type { ProjectWork } from './project-views';
 
-/** What a column's menu changes of its status: its name, or its tone. */
-export type ColumnChange = { readonly name: string } | { readonly tone: StatusTone };
+/** What a column's menu changes of its status: its name, its tone, or its work-in-progress limit (`null`: none) and its mode. */
+export type ColumnChange =
+  | { readonly name: string }
+  | { readonly tone: StatusTone }
+  | { readonly wipLimit: number | null; readonly wipMode?: WipMode };
 
 /**
  * The statuses as they are, with one changed. Every status goes with its id, name and category, so none is lost or made anew;
- * a tone only on the status given one, and never a glyph, so the server keeps what it holds for the rest — a colour another
- * person gave a status since this list was read is not put back.
+ * a tone or a limit only on the status given one, and never a glyph, so the server keeps what it holds for the rest — a colour
+ * or a limit another person gave a status since this list was read is not put back.
  */
 const statusesWith = (
   statuses: readonly ProjectStatus[],
@@ -31,7 +39,7 @@ const statusesWith = (
   statuses: statuses.map((status) => {
     const kept = { id: status.id, name: status.name, category: status.category };
     if (status.id !== statusId) return kept;
-    return 'name' in change ? { ...kept, name: change.name } : { ...kept, tone: change.tone };
+    return 'name' in change ? { ...kept, name: change.name } : { ...kept, ...change };
   }),
 });
 

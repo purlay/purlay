@@ -39,6 +39,8 @@ const FILL: Readonly<Record<StatusTone, string>> = {
   green: 'bg-pill-green-dot',
   amber: 'bg-pill-amber-dot',
   red: 'bg-pill-red-dot',
+  teal: 'bg-pill-teal-dot',
+  pink: 'bg-pill-pink-dot',
 };
 const fillOf = (status: ProjectStatus): string =>
   status.category === 'done' ? FILL.green : FILL[status.tone];

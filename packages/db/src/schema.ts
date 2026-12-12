@@ -735,6 +735,8 @@ export interface ProjectStatuses {
   position: number;
   project_id: string;
   tone: Generated<string>;
+  wip_limit: number | null;
+  wip_mode: Generated<string>;
   workspace_id: string;
 }
 

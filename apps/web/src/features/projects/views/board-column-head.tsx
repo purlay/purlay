@@ -1,8 +1,8 @@
 /**
  * A Board column's head and its colours (approved Board design v1, variant A; D-392): a band in its status's tone, the badge's
  * own colours, the status's glyph and name in the tone's words, its count on a white badge and what of it needs an eye; then
- * Collapse, Add item and the column's menu, which also renames the status and gives it another of the six tones. A column by
- * person is grey, and its menu changes no status.
+ * Collapse, Add item and the column's menu, which also renames the status, gives it another of the eight tones and sets its
+ * work-in-progress limit (D-396), metered on a third line. A column by person is grey, and its menu changes no status.
  */
 import { useEffect, useRef, useState } from 'react';
 import { PROJECT_SHAPE_NAME_MAX, STATUS_TONES } from '@purlay/types';
@@ -26,6 +26,8 @@ import type { BoardLane } from './board-lanes';
 import { COLUMN_HEAD, COLUMN_HUE } from './column-hues';
 import type { ColumnChange } from './column-change';
 import { estimateHours, type ColumnSummary } from './column-summary';
+import { WipLimitCard, WipLine, wipCountLook } from './board-wip';
+import type { WipState } from './wip-meter';
 import type { ProjectWork } from './project-views';
 import { lookOf } from './row-parts';
 
@@ -41,25 +43,38 @@ const TONE_WORDS = {
   green: 'projects.board.tone.green',
   amber: 'projects.board.tone.amber',
   red: 'projects.board.tone.red',
+  teal: 'projects.board.tone.teal',
+  pink: 'projects.board.tone.pink',
 } as const satisfies Record<StatusTone, string>;
 
-/** A column's count, on a white badge in its hue's words and edge: the folded strip's too. */
+/**
+ * A column's count, on a white badge in its hue's words and edge: the folded strip's too. With a work-in-progress limit it is
+ * the cards and the limit (`3/4`), amber or red where the limit is passed (`wipCountLook`).
+ */
 export const ColumnCount = ({
   hue,
   count,
+  wip = null,
 }: {
   readonly hue: Hue;
   readonly count: number;
+  readonly wip?: WipState | null;
 }): React.JSX.Element => {
-  const { format } = useI18n();
+  const { t, format } = useI18n();
+  const warned = wipCountLook(wip);
   return (
     <span
+      {...(wip === null
+        ? {}
+        : { title: t('projects.board.wip.countTitle', { count: wip.count, limit: wip.limit }) })}
       className={cn(
-        'inline-flex h-count-s min-w-count-s shrink-0 items-center justify-center rounded-pill bg-table-surface px-1 text-pill-small font-medium tabular-nums inset-ring',
-        COLUMN_HUE[hue].count,
+        'inline-flex h-count-s min-w-count-s shrink-0 items-center justify-center rounded-pill px-1 text-pill-small font-medium tabular-nums inset-ring',
+        warned ?? cn('bg-table-surface', COLUMN_HUE[hue].count),
       )}
     >
-      {format.number(count)}
+      {wip === null
+        ? format.number(count)
+        : `${format.number(wip.count)}/${format.number(wip.limit)}`}
     </span>
   );
 };
@@ -144,8 +159,12 @@ interface ColumnHeadProps {
   readonly onCollapse: () => void;
   /** The board's icon buttons' answer to the pointer (`livelyIconClasses`). */
   readonly lively: string;
-  /** Renames the status or gives it another tone (`useColumnChange`, one for the board). */
+  /** Renames the status, gives it another tone or sets its limit (`useColumnChange`, one for the board). */
   readonly change: (statusId: string, change: ColumnChange) => void;
+  /** Where the column stands against its status's work-in-progress limit; `null` with none (D-396). */
+  readonly wip: WipState | null;
+  /** Whether the Board draws the meter's line under every head: some column has a limit, so each holds the line. */
+  readonly wipRow: boolean;
 }
 
 export const ColumnHead = ({
@@ -158,13 +177,16 @@ export const ColumnHead = ({
   onCollapse,
   lively,
   change,
+  wip,
+  wipRow,
 }: ColumnHeadProps): React.JSX.Element => {
   const { t, format } = useI18n();
   const [renaming, setRenaming] = useState(false);
+  const [limiting, setLimiting] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   // What the menu's choice opens once the menu has gone, in place of its return of focus to its button (r3 M1): the new item's
   // field, the column folded, the name's field.
-  const next = useRef<'add' | 'collapse' | 'rename' | null>(null);
+  const next = useRef<'add' | 'collapse' | 'rename' | 'limit' | null>(null);
   // A status's own name and colour are the project's: changed by whoever may change its items, never in a column by person.
   const statusLane =
     lane.kind === 'status' && work.rights.edit && work.noProject === undefined ? lane : null;
@@ -196,104 +218,130 @@ export const ColumnHead = ({
             </span>
           </span>
         )}
-        {renaming ? null : <ColumnCount hue={hue} count={summary.count} />}
-        <span className="ml-auto flex shrink-0 items-center gap-0-5">
-          {/* Folded from its head at a desk; on a phone the columns snap one by one, and its menu folds it. */}
-          <WorkIconButton
-            glyph="chevron-left"
-            size="sm"
-            data-column-collapse=""
-            className={cn('enabled:hover:bg-table-surface max-phone:hidden', lively)}
-            label={t('projects.board.collapseNamed', { status: lane.name })}
-            onClick={onCollapse}
-          />
-          {!adds ? null : (
+        {renaming ? null : <ColumnCount hue={hue} count={summary.count} wip={wip} />}
+        <WipLimitCard
+          open={limiting && statusLane !== null}
+          onOpenChange={(open) => {
+            setLimiting(open);
+            if (!open) menuButton.current?.focus({ preventScroll: true });
+          }}
+          status={lane.name}
+          limit={statusLane?.status.wipLimit ?? null}
+          mode={statusLane?.status.wipMode ?? 'soft'}
+          onChoose={(choice) => {
+            setLimiting(false);
+            if (statusLane !== null) change(statusLane.status.id, choice);
+            menuButton.current?.focus({ preventScroll: true });
+          }}
+        >
+          <span className="ml-auto flex shrink-0 items-center gap-0-5">
+            {/* Folded from its head at a desk; on a phone the columns snap one by one, and its menu folds it. */}
             <WorkIconButton
-              glyph="plus"
+              glyph="chevron-left"
               size="sm"
-              className={cn('enabled:hover:bg-table-surface', lively)}
-              label={t('projects.board.addTo', { status: lane.name })}
-              onClick={onAdd}
+              data-column-collapse=""
+              className={cn('enabled:hover:bg-table-surface max-phone:hidden', lively)}
+              label={t('projects.board.collapseNamed', { status: lane.name })}
+              onClick={onCollapse}
             />
-          )}
-          {/* The column's menu (design §6.34, addendum Q5): Add item here, Rename, Colour, Collapse column. A reader may fold a
-              column too: a view choice kept on their device, no write (triage C12), so theirs holds Collapse column alone. */}
-          <WorkMenu
-            align="end"
-            label={t('projects.board.columnMenu', { status: lane.name })}
-            onCloseAutoFocus={(event) => {
-              const asked = next.current;
-              if (asked === null) return;
-              next.current = null;
-              event.preventDefault();
-              if (asked === 'add') onAdd();
-              else if (asked === 'collapse') onCollapse();
-              else setRenaming(true);
-            }}
-            trigger={
-              <WorkIconButton
-                ref={menuButton}
-                glyph="more"
-                size="sm"
-                data-column-menu=""
-                className={cn('enabled:hover:bg-table-surface', lively)}
-                label={t('projects.board.columnMenu', { status: lane.name })}
-              />
-            }
-          >
             {!adds ? null : (
-              <WorkMenuItem
+              <WorkIconButton
                 glyph="plus"
-                onSelect={() => {
-                  next.current = 'add';
-                }}
-              >
-                {t('projects.board.addHere')}
-              </WorkMenuItem>
+                size="sm"
+                className={cn('enabled:hover:bg-table-surface', lively)}
+                label={t('projects.board.addTo', { status: lane.name })}
+                onClick={onAdd}
+              />
             )}
-            {statusLane === null ? null : (
-              <>
+            {/* The column's menu (design §6.34, addendum Q5): Add item here, Rename, Colour, Collapse column. A reader may fold a
+              column too: a view choice kept on their device, no write (triage C12), so theirs holds Collapse column alone. */}
+            <WorkMenu
+              align="end"
+              label={t('projects.board.columnMenu', { status: lane.name })}
+              onCloseAutoFocus={(event) => {
+                const asked = next.current;
+                if (asked === null) return;
+                next.current = null;
+                event.preventDefault();
+                if (asked === 'add') onAdd();
+                else if (asked === 'collapse') onCollapse();
+                else if (asked === 'limit') setLimiting(true);
+                else setRenaming(true);
+              }}
+              trigger={
+                <WorkIconButton
+                  ref={menuButton}
+                  glyph="more"
+                  size="sm"
+                  data-column-menu=""
+                  className={cn('enabled:hover:bg-table-surface', lively)}
+                  label={t('projects.board.columnMenu', { status: lane.name })}
+                />
+              }
+            >
+              {!adds ? null : (
                 <WorkMenuItem
-                  glyph="edit"
+                  glyph="plus"
                   onSelect={() => {
-                    next.current = 'rename';
+                    next.current = 'add';
                   }}
                 >
-                  {t('projects.board.rename')}
+                  {t('projects.board.addHere')}
                 </WorkMenuItem>
-                <WorkMenuSub glyph="palette" label={t('projects.board.colour')}>
-                  {STATUS_TONES.map((tone) => (
-                    <WorkMenuChoice
-                      key={tone}
-                      checked={tone === statusLane.status.tone}
-                      mark={
-                        <StatusGlyph
-                          shape={statusLane.status.glyph}
-                          size="sm"
-                          className={DOT_TEXT[hueOfTone(tone)]}
-                        />
-                      }
-                      onSelect={() => {
-                        if (tone !== statusLane.status.tone) change(statusLane.status.id, { tone });
-                      }}
-                    >
-                      {t(TONE_WORDS[tone])}
-                    </WorkMenuChoice>
-                  ))}
-                </WorkMenuSub>
-              </>
-            )}
-            {!adds && statusLane === null ? null : <WorkMenuSeparator />}
-            <WorkMenuItem
-              glyph="chevron-left"
-              onSelect={() => {
-                next.current = 'collapse';
-              }}
-            >
-              {t('projects.board.collapse')}
-            </WorkMenuItem>
-          </WorkMenu>
-        </span>
+              )}
+              {statusLane === null ? null : (
+                <>
+                  <WorkMenuItem
+                    glyph="edit"
+                    onSelect={() => {
+                      next.current = 'rename';
+                    }}
+                  >
+                    {t('projects.board.rename')}
+                  </WorkMenuItem>
+                  <WorkMenuSub glyph="palette" label={t('projects.board.colour')}>
+                    {STATUS_TONES.map((tone) => (
+                      <WorkMenuChoice
+                        key={tone}
+                        checked={tone === statusLane.status.tone}
+                        mark={
+                          <StatusGlyph
+                            shape={statusLane.status.glyph}
+                            size="sm"
+                            className={DOT_TEXT[hueOfTone(tone)]}
+                          />
+                        }
+                        onSelect={() => {
+                          if (tone !== statusLane.status.tone)
+                            change(statusLane.status.id, { tone });
+                        }}
+                      >
+                        {t(TONE_WORDS[tone])}
+                      </WorkMenuChoice>
+                    ))}
+                  </WorkMenuSub>
+                  <WorkMenuItem
+                    glyph="signal"
+                    onSelect={() => {
+                      next.current = 'limit';
+                    }}
+                  >
+                    {t('projects.board.wip.menu')}
+                  </WorkMenuItem>
+                </>
+              )}
+              {!adds && statusLane === null ? null : <WorkMenuSeparator />}
+              <WorkMenuItem
+                glyph="chevron-left"
+                onSelect={() => {
+                  next.current = 'collapse';
+                }}
+              >
+                {t('projects.board.collapse')}
+              </WorkMenuItem>
+            </WorkMenu>
+          </span>
+        </WipLimitCard>
       </div>
       {/* What of it needs an eye (Notion gap #3): the late ones, and the time its cards are estimated at. A line of its own,
           held when empty, so every column's cards start at one height. */}
@@ -340,6 +388,7 @@ export const ColumnHead = ({
           </span>
         )}
       </div>
+      {wipRow ? <WipLine wip={wip} hue={hue} /> : null}
     </header>
   );
 };

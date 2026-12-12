@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { STATUSES_PER_PROJECT_MAX, TYPES_PER_PROJECT_MAX } from '@purlay/types';
 import { STATUS_RULES, TYPE_RULES, shapeChange } from './shape';
 
-const LOOK = { tone: 'neutral', glyph: 'dashed' } as const;
+const LOOK = { tone: 'neutral', glyph: 'dashed', wipLimit: null, wipMode: 'soft' } as const;
 const TODO = { id: 'status-todo', name: 'To do', category: 'open', ...LOOK } as const;
 const DOING = { id: 'status-doing', name: 'Doing', category: 'open', ...LOOK } as const;
 const DONE = { id: 'status-done', name: 'Done', category: 'done', ...LOOK } as const;

@@ -7,7 +7,7 @@
 import type { STATUS_TONES, WorkItemPriority } from '@purlay/types';
 import { cn } from '../../../ui/cn';
 
-export type Hue = 'red' | 'amber' | 'green' | 'blue' | 'violet' | 'neutral';
+export type Hue = 'red' | 'amber' | 'green' | 'blue' | 'violet' | 'neutral' | 'teal' | 'pink';
 export type StatusTone = (typeof STATUS_TONES)[number];
 
 /** A status's tone is a pill's hue; "neutral" is the grey of To do. */
@@ -21,6 +21,8 @@ const PILL_HUE: Readonly<Record<Hue, string>> = {
   blue: 'bg-pill-blue-bg text-pill-blue-ink inset-ring inset-ring-pill-blue-edge',
   violet: 'bg-pill-violet-bg text-pill-violet-ink inset-ring inset-ring-pill-violet-edge',
   neutral: 'bg-pill-neutral-bg text-pill-neutral-ink inset-ring inset-ring-pill-neutral-edge',
+  teal: 'bg-pill-teal-bg text-pill-teal-ink inset-ring inset-ring-pill-teal-edge',
+  pink: 'bg-pill-pink-bg text-pill-pink-ink inset-ring inset-ring-pill-pink-edge',
 };
 
 /** A bar of a priority's mark left unfilled, inside its badge: the badge's own edge colour. */
@@ -31,6 +33,8 @@ const UNFILLED_BAR: Readonly<Record<Hue, string>> = {
   blue: 'bg-pill-blue-edge',
   violet: 'bg-pill-violet-edge',
   neutral: 'bg-pill-neutral-edge',
+  teal: 'bg-pill-teal-edge',
+  pink: 'bg-pill-pink-edge',
 };
 
 /** A glyph drawn in the hue's dot colour, outside a pill (a menu, a sub-item row). */
@@ -41,6 +45,8 @@ export const DOT_TEXT: Readonly<Record<Hue, string>> = {
   blue: 'text-pill-blue-dot',
   violet: 'text-pill-violet-dot',
   neutral: 'text-pill-neutral-dot',
+  teal: 'text-pill-teal-dot',
+  pink: 'text-pill-pink-dot',
 };
 
 const PILL_SIZE = {

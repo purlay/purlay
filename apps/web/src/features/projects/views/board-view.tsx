@@ -28,7 +28,7 @@ import { useDueChange, useRename } from './card-changes';
 import { DEFAULT_DENSITY } from './view-state';
 import { accentHue, shownAccent, useCardOptions } from '../parts/card-options';
 import { DEFAULT_HIDDEN_SET } from '../parts/view-fields';
-import { type Hue } from '../parts/pill';
+import { DOT_TEXT, type Hue } from '../parts/pill';
 import { StatusGlyph } from '../../../ui/status-glyph';
 import { WorkIconButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
@@ -76,6 +76,7 @@ import {
 } from './board-lanes';
 import { useAssigneeMove } from './assignee-move';
 import { columnSummary } from './column-summary';
+import { wipCards, wipState } from './wip-meter';
 import { useColumnChange, type ColumnChange } from './column-change';
 import { COLUMN_HUE } from './column-hues';
 import { ColumnCount, ColumnHead, ColumnMark, laneHue } from './board-column-head';
@@ -236,7 +237,7 @@ const CardMenu = ({
             key={status.id}
             checked={status.id === item.statusId}
             {...(index < 9 ? { shortcut: String(index + 1) } : {})}
-            mark={<StatusGlyph shape={look.shape} size="sm" className={DOT[look.hue]} />}
+            mark={<StatusGlyph shape={look.shape} size="sm" className={DOT_TEXT[look.hue]} />}
             onSelect={() => {
               if (status.id !== item.statusId) onMove(status);
             }}
@@ -248,15 +249,6 @@ const CardMenu = ({
     </ItemMenu>
   );
 };
-
-const DOT = {
-  red: 'text-pill-red-dot',
-  amber: 'text-pill-amber-dot',
-  green: 'text-pill-green-dot',
-  blue: 'text-pill-blue-dot',
-  violet: 'text-pill-violet-dot',
-  neutral: 'text-pill-neutral-dot',
-} as const;
 
 /** A windowed column's row per density: the card and the gap under it (`size-card-row*`, D-394). */
 const CARD_ROW: Readonly<Record<SavedViewDensity, string>> = {
@@ -463,6 +455,8 @@ interface ColumnProps {
   readonly onCollapsed: (collapsed: boolean) => void;
   /** The column's outer element, a section or its strip: what slides when a column folds, and what takes the focus. */
   readonly element: (element: HTMLElement | null) => void;
+  /** Whether some column of the Board has a work-in-progress limit, so every head holds the meter's line (D-396). */
+  readonly wipRow: boolean;
 }
 
 /**
@@ -482,6 +476,7 @@ const Column = ({
   collapsed,
   onCollapsed,
   element,
+  wipRow,
 }: ColumnProps): React.JSX.Element => {
   const { t } = useI18n();
   // A windowed row is the card and the gap under it, so the density's air is the same as in a column that is not windowed.
@@ -491,6 +486,19 @@ const Column = ({
   const label = t('projects.board.column', { status: lane.name, count: cards.length });
   // Counted once per change of the column's cards, not on every move of a dragged card's pointer.
   const summary = useMemo(() => columnSummary(cards, work.today), [cards, work.today]);
+  // Its status's cards against its limit as the server counts them: every card of the status, the filter's hidden ones too.
+  const all = work.allItems ?? work.items;
+  const wip = useMemo(
+    () =>
+      lane.kind !== 'status'
+        ? null
+        : wipState(
+            wipCards(all, lane.status.id, (item) => isContainer(work.project, item)),
+            lane.status.wipLimit,
+            lane.status.wipMode,
+          ),
+    [lane, all, work.project],
+  );
   const over = drag !== null && drag.over === lane.id && drag.from !== lane.id;
   // Someone no longer in the workspace takes no new work: their column has no Add, and a card dropped on it goes back.
   const adds = work.rights.edit && laneTakesCards(lane);
@@ -523,7 +531,7 @@ const Column = ({
         )}
       >
         <ColumnMark work={work} lane={lane} />
-        <ColumnCount hue={hue} count={cards.length} />
+        <ColumnCount hue={hue} count={cards.length} wip={wip} />
         <span className="text-sideways text-control font-semibold whitespace-nowrap">
           {lane.name}
         </span>
@@ -561,6 +569,8 @@ const Column = ({
         }}
         lively={livelyIconClasses}
         change={change}
+        wip={wip}
+        wipRow={wipRow}
       />
       <div
         ref={body}
@@ -745,6 +755,8 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     () => work.items.filter((item) => !isContainer(work.project, item)),
     [work.items, work.project],
   );
+  // By status, a column with a limit draws a meter's line under its head, and so every head holds one (D-396).
+  const wipRow = !byPerson && statuses.some((status) => status.wipLimit !== null);
   const lanes = useMemo(
     () =>
       boardLanes({
@@ -1385,6 +1397,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
             if (element === null) columnElements.current.delete(lane.id);
             else columnElements.current.set(lane.id, element);
           }}
+          wipRow={wipRow}
         />
       ))}
       {drag !== null && lifted !== undefined ? (

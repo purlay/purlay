@@ -34,6 +34,8 @@ const PILL: Readonly<Record<NonNullable<ReferencedItem['statusTone']>, string>> 
   green: 'bg-pill-green-bg text-pill-green-ink inset-ring inset-ring-pill-green-edge',
   amber: 'bg-pill-amber-bg text-pill-amber-ink inset-ring inset-ring-pill-amber-edge',
   red: 'bg-pill-red-bg text-pill-red-ink inset-ring inset-ring-pill-red-edge',
+  teal: 'bg-pill-teal-bg text-pill-teal-ink inset-ring inset-ring-pill-teal-edge',
+  pink: 'bg-pill-pink-bg text-pill-pink-ink inset-ring inset-ring-pill-pink-edge',
 };
 const TICK: Readonly<Record<NonNullable<ReferencedItem['statusTone']>, string>> = {
   neutral: 'stroke-pill-neutral-bg',
@@ -42,6 +44,8 @@ const TICK: Readonly<Record<NonNullable<ReferencedItem['statusTone']>, string>> 
   green: 'stroke-pill-green-bg',
   amber: 'stroke-pill-amber-bg',
   red: 'stroke-pill-red-bg',
+  teal: 'stroke-pill-teal-bg',
+  pink: 'stroke-pill-pink-bg',
 };
 
 /** A field of the card: its name in a column of its own, then its value. */

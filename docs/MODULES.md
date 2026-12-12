@@ -986,8 +986,8 @@ the removal threshold, the behaviour, the hot path of `HOT_PATHS`, and the web f
   A break is a dated entry under `exceptions` in that file, where a reviewer sees it; the release clears them. Until a
   release carries the module the snapshot does not name it.
 - `docs/changelog/changes.md` gets an entry under **Added** when the module is something a person can use (a module with
-  no user-visible effect has none; the shape of an entry is in that file's header, `CONTRIBUTING.md` §7 item 6). The decision count in
-  `README.md` follows the new D-number: `module:new` writes it and `bun run check:docs` fails when it is wrong. **The changelog entry is
+  no user-visible effect has none; the shape of an entry is in that file's header, `CONTRIBUTING.md` §7 item 6). The README states no
+  decision count: the record's index counts them, generated, so two pull requests adding a decision do not edit one line (D-399). **The changelog entry is
   not held by a guard**, and not worth one: what is user-visible is a judgement a test would have to make for the author. A reviewer reads it.
 
 **8. The documents.** `MODULES.md` (§11 row and section, §8 if a rule is now held), `DECISIONS.md`, `SCHEMA.md` (the

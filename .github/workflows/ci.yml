@@ -21,8 +21,9 @@ permissions:
 
 jobs:
   # What this run has to prove (D-332, `scripts/ci-scope.ts`): whether the change is light — documents, or a version
-  # bump — and, on main, whether the commit's content was already verified by the pull request that brought it. It
-  # reads GitHub and installs nothing, so the heavy jobs wait on it for seconds, not minutes.
+  # bump — and, on main, whether the commit's content was already verified, by the queue's run of that very commit
+  # (D-399) or by the pull request that brought it. It reads GitHub and installs nothing, so the heavy jobs wait on it
+  # for seconds, not minutes. Within a job, a leg proven on exactly its inputs is not run again (D-399, `ci:proof`).
   scope:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -259,6 +260,10 @@ jobs:
         cell: ${{ fromJSON(needs.changes.outputs.cells) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      # The runs, caches and artifacts a proof is checked against (D-399, `scripts/ci-proof.ts`).
+      actions: read
     env:
       DATABASE_URL: postgres://purlay:purlay@localhost:5432/purlay
       REDIS_URL: redis://localhost:6379
@@ -272,17 +277,48 @@ jobs:
         with:
           bun-version-file: package.json
 
-      - run: bun install --frozen-lockfile
+      # A cell is not run again on inputs a run GitHub vouches for already passed it on (D-399, `scripts/ci-proof.ts`).
+      - id: proof
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          REPOSITORY: ${{ github.repository }}
+          PROOF_FAMILY: module-suites
+          PROOF_LEG: module-suites (${{ matrix.cell }})
+          # The switch: the repository variable CI_PROOF_REUSE=off makes every leg run, and still keep proofs.
+          REUSE: ${{ vars.CI_PROOF_REUSE }}
+        run: bun run ci:proof
+      - name: an earlier run proved this job on the same inputs
+        if: steps.proof.outputs.reused == 'true'
+        env:
+          REPOSITORY: ${{ github.repository }}
+          PROOF_RUN: ${{ steps.proof.outputs.run }}
+        run: bun run ci:proof -- --reused
+
+      - if: steps.proof.outputs.reused != 'true'
+        run: bun install --frozen-lockfile
 
       - name: start the database and redis
+        if: steps.proof.outputs.reused != 'true'
         run: bun run db:up:tests
 
       # As in schema-area, whose comment says why: the cells run the harness cost test too.
       - name: the job's throwaway database does not wait on the disk
+        if: steps.proof.outputs.reused != 'true'
         run: bun run db:nondurable
 
       - name: the suites that belong to no module, in this cell
+        if: steps.proof.outputs.reused != 'true'
         run: bun run modules:suites -- ${{ matrix.cell }}
+
+      # The proof the next run looks for (D-399): kept only when this leg did its work, and it succeeded.
+      - name: keep a proof that this leg passed on these inputs
+        if: success() && steps.proof.outputs.key != '' && steps.proof.outputs.reused != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .proof
+          key: ${{ steps.proof.outputs.key }}-${{ github.run_id }}-${{ github.run_attempt }}
 
   # The same native cohort as the functional suites, measured alone. Every eligible module cell and
   # both session kinds run in fresh sequential processes with the unchanged 200 ms bound. A complete
@@ -383,6 +419,10 @@ jobs:
             shard: 2
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      # The runs, caches and artifacts a proof is checked against (D-399, `scripts/ci-proof.ts`).
+      actions: read
     env:
       DATABASE_URL: postgres://purlay:purlay@localhost:5432/purlay
     steps:
@@ -394,12 +434,36 @@ jobs:
         with:
           bun-version-file: package.json
 
-      - run: bun install --frozen-lockfile
+      # A suite leg is not run again on inputs a run GitHub vouches for already passed it on (D-399, `scripts/ci-proof.ts`).
+      # The measurements are never: they compare with main as it is now, and on main they are its next baseline.
+      - id: proof
+        if: matrix.part == 'suite' && needs.scope.outputs.reuse != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          REPOSITORY: ${{ github.repository }}
+          PROOF_FAMILY: browser
+          PROOF_LEG: browser (${{ matrix.project }}, ${{ matrix.part }}, ${{ matrix.shard }})
+          # The switch: the repository variable CI_PROOF_REUSE=off makes every leg run, and still keep proofs.
+          REUSE: ${{ vars.CI_PROOF_REUSE }}
+        run: bun run ci:proof
+      - name: an earlier run proved this job on the same inputs
+        if: steps.proof.outputs.reused == 'true'
+        env:
+          REPOSITORY: ${{ github.repository }}
+          PROOF_RUN: ${{ steps.proof.outputs.run }}
+        run: bun run ci:proof -- --reused
+
+      - if: steps.proof.outputs.reused != 'true'
+        run: bun install --frozen-lockfile
 
       - name: start the database
+        if: steps.proof.outputs.reused != 'true'
         run: bun run db:up:postgres
 
       - name: start the pinned browser server
+        if: steps.proof.outputs.reused != 'true'
         timeout-minutes: 10
         uses: ./.github/actions/browsers
 
@@ -407,7 +471,7 @@ jobs:
       - name: the browser tests
         # The suite is not run again for content a pull request already ran it on; the measurements are,
         # on every commit of main, as the baselines are made there (D-332).
-        if: matrix.part == 'suite' && needs.scope.outputs.reuse != 'true'
+        if: matrix.part == 'suite' && needs.scope.outputs.reuse != 'true' && steps.proof.outputs.reused != 'true'
         # The total is the length of `matrix.shard`; with the measurements excluded, `strategy.job-total` is not it.
         run: bun run test:e2e -- --shard=${{ matrix.shard }}/2
         env:
@@ -418,7 +482,7 @@ jobs:
       # MODULES=none, in a real browser — no chat route asked for, no chat screen drawn, no console error.
       # Once a project, in its first shard, the lighter one.
       - name: the browser with no module
-        if: matrix.part == 'suite' && matrix.shard == 1 && needs.scope.outputs.reuse != 'true'
+        if: matrix.part == 'suite' && matrix.shard == 1 && needs.scope.outputs.reuse != 'true' && steps.proof.outputs.reused != 'true'
         run: bun run test:modules-none
         env:
           PURLAY_E2E_PROJECT: ${{ matrix.project }}
@@ -426,45 +490,65 @@ jobs:
       # The frame on a server that runs projects alone (design §8): one product door, the Overview as the front door,
       # Updates and the find from the core, and no route of chat asked for.
       - name: the browser with projects only
-        if: matrix.part == 'suite' && matrix.shard == 1 && needs.scope.outputs.reuse != 'true'
+        if: matrix.part == 'suite' && matrix.shard == 1 && needs.scope.outputs.reuse != 'true' && steps.proof.outputs.reused != 'true'
         run: bun run test:modules-projects
         env:
           PURLAY_E2E_PROJECT: ${{ matrix.project }}
-
-      # The measuring tests by themselves, on one worker: inside the parallel run another test competed
-      # for the runner while they measured, and the same code's cold load read anywhere from 86 to 178 ms.
-      - name: the browser measurements, alone
-        if: matrix.part == 'measurements'
-        run: bun run test:e2e -- --workers=1
-        env:
-          PURLAY_E2E_PROJECT: ${{ matrix.project }}
-          PURLAY_E2E_PERFORMANCE: only
 
       # Cold load, keystroke to paint and the channel switch (D-49), as the tests above measured
       # them: blocking on a regression against the slowest of main's last runs of this project, never on the line,
       # which a hosted runner sits far above. A regression is measured again, alone, and fails only if it
       # repeats (`--remeasure`, D-227). Kept and shared as the latency budgets are (#73).
       - name: the last browser measurement on main
+        id: baseline
         if: matrix.part == 'measurements'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .budget/browser-${{ matrix.project }}.json
           key: budget-browser-${{ matrix.project }}-${{ github.sha }}
           restore-keys: budget-browser-${{ matrix.project }}-
-      - name: the browser budgets hold against main's last measurement
+      # A kept measurement of exactly these inputs is the same code: measuring again could only find noise (D-399).
+      - name: whether this change can move what is measured
+        id: unchanged
         if: matrix.part == 'measurements'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          PROOF_FAMILY: browser
+          MATCHED_KEY: ${{ steps.baseline.outputs.cache-matched-key }}
+          REUSE: ${{ vars.CI_PROOF_REUSE }}
+        run: bun run ci:proof -- --unchanged
+      # The measuring tests by themselves, on one worker: inside the parallel run another test competed
+      # for the runner while they measured, and the same code's cold load read anywhere from 86 to 178 ms.
+      - name: the browser measurements, alone
+        if: matrix.part == 'measurements' && steps.unchanged.outputs.unchanged != 'true'
+        run: bun run test:e2e -- --workers=1
+        env:
+          PURLAY_E2E_PROJECT: ${{ matrix.project }}
+          PURLAY_E2E_PERFORMANCE: only
+
+      - name: the browser budgets hold against main's last measurement
+        if: matrix.part == 'measurements' && steps.unchanged.outputs.unchanged != 'true'
         run: bun run budget:browser -- --project ${{ matrix.project }} --keep .budget/browser-${{ matrix.project }}.json --remeasure
       - name: keep this measurement as main's baseline
-        if: matrix.part == 'measurements' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: matrix.part == 'measurements' && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.unchanged.outputs.unchanged != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .budget/browser-${{ matrix.project }}.json
           key: budget-browser-${{ matrix.project }}-${{ github.sha }}
 
+      # The proof the next run looks for (D-399): kept only when this leg did its work, and it succeeded.
+      - name: keep a proof that this leg passed on these inputs
+        if: success() && steps.proof.outputs.key != '' && steps.proof.outputs.reused != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .proof
+          key: ${{ steps.proof.outputs.key }}-${{ github.run_id }}-${{ github.run_attempt }}
+
       # Only when something failed: the report and the traces are how a screenshot that
       # differs is looked at, and the screenshots that were written are how it is judged.
       - name: keep the report
-        if: failure()
+        if: failure() && steps.proof.outputs.reused != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report-${{ matrix.project }}-${{ matrix.part }}-${{ matrix.shard }}
@@ -493,6 +577,10 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4]
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # The runs, caches and artifacts a proof is checked against (D-399, `scripts/ci-proof.ts`).
+      actions: read
     # Main 2026-11-07: setup plus 271 passing tests exhausted 12 minutes (1.4 + 10.6).
     # Main 2026-11-24: 352 passing tests took 19.4 minutes and the job 20.2, so the run was cancelled with nothing
     # failing, twice, and a cancelled `ci` run is one `deploy` does not publish (D-229). 30 minutes leaves the suite
@@ -509,16 +597,39 @@ jobs:
         with:
           bun-version-file: package.json
 
-      - run: bun install --frozen-lockfile
+      # A shard is not run again on inputs a run GitHub vouches for already passed it on (D-399, `scripts/ci-proof.ts`).
+      - id: proof
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          REPOSITORY: ${{ github.repository }}
+          PROOF_FAMILY: browser
+          PROOF_LEG: webkit (${{ matrix.shard }})
+          # The switch: the repository variable CI_PROOF_REUSE=off makes every leg run, and still keep proofs.
+          REUSE: ${{ vars.CI_PROOF_REUSE }}
+        run: bun run ci:proof
+      - name: an earlier run proved this job on the same inputs
+        if: steps.proof.outputs.reused == 'true'
+        env:
+          REPOSITORY: ${{ github.repository }}
+          PROOF_RUN: ${{ steps.proof.outputs.run }}
+        run: bun run ci:proof -- --reused
+
+      - if: steps.proof.outputs.reused != 'true'
+        run: bun install --frozen-lockfile
 
       - name: start the database
+        if: steps.proof.outputs.reused != 'true'
         run: bun run db:up:postgres
 
       - name: start the pinned browser server
+        if: steps.proof.outputs.reused != 'true'
         timeout-minutes: 10
         uses: ./.github/actions/browsers
 
       - name: the browser tests on WebKit
+        if: steps.proof.outputs.reused != 'true'
         # Give each WebKit worker its own browser server and seeded database.
         run: bun run test:e2e --workers=1 --shard=${{ matrix.shard }}/${{ strategy.job-total }}
         env:
@@ -526,8 +637,16 @@ jobs:
           PURLAY_E2E_PERFORMANCE: skip
           PURLAY_E2E_NAVIGATION_LOG: apps/web/coverage/webkit-navigation.jsonl
 
+      # The proof the next run looks for (D-399): kept only when this leg did its work, and it succeeded.
+      - name: keep a proof that this leg passed on these inputs
+        if: success() && steps.proof.outputs.key != '' && steps.proof.outputs.reused != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .proof
+          key: ${{ steps.proof.outputs.key }}-${{ github.run_id }}-${{ github.run_attempt }}
+
       - name: keep the report
-        if: failure()
+        if: failure() && steps.proof.outputs.reused != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report-webkit-${{ matrix.shard }}
@@ -558,6 +677,10 @@ jobs:
     # A light change runs `light-suite` instead, and content a pull request already ran this on is not run again (D-332).
     if: needs.scope.outputs.light != 'true' && needs.scope.outputs.reuse != 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # The runs, caches and artifacts a proof is checked against (D-399, `scripts/ci-proof.ts`).
+      actions: read
     # The whole suite took 1,425 s on one runner (2026-11-26, 30,222 tests); the largest area is about half of it,
     # with the same setup. Test timeouts, coverage and performance budgets remain unchanged.
     timeout-minutes: 30
@@ -589,14 +712,38 @@ jobs:
           # versions after a dependency bump, silently.
           bun-version-file: package.json
 
-      - run: bun install --frozen-lockfile
+      # The `web` area is not run again on inputs a run GitHub vouches for already passed it on (D-399, `scripts/ci-proof.ts`);
+      # its coverage is then that run's, which `schema` judges as it judges this one's. `api` and `scripts` read the whole
+      # repository (`module-new.integration.test.ts` copies it, the `scripts` tests read every document), so they always run.
+      - id: proof
+        if: matrix.area == 'web'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          REPOSITORY: ${{ github.repository }}
+          PROOF_FAMILY: schema-web
+          PROOF_LEG: schema-area (${{ matrix.area }})
+          PROOF_ARTIFACT: area-${{ matrix.area }}
+          # The switch: the repository variable CI_PROOF_REUSE=off makes every leg run, and still keep proofs.
+          REUSE: ${{ vars.CI_PROOF_REUSE }}
+        run: bun run ci:proof
+      - name: an earlier run proved this job on the same inputs
+        if: steps.proof.outputs.reused == 'true'
+        env:
+          REPOSITORY: ${{ github.repository }}
+          PROOF_RUN: ${{ steps.proof.outputs.run }}
+        run: bun run ci:proof -- --reused
+
+      - if: steps.proof.outputs.reused != 'true'
+        run: bun install --frozen-lockfile
 
       # PostgreSQL and Redis (the shared bus, limiters and presence, D-201), started together and each
       # waited on until its health check passes. From docker-compose.yml, so each image is named in one
       # place. No object storage: nothing the integration tests reach reads it yet, so starting it would
       # cost a pull and a bootstrap for a service no test uses. The first test that reads attachments adds it (#53).
       - name: start the database and redis
-        if: matrix.area != 'web'
+        if: matrix.area != 'web' && steps.proof.outputs.reused != 'true'
         run: bun run db:up:tests
 
       # The server lives for this job and goes with the runner, so no commit has to reach the disk. The harness cost
@@ -606,18 +753,47 @@ jobs:
       # the measuring jobs keep a production server's durability. No decision record, so as not to take a number
       # beside the open D-383 and D-384 (#1684, #1687): CONTRIBUTING.md's `db:nondurable` row says the same.
       - name: the job's throwaway database does not wait on the disk
-        if: matrix.area != 'web'
+        if: matrix.area != 'web' && steps.proof.outputs.reused != 'true'
         run: bun run db:nondurable
 
       - name: the committed types are exactly what the migrations produce
-        if: matrix.area != 'web'
+        if: matrix.area != 'web' && steps.proof.outputs.reused != 'true'
         run: bun run db:check
 
       # The area's tests with a database where it needs one, under the floor at zero: the area's process also loads
       # files of other areas, which their own area answers for, so the floor is applied to each file by `schema`.
       # Refuses here if the database is missing.
+      # The documents check's own tests run on this tree, so they are told what `documents` is told (D-399).
+      - name: the highest decision of the branch this merges into
+        id: base
+        if: github.event_name == 'pull_request' && matrix.area != 'web' && steps.proof.outputs.reused != 'true'
+        env:
+          BASE: ${{ github.base_ref }}
+        run: bun run decisions:base -- "$BASE"
+
       - name: this area's tests, with coverage
+        if: steps.proof.outputs.reused != 'true'
+        env:
+          DECISIONS_BASE_HIGHEST: ${{ steps.base.outputs.highest }}
         run: bun run test:all
+
+      - name: the proven area’s coverage, from the run that proved it
+        if: steps.proof.outputs.reused == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          PROOF_RUN: ${{ steps.proof.outputs.run }}
+          PROOF_ARTIFACT: area-${{ matrix.area }}
+          PROOF_ARTIFACT_PATH: coverage/area-${{ matrix.area }}
+        run: bun run ci:proof -- --artifact
+
+      # The proof the next run looks for (D-399): kept only when this leg did its work, and it succeeded.
+      - name: keep a proof that this leg passed on these inputs
+        if: success() && steps.proof.outputs.key != '' && steps.proof.outputs.reused != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .proof
+          key: ${{ steps.proof.outputs.key }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: keep this area's coverage for the floor
         # Kept after a failed area too: `schema` says it was not whole instead of saying nothing. Not after a cancel,
@@ -677,7 +853,16 @@ jobs:
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
+      # The documents check's own tests are among them, and are told what `documents` is told (D-399).
+      - name: the highest decision of the branch this merges into
+        id: base
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.base_ref }}
+        run: bun run decisions:base -- "$BASE"
       - name: every test that needs no database
+        env:
+          DECISIONS_BASE_HIGHEST: ${{ steps.base.outputs.highest }}
         run: bun run test:light
 
   # Measure on a fresh runner and database, independently of the complete coverage suite.
@@ -726,23 +911,39 @@ jobs:
           BEFORE: ${{ github.event.before }}
           PASSED_FILE: .budget/main-passed
         run: bun run ci:latency-reference
+      # A base with exactly the API's inputs is the same code: the two sides could differ only by the runner's noise, and
+      # a regression has no code to come from (D-399). The memory budget above is a line, not a comparison, and runs.
+      - name: whether this change can move what is measured
+        id: unchanged
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          PROOF_FAMILY: api-measurements
+          BASE_COMMIT: ${{ steps.reference.outputs.commit }}
+          REUSE: ${{ vars.CI_PROOF_REUSE }}
+        run: bun run ci:proof -- --unchanged
       - name: check out main's comparison source
+        if: steps.unchanged.outputs.unchanged != 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ steps.reference.outputs.commit }}
           path: .budget/main-source
           persist-credentials: false
       - name: install main's pinned dependencies
+        if: steps.unchanged.outputs.unchanged != 'true'
         working-directory: .budget/main-source
         run: bun install --frozen-lockfile
       - name: create main's isolated measurement database
+        if: steps.unchanged.outputs.unchanged != 'true'
         run: docker compose exec -T postgres createdb --username=purlay --owner=purlay purlay_main_control
       - name: measure main on the same runner
+        if: steps.unchanged.outputs.unchanged != 'true'
         working-directory: .budget/main-source
         env:
           DATABASE_URL: postgres://purlay:purlay@localhost:5432/purlay_main_control
         run: bun run budget:latency -- --record "$GITHUB_WORKSPACE/.budget/main-latency.json"
       - name: the latency budgets hold against main measured on this runner
+        if: steps.unchanged.outputs.unchanged != 'true'
         id: latency
         run: bun run budget:latency -- --baseline .budget/main-latency.json --record .budget/latency-current.json
       # Both raw measurements are kept, including on a failed comparison, so the next investigation has more than one p95.
@@ -823,5 +1024,16 @@ jobs:
           # well is how the pipeline and the repository end up on different
           # versions after a dependency bump, silently.
           bun-version-file: package.json
+      # A pull request may number its decision past one another open pull request holds (D-399): the check is told the
+      # highest decision of the branch this merges into, and passes a gap above it. The queue and main are told none, so
+      # what lands is contiguous. An answer it cannot read leaves the check strict.
+      - name: the highest decision of the branch this merges into
+        id: base
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.base_ref }}
+        run: bun run decisions:base -- "$BASE"
       - name: cross-document references resolve
+        env:
+          DECISIONS_BASE_HIGHEST: ${{ steps.base.outputs.highest }}
         run: bun run check:docs

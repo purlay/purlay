@@ -400,7 +400,8 @@ describe('the suite in areas, in ci.yml', () => {
     const steps = areas?.steps ?? [];
     for (const command of ['bun run db:up:tests', 'bun run db:check']) {
       const step = steps.find((candidate) => candidate.run === command);
-      expect(step?.if).toBe("matrix.area != 'web'");
+      // And not when the area is proven on these exact inputs (D-399): then nothing of it runs.
+      expect(step?.if).toBe("matrix.area != 'web' && steps.proof.outputs.reused != 'true'");
     }
     for (const variable of ['DATABASE_URL', 'REDIS_URL']) {
       expect(areas?.env?.[variable]).toContain("matrix.area != 'web' && '");

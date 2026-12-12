@@ -2,7 +2,8 @@
 
 Status: **enabled on `main` (2026-12-10)** by the ruleset `main merge queue`: rebase method, build concurrency 3, merge
 at most 1 entry at a time, wait 5 minutes, status check timeout 90 minutes (#1713). The workflows answer a queue entry
-(the `merge_group` event). To turn it off, delete that ruleset.
+(the `merge_group` event). To turn it off, first set the repository variable `CI_PROOF_REUSE` to `off` (a pull
+request's own job proofs are safe only while the queue proves what lands, D-399), then delete that ruleset.
 
 ## What the queue replaces
 
@@ -35,8 +36,11 @@ does not stop a queue entry. A workflow that is not listed (`mutations`, `board`
 
 - Every workflow above has `merge_group` beside `pull_request`. A required check that never reports would block the
   queue forever, one that is skipped would count as passed.
-- **The full suite runs.** `scope` says "not light, nothing reused" for any event but a pull request or a push to
-  `main`, and `changes` says every area changed, so no heavy job is skipped on a queue entry. `image` and
+- **The full suite runs, but for legs proven on exactly these inputs.** `scope` says "not light, nothing reused" for
+  any event but a pull request or a push to `main`, and `changes` says every area changed, so no heavy job is skipped
+  on a queue entry. A browser suite leg, a WebKit shard, a cell of `module-suites` or the `web` area whose fingerprint
+  main or the queue already passed this week does none of its work and names that run (D-399); a pull request's own
+  proofs are never believed here. `image` and
   `restore-rehearsal` decide whether the image or the backups were touched from the group's diff
   (`git diff --name-only <base_sha> <head_sha>` on a full-depth checkout), and fail closed (`relevant=true`) when it comes back empty.
 - The pull request rules (`check:pr`, `check:cla`) stay on the pull request run: a queue entry has no pull request
@@ -66,16 +70,17 @@ Needs repository admin. Do it when no pull request is in the middle of a run you
 6. Try it with a small documents pull request: **Merge when ready** puts it in the queue; watch the
    `gh-readonly-queue/...` run of `ci`, then `main`.
 
-To turn it off, clear **Require merge queue**; the workflows need no change.
+To turn it off, set the repository variable `CI_PROOF_REUSE` to `off` first (D-399), then clear **Require merge
+queue**; the workflows need no other change.
 
 ## Caveats
 
-- **Every entry runs the full suite**, 25–45 minutes, with the browser jobs, measurements and the rehearsal. The
-  documents-only shortcut (`light`) and the reuse of a pull request's proof (`reuse`) apply to pull requests and
-  pushes only. Plan runner minutes accordingly.
-- **After the merge, `ci` runs again on the push to `main`.** The pushed commit is the queue's tested head, but
-  `scope`'s reuse looks for a pull request whose tree equals it, which a queued merge never is. So the push run is a
-  full one, and `deploy` waits for it. Reusing the queue run's proof is a follow-up.
+- **Every entry runs the full suite but its proven legs**, 25–45 minutes, with the rehearsal and the measurements (a
+  measurement whose base has exactly the change's inputs is not taken: the same code can differ only by noise).
+  The documents-only shortcut (`light`) applies to pull requests only. Plan runner minutes accordingly.
+- **After the merge, `ci` runs again on the push to `main`**, and reuses the queue's run of that very commit: the queue
+  moves main to the commit it tested, so `static`, the suite, the browser suites and the suites per cell are not run
+  again; the measurements are, as main's next baselines, unless their base has exactly the same inputs (D-399). `deploy` waits for it.
 - Budgets: the browser measurements read `main`'s last measurement from the Actions cache, which a queue ref may
   not restore the way a pull request does. If a queue run reports "no baseline", the first merge to `main` writes one.
 - The repository is public, so `analyze` uploads its results on every run, queue entries included. Watch the first
@@ -83,3 +88,7 @@ To turn it off, clear **Require merge queue**; the workflows need no change.
 - A required check named in the rule that no queue run reports (a renamed or removed job) blocks the queue until the
   rule is edited. Renaming any job in the table is a protection change.
 - A failed entry removes itself and the entries behind it are rebuilt; rerun a flaky job from the queue run's page.
+- **Decision numbers.** A pull request may hold a number past another open pull request's (D-399); the queue's
+  `documents` holds the numbers contiguous, so the second of the two fails in the queue until it is renumbered.
+- **Proofs.** To make every leg run for real (after a fingerprint missed an input, say), set the repository variable
+  `CI_PROOF_REUSE` to `off`; delete it to reuse again. Proofs expire with the ISO week in their key.

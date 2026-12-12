@@ -1,5 +1,7 @@
 # D-332. A run proves only what is not already proved: a light change, and content verified before it reached main — builds on D-203, D-226, D-229
 
+*Amended by D-399: main also reuses the merge queue's run of its very commit, and a pull request run in which a job only reused a proof is no proof for main.*
+
 **Decided under the owner's standing instruction to decide and proceed**, from the request that a merge take minutes and a release ten, without raising the risk. A pull request took 26 minutes, all of it the `schema` job's coverage run of 29,889 tests (the browser suites, 10–12 minutes, ran beside it); main then ran the same 26 minutes again on a commit whose content a pull request had just passed, and the release's own pull request, which changes a version and some notes, paid it a third time. Measured, not guessed: there is no single slow test (the largest file is 6% of the time); the suite is simply large.
 
 1. **Light changes.** A pull request is *light* when every changed file is a document (`docs/`, a root `*.md`) or `package.json` with its `version` line the only line that moved. No source, test, script, workflow or dependency changed, so no test of the code can answer differently; what *can* read a document or the version is a test that needs no database, so `light-suite` runs every one of those (`bun run test:light`, about three minutes) in place of `schema`. One other file, a `package.json` change that is not the version, a patch GitHub did not send, an empty file list: not light, the whole run.

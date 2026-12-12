@@ -226,6 +226,8 @@ Desktop.ini
 
 # The latency baseline CI keeps between runs (ci.yml).
 .budget/
+# The file a job's proof is kept with in the Actions cache (scripts/ci-proof.ts).
+.proof/
 .playwright-mcp
 # local design-audit scratch (screenshots, helper)
 /.design-audit

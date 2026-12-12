@@ -161,6 +161,76 @@ describe('the document check', () => {
     expect(output).toContain('D-numbering has a gap');
   });
 
+  describe('a pull request numbered past a decision another one holds', () => {
+    const MODEL = 386;
+    /** A copy with one decision more, numbered two past the highest: the number between is another pull request's. */
+    const aCopyWithAGapBelowItsHighest = (): { root: string; highest: number } => {
+      const root = aCopy();
+      const numbers = readdirSync(join(root, 'docs/decisions'), {
+        recursive: true,
+        encoding: 'utf8',
+      }).flatMap((path) => /D-(\d+)-/.exec(path)?.[1] ?? []);
+      const highest = Math.max(...numbers.map(Number));
+      const added = highest + 2;
+      // A recent decision that amends nothing and has a cost of reversing, so the copy's only fault is the gap.
+      const model = decisionFile(root, MODEL);
+      writeFileSync(
+        join(root, model.replace(`${DECISION}${String(MODEL)}-`, `${DECISION}${String(added)}-`)),
+        readFileSync(join(root, model), 'utf8')
+          .replace(`# ${DECISION}${String(MODEL)}.`, `# ${DECISION}${String(added)}.`)
+          .replaceAll(/^\*Amended by .*$/gm, ''),
+      );
+      // Cited where it acts, and counted where the decisions are counted.
+      for (const path of ['README.md', 'docs/decisions/README.md']) {
+        const text = readFileSync(join(root, path), 'utf8').replace(
+          /(\d+) decisions\b/g,
+          `${String(numbers.length + 1)} decisions`,
+        );
+        writeFileSync(join(root, path), `${text}\nSee ${DECISION}${String(added)}.\n`);
+      }
+      return { root, highest };
+    };
+
+    const runWith = (
+      root: string,
+      environment: Record<string, string>,
+    ): { status: number; output: string } => {
+      const result = Bun.spawnSync(['python3', SCRIPT], {
+        cwd: root,
+        env: { ...process.env, ...environment },
+      });
+      return { status: result.exitCode, output: result.stdout.toString() };
+    };
+
+    /**
+     * The numbers the check calls a gap: judged by the one the copy adds, since the repository itself may be a pull
+     * request numbered past another (the very case this is about).
+     */
+    const gapOf = (output: string): string =>
+      /D-numbering has a gap \(\d+\)\n\s*(.*)/.exec(output)?.[1] ?? '';
+    const missing = (highest: number): string => `${DECISION}${String(highest + 1)}`;
+
+    test('passes a gap above the highest decision of the branch it merges into', () => {
+      const { root, highest } = aCopyWithAGapBelowItsHighest();
+      const { output } = runWith(root, { DECISIONS_BASE_HIGHEST: String(highest) });
+      expect(gapOf(output).split(', ')).not.toContain(missing(highest));
+    });
+
+    test('still fails a gap at or below the base branch’s highest decision: one main has was lost', () => {
+      const { root, highest } = aCopyWithAGapBelowItsHighest();
+      const { status, output } = runWith(root, { DECISIONS_BASE_HIGHEST: String(highest + 1) });
+      expect(status).toBe(1);
+      expect(gapOf(output).split(', ')).toContain(missing(highest));
+    });
+
+    test('fails the gap when no base is named: a queue entry and main are contiguous', () => {
+      const { root, highest } = aCopyWithAGapBelowItsHighest();
+      const { status, output } = runWith(root, { DECISIONS_BASE_HIGHEST: '' });
+      expect(status).toBe(1);
+      expect(gapOf(output).split(', ')).toContain(missing(highest));
+    });
+  });
+
   test('fails on an unresolved merge conflict, in any tracked file', () => {
     const root = aCopy();
     // Built from pieces so this file does not itself contain what the check refuses.

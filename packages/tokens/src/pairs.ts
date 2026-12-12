@@ -177,11 +177,10 @@ const HUES = ['red', 'amber', 'green', 'blue', 'violet', 'neutral', 'teal', 'pin
 const STEP = 1.08;
 const MENU_FROM_PAGE = 1.09;
 /**
- * A Board column's body, tinted toward its status's hue (D-392): the cards on it, its Add item and its empty line are drawn
- * there, and its keyboard ring. Its head is the hue's badge colours (`pill-*-bg`), its hairline the badge's edge.
+ * A Board column's body while a card is carried over it, tinted toward its status's hue (D-402; D-392 tinted it always): the
+ * cards on it, its Add item and its keyboard ring are drawn there. At rest the column is the page's own ground.
  */
 const BOARD_TINTS = HUES.map((hue) => `board-tint-${hue}`);
-const BOARD_BANDS = HUES.map((hue) => `pill-${hue}-bg`);
 /**
  * A Timeline bar's edge (D-398): its hue's dot, except green and amber, whose dot is too light on white in the light theme and
  * take their words' colour there (`bar-edge-*`). The grounds a bar sits on: a row, a weekend column, a row under the pointer.
@@ -472,7 +471,7 @@ export const PAIRS: readonly Pair[] = [
       foreground: 'table-surface',
       background,
       minimum,
-      why: 'a Board card a tone off its tinted column, as a raised surface off its page (D-392); a surface’s ratio, not a text’s',
+      why: 'a Board card a tone off its column while a card is carried over it and the column is tinted (D-402); a surface’s ratio, not a text’s',
       theme,
       tier: 'surface',
     })),
@@ -481,26 +480,22 @@ export const PAIRS: readonly Pair[] = [
     ['ink', 'ink-secondary', 'ink-tertiary'],
     BOARD_TINTS,
     TEXT,
-    'a Board column’s body: its Add item and the line an empty column says (D-392)',
+    'a Board column’s body while a card is carried over it: its Add item and the line an empty column says (D-402)',
   ),
   ...cross(
     ['work-focus'],
-    [...BOARD_TINTS, ...BOARD_BANDS],
+    BOARD_TINTS,
     BOUNDARY,
-    'the keyboard ring on a Board column’s body and on the buttons of its tonal head (D-392)',
+    'the keyboard ring on a card of a Board column that is tinted as the drop target (D-402)',
   ),
-  ...cross(
-    ['ink-secondary', 'ink-tertiary', 'pill-red-ink'],
-    BOARD_BANDS,
-    TEXT,
-    'a Board column’s tonal head: its late count, its estimate and its buttons’ glyphs, on any status’s hue (D-392)',
+  ...HUES.flatMap((hue) =>
+    ['table-surface', 'table-page'].map((background): Pair => ({
+      foreground: `pill-${hue}-dot`,
+      background,
+      minimum: BOUNDARY,
+      why: 'the 2px line in its hue under a Board column’s head and on a folded one, on the white page of light and the page and the raised surface of dark (D-402); the name and the count say the status in words',
+    })),
   ),
-  ...HUES.map((hue): Pair => ({
-    foreground: `pill-${hue}-ink`,
-    background: 'table-surface',
-    minimum: TEXT,
-    why: 'a folded Board column’s strip under the pointer: its name and count in its hue’s words on the white it turns to (D-392, D-400)',
-  })),
   ...cross(['work-focus'], WORK, BOUNDARY, 'the keyboard focus ring in the projects product'),
   ...cross(
     ['work-focus'],
@@ -695,12 +690,6 @@ export const EXEMPT: Readonly<Record<string, string>> = {
   'work-nav-hover': 'a background; it is the `background` of the pairs above',
   'switch-track':
     'the track of a switch that is off, under its white knob: the switch also has its words beside it and its knob’s place, and it looks as it did before the control edge turned opaque (D-390)',
-  ...Object.fromEntries(
-    HUES.map((hue) => [
-      `column-edge-${hue}`,
-      'decorative: a Board column’s hairline in its hue, soft in dark (D-400); the column is told by its band, its tint and its name',
-    ]),
-  ),
   ...Object.fromEntries(
     HUES.map((hue) => [
       `pill-${hue}-edge`,

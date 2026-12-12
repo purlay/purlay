@@ -328,11 +328,6 @@
       "off-scale radius 6px": 1,
       "off-scale spacing 7px": 1
     },
-    "features/projects/parts/board-card.tsx": {
-      "negative -12px": 1,
-      "nudge 2px": 2,
-      "off-scale radius 10px": 1
-    },
     "features/projects/parts/day-picker.tsx": {
       "negative -2px": 1,
       "nudge -2px": 1,

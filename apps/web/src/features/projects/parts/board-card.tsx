@@ -183,9 +183,8 @@ const TitleField = ({
       }}
       className={cn(
         className,
-        // As tall as its words, from one line: the card does not jump as the field opens. Its 2px inside, given back by a
-        // margin, keeps the words where they stood and off the field's edge.
-        'field-sizing-content -mx-0-5 line-clamp-none block resize-none rounded-1 bg-table-surface px-0-5 text-ink outline-none select-text inset-ring inset-ring-work-focus',
+        // As tall as its words: the card does not jump as the field opens, and its words stay where they stood.
+        'field-sizing-content line-clamp-none block resize-none rounded-1 bg-table-surface text-ink outline-none select-text inset-ring inset-ring-work-focus',
       )}
     />
   );
@@ -357,7 +356,7 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
           AIR[density].box,
           accent !== null && AIR[density].barred,
           chosen
-            ? 'bg-table-selected ring-accent'
+            ? 'bg-table-selected ring-work-focus'
             : note?.refused === true
               ? 'ring-pill-red-dot'
               : lifted

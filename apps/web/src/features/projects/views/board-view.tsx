@@ -25,6 +25,7 @@ import { PersonPicker } from '../parts/person-picker';
 import { useAssignMe } from '../assign-me';
 import { knownPeople } from '../projects-api';
 import { useDueChange, useRename } from './card-changes';
+import { DEFAULT_DENSITY } from './view-state';
 import { accentHue, shownAccent, useCardOptions } from '../parts/card-options';
 import { DEFAULT_HIDDEN_SET } from '../parts/view-fields';
 import { type Hue } from '../parts/pill';
@@ -312,8 +313,8 @@ const CardToolbar = ({
       className={cn(
         // Raised with its own edge, so it stands off the card in every theme, a dark one too.
         'absolute top-2 right-2 z-raised flex items-center gap-0-5 rounded-2 bg-table-surface p-0-5 shadow-raised-edge',
-        // On a phone only the menu stands, a finger's 44 in the card's corner, centred on its key line and short of its title.
-        'max-phone:-top-1 max-phone:right-0 max-phone:bg-transparent max-phone:p-0 max-phone:shadow-none',
+        // On a phone only the menu stands, a finger's 44 in the card's corner, over its key line, no strip over its title.
+        'max-phone:top-0 max-phone:right-0 max-phone:bg-transparent max-phone:p-0 max-phone:shadow-none',
         'opacity-0 transition-opacity duration-hover ease-standard group-hover:opacity-100 group-focus-within:opacity-100 has-aria-expanded:opacity-100 touch-only:opacity-100',
       )}
     >
@@ -671,7 +672,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   // The card whose Delete is being asked about.
   const [deleting, setDeleting] = useState<SnapshotItem | null>(null);
   const reduced = useReducedMotion();
-  const density = view.density ?? 'comfortable';
+  const density: SavedViewDensity = view.density ?? DEFAULT_DENSITY;
   const facts = useFacts(work);
   const assignMe = useAssignMe(work, actions, user.id);
   const rename = useRename(work, actions);

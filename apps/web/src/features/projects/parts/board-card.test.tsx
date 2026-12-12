@@ -424,6 +424,27 @@ describe('a card of the Board', () => {
     expect(reached).toEqual([]);
   });
 
+  test('a title field taken off the page unanswered (its row scrolled out of a window) is no change, said once', async () => {
+    const done: (string | null)[] = [];
+    const view = await renderApp(
+      <BoardCard
+        item={ITEM}
+        facts={FACTS}
+        today={TODAY}
+        toolbar={null}
+        rename={(title) => {
+          done.push(title);
+        }}
+      />,
+    );
+    fireEvent.input(view.getByRole('textbox', { name: 'Title of IZM-6' }), {
+      target: { value: 'Yarım kalan' },
+    });
+    view.unmount();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(done).toEqual([null]);
+  });
+
   test('a title left blank or unchanged is no change; a pasted line break is a space', () => {
     expect(renamed('   ', 'Raf montajı')).toBeNull();
     expect(renamed(' Raf montajı ', 'Raf montajı')).toBeNull();

@@ -199,6 +199,22 @@ describe('the Board’s Group and Sort (views gap V1)', () => {
     await leave(world);
   });
 
+  test('by person, Assign to me from a card’s quick actions moves it to one’s own column, the focus with it (D-394)', async () => {
+    const items = [...ITEMS, item(7, { title: 'Boya', assigneeId: null })];
+    const world = await open({ path: '?view=board&group=assignee', items });
+    const card = within(world.main()).getByRole('listitem', { name: /^IZM-7 Boya,/ });
+    act(() => {
+      card.focus();
+    });
+    await person().click(within(card).getByRole('button', { name: 'Assign to me' }));
+    await settle();
+    expect(world.updated).toMatchObject([{ itemId: id(7), request: { assigneeId: IDS.me } }]);
+    const [mine] = [...world.main().querySelectorAll<HTMLElement>('section[data-board-column]')];
+    const moved = within(must(mine)).getByRole('listitem', { name: /^IZM-7 Boya,/ });
+    expect(document.activeElement === moved).toBe(true);
+    await leave(world);
+  });
+
   test('a card dropped on a former member’s column is not sent and stays where it was', async () => {
     const items = [...ITEMS, item(7, { title: 'Boya', assigneeId: null })];
     const former = item(8, { title: 'Eski iş', assigneeId: id(990) });

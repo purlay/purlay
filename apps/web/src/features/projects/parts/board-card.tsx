@@ -119,11 +119,14 @@ const TitleField = ({
   item,
   label,
   className,
+  rows,
   onDone,
 }: {
   readonly item: SnapshotItem;
   readonly label: string;
   readonly className: string;
+  /** Its lines where a browser cannot size a field to its words: the card's own, one compact, two otherwise. */
+  readonly rows: number;
   readonly onDone: (title: string | null, byKeys: boolean) => void;
 }): React.JSX.Element => {
   // Told once: Enter or Escape ends it, and the blur of the field leaving then is not a second answer.
@@ -139,13 +142,14 @@ const TitleField = ({
   const endRef = useRef(end);
   endRef.current = end;
   useEffect(() => {
+    // Held here: by the time an effect is taken down, the ref has already let its element go.
+    const element = field.current;
     // Opened by the person's own F2 or double click: it takes the focus, its words chosen to be typed over.
-    field.current?.focus();
-    field.current?.select();
+    element?.focus();
+    element?.select();
     return (): void => {
       // Gone from the page without an answer: no change. Read once the page has settled, since a development build
       // takes an effect down and up again with its element still in place.
-      const element = field.current;
       queueMicrotask(() => {
         if (element !== null && !element.isConnected) endRef.current(null, false);
       });
@@ -156,7 +160,7 @@ const TitleField = ({
       ref={field}
       aria-label={label}
       defaultValue={item.title}
-      rows={1}
+      rows={rows}
       autoComplete="off"
       onKeyDown={(event) => {
         event.stopPropagation();
@@ -295,6 +299,9 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
         />
       );
     const due = dueChip === null || pickDue === undefined ? dueChip : pickDue(dueChip);
+    const assigneeLabel = t('projects.board.assigneeOf', {
+      name: facts.assignee?.name ?? t('projects.items.nobody'),
+    });
     const face = !shows('assignee') ? null : pickAssignee === undefined ? (
       facts.assignee === null ? null : (
         <Face
@@ -324,9 +331,9 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
             type="button"
             // Not a stop of its own: the card is the board's one stop, its menu and F2 the keys' way to the same.
             tabIndex={-1}
-            aria-label={t('projects.board.assigneeOf', {
-              name: facts.assignee?.name ?? t('projects.items.nobody'),
-            })}
+            aria-label={assigneeLabel}
+            // Who, under the pointer too, as a reader's face says it.
+            title={assigneeLabel}
             className={cn(
               'absolute inset-0 cursor-pointer rounded-pill transition-shadow duration-hover ease-standard hover:shadow-pill-hover',
               // A finger's 44 on a phone, over the foot's own height.
@@ -384,6 +391,7 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
             item={item}
             label={t('projects.board.renameField', { key: facts.key })}
             className={TITLE[density]}
+            rows={compact ? 1 : 2}
             onDone={rename}
           />
         )}

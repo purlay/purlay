@@ -513,6 +513,19 @@ describe('the audit refuses', () => {
     expect(said).toContain('at most');
   });
 
+  test('a field’s bottom edge under 3:1, the boundary a field must have (D-400)', () => {
+    const file = copy();
+    // The soft sides' own value: a bottom drawn in it would leave the field without a 3:1 boundary.
+    damage(file, 'color', 'field-edge-bottom', {
+      value: { dark: '#4a4a53', midnight: '#4b4b6e', light: '#b9c0cd' },
+    });
+    const parsed = parseTokens(file);
+    if (!parsed.ok) throw new Error(parsed.problems.join('\n'));
+    const said = audit(parsed.model).join('\n');
+    expect(said).toContain('field-edge-bottom on field (light)');
+    expect(said).toContain('field-edge-bottom on table-surface (dark)');
+  });
+
   test('a colour nobody decided anything about', () => {
     const file = copy();
     const color = file['color'];

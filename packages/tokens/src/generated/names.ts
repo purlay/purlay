@@ -99,6 +99,7 @@ export const colorTokens = [
   'button-edge-hover',
   'field-edge',
   'field-edge-hover',
+  'field-edge-bottom',
   'switch-track',
   'check-edge',
   'check-fill',

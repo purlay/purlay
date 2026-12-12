@@ -67,6 +67,8 @@ const tables = [
       category: 'export',
       tone: 'export',
       glyph: 'export',
+      wip_limit: 'export',
+      wip_mode: 'export',
     },
     inWorkspace,
   ),

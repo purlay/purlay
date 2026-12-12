@@ -55,6 +55,12 @@
  * before any item, as a make takes it to number. A renumber at the length bound is a transaction of its own: the project's row,
  * then every sibling by id.
  *
+ * A status's hard work-in-progress limit (`wip-limit.ts`, D-396) is counted under the status's row held for no key update,
+ * taken by a make, a change of status or state, or a move into another project, after every item, parent, link and sibling
+ * the write holds or reads, last before the write itself and before the project's log (level 5). The write already holds every
+ * status of its project for key share (`requireShape`), which no key update does not conflict with, and a change of the
+ * statuses waits for both; two writes into one status take turns on its row, and neither holds it while it waits for an item.
+ *
  * A writer may skip a level, never go back up one. A single item's write (`updateWorkItem`) takes its item and then asks for its
  * project and its parent only under a key-share lock, which none of these locks conflicts with but a delete's own `FOR UPDATE`;
  * a delete and a move take the whole branch, deepest first, before they change anything, so a write of an item two levels down

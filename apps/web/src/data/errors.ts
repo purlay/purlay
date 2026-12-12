@@ -16,6 +16,7 @@ import type {
   ErrorCode,
   LinkCycleDetails,
   LinkExistsDetails,
+  WipLimitReachedDetails,
 } from '@purlay/types';
 
 export type ApiErrorCode = ErrorCode | 'NETWORK' | 'MALFORMED';
@@ -53,6 +54,8 @@ export class ApiError extends Error {
   readonly cycle: LinkCycleDetails['path'] | null;
   /** The link two items already have (`LINK_EXISTS`); else null. */
   readonly existingLink: LinkExistsDetails['link'] | null;
+  /** The status a refused write would have filled past its hard limit, the limit and its count (`WIP_LIMIT_REACHED`, D-396); else null. */
+  readonly wipLimit: WipLimitReachedDetails | null;
 
   constructor(
     status: number,
@@ -71,6 +74,7 @@ export class ApiError extends Error {
     blocked: BlockedByOpenItemDetails | null = null,
     cycle: LinkCycleDetails['path'] | null = null,
     existingLink: LinkExistsDetails['link'] | null = null,
+    wipLimit: WipLimitReachedDetails | null = null,
   ) {
     super(message, cause === undefined ? undefined : { cause });
     this.name = 'ApiError';
@@ -88,6 +92,7 @@ export class ApiError extends Error {
     this.blocked = blocked;
     this.cycle = cycle;
     this.existingLink = existingLink;
+    this.wipLimit = wipLimit;
   }
 }
 

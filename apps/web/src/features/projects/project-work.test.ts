@@ -176,6 +176,43 @@ describe('a refusal in words', () => {
     ).toBe('projects.work.refused.stageOpenFinish');
   });
 
+  test('a hard work-in-progress limit’s refusal names the status and its limit, then where it is raised (D-396)', () => {
+    const full = (statusId: string): ApiError =>
+      new ApiError(
+        409,
+        'WIP_LIMIT_REACHED',
+        'full',
+        {},
+        undefined,
+        [],
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        { statusId, limit: 3, count: 3 },
+      );
+    const named = {
+      ...project,
+      statuses: [{ id: 'doing', name: 'Sürüyor', position: 0, category: 'open' }],
+    } as unknown as ProjectDetail;
+    expect(
+      refusalLines(t, describe_, full('doing'), named, items, item('task-1', 'stage-a', 2)),
+    ).toEqual({
+      words: 'projects.work.refused.wipLimit {"status":"Sürüyor","limit":3}',
+      more: 'projects.work.refused.wipLimitMore',
+    });
+    // A status removed since: the refusal as any is described.
+    expect(
+      refusalLines(t, describe_, full('gone'), named, items, item('task-1', 'stage-a', 2)).words,
+    ).toBe('described');
+  });
+
   test('an archived project’s refusal says so, whatever was changed', () => {
     const archived = new ApiError(409, 'PROJECT_ARCHIVED', 'archived');
     expect(say(archived, item('task-1', 'stage-a', 2))).toBe('projects.work.refused.archived');

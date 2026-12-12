@@ -178,6 +178,7 @@ const failureOf = (
     body.code === 'BLOCKED_BY_OPEN_ITEM' ? body.details : null,
     body.code === 'LINK_CYCLE' ? body.details.path : null,
     body.code === 'LINK_EXISTS' ? body.details.link : null,
+    body.code === 'WIP_LIMIT_REACHED' ? body.details : null,
   );
 };
 

@@ -218,6 +218,8 @@ describe('integration: making a project', () => {
           category: 'open',
           tone: 'neutral',
           glyph: 'dashed',
+          wipLimit: null,
+          wipMode: 'soft',
         },
         {
           id: expect.any(String) as string,
@@ -226,6 +228,8 @@ describe('integration: making a project', () => {
           category: 'done',
           tone: 'green',
           glyph: 'check',
+          wipLimit: null,
+          wipMode: 'soft',
         },
       ]);
       // The row says the same days, read by the database itself rather than through a driver's idea of midnight.
@@ -779,7 +783,7 @@ describe('integration: what a status looks like, and a project’s items counted
       expect((again.body as ProjectDetail).statuses).toEqual(after.statuses);
       const refused = await call('PUT', path, ada, {
         statuses: [
-          { name: 'Yapılacak', category: 'open', tone: 'pink' },
+          { name: 'Yapılacak', category: 'open', tone: 'orange' },
           { name: 'Bitti', category: 'done' },
         ],
       });

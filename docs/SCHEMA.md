@@ -3342,10 +3342,16 @@ CREATE TABLE project_statuses (
     -- projects/0014: its look, each existing status given its place's; the defaults are the first open's
     tone         TEXT NOT NULL DEFAULT 'neutral',
     glyph        TEXT NOT NULL DEFAULT 'dashed',
+    -- projects/0028: its work-in-progress limit (D-396), none and soft for every status made before it
+    wip_limit    SMALLINT,
+    wip_mode     TEXT NOT NULL DEFAULT 'soft',
+    -- projects/0028 widened it with teal and pink
     CONSTRAINT project_statuses_tone_known
-        CHECK (tone IN ('neutral', 'blue', 'violet', 'green', 'amber', 'red')),
+        CHECK (tone IN ('neutral', 'blue', 'violet', 'teal', 'green', 'amber', 'red', 'pink')),
     CONSTRAINT project_statuses_glyph_known
         CHECK (glyph IN ('dashed', 'half', 'three_quarters', 'check')),
+    CONSTRAINT project_statuses_wip_limit_range CHECK (wip_limit BETWEEN 1 AND 99),
+    CONSTRAINT project_statuses_wip_mode_known CHECK (wip_mode IN ('soft', 'hard')),
     UNIQUE (project_id, id),
     UNIQUE (project_id, position) DEFERRABLE INITIALLY DEFERRED
 );
@@ -5150,6 +5156,7 @@ projects/0024_projects_links.sql           work_item_link_kind and work_item_lin
 projects/0025_projects_body_format.sql     work_items: body_format, plain or markdown, a constant default and no rewrite, its check NOT VALID then validated; outside a transaction; the way back in its header  (D-384)
 projects/0026_projects_my_work_placements.sql my_work_placements, its keys and indexes; a new table, no backfill, no rewrite; the way back in its header  (D-386)
 projects/0027_projects_item_references.sql work_item_references, its keys and indexes; a new table, no backfill; the way back in its header  (D-391)
+projects/0028_projects_status_wip.sql      project_statuses' wip_limit and wip_mode, and teal and pink tones; expand only, no backfill; the way back in its header and docs/runbooks/migrations-0.10.3.md  (D-396)
 ```
 
 Unapplied numbers have moved several times: up by one when the administration migration was inserted,

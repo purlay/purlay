@@ -317,6 +317,13 @@ describe('an upload', () => {
     expect(await done).toMatchObject({ code: 'STAGE_HAS_OPEN_ITEMS', openItems: 4 });
   });
 
+  test('a full status’s refusal carries the status, its hard limit and its count (D-396)', async () => {
+    const done = client.upload('/u', Thing, file, {}).catch((e: unknown) => e);
+    const details = { statusId: '0199155c-9000-7b7f-8c11-2a4d3f9e1b70', limit: 3, count: 3 };
+    current().answer(409, { error: { code: 'WIP_LIMIT_REACHED', message: 'full', details } });
+    expect(await done).toMatchObject({ code: 'WIP_LIMIT_REACHED', wipLimit: details });
+  });
+
   test('a block’s refusal carries which change it refused and whether only an owner or an admin may (D-378)', async () => {
     const done = client.upload('/u', Thing, file, {}).catch((e: unknown) => e);
     current().answer(403, {

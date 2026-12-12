@@ -85,6 +85,7 @@ import { followAutomatically, followersToTell } from './followers';
 import { recordProjectChange, watchProject, type ProjectWatch } from './events';
 import { dropOthersPlacements } from './my-work';
 import type { ProjectsTx } from './schema';
+import { requireWipRoom } from './wip-limit';
 
 /** What a write did, for the caller to announce after the commit: the item, and the notices written with it. */
 export interface WorkItemWrite {
@@ -247,6 +248,8 @@ export const createWorkItem = async (
     place.project_id === null
       ? null
       : await rankLast(transaction, { projectId: place.project_id, parentId: place.parent_id }, id);
+  // Last before the write: the status's row, when its hard limit is to be counted (`lock-order.ts`).
+  await requireWipRoom(transaction, null, place);
   const row = await transaction
     .insertInto('work_items')
     .values({
@@ -563,6 +566,8 @@ export const updateWorkItem = async (
   );
   await passDependants(transaction, context, permissions, held, before, place, before.id);
   const rank = await rankFor(transaction, before, place, input.after);
+  // Last before the write: the status's row, when its hard limit is to be counted (`lock-order.ts`).
+  await requireWipRoom(transaction, before, place);
   // A save of what is already there is answered with the item as it is: its time and author of change stay, and the trail has
   // nothing.
   if (changesNothing(before, changes, place)) {

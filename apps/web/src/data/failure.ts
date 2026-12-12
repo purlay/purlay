@@ -54,6 +54,7 @@ export type FailureKey =
   | 'failure.blockingUnlink'
   | 'failure.blockingUnlinkNoLead'
   | 'failure.depthLimit'
+  | 'failure.wipLimit'
   | 'failure.workItemChanged'
   | 'failure.referencedItemBusy'
   | 'failure.commentsLimit'
@@ -203,6 +204,8 @@ export const failureKey = (code: FailureCode): FailureKey => {
       return 'failure.containerDone';
     case 'DEPTH_LIMIT':
       return 'failure.depthLimit';
+    case 'WIP_LIMIT_REACHED':
+      return 'failure.wipLimit';
     case 'WORK_ITEM_CHANGED':
       return 'failure.workItemChanged';
     case 'REFERENCED_ITEM_BUSY':

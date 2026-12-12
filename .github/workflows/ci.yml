@@ -703,52 +703,49 @@ jobs:
       - name: the API's idle memory is inside its budget
         run: bun run budget:api
 
-      # A PR compares with its actual main base on this runner, so host speed is not a code regression. A merge queue
-      # entry does the same against its group's base commit: every step below is for a push or for anything else.
-      # Separate checkouts install their own pinned dependencies and run sequential fresh API processes.
+      # The ACK round-trip and fan-out p95 and each hot path with the others busy (D-49): measured on real sockets, and
+      # blocking on a regression against main measured on this same runner, never on the line itself, nor on a number
+      # kept from another runner: one runner's floor lies from another's by more than the limit, and on identical code
+      # a push failed against a quick runner's kept number until another quick runner came (#1439, D-49). A pull
+      # request measures its base, a queue entry its group's base, a push the last commit whose push passed, so a
+      # regression that reached main fails there and is not adopted (#73). Separate checkouts install their own pinned
+      # dependencies and run sequential fresh API processes.
+      - name: the last commit main passed
+        if: github.event_name == 'push'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .budget/main-passed
+          key: budget-latency-passed-${{ github.sha }}
+          restore-keys: budget-latency-passed-
+      - name: which commit is main for this comparison
+        id: reference
+        env:
+          EVENT: ${{ github.event_name }}
+          PULL_REQUEST_BASE: ${{ github.event.pull_request.base.sha }}
+          MERGE_GROUP_BASE: ${{ github.event.merge_group.base_sha }}
+          BEFORE: ${{ github.event.before }}
+          PASSED_FILE: .budget/main-passed
+        run: bun run ci:latency-reference
       - name: check out main's comparison source
-        if: github.event_name != 'push'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          ref: ${{ steps.reference.outputs.commit }}
           path: .budget/main-source
           persist-credentials: false
       - name: install main's pinned dependencies
-        if: github.event_name != 'push'
         working-directory: .budget/main-source
         run: bun install --frozen-lockfile
       - name: create main's isolated measurement database
-        if: github.event_name != 'push'
         run: docker compose exec -T postgres createdb --username=purlay --owner=purlay purlay_main_control
       - name: measure main on the same runner
-        if: github.event_name != 'push'
         working-directory: .budget/main-source
         env:
           DATABASE_URL: postgres://purlay:purlay@localhost:5432/purlay_main_control
         run: bun run budget:latency -- --record "$GITHUB_WORKSPACE/.budget/main-latency.json"
-
-      # The ACK round-trip and fan-out p95 (D-49): measured on two real sockets, and blocking on a
-      # regression against the last measurement on main — never on the line itself, which a shared
-      # runner moves by tens of percent. A pull request reads main's baseline (the cache is shared
-      # downward); only main writes one, and only after its own run passed, so a regression that
-      # reached main fails there and does not become the new normal (#73).
-      - name: the last latency measured on main
-        if: github.event_name == 'push'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .budget/latency.json
-          key: budget-latency-${{ github.sha }}
-          restore-keys: budget-latency-
-      - name: the latency budgets hold against main's last measurement
+      - name: the latency budgets hold against main measured on this runner
         id: latency
-        run: |
-          if [ "$GITHUB_EVENT_NAME" != "push" ]; then
-            bun run budget:latency -- --baseline .budget/main-latency.json --record .budget/latency-current.json
-          else
-            bun run budget:latency -- --keep .budget/latency.json --record .budget/latency-current.json
-          fi
-      # The baseline is never replaced by a regression. Keep its raw trials separately,
-      # including on a failed comparison, so the next investigation has more than one p95.
+        run: bun run budget:latency -- --baseline .budget/main-latency.json --record .budget/latency-current.json
+      # Both raw measurements are kept, including on a failed comparison, so the next investigation has more than one p95.
       - name: keep the current latency trials
         if: always() && steps.latency.outcome != 'skipped'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -759,12 +756,18 @@ jobs:
             .budget/main-latency.json
           include-hidden-files: true
           retention-days: 7
-      - name: keep this measurement as main's baseline
+      - name: write this commit as main's reference
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          COMMIT: ${{ github.sha }}
+          PASSED_FILE: .budget/main-passed
+        run: bun run ci:latency-reference -- --passed
+      - name: keep this commit as main's reference
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: .budget/latency.json
-          key: budget-latency-${{ github.sha }}
+          path: .budget/main-passed
+          key: budget-latency-passed-${{ github.sha }}
 
   # The required check named `verify`: the static checks and every test, as one verdict (#791). It runs
   # whatever happened before it — a job whose dependency failed is skipped by default, and branch protection

@@ -398,6 +398,20 @@ describe('whose proofs a run believes', () => {
     expect(trusts('refs/heads/gh-readonly-queue/other/pr-1', { event: 'push' })).toBe(false);
     expect(trusts('refs/heads/mainline', { event: 'push' })).toBe(false);
   });
+
+  test('the queue’s ref is matched whole: a prefix, a suffix or a deeper path does not make a queue ref', () => {
+    for (const ref of [
+      'refs/heads/xgh-readonly-queue/main/pr-1',
+      'xrefs/heads/gh-readonly-queue/main/pr-1',
+      'refs/heads/gh-readonly-queue/main/../evil',
+      'refs/heads/gh-readonly-queue/main/pr-1/extra',
+      'refs/heads/gh-readonly-queue/main/',
+      'refs/heads/gh-readonly-queue/mainx/pr-1',
+      'refs/tags/gh-readonly-queue/main/pr-1',
+    ]) {
+      expect(trusts(ref, { event: 'push' }), ref).toBe(false);
+    }
+  });
 });
 
 /** A GitHub that answers from a table: the `gh api` path picks the answer. */
@@ -412,6 +426,7 @@ const github =
   };
 
 const LEG = 'module-suites (chat)';
+const WORK_STEP = 'the suites that belong to no module, in this cell';
 const RUNNER = 'ubuntu24/X64';
 /** The commit the proving run checked out. */
 const COMMIT = 'c'.repeat(40);
@@ -424,10 +439,28 @@ const treeOf = (files: readonly TrackedFile[]): string =>
     .join('\n');
 
 const cache = (key: string, ref: string): string => JSON.stringify({ key, ref });
-const runOf = (event: string, repository = 'o/r', path = '.github/workflows/ci.yml'): string =>
-  JSON.stringify({ event, path, repository, head_sha: COMMIT });
-const jobsOf = (conclusion: string, reused = false): string =>
-  JSON.stringify({ name: LEG, conclusion, reused });
+/** A moment in the week of `PREFIX` (2026-W50, Monday the 7th to Sunday the 13th), and one in the week before. */
+const THIS_WEEK = '2026-12-08T10:00:00Z';
+const LAST_WEEK = '2026-12-02T10:00:00Z';
+const runOf = (
+  event: string,
+  repository = 'o/r',
+  path = '.github/workflows/ci.yml',
+  startedAt = THIS_WEEK,
+): string =>
+  JSON.stringify({ event, path, repository, head_sha: COMMIT, run_started_at: startedAt });
+/** The proving job: it began at 10:05 and ended at 10:45, and the step that does the work ended as `worked` says. */
+const jobsOf = (conclusion: string, reused = false, worked = true): string =>
+  JSON.stringify({
+    name: LEG,
+    conclusion,
+    reused,
+    worked,
+    started_at: '2026-12-08T10:05:00Z',
+    completed_at: '2026-12-08T10:45:00Z',
+  });
+/** An artifact the proving job uploaded before it ended. */
+const UPLOADED = '2026-12-08T10:44:00Z';
 
 /** A proof kept by run 77, attempt 1, on `ref`, whose run and job say `run` and `jobs`. */
 const proofWorld = (
@@ -438,8 +471,8 @@ const proofWorld = (
 ): Record<string, string> => ({
   'actions/caches': cache(`${PREFIX}-77-1`, ref),
   'actions/runs/77/attempts/1/jobs': jobs,
-  'actions/runs/77/artifacts': '1',
-  'actions/runs/77': run,
+  'actions/runs/77/artifacts': UPLOADED,
+  'actions/runs/77/attempts/1': run,
   [`git/trees/${COMMIT}`]: treeOf(TREE),
   ...overrides,
 });
@@ -459,6 +492,8 @@ const find = (
       family: 'module-suites',
       runner: RUNNER,
       fingerprint: FINGERPRINT,
+      week: '2026-W50',
+      workStep: WORK_STEP,
     },
     github(answers),
   );
@@ -582,6 +617,47 @@ describe('a proof', () => {
     ).toBeNull();
   });
 
+  test('is not believed when the step that does the work did not succeed: an all-skipped job is no proof', () => {
+    expect(
+      find(proofWorld('refs/heads/main', runOf('push'), jobsOf('success', false, false))),
+    ).toBeNull();
+  });
+
+  test('is not believed when its run began in another week than its key names', () => {
+    expect(
+      find(
+        proofWorld(
+          'refs/heads/main',
+          runOf('push', 'o/r', '.github/workflows/ci.yml', LAST_WEEK),
+          jobsOf('success'),
+        ),
+      ),
+    ).toBeNull();
+    expect(
+      find(
+        proofWorld(
+          'refs/heads/main',
+          runOf('push', 'o/r', '.github/workflows/ci.yml', 'not a date'),
+          jobsOf('success'),
+        ),
+      ),
+    ).toBeNull();
+  });
+
+  test('is judged by the attempt its key names: a later attempt’s answers do not stand for an earlier one', () => {
+    const attemptTwo = (conclusion: string): Record<string, string> => ({
+      'actions/caches': cache(`${PREFIX}-77-2`, 'refs/heads/main'),
+      'actions/runs/77/attempts/2/jobs': jobsOf(conclusion),
+      'actions/runs/77/attempts/2': runOf('push'),
+      'actions/runs/77/attempts/1/jobs': jobsOf('failure'),
+      'actions/runs/77/attempts/1': runOf('push'),
+      'actions/runs/77/artifacts': UPLOADED,
+      [`git/trees/${COMMIT}`]: treeOf(TREE),
+    });
+    expect(find(attemptTwo('success'))).toEqual({ run: '77', attempt: '2' });
+    expect(find(attemptTwo('failure'))).toBeNull();
+  });
+
   test('is not believed when that job itself only reused a proof: a proof is a run, not a chain', () => {
     expect(find(proofWorld('refs/heads/main', runOf('push'), jobsOf('success', true)))).toBeNull();
   });
@@ -596,7 +672,7 @@ describe('a proof', () => {
     expect(
       find(
         proofWorld('refs/heads/main', runOf('push'), jobsOf('success'), {
-          'actions/runs/77/artifacts': '0',
+          'actions/runs/77/artifacts': '',
         }),
         undefined,
         'area-web',
@@ -604,12 +680,27 @@ describe('a proof', () => {
     ).toBeNull();
   });
 
+  test('needs an artifact its job uploaded, not one another attempt of the run left', () => {
+    for (const uploaded of ['2026-12-08T10:00:00Z', '2026-12-08T11:00:00Z', 'not a date']) {
+      expect(
+        find(
+          proofWorld('refs/heads/main', runOf('push'), jobsOf('success'), {
+            'actions/runs/77/artifacts': uploaded,
+          }),
+          undefined,
+          'area-web',
+        ),
+        uploaded,
+      ).toBeNull();
+    }
+  });
+
   test('is not found when GitHub does not answer: the job runs', () => {
     expect(find({})).toBeNull();
     expect(
       find(
         proofWorld('refs/heads/main', runOf('push'), jobsOf('success'), {
-          'actions/runs/77': 'not json',
+          'actions/runs/77/attempts/1': 'not json',
         }),
       ),
     ).toBeNull();
@@ -634,6 +725,7 @@ describe('the lines CI reads', () => {
     EVENT: 'merge_group',
     PROOF_FAMILY: 'module-suites',
     PROOF_LEG: LEG,
+    PROOF_WORK_STEP: WORK_STEP,
     ImageOS: 'ubuntu24',
     RUNNER_ARCH: 'X64',
   };
@@ -662,7 +754,7 @@ describe('the lines CI reads', () => {
     const answers = {
       'actions/caches': cache(`${key}-77-1`, 'refs/heads/main'),
       'actions/runs/77/attempts/1/jobs': jobsOf('success'),
-      'actions/runs/77': runOf('push'),
+      'actions/runs/77/attempts/1': runOf('push'),
       [`git/trees/${COMMIT}`]: treeOf(TREE),
     };
     expect(main(environment, withIndex(answers), NOW)).toBe(`key=${key}\nreused=true\nrun=77`);
@@ -680,11 +772,24 @@ describe('the lines CI reads', () => {
     expect(asked.filter((command) => command.startsWith('gh'))).toEqual([]);
   });
 
+  test('a scheduled run never looks: it runs every leg, and says the key all the same', () => {
+    const asked: string[] = [];
+    const spawn: Run = (command) => {
+      asked.push(command.join(' '));
+      return withIndex({ 'actions/caches': cache(`${key}-77-1`, 'refs/heads/main') })(command);
+    };
+    expect(main({ ...environment, EVENT: 'schedule' }, spawn, NOW)).toBe(
+      `key=${key}\nreused=false\nrun=`,
+    );
+    expect(asked.filter((command) => command.startsWith('gh'))).toEqual([]);
+  });
+
   test('refuse a family it does not know, or no leg', () => {
     expect(() =>
       main({ ...environment, PROOF_FAMILY: 'everything' }, withIndex({}), NOW),
     ).toThrow();
     expect(() => main({ ...environment, PROOF_LEG: '' }, withIndex({}), NOW)).toThrow();
+    expect(() => main({ ...environment, PROOF_WORK_STEP: '' }, withIndex({}), NOW)).toThrow();
   });
 });
 
@@ -795,6 +900,12 @@ describe('a measurement against a base with exactly these inputs', () => {
       'unchanged=false',
     );
   });
+
+  test('is always taken on a scheduled run: the weekly run does everything', () => {
+    expect(measuredBaseIsThis({ ...environment, EVENT: 'schedule' }, spawnWith(TREE))).toBe(
+      'unchanged=false',
+    );
+  });
 });
 
 describe('the command', () => {
@@ -809,6 +920,7 @@ describe('the command', () => {
     EVENT: 'merge_group',
     PROOF_FAMILY: 'module-suites',
     PROOF_LEG: LEG,
+    PROOF_WORK_STEP: WORK_STEP,
     GITHUB_SERVER_URL: 'https://github.example',
   };
 
@@ -881,7 +993,7 @@ describe('the command', () => {
         withBase({
           'actions/caches': cache(`${key}-77-1`, 'refs/heads/main'),
           'actions/runs/77/attempts/1/jobs': jobsOf('success'),
-          'actions/runs/77': runOf('push'),
+          'actions/runs/77/attempts/1': runOf('push'),
           [`git/trees/${COMMIT}`]: treeOf(TREE),
         }),
         root,
@@ -924,7 +1036,53 @@ const PROVEN: Readonly<Record<string, Family>> = {
 /** Steps of a proven job that run whether or not a proof stands for the work. */
 const ALWAYS_RUN = /^(actions\/checkout|oven-sh\/setup-bun)@/;
 
+describe('the module-suites matrix', () => {
+  // The fingerprint leaves `docs/decisions/**` out of this family because no cell runs chat and projects together
+  // (`module-new.integration.test.ts` needs both). A cell that did would read the decision record unseen.
+  test('is exactly none, chat and projects: a new cell must be weighed against the fingerprint’s exclusions', () => {
+    const cells = Bun.spawnSync(
+      ['bun', '--no-env-file', 'run', 'apps/api/src/testing/module-cells-matrix.ts'],
+      { stdout: 'pipe', stderr: 'pipe' },
+    );
+    expect(cells.exitCode, cells.stderr.toString()).toBe(0);
+    expect(JSON.parse(cells.stdout.toString()) as unknown).toEqual(['none', 'chat', 'projects']);
+  });
+});
+
+describe('the services a job starts', () => {
+  const DIGEST = /@sha256:[0-9a-f]{64}$/;
+  const compose = readFileSync('docker-compose.yml', 'utf8');
+  const imageOf = (name: string): string =>
+    new RegExp(`^\\s+image: (${name}:\\S+)$`, 'm').exec(compose)?.[1] ?? '';
+
+  test('postgres and redis are pinned by digest: a tag moves, and a moved image is other inputs', () => {
+    for (const name of ['postgres', 'redis']) expect(imageOf(name), name).toMatch(DIGEST);
+  });
+
+  test('the compose file is read by every job, so its digests are in every fingerprint', () => {
+    expect(ALWAYS).toContain('docker-compose.yml');
+  });
+});
+
 describe('the workflow', () => {
+  test('runs everything once a week, from main, with reuse switched off', () => {
+    const on = (workflow as unknown as { on: { schedule?: { cron: string }[] } }).on;
+    expect(on.schedule?.map((entry) => entry.cron)).toEqual(['0 3 * * 1']);
+  });
+
+  test('a scheduled run measures against the commit before main’s head', () => {
+    const measuring = workflow.jobs['api-measurements']?.steps ?? [];
+    const parent = measuring.find((step) => step.id === 'parent');
+    expect(parent?.if).toBe("github.event_name == 'schedule'");
+    expect(parent?.run).toContain('git rev-parse HEAD^');
+    const reference = measuring.find((step) => step.id === 'reference');
+    expect(reference?.env?.['SCHEDULE_PARENT']).toBe('${{ steps.parent.outputs.commit }}');
+    const mutating = workflow.jobs['mutations-changed']?.steps.find((step) =>
+      step.run?.startsWith('bun run mutate'),
+    );
+    expect(mutating?.env?.['BASE']).toContain("|| 'HEAD^'");
+  });
+
   for (const [name, family] of Object.entries(PROVEN)) {
     const job = workflow.jobs[name];
     describe(name, () => {
@@ -941,6 +1099,13 @@ describe('the workflow', () => {
         expect(steps[proof]?.run).toBe('bun run ci:proof');
         const install = steps.findIndex((step) => step.run === 'bun install --frozen-lockfile');
         expect(proof).toBeLessThan(install);
+      });
+
+      test('names the step that does the work, which only a leg that did it can have succeeded', () => {
+        const work = steps[proof]?.env?.['PROOF_WORK_STEP'];
+        const step = steps.slice(proof + 1).find((candidate) => candidate.name === work);
+        expect(step, `no step named "${String(work)}"`).toBeDefined();
+        expect(step?.if ?? '').toContain("steps.proof.outputs.reused != 'true'");
       });
 
       test('names the leg as GitHub names the check, so the proof’s job can be found', () => {

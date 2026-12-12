@@ -35,8 +35,11 @@ suites per cell again on inputs nothing had touched.
    with that exact prefix through the API and believes one only when GitHub says it was kept on a ref this run trusts,
    by a run of `.github/workflows/ci.yml` in this repository with the event that ref implies (`push` on main,
    `merge_group` on the queue's branch, `pull_request` on a pull request's ref), whose job of that exact name
-   succeeded *without* itself reusing a proof, and, for the `web` area, whose coverage artifact is still there to
-   download. On main and in the queue the run's own commit (its `head_sha`, the commit it ran on) is listed through the
+   succeeded *without* itself reusing a proof, whose own work step (named per job in `PROOF_WORK_STEP`: a job whose
+   steps were all skipped concludes `success` too) succeeded and was not skipped, and which began in the ISO week the
+   key names. The run, its jobs and the step are read for the attempt the key names (`/runs/<run>/attempts/<n>`), never
+   the run's latest; for the `web` area the coverage artifact must still be there to download and must have been
+   uploaded within that attempt's job (an artifact belongs to the run, so its time is the attempt's proof). On main and in the queue the run's own commit (its `head_sha`, the commit it ran on) is listed through the
    API and fingerprinted again, and must give the same fingerprint: an entry is an index to a run, never a claim, so
    one written by anything else (a workflow dispatched on a branch named like the queue's, say) names a run of other
    inputs and proves nothing. Then the leg runs none of its work, succeeds, and says which run stood for it in a step of its own ("an
@@ -49,8 +52,8 @@ suites per cell again on inputs nothing had touched.
    proofs would stand between it and main.
 4. **No chains, no old proofs.** A job that reused a proof keeps none, and a proof whose job reused one is not
    believed. The ISO week is in the key, so the first run of every week proves each leg from nothing: what a
-   fingerprint cannot see (the date, the network, a runner image within its family) is met within a week, with no
-   scheduled run of its own. The repository variable `CI_PROOF_REUSE=off` turns every lookup off at once.
+   fingerprint cannot see (the date, the network, a runner image within its family) is met within a week, and by the
+   weekly scheduled run of item 8. The repository variable `CI_PROOF_REUSE=off` turns every lookup off at once.
 5. **Main reuses the queue's run of its very commit** (amends D-332). The queue moves main to the commit it tested (in
    8 of 8 measured merges the push's commit was the queue run's head), so `scope` first looks for a `merge_group` run
    of exactly the pushed commit whose `verify` succeeded with every heavy job succeeded; its legs may have reused
@@ -71,6 +74,19 @@ suites per cell again on inputs nothing had touched.
    change, was dropped from the queue by `api-measurements` on two different metrics in two measurements (list p95
    34.3 against 32.6, then link write 104.9 against 100.5), on an API identical on both sides.
 
+8. **Images by digest, and a weekly full run.** `postgres` and `redis` in `docker-compose.yml` are pinned by digest
+   (`postgres` to the digest production already runs): a tag that moves is other inputs the fingerprint cannot see, and
+   the compose file is in every fingerprint, so a changed digest is a new proof. `ci` also runs on a schedule, Monday
+   03:00 UTC, on main's head, in a concurrency group of its own (in main's it would replace a push run waiting its
+   turn): every leg runs and none looks for a proof (the lookup is made only for a pull request, the queue and a push),
+   and no measurement is skipped as unchanged. Its comparisons need a base and a scheduled run has none of its own:
+   `api-measurements` measures against `HEAD^` of main's head, and `mutations-changed` diffs against it. Main's last
+   passed commit is not used: it is usually the head itself, and a commit compared with itself measures nothing. The
+   deploy workflow acts on `push` runs only, so a scheduled run publishes nothing.
+
+A test holds the `module-suites` matrix to `none`, `chat` and `projects`: the exclusion of the decision record above
+rests on no cell running chat and projects together, so a cell added fails it until the exclusion is weighed again.
+
 The required checks keep their eight names; a cancelled or failed leg is still a refusal; no threshold, floor or
 budget moved. `verify` and `schema` are unchanged: a proven leg succeeded, and a leg is proven only by an exact match.
 
@@ -80,9 +96,9 @@ request is the pull request's word. *Restoring proofs with `actions/cache/restor
 another queue ref's entries, and the scope rules would decide trust implicitly; listing through the API names the ref
 GitHub recorded, and the code decides. *Path filters in place of fingerprints:* D-332 rejected them for `schema`,
 and they are still a guess; a fingerprint over every file but a short, tripwired list is a claim about that list
-alone. *Proving the `api` area by its own imports:* its tests copy and check the whole repository. *A scheduled full
-`ci` run on main:* `api-measurements` and `mutations-changed` have no base to compare a scheduled run with; the week in
-the key re-proves every leg on the first run of the week instead. *Reusing a measurement's proof:* a measurement
+alone. *Proving the `api` area by its own imports:* its tests copy and check the whole repository. *Only the week in
+the key to re-prove every leg:* the first run of a week that happens to be a documents change proves nothing about
+the legs it skips; the scheduled run does. *Reusing a measurement's proof:* a measurement
 compares with main as it is now, so a proof of an earlier pass says nothing; only a base of exactly the same inputs
 does, and then there is nothing to compare.
 

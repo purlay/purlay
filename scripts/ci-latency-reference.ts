@@ -3,7 +3,8 @@
  * A shared runner's floor moves between hosts by more than the latency limit allows, so a number kept from
  * another runner is never the baseline: a pull request measures its base, a queue entry its group's base, and
  * a push to main the last commit whose push passed (kept in the Actions cache), so a regression that reached
- * main is still not adopted (#73). With none kept, a push measures the commit main was before it.
+ * main is still not adopted (#73), and the weekly scheduled run the commit before main's head: a run whose own push
+ * is the last that passed would otherwise measure the head against itself. With none kept, a push measures the commit main was before it.
  *
  *   EVENT=push BEFORE=<sha> PASSED_FILE=<file> bun run ci:latency-reference                 which commit to measure
  *   COMMIT=<sha> PASSED_FILE=<file> bun run ci:latency-reference -- --passed              keep it after a passing push
@@ -19,6 +20,8 @@ export interface ReferenceInput {
   readonly pullRequestBase?: string | undefined;
   readonly mergeGroupBase?: string | undefined;
   readonly before?: string | undefined;
+  /** On a scheduled run, the commit before main's head (the checkout's `HEAD^`). */
+  readonly scheduleParent?: string | undefined;
   /** The kept file's contents: the last commit whose push passed, if one was kept. */
   readonly passed?: string | undefined;
 }
@@ -36,6 +39,8 @@ export const referenceOf = (input: ReferenceInput): string => {
       return commitOf(input.pullRequestBase, 'the pull request’s base');
     case 'merge_group':
       return commitOf(input.mergeGroupBase, 'the queue entry’s base');
+    case 'schedule':
+      return commitOf(input.scheduleParent, 'the commit before main’s head');
     case 'push':
       return (input.passed ?? '').trim() === ''
         ? commitOf(input.before, 'the commit main was before this push')
@@ -67,6 +72,7 @@ export const main = (
     pullRequestBase: environment['PULL_REQUEST_BASE'],
     mergeGroupBase: environment['MERGE_GROUP_BASE'],
     before: environment['BEFORE'],
+    scheduleParent: environment['SCHEDULE_PARENT'],
     passed: kept !== undefined && existsSync(kept) ? readFileSync(kept, 'utf8') : undefined,
   })}`;
   const output = environment['GITHUB_OUTPUT'];

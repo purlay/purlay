@@ -12,7 +12,7 @@ name: purlay
 
 services:
   postgres:
-    image: postgres:18-alpine
+    image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
     restart: unless-stopped
     environment:
       POSTGRES_USER: purlay
@@ -70,7 +70,7 @@ services:
   # The cloud's shared state (D-201): the bus, the limiters and presence. Nothing is kept — all of it is
   # ephemeral by design, and a restart is what the adapters' failure modes are tested against.
   redis:
-    image: redis:8-alpine
+    image: redis:8-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
     restart: unless-stopped
     command: ['redis-server', '--save', '', '--appendonly', 'no']
     ports:

@@ -8,9 +8,14 @@ on:
     branches: [main]
   # A GitHub merge queue entry: the same checks, on the queued commit (docs/runbooks/merge-queue.md).
   merge_group:
+  # Once a week, from main's head: every leg runs, none reuses a proof, and the measurements compare with main's
+  # previous commit (D-399). What a fingerprint cannot see — the date, the network, an image — is met here.
+  schedule:
+    - cron: '0 3 * * 1'
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # The weekly run has a group of its own: sharing main's, it would replace a push run waiting its turn.
+  group: ci-${{ github.event_name == 'schedule' && 'schedule' || github.ref }}
   # Only a pull request's superseded run is cancelled. On main every commit is
   # checked: cancelling the first of two quick merges left it never verified (#202). A merge queue entry has a ref
   # of its own, so it never shares a group, and is never cancelled by a newer one.
@@ -169,7 +174,7 @@ jobs:
       # branch; the ratchet fetches its one commit.
       - name: the scale's lists only shrink
         # A pull request merges into `base_ref`; a queue entry has none, and is judged against the group's base.
-        if: github.event_name != 'push'
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
         env:
           BASE: ${{ github.base_ref || github.event.merge_group.base_ref }}
         run: bun run scale:ratchet "origin/${BASE#refs/heads/}"
@@ -286,6 +291,7 @@ jobs:
           REPOSITORY: ${{ github.repository }}
           PROOF_FAMILY: module-suites
           PROOF_LEG: module-suites (${{ matrix.cell }})
+          PROOF_WORK_STEP: the suites that belong to no module, in this cell
           # The switch: the repository variable CI_PROOF_REUSE=off makes every leg run, and still keep proofs.
           REUSE: ${{ vars.CI_PROOF_REUSE }}
         run: bun run ci:proof
@@ -392,7 +398,8 @@ jobs:
         env:
           # A pull request is measured against its base branch, a queue entry against the commit its group is built on,
           # a push to main against the commit it moved on from.
-          BASE: ${{ github.base_ref && format('origin/{0}', github.base_ref) || github.event.merge_group.base_sha || github.event.before }}
+          # The weekly run is on main's head and compares with the commit before it.
+          BASE: ${{ github.base_ref && format('origin/{0}', github.base_ref) || github.event.merge_group.base_sha || github.event.before || 'HEAD^' }}
         run: bun run mutate --changed="$BASE" --shard=${{ matrix.index }}/${{ strategy.job-total }}
 
   # The browser tests: the production build and a seeded real API, in real Chromium,
@@ -445,6 +452,7 @@ jobs:
           REPOSITORY: ${{ github.repository }}
           PROOF_FAMILY: browser
           PROOF_LEG: browser (${{ matrix.project }}, ${{ matrix.part }}, ${{ matrix.shard }})
+          PROOF_WORK_STEP: the browser tests
           # The switch: the repository variable CI_PROOF_REUSE=off makes every leg run, and still keep proofs.
           REUSE: ${{ vars.CI_PROOF_REUSE }}
         run: bun run ci:proof
@@ -517,6 +525,7 @@ jobs:
           PROOF_FAMILY: browser
           MATCHED_KEY: ${{ steps.baseline.outputs.cache-matched-key }}
           REUSE: ${{ vars.CI_PROOF_REUSE }}
+          EVENT: ${{ github.event_name }}
         run: bun run ci:proof -- --unchanged
       # The measuring tests by themselves, on one worker: inside the parallel run another test competed
       # for the runner while they measured, and the same code's cold load read anywhere from 86 to 178 ms.
@@ -724,6 +733,7 @@ jobs:
           REPOSITORY: ${{ github.repository }}
           PROOF_FAMILY: schema-web
           PROOF_LEG: schema-area (${{ matrix.area }})
+          PROOF_WORK_STEP: this area's tests, with coverage
           PROOF_ARTIFACT: area-${{ matrix.area }}
           # The switch: the repository variable CI_PROOF_REUSE=off makes every leg run, and still keep proofs.
           REUSE: ${{ vars.CI_PROOF_REUSE }}
@@ -877,6 +887,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The weekly run reads the commit before main's head.
+          fetch-depth: ${{ github.event_name == 'schedule' && 2 || 1 }}
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
@@ -902,9 +914,15 @@ jobs:
           path: .budget/main-passed
           key: budget-latency-passed-${{ github.sha }}
           restore-keys: budget-latency-passed-
+      # The weekly run is on main's head, whose own push may be the last that passed: it compares with the commit before.
+      - name: the commit before main's head
+        id: parent
+        if: github.event_name == 'schedule'
+        run: echo "commit=$(git rev-parse HEAD^)" >> "$GITHUB_OUTPUT"
       - name: which commit is main for this comparison
         id: reference
         env:
+          SCHEDULE_PARENT: ${{ steps.parent.outputs.commit }}
           EVENT: ${{ github.event_name }}
           PULL_REQUEST_BASE: ${{ github.event.pull_request.base.sha }}
           MERGE_GROUP_BASE: ${{ github.event.merge_group.base_sha }}
@@ -921,6 +939,7 @@ jobs:
           PROOF_FAMILY: api-measurements
           BASE_COMMIT: ${{ steps.reference.outputs.commit }}
           REUSE: ${{ vars.CI_PROOF_REUSE }}
+          EVENT: ${{ github.event_name }}
         run: bun run ci:proof -- --unchanged
       - name: check out main's comparison source
         if: steps.unchanged.outputs.unchanged != 'true'

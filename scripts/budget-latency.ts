@@ -20,8 +20,7 @@ export const spawnCommand = async (command: string, args: readonly string[]): Pr
 export const main = async (
   environment: Readonly<Record<string, string | undefined>>,
   args: readonly string[],
-  run: (args: readonly string[]) => Promise<number> = async (given) =>
-    await spawnCommand(COMMAND, given),
+  run: typeof spawnCommand = spawnCommand,
 ): Promise<{ readonly line: string | null; readonly code: number }> => {
   const url = environment['DATABASE_URL'] ?? '';
   if (url === '' || !(await reachable(url))) {
@@ -34,7 +33,7 @@ export const main = async (
         }
       : { line: `budget:latency — ${reason}: the latency budgets were NOT measured.`, code: 0 };
   }
-  return { line: null, code: await run(args) };
+  return { line: null, code: await run(COMMAND, args) };
 };
 
 /** Says what the door said, if anything, and answers the exit code. */

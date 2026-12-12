@@ -44,10 +44,23 @@ import { WorkGlyph } from './parts/work-glyph';
 const FIRST_PAGE = 5;
 const NEXT_PAGE = 25;
 
+interface MessagesPage {
+  readonly before?: string;
+  readonly limit: number;
+}
+interface PlacesPage {
+  readonly cursor?: string;
+  readonly limit: number;
+}
+const FIRST_MESSAGES: MessagesPage = { limit: FIRST_PAGE };
+const FIRST_PLACES: PlacesPage = { limit: FIRST_PAGE };
+
 const ROW =
-  'group/row grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 rounded-md px-2 py-2 text-left no-underline transition-colors duration-hover ease-standard hover:bg-table-hover max-phone:min-h-touch';
+  'flex items-start gap-3 rounded-md px-2 py-2 text-left no-underline transition-colors duration-hover ease-standard hover:bg-table-hover max-phone:min-h-touch';
 const LINE = 'flex min-w-0 flex-wrap items-baseline gap-x-1 text-meta text-ink-secondary';
-const EXCERPT = 'col-start-2 m-0 truncate text-meta text-ink-secondary';
+const EXCERPT = 'm-0 truncate text-meta text-ink-secondary';
+/** The line and the excerpt, beside the row's face. */
+const TEXT = 'flex min-w-0 flex-1 flex-col';
 
 /** The bidirectional controls and zero-width characters: in words a stranger wrote they could hide or reorder what is read. */
 const UNSAFE = /[​‎‏‪-‮⁠⁦-⁩﻿]/gu;
@@ -99,7 +112,7 @@ const useLink = (href: string): React.AnchorHTMLAttributes<HTMLAnchorElement> =>
   const { navigate } = useRoute();
   return {
     href,
-    onClick: (event) => {
+    onClick: (event: React.MouseEvent<HTMLAnchorElement>): void => {
       if (handledByBrowser(event)) return;
       event.preventDefault();
       navigate(href);
@@ -133,26 +146,26 @@ const MessageRow = ({
     <li className="m-0 list-none">
       <a {...link} data-ring-on="" className={ROW}>
         {message.sender === null ? (
-          <span aria-hidden="true" className="row-span-2 size-face rounded-pill bg-surface-well" />
+          <span aria-hidden="true" className="size-face shrink-0 rounded-pill bg-surface-well" />
         ) : (
-          <span className="row-span-2">
-            <Face name={name} username={message.sender.username} size="md" />
-          </span>
+          <Face name={name} username={message.sender.username} size="md" />
         )}
-        <span className={LINE}>
-          <b className="font-medium text-ink">{name}</b>
-          <span className="min-w-0 break-words">{placeOf(t, message)}</span>
-          <time
-            dateTime={message.sentAt}
-            title={format.absolute(message.sentAt)}
-            className="ml-1 text-fine text-ink-tertiary tabular-nums"
-          >
-            {format.time(message.sentAt, systemClock.now())}
-          </time>
+        <span className={TEXT}>
+          <span className={LINE}>
+            <b className="font-medium text-ink">{name}</b>
+            <span className="min-w-0 break-words">{placeOf(t, message)}</span>
+            <time
+              dateTime={message.sentAt}
+              title={format.absolute(message.sentAt)}
+              className="ml-1 text-fine text-ink-tertiary tabular-nums"
+            >
+              {format.time(message.sentAt, systemClock.now())}
+            </time>
+          </span>
+          <p className={EXCERPT}>
+            <Keyed words={lineOfMessage(message.content, itemId)} itemKey={itemKey} />
+          </p>
         </span>
-        <p className={EXCERPT}>
-          <Keyed words={lineOfMessage(message.content, itemId)} itemKey={itemKey} />
-        </p>
         <VisuallyHidden>{t('mentions.goToMessage')}</VisuallyHidden>
       </a>
     </li>
@@ -179,30 +192,34 @@ const PlaceRow = ({
       <a {...link} data-ring-on="" className={ROW}>
         <span
           aria-hidden="true"
-          className="row-span-2 grid size-face place-items-center rounded-md bg-surface-well text-ink-tertiary"
+          className="grid size-face shrink-0 place-items-center rounded-md bg-surface-well text-ink-tertiary"
         >
           <WorkGlyph name={mention.source === 'comment' ? 'comment' : 'task'} />
         </span>
-        <span className={LINE}>
-          <span>
-            {t(mention.source === 'comment' ? 'mentions.comment' : 'mentions.description')}
+        <span className={TEXT}>
+          <span className={LINE}>
+            <span>
+              {t(mention.source === 'comment' ? 'mentions.comment' : 'mentions.description')}
+            </span>
+            {mention.item.key === null ? null : (
+              <span className="font-mono text-caption font-medium text-ink">
+                {mention.item.key}
+              </span>
+            )}
+            <span className="min-w-0 truncate text-ink">{mention.item.title}</span>
+            <time
+              dateTime={mention.referencedAt}
+              title={format.absolute(mention.referencedAt)}
+              className="ml-1 text-fine text-ink-tertiary tabular-nums"
+            >
+              {format.time(mention.referencedAt, systemClock.now())}
+            </time>
           </span>
-          {mention.item.key === null ? null : (
-            <span className="font-mono text-caption font-medium text-ink">{mention.item.key}</span>
-          )}
-          <span className="min-w-0 truncate text-ink">{mention.item.title}</span>
-          <time
-            dateTime={mention.referencedAt}
-            title={format.absolute(mention.referencedAt)}
-            className="ml-1 text-fine text-ink-tertiary tabular-nums"
-          >
-            {format.time(mention.referencedAt, systemClock.now())}
-          </time>
+          <p className={EXCERPT}>
+            {name === null ? null : <span className="text-ink-tertiary">{`${name}: `}</span>}
+            <Keyed words={mention.excerpt} itemKey={itemKey} />
+          </p>
         </span>
-        <p className={EXCERPT}>
-          {name === null ? null : <span className="text-ink-tertiary">{`${name}: `}</span>}
-          <Keyed words={mention.excerpt} itemKey={itemKey} />
-        </p>
         <VisuallyHidden>{t('mentions.goToItem')}</VisuallyHidden>
       </a>
     </li>
@@ -321,14 +338,14 @@ export const ItemMentions = ({
     queryKey: keys.messageMentions(workspace.id, itemId),
     enabled: runsChat,
     queryFn: ({ pageParam, signal }) => api.recordMentions(workspace.id, itemId, pageParam, signal),
-    initialPageParam: { limit: FIRST_PAGE } as { before?: string; limit: number },
+    initialPageParam: FIRST_MESSAGES,
     getNextPageParam: (last) =>
       last.nextCursor === null ? undefined : { before: last.nextCursor, limit: NEXT_PAGE },
   });
   const places = useInfiniteQuery({
     queryKey: keys.itemMentions(workspace.id, itemId),
     queryFn: ({ pageParam, signal }) => api.itemMentions(workspace.id, itemId, pageParam, signal),
-    initialPageParam: { limit: FIRST_PAGE } as { cursor?: string; limit: number },
+    initialPageParam: FIRST_PLACES,
     getNextPageParam: (last) =>
       last.nextCursor === null ? undefined : { cursor: last.nextCursor, limit: NEXT_PAGE },
   });

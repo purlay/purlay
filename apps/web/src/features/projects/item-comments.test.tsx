@@ -621,7 +621,7 @@ describe('a comment being written (r2 M2)', () => {
 
 describe('a comment an address points at (D-395)', () => {
   const scrolled: Element[] = [];
-  let original: typeof Element.prototype.scrollIntoView | undefined;
+  let original: PropertyDescriptor | undefined;
   const at = (n: number): string => `/w/acme/projects/none?item=${ITEM}&comment=${commentId(n)}`;
 
   const drawAt = async (
@@ -629,10 +629,13 @@ describe('a comment an address points at (D-395)', () => {
     over: Partial<Api>,
   ): Promise<Awaited<ReturnType<typeof renderApp>>> => {
     scrolled.length = 0;
-    original = Element.prototype.scrollIntoView;
-    Element.prototype.scrollIntoView = function (this: Element) {
-      scrolled.push(this);
-    };
+    original = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
+    Object.defineProperty(Element.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: function (this: Element): void {
+        scrolled.push(this);
+      },
+    });
     const view = await renderApp(
       <SessionGate>
         <WorkspaceScopeProvider slug="acme" notFound={<p>missing</p>}>
@@ -652,7 +655,8 @@ describe('a comment an address points at (D-395)', () => {
   };
 
   afterEach(() => {
-    if (original !== undefined) Element.prototype.scrollIntoView = original;
+    if (original === undefined) Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    else Object.defineProperty(Element.prototype, 'scrollIntoView', original);
   });
 
   test('is scrolled to and marked once the pages that hold it are read, and the address drops the comment', async () => {
@@ -670,7 +674,8 @@ describe('a comment an address points at (D-395)', () => {
     expect(asked).toEqual([undefined, 'next']);
     const target = view.container.querySelector(`#comment-${commentId(3)}`);
     expect(target).not.toBeNull();
-    expect(scrolled).toEqual([target as Element]);
+    expect(scrolled).toHaveLength(1);
+    expect(scrolled[0]).toBe(target);
     expect(target?.hasAttribute('data-landed')).toBe(true);
     expect(
       view.container.querySelector(`#comment-${commentId(1)}`)?.hasAttribute('data-landed'),

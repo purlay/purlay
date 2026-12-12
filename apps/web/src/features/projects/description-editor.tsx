@@ -293,7 +293,11 @@ export const DescriptionEditor = ({
   );
   const picker = useItemPicker({
     listId: pickerId,
-    trigger: referenceWords === null ? null : referenceTrigger(referenceWords),
+    // `/item` is chat's command; a description opens the picker with `#` and a key's start.
+    trigger:
+      referenceWords === null
+        ? null
+        : referenceTrigger({ ...referenceWords, atMessageStart: false }),
     references,
     placement: 'below',
     onChoose: (item, label, chosen) => {

@@ -132,5 +132,7 @@ describe('a reference’s label (D-393)', () => {
     }
     expect(referenceLabel('WEB\n12')).toBe('WEB 12');
     expect(referenceLabel('x'.repeat(300))).toHaveLength(200);
+    expect(referenceLabel(`${'x'.repeat(199)}😀`)).toBe('x'.repeat(199));
+    expect(referenceLabel('WEB\u200f-12\u061c')).toBe('WEB-12');
   });
 });

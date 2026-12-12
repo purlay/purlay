@@ -593,8 +593,15 @@ describe('the item picker in a description (D-393)', () => {
     act(() => {
       box.focus();
     });
+    // `/item` is chat's command: at the start of a description it is words, and nothing is asked.
+    const command = new DataTransfer();
+    command.setData('text/plain', '/item');
+    fireEvent.paste(box, { clipboardData: command });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(view.queryByRole('listbox', { name: 'Items to refer to' })).toBeNull();
+    expect(asked).toEqual([]);
     const words = new DataTransfer();
-    words.setData('text/plain', 'Önce #gir');
+    words.setData('text/plain', ' Önce #gir');
     fireEvent.paste(box, { clipboardData: words });
     const list = await view.findByRole('listbox', { name: 'Items to refer to' });
     await view.findByRole('option', { name: /WEB-12/ });

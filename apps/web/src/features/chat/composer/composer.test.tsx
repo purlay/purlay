@@ -4050,6 +4050,24 @@ describe('the item picker (D-393)', () => {
     expect(box().value).toBe(`#zzq [item](purlay:item/${WEB14}) `);
   });
 
+  test('Enter before the answer to what is typed now neither sends nor writes the item of an older answer', async () => {
+    const { view, box, user, sent } = await mount({ api: aSearch().api });
+    // The first answer still on its way: Enter is held, nothing is sent.
+    await user.type(box(), '#che{Enter}');
+    expect(sent()).toEqual([]);
+    expect(box().value).toBe('#che');
+    await pause();
+    expect(optionsOf(view)).toHaveLength(1);
+    // Two letters more: the last list stays on screen, but it answers "che", not "check".
+    await user.type(box(), 'ck{Enter}');
+    expect(box().value).toBe('#check');
+    expect(listOf(view)?.getAttribute('aria-busy')).toBe('true');
+    await pause();
+    await user.keyboard('{Enter}');
+    expect(box().value).toBe(`[WEB-12](purlay:item/${WEB12}) `);
+    expect(sent()).toEqual([]);
+  });
+
   test('passes the accessibility audit while open', async () => {
     const { view, box, user } = await mount({ api: aSearch().api });
     await user.type(box(), '#che');

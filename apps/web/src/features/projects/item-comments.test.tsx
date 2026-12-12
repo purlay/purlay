@@ -618,3 +618,72 @@ describe('a comment being written (r2 M2)', () => {
     again.unmount();
   });
 });
+
+describe('a comment an address points at (D-395)', () => {
+  const scrolled: Element[] = [];
+  let original: typeof Element.prototype.scrollIntoView | undefined;
+  const at = (n: number): string => `/w/acme/projects/none?item=${ITEM}&comment=${commentId(n)}`;
+
+  const drawAt = async (
+    path: string,
+    over: Partial<Api>,
+  ): Promise<Awaited<ReturnType<typeof renderApp>>> => {
+    scrolled.length = 0;
+    original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this);
+    };
+    const view = await renderApp(
+      <SessionGate>
+        <WorkspaceScopeProvider slug="acme" notFound={<p>missing</p>}>
+          <ItemComments
+            itemId={ITEM}
+            members={MEMBERS}
+            people={MEMBERS.map((each) => each.user)}
+            created={null}
+            archived={false}
+          />
+        </WorkspaceScopeProvider>
+      </SessionGate>,
+      { api: aSignedInApi(over), storage, path },
+    );
+    await settle();
+    return view;
+  };
+
+  afterEach(() => {
+    if (original !== undefined) Element.prototype.scrollIntoView = original;
+  });
+
+  test('is scrolled to and marked once the pages that hold it are read, and the address drops the comment', async () => {
+    const asked: (string | undefined)[] = [];
+    const view = await drawAt(at(3), {
+      itemComments: (_workspace, _item, after) => {
+        asked.push(after);
+        return Promise.resolve(
+          after === undefined
+            ? page([aComment(1), aComment(2)], 'next')
+            : page([aComment(3)], null),
+        );
+      },
+    });
+    expect(asked).toEqual([undefined, 'next']);
+    const target = view.container.querySelector(`#comment-${commentId(3)}`);
+    expect(target).not.toBeNull();
+    expect(scrolled).toEqual([target as Element]);
+    expect(target?.hasAttribute('data-landed')).toBe(true);
+    expect(
+      view.container.querySelector(`#comment-${commentId(1)}`)?.hasAttribute('data-landed'),
+    ).toBe(false);
+    expect(view.world.history.stack.at(-1)).toBe(`/w/acme/projects/none?item=${ITEM}`);
+  });
+
+  test('a comment that is gone is no error: nothing is marked and the address drops it', async () => {
+    const view = await drawAt(at(9), {
+      itemComments: () => Promise.resolve(page([aComment(1)], null)),
+    });
+    expect(scrolled).toEqual([]);
+    expect(view.container.querySelector('[data-landed]')).toBeNull();
+    expect(view.world.history.stack.at(-1)).toBe(`/w/acme/projects/none?item=${ITEM}`);
+  });
+});

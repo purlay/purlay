@@ -400,6 +400,8 @@ export const open = async ({
       workItem: (_workspace, itemId) =>
         Promise.resolve(recordOf(snapshot.find((each) => each.id === itemId) ?? item(99))),
       itemComments: () => Promise.resolve({ data: [], nextCursor: null }),
+      itemMentions: () => Promise.resolve({ data: [], nextCursor: null }),
+      recordMentions: () => Promise.resolve({ data: [], nextCursor: null }),
       itemFollow: () => Promise.resolve({ following: false }),
       ...over,
     }),

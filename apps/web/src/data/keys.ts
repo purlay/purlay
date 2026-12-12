@@ -201,6 +201,11 @@ export const keys = {
   /** What the item picker offers for the words typed (D-393), in the items' family: an item's change reads it again. */
   referenceCandidates: (workspaceId: string, words: string) =>
     ['work-items', workspaceId, 'reference-candidates', words] as const,
+  /** An item's "Mentioned in" from projects and from chat (D-395), in the items' family: a change to an item reads them again. */
+  itemMentions: (workspaceId: string, itemId: string) =>
+    ['work-items', workspaceId, 'mentions', itemId] as const,
+  messageMentions: (workspaceId: string, itemId: string) =>
+    ['work-items', workspaceId, 'message-mentions', itemId] as const,
   /** The workspace answered the resolve as a route nobody has (a guest let into chat alone): its texts draw labels. */
   referencesClosed: (workspaceId: string) =>
     ['work-items', workspaceId, 'references-closed'] as const,

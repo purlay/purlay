@@ -325,6 +325,8 @@ const draw = async ({
           return update(request);
         },
         itemComments: () => Promise.resolve({ data: [], nextCursor: null }),
+        itemMentions: () => Promise.resolve({ data: [], nextCursor: null }),
+        recordMentions: () => Promise.resolve({ data: [], nextCursor: null }),
         itemFollow: () => Promise.resolve({ following: false }),
         deleteWorkItem: () => Promise.resolve(),
         projectOverview: () => Promise.resolve({ rows: [], noProjectCount: 0, myOpenCount: 0 }),

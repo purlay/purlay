@@ -9,7 +9,11 @@
  * - **A sent comment rises into its place** (`ui/arrival.ts`); the first page, and every page after it, does not.
  */
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useInfiniteQuery,
+  useQueryClient,
+  type UseInfiniteQueryResult,
+} from '@tanstack/react-query';
 import { plainItemReferences } from '@purlay/markdown';
 import {
   WORK_ITEM_COMMENT_MAX,
@@ -18,6 +22,9 @@ import {
   type WorkspaceMember,
 } from '@purlay/types';
 import { keys } from '../../data/keys';
+import { useRoute } from '../../router/router-provider';
+import { commentInSearch, withoutComment } from '../../router/project-addresses';
+import { useReducedMotion } from '../../ui/reduced-motion';
 import { ItemReference } from '../content/references/item-reference';
 import { useClientStorage } from '../../data/storage-provider';
 import { useI18n } from '../../i18n/i18n-provider';
@@ -471,12 +478,15 @@ const CommentRow = ({
   members,
   people,
   arrival,
+  landed,
   canEdit,
 }: {
   readonly comment: WorkItemComment;
   readonly members: readonly WorkspaceMember[];
   readonly people: readonly User[];
   readonly arrival: ReturnType<ReturnType<typeof useArrivals>>;
+  /** An address pointed at this comment, a moment ago. */
+  readonly landed: boolean;
   readonly canEdit: boolean;
 }): React.JSX.Element => {
   const { t, format } = useI18n();
@@ -499,7 +509,12 @@ const CommentRow = ({
       queryKey: [...keys.workItems(workspace.id), 'comments', comment.itemId],
     });
   return (
-    <li {...arrival} className="group flex list-none gap-3 data-arrived:animate-arrive">
+    <li
+      {...arrival}
+      id={`comment-${comment.id}`}
+      data-landed={landed ? '' : undefined}
+      className="group flex list-none gap-3 rounded-lg data-arrived:animate-arrive data-landed:bg-warning-subtle"
+    >
       {author === undefined ? (
         <span aria-hidden="true" className="size-face-md shrink-0 rounded-pill bg-surface-well" />
       ) : (
@@ -633,6 +648,64 @@ const Created = ({
   );
 };
 
+/** How long a comment an address pointed at stays marked. */
+const LANDED_MS = 2_000;
+
+/**
+ * The comment an address points at (`&comment=`, from an item's "Mentioned in", D-395): the pages are read until it is among
+ * them, it is scrolled to and marked for a moment, and the address drops it, so the panel closed and opened again does not
+ * scroll again. A comment that is gone (deleted since) is no error: the address only drops it.
+ */
+const useLandedComment = (
+  comments: readonly WorkItemComment[],
+  pages: Pick<
+    UseInfiniteQueryResult<unknown>,
+    'isPending' | 'hasNextPage' | 'isFetchingNextPage' | 'fetchNextPage'
+  >,
+): string | null => {
+  const { search, pathname, navigate } = useRoute();
+  const reduced = useReducedMotion();
+  const target = commentInSearch(search);
+  const found = target !== null && comments.some((comment) => comment.id === target);
+  const [landed, setLanded] = useState<string | null>(null);
+  const { isPending, hasNextPage, isFetchingNextPage, fetchNextPage } = pages;
+  useEffect(() => {
+    if (target === null || isPending || isFetchingNextPage) return;
+    if (!found && hasNextPage) {
+      void fetchNextPage();
+      return;
+    }
+    if (found) {
+      document
+        .getElementById(`comment-${target}`)
+        ?.scrollIntoView({ block: 'center', behavior: reduced ? 'auto' : 'smooth' });
+      setLanded(target);
+    }
+    navigate(`${pathname}${withoutComment(search)}`, { replace: true });
+  }, [
+    target,
+    found,
+    isPending,
+    isFetchingNextPage,
+    hasNextPage,
+    fetchNextPage,
+    reduced,
+    navigate,
+    pathname,
+    search,
+  ]);
+  useEffect(() => {
+    if (landed === null) return;
+    const timer = setTimeout(() => {
+      setLanded(null);
+    }, LANDED_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [landed]);
+  return landed;
+};
+
 const ItemComments = ({
   itemId,
   members,
@@ -677,6 +750,7 @@ const ItemComments = ({
     pages.data === undefined ? undefined : comments.map((comment) => comment.id),
     itemId,
   );
+  const landed = useLandedComment(comments, pages);
   return (
     <div>
       {pages.isPending ? (
@@ -709,6 +783,7 @@ const ItemComments = ({
               members={members}
               people={people}
               arrival={arrival(comment.id)}
+              landed={landed === comment.id}
               canEdit={canEdit}
             />
           ))}

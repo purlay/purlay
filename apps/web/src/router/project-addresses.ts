@@ -5,6 +5,7 @@
  * routes, which read the manifests.
  */
 const ITEM_PARAM = 'item';
+const COMMENT_PARAM = 'comment';
 export const PROJECT_PARAM = 'project';
 
 /** An id as the server spells one: anything else in an address is not asked for. */
@@ -14,7 +15,9 @@ const ID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
 export const itemPath = (itemId: string): string =>
   `projects/none?${ITEM_PARAM}=${encodeURIComponent(itemId)}`;
 
-export const itemHref = (slug: string, itemId: string): string => `/w/${slug}/${itemPath(itemId)}`;
+/** An item's address; with a comment, the panel scrolls to it and marks it for a moment (D-395). */
+export const itemHref = (slug: string, itemId: string, commentId?: string): string =>
+  `/w/${slug}/${itemPath(itemId)}${commentId === undefined ? '' : `&${COMMENT_PARAM}=${encodeURIComponent(commentId)}`}`;
 
 /**
  * The Overview with one project marked and in view, relative to the workspace, as a notice spells a place (D-373's due notice:
@@ -46,6 +49,17 @@ const idIn = (search: string, param: string): string | null => {
 
 /** The item an address opens, or null; anything that is not an id is not asked for. */
 export const itemInSearch = (search: string): string | null => idIn(search, ITEM_PARAM);
+
+/** The comment an address asks the open item's panel to scroll to, or null. */
+export const commentInSearch = (search: string): string | null => idIn(search, COMMENT_PARAM);
+
+/** The same address without its comment: what the address becomes once the comment is shown. */
+export const withoutComment = (search: string): string => {
+  const params = new URLSearchParams(search);
+  params.delete(COMMENT_PARAM);
+  const rest = params.toString();
+  return rest === '' ? '' : `?${rest}`;
+};
 
 /** The project an address opens, or null. */
 export const projectInSearch = (search: string): string | null => idIn(search, PROJECT_PARAM);

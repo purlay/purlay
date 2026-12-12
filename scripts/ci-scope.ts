@@ -11,12 +11,17 @@
  * - **reuse** (pushes to main): the commit's tree is the tree of a pull request's head whose own `verify` succeeded
  *   with the heavy jobs *run*, not skipped — the same content, proven by the same jobs. Or the commit is a light
  *   change on top of a base that is itself reused (a release: version and notes on a tested tree), to depth
- *   `DEPTH`. A rebase that changed the tree (main moved) matches nothing and gets the full run, as before.
+ *   `DEPTH`. A rebase that changed the tree (main moved) matches nothing and gets the full run, as before. Or —
+ *   first, and the usual case with the merge queue — the commit is the very one a `merge_group` run passed: the queue
+ *   moves main to the commit it tested (D-399). A pull request run in which a heavy job only reused a proof is no
+ *   proof for main, since a pull request's own proofs are its code's to write; the queue's run may have reused one,
+ *   since the queue believes only main's and its own (`scripts/ci-proof.ts`).
  *
  *   bun run ci:scope        in CI: writes `light=…` and `reuse=…` to its output
  */
 import { appendFileSync } from 'node:fs';
 import { run, type Run } from './ci-changes';
+import { REUSED_STEP } from './ci-proof';
 
 /** Documents a test can read, and that no code reads as input to anything but a test: `docs/` and the root `*.md`. */
 const DOCUMENT = /^(docs\/|[^/]+\.md$)/;
@@ -142,13 +147,62 @@ const pullsOf = (
 const treeOfCommit = (repository: string, commit: string, spawn: Run): string =>
   ask(spawn, [`repos/${repository}/git/commits/${commit}`, '--jq', '.tree.sha']);
 
+/** A job of a run as GitHub reports it: how it ended, and whether it only reused a proof (`REUSED_STEP` succeeded). */
+interface Job {
+  readonly conclusion: string;
+  readonly reused: boolean;
+}
+
 /**
- * Whether a job *ran and succeeded*: a plain job by its name, a matrix by every one of its legs, which GitHub names
- * `browser (chromium-dark, suite, 1)`. A name with no job, and a matrix with one leg that did not succeed, did not run.
+ * Whether a job *succeeded*: a plain job by its name, a matrix by every one of its legs, which GitHub names
+ * `browser (chromium-dark, suite, 1)`. A name with no job, and a matrix with one leg that did not succeed, did not.
  */
-const ran = (jobs: ReadonlyMap<string, string>, name: string): boolean => {
+const ran = (jobs: ReadonlyMap<string, Job>, name: string): boolean => {
   const legs = [...jobs].filter(([job]) => job === name || job.startsWith(`${name} (`));
-  return legs.length > 0 && legs.every(([, conclusion]) => conclusion === 'success');
+  return legs.length > 0 && legs.every(([, job]) => job.conclusion === 'success');
+};
+
+/** The newest finished `ci` run of `event` on `head`, or '' when there is none. */
+const newestRun = (repository: string, head: string, event: string, spawn: Run): string =>
+  ask(spawn, [
+    `repos/${repository}/actions/workflows/ci.yml/runs?head_sha=${head}&event=${event}&per_page=20`,
+    '--jq',
+    '[.workflow_runs[] | select(.status == "completed")] | sort_by(.created_at) | last | .id // empty',
+  ]);
+
+/** The jobs of a run, by name. */
+const jobsOf = (repository: string, id: string, spawn: Run): Map<string, Job> => {
+  const marker = JSON.stringify(REUSED_STEP);
+  return new Map(
+    ask(spawn, [
+      `repos/${repository}/actions/runs/${id}/jobs`,
+      '--paginate',
+      '--jq',
+      `.jobs[] | "\\(.name)\\t\\(.conclusion)\\t\\([.steps[]? | select(.name == ${marker} and .conclusion == "success")] | length > 0)"`,
+    ])
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => {
+        const [name = '', conclusion = '', reused = 'false'] = line.split('\t');
+        return [name, { conclusion, reused: reused === 'true' }] as const;
+      }),
+  );
+};
+
+/**
+ * Whether the merge queue's own run of exactly `commit` passed with every heavy job: the queue moves main to the commit
+ * it tested, so a push of that commit is content the queue already proved. Its legs may have reused proofs: the queue
+ * believes only main's and its own. An unreadable answer is "no".
+ */
+const queueProved = (repository: string, commit: string, spawn: Run): boolean => {
+  try {
+    const id = newestRun(repository, commit, 'merge_group', spawn);
+    if (id === '') return false;
+    const jobs = jobsOf(repository, id, spawn);
+    return jobs.get('verify')?.conclusion === 'success' && HEAVY.every((heavy) => ran(jobs, heavy));
+  } catch {
+    return false;
+  }
 };
 
 /** What a pull request's own newest finished `ci` run proved about its head, or null when it proved nothing. */
@@ -158,26 +212,18 @@ const evidenceOf = (
   base: string,
   spawn: Run,
 ): Evidence | null => {
-  const id = ask(spawn, [
-    `repos/${repository}/actions/workflows/ci.yml/runs?head_sha=${head}&event=pull_request&per_page=20`,
-    '--jq',
-    '[.workflow_runs[] | select(.status == "completed")] | sort_by(.created_at) | last | .id // empty',
-  ]);
+  const id = newestRun(repository, head, 'pull_request', spawn);
   if (id === '') return null;
-  const jobs = new Map(
-    ask(spawn, [
-      `repos/${repository}/actions/runs/${id}/jobs`,
-      '--paginate',
-      '--jq',
-      '.jobs[] | "\\(.name)\\t\\(.conclusion)"',
-    ])
-      .split('\n')
-      .filter(Boolean)
-      .map((line) => line.split('\t') as [string, string]),
-  );
-  if (jobs.get('verify') !== 'success') return null;
+  const jobs = jobsOf(repository, id, spawn);
+  if (jobs.get('verify')?.conclusion !== 'success') return null;
+  // A pull request's run may have believed its own earlier runs, whose proofs its own code could have written: a job
+  // it did not run itself is no proof for main.
+  if ([...jobs.values()].some((job) => job.reused)) return null;
   if (HEAVY.every((name) => ran(jobs, name))) return { kind: 'full', base };
-  if (jobs.get('light-suite') === 'success' && jobs.get('schema') === 'skipped') {
+  if (
+    jobs.get('light-suite')?.conclusion === 'success' &&
+    jobs.get('schema')?.conclusion === 'skipped'
+  ) {
     return { kind: 'light', base };
   }
   return null;
@@ -197,6 +243,7 @@ export const reuses = (
   },
 ): boolean => {
   if (depth <= 0) return false;
+  if (queueProved(repository, commit, spawn)) return true;
   try {
     const tree = treeOfCommit(repository, commit, spawn);
     for (const [, head, base] of pullsOf(repository, commit, spawn, sleep)) {

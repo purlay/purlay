@@ -235,6 +235,78 @@ describe('a commit on main whose content was verified before', () => {
     expect(slept).toEqual([5, 10, 15]);
   });
 
+  test('is not one whose pull request run reused a proof for a heavy job: a pull request may have written it', () => {
+    expect(
+      reuses(
+        'o/r',
+        'C',
+        github(
+          world(
+            FULL.replace(
+              'browser (chromium-dark, suite)\tsuccess',
+              'browser (chromium-dark, suite)\tsuccess\ttrue',
+            ),
+          ),
+        ),
+      ),
+    ).toBe(false);
+    expect(
+      reuses('o/r', 'C', github(world(FULL.replace('static\tsuccess', 'static\tsuccess\tfalse')))),
+    ).toBe(true);
+    // Any job, a heavy one or not: an area or a WebKit shard it only reused is a pull request's word too.
+    expect(reuses('o/r', 'C', github(world(`${FULL}\nschema-area (web)\tsuccess\ttrue`)))).toBe(
+      false,
+    );
+  });
+
+  describe('the merge queue’s run of the very same commit (D-399)', () => {
+    /** Main's commit C, which no pull request's head has the tree of, and the queue's run 88 of C itself. */
+    const queued = (
+      jobs: string,
+      overrides: Record<string, string> = {},
+    ): Record<string, string> => ({
+      'git/commits/C': 'treeC',
+      'commits/C/pulls': '7 H B',
+      'git/commits/H': 'treeOther',
+      'head_sha=C&event=merge_group': '88',
+      'runs/88/jobs': jobs,
+      ...overrides,
+    });
+
+    test('is proof: main was moved to the commit the queue tested, so it is the same content', () => {
+      expect(reuses('o/r', 'C', github(queued(FULL)))).toBe(true);
+    });
+
+    test('is proof though its legs reused proofs: the queue believes only main’s and its own', () => {
+      expect(
+        reuses(
+          'o/r',
+          'C',
+          github(
+            queued(
+              FULL.replace(
+                'browser (chromium-dark, suite)\tsuccess',
+                'browser (chromium-dark, suite)\tsuccess\ttrue',
+              ),
+            ),
+          ),
+        ),
+      ).toBe(true);
+    });
+
+    test('is no proof when it did not pass, or did not run a heavy job', () => {
+      expect(
+        reuses('o/r', 'C', github(queued(FULL.replace('verify\tsuccess', 'verify\tfailure')))),
+      ).toBe(false);
+      expect(
+        reuses('o/r', 'C', github(queued(FULL.replace('static\tsuccess', 'static\tcancelled')))),
+      ).toBe(false);
+      expect(reuses('o/r', 'C', github(queued(FULL, { 'head_sha=C&event=merge_group': '' })))).toBe(
+        false,
+      );
+    });
+  });
+
   test('is not traced back further than the depth allows', () => {
     expect(reuses('o/r', 'C', github(world(LIGHT)), 0)).toBe(false);
   });

@@ -445,7 +445,7 @@ Deploying, self-hosting, configuration, mail delivery, monitoring, running the c
 | [D-336](operations/D-336-traces-without-sdk.md) | Traces across a request, a job and a fact's delivery, without an SDK and off by default (#1307) |  |  |
 | [D-349](operations/D-349-page-asked-while-client-being-rebuilt-gets.md) | A page asked for while the client is being rebuilt gets a short self-refreshing 503, and the demo confirms what its readers need | 2026-11-26 |  |
 
-### engineering (34)
+### engineering (35)
 
 The repository, CI, tests, coverage, tooling, how documents and decisions are kept
 
@@ -478,13 +478,14 @@ The repository, CI, tests, coverage, tooling, how documents and decisions are ke
 | [D-294](engineering/D-294-new-module-command-derived-lists.md) | A new module is made by a command whose result the guards accept, and a list that can be derived is not kept by hand |  |  |
 | [D-304](engineering/D-304-ci-browsers-pinned-image.md) | CI starts browsers from their pinned image instead of installing system packages in every job |  |  |
 | [D-313](engineering/D-313-issue-claimed-by-command-board-stage.md) | An issue is claimed with a command, and the board's stage is derived from who holds it | 2026-11-18 |  |
-| [D-332](engineering/D-332-run-proves-only-unproved.md) | A run proves only what is not already proved: a light change, and content verified before it reached main |  |  |
+| [D-332](engineering/D-332-run-proves-only-unproved.md) | A run proves only what is not already proved: a light change, and content verified before it reached main |  | D-399 |
 | [D-333](engineering/D-333-hot-path-floor-spread-20ms.md) | A hot path timed with the others busy is allowed a floor spread of 20 ms, not 10 |  |  |
 | [D-341](engineering/D-341-suite-runs-three-areas.md) | The suite runs as three areas, side by side, and each file is held to the floor in the process of its own area | 2026-11-26 |  |
 | [D-345](engineering/D-345-one-file-per-decision.md) | The decision record is one file per decision, indexed by category, and a new one is made by a command | 2026-11-26 |  |
 | [D-354](engineering/D-354-code-nothing-runs-removed-with-accounts-card.md) | Code nothing runs is removed, with the Accounts card and the map half of the push bound | 2026-11-27 |  |
 | [D-369](engineering/D-369-projects-performance-gate-at-two-cpu-speeds.md) | Projects performance gate at two CPU speeds, a stated scroll speed and the first openings | 2026-12-01 |  |
 | [D-381](engineering/D-381-api-s-idle-memory-bound-128-mib.md) | The API's idle memory bound is 128 MiB, the cost of the Projects module | 2026-12-07 |  |
+| [D-399](engineering/D-399-job-leg-not-run-again-on-proven-inputs.md) | A job leg is not run again on inputs a trusted run already passed; main reuses the queue's run of its very commit; a pull request may number its decision past an open one | 2026-12-12 |  |
 
 ### integrations (7)
 

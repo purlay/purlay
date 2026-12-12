@@ -17,6 +17,9 @@ const workflow = Bun.YAML.parse(readFileSync('.github/workflows/ci.yml', 'utf8')
   jobs: Record<string, Job>;
 };
 
+/** The only condition a suite's step may carry: no run GitHub vouches for passed it on exactly these inputs (D-399). */
+const PROVEN_ELSEWHERE = "steps.proof.outputs.reused != 'true'";
+
 describe('the complete CI coverage suite', () => {
   // The suite runs as areas side by side, `schema-area`, and `schema` puts them together (D-341). What was true of the
   // one job is true of each area, and of the whole: the same two reasons to skip, and no other.
@@ -43,11 +46,12 @@ describe('the complete CI coverage suite', () => {
     expect(schema?.if).toBe(`always() && ${SKIPPED_FOR_TWO_REASONS}`);
   });
 
-  test('cannot conditionally skip the complete suite or ignore its failure', () => {
+  test('cannot conditionally skip the complete suite, but for an exact proof, or ignore its failure', () => {
     const tests =
       workflow.jobs['schema-area']?.steps.filter((step) => step.run === 'bun run test:all') ?? [];
     expect(tests).toHaveLength(1);
-    expect(tests[0]?.if).toBeUndefined();
+    // The one condition: a run GitHub vouches for already passed this area on exactly these inputs (D-399).
+    expect(tests[0]?.if).toBe(PROVEN_ELSEWHERE);
     expect(tests[0]?.['continue-on-error']).not.toBe(true);
     const floor =
       workflow.jobs['schema']?.steps.filter((step) => step.run === 'bun run coverage:floor') ?? [];
@@ -163,7 +167,7 @@ describe('the suites-per-cell job', () => {
     expect(job?.strategy?.['fail-fast']).toBe(false);
     const runs = job?.steps.filter((step) => step.run?.startsWith('bun run modules:suites')) ?? [];
     expect(runs.map((step) => step.run)).toEqual(['bun run modules:suites -- ${{ matrix.cell }}']);
-    expect(runs[0]?.if).toBeUndefined();
+    expect(runs[0]?.if).toBe(PROVEN_ELSEWHERE);
     expect(runs[0]?.['continue-on-error']).not.toBe(true);
     expect(job?.steps.some((step) => step.run === 'bun run db:up:tests')).toBe(true);
   });

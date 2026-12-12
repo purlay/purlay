@@ -332,9 +332,3 @@ export const editsFor = (names: Names, options: Options): Edit[] =>
           )(edit.text)
         : fill(edit.text, names, options),
   }));
-
-/** The README says how many decisions there are, and `check:docs` holds it: the new skeleton is the last of them. */
-export const readmeCount = (readme: string, decision: number): Edit => {
-  const said = /— \d+ decisions/.exec(readme)?.[0] ?? '— decisions';
-  return { file: 'README.md', anchor: said, text: `— ${String(decision)} decisions` };
-};

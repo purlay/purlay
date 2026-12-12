@@ -158,7 +158,8 @@ describe('the pinned CI browser server', () => {
     const steps = workflow.jobs[name]!.steps;
     const lifecycle = steps.filter((step) => step.uses === './.github/actions/browsers');
     expect(lifecycle).toHaveLength(2);
-    expect(lifecycle[0]?.if).toBeUndefined();
+    // Skipped only when a run GitHub vouches for already passed this leg on exactly these inputs (D-399).
+    expect(lifecycle[0]?.if).toBe("steps.proof.outputs.reused != 'true'");
     expect(lifecycle[0]?.['continue-on-error']).not.toBe(true);
     expect(lifecycle[1]?.if).toBe("always() && env.CI_BROWSER_CONTAINER_ID != ''");
     expect(lifecycle[1]?.with?.['cleanup']).toBe('true');

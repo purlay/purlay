@@ -12,7 +12,14 @@
  * What a decision must say (an amendment's note, a cost of reversing, no gap in the numbers) is held by
  * `scripts/check-docs.py`, which reads these files as one record.
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 
 /** The categories, in the order the index lists them, with what belongs in each. */
@@ -171,9 +178,36 @@ export const withIndex = (readme: string, index: string): string => {
   return readme.slice(0, start) + index + readme.slice(end + END.length);
 };
 
-/** The repository README's count of decisions (`— 344 decisions`), which `check:docs` holds to the record. */
-export const withCount = (readme: string, count: number): string =>
-  readme.replace(/— \d+ decisions/, `— ${String(count)} decisions`);
+/** The highest decision number among a branch's files (`git ls-tree` of `docs/decisions`), or undefined for none. */
+export const highestOf = (paths: readonly string[]): number | undefined => {
+  const numbers = paths.flatMap((path) => {
+    const number = /(?:^|\/)D-(\d+)-[^/]*\.md$/.exec(path)?.[1];
+    return number === undefined ? [] : [Number(number)];
+  });
+  return numbers.length === 0 ? undefined : Math.max(...numbers);
+};
+
+/** Runs git and answers its output, or undefined when it failed. */
+export type Git = (args: readonly string[]) => string | undefined;
+
+const spawnGit: Git = (args) => {
+  const done = Bun.spawnSync(['git', ...args]);
+  return done.exitCode === 0 ? done.stdout.toString() : undefined;
+};
+
+/**
+ * The highest decision of `branch` on `origin`, for `check:docs` on a pull request (D-399): a gap above it is another
+ * open pull request's number. Fetched alone, one commit deep; written as `highest=…` to `GITHUB_OUTPUT`. Any failure
+ * is an empty answer, which leaves the check strict.
+ */
+export const baseHighest = (branch: string, git: Git = spawnGit): string => {
+  if (!/^[\w./-]+$/.test(branch) || branch.includes('..')) return '';
+  if (git(['fetch', '--depth=1', '--no-tags', 'origin', `refs/heads/${branch}`]) === undefined)
+    return '';
+  const listed = git(['ls-tree', '-r', '--name-only', 'FETCH_HEAD', RECORD]);
+  const highest = listed === undefined ? undefined : highestOf(listed.split('\n'));
+  return highest === undefined ? '' : String(highest);
+};
 
 /** The next number: one past the highest there is, so numbering never has a gap. */
 export const nextNumber = (decisions: readonly Decision[]): number =>
@@ -186,7 +220,7 @@ export const draft = (number: number, title: string, today: string, record = REC
     .replace('TITLE', title)
     .replace('YYYY-MM-DD', today);
 
-export const main = (argv: readonly string[], root = '.'): number => {
+export const main = (argv: readonly string[], root = '.', git: Git = spawnGit): number => {
   const [command, ...rest] = argv;
   const record = join(root, RECORD);
   const decisions = readRecord(record);
@@ -224,14 +258,20 @@ export const main = (argv: readonly string[], root = '.'): number => {
     );
     const updated = readRecord(record);
     writeFileSync(readmePath, withIndex(readFileSync(readmePath, 'utf8'), renderIndex(updated)));
-    const repositoryReadme = join(root, 'README.md');
-    writeFileSync(
-      repositoryReadme,
-      withCount(readFileSync(repositoryReadme, 'utf8'), updated.length),
-    );
     console.log(path);
+  } else if (command === 'base') {
+    const highest = baseHighest(rest[0] ?? '', git);
+    const output = process.env['GITHUB_OUTPUT'];
+    if (output !== undefined && output !== '') appendFileSync(output, `highest=${highest}\n`);
+    console.log(
+      highest === ''
+        ? 'the base branch’s decisions could not be read: the numbering is held contiguous'
+        : `the base branch’s highest decision: D-${highest}`,
+    );
   } else {
-    console.error('usage: bun scripts/decisions.ts index [--check] | new <category> <title…>');
+    console.error(
+      'usage: bun scripts/decisions.ts index [--check] | new <category> <title…> | base <branch>',
+    );
     return 1;
   }
   return 0;

@@ -112,9 +112,15 @@ defined = {
 }
 # Numbering is contiguous: a gap is a decision or invariant that was renumbered,
 # deleted, or never written, and every citation of the missing number is a lie.
+# A pull request may number its decision past one another open pull request holds (D-399): CI names the highest
+# decision of the branch it merges into, and a missing number above it is that other pull request's, not a lie. The
+# merge queue and main name none, so what lands is contiguous.
+_base_highest = os.environ.get('DECISIONS_BASE_HIGHEST', '').strip()
+_tolerated_above = {'D': int(_base_highest)} if _base_highest.isdigit() else {}
 for kind in ('D', 'I'):
     known = defined[kind]
     missing = sorted(set(range(1, max(known) + 1)) - known) if known else []
+    missing = [n for n in missing if n <= _tolerated_above.get(kind, max(known, default=0))]
     if missing:
         problems[f'{kind}-numbering has a gap'].append(', '.join(f'{kind}-{n}' for n in missing))
 

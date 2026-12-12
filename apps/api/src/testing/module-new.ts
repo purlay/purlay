@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { dirname, join } from 'node:path';
 import { PRODUCT_MODULE_IDS } from '@purlay/db';
 import { RESERVED_MODULE_IDS } from '../platform/module-kit/registry';
-import { editsFor, readmeCount } from './module-new/edits';
+import { editsFor } from './module-new/edits';
 import { applyEdit, idProblem, namesOf, templateFiles, type Options } from './module-new/plan';
 
 const list = (value: string | undefined): string[] =>
@@ -128,8 +128,7 @@ export const main = (
   }
   const changed = new Map<string, string>();
   try {
-    const readme = readFileSync(join(root, 'README.md'), 'utf8');
-    for (const edit of [...editsFor(names, options), readmeCount(readme, options.decision)]) {
+    for (const edit of editsFor(names, options)) {
       const content = changed.get(edit.file) ?? readFileSync(join(root, edit.file), 'utf8');
       changed.set(edit.file, applyEdit(content, edit));
     }

@@ -1,0 +1,1007 @@
+/**
+ * A job is not run again on inputs a trusted run already proved (D-399): the fingerprint of what a job reads, where a
+ * proof of it may come from, and the workflow that wires both.
+ */
+import { describe, expect, test } from 'bun:test';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { Run } from './ci-changes';
+import {
+  ALWAYS,
+  cli,
+  FAMILIES,
+  REUSED_STEP,
+  type Context,
+  type Family,
+  type Proof,
+  type TrackedFile,
+  excludes,
+  fetchArtifact,
+  findProof,
+  fingerprint,
+  isoWeek,
+  main,
+  measuredBaseIsThis,
+  parseIndex,
+  proofKey,
+  trusts,
+} from './ci-proof';
+
+const file = (path: string, blob = 'a'.repeat(40), mode = '100644'): TrackedFile => ({
+  mode,
+  blob,
+  path,
+});
+
+/** A small tree with one file of every class an input can be. */
+const TREE: readonly TrackedFile[] = [
+  file('.github/workflows/ci.yml', '1'.repeat(40)),
+  file('.github/actions/browsers/action.yml', '2'.repeat(40)),
+  file('bun.lock', '3'.repeat(40)),
+  file('package.json', '4'.repeat(40)),
+  file('docker-compose.yml', '5'.repeat(40)),
+  file('scripts/ci-proof.ts', '6'.repeat(40)),
+  file('apps/api/src/index.ts', '7'.repeat(40)),
+  file('apps/web/src/main.tsx', '8'.repeat(40)),
+  file('apps/web/e2e/login.e2e.ts', '9'.repeat(40)),
+  file('apps/web/src/main.test.tsx', 'b'.repeat(40)),
+  file('apps/api/src/index.test.ts', 'c'.repeat(40)),
+  file('docs/decisions/product/D-1-x.md', 'd'.repeat(40)),
+  file('docs/MODULES.md', 'e'.repeat(40)),
+  file('packages/db/src/x.ts', 'f'.repeat(40)),
+];
+
+const fingerprintOf = (
+  files: readonly TrackedFile[],
+  family: Family = 'browser',
+  leg = 'browser (chromium-dark, suite, 1)',
+  runner = 'ubuntu24',
+): string => fingerprint({ files, family, leg, runner });
+
+const changed = (path: string, blob = '0'.repeat(40)): TrackedFile[] =>
+  TREE.map((entry) => (entry.path === path ? { ...entry, blob } : entry));
+
+describe('the fingerprint of what a job reads', () => {
+  test('is the same for the same files in any order', () => {
+    expect(fingerprintOf([...TREE].reverse())).toBe(fingerprintOf(TREE));
+    expect(fingerprintOf(TREE)).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  test('changes when any input class changes: workflow, actions, lockfile, manifest, services, itself, source', () => {
+    const before = fingerprintOf(TREE);
+    for (const path of [
+      '.github/workflows/ci.yml',
+      '.github/actions/browsers/action.yml',
+      'bun.lock',
+      'package.json',
+      'docker-compose.yml',
+      'scripts/ci-proof.ts',
+      'apps/api/src/index.ts',
+      'apps/web/src/main.tsx',
+      'packages/db/src/x.ts',
+    ]) {
+      expect(fingerprintOf(changed(path)), path).not.toBe(before);
+    }
+  });
+
+  test('changes when a file is added, removed, renamed or made executable', () => {
+    const before = fingerprintOf(TREE);
+    expect(fingerprintOf([...TREE, file('apps/web/src/new.ts')])).not.toBe(before);
+    expect(fingerprintOf(TREE.filter((entry) => entry.path !== 'apps/web/src/main.tsx'))).not.toBe(
+      before,
+    );
+    expect(
+      fingerprintOf(
+        TREE.map((entry) =>
+          entry.path === 'apps/web/src/main.tsx'
+            ? { ...entry, path: 'apps/web/src/other.tsx' }
+            : entry,
+        ),
+      ),
+    ).not.toBe(before);
+    expect(
+      fingerprintOf(
+        TREE.map((entry) =>
+          entry.path === 'apps/web/src/main.tsx' ? { ...entry, mode: '100755' } : entry,
+        ),
+      ),
+    ).not.toBe(before);
+  });
+
+  test('changes with the leg, the family and the runner image', () => {
+    const before = fingerprintOf(TREE);
+    expect(fingerprintOf(TREE, 'browser', 'browser (chromium-dark, suite, 2)')).not.toBe(before);
+    expect(fingerprintOf(TREE, 'module-suites')).not.toBe(before);
+    expect(fingerprintOf(TREE, 'browser', undefined, 'ubuntu26')).not.toBe(before);
+  });
+
+  test('does not change when only a file the family never reads changes', () => {
+    // The browser jobs run no `bun test` file and read no decision record.
+    expect(fingerprintOf(changed('apps/web/src/main.test.tsx'))).toBe(fingerprintOf(TREE));
+    expect(fingerprintOf(changed('docs/decisions/product/D-1-x.md'))).toBe(fingerprintOf(TREE));
+    // The module suites run no browser test and load no client.
+    expect(fingerprintOf(changed('apps/web/e2e/login.e2e.ts'), 'module-suites')).toBe(
+      fingerprintOf(TREE, 'module-suites'),
+    );
+    expect(fingerprintOf(changed('apps/web/src/main.tsx'), 'module-suites')).toBe(
+      fingerprintOf(TREE, 'module-suites'),
+    );
+  });
+
+  test('changes for a document a family does read', () => {
+    expect(fingerprintOf(changed('docs/MODULES.md'))).not.toBe(fingerprintOf(TREE));
+    expect(fingerprintOf(changed('apps/web/e2e/login.e2e.ts'))).not.toBe(fingerprintOf(TREE));
+  });
+
+  test('no family leaves out a file every job reads', () => {
+    for (const family of Object.keys(FAMILIES) as Family[]) {
+      for (const path of ALWAYS) expect(excludes(family, path), `${family}: ${path}`).toBe(false);
+    }
+  });
+
+  test('every family says why for each thing it leaves out', () => {
+    for (const [family, rules] of Object.entries(FAMILIES)) {
+      expect(rules.length, family).toBeGreaterThan(0);
+      for (const rule of rules)
+        expect(rule.why.length, `${family}: ${rule.glob}`).toBeGreaterThan(20);
+    }
+  });
+});
+
+/**
+ * A tripwire on each family's claims, not a proof of them: no file a family loads names a path the family leaves out,
+ * unless it is listed here with why that is no read. A new test that reads a decision, or a client file that reaches into
+ * the API, fails here and must either make the path an input again or say why it is not. The weekly re-proof (the week
+ * in the key) catches what a name in a string does not show.
+ */
+describe('what each family leaves out', () => {
+  const tracked = Bun.spawnSync(['git', 'ls-files', 'apps', 'packages', 'scripts'])
+    .stdout.toString()
+    .split('\n')
+    .filter((path) => /\.(ts|tsx|mjs|js|py|sh)$/.test(path));
+  const isTest = (path: string): boolean => /\.test\.tsx?$/.test(path);
+
+  /** The files a family's processes load, roughly: where to look for a name of what it leaves out. */
+  const REACH: Readonly<Record<Family, (path: string) => boolean>> = {
+    browser: (path) => !isTest(path) && /^(apps\/|packages\/|scripts\/[^/]+$)/.test(path),
+    'module-suites': (path) =>
+      /^(apps\/api\/|packages\/)/.test(path) &&
+      (!isTest(path) || path.endsWith('.integration.test.ts')),
+    'api-measurements': (path) =>
+      !isTest(path) &&
+      (/^(apps\/api\/|packages\/)/.test(path) || path.startsWith('scripts/budget-')),
+    'schema-web': (path) =>
+      path.startsWith('apps/web/') || (path.startsWith('packages/') && !isTest(path)),
+  };
+
+  /** How a file names each left-out path. */
+  const NAMED: Readonly<Record<string, RegExp>> = {
+    '**/*.test.{ts,tsx}': /from ['"][^'"]*\.test(\.tsx?)?['"]|import\(['"][^'"]*\.test/,
+    '**/__snapshots__/*.snap': /\.snap['"`]/,
+    'docs/decisions/**': /docs\/decisions/,
+    'docs/plans/**': /docs\/plans/,
+    'docs/specs/**': /docs\/specs/,
+    'docs/spikes/**': /docs\/spikes/,
+    'docs/runbooks/**': /docs\/runbooks/,
+    'scripts/mutations/**': /scripts\/mutations\/|['"`]\.\/mutations\//,
+    'apps/web/e2e/**': /apps\/web\/e2e|['"`]\.\.?\/e2e['"`/]/,
+    'apps/api/**': /apps\/api\/|@purlay\/api\b/,
+    'apps/web/**': /apps\/web\/|@purlay\/web\b/,
+    'docs/**': /docs\//,
+    'scripts/**/*.test.ts': /from ['"][^'"]*\.test(\.ts)?['"]/,
+    '**/*.integration.test.ts': /from ['"][^'"]*integration\.test/,
+  };
+  /** A directory joined by name, whose files no path above would show. */
+  const DOCUMENTS_JOINED = /['"`]docs['"`]\s*[,)]/;
+
+  /** Each name that is not a read of what the family leaves out, and why. */
+  const ALLOWED: readonly { family: Family | '*'; files: string; named: string; why: string }[] = [
+    {
+      family: '*',
+      files: 'apps/api/src/contract/bundle.ts',
+      named: 'docs',
+      why: 'reads the top-level documents it lists, which are inputs',
+    },
+    { family: '*', files: 'scripts/claim-run.ts', named: 'docs', why: 'a label called docs' },
+    {
+      family: '*',
+      files: 'apps/api/src/table-lifecycle.integration.test.ts',
+      named: 'docs',
+      why: 'a title called docs',
+    },
+    {
+      family: '*',
+      files: 'apps/api/src/testing/module-new{.ts,/edits.ts,.integration.test.ts}',
+      named: '*',
+      why: 'the module generator, run by `module-new.integration.test.ts` alone, which needs chat and projects: the `api` area runs it, no module cell and no browser does',
+    },
+    {
+      family: '*',
+      files:
+        'scripts/{check-docs.py,decisions.ts,verify-enforcement.ts,restore-rehearsal.sh,mutation-selection.ts}',
+      named: '*',
+      why: 'the documents check, the decision commands, the enforcement check, the rehearsal and the mutation selection: `static`, `documents` and their own jobs run them, not this family',
+    },
+    {
+      family: 'module-suites',
+      files: 'apps/api/src/{testing/fresh-server.ts,cli/budget-browser.ts}',
+      named: 'apps/web/**',
+      why: 'the browser tests’ server and the browser budget, which no integration suite imports',
+    },
+    {
+      family: 'module-suites',
+      files: 'packages/tokens/src/docs.ts',
+      named: 'apps/web/**',
+      why: 'the tokens’ document generator names a client file in the text it writes',
+    },
+    {
+      family: '*',
+      files: 'scripts/ci-proof.ts',
+      named: '*',
+      why: 'the rules themselves, which name what each family leaves out',
+    },
+    {
+      family: 'api-measurements',
+      files:
+        'apps/api/src/{testing/**,cli/budget-browser.ts,cli/write-env-example.ts,contract/bundle.ts}',
+      named: '*',
+      why: 'the test harness, the browser budget, the configuration example and the contract bundle: tools and tests, which the latency harness (production code, D-47) does not import',
+    },
+    {
+      family: 'api-measurements',
+      files: 'packages/db/src/{client.ts,cli/migrate.ts}',
+      named: 'docs/**',
+      why: 'an error message names the document that explains it; nothing is read',
+    },
+    {
+      family: 'api-measurements',
+      files: 'packages/tokens/src/{cli,docs}.ts',
+      named: '*',
+      why: 'the tokens’ generator, which `tokens:check` runs and the API never loads',
+    },
+    {
+      family: 'browser',
+      files: 'apps/web/e2e/**',
+      named: 'docs/spikes/**',
+      why: 'a skip names the spike that explains it; nothing is read',
+    },
+    {
+      family: 'schema-web',
+      files: 'apps/web/playwright.config.ts',
+      named: 'apps/web/e2e/**',
+      why: 'Playwright’s configuration names its test directory; no `bun test` file of the client runs it',
+    },
+    {
+      family: 'schema-web',
+      files: 'apps/web/src/features/chat/composer/paste-shapes.test.ts',
+      named: 'apps/api/**',
+      why: 'a pasted path, as text',
+    },
+  ];
+
+  const allowed = (family: Family, path: string, named: string): boolean =>
+    ALLOWED.some(
+      (entry) =>
+        (entry.family === '*' || entry.family === family) &&
+        new Bun.Glob(entry.files).match(path) &&
+        (entry.named === '*' || entry.named === named),
+    );
+
+  test('every rule has a way to be seen named', () => {
+    for (const rules of Object.values(FAMILIES)) {
+      for (const rule of rules) expect(NAMED[rule.glob], rule.glob).toBeDefined();
+    }
+  });
+
+  for (const family of Object.keys(FAMILIES) as Family[]) {
+    test(`${family}: nothing it loads names what it leaves out, but what is listed with why`, () => {
+      const found: string[] = [];
+      for (const path of tracked) {
+        if (!REACH[family](path) || excludes(family, path)) continue;
+        const lines = readFileSync(path, 'utf8').split('\n');
+        lines.forEach((line, index) => {
+          const code = line.trim();
+          if (/^(\*|\/\/|\/\*|#)/.test(code)) return;
+          for (const rule of FAMILIES[family]) {
+            if (NAMED[rule.glob]?.test(line) === true && !allowed(family, path, rule.glob)) {
+              found.push(`${path}:${String(index + 1)} names ${rule.glob}`);
+            }
+          }
+          if (DOCUMENTS_JOINED.test(line) && !allowed(family, path, 'docs')) {
+            found.push(`${path}:${String(index + 1)} joins the docs directory`);
+          }
+        });
+      }
+      expect(found).toEqual([]);
+    });
+  }
+});
+
+describe("git's list of tracked files", () => {
+  test('is read with each file’s mode, blob and path, a path with spaces included', () => {
+    const index = `100644 ${'a'.repeat(40)} 0\tdocs/a b.md\u0000100755 ${'b'.repeat(40)} 0\tscripts/x.sh\u0000`;
+    expect(parseIndex(index)).toEqual([
+      { mode: '100644', blob: 'a'.repeat(40), path: 'docs/a b.md' },
+      { mode: '100755', blob: 'b'.repeat(40), path: 'scripts/x.sh' },
+    ]);
+  });
+
+  test('refuses a line it cannot read, rather than fingerprinting less than there is', () => {
+    expect(() => parseIndex('garbage\u0000')).toThrow();
+  });
+});
+
+describe('the week a proof belongs to', () => {
+  test('is the ISO week, in UTC', () => {
+    expect(isoWeek(new Date('2026-12-12T15:00:00Z'))).toBe('2026-W50');
+    expect(isoWeek(new Date('2027-01-01T12:00:00Z'))).toBe('2026-W53');
+    expect(isoWeek(new Date('2024-12-30T00:00:00Z'))).toBe('2025-W01');
+    expect(isoWeek(new Date('2026-12-13T23:59:59Z'))).toBe('2026-W50');
+    expect(isoWeek(new Date('2026-12-14T00:00:00Z'))).toBe('2026-W51');
+  });
+});
+
+describe('the key a proof is kept under', () => {
+  test('names the week, the leg and the fingerprint, and differs for each', () => {
+    const key = proofKey({
+      week: '2026-W50',
+      leg: 'browser (chromium-dark, suite, 1)',
+      fingerprint: 'f'.repeat(64),
+    });
+    expect(key).toBe(`ci-proof-v1-2026-W50-browser-chromium-dark-suite-1-${'f'.repeat(64)}`);
+    expect(
+      proofKey({
+        week: '2026-W51',
+        leg: 'browser (chromium-dark, suite, 1)',
+        fingerprint: 'f'.repeat(64),
+      }),
+    ).not.toBe(key);
+    expect(
+      proofKey({
+        week: '2026-W50',
+        leg: 'browser (chromium-dark, suite, 2)',
+        fingerprint: 'f'.repeat(64),
+      }),
+    ).not.toBe(key);
+  });
+});
+
+describe('whose proofs a run believes', () => {
+  const MAIN = 'refs/heads/main';
+  const QUEUE = 'refs/heads/gh-readonly-queue/main/pr-12-abc';
+
+  test('every run believes main and the merge queue: what they ran was reviewed and approved', () => {
+    for (const context of [
+      { event: 'pull_request', number: '5' },
+      { event: 'merge_group' },
+      { event: 'push' },
+    ]) {
+      expect(trusts(MAIN, context)).toBe(true);
+      expect(trusts(QUEUE, context)).toBe(true);
+    }
+  });
+
+  test('a pull request believes its own earlier runs and no other pull request’s', () => {
+    expect(trusts('refs/pull/5/merge', { event: 'pull_request', number: '5' })).toBe(true);
+    expect(trusts('refs/pull/6/merge', { event: 'pull_request', number: '5' })).toBe(false);
+    expect(trusts('refs/pull/5/merge', { event: 'pull_request', number: '' })).toBe(false);
+  });
+
+  test('the queue and main never believe a pull request: its code could have written anything', () => {
+    expect(trusts('refs/pull/5/merge', { event: 'merge_group' })).toBe(false);
+    expect(trusts('refs/pull/5/merge', { event: 'push' })).toBe(false);
+  });
+
+  test('nobody believes another branch, or a name that only looks like the queue', () => {
+    expect(trusts('refs/heads/feature', { event: 'push' })).toBe(false);
+    expect(trusts('refs/heads/gh-readonly-queue/other/pr-1', { event: 'push' })).toBe(false);
+    expect(trusts('refs/heads/mainline', { event: 'push' })).toBe(false);
+  });
+});
+
+/** A GitHub that answers from a table: the `gh api` path picks the answer. */
+const github =
+  (answers: Record<string, string>): Run =>
+  (command) => {
+    const path = command[2] ?? '';
+    const hit = Object.entries(answers).find(([key]) => path.includes(key));
+    return hit === undefined
+      ? { exitCode: 1, stdout: '', stderr: `no answer for ${path}` }
+      : { exitCode: 0, stdout: hit[1], stderr: '' };
+  };
+
+const LEG = 'module-suites (chat)';
+const RUNNER = 'ubuntu24/X64';
+/** The commit the proving run checked out. */
+const COMMIT = 'c'.repeat(40);
+const FINGERPRINT = fingerprint({ files: TREE, family: 'module-suites', leg: LEG, runner: RUNNER });
+const PREFIX = proofKey({ week: '2026-W50', leg: LEG, fingerprint: FINGERPRINT });
+/** The commit the proving run checked out, as GitHub lists its tree. */
+const treeOf = (files: readonly TrackedFile[]): string =>
+  files
+    .map((entry) => JSON.stringify({ mode: entry.mode, sha: entry.blob, path: entry.path }))
+    .join('\n');
+
+const cache = (key: string, ref: string): string => JSON.stringify({ key, ref });
+const runOf = (event: string, repository = 'o/r', path = '.github/workflows/ci.yml'): string =>
+  JSON.stringify({ event, path, repository, head_sha: COMMIT });
+const jobsOf = (conclusion: string, reused = false): string =>
+  JSON.stringify({ name: LEG, conclusion, reused });
+
+/** A proof kept by run 77, attempt 1, on `ref`, whose run and job say `run` and `jobs`. */
+const proofWorld = (
+  ref: string,
+  run: string,
+  jobs: string,
+  overrides: Record<string, string> = {},
+): Record<string, string> => ({
+  'actions/caches': cache(`${PREFIX}-77-1`, ref),
+  'actions/runs/77/attempts/1/jobs': jobs,
+  'actions/runs/77/artifacts': '1',
+  'actions/runs/77': run,
+  [`git/trees/${COMMIT}`]: treeOf(TREE),
+  ...overrides,
+});
+
+const find = (
+  answers: Record<string, string>,
+  context: Context = { event: 'merge_group' },
+  artifact?: string,
+): Proof | null =>
+  findProof(
+    {
+      repository: 'o/r',
+      prefix: PREFIX,
+      leg: LEG,
+      artifact,
+      context,
+      family: 'module-suites',
+      runner: RUNNER,
+      fingerprint: FINGERPRINT,
+    },
+    github(answers),
+  );
+
+describe('a proof', () => {
+  test('is found when main kept it, its run is this workflow’s push, and the job succeeded there', () => {
+    expect(find(proofWorld('refs/heads/main', runOf('push'), jobsOf('success')))).toEqual({
+      run: '77',
+      attempt: '1',
+    });
+  });
+
+  test('is found when the queue kept it', () => {
+    expect(
+      find(
+        proofWorld(
+          'refs/heads/gh-readonly-queue/main/pr-3-x',
+          runOf('merge_group'),
+          jobsOf('success'),
+        ),
+      ),
+    ).toEqual({ run: '77', attempt: '1' });
+  });
+
+  test('is not found when the key only begins with the fingerprint: it is exact or nothing', () => {
+    expect(
+      find(
+        proofWorld('refs/heads/main', runOf('push'), jobsOf('success'), {
+          'actions/caches': cache(`${PREFIX}0-77-1`, 'refs/heads/main'),
+        }),
+      ),
+    ).toBeNull();
+  });
+
+  test('is not believed when the run’s own commit does not have these inputs: a key is an index, not a word', () => {
+    // An entry on a ref that looks trusted, naming a real green run of another commit, proves nothing.
+    expect(
+      find(
+        proofWorld('refs/heads/main', runOf('push'), jobsOf('success'), {
+          [`git/trees/${COMMIT}`]: treeOf(changed('apps/api/src/index.ts')),
+        }),
+      ),
+    ).toBeNull();
+    expect(
+      find(
+        proofWorld(
+          'refs/heads/gh-readonly-queue/main/pr-3-x',
+          runOf('merge_group'),
+          jobsOf('success'),
+          {
+            [`git/trees/${COMMIT}`]: 'truncated',
+          },
+        ),
+      ),
+    ).toBeNull();
+  });
+
+  test('is believed though the run’s commit differs in what the family leaves out', () => {
+    expect(
+      find(
+        proofWorld('refs/heads/main', runOf('push'), jobsOf('success'), {
+          [`git/trees/${COMMIT}`]: treeOf(changed('docs/decisions/product/D-1-x.md')),
+        }),
+      ),
+    ).toEqual({ run: '77', attempt: '1' });
+  });
+
+  test('is not believed from a pull request by the queue', () => {
+    expect(
+      find(proofWorld('refs/pull/5/merge', runOf('pull_request'), jobsOf('success'))),
+    ).toBeNull();
+  });
+
+  test('is believed from the same pull request by that pull request', () => {
+    expect(
+      find(proofWorld('refs/pull/5/merge', runOf('pull_request'), jobsOf('success')), {
+        event: 'pull_request',
+        number: '5',
+      }),
+    ).toEqual({ run: '77', attempt: '1' });
+  });
+
+  test('is not believed when the run is not what the ref says: another event, workflow or repository', () => {
+    expect(
+      find(proofWorld('refs/heads/main', runOf('workflow_dispatch'), jobsOf('success'))),
+    ).toBeNull();
+    expect(
+      find(
+        proofWorld(
+          'refs/heads/main',
+          runOf('push', 'o/r', '.github/workflows/other.yml'),
+          jobsOf('success'),
+        ),
+      ),
+    ).toBeNull();
+    expect(
+      find(proofWorld('refs/heads/main', runOf('push', 'fork/r'), jobsOf('success'))),
+    ).toBeNull();
+    expect(
+      find(
+        proofWorld('refs/heads/gh-readonly-queue/main/pr-3-x', runOf('push'), jobsOf('success')),
+      ),
+    ).toBeNull();
+  });
+
+  test('is not believed when the job did not succeed, is still running, or is not there', () => {
+    for (const conclusion of ['failure', 'cancelled', 'skipped', 'null']) {
+      expect(
+        find(proofWorld('refs/heads/main', runOf('push'), jobsOf(conclusion))),
+        conclusion,
+      ).toBeNull();
+    }
+    expect(
+      find(
+        proofWorld(
+          'refs/heads/main',
+          runOf('push'),
+          JSON.stringify({ name: 'module-suites (none)', conclusion: 'success', reused: false }),
+        ),
+      ),
+    ).toBeNull();
+  });
+
+  test('is not believed when that job itself only reused a proof: a proof is a run, not a chain', () => {
+    expect(find(proofWorld('refs/heads/main', runOf('push'), jobsOf('success', true)))).toBeNull();
+  });
+
+  test('needs the artifact it stands for, when the job hands one on', () => {
+    expect(
+      find(proofWorld('refs/heads/main', runOf('push'), jobsOf('success')), undefined, 'area-web'),
+    ).toEqual({
+      run: '77',
+      attempt: '1',
+    });
+    expect(
+      find(
+        proofWorld('refs/heads/main', runOf('push'), jobsOf('success'), {
+          'actions/runs/77/artifacts': '0',
+        }),
+        undefined,
+        'area-web',
+      ),
+    ).toBeNull();
+  });
+
+  test('is not found when GitHub does not answer: the job runs', () => {
+    expect(find({})).toBeNull();
+    expect(
+      find(
+        proofWorld('refs/heads/main', runOf('push'), jobsOf('success'), {
+          'actions/runs/77': 'not json',
+        }),
+      ),
+    ).toBeNull();
+  });
+
+  test('takes a later candidate when the first is not believed', () => {
+    const answers = proofWorld('refs/heads/main', runOf('push'), jobsOf('success'), {
+      'actions/caches': [
+        cache(`${PREFIX}-66-2`, 'refs/pull/9/merge'),
+        cache(`${PREFIX}-77-1`, 'refs/heads/main'),
+      ].join('\n'),
+    });
+    expect(find(answers)).toEqual({ run: '77', attempt: '1' });
+  });
+});
+
+describe('the lines CI reads', () => {
+  const INDEX = TREE.map((entry) => `${entry.mode} ${entry.blob} 0\t${entry.path}\u0000`).join('');
+  const NOW = new Date('2026-12-12T15:00:00Z');
+  const environment = {
+    REPOSITORY: 'o/r',
+    EVENT: 'merge_group',
+    PROOF_FAMILY: 'module-suites',
+    PROOF_LEG: LEG,
+    ImageOS: 'ubuntu24',
+    RUNNER_ARCH: 'X64',
+  };
+  const key = proofKey({
+    week: '2026-W50',
+    leg: LEG,
+    fingerprint: fingerprint({
+      files: TREE,
+      family: 'module-suites',
+      leg: LEG,
+      runner: 'ubuntu24/X64',
+    }),
+  });
+  const withIndex =
+    (answers: Record<string, string>): Run =>
+    (command) =>
+      command[0] === 'git' ? { exitCode: 0, stdout: INDEX, stderr: '' } : github(answers)(command);
+
+  test('say the key to keep a proof under, and that nothing was reused when there is no proof', () => {
+    expect(main(environment, withIndex({ 'actions/caches': '' }), NOW)).toBe(
+      `key=${key}\nreused=false\nrun=`,
+    );
+  });
+
+  test('say a proof was reused, and which run it was', () => {
+    const answers = {
+      'actions/caches': cache(`${key}-77-1`, 'refs/heads/main'),
+      'actions/runs/77/attempts/1/jobs': jobsOf('success'),
+      'actions/runs/77': runOf('push'),
+      [`git/trees/${COMMIT}`]: treeOf(TREE),
+    };
+    expect(main(environment, withIndex(answers), NOW)).toBe(`key=${key}\nreused=true\nrun=77`);
+  });
+
+  test('never look when reuse is switched off, and still say the key, so the run proves it again', () => {
+    const asked: string[] = [];
+    const spawn: Run = (command) => {
+      asked.push(command.join(' '));
+      return withIndex({})(command);
+    };
+    expect(main({ ...environment, REUSE: 'off' }, spawn, NOW)).toBe(
+      `key=${key}\nreused=false\nrun=`,
+    );
+    expect(asked.filter((command) => command.startsWith('gh'))).toEqual([]);
+  });
+
+  test('refuse a family it does not know, or no leg', () => {
+    expect(() =>
+      main({ ...environment, PROOF_FAMILY: 'everything' }, withIndex({}), NOW),
+    ).toThrow();
+    expect(() => main({ ...environment, PROOF_LEG: '' }, withIndex({}), NOW)).toThrow();
+  });
+});
+
+describe('a proven leg’s artifact', () => {
+  test('is downloaded from the run that proved it, to where this leg would have written it', () => {
+    const asked: string[][] = [];
+    const spawn: Run = (command) => {
+      asked.push([...command]);
+      return { exitCode: 0, stdout: '', stderr: '' };
+    };
+    fetchArtifact(
+      {
+        REPOSITORY: 'o/r',
+        PROOF_RUN: '77',
+        PROOF_ARTIFACT: 'area-web',
+        PROOF_ARTIFACT_PATH: 'coverage/area-web',
+      },
+      spawn,
+    );
+    expect(asked).toEqual([
+      [
+        'gh',
+        'run',
+        'download',
+        '77',
+        '--repo',
+        'o/r',
+        '--name',
+        'area-web',
+        '--dir',
+        'coverage/area-web',
+      ],
+    ]);
+  });
+
+  test('is a failure of the leg when it cannot be had, never a silent pass', () => {
+    const spawn: Run = () => ({ exitCode: 1, stdout: '', stderr: 'gone' });
+    expect(() => {
+      fetchArtifact(
+        {
+          REPOSITORY: 'o/r',
+          PROOF_RUN: '77',
+          PROOF_ARTIFACT: 'area-web',
+          PROOF_ARTIFACT_PATH: 'coverage/area-web',
+        },
+        spawn,
+      );
+    }).toThrow(/gone/);
+    expect(() => {
+      fetchArtifact({ REPOSITORY: 'o/r', PROOF_RUN: '', PROOF_ARTIFACT: 'a' }, spawn);
+    }).toThrow();
+  });
+});
+
+describe('a measurement against a base with exactly these inputs', () => {
+  const INDEX = TREE.map((entry) => `${entry.mode} ${entry.blob} 0\t${entry.path}\u0000`).join('');
+  const BASE = 'b'.repeat(40);
+  const spawnWith =
+    (baseTree: readonly TrackedFile[]): Run =>
+    (command) =>
+      command[0] === 'git'
+        ? { exitCode: 0, stdout: INDEX, stderr: '' }
+        : github({ [`git/trees/${BASE}`]: treeOf(baseTree) })(command);
+  const environment = { REPOSITORY: 'o/r', PROOF_FAMILY: 'api-measurements', BASE_COMMIT: BASE };
+
+  test('is not taken: identical code compared with itself measures only noise', () => {
+    expect(measuredBaseIsThis(environment, spawnWith(TREE))).toBe('unchanged=true');
+  });
+
+  test('is taken when the base differs only in what the API never reads: the client, a test, a document', () => {
+    const differs = changed('apps/web/src/main.tsx').map((entry) =>
+      entry.path === 'docs/MODULES.md' || entry.path === 'apps/api/src/index.test.ts'
+        ? { ...entry, blob: '0'.repeat(40) }
+        : entry,
+    );
+    expect(measuredBaseIsThis(environment, spawnWith(differs))).toBe('unchanged=true');
+  });
+
+  test('is taken when an input of the API differs: its source, a package, the lockfile, the workflow', () => {
+    for (const path of [
+      'apps/api/src/index.ts',
+      'packages/db/src/x.ts',
+      'bun.lock',
+      '.github/workflows/ci.yml',
+    ]) {
+      expect(measuredBaseIsThis(environment, spawnWith(changed(path))), path).toBe(
+        'unchanged=false',
+      );
+    }
+  });
+
+  test('reads the base from a kept measurement’s key, and is taken when there is none or GitHub does not answer', () => {
+    expect(
+      measuredBaseIsThis(
+        {
+          REPOSITORY: 'o/r',
+          PROOF_FAMILY: 'browser',
+          MATCHED_KEY: `budget-browser-chromium-dark-${BASE}`,
+        },
+        spawnWith(TREE),
+      ),
+    ).toBe('unchanged=true');
+    expect(measuredBaseIsThis({ ...environment, BASE_COMMIT: '' }, spawnWith(TREE))).toBe(
+      'unchanged=false',
+    );
+    expect(measuredBaseIsThis(environment, github({}))).toBe('unchanged=false');
+    expect(measuredBaseIsThis({ ...environment, REUSE: 'off' }, spawnWith(TREE))).toBe(
+      'unchanged=false',
+    );
+  });
+});
+
+describe('the command', () => {
+  const INDEX = TREE.map((entry) => `${entry.mode} ${entry.blob} 0\t${entry.path}\u0000`).join('');
+  const BASE = 'b'.repeat(40);
+  const withBase =
+    (answers: Record<string, string>): Run =>
+    (command) =>
+      command[0] === 'git' ? { exitCode: 0, stdout: INDEX, stderr: '' } : github(answers)(command);
+  const environment = {
+    REPOSITORY: 'o/r',
+    EVENT: 'merge_group',
+    PROOF_FAMILY: 'module-suites',
+    PROOF_LEG: LEG,
+    GITHUB_SERVER_URL: 'https://github.example',
+  };
+
+  test('looks, keeps the file a proof is saved with, and says no proof was found', () => {
+    const root = mkdtempSync(join(tmpdir(), 'ci-proof-'));
+    try {
+      const said = cli([], environment, withBase({ 'actions/caches': '' }), root);
+      expect(said).toContain('reused=false');
+      expect(said).toContain('this leg runs, and keeps one if it succeeds');
+      expect(readFileSync(join(root, '.proof/proof.txt'), 'utf8')).toContain('key=ci-proof-v1-');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test('says which run stood for the leg, by its address', () => {
+    expect(cli(['--reused'], { ...environment, PROOF_RUN: '77' })).toBe(
+      'Not run again: https://github.example/o/r/actions/runs/77 passed this leg on exactly these inputs (D-399).',
+    );
+  });
+
+  test('downloads the proving run’s artifact', () => {
+    const asked: string[] = [];
+    const spawn: Run = (command) => {
+      asked.push(command.join(' '));
+      return { exitCode: 0, stdout: '', stderr: '' };
+    };
+    expect(
+      cli(['--artifact'], { ...environment, PROOF_RUN: '77', PROOF_ARTIFACT: 'area-web' }, spawn),
+    ).toContain('downloaded area-web');
+    expect(asked).toEqual(['gh run download 77 --repo o/r --name area-web --dir area-web']);
+  });
+
+  test('says whether a measurement is taken', () => {
+    const measuring = { REPOSITORY: 'o/r', PROOF_FAMILY: 'api-measurements', BASE_COMMIT: BASE };
+    expect(
+      cli(
+        ['--unchanged'],
+        measuring,
+        withBase({ [`git/trees/${BASE}`]: treeOf(changed('bun.lock')) }),
+      ),
+    ).toContain('measuring');
+    expect(
+      cli(['--unchanged'], measuring, withBase({ [`git/trees/${BASE}`]: treeOf(TREE) })),
+    ).toContain('Not measured');
+  });
+
+  test('takes a tree entry that is not a file, or a failed git, as changed, and refuses an unknown family', () => {
+    const measuring = { REPOSITORY: 'o/r', PROOF_FAMILY: 'browser', BASE_COMMIT: BASE };
+    const odd = withBase({
+      [`git/trees/${BASE}`]: JSON.stringify({ mode: 1, sha: 'x', path: 'y' }),
+    });
+    expect(cli(['--unchanged'], measuring, odd)).toContain('unchanged=false');
+    const noGit: Run = () => ({ exitCode: 1, stdout: '', stderr: 'no repository' });
+    expect(cli(['--unchanged'], measuring, noGit)).toContain('unchanged=false');
+    expect(() => cli(['--unchanged'], { PROOF_FAMILY: 'everything' })).toThrow();
+  });
+
+  test('says which run stood for the leg when a proof is found', () => {
+    const root = mkdtempSync(join(tmpdir(), 'ci-proof-'));
+    try {
+      const key = proofKey({
+        week: isoWeek(new Date()),
+        leg: LEG,
+        fingerprint: fingerprint({ files: TREE, family: 'module-suites', leg: LEG, runner: '/' }),
+      });
+      const said = cli(
+        [],
+        environment,
+        withBase({
+          'actions/caches': cache(`${key}-77-1`, 'refs/heads/main'),
+          'actions/runs/77/attempts/1/jobs': jobsOf('success'),
+          'actions/runs/77': runOf('push'),
+          [`git/trees/${COMMIT}`]: treeOf(TREE),
+        }),
+        root,
+      );
+      expect(said).toContain('reused: https://github.example/o/r/actions/runs/77 proved this leg');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+/** The workflow, as the jobs that keep and reuse proofs need it to be. */
+interface Step {
+  id?: string;
+  name?: string;
+  uses?: string;
+  if?: string;
+  run?: string;
+  env?: Record<string, string>;
+  with?: Record<string, unknown>;
+}
+interface Job {
+  name?: string;
+  permissions?: Record<string, string>;
+  strategy?: { matrix?: Record<string, unknown> };
+  steps: Step[];
+}
+const workflow = Bun.YAML.parse(readFileSync('.github/workflows/ci.yml', 'utf8')) as {
+  jobs: Record<string, Job>;
+};
+
+/** The jobs that look for a proof, each with the family it is fingerprinted as. */
+const PROVEN: Readonly<Record<string, Family>> = {
+  browser: 'browser',
+  webkit: 'browser',
+  'module-suites': 'module-suites',
+  'schema-area': 'schema-web',
+};
+
+/** Steps of a proven job that run whether or not a proof stands for the work. */
+const ALWAYS_RUN = /^(actions\/checkout|oven-sh\/setup-bun)@/;
+
+describe('the workflow', () => {
+  for (const [name, family] of Object.entries(PROVEN)) {
+    const job = workflow.jobs[name];
+    describe(name, () => {
+      test('may read the runs, caches and artifacts a proof is checked against', () => {
+        expect(job?.permissions).toEqual({ contents: 'read', actions: 'read' });
+      });
+
+      const steps = job?.steps ?? [];
+      const proof = steps.findIndex((step) => step.id === 'proof');
+
+      test(`looks for a proof of the ${family} family before it installs anything`, () => {
+        expect(proof).toBeGreaterThan(-1);
+        expect(steps[proof]?.env?.['PROOF_FAMILY']).toBe(family);
+        expect(steps[proof]?.run).toBe('bun run ci:proof');
+        const install = steps.findIndex((step) => step.run === 'bun install --frozen-lockfile');
+        expect(proof).toBeLessThan(install);
+      });
+
+      test('names the leg as GitHub names the check, so the proof’s job can be found', () => {
+        const matrix = Object.keys(job?.strategy?.matrix ?? {}).filter(
+          (key) => key !== 'exclude' && key !== 'include',
+        );
+        expect(steps[proof]?.env?.['PROOF_LEG']).toBe(
+          `${name} (${matrix.map((key) => `\${{ matrix.${key} }}`).join(', ')})`,
+        );
+      });
+
+      test('does none of its work when a proof stands for it, and says so in a step of its own', () => {
+        const after = steps.slice(proof + 1);
+        const marker = after.find((step) => step.name === REUSED_STEP);
+        expect(marker?.if).toContain("steps.proof.outputs.reused == 'true'");
+        for (const step of after) {
+          if (step === marker || ALWAYS_RUN.test(step.uses ?? '')) continue;
+          if (step.uses?.startsWith('actions/cache/save@') === true) continue;
+          if (step.uses?.startsWith('actions/upload-artifact@') === true) continue;
+          if (step.name?.startsWith('stop the browser server') === true) continue;
+          if (step.name === 'the proven area’s coverage, from the run that proved it') {
+            expect(step.if).toBe("steps.proof.outputs.reused == 'true'");
+            expect(step.run).toBe('bun run ci:proof -- --artifact');
+            continue;
+          }
+          // A measurement leg never looks for a proof (`proof` runs on a suite leg only): it measures every time.
+          if (step.if?.startsWith("matrix.part == 'measurements'") === true) continue;
+          expect(step.if ?? '', step.name ?? step.uses ?? step.run).toContain(
+            "steps.proof.outputs.reused != 'true'",
+          );
+        }
+      });
+
+      test('keeps a proof only of work it did, under the exact key, with this run in its name', () => {
+        const saves = steps.filter((step) => step.uses?.startsWith('actions/cache/save@') === true);
+        const save = saves.find((step) =>
+          String(step.with?.['key']).includes('steps.proof.outputs.key'),
+        );
+        expect(save?.with?.['key']).toBe(
+          '${{ steps.proof.outputs.key }}-${{ github.run_id }}-${{ github.run_attempt }}',
+        );
+        expect(save?.if).toContain('success()');
+        // A leg that never looked (a measurement, an area that reads everything) has no key, and keeps nothing.
+        expect(save?.if).toContain("steps.proof.outputs.key != ''");
+        expect(save?.if).toContain("steps.proof.outputs.reused != 'true'");
+        expect(save?.with?.['restore-keys']).toBeUndefined();
+      });
+    });
+  }
+
+  test('no step restores a proof by a prefix: a proof is looked up exactly, by the script', () => {
+    for (const job of Object.values(workflow.jobs)) {
+      for (const step of job.steps) {
+        expect(JSON.stringify(step.with?.['key'] ?? '')).not.toMatch(/^"ci-proof/);
+        expect(JSON.stringify(step.with?.['restore-keys'] ?? '')).not.toContain('ci-proof');
+      }
+    }
+  });
+
+  test('the area that reads the whole repository is not proven: `api` runs every time', () => {
+    const proofStep = workflow.jobs['schema-area']?.steps.find((step) => step.id === 'proof');
+    expect(proofStep?.if).toBe("matrix.area == 'web'");
+  });
+});

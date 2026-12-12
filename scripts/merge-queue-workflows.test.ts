@@ -47,6 +47,9 @@ const workflows = Object.keys(REQUIRED);
 /** What reads the pull request, which a queue entry does not have. */
 const READS_PULL_REQUEST = /github\.event\.pull_request|github\.(base|head)_ref|PULL_REQUEST/;
 
+/** The one condition a measurement step may carry: the base has exactly these inputs (D-399). */
+const UNCHANGED = "steps.unchanged.outputs.unchanged != 'true'";
+
 describe('every workflow with a required check runs on the merge queue', () => {
   test.each(workflows)('%s triggers on merge_group and keeps its other triggers', (file) => {
     const { on } = load(file);
@@ -137,10 +140,11 @@ describe('what a queue entry judges against', () => {
       expect(JSON.stringify(reference.env)).toContain(given);
     }
     const checkout = step('api-measurements', /^check out main/);
-    expect(checkout.if).toBeUndefined();
+    // Skipped for no event: only when main has exactly the API's inputs, and there is nothing to compare (D-399).
+    expect(checkout.if).toBe(UNCHANGED);
     expect(JSON.stringify(checkout.with)).toContain('steps.reference.outputs.commit');
     const measureMain = step('api-measurements', /measure main on the same runner/);
-    expect(measureMain.if).toBeUndefined();
+    expect(measureMain.if).toBe(UNCHANGED);
     for (const candidate of jobSteps) {
       expect(candidate.if ?? '').not.toContain("github.event_name != 'pull_request'");
       expect(candidate.if ?? '').not.toContain("github.event_name == 'pull_request'");

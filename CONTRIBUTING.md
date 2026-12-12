@@ -151,6 +151,8 @@ affected. `bun run test:storage` needs the compose Garage and is not part of thi
 | `bun run ci:changes` | Whether a pull request can move what the browser tests see — the client, the API, a package, the dependencies, `ci.yml` or the browser container action — and so whether CI runs its four browser jobs; whether the API, a package, the dependencies or `ci.yml` changed decides the `modules` and `module-suites` jobs. On main they always run. CI only |
 | `bun run ci:latency-reference` | Which commit `api-measurements` measures as main on the same runner as the change (D-49, #1439): a pull request's base, a queue entry's group base, and on a push the last commit whose push passed (kept in the Actions cache), or the commit main was before it. `-- --passed` keeps the commit after a passing push. CI only |
 | `bun run ci:scope` | What a run has to prove (D-332): whether a pull request is *light* — only documents, or `package.json` with its version line the only line that moved — and, on main, whether the commit's content was already verified by the pull request that brought it (the same tree, with `static`, `schema`, the browser and the suites per cell run and green; or a light change on a verified base, as a release is). In CI it writes `light=…` and `reuse=…`; it refuses to guess when GitHub cannot be read |
+| `bun run ci:proof` | Whether a run GitHub vouches for already passed this job leg on exactly these inputs this week (D-399): the leg's fingerprint (every tracked file its family can read, by path, mode and blob, with the runner's image) and a proof kept as an Actions cache entry, believed from main and the merge queue by every run and from a pull request's own earlier runs by that pull request alone, and checked against the run's event, workflow and the job's conclusion. Writes `key=…`, `reused=…` and `run=…`; `-- --reused` says which run stood for the leg, `-- --artifact` downloads the artifact the proving run kept, `-- --unchanged` says whether a measurement's base has exactly these inputs. The repository variable `CI_PROOF_REUSE=off` turns the lookup off. CI only |
+| `bun run decisions:base -- <branch>` | The highest decision number on `origin/<branch>`, one commit fetched, written as `highest=…`: what `check:docs` on a pull request passes a gap above (D-399). CI only |
 | `bun run test:light` | Every test of every root that needs no database — which is every test that can read a document or the version — with no coverage run. What `light-suite` runs for a light change in place of `schema` (D-332); about three minutes |
 | `bun run module:new <id> [--requires a,b] [--optional c,d] [--dry-run]` | Makes a module: its folder, migration set, types, registry lines, the documents' rows, a decision skeleton and its starter mutations, from the templates in `apps/api/src/testing/module-new/`; a second run changes nothing, and a file it cannot edit stops it before anything is written. `docs/MODULE-GUIDE.md` says what to write next (D-294) |
 | `bun run modules:cells` | The `MODULES` values of CI's `module-suites` legs, as JSON, made from the modules the build carries, so the workflow lists no module |
@@ -591,7 +593,9 @@ what let it through, not who.
    A decision is a file of its own (`docs/decisions/<category>/D-<n>-….md`, D-345), so two pull requests no
    longer edit one file, but they can take one number: the number is taken when the pull request is ready to
    merge. Rebase on `main`, and if `D-<n>` is taken, rename the file and its heading to the next free number and
-   run `bun run decisions:index`. A migration number follows the same rule, which is why only one `database` issue
+   run `bun run decisions:index`. While another open pull request holds a number, yours may take the one after it:
+   `check:docs` on a pull request passes a gap above `main`'s highest decision, and the merge queue holds the numbers
+   contiguous again, so whichever merges second renumbers (D-399). A migration number follows the same rule, which is why only one `database` issue
    is under way at a time.
 3. **Minimal delta.** Only the code the task requires. Do not refactor unrelated files.
 4. **Update the documents in the same change.** Schema change → `SCHEMA.md`. Protocol change →
@@ -674,7 +678,18 @@ issue list is empty. (Inherited from the retired `ROADMAP.md`, which GitHub Issu
   already verified (a pull request's `verify` succeeded on the same tree with every heavy job run: `static`,
   `schema` and its areas, the browser suites and the suites per cell are not run again; the measurements and the cheap checks
   are). A rebase that changed the tree, a skipped heavy job or an unreadable answer is "not verified", and gets the
-  whole run, as before. `verify` accepts each skip only when `scope` succeeded and said so.
+  whole run, as before. `verify` accepts each skip only when `scope` succeeded and said so. With the merge queue, the
+  usual proof is the queue's own run of the very commit main was moved to (D-399).
+- **A job leg is not run again on inputs a trusted run already passed** (D-399, `bun run ci:proof`). The browser
+  suites, WebKit, the suites per cell and the `web` area fingerprint what they read and look for a proof of that exact
+  fingerprint, this ISO week, kept by main or the merge queue — or, on a pull request, by its own earlier runs. A leg
+  with one runs none of its work, succeeds, and names the run that stood for it in the step "an earlier run proved
+  this job on the same inputs"; a leg without one runs and, if it succeeds, keeps a proof. `static`, the
+  `api` and `scripts` areas and `mutations-changed` are never proven: they read pull request data or the whole
+  repository. A measurement is never proven either, but is not taken when its base has exactly this tree's inputs for
+  what it measures (`bun run ci:proof -- --unchanged`): the same code on both sides can differ only by noise. What a family never reads is listed in
+  `scripts/ci-proof.ts`, each with why; a file not listed is an input. Set the repository variable
+  `CI_PROOF_REUSE=off` to make every leg run.
 
 ---
 

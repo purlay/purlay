@@ -153,7 +153,7 @@ describe('the browser job', () => {
     ]);
     for (const step of boots) {
       expect(step.if).toBe(
-        "matrix.part == 'suite' && matrix.shard == 1 && needs.scope.outputs.reuse != 'true'",
+        "matrix.part == 'suite' && matrix.shard == 1 && needs.scope.outputs.reuse != 'true' && steps.proof.outputs.reused != 'true'",
       );
     }
   });
@@ -167,11 +167,17 @@ describe('the browser job', () => {
 
   test('runs the suite without the measurements, and the measurements alone on one worker', () => {
     expect(suite).toBeGreaterThan(-1);
-    // The suite is not run again for content a pull request ran it on (D-332); the measurements always are.
-    expect(steps[suite]?.if).toBe("matrix.part == 'suite' && needs.scope.outputs.reuse != 'true'");
+    // The suite is not run again for content a pull request ran it on (D-332), nor for a leg proven on exactly these
+    // inputs (D-399); the measurements always are.
+    expect(steps[suite]?.if).toBe(
+      "matrix.part == 'suite' && needs.scope.outputs.reuse != 'true' && steps.proof.outputs.reused != 'true'",
+    );
     expect(steps[suite]?.env?.['PURLAY_E2E_PERFORMANCE']).toBe('skip');
     expect(alone).toBeGreaterThan(-1);
-    expect(steps[alone]?.if).toBe("matrix.part == 'measurements'");
+    // Not measured again only when main's kept measurement is of exactly these inputs (D-399).
+    expect(steps[alone]?.if).toBe(
+      "matrix.part == 'measurements' && steps.unchanged.outputs.unchanged != 'true'",
+    );
     expect(steps[alone]?.env?.['PURLAY_E2E_PERFORMANCE']).toBe('only');
     expect(steps[alone]?.env?.['PURLAY_E2E_PROJECT']).toBe(
       steps[suite]?.env?.['PURLAY_E2E_PROJECT'],

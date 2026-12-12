@@ -35,7 +35,7 @@ needs to edit that has moved stops the run before anything is written.
 | `packages/db/migrations/acme/0001_acme.sql` | the table: `workspace_id` with a cascade, bounds in `CHECK`s, the list's index |
 | `packages/types/src/acme.ts` | the wire types and `ACME_FACTS`, an empty list already joined to `FACTS` in `facts.ts`; the two endpoints are in `endpoints.ts`, the id in `modules.ts` |
 | the registries, and the web half | `apps/web/src/features/acme/` (`manifest.ts` and `acme-screen.tsx`: the list in its four states and a form that adds a row, each with its test), its client `apps/web/src/data/endpoints/acme.ts`, and its lines in `apps/web/src/modules/registry.ts` (`MODULES`), `apps/web/src/data/` (the API, the cache keys, the content forgotten when access changes), the fake API of the tests and the catalogue words in `en.ts` and `tr.ts`; and `apps/api/src/composition.ts` (`bundledModules`), `packages/db/src/migrator.ts` (the set and its requirements), `packages/db/src/table-owners.ts`, `packages/db/src/table-lifecycle.ts`, `HOT_PATHS` in `apps/api/src/cli/budget-latency.ts` |
-| the documents | `MODULES.md` §11 (row and section), `SCHEMA.md` (the table and §12), `DATA.md`, `API.md`, `CONFIG.md`, `ARCHITECTURE.md`, a skeleton decision in `DECISIONS.md`, the decision count in `README.md` |
+| the documents | `MODULES.md` §11 (row and section), `SCHEMA.md` (the table and §12), `DATA.md`, `API.md`, `CONFIG.md`, `ARCHITECTURE.md`, a skeleton decision in `DECISIONS.md` |
 
 **What you owe.** Every place the generator could not write for you is marked with a placeholder (`scaffold-leftovers.test.ts` lists
 them and fails until none is left): the decision (what the module is and is not, who may do what, what happens to its data when it

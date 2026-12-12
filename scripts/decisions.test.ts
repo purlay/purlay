@@ -11,8 +11,9 @@ import {
   fileName,
   isCategory,
   main,
+  baseHighest,
+  highestOf,
   nextNumber,
-  withCount,
   parseDecision,
   readRecord,
   RECORD,
@@ -136,10 +137,17 @@ describe('a new decision', () => {
     expect(text).toContain('**Cost of reversing.**');
   });
 
-  test("counts itself in the repository README's sentence about the record", () => {
-    expect(withCount('| Why — 344 decisions, one file each |', 345)).toBe(
-      '| Why — 345 decisions, one file each |',
-    );
+  test('is numbered past the highest a branch holds, read from its list of files', () => {
+    expect(
+      highestOf([
+        `docs/decisions/product/${D}2-x.md`,
+        `docs/decisions/web-ui/${D}10-y.md`,
+        'docs/decisions/README.md',
+        'docs/decisions/_template.md',
+        `docs/decisions/data/${D}9-z.md`,
+      ]),
+    ).toBe(10);
+    expect(highestOf(['docs/decisions/README.md'])).toBeUndefined();
   });
 
   test('goes in a known category', () => {
@@ -191,7 +199,7 @@ describe('the decision commands', () => {
     }
   });
 
-  test('new writes the next decision from the repository template and updates the index and root count', () => {
+  test('new writes the next decision from the repository template and updates the index, and no count elsewhere', () => {
     const root = repository();
     const destination = join(RECORD, 'data', `${D}2-second-record.md`);
     const out = spyOn(console, 'log').mockImplementation(() => undefined);
@@ -204,11 +212,56 @@ describe('the decision commands', () => {
       expect(readFileSync(join(root, RECORD, 'README.md'), 'utf8')).toContain(
         `| [${D}2](data/${D}2-second-record.md) | Second record |`,
       );
-      expect(readFileSync(join(root, 'README.md'), 'utf8')).toBe(
-        repositoryReadme.replace('1 decisions', '2 decisions'),
-      );
+      // The README keeps no count: two pull requests adding a decision would both edit one line (D-399).
+      expect(readFileSync(join(root, 'README.md'), 'utf8')).toBe(repositoryReadme);
     } finally {
       out.mockRestore();
+    }
+  });
+
+  test('base says the highest decision of a branch, fetched alone, and nothing when it cannot be read', () => {
+    const asked: string[][] = [];
+    const git = (args: readonly string[]): string | undefined => {
+      asked.push([...args]);
+      return args[0] === 'fetch'
+        ? ''
+        : `docs/decisions/data/${D}7-x.md\ndocs/decisions/web-ui/${D}12-y.md\n`;
+    };
+    expect(baseHighest('main', git)).toBe('12');
+    expect(asked).toEqual([
+      ['fetch', '--depth=1', '--no-tags', 'origin', 'refs/heads/main'],
+      ['ls-tree', '-r', '--name-only', 'FETCH_HEAD', RECORD],
+    ]);
+    expect(baseHighest('main', () => undefined)).toBe('');
+    expect(baseHighest('main', (args) => (args[0] === 'fetch' ? '' : undefined))).toBe('');
+    // A branch name is text a pull request chose: anything but a plain name is not even asked for.
+    for (const branch of ['x;rm -rf', '../main', '', 'a b']) {
+      expect(baseHighest(branch, git), branch).toBe('');
+    }
+  });
+
+  test('base writes what it found for CI to read, and says it', () => {
+    const root = repository();
+    const output = join(root, 'output');
+    writeFileSync(output, '');
+    const before = process.env['GITHUB_OUTPUT'];
+    process.env['GITHUB_OUTPUT'] = output;
+    const out = spyOn(console, 'log').mockImplementation(() => undefined);
+    try {
+      expect(
+        main(['base', 'main'], root, (args) =>
+          args[0] === 'fetch' ? '' : `${RECORD}/data/${D}9-x.md`,
+        ),
+      ).toBe(0);
+      expect(readFileSync(output, 'utf8')).toBe('highest=9\n');
+      expect(out).toHaveBeenCalledWith(`the base branch’s highest decision: ${D}9`);
+      expect(main(['base', 'main'], root, () => undefined)).toBe(0);
+      expect(readFileSync(output, 'utf8')).toBe('highest=9\nhighest=\n');
+      expect(out).toHaveBeenLastCalledWith(expect.stringContaining('held contiguous'));
+    } finally {
+      out.mockRestore();
+      if (before === undefined) delete process.env['GITHUB_OUTPUT'];
+      else process.env['GITHUB_OUTPUT'] = before;
     }
   });
 

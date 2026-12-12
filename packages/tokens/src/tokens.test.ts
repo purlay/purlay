@@ -479,15 +479,37 @@ describe('the audit refuses', () => {
     expect(audit(parsed.model).join('\n')).toContain('ink-muted on surface-100 (dark)');
   });
 
-  test('a control’s edge so dark it reads black: past its ceiling, not only under its floor (D-390)', () => {
+  test('a button’s edge so dark it reads as an outline: past its ceiling, not only under its floor (D-390, D-400)', () => {
     const file = copy();
-    damage(file, 'color', 'control-edge', {
-      value: { dark: '#c8c8d0', midnight: '#c8c8d0', light: '#3a3e48' },
+    // D-390's resting control edge, 3.37:1 on white: the line the owner called black.
+    damage(file, 'color', 'button-edge', {
+      value: { dark: '#6d6d78', midnight: '#6d6d78', light: '#868c9b' },
     });
     const parsed = parseTokens(file);
     if (!parsed.ok) throw new Error(parsed.problems.join('\n'));
     const said = audit(parsed.model).join('\n');
-    expect(said).toContain('control-edge on table-surface (light)');
+    expect(said).toContain('button-edge on table-surface (light)');
+    expect(said).toContain('button-edge on table-surface (dark)');
+    expect(said).toContain('at most');
+  });
+
+  test('a field’s edge so faint it cannot be found, and one so dark it reads as an outline (D-400)', () => {
+    const faint = copy();
+    damage(faint, 'color', 'field-edge', {
+      value: { dark: '#232327', midnight: '#232327', light: '#eceef2' },
+    });
+    const parsedFaint = parseTokens(faint);
+    if (!parsedFaint.ok) throw new Error(parsedFaint.problems.join('\n'));
+    expect(audit(parsedFaint.model).join('\n')).toContain('field-edge on surface-100 (light)');
+
+    const dark = copy();
+    damage(dark, 'color', 'field-edge', {
+      value: { dark: '#797981', midnight: '#7d7da0', light: '#868c9b' },
+    });
+    const parsedDark = parseTokens(dark);
+    if (!parsedDark.ok) throw new Error(parsedDark.problems.join('\n'));
+    const said = audit(parsedDark.model).join('\n');
+    expect(said).toContain('field-edge on surface-100 (dark)');
     expect(said).toContain('at most');
   });
 

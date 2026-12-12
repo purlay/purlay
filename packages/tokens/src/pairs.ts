@@ -116,6 +116,34 @@ const CONTROL_GROUNDS = ['table-page', 'table-surface', 'table-head', 'table-hov
 const CONTROL_EDGE_CEILING = 3.8;
 /** Under the pointer it firms a step, still short of black. */
 const CONTROL_EDGE_HOVER_CEILING = 4.3;
+/**
+ * A secondary button's edge (D-400, which softens D-390's): of the containers' family, never a dark outline. A button is found by
+ * its words, its glyph and its place in a toolbar, so WCAG 1.4.11 asks no 3:1 line of it (the line is not what identifies it); the
+ * floor keeps the edge drawn on every ground a toolbar or a header puts it on, the ceiling keeps it soft.
+ */
+const BUTTON_EDGE = { minimum: 1.3, maximum: 1.8 } as const;
+/** The same edge under the pointer, pressed or open: a step firmer, still a soft grey (D-400). */
+const BUTTON_EDGE_HOVER = { minimum: 1.4, maximum: 2.5 } as const;
+/** The fill a button takes under the pointer stands a step off the container it sits in, so the hover is seen by its fill too. */
+const BUTTON_HOVER_STEP = 1.05;
+/**
+ * A field's edge, in chat, settings and the projects product alike (D-400): found by its edge, its label and its placeholder, as
+ * D-247 already holds for chat's fields; the accent edge and its inner line say it is focused, at 3:1 (`work-focus`, `focus-ring`).
+ * A floor so a field is still found, a ceiling so its line reads as a field's and not as a dark outline, in every theme.
+ */
+const FIELD_EDGE = { minimum: 1.6, maximum: 2.4 } as const;
+/** The same edge under the pointer, a step firmer and still short of 3:1 (D-400). */
+const FIELD_EDGE_HOVER = { minimum: 2, maximum: 3 } as const;
+/** Where a field sits: the projects product's page and containers, its own fill, chat's and settings' surfaces. */
+const FIELD_GROUNDS = [
+  'table-page',
+  'table-surface',
+  'field',
+  'surface-100',
+  'surface-050',
+] as const;
+/** The hues a Board column's count can wear as a solid badge (D-400); red's was made for an urgent priority (D-390). */
+const SOLID_HUES = ['amber', 'green', 'blue', 'violet', 'neutral', 'teal', 'pink'] as const;
 const FACES = ['face-1', 'face-2', 'face-3', 'face-4', 'face-5', 'face-6'] as const;
 const HUES = ['red', 'amber', 'green', 'blue', 'violet', 'neutral', 'teal', 'pink'] as const;
 /**
@@ -306,6 +334,48 @@ export const PAIRS: readonly Pair[] = [
     BOUNDARY,
     'the same edge under the pointer, a step firmer and still short of black (D-390)',
   ).map((pair): Pair => ({ ...pair, maximum: CONTROL_EDGE_HOVER_CEILING })),
+  ...cross(
+    ['button-edge'],
+    CONTROL_GROUNDS,
+    BUTTON_EDGE.minimum,
+    'a secondary button’s soft edge on the page, in a container, on a header band and on a hovered row; its words and glyph identify it (D-400)',
+  ).map((pair): Pair => ({ ...pair, maximum: BUTTON_EDGE.maximum })),
+  ...cross(
+    ['button-edge-hover'],
+    [...CONTROL_GROUNDS, 'button-hover', 'button-press'],
+    BUTTON_EDGE_HOVER.minimum,
+    'the same edge under the pointer, pressed or open, a step firmer and still a soft grey (D-400)',
+  ).map((pair): Pair => ({ ...pair, maximum: BUTTON_EDGE_HOVER.maximum })),
+  ...cross(
+    ['button-hover'],
+    ['table-surface'],
+    BUTTON_HOVER_STEP,
+    'a button under the pointer, its fill a step off the container it sits in; its edge firms with it (D-400)',
+  ),
+  ...cross(
+    ['field-edge'],
+    FIELD_GROUNDS,
+    FIELD_EDGE.minimum,
+    'a field’s edge, in chat, settings and the projects product: found by it, never a dark outline (D-400)',
+  ).map((pair): Pair => ({ ...pair, maximum: FIELD_EDGE.maximum })),
+  ...cross(
+    ['field-edge-hover'],
+    FIELD_GROUNDS,
+    FIELD_EDGE_HOVER.minimum,
+    'a field’s edge under the pointer, a step firmer and short of 3:1 (D-400)',
+  ).map((pair): Pair => ({ ...pair, maximum: FIELD_EDGE_HOVER.maximum })),
+  ...SOLID_HUES.map((hue): Pair => ({
+    foreground: `solid-${hue}-ink`,
+    background: `solid-${hue}-bg`,
+    minimum: TEXT,
+    why: 'a Board column’s count on its solid badge in the status’s hue (D-400)',
+  })),
+  ...cross(
+    ['nav-ink-muted'],
+    ['work-nav-count'],
+    TEXT,
+    'a count in the projects product’s left menu, on its tinted badge (D-400)',
+  ),
   ...cross(['face-ink'], FACES, TEXT, 'the initials in a person’s face'),
   ...cross(
     ['on-accent'],

@@ -617,4 +617,50 @@ describe('the item picker in a description (D-393)', () => {
     expect(changed.at(-1)).toContain(`[WEB-12](purlay:item/${ID})`);
     expect(changed.at(-1)).not.toContain('Girişi');
   });
+  // Taken out while the focus is leaving, the live region makes Chrome drop a Tab already on its way to the next field.
+  test('the live region stays in the page when the focus leaves the description', async () => {
+    const view = await renderApp(
+      <SessionGate>
+        <WorkspaceScopeProvider slug="acme" notFound={null}>
+          <DescriptionEditor
+            heading={<h3>Description</h3>}
+            source={{ text: '', format: 'markdown' }}
+            draft={null}
+            maxLength={10_000}
+            label="Description"
+            placeholder="Add a description"
+            invalid={false}
+            describedBy={undefined}
+            onChange={() => undefined}
+            onLeave={() => undefined}
+            onEscape={() => undefined}
+          />
+          <button type="button">Next</button>
+        </WorkspaceScopeProvider>
+      </SessionGate>,
+      {
+        api: aSignedInApi({
+          me: () => Promise.resolve({ ...aSession(), modules: ['chat', 'projects'] }),
+        }),
+      },
+    );
+    const standIn = await view.findByRole('textbox', { name: 'Description' });
+    act(() => {
+      standIn.focus();
+    });
+    const box = await waitFor(() => {
+      const made = view.container.querySelector<HTMLElement>('[contenteditable="true"]');
+      if (made === null) throw new Error('the editor has not been made');
+      return made;
+    });
+    act(() => {
+      box.focus();
+    });
+    const region = view.container.querySelector('[role="status"]');
+    expect(region).not.toBeNull();
+    act(() => {
+      view.getByRole('button', { name: 'Next' }).focus();
+    });
+    expect(view.container.querySelector('[role="status"]')).toBe(region);
+  });
 });

@@ -76,6 +76,7 @@ A role is re-valued by pointing it at another primitive; nothing is renumbered.
 | `size-touch` | size | `size-control-touch` | 44px |
 | `size-input` | size | `size-control-l` | 40px |
 | `size-small` | size | `size-control-s` | 28px |
+| `size-picker-row` | size | `size-control-l` | 40px |
 | `text-display` | text style size | `text-3xl` | 24px |
 | `text-title` | text style size | `text-lg` | 16px |
 | `text-body` | text style size | `text-md` | 14px |

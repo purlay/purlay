@@ -618,6 +618,21 @@
   animation: work-shimmer var(--duration-shimmer) linear infinite;
 }
 
+/*
+ * The item picker opens from the field it was asked in (D-393): it fades in and rises a step from the field's edge, as a
+ * list that came from there. The length is a token: 0ms under reduced motion.
+ */
+@keyframes picker-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-1));
+  }
+}
+
+@utility animate-picker-in {
+  animation: picker-in var(--duration-opening) var(--easing-enter);
+}
+
 /* A toast rises into its corner: it arrives where the eye is not, so it moves, a little, to be seen. */
 @keyframes rise-in {
   from {

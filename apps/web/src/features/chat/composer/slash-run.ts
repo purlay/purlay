@@ -110,6 +110,9 @@ export const useSlashRunner = (
           said: t(choice === 'off' ? 'slash.deepwork.ended' : 'slash.deepwork.started'),
         };
       }
+      case 'item':
+        // A choice in the picker `/item` opens writes the reference; the command alone has nothing to do (D-393).
+        return refused(t('slash.item.usage'));
       case 'search': {
         if (args === '') return refused(t('slash.search.usage'));
         // Operators are read here, as the search field reads them (D-224), so the address carries

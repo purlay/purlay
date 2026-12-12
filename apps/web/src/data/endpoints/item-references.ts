@@ -11,6 +11,12 @@ export interface ItemReferencesApi {
     ids: readonly string[],
     signal?: AbortSignal,
   ) => Promise<readonly ReferencedItem[]>;
+  /** What the item picker offers for the words typed (D-393): at most 8 items of the workspace the reader may see. */
+  readonly referenceCandidates: (
+    workspaceId: string,
+    words: string,
+    signal?: AbortSignal,
+  ) => Promise<readonly ReferencedItem[]>;
 }
 
 export const createItemReferencesApi = (http: Http): ItemReferencesApi => ({
@@ -21,6 +27,15 @@ export const createItemReferencesApi = (http: Http): ItemReferencesApi => ({
         `/api/workspaces/${at(workspaceId)}/work-item-references`,
         ReferencedItems,
         options({ query: { ids: ids.join(',') } }, signal),
+      )
+    ).data,
+  referenceCandidates: async (workspaceId, words, signal) =>
+    (
+      await http.request(
+        'GET',
+        `/api/workspaces/${at(workspaceId)}/work-item-reference-candidates`,
+        ReferencedItems,
+        options({ query: { q: words } }, signal),
       )
     ).data,
 });

@@ -6,7 +6,8 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { Kbd } from '../../../ui/kbd';
 import type { ShortcodeEntry } from './emoji-shortcodes';
-import { SuggestionPopover, shortcodeListId, shortcodeOptionId } from './suggestion-lists';
+import { SuggestionPopover } from '../../content/editing/suggestion-popover';
+import { shortcodeListId, shortcodeOptionId } from './suggestion-lists';
 
 export { insertShortcode, shortcodeKey, suggestShortcodes } from './emoji-names';
 

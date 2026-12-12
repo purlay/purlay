@@ -302,6 +302,8 @@
   --height-pill-sm: var(--size-pill-sm);
   --container-ref-title-max: var(--size-ref-title-max);
   --container-hovercard: var(--size-hovercard);
+  --container-picker: var(--size-picker);
+  --height-picker-row: var(--size-picker-row);
   --container-door: var(--size-door);
   --container-key: var(--size-key);
   --container-props-label: var(--size-props-label);

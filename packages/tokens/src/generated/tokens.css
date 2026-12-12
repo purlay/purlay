@@ -937,6 +937,8 @@
   --size-pill-sm: 20px;
   --size-ref-title-max: 192px;
   --size-hovercard: 320px;
+  --size-picker: 448px;
+  --size-picker-row: var(--size-control-l);
   --size-door: 56px;
   --size-face-xs: 16px;
   --size-face-sm: 20px;

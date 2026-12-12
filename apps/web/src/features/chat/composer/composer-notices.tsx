@@ -21,6 +21,8 @@ export interface ComposerNoticesProps {
   readonly onAcceptOffer: (offer: PendingOffer) => void;
   /** Why the last send was refused, in words, or null. */
   readonly error: string | null;
+  /** What may be done about it at once: a message refused while an item it refers to was busy is sent again (D-393). */
+  readonly errorAction?: { readonly label: string; readonly run: () => void };
 }
 
 export const ComposerNotices = ({
@@ -32,6 +34,7 @@ export const ComposerNotices = ({
   onKeepOffer,
   onAcceptOffer,
   error,
+  errorAction,
 }: ComposerNoticesProps): React.JSX.Element => {
   const { t } = useI18n();
   return (
@@ -74,6 +77,15 @@ export const ComposerNotices = ({
         <p role="alert" className="flex items-center gap-2 px-1 text-label text-danger-text">
           <Icon name="failed" size="sm" />
           {error}
+          {errorAction !== undefined && (
+            <button
+              type="button"
+              className="inline-flex min-h-control items-center rounded-md underline max-narrow:min-h-touch"
+              onClick={errorAction.run}
+            >
+              {errorAction.label}
+            </button>
+          )}
         </p>
       )}
     </>

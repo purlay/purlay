@@ -7,6 +7,7 @@
  * - `//text` sends `/text` as words: the way to start a message with a slash.
  * - An unknown `/word` is not sent: it is a typo far more often than a message, and the composer says
  *   which commands there are.
+ * - `/item` opens the item picker (D-393), where projects is offered: a choice there writes a reference in its place.
  */
 import { DEEP_WORK_CHOICES, type DeepWorkChoice } from '../../shell/deep-work';
 
@@ -22,6 +23,7 @@ export const SLASH_COMMANDS = [
   'leave',
   'deepwork',
   'search',
+  'item',
 ] as const;
 export type SlashName = (typeof SLASH_COMMANDS)[number];
 

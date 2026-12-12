@@ -60,4 +60,12 @@ describe('the item references endpoint', () => {
     expect(failure).toBeInstanceOf(ApiError);
     expect((failure as ApiError).code).toBe('ROUTE_NOT_FOUND');
   });
+
+  test('asks the picker’s search for the words typed, Turkish letters and all, and answers its items (D-393)', async () => {
+    const { api, urls } = harness({ data: [item] });
+    expect(await api.referenceCandidates(WORKSPACE, 'ödeme #1')).toEqual([item]);
+    expect(urls).toEqual([
+      `/api/workspaces/${WORKSPACE}/work-item-reference-candidates?q=%C3%B6deme+%231`,
+    ]);
+  });
 });

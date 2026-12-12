@@ -85,11 +85,27 @@ export const PACKAGES_TOKENS: readonly Mutation[] = [
     tests: ['packages/tokens/src/tokens.test.ts'],
   },
   {
+    id: 'contrast-exception-ignored',
+    why: 'a named contrast exception does not pass its pair, so the soft edge is refused though the owner allowed it (D-399)',
+    file: 'packages/tokens/src/audit.ts',
+    find: "exceptions.filter((one) => one.gate === 'contrast').flatMap((one) => one.sites),",
+    replace: "exceptions.filter((one) => one.gate === 'raw-value').flatMap((one) => one.sites),",
+    tests: ['packages/tokens/src/tokens.test.ts'],
+  },
+  {
     id: 'contrast-surface-step-is-hard',
     why: 'a surface’s step off its page refuses a change again: taste as a hard gate (D-399)',
     file: 'packages/tokens/src/audit.ts',
     find: "  one.pair.tier !== 'surface' && one.ratio !== undefined && one.ratio < one.pair.minimum;",
     replace: '  one.ratio !== undefined && one.ratio < one.pair.minimum;',
+    tests: ['packages/tokens/src/tokens.test.ts'],
+  },
+  {
+    id: 'control-edge-soft-again',
+    why: 'an input’s boundary is held to 1.6 again, under WCAG 1.4.11, with no exception to say so (D-399)',
+    file: 'packages/tokens/src/pairs.ts',
+    find: 'const CONTROL_EDGE = BOUNDARY;',
+    replace: 'const CONTROL_EDGE = 1.6;',
     tests: ['packages/tokens/src/tokens.test.ts'],
   },
   {

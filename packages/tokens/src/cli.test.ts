@@ -117,6 +117,47 @@ describe('tokens:check', () => {
   });
 });
 
+describe('tokens:check and the named contrast exceptions (D-399)', () => {
+  const edit = (
+    root: string,
+    change: (exceptions: { id: string; sites: string[] }[]) => void,
+  ): void => {
+    const path = join(root, 'exceptions.json');
+    const file = JSON.parse(readFileSync(path, 'utf8')) as {
+      exceptions: { id: string; sites: string[] }[];
+    };
+    change(file.exceptions);
+    writeFileSync(path, JSON.stringify(file));
+  };
+
+  test('fails on a pair under its floor that no exception names', () => {
+    const root = aCopy();
+    edit(root, (exceptions) => {
+      exceptions.splice(
+        exceptions.findIndex((one) => one.id === 'soft-control-edge'),
+        1,
+      );
+    });
+    const { status, out } = run(root, '--check');
+    expect(status).toBe(1);
+    expect(out).toContain('border-strong on surface-000 (light) is 1.76:1, needs 3:1');
+  });
+
+  test('fails on a contrast exception that names a pair no longer under its floor', () => {
+    const root = aCopy();
+    edit(root, (exceptions) => {
+      exceptions
+        .find((one) => one.id === 'soft-control-edge')
+        ?.sites.push('contrast ink on surface-000 (light)');
+    });
+    const { status, out } = run(root, '--check');
+    expect(status).toBe(1);
+    expect(out).toContain(
+      'soft-control-edge: contrast ink on surface-000 (light) matches nothing now',
+    );
+  });
+});
+
 describe('tokens:generate', () => {
   test('repairs what check found, and then check passes', () => {
     const root = aCopy();

@@ -215,7 +215,7 @@ moves toward the scale. A use of one is reported by `bun run design:report`, not
 
 ## Named exceptions
 
-39 exceptions in `packages/tokens/exceptions.json`, the only way past a hard design gate (D-399): a raw
+41 exceptions in `packages/tokens/exceptions.json`, the only way past a hard design gate (D-399): a raw
 value, a place the scanner cannot read, a contrast under its floor. Each names its sites by content, its value, why, and the
 record that allows it and names it.
 
@@ -260,6 +260,8 @@ record that allows it and names it.
 | `glyph-sizes` | constant | boxes 8, 12, 16; a ring 1.25 inside | A glyph’s viewBox at each size, the box its classes size it to; its ring set in by half a stroke. | D-399 | 3 |
 | `chart-grid-placement` | constant | day and column counts | Counts that place a mark on the burn-up’s days and the heat calendar’s columns: a grid’s places, not lengths. | D-399 | 4 |
 | `timeline-zoom-presets` | constant | 4, 16, 48 px a day | A day’s width at the Timeline’s Day, Week and Month presets (D-398); the zoom between them is continuous. | D-399 | 1 |
+| `soft-control-edge` | contrast | 1.67–1.89:1 in light (3:1 and over in dark and midnight) | A control’s resting edge in the light theme is soft by design (D-247): the field’s fill and its label say it is a control, which WCAG 1.4.11 accepts when the boundary is not the only cue. It was held to 1.6 in pairs.ts; the floor is 3:1 now, so the soft edge is a decision the owner sees here instead of a lower number in a table. | D-399 | 6 |
+| `composer-focus-edge` | contrast | 1.65–2.77:1 | The focused composer’s edge is a neutral grey a step firmer than at rest; the caret is the other focus cue. It was held to 1.6 in pairs.ts; under the 3:1 floor it is a named exception until the composer’s focus is reviewed. | D-399 | 12 |
 
 ### `dashboard-dark-ramps`
 
@@ -507,3 +509,27 @@ record that allows it and names it.
 ### `timeline-zoom-presets`
 
 - `ZOOMS holds 4 16 48`
+
+### `soft-control-edge`
+
+- `contrast border-strong on surface-000 (light)`
+- `contrast border-strong on surface-050 (light)`
+- `contrast border-strong on surface-100 (light)`
+- `contrast border-strong on surface-200 (light)`
+- `contrast border-strong on accent-subtle (light)`
+- `contrast border-strong on code-bg (light)`
+
+### `composer-focus-edge`
+
+- `contrast composer-focus on surface-000 (dark)`
+- `contrast composer-focus on surface-000 (light)`
+- `contrast composer-focus on surface-000 (midnight)`
+- `contrast composer-focus on surface-050 (dark)`
+- `contrast composer-focus on surface-050 (light)`
+- `contrast composer-focus on surface-050 (midnight)`
+- `contrast composer-focus on surface-100 (dark)`
+- `contrast composer-focus on surface-100 (light)`
+- `contrast composer-focus on surface-100 (midnight)`
+- `contrast composer-focus on surface-200 (dark)`
+- `contrast composer-focus on surface-200 (light)`
+- `contrast composer-focus on surface-200 (midnight)`

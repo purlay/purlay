@@ -511,6 +511,14 @@ describe('the audit refuses', () => {
     expect(said).toContain('field-edge-bottom on field (light)');
     expect(said).toContain('field-edge-bottom on table-surface (dark)');
   });
+
+  test('an input’s edge under 3:1 fails unless a named exception covers that pair (D-399)', () => {
+    const findings = contrastFindings(sound());
+    expect(findings.map((one) => one.site)).toContain(
+      'contrast border-strong on surface-000 (light)',
+    );
+    expect(audit(sound()).join('\n')).toContain('border-strong on surface-000 (light)');
+  });
 });
 
 describe('the contrast report: taste, measured, never failing (D-399)', () => {

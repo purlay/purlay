@@ -28,7 +28,7 @@ development, demo, restore rehearsal and budget processes, uses Bun's default he
 The real memory and latency measurements run independently of the coverage suite, and remain
 required by CI. Pull requests measure their actual main base and proposed code sequentially on
 the same runner, using separate checkouts and pinned dependencies; both raw measurements are kept.
-Pushes on main retain the cached previous passing baseline. The 120 MiB RSS limit and latency
+Pushes on main retain the cached previous passing baseline *(replaced 2026-12-12, below: a push measures main on its own runner too)*. The 120 MiB RSS limit and latency
 regression bounds are unchanged; no forced collection or measurement-only runtime flag is added.
 
 **Blocking on regression, not on an absolute threshold:** ACK round-trip p95, fan-out p95, cold
@@ -112,3 +112,36 @@ something this code can give back. **Rejected:** raising the budget, and startin
 flag only to read lower, which changes what runs and what is measured in order to pass. Bun stays at 1.4.4 (`packageManager`,
 `@types/bun`, the three `FROM`s in the `Dockerfile`) until a later release measures back under the budget; each
 release is measured with `bun run budget:api` before it is taken.
+
+*Amended 2026-12-12 (#1439): a push to main measures main on its own runner too.* The push run of `api-measurements`
+compared with the numbers the last passing push kept in the Actions cache, measured on another runner. A number is kept
+only when it passes, so the kept one drifts toward the quickest runner main has met: `projects/dashboard` with the others
+busy went 147.3, 124.3, 126.5 ms. From a7900f9ed, whose change since that last passing push (4c76a46ca) touched no API
+code, every push failed against it: `projects/dashboard` at 192.5 to 240.3 ms against a limit of 189.8, and
+`projects/overviewUnchanged` at 83.2 to 111.9 ms against 81.0, on the first look and the second, on five commits up to the
+release v0.10.2. The same code measured on other runners, in the queue's own comparisons:
+
+| Code | On the push that kept or failed it | Measured as main or candidate in a queue entry |
+|---|---|---|
+| 4c76a46ca | 135.0, then 126.5 ms (kept) | 213.3 ms (main of run 48836301382), 200.5 ms (candidate of 48803535547) |
+| 530b2da70 | 221.1, then 240.3 ms (failed) | 141.8 ms (main of 48856344847) |
+| d4e037f34 | 224.5, then 239.0 ms (failed) | 160.6, then 158.2 ms (candidate of 48941301044) |
+
+Within one runner, main and the candidate measured within the limit in every one of those queue entries. So the failure
+was the comparison across runners, which this record already says a shared runner moves by tens of percent, and not
+code; why the runners differ by that much is not known (the ACK floor was lower on the slow runs, the reads with the
+others busy higher). **Decision:** every event measures main and the change on the same runner, sequentially, as pull
+requests have since 2026-11-13: a pull request its base, a queue entry its group's base, and a push the last commit
+whose push passed (`scripts/ci-latency-reference.ts`). The cache keeps that commit, not its numbers, and only a
+passing push on main writes it, so a regression that reached main is still measured against the code before it and is
+not adopted (#73). With nothing kept, a push measures the commit main was before it; that is also what happens if the
+cache has evicted the kept commit (an entry unread for some days, in a repository at its cache limit), so a regression
+that stays red on main through a quiet spell that long would be adopted by the next push. D-267's spread of the floor
+between runners (10 ms) was measured on chat's ACK; for a read with the others busy the runners here lay about 90 ms
+apart, which is why no spread is widened and no runner's number is kept. The factor, the floors and their spreads
+(D-267, D-333), the lowest of three and the second look (D-227) are unchanged. **Cost:** a push run measures twice,
+about two minutes more of `api-measurements`, as a queue entry already does. **Rejected:** a wider limit or spread,
+which loosens what a regression is to hide a comparison that should not be made; a history of kept numbers, as the
+browser budgets keep, which narrows but does not remove the gap between runners; and re-running until a quick runner
+comes, D-49's re-run habit. The browser budgets still compare with numbers kept from other runners (the last five
+passing runs); that is not changed here.

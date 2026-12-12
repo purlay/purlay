@@ -1,0 +1,67 @@
+import { describe, expect, test } from 'bun:test';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { main, referenceOf } from './ci-latency-reference';
+
+const PULL_BASE = 'a'.repeat(40);
+const QUEUE_BASE = 'b'.repeat(40);
+const BEFORE = 'c'.repeat(40);
+const PASSED = 'd'.repeat(40);
+
+describe('the commit the latency budgets measure as main, on the same runner (#1439)', () => {
+  test('a pull request measures its base', () => {
+    expect(referenceOf({ event: 'pull_request', pullRequestBase: PULL_BASE })).toBe(PULL_BASE);
+  });
+
+  test('a queue entry measures its group’s base', () => {
+    expect(referenceOf({ event: 'merge_group', mergeGroupBase: QUEUE_BASE })).toBe(QUEUE_BASE);
+  });
+
+  test('a push measures the last commit whose push passed, so a regression that reached main is not adopted', () => {
+    expect(referenceOf({ event: 'push', passed: `${PASSED}\n`, before: BEFORE })).toBe(PASSED);
+  });
+
+  test('a push with no passed commit kept measures the commit main was before it', () => {
+    expect(referenceOf({ event: 'push', before: BEFORE })).toBe(BEFORE);
+    expect(referenceOf({ event: 'push', passed: '', before: BEFORE })).toBe(BEFORE);
+  });
+
+  test('anything but a full commit hash is refused, never measured against nothing', () => {
+    expect(() => referenceOf({ event: 'push', passed: 'main', before: BEFORE })).toThrow(
+      /not a full commit hash/,
+    );
+    expect(() => referenceOf({ event: 'push', before: '0'.repeat(40) })).toThrow(/no commit/);
+    expect(() => referenceOf({ event: 'pull_request' })).toThrow(/not a full commit hash/);
+    expect(() => referenceOf({ event: 'workflow_dispatch', before: BEFORE })).toThrow(
+      /workflow_dispatch/,
+    );
+  });
+
+  test('main reads the kept file and writes the commit for the workflow', () => {
+    const folder = mkdtempSync(join(tmpdir(), 'latency-reference-'));
+    const kept = join(folder, 'passed');
+    const output = join(folder, 'output');
+    writeFileSync(kept, `${PASSED}\n`);
+    writeFileSync(output, '');
+    expect(main({ EVENT: 'push', BEFORE, PASSED_FILE: kept, GITHUB_OUTPUT: output })).toBe(
+      `commit=${PASSED}`,
+    );
+    expect(readFileSync(output, 'utf8')).toBe(`commit=${PASSED}\n`);
+    expect(main({ EVENT: 'push', BEFORE, PASSED_FILE: join(folder, 'absent') })).toBe(
+      `commit=${BEFORE}`,
+    );
+  });
+
+  test('--passed keeps this commit as the next push’s reference, and refuses anything but a commit', () => {
+    const folder = mkdtempSync(join(tmpdir(), 'latency-reference-'));
+    const kept = join(folder, 'passed');
+    expect(main({ COMMIT: PASSED, PASSED_FILE: kept }, ['--passed'])).toBe(`kept ${PASSED}`);
+    expect(readFileSync(kept, 'utf8')).toBe(`${PASSED}\n`);
+    expect(main({ EVENT: 'push', BEFORE, PASSED_FILE: kept })).toBe(`commit=${PASSED}`);
+    expect(() => main({ COMMIT: 'HEAD', PASSED_FILE: kept }, ['--passed'])).toThrow(
+      /not a full commit hash/,
+    );
+    expect(() => main({ COMMIT: PASSED }, ['--passed'])).toThrow(/PASSED_FILE/);
+  });
+});

@@ -124,17 +124,63 @@ describe('what a queue entry judges against', () => {
     expect(mutate.env?.['BASE']).toContain('github.event.merge_group.base_sha');
   });
 
-  test('the API measurement compares with main on the same runner, as a pull request does', () => {
+  test('the API measurement compares with main on the same runner, for every event (#1439)', () => {
     const jobSteps = ci.jobs['api-measurements']?.steps ?? [];
-    const checkout = jobSteps.find((candidate) => candidate.name?.startsWith('check out main'));
-    expect(checkout?.if).toBe("github.event_name != 'push'");
-    expect(JSON.stringify(checkout?.with)).toContain('github.event.merge_group.base_sha');
+    const reference = step('api-measurements', /which commit is main/);
+    expect(reference.if).toBeUndefined();
+    expect(reference.run).toBe('bun run ci:latency-reference');
+    for (const given of [
+      'github.event.pull_request.base.sha',
+      'github.event.merge_group.base_sha',
+      'github.event.before',
+    ]) {
+      expect(JSON.stringify(reference.env)).toContain(given);
+    }
+    const checkout = step('api-measurements', /^check out main/);
+    expect(checkout.if).toBeUndefined();
+    expect(JSON.stringify(checkout.with)).toContain('steps.reference.outputs.commit');
+    const measureMain = step('api-measurements', /measure main on the same runner/);
+    expect(measureMain.if).toBeUndefined();
     for (const candidate of jobSteps) {
       expect(candidate.if ?? '').not.toContain("github.event_name != 'pull_request'");
       expect(candidate.if ?? '').not.toContain("github.event_name == 'pull_request'");
+      expect(candidate.if ?? '').not.toContain("github.event_name != 'push'");
     }
-    const latency = jobSteps.find((candidate) => candidate.name?.includes('latency budgets hold'));
-    expect(latency?.run).toContain('!= "push"');
+    // A number kept from another runner is never the baseline: one runner's floor lies from another's by more than
+    // the limit, so the same code failed on every push after a quick runner's number was kept.
+    const latency = step('api-measurements', /latency budgets hold/);
+    expect(latency.run).toContain('--baseline .budget/main-latency.json');
+    expect(latency.run).not.toContain('--keep');
+    expect(JSON.stringify(jobSteps)).not.toContain('.budget/latency.json');
+  });
+
+  test('only a push to main that passed keeps its commit as the next push’s reference', () => {
+    const restore = step('api-measurements', /last commit main passed/);
+    expect(restore.if).toBe("github.event_name == 'push'");
+    const write = step('api-measurements', /write this commit as main's reference/);
+    expect(write.if).toBe("github.event_name == 'push' && github.ref == 'refs/heads/main'");
+    expect(write.run).toBe('bun run ci:latency-reference -- --passed');
+    expect(write.env?.['PASSED_FILE']).toBe(String(restore.with?.['path']));
+    const keep = step('api-measurements', /keep this commit as main's reference/);
+    expect(keep.if).toBe("github.event_name == 'push' && github.ref == 'refs/heads/main'");
+    expect(keep.with?.['path']).toBe(restore.with?.['path']);
+    expect(keep.with?.['key']).toBe(restore.with?.['key']);
+    expect(String(keep.with?.['key'])).toStartWith(String(restore.with?.['restore-keys']));
+    const reference = step('api-measurements', /which commit is main/);
+    expect(reference.env?.['PASSED_FILE']).toBe(String(restore.with?.['path']));
+    // Kept only after the comparison passed: kept before it, a regression would be the next push's reference.
+    const steps = ci.jobs['api-measurements']?.steps ?? [];
+    const order = [
+      restore,
+      reference,
+      step('api-measurements', /^check out main/),
+      step('api-measurements', /measure main on the same runner/),
+      step('api-measurements', /latency budgets hold/),
+      write,
+      keep,
+    ].map((each) => steps.indexOf(each));
+    expect(order).toEqual(order.toSorted((a, b) => a - b));
+    expect(new Set(order).size).toBe(order.length);
   });
 
   test('the pull request rules stay on pull requests: a queue entry has no number to read', () => {

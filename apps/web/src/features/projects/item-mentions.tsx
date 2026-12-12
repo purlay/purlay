@@ -143,7 +143,7 @@ const MessageRow = ({
   const link = useLink(messageHref(workspace.slug, message.channelId, message.messageId));
   const name = message.sender?.displayName ?? t('projects.comments.former');
   return (
-    <li className="m-0 list-none">
+    <li className="m-0 min-w-0 list-none">
       <a {...link} data-ring-on="" className={ROW}>
         {message.sender === null ? (
           <span aria-hidden="true" className="size-face shrink-0 rounded-pill bg-surface-well" />
@@ -188,7 +188,7 @@ const PlaceRow = ({
   const name =
     writer?.displayName ?? (mention.referencedBy === null ? null : t('projects.comments.former'));
   return (
-    <li className="m-0 list-none">
+    <li className="m-0 min-w-0 list-none">
       <a {...link} data-ring-on="" className={ROW}>
         <span
           aria-hidden="true"
@@ -294,7 +294,7 @@ const Group = <Row,>({
         {glyph}
         {title}
       </h4>
-      <ul aria-labelledby={id} className="m-0 grid p-0">
+      <ul aria-labelledby={id} className="m-0 flex flex-col p-0">
         {rows.map(draw)}
       </ul>
       {query.isFetchNextPageError ? (

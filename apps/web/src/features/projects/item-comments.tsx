@@ -513,7 +513,7 @@ const CommentRow = ({
       {...arrival}
       id={`comment-${comment.id}`}
       data-landed={landed ? '' : undefined}
-      className="group flex list-none gap-3 rounded-lg data-arrived:animate-arrive data-landed:bg-warning-subtle"
+      className="group -mx-2 -my-1 flex list-none gap-3 rounded-lg px-2 py-1 data-arrived:animate-arrive data-landed:bg-warning-subtle"
     >
       {author === undefined ? (
         <span aria-hidden="true" className="size-face-md shrink-0 rounded-pill bg-surface-well" />
@@ -656,21 +656,19 @@ const LANDED_MS = 2_000;
  * them, it is scrolled to and marked for a moment, and the address drops it, so the panel closed and opened again does not
  * scroll again. A comment that is gone (deleted since) is no error: the address only drops it.
  */
-const useLandedComment = (
+export const useLandedComment = (
   comments: readonly WorkItemComment[],
-  pages: Pick<
-    UseInfiniteQueryResult,
-    'isPending' | 'hasNextPage' | 'isFetchingNextPage' | 'fetchNextPage'
-  >,
+  pages: Pick<UseInfiniteQueryResult, 'isPending' | 'isFetching' | 'hasNextPage' | 'fetchNextPage'>,
 ): string | null => {
   const { search, pathname, navigate } = useRoute();
   const reduced = useReducedMotion();
   const target = commentInSearch(search);
   const found = target !== null && comments.some((comment) => comment.id === target);
   const [landed, setLanded] = useState<string | null>(null);
-  const { isPending, hasNextPage, isFetchingNextPage, fetchNextPage } = pages;
+  const { isPending, isFetching, hasNextPage, fetchNextPage } = pages;
   useEffect(() => {
-    if (target === null || isPending || isFetchingNextPage) return;
+    // Comments cached from an earlier visit are shown while they are read again: the one asked for may be in the answer.
+    if (target === null || isPending || isFetching) return;
     if (!found && hasNextPage) {
       void fetchNextPage();
       return;
@@ -686,7 +684,7 @@ const useLandedComment = (
     target,
     found,
     isPending,
-    isFetchingNextPage,
+    isFetching,
     hasNextPage,
     fetchNextPage,
     reduced,

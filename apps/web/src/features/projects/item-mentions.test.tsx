@@ -268,7 +268,7 @@ describe('Mentioned in', () => {
     );
     expect(view.getByRole('region', { name: 'Anıldığı yerler' })).toBeTruthy();
     expect(view.getByRole('list', { name: 'Mesajlar' })).toBeTruthy();
-    expect(view.getByRole('list', { name: "Projeler'de" })).toBeTruthy();
+    expect(view.getByRole('list', { name: 'Projeler’de' })).toBeTruthy();
     expect(view.getByText('Yalnızca açabileceğiniz yerler listelenir.')).toBeTruthy();
     const empty = await show({}, { locale: 'tr' });
     expect(empty.view.getByText('Henüz anılmamış')).toBeTruthy();

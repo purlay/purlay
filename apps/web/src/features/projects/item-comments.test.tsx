@@ -4,6 +4,7 @@
  * letters read as Turkish.
  */
 import { afterEach, describe, expect, test } from 'bun:test';
+import { useState } from 'react';
 import { act, fireEvent, within } from '@testing-library/react';
 import {
   WORK_ITEM_COMMENT_MAX,
@@ -24,7 +25,7 @@ import { person } from '../../testing/user';
 import { SessionGate } from '../session/session';
 import { WorkspaceScopeProvider } from '../shell/workspace';
 import { forgetUnsavedCommentDrafts } from './comment-drafts';
-import ItemComments, { rankedMembers } from './item-comments';
+import ItemComments, { rankedMembers, useLandedComment } from './item-comments';
 import { WorkToaster } from './parts/work-toast';
 
 installDom();
@@ -689,6 +690,38 @@ describe('a comment an address points at (D-395)', () => {
     });
     expect(scrolled).toEqual([]);
     expect(view.container.querySelector('[data-landed]')).toBeNull();
+    expect(view.world.history.stack.at(-1)).toBe(`/w/acme/projects/none?item=${ITEM}`);
+  });
+
+  test('while the pages are read again behind what was cached it waits: the comment may be in the answer', async () => {
+    const pages = {
+      isPending: false,
+      isFetching: true,
+      hasNextPage: false,
+      fetchNextPage: (): Promise<never> => Promise.reject(new Error('no more pages')),
+    };
+    let answer: () => void = () => undefined;
+    const Probe = (): React.JSX.Element => {
+      const [fresh, setFresh] = useState(false);
+      answer = (): void => {
+        setFresh(true);
+      };
+      const landed = useLandedComment(fresh ? [aComment(3)] : [aComment(1)], {
+        ...pages,
+        isFetching: !fresh,
+      });
+      return <p data-testid="landed">{landed ?? 'none'}</p>;
+    };
+    scrolled.length = 0;
+    const view = await renderApp(<Probe />, { api: aSignedInApi({}), path: at(3) });
+    await settle();
+    // Cached comments with a read behind them: the address keeps its comment.
+    expect(view.world.history.stack.at(-1)).toBe(at(3));
+    act(() => {
+      answer();
+    });
+    await settle();
+    expect(view.getByTestId('landed').textContent).toBe(commentId(3));
     expect(view.world.history.stack.at(-1)).toBe(`/w/acme/projects/none?item=${ITEM}`);
   });
 });

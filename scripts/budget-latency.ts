@@ -8,16 +8,20 @@
  */
 import { reachable } from './database-reachable';
 
-const COMMAND = 'apps/api/src/cli/budget-latency.ts';
+export const COMMAND = 'apps/api/src/cli/budget-latency.ts';
+
+/** Runs a measurement command as the door does: its own process, no `.env` file, its output ours, its exit code the answer. */
+export const spawnCommand = async (command: string, args: readonly string[]): Promise<number> =>
+  await Bun.spawn(['bun', '--no-env-file', command, ...args], {
+    stdout: 'inherit',
+    stderr: 'inherit',
+  }).exited;
 
 export const main = async (
   environment: Readonly<Record<string, string | undefined>>,
   args: readonly string[],
   run: (args: readonly string[]) => Promise<number> = async (given) =>
-    await Bun.spawn(['bun', '--no-env-file', COMMAND, ...given], {
-      stdout: 'inherit',
-      stderr: 'inherit',
-    }).exited,
+    await spawnCommand(COMMAND, given),
 ): Promise<{ readonly line: string | null; readonly code: number }> => {
   const url = environment['DATABASE_URL'] ?? '';
   if (url === '' || !(await reachable(url))) {

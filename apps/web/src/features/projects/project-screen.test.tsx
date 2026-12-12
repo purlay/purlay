@@ -1273,7 +1273,7 @@ describe('a guest', () => {
     const board = await open({ guest: true, path: '?view=board' });
     expect(within(board.main()).queryByRole('button', { name: 'Add item' })).toBeNull();
     expect(board.main().textContent).not.toContain('Drag a card');
-    const card = within(board.main()).getByRole('listitem', { name: 'IZM-6 Raf montajı' });
+    const card = within(board.main()).getByRole('listitem', { name: /^IZM-6 Raf montajı,/ });
     act(() => {
       card.focus();
     });
@@ -1631,7 +1631,9 @@ describe('the Board', () => {
     const world = await open({ path: '?view=board' });
     const focusCard = (): void => {
       act(() => {
-        within(world.main()).getByRole('listitem', { name: 'IZM-6 Raf montajı' }).focus();
+        within(world.main())
+          .getByRole('listitem', { name: /^IZM-6 Raf montajı,/ })
+          .focus();
       });
     };
     focusCard();
@@ -1656,7 +1658,7 @@ describe('the Board', () => {
     await person().click(within(world.main()).getByRole('link', { name: 'Board' }));
     await settle();
     expect(world.here()).toContain('view=board');
-    const card = within(world.main()).getByRole('listitem', { name: 'IZM-6 Raf montajı' });
+    const card = within(world.main()).getByRole('listitem', { name: /^IZM-6 Raf montajı,/ });
     act(() => {
       card.focus();
     });
@@ -1666,7 +1668,9 @@ describe('the Board', () => {
     await person().keyboard('{ArrowLeft}');
     await settle();
     act(() => {
-      within(world.main()).getByRole('listitem', { name: 'IZM-6 Raf montajı' }).focus();
+      within(world.main())
+        .getByRole('listitem', { name: /^IZM-6 Raf montajı,/ })
+        .focus();
     });
     await person().keyboard('2');
     await settle();
@@ -1679,7 +1683,9 @@ describe('the Board', () => {
     await settle();
     expect(world.updated.at(-1)).toMatchObject({ itemId: id(6), request: { status: TODO } });
     act(() => {
-      within(world.main()).getByRole('listitem', { name: 'IZM-6 Raf montajı' }).focus();
+      within(world.main())
+        .getByRole('listitem', { name: /^IZM-6 Raf montajı,/ })
+        .focus();
     });
     await person().keyboard('{Enter}');
     await settle();
@@ -1715,7 +1721,7 @@ describe('the Board', () => {
 
   test('a card dragged by the pointer to another column moves there', async () => {
     const world = await open({ path: '?view=board' });
-    const card = within(world.main()).getByRole('listitem', { name: 'IZM-6 Raf montajı' });
+    const card = within(world.main()).getByRole('listitem', { name: /^IZM-6 Raf montajı,/ });
     const columns = [...world.main().querySelectorAll<HTMLElement>('[data-board-column]')];
     const doing = columns.find((column) => column.dataset['boardColumn'] === DOING);
     const body = doing?.querySelector<HTMLElement>('section > div:last-child') ?? doing;
@@ -2124,7 +2130,7 @@ describe('the Board, further', () => {
     await settle();
     expect(world.here()).toContain(`item=${id(6)}`);
     const card = within(world.main()).getByRole('listitem', {
-      name: 'IZM-4 Tadilat firması seçimi',
+      name: /^IZM-4 Tadilat firması seçimi,/,
     });
     await person().click(card);
     await settle();
@@ -2180,7 +2186,9 @@ describe('the Board, further', () => {
       },
     });
     act(() => {
-      within(world.main()).getByRole('listitem', { name: 'IZM-4 Tadilat firması seçimi' }).focus();
+      within(world.main())
+        .getByRole('listitem', { name: /^IZM-4 Tadilat firması seçimi,/ })
+        .focus();
     });
     await person().keyboard('3');
     await settle();
@@ -2192,7 +2200,7 @@ describe('the Board, further', () => {
     expect(world.view.queryByText(/^Moved IZM-4/)).toBeNull();
     expect(world.view.queryByRole('button', { name: 'Undo' })).toBeNull();
     fireEvent.animationEnd(
-      within(world.main()).getByRole('listitem', { name: 'IZM-4 Tadilat firması seçimi' }),
+      within(world.main()).getByRole('listitem', { name: /^IZM-4 Tadilat firması seçimi,/ }),
     );
     await settle();
     await leave(world);

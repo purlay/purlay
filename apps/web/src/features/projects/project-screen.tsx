@@ -133,7 +133,7 @@ import { ChangedCluster, ViewBar } from './views/view-bar';
 import { useViewBar } from './views/use-view-bar';
 import { ViewsEmptyHint } from './views/add-view-menu';
 import { boardGroupsByPerson } from './views/board-lanes';
-import { hiddenOf } from './views/view-state';
+import { densityOf, hiddenOf } from './views/view-state';
 import { useViewArrival, useViewMotion } from './views/view-motion';
 import { preloadable, usePreloadWhenIdle } from './parts/preloadable';
 import { WorkConfirmDialog } from './parts/work-dialog';
@@ -954,9 +954,10 @@ const WorkScreen = ({
     (): ReadonlySet<string> => new Set(hiddenKey === '' ? [] : hiddenKey.split(',')),
     [hiddenKey],
   );
+  const density = densityOf(views.state);
   const shown: WorkView = useMemo(
-    () => ({ grouping, sort, openId, hidden }),
-    [grouping, sort, openId, hidden],
+    () => ({ grouping, sort, openId, hidden, density }),
+    [grouping, sort, openId, hidden, density],
   );
   // What the views and the panel do, one object while the screen shows the project: each reads the screen's latest state.
   const latestActions = useRef({ go, change, containerType, navigate, slug: workspace.slug });
@@ -1196,6 +1197,10 @@ const WorkScreen = ({
       onHidden: (next): void => {
         changeView({ ...viewState, hidden: next });
       },
+      density,
+      onDensity: (next): void => {
+        changeView({ ...viewState, density: next });
+      },
       ...(newItemType === undefined
         ? {}
         : {
@@ -1229,6 +1234,7 @@ const WorkScreen = ({
       grouping,
       sort,
       hidden,
+      density,
       changeView,
       viewState,
       newItemType,

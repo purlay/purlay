@@ -48,7 +48,7 @@ export const SkeletonBoard = ({
           {Array.from({ length: CARDS_BY_PLACE[place % CARDS_BY_PLACE.length] ?? 1 }, (_, at) => (
             <span
               key={String(at)}
-              className="flex flex-col gap-2 rounded-xl border-hairline border-edge-container bg-table-surface p-4 shadow-work-card"
+              className="flex flex-col gap-2 rounded-2 bg-table-surface p-3 shadow-work-card ring-1 ring-edge-container"
             >
               <SkeletonBar className="h-2 w-12" />
               <SkeletonBar className="w-4/5" />

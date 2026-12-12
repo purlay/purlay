@@ -77,7 +77,9 @@ describe('Blocked on the List and the Board', () => {
 
   test('a blocked card on the Board carries the chip in its foot', async () => {
     const world = await open({ path: '?view=board', links: [blocksLink(1, TADILAT, RAF)] });
-    const card = within(world.main()).getByRole('listitem', { name: `${keyOf(6)} Raf montajı` });
+    const card = within(world.main()).getByRole('listitem', {
+      name: new RegExp(`^${keyOf(6)} Raf montajı,`),
+    });
     expect(card.querySelector('[data-chip="blocked"]')?.textContent).toBe('Blocked');
     expect(card.textContent).toContain(`Blocked by ${keyOf(4)} Tadilat firması seçimi`);
     await leave(world);

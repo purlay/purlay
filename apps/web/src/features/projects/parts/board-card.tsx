@@ -1,20 +1,23 @@
 /**
- * A card of the Board, as the approved design draws it (2026-11-30): its key under a task's or a sub-item's glyph, a menu on
- * hover, its title, what it is in (the task above it, or its stage), its priority when it is high or urgent, and a foot of its
- * due day (red when past), its sub-items done, its comments and its assignee's face. Raised on the page with a hairline edge
- * and a card's shadow; under the pointer its shadow rises and its edge stays soft (UI-C, the owner's "no harsh borders"). The
- * view's Fields leave lines out and the person's card options (`card-options.ts`) colour a thin bar along its left edge, inside
- * its padding, so no choice changes its height and a windowed column's rows stay the same.
+ * A card of the Board, as the approved Board design v1 draws it (variant A, 2026-12-10; D-394): its key under a task's or a
+ * sub-item's glyph, its title (one line compact, two comfortable, two larger spacious), what it is in when spacious, a row of
+ * badges (its priority when high or urgent, Blocked, Blocks), and a foot of its due day (a red badge late, amber today, the
+ * weekday within three days), its sub-items done with a bar, its comments and its assignee's face. Raised on the column's tint
+ * with a hairline that takes no room, 8px round inside the column's 16 and its 8 of padding. Its quick actions (the board's)
+ * sit at its top right on hover and focus.
+ *
+ * Each density is one height in a windowed column (`size-card-row*`): there a refusal takes the foot's facts' place rather
+ * than a line of its own, the foot stays one line and the title its lines, so every row keeps its height.
  */
-import type { SnapshotItem } from '@purlay/types';
-import { forwardRef } from 'react';
+import type { SavedViewDensity, SnapshotItem } from '@purlay/types';
+import { forwardRef, useRef } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
-import { shortDay } from '../health-words';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { BlockedChip, BlocksChip, blockedSentence, blocksSentence } from './blocked-chip';
+import { DueChip, dueState } from './card-due';
 import { Face } from './face';
-import { PriorityMark, type Hue } from './pill';
+import { PriorityGlyph, PriorityMark, type Hue } from './pill';
 import { WorkGlyph } from './work-glyph';
 
 export interface CardFacts {
@@ -28,14 +31,17 @@ export interface CardFacts {
   readonly assignee: { readonly name: string; readonly username: string } | null;
 }
 
+/** A trigger the board wraps in its picker: the day picker, the person picker. */
+type Picker = (trigger: React.ReactElement) => React.ReactNode;
+
 interface BoardCardProps extends React.HTMLAttributes<HTMLDivElement> {
   readonly item: SnapshotItem;
   readonly facts: CardFacts;
   readonly today: string;
-  /** Its height is the window's: the title kept to one line. */
+  /** Its height is the window's: the foot one line, a refusal in its facts' place. */
   readonly fixed?: boolean;
-  /** The menu, drawn by the board: shown on hover and focus. */
-  readonly menu: React.ReactNode;
+  /** Its quick actions and menu, drawn by the board: shown on hover and focus, at its top right. */
+  readonly toolbar: React.ReactNode;
   /** A refusal said on the card while it stands. */
   readonly note?:
     | { readonly words: string; readonly more?: string | undefined; readonly refused: boolean }
@@ -43,8 +49,8 @@ interface BoardCardProps extends React.HTMLAttributes<HTMLDivElement> {
   /** A refused finish over open blockers: its actions, in the line under the card's foot (G2 design §3.1). */
   readonly refusalActions?: React.ReactNode;
   readonly chosen?: boolean;
-  /** The compact density's 10px inside, not the comfortable 16 (G1.density, spec v1.7 §8). */
-  readonly compact?: boolean;
+  /** The view's density (D-394): comfortable by default. */
+  readonly density?: SavedViewDensity;
   /** How many open items block it (0: none), the first as a line names it, and how many it holds back (plan G2.6). */
   readonly blockedCount?: number;
   readonly firstBlocker?: string;
@@ -55,6 +61,12 @@ interface BoardCardProps extends React.HTMLAttributes<HTMLDivElement> {
   readonly accent?: Hue | null;
   /** The copy carried under the pointer: raised on the lift shadow in place of a resting card's. */
   readonly lifted?: boolean;
+  /** For whoever may change it: its due day a button the day picker opens from. */
+  readonly pickDue?: Picker | undefined;
+  /** For whoever may change it: its face (or an empty one) a button the person picker opens from. */
+  readonly pickAssignee?: Picker | undefined;
+  /** Its title is being changed in place: told the new title, or `null` for no change, when the field is left. */
+  readonly rename?: ((title: string | null) => void) | undefined;
 }
 
 const NOTHING_HIDDEN: ReadonlySet<string> = new Set();
@@ -69,6 +81,126 @@ const ACCENT_FILL: Record<Hue, string> = {
   neutral: 'bg-pill-neutral-dot',
 };
 
+/** Each density's air (Board design v1): its padding and the gap between its lines; with an edge bar, more on the left. */
+const AIR: Readonly<Record<SavedViewDensity, { readonly box: string; readonly barred: string }>> = {
+  compact: { box: 'gap-1 px-3 py-2', barred: 'pl-4' },
+  comfortable: { box: 'gap-2 p-3', barred: 'pl-4' },
+  spacious: { box: 'gap-3 p-4', barred: 'pl-5' },
+};
+
+/** The edge bar runs from the first line to the last, as the padding sets them. */
+const BAR_INSET: Readonly<Record<SavedViewDensity, string>> = {
+  compact: 'inset-y-2',
+  comfortable: 'inset-y-3',
+  spacious: 'inset-y-4',
+};
+
+const TITLE: Readonly<Record<SavedViewDensity, string>> = {
+  compact: 'text-control line-clamp-1',
+  comfortable: 'text-row font-medium line-clamp-2',
+  spacious: 'text-card-title-spacious line-clamp-2',
+};
+
+/** A title as it is kept: one line, its edges trimmed; blank or the same as it was is no change. */
+export const renamed = (asked: string, was: string): string | null => {
+  const title = asked.replace(/\s*\n\s*/gu, ' ').trim();
+  return title === '' || title === was ? null : title;
+};
+
+/** The title changed in place: the words as they are, Enter keeps them, Escape and a blank or unchanged title do nothing. */
+const TitleField = ({
+  item,
+  label,
+  className,
+  rows,
+  onDone,
+}: {
+  readonly item: SnapshotItem;
+  readonly label: string;
+  readonly className: string;
+  /** One line compact, two otherwise: the card keeps its lines while its title is typed. */
+  readonly rows: number;
+  readonly onDone: (title: string | null) => void;
+}): React.JSX.Element => {
+  // Told once: Enter or Escape ends it, and the blur of the field leaving then is not a second answer.
+  const ended = useRef(false);
+  const end = (title: string | null): void => {
+    if (ended.current) return;
+    ended.current = true;
+    onDone(title);
+  };
+  return (
+    <textarea
+      ref={(field) => {
+        // Opened by the person's own F2 or double click: it takes the focus, its words chosen to be typed over.
+        if (field !== null && document.activeElement !== field) {
+          field.focus();
+          field.select();
+        }
+      }}
+      aria-label={label}
+      defaultValue={item.title}
+      rows={rows}
+      autoComplete="off"
+      onKeyDown={(event) => {
+        event.stopPropagation();
+        if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+          event.preventDefault();
+          end(renamed(event.currentTarget.value, item.title));
+        } else if (event.key === 'Escape') {
+          event.preventDefault();
+          end(null);
+        }
+      }}
+      onBlur={(event) => {
+        end(renamed(event.currentTarget.value, item.title));
+      }}
+      onPointerDown={(event) => {
+        event.stopPropagation();
+      }}
+      onClick={(event) => {
+        event.stopPropagation();
+      }}
+      className={cn(
+        className,
+        'line-clamp-none block w-full resize-none rounded-1 bg-table-surface text-ink outline-none select-text inset-ring inset-ring-work-focus',
+      )}
+    />
+  );
+};
+
+/** Its sub-items done of all, with a 32px bar: grey on the way, green when every one is done. */
+const SubProgress = ({
+  done,
+  total,
+}: {
+  readonly done: number;
+  readonly total: number;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const full = done === total;
+  return (
+    <span
+      data-card-progress=""
+      className="inline-flex items-center gap-1"
+      title={t('projects.board.subDone', { done, count: total })}
+    >
+      <WorkGlyph name="sub" size="xs" />
+      {`${String(done)}/${String(total)}`}
+      <span aria-hidden="true" className="h-1 w-8 overflow-hidden rounded-pill bg-progress-track">
+        <span
+          data-meter=""
+          className={cn(
+            'block h-full rounded-pill',
+            full ? 'bg-pill-green-ink' : 'bg-ink-tertiary',
+          )}
+          style={{ width: `${String(Math.round((done / total) * 100))}%` }}
+        />
+      </span>
+    </span>
+  );
+};
+
 export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
   (
     {
@@ -76,10 +208,10 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
       facts,
       today,
       fixed = false,
-      menu,
+      toolbar,
       note,
       chosen = false,
-      compact = false,
+      density = 'comfortable',
       refusalActions,
       blockedCount = 0,
       firstBlocker = '',
@@ -87,39 +219,122 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
       hiddenFields = NOTHING_HIDDEN,
       accent = null,
       lifted = false,
+      pickDue,
+      pickAssignee,
+      rename,
       className,
       ...rest
     },
     ref,
   ) => {
-    const { t, locale } = useI18n();
-    const late = item.state === 'open' && item.dueOn !== null && item.dueOn < today;
+    const { t } = useI18n();
+    const compact = density === 'compact';
     const shows = (field: string): boolean => !hiddenFields.has(field);
-    const tag = !shows('priority')
-      ? null
-      : item.priority === 'urgent'
-        ? 'red'
-        : item.priority === 'high'
-          ? 'amber'
-          : null;
+    const pressing =
+      shows('priority') && (item.priority === 'urgent' || item.priority === 'high')
+        ? item.priority
+        : null;
+    const priorityLabel =
+      pressing === null
+        ? ''
+        : t(pressing === 'urgent' ? 'projects.priority.urgent' : 'projects.priority.high');
     const blocked = shows('dependencies') ? blockedCount : 0;
     const blocks = shows('dependencies') ? blocksCount : 0;
+    // The refusal in a line of its own under the title, where the card has its own height; in a window, in the foot's place.
+    const ownLine = note !== undefined && refusalActions === undefined;
+    const noteWords =
+      note === undefined ? null : (
+        <span
+          title={note.words}
+          className={cn(
+            'truncate text-fine',
+            note.refused ? 'text-pill-red-ink' : 'text-pill-amber-ink',
+          )}
+        >
+          {note.words}
+        </span>
+      );
+    const chips = (
+      <>
+        {blocked > 0 ? <BlockedChip itemId={item.id} count={blocked} /> : null}
+        {blocks > 0 ? <BlocksChip count={blocks} /> : null}
+      </>
+    );
+    const badges =
+      compact || (pressing === null && blocked === 0 && blocks === 0) ? null : (
+        <div data-card-badges="" className="flex h-pill-sm flex-wrap gap-1 overflow-hidden">
+          {/* The same badge the List and the panel draw (D-390): urgent solid red, high amber with its bars. */}
+          {pressing === null ? null : <PriorityMark priority={pressing} label={priorityLabel} />}
+          {chips}
+        </div>
+      );
+    const dueChip =
+      item.dueOn === null || !shows('due') ? null : (
+        <DueChip
+          dueOn={item.dueOn}
+          state={dueState(item.dueOn, today, item.state === 'open')}
+          editable={pickDue !== undefined}
+        />
+      );
+    const due = dueChip === null || pickDue === undefined ? dueChip : pickDue(dueChip);
+    const face = !shows('assignee') ? null : pickAssignee === undefined ? (
+      facts.assignee === null ? null : (
+        <Face
+          name={facts.assignee.name}
+          username={facts.assignee.username}
+          size="sm"
+          label={facts.assignee.name}
+          className="shrink-0"
+        />
+      )
+    ) : (
+      pickAssignee(
+        <button
+          type="button"
+          aria-label={t('projects.board.assigneeOf', {
+            name: facts.assignee?.name ?? t('projects.items.nobody'),
+          })}
+          className={cn(
+            'relative inline-grid shrink-0 cursor-pointer place-items-center rounded-pill',
+            // A finger's 44 on a phone, over the foot's own height.
+            'max-phone:after:absolute max-phone:after:top-1/2 max-phone:after:left-1/2 max-phone:after:size-touch max-phone:after:-translate-1/2',
+            facts.assignee === null &&
+              'size-face-sm text-ink-tertiary inset-ring inset-ring-control-edge hover:text-ink',
+          )}
+        >
+          {facts.assignee === null ? (
+            <WorkGlyph name="user" size="xs" />
+          ) : (
+            <Face
+              name={facts.assignee.name}
+              username={facts.assignee.username}
+              size="sm"
+              label={facts.assignee.name}
+            />
+          )}
+        </button>,
+      )
+    );
     return (
       <div
         ref={ref}
         {...rest}
+        data-density={density}
         className={cn(
-          'group relative cursor-grab rounded-xl border-hairline bg-table-surface text-left select-none transition duration-hover ease-standard active:cursor-grabbing',
+          'group relative flex cursor-grab flex-col rounded-2 bg-table-surface text-left select-none transition duration-hover ease-standard active:cursor-grabbing',
+          // The hairline is a ring, outside the box, so it takes no room: each density's height is its lines and its air.
+          'ring-1',
           // One shadow or the other, never both: the later rule of two in the same layer would win whatever the order here.
           lifted ? 'shadow-lift' : 'shadow-work-card hover:shadow-raised',
-          compact ? 'p-2' : 'p-4',
-          // Compact, the edge's bar would touch the words: the left side takes the comfortable 16, its height unchanged.
-          compact && accent !== null && 'pl-4',
+          AIR[density].box,
+          accent !== null && AIR[density].barred,
           chosen
-            ? 'border-accent'
+            ? 'bg-table-selected ring-accent'
             : note?.refused === true
-              ? 'border-pill-red-dot'
-              : 'border-edge-container',
+              ? 'ring-pill-red-dot'
+              : lifted
+                ? 'ring-edge-strong'
+                : 'ring-edge-container hover:ring-edge-strong',
           fixed && 'h-full overflow-hidden',
           className,
         )}
@@ -131,57 +346,39 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
             className={cn(
               // High contrast keeps the chosen colour: repainted to the canvas, the bar would vanish into the card.
               'pointer-events-none absolute left-1 w-1 rounded-pill forced-color-adjust-none',
-              // From the first line to the last, as the padding sets them: 8 when compact, 12 otherwise.
-              compact ? 'inset-y-2' : 'inset-y-3',
+              BAR_INSET[density],
               ACCENT_FILL[accent],
             )}
           />
         )}
-        <div className="flex items-center gap-1 text-fine-loose text-ink-tertiary tabular-nums">
+        <div className="flex h-pill-sm items-center gap-1 text-fine text-ink-tertiary tabular-nums">
           {facts.sub ? <WorkGlyph name="sub" size="xs" /> : <WorkGlyph name="task" size="sm" />}
           <span>{facts.key}</span>
-          {/* On a phone its menu is 44 to the touch; the line keeps the key's height, the button reaching into the padding. */}
-          <span className="ml-auto flex max-phone:-my-3">{menu}</span>
         </div>
-        <div
-          className={cn(
-            'mt-1 text-row font-medium wrap-anywhere text-ink',
-            fixed ? 'truncate' : 'line-clamp-3',
-          )}
-        >
-          {item.title}
-        </div>
-        {note !== undefined && refusalActions === undefined ? (
-          <div
-            title={note.words}
-            className={cn(
-              'mt-0-5 truncate text-fine-loose',
-              note.refused ? 'text-pill-red-ink' : 'text-pill-amber-ink',
-            )}
-          >
-            {note.words}
-          </div>
+        {toolbar}
+        {rename === undefined ? (
+          <div className={cn('wrap-anywhere text-ink', TITLE[density])}>{item.title}</div>
         ) : (
-          <div className="mt-0-5 truncate text-fine-loose text-ink-tertiary">
-            {facts.within ?? ''}
-          </div>
+          <TitleField
+            item={item}
+            label={t('projects.board.renameField', { key: facts.key })}
+            className={TITLE[density]}
+            rows={compact ? 1 : 2}
+            onDone={rename}
+          />
         )}
-        {tag === null ? null : (
-          <div className="mt-3 flex flex-wrap gap-2">
-            {/* The same badge the List and the panel draw (D-390): urgent solid red, high amber with its bars. */}
-            <PriorityMark
-              priority={item.priority}
-              label={t(tag === 'red' ? 'projects.priority.urgent' : 'projects.priority.high')}
-            />
-          </div>
-        )}
+        {ownLine && !fixed ? noteWords : null}
+        {density === 'spacious' && !(ownLine && !fixed) ? (
+          <div className="truncate text-fine text-ink-tertiary">{facts.within ?? ''}</div>
+        ) : null}
+        {badges}
         {/*
          * Its facts, then the face, which is never the one cut. Long words (Turkish "Engellendi", "Engelliyor") wrap the facts;
          * in a windowed column, whose rows have one height, they stay one line and the last of them give way under the edge.
          */}
         <div
           data-card-foot=""
-          className="mt-3 flex items-center gap-3 text-fine-loose text-ink-tertiary tabular-nums"
+          className="flex min-h-pill-sm items-center gap-3 text-fine text-ink-tertiary tabular-nums"
         >
           <div
             data-card-facts=""
@@ -191,59 +388,43 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
               fixed ? 'overflow-hidden whitespace-nowrap *:shrink-0' : 'flex-wrap gap-y-2',
             )}
           >
-            {item.dueOn === null || !shows('due') ? null : (
-              <span
-                className={cn(
-                  'inline-flex items-center gap-1',
-                  late && 'font-medium text-pill-red-ink',
+            {ownLine && fixed ? (
+              noteWords
+            ) : (
+              <>
+                {compact && pressing !== null ? (
+                  <span data-card-priority="" className="inline-flex items-center">
+                    <PriorityGlyph priority={pressing} />
+                    <VisuallyHidden>{priorityLabel}</VisuallyHidden>
+                  </span>
+                ) : null}
+                {compact ? chips : null}
+                {due}
+                {facts.subItems === null || !shows('subItems') ? null : (
+                  <SubProgress done={facts.subItems.done} total={facts.subItems.total} />
                 )}
-              >
-                <WorkGlyph name="calendar" size="xs" />
-                {shortDay(locale, item.dueOn)}
-              </span>
-            )}
-            {blocked > 0 ? <BlockedChip itemId={item.id} count={blocked} /> : null}
-            {blocks > 0 ? <BlocksChip count={blocks} /> : null}
-            {blocked > 0 ? (
-              <VisuallyHidden>{blockedSentence(t, firstBlocker, blocked)}</VisuallyHidden>
-            ) : null}
-            {blocks > 0 ? <VisuallyHidden>{blocksSentence(t, blocks)}</VisuallyHidden> : null}
-            {facts.subItems === null || !shows('subItems') ? null : (
-              <span
-                className="inline-flex items-center gap-1"
-                title={t('projects.board.subDone', {
-                  done: facts.subItems.done,
-                  count: facts.subItems.total,
-                })}
-              >
-                <WorkGlyph name="sub" size="xs" />
-                {`${String(facts.subItems.done)}/${String(facts.subItems.total)}`}
-              </span>
-            )}
-            {item.commentCount === 0 || !shows('comments') ? null : (
-              <span
-                className="inline-flex items-center gap-1"
-                title={t('projects.board.comments', { count: item.commentCount })}
-              >
-                <WorkGlyph name="comment" size="xs" />
-                {item.commentCount}
-              </span>
+                {item.commentCount === 0 || !shows('comments') ? null : (
+                  <span
+                    className="inline-flex items-center gap-1"
+                    title={t('projects.board.comments', { count: item.commentCount })}
+                  >
+                    <WorkGlyph name="comment" size="xs" />
+                    {item.commentCount}
+                  </span>
+                )}
+              </>
             )}
           </div>
-          {facts.assignee === null || !shows('assignee') ? null : (
-            <Face
-              name={facts.assignee.name}
-              username={facts.assignee.username}
-              size="sm"
-              label={facts.assignee.name}
-              className="shrink-0"
-            />
-          )}
+          {face === null ? null : <span className="ml-auto flex shrink-0">{face}</span>}
         </div>
+        {blocked > 0 ? (
+          <VisuallyHidden>{blockedSentence(t, firstBlocker, blocked)}</VisuallyHidden>
+        ) : null}
+        {blocks > 0 ? <VisuallyHidden>{blocksSentence(t, blocks)}</VisuallyHidden> : null}
         {note !== undefined && refusalActions !== undefined ? (
           <div
             data-refusal-line={item.id}
-            className="mt-3 flex flex-col gap-2 rounded-lg bg-pill-red-bg px-3 py-2 text-fine-loose text-pill-red-ink"
+            className="flex flex-col gap-2 rounded-2 bg-pill-red-bg px-3 py-2 text-fine text-pill-red-ink"
           >
             <b title={note.words} className="font-semibold">
               {note.words}

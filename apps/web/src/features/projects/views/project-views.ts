@@ -4,7 +4,13 @@
  * is open in the panel — and derives its own shape (a tree, columns) in the browser. As the item views (`item-views.ts`), a
  * view is one file of its own, loaded the first time it is chosen, named here, its choice in the address (`?view=`).
  */
-import type { ProjectViewKind, ProjectViewKindStored, TreeGrouping, TreeSort } from '@purlay/types';
+import type {
+  ProjectViewKind,
+  ProjectViewKindStored,
+  SavedViewDensity,
+  TreeGrouping,
+  TreeSort,
+} from '@purlay/types';
 import type { PlainKey } from '../../../i18n/types';
 import type { WorkGlyphName } from '../parts/work-glyph';
 import type { OptimisticChanges } from '../optimistic-change';
@@ -117,6 +123,8 @@ export interface WorkView {
   readonly openId: string | null;
   /** The fields the view hides (`parts/view-fields.ts`): the List's columns it does not draw; left out, the default set. */
   readonly hidden?: ReadonlySet<string>;
+  /** How much air a Board gives its cards (D-394); left out, comfortable. */
+  readonly density?: SavedViewDensity;
 }
 
 /**

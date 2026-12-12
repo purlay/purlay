@@ -914,8 +914,9 @@
   --size-avatar-lg: 36px;
   --size-rail-item: 40px;
   --size-row: 32px;
-  --size-card-row: 180px;
-  --size-card-row-compact: 160px;
+  --size-card-row: 156px;
+  --size-card-row-compact: 88px;
+  --size-card-row-spacious: 212px;
   --size-board-column: 240px;
   --size-item-panel: 540px;
   --size-dialog-wide: 720px;
@@ -1293,6 +1294,11 @@
   --text-card-line-leading: 1.5385;
   --text-card-line-weight: var(--weight-normal);
   --text-card-line-tracking: 0em;
+  --text-card-title-spacious-family: var(--font-work);
+  --text-card-title-spacious-size: var(--text-lg);
+  --text-card-title-spacious-leading: 1.5;
+  --text-card-title-spacious-weight: var(--weight-medium);
+  --text-card-title-spacious-tracking: -0.011em;
   --text-lede-family: var(--font-work);
   --text-lede-size: var(--text-md);
   --text-lede-leading: 1.4286;

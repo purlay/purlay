@@ -73,6 +73,7 @@ const SIZE_BINDING: Readonly<Record<string, string | readonly string[]>> = {
   'size-row': '--height-row',
   'size-card-row': '--height-card-row',
   'size-card-row-compact': '--height-card-row-compact',
+  'size-card-row-spacious': '--height-card-row-spacious',
   // The approved Projects design (2026-11-30): its panel, dialog, toast, menu and columns are widths; its rows, buttons,
   // fields and pills are heights; its faces, glyphs and checkbox are squares.
   'size-item-panel': '--container-item-panel',

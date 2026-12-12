@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { Run } from './ci-changes';
 import { main, referenceOf } from './ci-latency-reference';
 
 const PULL_BASE = 'a'.repeat(40);
@@ -58,6 +59,14 @@ describe('the commit the latency budgets measure as main, on the same runner (#1
     expect(main({ EVENT: 'push', BEFORE, PASSED_FILE: join(folder, 'absent') })).toBe(
       `commit=${BEFORE}`,
     );
+  });
+
+  test('a scheduled run reads the commit before its checkout’s head, and is refused when git cannot say', () => {
+    const git =
+      (exitCode: number): Run =>
+      () => ({ exitCode, stdout: `${BEFORE}\n`, stderr: '' });
+    expect(main({ EVENT: 'schedule' }, [], git(0))).toBe(`commit=${BEFORE}`);
+    expect(() => main({ EVENT: 'schedule' }, [], git(128))).toThrow(/not a full commit hash/);
   });
 
   test('--passed keeps this commit as the next push’s reference, and refuses anything but a commit', () => {

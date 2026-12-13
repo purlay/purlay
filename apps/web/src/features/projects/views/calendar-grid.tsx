@@ -126,7 +126,7 @@ const Chip = memo(function Chip({
       }}
       style={placedAcross(segment.from, columns, segment.lane)}
       className={cn(
-        'absolute z-raised flex h-5 touch-none items-center gap-1 overflow-hidden rounded-1 px-2 text-left text-fine-loose font-medium whitespace-nowrap select-none',
+        'calendar-chip-forced absolute z-raised flex h-5 touch-none items-center gap-1 overflow-hidden rounded-1 px-2 text-left text-fine-loose font-medium whitespace-nowrap select-none',
         canDrag ? 'cursor-grab' : 'cursor-pointer',
         entry.ranged
           ? cn('border-hairline', look.tint, look.edge)
@@ -207,7 +207,7 @@ const Day = memo(function Day({
           className={cn(
             'inline-grid h-6 min-w-6 place-items-center rounded-pill border-hairline border-transparent px-1 text-fine-loose font-medium tabular-nums',
             today
-              ? 'bg-timeline-today font-semibold text-timeline-today-ink'
+              ? 'calendar-today-forced bg-timeline-today font-semibold text-timeline-today-ink'
               : outside
                 ? 'font-normal text-ink-tertiary'
                 : 'text-ink-secondary',

@@ -982,6 +982,18 @@ describe('the Calendar on a phone', () => {
     });
   });
 
+  test('heads its month with the language\'s own short day names, whole', async () => {
+    await asPhone(async () => {
+      const drawn = await draw();
+      const days = drawn.view.getByRole('group', { name: /Days of December 2026/ });
+      const names = Array.from(days.querySelectorAll('[aria-hidden="true"]'))
+        .map((each) => each.textContent)
+        .slice(0, 7);
+      expect(names).toEqual(['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']);
+      drawn.view.unmount();
+    });
+  });
+
   test('says an item that starts there and is late, and a due day alone', async () => {
     await asPhone(async () => {
       const drawn = await draw();

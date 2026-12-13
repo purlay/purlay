@@ -247,11 +247,13 @@ const LINKS: ProjectWork['links'] = [
   { id: id(952), kind: 'blocks', sourceId: id(3), targetId: id(4) },
 ];
 
-/** How each arrow drawn is drawn: plain, critical, lit or a conflict. */
-const arrowsIn = (drawn: Drawn): (string | null)[] =>
-  [...drawn.view.container.querySelectorAll('[data-dependency]')].map((each) =>
-    each.getAttribute('data-dependency'),
-  );
+/** How many arrows are drawn in each look: plain, critical, lit or a conflict; the layer draws a look's arrows as one path. */
+const arrowsIn = (drawn: Drawn): Record<string, number> => {
+  const counts: Record<string, number> = {};
+  for (const each of drawn.view.container.querySelectorAll('[data-dependency]'))
+    counts[each.getAttribute('data-dependency') ?? ''] = Number(each.getAttribute('data-arrows'));
+  return counts;
+};
 
 describe('the Timeline’s dependencies', () => {
   test('draws an arrow for each blocks link in one layer, hidden from a screen reader, a conflict apart', async () => {
@@ -260,7 +262,7 @@ describe('the Timeline’s dependencies', () => {
     expect(layer.getAttribute('aria-hidden')).toBe('true');
     expect(drawn.view.container.querySelectorAll('[data-timeline-arrows]').length).toBe(1);
     // WEB-2 ends Dec 15: WEB-4 starts Dec 18, WEB-3 ends Dec 8; WEB-5's assumed start, Dec 14, is before it ends.
-    expect(arrowsIn(drawn)).toEqual(['plain', 'conflict', 'plain']);
+    expect(arrowsIn(drawn)).toEqual({ plain: 2, conflict: 1 });
     drawn.view.unmount();
   });
 
@@ -304,7 +306,7 @@ describe('the Timeline’s dependencies', () => {
     expect(rowNamed(drawn, /^WEB-6 Accessibility pass/).getAttribute('aria-label')).toContain(
       'blocked by OPS-9 (other project)',
     );
-    expect(arrowsIn(drawn)).toEqual(['plain']);
+    expect(arrowsIn(drawn)).toEqual({ plain: 1 });
     drawn.view.unmount();
   });
 
@@ -323,7 +325,7 @@ describe('the Timeline’s dependencies', () => {
     expect(present(wireframes.querySelector('[data-timeline-bar]')).className).toContain(
       'ring-timeline-critical',
     );
-    expect(arrowsIn(drawn)).toEqual(['critical', 'conflict', 'plain']);
+    expect(arrowsIn(drawn)).toEqual({ critical: 1, conflict: 1, plain: 1 });
     // WEB-3 ended Dec 8 and WEB-4 starts Dec 18: seven working days between.
     const home = rowNamed(drawn, /^WEB-3 Home page/);
     expect(home.getAttribute('aria-label')).toContain('7 working days of slack');
@@ -430,7 +432,7 @@ describe('the Timeline’s dependencies', () => {
         },
       ],
     });
-    expect(arrowsIn(drawn)).toEqual(['plain']);
+    expect(arrowsIn(drawn)).toEqual({ plain: 1 });
     expect(rowNamed(drawn, /^WEB-2 /).getAttribute('aria-label')).not.toContain('blocked by');
     drawn.view.unmount();
   });

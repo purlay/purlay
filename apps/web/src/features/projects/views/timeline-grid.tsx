@@ -1018,9 +1018,9 @@ export const TimelineGrid = forwardRef<TimelineGridHandle, TimelineGridProps>(fu
   );
 
   const onCard = useCallback((itemId: string, element: HTMLElement | null): void => {
-    setLit(element === null ? null : itemId);
     if (cardTimer.current !== null) clearTimeout(cardTimer.current);
     if (element === null) {
+      setLit(null);
       // A moment's grace, so the pointer can cross from the bar onto the card and stay there (WCAG 1.4.13).
       cardTimer.current = setTimeout(() => {
         setCard(null);
@@ -1028,6 +1028,8 @@ export const TimelineGrid = forwardRef<TimelineGridHandle, TimelineGridProps>(fu
       return;
     }
     cardTimer.current = setTimeout(() => {
+      // The arrows are lit once the pointer rests, as the card shows: a scroll under a still pointer lights nothing.
+      setLit(itemId);
       const frame = box.current;
       if (frame === null || !element.isConnected) return;
       const outer = frame.getBoundingClientRect();

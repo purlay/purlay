@@ -14,7 +14,7 @@
  * Not drawn yet: moving and making items on the grid (next).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { buildTree, itemKeyOf, type SnapshotItem } from '@purlay/types';
+import { buildTree, type SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { useReducedMotion } from '../../../ui/reduced-motion';
@@ -22,7 +22,6 @@ import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { useSession } from '../../session/session';
 import { usePhone } from '../../shell/narrow';
 import { isContainer, useExpanded } from '../project-work';
-import { hueOfTone } from '../parts/pill';
 import { SegmentTrack } from '../parts/segment-track';
 import { TABLE_FRAME } from '../parts/table-frame';
 import { WorkButton } from '../parts/work-button';
@@ -48,9 +47,7 @@ import { timelinePrefsKey, useTimelinePrefs } from './timeline-prefs';
 import { useTimelinePlan } from './timeline-plan';
 import { TimelineList, TimelineTray } from './timeline-tray';
 import { timelineWords } from './timeline-words';
-import type { CardPerson } from './timeline-card';
-import type { StatusShape } from '../../../ui/status-glyph';
-import type { BarHue } from './timeline-look';
+import { useItemLooks } from './item-looks';
 
 /** A project this large opens with its branches closed, as the List does. */
 const OPEN_AT_FIRST_UP_TO = 300;
@@ -58,14 +55,6 @@ const OPEN_AT_FIRST_UP_TO = 300;
 const TRAY_FROM_WIDTH = 1200;
 /** A phone offers the zooms a thumb can read. */
 const PHONE_ZOOMS: readonly ZoomId[] = ['week', 'month'];
-interface StatusLook {
-  readonly hue: BarHue;
-  readonly shape: StatusShape;
-  readonly name: string;
-}
-
-const NO_STATUS: StatusLook = { hue: 'neutral', shape: 'dashed', name: '' };
-
 const TimelineBody = ({ work, view, actions, label }: ProjectViewProps): React.JSX.Element => {
   const { t, locale } = useI18n();
   const { user } = useSession();
@@ -108,35 +97,7 @@ const TimelineBody = ({ work, view, actions, label }: ProjectViewProps): React.J
     [work.items, container],
   );
 
-  const looks = useMemo(
-    () =>
-      new Map(
-        project.statuses.map((status): [string, StatusLook] => [
-          status.id,
-          { hue: hueOfTone(status.tone), shape: status.glyph, name: status.name },
-        ]),
-      ),
-    [project.statuses],
-  );
-  const statusOf = useCallback((statusId: string) => looks.get(statusId) ?? NO_STATUS, [looks]);
-  const people = useMemo(
-    () =>
-      new Map(
-        work.members.map((member): [string, CardPerson] => [
-          member.user.id,
-          { name: member.user.displayName, username: member.user.username },
-        ]),
-      ),
-    [work.members],
-  );
-  const personOf = useCallback(
-    (userId: string | null) => (userId === null ? null : (people.get(userId) ?? null)),
-    [people],
-  );
-  const keyOf = useCallback(
-    (item: SnapshotItem) => itemKeyOf(project.key, item.number),
-    [project.key],
-  );
+  const { statusOf, personOf, keyOf } = useItemLooks(work);
 
   const [showCritical, setShowCritical] = useState(false);
   const plan = useTimelinePlan({

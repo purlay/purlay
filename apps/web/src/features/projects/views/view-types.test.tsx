@@ -66,39 +66,15 @@ describe('+ View (views gap V0)', () => {
     await leave(world);
   });
 
-  test('opens a menu of the view types: List, Board and Timeline to make, Calendar disabled with the reason, and New view…', async () => {
+  test('opens a menu of the view types: List, Board, Timeline and Calendar to make, and New view…', async () => {
     const world = await open();
     const menu = await openAddMenu(world);
     const items = within(menu).getAllByRole('menuitem');
     expect(items.map(nameOf)).toEqual(['List', 'Board', 'Timeline', 'Calendar', 'New view…']);
-    const calendar = within(menu).getByRole('menuitem', { name: /Calendar/ });
-    expect(calendar.getAttribute('aria-disabled')).toBe('true');
-    const reasonId = calendar.getAttribute('aria-describedby') ?? '';
-    expect(document.getElementById(reasonId)?.textContent).toBe('Coming in 0.11');
-    for (const built of [/Board/, /Timeline/])
+    for (const built of [/Board/, /Timeline/, /Calendar/])
       expect(
         within(menu).getByRole('menuitem', { name: built }).getAttribute('aria-disabled'),
       ).toBeNull();
-    await leave(world);
-  });
-
-  test('the arrows reach a type not built yet, and choosing it makes nothing and keeps the menu open', async () => {
-    const made: CreateSavedViewRequest[] = [];
-    const world = await open({
-      over: {
-        createSavedView: (_w, _p, input) => {
-          made.push(input);
-          return Promise.resolve(view(9, { ...input, id: input.id }));
-        },
-      },
-    });
-    const menu = await openAddMenu(world);
-    await person().keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}');
-    expect(nameOf(document.activeElement)).toBe('Calendar');
-    await person().keyboard('{Enter}');
-    await settle();
-    expect(made).toEqual([]);
-    expect(menu.isConnected).toBe(true);
     await leave(world);
   });
 
@@ -142,6 +118,26 @@ describe('+ View (views gap V0)', () => {
     await settle();
     expect(made).toMatchObject([
       { name: 'My timeline', kind: 'timeline', visibility: 'personal', definition: { v: 1 } },
+    ]);
+    expect(world.here()).toContain(`view=${made[0]?.id ?? ''}`);
+    await leave(world);
+  });
+
+  test('Calendar makes a personal Calendar view at once, named My calendar (D-406)', async () => {
+    const made: CreateSavedViewRequest[] = [];
+    const world = await open({
+      over: {
+        createSavedView: (_w, _p, input) => {
+          made.push(input);
+          return Promise.resolve(view(9, { ...input, id: input.id }));
+        },
+      },
+    });
+    const menu = await openAddMenu(world);
+    await person().click(within(menu).getByRole('menuitem', { name: /Calendar/ }));
+    await settle();
+    expect(made).toMatchObject([
+      { name: 'My calendar', kind: 'calendar', visibility: 'personal', definition: { v: 1 } },
     ]);
     expect(world.here()).toContain(`view=${made[0]?.id ?? ''}`);
     await leave(world);
@@ -310,7 +306,7 @@ describe('a view deleted from its menu (views gap V1)', () => {
     await person().click(await world.view.findByRole('menuitem', { name: 'Delete view' }));
     await settle();
     await new Promise((resolve) => setTimeout(resolve, 200));
-    expect(document.activeElement?.getAttribute('aria-label')).toBe('Timeline');
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Calendar');
     await leave(world);
   });
 });

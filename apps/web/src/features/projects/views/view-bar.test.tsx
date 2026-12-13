@@ -90,7 +90,7 @@ const openNewViewForm = async (world: World): Promise<void> => {
 describe('the views bar (G1.V)', () => {
   test('List and Board are links in a bar above the tasks; the current one is the page, and choosing writes the address', async () => {
     const world = await open();
-    expect(tabsOf(world)).toEqual(['List', 'Board', 'Timeline']);
+    expect(tabsOf(world)).toEqual(['List', 'Board', 'Timeline', 'Calendar']);
     expect(currentOf(world)).toBe('List');
     // Today's tablist is gone: the views are pages, each a link that opens in a new tab as a link does.
     expect(within(world.main()).queryByRole('tab')).toBeNull();
@@ -157,6 +157,7 @@ describe('the views bar (G1.V)', () => {
       'List',
       'Board',
       'Timeline',
+      'Calendar',
       'Due soon, shared',
       'Benim işlerim',
     ]);
@@ -414,7 +415,7 @@ describe('the views bar (G1.V)', () => {
 
   test('a deleted view leaves the bar at once, and Undo brings it back as it was: nothing was deleted or made again (G9.6 V2)', async () => {
     const { world, deleted } = await deleting();
-    expect(tabsOf(world)).toEqual(['List', 'Board', 'Timeline', 'Due soon, shared']);
+    expect(tabsOf(world)).toEqual(['List', 'Board', 'Timeline', 'Calendar', 'Due soon, shared']);
     expect(world.here()).not.toContain('view=');
     expect(deleted).toEqual([]);
     await person().click(await world.view.findByRole('button', { name: 'Undo' }));
@@ -424,6 +425,7 @@ describe('the views bar (G1.V)', () => {
       'List',
       'Board',
       'Timeline',
+      'Calendar',
       'Due soon, shared',
       'Benim işlerim',
     ]);
@@ -437,7 +439,7 @@ describe('the views bar (G1.V)', () => {
     expect(deleted).toEqual([]);
     await clearToasts();
     expect(deleted).toEqual([{ id: MINE.id, keepalive: false }]);
-    expect(tabsOf(world)).toEqual(['List', 'Board', 'Timeline', 'Due soon, shared']);
+    expect(tabsOf(world)).toEqual(['List', 'Board', 'Timeline', 'Calendar', 'Due soon, shared']);
     await leave(world);
     expect(deleted).toHaveLength(1);
   });
@@ -461,7 +463,7 @@ describe('the views bar (G1.V)', () => {
     });
     await settle();
     expect(reads()).toBeGreaterThan(before);
-    expect(tabsOf(world)).toEqual(['List', 'Board', 'Timeline', 'Due soon, shared']);
+    expect(tabsOf(world)).toEqual(['List', 'Board', 'Timeline', 'Calendar', 'Due soon, shared']);
     await leave(world);
   });
 
@@ -504,6 +506,7 @@ describe('the views bar (G1.V)', () => {
       'List',
       'Board',
       'Timeline',
+      'Calendar',
       'Due soon, shared',
       'Benim işlerim',
     ]);
@@ -607,7 +610,7 @@ describe('the views bar (G1.V)', () => {
       `deleted ${MINE.id}`,
       `order ${id(505)},${id(504)}`,
     ]);
-    expect(tabsOf(world).slice(3)).toEqual(['Due soon, shared', 'Third', 'Second']);
+    expect(tabsOf(world).slice(4)).toEqual(['Due soon, shared', 'Third', 'Second']);
     // The delete is sent: its Undo is no longer offered, and nothing went wrong to say.
     expect(undoOffered(world)).toBe(false);
     expect(said()).not.toContain('changed');
@@ -703,7 +706,7 @@ describe('the views bar (G1.V)', () => {
       answers[0]?.(answer([MINE, second], { project: null, mine: { viewId: second.id } }));
     });
     await settle();
-    expect(tabsOf(world).slice(3)).toEqual(['Second']);
+    expect(tabsOf(world).slice(4)).toEqual(['Second']);
     await leave(world);
   });
 
@@ -757,7 +760,7 @@ describe('the views bar (G1.V)', () => {
         },
       },
     });
-    expect(tabsOf(world)).toEqual(['List', 'Board', 'Timeline']);
+    expect(tabsOf(world)).toEqual(['List', 'Board', 'Timeline', 'Calendar']);
     expect(within(barOf(world)).getByText('Your saved views couldn’t load.')).toBeDefined();
     expect(within(barOf(world)).queryByRole('button', { name: 'Add view' })).toBeNull();
     const before = asked;
@@ -1165,7 +1168,7 @@ describe('the views bar (G1.V)', () => {
     ).toBe('true');
     await person().click(world.view.getByRole('menuitem', { name: 'Move right' }));
     await settle();
-    expect(tabsOf(world).slice(3)).toEqual(['Second', 'Benim işlerim']);
+    expect(tabsOf(world).slice(4)).toEqual(['Second', 'Benim işlerim']);
     await person().click(options());
     await person().click(world.view.getByRole('menuitem', { name: 'Share with the project' }));
     await settle();
@@ -1174,7 +1177,7 @@ describe('the views bar (G1.V)', () => {
       `order personal ${second.id},${MINE.id}`,
       `share ${MINE.id} true`,
     ]);
-    expect(tabsOf(world).slice(3)).toEqual(['Benim işlerim, shared', 'Second']);
+    expect(tabsOf(world).slice(4)).toEqual(['Benim işlerim, shared', 'Second']);
     await leave(world);
   });
 
@@ -1197,12 +1200,12 @@ describe('the views bar (G1.V)', () => {
     await person().click(world.view.getByRole('menuitem', { name: 'Move right' }));
     await settle();
     // A dropped or moved tab stays where it was put for the whole round trip, not back at its old place.
-    expect(tabsOf(world).slice(3)).toEqual(['Second', 'Benim işlerim']);
+    expect(tabsOf(world).slice(4)).toEqual(['Second', 'Benim işlerim']);
     act(() => {
       answers[0]?.refuse(new Error('offline'));
     });
     await waitFor(() => {
-      expect(tabsOf(world).slice(3)).toEqual(['Benim işlerim', 'Second']);
+      expect(tabsOf(world).slice(4)).toEqual(['Benim işlerim', 'Second']);
     });
     await leave(world);
   });
@@ -1263,7 +1266,7 @@ describe('the views bar (G1.V)', () => {
       const world = await open({
         over: { projectViews: () => Promise.resolve(answer([DUE_SOON, MINE])) },
       });
-      expect(tabsOf(world)).toEqual(['List', 'Board', 'Timeline']);
+      expect(tabsOf(world)).toEqual(['List', 'Board', 'Timeline', 'Calendar']);
       const more = within(barOf(world)).getByRole('button', { name: '2 more' });
       await person().click(more);
       const menu = await world.view.findByRole('menu');
@@ -1282,6 +1285,7 @@ describe('the views bar (G1.V)', () => {
         'List',
         'Board',
         'Timeline',
+        'Calendar',
         'Due soon, shared',
         'Benim işlerim',
       ]);
@@ -1349,7 +1353,7 @@ describe('the views bar (G1.V)', () => {
       expect(currentOf(world)).toBe('List');
       await settle();
       expect(orders).toEqual([`personal ${second.id},${MINE.id}`]);
-      expect(tabsOf(world).slice(3)).toEqual(['Second', 'Benim işlerim']);
+      expect(tabsOf(world).slice(4)).toEqual(['Second', 'Benim işlerim']);
       await leave(world);
     });
 
@@ -1376,7 +1380,7 @@ describe('the views bar (G1.V)', () => {
       expect(tabOf(world, 'Benim işlerim').style.transform).toBe('');
       expect(later.style.transform).toBe('');
       expect(orders).toEqual([]);
-      expect(tabsOf(world).slice(3)).toEqual(['Benim işlerim', 'Second']);
+      expect(tabsOf(world).slice(4)).toEqual(['Benim işlerim', 'Second']);
       await leave(world);
     });
 

@@ -17,8 +17,9 @@ describe('the view types this build draws (D-397)', () => {
     );
   });
 
-  test('Timeline is drawn (D-398): a tab and a type of + View; Calendar stays upcoming', () => {
+  test('Timeline (D-398) and Calendar (D-406) are drawn: a tab and a type of + View each, nothing left upcoming', () => {
     expect<readonly string[]>(SHIPPED_VIEW_KINDS).toContain('timeline');
-    expect(UPCOMING_VIEWS.map((view) => view.id)).toEqual(['calendar']);
+    expect<readonly string[]>(SHIPPED_VIEW_KINDS).toContain('calendar');
+    expect(UPCOMING_VIEWS).toEqual([]);
   });
 });

@@ -41,7 +41,7 @@ describe('the saved views as the bar reads them', () => {
     const read = readViews(
       answer([
         received(1),
-        received(2, { kind: 'calendar' }),
+        received(2, { kind: 'workload' }),
         received(3, { definition: { v: 2, zoom: 'week' } }),
       ]),
     );
@@ -65,7 +65,7 @@ describe('the saved views as the bar reads them', () => {
     // A default of a kind not built here, or a view gone: the next step.
     expect(
       openingId(
-        readViews(answer(views, { project: { kind: 'board' }, mine: { kind: 'calendar' } })),
+        readViews(answer(views, { project: { kind: 'board' }, mine: { kind: 'workload' } })),
       ),
     ).toBe('board');
     expect(

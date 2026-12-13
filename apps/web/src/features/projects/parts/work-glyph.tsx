@@ -16,6 +16,9 @@ const GLYPHS = {
     </>
   ),
   'chevron-up': <path d="m6 15 6-6 6 6" />,
+  // The Calendar's previous and next (D-406).
+  'chevron-left': <path d="m15 6-6 6 6 6" />,
+  'chevron-right': <path d="m9 6 6 6-6 6" />,
   // A Board column's Colour (D-392): a painter's palette.
   palette: (
     <>

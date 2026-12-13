@@ -39,7 +39,15 @@ export type ItemChange = (
   shown: Partial<
     Pick<
       SnapshotItem,
-      'title' | 'statusId' | 'state' | 'assigneeId' | 'priority' | 'dueOn' | 'parentId' | 'rank'
+      | 'title'
+      | 'statusId'
+      | 'state'
+      | 'assigneeId'
+      | 'priority'
+      | 'startsOn'
+      | 'dueOn'
+      | 'parentId'
+      | 'rank'
     >
   >,
   request: UpdateWorkItemRequest,
@@ -203,6 +211,12 @@ export const PROJECT_VIEWS: readonly [StandardView, ...StandardView[]] = [
     glyph: 'timeline',
     load: () => import('./timeline-view'),
   },
+  {
+    id: 'calendar',
+    label: 'projects.view.calendar',
+    glyph: 'calendar',
+    load: () => import('./calendar-view'),
+  },
 ];
 
 /** A view type not built yet: "+ View"'s menu lists it, disabled, never the bar (D-389). */
@@ -215,9 +229,7 @@ export interface UpcomingView {
 /** The release the upcoming types are planned for: the one place it is said, so a changed plan changes one word. */
 export const UPCOMING_VIEWS_RELEASE = '0.11';
 
-export const UPCOMING_VIEWS: readonly UpcomingView[] = [
-  { id: 'calendar', label: 'projects.view.calendar', glyph: 'calendar' },
-];
+export const UPCOMING_VIEWS: readonly UpcomingView[] = [];
 
 /** The standard view of that kind. */
 export const standardView = (kind: ShippedViewKind): StandardView =>

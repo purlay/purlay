@@ -32,6 +32,9 @@ export const TimelineTray = memo(function TimelineTray({
   keyOf,
   open,
   onClose,
+  hint,
+  onDragStart,
+  onSchedule,
 }: {
   readonly items: readonly SnapshotItem[];
   readonly words: TimelineWords;
@@ -39,6 +42,12 @@ export const TimelineTray = memo(function TimelineTray({
   readonly keyOf: (item: SnapshotItem) => string;
   readonly open: (itemId: string) => void;
   readonly onClose: () => void;
+  /** What the tray says under its title where it is not the Timeline's (the Calendar's items are dragged onto a day, D-406). */
+  readonly hint?: string;
+  /** A press on an item that may become a drag onto the grid (the Calendar's, for a person who may change dates). */
+  readonly onDragStart?: (item: SnapshotItem, event: React.PointerEvent<HTMLButtonElement>) => void;
+  /** Shift + Enter on an item: the keyboard's way to give it the grid's chosen day. */
+  readonly onSchedule?: (item: SnapshotItem) => void;
 }): React.JSX.Element {
   const { t } = words;
   const listed = items.slice(0, TRAY_MOST);
@@ -63,7 +72,7 @@ export const TimelineTray = memo(function TimelineTray({
         />
       </header>
       <p className="m-0 px-4 pb-2 text-fine-loose text-ink-tertiary">
-        {t('projects.timeline.trayHint')}
+        {hint ?? t('projects.timeline.trayHint')}
       </p>
       {items.length === 0 ? (
         <p className="m-0 p-4 text-row text-ink-tertiary">{t('projects.timeline.trayEmpty')}</p>
@@ -76,8 +85,18 @@ export const TimelineTray = memo(function TimelineTray({
               <li key={item.id}>
                 <button
                   type="button"
+                  data-tray-item=""
                   onClick={() => {
                     open(item.id);
+                  }}
+                  onPointerDown={(event) => {
+                    if (event.button === 0) onDragStart?.(item, event);
+                  }}
+                  onKeyDown={(event) => {
+                    if (onSchedule === undefined || event.key !== 'Enter' || !event.shiftKey)
+                      return;
+                    event.preventDefault();
+                    onSchedule(item);
                   }}
                   className="flex min-h-timeline-tray-row w-full items-center gap-2 rounded-2 px-2 py-2 text-left text-row text-ink hover:bg-table-hover"
                 >

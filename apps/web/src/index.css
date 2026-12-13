@@ -443,6 +443,16 @@
   stroke-dasharray: var(--space-1) var(--space-1);
 }
 
+/*
+ * A Calendar week (D-406): seven equal days, and the width of one in `--calendar-column`, which the chips placed across a week
+ * count their days in.
+ */
+@utility calendar-week {
+  --calendar-column: calc(100% / 7);
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
 /* A Timeline bar with a start and no due day (D-398): it fades out where its end is not known, as the design draws it. */
 @utility timeline-open-end {
   border-right-style: none;

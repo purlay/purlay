@@ -391,6 +391,50 @@ describe('the Timeline’s dependencies', () => {
     }
   });
 
+  test('a card says what blocks an item, what it blocks, its slack and that it starts early', async () => {
+    const drawn = await draw({ links: LINKS });
+    fireEvent.click(drawn.view.getByRole('button', { name: 'Critical path' }));
+    await settle();
+    const early = present(rowNamed(drawn, /^WEB-5 /).querySelector('[data-timeline-bar]'));
+    fireEvent.pointerEnter(early);
+    await wait(400);
+    const conflict = drawn.view.getByRole('tooltip').textContent;
+    expect(conflict).toContain('Blocked by');
+    expect(conflict).toContain('WEB-2');
+    expect(conflict).toContain('Starts before WEB-2 ends. Nothing was moved');
+    fireEvent.pointerLeave(early);
+    const home = present(rowNamed(drawn, /^WEB-3 /).querySelector('[data-timeline-milestone]'));
+    fireEvent.pointerEnter(home);
+    await wait(400);
+    const slack = drawn.view.getByRole('tooltip').textContent;
+    expect(slack).toContain('Blocks');
+    expect(slack).toContain('WEB-4');
+    expect(slack).toContain('7 working days of slack');
+    drawn.view.unmount();
+  });
+
+  test('an item that blocks one in another project is drawn with a stub leaving its bar', async () => {
+    const drawn = await draw({
+      links: [{ id: id(957), kind: 'blocks', sourceId: id(2), targetId: id(961) }],
+      linkedItems: [
+        {
+          id: id(961),
+          key: null,
+          title: 'Press kit',
+          state: 'open',
+          startsOn: '2026-12-21',
+          dueOn: '2026-12-23',
+          projectId: id(701),
+          projectName: 'Marketing',
+          archived: false,
+        },
+      ],
+    });
+    expect(arrowsIn(drawn)).toEqual(['plain']);
+    expect(rowNamed(drawn, /^WEB-2 /).getAttribute('aria-label')).not.toContain('blocked by');
+    drawn.view.unmount();
+  });
+
   test('the Today flag sits on the day line, under the month’s', async () => {
     const drawn = await draw();
     const flag = present(drawn.view.container.querySelector('[data-timeline-today-flag]'));

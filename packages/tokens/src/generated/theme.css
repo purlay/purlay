@@ -398,6 +398,7 @@
   --height-calendar-day-list-max: var(--size-calendar-day-list-max);
   --container-calendar-lift: var(--size-calendar-lift);
   --container-calendar-title: var(--size-calendar-title);
+  --height-calendar-month: var(--size-calendar-month);
   --breakpoint-narrow: 900px;
   --breakpoint-phone: 720px;
   --breakpoint-laptop: 1180px;

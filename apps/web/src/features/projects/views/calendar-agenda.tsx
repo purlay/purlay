@@ -159,7 +159,7 @@ export const CalendarAgenda = ({
   const days = useMemo(() => agendaOf(entries, chosen), [entries, chosen]);
   const any = days.some((each) => each.entries.length > 0);
   return (
-    <div data-calendar-agenda="" className="flex min-h-0 flex-1 flex-col overflow-auto">
+    <div data-calendar-agenda="" className="flex flex-col">
       <Month
         entries={entries}
         chosen={chosen}

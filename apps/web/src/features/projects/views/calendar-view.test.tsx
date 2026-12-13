@@ -454,7 +454,7 @@ describe('the Calendar’s keyboard', () => {
     const list = drawn.view.getByRole('dialog', { name: 'Items on Tue, Dec 15, 2026' });
     expect(within(list).getAllByRole('button', { name: /^WEB-2/ }).length).toBe(1);
     expect(document.activeElement?.getAttribute('data-item-id')).toBe(id(2));
-    await person().keyboard('{ArrowDown}{ArrowUp}{Enter}');
+    await person().keyboard('{ArrowDown}{ArrowUp}{End}{Home}{Enter}');
     expect(drawn.opened).toEqual([id(2)]);
     await person().keyboard('{Escape}');
     await wait(30);

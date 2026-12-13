@@ -11,7 +11,7 @@ import { StatusGlyph, type StatusShape } from '../../../ui/status-glyph';
 import { WorkIconButton } from '../parts/work-button';
 import { type CalendarEntry } from './calendar-model';
 import { BAR_LOOK, type BarHue } from './timeline-look';
-import { whenWords, type TimelineWords } from './timeline-words';
+import { spanWords, whenWords, type TimelineWords } from './timeline-words';
 
 /** The list keeps this far from the grid's edges. */
 const EDGE_PX = lengthPx['space-2'];
@@ -74,7 +74,9 @@ export const DayList = ({
   // An item moved a day leaves the list: the focus stays in it, on the list itself, so Escape still closes it.
   useEffect(() => {
     const list = box.current;
-    if (list !== null && !list.contains(document.activeElement)) list.focus();
+    if (list === null || list.contains(document.activeElement)) return;
+    // The item moved left the list: the focus goes to the one that is now first, so Alt with an arrow can go on with the next.
+    (list.querySelector<HTMLElement>('[data-day-list-item]') ?? list).focus();
   }, [entries]);
   // A click outside closes it.
   useEffect(() => {
@@ -97,7 +99,10 @@ export const DayList = ({
     }
     const rows = [...(box.current?.querySelectorAll<HTMLElement>('[data-day-list-item]') ?? [])];
     const at = rows.findIndex((row) => row === document.activeElement);
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    if (event.key === 'Home' || event.key === 'End') {
+      event.preventDefault();
+      rows[event.key === 'Home' ? 0 : rows.length - 1]?.focus();
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       rows[
         Math.max(0, Math.min(rows.length - 1, at + (event.key === 'ArrowDown' ? 1 : -1)))
@@ -176,7 +181,9 @@ export const DayList = ({
                   </span>
                   <span className="min-w-0 flex-1 truncate">{entry.item.title}</span>
                   <span className="shrink-0 text-fine-loose text-ink-tertiary tabular-nums">
-                    {whenWords(words, entry.span)}
+                    {entry.span.kind === 'bar'
+                      ? spanWords(words, entry.span.start, entry.span.end)
+                      : whenWords(words, entry.span)}
                   </span>
                 </button>
               </li>

@@ -85,8 +85,6 @@ interface ChipProps {
   readonly itemKey: string;
   readonly status: StatusOf;
   readonly late: boolean;
-  /** A chip of one day has room for its title alone in a month; in a week it has room for its key too. */
-  readonly wide: boolean;
   readonly canDrag: boolean;
   readonly onOpen: (itemId: string) => void;
   readonly onDrag: (entry: CalendarEntry, element: HTMLElement, event: PointerEvent) => void;
@@ -99,7 +97,6 @@ const Chip = memo(function Chip({
   itemKey,
   status,
   late,
-  wide,
   canDrag,
   onOpen,
   onDrag,
@@ -141,13 +138,11 @@ const Chip = memo(function Chip({
       )}
     >
       {entry.ranged ? (
-        <StatusGlyph shape={status.shape} className={look.glyph} tick={look.tick} />
+        <StatusGlyph shape={status.shape} tick={look.tick} />
       ) : (
         <span aria-hidden="true" className={cn('size-dot shrink-0 rounded-pill', look.fill)} />
       )}
-      {columns > 1 || wide ? (
-        <span className="shrink-0 font-normal tabular-nums">{itemKey}</span>
-      ) : null}
+      {columns > 1 ? <span className="shrink-0 font-normal tabular-nums">{itemKey}</span> : null}
       <span className="min-w-0 truncate">{entry.item.title}</span>
     </button>
   );
@@ -210,7 +205,7 @@ const Day = memo(function Day({
         <span
           aria-hidden="true"
           className={cn(
-            'inline-grid h-6 min-w-6 place-items-center rounded-pill px-1 text-fine-loose font-medium tabular-nums',
+            'inline-grid h-6 min-w-6 place-items-center rounded-pill border-hairline border-transparent px-1 text-fine-loose font-medium tabular-nums',
             today
               ? 'bg-timeline-today font-semibold text-timeline-today-ink'
               : outside
@@ -292,6 +287,7 @@ const Week = memo(function Week({
 }: WeekProps): React.JSX.Element {
   const { t } = words;
   const days = daysOfWeek(first);
+  const addFrom = Math.min(adding === null ? 0 : adding - first, days.length - 2);
   const grow =
     mode === 'week'
       ? Math.max(MIN_WEEK_VIEW_PX, HEAD_PX + layout.lanes * LANE_PX + LANES_FOOT_PX)
@@ -338,7 +334,6 @@ const Week = memo(function Week({
                 itemKey={keyOf(segment.entry.item)}
                 status={statusOf(segment.entry.item.statusId)}
                 late={daysLate(segment.entry.item, today) > 0}
-                wide={mode === 'week'}
                 canDrag={canDrag}
                 onOpen={onOpen}
                 onDrag={onDrag}
@@ -346,7 +341,8 @@ const Week = memo(function Week({
               />
             ),
           )}
-          {(layout.more[column] ?? 0) > 0 ? (
+          {(layout.more[column] ?? 0) > 0 &&
+          !(adding !== null && column >= addFrom && column <= addFrom + 1) ? (
             <button
               type="button"
               tabIndex={-1}

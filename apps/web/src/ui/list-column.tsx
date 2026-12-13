@@ -77,7 +77,7 @@ export const ListSkeleton = ({ label }: { readonly label: string }): React.JSX.E
           aria-hidden="true"
           className="flex gap-3 px-5 py-3 not-first:border-t-hairline border-border-subtle max-narrow:px-4"
         >
-          <Skeleton className="size-avatar shrink-0 rounded-lg" />
+          <Skeleton className="size-avatar shrink-0 rounded-row" />
           <span className="flex min-w-0 flex-1 flex-col gap-3 py-1">
             <Skeleton className="w-1/3" />
             <Skeleton className="w-3/4" />

@@ -295,7 +295,7 @@ describe('its states (UX §8)', () => {
     const state = heading.closest('section');
     const tile = state?.firstElementChild;
     expect(tile?.getAttribute('aria-hidden')).toBe('true');
-    expect(tile?.className).toContain('rounded-lg');
+    expect(tile?.className).toContain('rounded-row');
     expect(tile?.className).toContain('bg-success-subtle');
     expect(state?.className).toContain('text-center');
     await expectNoAxeViolations(screen.container);

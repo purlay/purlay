@@ -169,11 +169,11 @@ const ProjectRow = ({
     progress: (
       <div className="tabular-nums">
         <span
-          className="block h-1 w-full overflow-hidden rounded-bar bg-progress-track"
+          className="block h-1 w-full overflow-hidden rounded-pill bg-progress-track"
           aria-hidden="true"
         >
           <span
-            className="block h-full rounded-bar bg-ink-tertiary"
+            className="block h-full rounded-pill bg-ink-tertiary"
             style={{ width: `${String(share)}%` }}
           />
         </span>
@@ -725,10 +725,10 @@ const GroupSummary = ({
             {withWork.map((row) => (
               <span
                 key={row.projectId}
-                className="block h-full min-w-1 flex-1 overflow-hidden rounded-bar bg-progress-track"
+                className="block h-full min-w-1 flex-1 overflow-hidden rounded-pill bg-progress-track"
               >
                 <span
-                  className={cn('block h-full rounded-bar', GROUP_FILL[health])}
+                  className={cn('block h-full rounded-pill', GROUP_FILL[health])}
                   style={{ width: `${String(shareOf(row))}%` }}
                 />
               </span>

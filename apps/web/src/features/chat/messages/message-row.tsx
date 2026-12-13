@@ -164,7 +164,7 @@ const MessageRowView = ({
         data-landed={landed ? '' : undefined}
         tabIndex={tabIndex}
         aria-label={t('thread.historyHidden')}
-        className="relative flex gap-3 rounded-lg px-2 py-3 text-ink-muted"
+        className="relative flex gap-3 rounded-row px-2 py-3 text-ink-muted"
       >
         <div className="min-w-0 flex-1">
           <p className="text-label font-medium">{t('thread.historyHidden')}</p>
@@ -204,7 +204,7 @@ const MessageRowView = ({
       tabIndex={tabIndex}
       aria-label={t('feed.row', { name: author.displayName, when: absolute })}
       className={cn(
-        'relative flex gap-3 rounded-lg px-2 transition-colors duration-hover ease-standard hover:bg-surface-050',
+        'relative flex gap-3 rounded-row px-2 transition-colors duration-hover ease-standard hover:bg-surface-050',
         grouped ? 'pt-1' : 'pt-3',
         landed && 'bg-warning-subtle',
       )}

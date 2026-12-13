@@ -69,7 +69,7 @@ export const GitHubWorkPanel = ({
   if (work.length === 0 && !mayCreate) return null;
   return (
     <section
-      className="mx-2 mt-3 flex flex-col gap-2 rounded-lg border-hairline border-border-subtle bg-surface-050 p-3"
+      className="mx-2 mt-3 flex flex-col gap-2 rounded-row border-hairline border-border-subtle bg-surface-050 p-3"
       aria-label={t('githubIssue.work.title')}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">

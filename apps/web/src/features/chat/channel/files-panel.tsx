@@ -79,7 +79,7 @@ const FileRow = ({
   const image = onOpen !== undefined;
   const parentId = file.parentId;
   return (
-    <li className="flex items-start gap-3 rounded-lg px-2 py-2 transition-colors duration-hover ease-standard hover:bg-surface-200">
+    <li className="flex items-start gap-3 rounded-row px-2 py-2 transition-colors duration-hover ease-standard hover:bg-surface-200">
       <Preview file={file} />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <a

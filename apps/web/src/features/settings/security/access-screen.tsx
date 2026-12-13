@@ -46,7 +46,9 @@ export const WorkspaceAccessScreen = (): React.JSX.Element => {
         <header className="flex flex-col items-start gap-4">
           <LogoMark />
           <div className="flex flex-col gap-2">
-            <h1 className="text-display text-ink">{t('security.access.title')}</h1>
+            <h1 className="text-page-title max-phone:text-page-title-narrow text-ink">
+              {t('security.access.title')}
+            </h1>
             <p className="text-body text-ink-muted">{t('security.access.description')}</p>
             {security !== undefined && <p className="text-heading text-ink">{security.name}</p>}
           </div>

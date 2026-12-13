@@ -148,7 +148,7 @@ export const RetentionCard = (): React.JSX.Element => {
             {shortenTo !== null && (
               <p
                 role="note"
-                className="mx-6 mb-5 rounded-lg bg-danger-subtle px-4 py-3 text-label text-danger-text max-narrow:mx-4"
+                className="mx-6 mb-5 rounded-row bg-danger-subtle px-4 py-3 text-label text-danger-text max-narrow:mx-4"
               >
                 {t('retention.warning', { days: String(shortenTo) })}
               </p>

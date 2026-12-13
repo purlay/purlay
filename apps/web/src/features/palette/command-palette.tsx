@@ -319,7 +319,7 @@ const Body = ({ onClose }: { readonly onClose: () => void }): React.JSX.Element 
       <ModuleSources onItems={setSourced} />
       {/* The field's edge is the rows' edge below it, and its glyph sits in the rows' glyph column. */}
       <div className="p-2">
-        <div className="flex h-control max-narrow:h-touch items-center gap-3 rounded-lg border-hairline border-border-subtle bg-surface-050 px-3 text-ink-subtle focus-within:outline-focus focus-within:outline-focus-ring focus-within:outline-offset-focus">
+        <div className="flex h-control max-narrow:h-touch items-center gap-3 rounded-row border-hairline border-border-subtle bg-surface-050 px-3 text-ink-subtle focus-within:outline-focus focus-within:outline-focus-ring focus-within:outline-offset-focus">
           <span
             aria-hidden="true"
             className="inline-flex size-avatar-sm shrink-0 items-center justify-center"
@@ -407,7 +407,7 @@ const Body = ({ onClose }: { readonly onClose: () => void }): React.JSX.Element 
                       }}
                       // One height for every row, whatever its tile (glyph, avatar or faces): the list is a column.
                       className={cn(
-                        'flex h-10 max-narrow:h-touch cursor-pointer items-center gap-3 rounded-lg px-3 text-body text-ink',
+                        'flex h-10 max-narrow:h-touch cursor-pointer items-center gap-3 rounded-row px-3 text-body text-ink',
                         active && 'bg-accent-subtle',
                       )}
                     >
@@ -492,7 +492,7 @@ export const CommandPalette = ({ open, onOpenChange }: CommandPaletteProps): Rea
       <RadixDialog.Portal>
         <RadixDialog.Overlay className="fixed inset-0 z-palette bg-scrim" />
         <RadixDialog.Content
-          className="fixed inset-x-4 top-1/6 z-palette mx-auto flex max-w-palette animate-overlay-in flex-col overflow-hidden rounded-2xl border-hairline border-border-subtle bg-surface-100 text-ink shadow-float"
+          className="fixed inset-x-4 top-1/6 z-palette mx-auto flex max-w-palette animate-overlay-in flex-col overflow-hidden rounded-overlay border-hairline border-border-subtle bg-surface-100 text-ink shadow-float"
           onOpenAutoFocus={() => {
             // Before Radix moves focus in, the active element is still the opener.
             returnTo.current =

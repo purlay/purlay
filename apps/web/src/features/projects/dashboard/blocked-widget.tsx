@@ -221,10 +221,10 @@ export const BlockedWidget = (): React.JSX.Element => {
                         <span className="min-w-0 flex-1 truncate">{row.name}</span>
                         <span
                           aria-hidden="true"
-                          className="h-2 w-progress shrink-0 overflow-hidden rounded-bar bg-dash-viz-track max-phone:w-progress-sm"
+                          className="h-2 w-progress shrink-0 overflow-hidden rounded-pill bg-dash-viz-track max-phone:w-progress-sm"
                         >
                           <i
-                            className="block h-full rounded-bar bg-dash-st-review"
+                            className="block h-full rounded-pill bg-dash-st-review"
                             style={{ width: `${String(Math.round((count / largest) * 100))}%` }}
                           />
                         </span>
@@ -262,7 +262,7 @@ export const BlockedWidget = (): React.JSX.Element => {
                       >
                         <span
                           className={cn(
-                            'grid min-w-11 shrink-0 place-items-center rounded-lg px-2 py-1 text-fine-loose font-medium tabular-nums',
+                            'grid min-w-11 shrink-0 place-items-center rounded-row px-2 py-1 text-fine-loose font-medium tabular-nums',
                             late
                               ? 'bg-danger-subtle text-danger-text'
                               : 'bg-surface-well text-ink-secondary',

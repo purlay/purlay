@@ -155,7 +155,7 @@ export const ForwardDialog = ({
       <div
         role="radiogroup"
         aria-label={t('forward.to')}
-        className="max-h-palette-list overflow-y-auto rounded-lg border-hairline border-border-subtle p-1"
+        className="max-h-palette-list overflow-y-auto rounded-row border-hairline border-border-subtle p-1"
       >
         {shown.length === 0 ? (
           <p className="px-3 py-2 text-label text-ink-muted">{t('forward.none')}</p>

@@ -991,7 +991,7 @@ const Inner = ({
             if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
           }}
           className={cn(
-            'relative flex flex-col rounded-2xl border-hairline bg-surface-100 shadow-raised transition-colors duration-hover ease-standard',
+            'relative flex flex-col rounded-overlay border-hairline bg-surface-100 shadow-raised transition-colors duration-hover ease-standard',
             // One line of one weight, at rest and focused: the focused edge is the same hairline in a firmer
             // neutral grey, not a second, thicker ring (D-207). A blue held for as long as somebody types is the
             // brightest thing on the screen; the caret says where the typing is. Its bottom is a field's 3:1
@@ -1009,7 +1009,7 @@ const Inner = ({
               onMouseDown={(event) => {
                 event.preventDefault();
               }}
-              className="absolute bottom-full left-0 z-popover mb-2 flex w-full max-w-dialog items-center gap-2 rounded-2xl border-hairline border-border-subtle bg-surface-100 px-4 py-2 text-label text-ink-muted shadow-float"
+              className="absolute bottom-full left-0 z-popover mb-2 flex w-full max-w-dialog items-center gap-2 rounded-overlay border-hairline border-border-subtle bg-surface-100 px-4 py-2 text-label text-ink-muted shadow-float"
             >
               {t(unknown === 'failed' ? 'mention.unreadable' : 'mention.reading')}
               {unknown === 'failed' && (

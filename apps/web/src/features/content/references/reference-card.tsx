@@ -138,7 +138,7 @@ export const ReferenceCardLayer = ({
           onPointerLeave={() => {
             later(false, CLOSE_AFTER_MS);
           }}
-          className="z-popover grid w-hovercard gap-3 rounded-xl border-hairline border-border-subtle bg-surface-100 p-4 text-ink shadow-float animate-pop-in data-[state=closed]:animate-pop-out"
+          className="z-popover grid w-hovercard gap-3 rounded-popover border-hairline border-border-subtle bg-surface-100 p-4 text-ink shadow-float animate-pop-in data-[state=closed]:animate-pop-out"
         >
           <ReferenceCard item={item} href={href} workspaceId={workspaceId} onOpen={close} />
         </Popover.Content>

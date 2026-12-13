@@ -165,7 +165,7 @@ export const useToastsAboveBar = (): void => {
 const stackClasses =
   'pointer-events-none fixed inset-x-4 z-toast mx-auto flex max-w-toast-wide flex-col items-center gap-2 empty:hidden';
 const toastClasses =
-  'work-type work-inverse work-surface pointer-events-auto flex w-full items-start gap-2 rounded-xl bg-toast-bg py-3 pr-3 pl-3-5 text-note text-toast-ink shadow-float';
+  'work-type work-inverse work-surface pointer-events-auto flex w-full items-start gap-2 rounded-popover bg-toast-bg py-3 pr-3 pl-3-5 text-note text-toast-ink shadow-float';
 
 /** The Projects toasts, bottom centre; one stack, mounted once by the Projects page. */
 export const WorkToaster = ({

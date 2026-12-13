@@ -403,7 +403,7 @@ export const UploadList = ({
         return (
           <li
             key={item.id}
-            className="flex min-w-0 max-w-full items-center gap-2 rounded-lg border-hairline border-border-subtle bg-surface-050 py-1 pl-2 pr-1 text-label text-ink"
+            className="flex min-w-0 max-w-full items-center gap-2 rounded-row border-hairline border-border-subtle bg-surface-050 py-1 pl-2 pr-1 text-label text-ink"
           >
             <span className={refused === null ? 'inline-flex' : 'inline-flex text-danger-text'}>
               <Icon

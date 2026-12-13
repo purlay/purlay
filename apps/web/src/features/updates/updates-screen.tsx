@@ -27,7 +27,10 @@ export const UpdatesScreen = (): React.JSX.Element => {
           >
             <Icon name="notifications" size="lg" />
           </span>
-          <h1 tabIndex={-1} className="whitespace-nowrap text-heading text-ink">
+          <h1
+            tabIndex={-1}
+            className="whitespace-nowrap text-page-title max-phone:text-page-title-narrow text-ink"
+          >
             {t('inbox.category.updates')}
           </h1>
         </div>

@@ -99,7 +99,7 @@ export const MessageActions = ({
       // message above it; focusing a row, or the pointer on it, brings its bar back.
       inert={!shown}
       className={cn(
-        'absolute top-0 z-popover flex items-center rounded-lg border-hairline border-border-subtle bg-surface-100 p-1 shadow-float transition-opacity duration-hover ease-standard',
+        'absolute top-0 z-popover flex items-center rounded-row border-hairline border-border-subtle bg-surface-100 p-1 shadow-float transition-opacity duration-hover ease-standard',
         'right-2',
         // Hidden, it must not take a click meant for what is under it.
         !shown && 'pointer-events-none opacity-0',

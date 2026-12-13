@@ -33,7 +33,7 @@ export const EmptyState = ({
   as: Title = 'h2',
 }: EmptyStateProps): React.JSX.Element => (
   <section className="flex flex-col items-start gap-2 px-4 py-8">
-    <Title className="text-display text-ink">{title}</Title>
+    <Title className="text-empty-title text-ink">{title}</Title>
     <p className="max-w-feed text-balance text-body text-ink-muted">{body}</p>
     {action}
   </section>
@@ -88,14 +88,14 @@ export const GlyphEmptyState = ({
     <span
       aria-hidden="true"
       className={cn(
-        'inline-flex size-avatar-lg items-center justify-center rounded-lg',
+        'inline-flex size-avatar-lg items-center justify-center rounded-row',
         tileTones[tone],
       )}
     >
       <Icon name={glyph} size="lg" />
     </span>
     <div className="flex max-w-dialog flex-col gap-1">
-      <Title className="text-title text-ink">{title}</Title>
+      <Title className="text-empty-title text-ink">{title}</Title>
       {body !== undefined && <p className="text-balance text-body text-ink-muted">{body}</p>}
     </div>
     {action !== undefined && <div className="mt-1">{action}</div>}

@@ -71,7 +71,7 @@ const Row = ({
         search={new URLSearchParams(
           firstUnread == null ? { thread: root.id } : { message: firstUnread },
         ).toString()}
-        className={listButtonClasses('min-w-0 flex-1 rounded-lg pr-2 max-narrow:pr-2')}
+        className={listButtonClasses('min-w-0 flex-1 rounded-row pr-2 max-narrow:pr-2')}
       >
         {/* Unread is a dot at the row's edge as well as full ink, as the inbox says it (#58). */}
         {waiting && (
@@ -180,7 +180,11 @@ export const FollowedScreen = (): React.JSX.Element => {
           <HeaderTile>
             <Icon name="notifications" size="lg" />
           </HeaderTile>
-          <h1 ref={heading} tabIndex={-1} className="min-w-0 truncate text-heading text-ink">
+          <h1
+            ref={heading}
+            tabIndex={-1}
+            className="min-w-0 truncate text-page-title max-phone:text-page-title-narrow text-ink"
+          >
             {t('followed.title')}
           </h1>
         </div>

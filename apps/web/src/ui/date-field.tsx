@@ -155,7 +155,7 @@ export const DateField = ({
               event.preventDefault();
               move(focused);
             }}
-            className="z-popover rounded-2xl border-hairline border-border-subtle bg-surface-100 p-3 shadow-float data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out"
+            className="z-popover rounded-popover border-hairline border-border-subtle bg-surface-100 p-3 shadow-float data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out"
           >
             <div className="mb-2 flex items-center justify-between gap-2">
               <button

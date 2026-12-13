@@ -39,14 +39,14 @@ const sizeClasses = {
    * it fits the band, and every target on the bar is the same (above the 24px WCAG minimum).
    */
   bar: 'h-control aspect-square rounded-md text-ink-muted hover:bg-surface-200 hover:text-ink active:bg-border-subtle active:text-ink aria-pressed:text-ink',
-  rail: 'size-rail-item rounded-lg text-nav-ink-muted hover:bg-nav-hover hover:text-nav-ink active:bg-border-subtle active:text-nav-ink max-narrow:h-touch max-narrow:w-touch',
+  rail: 'size-rail-item rounded-row text-nav-ink-muted hover:bg-nav-hover hover:text-nav-ink active:bg-border-subtle active:text-nav-ink max-narrow:h-touch max-narrow:w-touch',
   /** A control in the sidebar, on the navigation's tone (D-118). */
   nav: 'h-control max-narrow:h-touch aspect-square rounded-md text-nav-ink-muted hover:bg-nav-hover hover:text-nav-ink active:bg-border-subtle active:text-nav-ink',
   /**
    * The sidebar's top band: a row's height and corner, as the workspace's door beside it is, so the two are
    * one row of buttons; open, it is selected as the door is.
    */
-  head: 'h-control max-narrow:h-touch aspect-square rounded-lg text-nav-ink-muted hover:bg-nav-hover hover:text-nav-ink active:bg-border-subtle active:text-nav-ink data-[state=open]:bg-nav-selected data-[state=open]:text-nav-ink',
+  head: 'h-control max-narrow:h-touch aspect-square rounded-row text-nav-ink-muted hover:bg-nav-hover hover:text-nav-ink active:bg-border-subtle active:text-nav-ink data-[state=open]:bg-nav-selected data-[state=open]:text-nav-ink',
 } as const;
 
 export interface IconButtonProps extends Omit<

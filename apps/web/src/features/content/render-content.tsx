@@ -345,7 +345,7 @@ const BlockNode = ({
           className={cn(
             TEXT,
             'font-semibold',
-            node.level === 1 ? 'text-display' : node.level === 2 ? 'text-title' : 'text-heading',
+            node.level === 1 ? 'text-display' : node.level === 2 ? 'text-title' : 'text-body',
           )}
         >
           <Inlines nodes={node.children} scope={scope} />

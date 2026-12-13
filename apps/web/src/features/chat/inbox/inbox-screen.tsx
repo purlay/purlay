@@ -229,8 +229,10 @@ export const InboxScreen = (): React.JSX.Element => {
           <HeaderTile>
             <Icon name="inbox" size="lg" />
           </HeaderTile>
-          <div className="flex min-w-0 flex-col">
-            <h1 className="whitespace-nowrap text-heading text-ink">{t('inbox.title')}</h1>
+          <div className="flex min-w-0 items-baseline gap-3">
+            <h1 className="whitespace-nowrap text-page-title max-phone:text-page-title-narrow text-ink">
+              {t('inbox.title')}
+            </h1>
             <span className="truncate text-caption text-ink-muted max-narrow:hidden">
               {t('inbox.lede')}
             </span>
@@ -287,7 +289,7 @@ export const InboxScreen = (): React.JSX.Element => {
             onClick={() => {
               showCategory('updates');
             }}
-            className="inline-flex items-center gap-2 self-start rounded-lg border-hairline border-border-subtle bg-surface-100 px-3 py-2 text-label text-accent-text shadow-card hover:bg-surface-050 max-narrow:min-h-touch"
+            className="inline-flex items-center gap-2 self-start rounded-row border-hairline border-border-subtle bg-surface-100 px-3 py-2 text-label text-accent-text shadow-card hover:bg-surface-050 max-narrow:min-h-touch"
           >
             <Icon name={TAB_GLYPH.updates} size="sm" />
             {t('inbox.updatesWaiting', { count: updatesWaiting })}

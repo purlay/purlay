@@ -95,7 +95,7 @@ const SummaryStripView = ({
       aria-label={t('projects.summary.label')}
       data-work-summary
       className={cn(
-        'mt-5 flex shrink-0 flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 text-meta text-ink-tertiary',
+        'mt-5 flex min-h-12 shrink-0 flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2 text-meta text-ink-tertiary max-phone:py-3',
         RAISED_CONTAINER,
         board && 'mb-1',
       )}

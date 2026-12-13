@@ -91,7 +91,7 @@
     @apply text-title;
   }
   .purlay-rich-editor h3 {
-    @apply text-heading;
+    @apply text-body font-semibold;
   }
 }
 
@@ -367,7 +367,7 @@
 }
 @utility action-spin {
   /* One whole turn is geometry, not a design decision; named so the stylesheet holds no raw angle. */
-  --whole-turn: 1turn;
+  --whole-turn: var(--angle-turn);
   animation: action-spin var(--duration-spin) linear infinite;
   @media (prefers-reduced-motion: reduce) {
     animation: none;
@@ -414,12 +414,12 @@
 }
 
 /*
- * A Timeline bar whose start is assumed from its estimate (D-398): its tint crossed by thin upright stripes of the hatch
- * colour (upright because the scale holds no angle), a texture and never the only cue (the words after the bar say it).
+ * A Timeline bar whose start is assumed from its estimate (D-398): its tint crossed by thin diagonal stripes of the hatch
+ * colour, as the design draws them (`angle-hatch`), a texture and never the only cue (the words after the bar say it).
  */
 @utility timeline-hatch {
   --timeline-hatch-band: repeating-linear-gradient(
-    to right,
+    var(--angle-hatch),
     var(--timeline-hatch) 0 var(--stroke-hairline),
     transparent var(--stroke-hairline) var(--space-2)
   );
@@ -964,7 +964,7 @@
       margin-block: var(--space-1);
       padding: var(--space-1);
       border: var(--stroke-hairline) solid var(--border-subtle);
-      border-radius: var(--radius-2xl);
+      border-radius: var(--radius-popover);
       background: var(--surface-100);
       box-shadow: var(--shadow-float);
     }
@@ -1283,14 +1283,14 @@
 }
 
 /*
- * The Overview's head (approved design v1.6 §2, a grid in v1.7 §6): the title at 28 on 32 with one row of actions beside it —
+ * The Overview's head (approved design v1.6 §2, a grid in v1.7 §6): the title at 24 on 32 (D-403; the design drew 28) with one row of actions beside it —
  * Weekly review, Dashboard | Table, Export, New project — and under both the line that names the filters and the week. The
  * actions keep the title's row at every desk width, so nothing in the head moves between the views, and it holds still while
  * they morph. Below 860 the switch says "Review". On a phone the mobile bar already says the title, so it is kept for the
  * keyboard and the reader only; the actions take the first row, Export and New project as icons, and the line the second.
  */
 @utility work-dash-head {
-  --dash-head-title: var(--text-4xl);
+  --dash-head-title: var(--text-3xl);
   --dash-head-icon: var(--size-dash-head-icon);
   --dash-head-track: var(--tracking-tightest);
   container: dash-head / inline-size;
@@ -1590,7 +1590,7 @@
     gap: var(--space-0-5);
     padding: var(--space-3);
     border: var(--stroke-hairline) solid var(--button-edge);
-    border-radius: var(--radius-lg);
+    border-radius: var(--radius-row);
     cursor: pointer;
     transition:
       border-color var(--duration-hover) var(--easing-standard),
@@ -1666,7 +1666,7 @@
   & [data-d~='prev'] {
     overflow: auto;
     border: var(--stroke-hairline) solid var(--table-border);
-    border-radius: var(--radius-lg);
+    border-radius: var(--radius-row);
   }
   & [data-d~='prev'] table {
     min-width: 100%;

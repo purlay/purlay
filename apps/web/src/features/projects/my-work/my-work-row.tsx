@@ -206,7 +206,7 @@ export const MyWorkRow = memo(function MyWorkRow({
           role="group"
           aria-label={t('projects.list.quick')}
           // Only the buttons take a click: the space around them is the row's, which opens the item.
-          className="pointer-events-none absolute top-1/2 right-3 z-sticky flex -translate-y-1/2 gap-0-5 rounded-lg bg-table-surface p-0-5 opacity-0 shadow-raised-edge transition-opacity duration-hover ease-standard group-hover:opacity-100 group-hover:*:pointer-events-auto group-focus-visible:opacity-100 group-focus-visible:*:pointer-events-auto has-focus-visible:opacity-100 has-aria-expanded:opacity-100 max-phone:hidden"
+          className="pointer-events-none absolute top-1/2 right-3 z-sticky flex -translate-y-1/2 gap-0-5 rounded-row bg-table-surface p-0-5 opacity-0 shadow-raised-edge transition-opacity duration-hover ease-standard group-hover:opacity-100 group-hover:*:pointer-events-auto group-focus-visible:opacity-100 group-focus-visible:*:pointer-events-auto has-focus-visible:opacity-100 has-aria-expanded:opacity-100 max-phone:hidden"
         >
           {canEdit && !unread ? (
             <WorkIconButton

@@ -576,7 +576,7 @@ export const ViewBar = memo(function ViewBar({
       onFocus={onFocus}
       onBlur={onBlur}
       onKeyDown={onKeyDown}
-      className="relative mt-5 flex min-w-0 items-end gap-1 border-b-hairline border-edge-container max-phone:-mx-4 max-phone:gap-0 max-phone:px-2"
+      className="relative mt-5 flex min-w-0 items-end gap-1 after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-hair after:bg-edge-container max-phone:-mx-4 max-phone:gap-0 max-phone:px-2"
     >
       <span id={`${currentId}-bar-hint`} hidden>
         {t('projects.views.hint')}
@@ -585,7 +585,7 @@ export const ViewBar = memo(function ViewBar({
         ref={strip}
         onScroll={edges}
         data-view-tabs=""
-        className="flex min-w-0 items-end gap-0-5 max-phone:flex-1 max-phone:overflow-x-auto max-phone:view-strip max-phone:-mb-1 max-phone:px-0-5 max-phone:pt-0-5 max-phone:pb-1"
+        className="-ml-3 flex min-w-0 items-end gap-0-5 max-phone:ml-0 max-phone:flex-1 max-phone:overflow-x-auto max-phone:view-strip max-phone:-mb-1 max-phone:px-0-5 max-phone:pt-0-5 max-phone:pb-1"
       >
         {standard.map(renderTab)}
         {savedTabs.length > 0 && savedShown ? (
@@ -679,7 +679,7 @@ export const ViewBar = memo(function ViewBar({
       <span
         ref={line}
         aria-hidden="true"
-        className="pointer-events-none absolute -bottom-hair left-0 h-0-5 w-hair origin-top-left rounded-hair bg-accent opacity-0 view-line"
+        className="pointer-events-none absolute bottom-0 left-0 h-0-5 w-hair origin-top-left rounded-pill bg-accent opacity-0 view-line"
       />
       {/* What every part measures, drawn out of sight and out of reach: the fit reads it, nobody else. */}
       <div
@@ -1048,7 +1048,7 @@ const FirstUseHint = ({ onDismiss }: { readonly onDismiss: () => void }): React.
         // It may open over a menu that stays open (Fields): as the top layer it takes Escape first, so Escape is its Got it,
         // and the next Escape closes the menu, never a key that does nothing.
         onEscapeKeyDown={onDismiss}
-        className="work-type work-inverse work-surface z-popover w-view-hint rounded-xl bg-toast-bg px-4 py-3-5 text-control font-normal text-toast-ink shadow-float"
+        className="work-type work-inverse work-surface z-popover w-view-hint rounded-popover bg-toast-bg px-4 py-3-5 text-control font-normal text-toast-ink shadow-float"
       >
         <p className="mb-0-5 font-semibold">{t('projects.views.hintTitle')}</p>
         <p className="text-toast-ink-muted">{t('projects.views.hintBody')}</p>

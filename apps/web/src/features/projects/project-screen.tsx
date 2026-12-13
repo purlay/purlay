@@ -342,7 +342,7 @@ const ProjectHeader = memo(function ProjectHeader({
         }
       />
       {archived && (
-        <p className="mt-4 flex items-center gap-2 rounded-lg bg-pill-amber-bg px-3 py-2 text-note text-pill-amber-ink">
+        <p className="mt-4 flex items-center gap-2 rounded-row bg-pill-amber-bg px-3 py-2 text-note text-pill-amber-ink">
           <WorkGlyph name="archive" size="sm" />
           {t('projects.work.archived')}
         </p>

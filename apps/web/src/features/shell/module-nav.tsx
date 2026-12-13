@@ -62,7 +62,7 @@ interface NavModule {
 
 /** The approved design's navigation row (spec §5): 32px, 13px words, a 16px glyph in the muted navigation ink. */
 const rowClasses =
-  'flex h-control w-full min-w-0 shrink-0 items-center gap-2 rounded-md pr-2 pl-3 text-left text-control text-nav-ink transition-colors duration-hover ease-standard hover:bg-nav-hover max-narrow:h-touch';
+  'flex h-control w-full min-w-0 shrink-0 items-center gap-2 rounded-md pr-2 pl-2 text-left text-control text-nav-ink transition-colors duration-hover ease-standard hover:bg-nav-hover max-narrow:h-touch';
 /** Where you are reads at a glance (polish v5.2): a deeper fill than the pointer's, semibold words, the glyph in the accent. */
 const hereClasses =
   'bg-work-nav-selected font-semibold hover:bg-work-nav-selected [&>svg]:text-accent-text';
@@ -342,7 +342,7 @@ const Sections = ({
             )}
           >
             {section.label === undefined ? null : (
-              <div className={cn(headClasses, 'mb-0-5', section.fold === undefined && 'pl-3')}>
+              <div className={cn(headClasses, 'mb-0-5', section.fold === undefined && 'pl-2')}>
                 {section.fold === undefined ? (
                   <h2 id={`${bodyId}-label`}>{t(section.label)}</h2>
                 ) : (
@@ -357,7 +357,7 @@ const Sections = ({
                       onClick={(event) => {
                         onFold(section.id, folded, event.currentTarget);
                       }}
-                      className="flex h-7 w-full items-center gap-1 rounded-md pr-4 pl-3 text-left font-semibold hover:text-nav-ink max-narrow:h-touch"
+                      className="flex h-7 w-full items-center gap-1 rounded-md pr-4 pl-2 text-left font-semibold hover:text-nav-ink max-narrow:h-touch"
                     >
                       <NavGlyph
                         name="chevron"

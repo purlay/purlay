@@ -124,14 +124,14 @@ export const NewConversationDialog = ({
         <LoadingStatus label={t('people.loading')}>
           <div
             aria-hidden="true"
-            className="overflow-hidden rounded-lg border-hairline border-border-subtle"
+            className="overflow-hidden rounded-row border-hairline border-border-subtle"
           >
             {[0, 1, 2].map((row) => (
               <div
                 key={row}
                 className="flex items-center gap-3 px-3 py-2 not-first:border-t-hairline border-border-subtle"
               >
-                <span className="block size-avatar shrink-0 rounded-lg bg-surface-200" />
+                <span className="block size-avatar shrink-0 rounded-row bg-surface-200" />
                 <Skeleton className="w-1/3" />
               </div>
             ))}
@@ -160,7 +160,7 @@ export const NewConversationDialog = ({
     if (shown.length === 0)
       return <p className="text-body text-ink-muted">{t('people.noMatch')}</p>;
     return (
-      <ul className="max-h-palette-list overflow-y-auto rounded-lg border-hairline border-border-subtle">
+      <ul className="max-h-palette-list overflow-y-auto rounded-row border-hairline border-border-subtle">
         {shown.map((person) => {
           const chosen = picked.includes(person.id);
           return (
@@ -221,7 +221,7 @@ export const NewConversationDialog = ({
     >
       {/* Who it is to, as chips that can be taken off; said in words for a screen reader. Every part of the
           line is one chip tall, so picking the first person does not move the field and the list below. */}
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border-hairline border-border-subtle bg-surface-000 px-3 py-2">
+      <div className="flex flex-wrap items-center gap-2 rounded-row border-hairline border-border-subtle bg-surface-000 px-3 py-2">
         <span className="inline-flex h-6 items-center text-label text-ink-muted">
           {t('conversations.toLabel')}
         </span>

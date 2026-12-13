@@ -25,11 +25,11 @@ import { VisuallyHidden } from './visually-hidden';
 // Grows out of the control it opened from, and leaves a little faster (D-211). A long one scrolls inside the room the window
 // leaves it (`max-h-menu-room`) rather than running past its edge.
 const contentClasses =
-  'z-popover min-w-sidebar max-h-menu-room overflow-y-auto overscroll-contain rounded-2xl border-hairline border-border-subtle bg-surface-100 p-1 shadow-float data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out';
+  'z-popover min-w-sidebar max-h-menu-room overflow-y-auto overscroll-contain rounded-popover border-hairline border-border-subtle bg-surface-100 p-1 shadow-float data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out';
 
-// `rounded-lg` inside the menu's `rounded-2xl` and its 4px of padding: the item's corner follows the menu's.
+// `rounded-row` inside the menu's `rounded-popover` and its 4px of padding: the item's corner follows the menu's.
 const itemClasses =
-  'flex h-control max-narrow:h-touch cursor-pointer items-center gap-2 rounded-lg px-2 text-body data-[highlighted]:bg-surface-200 data-[disabled]:cursor-not-allowed data-[disabled]:text-ink-muted';
+  'flex h-control max-narrow:h-touch cursor-pointer items-center gap-2 rounded-row px-2 text-body data-[highlighted]:bg-surface-200 data-[disabled]:cursor-not-allowed data-[disabled]:text-ink-muted';
 
 // Whole, never one over the other: `cn` does not merge, and in the stylesheet `text-ink` came after.
 const toneClasses = {

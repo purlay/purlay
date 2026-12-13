@@ -236,8 +236,8 @@ describe('markdown', () => {
     for (const [name, size] of [
       ['One', 'text-display'],
       ['Two', 'text-title'],
-      ['Three', 'text-heading'],
-      ['Six', 'text-heading'],
+      ['Three', 'text-body'],
+      ['Six', 'text-body'],
     ] as const) {
       const heading = view.getByText(name);
       expect(heading.tagName).toBe('P');

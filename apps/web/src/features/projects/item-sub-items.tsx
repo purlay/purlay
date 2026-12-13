@@ -110,10 +110,10 @@ export const SubItems = ({
         <>
           <div
             aria-hidden="true"
-            className="mb-2 h-1 w-full overflow-hidden rounded-bar bg-progress-track"
+            className="mb-2 h-1 w-full overflow-hidden rounded-pill bg-progress-track"
           >
             <i
-              className="block h-full rounded-bar bg-accent"
+              className="block h-full rounded-pill bg-accent"
               style={{ width: `${String(share)}%` }}
             />
           </div>
@@ -131,7 +131,7 @@ export const SubItems = ({
                     onClick={() => {
                       onOpen(child.id);
                     }}
-                    className="flex min-h-10 w-full items-center gap-2 border-b-hairline border-table-divider px-1 text-left text-row font-normal transition-colors duration-hover ease-standard hover:bg-table-hover focus-visible:-outline-offset-focus"
+                    className="flex min-h-10 w-full items-center gap-2 border-b-hairline border-table-divider text-left text-row font-normal transition-colors duration-hover ease-standard hover:bg-table-hover focus-visible:-outline-offset-focus"
                   >
                     <span className={DOT_TEXT[look.hue]}>
                       <StatusGlyph shape={look.shape} size="sm" />

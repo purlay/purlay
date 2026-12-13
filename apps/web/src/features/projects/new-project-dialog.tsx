@@ -156,7 +156,7 @@ const TemplateCard = ({
       aria-checked={chosen}
       onClick={onChoose}
       className={cn(
-        'relative flex min-h-template flex-col gap-2 rounded-2xl border-hairline p-3 text-left shadow-card transition duration-hover ease-standard',
+        'relative flex min-h-template flex-col gap-2 rounded-card border-hairline p-3 text-left shadow-card transition duration-hover ease-standard',
         chosen
           ? 'border-accent bg-accent-soft shadow-selected-template'
           : 'border-table-border bg-table-surface hover:border-edge-strong',
@@ -176,7 +176,7 @@ const TemplateCard = ({
           <i
             key={String(at)}
             className={cn(
-              'flex-1 rounded-bar',
+              'flex-1 rounded-pill',
               height,
               chosen ? 'bg-template-art-on' : 'bg-table-divider',
             )}
@@ -519,7 +519,7 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
         {lastLate === undefined ? null : (
           <p
             role="status"
-            className="mt-4 flex items-start gap-2 rounded-lg bg-pill-amber-bg px-3 py-2 text-note text-pill-amber-ink"
+            className="mt-4 flex items-start gap-2 rounded-row bg-pill-amber-bg px-3 py-2 text-note text-pill-amber-ink"
           >
             <WorkGlyph name="calendar" size="sm" className="mt-hair shrink-0" />
             {t('projects.newProject.stagesAfterDue', {

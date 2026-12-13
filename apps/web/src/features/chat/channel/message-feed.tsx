@@ -273,7 +273,7 @@ export const MessageFeed = ({
       >
         {[0, 1, 2, 3].map((row) => (
           <div key={row} className="flex gap-3">
-            <span className="size-avatar-lg shrink-0 rounded-lg bg-surface-200" />
+            <span className="size-avatar-lg shrink-0 rounded-row bg-surface-200" />
             {/* As wide as a message may be, and no wider than the column: beside a panel or on a phone it is narrower. */}
             <div className="flex min-w-0 flex-1 flex-col gap-2">
               <Skeleton className="w-members max-w-full" />

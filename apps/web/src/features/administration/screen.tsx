@@ -235,7 +235,9 @@ export const AdministrationScreen = ({
         {/* The settings pages' shape (`SettingsPage`): the title and its sentence as one group, further from the cards than the cards are from each other. */}
         <div className="flex w-full flex-col gap-8 max-narrow:gap-6">
           <header className="flex flex-col gap-1">
-            <h1 className="text-display text-ink">{t(`admin.${section}`)}</h1>
+            <h1 className="text-page-title max-phone:text-page-title-narrow text-ink">
+              {t(`admin.${section}`)}
+            </h1>
             <p className="text-body text-ink-muted">{t(`admin.${section}.body`)}</p>
           </header>
           <div className="flex flex-col gap-6">

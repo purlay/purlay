@@ -111,7 +111,7 @@ const Shell = ({
   readonly stepper?: React.ReactNode;
 }): React.JSX.Element => (
   <Main className="flex min-h-screen items-center justify-center bg-surface-000 p-6 text-ink max-narrow:p-0">
-    <div className="flex w-full max-w-settings self-center overflow-hidden rounded-2xl border-hairline border-border-subtle bg-surface-100 shadow-card max-narrow:min-h-screen max-narrow:flex-col max-narrow:rounded-none max-narrow:border-transparent">
+    <div className="flex w-full max-w-settings self-center overflow-hidden rounded-overlay border-hairline border-border-subtle bg-surface-100 shadow-card max-narrow:min-h-screen max-narrow:flex-col max-narrow:rounded-none max-narrow:border-transparent">
       {stepper}
       {children}
     </div>

@@ -332,7 +332,9 @@ export const SavedScreen = (): React.JSX.Element => {
           <HeaderTile>
             <Icon name="saved" size="lg" />
           </HeaderTile>
-          <h1 className="whitespace-nowrap text-heading text-ink">{t('saved.title')}</h1>
+          <h1 className="whitespace-nowrap text-page-title max-phone:text-page-title-narrow text-ink">
+            {t('saved.title')}
+          </h1>
         </div>
       </ListHeader>
       <ListColumn>

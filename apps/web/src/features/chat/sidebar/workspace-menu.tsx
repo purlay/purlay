@@ -43,7 +43,7 @@ import { VisuallyHidden } from '../../../ui/visually-hidden';
  */
 const MARK_SIZES = {
   sm: 'size-avatar-sm rounded-md text-caption',
-  lg: 'size-avatar-lg rounded-lg text-label',
+  lg: 'size-avatar-lg rounded-row text-label',
 } as const;
 
 /** The workspace's mark: its initials on the accent, at an avatar's sizes, so it sits in a row as a face does. */

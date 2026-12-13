@@ -184,7 +184,7 @@ const Notifications = ({ channel }: { readonly channel: Channel }): React.JSX.El
   return (
     <fieldset className="flex flex-col">
       <legend className={cn(sectionTitle, 'mb-2')}>{t('details.notifications')}</legend>
-      <div className="flex flex-col rounded-lg border-hairline border-border-subtle">
+      <div className="flex flex-col rounded-row border-hairline border-border-subtle">
         {LEVELS.map((level) => (
           <label
             key={level}
@@ -405,7 +405,7 @@ const Members = ({ channel }: { readonly channel: Channel }): React.JSX.Element 
           ) : (
             <ul
               ref={list}
-              className="flex max-h-palette-list flex-col overflow-y-auto rounded-lg border-hairline border-border-subtle"
+              className="flex max-h-palette-list flex-col overflow-y-auto rounded-row border-hairline border-border-subtle"
             >
               {shown.map(({ user: person }) => {
                 const you = person.id === user.id;
@@ -574,7 +574,7 @@ const Farewell = ({ channel }: { readonly channel: Channel }): React.JSX.Element
       <h3 id={headingId} className={cn(sectionTitle, 'mb-2')}>
         {t('details.danger')}
       </h3>
-      <div ref={box} className="flex flex-col rounded-lg border-hairline border-danger">
+      <div ref={box} className="flex flex-col rounded-row border-hairline border-danger">
         {question === null ? (
           <>
             {member && (

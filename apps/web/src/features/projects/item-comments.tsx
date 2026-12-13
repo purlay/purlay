@@ -387,7 +387,7 @@ const Composer = ({
           id={`${id}-people`}
           role="listbox"
           aria-label={t('projects.comments.suggestions')}
-          className="absolute inset-x-0 bottom-full z-popover m-0 mb-1 flex list-none flex-col overflow-hidden rounded-xl bg-table-surface p-1 shadow-float-edge"
+          className="absolute inset-x-0 bottom-full z-popover m-0 mb-1 flex list-none flex-col overflow-hidden rounded-popover bg-table-surface p-1 shadow-float-edge"
         >
           {suggestions.map((member, at) => (
             <li

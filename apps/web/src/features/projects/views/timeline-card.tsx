@@ -86,7 +86,7 @@ export const TimelineCard = ({
       style={{ left, top }}
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
-      className="absolute z-popover grid w-hovercard gap-2 rounded-xl border-hairline border-edge-container bg-table-surface px-4 py-3 text-row text-ink shadow-float-edge animate-pop-in"
+      className="absolute z-popover grid w-hovercard gap-2 rounded-popover border-hairline border-edge-container bg-table-surface px-4 py-3 text-row text-ink shadow-float-edge animate-pop-in"
     >
       <div>
         <div className="text-fine-loose text-ink-tertiary tabular-nums">{itemKey}</div>

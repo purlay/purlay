@@ -57,7 +57,7 @@ export const WorkDialog = ({
           <RadixDialog.Overlay className={workDialogOverlayClasses}>
             <RadixDialog.Content
               className={cn(
-                'relative flex max-h-full w-full flex-col overflow-y-auto rounded-3xl bg-table-surface text-ink shadow-float-edge outline-none animate-work-dialog-in max-phone:max-h-23/25 max-phone:rounded-b-none',
+                'relative flex max-h-full w-full flex-col overflow-y-auto rounded-overlay bg-table-surface text-ink shadow-float-edge outline-none animate-work-dialog-in max-phone:max-h-23/25 max-phone:rounded-b-none',
                 narrow ? 'max-w-dialog' : 'max-w-dialog-wide',
               )}
               onOpenAutoFocus={(event) => {

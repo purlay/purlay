@@ -79,8 +79,8 @@ describe('the avatar', () => {
   test('is a rounded square, not a circle: a person, in a tool (D-110)', () => {
     for (const [size, corner] of [
       ['sm', 'rounded-md'],
-      ['md', 'rounded-lg'],
-      ['lg', 'rounded-lg'],
+      ['md', 'rounded-row'],
+      ['lg', 'rounded-row'],
     ] as const) {
       const view = render(<Avatar name="Alice Chen" username="alice" size={size} />);
       const node = view.container.firstElementChild as HTMLElement;

@@ -1198,6 +1198,19 @@ test.describe('the lists behind Finished, Done this month and Due in 7 days line
         `${where} Finished: a task row`,
       ).toEqual([56]);
       await expect(own.locator('[data-d~="dproj"] [data-d~="tag"]')).toHaveText('3 days late');
+      // The outcome line stays one line however long the day names run (the CI font's wrap tipped it on the day the due date
+      // gained a digit): the longest it can read, pushed into the row, leaves the row as tall as before.
+      const longest =
+        'Finished Wednesday, September 30, due Wednesday, September 23. 12 items. Lead Bartholomew Featherstonehaugh';
+      expect(
+        await own.evaluate((line) => {
+          const meta = document.querySelector('[data-d~="drill"] [data-d~="dproj"] [data-d~="m"]');
+          if (meta === null) throw new Error('no outcome line');
+          meta.textContent = line;
+          return Math.round(meta.closest('[data-d~="dproj"]')?.getBoundingClientRect().height ?? 0);
+        }, longest),
+        `${where} Finished: the longest outcome line keeps its row`,
+      ).toBe(54);
       await closeList(own);
 
       // Done this month: the delivered project and the stage closed today, then the note. The prototype: the first heading 18

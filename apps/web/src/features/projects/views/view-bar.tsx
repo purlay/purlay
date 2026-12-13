@@ -292,8 +292,10 @@ export const ViewBar = memo(function ViewBar({
       mark.style.opacity = '0';
       return;
     }
-    const left = tab.getBoundingClientRect().left - root.getBoundingClientRect().left;
-    const to = `translateX(${String(left)}px) scaleX(${String(tab.offsetWidth)})`;
+    // The first tab leans out of the page's column so that its words start at the title's edge: its line starts there too.
+    const bleed = Math.max(0, root.getBoundingClientRect().left - tab.getBoundingClientRect().left);
+    const left = tab.getBoundingClientRect().left - root.getBoundingClientRect().left + bleed;
+    const to = `translateX(${String(left)}px) scaleX(${String(tab.offsetWidth - bleed)})`;
     const slide = placed.current && !prefersReducedMotion() && typeof mark.animate === 'function';
     placed.current = true;
     if (!slide) {
@@ -679,7 +681,7 @@ export const ViewBar = memo(function ViewBar({
       <span
         ref={line}
         aria-hidden="true"
-        className="pointer-events-none absolute bottom-0 left-0 h-0-5 w-hair origin-top-left rounded-pill bg-accent opacity-0 view-line"
+        className="pointer-events-none absolute bottom-0 left-0 z-raised h-0-5 w-hair origin-top-left rounded-pill bg-accent opacity-0 view-line"
       />
       {/* What every part measures, drawn out of sight and out of reach: the fit reads it, nobody else. */}
       <div

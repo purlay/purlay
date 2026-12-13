@@ -233,7 +233,7 @@ export const InboxScreen = (): React.JSX.Element => {
             <h1 className="whitespace-nowrap text-page-title max-phone:text-page-title-narrow text-ink">
               {t('inbox.title')}
             </h1>
-            <span className="truncate text-caption text-ink-muted max-narrow:hidden">
+            <span className="truncate text-meta text-ink-muted max-narrow:hidden">
               {t('inbox.lede')}
             </span>
           </div>

@@ -35,7 +35,7 @@ const Group = ({
   if (sections.length === 0) return null;
   return (
     <div className="flex flex-col gap-1 pt-4">
-      <h2 className="px-2 py-1 text-label text-nav-ink-muted">{title}</h2>
+      <h2 className="px-2 py-1 text-caption font-semibold text-nav-ink-muted">{title}</h2>
       <ul className="flex flex-col gap-1">
         {sections.map((section) => {
           const here = section.id === current;

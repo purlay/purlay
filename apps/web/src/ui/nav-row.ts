@@ -4,7 +4,7 @@
  * a row looks like when it is the page you are on is each list's to say.
  */
 export const navRowClasses =
-  'flex h-row w-full items-center gap-2 rounded-row px-2 text-meta transition-colors duration-hover ease-standard max-narrow:h-touch';
+  'flex h-row w-full shrink-0 items-center gap-2 rounded-row px-2 text-meta transition-colors duration-hover ease-standard max-narrow:h-touch';
 
 /**
  * Where the person is, in any navigation column: the selected tone, the label in weight and the mark in the accent. No

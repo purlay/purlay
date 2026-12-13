@@ -124,7 +124,7 @@ const Header = ({ narrowed }: { readonly narrowed: string | null }): React.JSX.E
             </h1>
             {count !== null && <span className="hidden max-narrow:inline-flex">{count}</span>}
           </div>
-          <span className="truncate text-caption text-ink-muted max-narrow:hidden">
+          <span className="truncate text-meta text-ink-muted max-narrow:hidden">
             {t('questions.lede')}
           </span>
         </div>

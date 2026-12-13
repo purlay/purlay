@@ -48,7 +48,7 @@
         "local-raw [data-pdf-text-layer] > :not(.markedContent), [data-pdf-text-layer] .markedContent span:not(.markedContent) { --rotate: 0deg }"
       ],
       "value": "0deg",
-      "reason": "pdf.js’s text layer resets `--rotate` to 0deg in its own contract. A chart’s start, the hatch’s slope and the spinner’s turn read the angle family now (D-403).",
+      "reason": "pdf.js’s text layer resets `--rotate` to 0deg in its own contract. A chart’s start, the hatch’s slope and the spinner’s turn read the angle family now (D-404).",
       "decision": "D-401"
     },
     {

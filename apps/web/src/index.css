@@ -1283,7 +1283,7 @@
 }
 
 /*
- * The Overview's head (approved design v1.6 §2, a grid in v1.7 §6): the title at 24 on 32 (D-403; the design drew 28) with one row of actions beside it —
+ * The Overview's head (approved design v1.6 §2, a grid in v1.7 §6): the title at 24 on 32 (D-404; the design drew 28) with one row of actions beside it —
  * Weekly review, Dashboard | Table, Export, New project — and under both the line that names the filters and the week. The
  * actions keep the title's row at every desk width, so nothing in the head moves between the views, and it holds still while
  * they morph. Below 860 the switch says "Review". On a phone the mobile bar already says the title, so it is kept for the

@@ -108,13 +108,13 @@ describe('the scale', () => {
     expect(families).toEqual([]);
   });
 
-  // Migration step 5 (#1694), finished by D-403: the List's stage heading draws its hairline inside its box.
+  // Migration step 5 (#1694), finished by D-404: the List's stage heading draws its hairline inside its box.
   test('holds every size on the grid', () => {
     const sizes = offScale(modelOf(source)).filter((one) => one.family === 'size');
     expect(sizes).toEqual([]);
   });
 
-  // Migration steps 7 and 10 (#1694, D-403): the 15, 13.5, 12.5 and 9.5px styles folded onto the scale.
+  // Migration steps 7 and 10 (#1694, D-404): the 15, 13.5, 12.5 and 9.5px styles folded onto the scale.
   test('holds every text style on its step’s lines but the 16px face’s 8px initials, which 10px would overflow', () => {
     const styles = offScale(modelOf(source)).filter((one) => one.family === 'text');
     expect(styles.map((one) => one.name)).toEqual(['text-initials-xs']);

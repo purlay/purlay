@@ -51,7 +51,7 @@ const strip = async (
   });
 };
 
-// 48: the figure's 24px line centred in a box that holds its hairline inside (D-403), 8 a side at least.
+// 48: the figure's 24px line centred in a box that holds its hairline inside (D-404), 8 a side at least.
 const STRIP = {
   height: 48,
   radius: '12px',

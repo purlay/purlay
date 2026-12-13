@@ -1154,9 +1154,7 @@ test.describe('the lists behind Finished, Done this month and Due in 7 days line
   test('full and empty, at a desk and on a phone, as the prototype measures them', async ({
     newcomer,
   }) => {
-    // A short name: the delivered project's second line carries the lead's name and a two-digit day ("due Dec 10"), and at
-    // 390px it stands within a few pixels of wrapping on Linux's whole-pixel glyph advances, so a longer random name wrapped it.
-    const person = await newcomer('ls');
+    const person = await newcomer('lists');
     const workspace = await person.api.post<{ id: string; slug: string }>('/api/workspaces', {
       name: 'Liste Atölyesi',
       slug: `liste-${crypto.randomUUID().slice(0, 8)}`,

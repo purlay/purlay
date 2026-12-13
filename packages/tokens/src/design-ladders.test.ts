@@ -1,5 +1,5 @@
 /**
- * The ladders the design reads (D-403): one radius ladder with a role for each floating kind, one size for each type role
+ * The ladders the design reads (D-404): one radius ladder with a role for each floating kind, one size for each type role
  * the chrome shares, and an angle family for a texture's slope. Each is read from the real token file.
  */
 import { describe, expect, test } from 'bun:test';

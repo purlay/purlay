@@ -11,6 +11,7 @@ import { WorkGlyph } from '../parts/work-glyph';
 import { dayName, dayNumber, type Rollup, type Span } from './timeline-model';
 import { spanWords, type TimelineWords } from './timeline-words';
 import { BAR_LOOK, type BarHue } from './timeline-look';
+import type { ItemMarks } from './timeline-plan';
 
 export interface CardPerson {
   readonly name: string;
@@ -24,6 +25,8 @@ export interface TimelineCardProps {
   readonly status: { readonly hue: BarHue; readonly shape: StatusShape; readonly name: string };
   readonly assignee: CardPerson | null;
   readonly rollup: Rollup | undefined;
+  /** What its links say: what blocks it, what it blocks, whether it starts before a blocker ends, its slack. */
+  readonly marks?: ItemMarks | undefined;
   readonly late: number;
   readonly words: TimelineWords;
   /** Where the card stands, in px from the grid's box. */
@@ -66,6 +69,7 @@ export const TimelineCard = ({
   status,
   assignee,
   rollup,
+  marks,
   late,
   words,
   left,
@@ -103,6 +107,19 @@ export const TimelineCard = ({
             <span className="block text-ink-tertiary">{t('projects.timeline.assumedShort')}</span>
           ) : null}
         </CardLine>
+        {marks === undefined || marks.blockedBy.length === 0 ? null : (
+          <CardLine term={t('projects.timeline.card.blockedBy')}>
+            {marks.blockedBy.join(', ')}
+          </CardLine>
+        )}
+        {marks === undefined || marks.blocks.length === 0 ? null : (
+          <CardLine term={t('projects.timeline.card.blocks')}>{marks.blocks.join(', ')}</CardLine>
+        )}
+        {marks?.slack == null ? null : (
+          <CardLine term={t('projects.timeline.card.slack')}>
+            {t('projects.timeline.slack', { count: marks.slack.days })}
+          </CardLine>
+        )}
         {assignee === null ? null : (
           <CardLine term={t('projects.timeline.card.assignee')}>
             <span className="flex items-center gap-2">
@@ -123,6 +140,12 @@ export const TimelineCard = ({
           </CardLine>
         )}
       </dl>
+      {marks === undefined || marks.conflictsWith.length === 0 ? null : (
+        <div className="flex items-start gap-1 text-timeline-conflict">
+          <WorkGlyph name="alert" size="sm" className="mt-1 shrink-0" />
+          {t('projects.timeline.card.conflict', { names: marks.conflictsWith.join(', ') })}
+        </div>
+      )}
       {late > 0 && item.dueOn !== null ? (
         <div className="flex items-center gap-1 text-danger-text">
           <WorkGlyph name="alert" size="sm" />

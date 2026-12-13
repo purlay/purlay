@@ -426,6 +426,23 @@
   background-image: var(--timeline-hatch-band);
 }
 
+/*
+ * The slack after a Timeline bar on the critical path view (D-403): the working days it can slip, in the hatch colour as the
+ * assumed bar's, closer set to read at eight pixels tall. The words after it say how many; the stripes are never the only cue.
+ */
+@utility timeline-slack {
+  background-image: repeating-linear-gradient(
+    to right,
+    var(--timeline-hatch) 0 var(--stroke-hairline),
+    transparent var(--stroke-hairline) var(--space-1)
+  );
+}
+
+/* A Timeline arrow whose successor starts before its blocker ends (D-403): dashed, so it is told from a plain one without colour. */
+@utility timeline-dashed {
+  stroke-dasharray: var(--space-1) var(--space-1);
+}
+
 /* A Timeline bar with a start and no due day (D-398): it fades out where its end is not known, as the design draws it. */
 @utility timeline-open-end {
   border-right-style: none;

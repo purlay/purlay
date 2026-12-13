@@ -10,6 +10,8 @@ import { cn } from '../../../ui/cn';
 import { WindowedRows } from '../../../ui/windowed-rows';
 import { StatusGlyph, type StatusShape } from '../../../ui/status-glyph';
 import { WorkIconButton } from '../parts/work-button';
+import { WorkGlyph } from '../parts/work-glyph';
+import type { ItemMarks } from './timeline-plan';
 import { daysLate, estimateDays, type Rollup, type Span } from './timeline-model';
 import { BAR_LOOK, type BarHue } from './timeline-look';
 import { spanWords, type TimelineWords } from './timeline-words';
@@ -157,6 +159,7 @@ export const TimelineList = ({
   tree,
   spans,
   rollups,
+  marks,
   today,
   words,
   label,
@@ -168,6 +171,8 @@ export const TimelineList = ({
   readonly tree: ItemTree;
   readonly spans: ReadonlyMap<string, Span>;
   readonly rollups: ReadonlyMap<string, Rollup>;
+  /** What each item's links say: a phone has no arrows, so the list says which items start before a blocker ends. */
+  readonly marks: ReadonlyMap<string, ItemMarks>;
   readonly today: number;
   readonly words: TimelineWords;
   readonly label: string;
@@ -178,10 +183,16 @@ export const TimelineList = ({
 }): React.JSX.Element => {
   const { t } = words;
   const lines = useMemo(() => listLinesOf(tree, spans, isContainer), [tree, spans, isContainer]);
+  // An item that starts before a blocker ends has a line more, saying so.
   const heightOf = useCallback(
     (line: ListLine): number =>
-      line.kind === 'head' ? lengthPx['size-touch'] : lengthPx['size-row-phone'],
-    [],
+      line.kind === 'head'
+        ? lengthPx['size-touch']
+        : lengthPx['size-row-phone'] +
+          ((marks.get(line.item.id)?.conflictsWith.length ?? 0) > 0
+            ? lengthPx['size-icon-compact'] + lengthPx['space-1']
+            : 0),
+    [marks],
   );
   return (
     <div data-timeline-list="" className="min-h-0 flex-1">
@@ -218,6 +229,7 @@ export const TimelineList = ({
           const span = spans.get(item.id);
           const status = statusOf(item.statusId);
           const late = daysLate(item, today);
+          const conflicts = marks.get(item.id)?.conflictsWith ?? [];
           const now = span !== undefined && span.start <= today && span.end >= today;
           return (
             <div
@@ -258,6 +270,12 @@ export const TimelineList = ({
                   </span>
                 ) : null}
               </span>
+              {conflicts.length === 0 ? null : (
+                <span className="flex items-center gap-1 text-fine-loose font-medium text-timeline-conflict">
+                  <WorkGlyph name="alert" size="sm" />
+                  {t('projects.timeline.conflictAfter', { names: conflicts.join(', ') })}
+                </span>
+              )}
             </div>
           );
         }}

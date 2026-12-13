@@ -8,7 +8,10 @@
  * - **The rows** are the List's tree, opened and closed as the List's (the same store), with what a search finds opened.
  * - **Read only in this stage** (D-398): a guest is told so; on a phone it is for reading, with a list beside the chart.
  *
- * Not drawn yet: the arrows between blockers and the critical path (next), moving and making items on the grid (after).
+ * **Dependencies** (D-403): the arrows between blockers and what they block are the grid's; the critical path is the toolbar's
+ * Critical path switch, a line saying what it found under it. A phone draws no arrows: its list says which items start early.
+ *
+ * Not drawn yet: moving and making items on the grid (next).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { buildTree, itemKeyOf, type SnapshotItem } from '@purlay/types';
@@ -35,14 +38,14 @@ import {
   dayNumber,
   rangeOf,
   rollupsOf,
-  spanOf,
+  spansOf,
   timelineRows,
   undatedOf,
   weekStartOf,
-  type Span,
   type ZoomId,
 } from './timeline-model';
 import { timelinePrefsKey, useTimelinePrefs } from './timeline-prefs';
+import { useTimelinePlan } from './timeline-plan';
 import { TimelineList, TimelineTray } from './timeline-tray';
 import { timelineWords } from './timeline-words';
 import type { CardPerson } from './timeline-card';
@@ -94,15 +97,7 @@ const TimelineBody = ({ work, view, actions, label }: ProjectViewProps): React.J
   );
   const rows = useMemo(() => timelineRows(tree, expanded), [tree, expanded]);
   const rollups = useMemo(() => rollupsOf(tree), [tree]);
-  const spans = useMemo(() => {
-    const made = new Map<string, Span>();
-    for (const item of work.items) {
-      if (container(item)) continue;
-      const span = spanOf(item);
-      if (span !== null) made.set(item.id, span);
-    }
-    return made;
-  }, [work.items, container]);
+  const spans = useMemo(() => spansOf(work.items, container), [work.items, container]);
   const range = useMemo(
     () => rangeOf([...spans.values()], today, weekStart),
     [spans, today, weekStart],
@@ -142,6 +137,18 @@ const TimelineBody = ({ work, view, actions, label }: ProjectViewProps): React.J
     (item: SnapshotItem) => itemKeyOf(project.key, item.number),
     [project.key],
   );
+
+  const [showCritical, setShowCritical] = useState(false);
+  const plan = useTimelinePlan({
+    items: work.allItems ?? work.items,
+    links: work.links,
+    linkedItems: work.linkedItems,
+    isContainer: container,
+    keyOf,
+    otherProject: t('projects.timeline.otherProject'),
+    showCritical,
+  });
+  const loop = plan.view.cycle;
 
   const [prefs, setPrefs] = useTimelinePrefs(
     timelinePrefsKey(user.id, project.id, view.id ?? 'timeline'),
@@ -206,6 +213,20 @@ const TimelineBody = ({ work, view, actions, label }: ProjectViewProps): React.J
       ? t('projects.timeline.phoneNote')
       : null;
 
+  // Under the toolbar: what the critical path found, or why there is none. A phone has neither the switch nor the arrows.
+  const criticalLine = phone
+    ? null
+    : plan.view.cycle !== null
+      ? t('projects.timeline.criticalLoop', { name: plan.names.get(plan.view.cycle) ?? '' })
+      : showCritical
+        ? plan.view.endsOn === null
+          ? t('projects.timeline.criticalNone')
+          : t('projects.timeline.criticalSummary', {
+              count: plan.critical.size,
+              date: words.day(plan.view.endsOn),
+            })
+        : null;
+
   return (
     <div
       // On a phone the screen's head leaves the view little height: the view scrolls as one, the chart a Board's height in it.
@@ -262,6 +283,21 @@ const TimelineBody = ({ work, view, actions, label }: ProjectViewProps): React.J
         )}
         {phone ? null : (
           <WorkButton
+            glyph="blocks"
+            aria-pressed={showCritical && loop === null}
+            // A loop leaves it unavailable, but reachable: the line under the toolbar says why, and the button points at it.
+            aria-disabled={loop !== null}
+            {...(loop === null ? {} : { 'aria-describedby': 'timeline-critical-note' })}
+            onClick={() => {
+              if (loop === null) setShowCritical((was) => !was);
+            }}
+            className="aria-pressed:border-button-edge-hover aria-pressed:bg-button-press aria-disabled:cursor-not-allowed aria-disabled:border-transparent aria-disabled:bg-disabled-bg aria-disabled:text-disabled-ink aria-disabled:shadow-none"
+          >
+            {t('projects.timeline.criticalPath')}
+          </WorkButton>
+        )}
+        {phone ? null : (
+          <WorkButton
             ref={trayToggle}
             glyph="tray"
             aria-pressed={trayOpen}
@@ -278,6 +314,15 @@ const TimelineBody = ({ work, view, actions, label }: ProjectViewProps): React.J
           </WorkButton>
         )}
       </div>
+      {criticalLine === null ? null : (
+        <p
+          id="timeline-critical-note"
+          className="m-0 flex items-center gap-2 rounded-2 border-hairline border-edge-container bg-table-surface px-3 py-2 text-row text-ink-secondary"
+        >
+          <WorkGlyph name={loop === null ? 'blocks' : 'alert'} size="sm" />
+          {criticalLine}
+        </p>
+      )}
       {note === null ? null : (
         <p className="m-0 flex items-center gap-2 rounded-2 border-hairline border-pill-neutral-edge bg-pill-neutral-bg px-3 py-2 text-row text-pill-neutral-ink">
           <WorkGlyph name="lock" size="sm" />
@@ -297,6 +342,7 @@ const TimelineBody = ({ work, view, actions, label }: ProjectViewProps): React.J
               tree={tree}
               spans={spans}
               rollups={rollups}
+              marks={plan.marks}
               today={today}
               words={words}
               isContainer={container}
@@ -310,6 +356,7 @@ const TimelineBody = ({ work, view, actions, label }: ProjectViewProps): React.J
               rows={rows}
               spans={spans}
               rollups={rollups}
+              plan={plan}
               range={range}
               today={today}
               weekStart={weekStart}

@@ -2457,6 +2457,31 @@ export const en = {
   'projects.timeline.row.assumed': 'due {date}, start assumed {start} from its estimate',
   'projects.timeline.row.startsOn': 'starts {date}, no due date',
   'projects.timeline.row.noDates': 'no dates',
+  'projects.timeline.row.blockedBy': 'blocked by {names}',
+  'projects.timeline.row.conflict': 'starts before {names} ends',
+  'projects.timeline.row.critical': 'on the critical path',
+  'projects.timeline.slack': {
+    one: '{count} working day of slack',
+    other: '{count} working days of slack',
+  },
+  'projects.timeline.otherProject': 'other project',
+  'projects.timeline.conflictAfter': 'Starts before {names} ends',
+  'projects.timeline.critical': 'Critical',
+  'projects.timeline.criticalPath': 'Critical path',
+  'projects.timeline.criticalSummary': {
+    one: 'Critical path, ringed: {count} item, ends {date}. Any delay on it moves that end. Hatched after a bar: the working days it can slip before it holds up what it blocks.',
+    other:
+      'Critical path, ringed: {count} items, ends {date}. Any delay on it moves that end. Hatched after a bar: the working days it can slip before it holds up what it blocks.',
+  },
+  'projects.timeline.criticalNone':
+    'No critical path yet: it follows Blocks links between items that have dates.',
+  'projects.timeline.criticalLoop':
+    'No critical path: {name} is in a loop of blockers. Remove one link of the loop to see it.',
+  'projects.timeline.card.blockedBy': 'Blocked by',
+  'projects.timeline.card.blocks': 'Blocks',
+  'projects.timeline.card.slack': 'Slack',
+  'projects.timeline.card.conflict':
+    'Starts before {names} ends. Nothing was moved; change either date to clear it.',
   'projects.timeline.card.status': 'Status',
   'projects.timeline.card.dates': 'Dates',
   'projects.timeline.card.assignee': 'Assignee',

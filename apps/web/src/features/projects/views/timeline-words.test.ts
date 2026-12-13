@@ -82,6 +82,38 @@ describe('a row’s name, for a screen reader', () => {
     ).toBe('WEB-5 Yerelleştirme, Yapılacak, tarih yok');
   });
 
+  test('an item with links says what blocks it, what it starts before, and the critical path and slack it is on', () => {
+    const base = {
+      key: 'WEB-4',
+      title: 'Wireframes',
+      status: 'In progress',
+      span: { kind: 'bar', start: at('2026-12-01'), end: at('2026-12-04') },
+      late: 0,
+      assignee: null,
+    } as const;
+    expect(
+      itemRowLabel(EN, {
+        ...base,
+        marks: {
+          blockedBy: ['WEB-1', 'WEB-2 (other project)'],
+          conflictsWith: ['WEB-1'],
+          critical: true,
+          slackDays: 0,
+        },
+      }),
+    ).toBe(
+      'WEB-4 Wireframes, In progress, Dec 1 – Dec 4, 4 days, blocked by WEB-1, WEB-2 (other project), starts before WEB-1 ends, on the critical path',
+    );
+    expect(
+      itemRowLabel(TR, {
+        ...base,
+        marks: { blockedBy: ['WEB-1'], conflictsWith: [], critical: false, slackDays: 3 },
+      }),
+    ).toBe(
+      'WEB-4 Wireframes, In progress, 1 Ara – 4 Ara, 4 gün, engelleyen: WEB-1, 3 iş günü boşluk',
+    );
+  });
+
   test('a stage: its title, how much is done and the days its work spans', () => {
     expect(
       stageRowLabel(EN, {

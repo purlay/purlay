@@ -18,6 +18,7 @@ import {
   rollupsOf,
   scaleOf,
   spanOf,
+  spansOf,
   tierOf,
   timelineRows,
   undatedOf,
@@ -132,6 +133,19 @@ describe('what an item is drawn as', () => {
     expect(daysLate(item('a', { dueOn: '2026-12-12' }), today)).toBe(0);
     expect(daysLate(item('a', { dueOn: '2026-12-09', state: 'done' }), today)).toBe(0);
     expect(daysLate(item('a'), today)).toBe(0);
+  });
+});
+
+describe('every item’s days', () => {
+  test('are those of each item that has any, a container left out, whatever the view shows of them', () => {
+    const items = [
+      item('a', { startsOn: '2026-12-01', dueOn: '2026-12-04' }),
+      item('stage', { startsOn: '2026-12-01', dueOn: '2026-12-09' }),
+      item('none'),
+    ];
+    const spans = spansOf(items, (each) => each.id === 'stage');
+    expect([...spans.keys()]).toEqual(['a']);
+    expect(spans.get('a')).toEqual({ kind: 'bar', start: at('2026-12-01'), end: at('2026-12-04') });
   });
 });
 

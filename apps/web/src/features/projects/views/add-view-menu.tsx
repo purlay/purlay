@@ -9,7 +9,12 @@ import type { ShippedViewKind } from './shipped-views';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { WorkGlyph } from '../parts/work-glyph';
 import { WorkMenu, WorkMenuItem, WorkMenuSeparator } from '../parts/work-menu';
-import { PROJECT_VIEWS, UPCOMING_VIEWS, UPCOMING_VIEWS_RELEASE } from './project-views';
+import {
+  PROJECT_VIEWS,
+  UPCOMING_VIEWS,
+  UPCOMING_VIEWS_RELEASE,
+  type UpcomingView,
+} from './project-views';
 
 interface AddViewMenuProps {
   /** The button's classes and its place in the bar's roving: the bar's own. */
@@ -19,10 +24,12 @@ interface AddViewMenuProps {
   readonly onCustomize: () => void;
   /** Told when the button is pressed: the first-use note beside it goes. */
   readonly onPress?: () => void;
+  /** The types not built yet; the stages' own list unless a test names others. */
+  readonly upcoming?: readonly UpcomingView[];
 }
 
 export const AddViewMenu = forwardRef<HTMLButtonElement, AddViewMenuProps>(function AddViewMenu(
-  { className, rove, onMake, onCustomize, onPress },
+  { className, rove, onMake, onCustomize, onPress, upcoming = UPCOMING_VIEWS },
   ref,
 ) {
   const { t } = useI18n();
@@ -69,7 +76,7 @@ export const AddViewMenu = forwardRef<HTMLButtonElement, AddViewMenuProps>(funct
           {t(view.label)}
         </WorkMenuItem>
       ))}
-      {UPCOMING_VIEWS.map((view) => (
+      {upcoming.map((view) => (
         <WorkMenuItem
           key={view.id}
           glyph={view.glyph}

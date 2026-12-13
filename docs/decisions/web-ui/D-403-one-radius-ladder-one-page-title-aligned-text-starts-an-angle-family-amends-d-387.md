@@ -38,13 +38,13 @@ values, adds the roles and tokens the design needed, and takes the deviations ba
    - A Markdown heading of level 3 and below is `text-body` in semibold, so that it still differs from level 2 now that
      `heading` and `title` are one size.
 3. **Alignment.**
-   - The view tabs' first icon starts where the page title starts (368 at a desk; it was 380).
+   - The view tabs' first icon starts where the page title starts (368 at a desk; it was 380): the first tab has no left padding.
    - The Projects menu's rows start where the workspace name and the chat rows do (icon at 88; it was 92).
    - A List's sub-items start where their heading does (the panel's rows lose 4px of padding).
    - Settings' content starts at the same 32px inset as Projects (it was 40).
    - **Chat pages keep their 24px inset** (their bar and list column, 360 where Projects and Settings are 368): the 56px bar's
-     inset is 24 in polish round 2 §4, and moving every chat column is a change of its own. The first view tab's line starts at the
-     title's edge, the tab's own fill leaning 12px out of the column.
+     inset is 24 in polish round 2 §4, and moving every chat column is a change of its own. The first view tab drops its left padding, so its icon and its line start at the
+     title's edge.
    - The Overview's stat figures stay 28 (`text-4xl`, the dashboard's KPI) and so outrank the 24px page title; the figures are
      data, the title a label.
    - A hairline is drawn inside its box: the tabs' nav is 36 (was 37), the summary strip 48 (was 50), the settings card's header

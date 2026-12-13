@@ -292,10 +292,8 @@ export const ViewBar = memo(function ViewBar({
       mark.style.opacity = '0';
       return;
     }
-    // The first tab leans out of the page's column so that its words start at the title's edge: its line starts there too.
-    const bleed = Math.max(0, root.getBoundingClientRect().left - tab.getBoundingClientRect().left);
-    const left = tab.getBoundingClientRect().left - root.getBoundingClientRect().left + bleed;
-    const to = `translateX(${String(left)}px) scaleX(${String(tab.offsetWidth - bleed)})`;
+    const left = tab.getBoundingClientRect().left - root.getBoundingClientRect().left;
+    const to = `translateX(${String(left)}px) scaleX(${String(tab.offsetWidth)})`;
     const slide = placed.current && !prefersReducedMotion() && typeof mark.animate === 'function';
     placed.current = true;
     if (!slide) {
@@ -587,7 +585,7 @@ export const ViewBar = memo(function ViewBar({
         ref={strip}
         onScroll={edges}
         data-view-tabs=""
-        className="-ml-3 flex min-w-0 items-end gap-0-5 max-phone:ml-0 max-phone:flex-1 max-phone:overflow-x-auto max-phone:view-strip max-phone:-mb-1 max-phone:px-0-5 max-phone:pt-0-5 max-phone:pb-1"
+        className="flex min-w-0 items-end gap-0-5 phone:[&>a:first-child]:pl-0 max-phone:flex-1 max-phone:overflow-x-auto max-phone:view-strip max-phone:-mb-1 max-phone:px-0-5 max-phone:pt-0-5 max-phone:pb-1"
       >
         {standard.map(renderTab)}
         {savedTabs.length > 0 && savedShown ? (

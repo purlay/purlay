@@ -612,7 +612,7 @@ export const PAIRS: readonly Pair[] = [
   ),
   ...cross(
     ['timeline-conflict', 'timeline-critical'],
-    TIMELINE_GROUNDS,
+    [...TIMELINE_GROUNDS, 'table-selected'],
     TEXT,
     'the words after a Timeline bar that say it starts before its blocker ends, and Critical, on every ground the lane has (D-403)',
   ),

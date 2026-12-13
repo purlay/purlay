@@ -315,6 +315,21 @@ const RowView = memo(function RowView({
             : [
                 whenWords(words, span ?? null),
                 ...(late > 0 ? [t('projects.timeline.late', { count: late })] : []),
+                ...(marks === undefined
+                  ? []
+                  : [
+                      ...(marks.conflictsWith.length > 0
+                        ? [
+                            t('projects.timeline.conflictAfter', {
+                              names: marks.conflictsWith.join(', '),
+                            }),
+                          ]
+                        : []),
+                      ...(marks.critical ? [t('projects.timeline.critical')] : []),
+                      ...(marks.slackDays > 0
+                        ? [t('projects.timeline.slack', { count: marks.slackDays })]
+                        : []),
+                    ]),
               ].join(', ')}
         </VisuallyHidden>
         {container || (rollup !== undefined && span === undefined) ? (
@@ -478,7 +493,7 @@ const Bar = ({
           style={{ left: `calc(${days(span.start - first)} + var(--day) / 2)` }}
           className="absolute top-1/2 z-raised size-4 -translate-1/2 cursor-pointer"
         >
-          <svg viewBox="0 0 16 16" focusable="false" className="size-4">
+          <svg viewBox="0 0 16 16" focusable="false" className="size-4 overflow-visible">
             {marks?.critical === true ? (
               <path
                 d="M8 0 16 8 8 16 0 8Z"
@@ -1186,7 +1201,9 @@ export const TimelineGrid = forwardRef<TimelineGridHandle, TimelineGridProps>(fu
       setActiveId(itemId);
       // From the keyboard, the focused row's card shows as the pointer's does: what a bar says is not the pointer's alone.
       const mark = row.querySelector<HTMLElement>('[data-timeline-bar], [data-timeline-milestone]');
-      if (mark !== null && keyboardFocus(row)) onCard(itemId, mark);
+      if (!keyboardFocus(row)) return;
+      if (mark !== null) onCard(itemId, mark);
+      else setLit(itemId);
     },
     [onCard],
   );
@@ -1211,6 +1228,7 @@ export const TimelineGrid = forwardRef<TimelineGridHandle, TimelineGridProps>(fu
           // A card on its way would show for a bar that has moved: the scroll takes it, and the one shown.
           if (cardTimer.current !== null) clearTimeout(cardTimer.current);
           if (card !== null) setCard(null);
+          setLit(null);
           look(perDay);
         }}
         onBlur={(event) => {

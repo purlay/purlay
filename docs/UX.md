@@ -111,8 +111,8 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
   drawn at its new place at once. The current place keeps the approved polish's tint (`work-nav-selected`) and semibold
   label; the left menu v1 prototype draws a lighter tint at medium weight, and the product differs from it on purpose, so
   every module's current row reads the same. A **My work** row sits at the workspace level, under Overview (D-386).
-- **A project's views bar** (views v1, plan G1.V, D-377, D-379, D-389, D-398) — one row of tabs under the project's head, above its
-  tasks, at every width: the standard views (List, Board, Timeline; Calendar and Workload become tabs the day their stage
+- **A project's views bar** (views v1, plan G1.V, D-377, D-379, D-389, D-398, D-406) — one row of tabs under the project's head, above its
+  tasks, at every width: the standard views (List, Board, Timeline, Calendar; Workload becomes a tab the day its stage
   ships, never before), a hairline, the project's **shared** views in its lead's order, then the person's own (**personal** by
   default). Each tab is a link (`?view=list|board|<saved id>`; with none, the person's default, then the project's, then
   List); the current one is the page, its glyph in the accent and an accent line under it, with a chevron that opens its
@@ -122,8 +122,8 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
   time, or signing out, sends the delete first and ends the Undo). What does
   not fit goes to **N more**, labels first: the Modified cluster tightens, saved views leave from the end, then standard
   views not current show their glyph alone; the current view never leaves and no tab is cut. **+ View** (its plus and
-  its word) opens a menu of the view types: List, Board and Timeline make a personal view at once ("My board"), opened in
-  rename, its toast offering Share; Calendar is there, disabled, with "Coming in 0.11"; New view… opens the form
+  its word) opens a menu of the view types: List, Board, Timeline and Calendar make a personal view at once ("My board"), opened in
+  rename, its toast offering Share; New view… opens the form
   (a name, a type, who sees it, whether it starts from what is on screen). While a project has only its standard views, a
   line under the bar says how to make one's own; otherwise a once-only hint stands beside + View the first time a view is
   changed. The Board has Group (its
@@ -151,6 +151,16 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
   the other items; a loop of blockers leaves it unavailable, with the item named beside it. A phone draws no arrows and its list
   names the items that start early. Read only in 0.11's third step: a guest is told members change dates, a phone reads it as a
   chart or a list. On a phone the outline is wide enough for the key and the title; the Board's columns start where the page's text does (D-405).
+- **A project's Calendar** (D-397, D-406) — a month of six weeks, or a week, of days; each item a chip on its due day, or across
+  the days from its start to its due day while **Show spans** is on (the default), cut at each week's edge, in its status's
+  tone, a late one with a red edge; a day with more than its week holds says "+n more", which opens the day's list. Today's
+  number is the blue pill (the light blue with dark ink in the dark themes). Its own line under the toolbar holds Month | Week,
+  Show spans and the No dates tray's switch; the head holds the month, its arrows and Today. Arrows move the chosen day, Page
+  Up and Page Down the month, Enter opens the day's list (Alt with Left or Right moves an item there a day), N adds an item due
+  on the day, T goes to today. A chip dragged to another day moves its days together, an item from No dates dropped on a day is
+  due on it (or Shift + Enter); each is said with Undo once the server took it. A "+" on a day adds an item to the current stage
+  with that due day. A guest reads it; on a phone it is a month to choose a day from and an agenda of the days with something
+  due, under sticky day headers.
 - **Sidebar options and folding** (D-195) — the column is the person's to arrange, by **what is shown**, never by how
   tightly (D-118 §6). Each section's heading is a button that folds it; a folded section keeps listed what is unread,
   what mentions the person, a channel with an incident open and the open row, so a fold never hides what is waiting or

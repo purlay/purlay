@@ -120,6 +120,13 @@ const SIZE_BINDING: Readonly<Record<string, string | readonly string[]>> = {
   'size-timeline-row': '--height-timeline-row',
   'size-timeline-bar': '--height-timeline-bar',
   'size-timeline-tray-row': '--height-timeline-tray-row',
+  // The Calendar (D-406): a week's least height, a day's list's width and tallest height.
+  'size-calendar-week': '--height-calendar-week',
+  'size-calendar-week-view': '--height-calendar-week-view',
+  'size-calendar-day-list': '--container-calendar-day-list',
+  'size-calendar-day-list-max': '--height-calendar-day-list-max',
+  'size-calendar-lift': '--container-calendar-lift',
+  'size-calendar-title': '--container-calendar-title',
   // The item picker's width and its row (D-393).
   'size-picker': '--container-picker',
   'size-picker-row': '--height-picker-row',

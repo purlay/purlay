@@ -49,7 +49,7 @@ export const weekStartOf = (locale: string): number => {
 };
 
 /** The first day of the week `number` is in, for a week starting on `weekStart`. */
-const weekOf = (number: number, weekStart: number): number =>
+export const weekOf = (number: number, weekStart: number): number =>
   number - ((weekdayOf(number) - weekStart + DAYS_IN_WEEK) % DAYS_IN_WEEK);
 
 /** What an item is drawn as on the grid, its first and last day included. */

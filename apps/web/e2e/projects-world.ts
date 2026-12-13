@@ -191,7 +191,10 @@ export const stageRow = (page: Page, title: string): Locator =>
     });
 
 /** Switches a project's view as a person does: the head's switch, at every width (D-379). It writes `?view=`. */
-export const chooseView = async (page: Page, name: 'List' | 'Board'): Promise<void> => {
+export const chooseView = async (
+  page: Page,
+  name: 'List' | 'Board' | 'Calendar',
+): Promise<void> => {
   await page
     .getByRole('main')
     .getByRole('navigation', { name: 'Views' })

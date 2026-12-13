@@ -121,6 +121,22 @@ export const MEASURES = [
     file: 'projects-timeline-links-cpu4',
     at: ['zoom', 'frames', 'p50'],
   },
+  // The Calendar (D-406): a month of 1 000 dated items drawn from nothing and changed, and a chip dragged, at 4× CPU.
+  {
+    name: 'projects Calendar drawn at 4× CPU, to the frame, median',
+    file: 'projects-calendar-cpu4',
+    at: ['viewSwitch', 'cachedToFrame', 'p50'],
+  },
+  {
+    name: 'projects Calendar month changed at 4× CPU, to the frame, median',
+    file: 'projects-calendar-cpu4',
+    at: ['monthSwitch', 'p50'],
+  },
+  {
+    name: 'projects Calendar chip drag at 4× CPU, frame median',
+    file: 'projects-calendar-cpu4',
+    at: ['drag', 'frames', 'p50'],
+  },
   {
     name: 'projects first Board at 1× CPU',
     file: 'projects-board-cpu1',

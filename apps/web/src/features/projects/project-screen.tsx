@@ -63,6 +63,7 @@ import { WorkPage, pageTitleClasses } from './parts/work-page';
 import { SkeletonRows, WorkError, WorkState } from './parts/work-states';
 import { hueOfTone } from './parts/pill';
 import { SkeletonBoard } from './views/board-skeleton';
+import { SkeletonCalendar } from './views/calendar-skeleton';
 import { SkeletonTimeline } from './views/timeline-skeleton';
 import { WorkButton, workButtonClasses } from './parts/work-button';
 import {
@@ -211,13 +212,17 @@ const addressWith = (
 const ProjectSkeleton = ({
   board,
   timeline = false,
+  calendar = false,
 }: {
   readonly board?: readonly ProjectStatus[];
   /** The Timeline's own: its outline and its scale, a few bars on the lanes (D-398). */
   readonly timeline?: boolean;
+  /** The Calendar's own: its weekday row and five weeks of days (D-406). */
+  readonly calendar?: boolean;
 }): React.JSX.Element => {
   const { t } = useI18n();
   if (timeline) return <SkeletonTimeline label={t('projects.timeline.loading')} />;
+  if (calendar) return <SkeletonCalendar label={t('projects.calendar.loading')} />;
   return board === undefined ? (
     <SkeletonRows label={t('projects.work.loading')} rows={8} />
   ) : (
@@ -1301,7 +1306,9 @@ const WorkScreen = ({
       ? { board: shape.statuses }
       : view.id === 'timeline'
         ? { timeline: true }
-        : {};
+        : view.id === 'calendar'
+          ? { calendar: true }
+          : {};
   if (shape === undefined || (work === null && !snapshot.isError)) {
     return (
       <WorkPage title={shape?.name ?? t('projects.title')}>

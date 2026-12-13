@@ -49,6 +49,10 @@ const LINKS = 2_000;
  */
 const TIMELINE_LINKS = 10_000;
 const TIMELINE_SPREAD = 4;
+/** The Calendar's month (D-406): this many items, each dated inside one month, which is what the Calendar opens on. */
+const CALENDAR_ITEMS = 1_000;
+/** Month switches in a Calendar run, each to a month with nothing and back to the one holding `CALENDAR_ITEMS`. */
+const CALENDAR_SWITCHES = 8;
 
 /** The two speeds and the frame lines at each (D-369). */
 const PROFILES = [
@@ -118,11 +122,13 @@ const seedLargeProject = (
   links: number,
   dated = false,
   spread = 1,
+  inMonth = false,
 ): string => {
   const script = `
     const { createDatabase, sql } = await import('./packages/db/src/index.ts');
     const { aProjectWorld, PROJECT_WORLDS } = await import('./apps/api/src/testing/projects-volume.ts');
     const [workspaceId, ownerId, links, dated, spread, ...people] = process.argv.slice(1);
+    const calendarItems = ${String(CALENDAR_ITEMS)};
     const database = createDatabase({ connectionString: process.env.DATABASE_URL, poolSize: 1 });
     try {
       const world = await database.transaction().execute(async (tx) => {
@@ -147,6 +153,23 @@ const seedLargeProject = (
               starts_on = case when number % 5 in (0, 1) then null else due_on - (number % 9) end,
               estimate_minutes = case when number % 5 = 0 then 480 * (1 + number % 4) else estimate_minutes end
             where project_id = \${made.projectId} and depth > 1\`.execute(tx);
+        // The Calendar's run (D-406): every item undated but the first \`calendarItems\` leaves, which fall inside the month today is
+        // in, on its days 1 to 28, most as a span of up to four days and the rest on their due day alone.
+        if (dated === 'month') {
+          await sql\`
+            update work_items set starts_on = null, due_on = null
+            where project_id = \${made.projectId} and depth > 1\`.execute(tx);
+          await sql\`
+            with ranked as (
+              select id, row_number() over (order by number) as at
+              from work_items where project_id = \${made.projectId} and depth > 1
+            )
+            update work_items as item set
+              due_on = date_trunc('month', current_date)::date + (ranked.at % 28)::int,
+              starts_on = case when ranked.at % 5 in (0, 1) then null
+                else date_trunc('month', current_date)::date + (ranked.at % 28)::int - (ranked.at % 4)::int end
+            from ranked where item.id = ranked.id and ranked.at <= \${sql.lit(calendarItems)}\`.execute(tx);
+        }
         return made;
       });
       console.log(JSON.stringify({ projectId: world.projectId, items: world.items }));
@@ -163,7 +186,7 @@ const seedLargeProject = (
       workspaceId,
       personId,
       String(links),
-      dated ? 'dated' : 'due-only',
+      dated ? (inMonth ? 'month' : 'dated') : 'due-only',
       String(spread),
       personId,
     ],
@@ -400,6 +423,7 @@ const aLargeWorld = async (
   links: number,
   dated = false,
   spread = 1,
+  inMonth = false,
 ): Promise<{
   page: Page;
   slug: string;
@@ -412,7 +436,15 @@ const aLargeWorld = async (
     name: 'Hacim',
     slug: `hacim-${crypto.randomUUID().slice(0, 8)}`,
   });
-  const projectId = seedLargeProject(database, workspace.id, person.userId, links, dated, spread);
+  const projectId = seedLargeProject(
+    database,
+    workspace.id,
+    person.userId,
+    links,
+    dated,
+    spread,
+    inMonth,
+  );
   return {
     page: await person.page(),
     slug: workspace.slug,
@@ -891,6 +923,110 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
       framesUnderTheLine(numbers.scroll, profile, 'Timeline scroll down');
       framesUnderTheLine(numbers.across, profile, 'Timeline scroll across');
       framesUnderTheLine(numbers.zoom, profile, 'Timeline zoom');
+    });
+  }
+  // The Calendar (D-406): a month holding `CALENDAR_ITEMS` dated items, over 5 000 in the project. List to Calendar and back, so
+  // the month is drawn from nothing nine times; the month changed to one with nothing and back, which draws it again; and three
+  // chips dragged across the days, the pointer moving as a hand does, a real write each time.
+  for (const profile of PROFILES) {
+    test(`the Calendar at ${String(profile.cpu)}× CPU: a month of ${CALENDAR_ITEMS.toLocaleString('en-US')} dated items drawn, the month changed and a chip dragged`, async ({
+      newcomer,
+      world,
+    }, info) => {
+      test.setTimeout(300_000);
+      const { page, slug, projectId } = await aLargeWorld(
+        newcomer,
+        world.database,
+        0,
+        true,
+        1,
+        true,
+      );
+      const cdp = await page.context().newCDPSession(page);
+      await slowed(cdp, profile.cpu);
+      await watchInputs(page);
+      await page.goto(`/w/${slug}/projects/p/${projectId}`);
+      const main = page.getByRole('main');
+      await expect(main.locator('[data-stage-row], [data-item-row]').first()).toBeVisible({
+        timeout: 30_000,
+      });
+      await page.waitForTimeout(LOOK_BEFORE_ACTING_MS);
+      const refresh = await refreshInterval(page);
+
+      // The view switch: the first to the Calendar loads its chunk; then List and Calendar in turn, each cached.
+      const switches: { first: Latency | null; cached: Latency[] } = { first: null, cached: [] };
+      for (let turn = 0; turn < 9; turn++) {
+        const toCalendar = turn % 2 === 0;
+        await arm(page, toCalendar ? '[data-calendar-day]' : '[role="treegrid"]');
+        await chooseView(page, toCalendar ? 'Calendar' : 'List');
+        const latency = await taken(page);
+        if (turn === 0) switches.first = latency;
+        else switches.cached.push(latency);
+        await page.waitForTimeout(300);
+      }
+      // On the Calendar now, with its month drawn.
+      const grid = main.getByRole('grid');
+      await expect(grid).toHaveAttribute('aria-label', /1,?000 items/);
+      const dense = (await grid.getAttribute('aria-label')) ?? '';
+
+      // The month changed to the next, which holds nothing, and back to the one that holds them all: the second is measured.
+      const months: Latency[] = [];
+      for (let turn = 0; turn < CALENDAR_SWITCHES; turn++) {
+        await main.getByRole('button', { name: 'Next month' }).click();
+        await expect(grid).not.toHaveAttribute('aria-label', dense);
+        await page.waitForTimeout(300);
+        await arm(page, '[role="grid"]', 'aria-label', dense);
+        await main.getByRole('button', { name: 'Previous month' }).click();
+        months.push(await taken(page));
+        await page.waitForTimeout(300);
+      }
+
+      // Three chips dragged to days further on, one after the other.
+      const dragFrames: number[] = [];
+      const dragLong: number[] = [];
+      for (let turn = 0; turn < 3; turn++) {
+        const chip = main.locator('[data-calendar-chip]').nth(turn * 4);
+        const target = main.locator('[data-calendar-day]').nth(30 + turn);
+        const from = await chip.boundingBox();
+        const to = await target.boundingBox();
+        if (from === null || to === null) throw new Error('nothing to drag');
+        await page.mouse.move(from.x + 12, from.y + from.height / 2);
+        await page.mouse.down();
+        const moved = await framesWhile(page, async () => {
+          await page.mouse.move(to.x + to.width / 2, to.y + 40, { steps: 40 });
+        });
+        dragFrames.push(...moved.frames);
+        dragLong.push(...moved.long);
+        await page.mouse.up();
+        await page.waitForTimeout(600);
+      }
+      await slowed(cdp, 1);
+
+      const numbers = {
+        items: ITEMS,
+        datedItems: CALENDAR_ITEMS,
+        cpuSlowdown: profile.cpu,
+        refreshIntervalMs: refresh,
+        drag: framesOf(dragFrames, dragLong),
+        monthSwitch: summary(months.map((one) => one.toFrame)),
+        viewSwitch: {
+          firstToFrame: tenth(switches.first?.toFrame ?? Number.NaN),
+          cachedToFrame: summary(switches.cached.map((one) => one.toFrame)),
+        },
+      };
+      say(runName('calendar', 0, profile), info.project.name, numbers);
+
+      framesUnderTheLine(numbers.drag, profile, 'chip drag');
+      if (profile.cpu === 1) {
+        underTheLine(numbers.viewSwitch.firstToFrame, FIRST_OPEN_MS, 'the first Calendar');
+        return;
+      }
+      underTheLine(
+        numbers.viewSwitch.cachedToFrame.p95,
+        SWITCH_CACHED_MS,
+        'cached Calendar switch',
+      );
+      underTheLine(numbers.monthSwitch.p95, SWITCH_CACHED_MS, 'month switch');
     });
   }
 });

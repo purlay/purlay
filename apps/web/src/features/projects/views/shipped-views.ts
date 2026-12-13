@@ -9,6 +9,7 @@ export const SHIPPED_VIEW_KINDS = [
   'list',
   'board',
   'timeline',
+  'calendar',
 ] as const satisfies readonly ProjectViewKind[];
 export type ShippedViewKind = (typeof SHIPPED_VIEW_KINDS)[number];
 

@@ -1154,6 +1154,12 @@
   --size-timeline-bar: 24px;
   --size-timeline-tray-row: var(--size-control-l);
   --size-timeline-tray: 280px;
+  --size-calendar-week: 96px;
+  --size-calendar-week-view: 560px;
+  --size-calendar-day-list: 300px;
+  --size-calendar-day-list-max: 360px;
+  --size-calendar-lift: 220px;
+  --size-calendar-title: 160px;
   --z-raised: 1;
   --z-sticky: 10;
   --z-overlay: 20;

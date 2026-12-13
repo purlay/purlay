@@ -392,6 +392,12 @@
   --height-timeline-bar: var(--size-timeline-bar);
   --height-timeline-tray-row: var(--size-timeline-tray-row);
   --container-timeline-tray: var(--size-timeline-tray);
+  --height-calendar-week: var(--size-calendar-week);
+  --height-calendar-week-view: var(--size-calendar-week-view);
+  --container-calendar-day-list: var(--size-calendar-day-list);
+  --height-calendar-day-list-max: var(--size-calendar-day-list-max);
+  --container-calendar-lift: var(--size-calendar-lift);
+  --container-calendar-title: var(--size-calendar-title);
   --breakpoint-narrow: 900px;
   --breakpoint-phone: 720px;
   --breakpoint-laptop: 1180px;

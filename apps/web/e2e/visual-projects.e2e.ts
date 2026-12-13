@@ -92,6 +92,8 @@ test.describe('the projects screens, photographed', () => {
       page.locator('.work-dash-head [data-d~="sub"]'),
       main.locator('[data-d~="w-sub"]'),
       main.locator('time'),
+      // The recorded-since note wraps where its day's width puts the break, so the sentence is the mask, not the day alone.
+      main.locator('[data-d~="rec17"]'),
       main.locator('[data-d~="att-next"]'),
       main.locator('[data-d~="st-sub"]'),
       main.locator('[data-d~="fig"]'),

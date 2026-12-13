@@ -16,7 +16,7 @@ on the grid come in the fourth, Calendar in the fifth.
 2. **Arrows** (`timeline-arrows.tsx`): finish to start, from the blocker's last day to the successor's first, a milestone's
    diamond stopped short of by 8px. One SVG layer under the rows (so the sticky outline and the scale paint over it), drawn
    for the rows in the window only and for the arrows that touch them, placed in px from the zoom, redrawn per zoom frame while
-   the rows stay as they are. Elbows rounded; a successor that starts before the arrow has room to turn goes back under its
+   the rows stay as they are. The arrows are one path per look (plain, critical, lit, conflict) and one for their heads, not an element each, and are kept for a band of rows past the window until the window leaves it: measured on a slow CI runner, hundreds of elements redrawn per scroll step took the 4× frame p95 from 33 ms to 50 ms, the few paths hold it. The item under the pointer is lit once the pointer rests, as its card is, so a scroll under a still pointer lights nothing. Elbows rounded; a successor that starts before the arrow has room to turn goes back under its
    blocker's row. The arrows of the item under the pointer or the keyboard are lit in today's blue. The layer is `aria-hidden`:
    each bar's row says in its name what blocks it ("blocked by WEB-2, WEB-3"), and an item of another project is named with
    "(other project)". A relates link is no arrow. A link with an end that has no days (a stage or an item with no date), or to a row

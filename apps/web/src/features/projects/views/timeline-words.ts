@@ -109,7 +109,18 @@ export const whenWords = (words: TimelineWords, span: Span | null): string => {
   }
 };
 
-/** An item's row, as a screen reader names it: key, title, status, when, how late, and who has it. */
+/** What an item's links add to its row's name (D-403): the arrows are drawn and hidden from a screen reader, so the name says them. */
+export interface RowMarks {
+  /** What blocks it, each by its key; another project's item says so. */
+  readonly blockedBy: readonly string[];
+  /** The blockers it starts on the day of or before the end of. */
+  readonly conflictsWith: readonly string[];
+  readonly critical: boolean;
+  /** Working days of slack drawn after it; 0 for none. */
+  readonly slackDays: number;
+}
+
+/** An item's row, as a screen reader names it: key, title, status, when, its links, how late, and who has it. */
 export const itemRowLabel = (
   words: TimelineWords,
   row: {
@@ -119,6 +130,7 @@ export const itemRowLabel = (
     readonly span: Span | null;
     readonly late: number;
     readonly assignee: string | null;
+    readonly marks?: RowMarks;
   },
 ): string => {
   const parts = [
@@ -129,6 +141,18 @@ export const itemRowLabel = (
       when: whenWords(words, row.span),
     }),
   ];
+  const { marks } = row;
+  if (marks !== undefined) {
+    if (marks.blockedBy.length > 0)
+      parts.push(words.t('projects.timeline.row.blockedBy', { names: marks.blockedBy.join(', ') }));
+    if (marks.conflictsWith.length > 0)
+      parts.push(
+        words.t('projects.timeline.row.conflict', { names: marks.conflictsWith.join(', ') }),
+      );
+    if (marks.critical) parts.push(words.t('projects.timeline.row.critical'));
+    if (marks.slackDays > 0)
+      parts.push(words.t('projects.timeline.slack', { count: marks.slackDays }));
+  }
   if (row.late > 0) parts.push(words.t('projects.timeline.late', { count: row.late }));
   if (row.assignee !== null) parts.push(row.assignee);
   return parts.join(', ');

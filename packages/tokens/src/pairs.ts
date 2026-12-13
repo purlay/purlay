@@ -603,6 +603,19 @@ export const PAIRS: readonly Pair[] = [
     TEXT,
     'the words after a Timeline bar, and a late count, where they fall on a weekend column (D-398)',
   ),
+  // Dependency arrows and the critical path (D-403): a line carries the reading, so it holds 3:1 on every ground a row can have.
+  ...cross(
+    ['timeline-arrow', 'timeline-conflict', 'timeline-critical'],
+    [...TIMELINE_GROUNDS, 'table-selected'],
+    BOUNDARY,
+    'a Timeline dependency arrow, a conflict’s dashed one and the critical path’s ring and arrow, on a row, a weekend column, a row under the pointer and a chosen row (D-403)',
+  ),
+  ...cross(
+    ['timeline-conflict', 'timeline-critical'],
+    TIMELINE_GROUNDS,
+    TEXT,
+    'the words after a Timeline bar that say it starts before its blocker ends, and Critical, on every ground the lane has (D-403)',
+  ),
   ...cross(
     ['timeline-today-ink'],
     ['timeline-today'],
@@ -731,7 +744,7 @@ export const EXEMPT: Readonly<Record<string, string>> = {
   'pill-pink-dot':
     'a health or status glyph’s colour, never its only cue: its shape says it (filled, half, ring, dashed, check) and its words are beside it or in its name',
   'timeline-hatch':
-    'the stripes of a Timeline bar whose start is assumed from its estimate: a texture over the bar’s tint, never its only cue — the words after the bar say the start is assumed (D-398)',
+    'the stripes of a Timeline bar whose start is assumed from its estimate, and of the slack after a bar on the critical path view: a texture, never the only cue — the words after the bar say the start is assumed or how many working days of slack (D-398, D-403)',
   scrim: 'translucent, so it has the contrast of what it covers; it dims the page behind a layer',
   'dash-viz-late': DASH_VIZ,
   'dash-viz-risk': DASH_VIZ,

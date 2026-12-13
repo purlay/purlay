@@ -9,6 +9,10 @@
  * `calc(var(--day) * n)`, so a zoom changes that property and the scroll once a frame, and the rows are not drawn again — only
  * the scale's labels, and the bars' inside labels once the zoom settles. Ctrl + wheel and a pinch zoom around the pointer.
  *
+ * **Dependencies** (D-403): the arrows are one SVG layer under the rows, drawn for the rows in the window only; a bar says in
+ * words what its arrow says (it starts before its blocker ends, it is on the critical path, its slack), and its row's name
+ * says what blocks it.
+ *
  * **Read only in this stage.** A bar opens its item; dragging, resizing and making items come later (D-398).
  */
 import { lengthPx } from '@purlay/tokens';
@@ -30,6 +34,8 @@ import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { windowOf } from '../../../ui/windowed-rows';
 import { WorkGlyph } from '../parts/work-glyph';
 import { BAR_LOOK } from './timeline-look';
+import { TimelineArrows } from './timeline-arrows';
+import type { ItemMarks, TimelinePlan } from './timeline-plan';
 import { TimelineCard, type CardPerson, type TimelineCardProps } from './timeline-card';
 import {
   ZOOMS,
@@ -104,6 +110,8 @@ export interface TimelineGridProps {
   readonly rows: readonly TimelineRow[];
   readonly spans: ReadonlyMap<string, Span>;
   readonly rollups: ReadonlyMap<string, Rollup>;
+  /** The project's links as the grid draws them: arrows, what each bar says of them, the critical path. */
+  readonly plan: TimelinePlan;
   readonly range: { readonly first: number; readonly last: number };
   readonly today: number;
   readonly weekStart: number;
@@ -132,6 +140,7 @@ interface RowViewProps {
   readonly top: number;
   readonly span: Span | undefined;
   readonly rollup: Rollup | undefined;
+  readonly marks: ItemMarks | undefined;
   readonly first: number;
   /** The width of a day the labels were laid out at: it follows the zoom once the zoom settles. */
   readonly laidOut: number;
@@ -170,6 +179,7 @@ const RowView = memo(function RowView({
   top,
   span,
   rollup,
+  marks,
   first,
   laidOut,
   today,
@@ -203,6 +213,7 @@ const RowView = memo(function RowView({
         span: span ?? null,
         late,
         assignee,
+        ...(marks === undefined ? {} : { marks }),
       });
   return (
     <div
@@ -313,6 +324,7 @@ const RowView = memo(function RowView({
             item={item}
             span={span}
             rollup={rollup}
+            marks={marks}
             first={first}
             laidOut={laidOut}
             late={late}
@@ -377,6 +389,7 @@ const Bar = ({
   item,
   span,
   rollup,
+  marks,
   first,
   laidOut,
   late,
@@ -389,6 +402,7 @@ const Bar = ({
   readonly item: SnapshotItem;
   readonly span: Span;
   readonly rollup: Rollup | undefined;
+  readonly marks: ItemMarks | undefined;
   readonly first: number;
   readonly laidOut: number;
   readonly late: number;
@@ -421,9 +435,42 @@ const Bar = ({
         {t('projects.timeline.late', { count: late })}
       </span>
     ) : null;
+  // What the item's links say after it (D-403), in words as well as in the arrow and the ring: colour is never the only cue.
+  const slack = marks?.slack ?? null;
+  const linkWords = [
+    marks === undefined || marks.conflictsWith.length === 0 ? null : (
+      <span
+        key="conflict"
+        className="inline-flex items-center gap-1 font-medium text-timeline-conflict"
+      >
+        <WorkGlyph name="alert" size="sm" />
+        {t('projects.timeline.conflictAfter', { names: marks.conflictsWith.join(', ') })}
+      </span>
+    ),
+    marks?.critical === true ? (
+      <span key="critical" className="font-semibold text-timeline-critical">
+        {t('projects.timeline.critical')}
+      </span>
+    ) : null,
+    slack === null ? null : (
+      <span key="slack" className="text-ink-tertiary">
+        {t('projects.timeline.slack', { count: slack.days })}
+      </span>
+    ),
+  ];
+  const slackBar =
+    slack === null ? null : (
+      <span
+        aria-hidden="true"
+        data-timeline-slack=""
+        style={{ left: days(slack.from - first), width: days(slack.to - slack.from + 1) }}
+        className="timeline-slack pointer-events-none absolute top-1/2 h-2 -translate-y-1/2 rounded-pill border-hairline border-timeline-hatch"
+      />
+    );
   if (span.kind === 'milestone') {
     return (
       <>
+        {slackBar}
         <span
           aria-hidden="true"
           data-timeline-milestone=""
@@ -432,6 +479,13 @@ const Bar = ({
           className="absolute top-1/2 z-raised size-4 -translate-1/2 cursor-pointer"
         >
           <svg viewBox="0 0 16 16" focusable="false" className="size-4">
+            {marks?.critical === true ? (
+              <path
+                d="M8 0 16 8 8 16 0 8Z"
+                strokeLinejoin="round"
+                className="fill-none stroke-timeline-critical stroke-2"
+              />
+            ) : null}
             <path
               d="M8 1.5 14.5 8 8 14.5 1.5 8Z"
               strokeLinejoin="round"
@@ -441,13 +495,19 @@ const Bar = ({
         </span>
         <span
           aria-hidden="true"
-          style={{ left: `calc(${days(span.start - first)} + var(--day) / 2 + var(--space-3-5))` }}
+          style={{
+            left:
+              slack === null
+                ? `calc(${days(span.start - first)} + var(--day) / 2 + var(--space-3-5))`
+                : `calc(${days(slack.to + 1 - first)} + var(--space-2))`,
+          }}
           className="pointer-events-none absolute inset-y-0 flex items-center gap-2 whitespace-nowrap text-fine-loose text-ink-secondary"
         >
           <span>
             {item.title} · {words.day(span.end)}
           </span>
           {lateWords}
+          {linkWords}
         </span>
       </>
     );
@@ -470,8 +530,10 @@ const Bar = ({
   if (span.kind === 'open') after.push(<span key="open">{t('projects.timeline.noDue')}</span>);
   if (!inside) after.unshift(<span key="name">{named}</span>);
   if (lateWords !== null) after.push(lateWords);
+  after.push(...linkWords.filter((each) => each !== null));
   return (
     <>
+      {slackBar}
       <span
         aria-hidden="true"
         data-timeline-bar={span.kind}
@@ -483,6 +545,7 @@ const Bar = ({
           look.edge,
           span.kind === 'assumed' && 'timeline-hatch',
           span.kind === 'open' && 'timeline-open-end rounded-r-none',
+          marks?.critical === true && 'ring-2 ring-timeline-critical',
         )}
       >
         {width >= GLYPH_FROM ? (
@@ -514,7 +577,7 @@ const Bar = ({
       {after.length === 0 ? null : (
         <span
           aria-hidden="true"
-          style={{ left: `calc(${days(span.end + 1 - first)} + var(--space-2))` }}
+          style={{ left: `calc(${days((slack?.to ?? span.end) + 1 - first)} + var(--space-2))` }}
           className="pointer-events-none absolute inset-y-0 flex items-center gap-2 whitespace-nowrap text-fine-loose text-ink-secondary"
         >
           {after.flatMap((part, at) =>
@@ -626,6 +689,7 @@ export const TimelineGrid = forwardRef<TimelineGridHandle, TimelineGridProps>(fu
     rows,
     spans,
     rollups,
+    plan,
     range,
     today,
     weekStart,
@@ -664,6 +728,8 @@ export const TimelineGrid = forwardRef<TimelineGridHandle, TimelineGridProps>(fu
   // The row with the tab stop, by its item: a fold, a search or a change above it never hands the stop to another item.
   const [activeId, setActiveId] = useState<string | null>(null);
   const lastActive = useRef(0);
+  /** The item under the pointer or the keyboard: its arrows are lit. */
+  const [lit, setLit] = useState<string | null>(null);
   const [card, setCard] = useState<{
     readonly id: string;
     readonly left: number;
@@ -937,6 +1003,7 @@ export const TimelineGrid = forwardRef<TimelineGridHandle, TimelineGridProps>(fu
   );
 
   const onCard = useCallback((itemId: string, element: HTMLElement | null): void => {
+    setLit(element === null ? null : itemId);
     if (cardTimer.current !== null) clearTimeout(cardTimer.current);
     if (element === null) {
       // A moment's grace, so the pointer can cross from the bar onto the card and stay there (WCAG 1.4.13).
@@ -1107,6 +1174,7 @@ export const TimelineGrid = forwardRef<TimelineGridHandle, TimelineGridProps>(fu
           status: statusOf(cardItem.statusId),
           assignee: personOf(cardItem.assigneeId),
           rollup: rollups.get(cardItem.id),
+          marks: plan.marks.get(cardItem.id),
           late: daysLate(cardItem, today),
           words,
           left: card.left,
@@ -1147,7 +1215,10 @@ export const TimelineGrid = forwardRef<TimelineGridHandle, TimelineGridProps>(fu
         }}
         onBlur={(event) => {
           // Focus gone from the grid takes the focused row's card with it.
-          if (!event.currentTarget.contains(event.relatedTarget)) setCard(null);
+          if (!event.currentTarget.contains(event.relatedTarget)) {
+            setCard(null);
+            setLit(null);
+          }
         }}
         style={
           {
@@ -1192,7 +1263,7 @@ export const TimelineGrid = forwardRef<TimelineGridHandle, TimelineGridProps>(fu
               <span
                 data-timeline-today-flag=""
                 style={{ left: `calc(${days(today - range.first)} + var(--day) / 2)` }}
-                className="absolute top-0 z-raised flex h-6 -translate-x-1/2 items-center"
+                className="absolute top-6 z-raised flex h-6 -translate-x-1/2 items-center"
               >
                 <span className="inline-flex h-5 items-center rounded-1 bg-timeline-today px-2 ring-2 ring-table-head text-fine-loose font-semibold whitespace-nowrap text-timeline-today-ink">
                   {perDay >= TODAY_DATE_FROM
@@ -1231,6 +1302,20 @@ export const TimelineGrid = forwardRef<TimelineGridHandle, TimelineGridProps>(fu
             className="absolute inset-x-0"
             style={{ top: 'var(--size-timeline-head)' }}
           >
+            {phone ? null : (
+              <TimelineArrows
+                start={shown.start}
+                end={shown.end}
+                rowHeight={rowHeight}
+                perDay={perDay}
+                first={range.first}
+                indexOf={indexOf}
+                rows={rows}
+                links={plan.links}
+                critical={plan.critical}
+                lit={lit}
+              />
+            )}
             {drawn.map((index) => {
               const row = rows[index];
               if (row === undefined) return null;
@@ -1244,6 +1329,7 @@ export const TimelineGrid = forwardRef<TimelineGridHandle, TimelineGridProps>(fu
                   top={index * rowHeight}
                   span={spans.get(item.id)}
                   rollup={rollups.get(item.id)}
+                  marks={plan.marks.get(item.id)}
                   first={range.first}
                   laidOut={laidOut}
                   today={today}

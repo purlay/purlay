@@ -367,6 +367,9 @@
   --timeline-weekend: var(--table-page);
   --timeline-hatch: var(--edge-strong);
   --timeline-summary: var(--ink-secondary);
+  --timeline-arrow: var(--ink-tertiary);
+  --timeline-conflict: var(--danger-text);
+  --timeline-critical: var(--ink);
   --bar-edge-green: var(--pill-green-dot);
   --bar-edge-amber: var(--pill-amber-dot);
   --shadow-card: 0 1px 2px 0 rgba(0, 0, 0, 0.3), 0 2px 6px 0 rgba(0, 0, 0, 0.2);
@@ -613,6 +616,9 @@
   --timeline-weekend: var(--table-page);
   --timeline-hatch: var(--edge-strong);
   --timeline-summary: var(--ink-secondary);
+  --timeline-arrow: var(--ink-tertiary);
+  --timeline-conflict: var(--danger-text);
+  --timeline-critical: var(--ink);
   --bar-edge-green: var(--pill-green-ink);
   --bar-edge-amber: var(--pill-amber-ink);
   --shadow-card: 0 1px 2px 0 rgba(16, 16, 24, 0.05), 0 2px 6px 0 rgba(16, 16, 24, 0.04);
@@ -859,6 +865,9 @@
   --timeline-weekend: var(--table-page);
   --timeline-hatch: var(--edge-strong);
   --timeline-summary: var(--ink-secondary);
+  --timeline-arrow: var(--ink-tertiary);
+  --timeline-conflict: var(--danger-text);
+  --timeline-critical: var(--ink);
   --bar-edge-green: var(--pill-green-dot);
   --bar-edge-amber: var(--pill-amber-dot);
   --shadow-card: 0 1px 2px 0 rgba(0, 0, 0, 0.3), 0 2px 6px 0 rgba(0, 0, 0, 0.2);

@@ -43,6 +43,13 @@ const ITEMS = 5_000;
 /** The blocks links the second run of the List and the Board is given, between leaf tasks: link chips on the rows and cards. */
 const LINKS = 2_000;
 
+/**
+ * The Timeline's links (D-403): each leaf blocks the next `TIMELINE_SPREAD`, a DAG of the size the grid is held to (10 000 links
+ * over 5 000 items), so its arrows, its conflicts and its critical path are measured on a plan with a real shape.
+ */
+const TIMELINE_LINKS = 10_000;
+const TIMELINE_SPREAD = 4;
+
 /** The two speeds and the frame lines at each (D-369). */
 const PROFILES = [
   { cpu: 1, frameP95: 16.7, longTask: 50 },
@@ -110,11 +117,12 @@ const seedLargeProject = (
   personId: string,
   links: number,
   dated = false,
+  spread = 1,
 ): string => {
   const script = `
     const { createDatabase, sql } = await import('./packages/db/src/index.ts');
     const { aProjectWorld, PROJECT_WORLDS } = await import('./apps/api/src/testing/projects-volume.ts');
-    const [workspaceId, ownerId, links, dated, ...people] = process.argv.slice(1);
+    const [workspaceId, ownerId, links, dated, spread, ...people] = process.argv.slice(1);
     const database = createDatabase({ connectionString: process.env.DATABASE_URL, poolSize: 1 });
     try {
       const world = await database.transaction().execute(async (tx) => {
@@ -128,8 +136,8 @@ const seedLargeProject = (
             )
             insert into work_item_links (id, workspace_id, kind, source_id, target_id, created_by)
             select gen_random_uuid(), \${workspaceId}, 'blocks', source.id, target.id, \${ownerId}
-            from leaves as source join leaves as target on target.at = source.at + 1
-            order by source.at limit \${sql.lit(Number(links))}\`.execute(tx);
+            from leaves as source join leaves as target on target.at between source.at + 1 and source.at + \${sql.lit(Number(spread))}
+            order by source.at, target.at limit \${sql.lit(Number(links))}\`.execute(tx);
         // The Timeline's run: the world writes due days only, every item a milestone; most get a start a few days before
         // their due day, one in five keeps its due day alone with an estimate (a bar whose start is assumed), one in five a
         // due day alone. So the grid draws what a real plan has: bars, assumed bars and milestones (D-398).
@@ -156,6 +164,7 @@ const seedLargeProject = (
       personId,
       String(links),
       dated ? 'dated' : 'due-only',
+      String(spread),
       personId,
     ],
     {
@@ -390,6 +399,7 @@ const aLargeWorld = async (
   database: string,
   links: number,
   dated = false,
+  spread = 1,
 ): Promise<{
   page: Page;
   slug: string;
@@ -402,7 +412,7 @@ const aLargeWorld = async (
     name: 'Hacim',
     slug: `hacim-${crypto.randomUUID().slice(0, 8)}`,
   });
-  const projectId = seedLargeProject(database, workspace.id, person.userId, links, dated);
+  const projectId = seedLargeProject(database, workspace.id, person.userId, links, dated, spread);
   return {
     page: await person.page(),
     slug: workspace.slug,
@@ -771,9 +781,13 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
   }
 
   // The Timeline (D-398): every branch open, its 5 000 rows scrolled down and back, its days across and back, and its zoom
-  // swept in and out by Ctrl + wheel around the pointer; at each speed, the frames held to the same lines as the List's.
-  for (const profile of PROFILES) {
-    test(`the Timeline at ${String(profile.cpu)}× CPU: scrolling every branch open, down and across, and the zoom swept by Ctrl + wheel`, async ({
+  // swept in and out by Ctrl + wheel around the pointer; at each speed, the frames held to the same lines as the List's. Once
+  // without links and once with `TIMELINE_LINKS` of them and the critical path on (D-403): the arrows are drawn for the rows in
+  // sight on every frame of the sweep.
+  for (const { profile, links } of PROFILES.flatMap((each) =>
+    [0, TIMELINE_LINKS].map((count) => ({ profile: each, links: count })),
+  )) {
+    test(`the Timeline at ${String(profile.cpu)}× CPU${links === 0 ? '' : `, with ${links.toLocaleString('en-US')} blocks links and the critical path`}: scrolling every branch open, down and across, and the zoom swept by Ctrl + wheel`, async ({
       newcomer,
       world,
     }, info) => {
@@ -781,8 +795,9 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
       const { page, slug, projectId, client, workspaceId } = await aLargeWorld(
         newcomer,
         world.database,
-        0,
+        links,
         true,
+        TIMELINE_SPREAD,
       );
       const items = await snapshotOf(client, workspaceId, projectId);
       const parents = new Set(items.map((item) => item.parentId).filter((id) => id !== null));
@@ -802,6 +817,12 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
       await page.waitForTimeout(LOOK_BEFORE_ACTING_MS);
       const refresh = await refreshInterval(page);
       const scroller = '[data-timeline-scroller]';
+      if (links > 0) {
+        await page.getByRole('main').getByRole('button', { name: 'Critical path' }).click();
+        // The path is found and its line says so; arrows are in the page for the rows in sight.
+        await expect(page.getByText(/Critical path, ringed: /)).toBeVisible();
+        await expect(page.locator('[data-timeline-arrows]')).toBeAttached();
+      }
 
       const down = await framesWhile(page, async () => {
         await fling(page, scroller);
@@ -851,6 +872,7 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
       const numbers = {
         items: ITEMS,
         rows: items.length,
+        links,
         cpuSlowdown: profile.cpu,
         refreshIntervalMs: refresh,
         scrollPxPerSecond: SCROLL_PX_PER_SECOND,
@@ -861,7 +883,11 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
         across: framesOf(across.frames, across.long),
         zoom: framesOf(swept.frames, swept.long),
       };
-      say(`projects-timeline-cpu${String(profile.cpu)}`, info.project.name, numbers);
+      say(
+        `projects-timeline${links === 0 ? '' : '-links'}-cpu${String(profile.cpu)}`,
+        info.project.name,
+        numbers,
+      );
       framesUnderTheLine(numbers.scroll, profile, 'Timeline scroll down');
       framesUnderTheLine(numbers.across, profile, 'Timeline scroll across');
       framesUnderTheLine(numbers.zoom, profile, 'Timeline zoom');

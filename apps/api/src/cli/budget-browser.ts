@@ -99,6 +99,17 @@ const MEASURES = [
     file: 'projects-timeline-cpu4',
     at: ['zoom', 'frames', 'p50'],
   },
+  // The same with 10 000 blocks links, their arrows drawn for the rows in sight and the critical path on (D-403).
+  {
+    name: 'projects Timeline with links, scroll at 4× CPU, frame median',
+    file: 'projects-timeline-links-cpu4',
+    at: ['scroll', 'frames', 'p50'],
+  },
+  {
+    name: 'projects Timeline with links, zoom at 4× CPU, frame median',
+    file: 'projects-timeline-links-cpu4',
+    at: ['zoom', 'frames', 'p50'],
+  },
   {
     name: 'projects first Board at 1× CPU',
     file: 'projects-board-cpu1',

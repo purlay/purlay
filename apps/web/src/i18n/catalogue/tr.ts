@@ -2419,6 +2419,31 @@ export const tr = {
   'projects.timeline.row.assumed': 'son tarih {date}, başlangıç tahminden {start} varsayıldı',
   'projects.timeline.row.startsOn': 'başlangıç {date}, son tarihi yok',
   'projects.timeline.row.noDates': 'tarih yok',
+  'projects.timeline.row.blockedBy': 'engelleyen: {names}',
+  'projects.timeline.row.conflict': '{names} bitmeden başlıyor',
+  'projects.timeline.row.critical': 'kritik yolda',
+  'projects.timeline.slack': {
+    one: '{count} iş günü boşluk',
+    other: '{count} iş günü boşluk',
+  },
+  'projects.timeline.otherProject': 'başka proje',
+  'projects.timeline.conflictAfter': '{names} bitmeden başlıyor',
+  'projects.timeline.critical': 'Kritik',
+  'projects.timeline.criticalPath': 'Kritik yol',
+  'projects.timeline.criticalSummary': {
+    one: 'Kritik yol, halkalı: {count} iş, {date} günü bitiyor. Üzerindeki her gecikme bu günü ileri iter. Çubuğun ardındaki tarama: engellediği işi tutmadan önce kayabileceği iş günleri.',
+    other:
+      'Kritik yol, halkalı: {count} iş, {date} günü bitiyor. Üzerindeki her gecikme bu günü ileri iter. Çubuğun ardındaki tarama: engellediği işi tutmadan önce kayabileceği iş günleri.',
+  },
+  'projects.timeline.criticalNone':
+    'Henüz kritik yol yok: tarihi olan işler arasındaki Engelliyor bağlantılarını izler.',
+  'projects.timeline.criticalLoop':
+    'Kritik yol yok: {name} bir engelleme döngüsünde. Görmek için döngüdeki bir bağlantıyı kaldır.',
+  'projects.timeline.card.blockedBy': 'Engelleyen',
+  'projects.timeline.card.blocks': 'Engellediği',
+  'projects.timeline.card.slack': 'Boşluk',
+  'projects.timeline.card.conflict':
+    '{names} bitmeden başlıyor. Hiçbir şey taşınmadı; temizlemek için iki tarihten birini değiştir.',
   'projects.timeline.card.status': 'Durum',
   'projects.timeline.card.dates': 'Tarihler',
   'projects.timeline.card.assignee': 'Atanan kişi',

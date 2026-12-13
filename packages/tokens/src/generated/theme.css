@@ -234,6 +234,9 @@
   --color-timeline-weekend: var(--timeline-weekend);
   --color-timeline-hatch: var(--timeline-hatch);
   --color-timeline-summary: var(--timeline-summary);
+  --color-timeline-arrow: var(--timeline-arrow);
+  --color-timeline-conflict: var(--timeline-conflict);
+  --color-timeline-critical: var(--timeline-critical);
   --color-bar-edge-green: var(--bar-edge-green);
   --color-bar-edge-amber: var(--bar-edge-amber);
 

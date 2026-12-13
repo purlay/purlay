@@ -97,6 +97,20 @@ export const spanOf = (
   return null;
 };
 
+/** The days each item is drawn over, by its id: a container's are what it holds (`rollupsOf`), an item with no day has none. */
+export const spansOf = (
+  items: readonly SnapshotItem[],
+  isContainer: (item: SnapshotItem) => boolean,
+): ReadonlyMap<string, Span> => {
+  const made = new Map<string, Span>();
+  for (const item of items) {
+    if (isContainer(item)) continue;
+    const span = spanOf(item);
+    if (span !== null) made.set(item.id, span);
+  }
+  return made;
+};
+
 /** Whole days an open item is past its due day; 0 when it is done, due today or later, or has no due day. */
 export const daysLate = (item: Pick<SnapshotItem, 'state' | 'dueOn'>, today: number): number =>
   item.state === 'open' && item.dueOn !== null ? Math.max(0, today - dayNumber(item.dueOn)) : 0;

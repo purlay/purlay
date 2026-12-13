@@ -229,6 +229,9 @@ export const colorTokens = [
   'timeline-weekend',
   'timeline-hatch',
   'timeline-summary',
+  'timeline-arrow',
+  'timeline-conflict',
+  'timeline-critical',
   'bar-edge-green',
   'bar-edge-amber',
 ] as const;

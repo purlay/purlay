@@ -240,6 +240,166 @@ const present = <T,>(found: T | null | undefined): T => {
 
 const rowNamed = (drawn: Drawn, name: RegExp): HTMLElement => drawn.view.getByRole('row', { name });
 
+/** Links between the fixture's items: WEB-2 blocks WEB-4 and WEB-5, and WEB-3 blocks WEB-4. */
+const LINKS: ProjectWork['links'] = [
+  { id: id(950), kind: 'blocks', sourceId: id(2), targetId: id(4) },
+  { id: id(951), kind: 'blocks', sourceId: id(2), targetId: id(5) },
+  { id: id(952), kind: 'blocks', sourceId: id(3), targetId: id(4) },
+];
+
+/** How each arrow drawn is drawn: plain, critical, lit or a conflict. */
+const arrowsIn = (drawn: Drawn): (string | null)[] =>
+  [...drawn.view.container.querySelectorAll('[data-dependency]')].map((each) =>
+    each.getAttribute('data-dependency'),
+  );
+
+describe('the Timeline’s dependencies', () => {
+  test('draws an arrow for each blocks link in one layer, hidden from a screen reader, a conflict apart', async () => {
+    const drawn = await draw({ links: LINKS });
+    const layer = present(drawn.view.container.querySelector('[data-timeline-arrows]'));
+    expect(layer.getAttribute('aria-hidden')).toBe('true');
+    expect(drawn.view.container.querySelectorAll('[data-timeline-arrows]').length).toBe(1);
+    // WEB-2 ends Dec 15: WEB-4 starts Dec 18, WEB-3 ends Dec 8; WEB-5's assumed start, Dec 14, is before it ends.
+    expect(arrowsIn(drawn)).toEqual(['plain', 'conflict', 'plain']);
+    drawn.view.unmount();
+  });
+
+  test('draws nothing for relates links, and no layer when no link is drawn', async () => {
+    const none = await draw({
+      links: [{ id: id(953), kind: 'relates', sourceId: id(2), targetId: id(4) }],
+    });
+    expect(none.view.container.querySelector('[data-timeline-arrows]')).toBeNull();
+    none.view.unmount();
+  });
+
+  test('a row says what blocks it and, where it starts before a blocker ends, says so on the bar and in its name', async () => {
+    const drawn = await draw({ links: LINKS });
+    const copy = rowNamed(drawn, /^WEB-5 Copy for pricing/);
+    expect(copy.getAttribute('aria-label')).toContain('blocked by WEB-2, starts before WEB-2 ends');
+    expect(copy.textContent).toContain('Starts before WEB-2 ends');
+    expect(rowNamed(drawn, /^WEB-4 Design review/).getAttribute('aria-label')).toContain(
+      'blocked by WEB-2, WEB-3',
+    );
+    expect(rowNamed(drawn, /^WEB-4 Design review/).textContent).not.toContain('Starts before');
+    drawn.view.unmount();
+  });
+
+  test('a blocker in another project is named as such and drawn from the days its link carries', async () => {
+    const drawn = await draw({
+      links: [{ id: id(954), kind: 'blocks', sourceId: id(960), targetId: id(6) }],
+      linkedItems: [
+        {
+          id: id(960),
+          key: 'OPS-9',
+          title: 'Ship the DNS change',
+          state: 'open',
+          startsOn: '2026-12-01',
+          dueOn: '2026-12-10',
+          projectId: id(701),
+          projectName: 'Operations',
+          archived: false,
+        },
+      ],
+    });
+    expect(rowNamed(drawn, /^WEB-6 Accessibility pass/).getAttribute('aria-label')).toContain(
+      'blocked by OPS-9 (other project)',
+    );
+    expect(arrowsIn(drawn)).toEqual(['plain']);
+    drawn.view.unmount();
+  });
+
+  test('the critical path switch rings the path, says it in words, and shows the slack after an item off it', async () => {
+    const drawn = await draw({ links: LINKS });
+    const switchButton = drawn.view.getByRole('button', { name: 'Critical path' });
+    expect(switchButton.getAttribute('aria-pressed')).toBe('false');
+    expect(drawn.view.container.querySelector('[data-timeline-slack]')).toBeNull();
+    fireEvent.click(switchButton);
+    await settle();
+    expect(switchButton.getAttribute('aria-pressed')).toBe('true');
+    expect(drawn.view.getByText(/Critical path, ringed: 2 items, ends Dec 18/)).toBeTruthy();
+    const wireframes = rowNamed(drawn, /^WEB-2 Wireframes/);
+    expect(wireframes.getAttribute('aria-label')).toContain('on the critical path');
+    expect(wireframes.textContent).toContain('Critical');
+    expect(present(wireframes.querySelector('[data-timeline-bar]')).className).toContain(
+      'ring-timeline-critical',
+    );
+    expect(arrowsIn(drawn)).toEqual(['critical', 'conflict', 'plain']);
+    // WEB-3 ended Dec 8 and WEB-4 starts Dec 18: seven working days between.
+    const home = rowNamed(drawn, /^WEB-3 Home page/);
+    expect(home.getAttribute('aria-label')).toContain('7 working days of slack');
+    expect(home.textContent).toContain('7 working days of slack');
+    expect(home.querySelector('[data-timeline-slack]')).not.toBeNull();
+    fireEvent.click(switchButton);
+    await settle();
+    expect(drawn.view.container.querySelector('[data-timeline-slack]')).toBeNull();
+    expect(drawn.view.queryByText(/Critical path, ringed/)).toBeNull();
+    drawn.view.unmount();
+  });
+
+  test('a loop of blockers leaves the switch unavailable, with the message naming one item beside it', async () => {
+    const drawn = await draw({
+      links: [
+        { id: id(955), kind: 'blocks', sourceId: id(2), targetId: id(4) },
+        { id: id(956), kind: 'blocks', sourceId: id(4), targetId: id(2) },
+      ],
+    });
+    const switchButton = drawn.view.getByRole('button', { name: 'Critical path' });
+    expect(switchButton.getAttribute('aria-disabled')).toBe('true');
+    const message = drawn.view.getByText(/No critical path: WEB-2 is in a loop of blockers/);
+    expect(switchButton.getAttribute('aria-describedby')).toBe(message.id);
+    fireEvent.click(switchButton);
+    await settle();
+    expect(switchButton.getAttribute('aria-pressed')).toBe('false');
+    drawn.view.unmount();
+  });
+
+  test('says there is no path yet when nothing dated is linked', async () => {
+    const drawn = await draw();
+    fireEvent.click(drawn.view.getByRole('button', { name: 'Critical path' }));
+    await settle();
+    expect(drawn.view.getByText(/No critical path yet/)).toBeTruthy();
+    drawn.view.unmount();
+  });
+
+  test('on a phone no arrow is drawn and the list names the items that start before a blocker ends', async () => {
+    const real = Object.getOwnPropertyDescriptor(window, 'matchMedia');
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      value: (query: string) => ({
+        matches: query.includes('width <'),
+        media: query,
+        addEventListener: (): void => undefined,
+        removeEventListener: (): void => undefined,
+      }),
+    });
+    try {
+      const drawn = await draw({ links: LINKS });
+      expect(drawn.view.container.querySelector('[data-timeline-arrows]')).toBeNull();
+      expect(drawn.view.queryByRole('button', { name: 'Critical path' })).toBeNull();
+      fireEvent.click(drawn.view.getByRole('button', { name: 'List' }));
+      await settle();
+      const list = present(drawn.view.container.querySelector<HTMLElement>('[data-timeline-list]'));
+      const copy = present(list.querySelector<HTMLElement>(`[data-item-id="${id(5)}"]`));
+      expect(copy.textContent).toContain('Starts before WEB-2 ends');
+      expect(
+        present(list.querySelector<HTMLElement>(`[data-item-id="${id(4)}"]`)).textContent,
+      ).not.toContain('Starts before');
+      drawn.view.unmount();
+    } finally {
+      if (real === undefined) Reflect.deleteProperty(window, 'matchMedia');
+      else Object.defineProperty(window, 'matchMedia', real);
+    }
+  });
+
+  test('the Today flag sits on the day line, under the month’s', async () => {
+    const drawn = await draw();
+    const flag = present(drawn.view.container.querySelector('[data-timeline-today-flag]'));
+    expect(flag.className).toContain('top-6');
+    expect(flag.className).not.toContain('top-0');
+    drawn.view.unmount();
+  });
+});
+
 describe('the Timeline', () => {
   test('draws the List’s rows: the stage with its work’s span and count, each item on its days', async () => {
     const drawn = await draw();

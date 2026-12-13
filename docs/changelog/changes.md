@@ -27,6 +27,10 @@ have it.
 
 ## Unreleased
 
+### Added
+
+- **Projects** — The Timeline draws a project's dependencies as arrows from a blocker to what it blocks, says in words and with a dashed red arrow when an item starts before its blocker ends, and has a Critical path switch that rings the chain deciding the end date and hatches the slack after the other items; the Today flag now sits on the day line (D-403)
+
 ### Changed
 
 - **Projects** — Buttons and fields wear soft edges instead of dark outlines, in chat and settings too, the work area is white again in the light theme, and a Board column's count is a solid badge in its status's colour (D-400)

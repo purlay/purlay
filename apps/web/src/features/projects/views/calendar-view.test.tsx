@@ -982,7 +982,7 @@ describe('the Calendar on a phone', () => {
     });
   });
 
-  test('heads its month with the language\'s own short day names, whole', async () => {
+  test("heads its month with the language's own short day names, whole", async () => {
     await asPhone(async () => {
       const drawn = await draw();
       const days = drawn.view.getByRole('group', { name: /Days of December 2026/ });

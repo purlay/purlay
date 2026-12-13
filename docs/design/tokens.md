@@ -11,12 +11,12 @@ power of the ratio, rounded; the second strand (half powers) gives two steps. Li
 
 | Step | px | Power | Line heights (px) | Tracking (em) | Text styles on this size |
 | --- | --- | --- | --- | --- | --- |
-| `text-2xs` | 10 | ^-3 | 12 | 0 | initials |
+| `text-2xs` | 10 | ^-3 | 12 | 0 | badge-count, initials-sm, initials |
 | `text-xs` | 11 | ^-2 | 16 | 0 | door, soon |
-| `text-sm` | 12 | ^-1 | 16 / 20 | 0 | caption, fine, pill, pill-small, initials-md, fine-loose |
-| `text-ui` | 13 | ^-0.5 | 20 | 0 | label, code, control, note, meta, group-pill, meta-loose, card-line |
+| `text-sm` | 12 | ^-1 | 16 / 20 | 0 | caption, fine, nav-count, pill, pill-small, initials-md, fine-loose |
+| `text-ui` | 13 | ^-0.5 | 16 / 20 | 0 | label, code, control, note, meta, group-pill, initials-lg, meta-loose, card-line |
 | `text-md` | 14 | ^0 | 20 / 24 | 0 | body, row, prose, comment, counter, lede |
-| `text-lg` | 16 | ^1 | 24 | -0.011 | title, summary-figure, card-title-spacious |
+| `text-lg` | 16 | ^1 | 24 | -0.011 | title, heading, workspace, empty-title, summary-figure, card-title-spacious |
 | `text-xl` | 18 | ^2 | 24 / 28 | -0.015 | dialog-title |
 | `text-2xl` | 20 | ^3 | 28 | -0.015 | page-title-narrow, panel-title |
 | `text-2xl-plus` | 22 | ^4 | 28 | -0.02 |  |
@@ -65,20 +65,26 @@ A role is re-valued by pointing it at another primitive; nothing is renumbered.
 | Name | Family | Points at | Value |
 | --- | --- | --- | --- |
 | `radius-sm` | radius | `radius-1` | 4px |
+| `radius-check` | radius | `radius-1` | 4px |
+| `radius-chip` | radius | `radius-2` | 8px |
+| `radius-segment` | radius | `radius-2` | 8px |
 | `radius-md` | radius | `radius-2` | 8px |
 | `radius-xl` | radius | `radius-3` | 12px |
 | `radius-3xl` | radius | `radius-4` | 16px |
 | `radius-control` | radius | `radius-2` | 8px |
-| `radius-row` | radius | `radius-lg` | 10px |
+| `radius-row` | radius | `radius-2` | 8px |
 | `radius-card` | radius | `radius-3` | 12px |
-| `radius-overlay` | radius | `radius-2xl` | 14px |
+| `radius-popover` | radius | `radius-3` | 12px |
+| `radius-overlay` | radius | `radius-4` | 16px |
 | `size-control` | size | `size-control-m` | 32px |
 | `size-touch` | size | `size-control-touch` | 44px |
 | `size-input` | size | `size-control-l` | 40px |
 | `size-small` | size | `size-control-s` | 28px |
 | `size-picker-row` | size | `size-control-l` | 40px |
+| `size-timeline-tray-row` | size | `size-control-l` | 40px |
 | `text-display` | text style size | `text-3xl` | 24px |
 | `text-title` | text style size | `text-lg` | 16px |
+| `text-heading` | text style size | `text-lg` | 16px |
 | `text-body` | text style size | `text-md` | 14px |
 | `text-label` | text style size | `text-ui` | 13px |
 | `text-caption` | text style size | `text-sm` | 12px |
@@ -87,6 +93,8 @@ A role is re-valued by pointing it at another primitive; nothing is renumbered.
 | `text-page-title-narrow` | text style size | `text-2xl` | 20px |
 | `text-panel-title` | text style size | `text-2xl` | 20px |
 | `text-dialog-title` | text style size | `text-xl` | 18px |
+| `text-workspace` | text style size | `text-lg` | 16px |
+| `text-empty-title` | text style size | `text-lg` | 16px |
 | `text-control` | text style size | `text-ui` | 13px |
 | `text-fine` | text style size | `text-sm` | 12px |
 | `text-row` | text style size | `text-md` | 14px |
@@ -95,14 +103,18 @@ A role is re-valued by pointing it at another primitive; nothing is renumbered.
 | `text-counter` | text style size | `text-md` | 14px |
 | `text-note` | text style size | `text-ui` | 13px |
 | `text-meta` | text style size | `text-ui` | 13px |
+| `text-nav-count` | text style size | `text-sm` | 12px |
 | `text-pill` | text style size | `text-sm` | 12px |
 | `text-group-pill` | text style size | `text-ui` | 13px |
 | `text-summary-figure` | text style size | `text-lg` | 16px |
 | `text-pill-small` | text style size | `text-sm` | 12px |
 | `text-door` | text style size | `text-xs` | 11px |
 | `text-soon` | text style size | `text-xs` | 11px |
+| `text-badge-count` | text style size | `text-2xs` | 10px |
+| `text-initials-sm` | text style size | `text-2xs` | 10px |
 | `text-initials` | text style size | `text-2xs` | 10px |
 | `text-initials-md` | text style size | `text-sm` | 12px |
+| `text-initials-lg` | text style size | `text-ui` | 13px |
 | `text-fine-loose` | text style size | `text-sm` | 12px |
 | `text-meta-loose` | text style size | `text-ui` | 13px |
 | `text-card-line` | text style size | `text-ui` | 13px |
@@ -115,7 +127,7 @@ A role is re-valued by pointing it at another primitive; nothing is renumbered.
 | --- | --- | --- | --- | --- | --- |
 | `text-display` | 24px | 1.3334 | 600 | -0.02em | yes |
 | `text-title` | 16px | 1.5 | 600 | -0.011em | yes |
-| `text-heading` | 15px | 1.47 | 600 | -0.008em | no |
+| `text-heading` | 16px | 1.5 | 600 | -0.011em | yes |
 | `text-body` | 14px | 1.7143 | 400 | 0em | yes |
 | `text-label` | 13px | 1.54 | 500 | 0em | yes |
 | `text-caption` | 12px | 1.34 | 400 | 0em | yes |
@@ -124,8 +136,8 @@ A role is re-valued by pointing it at another primitive; nothing is renumbered.
 | `text-page-title-narrow` | 20px | 1.4 | 600 | -0.015em | yes |
 | `text-panel-title` | 20px | 1.4 | 600 | -0.015em | yes |
 | `text-dialog-title` | 18px | 1.3334 | 600 | -0.015em | yes |
-| `text-workspace` | 15px | 1.3334 | 600 | -0.008em | no |
-| `text-empty-title` | 15px | 1.3334 | 600 | 0em | no |
+| `text-workspace` | 16px | 1.5 | 600 | -0.011em | yes |
+| `text-empty-title` | 16px | 1.5 | 600 | -0.011em | yes |
 | `text-control` | 13px | 1.5385 | 500 | 0em | yes |
 | `text-fine` | 12px | 1.3334 | 400 | 0em | yes |
 | `text-row` | 14px | 1.4286 | 400 | 0em | yes |
@@ -134,19 +146,19 @@ A role is re-valued by pointing it at another primitive; nothing is renumbered.
 | `text-counter` | 14px | 1.4286 | 500 | 0em | yes |
 | `text-note` | 13px | 1.5385 | 400 | 0em | yes |
 | `text-meta` | 13px | 1.5385 | 400 | 0em | yes |
-| `text-nav-count` | 12.5px | 1.44 | 400 | 0em | no |
+| `text-nav-count` | 12px | 1.3334 | 400 | 0em | yes |
 | `text-pill` | 12px | 1.3334 | 500 | 0em | yes |
-| `text-group-pill` | 13px | 1.2308 | 600 | 0em | no |
+| `text-group-pill` | 13px | 1.2308 | 600 | 0em | yes |
 | `text-summary-figure` | 16px | 1.5 | 600 | -0.011em | yes |
 | `text-pill-small` | 12px | 1.3334 | 500 | 0em | yes |
 | `text-door` | 11px | 1.4546 | 500 | 0em | yes |
 | `text-soon` | 11px | 1.4546 | 500 | 0em | yes |
-| `text-badge-count` | 9.5px | 1.4737 | 600 | 0em | no |
+| `text-badge-count` | 10px | 1.2 | 600 | 0em | yes |
 | `text-initials-xs` | 8px | 1.25 | 600 | 0em | no |
-| `text-initials-sm` | 9.5px | 1.2632 | 600 | 0em | no |
+| `text-initials-sm` | 10px | 1.2 | 600 | 0em | yes |
 | `text-initials` | 10px | 1.2 | 600 | 0em | yes |
 | `text-initials-md` | 12px | 1.3334 | 600 | 0em | yes |
-| `text-initials-lg` | 13.5px | 1.2593 | 600 | 0em | no |
+| `text-initials-lg` | 13px | 1.2308 | 600 | 0em | yes |
 | `text-fine-loose` | 12px | 1.6667 | 400 | 0em | yes |
 | `text-meta-loose` | 13px | 1.5385 | 400 | 0em | yes |
 | `text-card-line` | 13px | 1.5385 | 400 | 0em | yes |
@@ -155,14 +167,13 @@ A role is re-valued by pointing it at another primitive; nothing is renumbered.
 
 ## Off the scale
 
-52 tokens, each listed at its value in `packages/tokens/scale-debt.json`, a list that only shrinks or
+34 tokens, each listed at its value in `packages/tokens/scale-debt.json`, a list that only shrinks or
 moves toward the scale. A use of one is reported by `bun run design:report`, not refused (D-401).
 
 | Token | Family | Value |
 | --- | --- | --- |
 | `text-dash-cell` | fontSize | 10.5px |
 | `text-dash-axis` | fontSize | 11.5px |
-| `text-dash-why` | fontSize | 13.5px |
 | `text-dash-fig` | fontSize | 26px |
 | `leading-dash-copy` | leading | 19px |
 | `leading-dash-figure` | leading | 26px |
@@ -190,28 +201,11 @@ moves toward the scale. A use of one is reported by `bun run design:report`, not
 | `space-28` | spacing | 112px |
 | `space-30` | spacing | 120px |
 | `space-84` | spacing | 336px |
-| `radius-hair` | radius | 1px |
-| `radius-bar` | radius | 3px |
-| `radius-check` | radius | 5px |
-| `radius-chip` | radius | 6px |
-| `radius-segment` | radius | 7px |
 | `radius-primary` | radius | 9px |
-| `radius-lg` | radius | 10px |
-| `radius-2xl` | radius | 14px |
-| `size-stage-head` | size | 69px |
-| `size-stage-head-comfortable` | size | 73px |
 | `stroke-work-icon` | borderWidth | 1.75px |
 | `stroke-check-mark` | borderWidth | 2.25px |
 | `stroke-icon-light` | borderWidth | 1.25px |
-| `text-heading` | text | 15px / 22.05px / -0.008em |
-| `text-workspace` | text | 15px / 20px / -0.008em |
-| `text-empty-title` | text | 15px / 20px / 0em |
-| `text-nav-count` | text | 12.5px / 18px / 0em |
-| `text-group-pill` | text | 13px / 16px / 0em |
-| `text-badge-count` | text | 9.5px / 14px / 0em |
 | `text-initials-xs` | text | 8px / 10px / 0em |
-| `text-initials-sm` | text | 9.5px / 12px / 0em |
-| `text-initials-lg` | text | 13.5px / 17px / 0em |
 
 ## Named exceptions
 
@@ -223,7 +217,7 @@ record that allows it and names it.
 | --- | --- | --- | --- | --- | --- |
 | `dashboard-dark-ramps` | local-raw | the dark theme’s chart greys: heat #222226–#d2d2db, status #45454e–#b9b9c4, burn-up #4a4a54–#d6d6de | The Overview dashboard’s chart ramps in the dark theme, written in its own stylesheet (approved v1.5, v1.6) before the token file had a chart family. Moving them into tokens.json is a colour change with its own contrast review, not this gate’s. | D-401 | 17 |
 | `dashboard-opacities` | local-raw | 0.35, 0.5, 0.55, 0.7, 0.85 | The opacities the dashboard’s marks fade by, written in its stylesheet before the opacity family existed. A bare number in a stylesheet’s own property is raw since D-401; moving them into the opacity family is the follow-up. | D-401 | 5 |
-| `angles` | local-raw | -90deg, 45deg, 135deg, 1turn, 0deg | Angles: a chart’s start, a hatch, a spinner’s turn. The token file has no angle family (polish round 2 §9). | D-401 | 5 |
+| `angles` | local-raw | 0deg | pdf.js’s text layer resets `--rotate` to 0deg in its own contract. A chart’s start, the hatch’s slope and the spinner’s turn read the angle family now (D-403). | D-401 | 1 |
 | `dashboard-layers` | local-raw | 1 and 2 | Layers inside one chart’s own stacking context. The zIndex tokens are the page’s layers; these never meet them. | D-401 | 2 |
 | `dashboard-layer-uses` | raw-value | 1 and 2 | Where the chart reads its two local layers (`dashboard-layers`). | D-401 | 4 |
 | `dashboard-measure` | local-raw | 64ch | A reading measure in characters, which no length token can say. | D-401 | 1 |
@@ -295,10 +289,6 @@ record that allows it and names it.
 
 ### `angles`
 
-- `local-raw @utility work-dash { --dash-quarter-back: -90deg }`
-- `local-raw @utility work-dash { --dash-eighth: 45deg }`
-- `local-raw @utility work-dash { --dash-hatch-angle: 135deg }`
-- `local-raw @utility action-spin { --whole-turn: 1turn }`
 - `local-raw [data-pdf-text-layer] > :not(.markedContent), [data-pdf-text-layer] .markedContent span:not(.markedContent) { --rotate: 0deg }`
 
 ### `dashboard-layers`

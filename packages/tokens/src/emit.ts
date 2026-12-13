@@ -119,6 +119,7 @@ const SIZE_BINDING: Readonly<Record<string, string | readonly string[]>> = {
   'size-timeline-head': '--height-timeline-head',
   'size-timeline-row': '--height-timeline-row',
   'size-timeline-bar': '--height-timeline-bar',
+  'size-timeline-tray-row': '--height-timeline-tray-row',
   // The item picker's width and its row (D-393).
   'size-picker': '--container-picker',
   'size-picker-row': '--height-picker-row',
@@ -279,6 +280,7 @@ const emitTokensCss = (model: Model): string => {
   family(model.size);
   family(model.zIndex);
   family(model.opacity);
+  family(model.angle);
   family(model.borderWidth);
   family(model.duration);
   family(model.easing);
@@ -491,6 +493,7 @@ const emitNamesTs = (model: Model): string => {
     ['sizeTokens', model.size.map((token) => token.name)],
     ['zIndexTokens', model.zIndex.map((token) => token.name)],
     ['opacityTokens', model.opacity.map((token) => token.name)],
+    ['angleTokens', model.angle.map((token) => token.name)],
     ['borderWidthTokens', model.borderWidth.map((token) => token.name)],
     ['durationTokens', model.duration.map((token) => token.name)],
     ['easingTokens', model.easing.map((token) => token.name)],
@@ -507,6 +510,7 @@ const emitNamesTs = (model: Model): string => {
     'sizeTokens',
     'zIndexTokens',
     'opacityTokens',
+    'angleTokens',
     'borderWidthTokens',
     'durationTokens',
     'easingTokens',

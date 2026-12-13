@@ -374,6 +374,7 @@ export const auditScale = (input: AuditInput): readonly Finding[] => {
     'radius',
     'size',
     'zIndex',
+    'angle',
     'borderWidth',
     'duration',
     'easing',

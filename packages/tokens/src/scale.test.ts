@@ -108,29 +108,16 @@ describe('the scale', () => {
     expect(families).toEqual([]);
   });
 
-  // Migration step 5 (#1694): the boxes folded onto the 4px grid.
-  test('holds every size on the grid but the List’s stage heading, a row its window reads that sums a hairline', () => {
+  // Migration step 5 (#1694), finished by D-403: the List's stage heading draws its hairline inside its box.
+  test('holds every size on the grid', () => {
     const sizes = offScale(modelOf(source)).filter((one) => one.family === 'size');
-    expect(sizes.map((one) => one.name)).toEqual([
-      'size-stage-head',
-      'size-stage-head-comfortable',
-    ]);
+    expect(sizes).toEqual([]);
   });
 
-  // Migration step 7 (#1694): line heights folded onto the 4px grid.
-  test('holds every text style on its step’s lines but those off a step, and the group pill’s 16 on 13px', () => {
+  // Migration steps 7 and 10 (#1694, D-403): the 15, 13.5, 12.5 and 9.5px styles folded onto the scale.
+  test('holds every text style on its step’s lines but the 16px face’s 8px initials, which 10px would overflow', () => {
     const styles = offScale(modelOf(source)).filter((one) => one.family === 'text');
-    expect(styles.map((one) => one.name)).toEqual([
-      'text-heading',
-      'text-workspace',
-      'text-empty-title',
-      'text-nav-count',
-      'text-group-pill',
-      'text-badge-count',
-      'text-initials-xs',
-      'text-initials-sm',
-      'text-initials-lg',
-    ]);
+    expect(styles.map((one) => one.name)).toEqual(['text-initials-xs']);
   });
 
   test('tracks each title whose size and line are on the scale at its step’s value', () => {

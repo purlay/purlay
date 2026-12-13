@@ -48,6 +48,7 @@ const PREFIX = {
   size: 'size-',
   zIndex: 'z-',
   opacity: 'opacity-',
+  angle: 'angle-',
   borderWidth: 'stroke-',
   duration: 'duration-',
   easing: 'easing-',
@@ -210,6 +211,7 @@ export interface Model {
   readonly size: readonly PlainToken[];
   readonly zIndex: readonly PlainToken[];
   readonly opacity: readonly PlainToken[];
+  readonly angle: readonly PlainToken[];
   readonly borderWidth: readonly PlainToken[];
   readonly duration: readonly PlainToken[];
   readonly easing: readonly PlainToken[];
@@ -633,6 +635,13 @@ export const parseTokens = (raw: unknown): Parsed => {
       : `"${value}" is not a share from 0 to 1 in hundredths`,
   );
 
+  // A slope or a turn, in degrees or whole turns: a texture's diagonal, a chart's start, a spinner's revolution.
+  const angle = plain('angle', file.angle.tokens, ({ value }) =>
+    /^(?:-?\d{1,3}deg|\d(?:\.\d{1,2})?turn)$/.test(value)
+      ? undefined
+      : `"${value}" is not an angle in whole degrees or turns`,
+  );
+
   // ---- shadows (themed) ------------------------------------------------------------
   const shadows: ThemedToken[] = [];
   for (const token of file.shadow.tokens) {
@@ -754,6 +763,7 @@ export const parseTokens = (raw: unknown): Parsed => {
       size,
       zIndex,
       opacity,
+      angle,
       borderWidth,
       duration,
       easing,

@@ -201,6 +201,8 @@ export const TokensFile = Type.Object(
     zIndex: PlainFamily,
     // A share of a thing still drawn: what is left of a carried row in its place (D-387).
     opacity: PlainFamily,
+    // A slope or a turn: a texture's diagonal, a chart's start, a spinner's revolution.
+    angle: PlainFamily,
     borderWidth: PlainFamily,
     duration: PlainFamily,
     easing: PlainFamily,

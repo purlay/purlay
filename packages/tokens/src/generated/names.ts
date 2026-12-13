@@ -894,7 +894,7 @@ export const lengthPx = {
   'size-dash-xd-chrome': 248,
   'size-dash-xd-chrome-phone': 200,
   'size-timeline-outline': 300,
-  'size-timeline-outline-phone': 96,
+  'size-timeline-outline-phone': 192,
   'size-timeline-head': 48,
   'size-timeline-row': 40,
   'size-timeline-bar': 24,

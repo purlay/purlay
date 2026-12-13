@@ -139,7 +139,7 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
   transform and opacity only, interruptible; under reduced motion a 100 ms fade and the line jumps. On a phone the bar is a
   strip that scrolls sideways, its edge fading while more waits, the current tab in its middle, and Modified · Reset · Save
   view take a line of their own under the controls; the phone's bar title is the section, "Projects".
-- **A project's Timeline** (D-397, D-398, D-403) — the List's rows down an outline on the left, each item on its days under a sticky scale:
+- **A project's Timeline** (D-397, D-398, D-403, D-405) — the List's rows down an outline on the left, each item on its days under a sticky scale:
   a bar in its status's tone with its sub-items' progress as a thin line and done/total, a milestone for a due day alone, a
   hatched bar whose start is assumed from its estimate, an open bar fading out for a start alone; a stage spans its work.
   Weekends shaded, today a blue line, its label on the day line. Its own line under the toolbar holds Day · Week · Month · Quarter (Ctrl
@@ -150,7 +150,7 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
   path switch rings the chain that decides the end, says "Critical" and the end day, and hatches the working days of slack after
   the other items; a loop of blockers leaves it unavailable, with the item named beside it. A phone draws no arrows and its list
   names the items that start early. Read only in 0.11's third step: a guest is told members change dates, a phone reads it as a
-  chart or a list.
+  chart or a list. On a phone the outline is wide enough for the key and the title; the Board's columns start where the page's text does (D-405).
 - **Sidebar options and folding** (D-195) — the column is the person's to arrange, by **what is shown**, never by how
   tightly (D-118 §6). Each section's heading is a button that folds it; a folded section keeps listed what is unread,
   what mentions the person, a channel with an incident open and the open row, so a fold never hides what is waiting or

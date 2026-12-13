@@ -73,7 +73,7 @@ export const KnowledgePanel = ({
   const selected = kept?.acceptedAnswer;
   return (
     <section
-      className="mx-2 mt-3 flex flex-col gap-3 rounded-lg border-hairline border-border-subtle bg-surface-050 p-3"
+      className="mx-2 mt-3 flex flex-col gap-3 rounded-row border-hairline border-border-subtle bg-surface-050 p-3"
       aria-label={t('knowledge.title')}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">

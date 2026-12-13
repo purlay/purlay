@@ -404,7 +404,7 @@ const ChannelOutgoingWebhooks = ({
   return (
     <section
       aria-labelledby={title}
-      className="flex min-w-0 flex-col gap-4 rounded-lg border-hairline border-border-subtle bg-surface-100 p-4 max-narrow:p-3"
+      className="flex min-w-0 flex-col gap-4 rounded-row border-hairline border-border-subtle bg-surface-100 p-4 max-narrow:p-3"
     >
       <header className="flex items-start gap-3">
         <span className="flex size-control shrink-0 items-center justify-center rounded-md bg-surface-200 text-ink-muted">

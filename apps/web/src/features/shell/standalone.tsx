@@ -35,7 +35,7 @@ export const StandaloneCard = ({
 }: {
   readonly children: React.ReactNode;
 }): React.JSX.Element => (
-  <div className="flex w-full max-w-dialog flex-col rounded-2xl border-hairline border-border-subtle bg-surface-100 shadow-float">
+  <div className="flex w-full max-w-dialog flex-col rounded-overlay border-hairline border-border-subtle bg-surface-100 shadow-float">
     {children}
   </div>
 );

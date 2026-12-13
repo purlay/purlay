@@ -35,7 +35,7 @@ const PlaceRow = ({
       params={{ slug: workspace.slug }}
       aria-current={current ? 'page' : undefined}
       className={cn(
-        'flex h-row items-center gap-2 rounded-lg px-2 text-body transition-colors duration-hover ease-standard max-narrow:h-touch',
+        'flex h-row items-center gap-2 rounded-row px-2 text-meta transition-colors duration-hover ease-standard max-narrow:h-touch',
         // In a read channel's quiet tone at rest, in weight only where you are, as All unreads.
         current
           ? 'relative bg-nav-selected font-semibold text-nav-ink [&>svg]:text-accent-text'

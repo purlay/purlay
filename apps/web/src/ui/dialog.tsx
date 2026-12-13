@@ -53,13 +53,13 @@ const contentClasses =
 const sizeClasses = {
   default: {
     overlay: 'px-4 py-8',
-    content: 'max-w-dialog rounded-2xl border-hairline border-border-subtle p-6 shadow-float',
+    content: 'max-w-dialog rounded-overlay border-hairline border-border-subtle p-6 shadow-float',
     close: 'right-4 top-5 max-narrow:right-3 max-narrow:top-3',
   },
   wide: {
     overlay: 'narrow:px-4 narrow:py-8',
     content:
-      'max-w-dialog-lg p-6 max-narrow:min-h-full max-narrow:p-4 narrow:rounded-2xl narrow:border-hairline narrow:border-border-subtle narrow:shadow-float',
+      'max-w-dialog-lg p-6 max-narrow:min-h-full max-narrow:p-4 narrow:rounded-overlay narrow:border-hairline narrow:border-border-subtle narrow:shadow-float',
     close: 'right-4 top-5 max-narrow:right-1 max-narrow:top-1',
   },
 } as const;
@@ -169,7 +169,7 @@ export const Dialog = ({
           >
             {/* A word longer than the line (a title of emoji, a pasted address) breaks rather than widening the dialog. */}
             <div className="flex min-w-0 flex-col gap-1 pr-8">
-              <RadixDialog.Title className="text-title text-ink wrap-anywhere">
+              <RadixDialog.Title className="text-dialog-title text-ink wrap-anywhere">
                 {title}
               </RadixDialog.Title>
               <RadixDialog.Description className="text-body text-ink-muted wrap-anywhere">

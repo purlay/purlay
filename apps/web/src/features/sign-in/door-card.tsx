@@ -37,7 +37,7 @@ export const DoorCard = ({
   }, []);
   return (
     <StandaloneScreen>
-      <section className="flex w-full max-w-dialog flex-col items-center rounded-2xl border-hairline border-border-subtle bg-surface-100 px-10 py-12 text-center shadow-float max-narrow:px-6 max-narrow:py-8">
+      <section className="flex w-full max-w-dialog flex-col items-center rounded-overlay border-hairline border-border-subtle bg-surface-100 px-10 py-12 text-center shadow-float max-narrow:px-6 max-narrow:py-8">
         <DoorStep key={view} animate={entered} back={back}>
           {children}
         </DoorStep>

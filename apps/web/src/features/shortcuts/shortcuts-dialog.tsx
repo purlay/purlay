@@ -152,7 +152,7 @@ export const ShortcutsDialog = ({
         tabIndex={0}
         aria-label={t('shortcuts.title')}
         // The padding is the ring's room: a list focused on open is ringed around it, not on its words.
-        className="-m-2 flex flex-col gap-6 rounded-lg p-2"
+        className="-m-2 flex flex-col gap-6 rounded-row p-2"
       >
         <ShortcutList mac={mac} modules={modules} />
       </div>

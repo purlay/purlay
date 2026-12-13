@@ -642,7 +642,7 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
               {allChosen ? (
                 <WorkGlyph name="check" size="xs" />
               ) : chosen.size > 0 ? (
-                <span aria-hidden="true" className="block h-0-5 w-2 rounded-hair bg-current" />
+                <span aria-hidden="true" className="block h-0-5 w-2 rounded-pill bg-current" />
               ) : null}
             </button>
           </div>
@@ -1078,7 +1078,7 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
             <div
               aria-hidden="true"
               data-drop-line=""
-              className="pointer-events-none absolute right-3 left-3 z-sticky h-0-5 -translate-y-1/2 rounded-hair bg-focus-ring before:absolute before:top-1/2 before:right-full before:size-2 before:-translate-y-1/2 before:rounded-pill before:border-marker before:border-focus-ring before:bg-table-surface"
+              className="pointer-events-none absolute right-3 left-3 z-sticky h-0-5 -translate-y-1/2 rounded-pill bg-focus-ring before:absolute before:top-1/2 before:right-full before:size-2 before:-translate-y-1/2 before:rounded-pill before:border-marker before:border-focus-ring before:bg-table-surface"
               style={{ top: target.lineTop }}
             />
           ) : null}
@@ -1089,7 +1089,7 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
           ref={drag.lifted}
           aria-hidden="true"
           data-lifted=""
-          className="pointer-events-none fixed top-0 left-0 z-popover flex h-row-comfortable items-center gap-2 rounded-lg bg-table-surface pr-3 pl-3 text-row shadow-lift"
+          className="pointer-events-none fixed top-0 left-0 z-popover flex h-row-comfortable items-center gap-2 rounded-row bg-table-surface pr-3 pl-3 text-row shadow-lift"
           style={{ width: drag.state.width }}
         >
           <WorkGlyph name="grip" size="sm" className="text-ink-tertiary" />

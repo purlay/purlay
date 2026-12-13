@@ -22,8 +22,8 @@ const TINTS = [
 /** Three sizes, each a rounded square whose corner shrinks with it (D-110). */
 const SIZES = {
   sm: 'size-avatar-sm rounded-md text-caption',
-  md: 'size-avatar rounded-lg text-caption',
-  lg: 'size-avatar-lg rounded-lg text-label',
+  md: 'size-avatar rounded-row text-caption',
+  lg: 'size-avatar-lg rounded-row text-label',
 } as const;
 
 /** A string's tint, stable across sessions and machines: a small, well-spread integer hash. */

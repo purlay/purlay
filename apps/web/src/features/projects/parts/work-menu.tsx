@@ -23,7 +23,7 @@ const GAP_PX = lengthPx['space-1'];
 const EDGE_PX = lengthPx['space-2'];
 
 const MENU_CARD =
-  'work-type work-surface min-w-menu rounded-xl bg-table-surface p-1 text-ink shadow-float-edge data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out';
+  'work-type work-surface min-w-menu rounded-popover bg-table-surface p-1 text-ink shadow-float-edge data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out';
 
 /** The menu's card, for a picker drawn as the menu is (`person-picker.tsx`), over the page. */
 export const workMenuContentClasses = cn('z-popover', MENU_CARD);

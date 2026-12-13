@@ -302,7 +302,7 @@ const SearchView = ({
       >
         {[0, 1, 2].map((row) => (
           <div key={row} className={cn(listRowClasses, 'flex gap-3 px-5 py-3 max-narrow:px-4')}>
-            <span className="block size-avatar shrink-0 rounded-lg bg-surface-200" />
+            <span className="block size-avatar shrink-0 rounded-row bg-surface-200" />
             <span className="flex min-w-0 flex-1 flex-col gap-2 pt-1">
               <Skeleton className="w-1/4" />
               <Skeleton className="w-3/4" />
@@ -373,7 +373,9 @@ const SearchView = ({
         <HeaderTile>
           <Icon name="search" size="lg" />
         </HeaderTile>
-        <h1 className="whitespace-nowrap text-heading text-ink">{t('search.title')}</h1>
+        <h1 className="whitespace-nowrap text-page-title max-phone:text-page-title-narrow text-ink">
+          {t('search.title')}
+        </h1>
       </ListHeader>
       <ListColumn>
         <form

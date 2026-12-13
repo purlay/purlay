@@ -149,7 +149,9 @@ const SharedView = ({
         <HeaderTile>
           <Icon name="file" size="lg" />
         </HeaderTile>
-        <h1 className="text-heading text-ink">{t('shared.title')}</h1>
+        <h1 className="text-page-title max-phone:text-page-title-narrow text-ink">
+          {t('shared.title')}
+        </h1>
       </ListHeader>
       <ListColumn>
         <ListFilter

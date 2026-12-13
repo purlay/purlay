@@ -1014,7 +1014,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
               {allChosen ? (
                 <WorkGlyph name="check" size="xs" />
               ) : selected.size > 0 ? (
-                <span aria-hidden="true" className="block h-0-5 w-2 rounded-hair bg-current" />
+                <span aria-hidden="true" className="block h-0-5 w-2 rounded-pill bg-current" />
               ) : null}
             </button>
           )}
@@ -1117,7 +1117,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
               // Where the carried row lands: a 2px line in the focus colour across the title column (addendum A4).
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute top-0 right-0 left-11 h-0-5 -translate-y-1/2 rounded-hair bg-focus-ring"
+                className="pointer-events-none absolute top-0 right-0 left-11 h-0-5 -translate-y-1/2 rounded-pill bg-focus-ring"
               />
             ) : null;
             if (line.kind === 'group') {
@@ -1196,7 +1196,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                       {...(line.blocked === undefined
                         ? { role: 'alert' }
                         : { 'data-refusal-line': line.stage.id })}
-                      className="flex items-start gap-2 rounded-lg bg-pill-red-bg px-3 py-2 text-note text-pill-red-ink max-phone:flex-wrap"
+                      className="flex items-start gap-2 rounded-row bg-pill-red-bg px-3 py-2 text-note text-pill-red-ink max-phone:flex-wrap"
                     >
                       <WorkGlyph name="lock" className="mt-hair" />
                       <div className="min-w-0 flex-1">

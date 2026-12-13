@@ -117,9 +117,11 @@ const Header = ({ narrowed }: { readonly narrowed: string | null }): React.JSX.E
         <HeaderTile>
           <Icon name="open-question" size="lg" />
         </HeaderTile>
-        <div className="flex min-w-0 flex-col">
+        <div className="flex min-w-0 items-baseline gap-3">
           <div className="flex items-center gap-2">
-            <h1 className="whitespace-nowrap text-heading text-ink">{t('questions.title')}</h1>
+            <h1 className="whitespace-nowrap text-page-title max-phone:text-page-title-narrow text-ink">
+              {t('questions.title')}
+            </h1>
             {count !== null && <span className="hidden max-narrow:inline-flex">{count}</span>}
           </div>
           <span className="truncate text-caption text-ink-muted max-narrow:hidden">

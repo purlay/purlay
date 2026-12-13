@@ -25,7 +25,7 @@ import { useRowMenu } from './row-menu';
  */
 const rowClasses = (avatar: React.ReactNode): string =>
   cn(
-    'group flex h-row w-full items-center rounded-lg px-2 text-body transition-colors duration-hover ease-standard max-narrow:h-touch',
+    'group flex h-row w-full items-center rounded-row px-2 text-meta transition-colors duration-hover ease-standard max-narrow:h-touch',
     avatar === undefined ? 'gap-2' : 'gap-1',
   );
 

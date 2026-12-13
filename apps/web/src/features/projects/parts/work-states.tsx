@@ -85,7 +85,7 @@ export const WorkState = ({
     <span
       aria-hidden="true"
       className={cn(
-        'grid size-14 place-items-center rounded-2xl border-hairline border-table-divider',
+        'grid size-14 place-items-center rounded-card border-hairline border-table-divider',
         failed ? 'text-pill-red-ink' : 'text-ink-tertiary',
       )}
     >

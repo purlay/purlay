@@ -711,7 +711,7 @@ const AddLink = ({
             role="radiogroup"
             aria-label={t('projects.links.kind.label')}
             onKeyDown={onKindKey}
-            className="grid h-8 grid-cols-3 gap-0-5 rounded-lg bg-surface-well p-0-5"
+            className="grid h-8 grid-cols-3 gap-0-5 rounded-row bg-surface-well p-0-5"
           >
             {KINDS.map((each) => (
               <button
@@ -759,7 +759,7 @@ const AddLink = ({
           {refusal === null ? null : (
             <div
               role="alert"
-              className="rounded-lg bg-pill-red-bg px-3 py-2 text-meta text-pill-red-ink"
+              className="rounded-row bg-pill-red-bg px-3 py-2 text-meta text-pill-red-ink"
             >
               {refusal.kind === 'words' ? (
                 refusal.words

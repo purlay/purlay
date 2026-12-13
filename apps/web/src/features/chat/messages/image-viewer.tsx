@@ -98,7 +98,7 @@ const Picture = ({ image }: { readonly image: ViewedImage }): React.JSX.Element 
           src={`${at(image)}/thumbnail`}
           alt=""
           aria-hidden="true"
-          className="absolute inset-0 size-full rounded-lg object-contain"
+          className="absolute inset-0 size-full rounded-row object-contain"
         />
       )}
       <img
@@ -113,8 +113,8 @@ const Picture = ({ image }: { readonly image: ViewedImage }): React.JSX.Element 
         }}
         className={
           state === 'ready'
-            ? 'relative block max-h-full max-w-full rounded-lg object-contain size-full shadow-float'
-            : 'relative block max-h-full max-w-full rounded-lg object-contain size-full opacity-0'
+            ? 'relative block max-h-full max-w-full rounded-row object-contain size-full shadow-float'
+            : 'relative block max-h-full max-w-full rounded-row object-contain size-full opacity-0'
         }
       />
       {state === 'loading' && (

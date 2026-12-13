@@ -295,7 +295,9 @@ export const DraftsScreen = (): React.JSX.Element => {
           <HeaderTile>
             <Icon name="edit" size="lg" />
           </HeaderTile>
-          <h1 className="whitespace-nowrap text-heading text-ink">{t('drafts.title')}</h1>
+          <h1 className="whitespace-nowrap text-page-title max-phone:text-page-title-narrow text-ink">
+            {t('drafts.title')}
+          </h1>
         </div>
       </ListHeader>
       <ListColumn>

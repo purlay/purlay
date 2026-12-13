@@ -153,7 +153,7 @@ describe('IconButton', () => {
     );
     const classes = getByRole('button').className.split(' ');
     expect(classes).toContain('h-control');
-    expect(classes).toContain('rounded-lg');
+    expect(classes).toContain('rounded-row');
   });
 
   test('clicks, and is inert when disabled', async () => {

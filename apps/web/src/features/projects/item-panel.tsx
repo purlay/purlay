@@ -505,7 +505,7 @@ const ItemPanel = ({
         {refusal !== null && (
           <p
             role="alert"
-            className="mt-2 flex items-start gap-2 rounded-lg bg-pill-red-bg px-3 py-2 text-note text-pill-red-ink"
+            className="mt-2 flex items-start gap-2 rounded-row bg-pill-red-bg px-3 py-2 text-note text-pill-red-ink"
           >
             <WorkGlyph name="lock" className="mt-hair" />
             <span className="min-w-0 flex-1">{refusal}</span>

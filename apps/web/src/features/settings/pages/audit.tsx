@@ -653,7 +653,7 @@ export const AuditPage = (): React.JSX.Element => {
                 >
                   {/* Who acted, at a glance; nobody (the nightly purge, an erased account) is the system. */}
                   {entry.actor === null ? (
-                    <span className="inline-flex size-avatar shrink-0 items-center justify-center rounded-lg bg-surface-200 text-ink-muted">
+                    <span className="inline-flex size-avatar shrink-0 items-center justify-center rounded-row bg-surface-200 text-ink-muted">
                       <Icon name="history" size="sm" />
                     </span>
                   ) : (

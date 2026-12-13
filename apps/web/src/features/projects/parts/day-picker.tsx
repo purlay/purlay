@@ -259,7 +259,7 @@ export const DayPicker = ({
           // Its edge is clear until forced colours draw it, where the shadow that sets it apart is dropped.
           className={cn(
             layer,
-            'work-type work-surface rounded-xl border-hairline border-transparent bg-table-surface p-2 text-ink shadow-float-edge data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out',
+            'work-type work-surface rounded-popover border-hairline border-transparent bg-table-surface p-2 text-ink shadow-float-edge data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out',
           )}
         >
           {/* Escape is the picker's: Radix closes it, and nothing under it (the item panel) must close too. */}

@@ -51,7 +51,9 @@ const ItemRoute = ({
       <div className="flex min-h-0 flex-1 flex-col">
         <ListHeader>
           <NavToggle />
-          <h1 className="text-heading text-ink">{t('projects.opened.title')}</h1>
+          <h1 className="text-page-title max-phone:text-page-title-narrow text-ink">
+            {t('projects.opened.title')}
+          </h1>
         </ListHeader>
         <div className="flex flex-col items-start gap-3 px-6 py-6">
           {gone ? (

@@ -256,7 +256,7 @@ const ChannelUnreads = ({
           <LoadingStatus label={t('unreads.loading')} className="flex gap-3">
             <span
               aria-hidden="true"
-              className="block size-avatar shrink-0 rounded-lg bg-surface-200"
+              className="block size-avatar shrink-0 rounded-row bg-surface-200"
             />
             <span className="flex min-w-0 flex-1 flex-col gap-3 py-1">
               <Skeleton className="w-1/3" />
@@ -367,7 +367,9 @@ export const UnreadsScreen = (): React.JSX.Element => {
           <HeaderTile>
             <Icon name="channels" size="lg" />
           </HeaderTile>
-          <h1 className="whitespace-nowrap text-heading text-ink">{t('unreads.title')}</h1>
+          <h1 className="whitespace-nowrap text-page-title max-phone:text-page-title-narrow text-ink">
+            {t('unreads.title')}
+          </h1>
         </div>
       </ListHeader>
       <ListColumn>

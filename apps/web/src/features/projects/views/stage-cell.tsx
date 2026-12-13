@@ -101,11 +101,11 @@ export const StageCell = memo(function StageCell({
       <span className="flex items-center gap-3 text-fine-loose text-ink-tertiary tabular-nums max-phone:basis-full">
         <span
           aria-hidden="true"
-          className="relative h-1 w-progress-sm overflow-hidden rounded-bar bg-progress-track"
+          className="relative h-1 w-progress-sm overflow-hidden rounded-pill bg-progress-track"
         >
           <span
             className={cn(
-              'absolute inset-y-0 left-0 rounded-bar',
+              'absolute inset-y-0 left-0 rounded-pill',
               share === 100 ? 'bg-pill-green-dot' : 'bg-accent',
             )}
             style={{ width: `${String(share)}%` }}

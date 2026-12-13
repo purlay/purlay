@@ -249,7 +249,7 @@ export const PriorityGlyph = ({
         <i
           key={height}
           className={cn(
-            'w-1 rounded-hair',
+            'w-1 rounded-pill',
             height,
             index < filled
               ? hue === undefined

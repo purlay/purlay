@@ -162,7 +162,7 @@ const Controls = ({
         <div
           role="group"
           aria-labelledby={questionId}
-          className="flex flex-col gap-3 rounded-lg border-hairline border-border-subtle bg-surface-050 p-3"
+          className="flex flex-col gap-3 rounded-row border-hairline border-border-subtle bg-surface-050 p-3"
         >
           <p id={questionId} className="text-body text-ink">
             {t('incident.resolveAsk')}

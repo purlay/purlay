@@ -350,7 +350,7 @@ export const RowBody = memo(function RowBody({
             role="group"
             aria-label={t('projects.list.quick')}
             // Only the buttons take a click (G0 minor 8): the space around them is the row's, which opens the item.
-            className="pointer-events-none absolute top-1/2 right-2 z-sticky flex -translate-y-1/2 gap-0-5 rounded-lg bg-table-surface p-0-5 opacity-0 shadow-raised-edge transition-opacity duration-hover ease-standard group-hover:opacity-100 group-hover:*:pointer-events-auto group-focus-within:opacity-100 group-focus-within:*:pointer-events-auto max-phone:hidden"
+            className="pointer-events-none absolute top-1/2 right-2 z-sticky flex -translate-y-1/2 gap-0-5 rounded-row bg-table-surface p-0-5 opacity-0 shadow-raised-edge transition-opacity duration-hover ease-standard group-hover:opacity-100 group-hover:*:pointer-events-auto group-focus-within:opacity-100 group-focus-within:*:pointer-events-auto max-phone:hidden"
           >
             {/* The quick add, as a stage's heading has one (owner, after v0.10.0): under the row where something can go
                 under it, beside it at the deepest level. In the tree only: a grouped List has no place under a row; and
@@ -531,7 +531,7 @@ export const LiftedRow = ({
 }): React.JSX.Element => {
   const status = work.project.statuses.find((each) => each.id === item.statusId);
   return (
-    <div className="flex h-row-comfortable items-center rounded-lg bg-table-surface text-row shadow-lift">
+    <div className="flex h-row-comfortable items-center rounded-row bg-table-surface text-row shadow-lift">
       <span className={cn(COL.check, 'grid place-items-center text-ink-tertiary')}>
         <WorkGlyph name="grip" size="sm" />
       </span>

@@ -195,7 +195,7 @@ const Postmortem = ({
             className={
               draft === undefined
                 ? undefined
-                : 'rounded-lg border-hairline border-border-subtle bg-surface-050 p-3'
+                : 'rounded-row border-hairline border-border-subtle bg-surface-050 p-3'
             }
           >
             {renderContent(shown)}

@@ -42,7 +42,7 @@ interface NewViewProps {
 
 const choiceClasses = (chosen: boolean): string =>
   cn(
-    'flex items-center gap-2 rounded-lg border-hairline text-left text-control font-normal text-ink transition duration-hover ease-standard',
+    'flex items-center gap-2 rounded-row border-hairline text-left text-control font-normal text-ink transition duration-hover ease-standard',
     chosen
       ? 'border-accent bg-table-selected'
       : 'border-button-edge bg-table-surface hover:border-button-edge-hover',
@@ -94,7 +94,7 @@ export const NewView = ({
         collisionPadding={16}
         aria-labelledby={ids.title}
         onEscapeKeyDown={onClose}
-        className="work-type work-surface z-popover w-view-form-fit rounded-2xl bg-table-surface p-4 text-ink shadow-float-edge data-[state=open]:animate-pop-in"
+        className="work-type work-surface z-popover w-view-form-fit rounded-popover bg-table-surface p-4 text-ink shadow-float-edge data-[state=open]:animate-pop-in"
       >
         <form
           noValidate

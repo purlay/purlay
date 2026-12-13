@@ -181,7 +181,7 @@ export const ChannelRetentionSection = ({
         {shortenTo !== null && (
           <p
             role="note"
-            className="rounded-lg bg-danger-subtle px-4 py-3 text-label text-danger-text"
+            className="rounded-row bg-danger-subtle px-4 py-3 text-label text-danger-text"
           >
             {t('channelRetention.warning', { kept: named(shortenTo) })}
           </p>
@@ -212,7 +212,7 @@ export const ChannelRetentionSection = ({
       <h3 id={headingId} className={cn(sectionTitle, 'mb-2')}>
         {t('channelRetention.title')}
       </h3>
-      <div className="flex flex-col rounded-lg border-hairline border-border-subtle">{body}</div>
+      <div className="flex flex-col rounded-row border-hairline border-border-subtle">{body}</div>
     </section>
   );
 };

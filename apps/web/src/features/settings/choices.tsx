@@ -53,7 +53,7 @@ export const Choices = <V extends string>({
           <label
             key={choice.value}
             className={cn(
-              'flex cursor-pointer items-start gap-3 rounded-lg border-hairline px-4 py-3 transition-colors duration-hover ease-standard',
+              'flex cursor-pointer items-start gap-3 rounded-row border-hairline px-4 py-3 transition-colors duration-hover ease-standard',
               chosen
                 ? 'border-composer-edge bg-accent-subtle'
                 : 'border-border-subtle bg-surface-100 hover:bg-surface-050',

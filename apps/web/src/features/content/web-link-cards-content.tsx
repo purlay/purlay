@@ -19,7 +19,7 @@ const Cover = ({ url }: { readonly url: string }): React.JSX.Element | null => {
       alt=""
       loading="lazy"
       decoding="async"
-      className="size-16 shrink-0 rounded-lg object-cover"
+      className="size-16 shrink-0 rounded-row object-cover"
       onError={() => {
         setFailed(true);
       }}

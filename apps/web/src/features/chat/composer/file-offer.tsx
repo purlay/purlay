@@ -37,7 +37,7 @@ export const FileOfferBar = ({
 }: FileOfferBarProps): React.JSX.Element => {
   const { t } = useI18n();
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border-hairline border-border-subtle bg-surface-100 px-3 py-2 text-label text-ink-muted">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-row border-hairline border-border-subtle bg-surface-100 px-3 py-2 text-label text-ink-muted">
       <Icon name="attach" size="sm" />
       <span className="min-w-0 flex-1">
         {t(table ? 'composer.offer.table' : 'composer.offer.long', { lines: offer.lines })}

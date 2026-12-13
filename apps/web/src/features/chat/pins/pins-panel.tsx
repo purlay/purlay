@@ -66,7 +66,7 @@ const PinRow = ({
   const name = authorOf(message, t('user.erased')).displayName;
   return (
     // A pin is a message: it answers the pointer as a message does, so the ghost buttons on it still show theirs.
-    <li className="flex flex-col gap-2 rounded-lg px-2 py-2 transition-colors duration-hover ease-standard hover:bg-surface-050">
+    <li className="flex flex-col gap-2 rounded-row px-2 py-2 transition-colors duration-hover ease-standard hover:bg-surface-050">
       <div className="flex min-w-0 items-start gap-2">
         <Avatar name={name} username={authorOf(message, t('user.erased')).username} size="sm" />
         <div className="flex min-w-0 flex-1 flex-col gap-1">

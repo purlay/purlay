@@ -23,7 +23,7 @@ import type { BlockedRefusal } from './views/project-views';
 const STILL_OPEN_NAMED = 3;
 
 const FIELD =
-  'block w-full resize-y rounded-lg border-hairline border-field-edge border-b-field-edge-bottom bg-field px-3 py-3 text-row text-ink transition duration-hover ease-standard placeholder:text-ink-tertiary hover:border-field-edge-hover hover:border-b-field-edge-bottom focus:border-accent focus:bg-table-surface focus:shadow-input-focus focus:outline-none aria-[invalid=true]:border-pill-red-dot';
+  'block w-full resize-y rounded-row border-hairline border-field-edge border-b-field-edge-bottom bg-field px-3 py-3 text-row text-ink transition duration-hover ease-standard placeholder:text-ink-tertiary hover:border-field-edge-hover hover:border-b-field-edge-bottom focus:border-accent focus:bg-table-surface focus:shadow-input-focus focus:outline-none aria-[invalid=true]:border-pill-red-dot';
 
 export const FinishAnywayDialog = ({
   item,

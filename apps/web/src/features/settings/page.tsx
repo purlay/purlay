@@ -39,10 +39,10 @@ export const SettingsPage = ({
         <span className="text-heading text-ink">{t('settings.title')}</span>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto bg-surface-000">
-        <div className="flex w-full flex-col gap-8 px-10 pt-10 pb-16 max-narrow:px-4 max-narrow:pt-6 max-narrow:pb-10">
+        <div className="flex w-full flex-col gap-8 px-8 pt-10 pb-16 max-narrow:px-4 max-narrow:pt-6 max-narrow:pb-10">
           <header className="flex items-start justify-between gap-6 max-narrow:flex-col max-narrow:gap-4">
             <div className="flex min-w-0 flex-col gap-1">
-              <h1 className="text-display text-ink">{title}</h1>
+              <h1 className="text-page-title max-phone:text-page-title-narrow text-ink">{title}</h1>
               <p className="text-body text-ink-muted">{description}</p>
             </div>
             {action !== undefined && <div className="shrink-0">{action}</div>}
@@ -84,7 +84,7 @@ export const SettingsCard = ({
       )}
     >
       {title !== undefined && (
-        <header className="flex items-start justify-between gap-4 border-b-hairline border-border-subtle px-6 py-4 max-narrow:flex-col max-narrow:gap-3 max-narrow:px-4">
+        <header className="relative flex items-start justify-between gap-4 px-6 py-4 after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-hair after:bg-border-subtle max-narrow:flex-col max-narrow:gap-3 max-narrow:px-4">
           <div className="flex min-w-0 flex-col gap-1">
             <h2
               id={headingId}

@@ -65,7 +65,7 @@ const WhatInterrupts = (): React.JSX.Element => {
             key={kind}
             className="flex items-center gap-3 not-first:border-t-hairline border-border-subtle px-6 py-3 text-body text-ink max-narrow:px-4"
           >
-            <span className="inline-flex size-avatar shrink-0 items-center justify-center rounded-lg bg-accent-subtle text-accent-text">
+            <span className="inline-flex size-avatar shrink-0 items-center justify-center rounded-row bg-accent-subtle text-accent-text">
               <Icon name={glyph} />
             </span>
             {t(`settings.notifications.what.${kind}`)}
@@ -176,7 +176,7 @@ const DeviceCard = (): React.JSX.Element => {
         )}
       </SettingsRow>
       {!closedTab && (
-        <p className="mx-6 mb-5 rounded-lg bg-surface-200 px-4 py-3 text-label font-normal text-ink-muted max-narrow:mx-4">
+        <p className="mx-6 mb-5 rounded-row bg-surface-200 px-4 py-3 text-label font-normal text-ink-muted max-narrow:mx-4">
           {t('settings.notifications.closedTabOff')}
         </p>
       )}

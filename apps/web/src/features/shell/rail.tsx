@@ -291,7 +291,7 @@ export const Rail = ({ overlay = false }: RailProps): React.JSX.Element => {
           a control; its name and its menu are the sidebar's band beside it. */}
       <span
         aria-hidden="true"
-        className="mb-2 inline-grid size-10 shrink-0 place-items-center rounded-lg bg-accent text-workspace text-on-accent"
+        className="mb-2 inline-grid size-10 shrink-0 place-items-center rounded-row bg-accent text-workspace text-on-accent"
       >
         {Array.from(initialsOf(workspace.name))[0]}
       </span>
@@ -302,7 +302,7 @@ export const Rail = ({ overlay = false }: RailProps): React.JSX.Element => {
           <span
             aria-hidden="true"
             data-door-tint
-            className="pointer-events-none absolute inset-x-0 rounded-lg bg-nav-selected"
+            className="pointer-events-none absolute inset-x-0 rounded-row bg-nav-selected"
             style={{ top: tint.top, height: tint.height }}
           />
         )}

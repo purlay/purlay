@@ -65,7 +65,7 @@ const Setup = ({
   return (
     <section
       aria-labelledby={titleId}
-      className="flex flex-col gap-2 rounded-lg border-hairline border-border-subtle bg-surface-050 p-3"
+      className="flex flex-col gap-2 rounded-row border-hairline border-border-subtle bg-surface-050 p-3"
     >
       <h3 id={titleId} ref={heading} tabIndex={-1} className="text-label font-semibold text-ink">
         {t(regenerated ? 'feeds.setup.regeneratedTitle' : 'feeds.setup.title', {
@@ -129,7 +129,7 @@ const Feed = ({
     }
   }, [asking]);
   return (
-    <li ref={box} className="flex flex-col gap-1 rounded-lg px-2 py-2 hover:bg-surface-200">
+    <li ref={box} className="flex flex-col gap-1 rounded-row px-2 py-2 hover:bg-surface-200">
       <div className="flex min-w-0 items-center gap-2">
         <span className="min-w-0 flex-1 truncate font-mono text-body text-ink">
           {feed.repository}

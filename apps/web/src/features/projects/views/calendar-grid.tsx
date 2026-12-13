@@ -60,17 +60,24 @@ const lanesFor = (weekHeight: number): number =>
   Math.max(FEWEST_LANES, Math.floor((weekHeight - HEAD_PX - LANES_FOOT_PX) / LANE_PX) + 1);
 
 /**
- * Where something across `columns` days of a week, from its column `from`, stands in a lane under the day numbers: the week's
- * own column width (`calendar-week`) counts the days, so the place follows the week's width as it changes. "+n more" takes only
- * its left and its lane; its width is its words'.
+ * Where something stands in a week, from its column `from`, in a lane under the day numbers: the week's own column width
+ * (`calendar-week`) counts the days, so the place follows the week's width as it changes.
  */
-const placed = (from: number, columns: number, lane: number, wide = true): React.CSSProperties =>
+const placed = (from: number, lane: number): React.CSSProperties =>
+  ({
+    '--from': from,
+    left: 'calc(var(--from) * var(--calendar-column) + var(--space-1))',
+    top: `calc(var(--size-control-m) + ${String(lane)} * var(--space-6))`,
+  }) as React.CSSProperties;
+
+/** `placed`, over `columns` days: a chip, or the add line. */
+const placedAcross = (from: number, columns: number, lane: number): React.CSSProperties =>
   ({
     '--from': from,
     '--span': columns,
     left: 'calc(var(--from) * var(--calendar-column) + var(--space-1))',
     top: `calc(var(--size-control-m) + ${String(lane)} * var(--space-6))`,
-    ...(wide ? { width: 'calc(var(--span) * var(--calendar-column) - var(--space-2))' } : {}),
+    width: 'calc(var(--span) * var(--calendar-column) - var(--space-2))',
   }) as React.CSSProperties;
 
 interface ChipProps {
@@ -121,7 +128,7 @@ const Chip = memo(function Chip({
       onPointerLeave={() => {
         onCard(entry.item.id, null);
       }}
-      style={placed(segment.from, columns, segment.lane)}
+      style={placedAcross(segment.from, columns, segment.lane)}
       className={cn(
         'absolute z-raised flex h-5 touch-none items-center gap-1 overflow-hidden rounded-1 px-2 text-left text-fine-loose font-medium whitespace-nowrap select-none',
         canDrag ? 'cursor-grab' : 'cursor-pointer',
@@ -352,7 +359,7 @@ const Week = memo(function Week({
               onClick={(event) => {
                 onMore(day, event.currentTarget);
               }}
-              style={placed(column, 1, moreLane, false)}
+              style={placed(column, moreLane)}
               className="absolute z-raised h-5 rounded-1 px-2 text-fine-loose font-medium text-ink-secondary hover:bg-button-hover hover:text-ink focus-visible:-outline-offset-focus"
             >
               {t('projects.calendar.more', { count: layout.more[column] ?? 0 })}
@@ -361,7 +368,7 @@ const Week = memo(function Week({
           {adding === day ? (
             <div
               // Two days wide, so its words fit; the week's last day opens it leftward, where there is room.
-              style={placed(Math.min(column, days.length - 2), 2, 0)}
+              style={placedAcross(Math.min(column, days.length - 2), 2, 0)}
               className="absolute z-popover h-control"
             >
               {addLine(day)}

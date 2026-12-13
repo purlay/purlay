@@ -18,6 +18,7 @@ import type { SnapshotItem } from '@purlay/types';
 import { keys } from '../../../data/keys';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
+import { Kbd, keyHintsClasses } from '../../../ui/kbd';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { useSession } from '../../session/session';
 import { usePhone } from '../../shell/narrow';
@@ -342,13 +343,10 @@ const CalendarBody = ({ work, view, actions, label }: ProjectViewProps): React.J
           {t('projects.calendar.guestNote')}
         </p>
       ) : null}
-      <div className="flex min-h-0 flex-1 gap-3">
+      <div className="flex flex-1 gap-3 phone:min-h-calendar-month">
         <div
           ref={frame}
-          className={cn(
-            'relative flex min-h-0 min-w-0 flex-1 flex-col max-phone:min-h-board-min max-phone:shrink-0',
-            TABLE_FRAME,
-          )}
+          className={cn('relative flex min-w-0 flex-1 flex-col max-phone:shrink-0', TABLE_FRAME)}
         >
           <div className="flex shrink-0 items-center gap-2 border-b-hairline border-table-divider px-4 py-3 max-phone:px-3">
             <h2 className="m-0 min-w-calendar-title text-heading font-semibold text-ink max-phone:min-w-0">
@@ -425,6 +423,35 @@ const CalendarBody = ({ work, view, actions, label }: ProjectViewProps): React.J
               onCancelDrag={onCancelDrag}
               addLine={addLine}
             />
+          )}
+          {phone ? null : (
+            <div className={keyHintsClasses}>
+              <span className="flex items-center gap-1">
+                {['←', '→', '↑', '↓'].map((key) => (
+                  <Kbd key={key}>{key}</Kbd>
+                ))}
+                {t('projects.calendar.hint.days')}
+              </span>
+              <span className="flex items-center gap-1">
+                <Kbd>PgUp</Kbd>
+                <Kbd>PgDn</Kbd>
+                {t('projects.calendar.hint.months')}
+              </span>
+              <span className="flex items-center gap-1">
+                <Kbd>Enter</Kbd>
+                {t('projects.calendar.hint.day')}
+              </span>
+              {canEdit ? (
+                <span className="flex items-center gap-1">
+                  <Kbd>N</Kbd>
+                  {t('projects.calendar.hint.add')}
+                </span>
+              ) : null}
+              <span className="flex items-center gap-1">
+                <Kbd>T</Kbd>
+                {t('projects.calendar.hint.today')}
+              </span>
+            </div>
           )}
           {dated || phone ? null : (
             <div className="pointer-events-none absolute inset-x-0 top-24 bottom-0 grid place-items-center p-6">

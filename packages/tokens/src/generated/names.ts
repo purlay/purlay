@@ -542,6 +542,7 @@ export const sizeTokens = [
   'size-calendar-day-list-max',
   'size-calendar-lift',
   'size-calendar-title',
+  'size-calendar-month',
 ] as const;
 
 export const zIndexTokens = [
@@ -906,10 +907,11 @@ export const lengthPx = {
   'size-timeline-bar': 24,
   'size-timeline-tray-row': 40,
   'size-timeline-tray': 280,
-  'size-calendar-week': 96,
+  'size-calendar-week': 120,
   'size-calendar-week-view': 560,
   'size-calendar-day-list': 300,
   'size-calendar-day-list-max': 360,
   'size-calendar-lift': 220,
   'size-calendar-title': 160,
+  'size-calendar-month': 820,
 } as const;

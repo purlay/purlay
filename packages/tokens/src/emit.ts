@@ -127,6 +127,7 @@ const SIZE_BINDING: Readonly<Record<string, string | readonly string[]>> = {
   'size-calendar-day-list-max': '--height-calendar-day-list-max',
   'size-calendar-lift': '--container-calendar-lift',
   'size-calendar-title': '--container-calendar-title',
+  'size-calendar-month': '--height-calendar-month',
   // The item picker's width and its row (D-393).
   'size-picker': '--container-picker',
   'size-picker-row': '--height-picker-row',

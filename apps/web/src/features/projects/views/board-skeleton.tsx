@@ -42,7 +42,7 @@ export const SkeletonBoard = ({
           </span>
           {wipRow ? <span className={COLUMN_HEAD.third} /> : null}
         </span>
-        <span className="flex min-h-30 flex-col gap-3 p-2">
+        <span className="flex min-h-30 flex-col gap-3 py-2">
           {Array.from({ length: CARDS_BY_PLACE[place % CARDS_BY_PLACE.length] ?? 1 }, (_, at) => (
             <span
               key={String(at)}

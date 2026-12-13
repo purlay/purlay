@@ -1,5 +1,7 @@
 # D-398. The Timeline view is drawn, read only, windowed on both axes, its zoom one custom property
 
+*Amended by D-405: a phone's outline is 192px and shows an item's title, not the key alone.*
+
 **Decided (the owner's approved design, 2026-12-12, `timeline-calendar-v1`, and D-397's review answers; the builder's choices
 within them, recorded here).** D-397 put the server and the shared types ahead of the screens; this is the second of the
 Timeline's pull requests (#1691): the view itself, with nothing that moves a date yet. Arrows and the critical path come in

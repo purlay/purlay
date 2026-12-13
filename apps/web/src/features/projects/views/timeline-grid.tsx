@@ -296,7 +296,7 @@ const RowView = memo(function RowView({
             <span className="shrink-0 text-fine-loose text-ink-tertiary tabular-nums">
               {itemKey}
             </span>
-            <span className="min-w-0 flex-1 truncate max-phone:hidden">{item.title}</span>
+            <span className="min-w-0 flex-1 truncate max-phone:text-fine-loose">{item.title}</span>
             {span === undefined ? (
               <span className="shrink-0 text-fine-loose text-ink-tertiary max-phone:hidden">
                 {t('projects.timeline.noDates')}

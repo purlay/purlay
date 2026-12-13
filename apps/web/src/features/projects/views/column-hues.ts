@@ -68,8 +68,9 @@ export const COLUMN_HUE: Readonly<
  * arrive.
  */
 export const COLUMN_HEAD = {
+  /** No side padding: the head's mark and name start where the page's text does (D-405). */
   frame:
-    'relative mb-1 flex flex-col gap-2 px-2 pb-3 after:absolute after:inset-x-2 after:bottom-0 after:h-0-5 after:rounded-pill',
+    'relative mb-1 flex flex-col gap-2 pb-3 after:absolute after:inset-x-0 after:bottom-0 after:h-0-5 after:rounded-pill',
   first: 'flex h-7 items-center gap-2 max-phone:h-11',
   second: 'flex h-4 min-w-0 items-center gap-3',
   /** The work-in-progress meter's line (D-396), held under every head where a column has a limit. */

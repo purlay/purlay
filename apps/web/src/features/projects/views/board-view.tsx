@@ -574,7 +574,7 @@ const Column = ({
         ref={body}
         data-board-body=""
         className={cn(
-          'flex min-h-30 flex-col gap-2 rounded-3xl p-2 transition-colors duration-hover ease-standard',
+          '-mx-2 flex min-h-30 flex-col gap-2 rounded-3xl p-2 transition-colors duration-hover ease-standard',
           // The hue's tint appears only on the column a card is carried over (D-402).
           over && cn(look.drop, COLUMN_DROP_RING),
         )}
@@ -1362,9 +1362,9 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
       aria-label={label}
       className={cn(
         // 12 between columns in every density (Board design v1, D-394). The board clips sideways, so it gives a collapsed column's
-        // strip, a button at its edge, 2px of room for the ring on it, cancelled by a margin so nothing moves, and on a phone snaps
-        // the columns that far in (UX §7).
-        'relative -mx-0-5 -mt-0-5 flex min-h-board-min items-start gap-3 overflow-x-auto px-0-5 pt-0-5 pb-4 max-phone:-mr-4 max-phone:scroll-pl-0-5 max-phone:snap-x max-phone:snap-mandatory max-phone:pr-4',
+        // strip, a button at its edge, and a column's body, tinted while a card is over it, 8px of room, cancelled by a margin so nothing
+        // moves: the head and the cards stand where the page's text does. On a phone it snaps the columns that far in (UX §7).
+        'relative -mx-2 -mt-0-5 flex min-h-board-min items-start gap-3 overflow-x-auto px-2 pt-0-5 pb-4 max-phone:-mr-4 max-phone:scroll-pl-2 max-phone:snap-x max-phone:snap-mandatory max-phone:pr-4',
         drag !== null && 'cursor-grabbing select-none',
       )}
     >

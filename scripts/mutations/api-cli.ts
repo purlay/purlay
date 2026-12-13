@@ -57,7 +57,7 @@ export const API_CLI: readonly Mutation[] = [
     id: 'browser-remeasure-reads-the-first-run-again',
     why: 'measuring again leaves the first run’s files in place, so a measurement that wrote nothing is judged on the numbers it was meant to replace (D-227)',
     file: 'apps/api/src/cli/budget-browser.ts',
-    find: '    await forget(folder, project);\n',
+    find: '    await forget(folder, project, shard);\n',
     replace: '',
     tests: ['apps/api/src/cli/budget-browser.test.ts'],
   },

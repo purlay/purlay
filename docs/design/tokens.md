@@ -217,7 +217,7 @@ record that allows it and names it.
 | --- | --- | --- | --- | --- | --- |
 | `dashboard-dark-ramps` | local-raw | the dark theme’s chart greys: heat #222226–#d2d2db, status #45454e–#b9b9c4, burn-up #4a4a54–#d6d6de | The Overview dashboard’s chart ramps in the dark theme, written in its own stylesheet (approved v1.5, v1.6) before the token file had a chart family. Moving them into tokens.json is a colour change with its own contrast review, not this gate’s. | D-401 | 17 |
 | `dashboard-opacities` | local-raw | 0.35, 0.5, 0.55, 0.7, 0.85 | The opacities the dashboard’s marks fade by, written in its stylesheet before the opacity family existed. A bare number in a stylesheet’s own property is raw since D-401; moving them into the opacity family is the follow-up. | D-401 | 5 |
-| `angles` | local-raw | 0deg | pdf.js’s text layer resets `--rotate` to 0deg in its own contract. A chart’s start, the hatch’s slope and the spinner’s turn read the angle family now (D-403). | D-401 | 1 |
+| `angles` | local-raw | 0deg | pdf.js’s text layer resets `--rotate` to 0deg in its own contract. A chart’s start, the hatch’s slope and the spinner’s turn read the angle family now (D-404). | D-401 | 1 |
 | `dashboard-layers` | local-raw | 1 and 2 | Layers inside one chart’s own stacking context. The zIndex tokens are the page’s layers; these never meet them. | D-401 | 2 |
 | `dashboard-layer-uses` | raw-value | 1 and 2 | Where the chart reads its two local layers (`dashboard-layers`). | D-401 | 4 |
 | `dashboard-measure` | local-raw | 64ch | A reading measure in characters, which no length token can say. | D-401 | 1 |

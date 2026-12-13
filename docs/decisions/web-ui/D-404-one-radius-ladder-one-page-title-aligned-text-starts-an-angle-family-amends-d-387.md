@@ -1,4 +1,4 @@
-# D-403. One radius ladder with a role for each floating kind, one page title, text that starts on the same x, an angle family and the Timeline's own tray row — amends D-387
+# D-404. One radius ladder with a role for each floating kind, one page title, text that starts on the same x, an angle family and the Timeline's own tray row — amends D-387
 
 **Decided (the owner, 2026-12-12, polish round 2 and #1694: "design wins over the scale"; the values are the builder's, measured,
 recorded here).** D-387 put every size on a scale and left the values that were not yet on it in `scale-debt.json`. Step 8 (radius)

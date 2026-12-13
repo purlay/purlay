@@ -54,7 +54,7 @@ views.
 9. **Tokens.** The design's Calendar uses what the Timeline has: today's number is `timeline-today` with `timeline-today-ink`
    (the check fill in the dark themes), a weekend is `timeline-weekend`, a drop is `drop-edge` on `accent-subtle`; their usage
    notes now say the Calendar too, and their pairs already hold every ground the Calendar puts them on. New sizes, each named
-   for the role the design gives it: `size-calendar-week` 96px (a month week's least height), `size-calendar-week-view` 560px,
+   for the role the design gives it: `size-calendar-week` 120px (a month week's least height: the day number, two chips and "+n more"; the design's 96px held one chip in a screen with this much chrome above it), `size-calendar-month` 820px (the month's least height: head, weekdays and six such weeks, under which the page scrolls), `size-calendar-week-view` 560px,
    `size-calendar-day-list` 300px, `size-calendar-day-list-max` 360px, `size-calendar-lift` 220px (the copy a drag carries) and
    `size-calendar-title` 160px (the month name's least width in the head). No threshold changed. One named exception,
    `calendar-week-columns`: a week's `calc(100% / 7)`, a count of days and not a length.
@@ -91,5 +91,5 @@ is bounded by its lanes whatever the number of items (the layout is one pass ove
 
 **Cost of reversing.** `calendar` leaves `SHIPPED_VIEW_KINDS` and `PROJECT_VIEWS`, and returns to `UPCOMING_VIEWS`; a saved view
 of the kind is left out of the bar as before (the server keeps it). The new files go with their tests, the Timeline goes back to
-reading its looks in place, and the tokens are six sizes that nothing else reads. The per-device choices stay in the browser's
+reading its looks in place, and the tokens are seven sizes that nothing else reads. The per-device choices stay in the browser's
 storage unread.

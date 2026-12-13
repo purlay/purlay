@@ -4,7 +4,7 @@
  * to `test-results/performance/<measure>-<project>.json`), and the projects' 5 000-item project
  * (`apps/web/e2e/projects-performance.e2e.ts`, D-369).
  *
- *   bun run budget:browser -- --project <name> [--from <folder>] [--keep <file>] [--remeasure]
+ *   bun run budget:browser -- --project <name> [--shard <1|2>] [--from <folder>] [--keep <file>] [--remeasure]
  *
  * **It blocks on a regression, never on the line**, by the same rule as `budget:latency`: on a hosted
  * runner the channel switch measured 120–170 ms where a laptop measures 33 ms, and moves by tens of
@@ -23,12 +23,23 @@ import { join } from 'node:path';
 import { jumped, optionOf, REGRESSION_FACTOR } from './budget-latency';
 
 /**
+ * The measuring files run on two runners a project (#1713): one pass of them all took 10 to 11.6 minutes, and a
+ * regression measured again made it twice that against a 20-minute job. The second shard is the projects' 5 000-item
+ * world (`projects-performance.e2e.ts`, 6.3 of those minutes); the first is every other file that writes a measurement.
+ * The split is by file, not by Playwright's `--shard`, which counts tests: adding one must not move a measurement to
+ * another runner unseen. `apps/web/playwright.config.ts` holds the same two sets of files (`MEASURING_SHARDS`), and
+ * a test lists both.
+ */
+export type Shard = 1 | 2;
+const SHARDS: readonly Shard[] = [1, 2];
+
+/**
  * Each number: its name in the report, the file it is in, and where in that file. The middle of
  * each run, not its tail: a p95 of twenty is the second-worst of twenty, one stall on a shared
  * machine moves it by half, and a gate that fails on one stall is re-run until nobody reads it
  * (D-49). A real slowdown moves the median. The tests still hold the p95s to their lines.
  */
-const MEASURES = [
+export const MEASURES = [
   { name: 'cold load, median of five', file: 'cold-load', at: ['elapsed'] },
   {
     name: 'keystroke to the document, median',
@@ -115,7 +126,19 @@ const MEASURES = [
     file: 'projects-board-cpu1',
     at: ['viewSwitch', 'firstToFrame'],
   },
-] as const;
+].map((measure) => ({
+  ...measure,
+  shard: measure.file.startsWith('projects-') ? 2 : 1,
+})) as readonly {
+  readonly name: string;
+  readonly file: string;
+  readonly at: readonly string[];
+  readonly shard: Shard;
+}[];
+
+/** The measures a shard owns; with none named, all of them. */
+const ownedBy = (shard: Shard | undefined): typeof MEASURES =>
+  shard === undefined ? MEASURES : MEASURES.filter((measure) => measure.shard === shard);
 
 type Measured = Readonly<Record<string, number>>;
 
@@ -140,9 +163,13 @@ const readJson = async (file: string): Promise<unknown> => {
 };
 
 /** What one project measured, by name; a measure it did not take is absent, not zero. */
-export const measured = async (folder: string, project: string): Promise<Measured> => {
+export const measured = async (
+  folder: string,
+  project: string,
+  shard?: Shard,
+): Promise<Measured> => {
   const found: Record<string, number> = {};
-  for (const measure of MEASURES) {
+  for (const measure of ownedBy(shard)) {
     const file = `${measure.file}-${project}.json`;
     const content = await readJson(join(folder, file));
     if (content === undefined) continue;
@@ -179,11 +206,12 @@ export const historyOf = (kept: unknown): readonly Measured[] => {
 export const judge = (
   now: Measured,
   history: readonly Measured[] | null,
+  shard?: Shard,
 ): { readonly regressed: boolean; readonly lines: readonly string[] } => {
   let regressed = false;
   const lines: string[] = [];
   const newest = history?.at(-1);
-  for (const { name } of MEASURES) {
+  for (const { name } of ownedBy(shard)) {
     const value = now[name];
     const past = (history ?? []).flatMap((run) => (run[name] === undefined ? [] : [run[name]]));
     const before = past.length === 0 ? undefined : slowest(past);
@@ -212,6 +240,7 @@ export const judge = (
  */
 export const measureAlone = async (
   project: string,
+  shard: Shard | undefined,
   spawn: (
     command: string[],
     options: {
@@ -222,14 +251,19 @@ export const measureAlone = async (
   ) => { readonly exited: Promise<number> } = Bun.spawn,
 ): Promise<number> =>
   await spawn(['bun', '--no-env-file', 'run', 'test:e2e', '--', '--workers=1'], {
-    env: { ...process.env, PURLAY_E2E_PROJECT: project, PURLAY_E2E_PERFORMANCE: 'only' },
+    env: {
+      ...process.env,
+      PURLAY_E2E_PROJECT: project,
+      PURLAY_E2E_PERFORMANCE: 'only',
+      PURLAY_E2E_MEASURING_SHARD: shard === undefined ? undefined : String(shard),
+    },
     stdout: 'inherit',
     stderr: 'inherit',
   }).exited;
 
 /** Removes what the project measured, so what is read after measuring again is never the first run's. */
-const forget = async (folder: string, project: string): Promise<void> => {
-  for (const file of new Set(MEASURES.map((measure) => measure.file))) {
+const forget = async (folder: string, project: string, shard?: Shard): Promise<void> => {
+  for (const file of new Set(ownedBy(shard).map((measure) => measure.file))) {
     await rm(join(folder, `${file}-${project}.json`), { force: true });
   }
 };
@@ -240,32 +274,40 @@ const forget = async (folder: string, project: string): Promise<void> => {
  */
 export const main = async (
   args: readonly string[],
-  remeasure: (project: string) => Promise<number> = measureAlone,
+  remeasure: (project: string, shard: Shard | undefined) => Promise<number> = measureAlone,
 ): Promise<{ readonly lines: readonly string[]; readonly code: number }> => {
   const project = optionOf(args, '--project');
   if (project === undefined) return { lines: ['budget:browser needs --project <name>'], code: 1 };
+  const named = optionOf(args, '--shard');
+  const shard = SHARDS.find((candidate) => String(candidate) === named);
+  if (named !== undefined && shard === undefined) {
+    return {
+      lines: [`budget:browser --shard takes ${SHARDS.join(' or ')}, got ${named}`],
+      code: 1,
+    };
+  }
   const folder = optionOf(args, '--from') ?? FROM;
-  let now = await measured(folder, project);
+  let now = await measured(folder, project, shard);
   if (Object.keys(now).length === 0) {
     return { lines: [`budget:browser — nothing was measured for ${project}`], code: 1 };
   }
   const keepFile = optionOf(args, '--keep');
   const kept = keepFile === undefined ? undefined : await readJson(keepFile);
   const history = kept === undefined ? null : historyOf(kept);
-  let { regressed, lines } = judge(now, history);
+  let { regressed, lines } = judge(now, history, shard);
   if (regressed && args.includes('--remeasure')) {
-    await forget(folder, project);
-    const exit = await remeasure(project);
+    await forget(folder, project, shard);
+    const exit = await remeasure(project, shard);
     if (exit !== 0) {
       const failed = `first measurement regressed; measuring again failed (exit ${String(exit)})`;
       return { lines: [...lines, failed], code: 1 };
     }
-    now = await measured(folder, project);
+    now = await measured(folder, project, shard);
     if (Object.keys(now).length === 0) {
       const empty = `first measurement regressed; nothing was measured again for ${project}`;
       return { lines: [...lines, empty], code: 1 };
     }
-    const again = judge(now, history);
+    const again = judge(now, history, shard);
     regressed = again.regressed;
     lines = [...lines, 'first measurement regressed; measured again alone:', ...again.lines];
   }

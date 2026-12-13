@@ -13,13 +13,21 @@ import { readFileSync } from 'node:fs';
 const WORKER_MARKS = new Set(['JEST_WORKER_ID', 'BUN_TEST_WORKER_ID']);
 
 /** The test files Playwright would run for one project with this `PURLAY_E2E_PERFORMANCE`. */
-const listed = (mode: string): { readonly files: readonly string[]; readonly output: string } => {
+const listed = (
+  mode: string,
+  shard = '',
+): { readonly files: readonly string[]; readonly output: string } => {
   const inherited = Object.fromEntries(
     Object.entries(process.env).filter(([name]) => !WORKER_MARKS.has(name)),
   );
   const result = Bun.spawnSync(['bun', 'x', 'playwright', 'test', '--list'], {
     cwd: 'apps/web',
-    env: { ...inherited, PURLAY_E2E_PROJECT: 'chromium-light', PURLAY_E2E_PERFORMANCE: mode },
+    env: {
+      ...inherited,
+      PURLAY_E2E_PROJECT: 'chromium-light',
+      PURLAY_E2E_PERFORMANCE: mode,
+      PURLAY_E2E_MEASURING_SHARD: shard,
+    },
   });
   const output = `${result.stdout.toString()}${result.stderr.toString()}`;
   const files = [...output.matchAll(/› (\S+\.e2e\.ts):/g)].map((match) => match[1] ?? '');
@@ -40,6 +48,31 @@ describe('PURLAY_E2E_PERFORMANCE', () => {
     'only runs the files that write a measurement, and nothing else',
     () => {
       expect(listed('only').files).toEqual(MEASURING);
+    },
+    LISTING_MS,
+  );
+
+  // The files of each shard are `MEASURING_SHARDS` in the config, and which shard owns which measure is `budget-browser.ts`'s:
+  // the one test over both is `budget-browser.test.ts` (every `projects-` measure is the second shard's).
+  test(
+    'only, in a shard, runs that shard’s files: the projects’ 5 000-item world apart from the rest, and together all of them',
+    () => {
+      const first = listed('only', '1').files;
+      const second = listed('only', '2').files;
+      expect(second).toEqual(['projects-performance.e2e.ts']);
+      expect(first).toEqual(MEASURING.filter((file) => !second.includes(file)));
+      expect([...first, ...second].sort()).toEqual(MEASURING);
+    },
+    LISTING_MS,
+  );
+
+  test(
+    'refuses a shard it does not take, rather than running every measurement on a leg meant for half',
+    () => {
+      const { files, output } = listed('only', '3');
+      expect(files).toEqual([]);
+      expect(output).toContain('PURLAY_E2E_MEASURING_SHARD is 3');
+      expect(listed('skip', '1').output).toContain('PURLAY_E2E_MEASURING_SHARD');
     },
     LISTING_MS,
   );
@@ -127,8 +160,9 @@ describe('the browser job', () => {
     expect(job?.strategy?.matrix?.part).toEqual(['suite', 'measurements']);
   });
 
-  // #1713: one project's suite on one runner took 16 to 18.7 of its 20 minutes and was cancelled with nothing failing.
-  test('runs each project’s suite as two shards and its measurements once, every leg inside 20 minutes', () => {
+  // #1713: one project's suite on one runner took 16 to 18.7 of its 20 minutes and was cancelled with nothing failing; its
+  // measurements, 10 to 11.6 minutes a pass and a second pass when one regressed, were cancelled the same way.
+  test('runs each project’s suite as two shards, and its measurements as two where there is a 5 000-item world to measure, every leg inside 20 minutes', () => {
     const matrix = job?.strategy?.matrix ?? {};
     const legs = legsOf(matrix);
     const shards = matrix.shard ?? [];
@@ -137,7 +171,10 @@ describe('the browser job', () => {
       const of = (part: string): Leg[] =>
         legs.filter((leg) => leg.project === project && leg.part === part);
       expect(of('suite').map((leg) => leg.shard)).toEqual([...shards]);
-      expect(of('measurements')).toHaveLength(1);
+      // The projects' specs measure at the wide width only (`isNarrow`): a narrow project has nothing in the second shard.
+      expect(of('measurements').map((leg) => leg.shard)).toEqual(
+        project.endsWith('-narrow') ? [1] : [...shards],
+      );
     }
     expect(steps[suite]?.run).toBe(
       `bun run test:e2e -- --shard=\${{ matrix.shard }}/${String(shards.length)}`,
@@ -179,6 +216,8 @@ describe('the browser job', () => {
       "matrix.part == 'measurements' && steps.unchanged.outputs.unchanged != 'true'",
     );
     expect(steps[alone]?.env?.['PURLAY_E2E_PERFORMANCE']).toBe('only');
+    // Each leg its own files, by the matrix's shard: `budget:browser` is told the same one.
+    expect(steps[alone]?.env?.['PURLAY_E2E_MEASURING_SHARD']).toBe('${{ matrix.shard }}');
     expect(steps[alone]?.env?.['PURLAY_E2E_PROJECT']).toBe(
       steps[suite]?.env?.['PURLAY_E2E_PROJECT'],
     );
@@ -187,7 +226,24 @@ describe('the browser job', () => {
   test('judges what was measured alone, only where it was measured, and measures a regression again', () => {
     expect(budget).toBeGreaterThan(alone);
     expect(steps[budget]?.run).toContain('--remeasure');
+    expect(steps[budget]?.run).toContain('--shard ${{ matrix.shard }}');
     expect(budgetSteps.length).toBe(3);
     for (const step of budgetSteps) expect(step.if).toStartWith("matrix.part == 'measurements'");
+  });
+
+  // Two shards of one project save one file's path: under one key the second save is dropped and main's baseline holds half the measures.
+  test('keeps each shard’s baseline under a key of its own, and still reads the history kept before the shards', () => {
+    const restore = steps.find((step) => step.name === 'the last browser measurement on main');
+    const save = steps.find((step) => step.name === "keep this measurement as main's baseline");
+    const key = 'budget-browser-s${{ matrix.shard }}-${{ matrix.project }}-';
+    expect(restore?.with?.['key']).toBe(`${key}\${{ github.sha }}`);
+    expect(save?.with?.['key']).toBe(`${key}\${{ github.sha }}`);
+    // The old prefix is a second chance, after this shard's own, and cannot match another shard's key (`-s1-` is not a project).
+    expect(String(restore?.with?.['restore-keys']).split('\n').filter(Boolean)).toEqual([
+      key,
+      'budget-browser-${{ matrix.project }}-',
+    ]);
+    expect(restore?.with?.['path']).toBe(save?.with?.['path']);
+    expect(restore?.with?.['path']).toBe('.budget/browser-${{ matrix.project }}.json');
   });
 });

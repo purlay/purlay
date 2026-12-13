@@ -57,17 +57,23 @@ if (only !== '' && !isEngine(only) && !projects.some((definition) => definition.
 const chosen = projects.filter((definition) => only === '' || definition.name === only);
 
 /**
+ * The measuring files run on two runners a project, the measurements being one pass of 10 to 11.6 minutes and a regression
+ * measured again a second (#1713): `PURLAY_E2E_MEASURING_SHARD=2` is the projects' 5 000-item world, `1` the rest. By
+ * file, not by `--shard`, which counts tests: a test added must not move a measurement to another runner unseen.
+ * `apps/api/src/cli/budget-browser.ts` judges the same two sets (`--shard`).
+ */
+const MEASURING_SHARDS = {
+  '1': ['**/performance.e2e.ts', '**/feed-scale.e2e.ts', '**/chat-feed-motion.e2e.ts'],
+  '2': ['**/projects-performance.e2e.ts'],
+} as const;
+
+/**
  * The files that write a measurement `budget:browser` judges, run apart from the rest (D-227):
  * `PURLAY_E2E_PERFORMANCE=skip` runs every other file, `only` runs these alone — the pipeline runs them
  * after the suite, on one worker, so no other test competes for the machine while they measure. Unset,
  * everything runs, as it always has. A value that is neither refuses to run.
  */
-const MEASURING = [
-  '**/performance.e2e.ts',
-  '**/feed-scale.e2e.ts',
-  '**/chat-feed-motion.e2e.ts',
-  '**/projects-performance.e2e.ts',
-];
+const MEASURING = Object.values(MEASURING_SHARDS).flat();
 const PERFORMANCE_MODES = ['', 'skip', 'only'];
 const performanceMode = process.env['PURLAY_E2E_PERFORMANCE'] ?? '';
 if (!PERFORMANCE_MODES.includes(performanceMode)) {
@@ -75,6 +81,18 @@ if (!PERFORMANCE_MODES.includes(performanceMode)) {
     `PURLAY_E2E_PERFORMANCE is ${performanceMode}; it takes skip or only, or nothing`,
   );
 }
+
+const measuringShard = process.env['PURLAY_E2E_MEASURING_SHARD'] ?? '';
+const isMeasuringShard = (name: string): name is keyof typeof MEASURING_SHARDS =>
+  name in MEASURING_SHARDS;
+if (measuringShard !== '' && (performanceMode !== 'only' || !isMeasuringShard(measuringShard))) {
+  throw new Error(
+    `PURLAY_E2E_MEASURING_SHARD is ${measuringShard}; it takes ${Object.keys(MEASURING_SHARDS).join(' or ')}, with PURLAY_E2E_PERFORMANCE=only, or nothing`,
+  );
+}
+const measuringFiles = isMeasuringShard(measuringShard)
+  ? MEASURING_SHARDS[measuringShard]
+  : MEASURING;
 
 /**
  * A server that runs fewer modules than the build carries, apart from the rest (D-250, design §8):
@@ -192,7 +210,7 @@ export default defineConfig({
     moduleSet !== null
       ? MODULE_SETS[moduleSet]
       : performanceMode === 'only'
-        ? MEASURING
+        ? [...measuringFiles]
         : '**/*.e2e.ts',
   testIgnore: [
     ...(moduleSet === null ? Object.values(MODULE_SETS) : []),

@@ -3,7 +3,15 @@ import { describe, expect, test } from 'bun:test';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { HISTORY_LENGTH, historyOf, judge, main, measureAlone, measured } from './budget-browser';
+import {
+  HISTORY_LENGTH,
+  historyOf,
+  judge,
+  main,
+  MEASURES as SHARDED_MEASURES,
+  measureAlone,
+  measured,
+} from './budget-browser';
 
 const folderWith = (files: Record<string, unknown>): string => {
   const folder = mkdtempSync(join(tmpdir(), 'purlay-budget-browser-'));
@@ -364,7 +372,7 @@ test('malformed JSON and missing nested measurements are refused', async () => {
 describe('measuring again alone (D-227)', () => {
   test('runs only the measuring tests of that project, on one worker, and answers their exit code', async () => {
     const asked: { command: string[]; env: Record<string, string | undefined> }[] = [];
-    const code = await measureAlone('chromium-light', (command, options) => {
+    const code = await measureAlone('chromium-light', undefined, (command, options) => {
       asked.push({ command, env: options.env });
       return { exited: Promise.resolve(3) };
     });
@@ -380,5 +388,115 @@ describe('measuring again alone (D-227)', () => {
     ]);
     expect(asked[0]?.env['PURLAY_E2E_PROJECT']).toBe('chromium-light');
     expect(asked[0]?.env['PURLAY_E2E_PERFORMANCE']).toBe('only');
+  });
+
+  test('runs only its shard’s files when it is told a shard, so a remeasure costs one shard, not all of them', async () => {
+    const asked: Record<string, string | undefined>[] = [];
+    await measureAlone('chromium-light', 2, (_command, options) => {
+      asked.push(options.env);
+      return { exited: Promise.resolve(0) };
+    });
+    expect(asked[0]?.['PURLAY_E2E_MEASURING_SHARD']).toBe('2');
+  });
+});
+
+describe('the measurements in shards (#1713)', () => {
+  const projectsFiles = {
+    'projects-list-cpu4-chromium-light.json': {
+      scroll: { frames: { p50: 16.7 } },
+      branch: { toFrame: { p50: 55 } },
+      status: { toFrame: { p50: 48 } },
+      panel: { toFrame: { p50: 60 } },
+    },
+    'projects-board-cpu1-chromium-light.json': { viewSwitch: { firstToFrame: 44 } },
+  };
+  const chatFiles = wide('chromium-light');
+
+  test('a shard reads only the files it owns: the projects’ 5 000-item world is the second, the rest the first', async () => {
+    const folder = folderWith({ ...chatFiles, ...projectsFiles });
+    expect(Object.keys(await measured(folder, 'chromium-light', 1))).toEqual([
+      'cold load, median of five',
+      'keystroke to the document, median',
+      'keystroke to the next frame, median',
+      'channel switch, median',
+    ]);
+    expect(Object.keys(await measured(folder, 'chromium-light', 2))).toEqual([
+      'projects List scroll at 4× CPU, frame median',
+      'projects branch at 4× CPU, to the frame, median',
+      'projects status change at 4× CPU, to the frame, median',
+      'projects panel at 4× CPU, to the frame, median',
+      'projects first Board at 1× CPU',
+    ]);
+    expect(Object.keys(await measured(folder, 'chromium-light'))).toHaveLength(9);
+  });
+
+  test('every measure belongs to exactly one shard', () => {
+    for (const measure of SHARDED_MEASURES)
+      expect(measure.shard, measure.file).toBe(measure.file.startsWith('projects-') ? 2 : 1);
+  });
+
+  test('a shard does not call the other shard’s numbers missing, and still calls its own', () => {
+    const history = [
+      { 'cold load, median of five': 400, 'projects List scroll at 4× CPU, frame median': 16.7 },
+    ];
+    const first = judge({ 'cold load, median of five': 400 }, history, 1);
+    expect(first.regressed).toBe(false);
+    expect(first.lines.join('\n')).not.toContain('projects');
+    const second = judge({ 'cold load, median of five': 400 }, history, 2);
+    expect(second.regressed).toBe(true);
+    expect(second.lines.join('\n')).toContain('List scroll at 4× CPU, frame median: not measured');
+    expect(second.lines.join('\n')).not.toContain('cold load');
+  });
+
+  test('measures a regression again for its own shard, and forgets only that shard’s files', async () => {
+    const keep = join(mkdtempSync(join(tmpdir(), 'purlay-budget-keep-')), 'browser.json');
+    const run = { 'projects List scroll at 4× CPU, frame median': 16.7 };
+    await Bun.write(keep, JSON.stringify({ history: [run, run, run] }));
+    const folder = folderWith({
+      ...chatFiles,
+      'projects-list-cpu4-chromium-light.json': {
+        scroll: { frames: { p50: 90 } },
+        branch: { toFrame: { p50: 55 } },
+        status: { toFrame: { p50: 48 } },
+        panel: { toFrame: { p50: 60 } },
+      },
+    });
+    const asked: (1 | 2 | undefined)[] = [];
+    const result = await main(
+      [
+        '--project',
+        'chromium-light',
+        '--shard',
+        '2',
+        '--from',
+        folder,
+        '--keep',
+        keep,
+        '--remeasure',
+      ],
+      (_project, shard) => {
+        asked.push(shard);
+        writeFileSync(
+          join(folder, 'projects-list-cpu4-chromium-light.json'),
+          JSON.stringify({
+            scroll: { frames: { p50: 16.7 } },
+            branch: { toFrame: { p50: 55 } },
+            status: { toFrame: { p50: 48 } },
+            panel: { toFrame: { p50: 60 } },
+          }),
+        );
+        return Promise.resolve(0);
+      },
+    );
+    expect(result.code).toBe(0);
+    expect(asked).toEqual([2]);
+    // The first shard's file was not this run's to remove.
+    expect(await Bun.file(join(folder, 'cold-load-chromium-light.json')).exists()).toBe(true);
+  });
+
+  test('refuses a shard that does not exist, rather than judging nothing', async () => {
+    const result = await main(['--project', 'chromium-light', '--shard', '3']);
+    expect(result.code).toBe(1);
+    expect(result.lines.join('\n')).toContain('--shard takes 1 or 2');
   });
 });

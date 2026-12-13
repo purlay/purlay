@@ -427,7 +427,10 @@ jobs:
     # suite rather than after it, so measuring alone adds no time to the run.
     # Each project's suite is two shards (#1713): on one runner its 505 tests took 16 to 18.7 minutes on two
     # workers, and the job was cancelled at 20 with nothing failing. Two runners keep two workers each, so a
-    # test competes for a runner exactly as before; the measurements are one leg, as `exclude` says.
+    # test competes for a runner exactly as before. The measurements are two shards too, by file and not by test
+    # (`MEASURING_SHARDS`, `playwright.config.ts`): one pass of them took 10 to 11.6 minutes, and a regression measured
+    # again a second pass, which cancelled the job at 20. The second shard is the projects' 5 000-item world, which the
+    # narrow projects do not measure, so they keep one leg, as `exclude` says.
     strategy:
       fail-fast: false
       matrix:
@@ -435,7 +438,11 @@ jobs:
         part: [suite, measurements]
         shard: [1, 2]
         exclude:
-          - part: measurements
+          - project: chromium-dark-narrow
+            part: measurements
+            shard: 2
+          - project: chromium-light-narrow
+            part: measurements
             shard: 2
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -526,8 +533,13 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .budget/browser-${{ matrix.project }}.json
-          key: budget-browser-${{ matrix.project }}-${{ github.sha }}
-          restore-keys: budget-browser-${{ matrix.project }}-
+          # A key a shard each: the two save one path, and under one key the second save would be dropped. The history
+          # kept before the shards (`budget-browser-<project>-`) is the second chance, so the first runs are judged
+          # against it; `-s1-` is not a project's name, so that prefix cannot match a shard's own.
+          key: budget-browser-s${{ matrix.shard }}-${{ matrix.project }}-${{ github.sha }}
+          restore-keys: |
+            budget-browser-s${{ matrix.shard }}-${{ matrix.project }}-
+            budget-browser-${{ matrix.project }}-
       # A kept measurement of exactly these inputs is the same code: measuring again could only find noise (D-399).
       - name: whether this change can move what is measured
         id: unchanged
@@ -548,16 +560,17 @@ jobs:
         env:
           PURLAY_E2E_PROJECT: ${{ matrix.project }}
           PURLAY_E2E_PERFORMANCE: only
+          PURLAY_E2E_MEASURING_SHARD: ${{ matrix.shard }}
 
       - name: the browser budgets hold against main's last measurement
         if: matrix.part == 'measurements' && steps.unchanged.outputs.unchanged != 'true'
-        run: bun run budget:browser -- --project ${{ matrix.project }} --keep .budget/browser-${{ matrix.project }}.json --remeasure
+        run: bun run budget:browser -- --project ${{ matrix.project }} --shard ${{ matrix.shard }} --keep .budget/browser-${{ matrix.project }}.json --remeasure
       - name: keep this measurement as main's baseline
         if: matrix.part == 'measurements' && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.unchanged.outputs.unchanged != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .budget/browser-${{ matrix.project }}.json
-          key: budget-browser-${{ matrix.project }}-${{ github.sha }}
+          key: budget-browser-s${{ matrix.shard }}-${{ matrix.project }}-${{ github.sha }}
 
       # The proof the next run looks for (D-399): kept only when this leg did its work, and it succeeded.
       - name: keep a proof that this leg passed on these inputs

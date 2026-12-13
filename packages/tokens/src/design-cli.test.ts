@@ -31,7 +31,7 @@ const repository = (exceptions: readonly object[], record = ''): string => {
   writeFileSync(join(root, 'apps/web/src/index.css'), STYLESHEET);
   writeFileSync(
     join(root, 'apps/web/src/a.tsx'),
-    'export const A = () => <div className="flex rounded-lg -z-10" />;\n',
+    'export const A = () => <div className="flex rounded-primary -z-10" />;\n',
   );
   writeFileSync(join(root, 'packages/tokens/exceptions.json'), JSON.stringify({ exceptions }));
   writeFileSync(join(root, 'docs/decisions/web-ui/D-7-layers.md'), `# D-7. Layers\n\n${record}\n`);
@@ -76,8 +76,8 @@ describe('design:report', () => {
     expect(status).toBe(0);
     expect(out).toContain('# Design report (D-401): measured, never failing');
     expect(out).toContain('hard findings 1');
-    // An off-scale token's use (`rounded-lg`, 10px) is reported, and the run still passes.
-    expect(out).toContain('off-scale radius 10px rounded-lg in A');
+    // An off-scale token's use (`rounded-primary`, 9px) is reported, and the run still passes.
+    expect(out).toContain('off-scale radius 9px rounded-primary in A');
   });
 
   test('fails when it cannot run: a base that is no commit', () => {

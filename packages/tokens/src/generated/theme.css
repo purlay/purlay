@@ -390,6 +390,7 @@
   --height-timeline-head: var(--size-timeline-head);
   --height-timeline-row: var(--size-timeline-row);
   --height-timeline-bar: var(--size-timeline-bar);
+  --height-timeline-tray-row: var(--size-timeline-tray-row);
   --container-timeline-tray: var(--size-timeline-tray);
   --breakpoint-narrow: 900px;
   --breakpoint-phone: 720px;
@@ -803,14 +804,6 @@
   border-radius: var(--radius-4);
 }
 
-@utility rounded-hair {
-  border-radius: var(--radius-hair);
-}
-
-@utility rounded-bar {
-  border-radius: var(--radius-bar);
-}
-
 @utility rounded-sm {
   border-radius: var(--radius-sm);
 }
@@ -835,16 +828,8 @@
   border-radius: var(--radius-primary);
 }
 
-@utility rounded-lg {
-  border-radius: var(--radius-lg);
-}
-
 @utility rounded-xl {
   border-radius: var(--radius-xl);
-}
-
-@utility rounded-2xl {
-  border-radius: var(--radius-2xl);
 }
 
 @utility rounded-3xl {
@@ -861,6 +846,10 @@
 
 @utility rounded-card {
   border-radius: var(--radius-card);
+}
+
+@utility rounded-popover {
+  border-radius: var(--radius-popover);
 }
 
 @utility rounded-overlay {

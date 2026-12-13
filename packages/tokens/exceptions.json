@@ -45,14 +45,10 @@
       "id": "angles",
       "gate": "local-raw",
       "sites": [
-        "local-raw @utility work-dash { --dash-quarter-back: -90deg }",
-        "local-raw @utility work-dash { --dash-eighth: 45deg }",
-        "local-raw @utility work-dash { --dash-hatch-angle: 135deg }",
-        "local-raw @utility action-spin { --whole-turn: 1turn }",
         "local-raw [data-pdf-text-layer] > :not(.markedContent), [data-pdf-text-layer] .markedContent span:not(.markedContent) { --rotate: 0deg }"
       ],
-      "value": "-90deg, 45deg, 135deg, 1turn, 0deg",
-      "reason": "Angles: a chart’s start, a hatch, a spinner’s turn. The token file has no angle family (polish round 2 §9).",
+      "value": "0deg",
+      "reason": "pdf.js’s text layer resets `--rotate` to 0deg in its own contract. A chart’s start, the hatch’s slope and the spinner’s turn read the angle family now (D-403).",
       "decision": "D-401"
     },
     {

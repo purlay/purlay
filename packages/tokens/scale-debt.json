@@ -3,7 +3,6 @@
   "tokens": {
     "text-dash-cell": "10.5px",
     "text-dash-axis": "11.5px",
-    "text-dash-why": "13.5px",
     "text-dash-fig": "26px",
     "leading-dash-copy": "19px",
     "leading-dash-figure": "26px",
@@ -31,27 +30,10 @@
     "space-28": "112px",
     "space-30": "120px",
     "space-84": "336px",
-    "radius-hair": "1px",
-    "radius-bar": "3px",
-    "radius-check": "5px",
-    "radius-chip": "6px",
-    "radius-segment": "7px",
     "radius-primary": "9px",
-    "radius-lg": "10px",
-    "radius-2xl": "14px",
-    "size-stage-head": "69px",
-    "size-stage-head-comfortable": "73px",
     "stroke-work-icon": "1.75px",
     "stroke-check-mark": "2.25px",
     "stroke-icon-light": "1.25px",
-    "text-heading": "15px / 22.05px / -0.008em",
-    "text-workspace": "15px / 20px / -0.008em",
-    "text-empty-title": "15px / 20px / 0em",
-    "text-nav-count": "12.5px / 18px / 0em",
-    "text-group-pill": "13px / 16px / 0em",
-    "text-badge-count": "9.5px / 14px / 0em",
-    "text-initials-xs": "8px / 10px / 0em",
-    "text-initials-sm": "9.5px / 12px / 0em",
-    "text-initials-lg": "13.5px / 17px / 0em"
+    "text-initials-xs": "8px / 10px / 0em"
   }
 }

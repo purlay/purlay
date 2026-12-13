@@ -322,21 +322,18 @@ export const radiusTokens = [
   'radius-2',
   'radius-3',
   'radius-4',
-  'radius-hair',
-  'radius-bar',
   'radius-sm',
   'radius-check',
   'radius-chip',
   'radius-segment',
   'radius-md',
   'radius-primary',
-  'radius-lg',
   'radius-xl',
-  'radius-2xl',
   'radius-3xl',
   'radius-control',
   'radius-row',
   'radius-card',
+  'radius-popover',
   'radius-overlay',
   'radius-pill',
 ] as const;
@@ -537,6 +534,7 @@ export const sizeTokens = [
   'size-timeline-head',
   'size-timeline-row',
   'size-timeline-bar',
+  'size-timeline-tray-row',
   'size-timeline-tray',
 ] as const;
 
@@ -551,6 +549,13 @@ export const zIndexTokens = [
 
 export const opacityTokens = [
   'opacity-carried',
+] as const;
+
+export const angleTokens = [
+  'angle-hatch',
+  'angle-quarter-back',
+  'angle-eighth',
+  'angle-turn',
 ] as const;
 
 export const borderWidthTokens = [
@@ -676,6 +681,7 @@ export type TokenName =
   | (typeof sizeTokens)[number]
   | (typeof zIndexTokens)[number]
   | (typeof opacityTokens)[number]
+  | (typeof angleTokens)[number]
   | (typeof borderWidthTokens)[number]
   | (typeof durationTokens)[number]
   | (typeof easingTokens)[number];
@@ -840,8 +846,8 @@ export const lengthPx = {
   'size-list-due-laptop': 88,
   'size-list-prio': 100,
   'size-list-prio-narrow': 92,
-  'size-stage-head': 69,
-  'size-stage-head-comfortable': 73,
+  'size-stage-head': 68,
+  'size-stage-head-comfortable': 72,
   'size-stage-head-phone': 84,
   'size-refusal': 72,
   'size-composer-field': 48,
@@ -892,5 +898,6 @@ export const lengthPx = {
   'size-timeline-head': 48,
   'size-timeline-row': 40,
   'size-timeline-bar': 24,
+  'size-timeline-tray-row': 40,
   'size-timeline-tray': 280,
 } as const;

@@ -271,9 +271,14 @@ export const TimelineList = ({
                 ) : null}
               </span>
               {conflicts.length === 0 ? null : (
-                <span className="flex items-center gap-1 text-fine-loose font-medium text-timeline-conflict">
-                  <WorkGlyph name="alert" size="sm" />
-                  {t('projects.timeline.conflictAfter', { names: conflicts.join(', ') })}
+                <span
+                  role="gridcell"
+                  className="flex items-center gap-1 text-fine-loose font-medium text-timeline-conflict"
+                >
+                  <WorkGlyph name="alert" size="sm" className="shrink-0" />
+                  <span className="min-w-0 truncate">
+                    {t('projects.timeline.conflictAfter', { names: conflicts.join(', ') })}
+                  </span>
                 </span>
               )}
             </div>

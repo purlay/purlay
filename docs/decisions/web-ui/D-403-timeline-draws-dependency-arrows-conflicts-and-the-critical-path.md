@@ -19,8 +19,9 @@ on the grid come in the fourth, Calendar in the fifth.
    the rows stay as they are. Elbows rounded; a successor that starts before the arrow has room to turn goes back under its
    blocker's row. The arrows of the item under the pointer or the keyboard are lit in today's blue. The layer is `aria-hidden`:
    each bar's row says in its name what blocks it ("blocked by WEB-2, WEB-3"), and an item of another project is named with
-   "(other project)". A relates link is no arrow. A link to an item with no days, or to a row that a fold or a filter has
-   left out, is not drawn (its blocker's name is still in the row's).
+   "(other project)". A relates link is no arrow. A link with an end that has no days (a stage or an item with no date), or to a row
+   that a fold or a filter has left out, is not drawn; one whose ends both have days is still named in its items' rows when a
+   fold hides the other end.
 3. **Another project's item** has no row here: its arrow is a 24px stub into or out of the bar with a small marker (a box
    with an arrow leaving it), at the end that is not this project's. The design draws none; this is the builder's minimum.
 4. **A conflict** is a successor that starts on the day its blocker ends or before (D-397). Its arrow is dashed and 2px in

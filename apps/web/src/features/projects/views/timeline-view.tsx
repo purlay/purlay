@@ -146,7 +146,8 @@ const TimelineBody = ({ work, view, actions, label }: ProjectViewProps): React.J
     isContainer: container,
     keyOf,
     otherProject: t('projects.timeline.otherProject'),
-    showCritical,
+    // A phone has neither the switch nor the arrows: a path kept from a wider window is not shown there.
+    showCritical: showCritical && !phone,
   });
   const loop = plan.view.cycle;
 

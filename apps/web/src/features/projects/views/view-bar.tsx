@@ -476,6 +476,8 @@ export const ViewBar = memo(function ViewBar({
         className={cn(
           TAB,
           compact ? 'px-2' : 'px-3',
+          // The first view's icon starts where the page's title does.
+          !compact && tab.id === standard[0]?.id && FLUSH_FIRST,
           isCurrent ? 'text-ink' : 'text-ink-secondary hover:bg-table-hover hover:text-ink',
           isCurrent && withMenu && 'pr-0-5',
         )}
@@ -585,7 +587,7 @@ export const ViewBar = memo(function ViewBar({
         ref={strip}
         onScroll={edges}
         data-view-tabs=""
-        className="flex min-w-0 items-end gap-0-5 phone:[&>a:first-child]:pl-0 max-phone:flex-1 max-phone:overflow-x-auto max-phone:view-strip max-phone:-mb-1 max-phone:px-0-5 max-phone:pt-0-5 max-phone:pb-1"
+        className="flex min-w-0 items-end gap-0-5 max-phone:flex-1 max-phone:overflow-x-auto max-phone:view-strip max-phone:-mb-1 max-phone:px-0-5 max-phone:pt-0-5 max-phone:pb-1"
       >
         {standard.map(renderTab)}
         {savedTabs.length > 0 && savedShown ? (
@@ -692,7 +694,12 @@ export const ViewBar = memo(function ViewBar({
           <span key={tab.id} className="contents">
             <span
               data-full={tab.id}
-              className={cn(TAB, 'px-3', tab.id === currentId && withMenu && 'pr-0-5')}
+              className={cn(
+                TAB,
+                'px-3',
+                tab.id === standard[0]?.id && FLUSH_FIRST,
+                tab.id === currentId && withMenu && 'pr-0-5',
+              )}
             >
               {tabLook(tab, false)}
             </span>
@@ -727,6 +734,9 @@ const sameSet = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean =>
   a.size === b.size && [...a].every((each) => b.has(each));
 
 /** A tab: 36 tall (40 on a phone), its top corners round, 13px medium words, a 16px glyph. */
+/** A desk's first view drops its left padding, so its icon starts at the page title's edge (a phone keeps its own inset). */
+const FLUSH_FIRST = 'phone:pl-0';
+
 const TAB =
   'relative inline-flex h-view-tab shrink-0 items-center gap-1 rounded-view-tab text-control whitespace-nowrap no-underline transition-colors duration-hover ease-standard select-none max-phone:h-10 touch-pan-x';
 /**

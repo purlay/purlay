@@ -50,26 +50,29 @@ describe('what the browser tests measured', () => {
   test("reads the projects' 5 000-item figures: the middle of each run at 4× CPU, the first openings at 1×", async () => {
     const folder = folderWith({
       'projects-list-cpu4-chromium-light.json': {
-        scroll: { frames: { p50: 16.7 } },
+        scroll: { frames: { p50: 16.7, mean: 16.7 } },
         branch: { toFrame: { p50: 55 } },
         status: { toFrame: { p50: 48 } },
         panel: { toFrame: { p50: 60 } },
       },
       'projects-list-cpu1-chromium-light.json': { panel: { firstToFrame: 148 } },
       'projects-board-cpu4-chromium-light.json': {
-        columnScroll: { frames: { p50: 16.7 } },
-        drag: { frames: { p50: 16.7 } },
+        columnScroll: { frames: { p50: 16.7, mean: 16.7 } },
+        drag: { frames: { p50: 16.7, mean: 16.7 } },
         viewSwitch: { cachedToFrame: { p50: 50 } },
       },
       'projects-board-cpu1-chromium-light.json': { viewSwitch: { firstToFrame: 44 } },
     });
     expect(await measured(folder, 'chromium-light')).toEqual({
+      'projects List scroll at 4× CPU, frame mean': 16.7,
       'projects List scroll at 4× CPU, frame median': 16.7,
       'projects branch at 4× CPU, to the frame, median': 55,
       'projects status change at 4× CPU, to the frame, median': 48,
       'projects panel at 4× CPU, to the frame, median': 60,
       'projects first panel at 1× CPU': 148,
+      'projects Board column scroll at 4× CPU, frame mean': 16.7,
       'projects Board column scroll at 4× CPU, frame median': 16.7,
+      'projects card drag at 4× CPU, frame mean': 16.7,
       'projects card drag at 4× CPU, frame median': 16.7,
       'projects cached view switch at 4× CPU, median': 50,
       'projects first Board at 1× CPU': 44,
@@ -400,10 +403,71 @@ describe('measuring again alone (D-227)', () => {
   });
 });
 
+describe('scroll and zoom smoothness is judged by the mean frame time, not the median (#1770)', () => {
+  const scroll = 'projects Timeline scroll at 4× CPU';
+  const kept = (mean: number, median: number): Record<string, number> => ({
+    [`${scroll}, frame mean`]: mean,
+    [`${scroll}, frame median`]: median,
+  });
+
+  test('a median that steps from 33.3 to 50 ms while the mean is flat is not a regression', () => {
+    const verdict = judge(kept(33.8, 50), [kept(33.5, 33.3), kept(33.5, 33.3), kept(33.5, 33.3)]);
+    expect(verdict.regressed).toBe(false);
+    expect(verdict.lines).toContain(`${scroll}, frame mean: 33.8 ms, was 33.5 ms`);
+  });
+
+  test('a 1.5× slower mean still regresses, with the median flat', () => {
+    const verdict = judge(kept(33.5 * 1.6, 33.3), [
+      kept(33.5, 33.3),
+      kept(33.5, 33.3),
+      kept(33.5, 33.3),
+    ]);
+    expect(verdict.regressed).toBe(true);
+    expect(verdict.lines.join('\n')).toContain('REGRESSED');
+  });
+
+  test('the median is printed for context and never judged', () => {
+    const verdict = judge(kept(33.5, 500), [kept(33.5, 16.7)]);
+    expect(verdict.regressed).toBe(false);
+    expect(verdict.lines).toContain(
+      `${scroll}, frame median: 500.0 ms, was 16.7 ms (context, not judged)`,
+    );
+  });
+
+  test('the first run after the change, with a history that has no mean, is recorded and says so', () => {
+    const verdict = judge(kept(33.5, 33.3), [{ [`${scroll}, frame median`]: 33.3 }]);
+    expect(verdict.regressed).toBe(false);
+    expect(verdict.lines).toContain(
+      `${scroll}, frame mean: 33.5 ms — NEW, recorded for the next runs, nothing compared`,
+    );
+  });
+});
+
+describe('the Calendar chip drag is judged by the mean too (#1770)', () => {
+  const drag = 'projects Calendar chip drag at 4× CPU';
+
+  test('reads the mean and the median of its frames, and records the mean as NEW against an older history', async () => {
+    const folder = folderWith({
+      'projects-calendar-cpu4-chromium-light.json': {
+        viewSwitch: { cachedToFrame: { p50: 40 } },
+        monthSwitch: { p50: 30 },
+        drag: { frames: { p50: 33.3, mean: 35.2 } },
+      },
+    });
+    const now = await measured(folder, 'chromium-light');
+    expect(now).toMatchObject({ [`${drag}, frame mean`]: 35.2, [`${drag}, frame median`]: 33.3 });
+    const verdict = judge(now, [{ [`${drag}, frame median`]: 33.3 }]);
+    expect(verdict.regressed).toBe(false);
+    expect(verdict.lines).toContain(
+      `${drag}, frame mean: 35.2 ms — NEW, recorded for the next runs, nothing compared`,
+    );
+  });
+});
+
 describe('the measurements in shards (#1713)', () => {
   const projectsFiles = {
     'projects-list-cpu4-chromium-light.json': {
-      scroll: { frames: { p50: 16.7 } },
+      scroll: { frames: { p50: 16.7, mean: 16.7 } },
       branch: { toFrame: { p50: 55 } },
       status: { toFrame: { p50: 48 } },
       panel: { toFrame: { p50: 60 } },
@@ -421,13 +485,14 @@ describe('the measurements in shards (#1713)', () => {
       'channel switch, median',
     ]);
     expect(Object.keys(await measured(folder, 'chromium-light', 2))).toEqual([
+      'projects List scroll at 4× CPU, frame mean',
       'projects List scroll at 4× CPU, frame median',
       'projects branch at 4× CPU, to the frame, median',
       'projects status change at 4× CPU, to the frame, median',
       'projects panel at 4× CPU, to the frame, median',
       'projects first Board at 1× CPU',
     ]);
-    expect(Object.keys(await measured(folder, 'chromium-light'))).toHaveLength(9);
+    expect(Object.keys(await measured(folder, 'chromium-light'))).toHaveLength(10);
   });
 
   test('every measure belongs to exactly one shard', () => {
@@ -437,25 +502,25 @@ describe('the measurements in shards (#1713)', () => {
 
   test('a shard does not call the other shard’s numbers missing, and still calls its own', () => {
     const history = [
-      { 'cold load, median of five': 400, 'projects List scroll at 4× CPU, frame median': 16.7 },
+      { 'cold load, median of five': 400, 'projects List scroll at 4× CPU, frame mean': 16.7 },
     ];
     const first = judge({ 'cold load, median of five': 400 }, history, 1);
     expect(first.regressed).toBe(false);
     expect(first.lines.join('\n')).not.toContain('projects');
     const second = judge({ 'cold load, median of five': 400 }, history, 2);
     expect(second.regressed).toBe(true);
-    expect(second.lines.join('\n')).toContain('List scroll at 4× CPU, frame median: not measured');
+    expect(second.lines.join('\n')).toContain('List scroll at 4× CPU, frame mean: not measured');
     expect(second.lines.join('\n')).not.toContain('cold load');
   });
 
   test('measures a regression again for its own shard, and forgets only that shard’s files', async () => {
     const keep = join(mkdtempSync(join(tmpdir(), 'purlay-budget-keep-')), 'browser.json');
-    const run = { 'projects List scroll at 4× CPU, frame median': 16.7 };
+    const run = { 'projects List scroll at 4× CPU, frame mean': 16.7 };
     await Bun.write(keep, JSON.stringify({ history: [run, run, run] }));
     const folder = folderWith({
       ...chatFiles,
       'projects-list-cpu4-chromium-light.json': {
-        scroll: { frames: { p50: 90 } },
+        scroll: { frames: { p50: 90, mean: 90 } },
         branch: { toFrame: { p50: 55 } },
         status: { toFrame: { p50: 48 } },
         panel: { toFrame: { p50: 60 } },
@@ -479,7 +544,7 @@ describe('the measurements in shards (#1713)', () => {
         writeFileSync(
           join(folder, 'projects-list-cpu4-chromium-light.json'),
           JSON.stringify({
-            scroll: { frames: { p50: 16.7 } },
+            scroll: { frames: { p50: 16.7, mean: 16.7 } },
             branch: { toFrame: { p50: 55 } },
             status: { toFrame: { p50: 48 } },
             panel: { toFrame: { p50: 60 } },

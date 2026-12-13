@@ -97,6 +97,15 @@ const percentile = (values: readonly number[], p: number): number => {
 /** To the tenth of a millisecond: the resolution the page's clock gives, so a frame of 16.7 ms is not read as 16.700000001. */
 const tenth = (value: number): number => Math.round(value * 10) / 10;
 
+/**
+ * The mean frame time over the fixed interaction (#1770): continuous, where the median sits on the display's refresh steps
+ * (16.7, 33.3, 50 ms), so `budget:browser` judges smoothness by it.
+ */
+const meanOf = (values: readonly number[]): number =>
+  values.length === 0
+    ? Number.NaN
+    : tenth(values.reduce((sum, value) => sum + value, 0) / values.length);
+
 const summary = (values: readonly number[]): { p50: number; p95: number; max: number } => ({
   p50: tenth(percentile(values, 50)),
   p95: tenth(percentile(values, 95)),
@@ -321,13 +330,13 @@ const framesWhile = async (
 };
 
 interface Frames {
-  readonly frames: { p50: number; p95: number; max: number; count: number };
+  readonly frames: { p50: number; p95: number; max: number; mean: number; count: number };
   readonly longTasks: number;
   readonly longestTask: number;
 }
 
 const framesOf = (frames: readonly number[], long: readonly number[]): Frames => ({
-  frames: { ...summary(frames), count: frames.length },
+  frames: { ...summary(frames), mean: meanOf(frames), count: frames.length },
   longTasks: long.length,
   longestTask: long.length === 0 ? 0 : tenth(Math.max(...long)),
 });

@@ -39,6 +39,22 @@ const SHARDS: readonly Shard[] = [1, 2];
  * machine moves it by half, and a gate that fails on one stall is re-run until nobody reads it
  * (D-49). A real slowdown moves the median. The tests still hold the p95s to their lines.
  */
+/**
+ * A scroll or a zoom is judged by the mean of its frame times, not by their median (#1770). The median of a run of
+ * frames sits on the display's refresh steps (16.7, 33.3, 50 ms), so a runner a few frames slower moved it a whole step
+ * and failed a gate whose limit is a ratio of the last step; the mean over the same fixed, time-driven interaction is
+ * continuous (it is the interval over the frame count), so it moves with the slowdown and not with the step. The
+ * median is still printed, for context, and never judged.
+ */
+const frameTimes = (
+  name: string,
+  file: string,
+  at: readonly string[],
+): readonly { name: string; file: string; at: readonly string[]; context?: true }[] => [
+  { name: `${name}, frame mean`, file, at: [...at, 'frames', 'mean'] },
+  { name: `${name}, frame median`, file, at: [...at, 'frames', 'p50'], context: true },
+];
+
 export const MEASURES = [
   { name: 'cold load, median of five', file: 'cold-load', at: ['elapsed'] },
   {
@@ -59,11 +75,7 @@ export const MEASURES = [
   },
   // The projects' 5 000-item project (`projects-performance.e2e.ts`, D-369): the middle of each run at 4× CPU, and the
   // first openings at 1×, which happen once a page and have no middle.
-  {
-    name: 'projects List scroll at 4× CPU, frame median',
-    file: 'projects-list-cpu4',
-    at: ['scroll', 'frames', 'p50'],
-  },
+  ...frameTimes('projects List scroll at 4× CPU', 'projects-list-cpu4', ['scroll']),
   {
     name: 'projects branch at 4× CPU, to the frame, median',
     file: 'projects-list-cpu4',
@@ -84,43 +96,23 @@ export const MEASURES = [
     file: 'projects-list-cpu1',
     at: ['panel', 'firstToFrame'],
   },
-  {
-    name: 'projects Board column scroll at 4× CPU, frame median',
-    file: 'projects-board-cpu4',
-    at: ['columnScroll', 'frames', 'p50'],
-  },
-  {
-    name: 'projects card drag at 4× CPU, frame median',
-    file: 'projects-board-cpu4',
-    at: ['drag', 'frames', 'p50'],
-  },
+  ...frameTimes('projects Board column scroll at 4× CPU', 'projects-board-cpu4', ['columnScroll']),
+  ...frameTimes('projects card drag at 4× CPU', 'projects-board-cpu4', ['drag']),
   {
     name: 'projects cached view switch at 4× CPU, median',
     file: 'projects-board-cpu4',
     at: ['viewSwitch', 'cachedToFrame', 'p50'],
   },
   // The Timeline (D-398): its rows scrolled every branch open, and its zoom swept by Ctrl + wheel, at 4× CPU.
-  {
-    name: 'projects Timeline scroll at 4× CPU, frame median',
-    file: 'projects-timeline-cpu4',
-    at: ['scroll', 'frames', 'p50'],
-  },
-  {
-    name: 'projects Timeline zoom at 4× CPU, frame median',
-    file: 'projects-timeline-cpu4',
-    at: ['zoom', 'frames', 'p50'],
-  },
+  ...frameTimes('projects Timeline scroll at 4× CPU', 'projects-timeline-cpu4', ['scroll']),
+  ...frameTimes('projects Timeline zoom at 4× CPU', 'projects-timeline-cpu4', ['zoom']),
   // The same with 10 000 blocks links, their arrows drawn for the rows in sight and the critical path on (D-403).
-  {
-    name: 'projects Timeline with links, scroll at 4× CPU, frame median',
-    file: 'projects-timeline-links-cpu4',
-    at: ['scroll', 'frames', 'p50'],
-  },
-  {
-    name: 'projects Timeline with links, zoom at 4× CPU, frame median',
-    file: 'projects-timeline-links-cpu4',
-    at: ['zoom', 'frames', 'p50'],
-  },
+  ...frameTimes('projects Timeline with links, scroll at 4× CPU', 'projects-timeline-links-cpu4', [
+    'scroll',
+  ]),
+  ...frameTimes('projects Timeline with links, zoom at 4× CPU', 'projects-timeline-links-cpu4', [
+    'zoom',
+  ]),
   // The Calendar (D-406): a month of 1 000 dated items drawn from nothing and changed, and a chip dragged, at 4× CPU.
   {
     name: 'projects Calendar drawn at 4× CPU, to the frame, median',
@@ -132,11 +124,7 @@ export const MEASURES = [
     file: 'projects-calendar-cpu4',
     at: ['monthSwitch', 'p50'],
   },
-  {
-    name: 'projects Calendar chip drag at 4× CPU, frame median',
-    file: 'projects-calendar-cpu4',
-    at: ['drag', 'frames', 'p50'],
-  },
+  ...frameTimes('projects Calendar chip drag at 4× CPU', 'projects-calendar-cpu4', ['drag']),
   {
     name: 'projects first Board at 1× CPU',
     file: 'projects-board-cpu1',
@@ -150,6 +138,8 @@ export const MEASURES = [
   readonly file: string;
   readonly at: readonly string[];
   readonly shard: Shard;
+  /** Printed beside the judged numbers and never judged: it can neither regress nor go missing. */
+  readonly context?: true;
 }[];
 
 /** The measures a shard owns; with none named, all of them. */
@@ -227,15 +217,27 @@ export const judge = (
   let regressed = false;
   const lines: string[] = [];
   const newest = history?.at(-1);
-  for (const { name } of ownedBy(shard)) {
+  for (const { name, context } of ownedBy(shard)) {
     const value = now[name];
     const past = (history ?? []).flatMap((run) => (run[name] === undefined ? [] : [run[name]]));
     const before = past.length === 0 ? undefined : slowest(past);
     const was = before === undefined ? '' : `, was ${before.toFixed(1)} ms`;
+    if (context === true) {
+      if (value !== undefined)
+        lines.push(`${name}: ${value.toFixed(1)} ms${was} (context, not judged)`);
+      continue;
+    }
     if (value === undefined) {
       if (newest?.[name] === undefined) continue;
       regressed = true;
       lines.push(`${name}: not measured${was} — MISSING`);
+      continue;
+    }
+    if (before === undefined && newest !== undefined) {
+      // A number the history has never held (a new statistic, #1770): recorded now, compared from the next run.
+      lines.push(
+        `${name}: ${value.toFixed(1)} ms — NEW, recorded for the next runs, nothing compared`,
+      );
       continue;
     }
     const worse = jumped(

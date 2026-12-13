@@ -11,6 +11,7 @@ import {
   agendaOf,
   daysOfWeek,
   monthIndexOf,
+  monthStartOf,
   monthWeeks,
   type CalendarEntry,
 } from './calendar-model';
@@ -45,7 +46,8 @@ const Month = memo(function Month({
   readonly onChoose: (day: number) => void;
 }): React.JSX.Element {
   const { t } = words;
-  const weeks = useMemo(() => monthWeeks(chosen, weekStart), [chosen, weekStart]);
+  const monthFrom = monthStartOf(chosen);
+  const weeks = useMemo(() => monthWeeks(monthFrom, weekStart), [monthFrom, weekStart]);
   const month = monthIndexOf(chosen);
   // What falls due on each day, in one pass.
   const due = useMemo(() => {
@@ -61,15 +63,15 @@ const Month = memo(function Month({
   }, [entries, today]);
   return (
     <div
-      role="grid"
+      role="group"
       aria-label={t('projects.calendar.agendaDays', { month: words.monthYear(chosen) })}
       className="shrink-0 border-b-hairline border-table-divider px-2 pb-2"
     >
-      <div role="row" className="grid grid-cols-7">
+      <div className="grid grid-cols-7">
         {daysOfWeek(weeks[0] ?? chosen).map((day) => (
           <div
             key={day}
-            role="columnheader"
+            aria-hidden="true"
             className="py-1 text-center text-fine font-medium text-ink-tertiary"
           >
             {weekdayShort(day).slice(0, 2)}
@@ -77,12 +79,12 @@ const Month = memo(function Month({
         ))}
       </div>
       {weeks.map((first) => (
-        <div key={first} role="row" className="grid grid-cols-7">
+        <div key={first} className="grid grid-cols-7">
           {daysOfWeek(first).map((day) => {
             const held = due.get(day);
             const count = held?.count ?? 0;
             return (
-              <div key={day} role="gridcell" className="grid place-items-center">
+              <div key={day} className="grid place-items-center">
                 <button
                   type="button"
                   aria-pressed={day === chosen}

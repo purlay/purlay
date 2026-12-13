@@ -16,7 +16,7 @@ import { WORKDAY_MINUTES, type ItemTree, type SnapshotItem } from '@purlay/types
 const DAY_MS = 86_400_000;
 const SATURDAY = 6;
 const SUNDAY = 0;
-const DAYS_IN_WEEK = 7;
+export const DAYS_IN_WEEK = 7;
 
 /** A workspace day as a whole number of days from 1970-01-01. */
 export const dayNumber = (day: string): number =>

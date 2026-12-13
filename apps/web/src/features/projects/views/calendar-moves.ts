@@ -48,7 +48,9 @@ export const useReschedule = (work: ProjectWork, actions: WorkActions): Reschedu
           actionLabel: t('projects.board.undo'),
           onAction: (): void => {
             const items = latest.current.allItems ?? latest.current.items;
-            const now = items.find((each) => each.id === item.id) ?? item;
+            const now = items.find((each) => each.id === item.id);
+            // Deleted since: nothing to give back.
+            if (now === undefined) return;
             const same = (days: ItemDays): boolean =>
               now.startsOn === days.startsOn && now.dueOn === days.dueOn;
             // Changed again since, by anyone: this Undo no longer says what it holds, so it takes nothing back.

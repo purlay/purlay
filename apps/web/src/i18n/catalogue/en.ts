@@ -2517,10 +2517,10 @@ export const en = {
   'projects.calendar.dayList': 'Items on {date}',
   'projects.calendar.dayListClose': 'Close',
   'projects.calendar.dayListEmpty': 'Nothing on this day.',
-  'projects.calendar.dayListKeys': 'Alt + arrows moves the item a day',
+  'projects.calendar.dayListKeys': 'Alt + ←/→ moves the item a day',
   'projects.calendar.dayListRead': 'Read only',
   'projects.calendar.chip': '{key} {title}, {status}, {when}',
-  'projects.calendar.chipLate': '{count} days late',
+  'projects.calendar.chipLate': { one: '{count} day late', other: '{count} days late' },
   'projects.calendar.trayHint':
     'Items without a start or a due date. Drag one onto a day, or press Shift + Enter to give it the chosen day.',
   'projects.calendar.trayHintRead': 'Items without a start or a due date.',

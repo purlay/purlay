@@ -17,7 +17,7 @@ views.
    tray. A span is cut at each week's edge (square corner on the side it goes on past). Lanes are laid first-fit, what falls due
    in the week first so a long span never hides a due day; a month's week holds as many lanes as its measured height does
    (at least two), the last kept for **"+n more"** on a day that has more than that, which opens the day's list. A span whose
-   lane would sit over a day that needs "+n more" is not drawn: the day counts it. The week view has no cap.
+   lane would sit over a day that needs "+n more" is not drawn: the day counts it (repeated until no chip stands over one). The week view has no cap.
 3. **Chips** are in the status's tone (the Timeline's bar look): a span is the status tint with its hue's edge and glyph, a due
    day or a start alone is a quiet chip with the hue's dot. A late item has a 2px danger edge on its right; its name, its card
    and the agenda say how late. A chip of one day in a month shows its title; the key joins it where there is room (a span, the
@@ -55,8 +55,8 @@ views.
    (the check fill in the dark themes), a weekend is `timeline-weekend`, a drop is `drop-edge` on `accent-subtle`; their usage
    notes now say the Calendar too, and their pairs already hold every ground the Calendar puts them on. New sizes, each named
    for the role the design gives it: `size-calendar-week` 96px (a month week's least height), `size-calendar-week-view` 560px,
-   `size-calendar-day-list` 300px, `size-calendar-day-list-max` 360px, `size-calendar-lift` 220px (the copy a drag carries), No
-   threshold changed. `size-calendar-title` 160px is the month name's least width in the head. One named exception,
+   `size-calendar-day-list` 300px, `size-calendar-day-list-max` 360px, `size-calendar-lift` 220px (the copy a drag carries) and
+   `size-calendar-title` 160px (the month name's least width in the head). No threshold changed. One named exception,
    `calendar-week-columns`: a week's `calc(100% / 7)`, a count of days and not a length.
 10. **Shared code.** What the Timeline and the Calendar both read off the project (a status's look, who has an item, its key)
     is `item-looks.ts`, used by both; the Timeline's tray takes a hint, a drag start and a Shift + Enter for the Calendar and
@@ -91,5 +91,5 @@ is bounded by its lanes whatever the number of items (the layout is one pass ove
 
 **Cost of reversing.** `calendar` leaves `SHIPPED_VIEW_KINDS` and `PROJECT_VIEWS`, and returns to `UPCOMING_VIEWS`; a saved view
 of the kind is left out of the bar as before (the server keeps it). The new files go with their tests, the Timeline goes back to
-reading its looks in place, and the tokens are four sizes that nothing else reads. The per-device choices stay in the browser's
+reading its looks in place, and the tokens are six sizes that nothing else reads. The per-device choices stay in the browser's
 storage unread.

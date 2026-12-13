@@ -16,9 +16,13 @@ export const DAY_ATTRIBUTE = 'data-calendar-day';
 
 /** The day under a point of the page, or `null` where none is. */
 const dayAtPoint = (x: number, y: number): number | null => {
-  const found = document.elementFromPoint(x, y)?.closest(`[${DAY_ATTRIBUTE}]`);
-  const day = found?.getAttribute(DAY_ATTRIBUTE);
-  return day === null || day === undefined ? null : Number(day);
+  // Every element under the point, nearest first: a chip drawn across several days is the nearest over the days after its own,
+  // and the day under it is the one the pointer is over.
+  for (const element of document.elementsFromPoint(x, y)) {
+    const day = element.getAttribute(DAY_ATTRIBUTE);
+    if (day !== null) return Number(day);
+  }
+  return null;
 };
 
 export interface DayDrag {

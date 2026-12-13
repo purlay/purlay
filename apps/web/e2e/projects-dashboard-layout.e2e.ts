@@ -1140,8 +1140,11 @@ const openList = async (page: Page, name: RegExp): Promise<void> => {
   // A row's second line is measured at the font's width: a face still loading is drawn in the system's, which is wider and
   // wraps the 390px sheet's meta line (54 tall becomes 70), so the faces the list asked for are waited for.
   await page.evaluate(async () => {
+    const frames = (): Promise<unknown> =>
+      new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    await frames();
     await document.fonts.ready;
-    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    await frames();
   });
 };
 

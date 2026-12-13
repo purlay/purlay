@@ -1431,8 +1431,10 @@ and Turkish addresses the person as *siz*, with a control's command left as the 
     `duration-calm` (100 ms) on opacity alone, so a change of module is still seen (D-376).
 - **Dark first.** Screens are designed in the dark theme first and checked in all three — light, dark and midnight — with
   computed contrast and a visual snapshot each; the light theme is not the one that is right by default.
-- **Radius / elevation:** 8px for a control, 10px for a row, 12px for a card, 14px for the composer
-  and an overlay. The interface is flat: regions are told apart by tone, and only what sits above
+- **Radius / elevation:** one ladder, 4, 8, 12, 16 and the pill (D-403): 8px for a control and a row, 12px for a card and a
+  popover (a menu, a date picker, a hover card), 16px for an overlay (a dialog, the palette, the composer, a toast). A
+  nested radius is the outer one less the padding between them: a row's 8 sits in a menu's 12 and its 4px of padding; an
+  overlay's 16 would break that, so a menu is not one. Bars and ticks are pills. The interface is flat: regions are told apart by tone, and only what sits above
   something — an overlay, the hover controls, the composer, a card inside a message — has a shadow.
 - **The mark:** the owner's artwork, light blue gradients, on a white tile, the same picture in the tab's
   icon, the installed application's and the Home Screen's, and on the sign-in, setup and invitation

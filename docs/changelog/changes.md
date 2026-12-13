@@ -33,6 +33,7 @@ have it.
 
 ### Changed
 
+- **Interface** — Every page title is one size, a sidebar row reads the same in every module, a menu, a dialog and a row keep one set of corners, text lines up from the tabs to the panel's sub-items, and the Timeline's assumed bars are striped on the diagonal again (D-403)
 - **Projects** — Buttons and fields wear soft edges instead of dark outlines, in chat and settings too, the work area is white again in the light theme, and a Board column's count is a solid badge in its status's colour (D-400)
 
 ---

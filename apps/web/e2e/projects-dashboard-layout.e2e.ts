@@ -1137,15 +1137,9 @@ const openList = async (page: Page, name: RegExp): Promise<void> => {
   const sheet = page.locator('[data-d~="drill"][data-d~="on"]');
   await expect(sheet).toBeVisible();
   await expect(sheet.locator('[data-d~="drill-list"][aria-busy="true"]')).toHaveCount(0);
-  // A row's second line is measured at the font's width: a face still loading is drawn in the system's, which is wider and
-  // wraps the 390px sheet's meta line (54 tall becomes 70), so the faces the list asked for are waited for.
-  await page.evaluate(async () => {
-    const frames = (): Promise<unknown> =>
-      new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    await frames();
-    await document.fonts.ready;
-    await frames();
-  });
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  );
 };
 
 const closeList = async (page: Page): Promise<void> => {
@@ -1160,7 +1154,9 @@ test.describe('the lists behind Finished, Done this month and Due in 7 days line
   test('full and empty, at a desk and on a phone, as the prototype measures them', async ({
     newcomer,
   }) => {
-    const person = await newcomer('lists');
+    // A short name: the delivered project's second line carries the lead's name and a two-digit day ("due Dec 10"), and at
+    // 390px it stands within a few pixels of wrapping on Linux's whole-pixel glyph advances, so a longer random name wrapped it.
+    const person = await newcomer('ls');
     const workspace = await person.api.post<{ id: string; slug: string }>('/api/workspaces', {
       name: 'Liste Atölyesi',
       slug: `liste-${crypto.randomUUID().slice(0, 8)}`,

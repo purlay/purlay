@@ -453,6 +453,37 @@
   grid-template-columns: repeat(7, minmax(0, 1fr));
 }
 
+/*
+ * What forced colours (a Windows contrast theme) would draw as nothing on the Calendar (D-406): a chip, the day's mark, the chosen
+ * day and a pressed button keep an outline in a system colour, since their fills are dropped.
+ */
+@utility calendar-chip-forced {
+  @media (forced-colors: active) {
+    border: var(--stroke-hairline) solid CanvasText;
+  }
+}
+@utility calendar-today-forced {
+  @media (forced-colors: active) {
+    border-color: Highlight;
+    background-color: Highlight;
+    color: HighlightText;
+  }
+}
+@utility calendar-chosen-forced {
+  @media (forced-colors: active) {
+    outline: var(--stroke-focus) solid Highlight;
+    outline-offset: calc(var(--stroke-focus) * -1);
+  }
+}
+@utility calendar-pressed-forced {
+  @media (forced-colors: active) {
+    &[aria-pressed='true'] {
+      outline: var(--stroke-focus) solid Highlight;
+      outline-offset: calc(var(--stroke-focus) * -1);
+    }
+  }
+}
+
 /* A Timeline bar with a start and no due day (D-398): it fades out where its end is not known, as the design draws it. */
 @utility timeline-open-end {
   border-right-style: none;

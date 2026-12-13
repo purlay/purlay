@@ -74,7 +74,7 @@ const Month = memo(function Month({
             aria-hidden="true"
             className="py-1 text-center text-fine font-medium text-ink-tertiary"
           >
-            {weekdayShort(day).slice(0, 2)}
+            {weekdayShort(day)}
           </div>
         ))}
       </div>
@@ -100,13 +100,13 @@ const Month = memo(function Month({
                   className={cn(
                     'flex h-touch w-full flex-col items-center justify-center gap-0-5 rounded-2 text-fine-loose tabular-nums focus-visible:-outline-offset-focus',
                     monthIndexOf(day) === month ? 'text-ink' : 'text-ink-tertiary',
-                    day === chosen && 'bg-table-selected',
+                    day === chosen && 'calendar-chosen-forced bg-table-selected',
                   )}
                 >
                   <span
                     className={cn(
                       'inline-grid size-6 place-items-center rounded-pill font-medium',
-                      day === today && 'bg-timeline-today font-semibold text-timeline-today-ink',
+                      day === today && 'calendar-today-forced bg-timeline-today font-semibold text-timeline-today-ink',
                     )}
                   >
                     {new Date(day * 86_400_000).getUTCDate()}

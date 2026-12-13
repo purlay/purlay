@@ -10,9 +10,8 @@
  * - **A move** shifts both days by the same number of days, so an item keeps its length.
  */
 import type { SnapshotItem } from '@purlay/types';
-import { dayName, dayNumber, weekOf, type Span } from './timeline-model';
+import { DAYS_IN_WEEK, dayName, dayNumber, weekOf, type Span } from './timeline-model';
 
-export const DAYS_IN_WEEK = 7;
 /** A month is drawn as six weeks, so switching months never changes the grid's height. */
 const MONTH_WEEKS = 6;
 /** The agenda on a phone reaches this many days past the chosen one. */
@@ -186,16 +185,28 @@ export const layoutWeek = (
     for (let column = part.from; column <= part.to; column += 1) row[column] = true;
     return { ...part, lane, hidden: false };
   });
-  // A day with more than the lanes hold gives its last lane to "+n more": what stood there is not drawn.
-  const segments =
-    maxLanes === null
-      ? placed
-      : placed.map((part) => {
-          if (part.hidden || part.lane !== maxLanes - 1) return part;
+  // A day with something not drawn gives its last lane to "+n more": what stood there over that day is not drawn either, which
+  // can leave another day with something not drawn, so it is repeated until no chip stands over a "+n more".
+  let segments = placed;
+  if (maxLanes !== null) {
+    for (let changed = true; changed;) {
+      changed = false;
+      const hiddenOn = new Array<number>(DAYS_IN_WEEK).fill(0);
+      for (const part of segments)
+        if (part.hidden)
           for (let column = part.from; column <= part.to; column += 1)
-            if ((counts[column] ?? 0) > maxLanes) return { ...part, lane: -1, hidden: true };
-          return part;
-        });
+            hiddenOn[column] = (hiddenOn[column] ?? 0) + 1;
+      segments = segments.map((part) => {
+        if (part.hidden || part.lane !== maxLanes - 1) return part;
+        for (let column = part.from; column <= part.to; column += 1) {
+          if ((hiddenOn[column] ?? 0) === 0) continue;
+          changed = true;
+          return { ...part, lane: -1, hidden: true };
+        }
+        return part;
+      });
+    }
+  }
   const shown = new Array<number>(DAYS_IN_WEEK).fill(0);
   let lanes = 0;
   for (const part of segments) {

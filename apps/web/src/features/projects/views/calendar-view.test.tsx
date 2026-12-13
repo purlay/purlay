@@ -23,7 +23,7 @@ installDom();
 
 afterEach(() => {
   localStorage.clear();
-  document.elementFromPoint = (): Element | null => null;
+  document.elementsFromPoint = (): Element[] => [];
 });
 
 const wait = async (ms: number): Promise<void> => {
@@ -235,8 +235,8 @@ const chips = (view: View, key: string): HTMLElement[] =>
 const chip = (view: View, key: string): HTMLElement => present(chips(view, key)[0]);
 
 /** The page's point-to-element lookup, which the DOM has none of: the pointer is over the cell of this date. */
-const pointerOver = (view: View, date: string | null): void => {
-  document.elementFromPoint = (): Element | null => (date === null ? null : cell(view, date));
+const pointerOver = (view: View, date: string | null, over: Element[] = []): void => {
+  document.elementsFromPoint = (): Element[] => (date === null ? [] : [...over, cell(view, date)]);
 };
 
 const drag = (
@@ -562,6 +562,18 @@ describe('moving an item to another day', () => {
       request: { startsOn: '2026-12-07', dueOn: '2026-12-15' },
       shown: { startsOn: '2026-12-07', dueOn: '2026-12-15' },
     });
+    drawn.view.unmount();
+  });
+
+  test('the day a chip is dropped on is the one under the pointer, even where another chip is drawn over it', async () => {
+    const drawn = await draw();
+    pointerOver(drawn.view, '2026-12-18', [chip(drawn.view, 'WEB-2')]);
+    fireEvent.pointerDown(chip(drawn.view, 'WEB-4'), { button: 0, clientX: 10, clientY: 10 });
+    pointerOver(drawn.view, '2026-12-19', [chip(drawn.view, 'WEB-2')]);
+    fireEvent.pointerMove(document, { clientX: 60, clientY: 60 });
+    expect(cell(drawn.view, '2026-12-19').hasAttribute('data-drop')).toBe(true);
+    fireEvent.pointerUp(document, { clientX: 60, clientY: 60 });
+    expect(drawn.changes[0]?.request).toEqual({ dueOn: '2026-12-19' });
     drawn.view.unmount();
   });
 
@@ -949,8 +961,8 @@ describe('the Calendar on a phone', () => {
       const drawn = await draw();
       expect(drawn.view.queryByRole('grid', { name: /Calendar of/ })).toBeNull();
       expect(drawn.view.queryByRole('button', { name: 'Week' })).toBeNull();
-      const days = drawn.view.getByRole('grid', { name: /Days of December 2026/ });
-      expect(within(days).getAllByRole('gridcell').length).toBe(42);
+      const days = drawn.view.getByRole('group', { name: /Days of December 2026/ });
+      expect(within(days).getAllByRole('button').length).toBe(42);
       // The chosen day is today, always listed, whether or not something is due.
       expect(drawn.view.getByRole('heading', { name: /Today, Dec 12/ })).toBeTruthy();
       expect(drawn.view.getByText('Nothing due')).toBeTruthy();
@@ -973,7 +985,7 @@ describe('the Calendar on a phone', () => {
   test('says an item that starts there and is late, and a due day alone', async () => {
     await asPhone(async () => {
       const drawn = await draw();
-      const days = drawn.view.getByRole('grid', { name: /Days of December 2026/ });
+      const days = drawn.view.getByRole('group', { name: /Days of December 2026/ });
       fireEvent.click(within(days).getByRole('button', { name: /Dec 9, 2026/ }));
       await settle();
       const late = drawn.view.getByRole('button', { name: /Late copy/ });

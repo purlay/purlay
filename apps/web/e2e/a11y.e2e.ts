@@ -244,6 +244,30 @@ test.describe('the projects screens', () => {
     await expectNoAxe();
   });
 
+  test('a project’s Calendar, its day’s list and its quick add', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+    expectNoAxe,
+  }) => {
+    const { made } = await aProject({ signIn, api, tenant });
+    await page.goto(`${made.path}?view=calendar`);
+    const grid = page.getByRole('main').getByRole('grid', { name: /^Calendar of / });
+    await expect(grid).toBeVisible();
+    await expect(grid.getByRole('gridcell').first()).toBeVisible();
+    await expectNoAxe();
+    // The day's list over the grid, and the add line in a day: each a state a person is in.
+    await grid.getByRole('gridcell').nth(10).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('dialog', { name: /^Items on / })).toBeVisible();
+    await expectNoAxe();
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('n');
+    await expect(page.getByPlaceholder(/^New item due /)).toBeVisible();
+    await expectNoAxe();
+  });
+
   test('the New project dialog', async ({ page, signIn, tenant, expectNoAxe }) => {
     await signIn();
     await page.goto(`/w/${tenant.slug}/projects/new`);

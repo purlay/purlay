@@ -148,6 +148,29 @@ describe('a week’s lanes', () => {
     expect(layout.segments.every((part) => !part.hidden)).toBe(true);
   });
 
+  test('never draws a chip over a day’s “+n more”, whatever the week holds', () => {
+    // A small deterministic generator: many weeks of spans, each laid out with three lanes.
+    let seed = 7;
+    const next = (to: number): number => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return seed % to;
+    };
+    for (let round = 0; round < 300; round += 1) {
+      const items = Array.from({ length: 4 + next(8) }, (_, at) => {
+        const from = next(7);
+        const length = next(7 - from);
+        return item(at + 1, dayName(MONDAY + from), dayName(MONDAY + from + length));
+      });
+      const layout = week(items, 3);
+      for (const part of layout.segments) {
+        if (part.hidden) continue;
+        for (let column = part.from; column <= part.to; column += 1) {
+          expect(layout.more[column] === 0 || part.lane < 2).toBe(true);
+        }
+      }
+    }
+  });
+
   test('buckets by week once: an item is in every week it touches and no other', () => {
     const weeks = [MONDAY, MONDAY + 7, MONDAY + 14];
     const entries = entriesOf(

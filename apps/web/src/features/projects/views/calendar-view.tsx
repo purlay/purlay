@@ -34,7 +34,6 @@ import { startDayDrag } from './calendar-drag';
 import { DayList, type DayListPlace } from './calendar-day-list';
 import { CalendarGrid, type CalendarGridHandle } from './calendar-grid';
 import {
-  DAYS_IN_WEEK,
   entriesOf,
   entriesOn,
   monthIndexOf,
@@ -50,7 +49,7 @@ import { useItemLooks } from './item-looks';
 import type { ProjectViewProps } from './project-views';
 import { useRefusalToasts } from './refusal-toasts';
 import { AddItem } from './tree-add-item';
-import { dayName, dayNumber, undatedOf, weekOf, weekStartOf } from './timeline-model';
+import { DAYS_IN_WEEK, dayName, dayNumber, undatedOf, weekOf, weekStartOf } from './timeline-model';
 import { TimelineTray } from './timeline-tray';
 import { timelineWords } from './timeline-words';
 
@@ -104,9 +103,12 @@ const CalendarBody = ({ work, view, actions, label }: ProjectViewProps): React.J
   const guest = !canEdit && project.archivedAt === null;
 
   const [chosen, setChosen] = useState(today);
+  // The days drawn change with the week or the month the chosen day is in, not with the day: an arrow key inside them draws
+  // only the cells whose chosen state changed, never the layout of a thousand items again.
+  const shownFrom = mode === 'week' ? weekOf(chosen, weekStart) : monthStartOf(chosen);
   const weeks = useMemo(
-    () => (mode === 'week' ? [weekOf(chosen, weekStart)] : monthWeeks(chosen, weekStart)),
-    [mode, chosen, weekStart],
+    () => (mode === 'week' ? [shownFrom] : monthWeeks(shownFrom, weekStart)),
+    [mode, shownFrom, weekStart],
   );
   const [wide] = useState(
     () => typeof window === 'undefined' || window.innerWidth >= TRAY_FROM_WIDTH,
@@ -267,10 +269,9 @@ const CalendarBody = ({ work, view, actions, label }: ProjectViewProps): React.J
   );
   useEffect(() => {
     actions.focusItem.current = (itemId): void => {
-      const chip = frame.current?.querySelector<HTMLElement>(
-        `[data-calendar-chip][data-item-id="${itemId}"]`,
-      );
-      if (chip !== null && chip !== undefined) chip.focus();
+      const chips = frame.current?.querySelectorAll<HTMLElement>('[data-calendar-chip]') ?? [];
+      const chip = [...chips].find((each) => each.dataset['itemId'] === itemId);
+      if (chip !== undefined) chip.focus();
       else grid.current?.focusDay(chosen);
     };
     if (actions.stepItem !== undefined)

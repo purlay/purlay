@@ -18,7 +18,6 @@ import { StatusGlyph, type StatusShape } from '../../../ui/status-glyph';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { WorkIconButton } from '../parts/work-button';
 import {
-  DAYS_IN_WEEK,
   bucketByWeek,
   dayAfterKey,
   daysOfWeek,
@@ -33,7 +32,7 @@ import { DAY_ATTRIBUTE, startDayDrag } from './calendar-drag';
 import { chipLabel, dayLabel } from './calendar-words';
 import { BAR_LOOK, type BarHue } from './timeline-look';
 import { TimelineCard, type CardPerson, type TimelineCardProps } from './timeline-card';
-import { daysLate, isWeekend } from './timeline-model';
+import { DAYS_IN_WEEK, daysLate, isWeekend } from './timeline-model';
 import type { TimelineWords } from './timeline-words';
 
 /** How long the pointer rests on a chip before its card shows, and how long the card waits once it has left (as the Timeline's). */
@@ -570,6 +569,8 @@ export const CalendarGrid = ({
     const next = dayAfterKey(chosen, key, weekStart);
     if (next !== null) {
       event.preventDefault();
+      // At the week's edge Home and End stay where they are: nothing changes, so nothing draws and there is no focus to move.
+      if (next === chosen) return;
       focusAfter.current = true;
       onChoose(next);
       return;
@@ -586,6 +587,7 @@ export const CalendarGrid = ({
       onAdd(chosen);
     } else if (key === 't' || key === 'T') {
       event.preventDefault();
+      if (today === chosen) return;
       focusAfter.current = true;
       onToday();
     }

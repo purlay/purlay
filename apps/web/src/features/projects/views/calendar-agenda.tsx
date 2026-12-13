@@ -106,7 +106,8 @@ const Month = memo(function Month({
                   <span
                     className={cn(
                       'inline-grid size-6 place-items-center rounded-pill font-medium',
-                      day === today && 'calendar-today-forced bg-timeline-today font-semibold text-timeline-today-ink',
+                      day === today &&
+                        'calendar-today-forced bg-timeline-today font-semibold text-timeline-today-ink',
                     )}
                   >
                     {new Date(day * 86_400_000).getUTCDate()}

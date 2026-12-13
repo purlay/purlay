@@ -209,7 +209,7 @@ moves toward the scale. A use of one is reported by `bun run design:report`, not
 
 ## Named exceptions
 
-43 exceptions in `packages/tokens/exceptions.json`, the only way past a hard design gate (D-401): a raw
+44 exceptions in `packages/tokens/exceptions.json`, the only way past a hard design gate (D-401): a raw
 value, a place the scanner cannot read, a contrast under its floor. Each names its sites by content, its value, why, and the
 record that allows it and names it.
 
@@ -258,6 +258,7 @@ record that allows it and names it.
 | `timeline-zoom-presets` | constant | 4, 16, 48 px a day | A day’s width at the Timeline’s Day, Week and Month presets (D-398); the zoom between them is continuous. | D-401 | 6 |
 | `soft-control-edge` | contrast | 1.67–1.89:1 in light (3:1 and over in dark and midnight) | A control’s resting edge in the light theme is soft by design (D-247): the field’s fill and its label say it is a control, which WCAG 1.4.11 accepts when the boundary is not the only cue. It was held to 1.6 in pairs.ts; the floor is 3:1 now, so the soft edge is a decision the owner sees here instead of a lower number in a table. | D-401 | 6 |
 | `composer-focus-edge` | contrast | 1.65–2.77:1 | The focused composer’s edge is a neutral grey a step firmer than at rest; the caret is the other focus cue. It was held to 1.6 in pairs.ts; under the 3:1 floor it is a named exception until the composer’s focus is reviewed. | D-401 | 12 |
+| `calendar-week-columns` | calc-factor | one seventh of a week's width | A Calendar week has seven days (D-406): the divisor is a count of columns, not a length. A chip placed across the week counts its days in this width, so its place follows the week's width without a measurement. | D-406 | 1 |
 
 ### `dashboard-dark-ramps`
 
@@ -574,3 +575,7 @@ record that allows it and names it.
 - `contrast composer-focus on surface-200 (dark)`
 - `contrast composer-focus on surface-200 (light)`
 - `contrast composer-focus on surface-200 (midnight)`
+
+### `calendar-week-columns`
+
+- `calc-factor @utility calendar-week { --calendar-column: calc(100% / 7) }`

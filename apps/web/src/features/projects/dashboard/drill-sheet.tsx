@@ -90,6 +90,13 @@ const DeliveredRows = ({
   return (
     <>
       {projects.map((project) => {
+        const outcome = deliveredLine(
+          t,
+          locale,
+          today,
+          project,
+          project.leadId === null ? null : nameOf(project.leadId),
+        );
         const inner = (
           <>
             <Glyph health="done" />
@@ -99,14 +106,8 @@ const DeliveredRows = ({
                 ? t('projects.dashboard.drill.onTime')
                 : t('projects.dashboard.drill.daysLate', { count: project.lateDays })}
             </span>
-            <span data-d="m">
-              {deliveredLine(
-                t,
-                locale,
-                today,
-                project,
-                project.leadId === null ? null : nameOf(project.leadId),
-              )}
+            <span data-d="m" title={outcome}>
+              {outcome}
             </span>
           </>
         );

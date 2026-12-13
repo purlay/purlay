@@ -2271,6 +2271,9 @@
     font-size: var(--text-fine-size);
     line-height: var(--space-4);
     color: var(--ink-tertiary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   & [data-d~='dproj'] [data-d~='tag'] {
     font-size: var(--text-fine-size);

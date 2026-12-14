@@ -1011,7 +1011,8 @@ describe('the command', () => {
         withBase({
           'actions/caches': cache(`${key}-77-1`, 'refs/heads/main'),
           'actions/runs/77/attempts/1/jobs': jobsOf('success'),
-          'actions/runs/77/attempts/1': runOf('push'),
+          // The key names this week by the real clock, so the run that kept it began in this week too.
+          'actions/runs/77/attempts/1': runOf('push', 'o/r', undefined, new Date().toISOString()),
           [`git/trees/${COMMIT}`]: treeOf(TREE),
         }),
         root,

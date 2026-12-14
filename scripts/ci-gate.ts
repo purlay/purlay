@@ -48,16 +48,26 @@ interface Skip {
  * The jobs that can rightly be skipped, each with every output that says so: the browser jobs by `browser`, the two
  * that start the API (the matrix on a started process, and the suites per cell) by `modules`, the mutations a pull
  * request adds or changes by `mutations`; `schema` and its areas `schema-area` by a *light* change, or by content already verified, and `static`
- * and `module-suites` by the latter; `light-suite` by a change that was not light.
+ * and `module-suites` by the latter; `light-suite` by a change that was not light. A light pull request also skips what runs the
+ * code — the browser jobs, the suites per cell and the measurements (D-409): the merge queue's run of the same commit is not
+ * light, and runs them.
  */
 const SKIPPABLE: Readonly<Record<string, readonly Skip[]>> = {
-  browser: [{ job: 'changes', output: 'browser', value: 'false' }],
+  browser: [
+    { job: 'changes', output: 'browser', value: 'false' },
+    { job: 'scope', output: 'light', value: 'true' },
+  ],
   modules: [{ job: 'changes', output: 'modules', value: 'false' }],
   'module-suites': [
     { job: 'changes', output: 'modules', value: 'false' },
     { job: 'scope', output: 'reuse', value: 'true' },
+    { job: 'scope', output: 'light', value: 'true' },
   ],
-  'cohort-measurements': [{ job: 'changes', output: 'modules', value: 'false' }],
+  'cohort-measurements': [
+    { job: 'changes', output: 'modules', value: 'false' },
+    { job: 'scope', output: 'light', value: 'true' },
+  ],
+  'api-measurements': [{ job: 'scope', output: 'light', value: 'true' }],
   'mutations-changed': [{ job: 'changes', output: 'mutations', value: 'false' }],
   static: [{ job: 'scope', output: 'reuse', value: 'true' }],
   schema: [

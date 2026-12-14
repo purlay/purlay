@@ -175,6 +175,46 @@ describe('the gate', () => {
     }
   });
 
+  test('passes a light change whose heavy jobs were skipped for it, and refuses them skipped for one that was not light (D-409)', () => {
+    const heavy = ['browser', 'module-suites', 'cohort-measurements', 'api-measurements'] as const;
+    const skipped = Object.fromEntries(heavy.map((job) => [job, 'skipped']));
+    expect(
+      judge(
+        results(
+          { schema: 'skipped', 'light-suite': 'success', ...skipped },
+          'false',
+          'false',
+          'false',
+          light,
+        ),
+      ),
+    ).toEqual([]);
+    for (const job of heavy) {
+      expect(judge(results({ [job]: 'skipped' }, 'true', 'true', 'true'))).toEqual([
+        `${job} ended skipped`,
+      ]);
+      expect(
+        judge(
+          results({ [job]: 'skipped' }, 'true', 'true', 'true', { light: 'false', reuse: 'false' }),
+        ),
+      ).toEqual([`${job} ended skipped`]);
+    }
+  });
+
+  test('refuses a heavy job that failed on a light change: only a skip is excused', () => {
+    expect(
+      judge(
+        results(
+          { schema: 'skipped', 'light-suite': 'success', browser: 'failure' },
+          'false',
+          'false',
+          'false',
+          light,
+        ),
+      ),
+    ).toEqual(['browser ended failure']);
+  });
+
   test('refuses the coverage run skipped for a change that was not light and whose content was not verified', () => {
     expect(judge(results({ schema: 'skipped', 'light-suite': 'success' }))).toEqual([
       'schema ended skipped',

@@ -271,7 +271,7 @@ jobs:
   # `bun run modules:cells`, made from the modules the build carries, and `module-suites.test.ts` holds the workflow to that.
   module-suites:
     needs: [changes, scope]
-    if: needs.changes.outputs.modules == 'true' && needs.scope.outputs.reuse != 'true'
+    if: needs.changes.outputs.modules == 'true' && needs.scope.outputs.reuse != 'true' && needs.scope.outputs.light != 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -343,8 +343,8 @@ jobs:
   # both session kinds run in fresh sequential processes with the unchanged 200 ms bound. A complete
   # over-budget case gets D-227's one fresh confirmation; every other failure refuses immediately.
   cohort-measurements:
-    needs: changes
-    if: needs.changes.outputs.modules == 'true'
+    needs: [changes, scope]
+    if: needs.changes.outputs.modules == 'true' && needs.scope.outputs.light != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -421,7 +421,7 @@ jobs:
   # repository's required checks until its first week of runs has been read.
   browser:
     needs: [changes, scope]
-    if: needs.changes.outputs.browser == 'true'
+    if: needs.changes.outputs.browser == 'true' && needs.scope.outputs.light != 'true'
     # One job per project and part (playwright.config.ts): each has a runner to itself, so the suite fits
     # its time, and the measurements are taken on a machine nothing else is using (D-227) — beside the
     # suite rather than after it, so measuring alone adds no time to the run.
@@ -606,7 +606,7 @@ jobs:
   # and blocks nothing. To promote it once it has been green for a while, see CONTRIBUTING.md §5.
   webkit:
     needs: [changes, scope]
-    if: needs.changes.outputs.browser == 'true' && needs.scope.outputs.reuse != 'true'
+    if: needs.changes.outputs.browser == 'true' && needs.scope.outputs.reuse != 'true' && needs.scope.outputs.light != 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -902,9 +902,12 @@ jobs:
           DECISIONS_BASE_HIGHEST: ${{ steps.base.outputs.highest }}
         run: bun run test:light
 
+  # A light pull request skips this and the other heavy jobs (D-409); the merge queue's run of the very commit is not light, and runs them.
   # Measure on a fresh runner and database, independently of the complete coverage suite.
   # These remain required by verify; a latency regression is visible without waiting for every test.
   api-measurements:
+    needs: scope
+    if: needs.scope.outputs.light != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:

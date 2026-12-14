@@ -27,9 +27,6 @@ have it.
 
 ## Unreleased
 
-### Added
-
-- **Timeline** — move a focused bar with the keyboard: Left and Right a day, Shift a week, Alt only its due day, with Undo (D-407)
-- **Timeline** — drag a bar to other days; it follows the pointer a day at a time and Undo gives it back (D-408)
+_Nothing yet._
 
 ---

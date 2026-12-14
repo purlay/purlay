@@ -116,6 +116,14 @@ export const REPO: readonly Mutation[] = [
     tests: ['scripts/browser-ci.test.ts'],
   },
   {
+    id: 'browser-container-pulls-the-image-once',
+    why: 'one stalled pull of the browser image fails the leg after the step timeout, where three short attempts would have started it',
+    file: '.github/actions/browsers/action.yml',
+    find: 'for attempt in 1 2 3; do',
+    replace: 'for attempt in 1; do',
+    tests: ['scripts/browser-ci.test.ts'],
+  },
+  {
     id: 'browser-container-skips-cleanup-after-failure',
     why: 'a composite step inherits the failed job status and never removes its browser container',
     file: '.github/actions/browsers/action.yml',

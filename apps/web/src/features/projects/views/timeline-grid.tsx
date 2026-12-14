@@ -53,6 +53,7 @@ import {
   type TimelineRow,
   type ZoomId,
 } from './timeline-model';
+import { daysAfterKey, type KeyedDays } from './timeline-keys';
 import {
   itemRowLabel,
   spanWords,
@@ -129,6 +130,9 @@ export interface TimelineGridProps {
   readonly keyOf: (item: SnapshotItem) => string;
   readonly open: (itemId: string) => void;
   readonly fold: (itemId: string, open: boolean) => void;
+  /** Whether the person may change an item's days, and the write that does (a key on a focused bar, D-397). */
+  readonly canMove: boolean;
+  readonly move: (item: SnapshotItem, to: KeyedDays) => void;
   /** Said once a zoom settles: the preset it is nearest. */
   readonly say: (words: string) => void;
 }
@@ -721,6 +725,8 @@ export const TimelineGrid = forwardRef<TimelineGridHandle, TimelineGridProps>(fu
     keyOf,
     open,
     fold,
+    canMove,
+    move,
     say,
   },
   handle,
@@ -1125,8 +1131,27 @@ export const TimelineGrid = forwardRef<TimelineGridHandle, TimelineGridProps>(fu
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
     const element = scroller.current;
     if (element === null || !(event.target instanceof HTMLElement)) return;
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.ctrlKey || event.metaKey) return;
     const key = event.key;
+    // A leaf's own days move with Left and Right (Alt: its due day only). A stage's days are what it holds, and a row with
+    // children keeps the plain arrows for folding (Shift and Alt still move it); an item with no day has none, so for all of
+    // these the key goes on walking the tree.
+    const moving = rows[current];
+    if (
+      canMove &&
+      moving !== undefined &&
+      !isContainer(moving.item) &&
+      (!moving.parent || event.shiftKey || event.altKey) &&
+      event.target.getAttribute('aria-rowindex') !== null
+    ) {
+      const to = daysAfterKey(moving.item, key, { shift: event.shiftKey, alt: event.altKey });
+      if (to !== null) {
+        event.preventDefault();
+        move(moving.item, to);
+        return;
+      }
+    }
+    if (event.altKey) return;
     if (key === 't' || key === 'T') {
       event.preventDefault();
       showToday();

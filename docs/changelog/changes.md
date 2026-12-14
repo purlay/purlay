@@ -27,6 +27,8 @@ have it.
 
 ## Unreleased
 
-_Nothing yet._
+### Added
+
+- **Timeline** — move a focused bar with the keyboard: Left and Right a day, Shift a week, Alt only its due day, with Undo (D-407)
 
 ---

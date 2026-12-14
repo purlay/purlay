@@ -22,6 +22,21 @@ runs:
           echo "Playwright client $client does not match browser image $expected" >&2
           exit 1
         fi
+        # The image is large and the registry sometimes stalls: a pull that does not finish is tried again, where the step's own
+        # timeout would spend ten minutes on it (and `docker run` would not say it is the pull that waits).
+        limit() { if command -v timeout >/dev/null; then timeout "$@"; else shift; "$@"; fi; }
+        pulled=false
+        for attempt in 1 2 3; do
+          if limit 150 docker pull --quiet "$CI_BROWSER_IMAGE" >/dev/null; then
+            pulled=true
+            break
+          fi
+          echo "pulling the browser image: attempt $attempt did not finish" >&2
+        done
+        if [[ "$pulled" != true ]]; then
+          echo 'the browser image could not be pulled' >&2
+          exit 1
+        fi
         cid=$(docker run --detach --init --ipc=host --network=host \
           --mount "type=bind,source=$GITHUB_WORKSPACE,target=/work,readonly" --workdir /work \
           "$CI_BROWSER_IMAGE" node apps/web/node_modules/.bin/playwright run-server --host 127.0.0.1 --port 3000)

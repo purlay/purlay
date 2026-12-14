@@ -939,6 +939,14 @@ export const SCRIPTS: readonly Mutation[] = [
     tests: ['scripts/ci-gate.test.ts'],
   },
   {
+    id: 'verify-gate-lets-a-heavy-job-be-skipped-for-a-change-that-was-not-light',
+    why: 'the measurements skipped pass whatever `scope` said, so the code they judge goes unmeasured on a change that was not light (D-409)',
+    file: 'scripts/ci-gate.ts',
+    find: "  'api-measurements': [{ job: 'scope', output: 'light', value: 'true' }],",
+    replace: "  'api-measurements': [{ job: 'scope', output: 'light', value: 'false' }],",
+    tests: ['scripts/ci-gate.test.ts'],
+  },
+  {
     id: 'verify-gate-lets-the-coverage-run-be-skipped-for-any-scope',
     why: 'schema skipped passes whatever `scope` said, so the whole coverage suite can fail to run on a change that was not light and not verified (D-332)',
     file: 'scripts/ci-gate.ts',

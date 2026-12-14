@@ -227,6 +227,14 @@ export const SCRIPTS: readonly Mutation[] = [
     tests: ['scripts/ci-scope.test.ts'],
   },
   {
+    id: 'ci-scope-calls-a-queue-light-on-a-base-nobody-proved',
+    why: 'a queue commit built on a commit main has not proved skips the heavy jobs, so what the base added is run by nobody (D-410)',
+    file: 'scripts/ci-scope.ts',
+    find: 'baseProved(repository, base, spawn, DEPTH, () => undefined) &&',
+    replace: 'true &&',
+    tests: ['scripts/ci-scope.test.ts'],
+  },
+  {
     id: 'ci-scope-counts-a-script-as-a-document',
     why: 'a change to a script or a test is light, and the coverage run of the code is skipped for it (D-332)',
     file: 'scripts/ci-scope.ts',
@@ -240,6 +248,14 @@ export const SCRIPTS: readonly Mutation[] = [
     file: 'scripts/ci-scope.ts',
     find: 'previous_filename: raw.previous_filename ?? undefined,',
     replace: 'previous_filename: raw.previous_filename as string | undefined,',
+    tests: ['scripts/ci-scope.test.ts'],
+  },
+  {
+    id: 'ci-scope-reuses-a-light-queue-run-whose-coverage-ran',
+    why: 'a queue run that was not light is taken for one, so main skips what the queue never skipped and nobody judged the light suite for it (D-410)',
+    file: 'scripts/ci-scope.ts',
+    find: "jobs.get('schema')?.conclusion !== 'skipped'",
+    replace: 'false',
     tests: ['scripts/ci-scope.test.ts'],
   },
   {

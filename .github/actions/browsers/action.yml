@@ -27,7 +27,7 @@ runs:
         limit() { if command -v timeout >/dev/null; then timeout "$@"; else shift; "$@"; fi; }
         pulled=false
         for attempt in 1 2 3; do
-          if limit 150 docker pull --quiet "$CI_BROWSER_IMAGE" >/dev/null; then
+          if limit 60 docker pull --quiet "$CI_BROWSER_IMAGE" >/dev/null; then
             pulled=true
             break
           fi

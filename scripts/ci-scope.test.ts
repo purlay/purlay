@@ -1,7 +1,14 @@
 /** What a run has to prove: when a change is light, and when a commit on main was verified before it got there (D-332). */
 import { describe, expect, test } from 'bun:test';
 import type { Run } from './ci-changes';
-import { DEPTH, isLight, main, movesOnlyTheVersion, reuses as askReuse } from './ci-scope';
+import {
+  DEPTH,
+  filesBetween,
+  isLight,
+  main,
+  movesOnlyTheVersion,
+  reuses as askReuse,
+} from './ci-scope';
 
 const bump = [
   '@@ -1,5 +1,5 @@',
@@ -359,5 +366,100 @@ describe('the lines CI reads', () => {
     expect(() =>
       main({ EVENT: 'pull_request', REPOSITORY: 'o/r', NUMBER: '5' }, github({})),
     ).toThrow();
+  });
+});
+
+const DOC_FILE = '{"filename":"docs/changelog/v0.9.0.md","previous_filename":null,"patch":null}';
+const VERSION_FILE = JSON.stringify({
+  filename: 'package.json',
+  previous_filename: null,
+  patch: bump,
+});
+
+describe('the merge queue’s commit (D-410)', () => {
+  const queue = { EVENT: 'merge_group', REPOSITORY: 'o/r', BASE_SHA: 'B', COMMIT: 'Q' };
+
+  test('is light when it adds documents and a version line to a base whose own run on main succeeded', () => {
+    const answers = {
+      'head_sha=B&event=push': '1',
+      'compare/B...Q': `${DOC_FILE}\n${VERSION_FILE}`,
+    };
+    expect(main(queue, github(answers))).toBe('light=true\nreuse=false');
+  });
+
+  test('is not light when it adds one file that is not a document, or a package.json change that is not the version', () => {
+    const base = { 'head_sha=B&event=push': '1' };
+    expect(
+      main(
+        queue,
+        github({
+          ...base,
+          'compare/B...Q': `${DOC_FILE}\n{"filename":"scripts/x.ts","patch":null}`,
+        }),
+      ),
+    ).toBe('light=false\nreuse=false');
+  });
+
+  test('is not light on a base main has not proved: another group’s commit, or a run that did not succeed', () => {
+    const answers = {
+      'head_sha=B&event=push': '0',
+      'git/commits/B': 'treeB',
+      'commits/B/pulls': '',
+      'compare/B...Q': DOC_FILE,
+    };
+    expect(main(queue, github(answers))).toBe('light=false\nreuse=false');
+  });
+
+  test('is not light when the comparison may be cut short, or cannot be read, and never throws', () => {
+    const many = Array.from({ length: 300 }, () => DOC_FILE).join('\n');
+    const base = { 'head_sha=B&event=push': '1' };
+    expect(main(queue, github({ ...base, 'compare/B...Q': many }))).toBe(
+      'light=false\nreuse=false',
+    );
+    expect(main(queue, github(base))).toBe('light=false\nreuse=false');
+    expect(main({ EVENT: 'merge_group', REPOSITORY: 'o/r' }, github({}))).toBe(
+      'light=false\nreuse=false',
+    );
+  });
+
+  test('has its files read between the base and itself', () => {
+    expect(filesBetween('o/r', 'B', 'Q', github({ 'compare/B...Q': DOC_FILE }))).toEqual([
+      { filename: 'docs/changelog/v0.9.0.md', previous_filename: undefined, patch: undefined },
+    ]);
+  });
+
+  describe('as a push to main', () => {
+    const light = 'static\tsuccess\nschema\tskipped\nlight-suite\tsuccess\nverify\tsuccess';
+    const proved = (jobs: string, parent: string): Record<string, string> => ({
+      'head_sha=Q&event=merge_group': '77',
+      'runs/77/jobs': jobs,
+      'git/commits/Q': parent,
+      'head_sha=B&event=push': '1',
+    });
+
+    test('is reused when the queue’s run was light, passed, and its parent was proved on main', () => {
+      expect(reuses('o/r', 'Q', github({ ...proved(light, 'B'), 'git/commits/Q': 'B' }))).toBe(
+        true,
+      );
+    });
+
+    test('is not reused when the light run’s parent was not proved, or the run was not a passing light one', () => {
+      const unproved = {
+        ...proved(light, 'B'),
+        'head_sha=B&event=push': '0',
+        'git/commits/B': 'tB',
+        'commits/B/pulls': '',
+      };
+      expect(reuses('o/r', 'Q', github({ ...unproved, 'git/commits/Q': 'B' }))).toBe(false);
+      for (const jobs of [
+        light.replace('light-suite\tsuccess', 'light-suite\tfailure'),
+        light.replace('schema\tskipped', 'schema\tsuccess'),
+        light.replace('verify\tsuccess', 'verify\tfailure'),
+      ]) {
+        expect(reuses('o/r', 'Q', github({ ...proved(jobs, 'B'), 'git/commits/Q': 'B' }))).toBe(
+          false,
+        );
+      }
+    });
   });
 });

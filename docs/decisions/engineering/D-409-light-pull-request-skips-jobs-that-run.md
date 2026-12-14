@@ -1,5 +1,7 @@
 # D-409. A light pull request skips the jobs that run the code; the merge queue runs them on the commit it merges — amends D-332
 
+*Amended by D-410: the merge queue's commit is light as well when it only adds light files to a commit main has proved.*
+
 **Decided (the owner, 2026-12-14: "verimli olsun hep PR'lar … sürüm akışındaki verimsizlikleri düzelt").** A *light* pull request
 (D-332: documents, or `package.json` with only its version line moved) has no code a test can have a different answer about. Yet it
 ran the whole heavy side: the browser legs on Chromium and WebKit, the suites per module cell and both measurements. The release

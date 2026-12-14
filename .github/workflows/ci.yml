@@ -55,6 +55,7 @@ jobs:
           REPOSITORY: ${{ github.repository }}
           BRANCH: ${{ github.ref_name }}
           COMMIT: ${{ github.sha }}
+          BASE_SHA: ${{ github.event.merge_group.base_sha }}
         run: bun run ci:scope
 
   # Everything that needs no service: the types, the linters, the build and its budget, the guards. The

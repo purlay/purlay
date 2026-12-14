@@ -3,7 +3,8 @@
  * the commit on main is one whose content was *already verified*. The two let the pipeline stop spending twenty-six
  * minutes on what a smaller proof already covers, and neither lowers what a change must pass:
  *
- * - **light** (pull requests): every changed file is a document, or `package.json` with its version line the only
+ * - **light** (pull requests, and the merge queue's commit against the commit it is built on, when that is content main
+ *   had proved, D-410): every changed file is a document, or `package.json` with its version line the only
  *   line that moved. No source, test, script, workflow or dependency changed, so no test of the code can have a
  *   different answer. What can read a document is a test that needs no database, so `light-suite` runs every one of
  *   those, in place of `schema`'s coverage run of all of them. Anything else — a single other file, a `package.json`
@@ -107,6 +108,30 @@ export const filesWithPatches = (
     .split('\n')
     .filter(Boolean)
     .map((line) => changedFileOf(JSON.parse(line) as RawChangedFile));
+};
+
+/** GitHub sends at most this many files of a comparison: a change that fills it may be hiding what is past it. */
+const COMPARE_FILES_MAX = 300;
+
+/** The files that differ between two commits, with their patches; a comparison that may be cut short is an error. */
+export const filesBetween = (
+  repository: string,
+  base: string,
+  head: string,
+  spawn: Run = run,
+): ChangedFile[] => {
+  const listed = ask(spawn, [
+    `repos/${repository}/compare/${base}...${head}`,
+    '--paginate',
+    '--jq',
+    '.files[] | {filename, previous_filename, patch} | tojson',
+  ]);
+  const files = listed
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => changedFileOf(JSON.parse(line) as RawChangedFile));
+  if (files.length >= COMPARE_FILES_MAX) throw new Error('the comparison may be cut short');
+  return files;
 };
 
 interface Evidence {
@@ -229,6 +254,54 @@ const evidenceOf = (
   return null;
 };
 
+/** Whether `commit` was pushed to main and its own `ci` run succeeded: what is on it was run, in full or by a proof. */
+const provedOnMain = (repository: string, commit: string, spawn: Run): boolean => {
+  try {
+    return (
+      ask(spawn, [
+        `repos/${repository}/actions/workflows/ci.yml/runs?head_sha=${commit}&event=push&per_page=20`,
+        '--jq',
+        '[.workflow_runs[] | select(.status == "completed" and .conclusion == "success")] | length',
+      ]) !== '0'
+    );
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Whether the merge queue's run of `commit` was a *light* one that passed, on a base main had already proved (D-410): the
+ * light suite succeeded and the coverage run was skipped, which a queue run is only when `scope` called it light. What the
+ * commit adds to its parent is documents or a version line, so the parent's proof is the commit's.
+ */
+const queueLightProved = (
+  repository: string,
+  commit: string,
+  spawn: Run,
+  depth: number,
+  sleep: (seconds: number) => void,
+): boolean => {
+  try {
+    const id = newestRun(repository, commit, 'merge_group', spawn);
+    if (id === '') return false;
+    const jobs = jobsOf(repository, id, spawn);
+    if (
+      jobs.get('verify')?.conclusion !== 'success' ||
+      jobs.get('light-suite')?.conclusion !== 'success' ||
+      jobs.get('schema')?.conclusion !== 'skipped'
+    )
+      return false;
+    const parent = ask(spawn, [
+      `repos/${repository}/git/commits/${commit}`,
+      '--jq',
+      '.parents[0].sha',
+    ]);
+    return parent !== '' && baseProved(repository, parent, spawn, depth - 1, sleep);
+  } catch {
+    return false;
+  }
+};
+
 /**
  * Whether the content of `commit` on main was verified before it got there. Never throws a verdict on a read it
  * could not make: an unreadable answer is "no", which is the full run.
@@ -244,6 +317,7 @@ export const reuses = (
 ): boolean => {
   if (depth <= 0) return false;
   if (queueProved(repository, commit, spawn)) return true;
+  if (queueLightProved(repository, commit, spawn, depth, sleep)) return true;
   try {
     const tree = treeOfCommit(repository, commit, spawn);
     for (const [, head, base] of pullsOf(repository, commit, spawn, sleep)) {
@@ -260,6 +334,34 @@ export const reuses = (
   return false;
 };
 
+/** Whether a base is content main had proved: its own push run succeeded, or it is itself reused. */
+const baseProved = (
+  repository: string,
+  base: string,
+  spawn: Run,
+  depth: number,
+  sleep: (seconds: number) => void,
+): boolean =>
+  provedOnMain(repository, base, spawn) || reuses(repository, base, spawn, depth, sleep);
+
+/**
+ * Whether the merge queue's commit is light: what it adds to the commit it is built on is documents or a version line, and
+ * that commit is content main had proved (D-410). A queue behind another group builds on a commit not on main yet and is not
+ * light; an unreadable answer is "no".
+ */
+const queueIsLight = (repository: string, base: string, commit: string, spawn: Run): boolean => {
+  if (base === '' || commit === '') return false;
+  try {
+    return (
+      // The base is on main for a while or it is not: waiting for GitHub to link it to its pull request would only delay a no.
+      baseProved(repository, base, spawn, DEPTH, () => undefined) &&
+      isLight(filesBetween(repository, base, commit, spawn))
+    );
+  } catch {
+    return false;
+  }
+};
+
 /** The lines CI reads: written to `GITHUB_OUTPUT` when there is one, and returned. */
 export const main = (
   environment: Readonly<Record<string, string | undefined>>,
@@ -271,6 +373,13 @@ export const main = (
   let reuse = false;
   if (event === 'pull_request') {
     light = isLight(filesWithPatches(repository, environment['NUMBER'] ?? '', spawn));
+  } else if (event === 'merge_group') {
+    light = queueIsLight(
+      repository,
+      environment['BASE_SHA'] ?? '',
+      environment['COMMIT'] ?? '',
+      spawn,
+    );
   } else if (event === 'push' && environment['BRANCH'] === 'main') {
     reuse = reuses(repository, environment['COMMIT'] ?? '', spawn);
   }

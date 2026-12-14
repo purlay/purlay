@@ -59,6 +59,7 @@ const execute = (
     `#!/bin/sh
 printf '%s\\n' "$@" >> "$CALLS"
 case "$1" in
+  pull) n=$(cat "$CALLS.pulls" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" > "$CALLS.pulls"; [ "$n" -gt "\${PULL_FAILS:-0}" ] || exit 1 ;;
   run) [ "\${RUN_FAIL:-0}" = 0 ] || exit 1; printf '%s\\n' "$RESULT_CID" ;;
   inspect) printf '%s\\n' "\${RUNNING:-true}" ;;
   rm) exit 0 ;;
@@ -125,6 +126,17 @@ describe('the pinned CI browser server', () => {
       expect(done.published).toBe(`CI_BROWSER_CONTAINER_ID=${cid}\n`);
     },
   );
+
+  test('pulls the image again when a pull does not finish, up to three times, before it starts anything', () => {
+    const second = execute(start, { PULL_FAILS: '2' });
+    expect(second.exitCode, JSON.stringify(second)).toBe(0);
+    expect(second.calls.match(/^pull$/gm)).toHaveLength(3);
+    const never = execute(start, { PULL_FAILS: '3' });
+    expect(never.exitCode).not.toBe(0);
+    expect(never.output).toContain('could not be pulled');
+    expect(never.calls).not.toContain('run\n');
+    expect(never.published).toBe('');
+  });
 
   test('publishes a ready server using direct host networking and a read-only checkout', () => {
     const done = execute(start);

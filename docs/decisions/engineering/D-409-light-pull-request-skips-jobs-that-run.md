@@ -19,6 +19,11 @@ fingerprint every proof is keyed by (`package.json` is read by every leg, D-399)
 - **Main's reuse is untouched.** A light pull request's evidence is `light-suite` succeeding with `schema` skipped
   (`scripts/ci-scope.ts`), which is what it already was; a push that is the commit the queue passed reuses the queue's run.
 
+- **The browser image is pulled in up to three attempts of 150 seconds** before the container starts
+  (`.github/actions/browsers/action.yml`). Two legs of a pull request spent ten minutes in "start the pinned browser server" until the
+  step's timeout, which is the registry stalling on the image's pull, not the server; a stalled pull is now tried again
+  in minutes, and a third failure says that the image could not be pulled.
+
 **Rejected.**
 
 - **Leaving the version line out of the proofs' fingerprint:** the API, the client build and the migrator read the version at

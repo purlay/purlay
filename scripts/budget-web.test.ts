@@ -478,6 +478,7 @@ describe("where each module's code is", () => {
       'features/projects/views/stage-cell.tsx',
       'features/projects/views/timeline-arrows.tsx',
       'features/projects/views/timeline-card.tsx',
+      'features/projects/views/timeline-drag.ts',
       'features/projects/views/timeline-grid.tsx',
       'features/projects/views/timeline-keys.ts',
       'features/projects/views/timeline-links.ts',

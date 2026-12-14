@@ -80,4 +80,35 @@ describe('startBarDrag', () => {
     window.dispatchEvent(point('pointerup', 104));
     expect(second.dropped).toEqual([]);
   });
+
+  test('a cancelled pointer writes nothing, and a drag ended from outside (an unmount) puts the bar back', () => {
+    const cancelled = hold();
+    window.dispatchEvent(point('pointermove', 160));
+    window.dispatchEvent(point('pointercancel', 160));
+    expect(cancelled.dropped).toEqual([]);
+    expect(cancelled.element.style.marginLeft).toBe('');
+    expect(document.body.style.userSelect).toBe('');
+    const unmounted = hold();
+    window.dispatchEvent(point('pointermove', 160));
+    expect(unmounted.element.style.marginLeft).toBe('60px');
+    for (const end of ends.splice(0)) end();
+    expect(unmounted.element.style.marginLeft).toBe('');
+    expect(unmounted.dropped).toEqual([]);
+    window.dispatchEvent(point('pointerup', 160));
+    expect(unmounted.dropped).toEqual([]);
+  });
+
+  test('the click that ends a drag is swallowed, and the next one is not', async () => {
+    const { element, dropped } = hold();
+    const clicks: number[] = [];
+    document.body.addEventListener('click', () => clicks.push(1));
+    window.dispatchEvent(point('pointermove', 145));
+    window.dispatchEvent(point('pointerup', 145));
+    element.dispatchEvent(new Event('click', { bubbles: true }));
+    expect(dropped).toEqual([2]);
+    expect(clicks).toEqual([]);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    element.dispatchEvent(new Event('click', { bubbles: true }));
+    expect(clicks).toEqual([1]);
+  });
 });

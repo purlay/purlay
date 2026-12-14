@@ -31,6 +31,8 @@ import { segmentLook } from '../parts/density-switch';
 import type { ProjectViewProps } from './project-views';
 import { inPlanOrder } from './tree-lines';
 import { useRevealed } from './revealed';
+import { useReschedule } from './calendar-moves';
+import { useRefusalToasts } from './refusal-toasts';
 import { TimelineGrid, type TimelineGridHandle } from './timeline-grid';
 import {
   ZOOMS,
@@ -127,6 +129,8 @@ const TimelineBody = ({ work, view, actions, label }: ProjectViewProps): React.J
   const [shownAs, setShownAs] = useState<'chart' | 'list'>('chart');
   const [said, setSaid] = useState('');
   const grid = useRef<TimelineGridHandle>(null);
+  const reschedule = useReschedule(work, actions);
+  useRefusalToasts(work, actions);
 
   const onZoom = useCallback(
     (next: ZoomId) => {
@@ -335,6 +339,8 @@ const TimelineBody = ({ work, view, actions, label }: ProjectViewProps): React.J
               keyOf={keyOf}
               open={open}
               fold={toggle}
+              canMove={work.rights.edit}
+              move={reschedule}
               say={setSaid}
             />
           )}

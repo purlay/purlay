@@ -151,12 +151,15 @@ interface Drawn {
   readonly view: Awaited<ReturnType<typeof renderApp>>;
   readonly opened: string[];
   readonly actions: WorkActions;
+  /** The writes the screen asked for: the item and what it asked to change. */
+  readonly changed: { readonly id: string; readonly request: unknown }[];
   /** Draws the same work as another tab: a saved Timeline after the standard one. */
   readonly asView: (viewId: string) => Promise<void>;
 }
 
 const draw = async (over: Partial<ProjectWork> = {}, viewId?: string): Promise<Drawn> => {
   const opened: string[] = [];
+  const changed: { id: string; request: unknown }[] = [];
   // Both branches open, as a person who opened them left them on this device.
   if (localStorage.getItem(`purlay.projects.expanded.${PROJECT.id}`) === null)
     localStorage.setItem(`purlay.projects.expanded.${PROJECT.id}`, JSON.stringify([id(1), id(2)]));
@@ -182,7 +185,9 @@ const draw = async (over: Partial<ProjectWork> = {}, viewId?: string): Promise<D
     open: (itemId) => {
       opened.push(itemId);
     },
-    change: () => undefined,
+    change: (item, _to, request) => {
+      changed.push({ id: item.id, request });
+    },
     movedBack: () => undefined,
     dismissNote: () => undefined,
     openLinked: () => undefined,
@@ -229,7 +234,7 @@ const draw = async (over: Partial<ProjectWork> = {}, viewId?: string): Promise<D
     });
     await settle();
   };
-  return { view, opened, actions, asView };
+  return { view, opened, actions, changed, asView };
 };
 
 /** What a query found, or the test fails there: an element the test needs is never assumed. */
@@ -527,6 +532,64 @@ describe('the Timeline', () => {
     fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'Enter' });
     expect(drawn.opened.at(-1)).toBe(id(1));
     drawn.view.unmount();
+  });
+
+  test('Left and Right move a focused leaf bar a day, Shift a week, Alt its due day alone; a container keeps walking the tree', async () => {
+    const drawn = await draw();
+    const copy = rowNamed(drawn, /^WEB-5 /);
+    act(() => {
+      copy.focus();
+    });
+    fireEvent.keyDown(copy, { key: 'ArrowRight' });
+    fireEvent.keyDown(copy, { key: 'ArrowLeft', shiftKey: true });
+    fireEvent.keyDown(copy, { key: 'ArrowRight', altKey: true });
+    expect(drawn.changed).toEqual([
+      { id: id(5), request: { dueOn: '2026-12-17' } },
+      { id: id(5), request: { dueOn: '2026-12-09' } },
+      { id: id(5), request: { dueOn: '2026-12-17' } },
+    ]);
+    // A dated leaf with a start moves both days; the stage and a branch (WEB-2 holds Home page) are not moved.
+    const review = rowNamed(drawn, /^WEB-4 /);
+    act(() => {
+      review.focus();
+    });
+    drawn.changed.length = 0;
+    const stage = rowNamed(drawn, /^Design,/);
+    act(() => {
+      stage.focus();
+    });
+    fireEvent.keyDown(stage, { key: 'ArrowRight', altKey: true });
+    fireEvent.keyDown(stage, { key: 'ArrowRight', shiftKey: true });
+    expect(drawn.changed).toEqual([]);
+    // WEB-2 has a child: its plain arrows fold, and Shift moves it a week with both its days.
+    const branch = rowNamed(drawn, /^WEB-2 /);
+    act(() => {
+      branch.focus();
+    });
+    fireEvent.keyDown(branch, { key: 'ArrowRight', shiftKey: true });
+    expect(drawn.changed).toEqual([
+      { id: id(2), request: { startsOn: '2026-12-14', dueOn: '2026-12-22' } },
+    ]);
+    drawn.view.unmount();
+  });
+
+  test('a guest’s arrows move nothing, and an item with no day is left to the tree', async () => {
+    const guest = await draw({ rights: { edit: false, containers: false } });
+    const copy = rowNamed(guest, /^WEB-5 /);
+    act(() => {
+      copy.focus();
+    });
+    fireEvent.keyDown(copy, { key: 'ArrowRight' });
+    expect(guest.changed).toEqual([]);
+    guest.view.unmount();
+    const member = await draw();
+    const undated = rowNamed(member, /^WEB-8 /);
+    act(() => {
+      undated.focus();
+    });
+    fireEvent.keyDown(undated, { key: 'ArrowRight' });
+    expect(member.changed).toEqual([]);
+    member.view.unmount();
   });
 
   test('the panel gives the focus back to a row, and J and K step through the rows', async () => {

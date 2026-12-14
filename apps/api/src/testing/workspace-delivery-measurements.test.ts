@@ -342,8 +342,11 @@ test('the required isolated job is mapped, records every result and is part of l
   const workflow = readFileSync('.github/workflows/ci.yml', 'utf8');
   const job =
     /^ {2}cohort-measurements:\n([\s\S]*?)(?=^ {2}[\w-]+:\n|(?![\s\S]))/m.exec(workflow)?.[1] ?? '';
-  expect(job).toMatch(/^ {4}needs: changes$/m);
-  expect(job).toMatch(/^ {4}if: needs\.changes\.outputs\.modules == 'true'$/m);
+  expect(job).toMatch(/^ {4}needs: \[changes, scope\]$/m);
+  // A light pull request skips it (D-409); the merge queue's run of the commit is never light.
+  expect(job).toMatch(
+    /^ {4}if: needs\.changes\.outputs\.modules == 'true' && needs\.scope\.outputs\.light != 'true'$/m,
+  );
   expect(job).toContain('run: bun run budget:workspace-cohort');
   expect(job).toContain('path: .budget/workspace-cohort');
   expect(job).toContain('if-no-files-found: error');

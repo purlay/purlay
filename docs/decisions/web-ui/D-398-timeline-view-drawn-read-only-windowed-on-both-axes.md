@@ -2,6 +2,7 @@
 
 *Amended by D-405: a phone's outline is 192px and shows an item's title, not the key alone.*
 *Amended by D-407: a focused bar is moved from the keyboard.*
+*Amended by D-408: a bar is moved by dragging it.*
 
 **Decided (the owner's approved design, 2026-12-12, `timeline-calendar-v1`, and D-397's review answers; the builder's choices
 within them, recorded here).** D-397 put the server and the shared types ahead of the screens; this is the second of the

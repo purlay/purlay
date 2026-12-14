@@ -139,14 +139,15 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
   transform and opacity only, interruptible; under reduced motion a 100 ms fade and the line jumps. On a phone the bar is a
   strip that scrolls sideways, its edge fading while more waits, the current tab in its middle, and Modified · Reset · Save
   view take a line of their own under the controls; the phone's bar title is the section, "Projects".
-- **A project's Timeline** (D-397, D-398, D-403, D-405, D-407) — the List's rows down an outline on the left, each item on its days under a sticky scale:
+- **A project's Timeline** (D-397, D-398, D-403, D-405, D-407, D-408) — the List's rows down an outline on the left, each item on its days under a sticky scale:
   a bar in its status's tone with its sub-items' progress as a thin line and done/total, a milestone for a due day alone, a
   hatched bar whose start is assumed from its estimate, an open bar fading out for a start alone; a stage spans its work.
   Weekends shaded, today a blue line, its label on the day line. Its own line under the toolbar holds Day · Week · Month · Quarter (Ctrl
   with the wheel, or a pinch, zooms around the pointer), Today, and the No dates tray's switch with its count. A bar's card
   shows under the pointer and for the focused row; the keys walk the rows as the List's tree does, T goes to today, + and −
   zoom. On a leaf item Left and Right move its bar a day, Shift a week, Alt only its due day (a row with children folds on
-  the plain arrows and moves with Shift or Alt), with Undo. A blocker's arrow runs to what it blocks (finish to start, under the rows, lit for the item in focus); an item that
+  the plain arrows and moves with Shift or Alt), with Undo. A leaf's bar is dragged to other days with a mouse or pen (a
+  stage's is not, a touch scrolls the grid), a day at a time; Escape puts it back. A blocker's arrow runs to what it blocks (finish to start, under the rows, lit for the item in focus); an item that
   starts on its blocker's last day or before has a dashed red arrow and says so after its bar, with the alert glyph. The Critical
   path switch rings the chain that decides the end, says "Critical" and the end day, and hatches the working days of slack after
   the other items; a loop of blockers leaves it unavailable, with the item named beside it. A phone draws no arrows and its list

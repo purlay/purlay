@@ -161,7 +161,7 @@ describe('the suites-per-cell job', () => {
   test('runs when the change can move an answer, with Redis, a leg for each cell, and cannot skip or ignore a failure', () => {
     expect(job?.needs).toEqual(['changes', 'scope']);
     expect(job?.if).toBe(
-      "needs.changes.outputs.modules == 'true' && needs.scope.outputs.reuse != 'true'",
+      "needs.changes.outputs.modules == 'true' && needs.scope.outputs.reuse != 'true' && needs.scope.outputs.light != 'true'",
     );
     expect(job?.env?.['REDIS_URL']).toBeTruthy();
     expect(job?.strategy?.['fail-fast']).toBe(false);

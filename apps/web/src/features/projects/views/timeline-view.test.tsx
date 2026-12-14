@@ -15,6 +15,7 @@ import { SessionGate } from '../../session/session';
 import { WorkspaceScopeProvider } from '../../shell/workspace';
 import TimelineView from './timeline-view';
 import { timelinePrefsKey } from './timeline-prefs';
+import { perDayOf } from './timeline-model';
 import type { ProjectViewProps, ProjectWork, WorkActions } from './project-views';
 
 installDom();
@@ -590,6 +591,56 @@ describe('the Timeline', () => {
     fireEvent.keyDown(undated, { key: 'ArrowRight' });
     expect(member.changed).toEqual([]);
     member.view.unmount();
+  });
+
+  test('a bar dragged to other days writes both its days moved by them; a milestone moves its due day; a click still opens', async () => {
+    const drawn = await draw();
+    const day = perDayOf('week');
+    const hold = (row: HTMLElement, selector: string, start: number): HTMLElement => {
+      const bar = present(row.querySelector<HTMLElement>(selector));
+      fireEvent.pointerDown(bar, { clientX: start, button: 0, pointerType: 'mouse' });
+      return bar;
+    };
+    const carry = (to: number): void => {
+      fireEvent(window, Object.assign(new Event('pointermove'), { clientX: to }));
+    };
+    const letGo = (at: number): void => {
+      fireEvent(window, Object.assign(new Event('pointerup'), { clientX: at }));
+    };
+    const wireframes = hold(rowNamed(drawn, /^WEB-2 /), '[data-timeline-bar]', 200);
+    carry(200 + day * 2.2);
+    expect(wireframes.hasAttribute('data-dragging')).toBe(true);
+    letGo(200 + day * 2.2);
+    expect(drawn.changed).toEqual([
+      { id: id(2), request: { startsOn: '2026-12-09', dueOn: '2026-12-17' } },
+    ]);
+    const review = hold(rowNamed(drawn, /^WEB-4 /), '[data-timeline-milestone]', 400);
+    carry(400 - day * 3);
+    letGo(400 - day * 3);
+    expect(drawn.changed.at(-1)).toEqual({ id: id(4), request: { dueOn: '2026-12-15' } });
+    // The click after a drag is not a press on the bar; one with no drag opens the item.
+    fireEvent.click(review);
+    expect(drawn.opened).toEqual([]);
+    await wait(5);
+    hold(rowNamed(drawn, /^WEB-4 /), '[data-timeline-milestone]', 400);
+    letGo(401);
+    fireEvent.click(review);
+    expect(drawn.opened).toEqual([id(4)]);
+    expect(drawn.changed).toHaveLength(2);
+    drawn.view.unmount();
+  });
+
+  test('a guest’s bars are not dragged', async () => {
+    const guest = await draw({ rights: { edit: false, containers: false } });
+    const bar = present(
+      rowNamed(guest, /^WEB-4 /).querySelector<HTMLElement>('[data-timeline-milestone]'),
+    );
+    fireEvent.pointerDown(bar, { clientX: 400, button: 0, pointerType: 'mouse' });
+    fireEvent(window, Object.assign(new Event('pointermove'), { clientX: 700 }));
+    fireEvent(window, Object.assign(new Event('pointerup'), { clientX: 700 }));
+    expect(guest.changed).toEqual([]);
+    expect(bar.hasAttribute('data-dragging')).toBe(false);
+    guest.view.unmount();
   });
 
   test('the panel gives the focus back to a row, and J and K step through the rows', async () => {

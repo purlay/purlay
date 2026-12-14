@@ -53,6 +53,8 @@ import {
   type TimelineRow,
   type ZoomId,
 } from './timeline-model';
+import { movedDays } from './calendar-model';
+import { startBarDrag } from './timeline-drag';
 import { daysAfterKey, type KeyedDays } from './timeline-keys';
 import {
   itemRowLabel,
@@ -156,6 +158,8 @@ interface RowViewProps {
   readonly status: StatusOf;
   readonly itemKey: string;
   readonly assignee: string | null;
+  readonly movable: boolean;
+  readonly onShift: (item: SnapshotItem, days: number) => void;
   readonly onFocusRow: (itemId: string, row: HTMLElement) => void;
   readonly onOpen: (itemId: string) => void;
   readonly onFold: (itemId: string, open: boolean) => void;
@@ -194,6 +198,8 @@ const RowView = memo(function RowView({
   status,
   itemKey,
   assignee,
+  movable,
+  onShift,
   onFocusRow,
   onOpen,
   onFold,
@@ -350,6 +356,8 @@ const RowView = memo(function RowView({
             phone={phone}
             status={status}
             words={words}
+            movable={movable}
+            onShift={onShift}
             onOpen={onOpen}
             onCard={onCard}
           />
@@ -415,6 +423,8 @@ const Bar = ({
   phone,
   status,
   words,
+  movable,
+  onShift,
   onOpen,
   onCard,
 }: {
@@ -428,6 +438,9 @@ const Bar = ({
   readonly phone: boolean;
   readonly status: StatusOf;
   readonly words: TimelineWords;
+  /** Whether the bar may be dragged to other days, and the write of how many (D-408). */
+  readonly movable: boolean;
+  readonly onShift: (item: SnapshotItem, days: number) => void;
   readonly onOpen: (itemId: string) => void;
   readonly onCard: (itemId: string, element: HTMLElement | null) => void;
 }): React.JSX.Element => {
@@ -446,6 +459,25 @@ const Bar = ({
     onPointerLeave: (): void => {
       onCard(item.id, null);
     },
+    // A touch drags the grid itself, so a finger moves nothing; the keys and the panel change days there.
+    ...(movable
+      ? {
+          onPointerDown: (event: React.PointerEvent<HTMLElement>): void => {
+            if (event.button !== 0 || event.pointerType === 'touch') return;
+            startBarDrag({
+              element: event.currentTarget,
+              event: event.nativeEvent,
+              dayWidth: laidOut,
+              onStart: () => {
+                onCard(item.id, null);
+              },
+              onDrop: (count) => {
+                onShift(item, count);
+              },
+            });
+          },
+        }
+      : {}),
   };
   const lateWords =
     late > 0 ? (
@@ -562,6 +594,7 @@ const Bar = ({
           'absolute top-1/2 z-raised flex h-timeline-bar -translate-y-1/2 cursor-pointer items-center gap-1 overflow-clip rounded-1 border-hairline px-2 text-fine-loose font-medium',
           look.tint,
           look.edge,
+          'data-dragging:cursor-grabbing data-dragging:shadow-raised',
           span.kind === 'assumed' && 'timeline-hatch',
           span.kind === 'open' && 'timeline-open-end rounded-r-none',
           marks?.critical === true && 'ring-2 ring-timeline-critical',
@@ -1234,6 +1267,12 @@ export const TimelineGrid = forwardRef<TimelineGridHandle, TimelineGridProps>(fu
     },
     [onCard],
   );
+  const shiftBy = useCallback(
+    (item: SnapshotItem, count: number): void => {
+      move(item, movedDays(item, count));
+    },
+    [move],
+  );
   const onOpen = useCallback(
     (itemId: string): void => {
       setCard(null);
@@ -1385,6 +1424,8 @@ export const TimelineGrid = forwardRef<TimelineGridHandle, TimelineGridProps>(fu
                   status={statusOf(item.statusId)}
                   itemKey={keyOf(item)}
                   assignee={person?.name ?? null}
+                  movable={canMove && !phone && !isContainer(item)}
+                  onShift={shiftBy}
                   onFocusRow={onFocusRow}
                   onOpen={onOpen}
                   onFold={fold}

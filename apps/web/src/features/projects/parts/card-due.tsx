@@ -9,6 +9,7 @@ import type { Locale } from '../../../i18n/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { daysFrom, shortDay } from '../health-words';
+import { PILL_HOVER } from './pill';
 import { WorkGlyph } from './work-glyph';
 
 /** How far within the days to come a due day is still near enough to name by its weekday. */
@@ -115,8 +116,7 @@ export const DueChip = forwardRef<HTMLButtonElement, DueChipProps>(
           'relative cursor-pointer transition-colors duration-hover ease-standard max-phone:after:absolute max-phone:after:inset-x-0 max-phone:after:top-1/2 max-phone:after:h-touch max-phone:after:-translate-y-1/2',
           (state.kind === 'soon' || state.kind === 'later') &&
             'hover:bg-button-hover hover:text-ink',
-          state.kind === 'late' && 'hover:shadow-pill-hover',
-          state.kind === 'today' && 'hover:shadow-pill-hover',
+          (state.kind === 'late' || state.kind === 'today') && PILL_HOVER,
         )}
       >
         {glyph}

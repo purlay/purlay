@@ -38,7 +38,7 @@ import { conflictOf, type ConflictField } from './conflict';
 import { FollowButton } from './follow-button';
 import type { ChangeOutcome } from './optimistic-change';
 import { useProjectOverview } from './overview-query';
-import { DOT_TEXT, PRIORITIES_MOST_FIRST, PriorityMark, pillLook } from './parts/pill';
+import { DOT_TEXT, PILL_HOVER, PRIORITIES_MOST_FIRST, PriorityMark, pillLook } from './parts/pill';
 import { StatusGlyph } from '../../ui/status-glyph';
 import { Face } from './parts/face';
 import { WorkIconButton } from './parts/work-button';
@@ -540,7 +540,8 @@ const ItemPanel = ({
                     })}
                     className={cn(
                       pillLook(look.hue, 'md'),
-                      'hover:shadow-pill-hover max-phone:relative max-phone:after:absolute max-phone:after:inset-x-0 max-phone:after:top-1/2 max-phone:after:h-touch max-phone:after:-translate-y-1/2',
+                      PILL_HOVER,
+                      'max-phone:relative max-phone:after:absolute max-phone:after:inset-x-0 max-phone:after:top-1/2 max-phone:after:h-touch max-phone:after:-translate-y-1/2',
                     )}
                   >
                     <StatusGlyph shape={look.shape} />

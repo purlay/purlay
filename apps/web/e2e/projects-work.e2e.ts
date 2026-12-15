@@ -373,6 +373,7 @@ test.describe('work inside a project', () => {
       'Assignee',
       'Due',
       'Priority',
+      'Estimate',
       'Sub-items',
       'Dependencies',
       'Comments',

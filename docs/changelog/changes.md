@@ -27,14 +27,6 @@ have it.
 
 ## Unreleased
 
-### Added
-
-- **Timeline** — a bar is made longer or shorter by dragging its start or end edge, a day at a time with Undo, and Ctrl or ⌘ with the arrows moves its start from the keyboard (D-412)
-- **My work** — Done lately under your sections lists what you finished in the last 7 days, newest first, and a row waiting on open work says Blocked (D-413)
-
-### Fixed
-
-- **List** — rows can be chosen on a phone: hold a row for half a second, then tap others; the boxes show only while rows are chosen and the bar is the sheet along the foot (D-415)
-- **Board** — the compact card's menu is checked whole at a phone's width, the split Save button's chevron is a 40px square on a phone instead of 28 wide, and a small button's sides sit on the scale's 8px (D-415)
+_Nothing yet._
 
 ---

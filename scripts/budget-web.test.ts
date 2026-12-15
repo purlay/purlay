@@ -461,6 +461,7 @@ describe("where each module's code is", () => {
       'features/projects/views/calendar-view.tsx',
       'features/projects/views/calendar-words.ts',
       'features/projects/views/card-changes.ts',
+      'features/projects/views/chosen-menu.tsx',
       'features/projects/views/close-stage-dialog.tsx',
       'features/projects/views/collapsed-columns.ts',
       'features/projects/views/column-change.ts',

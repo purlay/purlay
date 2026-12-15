@@ -96,6 +96,8 @@ import { SHEET_HEIGHT } from '../parts/selection-bar';
 import { BulkBar } from './bulk-bar';
 import { BulkDeleteDialog, useBulkDelete } from './bulk-delete';
 import { CardChooseBox, CarriedStack, useBoardChoice, useCarryMany } from './board-choice';
+import { useBulkChange } from './bulk-changes';
+import { ChosenMenu, chosenSubject, type ChosenSubject } from './chosen-menu';
 
 /** Cards by due day, the undated last, then in the order they were made. */
 const byDue = (a: SnapshotItem, b: SnapshotItem): number => {
@@ -125,6 +127,8 @@ const DRAG_SLOP = 6;
 const LIFT = 'scale(1.02)';
 /** The card's own place while it is carried: faint, so the column keeps its shape (as the List's row). */
 const LEFT_BEHIND = cssVar('opacity-carried');
+/** No cards, one array for every drawing that has none. */
+const NO_CARDS: readonly SnapshotItem[] = [];
 
 interface Drag {
   readonly itemId: string;
@@ -211,7 +215,7 @@ const CardMenu = ({
   readonly me: string;
   /** Opened from the card itself, at the pointer or under the card (D-417), rather than from its ⋯ button. */
   readonly context?: {
-    readonly target: ContextTarget<string>;
+    readonly target: ContextTarget<ChosenSubject>;
     readonly onOpenChange: (open: boolean) => void;
     readonly onClosed: () => void;
   };
@@ -731,11 +735,13 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   // The card whose Delete is being asked about.
   const [deleting, setDeleting] = useState<SnapshotItem | null>(null);
   // One context menu for the whole board, opened for the card asked (D-417).
-  const menu = useItemContextMenu<string>();
+  const menu = useItemContextMenu<ChosenSubject>();
   const reduced = useReducedMotion();
   const density: SavedViewDensity = view.density ?? DEFAULT_DENSITY;
   const facts = useFacts(work);
   const assignMe = useAssignMe(work, actions, user.id);
+  // The context menu's change of many chosen cards, held here so its Undo outlives the menu (D-417).
+  const bulk = useBulkChange(work, actions);
   const rename = useRename(work, actions);
   const changeDue = useDueChange(work, actions);
   const dueWords = useDueWords();
@@ -1093,7 +1099,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     }
     if (isMenuKey(event)) {
       event.preventDefault();
-      menu.openUnder(event.currentTarget, item.id);
+      menu.openUnder(event.currentTarget, chosenSubject(item.id, choice.selected));
       return;
     }
     const step: Readonly<Record<string, () => void>> = {
@@ -1321,7 +1327,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
         data-board-card=""
         // The card whose context menu is open looks as it does under the pointer while the pointer is in the menu.
         data-menu-for={
-          menu.target?.open === true && menu.target.subject === card.id ? '' : undefined
+          menu.target?.open === true && menu.target.subject.itemId === card.id ? '' : undefined
         }
         aria-label={cardName(card, cardFacts)}
         tabIndex={card.id === tabStop ? 0 : -1}
@@ -1399,7 +1405,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
         onPointerCancel={choice.hold.letGo}
         onContextMenu={(event) => {
           choice.hold.contextMenu(event);
-          menu.contextMenu(event, card.id);
+          menu.contextMenu(event, chosenSubject(card.id, choice.selected));
         }}
         onPointerDown={(event) => {
           choice.hold.pointerDown(event, card.id);
@@ -1484,8 +1490,14 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   const lifted = drag === null ? undefined : work.items.find((item) => item.id === drag.itemId);
   // The card the context menu is open for, as the board holds it now; one gone meanwhile has nothing left to act on.
   const contextCard =
-    menu.target === null ? undefined : work.items.find((item) => item.id === menu.target?.subject);
+    menu.target === null
+      ? undefined
+      : work.items.find((item) => item.id === menu.target?.subject.itemId);
   const opening = menu.target?.n ?? 0;
+  // The cards chosen with it where it was asked among several chosen, as the board holds them now; else none.
+  const contextWith = new Set(menu.target?.subject.chosen);
+  const contextChosen =
+    contextWith.size === 0 ? NO_CARDS : work.items.filter((item) => contextWith.has(item.id));
   // What a card's Delete takes with it: its sub-items, named in the question where it has any.
   const deletingUnder =
     deleting === null ? 0 : branchOf(work.allItems ?? work.items, deleting.id).size - 1;
@@ -1515,7 +1527,28 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
         )}
       >
         <BlockedTip root={boardRef} entryOf={(itemId) => work.blockedBy.get(itemId)} />
-        {contextCard === undefined || menu.target === null ? null : (
+        {contextCard === undefined || menu.target === null ? null : contextChosen.length > 0 ? (
+          // A card among several chosen opens the menu for them all, as the List's row does (D-417).
+          <ChosenMenu
+            target={menu.target}
+            work={work}
+            items={contextChosen}
+            me={user.id}
+            keyOf={(item) => itemKeyOf(work.project.key, item.number)}
+            bulk={bulk}
+            onDelete={() => {
+              setDeletingMany(true);
+            }}
+            onOpenChange={(open) => {
+              if (!open) menu.close(opening);
+            }}
+            onClosed={() => {
+              menu.closed(opening, () => {
+                actions.focusItem.current?.(contextCard.id);
+              });
+            }}
+          />
+        ) : (
           <ContextAnchor box={menu.target.box}>
             {/* Keyed by the opening: one opened anew never carries the last one's picker. */}
             <Fragment key={menu.target.n}>

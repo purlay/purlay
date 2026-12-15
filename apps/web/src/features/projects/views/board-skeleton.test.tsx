@@ -16,9 +16,9 @@ describe('the Board’s skeleton', () => {
     expect(status.textContent).toBe('Loading the project');
     const columns = [...view.container.querySelectorAll<HTMLElement>('[data-skeleton-column]')];
     // The Board's own frame (D-418): every column the same neutral well, the hue only on its head's pill.
-    expect(columns.every((column) => column.className.split(' ').includes('bg-board-tint-neutral'))).toBe(
-      true,
-    );
+    expect(
+      columns.every((column) => column.className.split(' ').includes('bg-board-tint-neutral')),
+    ).toBe(true);
     expect(
       columns.map((column) =>
         column
@@ -27,7 +27,9 @@ describe('the Board’s skeleton', () => {
           .find((name) => name.startsWith('bg-pill-')),
       ),
     ).toEqual(['bg-pill-neutral-bg', 'bg-pill-blue-bg', 'bg-pill-green-bg']);
-    expect(columns.some((column) => /bg-board-tint-(?!neutral)/.test(column.outerHTML))).toBe(false);
+    expect(columns.some((column) => /bg-board-tint-(?!neutral)/.test(column.outerHTML))).toBe(
+      false,
+    );
     view.unmount();
   });
 

@@ -207,10 +207,7 @@ export const ColumnHead = ({
           // told by its shape and its words as well as its hue.
           // A pill keeps its width; the box round it is what gives way in a narrow column, so the name is cut, not the count.
           <span className="flex min-w-0">
-            <span
-              data-column-pill=""
-              className={cn(pillLook(hue, 'group'), 'max-w-full gap-1-75')}
-            >
+            <span data-column-pill="" className={cn(pillLook(hue, 'group'), 'max-w-full gap-1-75')}>
               <ColumnMark work={work} lane={lane} />
               {/* Cut with an ellipsis where the column is narrow: whole in its title and in the column's name. */}
               <span title={lane.name} className="truncate">

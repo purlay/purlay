@@ -1,4 +1,4 @@
-# D-419. A token shadow draws beside a ring, so a Board card's edge and its chosen and refused rings show
+# D-419. A token shadow draws beside a ring, so a Board card's edge and its open and refused rings show
 
 **Decided (2026-12-16: the builder's choice, within the owner's standing "work without asking"; issue #1805, found by the
 audit of #1807).** Each token shadow utility (`shadow-work-card`, `shadow-raised` and the rest) wrote `box-shadow` whole.
@@ -17,7 +17,7 @@ fill and a faint shadow alone, which in dark is almost nothing.
   because Tailwind writes their `@property` only beside one of its own shadow or ring utilities, and one undefined layer
   would void the whole value. `shadow-layers.test.ts` builds every shadow token with a ring through the real Tailwind, and
   `projects-board-card-edge.e2e.ts` holds the card's hairline and open ring in the browser.
-- **Rings that were dead, each looked at.** A computed `box-shadow` of every element on the Board (at rest, chosen, open,
+- **Rings that were dead, each looked at.** A computed `box-shadow` of every element on the Board (at rest, chosen for the bar, open,
   refused, under the pointer), the List, a menu, the New item dialog, the Timeline, the Projects overview and Chat was
   compared before and after, at 1440 and 390 in light and dark. Only these changed:
   - **A Board card**: its `edge-container` hairline at rest, `edge-strong` under the pointer, `work-focus` while open in the
@@ -31,11 +31,15 @@ fill and a faint shadow alone, which in dark is almost nothing.
     translucent one stood outside it, a little firmer in light. The Board's work-in-progress switch, which
     D-400 names too, now shows that same edge for the first time.
   - **A Timeline bar on the critical path while it is dragged** keeps its `timeline-critical` ring beside the drag's shadow.
+- **One trap left, for whoever writes a class list.** Tailwind sorts the token shadow utilities by name among its own, so a
+  token named before `none` (`shadow-card`, `shadow-control`, `shadow-float`…) now loses to a bare `shadow-none` beside
+  it, where every token used to win. No element does that today: every `shadow-none` is behind a variant (`disabled:`,
+  `active:`, `max-phone:`). Two shadows on one element still replace each other, so a class list names one.
 - **A pill under the pointer** (`PILL_HOVER` in `parts/pill.tsx`): its hover edge (`shadow-pill-hover`) used to replace the
   pill's resting edge (`inset-ring`). Now both are drawn, and a ring paints above the shadow, so the hover edge was hidden.
   The hover clears the resting ring's colour, so the pill looks as it did.
 - **Contrast of the state rings,** against the card's fill and the ground it sits on, computed from the page's colours. Light:
-  open ring 4.16:1 on the chosen tint and 5.17:1 on the page; refused ring 4.83:1 on the card and the page. Dark and
+  open ring 4.16:1 on the tint of the open card (`table-selected`) and 5.17:1 on the page; refused ring 4.83:1 on the card and the page. Dark and
   midnight: open ring 4.54:1 and 6.22:1; refused ring 6.21:1 and 6.97:1. On a column tinted as the drop target the refused
   ring is 4.08:1 at its lowest in light (violet) and 6.81:1 in dark and midnight (green), a new pair in `pairs.ts`. The resting hairline is decorative: 1.47:1 in light,
   1.31:1 on the card in dark. No ring glows: each is 1px, solid, with no blur.

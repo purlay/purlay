@@ -213,7 +213,7 @@ const declaration = (name: string, value: string): string => `  ${name}: ${value
  * A shadow utility's `box-shadow`, in the layers Tailwind's own `shadow-*` and `ring-*` write (issue #1805).
  *
  * A ring is a box shadow too, so a shadow utility that wrote `box-shadow` whole erased a `ring-*` or `inset-ring-*` on the same
- * element whenever it came later in the stylesheet: a Board card's hairline, and its chosen and refused rings, were never drawn.
+ * element whenever it came later in the stylesheet: a Board card's hairline, and its open and refused rings, were never drawn.
  * Each shadow utility now sets `--tw-shadow` and writes every layer, as a ring utility does, so whichever rule wins, both
  * draw. Each layer Tailwind owns has a transparent fallback: its `@property` (which gives it that start and keeps it from
  * being inherited) is only written beside a Tailwind shadow or ring utility, and an undefined layer would void the whole value.

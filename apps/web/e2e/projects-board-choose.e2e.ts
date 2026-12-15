@@ -28,6 +28,7 @@ const world = async (
   readonly name: string;
   readonly statuses: readonly { readonly id: string; readonly name: string }[];
   readonly statusOf: () => Promise<Readonly<Record<string, string>>>;
+  readonly assignedOf: () => Promise<Readonly<Record<string, boolean>>>;
 }> => {
   const owner = api('dogancan');
   const name = uniqueName('Seçilen kartlar');
@@ -43,16 +44,23 @@ const world = async (
     statusId: doing.id,
   });
   await addItem(owner, tenant.workspaceId, made.detail.id, 'Stok sayımı', { statusId: done.id });
-  const statusOf = async (): Promise<Readonly<Record<string, string>>> => {
-    const snapshot = await owner.get<ProjectSnapshot>(
+  const snapshotOf = (): Promise<ProjectSnapshot> =>
+    owner.get<ProjectSnapshot>(
       `/api/workspaces/${tenant.workspaceId}/projects/${made.detail.id}/items`,
     );
+  const statusOf = async (): Promise<Readonly<Record<string, string>>> => {
+    const snapshot = await snapshotOf();
     const names = new Map(made.detail.statuses.map((status) => [status.id, status.name]));
     return Object.fromEntries(
       snapshot.items.map((item) => [item.title, names.get(item.statusId) ?? item.statusId]),
     );
   };
-  return { path: made.path, name, statuses: made.detail.statuses, statusOf };
+  // Whether each card is given to anyone: the only person here is the owner, so given is given to them.
+  const assignedOf = async (): Promise<Readonly<Record<string, boolean>>> =>
+    Object.fromEntries(
+      (await snapshotOf()).items.map((item) => [item.title, item.assigneeId !== null]),
+    );
+  return { path: made.path, name, statuses: made.detail.statuses, statusOf, assignedOf };
 };
 
 test.describe('choosing Board cards at a desk', () => {
@@ -156,6 +164,49 @@ test.describe('choosing Board cards at a desk', () => {
       return [style.outlineStyle, style.outlineWidth];
     });
     expect(ring).toEqual(['solid', '2px']);
+  });
+  test('a right click on a chosen card acts on every chosen card on the server; on a card outside the choice, on that card alone (D-417)', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(60_000);
+    const made = await world(api, tenant);
+    await signIn();
+    await page.goto(`${made.path}?view=board`);
+    await projectReady(page, made.name);
+
+    await cardOf(page, 'Kira sözleşmesi').click({ modifiers: ['ControlOrMeta'] });
+    await cardOf(page, 'Kasa kurulumu').click({ modifiers: ['ControlOrMeta'] });
+    await expect(bar(page)).toContainText('2 selected');
+
+    await cardOf(page, 'Kira sözleşmesi').click({ button: 'right' });
+    const many = page.getByRole('menu', { name: 'Actions for 2 items' });
+    await expect(many).toBeVisible();
+    await many.getByRole('menuitem', { name: 'Assign to me' }).click();
+    await expect(
+      page.locator('[data-work-toasts]').getByText('Assigned 2 items to you'),
+    ).toBeVisible();
+    await expect.poll(made.assignedOf).toMatchObject({
+      'Kira sözleşmesi': true,
+      'Kasa kurulumu': true,
+      'Raf montajı': false,
+    });
+    await expect(bar(page)).toContainText('2 selected');
+
+    // Outside the choice: the card's own menu, and the choice stays for ⌘-click to carry on from.
+    await cardOf(page, 'Raf montajı').click({ button: 'right' });
+    const one = page.getByRole('menu', { name: /^More for / });
+    await expect(one).toBeVisible();
+    await expect(one.getByRole('menuitem', { name: 'Copy ID' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(one).toBeHidden();
+    await expect(cardOf(page, 'Raf montajı')).toBeFocused();
+    await expect(bar(page)).toContainText('2 selected');
+    await cardOf(page, 'Raf montajı').click({ modifiers: ['ControlOrMeta'] });
+    await expect(bar(page)).toContainText('3 selected');
+    expect(await made.assignedOf()).toMatchObject({ 'Raf montajı': false });
   });
 });
 

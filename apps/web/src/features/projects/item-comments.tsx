@@ -791,7 +791,7 @@ const ItemComments = ({
         <WorkButton
           tier="ghost"
           height="small"
-          className="mt-2 -ml-2-5"
+          className="mt-2 -ml-2"
           disabled={pages.isFetchingNextPage}
           onClick={() => {
             void pages.fetchNextPage();

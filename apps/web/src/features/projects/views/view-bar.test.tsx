@@ -185,6 +185,9 @@ describe('the views bar (G1.V)', () => {
     await settle();
     expect(world.here()).toContain('sort=due');
     expect(currentOf(world)).toBe('Benim işlerim, Modified');
+    // The split's icon-only half is square at a desk's 28, and on a phone the 40 square of the buttons beside it (#1711).
+    for (const more of main.getAllByRole('button', { name: 'More ways to save' }))
+      expect(more.className).toMatch(/(?=.*\bw-7\b)(?=.*max-phone:w-10)(?=.*max-phone:h-10)/);
     await person().click(must(main.getAllByRole('button', { name: 'Reset' })[0]));
     await settle();
     expect(world.here()).not.toContain('sort=');

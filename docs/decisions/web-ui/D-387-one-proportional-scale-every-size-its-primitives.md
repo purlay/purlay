@@ -218,7 +218,8 @@ step 7 (§11).
       draw, so the negative and its matching padding stay one pair at 6 or 10:
       - the panel's title and description (6);
       - the comments' "older" ghost button (10). Its pair is `WorkButton`'s small padding, 10, which is shared, so
-        every small button keeps 10 until the pair moves;
+        every small button keeps 10 until the pair moves. (The pair moved on 2026-12-15, #1711: a small button's side is
+        the role table's 8 for a 28px control, and the older button's bleed 8 with it.)
       - the phone crumb drawn up into the page's top padding (10);
       - the view options' button drawn into its tab's end, and its ruler (6);
       - the dashboard's timeline event and its flipped twin, the phone stage track, and the later link (6). The other

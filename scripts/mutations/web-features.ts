@@ -1146,6 +1146,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/shell/rail.test.tsx'],
   },
   {
+    id: 'projects-small-button-off-scale',
+    why: 'a small Projects button keeps the 10px half step either side, off the scale’s role table, where a 28px control’s side is 8 (D-387, #1711)',
+    file: 'apps/web/src/features/projects/parts/work-button.tsx',
+    find: "  small: 'h-small rounded-md px-2',",
+    replace: "  small: 'h-small rounded-md px-2-5',",
+    tests: ['apps/web/src/features/projects/parts/work-button.test.tsx'],
+  },
+  {
     id: 'quiet-page-speaks-anyway',
     why: 'the open page still pops a notice in the person’s quiet hours (D-234)',
     file: 'apps/web/src/features/alerts/background-alerts.tsx',

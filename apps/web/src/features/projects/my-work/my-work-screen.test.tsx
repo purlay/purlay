@@ -1888,9 +1888,15 @@ describe('Done lately (D-413)', () => {
   });
 
   test('with nothing open, what was finished lately is under “No open items”, each row opening its item', async () => {
-    const { view } = await visit({ items: [finished(20, 2), finished(21, 0)], hadWork: true });
+    const { view } = await visit({
+      items: [finished(20, 2, { dueOn: addDays(TODAY, -3), priority: 'high' }), finished(21, 0)],
+      hadWork: true,
+    });
     expect(main(view).textContent).toContain('No open items');
     const block = within(main(view)).getByRole('region', { name: 'Done lately' });
+    // No header names Due or Priority here, so neither is drawn: no day, no mark, no dash.
+    expect(block.textContent.replaceAll(PROJECT.name, '')).not.toContain('—');
+    expect(block.textContent).not.toContain('High');
     const buttons = within(block).getAllByRole('button');
     expect(buttons.map((each) => each.textContent.includes('Finished 21'))).toEqual([true, false]);
     fireEvent.click(must(buttons[1]));

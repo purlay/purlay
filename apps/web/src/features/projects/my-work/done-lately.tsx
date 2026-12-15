@@ -67,28 +67,39 @@ export const doneLinesOf = (
     : [head, ...rows];
 };
 
+/**
+ * Where Done lately is drawn: `list`, lines of the My work grid (gridcells, the sections' gap above the heading, every
+ * column under the list's header); `block`, its own frame under `No open items`, with no header, so no due or priority.
+ */
+export type DonePlace = 'list' | 'block';
+
+const cellRole = (place: DonePlace): { readonly role?: 'gridcell' } =>
+  place === 'list' ? { role: 'gridcell' } : {};
+
 /** The heading's inside: the fold, the pill with the done mark, its name and count, and what it holds. */
 export const DoneHeadCells = ({
   count,
   collapsed,
   onToggle,
-  role,
+  place,
 }: {
   readonly count: number | null;
   readonly collapsed: boolean;
   /** Its fold; none where it does not fold (the block with nothing open). */
   readonly onToggle?: () => void;
-  readonly role?: 'gridcell';
+  readonly place: DonePlace;
 }): React.JSX.Element => {
   const { t, format } = useI18n();
   const title = t('projects.mine.done.title');
   return (
     <div
-      {...(role === undefined ? {} : { role })}
+      {...cellRole(place)}
       className={cn(
         'flex h-full items-end gap-3 border-b-hairline border-table-divider pr-3 pb-2 pl-3 max-phone:min-h-touch max-phone:items-center max-phone:pb-0',
         // On a phone the fold's 44 is the inset; with no fold the pill keeps the rows' edge.
         onToggle === undefined ? 'max-phone:pl-4' : 'max-phone:pl-1',
+        // In the list it follows Do later: the sections' gap, which the list counts in the heading's height.
+        place === 'list' && 'max-phone:pt-8',
       )}
     >
       {onToggle === undefined ? null : (
@@ -131,11 +142,11 @@ export const DoneHeadCells = ({
 export const DoneNoteCells = ({
   note,
   onRetry,
-  role,
+  place,
 }: {
   readonly note: DoneNote;
   readonly onRetry: () => void;
-  readonly role?: 'gridcell';
+  readonly place: DonePlace;
 }): React.JSX.Element => {
   const { t, format } = useI18n();
   const words =
@@ -153,7 +164,7 @@ export const DoneNoteCells = ({
               });
   return (
     <div
-      {...(role === undefined ? {} : { role })}
+      {...cellRole(place)}
       {...(note.kind === 'loading' ? { 'aria-busy': true } : {})}
       className="flex h-full items-center gap-3 border-b-hairline border-table-divider pl-11 text-control font-normal text-ink-tertiary max-phone:min-h-touch max-phone:pl-4"
     >
@@ -165,7 +176,7 @@ export const DoneNoteCells = ({
         <button
           type="button"
           // In the list the row takes the focus and Enter; in the block nothing else does.
-          {...(role === undefined ? {} : { tabIndex: -1 })}
+          {...(place === 'list' ? { tabIndex: -1 } : {})}
           onClick={(event) => {
             event.stopPropagation();
             onRetry();
@@ -202,17 +213,17 @@ export const DoneRowCells = ({
   project,
   health,
   today,
-  role,
+  place,
 }: {
   readonly item: WorkItem;
   readonly project: RowProject | undefined;
   readonly health: HealthShape | undefined;
   readonly today: string;
-  readonly role?: 'gridcell';
+  readonly place: DonePlace;
 }): React.JSX.Element => {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const doneOn = useDoneOn(today)(item);
-  const cell = role === undefined ? {} : { role };
+  const cell = cellRole(place);
   const unread = item.projectId !== null && project === undefined;
   const key =
     project !== undefined && item.number !== null ? itemKeyOf(project.detail.key, item.number) : '';
@@ -279,6 +290,26 @@ export const DoneRowCells = ({
           </span>
         )}
       </span>
+      {place === 'block' ? null : (
+        <DonePlanCells item={item} cell={cell} cellClasses={cellClasses} />
+      )}
+    </span>
+  );
+};
+
+/** Its due day and priority, under the list's Due and Priority. */
+const DonePlanCells = ({
+  item,
+  cell,
+  cellClasses,
+}: {
+  readonly item: WorkItem;
+  readonly cell: { readonly role?: 'gridcell' };
+  readonly cellClasses: string;
+}): React.JSX.Element => {
+  const { t, locale } = useI18n();
+  return (
+    <>
       <span
         {...cell}
         className={cn(
@@ -300,7 +331,7 @@ export const DoneRowCells = ({
           compact
         />
       </span>
-    </span>
+    </>
   );
 };
 
@@ -350,13 +381,13 @@ export const DoneLatelyBlock = ({
           if (line.kind === 'doneHead')
             return (
               <li key="head" className="h-row-comfortable">
-                <DoneHeadCells count={line.count} collapsed={false} />
+                <DoneHeadCells place="block" count={line.count} collapsed={false} />
               </li>
             );
           if (line.kind === 'doneNote')
             return (
               <li key="note" className="h-touch">
-                <DoneNoteCells note={line.note} onRetry={() => void read.refetch()} />
+                <DoneNoteCells place="block" note={line.note} onRetry={() => void read.refetch()} />
               </li>
             );
           const item = line.item;
@@ -371,6 +402,7 @@ export const DoneLatelyBlock = ({
                 className="block h-full w-full text-left hover:bg-table-hover focus-visible:-outline-offset-focus"
               >
                 <DoneRowCells
+                  place="block"
                   item={item}
                   project={project}
                   health={item.projectId === null ? undefined : health.get(item.projectId)}

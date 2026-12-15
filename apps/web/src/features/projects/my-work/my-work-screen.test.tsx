@@ -294,6 +294,38 @@ const sectionTitles = (view: Awaited<ReturnType<typeof visit>>['view']): string[
       `${row.dataset['section'] ?? ''}:${row.querySelector('[title]')?.getAttribute('title') ?? ''}`,
   );
 
+/**
+ * Nothing is laid out here: each line is given a box by its place in the list, 48 tall, until `restore`. `lines` are the
+ * list's lines in order.
+ */
+const layOut = (
+  view: Awaited<ReturnType<typeof visit>>['view'],
+): { readonly lines: () => HTMLElement[]; readonly restore: () => void } => {
+  const real = must(Object.getOwnPropertyDescriptor(Element.prototype, 'getBoundingClientRect'));
+  const lines = (): HTMLElement[] => [...main(view).querySelectorAll<HTMLElement>('[data-line]')];
+  Element.prototype.getBoundingClientRect = function box(this: Element): DOMRect {
+    const at = lines().indexOf(this as HTMLElement);
+    const top = at === -1 ? 0 : at * 48;
+    return {
+      top,
+      bottom: top + 48,
+      left: 0,
+      right: 800,
+      width: 800,
+      height: 48,
+      x: 0,
+      y: top,
+      toJSON: () => ({}),
+    };
+  };
+  return {
+    lines,
+    restore: (): void => {
+      Object.defineProperty(Element.prototype, 'getBoundingClientRect', real);
+    },
+  };
+};
+
 describe('My work', () => {
   test('draws the sections in order with their counts, each row with its key, project, status and due badge', async () => {
     const { view } = await visit();
@@ -588,24 +620,7 @@ describe('My work', () => {
 
   test('a drag carries the row straight to a slot of another section, sent after the row above it; Escape puts it back', async () => {
     const { view, sent } = await visit();
-    // Nothing is laid out here: each line is given a box by its place in the list, 48 tall.
-    const real = must(Object.getOwnPropertyDescriptor(Element.prototype, 'getBoundingClientRect'));
-    const lines = (): HTMLElement[] => [...main(view).querySelectorAll<HTMLElement>('[data-line]')];
-    Element.prototype.getBoundingClientRect = function box(this: Element): DOMRect {
-      const at = lines().indexOf(this as HTMLElement);
-      const top = at === -1 ? 0 : at * 48;
-      return {
-        top,
-        bottom: top + 48,
-        left: 0,
-        right: 800,
-        width: 800,
-        height: 48,
-        x: 0,
-        y: top,
-        toJSON: () => ({}),
-      };
-    };
+    const { lines, restore } = layOut(view);
     try {
       const from = rowOf(view, 'Sözleşme');
       const later = must(lines().find((line) => line.textContent.includes('Kişisel not')));
@@ -634,7 +649,7 @@ describe('My work', () => {
       expect(document.querySelector('[data-lifted]')).toBeNull();
       expect(sent.placed).toHaveLength(1);
     } finally {
-      Object.defineProperty(Element.prototype, 'getBoundingClientRect', real);
+      restore();
     }
     view.unmount();
   });
@@ -1710,6 +1725,33 @@ describe('Done lately (D-413)', () => {
       ),
     );
     expect(sectionTitles(view)).not.toContain('Finished 21');
+    view.unmount();
+  });
+
+  test('a drag let go over Done lately is past the last line: it lands at the end of Do later (D-413)', async () => {
+    const { view, sent } = await visit({ items: [...ITEMS, finished(20, 1)] });
+    const { lines, restore } = layOut(view);
+    try {
+      const done = must(lines().find((line) => line.dataset['line'] === 'done'));
+      const over = lines().indexOf(done) * 48 + 24;
+      fireEvent.pointerDown(rowOf(view, 'Sözleşme'), {
+        button: 0,
+        pointerType: 'mouse',
+        clientX: 300,
+        clientY: 70,
+      });
+      fireEvent.pointerMove(window, { clientX: 320, clientY: 90 });
+      fireEvent.pointerMove(window, { clientX: 320, clientY: over });
+      await settle();
+      expect(must(document.querySelector<HTMLElement>('[data-lifted]')).textContent).toContain(
+        'Do later',
+      );
+      fireEvent.pointerUp(window);
+      await settle();
+      expect(sent.placed).toEqual([{ itemId: id(1), request: { section: 'later', after: id(4) } }]);
+    } finally {
+      restore();
+    }
     view.unmount();
   });
 

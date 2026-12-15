@@ -32,6 +32,14 @@ export const COL = {
 } as const;
 const cellClasses = 'flex h-full min-w-0 items-center px-2';
 const phoneOff = 'max-phone:hidden';
+/**
+ * On a phone the box's column costs a title's room (D-383), so it is drawn only while rows are chosen (`data-choosing` on the
+ * List, set once a held row or Space chose one, D-413); at rest it stays out of the flow, unseen and untouched, for a screen
+ * reader to reach. While it shows, the task glyph gives it most of that room back.
+ */
+const phoneChooseCellClasses =
+  'max-phone:pointer-events-none max-phone:absolute max-phone:opacity-0 max-phone:[[data-choosing]_&]:pointer-events-auto max-phone:[[data-choosing]_&]:static max-phone:[[data-choosing]_&]:opacity-100';
+const phoneChoosingOff = 'max-phone:[[data-choosing]_&]:hidden';
 
 /** What every row of the List shares, stable across scrolls so a row redraws only when its own item or state changes. */
 export interface RowContext {
@@ -168,7 +176,10 @@ export const RowBody = memo(function RowBody({
         movingBack && movementClass('move-back', reduced),
       )}
     >
-      <div role="gridcell" className={cn(COL.check, 'flex h-full items-center px-2', phoneOff)}>
+      <div
+        role="gridcell"
+        className={cn(COL.check, 'flex h-full items-center px-2', phoneChooseCellClasses)}
+      >
         {/* Every row shows its box, the open one too (D-383: the owner's "always visible"; the design drew none on the open
             row). The open row keeps only its quick actions off. */}
         {!work.rights.edit ? null : (
@@ -248,7 +259,7 @@ export const RowBody = memo(function RowBody({
             <WorkGlyph
               name="task"
               size={line.depth === 1 ? 'md' : 'sm'}
-              className="text-ink-tertiary"
+              className={cn('text-ink-tertiary', phoneChoosingOff)}
             />
             {key === '' ? null : (
               <span className="min-w-key shrink-0 text-fine-loose text-ink-tertiary tabular-nums">

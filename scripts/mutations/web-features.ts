@@ -1097,6 +1097,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/views/list-phone-choose.test.tsx'],
   },
   {
+    id: 'projects-list-phone-hold-swallows-next-tap',
+    why: 'a hold that ends with no click (a phone often sends none after a long press) leaves its claim on the next click, so the next tap is lost (D-413)',
+    file: 'apps/web/src/features/projects/views/row-hold.ts',
+    find: '    pointerDown: (event, itemId): void => {\n      held.current = false;\n',
+    replace: '    pointerDown: (event, itemId): void => {\n',
+    tests: ['apps/web/src/features/projects/views/list-phone-choose.test.tsx'],
+  },
+  {
     id: 'projects-list-phone-tap-opens-while-choosing',
     why: 'with rows chosen on a phone a tap opens the item instead of choosing it, so a second row cannot be added to the bar (D-413)',
     file: 'apps/web/src/features/projects/views/tree-view.tsx',

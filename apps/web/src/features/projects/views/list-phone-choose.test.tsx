@@ -125,6 +125,38 @@ describe('choosing List rows on a phone', () => {
     });
   });
 
+  test('a hold the browser ends with no click (a lift or a cancel) does not swallow the next tap', async () => {
+    await onPhone(async () => {
+      const world = await open();
+      const tap = async (title: string): Promise<void> => {
+        const target = within(rowOf(world, title)).getByTitle(title);
+        fireEvent.pointerDown(target, { pointerType: 'touch', clientX: 20, clientY: 20 });
+        fireEvent.pointerUp(target, { pointerType: 'touch' });
+        fireEvent.click(target);
+        await settle();
+      };
+      for (const end of ['lift', 'cancel'] as const) {
+        const target = within(rowOf(world, KIRA)).getByTitle(KIRA);
+        jest.useFakeTimers();
+        fireEvent.pointerDown(target, { pointerType: 'touch', clientX: 20, clientY: 20 });
+        act(() => {
+          jest.advanceTimersByTime(HOLD_MS);
+        });
+        // A phone often sends no click after a long press, and none after a hold that turned into a scroll.
+        if (end === 'lift') fireEvent.pointerUp(target, { pointerType: 'touch' });
+        else fireEvent.pointerCancel(target, { pointerType: 'touch' });
+        jest.useRealTimers();
+        await settle();
+        expect(chosenCount(world)).toBe('1 selected');
+        await tap(RAF);
+        expect(chosenCount(world)).toBe('2 selected');
+        await person().click(world.view.getByRole('button', { name: 'Clear selection' }));
+        await settle();
+      }
+      await leave(world);
+    });
+  });
+
   test('a short press opens the item, and a finger that drifts is a scroll that chooses nothing', async () => {
     await onPhone(async () => {
       const world = await open();

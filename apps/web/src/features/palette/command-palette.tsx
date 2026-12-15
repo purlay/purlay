@@ -168,6 +168,12 @@ const sourceOf = (module: ModuleManifestOf): React.LazyExoticComponent<PaletteSo
   return made;
 };
 
+/** A module's rows, with the words they were made for. */
+interface Sourced {
+  readonly items: readonly PaletteItem[];
+  readonly query: string;
+}
+
 /**
  * The rows the modules the server runs offer from their own data (a project by its name), each loaded from the module's
  * chunk when the palette opens; nothing waits for them, and a module whose source fails to load offers its fixed places.
@@ -177,9 +183,7 @@ const ModuleSources = ({
   from,
   query,
 }: {
-  readonly onItems: React.Dispatch<
-    React.SetStateAction<Readonly<Record<string, readonly PaletteItem[]>>>
-  >;
+  readonly onItems: React.Dispatch<React.SetStateAction<Readonly<Record<string, Sourced>>>>;
   readonly from: Element | null;
   readonly query: string;
 }): React.JSX.Element => {
@@ -196,7 +200,9 @@ const ModuleSources = ({
                 query={query}
                 onItems={(items) => {
                   onItems((was) =>
-                    was[module.id] === items ? was : { ...was, [module.id]: items },
+                    was[module.id]?.items === items && was[module.id]?.query === query
+                      ? was
+                      : { ...was, [module.id]: { items, query } },
                   );
                 }}
               />
@@ -237,8 +243,11 @@ const Body = ({ onClose, from, stepBack }: BodyProps): React.JSX.Element => {
   const { t } = useI18n();
   const describe = useDescribeFailure();
   const core = usePaletteItems();
-  const [sourced, setSourced] = useState<Readonly<Record<string, readonly PaletteItem[]>>>({});
-  const items = useMemo(() => [...core, ...Object.values(sourced).flat()], [core, sourced]);
+  const [sourced, setSourced] = useState<Readonly<Record<string, Sourced>>>({});
+  const items = useMemo(
+    () => [...core, ...Object.values(sourced).flatMap((source) => source.items)],
+    [core, sourced],
+  );
   const base = useId();
   const listId = `${base}-list`;
   const [query, setQuery] = useState('');
@@ -246,6 +255,8 @@ const Body = ({ onClose, from, stepBack }: BodyProps): React.JSX.Element => {
   // highlighted (#1795). Null until one is pinned: then the first row the arrows stop on.
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [onStep, setOnStep] = useState<OnStep | null>(null);
+  // The words the modules are asked with: none in a second step, whose choices are its own.
+  const sourceQuery = onStep === null ? query : '';
   const [failed, setFailed] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const pointer = useRef<{ x: number; y: number } | null>(null);
@@ -315,13 +326,17 @@ const Body = ({ onClose, from, stepBack }: BodyProps): React.JSX.Element => {
   // What a person typed and was shown stays highlighted while later answers arrive above it (#1795): the first row is pinned once
   // drawn. Not the messages' search row, which is first only until the find answers, and never on an untyped list, whose first
   // group is the item actions a module hands up a moment after the palette opens.
+  // Nor while a module still shows the rows it made for the words before: they are handed up after the list is drawn, so its rows
+  // for these words (an item found by its key) would come in above a row pinned a moment too soon. A module not loaded yet does
+  // not hold it: its rows coming late are what the pin is for.
   const firstShownId = current?.item.id;
   const firstShownGroup = current?.item.group;
+  const sourcesBehind = Object.values(sourced).some((source) => source.query !== sourceQuery);
   useEffect(() => {
-    if (selectedId !== null || !typed || firstShownId === undefined) return;
+    if (selectedId !== null || !typed || firstShownId === undefined || sourcesBehind) return;
     if (firstShownGroup === 'search') return;
     setSelectedId(firstShownId);
-  }, [selectedId, typed, firstShownId, firstShownGroup]);
+  }, [selectedId, typed, firstShownId, firstShownGroup, sourcesBehind]);
 
   // The current option stays in view as the arrows move it — with its group's heading when it is the
   // group's first, so wrapping round to the top never leaves the list opening on a nameless row.
@@ -435,7 +450,7 @@ const Body = ({ onClose, from, stepBack }: BodyProps): React.JSX.Element => {
   let index = -1;
   return (
     <>
-      <ModuleSources onItems={setSourced} from={from} query={onStep === null ? query : ''} />
+      <ModuleSources onItems={setSourced} from={from} query={sourceQuery} />
       {/* The field's edge is the rows' edge below it, and its glyph sits in the rows' glyph column. */}
       <div className="p-2">
         <div className="flex h-control max-narrow:h-touch items-center gap-3 rounded-row border-hairline border-border-subtle bg-surface-050 px-3 text-ink-subtle focus-within:outline-focus focus-within:outline-focus-ring focus-within:outline-offset-focus">

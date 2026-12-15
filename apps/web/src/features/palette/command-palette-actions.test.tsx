@@ -566,4 +566,36 @@ describe('the current option is kept by what it is, not where it stands (#1795)'
     await settle();
     expect(opened).toEqual([ALICE.id]);
   });
+
+  test('a row is not pinned while a module still shows what it made for the words before: an item its key finds leads', async () => {
+    const api = apiWith({
+      projectOverview: () =>
+        Promise.resolve({
+          ...NO_OVERVIEW,
+          rows: [
+            { projectId: '00000000-0000-4000-8000-0000000000a2', name: 'KMY-7 hazırlık' },
+          ] as unknown as ProjectOverview['rows'],
+        }),
+    });
+    const palette = await mount(
+      (ask) =>
+        ask.query === 'KMY-7'
+          ? [
+              group({
+                id: 'found:7',
+                found: true,
+                actions: [action('open', 'Open'), action('copy-id', 'Copy ID')],
+                hints: { open: 'Fix the login' },
+              }),
+            ]
+          : [],
+      api,
+    );
+    await palette.open();
+    await person().type(palette.input(), 'KMY-7');
+    await settle();
+    // The project of the same letters is drawn a moment before the item the key finds, and does not keep Enter.
+    expect(palette.options()[0]).toBe('OpenFix the login');
+    expect(palette.selected()).toBe('OpenFix the login');
+  });
 });

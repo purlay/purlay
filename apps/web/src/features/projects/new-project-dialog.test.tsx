@@ -41,6 +41,9 @@ const open = async (
   guest = false,
   takenKeys: readonly string[] = [],
 ): Promise<Awaited<ReturnType<typeof renderApp>>> => {
+  // The route's screen and the dialog are chunks of their own: read before the render, so a cold run (CI's, every file a fresh
+  // transpile) does not find the dialog still loading when the test looks for it (#1810, as #1707 for the project screen).
+  await Promise.all([import('./no-project-screen'), import('./new-project-dialog')]);
   const session = aSession();
   const api: Api = aSignedInApi({
     me: (): Promise<MeResponse> =>

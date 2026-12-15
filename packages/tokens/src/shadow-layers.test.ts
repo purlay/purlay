@@ -2,7 +2,7 @@
  * A shadow utility draws beside a ring, never over it (#1805, D-419).
  *
  * Tailwind's `ring-*` and `inset-ring-*` are box shadows. A token shadow utility that wrote `box-shadow` whole erased them
- * whenever it came later in the stylesheet, so a Board card's hairline and its chosen and refused rings were never drawn.
+ * whenever it came later in the stylesheet, so a Board card's hairline and its open and refused rings were never drawn.
  * Built by the real Tailwind from the real generated theme: each shadow utility must set `--tw-shadow` and write every layer a
  * ring utility writes, each of Tailwind's own with a transparent fallback, so a page with no Tailwind ring or shadow utility
  * (whose `@property` gives those layers their start) still draws the shadow.

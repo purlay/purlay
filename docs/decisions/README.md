@@ -404,7 +404,7 @@ The web client: design system, layout, screens, interaction, accessibility, copy
 | [D-416](web-ui/D-416-board-chooses-many-cards-as-list-chooses.md) | The Board chooses many cards as the List chooses rows, and a chosen card carries the rest | 2026-12-15 |  |
 | [D-417](web-ui/D-417-item-s-context-menu-opens-its-one.md) | An item's context menu opens its one menu from the item, and the item actions are one list | 2026-12-15 |  |
 | [D-418](web-ui/D-418-board-column-is-a-well-its-head-the-status-pill.md) | A Board column is a neutral well, its head the status's pill, and a card shows every priority and its estimate | 2026-12-15 |  |
-| [D-419](web-ui/D-419-token-shadow-draws-beside-ring-so-board.md) | A token shadow draws beside a ring, so a Board card's edge and its chosen and refused rings show | 2026-12-16 |  |
+| [D-419](web-ui/D-419-token-shadow-draws-beside-ring-so-board.md) | A token shadow draws beside a ring, so a Board card's edge and its open and refused rings show | 2026-12-16 |  |
 
 ### mobile (15)
 

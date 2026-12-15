@@ -109,6 +109,10 @@ test.describe('an item’s context menu', () => {
       dueOn: today,
     });
     const key = keyOf(made.detail, task);
+    const second = await addItem(owner, tenant.workspaceId, made.detail.id, 'Pencere ölçüsü', {
+      parentId: plan.id,
+    });
+    const otherKey = keyOf(made.detail, second);
     await signIn();
     await page.goto(made.path);
     await projectReady(page, name);
@@ -127,8 +131,14 @@ test.describe('an item’s context menu', () => {
     expect(menuBox.x).toBeGreaterThanOrEqual(0);
     expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(viewport.width);
     expect(menuBox.y + menuBox.height).toBeLessThanOrEqual(viewport.height);
-    await page.keyboard.press('Escape');
+    // A right click on another item, the menu still open, opens that item's menu in its place.
+    const other = itemRow(page, 'Pencere ölçüsü');
+    const otherBox = await boxOf(other);
+    await page.mouse.click(otherBox.x + 240, otherBox.y + otherBox.height / 2, { button: 'right' });
+    await expect(page.getByRole('menu', { name: `More for ${otherKey}` })).toBeVisible();
     await expect(menu).toBeHidden();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toHaveCount(0);
 
     await page.goto(`${made.path}?view=board`);
     const card = page.locator('[data-board-card]', { hasText: 'Kapı kolu değişimi' });

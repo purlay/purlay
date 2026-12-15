@@ -17,10 +17,6 @@ import { createPortal } from 'react-dom';
 import type { MenuAnchor } from '../../../ui/menu';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 
-/** The key that opens a context menu from the keyboard: the menu key, or Shift+F10. */
-export const isMenuKey = (event: Pick<KeyboardEvent, 'key' | 'shiftKey'>): boolean =>
-  event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey);
-
 /** Where a right click is the browser's: a field's own menu (paste, spelling), a link's (open in a new tab). */
 const OWN_MENU = 'input, textarea, select, a[href], [contenteditable="true"]';
 
@@ -38,11 +34,24 @@ export interface ItemContextMenu<S> {
   readonly target: ContextTarget<S> | null;
   /** The pointer went down on the item: a touch's long press is not a context menu here. */
   readonly pointerDown: (event: React.PointerEvent<HTMLElement>) => void;
-  /** A right click on what holds `subject`: the menu opens at the pointer, or not at all where the browser's is wanted. */
-  readonly contextMenu: (event: React.MouseEvent<HTMLElement>, subject: S) => boolean;
+  /**
+   * A right click on what holds `subject`: the menu opens at the pointer, or not at all where the browser's is wanted. A keyboard's
+   * right click opens it under `item` (the element the handler is on, unless one listener serves many items).
+   */
+  readonly contextMenu: (
+    event: React.MouseEvent<HTMLElement>,
+    subject: S,
+    item?: Element,
+  ) => boolean;
   /** Shift+F10 or the menu key on a focused item: the menu opens under it. */
   readonly openUnder: (element: Element, subject: S) => void;
-  readonly close: () => void;
+  /** The menu of opening `n` closed: a later opening (a right click on another item) is left open. */
+  readonly close: (n: number) => void;
+  /**
+   * Runs `focus` once the menu of opening `n` has gone, unless another has opened since: the focus is the new menu's then, and
+   * taking it back to the old item would close the new one.
+   */
+  readonly closed: (n: number, focus: () => void) => void;
 }
 
 const boxOf = (element: Element): MenuAnchor => {
@@ -53,15 +62,19 @@ const boxOf = (element: Element): MenuAnchor => {
 export const useItemContextMenu = <S,>(): ItemContextMenu<S> => {
   const [target, setTarget] = useState<ContextTarget<S> | null>(null);
   const touched = useRef(false);
+  // The latest opening, read by a menu that finishes closing after the next has opened.
+  const latest = useRef(0);
   const show = (subject: S, box: MenuAnchor): void => {
-    setTarget((was) => ({ subject, box, open: true, n: (was?.n ?? 0) + 1 }));
+    latest.current += 1;
+    const n = latest.current;
+    setTarget({ subject, box, open: true, n });
   };
   return {
     target,
     pointerDown: (event): void => {
       touched.current = event.pointerType === 'touch';
     },
-    contextMenu: (event, subject): boolean => {
+    contextMenu: (event, subject, item): boolean => {
       if (touched.current) return false;
       // React hands a portalled menu's right click to the view that opened it, though it is not inside it on the page.
       if (!(event.target instanceof Element) || !event.currentTarget.contains(event.target))
@@ -71,7 +84,7 @@ export const useItemContextMenu = <S,>(): ItemContextMenu<S> => {
       // A keyboard's `contextmenu` has no point of its own (0, 0): under the item.
       const box =
         event.clientX === 0 && event.clientY === 0
-          ? boxOf(event.currentTarget)
+          ? boxOf(item ?? event.currentTarget)
           : { x: event.clientX, y: event.clientY, width: 0, height: 0 };
       show(subject, box);
       return true;
@@ -79,8 +92,11 @@ export const useItemContextMenu = <S,>(): ItemContextMenu<S> => {
     openUnder: (element, subject): void => {
       show(subject, boxOf(element));
     },
-    close: (): void => {
-      setTarget((was) => (was === null ? null : { ...was, open: false }));
+    close: (n): void => {
+      setTarget((was) => (was?.n !== n ? was : { ...was, open: false }));
+    },
+    closed: (n, focus): void => {
+      if (latest.current === n) focus();
     },
   };
 };

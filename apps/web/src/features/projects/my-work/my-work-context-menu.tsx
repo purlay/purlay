@@ -166,10 +166,12 @@ export const MyWorkContextMenu = ({
         trigger={contextTrigger(label)}
         open={target.open}
         onOpenChange={(open) => {
-          if (!open) menu.close();
+          if (!open) menu.close(target.n);
         }}
         onClosed={() => {
-          entries.actions.focusRow(itemId);
+          menu.closed(target.n, () => {
+            entries.actions.focusRow(itemId);
+          });
         }}
       >
         <MineEntries items={items} {...entries} />

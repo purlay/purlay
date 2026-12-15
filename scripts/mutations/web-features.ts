@@ -1152,8 +1152,8 @@ export const WEB_FEATURES: readonly Mutation[] = [
     id: 'projects-context-menu-on-a-stage-row',
     why: "a right click on a stage's Timeline row opens an item menu meant for its items (D-417)",
     file: 'apps/web/src/features/projects/views/timeline-grid.tsx',
-    find: '|| isContainer(item.item)) return;',
-    replace: ') return;',
+    find: '|| item === undefined || isContainer(item.item))',
+    replace: '|| item === undefined)',
     tests: ['apps/web/src/features/projects/views/timeline-view.test.tsx'],
   },
   {

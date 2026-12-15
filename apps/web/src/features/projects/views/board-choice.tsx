@@ -26,6 +26,7 @@ import { useRowHold, type RowHold } from './row-hold';
 import { chooseBoxClasses } from './tree-row';
 
 const NO_CARDS: readonly SnapshotItem[] = [];
+const NO_CHOICE: ReadonlySet<string> = new Set();
 
 export interface BoardChoice {
   /** The chosen cards among those drawn. */
@@ -71,9 +72,13 @@ export const useBoardChoice = ({
   const idsOf = (cardId: string): readonly string[] =>
     (columnOf.get(cardId) ?? NO_CARDS).map((card) => card.id);
   const { chosen, choose, extend, chooseOnly, clear } = useRowChoice(idsOf);
+  // Only one who may change items has chosen cards: rights lost while choosing take the marks with the bar.
   const selected = useMemo(
-    () => (chosen.size === 0 ? chosen : new Set([...chosen].filter((id) => columnOf.has(id)))),
-    [chosen, columnOf],
+    () =>
+      chosen.size === 0 || !edit
+        ? NO_CHOICE
+        : new Set([...chosen].filter((id) => columnOf.has(id))),
+    [chosen, columnOf, edit],
   );
   const choosing = edit && selected.size > 0;
   // A card that left the Board under the finger (moved or removed by someone else) is not chosen when the half second ends.

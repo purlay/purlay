@@ -31,7 +31,8 @@ export const SkeletonBoard = ({
         aria-hidden="true"
         data-skeleton-column=""
         className={cn(
-          'flex w-board-column shrink-0 flex-col p-2 max-phone:w-board-column-narrow',
+          // The loaded column's own width, so nothing moves when the cards arrive.
+          'flex max-w-board-column-max min-w-board-column flex-1 shrink-0 flex-col p-2 max-phone:w-board-column-narrow max-phone:max-w-none max-phone:min-w-0 max-phone:flex-none',
           COLUMN_WELL,
           COLUMN_GROUND,
         )}

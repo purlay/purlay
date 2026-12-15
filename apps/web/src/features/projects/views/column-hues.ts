@@ -53,13 +53,13 @@ export const COLUMN_HUE: Readonly<
 };
 
 /**
- * A column's well (D-418, amending D-402): the neutral column tint (`COLUMN_GROUND`) inside a hairline (`table-divider`), so a
+ * A column's well (D-418, amending D-402): the neutral column tint (`COLUMN_GROUND`) inside the hairline the List table frame wears (`edge-container`), so a
  * column is one contained surface apart from the white page and from its white cards: in light by its tone, in dark, where the
  * page and the tint sit close, by its edge, a card a raised surface's step off it in every theme (`pairs.ts` holds the card, the
  * words and the keyboard ring on it). 16 round, 8 inside, so a card's 8 round sits concentric in it. The folded strip and the
  * skeleton wear the same well.
  */
-export const COLUMN_WELL = 'rounded-3xl inset-ring inset-ring-table-divider';
+export const COLUMN_WELL = 'rounded-3xl inset-ring inset-ring-edge-container';
 
 /** The well's ground at rest; a drop target's is its hue's tint instead (`COLUMN_HUE[hue].drop`), never both on one element. */
 export const COLUMN_GROUND = 'bg-board-tint-neutral';

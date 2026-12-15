@@ -1,6 +1,7 @@
 # D-387. One proportional scale for every size, its primitives and roles, and a list of what is off it that only shrinks — amends D-97
 
 *Amended by D-401: only a value with no token behind it, a local raw property, a calc() factor and a place the scanner cannot read fail, unless a named exception covers them; the counted allow-list is gone, and the other findings are a measured report. A debt may move toward the scale. *Amended by D-404: the radius ladder with its popover role, one page title, the sizes folded onto the type scale, the angle family and the tray row's own size.*
+*Amended by D-415: a small button's side is the role table's 8 for a 28px control, and the comments' older button bleeds 8 with it.*
 
 **Decided (the owner, 2026-12-09).** The owner's rule is that no size, spacing, alignment or type value is hard-coded.
 Each one comes from a token system built on a proportional scale with a stated ratio.
@@ -218,10 +219,7 @@ step 7 (§11).
       draw, so the negative and its matching padding stay one pair at 6 or 10:
       - the panel's title and description (6);
       - the comments' "older" ghost button (10). Its pair is `WorkButton`'s small padding, 10, which is shared, so
-        every small button keeps 10 until the pair moves. (The pair moved on 2026-12-15, #1711, as the builder's
-        default: a small button's side is the role table's 8 for a 28px control, and the older button's bleed 8 with it.
-        The rule that refused −10 → −8 was the old allow-list's; since D-401 a negative is a report finding, not a gate,
-        and the debt list keeps `space-2-5` for its other uses, so the ratchet holds.)
+        every small button keeps 10 until the pair moves. (The pair moved to 8 on 2026-12-15: D-415.)
       - the phone crumb drawn up into the page's top padding (10);
       - the view options' button drawn into its tab's end, and its ruler (6);
       - the dashboard's timeline event and its flipped twin, the phone stage track, and the later link (6). The other

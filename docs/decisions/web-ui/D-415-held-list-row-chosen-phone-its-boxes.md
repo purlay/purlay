@@ -1,4 +1,4 @@
-# D-413. A held List row is chosen on a phone, its boxes drawn only while rows are chosen — amends D-383
+# D-415. A held List row is chosen on a phone, its boxes drawn only while rows are chosen — amends D-383 and D-387
 
 **Decided (2026-12-15: the builder's choice, within the owner's standing "work without asking"; issue #1705).** At 390px the
 List had no way to choose a row with a finger. D-383 drew no box column on a phone, and a tap opened the item. My work
@@ -11,15 +11,18 @@ status pill. A box column at rest (36px) would leave about 40px, so a title such
 
 **What changed.**
 
-- **A press held on a row for half a second chooses it** (`views/row-hold.ts`). This is the phone's own long press, held for
-  as long as the chat sidebar's row menu holds. A finger, a pen and a mouse's main button all hold, so a window as narrow as
+- **A press held on a row for half a second chooses it** (`views/row-hold.ts`). This is the phone's own long press, the
+  app's one measure of it (`ui/long-press.ts`: half a second, a 10px drift), which the chat sidebar's row menu keeps too. A finger, a pen and a mouse's main button all hold, so a window as narrow as
   a phone, used with a mouse, has the same way in. Several presses do not choose:
-  - a drift of more than 12px, which is a scroll;
+  - a drift of more than 10px, which is a scroll;
   - a lift before the half second, which is a tap and opens the item as before;
-  - a press that starts on one of the row's own controls (its chevron, its status pill), which is the control's;
+  - a press that starts on one of the row's own controls (its chevron, its status pill), which is the control's, or on a
+    menu the row opened (its Status), which is portalled out of the row though React still hands its presses to the row;
   - a mouse's other buttons.
   The click that ends a hold is the hold's, so the item does not open as well. A phone's own long-press menu is not drawn
-  over a hold. The row selects no words. Only one who may edit can hold a row, as only they have the bar.
+  over a hold. A hold in flight is dropped when the window loses the focus or the page is hidden, and a row whose item left
+  the List under the finger (moved or removed by someone else) is not chosen when the half second ends. The row selects no
+  words. Only one who may edit can hold a row, as only they have the bar.
 - **While any row is chosen, a tap chooses another or lets it go**, as My work's tap does. The bar's Clear, or Escape, ends it,
   and a tap opens the item again.
 - **The box column is drawn on a phone only while rows are chosen.** The List carries `data-choosing` then. At rest the cell
@@ -33,6 +36,10 @@ status pill. A box column at rest (36px) would leave about 40px, so a title such
   and a tap there opens the item even while rows are chosen, and nothing holds.
 - **The target is the whole row** while rows are chosen: a tap anywhere on it chooses it or lets it go, so the box's own 32px
   press area is not the only way, and the row is 64px tall.
+- **A small button's side is the scale's 8, as D-387's role table sets for a 28px control** (#1711, `parts/work-button.tsx`),
+  where it was the half step 10. The comments' "older" button bleeds 8 with it, so its words stay where they were. D-387 had
+  kept the pair at 10 until it moved; since D-401 a negative is a report finding, not a gate, and the debt list keeps
+  `space-2-5` for its other uses. Every small button at a desk is 4px narrower.
 
 **Rejected.**
 

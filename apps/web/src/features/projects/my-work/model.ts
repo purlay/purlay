@@ -11,7 +11,9 @@
  *   order drawn is the order the server will answer; its answer then replaces the guess.
  */
 import {
+  DASHBOARD_WEEK_DAYS,
   MY_WORK_SECTIONS,
+  addDays,
   rankAfter,
   rankBetween,
   type BlockedBy,
@@ -32,6 +34,24 @@ export const SECTION_KEYS: readonly SectionKey[] = ['plan', ...MY_WORK_SECTIONS]
 export const MY_WORK_CEILING = 1000;
 /** A page of `GET my-work`, the most it answers at once. */
 export const MY_WORK_PAGE_SIZE = 100;
+
+/** The rows Done lately draws at most (D-413): the newest finishes, the rest said as a count. */
+export const DONE_LATELY_SHOWN = 10;
+
+/**
+ * The first day Done lately reads from (D-413): six days before `today`, so the window is the dashboard's "Finished, last 7
+ * days", today included, by the workspace's day.
+ */
+export const doneLatelySince = (today: string): string => addDays(today, 1 - DASHBOARD_WEEK_DAYS);
+
+/** Done work newest finish first, then by id: the server pages it in due order, which says nothing of when it was done. */
+export const newestDone = (items: readonly WorkItem[]): readonly WorkItem[] =>
+  items.toSorted((one, two) => {
+    const a = one.completedAt ?? '';
+    const b = two.completedAt ?? '';
+    if (a !== b) return a < b ? 1 : -1;
+    return one.id < two.id ? -1 : one.id > two.id ? 1 : 0;
+  });
 
 /** Every page of the person's open work, read into one. */
 export interface MyWorkData {

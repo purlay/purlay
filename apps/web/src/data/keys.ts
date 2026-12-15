@@ -193,6 +193,12 @@ export const keys = {
   /** The caller's own open work with its placements (D-386), in the items' family: a change to any item reads it again. */
   myWork: (workspaceId: string) => ['work-items', workspaceId, 'my-work'] as const,
   /**
+   * The caller's work done since a day (Done lately, D-413), beside `myWork` and not under it: a placement reads `myWork` again,
+   * which changes nothing done, while a finish or a reopening, a change to any item, reads this again.
+   */
+  myWorkDone: (workspaceId: string, since: string) =>
+    ['work-items', workspaceId, 'my-work-done', since] as const,
+  /**
    * What one id a text refers to is for this reader (D-391), under the workspace's items: a change to an item that refreshes
    * them refreshes the chips, and an access change that forgets them forgets these. `null` is an id the reader may not see.
    */

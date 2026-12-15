@@ -66,10 +66,13 @@ export interface ProjectsApi {
     input: UpdateWorkItemRequest,
   ) => Promise<ChangedWorkItem>;
   readonly deleteWorkItem: (workspaceId: string, itemId: string) => Promise<void>;
-  /** The caller's own work in due order, a page after `query.after`, with each item's placement or `null` (D-386). */
+  /**
+   * The caller's own work in due order, a page after `query.after`, with each item's placement or `null` (D-386); with
+   * `completed_from`, only the work done since that instant (Done lately, D-413).
+   */
   readonly myWork: (
     workspaceId: string,
-    query: Pick<MyWorkQuery, 'state' | 'after' | 'limit'>,
+    query: Pick<MyWorkQuery, 'state' | 'completed_from' | 'after' | 'limit'>,
     signal?: AbortSignal,
   ) => Promise<MyWorkPage>;
   /** Places one of the caller's items in a section: last, or beside the neighbour named. */

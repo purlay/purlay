@@ -11,7 +11,8 @@
  *   with Undo (`my-work-data.ts`).
  * - **A guest** reads their items and places them (a placement changes no item): no boxes, add lines, Mark done, due change or
  *   New item, and a line saying why.
- * - **Blocked** (D-413): a blocked row carries the List's Blocked chip, and the list one tooltip naming the first blocker.
+ * - **Done lately** (G4.4, D-413) under the sections, and under "No open items" when nothing is open (`done-lately.tsx`); a
+ *   blocked row carries the List's Blocked chip, and the list one tooltip naming the first blocker.
  * - **States**: loading (the frame's skeleton), the list's read failed (Try again), nothing ever assigned (first use), all done,
  *   a section empty, the projects' shape not read.
  * - **One view**, List, so no tab row: no saved views and no Board (MW5); Calendar's tab comes with it, never before (D-389).
@@ -40,10 +41,9 @@ import { useProjectOverview } from '../overview-query';
 import { useCanEditProjects } from '../projects-api';
 import { chosenShown, useRowChoice } from '../parts/row-choice';
 import { SHEET_HEIGHT } from '../parts/selection-bar';
-import { healthShapeOf } from '../projects-sidebar';
 import { useToday } from '../today';
 import { useWorkspaceDays } from '../workspace-days';
-import { pillLook, type HealthShape } from '../parts/pill';
+import { pillLook } from '../parts/pill';
 import { TABLE_FRAME, TABLE_HEAD } from '../parts/table-frame';
 import { WorkButton, WorkIconButton } from '../parts/work-button';
 import { toolbarSearchClasses } from '../parts/work-field';
@@ -55,7 +55,18 @@ import { tokenPixels } from '../views/row-parts';
 import { chooseBoxClasses } from '../views/tree-row';
 import { AddItem } from '../views/tree-add-item';
 import {
+  DoneHeadCells,
+  DoneLatelyBlock,
+  DoneNoteCells,
+  DoneRowCells,
+  doneItemHref,
+  doneLinesOf,
+  useProjectHealth,
+  type DoneLine,
+} from './done-lately';
+import {
   useCreateInSection,
+  useDoneLately,
   useMyWork,
   useMyWorkItemChanges,
   useMyWorkMoves,
@@ -100,13 +111,27 @@ type Line =
       readonly of: number;
     }
   | { readonly kind: 'empty'; readonly section: SectionKey }
-  | { readonly kind: 'add'; readonly section: SectionKey };
+  | { readonly kind: 'add'; readonly section: SectionKey }
+  | DoneLine;
 
 /** How much of the carried row stays where it was taken from: its place, faint, as the List's (spec §3's 40 % on the token, D-387). */
 const CARRIED_DIM = cssVar('opacity-carried');
 
-const keyOfLine = (line: Line): string =>
-  line.kind === 'item' ? `item:${line.item.id}` : `${line.kind}:${line.section}`;
+const keyOfLine = (line: Line): string => {
+  switch (line.kind) {
+    case 'item':
+      return `item:${line.item.id}`;
+    case 'done':
+      return `done:${line.item.id}`;
+    case 'doneHead':
+    case 'doneNote':
+      return line.kind;
+    case 'head':
+    case 'empty':
+    case 'add':
+      return `${line.kind}:${line.section}`;
+  }
+};
 
 /** The lede's figures: open, overdue and due today by the workspace's day, each a word after its number. */
 const Lede = ({
@@ -198,30 +223,33 @@ const MyWorkScreen = (): React.JSX.Element => {
     );
   else if (data.items.length === 0)
     body = (
-      <WorkState
-        className="mt-4"
-        glyph={data.hadWork ? 'check' : 'user'}
-        title={t(data.hadWork ? 'projects.mine.allDone.title' : 'projects.mine.firstUse.title')}
-        body={t(data.hadWork ? 'projects.mine.allDone.body' : 'projects.mine.firstUse.body')}
-        actions={
-          <>
-            {canEdit ? (
-              <WorkButton tier="primary" glyph="plus" onClick={newItem}>
-                {t('projects.toolbar.newItem')}
-              </WorkButton>
-            ) : null}
-            {data.hadWork ? null : (
-              <Link
-                to="projectsOverview"
-                params={{ slug: workspace.slug }}
-                className="inline-flex h-control items-center rounded-md border-hairline border-button-edge bg-table-surface px-3 text-control text-ink shadow-control hover:border-button-edge-hover hover:bg-button-hover"
-              >
-                {t('projects.mine.firstUse.projects')}
-              </Link>
-            )}
-          </>
-        }
-      />
+      <>
+        <WorkState
+          className="mt-4"
+          glyph={data.hadWork ? 'check' : 'user'}
+          title={t(data.hadWork ? 'projects.mine.allDone.title' : 'projects.mine.firstUse.title')}
+          body={t(data.hadWork ? 'projects.mine.allDone.body' : 'projects.mine.firstUse.body')}
+          actions={
+            <>
+              {canEdit ? (
+                <WorkButton tier="primary" glyph="plus" onClick={newItem}>
+                  {t('projects.toolbar.newItem')}
+                </WorkButton>
+              ) : null}
+              {data.hadWork ? null : (
+                <Link
+                  to="projectsOverview"
+                  params={{ slug: workspace.slug }}
+                  className="inline-flex h-control items-center rounded-md border-hairline border-button-edge bg-table-surface px-3 text-control text-ink shadow-control hover:border-button-edge-hover hover:bg-button-hover"
+                >
+                  {t('projects.mine.firstUse.projects')}
+                </Link>
+              )}
+            </>
+          }
+        />
+        {data.hadWork ? <DoneLatelyBlock today={today} /> : null}
+      </>
     );
   else body = <MyWorkList data={data} />;
 
@@ -253,7 +281,15 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
   const phone = usePhone();
   const reduced = useReducedMotion();
   const { show } = useWorkToast();
-  const projects = useMyWorkProjects(data.items);
+  const done = useDoneLately(today);
+  const doneItems = done.data;
+  const doneFailed = done.isError;
+  const [doneCollapsed, setDoneCollapsed] = useState(false);
+  const rowItems = useMemo(
+    () => (doneItems === undefined ? data.items : [...data.items, ...doneItems]),
+    [data.items, doneItems],
+  );
+  const projects = useMyWorkProjects(rowItems);
   const overview = useProjectOverview();
   const [search, setSearch] = useState('');
   const [collapsed, setCollapsed] = useState<ReadonlySet<SectionKey>>(new Set());
@@ -271,11 +307,7 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
   // Whether the rows were drawn once: only the first draw waits for the projects they name.
   const drawnOnce = useRef(false);
 
-  const health = useMemo(() => {
-    const map = new Map<string, HealthShape>();
-    for (const row of overview.data?.rows ?? []) map.set(row.projectId, healthShapeOf(row));
-    return map;
-  }, [overview.data]);
+  const health = useProjectHealth();
   const quoted = useCallback((title: string): string => t('projects.mine.quoted', { title }), [t]);
   const projectOf = useCallback(
     (item: WorkItem): RowProject | undefined =>
@@ -396,8 +428,17 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
       if (rows.length === 0) out.push({ kind: 'empty', section });
       if (canEdit) out.push({ kind: 'add', section });
     });
+    out.push(
+      ...doneLinesOf({ items: doneItems, failed: doneFailed }, doneCollapsed, search, (item) =>
+        matchesSearch(
+          item,
+          itemName(item, projectOf(item), () => ''),
+          search,
+        ),
+      ),
+    );
     return out;
-  }, [sections, collapsed, search, canEdit, projectOf]);
+  }, [sections, collapsed, search, canEdit, projectOf, doneItems, doneFailed, doneCollapsed]);
 
   // The rows a person chooses for the bar (`row-choice.ts`): only those drawn are acted on, a row searched or folded away
   // never is, and the count says what a change will reach.
@@ -511,11 +552,13 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
   );
   const heightOf = useCallback(
     (line: Line): number =>
-      line.kind === 'item'
+      line.kind === 'item' || line.kind === 'done'
         ? sizes.row
         : line.kind === 'head'
           ? sizes.head + (line.first ? 0 : sizes.gap)
-          : sizes.line,
+          : line.kind === 'doneHead'
+            ? sizes.head + sizes.gap
+            : sizes.line,
     [sizes],
   );
 
@@ -691,9 +734,13 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
             rowKey={keyOfLine}
             moveFrom={(key, at) => {
               const line = lines[at];
-              if (line?.kind !== 'head') return null;
+              if (line?.kind !== 'head' && line?.kind !== 'doneHead') return null;
               if (key !== 'ArrowLeft' && key !== 'ArrowRight') return null;
               const shut = key === 'ArrowLeft';
+              if (line.kind === 'doneHead') {
+                setDoneCollapsed(shut);
+                return at;
+              }
               if (line.collapsed !== shut)
                 setCollapsed((was) => {
                   const next = new Set(was);
@@ -704,6 +751,92 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
               return at;
             }}
             renderRow={(line, attributes) => {
+              if (line.kind === 'doneHead') {
+                const toggle = (): void => {
+                  setDoneCollapsed((was) => !was);
+                };
+                return (
+                  <div
+                    {...attributes}
+                    role="row"
+                    data-line="done-head"
+                    data-collapsed={String(line.collapsed)}
+                    onKeyDown={(event) => {
+                      if (event.target !== event.currentTarget) return;
+                      if (event.key !== 'Enter' && event.key !== ' ') return;
+                      event.preventDefault();
+                      toggle();
+                    }}
+                    className={cn(attributes.className, 'focus-visible:-outline-offset-focus')}
+                  >
+                    <DoneHeadCells
+                      role="gridcell"
+                      count={line.count}
+                      collapsed={line.collapsed}
+                      onToggle={toggle}
+                    />
+                  </div>
+                );
+              }
+              if (line.kind === 'doneNote') {
+                const retry = (): void => {
+                  void done.refetch();
+                };
+                return (
+                  <div
+                    {...attributes}
+                    role="row"
+                    data-line="done-note"
+                    onKeyDown={(event) => {
+                      if (event.target !== event.currentTarget || event.key !== 'Enter') return;
+                      if (line.note.kind !== 'failed') return;
+                      event.preventDefault();
+                      retry();
+                    }}
+                    className={cn(attributes.className, 'focus-visible:-outline-offset-focus')}
+                  >
+                    <DoneNoteCells role="gridcell" note={line.note} onRetry={retry} />
+                  </div>
+                );
+              }
+              if (line.kind === 'done') {
+                const item = line.item;
+                const open = (): void => {
+                  navigate(doneItemHref(workspace.slug, item));
+                };
+                return (
+                  <div
+                    {...attributes}
+                    role="row"
+                    data-line="done"
+                    data-item={item.id}
+                    onClick={open}
+                    onKeyDown={(event) => {
+                      if (event.target !== event.currentTarget) return;
+                      if (event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+                        // A record has no place to move to; the keys stay the list's, never chat's next unread.
+                        event.preventDefault();
+                        return;
+                      }
+                      if (event.key !== 'Enter') return;
+                      event.preventDefault();
+                      open();
+                    }}
+                    className={cn(
+                      attributes.className,
+                      'cursor-default hover:bg-table-hover focus-visible:-outline-offset-focus',
+                    )}
+                  >
+                    <DoneRowCells
+                      role="gridcell"
+                      item={item}
+                      project={projectOf(item)}
+                      health={item.projectId === null ? undefined : health.get(item.projectId)}
+                      today={today}
+                    />
+                  </div>
+                );
+              }
               if (line.kind === 'head') {
                 const dropping =
                   target !== null &&

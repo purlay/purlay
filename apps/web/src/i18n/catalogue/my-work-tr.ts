@@ -97,4 +97,13 @@ export const myWorkTr: Words = {
   'projects.mine.bulk.dated': { other: '{count} işe {date} bitiş tarihi verildi' },
   'projects.mine.bulk.undated': { other: '{count} işin bitiş tarihi kaldırıldı' },
   'projects.mine.bulk.dueNote': 'Bitiş tarihini bu işlerin projelerindeki herkes için değiştirir',
+  'projects.mine.done.title': 'Son bitenler',
+  'projects.mine.done.note': 'Son 7 günde bitenler, en yenisi üstte',
+  'projects.mine.done.count': { other: '{count} iş bitti' },
+  'projects.mine.done.today': 'Bugün bitti',
+  'projects.mine.done.on': '{date} bitti',
+  'projects.mine.done.loading': 'Bitirdikleriniz yükleniyor',
+  'projects.mine.done.failed': 'Bitirdikleriniz yüklenemedi.',
+  'projects.mine.done.empty': 'Son 7 günde biten iş yok',
+  'projects.mine.done.more': { other: '{count} işin en yeni {shown} tanesi gösteriliyor' },
 };

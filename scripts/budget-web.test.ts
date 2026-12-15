@@ -360,6 +360,7 @@ describe("where each module's code is", () => {
       'features/projects/item-sub-items.tsx',
       'features/projects/keys.ts',
       'features/projects/markdown-text.tsx',
+      'features/projects/my-work/done-lately.tsx',
       'features/projects/my-work/model.ts',
       'features/projects/my-work/move-menu.tsx',
       'features/projects/my-work/my-work-bar.tsx',

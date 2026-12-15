@@ -662,8 +662,7 @@ describe('the Timeline', () => {
     );
     carry('pointerup', 300 - day * 3);
     expect(drawn.changed).toEqual([{ id: id(2), request: { startsOn: '2026-12-04' } }]);
-    // The due day dragged far before the start stops on it: a bar of one day.
-    await wait(5);
+    // The due day dragged far before the start stops on it: a bar of one day. No click comes between, so nothing waits.
     fireEvent.pointerDown(edge('end'), { clientX: 300, button: 0, pointerType: 'mouse' });
     carry('pointermove', 300 - day * 30);
     carry('pointerup', 300 - day * 30);

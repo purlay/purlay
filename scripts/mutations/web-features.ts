@@ -547,6 +547,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/my-work/my-work-screen.test.tsx'],
   },
   {
+    id: 'my-work-done-lately-utc-day',
+    why: "Done lately's seven days start at UTC midnight instead of the workspace zone's, so a finish just after it is missed.",
+    file: 'apps/web/src/features/projects/my-work/my-work-data.ts',
+    find: '      const from = format.dayStart(since);',
+    replace: '      const from = `${since}T00:00:00.000Z`;',
+    tests: ['apps/web/src/features/projects/my-work/my-work-screen.test.tsx'],
+  },
+  {
     id: 'my-work-done-lately-whole-history',
     why: 'Done lately asks for all done work instead of the last seven days by the workspace day.',
     file: 'apps/web/src/features/projects/my-work/my-work-data.ts',

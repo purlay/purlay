@@ -11,6 +11,8 @@ runs:
       if: inputs.cleanup != 'true'
       shell: bash
       env:
+        # Read-only: the repository's own registry (a fork's token cannot read it, and its job pulls from the maker's).
+        REGISTRY_TOKEN: ${{ github.token }}
         # D-304: match apps/web's client; the digest also pins system libraries and fonts.
         CI_BROWSER_IMAGE: mcr.microsoft.com/playwright:v1.65.1-resolute@sha256:dcf385f7a31aa1cbb0a7a0c97a539142bf70480b661f89f26a774ec1fe2edd1d
       run: |
@@ -22,24 +24,35 @@ runs:
           echo "Playwright client $client does not match browser image $expected" >&2
           exit 1
         fi
-        # The image is large and the registry sometimes stalls: a pull that does not finish is tried again, where the step's own
-        # timeout would spend ten minutes on it (and `docker run` would not say it is the pull that waits).
+        # The registry of the image sometimes stalls (about one pull in twenty-five never finishes, the rest take half a minute),
+        # so it is pulled from this repository's own registry, where `browser-image.yml` put the same digest (D-411), and from
+        # the maker's only when that has not (yet) got it. A pull that does not finish is tried again, where the step's own
+        # timeout would spend ten minutes on it and `docker run` would not say it is the pull that waits.
         limit() { if command -v timeout >/dev/null; then timeout "$@"; else shift; "$@"; fi; }
-        pulled=false
-        for attempt in 1 2 3; do
-          if limit 60 docker pull --quiet "$CI_BROWSER_IMAGE" >/dev/null; then
-            pulled=true
-            break
-          fi
-          echo "pulling the browser image: attempt $attempt did not finish" >&2
-        done
-        if [[ "$pulled" != true ]]; then
+        pull() {
+          for attempt in 1 2; do
+            if limit 60 docker pull --quiet "$1" >/dev/null; then return 0; fi
+            echo "pulling $1: attempt $attempt did not finish" >&2
+          done
+          return 1
+        }
+        image=
+        repository=$(printf '%s' "${GITHUB_REPOSITORY:-}" | tr '[:upper:]' '[:lower:]')
+        mirror="ghcr.io/${repository}-browser@${CI_BROWSER_IMAGE#*@}"
+        if [[ -n "${GITHUB_REPOSITORY:-}" && -n "${REGISTRY_TOKEN:-}" ]] \
+          && printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io --username "${GITHUB_ACTOR:-ci}" --password-stdin >/dev/null 2>&1 \
+          && pull "$mirror"; then
+          image=$mirror
+        elif pull "$CI_BROWSER_IMAGE"; then
+          image=$CI_BROWSER_IMAGE
+        fi
+        if [[ -z "$image" ]]; then
           echo 'the browser image could not be pulled' >&2
           exit 1
         fi
         cid=$(docker run --detach --init --ipc=host --network=host \
           --mount "type=bind,source=$GITHUB_WORKSPACE,target=/work,readonly" --workdir /work \
-          "$CI_BROWSER_IMAGE" node apps/web/node_modules/.bin/playwright run-server --host 127.0.0.1 --port 3000)
+          "$image" node apps/web/node_modules/.bin/playwright run-server --host 127.0.0.1 --port 3000)
         if ! [[ "$cid" =~ ^[a-f0-9]{64}$ ]]; then
           echo 'Docker did not return a container id' >&2
           exit 1

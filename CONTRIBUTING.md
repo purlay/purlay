@@ -686,6 +686,9 @@ issue list is empty. (Inherited from the retired `ROADMAP.md`, which GitHub Issu
   A light pull request also skips the browser suites, WebKit, the suites per cell and both measurements (D-409): the
   merge queue's run of the same commit runs them all before main moves, unless it too only adds documents or a version line to
   a commit main has proved (D-410), as a release does.
+  The browsers of those suites run from a pinned image, pulled from this repository's registry (`ghcr.io/<repo>-browser`,
+  copied by digest by `browser-image.yml`) and from the maker's only when that has not got it (D-411): the maker's registry
+  stalled about one pull in twenty-five.
 - **A job leg is not run again on inputs a trusted run already passed** (D-399, `bun run ci:proof`). The browser
   suites, WebKit, the suites per cell and the `web` area fingerprint what they read and look for a proof of that exact
   fingerprint, this ISO week, kept by main or the merge queue — or, on a pull request, by its own earlier runs. A leg

@@ -59,6 +59,7 @@ const execute = (
     `#!/bin/sh
 printf '%s\\n' "$@" >> "$CALLS"
 case "$1" in
+  login) cat > /dev/null; [ "\${LOGIN_FAIL:-0}" = 0 ] || exit 1 ;;
   pull) n=$(cat "$CALLS.pulls" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" > "$CALLS.pulls"; [ "$n" -gt "\${PULL_FAILS:-0}" ] || exit 1 ;;
   run) [ "\${RUN_FAIL:-0}" = 0 ] || exit 1; printf '%s\\n' "$RESULT_CID" ;;
   inspect) printf '%s\\n' "\${RUNNING:-true}" ;;
@@ -81,6 +82,7 @@ esac
       CALLS: calls,
       RESULT_CID: cid,
       CI_BROWSER_CONTAINER_ID: cid,
+      GITHUB_REPOSITORY: 'Purlay/Purlay',
       ...overrides,
     },
   });
@@ -127,13 +129,43 @@ describe('the pinned CI browser server', () => {
     },
   );
 
-  test('pulls the image again when a pull does not finish, up to three times, before it starts anything', () => {
-    const second = execute(start, { PULL_FAILS: '2' });
-    expect(second.exitCode, JSON.stringify(second)).toBe(0);
-    expect(second.calls.match(/^pull$/gm)).toHaveLength(3);
-    const never = execute(start, { PULL_FAILS: '3' });
+  const pins = (calls: string): string[] =>
+    calls.split('\n').filter((line) => line.includes('@sha256:'));
+  const digest = start.env!['CI_BROWSER_IMAGE']!.split('@')[1]!;
+  const mirror = `ghcr.io/purlay/purlay-browser@${digest}`;
+  const maker = start.env!['CI_BROWSER_IMAGE']!;
+
+  test('pulls the image from this repository’s registry, signed in, and starts that very digest (D-411)', () => {
+    const done = execute(start);
+    expect(done.exitCode, JSON.stringify(done)).toBe(0);
+    expect(done.calls).toContain('login\nghcr.io\n');
+    expect(pins(done.calls)).toEqual([mirror, mirror]);
+  });
+
+  test('pulls from the maker’s registry when the mirror does not finish twice, and starts that', () => {
+    const done = execute(start, { PULL_FAILS: '2' });
+    expect(done.exitCode, JSON.stringify(done)).toBe(0);
+    expect(done.calls.match(/^pull$/gm)).toHaveLength(3);
+    expect(pins(done.calls)).toEqual([mirror, mirror, maker, maker]);
+  });
+
+  test('pulls from the maker’s registry alone when the mirror cannot be signed in to, or the run has no repository', () => {
+    for (const overrides of [
+      { LOGIN_FAIL: '1' },
+      { GITHUB_REPOSITORY: '' },
+      { REGISTRY_TOKEN: '' },
+    ]) {
+      const done = execute(start, overrides);
+      expect(done.exitCode, JSON.stringify(done)).toBe(0);
+      expect(pins(done.calls)).toEqual([maker, maker]);
+    }
+  });
+
+  test('fails before it starts anything when neither registry gives the image, after two tries at each', () => {
+    const never = execute(start, { PULL_FAILS: '4' });
     expect(never.exitCode).not.toBe(0);
     expect(never.output).toContain('could not be pulled');
+    expect(never.calls.match(/^pull$/gm)).toHaveLength(4);
     expect(never.calls).not.toContain('run\n');
     expect(never.published).toBe('');
   });

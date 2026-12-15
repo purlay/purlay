@@ -451,6 +451,8 @@ jobs:
       contents: read
       # The runs, caches and artifacts a proof is checked against (D-399, `scripts/ci-proof.ts`).
       actions: read
+      # The pinned browser image, from this repository's registry (D-411).
+      packages: read
     env:
       DATABASE_URL: postgres://purlay:purlay@localhost:5432/purlay
     steps:
@@ -617,6 +619,8 @@ jobs:
       contents: read
       # The runs, caches and artifacts a proof is checked against (D-399, `scripts/ci-proof.ts`).
       actions: read
+      # The pinned browser image, from this repository's registry (D-411).
+      packages: read
     # Main 2026-11-07: setup plus 271 passing tests exhausted 12 minutes (1.4 + 10.6).
     # Main 2026-11-24: 352 passing tests took 19.4 minutes and the job 20.2, so the run was cancelled with nothing
     # failing, twice, and a cancelled `ci` run is one `deploy` does not publish (D-229). 30 minutes leaves the suite

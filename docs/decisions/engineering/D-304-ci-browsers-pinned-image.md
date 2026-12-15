@@ -1,5 +1,7 @@
 # D-304. CI starts browsers from their pinned image instead of installing system packages in every job — builds on D-203, D-227
 
+*Amended by D-411: the pinned image is pulled from this repository's registry, where a workflow copies its digest.*
+
 **Context.** Two different PR heads failed before browser tests: all Chromium and WebKit jobs exhausted
 three bounded dependency installs because both Ubuntu mirrors failed DNS resolution (#1402). Reordering
 mirrors would not address both failures. The actual Linux spike and its unchanged visual/download checks

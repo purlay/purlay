@@ -27,6 +27,8 @@ have it.
 
 ## Unreleased
 
-_Nothing yet._
+### Added
+
+- **Board** — choose many cards with ⌘ or Ctrl-click, Shift-click, Space or a held finger, change them from the bulk bar, and drag them to a column together (D-416)
 
 ---

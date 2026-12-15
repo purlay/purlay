@@ -192,6 +192,16 @@ interface ItemActionMenuProps {
   readonly children: React.ReactNode;
 }
 
+/** Whether the focus has gone to something outside any menu, as a press elsewhere puts it: not the page itself, not a menu. */
+const focusedElsewhere = (): boolean => {
+  const active = document.activeElement;
+  return (
+    active instanceof HTMLElement &&
+    active !== document.body &&
+    active.closest('[role="menu"]') === null
+  );
+};
+
 /** An item menu: the Projects menu, whose entries that open something (`ItemMenuOpener`) open once it has gone. */
 export const ItemActionMenu = ({
   label,
@@ -230,6 +240,8 @@ export const ItemActionMenu = ({
         }
         if (onClosed === undefined) return;
         event.preventDefault();
+        // Closed by a press elsewhere (a field, another row), the focus is where the person put it: the item does not take it back.
+        if (focusedElsewhere()) return;
         onClosed();
       }}
     >

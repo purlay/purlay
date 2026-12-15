@@ -1,7 +1,6 @@
 /**
- * A Board column's head (approved Board design, option C; D-402, amending D-392): calm on the page, the status's glyph and name
- * in the page's ink, its count on a solid badge in the status's hue and what of it needs an eye, the hue's 2px line along
- * its foot; then Collapse, Add item and the column's menu, which also renames the status, gives it another of the eight tones and sets its
+ * A Board column's head, inside its well (D-418, amending D-402): the status's glyph and name on its pill, as the List's group
+ * heads draw it, its count on a solid badge in the status's hue and what of it needs an eye on a line under it; then Collapse, Add item and the column's menu, which also renames the status, gives it another of the eight tones and sets its
  * work-in-progress limit (D-396), metered on a third line. A column by person is grey, and its menu changes no status.
  */
 import { useEffect, useRef, useState } from 'react';
@@ -11,7 +10,7 @@ import { cn } from '../../../ui/cn';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { timeWords } from '../estimate';
 import { Face } from '../parts/face';
-import { DOT_TEXT, hueOfTone, type Hue, type StatusTone } from '../parts/pill';
+import { DOT_TEXT, hueOfTone, pillLook, type Hue, type StatusTone } from '../parts/pill';
 import { StatusGlyph } from '../../../ui/status-glyph';
 import { WorkIconButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
@@ -190,10 +189,9 @@ export const ColumnHead = ({
   // A status's own name and colour are the project's: changed by whoever may change its items, never in a column by person.
   const statusLane =
     lane.kind === 'status' && work.rights.edit && work.noProject === undefined ? lane : null;
-  const look = COLUMN_HUE[hue];
   return (
     // On a phone its buttons are 44 to the touch, so its first line is too.
-    <header className={cn(COLUMN_HEAD.frame, look.line)}>
+    <header className={COLUMN_HEAD.frame}>
       <div className={COLUMN_HEAD.first}>
         {renaming && lane.kind === 'status' ? (
           <RenameField
@@ -205,11 +203,19 @@ export const ColumnHead = ({
             }}
           />
         ) : (
-          <span className="inline-flex min-w-0 items-center gap-2 text-control font-semibold text-ink">
-            <ColumnMark work={work} lane={lane} />
-            {/* Cut with an ellipsis where the column is narrow: whole in its title and in the column's name. */}
-            <span title={lane.name} className="truncate">
-              {lane.name}
+          // The List's group pill (D-418): the status in its tint, words and edge, its glyph beside the name, so the column is
+          // told by its shape and its words as well as its hue.
+          // A pill keeps its width; the box round it is what gives way in a narrow column, so the name is cut, not the count.
+          <span className="flex min-w-0">
+            <span
+              data-column-pill=""
+              className={cn(pillLook(hue, 'group'), 'max-w-full gap-1-75')}
+            >
+              <ColumnMark work={work} lane={lane} />
+              {/* Cut with an ellipsis where the column is narrow: whole in its title and in the column's name. */}
+              <span title={lane.name} className="truncate">
+                {lane.name}
+              </span>
             </span>
           </span>
         )}

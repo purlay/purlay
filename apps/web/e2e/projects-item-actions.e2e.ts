@@ -667,7 +667,7 @@ test.describe('at a phone’s width', () => {
     await signIn();
     await page.goto(`${made.path}?view=board`);
     await projectReady(page, name);
-    // Its Collapse is not drawn on a phone (the menu folds a column there, D-392): the buttons a finger reaches.
+    // The head's buttons a finger reaches: Add and the menu, which folds a column (D-418).
     const heads = page.locator('[data-board-column] header button:visible');
     await expect(heads.first()).toBeVisible();
     for (const scheme of ['light', 'dark'] as const) {

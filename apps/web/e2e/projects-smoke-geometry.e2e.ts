@@ -123,4 +123,60 @@ test.describe('the smoke test’s layout defects', () => {
       await expect(title).toHaveAttribute('title', LONG_STATUS);
     });
   }
+
+  test('at 1104 a column at its least width, 240, shows In progress and İncelemede whole, the count inside the pill (D-418)', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(60_000);
+    const owner = api('dogancan');
+    const name = uniqueName('Pano adları');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name, {
+      templateId: 'simple-list',
+    });
+    const open = made.detail.statuses.filter((status) => status.category === 'open');
+    const rest = made.detail.statuses.filter((status) => status.category !== 'open');
+    // Five columns, more than 1104 holds at their least width, so every column is 240.
+    await owner.put<ProjectDetail>(
+      `/api/workspaces/${tenant.workspaceId}/projects/${made.detail.id}/statuses`,
+      {
+        statuses: [
+          ...open.map((status, place) => ({
+            id: status.id,
+            name: place === 0 ? 'Not started' : place === 1 ? 'In progress' : status.name,
+            category: status.category,
+          })),
+          ...(open.length < 2 ? [{ name: 'In progress', category: 'open' }] : []),
+          { name: 'İncelemede', category: 'open' },
+          { name: 'Bekliyor', category: 'open' },
+          ...rest.map((status) => ({
+            id: status.id,
+            name: status.name,
+            category: status.category,
+          })),
+        ],
+      },
+    );
+    // A project with no items shows its empty state, not columns.
+    await addItem(owner, tenant.workspaceId, made.detail.id, 'Kira sözleşmesi');
+    await page.setViewportSize({ width: 1104, height: 900 });
+    await signIn();
+    await page.goto(`${made.path}?view=board`);
+    await projectReady(page, name);
+
+    for (const status of ['In progress', 'İncelemede']) {
+      const column = page.locator('[data-board-column]', {
+        has: page.locator('[data-column-pill]', { hasText: status }),
+      });
+      const width = await column.evaluate((e) => e.getBoundingClientRect().width);
+      expect(width, `${status}’s column is at its least width`).toBeCloseTo(240, 0);
+      const title = column.locator('[data-column-pill] [title]');
+      await expect(title).toHaveText(status);
+      const cut = await title.evaluate((e) => e.scrollWidth - e.clientWidth);
+      expect(cut, `${status} is whole in its pill`).toBeLessThanOrEqual(0);
+      await expect(column.locator('[data-column-pill] [data-column-count]')).toBeVisible();
+    }
+  });
 });

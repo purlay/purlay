@@ -218,6 +218,8 @@ export const ItemActionMenu = ({
       trigger={trigger}
       {...(open === undefined ? {} : { open })}
       {...(onOpenChange === undefined ? {} : { onOpenChange })}
+      // A context menu leaves the page as it is: a right click on another item closes it and opens that item's, as a desk's does.
+      {...(open === undefined ? {} : { modal: false })}
       onCloseAutoFocus={(event) => {
         const next = opensNext.current;
         if (next !== null) {
@@ -249,6 +251,7 @@ interface ProjectItemEntriesProps {
   readonly order: ListDrag;
   readonly items: () => readonly SnapshotItem[];
   readonly moveLabel: string;
+  readonly onAssignMe: (item: SnapshotItem) => void;
   readonly onCopyLink: () => void;
   readonly onPlace: () => void;
   readonly onDelete?: (() => void) | undefined;
@@ -269,6 +272,7 @@ const ProjectItemEntries = ({
   order,
   items,
   moveLabel,
+  onAssignMe,
   onCopyLink,
   onPlace,
   onDelete,
@@ -276,7 +280,6 @@ const ProjectItemEntries = ({
 }: ProjectItemEntriesProps): React.JSX.Element => {
   const { t } = useI18n();
   const canDelete = useCanDelete();
-  const assignMe = useAssignMe(work, actions, me);
   const copyIds = useCopyItemIds();
   const rights = projectItemRights({
     edit: work.rights.edit,
@@ -314,7 +317,7 @@ const ProjectItemEntries = ({
             },
           }),
       'assign-me': (): void => {
-        assignMe(item);
+        onAssignMe(item);
       },
       'change-due': (): void => {
         actions.open(item.id, 'due');
@@ -359,6 +362,11 @@ interface ItemMenuProps {
   readonly onClosed?: () => void;
   /** Copies the item's link (`useCopyItemLink`), as the place that holds the menu already does for its own Copy link. */
   readonly onCopyLink: () => void;
+  /**
+   * Assign to me, from where the menu is held (`useAssignMe`): its Undo reads the project as it is when pressed, so the hook must
+   * outlive a menu drawn anew at each opening. Absent, the menu's own, for a menu that lives as long as its row.
+   */
+  readonly onAssignMe?: (item: SnapshotItem) => void;
   /** Moves the item under a place (`null`, out of every stage), said as the place says a move (`item-moves.ts`). */
   readonly onMove: (parent: SnapshotItem | null) => void;
   /** Asks whether to delete it; absent where the place offers no Delete. */
@@ -387,6 +395,7 @@ export const ItemMenu = ({
   onOpenChange,
   onClosed,
   onCopyLink,
+  onAssignMe,
   onMove,
   onDelete,
   itemsNow,
@@ -394,6 +403,7 @@ export const ItemMenu = ({
   children,
 }: ItemMenuProps): React.JSX.Element => {
   const { t, locale } = useI18n();
+  const ownAssignMe = useAssignMe(work, actions, me);
   const [placing, setPlacing] = useState(false);
   const containerType = stageType(work.project);
   const staged = containerType !== undefined;
@@ -450,6 +460,7 @@ export const ItemMenu = ({
             order={order}
             items={items}
             moveLabel={moveLabel}
+            onAssignMe={onAssignMe ?? ownAssignMe}
             onCopyLink={onCopyLink}
             onPlace={() => {
               setPlacing(true);

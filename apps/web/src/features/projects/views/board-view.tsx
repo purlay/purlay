@@ -46,10 +46,10 @@ import { ITEM_MENU_TRIGGER, ItemMenu, useCopyItemLink } from '../parts/item-menu
 import {
   ContextAnchor,
   contextTrigger,
-  isMenuKey,
   useItemContextMenu,
   type ContextTarget,
 } from '../parts/item-context-menu';
+import { isMenuKey } from '../../../ui/menu';
 import { WorkMenuChoice, WorkMenuLabel, WorkMenuSeparator } from '../parts/work-menu';
 import {
   branchOf,
@@ -200,6 +200,7 @@ const CardMenu = ({
   onMove,
   onMoveUnder,
   onDelete,
+  onAssignMe,
   order,
   context,
 }: {
@@ -219,6 +220,8 @@ const CardMenu = ({
   readonly onMove: (to: ProjectStatus) => void;
   readonly onMoveUnder: (parent: SnapshotItem | null) => void;
   readonly onDelete: () => void;
+  /** The board's Assign to me, which outlives a menu drawn anew at each opening. */
+  readonly onAssignMe: (item: SnapshotItem) => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
   const copyLink = useCopyItemLink(work.project.id);
@@ -232,6 +235,7 @@ const CardMenu = ({
       me={me}
       order={order}
       label={label}
+      onAssignMe={onAssignMe}
       {...(context === undefined
         ? {}
         : {
@@ -1275,6 +1279,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
       facts={cardFacts}
       me={user.id}
       order={order}
+      onAssignMe={assignMe}
       {...(context === undefined ? {} : { context })}
       onMove={(to) => {
         // As from the keys: the card is drawn anew in its column, and the focus the menu held goes with it.
@@ -1480,6 +1485,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   // The card the context menu is open for, as the board holds it now; one gone meanwhile has nothing left to act on.
   const contextCard =
     menu.target === null ? undefined : work.items.find((item) => item.id === menu.target?.subject);
+  const opening = menu.target?.n ?? 0;
   // What a card's Delete takes with it: its sub-items, named in the question where it has any.
   const deletingUnder =
     deleting === null ? 0 : branchOf(work.allItems ?? work.items, deleting.id).size - 1;
@@ -1516,10 +1522,12 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
               {cardMenuOf(contextCard, facts(contextCard), {
                 target: menu.target,
                 onOpenChange: (open) => {
-                  if (!open) menu.close();
+                  if (!open) menu.close(opening);
                 },
                 onClosed: () => {
-                  actions.focusItem.current?.(contextCard.id);
+                  menu.closed(opening, () => {
+                    actions.focusItem.current?.(contextCard.id);
+                  });
                 },
               })}
             </Fragment>

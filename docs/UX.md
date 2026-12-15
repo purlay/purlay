@@ -146,7 +146,7 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
   with the wheel, or a pinch, zooms around the pointer), Today, and the No dates tray's switch with its count. A bar's card
   shows under the pointer and for the focused row; the keys walk the rows as the List's tree does, T goes to today, + and −
   zoom. On a leaf item Left and Right move its bar a day, Shift a week, Alt only its due day (a row with children folds on
-  the plain arrows and moves with Shift or Alt), with Undo. A leaf's bar is dragged to other days with a mouse or pen (a
+  the plain arrows and moves with Shift, Alt, Ctrl or ⌘), with Undo. A leaf's bar is dragged to other days with a mouse or pen (a
   stage's is not, a touch scrolls the grid), a day at a time; Escape puts it back. A bar of two days is made longer or shorter
   by its start or end edge (a grip under the pointer, a slip saying its days and how many; never shorter than a day, no edge
   on a milestone, an assumed start or an open end), and Ctrl or ⌘ with Left and Right moves its start alone, Shift a week. A blocker's arrow runs to what it blocks (finish to start, under the rows, lit for the item in focus); an item that

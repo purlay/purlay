@@ -366,7 +366,11 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
             : 'bg-table-surface ring-1',
           // One shadow or the other, never both: the later rule of two in the same layer would win whatever the order here. A
           // chosen card has none, so its ring (a box shadow too) is the one drawn.
-          lifted ? 'shadow-lift' : selected ? null : 'shadow-work-card hover:shadow-raised',
+          lifted
+            ? 'shadow-lift'
+            : selected
+              ? null
+              : 'shadow-work-card hover:shadow-raised data-menu-for:shadow-raised',
           AIR[density].box,
           accent !== null && AIR[density].barred,
           selected
@@ -377,7 +381,7 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
                 ? 'ring-pill-red-dot'
                 : lifted
                   ? 'ring-edge-strong'
-                  : 'ring-edge-container hover:ring-edge-strong',
+                  : 'ring-edge-container hover:ring-edge-strong data-menu-for:ring-edge-strong',
           fixed && 'h-full overflow-hidden',
           className,
         )}

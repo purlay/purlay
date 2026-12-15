@@ -172,7 +172,7 @@ export const RowBody = memo(function RowBody({
           ? 'bg-table-selected shadow-open-row hover:bg-table-selected-hover'
           : isChosen
             ? 'bg-table-selected hover:bg-table-selected-hover'
-            : 'hover:bg-table-hover',
+            : 'hover:bg-table-hover group-data-menu-for:bg-table-hover',
         movingBack && movementClass('move-back', reduced),
       )}
     >

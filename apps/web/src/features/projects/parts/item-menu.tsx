@@ -1,10 +1,12 @@
 /**
  * An item's one menu (design §6.34, G1.2): the List's row, the Board's card and the panel open the same entries in the same
- * order, each with its key where it has one — Open ↵, Assign to me I, Change due date D, Copy link; Add sub-item, Move to
- * stage…; Delete — so an entry reads, looks and acts the same wherever it is, and a later entry is added here once.
+ * order, each with its key where it has one — Open ↵, Assign to me I, Change due date D, Copy ID, Copy link; Add sub-item, Move
+ * to stage…; Delete — so an entry reads, looks and acts the same wherever it is. The entries are the item actions
+ * (`item-actions.ts`, D-417), which the item's context menu (`item-context-menu.tsx`) and the palette draw from too; an entry is
+ * added there once.
  *
- * - **What the person may not do is absent**, never shown to be refused: a guest or an archived project has Open and Copy link
- *   only; a stage is moved and deleted by its lead or an admin alone (`rights.containers`); a done item or one at the third
+ * - **What the person may not do is absent**, never shown to be refused: a guest or an archived project has Open, Copy ID and
+ *   Copy link only; a stage is moved and deleted by its lead or an admin alone (`rights.containers`); a done item or one at the third
  *   level takes no sub-item; a member deletes only what they made (the server's rules, design §6.11).
  * - **Open** is absent in the panel, where the item is open already.
  * - **Change due date** and **Add sub-item** open the item in the panel with its date field, or its add line, open: the one date
@@ -15,13 +17,14 @@
  * - What a place adds of its own goes after the shared entries (`children`): the card's statuses, how touch moves a card; the
  *   panel's Move under… and Move to project…. Delete comes after them, last in every menu.
  */
-import { createContext, use, useMemo, useRef, useState } from 'react';
+import { Fragment, createContext, use, useMemo, useRef, useState } from 'react';
 import { currentPlatformIsMac, formatShortcut } from '../../../ui/keys';
-import { WORK_ITEM_DEPTH_MAX, type SnapshotItem } from '@purlay/types';
+import { itemKeyOf, type SnapshotItem } from '@purlay/types';
 import { projectItemHref } from '../../../router/project-addresses';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { useWorkspace } from '../../shell/workspace';
 import { useAssignMe } from '../assign-me';
+import { itemActions, projectItemRights, type ItemAction } from '../item-actions';
 import { useCanDelete } from '../item-change';
 import {
   allowedParents,
@@ -37,40 +40,46 @@ import { PlacePicker } from './place-picker';
 import { WorkMenu, WorkMenuItem, WorkMenuNote, WorkMenuSeparator } from './work-menu';
 import { useWorkCopier } from './work-toast';
 
-/** Copies an item's address, as Projects opens it, and says so in the Projects toast. */
-export const useCopyItemLink = (projectId: string): ((itemId: string) => void) => {
+/** An item's place in an address: its id, and its project's (No project's own for an item in none). */
+export interface ItemAddress {
+  readonly itemId: string;
+  readonly projectId: string;
+}
+
+/** Copies items' addresses, as Projects opens them, one a line, and says so in the Projects toast. */
+export const useCopyItemAddresses = (): ((items: readonly ItemAddress[]) => void) => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
   const copy = useWorkCopier();
-  return (itemId) => {
+  return (items) => {
+    if (items.length === 0) return;
     copy(
-      new URL(projectItemHref(workspace.slug, projectId, itemId), window.location.origin).href,
-      t('projects.head.linkCopied'),
+      items
+        .map(
+          ({ itemId, projectId }) =>
+            new URL(projectItemHref(workspace.slug, projectId, itemId), window.location.origin)
+              .href,
+        )
+        .join('\n'),
+      items.length === 1
+        ? t('projects.head.linkCopied')
+        : t('projects.menu.linksCopied', { count: items.length }),
     );
+  };
+};
+
+/** Copies an item's address, as Projects opens it, and says so in the Projects toast. */
+export const useCopyItemLink = (projectId: string): ((itemId: string) => void) => {
+  const copy = useCopyItemAddresses();
+  return (itemId) => {
+    copy([{ itemId, projectId }]);
   };
 };
 
 const NO_PLACES: readonly Place[] = [];
 
-/** The attribute that marks the button of an item's menu on its row or card (`openItemMenu` finds it). */
+/** The attribute that marks the button of an item's menu on its row or card. */
 export const ITEM_MENU_TRIGGER = { 'data-item-menu': '' } as const;
-
-/** The key that opens a context menu from the keyboard: the menu key, or Shift+F10. */
-export const isMenuKey = (event: Pick<KeyboardEvent, 'key' | 'shiftKey'>): boolean =>
-  event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey);
-
-/**
- * Opens the menu of the row or card the focus is on, as its button does on Enter: the button is out of the Tab order (the row
- * or the card is the stop), so the keyboard asks the menu from the row. False where it has no menu (a reader's).
- */
-export const openItemMenu = (holder: HTMLElement): boolean => {
-  const trigger = holder.querySelector<HTMLElement>('[data-item-menu]');
-  if (trigger === null) return false;
-  trigger.dispatchEvent(
-    new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
-  );
-  return true;
-};
 
 /** Runs what an entry opens once the menu has gone (`ItemMenu`); outside an item menu, at once. */
 const AfterClose = createContext<(open: () => void) => void>((open) => {
@@ -99,51 +108,237 @@ export const ItemMenuOpener = ({
   );
 };
 
-/**
- * Move up and Move down (design §6.28: no action is drag-only), worked out only while the menu is open, from the whole project:
- * off at the first and the last place among the item's siblings, and off with the reason beside them while the view is sorted,
- * grouped or narrowed, where a step would change an order nobody sees (`stepRefusal`, G9.6 W2).
- */
-const StepEntries = ({
-  item,
-  items,
-  actions,
-  order,
-}: {
-  readonly item: SnapshotItem;
-  readonly items: () => readonly SnapshotItem[];
-  readonly actions: WorkActions;
-  readonly order: ListDrag;
-}): React.JSX.Element => {
+/** Copies items' keys (OT-1), one a line, and says so in the Projects toast. */
+export const useCopyItemIds = (): ((keys: readonly string[]) => void) => {
   const { t } = useI18n();
-  const refusal = stepRefusal(order);
-  const all = items();
-  const entry = (step: Step): React.JSX.Element => (
-    <WorkMenuItem
-      glyph={step === 'up' ? 'arrow-up' : 'arrow-down'}
-      shortcut={formatShortcut(
-        step === 'up' ? 'Alt+ArrowUp' : 'Alt+ArrowDown',
-        currentPlatformIsMac(),
-      ).join(currentPlatformIsMac() ? '' : '+')}
-      disabled={refusal !== null || stepTarget(all, item, step) === null}
-      onSelect={() => {
-        stepItem(actions.change, items(), item, step);
-      }}
-    >
-      {t(step === 'up' ? 'projects.menu.moveUp' : 'projects.menu.moveDown')}
-    </WorkMenuItem>
+  const copy = useWorkCopier();
+  return (keys) => {
+    const [only] = keys;
+    if (only === undefined) return;
+    copy(
+      keys.join('\n'),
+      keys.length === 1
+        ? t('projects.menu.idCopied', { key: only })
+        : t('projects.menu.idsCopied', { count: keys.length }),
+    );
+  };
+};
+
+/**
+ * The entries of a list of item actions (`item-actions.ts`), as every item menu draws them: a line between the groups, what a
+ * place adds of its own (`children`) before the last group, an action that opens something run once the menu has gone. An
+ * action off for a reason says it under its words; two or more off for the same reason say it once, in a note under them.
+ */
+export const ItemActionEntries = ({
+  actions,
+  children,
+}: {
+  readonly actions: readonly ItemAction[];
+  readonly children?: React.ReactNode;
+}): React.JSX.Element => {
+  const reasonOf = (action: ItemAction | undefined): string | null =>
+    action === undefined || action.state.on ? null : action.state.reason;
+  const out: React.ReactNode[] = [];
+  // What the place adds goes before the last group, or last where there is none.
+  const ownAt = actions.findIndex((action) => action.group === 'end');
+  actions.forEach((action, at) => {
+    const before = actions[at - 1];
+    if (at === ownAt) out.push(<Fragment key="own">{children}</Fragment>);
+    if (before !== undefined && before.group !== action.group)
+      out.push(<WorkMenuSeparator key={`line-${action.id}`} />);
+    const reason = reasonOf(action);
+    const shared =
+      reason !== null && (reasonOf(before) === reason || reasonOf(actions[at + 1]) === reason);
+    const entry = {
+      glyph: action.glyph,
+      danger: action.danger,
+      disabled: !action.state.on,
+      ...(action.shortcut === null ? {} : { shortcut: action.shortcut }),
+      ...(reason === null || shared ? {} : { description: reason }),
+    };
+    out.push(
+      action.afterClose ? (
+        <ItemMenuOpener key={action.id} {...entry} onOpen={action.run}>
+          {action.label}
+        </ItemMenuOpener>
+      ) : (
+        <WorkMenuItem key={action.id} {...entry} onSelect={action.run}>
+          {action.label}
+        </WorkMenuItem>
+      ),
+    );
+    if (shared && reasonOf(actions[at + 1]) !== reason)
+      out.push(<WorkMenuNote key={`note-${action.id}`}>{reason}</WorkMenuNote>);
+  });
+  if (ownAt === -1) out.push(<Fragment key="own">{children}</Fragment>);
+  return <>{out}</>;
+};
+
+interface ItemActionMenuProps {
+  /** The menu's name, and its button's. */
+  readonly label: string;
+  /** The button that opens it, or a context menu's `contextTrigger`. */
+  readonly trigger: React.ReactElement;
+  readonly align?: 'start' | 'end';
+  /** Held open from outside: a context menu's. */
+  readonly open?: boolean;
+  readonly onOpenChange?: (open: boolean) => void;
+  /**
+   * Where the focus goes once it has closed with nothing opened, where it has no button to give it back to: a context menu's
+   * item. Absent, its button takes it.
+   */
+  readonly onClosed?: () => void;
+  /** Its entries: drawn only while it is open, so what they are worked out from costs nothing until then. */
+  readonly children: React.ReactNode;
+}
+
+/** An item menu: the Projects menu, whose entries that open something (`ItemMenuOpener`) open once it has gone. */
+export const ItemActionMenu = ({
+  label,
+  trigger,
+  align = 'end',
+  open,
+  onOpenChange,
+  onClosed,
+  children,
+}: ItemActionMenuProps): React.JSX.Element => {
+  // What an entry opens once the menu has gone (`ItemMenuOpener`): Move to stage…'s picker, a place's own.
+  const opensNext = useRef<(() => void) | null>(null);
+  const later = useMemo(
+    () =>
+      (next: () => void): void => {
+        opensNext.current = next;
+      },
+    [],
   );
   return (
-    <>
-      {entry('up')}
-      {entry('down')}
-      {refusal === null ? null : <WorkMenuNote>{t(refusal)}</WorkMenuNote>}
-    </>
+    <WorkMenu
+      align={align}
+      label={label}
+      trigger={trigger}
+      {...(open === undefined ? {} : { open })}
+      {...(onOpenChange === undefined ? {} : { onOpenChange })}
+      onCloseAutoFocus={(event) => {
+        const next = opensNext.current;
+        if (next !== null) {
+          opensNext.current = null;
+          event.preventDefault();
+          next();
+          return;
+        }
+        if (onClosed === undefined) return;
+        event.preventDefault();
+        onClosed();
+      }}
+    >
+      <AfterClose value={later}>{children}</AfterClose>
+    </WorkMenu>
   );
 };
 
 /** Where the menu is: what decides whether Open is offered. */
 type ItemMenuPlace = 'row' | 'card' | 'panel';
+
+/** What an item's menu needs of the project and the place it is in, besides the item. */
+interface ProjectItemEntriesProps {
+  readonly work: ProjectWork;
+  readonly actions: WorkActions;
+  readonly item: SnapshotItem;
+  readonly place: ItemMenuPlace;
+  readonly me: string;
+  readonly order: ListDrag;
+  readonly items: () => readonly SnapshotItem[];
+  readonly moveLabel: string;
+  readonly onCopyLink: () => void;
+  readonly onPlace: () => void;
+  readonly onDelete?: (() => void) | undefined;
+  readonly children?: React.ReactNode;
+}
+
+/**
+ * One project item's entries, worked out only while its menu is open, from the whole project: Move up and Move down (design
+ * §6.28: no action is drag-only) are off at the first and the last place among the item's siblings, and off with the reason
+ * under them while the view is sorted, grouped or narrowed, where a step would change an order nobody sees (`stepRefusal`).
+ */
+const ProjectItemEntries = ({
+  work,
+  actions,
+  item,
+  place,
+  me,
+  order,
+  items,
+  moveLabel,
+  onCopyLink,
+  onPlace,
+  onDelete,
+  children,
+}: ProjectItemEntriesProps): React.JSX.Element => {
+  const { t } = useI18n();
+  const canDelete = useCanDelete();
+  const assignMe = useAssignMe(work, actions, me);
+  const copyIds = useCopyItemIds();
+  const rights = projectItemRights({
+    edit: work.rights.edit,
+    containers: work.rights.containers,
+    inProject: work.noProject === undefined,
+    container: isContainer(work.project, item),
+    depth: item.depth,
+    open: item.state === 'open',
+    deletable: canDelete(item),
+  });
+  const all = rights.step ? items() : [];
+  const refusal = stepRefusal(order);
+  const mac = currentPlatformIsMac();
+  const keys = (step: Step): string =>
+    formatShortcut(step === 'up' ? 'Alt+ArrowUp' : 'Alt+ArrowDown', mac).join(mac ? '' : '+');
+  const list = itemActions(
+    {
+      count: 1,
+      rights,
+      mine: item.assigneeId === me,
+      step: {
+        up: stepTarget(all, item, 'up') !== null,
+        down: stepTarget(all, item, 'down') !== null,
+        refusal: refusal === null ? null : t(refusal),
+      },
+      moveLabel,
+      stepKeys: { up: keys('up'), down: keys('down') },
+    },
+    {
+      ...(place === 'panel'
+        ? {}
+        : {
+            open: (): void => {
+              actions.open(item.id);
+            },
+          }),
+      'assign-me': (): void => {
+        assignMe(item);
+      },
+      'change-due': (): void => {
+        actions.open(item.id, 'due');
+      },
+      'copy-id': (): void => {
+        copyIds([itemKeyOf(work.project.key, item.number)]);
+      },
+      'copy-link': onCopyLink,
+      'add-sub-item': (): void => {
+        actions.open(item.id, 'sub-item');
+      },
+      'move-to-place': onPlace,
+      'move-up': (): void => {
+        stepItem(actions.change, items(), item, 'up');
+      },
+      'move-down': (): void => {
+        stepItem(actions.change, items(), item, 'down');
+      },
+      ...(onDelete === undefined ? {} : { delete: onDelete }),
+    },
+    t,
+  );
+  return <ItemActionEntries actions={list}>{children}</ItemActionEntries>;
+};
 
 interface ItemMenuProps {
   readonly work: ProjectWork;
@@ -154,9 +349,14 @@ interface ItemMenuProps {
   readonly me: string;
   /** The menu's name, and its button's. */
   readonly label: string;
-  /** The button that opens it. */
+  /** The button that opens it, or a context menu's `contextTrigger`. */
   readonly trigger: React.ReactElement;
   readonly align?: 'start' | 'end';
+  /** Held open from outside: a context menu's (`item-context-menu.tsx`). */
+  readonly open?: boolean;
+  readonly onOpenChange?: (open: boolean) => void;
+  /** Where the focus goes once the menu, or the picker it opened, has closed, where there is no button: the item. */
+  readonly onClosed?: () => void;
   /** Copies the item's link (`useCopyItemLink`), as the place that holds the menu already does for its own Copy link. */
   readonly onCopyLink: () => void;
   /** Moves the item under a place (`null`, out of every stage), said as the place says a move (`item-moves.ts`). */
@@ -183,6 +383,9 @@ export const ItemMenu = ({
   label,
   trigger,
   align = 'end',
+  open,
+  onOpenChange,
+  onClosed,
   onCopyLink,
   onMove,
   onDelete,
@@ -192,32 +395,9 @@ export const ItemMenu = ({
 }: ItemMenuProps): React.JSX.Element => {
   const { t, locale } = useI18n();
   const [placing, setPlacing] = useState(false);
-  // What an entry opens once the menu has gone (`ItemMenuOpener`): Move to stage…'s picker, a place's own.
-  const opensNext = useRef<(() => void) | null>(null);
-  const later = useMemo(
-    () =>
-      (open: () => void): void => {
-        opensNext.current = open;
-      },
-    [],
-  );
-  const edit = work.rights.edit;
-  const canDelete = useCanDelete();
-  const assignMe = useAssignMe(work, actions, me);
-  const container = isContainer(work.project, item);
-  // A stage is the lead's or an admin's to move and to delete (the gate of design §6.11); its other fields are anyone's.
-  const governs = !container || work.rights.containers;
-  const canAddUnder =
-    edit &&
-    work.noProject === undefined &&
-    item.depth < WORK_ITEM_DEPTH_MAX &&
-    item.state === 'open';
   const containerType = stageType(work.project);
   const staged = containerType !== undefined;
-  // Nothing sits under another item in no project, and a container is only ever at the top.
-  const canMove = edit && governs && !container && work.noProject === undefined;
-  // Its place among its siblings: anyone's for an item, the lead's or an admin's for a stage; no manual order in no project.
-  const canStep = edit && governs && work.noProject === undefined;
+  const items = (): readonly SnapshotItem[] => itemsNow?.() ?? work.allItems ?? work.items;
   // Worked out only while the picker is open, from the whole project: a filter hides no place.
   const places = useMemo((): readonly Place[] => {
     if (!placing) return NO_PLACES;
@@ -245,6 +425,7 @@ export const ItemMenu = ({
       value={item.parentId}
       open={placing}
       onOpenChange={setPlacing}
+      {...(onClosed === undefined ? {} : { onClosed })}
       onChange={(parentId) => {
         if (parentId === item.parentId) return;
         const parent =
@@ -252,101 +433,32 @@ export const ItemMenu = ({
         if (parent !== undefined) onMove(parent);
       }}
       trigger={
-        <WorkMenu
+        <ItemActionMenu
           align={align}
           label={label}
           trigger={trigger}
-          onCloseAutoFocus={(event) => {
-            const open = opensNext.current;
-            if (open === null) return;
-            opensNext.current = null;
-            event.preventDefault();
-            open();
-          }}
+          {...(open === undefined ? {} : { open })}
+          {...(onOpenChange === undefined ? {} : { onOpenChange })}
+          {...(onClosed === undefined ? {} : { onClosed })}
         >
-          <AfterClose value={later}>
-            {place === 'panel' ? null : (
-              <WorkMenuItem
-                glyph="arrow-right"
-                shortcut="↵"
-                onSelect={() => {
-                  actions.open(item.id);
-                }}
-              >
-                {t('projects.list.open')}
-              </WorkMenuItem>
-            )}
-            {!edit ? null : (
-              <WorkMenuItem
-                glyph="user"
-                shortcut="I"
-                disabled={item.assigneeId === me}
-                {...(item.assigneeId === me
-                  ? { description: t('projects.list.assignedToYou') }
-                  : {})}
-                onSelect={() => {
-                  assignMe(item);
-                }}
-              >
-                {t('projects.list.assignMe')}
-              </WorkMenuItem>
-            )}
-            {!edit ? null : (
-              <ItemMenuOpener
-                glyph="calendar"
-                shortcut="D"
-                onOpen={() => {
-                  actions.open(item.id, 'due');
-                }}
-              >
-                {t('projects.menu.changeDue')}
-              </ItemMenuOpener>
-            )}
-            <WorkMenuItem glyph="link" onSelect={onCopyLink}>
-              {t('projects.list.copyLink')}
-            </WorkMenuItem>
-            {canAddUnder || canMove || canStep ? <WorkMenuSeparator /> : null}
-            {!canAddUnder ? null : (
-              <ItemMenuOpener
-                glyph="sub"
-                onOpen={() => {
-                  actions.open(item.id, 'sub-item');
-                }}
-              >
-                {t('projects.panel.addChild')}
-              </ItemMenuOpener>
-            )}
-            {!canMove ? null : (
-              <ItemMenuOpener
-                glyph="move"
-                onOpen={() => {
-                  setPlacing(true);
-                }}
-              >
-                {moveLabel}
-              </ItemMenuOpener>
-            )}
-            {!canStep ? null : (
-              <StepEntries
-                item={item}
-                items={() => itemsNow?.() ?? work.allItems ?? work.items}
-                actions={actions}
-                order={order}
-              />
-            )}
+          <ProjectItemEntries
+            work={work}
+            actions={actions}
+            item={item}
+            place={place}
+            me={me}
+            order={order}
+            items={items}
+            moveLabel={moveLabel}
+            onCopyLink={onCopyLink}
+            onPlace={() => {
+              setPlacing(true);
+            }}
+            onDelete={onDelete}
+          >
             {children}
-            {/* Last wherever the menu is, the one entry that cannot be taken back (r3 S5); not offered where the server would
-                refuse it: another's item to a member (`useCanDelete`). */}
-            {onDelete === undefined || !edit || !governs || !canDelete(item) ? null : (
-              <>
-                <WorkMenuSeparator />
-                <WorkMenuItem glyph="trash" danger onSelect={onDelete}>
-                  {t('projects.list.delete')}
-                </WorkMenuItem>
-              </>
-            )}
-          </AfterClose>
-        </WorkMenu>
+          </ProjectItemEntries>
+        </ItemActionMenu>
       }
     />
   );

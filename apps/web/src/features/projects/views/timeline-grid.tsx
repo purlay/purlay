@@ -55,6 +55,7 @@ import {
   type ZoomId,
 } from './timeline-model';
 import { movedDays } from './calendar-model';
+import { isMenuKey, type ItemContextMenu } from '../parts/item-context-menu';
 import { startBarDrag } from './timeline-drag';
 import { daysAfterKey, resizedDays, type BarEdge, type KeyedDays } from './timeline-keys';
 import {
@@ -141,11 +142,15 @@ export interface TimelineGridProps {
   readonly move: (item: SnapshotItem, to: KeyedDays) => void;
   /** Said once a zoom settles: the preset it is nearest. */
   readonly say: (words: string) => void;
+  /** An item's context menu (D-417), opened from its row or bar by a right click, Shift+F10 or the menu key. */
+  readonly menu?: ItemContextMenu<string>;
 }
 
 /** What a row needs to draw itself; everything else stays out, so a row is drawn again only when its own part changes. */
 interface RowViewProps {
   readonly row: TimelineRow;
+  /** Its context menu is open: the row stays marked while the pointer is in the menu (D-417). */
+  readonly menuFor: boolean;
   readonly index: number;
   readonly top: number;
   readonly span: Span | undefined;
@@ -188,6 +193,7 @@ const days = (count: number): string => `calc(var(--day) * ${String(count)})`;
 
 const RowView = memo(function RowView({
   row,
+  menuFor,
   index,
   top,
   span,
@@ -268,7 +274,8 @@ const RowView = memo(function RowView({
             : `calc(var(--space-3) + var(--space-5) * ${String(Math.min(row.depth, 3))})`,
         }}
         className={cn(
-          'sticky left-0 z-sticky flex w-timeline-outline shrink-0 cursor-pointer items-center gap-2 border-r-hairline border-table-divider bg-table-surface pr-3 text-row group-hover/row:bg-table-hover max-phone:w-timeline-outline-phone',
+          'sticky left-0 z-sticky flex w-timeline-outline shrink-0 cursor-pointer items-center gap-2 border-r-hairline border-table-divider pr-3 text-row group-hover/row:bg-table-hover max-phone:w-timeline-outline-phone',
+          menuFor ? 'bg-table-hover' : 'bg-table-surface',
           active && 'group-focus-within/row:bg-table-selected',
           container ? 'font-semibold text-ink' : 'text-ink',
         )}
@@ -828,6 +835,7 @@ export const TimelineGrid = forwardRef<TimelineGridHandle, TimelineGridProps>(fu
     canMove,
     move,
     say,
+    menu,
   },
   handle,
 ) {
@@ -1295,6 +1303,10 @@ export const TimelineGrid = forwardRef<TimelineGridHandle, TimelineGridProps>(fu
             next = back;
             break;
           }
+    } else if (menu !== undefined && isMenuKey(event) && !isContainer(row.item)) {
+      event.preventDefault();
+      menu.openUnder(event.target, row.item.id);
+      return;
     } else if (key === 'Enter') {
       event.preventDefault();
       open(row.item.id);
@@ -1371,6 +1383,15 @@ export const TimelineGrid = forwardRef<TimelineGridHandle, TimelineGridProps>(fu
         aria-rowcount={count + 1}
         data-timeline-scroller=""
         onKeyDown={onKeyDown}
+        onPointerDownCapture={menu?.pointerDown}
+        onContextMenu={(event) => {
+          // An item's row or its bar opens the item's menu; a stage's row, the head and the empty lane keep the browser's.
+          const row =
+            event.target instanceof Element ? event.target.closest('[data-timeline-row]') : null;
+          const item = rows.find((each) => each.item.id === row?.getAttribute('data-item-id'));
+          if (menu === undefined || item === undefined || isContainer(item.item)) return;
+          menu.contextMenu(event, item.item.id);
+        }}
         onScroll={() => {
           // A card on its way would show for a bar that has moved: the scroll takes it, and the one shown.
           if (cardTimer.current !== null) clearTimeout(cardTimer.current);
@@ -1490,6 +1511,7 @@ export const TimelineGrid = forwardRef<TimelineGridHandle, TimelineGridProps>(fu
                 <RowView
                   key={item.id}
                   row={row}
+                  menuFor={menu?.target?.open === true && menu.target.subject === item.id}
                   index={index}
                   top={index * rowHeight}
                   span={spans.get(item.id)}

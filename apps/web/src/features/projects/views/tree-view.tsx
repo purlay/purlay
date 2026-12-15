@@ -32,7 +32,8 @@ import { useReducedMotion } from '../../../ui/reduced-motion';
 import { screenParentChange, useMoveUnder } from '../item-moves';
 import { itemKeyFrom, pressOf } from '../keys';
 import { useStatusMove } from '../status-moves';
-import { isMenuKey, openItemMenu, useCopyItemLink } from '../parts/item-menu';
+import { isMenuKey, useItemContextMenu } from '../parts/item-context-menu';
+import { useCopyItemLink } from '../parts/item-menu';
 import { useWorkToast } from '../parts/work-toast';
 import { WindowedRows, type WindowedRowsHandle } from '../../../ui/windowed-rows';
 import { useSession } from '../../session/session';
@@ -65,6 +66,7 @@ import {
 import { CloseStageDialog } from './close-stage-dialog';
 import { BulkBar } from './bulk-bar';
 import { BulkDeleteDialog, useBulkDelete } from './bulk-delete';
+import { ListContextMenu, listSubject, type ListSubject } from './list-context-menu';
 import { SHEET_HEIGHT } from '../parts/selection-bar';
 import { StageCell, type StageActions } from './stage-cell';
 import { TABLE_FRAME, TABLE_HEAD } from '../parts/table-frame';
@@ -870,6 +872,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
 
   const [deleting, setDeleting] = useState(false);
   const deleteMany = useBulkDelete(work);
+  // One context menu for the whole List, opened for the row asked (D-417).
+  const menu = useItemContextMenu<ListSubject>();
 
   // A row dragged among its siblings (addendum A4): offered as the Sort menu says, one change and one Undo for a drop.
   const listBox = useRef<HTMLDivElement>(null);
@@ -1399,14 +1403,24 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                 }}
                 data-item-row=""
                 data-item-id={item.id}
+                // The row whose context menu is open stays marked while the pointer is in the menu (`tree-row.tsx`).
+                data-menu-for={
+                  menu.target?.open === true && menu.target.subject.itemId === item.id
+                    ? ''
+                    : undefined
+                }
                 onPointerDown={(event) => {
+                  menu.pointerDown(event);
                   drag.pointerDown(event, rowNow(item));
                   hold.pointerDown(event, item.id);
                 }}
                 onPointerMove={hold.pointerMove}
                 onPointerUp={hold.letGo}
                 onPointerCancel={hold.letGo}
-                onContextMenu={hold.contextMenu}
+                onContextMenu={(event) => {
+                  hold.contextMenu(event);
+                  menu.contextMenu(event, listSubject(item.id, selected));
+                }}
                 onClick={(event) => {
                   // A choice in the row's menus is drawn elsewhere in the page but bubbles here: not a click on the row.
                   if (!event.currentTarget.contains(event.target as Node)) return;
@@ -1447,8 +1461,9 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                   if (event.key === 'Enter') {
                     event.preventDefault();
                     actions.open(item.id);
-                  } else if (isMenuKey(event) && openItemMenu(event.currentTarget)) {
+                  } else if (isMenuKey(event)) {
                     event.preventDefault();
+                    menu.openUnder(event.currentTarget, listSubject(item.id, selected));
                   } else if (event.key === ' ' && work.rights.edit) {
                     event.preventDefault();
                     choose(item.id, event.shiftKey);
@@ -1512,6 +1527,17 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
           reduced={reduced}
           item={tree.byId.get(carrying.itemId)}
           work={work}
+        />
+      )}
+      {menu.target === null ? null : (
+        <ListContextMenu
+          menu={menu}
+          target={menu.target}
+          work={work}
+          ctx={rowContext}
+          onDeleteChosen={() => {
+            setDeleting(true);
+          }}
         />
       )}
       {choosing && (

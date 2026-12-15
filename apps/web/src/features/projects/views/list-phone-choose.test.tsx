@@ -326,8 +326,6 @@ describe('choosing List rows on a phone', () => {
       act(() => {
         jest.advanceTimersByTime(LONG_PRESS_MS);
       });
-      // Nothing held: the browser's own menu is left alone.
-      expect(fireEvent.contextMenu(target)).toBe(true);
       const pill = within(rowOf(world, KIRA)).getAllByRole('button').at(-1);
       if (pill === undefined) throw new Error('the row has no button');
       fireEvent.pointerDown(pill, { pointerType: 'touch' });
@@ -335,6 +333,14 @@ describe('choosing List rows on a phone', () => {
         jest.advanceTimersByTime(LONG_PRESS_MS);
       });
       jest.useRealTimers();
+      await settle();
+      expect(chosenCount(world)).toBeNull();
+      // Nothing held: a right click is the item's own menu (D-417), never a hold.
+      fireEvent.pointerDown(target, { pointerType: 'mouse', button: 2 });
+      expect(fireEvent.contextMenu(target, { clientX: 20, clientY: 20 })).toBe(false);
+      fireEvent.keyDown(await world.view.findByRole('menu', { name: /^More for / }), {
+        key: 'Escape',
+      });
       await settle();
       expect(chosenCount(world)).toBeNull();
       await leave(world);

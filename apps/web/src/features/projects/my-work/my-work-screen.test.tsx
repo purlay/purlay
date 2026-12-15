@@ -811,7 +811,7 @@ describe('My work', () => {
     view.unmount();
   });
 
-  test('a step into a folded section opens it; at a desk Shift+F10 opens the row’s Move to', async () => {
+  test('a step into a folded section opens it; at a desk Shift+F10 opens the row’s menu, whose Move to opens the sections', async () => {
     const { view, sent } = await visit();
     fireEvent.click(within(main(view)).getByRole('button', { name: 'Collapse Do next week' }));
     await settle();
@@ -820,6 +820,12 @@ describe('My work', () => {
     expect(sent.placed.at(-1)?.request).toEqual({ section: 'next_week', after: null });
     expect(sectionTitles(view)).toContain('next_week:Taşıma firmasına envanteri ilet');
     fireEvent.keyDown(rowOf(view, 'Sözleşme'), { key: 'F10', shiftKey: true });
+    await settle();
+    fireEvent.click(
+      within(await view.findByRole('menu', { name: 'More for IZM-1' })).getByRole('menuitem', {
+        name: 'Move to',
+      }),
+    );
     await settle();
     expect((await view.findByRole('menu')).textContent).toContain(
       'Only you see where your items sit',
@@ -2065,5 +2071,125 @@ describe('Blocked (D-413)', () => {
       expect(chips[1]?.parentElement?.className).toContain('max-phone:flex');
       view.unmount();
     });
+  });
+});
+
+describe('My work’s context menu (D-417)', () => {
+  const entriesOf = (menu: HTMLElement): string[] =>
+    [...menu.querySelectorAll('[role^="menuitem"]')].map((entry) => {
+      const words = entry.getAttribute('aria-labelledby');
+      return ((words === null ? null : document.getElementById(words)) ?? entry).textContent.trim();
+    });
+
+  const withClipboard = (): string[] => {
+    const copied: string[] = [];
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: (text: string): Promise<void> => {
+          copied.push(text);
+          return Promise.resolve();
+        },
+      },
+    });
+    return copied;
+  };
+
+  test('a right click opens the row’s menu: Open, Mark done, Copy ID, Copy link, Move to; each acts on the item', async () => {
+    const copied = withClipboard();
+    const { view, sent } = await visit();
+    expect(
+      fireEvent.contextMenu(rowOf(view, 'release notes'), { clientX: 200, clientY: 100 }),
+    ).toBe(false);
+    const menu = await view.findByRole('menu', { name: 'More for IZM-2' });
+    expect(entriesOf(menu)).toEqual(['Open', 'Mark done', 'Copy ID', 'Copy link', 'Move to']);
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Copy ID' }));
+    await settle();
+    expect(copied).toEqual(['IZM-2']);
+
+    fireEvent.contextMenu(rowOf(view, 'release notes'), { clientX: 200, clientY: 100 });
+    fireEvent.click(
+      within(await view.findByRole('menu', { name: 'More for IZM-2' })).getByRole('menuitem', {
+        name: 'Copy link',
+      }),
+    );
+    await settle();
+    expect(copied.at(-1)).toContain(`item=${id(2)}`);
+
+    fireEvent.contextMenu(rowOf(view, 'release notes'), { clientX: 200, clientY: 100 });
+    fireEvent.click(
+      within(await view.findByRole('menu', { name: 'More for IZM-2' })).getByRole('menuitem', {
+        name: 'Mark done',
+      }),
+    );
+    await settle();
+    expect(sent.updated.at(-1)).toMatchObject({ itemId: id(2), request: { status: DONE } });
+    view.unmount();
+  });
+
+  test('Open goes to the item; Escape gives the focus back to the row', async () => {
+    const { view } = await visit();
+    fireEvent.contextMenu(rowOf(view, 'Taşıma'), { clientX: 200, clientY: 100 });
+    fireEvent.keyDown(await view.findByRole('menu', { name: 'More for IZM-3' }), {
+      key: 'Escape',
+    });
+    await settle();
+    expectFocusOn(rowOf(view, 'Taşıma'));
+    fireEvent.contextMenu(rowOf(view, 'Taşıma'), { clientX: 200, clientY: 100 });
+    fireEvent.click(
+      within(await view.findByRole('menu', { name: 'More for IZM-3' })).getByRole('menuitem', {
+        name: 'Open',
+      }),
+    );
+    await settle();
+    expect(view.world.history.stack.at(-1)).toContain(id(3));
+    view.unmount();
+  });
+
+  test('an item in no project has no ID to copy; a guest places and reads but changes nothing', async () => {
+    const { view } = await visit();
+    fireEvent.contextMenu(rowOf(view, 'Kişisel not'), { clientX: 200, clientY: 100 });
+    expect(entriesOf(await view.findByRole('menu', { name: 'More for “Kişisel not”' }))).toEqual([
+      'Open',
+      'Mark done',
+      'Copy link',
+      'Move to',
+    ]);
+    view.unmount();
+    const guest = await visit({ guest: true });
+    fireEvent.contextMenu(rowOf(guest.view, 'Sözleşme'), { clientX: 200, clientY: 100 });
+    expect(entriesOf(await guest.view.findByRole('menu', { name: 'More for IZM-1' }))).toEqual([
+      'Open',
+      'Copy ID',
+      'Copy link',
+      'Move to',
+    ]);
+    guest.view.unmount();
+  });
+
+  test('a row among several chosen acts on them all: Mark done goes item by item, the copies take every key', async () => {
+    const copied = withClipboard();
+    const { view, sent } = await visit();
+    fireEvent.click(within(rowOf(view, 'Sözleşme')).getByRole('checkbox'));
+    fireEvent.click(within(rowOf(view, 'Taşıma')).getByRole('checkbox'));
+    await settle();
+    fireEvent.contextMenu(rowOf(view, 'Taşıma'), { clientX: 200, clientY: 100 });
+    const menu = await view.findByRole('menu', { name: 'Actions for 2 items' });
+    expect(within(menu).getByText('2 selected')).toBeDefined();
+    expect(entriesOf(menu)).toEqual(['Mark done', 'Copy IDs', 'Copy links']);
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Copy IDs' }));
+    await settle();
+    expect(copied).toEqual(['IZM-1\nIZM-3']);
+
+    fireEvent.contextMenu(rowOf(view, 'Taşıma'), { clientX: 200, clientY: 100 });
+    fireEvent.click(
+      within(await view.findByRole('menu', { name: 'Actions for 2 items' })).getByRole('menuitem', {
+        name: 'Mark done',
+      }),
+    );
+    await waitFor(() => {
+      expect(sent.updated.map((each) => each.itemId).toSorted()).toEqual([id(1), id(3)]);
+    });
+    view.unmount();
   });
 });

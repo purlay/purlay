@@ -1,0 +1,219 @@
+/**
+ * An item's context menu, end to end (D-417): a right click on a List row opens the item's menu at the pointer, inside the
+ * window even at its corner; Copy ID puts the item's key on the clipboard; Assign to me and a card's status are held against
+ * the server's snapshot; a Timeline bar has the same menu; and the keyboard opens it with Shift+F10, walks it with the arrows and
+ * gets the focus back on the row with Escape.
+ *
+ * Each test makes its own project through the API. The clipboard is read back only in Chromium, which grants it.
+ */
+import type { Locator, Page } from '@playwright/test';
+import { expect, test } from './fixtures';
+import {
+  addItem,
+  itemRow,
+  keyOf,
+  makeProject,
+  projectReady,
+  snapshotOf,
+  todayOf,
+} from './projects-world';
+import { isNarrow, uniqueName } from './support';
+
+const toasts = (page: Page): Locator => page.locator('[data-work-toasts]');
+
+/** The box of what `locator` matches, or the test fails there. */
+const boxOf = async (
+  locator: Locator,
+): Promise<{ x: number; y: number; width: number; height: number }> => {
+  const box = await locator.boundingBox();
+  if (box === null) throw new Error('not laid out');
+  return box;
+};
+
+test.describe('an item’s context menu', () => {
+  test.beforeEach(({ page }) => {
+    test.skip(isNarrow(page), 'a right click is a desk’s; a phone keeps its hold (D-415)');
+  });
+
+  test('a right click on a row opens its menu at the pointer; Copy ID copies the key; Assign to me is the server’s', async ({
+    page,
+    context,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(60_000);
+    const chromium = test.info().project.name.startsWith('chromium');
+    if (chromium) await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    const owner = api('dogancan');
+    const name = uniqueName('Sağ tık');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
+    const [plan] = made.stages;
+    if (plan === undefined) throw new Error('no stages');
+    const task = await addItem(owner, tenant.workspaceId, made.detail.id, 'Çatı ölçüsü al', {
+      parentId: plan.id,
+    });
+    const key = keyOf(made.detail, task);
+    await signIn();
+    await page.goto(made.path);
+    await projectReady(page, name);
+
+    const row = itemRow(page, 'Çatı ölçüsü al');
+    await row.scrollIntoViewIfNeeded();
+    const rowBox = await boxOf(row);
+    const at = { x: rowBox.x + 240, y: rowBox.y + rowBox.height / 2 };
+    await page.mouse.click(at.x, at.y, { button: 'right' });
+    const menu = page.getByRole('menu', { name: `More for ${key}` });
+    await expect(menu).toBeVisible();
+    // It opens where the pointer is, not at the row's ⋯.
+    const menuBox = await boxOf(menu);
+    expect(Math.abs(menuBox.x - at.x)).toBeLessThan(12);
+    // Below the pointer, or above it where the window has no room below.
+    const gap = Math.min(Math.abs(menuBox.y - at.y), Math.abs(at.y - (menuBox.y + menuBox.height)));
+    expect(gap).toBeLessThan(8);
+    await expect(menu.getByRole('menuitem', { name: 'Copy ID' })).toBeVisible();
+    await menu.getByRole('menuitem', { name: 'Copy ID' }).click();
+    await expect(toasts(page).getByText(`Copied ${key}`)).toBeVisible();
+    if (chromium)
+      expect(await page.evaluate(async () => await navigator.clipboard.readText())).toBe(key);
+
+    await page.mouse.click(at.x, at.y, { button: 'right' });
+    await menu.getByRole('menuitem', { name: /^Assign to me/ }).click();
+    await expect
+      .poll(
+        async () =>
+          (await snapshotOf(owner, tenant.workspaceId, made.detail.id)).find(
+            (item) => item.id === task.id,
+          )?.assigneeId ?? null,
+      )
+      .not.toBeNull();
+    await expect(row).toBeFocused();
+  });
+
+  test('at the window’s corner it stays inside the window; a card and a Timeline bar open the same menu', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(60_000);
+    const owner = api('dogancan');
+    const name = uniqueName('Köşe menüsü');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
+    const [plan] = made.stages;
+    if (plan === undefined) throw new Error('no stages');
+    const today = await todayOf(page);
+    const task = await addItem(owner, tenant.workspaceId, made.detail.id, 'Kapı kolu değişimi', {
+      parentId: plan.id,
+      startsOn: today,
+      dueOn: today,
+    });
+    const key = keyOf(made.detail, task);
+    await signIn();
+    await page.goto(made.path);
+    await projectReady(page, name);
+    const viewport = page.viewportSize();
+    if (viewport === null) throw new Error('no viewport');
+    const row = itemRow(page, 'Kapı kolu değişimi');
+    await row.scrollIntoViewIfNeeded();
+    const rowBox = await boxOf(row);
+    // At the row's right end, near the window's edge: the menu turns back inside rather than running off it.
+    await page.mouse.click(rowBox.x + rowBox.width - 4, rowBox.y + rowBox.height / 2, {
+      button: 'right',
+    });
+    const menu = page.getByRole('menu', { name: `More for ${key}` });
+    await expect(menu).toBeVisible();
+    const menuBox = await boxOf(menu);
+    expect(menuBox.x).toBeGreaterThanOrEqual(0);
+    expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(viewport.width);
+    expect(menuBox.y + menuBox.height).toBeLessThanOrEqual(viewport.height);
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+
+    await page.goto(`${made.path}?view=board`);
+    const card = page.locator('[data-board-card]', { hasText: 'Kapı kolu değişimi' });
+    await card.click({ button: 'right' });
+    const cardMenu = page.getByRole('menu', { name: `More for ${key}` });
+    await cardMenu.getByRole('menuitemradio', { name: /^In progress/ }).click();
+    const inProgress = made.detail.statuses.find((each) => each.name === 'In progress');
+    await expect
+      .poll(
+        async () =>
+          (await snapshotOf(owner, tenant.workspaceId, made.detail.id)).find(
+            (item) => item.id === task.id,
+          )?.statusId,
+      )
+      .toBe(inProgress?.id);
+
+    await page.goto(`${made.path}?view=timeline`);
+    const bar = page.locator(`[data-timeline-row][data-item-id="${task.id}"] [data-timeline-bar]`);
+    await expect(bar).toBeVisible();
+    await bar.click({ button: 'right' });
+    const barMenu = page.getByRole('menu', { name: `More for ${key}` });
+    await expect(barMenu.getByRole('menuitem', { name: 'Copy ID' })).toBeVisible();
+    await expect(barMenu.getByRole('menuitem', { name: 'Delete' })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+  });
+
+  test('the keyboard: Shift+F10 on a row opens it, the arrows walk it, Escape gives the row back its focus', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(60_000);
+    const owner = api('dogancan');
+    const name = uniqueName('Klavye menüsü');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
+    const [plan, prepare] = made.stages;
+    if (plan === undefined || prepare === undefined) throw new Error('no stages');
+    const task = await addItem(owner, tenant.workspaceId, made.detail.id, 'Işık planı', {
+      parentId: plan.id,
+    });
+    const key = keyOf(made.detail, task);
+    await signIn();
+    await page.goto(made.path);
+    await projectReady(page, name);
+    const row = itemRow(page, 'Işık planı');
+    await row.focus();
+    await page.keyboard.press('Shift+F10');
+    const menu = page.getByRole('menu', { name: `More for ${key}` });
+    await expect(menu).toBeVisible();
+    // From the row it was asked from: under it, or over it where the window has no room below.
+    const rowBox = await boxOf(row);
+    const menuBox = await boxOf(menu);
+    expect(
+      menuBox.y >= rowBox.y + rowBox.height - 1 || menuBox.y + menuBox.height <= rowBox.y + 1,
+    ).toBe(true);
+    expect(Math.abs(menuBox.x - rowBox.x)).toBeLessThan(2);
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+    await expect(row).toBeFocused();
+
+    await page.keyboard.press('Shift+F10');
+    await expect(menu).toBeVisible();
+    // A letter jumps to the first entry it starts, as in any menu.
+    await page.keyboard.press('c');
+    await expect(menu.getByRole('menuitem', { name: /^Change due date/ })).toBeFocused();
+    // The arrows walk it to Move to stage….
+    const move = menu.getByRole('menuitem', { name: 'Move to stage…' });
+    for (let press = 0; press < 12; press++) {
+      if (await move.evaluate((element) => element === document.activeElement)) break;
+      await page.keyboard.press('ArrowDown');
+    }
+    await expect(move).toBeFocused();
+    await page.keyboard.press('Enter');
+    const places = page.getByRole('listbox', { name: 'Move to stage…' });
+    await expect(places).toBeVisible();
+    await page.keyboard.type('Prep');
+    await page.keyboard.press('Enter');
+    await expect
+      .poll(
+        async () =>
+          (await snapshotOf(owner, tenant.workspaceId, made.detail.id)).find(
+            (item) => item.id === task.id,
+          )?.parentId,
+      )
+      .toBe(prepare.id);
+  });
+});

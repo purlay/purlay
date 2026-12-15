@@ -34,6 +34,8 @@ import { useRevealed } from './revealed';
 import { useReschedule } from './calendar-moves';
 import { useRefusalToasts } from './refusal-toasts';
 import { TimelineGrid, type TimelineGridHandle } from './timeline-grid';
+import { TimelineContextMenu } from './timeline-context-menu';
+import { useItemContextMenu } from '../parts/item-context-menu';
 import {
   ZOOMS,
   dayNumber,
@@ -61,6 +63,8 @@ const TimelineBody = ({ work, view, actions, label }: ProjectViewProps): React.J
   const { t, locale } = useI18n();
   const { user } = useSession();
   const phone = usePhone();
+  // One context menu for the whole chart, opened for the row or bar asked (D-417).
+  const menu = useItemContextMenu<string>();
   const reduced = useReducedMotion();
   const { project } = work;
   const words = useMemo(
@@ -342,6 +346,7 @@ const TimelineBody = ({ work, view, actions, label }: ProjectViewProps): React.J
               canMove={work.rights.edit}
               move={reschedule}
               say={setSaid}
+              menu={menu}
             />
           )}
           {dated || rows.length === 0 ? null : (
@@ -371,6 +376,7 @@ const TimelineBody = ({ work, view, actions, label }: ProjectViewProps): React.J
           />
         ) : null}
       </div>
+      <TimelineContextMenu menu={menu} work={work} view={view} actions={actions} me={user.id} />
       <VisuallyHidden>
         <span role="status">{said}</span>
       </VisuallyHidden>

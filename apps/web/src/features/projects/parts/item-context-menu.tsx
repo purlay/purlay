@@ -12,7 +12,7 @@
  * - **The focus goes back to the item** once it has closed (there is no button to give it to), unless what was chosen put it
  *   elsewhere: the panel, a picker.
  */
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { MenuAnchor } from '../../../ui/menu';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
@@ -64,11 +64,28 @@ export const useItemContextMenu = <S,>(): ItemContextMenu<S> => {
   const touched = useRef(false);
   // The latest opening, read by a menu that finishes closing after the next has opened.
   const latest = useRef(0);
+  // The opening a scroll closed: the focus is not taken back to its item, which would scroll the page back to it.
+  const scrolledShut = useRef(0);
   const show = (subject: S, box: MenuAnchor): void => {
     latest.current += 1;
     const n = latest.current;
     setTarget({ subject, box, open: true, n });
   };
+  // The page scrolled under an open menu would leave it beside nothing: it closes, as a desk's menus do. Its own list scrolling
+  // is not the page's.
+  const openNow = target?.open === true ? target.n : null;
+  useEffect(() => {
+    if (openNow === null) return undefined;
+    const scrolled = (event: Event): void => {
+      if (event.target instanceof Element && event.target.closest('[role="menu"]') !== null) return;
+      scrolledShut.current = openNow;
+      setTarget((was) => (was?.n !== openNow ? was : { ...was, open: false }));
+    };
+    window.addEventListener('scroll', scrolled, { capture: true, passive: true });
+    return (): void => {
+      window.removeEventListener('scroll', scrolled, { capture: true });
+    };
+  }, [openNow]);
   return {
     target,
     pointerDown: (event): void => {
@@ -96,7 +113,7 @@ export const useItemContextMenu = <S,>(): ItemContextMenu<S> => {
       setTarget((was) => (was?.n !== n ? was : { ...was, open: false }));
     },
     closed: (n, focus): void => {
-      if (latest.current === n) focus();
+      if (latest.current === n && scrolledShut.current !== n) focus();
     },
   };
 };

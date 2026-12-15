@@ -137,6 +137,15 @@ describe('a List row’s context menu', () => {
     expectFocusOn(rowOf(world, RAF));
     expect(rowOf(world, RAF).hasAttribute('data-menu-for')).toBe(false);
 
+    // The page scrolled under it closes it; its own list scrolling does not.
+    rightClick(rowOf(world, RAF));
+    const scrolled = await menuOf(world, 'More for IZM-6');
+    fireEvent.scroll(scrolled);
+    expect(world.view.queryByRole('menu')).not.toBeNull();
+    fireEvent.scroll(world.main());
+    await settle();
+    expect(world.view.queryByRole('menu')).toBeNull();
+
     rightClick(rowOf(world, RAF));
     const menu = await menuOf(world, 'More for IZM-6');
     await person().click(within(menu).getByRole('menuitem', { name: 'Assign to me' }));

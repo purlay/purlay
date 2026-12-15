@@ -22,6 +22,7 @@ import { currentPlatformIsMac, formatShortcut } from '../../../ui/keys';
 import { itemKeyOf, type SnapshotItem } from '@purlay/types';
 import { projectItemHref } from '../../../router/project-addresses';
 import { useI18n } from '../../../i18n/i18n-provider';
+import type { Translate } from '../../../i18n/types';
 import { useWorkspace } from '../../shell/workspace';
 import { useAssignMe } from '../assign-me';
 import { itemActions, projectItemRights, type ItemAction } from '../item-actions';
@@ -253,8 +254,8 @@ export const ItemActionMenu = ({
 /** Where the menu is: what decides whether Open is offered. */
 type ItemMenuPlace = 'row' | 'card' | 'panel';
 
-/** What an item's menu needs of the project and the place it is in, besides the item. */
-interface ProjectItemEntriesProps {
+/** What an item's actions need of the project and the place it is in, besides the item. */
+export interface ProjectItemActionsInput {
   readonly work: ProjectWork;
   readonly actions: WorkActions;
   readonly item: SnapshotItem;
@@ -265,94 +266,134 @@ interface ProjectItemEntriesProps {
   readonly moveLabel: string;
   readonly onAssignMe: (item: SnapshotItem) => void;
   readonly onCopyLink: () => void;
+  /** Move to stage…: the menu opens its picker beside it; the palette goes on to the stages (D-420). */
   readonly onPlace: () => void;
   readonly onDelete?: (() => void) | undefined;
-  readonly children?: React.ReactNode;
 }
 
 /**
- * One project item's entries, worked out only while its menu is open, from the whole project: Move up and Move down (design
- * §6.28: no action is drag-only) are off at the first and the last place among the item's siblings, and off with the reason
- * under them while the view is sorted, grouped or narrowed, where a step would change an order nobody sees (`stepRefusal`).
+ * One project item's actions, as its menu and the palette offer them (D-417, D-420): Move up and Move down (design §6.28: no
+ * action is drag-only) are off at the first and the last place among the item's siblings, and off with the reason under them
+ * while the view is sorted, grouped or narrowed, where a step would change an order nobody sees (`stepRefusal`). Worked out when
+ * asked, from the whole project: a List of 5 000 rows pays nothing until a menu opens or the palette asks.
  */
-const ProjectItemEntries = ({
-  work,
-  actions,
-  item,
-  place,
-  me,
-  order,
-  items,
-  moveLabel,
-  onAssignMe,
-  onCopyLink,
-  onPlace,
-  onDelete,
-  children,
-}: ProjectItemEntriesProps): React.JSX.Element => {
+export const useProjectItemActions = (): ((
+  input: ProjectItemActionsInput,
+) => readonly ItemAction[]) => {
   const { t } = useI18n();
   const canDelete = useCanDelete();
   const copyIds = useCopyItemIds();
-  const rights = projectItemRights({
-    edit: work.rights.edit,
-    containers: work.rights.containers,
-    inProject: work.noProject === undefined,
-    container: isContainer(work.project, item),
-    depth: item.depth,
-    open: item.state === 'open',
-    deletable: canDelete(item),
+  return ({
+    work,
+    actions,
+    item,
+    place,
+    me,
+    order,
+    items,
+    moveLabel,
+    onAssignMe,
+    onCopyLink,
+    onPlace,
+    onDelete,
+  }) => {
+    const rights = projectItemRights({
+      edit: work.rights.edit,
+      containers: work.rights.containers,
+      inProject: work.noProject === undefined,
+      container: isContainer(work.project, item),
+      depth: item.depth,
+      open: item.state === 'open',
+      deletable: canDelete(item),
+    });
+    const all = rights.step ? items() : [];
+    const refusal = stepRefusal(order);
+    const mac = currentPlatformIsMac();
+    const keys = (step: Step): string =>
+      formatShortcut(step === 'up' ? 'Alt+ArrowUp' : 'Alt+ArrowDown', mac).join(mac ? '' : '+');
+    return itemActions(
+      {
+        count: 1,
+        rights,
+        mine: item.assigneeId === me,
+        step: {
+          up: stepTarget(all, item, 'up') !== null,
+          down: stepTarget(all, item, 'down') !== null,
+          refusal: refusal === null ? null : t(refusal),
+        },
+        moveLabel,
+        stepKeys: { up: keys('up'), down: keys('down') },
+      },
+      {
+        ...(place === 'panel'
+          ? {}
+          : {
+              open: (): void => {
+                actions.open(item.id);
+              },
+            }),
+        'assign-me': (): void => {
+          onAssignMe(item);
+        },
+        'change-due': (): void => {
+          actions.open(item.id, 'due');
+        },
+        'copy-id': (): void => {
+          copyIds([itemKeyOf(work.project.key, item.number)]);
+        },
+        'copy-link': onCopyLink,
+        'add-sub-item': (): void => {
+          actions.open(item.id, 'sub-item');
+        },
+        'move-to-place': onPlace,
+        'move-up': (): void => {
+          stepItem(actions.change, items(), item, 'up');
+        },
+        'move-down': (): void => {
+          stepItem(actions.change, items(), item, 'down');
+        },
+        ...(onDelete === undefined ? {} : { delete: onDelete }),
+      },
+      t,
+    );
+  };
+};
+
+/** One project item's entries, worked out only while its menu is open. */
+const ProjectItemEntries = ({
+  children,
+  ...input
+}: ProjectItemActionsInput & { readonly children?: React.ReactNode }): React.JSX.Element => {
+  const actionsOf = useProjectItemActions();
+  return <ItemActionEntries actions={actionsOf(input)}>{children}</ItemActionEntries>;
+};
+
+/** What Move to… says in a project: Move to stage… (or its own stage type's words), or Move under… where it has no stages. */
+export const moveLabelOf = (work: ProjectWork, t: Translate, locale: string): string => {
+  const containerType = stageType(work.project);
+  if (containerType === undefined) return t('projects.panel.moveUnder');
+  if (containerType.glyph === 'stage') return t('projects.menu.moveToStage');
+  return t('projects.menu.moveToContainer', {
+    type: locale.startsWith('en') ? containerType.name.toLocaleLowerCase('en') : containerType.name,
   });
-  const all = rights.step ? items() : [];
-  const refusal = stepRefusal(order);
-  const mac = currentPlatformIsMac();
-  const keys = (step: Step): string =>
-    formatShortcut(step === 'up' ? 'Alt+ArrowUp' : 'Alt+ArrowDown', mac).join(mac ? '' : '+');
-  const list = itemActions(
-    {
-      count: 1,
-      rights,
-      mine: item.assigneeId === me,
-      step: {
-        up: stepTarget(all, item, 'up') !== null,
-        down: stepTarget(all, item, 'down') !== null,
-        refusal: refusal === null ? null : t(refusal),
-      },
-      moveLabel,
-      stepKeys: { up: keys('up'), down: keys('down') },
-    },
-    {
-      ...(place === 'panel'
-        ? {}
-        : {
-            open: (): void => {
-              actions.open(item.id);
-            },
-          }),
-      'assign-me': (): void => {
-        onAssignMe(item);
-      },
-      'change-due': (): void => {
-        actions.open(item.id, 'due');
-      },
-      'copy-id': (): void => {
-        copyIds([itemKeyOf(work.project.key, item.number)]);
-      },
-      'copy-link': onCopyLink,
-      'add-sub-item': (): void => {
-        actions.open(item.id, 'sub-item');
-      },
-      'move-to-place': onPlace,
-      'move-up': (): void => {
-        stepItem(actions.change, items(), item, 'up');
-      },
-      'move-down': (): void => {
-        stepItem(actions.change, items(), item, 'down');
-      },
-      ...(onDelete === undefined ? {} : { delete: onDelete }),
-    },
-    t,
-  );
-  return <ItemActionEntries actions={list}>{children}</ItemActionEntries>;
+};
+
+/** The choice that takes an item out of every place: No stage (its stage type's words), or the top of a project without stages. */
+export const outLabelOf = (work: ProjectWork, t: Translate, locale: string): string => {
+  const containerType = stageType(work.project);
+  return containerType === undefined
+    ? t('projects.panel.parent.none')
+    : noContainerWords(t, locale, containerType);
+};
+
+/** Where Move to… may take an item, in the plan's order, from the whole project: the stages alone where it has stages. */
+export const placesFor = (
+  work: ProjectWork,
+  all: readonly SnapshotItem[],
+  item: SnapshotItem,
+): readonly Place[] => {
+  const each = placesInPlanOrder(work.project, all, allowedParents(work.project, all, item));
+  return stageType(work.project) === undefined ? each : each.filter((one) => one.stage);
 };
 
 interface ItemMenuProps {
@@ -417,33 +458,20 @@ export const ItemMenu = ({
   const { t, locale } = useI18n();
   const ownAssignMe = useAssignMe(work, actions, me);
   const [placing, setPlacing] = useState(false);
-  const containerType = stageType(work.project);
-  const staged = containerType !== undefined;
   const items = (): readonly SnapshotItem[] => itemsNow?.() ?? work.allItems ?? work.items;
   // Worked out only while the picker is open, from the whole project: a filter hides no place.
-  const places = useMemo((): readonly Place[] => {
-    if (!placing) return NO_PLACES;
-    const all = itemsNow?.() ?? work.allItems ?? work.items;
-    const allowed = allowedParents(work.project, all, item);
-    const each = placesInPlanOrder(work.project, all, allowed);
-    return staged ? each.filter((one) => one.stage) : each;
-  }, [placing, itemsNow, work.allItems, work.items, work.project, item, staged]);
-  const moveLabel =
-    !staged || containerType.glyph === 'stage'
-      ? t(staged ? 'projects.menu.moveToStage' : 'projects.panel.moveUnder')
-      : t('projects.menu.moveToContainer', {
-          type: locale.startsWith('en')
-            ? containerType.name.toLocaleLowerCase('en')
-            : containerType.name,
-        });
+  const places = useMemo(
+    (): readonly Place[] =>
+      placing ? placesFor(work, itemsNow?.() ?? work.allItems ?? work.items, item) : NO_PLACES,
+    [placing, itemsNow, work, item],
+  );
+  const moveLabel = moveLabelOf(work, t, locale);
   return (
     <PlacePicker
       label={moveLabel}
       projectKey={work.project.key}
       places={places}
-      outLabel={
-        staged ? noContainerWords(t, locale, containerType) : t('projects.panel.parent.none')
-      }
+      outLabel={outLabelOf(work, t, locale)}
       value={item.parentId}
       open={placing}
       onOpenChange={setPlacing}

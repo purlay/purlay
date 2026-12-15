@@ -6,7 +6,7 @@
  */
 import type { SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
-import { everyRight, itemActions, projectItemRights } from '../item-actions';
+import { everyRight, itemActions, projectItemRights, type ItemAction } from '../item-actions';
 import { useCanDelete } from '../item-change';
 import { isContainer } from '../project-work';
 import { ContextAnchor, contextTrigger, type ContextTarget } from '../parts/item-context-menu';
@@ -91,52 +91,55 @@ type ChosenEntriesProps = Pick<
   'work' | 'items' | 'me' | 'keyOf' | 'bulk' | 'onDelete'
 >;
 
-/** The entries for the items chosen, worked out only while the menu is open. */
-const ChosenEntries = ({
-  work,
-  items,
-  me,
-  keyOf,
-  bulk,
-  onDelete,
-}: ChosenEntriesProps): React.JSX.Element => {
+/** What can be done to the items chosen, as their menu and the palette offer it (D-417, D-420), worked out when asked. */
+export const useChosenActions = (): ((input: ChosenEntriesProps) => readonly ItemAction[]) => {
   const { t } = useI18n();
   const canDelete = useCanDelete();
   const copyIds = useCopyItemIds();
   const copyLinks = useCopyItemAddresses();
-  const rights = everyRight(
-    items.map((item) =>
-      projectItemRights({
-        edit: work.rights.edit,
-        containers: work.rights.containers,
-        inProject: work.noProject === undefined,
-        container: isContainer(work.project, item),
-        depth: item.depth,
-        open: item.state === 'open',
-        deletable: canDelete(item),
-      }),
-    ),
-  );
-  const list = itemActions(
-    { count: items.length, rights, mine: items.every((item) => item.assigneeId === me) },
-    {
-      'assign-me': (): void => {
-        void bulk(items, assigneeStep(me), (count) => t('projects.bulk.assignedToYou', { count }));
+  return ({ work, items, me, keyOf, bulk, onDelete }) => {
+    const rights = everyRight(
+      items.map((item) =>
+        projectItemRights({
+          edit: work.rights.edit,
+          containers: work.rights.containers,
+          inProject: work.noProject === undefined,
+          container: isContainer(work.project, item),
+          depth: item.depth,
+          open: item.state === 'open',
+          deletable: canDelete(item),
+        }),
+      ),
+    );
+    return itemActions(
+      { count: items.length, rights, mine: items.every((item) => item.assigneeId === me) },
+      {
+        'assign-me': (): void => {
+          void bulk(items, assigneeStep(me), (count) =>
+            t('projects.bulk.assignedToYou', { count }),
+          );
+        },
+        'copy-id': (): void => {
+          copyIds(items.map(keyOf));
+        },
+        'copy-link': (): void => {
+          copyLinks(items.map((item) => ({ itemId: item.id, projectId: work.project.id })));
+        },
+        delete: onDelete,
       },
-      'copy-id': (): void => {
-        copyIds(items.map(keyOf));
-      },
-      'copy-link': (): void => {
-        copyLinks(items.map((item) => ({ itemId: item.id, projectId: work.project.id })));
-      },
-      delete: onDelete,
-    },
-    t,
-  );
+      t,
+    );
+  };
+};
+
+/** The entries for the items chosen, worked out only while the menu is open. */
+const ChosenEntries = (props: ChosenEntriesProps): React.JSX.Element => {
+  const { t } = useI18n();
+  const actionsOf = useChosenActions();
   return (
     <>
-      <WorkMenuLabel>{t('projects.list.selected', { count: items.length })}</WorkMenuLabel>
-      <ItemActionEntries actions={list} />
+      <WorkMenuLabel>{t('projects.list.selected', { count: props.items.length })}</WorkMenuLabel>
+      <ItemActionEntries actions={actionsOf(props)} />
     </>
   );
 };

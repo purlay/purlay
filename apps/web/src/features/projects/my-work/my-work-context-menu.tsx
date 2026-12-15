@@ -8,7 +8,13 @@
 import type { WorkItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { NO_PROJECT_ID } from '../../../router/project-addresses';
-import { everyRight, itemActions, type ItemActionRuns, type ItemRights } from '../item-actions';
+import {
+  everyRight,
+  itemActions,
+  type ItemAction,
+  type ItemActionRuns,
+  type ItemRights,
+} from '../item-actions';
 import {
   ContextAnchor,
   contextTrigger,
@@ -46,7 +52,7 @@ const rightsOf = (canEdit: boolean, readable: boolean): ItemRights => ({
   delete: false,
 });
 
-interface Entries {
+export interface Entries {
   readonly items: readonly WorkItem[];
   readonly canEdit: boolean;
   readonly projectOf: (item: WorkItem) => RowProject | undefined;
@@ -64,70 +70,69 @@ interface Entries {
 const readable = (item: WorkItem, projectOf: Entries['projectOf']): boolean =>
   item.projectId === null || projectOf(item) !== undefined;
 
-const MineEntries = ({
-  items,
-  canEdit,
-  projectOf,
-  keyOf,
-  actions,
-  bulk,
-  askMove,
-  letGo,
-}: Entries): React.JSX.Element => {
+/** What can be done to My work's rows, as their menu and the palette offer it (D-417, D-420), worked out when asked. */
+export const useMineActions = (): ((input: Entries) => readonly ItemAction[]) => {
   const { t } = useI18n();
   const copyIds = useCopyItemIds();
   const copyLinks = useCopyItemAddresses();
-  const [only] = items;
-  const keys = items.flatMap((item) => keyOf(item) ?? []);
-  const runs: ItemActionRuns = {
-    ...(only === undefined || items.length > 1
-      ? {}
-      : {
-          open: (): void => {
-            actions.open(only);
-          },
-          'move-to-section': (): void => {
-            askMove(only);
-          },
-        }),
-    'mark-done': (): void => {
-      if (only !== undefined && items.length === 1) {
-        actions.markDone(only);
-        return;
-      }
-      void bulk.markDone(items).then((failed) => {
-        letGo(items.map((item) => item.id).filter((itemId) => !failed.includes(itemId)));
-      });
-    },
-    // Copy ID is offered where every item has a key: an item in no project has none.
-    ...(keys.length === items.length
-      ? {
-          'copy-id': (): void => {
-            copyIds(keys);
-          },
+  return ({ items, canEdit, projectOf, keyOf, actions, bulk, askMove, letGo }) => {
+    const [only] = items;
+    const keys = items.flatMap((item) => keyOf(item) ?? []);
+    const runs: ItemActionRuns = {
+      ...(only === undefined || items.length > 1
+        ? {}
+        : {
+            open: (): void => {
+              actions.open(only);
+            },
+            'move-to-section': (): void => {
+              askMove(only);
+            },
+          }),
+      'mark-done': (): void => {
+        if (only !== undefined && items.length === 1) {
+          actions.markDone(only);
+          return;
         }
-      : {}),
-    'copy-link': (): void => {
-      copyLinks(
-        items.map((item) => ({ itemId: item.id, projectId: item.projectId ?? NO_PROJECT_ID })),
-      );
-    },
+        void bulk.markDone(items).then((failed) => {
+          letGo(items.map((item) => item.id).filter((itemId) => !failed.includes(itemId)));
+        });
+      },
+      // Copy ID is offered where every item has a key: an item in no project has none.
+      ...(keys.length === items.length
+        ? {
+            'copy-id': (): void => {
+              copyIds(keys);
+            },
+          }
+        : {}),
+      'copy-link': (): void => {
+        copyLinks(
+          items.map((item) => ({ itemId: item.id, projectId: item.projectId ?? NO_PROJECT_ID })),
+        );
+      },
+    };
+    return itemActions(
+      {
+        count: items.length,
+        rights: everyRight(items.map((item) => rightsOf(canEdit, readable(item, projectOf)))),
+        mine: true,
+      },
+      runs,
+      t,
+    );
   };
-  const list = itemActions(
-    {
-      count: items.length,
-      rights: everyRight(items.map((item) => rightsOf(canEdit, readable(item, projectOf)))),
-      mine: true,
-    },
-    runs,
-    t,
-  );
+};
+
+const MineEntries = (input: Entries): React.JSX.Element => {
+  const { t } = useI18n();
+  const actionsOf = useMineActions();
   return (
     <>
-      {items.length > 1 ? (
-        <WorkMenuLabel>{t('projects.list.selected', { count: items.length })}</WorkMenuLabel>
+      {input.items.length > 1 ? (
+        <WorkMenuLabel>{t('projects.list.selected', { count: input.items.length })}</WorkMenuLabel>
       ) : null}
-      <ItemActionEntries actions={list} />
+      <ItemActionEntries actions={actionsOf(input)} />
     </>
   );
 };

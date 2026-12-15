@@ -1170,12 +1170,13 @@ A search or a filter shows what it finds inside folded stages and parents. In Ma
 **dragged** among its siblings of its kind: the rows part as it is carried — it and its open branch leave the List, its place (the
 row, faint, its branch folded) stands in the gap with a 2px line in the focus colour on its top edge, the rows moving by the
 layout FLIP (250 ms; under reduced motion at once, the place arriving by the 100 ms calm fade); the drop is one change said with
-one Undo, Escape puts it back; otherwise the Sort menu says why. A **Board column is a neutral well** (D-418, amending D-402): the neutral column tint inside a hairline, the same for every
-status and at least as tall as the board's view, its cards raised white on it; its head is the status's pill as the List's group
-heads draw it (glyph, name, the tone's tint and words), the count on a solid badge in the hue (D-400), and a line of late cards and
-estimate; while a card is carried over a column the whole well, its head included, takes the hue's tint inside a 2px focus-blue ring. Its menu renames the status
-and gives it another of the eight tones (D-392), and an empty column says so in a dashed place a card would take, the status's glyph over
-the words. A **Board column collapses** from its head or its menu to a
+one Undo, Escape puts it back; otherwise the Sort menu says why. A **Board column is a neutral well** (D-418, amending D-402): the neutral column tint inside the table frame's hairline, the same for every
+status, every well as tall as the fullest column and at least the board's view, its cards raised white on it; its head is the
+status's pill as the List's group heads draw it (glyph, name and count in the tone's tint and words; a passed work limit keeps its
+solid badge in the pill, D-400), and a line of late cards and estimate; while a card is carried over a column the whole well, its
+head included, takes the hue's tint inside a 2px focus-blue ring (in dark and midnight the tint sits on the well's own step, so the
+ring alone says it). Its menu renames the status and gives it another of the eight tones (D-392), and an empty column says so in a
+dashed place a card would take, the status's glyph over the words. A **Board column collapses** from its menu to a
 44px strip in the same well, its count over the status's pill on its side, kept per person and project on the device; a click or Enter
 opens it again. The strip is a lone control: its ring sits on it (offset 0), and the board gives its controls 2px of room so
 the ring is never cut. The bulk bar

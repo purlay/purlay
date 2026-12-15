@@ -1,4 +1,4 @@
-# D-418. A Board column is a neutral well, its head the status's pill, and a card shows every priority and its estimate — amends D-402, D-394 and D-405
+# D-418. A Board column is a neutral well, its head the status's pill, and a card shows every priority and its estimate — amends D-402, D-394, D-405, D-392 and D-400
 
 **Decided (2026-12-15: the builder's choice, within the owner's standing "work without asking"; issue #1804).** The owner looked at
 the Board and said it was too empty and white, and that its columns and cards must stand apart from each other. Measured on main
@@ -11,23 +11,33 @@ a tinted head band. C kept white cards on a white lane and was dropped. The chos
 
 **What changed.**
 
-1. **A column is a well** (`COLUMN_WELL`, `COLUMN_GROUND`): the neutral column tint, `board-tint-neutral`, inside a
-   `table-divider` hairline, 16 round with 8 inside, so a card's 8 round sits concentric in it. It is the same for every status, so
-   D-402's "no hue tint at rest" holds, and `pairs.ts` already holds a card, the words and the keyboard ring on it (D-402).
-   Measured with computed colours: in light the well stands 1.16:1 off the white page (its hairline 1.19:1) and a card 1.16:1 off
-   the well; in dark and midnight the well sits 1.02:1 off the page, its hairline carrying the edge (1.35:1), and a card stands
-   1.10:1 off it. Every column is at least as tall as the board's view, so short columns still read as lanes.
-2. **The head is the status's pill** (`pillLook(hue, 'group')`), as the List's group heads draw it: its glyph and its name in the
-   tone's words, tint and edge (5.0 to 7.9:1 in light, 7.5 to 8.5:1 in dark), then the count on its solid badge (D-400), Collapse,
-   Add and the menu. The 2px hue line under the head is gone: the pill carries the hue, the glyph and the name carry the status. The
-   line of late cards and estimate, and the work limit's meter, sit under it, aligned with the pill's glyph.
+1. **A column is a well** (`COLUMN_WELL`, `COLUMN_GROUND`): the neutral column tint, `board-tint-neutral`, inside the hairline the
+   List's table frame wears, `edge-container`, 16 round with 8 inside, so a card's 8 round sits concentric in it. It is the same for
+   every status, so D-402's "no hue tint at rest" holds, and `pairs.ts` already holds a card, the words and the keyboard ring on it
+   (D-402). Measured with computed colours: in light the well stands 1.16:1 off the white page (its edge 1.47:1) and a card 1.16:1
+   off the well; in dark and midnight the well sits 1.02:1 off the page, its edge carrying the column (1.47:1), and a card stands
+   1.10:1 off it. **The wells end on one line**: the board's row, inside its sideways scroller, is at least the board's height and
+   as tall as its fullest column, and stretches every well to it (the scroller's own height is the view's, so it cannot); a short
+   column's well runs as far as the fullest one however far the board scrolls, a windowed column's too.
+2. **The head is the status's pill** (`pillLook(hue, 'group')`), as the List's group heads draw it: its glyph, its name and its
+   count in the tone's words, tint and edge (5.0 to 7.9:1 in light, 7.5 to 8.5:1 in dark). The count is the pill's own tabular
+   words, as in the List (amends D-400's solid badge beside the name, which the folded strip keeps); a passed work limit keeps its
+   solid amber or red badge, inside the pill, so the warning still stands out. Then Add and the menu: the head's own Collapse is
+   gone (amends D-392 item 2), the menu folds the column, at a desk as on a phone, and the 30px it took are the name's (D-405
+   item 3): at 240 "In progress", "Not started" and "İncelemede" are whole; a name past about twelve letters ("Bekleme listesi") is
+   cut with an ellipsis, whole in its title and the column's name. The 2px hue line under the head is gone: the pill carries the
+   hue, the glyph and the name carry the status. The line of late cards and estimate, and the work limit's meter, sit under it,
+   aligned with the pill's glyph.
 3. **The drop target** is the whole well, its padding and its head included: the hue's tint (D-402 item 6, moved from the
    body to the well) inside a 2px ring drawn inside its edge. The ring is the opaque `work-focus`, no longer the translucent
    `drop-edge`: a neutral column's drop tint is its well's own, so there the ring and the dashed place alone say where the card
    goes, and `drop-edge` stood about 1.9:1 on a well. `work-focus` holds 4.4:1 or more on every drop tint in light and 6.0:1 in dark.
-   A column is never a keyboard stop, so the ring cannot be read as focus. The Calendar's day keeps `drop-edge`.
+   A column is never a keyboard stop, so the ring cannot be read as focus. The Calendar's day keeps `drop-edge`. In dark and
+   midnight the board tints sit on the well's own step (`board-tint-blue` stands 1.00:1 off it), so there the drop target is said
+   by the 2px ring alone, not by its tone.
 4. **The folded strip** is the same well, its count over the status's pill on its side (`pillLook(hue, 'side')`); under the pointer it
-   takes the buttons' hover. **The skeleton** draws the well and the pill's place in its hue.
+   takes the buttons' hover. **The skeleton** draws the well and the pill's place in its hue, at the loaded column's own width (`min-w-board-column flex-1
+   max-w-board-column-max`), so nothing moves when the cards arrive.
 5. **An empty column** says so in a dashed place a card would take, the status's glyph over "Nothing in …", in secondary ink (8.2:1
    on the well in light, 10.4:1 in dark), the hint under it in tertiary (5.1:1, 6.8:1).
 6. **A card shows every priority but none** (amends D-394 item 3), as the List's column does: Medium and Low are their badges too,
@@ -42,15 +52,19 @@ a tinted head band. C kept white cards on a white lane and was dropped. The chos
 neutral grey and a card a white raised surface, so a blue tint and ring read apart from both.
 
 **Not done here.** Labels and a card's description: the snapshot carries neither. The project's empty state (no items) is the List's
-too, and stays as it is. The card's hairline, which the shadow utilities drop: the fix is in the generated utilities
-(`packages/tokens`), its own change.
+too, and stays as it is. The card's hairline, which the shadow utilities drop (#1805): the fix is in the generated utilities
+(`packages/tokens`), its own change, and the card's separation in dark depends on it. **Dark's limit with today's tokens**: the
+dark page (`#0e0e10`) and a card (`#1b1b1e`) are 1.12:1 apart, so no existing tint between them stands off both; the only
+existing fill that makes the well clearly a surface in dark, `surface-well` (1.28:1 off the page), puts the card 1.14:1 darker
+than the well and weakens light to 1.09:1. A dark-only well step is a new token, for the tokens change with #1805.
 
 **Rejected.** *A hue-tinted well at rest*: D-392's band and tint, which the owner judged the heaviest thing on the screen (D-402).
 *C, an outlined white lane*: cards white on white again. *The List's group shelf (`table-group`) as the well*: drawn first; a card stood only 1.07:1 off it in dark,
-under the 1.09 a raised surface keeps. *A new well token for dark*: no value between the page (`#0e0e10`) and a card (`#1b1b1e`)
-stands 1.09:1 off both; the hairline does that work with an existing token. *The hue line beside the pill*: one hue
+under the 1.09 a raised surface keeps. *`surface-well` as the well*: clear in dark (1.28:1 off the page) but the
+card sits darker than its well and light weakens to 1.09:1; the edge does the work in dark until a token of its own. *Collapse kept
+in the head*: it cut names the head had room for (D-405); the menu already folds the column. *The hue line beside the pill*: one hue
 said twice. *Hiding the empty late and estimate line*: the skeleton cannot know it, so the head would move when the cards arrive.
 
 **Cost of reversing.** Class changes in `column-hues.ts`, `board-column-head.tsx`, `board-view.tsx`, `board-skeleton.tsx` and
-`board-card.tsx`, one field key in `view-fields.ts` and two catalogue lines; no data, address or contract depends on it. The Board's
+`board-card.tsx`, the head's Collapse button and its label, one field key in `view-fields.ts` and two catalogue lines; no data, address or contract depends on it. The Board's
 screenshot baselines move with it.

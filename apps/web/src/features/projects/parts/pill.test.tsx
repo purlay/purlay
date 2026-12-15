@@ -28,7 +28,7 @@ describe('a pill (D-390)', () => {
 });
 
 describe('a badge’s edge', () => {
-  test('is never wiped at rest by a shadow class, which would replace the whole box-shadow and its ring (D-390)', () => {
+  test('carries no shadow class at rest: its edge is its ring alone (D-390)', () => {
     const drawn = [
       render(<Pill hue="blue">x</Pill>).container,
       render(<PriorityMark priority="high" label="High" />).container,

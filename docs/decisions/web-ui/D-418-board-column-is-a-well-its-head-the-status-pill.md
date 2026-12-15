@@ -21,8 +21,11 @@ a tinted head band. C kept white cards on a white lane and was dropped. The chos
    tone's words, tint and edge (5.0 to 7.9:1 in light, 7.5 to 8.5:1 in dark), then the count on its solid badge (D-400), Collapse,
    Add and the menu. The 2px hue line under the head is gone: the pill carries the hue, the glyph and the name carry the status. The
    line of late cards and estimate, and the work limit's meter, sit under it, aligned with the pill's glyph.
-3. **The drop target** is the whole well, its padding and its head included: the hue's tint inside its 2px ring (D-402 item 6,
-   moved from the body to the well). A neutral column's tint is its well's own, so there the ring and the dashed place say it.
+3. **The drop target** is the whole well, its padding and its head included: the hue's tint (D-402 item 6, moved from the
+   body to the well) inside a 2px ring drawn inside its edge. The ring is the opaque `work-focus`, no longer the translucent
+   `drop-edge`: a neutral column's drop tint is its well's own, so there the ring and the dashed place alone say where the card
+   goes, and `drop-edge` stood about 1.9:1 on a well. `work-focus` holds 4.5:1 on every well tint in light and 6.1:1 in dark.
+   A column is never a keyboard stop, so the ring cannot be read as focus. The Calendar's day keeps `drop-edge`.
 4. **The folded strip** is the same well, its count over the status's pill on its side (`pillLook(hue, 'side')`); under the pointer it
    takes the buttons' hover. **The skeleton** draws the well and the pill's place in its hue.
 5. **An empty column** says so in a dashed place a card would take, the status's glyph over "Nothing in …", in secondary ink (8.2:1

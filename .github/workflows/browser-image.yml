@@ -1,0 +1,65 @@
+name: browser-image
+
+# The browsers of CI run from the maker's pinned image (D-304). Its registry stalls one pull in about twenty-five, so this
+# copies the very same digest to this repository's registry, which the runners reach without leaving GitHub (D-411). The
+# copy is by digest: nothing in the image changes, and a copy whose digest differs is refused.
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/actions/browsers/action.yml
+      - .github/workflows/browser-image.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browser-image
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      # Push the image to this repository's container registry.
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: copy the pinned image by digest
+        run: |
+          set -euo pipefail
+          # The pin is the action's, the only place it is written.
+          source=$(sed -n 's/^ *CI_BROWSER_IMAGE: //p' .github/actions/browsers/action.yml)
+          digest=${source#*@}
+          tag=${source#*playwright:}
+          tag=${tag%@*}
+          target="ghcr.io/${GITHUB_REPOSITORY,,}-browser"
+          if [[ ! "$digest" =~ ^sha256:[a-f0-9]{64}$ || -z "$tag" ]]; then
+            echo "the pin could not be read from the action: $source" >&2
+            exit 1
+          fi
+          if docker buildx imagetools inspect "$target@$digest" >/dev/null 2>&1; then
+            echo "$target@$digest is there already"
+            exit 0
+          fi
+          for attempt in 1 2 3; do
+            if timeout 300 docker buildx imagetools create --tag "$target:$tag" "$source"; then break; fi
+            [[ "$attempt" -lt 3 ]] || { echo 'the image could not be copied' >&2; exit 1; }
+          done
+          copied=$(docker buildx imagetools inspect "$target:$tag" --format '{{.Manifest.Digest}}')
+          if [[ "$copied" != "$digest" ]]; then
+            echo "the copy is $copied, not the pinned $digest" >&2
+            exit 1
+          fi
+          echo "copied $source to $target:$tag"

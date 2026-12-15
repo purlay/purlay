@@ -1,16 +1,14 @@
 /**
- * A press held on a List row on a phone chooses it (D-413): a phone's own long press, half a second as the chat sidebar's row
- * menu holds. A finger, a pen or a mouse's main button alike, so a narrow window with a mouse has the same way in. A drift past
- * a small step is a scroll, and lifting early is a tap, so neither chooses; the click that ends a hold is the hold's, never
- * also the row's opening. A press that starts on one of the row's own controls is that control's.
+ * A press held on a List row on a phone chooses it (D-415): the app's one long press (`ui/long-press.ts`), as the chat
+ * sidebar's row menu holds. A finger, a pen or a mouse's main button alike, so a narrow window with a mouse has the same way
+ * in. A drift is a scroll, and lifting early is a tap, so neither chooses; the click that ends a hold is the hold's, never
+ * also the row's opening. A press that starts on one of the row's own controls is that control's, and so is one on a menu
+ * the row opened: a portalled menu is outside the row on the page, though React still hands its presses to the row. A
+ * window that loses the focus, or a page that is hidden, drops a hold in flight.
  */
 import { useEffect, useRef } from 'react';
-import { lengthPx } from '@purlay/tokens';
+import { LONG_PRESS_MS, driftedPastPress } from '../../../ui/long-press';
 
-/** How long a finger holds a row before it is chosen. */
-export const HOLD_MS = 500;
-/** How far a finger may drift and still be holding, not scrolling. */
-const DRIFT_PX = lengthPx['space-3'];
 /** What a press on it belongs to, not the row's hold. */
 const OWN_CONTROL = 'button, a, input, textarea, select, [role="checkbox"]';
 
@@ -40,18 +38,30 @@ export const useRowHold = (enabled: boolean, onHold: (itemId: string) => void): 
     if (press.current !== null) clearTimeout(press.current.timer);
     press.current = null;
   };
-  // A row that leaves under a finger (its item moved by someone else) must not be chosen half a second later.
-  useEffect(
-    () => (): void => {
+  // A hold in flight ends with the window's focus or the page's sight (a call, an app switch), and with the List itself.
+  useEffect(() => {
+    const drop = (): void => {
       if (press.current !== null) clearTimeout(press.current.timer);
-    },
-    [],
-  );
+      press.current = null;
+    };
+    const dropWhenHidden = (): void => {
+      if (document.visibilityState === 'hidden') drop();
+    };
+    window.addEventListener('blur', drop);
+    document.addEventListener('visibilitychange', dropWhenHidden);
+    return (): void => {
+      window.removeEventListener('blur', drop);
+      document.removeEventListener('visibilitychange', dropWhenHidden);
+      drop();
+    };
+  }, []);
   return {
     pointerDown: (event, itemId): void => {
       held.current = false;
       letGo();
       if (!enabled || event.button !== 0) return;
+      // A press on a portalled menu the row opened reaches the row through React, though it is not inside it.
+      if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return;
       if (
         event.target instanceof Element &&
         event.target !== event.currentTarget &&
@@ -65,12 +75,12 @@ export const useRowHold = (enabled: boolean, onHold: (itemId: string) => void): 
           press.current = null;
           held.current = true;
           latest.current(itemId);
-        }, HOLD_MS),
+        }, LONG_PRESS_MS),
       };
     },
     pointerMove: (event): void => {
       const at = press.current;
-      if (at !== null && Math.hypot(event.clientX - at.x, event.clientY - at.y) > DRIFT_PX) letGo();
+      if (at !== null && driftedPastPress(at, event)) letGo();
     },
     letGo,
     consumeClick: (): boolean => {

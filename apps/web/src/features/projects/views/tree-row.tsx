@@ -34,7 +34,7 @@ const cellClasses = 'flex h-full min-w-0 items-center px-2';
 const phoneOff = 'max-phone:hidden';
 /**
  * On a phone the box's column costs a title's room (D-383), so it is drawn only while rows are chosen (`data-choosing` on the
- * List, set once a held row or Space chose one, D-413); at rest it stays out of the flow, unseen and untouched, for a screen
+ * List, set once a held row or Space chose one, D-415); at rest it stays out of the flow, unseen and untouched, for a screen
  * reader to reach. While it shows, the task glyph gives it most of that room back.
  */
 const phoneChooseCellClasses =

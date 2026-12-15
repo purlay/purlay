@@ -30,5 +30,6 @@ have it.
 ### Added
 
 - **Timeline** — a bar is made longer or shorter by dragging its start or end edge, a day at a time with Undo, and Ctrl or ⌘ with the arrows moves its start from the keyboard (D-412)
+- **My work** — Done lately under your sections lists what you finished in the last 7 days, newest first, and a row waiting on open work says Blocked (D-413)
 
 ---

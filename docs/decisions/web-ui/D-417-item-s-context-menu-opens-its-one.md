@@ -32,10 +32,14 @@ copied an item's key (`OT-1`), which is what people paste into chat, commits and
   leaves the focus where it put it, and the page scrolled under the menu closes it. Assign to me's Undo is held by
   the view, not by the menu drawn anew at each opening, so it reads the project as it is when pressed. A right click on a stage's heading,
   on the head or on empty space keeps the browser's menu.
-- **A row among several chosen acts on them all**, where the view already chooses rows. On the List: Assign to me (as the bar
-  assigns, paced, with one Undo), Copy IDs, Copy links (one a line) and Delete (the bar's question). On My work: Mark done (as the
-  bar does it), Copy IDs and Copy links. Under the bar's own "2 selected". What concerns one item (Open, Change due date, a place, a
-  step) is absent. A right click on a row that is not chosen acts on that row alone, and the choice stays.
+- **A row or a card among several chosen acts on them all**, where the view already chooses them. On the List and the Board
+  (D-416's choice, read as it is, not a second one; `views/chosen-menu.tsx`, one menu for both): Assign to me (as the bar assigns,
+  paced, with one Undo), Copy IDs, Copy links (one a line) and Delete (the bar's question). On My work: Mark done (as the bar does
+  it), Copy IDs and Copy links. Under the bar's own "2 selected". What concerns one item (Open, Change due date, a place, a step, a
+  card's statuses) is absent: the bar has them. A right click, or Shift+F10, on a row or card that is not chosen, or chosen alone,
+  opens its own item's menu and acts on it alone; the choice stays as it was, so ⌘ or Ctrl-click, Shift-click and Space carry on
+  from it. That is the List's rule, and a desk's file lists do the same: a right click outside the choice is about the thing
+  clicked, and taking the choice away for it would lose what the person had built up.
 - **The browser keeps its menu where it is the person's**: on a field (a card's title being renamed, an add line), on a link,
   and inside a menu or picker the view opened, which is drawn elsewhere on the page though React hands its events to the view.
 - **A long press on a touch screen does what it did** (`pointerType` is read at the press). On a phone the List's held row is
@@ -63,7 +67,7 @@ copied an item's key (`OT-1`), which is what people paste into chat, commits and
 - **Each view keeping its own list of entries.** That is how the List row's quick actions, the ⋯ and My work's sheet already
   drifted apart in words and order; ⌘K would have made a fourth.
 
-**Cost of reversing.** Remove `item-context-menu.tsx`, the three view menus (`list-context-menu.tsx`,
-`timeline-context-menu.tsx`, `my-work-context-menu.tsx`) and their `onContextMenu` and menu-key handlers. Shift+F10 then goes back
+**Cost of reversing.** Remove `item-context-menu.tsx`, the view menus (`list-context-menu.tsx`,
+`chosen-menu.tsx`, `timeline-context-menu.tsx`, `my-work-context-menu.tsx`) and their `onContextMenu` and menu-key handlers. Shift+F10 then goes back
 to pressing the ⋯ (`openItemMenu`), and My work's to Move to. Copy ID and `item-actions.ts` can stay: the ⋯ menu draws from them
 either way. Nothing stored or sent changes.

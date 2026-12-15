@@ -1,7 +1,8 @@
 /**
- * A Board column's head, inside its well (D-418, amending D-402): the status's glyph and name on its pill, as the List's group
- * heads draw it, its count on a solid badge in the status's hue and what of it needs an eye on a line under it; then Collapse, Add item and the column's menu, which also renames the status, gives it another of the eight tones and sets its
- * work-in-progress limit (D-396), metered on a third line. A column by person is grey, and its menu changes no status.
+ * A Board column's head, inside its well (D-418, amending D-402): the status's glyph, name and count on its pill, as the
+ * List's group heads draw them, and what of it needs an eye on a line under it; then Add item and the column's menu,
+ * which also folds the column (D-418: the head's own Collapse gave its room to the name), renames the status, gives it another of the eight tones and sets its work-in-progress limit (D-396),
+ * metered on a third line. A column by person is grey, and its menu changes no status.
  */
 import { useEffect, useRef, useState } from 'react';
 import { PROJECT_SHAPE_NAME_MAX, STATUS_TONES } from '@purlay/types';
@@ -46,9 +47,50 @@ const TONE_WORDS = {
   pink: 'projects.board.tone.pink',
 } as const satisfies Record<StatusTone, string>;
 
+/** A count as its words: the cards, or the cards and the limit (`3/4`) under a work-in-progress limit. */
+const countWords = (
+  format: { number: (value: number) => string },
+  count: number,
+  wip: WipState | null,
+): string =>
+  wip === null ? format.number(count) : `${format.number(wip.count)}/${format.number(wip.limit)}`;
+
 /**
- * A column's count, on a solid badge in its hue (D-400): the folded strip's too. With a work-in-progress limit it is
- * the cards and the limit (`3/4`), amber or red where the limit is passed (`wipCountLook`).
+ * The count in a column head's pill, as the List's group pill holds its count (D-418, amending D-400's badge beside the name):
+ * the pill's own words, tabular; a passed limit keeps its solid amber or red badge (`wipCountLook`), inside the pill.
+ */
+const PillCount = ({
+  count,
+  wip,
+}: {
+  readonly count: number;
+  readonly wip: WipState | null;
+}): React.JSX.Element => {
+  const { t, format } = useI18n();
+  const warned = wipCountLook(wip);
+  return (
+    <span
+      data-column-count=""
+      {...(wip === null
+        ? {}
+        : { title: t('projects.board.wip.countTitle', { count: wip.count, limit: wip.limit }) })}
+      className={
+        warned === null
+          ? 'shrink-0 tabular-nums'
+          : cn(
+              'inline-flex h-count-s min-w-count-s shrink-0 items-center justify-center rounded-pill px-1 text-pill-small font-medium tabular-nums',
+              warned,
+            )
+      }
+    >
+      {countWords(format, count, wip)}
+    </span>
+  );
+};
+
+/**
+ * A folded column's count, on a solid badge in its hue (D-400): the strip has no pill to hold it. With a work-in-progress
+ * limit it is the cards and the limit (`3/4`), amber or red where the limit is passed (`wipCountLook`).
  */
 export const ColumnCount = ({
   hue,
@@ -71,9 +113,7 @@ export const ColumnCount = ({
         warned ?? COLUMN_HUE[hue].count,
       )}
     >
-      {wip === null
-        ? format.number(count)
-        : `${format.number(wip.count)}/${format.number(wip.limit)}`}
+      {countWords(format, count, wip)}
     </span>
   );
 };
@@ -203,8 +243,8 @@ export const ColumnHead = ({
             }}
           />
         ) : (
-          // The List's group pill (D-418): the status in its tint, words and edge, its glyph beside the name, so the column is
-          // told by its shape and its words as well as its hue.
+          // The List's group pill (D-418): the status in its tint, words and edge, its glyph, its name and its count, so the
+          // column is told by its shape and its words as well as its hue.
           // A pill keeps its width; the box round it is what gives way in a narrow column, so the name is cut, not the count.
           <span className="flex min-w-0">
             <span data-column-pill="" className={cn(pillLook(hue, 'group'), 'max-w-full gap-1-75')}>
@@ -213,10 +253,10 @@ export const ColumnHead = ({
               <span title={lane.name} className="truncate">
                 {lane.name}
               </span>
+              <PillCount count={summary.count} wip={wip} />
             </span>
           </span>
         )}
-        {renaming ? null : <ColumnCount hue={hue} count={summary.count} wip={wip} />}
         <WipLimitCard
           open={limiting && statusLane !== null}
           onOpenChange={(open) => {
@@ -233,15 +273,6 @@ export const ColumnHead = ({
           }}
         >
           <span className="ml-auto flex shrink-0 items-center gap-0-5">
-            {/* Folded from its head at a desk; on a phone the columns snap one by one, and its menu folds it. */}
-            <WorkIconButton
-              glyph="chevron-left"
-              size="sm"
-              data-column-collapse=""
-              className={cn('max-phone:hidden', lively)}
-              label={t('projects.board.collapseNamed', { status: lane.name })}
-              onClick={onCollapse}
-            />
             {!adds ? null : (
               <WorkIconButton
                 glyph="plus"

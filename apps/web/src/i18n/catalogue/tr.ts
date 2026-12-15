@@ -2949,7 +2949,6 @@ export const tr = {
   'projects.board.columnMenu': '{status} sütunu için diğer işlemler',
   'projects.board.addHere': 'Buraya iş ekle',
   'projects.board.collapse': 'Sütunu daralt',
-  'projects.board.collapseNamed': '{status} sütununu daralt',
   'projects.board.rename': 'Sütunu yeniden adlandır',
   'projects.board.renameLabel': 'Sütun adı',
   'projects.board.colour': 'Renk',

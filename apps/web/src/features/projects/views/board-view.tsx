@@ -506,8 +506,9 @@ interface ColumnProps {
 }
 
 /**
- * A column is a well (D-418): its head with the status's pill (`board-column-head.tsx`), then its cards raised white on it, as
- * tall as the board's fullest column so the columns read as lanes; folded, a strip in the same well.
+ * A column is a well (D-418): its head with the status's pill (`board-column-head.tsx`), then its cards raised white on it.
+ * The board's row stretches every well to its fullest column, and to the board's height at least, so the columns read as
+ * lanes ending on one line; folded, a strip in the same well.
  */
 const Column = ({
   work,
@@ -602,7 +603,7 @@ const Column = ({
       aria-label={label}
       data-board-column={lane.id}
       className={cn(
-        'flex max-w-board-column-max min-w-board-column min-h-full flex-1 shrink-0 flex-col p-2 transition-colors duration-hover ease-standard max-phone:w-board-column-narrow max-phone:max-w-none max-phone:min-w-0 max-phone:flex-none max-phone:snap-start',
+        'flex max-w-board-column-max min-w-board-column flex-1 shrink-0 flex-col p-2 transition-colors duration-hover ease-standard max-phone:w-board-column-narrow max-phone:max-w-none max-phone:min-w-0 max-phone:flex-none max-phone:snap-start',
         COLUMN_WELL,
         // The hue's tint appears only on the column a card is carried over (D-402), the whole well in its ring.
         over ? cn(look.drop, COLUMN_DROP_RING) : COLUMN_GROUND,
@@ -869,15 +870,11 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
       new Map([...done.boxes].filter(([element]) => element.isConnected)),
       layoutMotion(reduced),
     );
-    // The focus goes to what now stands for the column: its strip, or its head's Collapse that folds it again, the menu where
-    // that button is not drawn (a phone).
+    // The focus goes to what now stands for the column: its strip, or its head's menu, which folds it again (D-418).
     const column = columnElements.current.get(done.laneId);
-    const collapse = column?.querySelector<HTMLElement>('[data-column-collapse]') ?? null;
     const target = column?.matches('[data-board-strip]')
       ? column
-      : collapse !== null && collapse.offsetParent !== null
-        ? collapse
-        : column?.querySelector<HTMLElement>('[data-column-menu]');
+      : column?.querySelector<HTMLElement>('[data-column-menu]');
     target?.focus({ preventScroll: true });
     // Brought whole into the board's view: on a phone the columns snap, and a strip left past the edge has its ring cut.
     target?.scrollIntoView({
@@ -1529,10 +1526,10 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
         // On a phone the bar is a sheet over the page's foot: the board ends above it while it is up.
         style={phone && choice.choosing ? { marginBottom: SHEET_HEIGHT } : undefined}
         className={cn(
-          // 12 between columns in every density (Board design v1, D-394). The board clips sideways, so it gives a collapsed column's
-          // strip and a button at its edge 8px of room, cancelled by a margin so nothing moves: a column's well starts where the page's
-          // text does (D-418). On a phone it snaps the columns that far in (UX §7).
-          'relative -mx-2 -mt-0-5 flex min-h-board-min items-start gap-3 overflow-x-auto px-2 pt-0-5 pb-4 max-phone:-mr-4 max-phone:scroll-pl-2 max-phone:snap-x max-phone:snap-mandatory max-phone:pr-4',
+          // The board clips sideways, so it gives a collapsed column's strip and a button at its edge 8px of room, cancelled by a
+          // margin so nothing moves: a column's well starts where the page's text does (D-418). On a phone it snaps the columns that
+          // far in (UX §7).
+          'relative -mx-2 -mt-0-5 flex min-h-board-min items-start overflow-x-auto px-2 pt-0-5 pb-4 max-phone:-mr-4 max-phone:scroll-pl-2 max-phone:snap-x max-phone:snap-mandatory max-phone:pr-4',
           drag !== null && 'cursor-grabbing select-none',
         )}
       >
@@ -1576,35 +1573,40 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
             </Fragment>
           </ContextAnchor>
         )}
-        {lanes.map((lane) => (
-          <Column
-            key={lane.id}
-            work={work}
-            change={changeColumn}
-            lane={lane}
-            cards={columns.get(lane.id) ?? []}
-            drag={drag}
-            body={(element) => {
-              if (element === null) bodies.current.delete(lane.id);
-              else bodies.current.set(lane.id, element);
-            }}
-            handle={(element) => {
-              if (element === null) handles.current.delete(lane.id);
-              else handles.current.set(lane.id, element);
-            }}
-            renderCard={renderCard}
-            density={density}
-            collapsed={collapsed.has(lane.id)}
-            onCollapsed={(to) => {
-              fold(lane.id, to);
-            }}
-            element={(element) => {
-              if (element === null) columnElements.current.delete(lane.id);
-              else columnElements.current.set(lane.id, element);
-            }}
-            wipRow={wipRow}
-          />
-        ))}
+        {/* The row of columns, at least the board's height and as tall as its fullest column, which every well stretches to:
+            the wells end on one line however far the board scrolls (D-418). The scroller cannot stretch them itself, its height
+            being the view's, not its content's. 12 between columns in every density (Board design v1, D-394). */}
+        <div data-board-row="" className="flex min-h-full flex-1 shrink-0 items-stretch gap-3">
+          {lanes.map((lane) => (
+            <Column
+              key={lane.id}
+              work={work}
+              change={changeColumn}
+              lane={lane}
+              cards={columns.get(lane.id) ?? []}
+              drag={drag}
+              body={(element) => {
+                if (element === null) bodies.current.delete(lane.id);
+                else bodies.current.set(lane.id, element);
+              }}
+              handle={(element) => {
+                if (element === null) handles.current.delete(lane.id);
+                else handles.current.set(lane.id, element);
+              }}
+              renderCard={renderCard}
+              density={density}
+              collapsed={collapsed.has(lane.id)}
+              onCollapsed={(to) => {
+                fold(lane.id, to);
+              }}
+              element={(element) => {
+                if (element === null) columnElements.current.delete(lane.id);
+                else columnElements.current.set(lane.id, element);
+              }}
+              wipRow={wipRow}
+            />
+          ))}
+        </div>
         {drag !== null && lifted !== undefined ? (
           <div
             aria-hidden="true"

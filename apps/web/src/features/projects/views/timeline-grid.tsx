@@ -55,7 +55,8 @@ import {
   type ZoomId,
 } from './timeline-model';
 import { movedDays } from './calendar-model';
-import { isMenuKey, type ItemContextMenu } from '../parts/item-context-menu';
+import { isMenuKey } from '../../../ui/menu';
+import type { ItemContextMenu } from '../parts/item-context-menu';
 import { startBarDrag } from './timeline-drag';
 import { daysAfterKey, resizedDays, type BarEdge, type KeyedDays } from './timeline-keys';
 import {
@@ -1389,8 +1390,9 @@ export const TimelineGrid = forwardRef<TimelineGridHandle, TimelineGridProps>(fu
           const row =
             event.target instanceof Element ? event.target.closest('[data-timeline-row]') : null;
           const item = rows.find((each) => each.item.id === row?.getAttribute('data-item-id'));
-          if (menu === undefined || item === undefined || isContainer(item.item)) return;
-          menu.contextMenu(event, item.item.id);
+          if (menu === undefined || row === null || item === undefined || isContainer(item.item))
+            return;
+          menu.contextMenu(event, item.item.id, row);
         }}
         onScroll={() => {
           // A card on its way would show for a bar that has moved: the scroll takes it, and the one shown.

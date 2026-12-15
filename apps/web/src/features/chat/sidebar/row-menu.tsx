@@ -18,7 +18,7 @@ import { useChannelTitle } from '../channel/channel-header';
 import { LEVELS, useChooseLevel } from '../channel/notification-level-menu';
 import { useStar } from '../channel/star-toggle';
 import { useContentPorts } from '../../content/content-ports';
-import type { MenuAnchor } from '../../../ui/menu';
+import { isMenuKey, type MenuAnchor } from '../../../ui/menu';
 import { useToast } from '../../../ui/toast';
 import { LONG_PRESS_MS, driftedPastPress } from '../../../ui/long-press';
 
@@ -31,10 +31,6 @@ const load = (): Promise<typeof Deferred> => {
   });
   return loading;
 };
-
-/** Shift+F10 and the ContextMenu key: what a keyboard says for "the menu of what I am on". */
-export const isMenuKey = (event: Pick<KeyboardEvent, 'key' | 'shiftKey'>): boolean =>
-  event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10');
 
 /** What a row spreads on itself to be the menu's door. */
 export interface RowMenuHandlers {

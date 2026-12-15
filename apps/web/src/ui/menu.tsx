@@ -82,6 +82,10 @@ export const Menu = ({
 );
 
 /** The box an anchored menu opens from, in the window's coordinates: a point has no size. */
+/** Shift+F10 and the ContextMenu key: what a keyboard says for "the menu of what I am on". */
+export const isMenuKey = (event: Pick<KeyboardEvent, 'key' | 'shiftKey'>): boolean =>
+  event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10');
+
 export interface MenuAnchor {
   readonly x: number;
   readonly y: number;

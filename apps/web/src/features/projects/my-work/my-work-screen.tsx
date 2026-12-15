@@ -93,7 +93,8 @@ import { RowSheet, SectionMark, StepKeys } from './move-menu';
 import { MyWorkBar } from './my-work-bar';
 import { useMyWorkBulk } from './my-work-bulk';
 import { MyWorkContextMenu, mineSubject, type MineSubject } from './my-work-context-menu';
-import { isMenuKey, useItemContextMenu } from '../parts/item-context-menu';
+import { isMenuKey } from '../../../ui/menu';
+import { useItemContextMenu } from '../parts/item-context-menu';
 
 const NewItemDialog = lazy(() => import('../new-item-dialog'));
 

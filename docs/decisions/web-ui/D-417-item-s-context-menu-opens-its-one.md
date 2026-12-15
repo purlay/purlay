@@ -27,7 +27,9 @@ copied an item's key (`OT-1`), which is what people paste into chat, commits and
   item's one menu, with the same entries as its ⋯ and the same name ("More for OT-1"). It opens from a box of no appearance on
   the page's body, not from a button, so a windowed row drawn anew or a moving column cannot move it. Each view mounts one menu
   for the item asked, so a List of 5 000 rows pays for one, not one a row. Escape, or a choice that opens nothing, gives the focus
-  back to the row or card; a choice that opens the panel or a picker leaves the focus there. A right click on a stage's heading,
+  back to the row or card; a choice that opens the panel or a picker leaves the focus there. A right click on another item while
+  one menu is open closes it and opens that item's, as a desk's menus do: the menu is not modal. Assign to me's Undo is held by
+  the view, not by the menu drawn anew at each opening, so it reads the project as it is when pressed. A right click on a stage's heading,
   on the head or on empty space keeps the browser's menu.
 - **A row among several chosen acts on them all**, where the view already chooses rows. On the List: Assign to me (as the bar
   assigns, paced, with one Undo), Copy IDs, Copy links (one a line) and Delete (the bar's question). On My work: Mark done (as the

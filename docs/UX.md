@@ -1143,6 +1143,7 @@ Apple's order, and Ctrl, Shift, Alt, Enter elsewhere, a cap per key (D-344). The
 | `Cmd/Ctrl+Shift+R` | Resolve / reopen the focused thread — on its root, or anywhere in its panel |
 | `Alt+↑` `Alt+↓` | Previous / next unread channel |
 | `Shift+F10` · `ContextMenu` | On a sidebar row: its context menu, under the row (D-165) |
+| `Shift+F10` · `ContextMenu` | On a focused List row, Board card, Timeline row or My work row (at a desk): the item's menu, under it; a right click opens the same menu at the pointer (D-417) |
 | `Cmd/Ctrl+Shift+D` | Toggle Deep Work — on for an hour; another while is the account menu's or the palette's |
 | `Shift+Esc` | Mark all channels read — every channel of the workspace the person is in, each to its newest message; an answer waiting in a thread still waits (D-147). Anywhere in the page, the composer included, but inside a dialog or a menu, whose Escape is its own; also **Mark all channels read** in the palette and the workspace menu (D-238) |
 
@@ -1864,7 +1865,9 @@ stays everybody's; Overdue and Today are badges on the due date read by the work
 List's row over an item of any project (key, title, project with its health, status, due, priority). An item moves by a
 drag (straight, a drop line, a collapsed or empty section takes it whole, Escape cancels), by **M** (the Move to menu, whose
 first line says only the person sees it), by **Alt+↑/↓** one place and across a section's edge (refused in To plan, which
-says "Move to a section first"), and on a phone by the row's ⋯ sheet; a move to another section is said with Undo. The quick
+says "Move to a section first"), and on a phone by the row's ⋯ sheet; a move to another section is said with Undo. A right
+click on a row, or Shift+F10 at a desk, opens its menu (D-417): Open, Mark done, Copy ID (an item in no project has none), Copy
+link and Move to, which opens the sections as M does; on a row among several chosen, Mark done, Copy IDs and Copy links. The quick
 actions are Mark done (the project's first done status), Due date (whose first line says the date changes for everyone on
 the project), Move to and Open. Each section has its add line (Enter adds and keeps it open, leaving adds once). A guest
 places their own items but changes none, and is told so. **Choosing rows** (a row's box, Space, Shift for a range, Shift+↑/↓,
@@ -1924,7 +1927,14 @@ once with one Undo.
 The Board's **Fields** are the List's control with a card's lines (assignee, due, priority, sub-items, dependencies,
 comments), kept with the view under the same keys; its **Card options** colour a card's left edge by priority (by status only where
 columns are not statuses, so never on today's Board; the person's own on the device) and set the density (one setting for every table on the device). Choosing rows opens the **bulk bar** (status, assignee, due date, priority, move, delete), which says what it changed
-and what it refused, with one Undo. An empty project offers only its search and its one **New item**; **New item** is a
+and what it refused, with one Undo. **An item's context menu** (D-417): a right click on a List row, a Board card or a Timeline row or bar
+opens the item's menu at the pointer, and Shift+F10 or the menu key under the focused one — the ⋯'s entries (Open, Assign to me,
+Change due date, **Copy ID**, Copy link, Add sub-item, Move to stage…, Move up, Move down, Delete; a card's statuses; the
+Timeline has no Delete), each offered only to who may, a reader having Open, Copy ID and Copy link. Copy ID copies the item's
+key ("Copied OT-1"). On a List row among several chosen it acts on them all: Assign to me, Copy IDs, Copy links, Delete. Escape
+gives the focus back to the item. A field, a link and a stage's heading keep the browser's own menu, and a long press on a touch
+screen keeps what it does (on a phone the List chooses the row, D-415). The entries are one list (`item-actions.ts`) that every
+item menu draws from. An empty project offers only its search and its one **New item**; **New item** is a
 split where the project has two types or more. **No project** is the same List for the items that belong to none, with its
 own add line; an item moved into a project lands as the destination's first plain type (a container as its first container type), in its first status of the item's open or done kind, with no parent; the toast names both.
 

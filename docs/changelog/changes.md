@@ -30,5 +30,6 @@ have it.
 ### Added
 
 - **Board** — choose many cards with ⌘ or Ctrl-click, Shift-click, Space or a held finger, change them from the bulk bar, and drag them to a column together (D-416)
+- **Projects** — A right click (or Shift+F10) on a List row, Board card, Timeline bar or My work row opens the item's menu, with Copy ID for its key (D-417)
 
 ---

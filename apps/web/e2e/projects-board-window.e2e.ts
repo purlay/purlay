@@ -128,3 +128,61 @@ test.describe('a windowed Board column', () => {
     await check('spacious', '16px', 8);
   });
 });
+
+/**
+ * On a phone a compact card's menu is its one control, a finger's 44 in the card's top right corner (#1711): the whole target
+ * lies inside the card and inside the windowed column, so the column's scroller clips none of it, the top row's too.
+ */
+test.describe('a windowed Board column on a phone', () => {
+  test('keeps the top compact card’s menu whole: 44 square, inside its card and its scroller', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+    world,
+  }) => {
+    test.setTimeout(120_000);
+    const owner = api('dogancan');
+    const name = uniqueName('Telefon kartı');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
+    const plain = await addItem(owner, tenant.workspaceId, made.detail.id, 'İş 1', {
+      parentId: made.stages[0]?.id,
+    });
+    copiesOf(world.database, plain, WINDOWED - 1, 'İş ', 2);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn();
+    await page.goto(`${made.path}?view=board&density=compact`);
+    const card = column(page, 0).locator('[data-board-card]').first();
+    await expect(card).toHaveAttribute('role', 'gridcell');
+    await card.scrollIntoViewIfNeeded();
+    const fit = await card.evaluate((element) => {
+      const menu = element.querySelector<HTMLElement>('[data-item-menu]');
+      if (menu === null) return null;
+      let scroller = element.parentElement;
+      while (scroller !== null && getComputedStyle(scroller).overflowY === 'visible')
+        scroller = scroller.parentElement;
+      const target = menu.getBoundingClientRect();
+      const box = element.getBoundingClientRect();
+      const clip = scroller?.getBoundingClientRect() ?? box;
+      const inside = (outer: DOMRect): boolean =>
+        target.top >= outer.top &&
+        target.bottom <= outer.bottom &&
+        target.left >= outer.left &&
+        target.right <= outer.right;
+      // Each corner of the target, past its own rounding, is what a press there reaches: the card's corner clips none of it.
+      const corners = [
+        [target.left + 4, target.top + 4],
+        [target.right - 4, target.top + 4],
+        [target.left + 4, target.bottom - 4],
+        [target.right - 4, target.bottom - 4],
+      ].every(([x = 0, y = 0]) => menu.contains(document.elementFromPoint(x, y)));
+      return {
+        size: [target.width, target.height],
+        inCard: inside(box),
+        inScroller: inside(clip),
+        corners,
+      };
+    });
+    expect(fit).toEqual({ size: [44, 44], inCard: true, inScroller: true, corners: true });
+  });
+});

@@ -74,7 +74,8 @@ const TIER: Readonly<Record<Tier, string>> = {
 };
 
 const HEIGHT: Readonly<Record<ButtonHeight, string>> = {
-  small: 'h-small rounded-md px-2-5',
+  // A 28px control's side is 8, as the scale's role table sets it (D-387 step 6).
+  small: 'h-small rounded-md px-2',
   control: 'h-control rounded-md px-3',
   // A secondary beside a primary in a dialog's footer: the primary's height, its own control corners.
   primary: 'h-primary rounded-md px-4',

@@ -48,6 +48,14 @@ describe('a Projects button', () => {
     }
   });
 
+  test('a small one is 28 with the scale’s 8 either side, the role table’s side for a 28px control (D-387, #1711)', () => {
+    for (const tier of TIERS)
+      expect(named(workButtonClasses(tier, 'small'), /^(h|px)-/), tier).toEqual([
+        'h-small',
+        'px-2',
+      ]);
+  });
+
   test('a primary is 36 in a page’s head and 32 in a toolbar, with a little more room either side than a secondary', () => {
     expect(named(workButtonClasses('primary'), /^h-/)).toEqual(['h-primary']);
     expect(named(workButtonClasses('primary', 'control'), /^(h|px)-/)).toEqual([

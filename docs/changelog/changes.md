@@ -34,7 +34,7 @@ have it.
 
 ### Fixed
 
-- **List** — rows can be chosen on a phone: hold a row for half a second, then tap others; the boxes show only while rows are chosen and the bar is the sheet along the foot (D-413)
-- **Board** — the compact card's menu is checked whole at a phone's width, the view bar's icon-only buttons are a 40px square on a phone instead of 28 wide, and a small button's sides sit on the scale's 8px (D-387)
+- **List** — rows can be chosen on a phone: hold a row for half a second, then tap others; the boxes show only while rows are chosen and the bar is the sheet along the foot (D-415)
+- **Board** — the compact card's menu is checked whole at a phone's width, the split Save button's chevron is a 40px square on a phone instead of 28 wide, and a small button's sides sit on the scale's 8px (D-415)
 
 ---

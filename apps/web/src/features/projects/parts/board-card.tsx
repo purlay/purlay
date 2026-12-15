@@ -370,7 +370,7 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
             ? 'bg-table-selected inset-ring-2 inset-ring-check-fill focus-visible:outline-offset-focus'
             : 'bg-table-surface ring-1',
           // One shadow or the other, never both: the later rule of two in the same layer would win whatever the order here. A
-          // chosen card has none, so its ring (a box shadow too) is the one drawn.
+          // card chosen for the bar has none (D-416). A ring is drawn beside whichever shadow there is (D-419).
           lifted
             ? 'shadow-lift'
             : selected

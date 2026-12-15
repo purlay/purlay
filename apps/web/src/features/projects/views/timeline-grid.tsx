@@ -13,7 +13,8 @@
  * words what its arrow says (it starts before its blocker ends, it is on the critical path, its slack), and its row's name
  * says what blocks it.
  *
- * **Read only in this stage.** A bar opens its item; dragging, resizing and making items come later (D-398).
+ * **Changing days.** A bar opens its item; the keys move it (D-407), the pointer drags it (D-408) or one of its edges (D-412).
+ * Making items on the grid comes later.
  */
 import { lengthPx } from '@purlay/tokens';
 import {
@@ -55,9 +56,10 @@ import {
 } from './timeline-model';
 import { movedDays } from './calendar-model';
 import { startBarDrag } from './timeline-drag';
-import { daysAfterKey, type KeyedDays } from './timeline-keys';
+import { daysAfterKey, resizedDays, type BarEdge, type KeyedDays } from './timeline-keys';
 import {
   itemRowLabel,
+  resizeWords,
   spanWords,
   stageRowLabel,
   whenWords,
@@ -86,6 +88,8 @@ const TODAY_DATE_FROM = 9;
 const TODAY_AT = 0.3;
 /** A bar's title goes inside it when the bar is this much wider than the words (its glyph and padding). */
 const INSIDE_ROOM = 36;
+/** A bar offers its edges from this width on: narrower, the two would leave no middle to drag it by, and the keys resize it. */
+const EDGES_FROM = 32;
 /** A bar draws its status glyph from this width on. */
 const GLYPH_FROM = 28;
 /**
@@ -160,6 +164,7 @@ interface RowViewProps {
   readonly assignee: string | null;
   readonly movable: boolean;
   readonly onShift: (item: SnapshotItem, days: number) => void;
+  readonly onResize: (item: SnapshotItem, edge: BarEdge, days: number) => void;
   readonly onFocusRow: (itemId: string, row: HTMLElement) => void;
   readonly onOpen: (itemId: string) => void;
   readonly onFold: (itemId: string, open: boolean) => void;
@@ -200,6 +205,7 @@ const RowView = memo(function RowView({
   assignee,
   movable,
   onShift,
+  onResize,
   onFocusRow,
   onOpen,
   onFold,
@@ -358,6 +364,7 @@ const RowView = memo(function RowView({
             words={words}
             movable={movable}
             onShift={onShift}
+            onResize={onResize}
             onOpen={onOpen}
             onCard={onCard}
           />
@@ -425,6 +432,7 @@ const Bar = ({
   words,
   movable,
   onShift,
+  onResize,
   onOpen,
   onCard,
 }: {
@@ -441,6 +449,8 @@ const Bar = ({
   /** Whether the bar may be dragged to other days, and the write of how many (D-408). */
   readonly movable: boolean;
   readonly onShift: (item: SnapshotItem, days: number) => void;
+  /** The write of an edge moved (D-412): only a bar of two real days has edges to hold. */
+  readonly onResize: (item: SnapshotItem, edge: BarEdge, days: number) => void;
   readonly onOpen: (itemId: string) => void;
   readonly onCard: (itemId: string, element: HTMLElement | null) => void;
 }): React.JSX.Element => {
@@ -570,6 +580,37 @@ const Bar = ({
       ? item.title
       : `${item.title} ${words.number(count.done)}/${words.number(count.total)}`;
   const inside = !phone && width >= named.length * CHARACTER_WIDTH + INSIDE_ROOM;
+  // Only a bar of two real days has edges: an assumed start or an open end is no day to pull, and pulling it would move the bar.
+  const edges = movable && span.kind === 'bar' && width >= EDGES_FROM;
+  const holdEdge =
+    (edge: BarEdge) =>
+    (event: React.PointerEvent<HTMLElement>): void => {
+      // The edge's press is not the bar's: only this end moves.
+      event.stopPropagation();
+      const bar = event.currentTarget.parentElement;
+      if (event.button !== 0 || event.pointerType === 'touch' || bar === null) return;
+      startBarDrag({
+        element: bar,
+        event: event.nativeEvent,
+        dayWidth: laidOut,
+        resize: {
+          side: edge,
+          length,
+          describe: (count) =>
+            resizeWords(
+              words,
+              span.start + (edge === 'start' ? count : 0),
+              span.end + (edge === 'end' ? count : 0),
+            ),
+        },
+        onStart: () => {
+          onCard(item.id, null);
+        },
+        onDrop: (count) => {
+          onResize(item, edge, count);
+        },
+      });
+    };
   if (span.kind === 'assumed')
     after.push(
       <span key="assumed">
@@ -589,12 +630,16 @@ const Bar = ({
         aria-hidden="true"
         data-timeline-bar={span.kind}
         {...pointer}
-        style={{ left: days(span.start - first), width: days(length) }}
+        style={{
+          left: days(span.start - first),
+          // A held edge adds to the width as the pointer goes, without a draw (`startBarDrag`).
+          width: edges ? `calc(${days(length)} + var(--bar-grow, 0px))` : days(length),
+        }}
         className={cn(
-          'absolute top-1/2 z-raised flex h-timeline-bar -translate-y-1/2 cursor-pointer items-center gap-1 overflow-clip rounded-1 border-hairline px-2 text-fine-loose font-medium',
+          'group/bar peer/bar absolute top-1/2 z-raised flex h-timeline-bar -translate-y-1/2 cursor-pointer items-center gap-1 overflow-clip rounded-1 border-hairline px-2 text-fine-loose font-medium',
           look.tint,
           look.edge,
-          'data-dragging:cursor-grabbing data-dragging:shadow-raised',
+          'data-dragging:cursor-grabbing data-dragging:shadow-raised data-resizing:cursor-col-resize data-resizing:shadow-raised',
           span.kind === 'assumed' && 'timeline-hatch',
           span.kind === 'open' && 'timeline-open-end rounded-r-none',
           marks?.critical === true && 'ring-2 ring-timeline-critical',
@@ -625,12 +670,29 @@ const Bar = ({
           </span>
         )}
         {late > 0 ? <span className="absolute inset-y-0 right-0 w-0-5 bg-danger-fill" /> : null}
+        {edges
+          ? (['start', 'end'] as const).map((edge) => (
+              <span
+                key={edge}
+                data-timeline-edge={edge}
+                onPointerDown={holdEdge(edge)}
+                className={cn(
+                  'absolute inset-y-0 flex w-2 cursor-col-resize items-center justify-center',
+                  edge === 'start' ? 'left-0' : 'right-0',
+                )}
+              >
+                {/* Its grip, in the bar's ink: shown under the pointer, while held, and on the row the keyboard is on. */}
+                <span className="h-3 w-0-5 rounded-pill bg-current opacity-0 transition-opacity duration-hover ease-standard group-hover/bar:opacity-100 group-focus-visible/row:opacity-100 group-data-resizing/bar:opacity-100" />
+              </span>
+            ))
+          : null}
       </span>
       {after.length === 0 ? null : (
         <span
           aria-hidden="true"
           style={{ left: `calc(${days((slack?.to ?? span.end) + 1 - first)} + var(--space-2))` }}
-          className="pointer-events-none absolute inset-y-0 flex items-center gap-2 whitespace-nowrap text-fine-loose text-ink-secondary"
+          // Under a held edge the bar would run over its words: the slip says its days instead.
+          className="pointer-events-none absolute inset-y-0 flex items-center gap-2 whitespace-nowrap text-fine-loose text-ink-secondary peer-data-resizing/bar:invisible"
         >
           {after.flatMap((part, at) =>
             at === 0 ? [part] : [<span key={`dot-${String(at)}`}>·</span>, part],
@@ -1164,27 +1226,34 @@ export const TimelineGrid = forwardRef<TimelineGridHandle, TimelineGridProps>(fu
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
     const element = scroller.current;
     if (element === null || !(event.target instanceof HTMLElement)) return;
-    if (event.ctrlKey || event.metaKey) return;
     const key = event.key;
-    // A leaf's own days move with Left and Right (Alt: its due day only). A stage's days are what it holds, and a row with
-    // children keeps the plain arrows for folding (Shift and Alt still move it); an item with no day has none, so for all of
-    // these the key goes on walking the tree.
+    // Ctrl, or ⌘ on a Mac whose Ctrl with the arrows is the system's: the start alone (D-412).
+    const mod = event.ctrlKey || event.metaKey;
+    // A leaf's own days move with Left and Right (Alt: its due day only, Ctrl or ⌘ its start). A stage's days are what it holds,
+    // and a row with children keeps the plain arrows for folding (Shift, Alt, Ctrl or ⌘ still move it); an item with no day has
+    // none, so for all of these the key goes on walking the tree.
     const moving = rows[current];
     if (
       canMove &&
       moving !== undefined &&
       !isContainer(moving.item) &&
-      (!moving.parent || event.shiftKey || event.altKey) &&
+      (!moving.parent || event.shiftKey || event.altKey || mod) &&
       event.target.getAttribute('aria-rowindex') !== null
     ) {
-      const to = daysAfterKey(moving.item, key, { shift: event.shiftKey, alt: event.altKey });
-      if (to !== null) {
+      const to = daysAfterKey(moving.item, key, {
+        shift: event.shiftKey,
+        alt: event.altKey,
+        mod,
+      });
+      // ⌘ with an arrow is the browser's Back and Forward: on a bar it resizes, or does nothing where the start is held.
+      if (to !== null || (mod && !event.altKey && (key === 'ArrowLeft' || key === 'ArrowRight')))
         event.preventDefault();
+      if (to !== null) {
         move(moving.item, to);
         return;
       }
     }
-    if (event.altKey) return;
+    if (mod || event.altKey) return;
     if (key === 't' || key === 'T') {
       event.preventDefault();
       showToday();
@@ -1270,6 +1339,13 @@ export const TimelineGrid = forwardRef<TimelineGridHandle, TimelineGridProps>(fu
   const shiftBy = useCallback(
     (item: SnapshotItem, count: number): void => {
       move(item, movedDays(item, count));
+    },
+    [move],
+  );
+  const resizeBy = useCallback(
+    (item: SnapshotItem, edge: BarEdge, count: number): void => {
+      const to = resizedDays(item, edge, count);
+      if (to !== null) move(item, to);
     },
     [move],
   );
@@ -1426,6 +1502,7 @@ export const TimelineGrid = forwardRef<TimelineGridHandle, TimelineGridProps>(fu
                   assignee={person?.name ?? null}
                   movable={canMove && !phone && !isContainer(item)}
                   onShift={shiftBy}
+                  onResize={resizeBy}
                   onFocusRow={onFocusRow}
                   onOpen={onOpen}
                   onFold={fold}

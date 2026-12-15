@@ -4,7 +4,14 @@ import { en } from '../../../i18n/catalogue/en';
 import { tr } from '../../../i18n/catalogue/tr';
 import { createTranslate } from '../../../i18n/translate';
 import { dayNumber } from './timeline-model';
-import { itemRowLabel, stageRowLabel, tickLabel, timelineWords, whenWords } from './timeline-words';
+import {
+  itemRowLabel,
+  resizeWords,
+  stageRowLabel,
+  tickLabel,
+  timelineWords,
+  whenWords,
+} from './timeline-words';
 
 const EN = timelineWords('en', createTranslate('en', en));
 const TR = timelineWords('tr', createTranslate('tr', tr));
@@ -55,6 +62,14 @@ describe('when an item is', () => {
     );
     expect(whenWords(EN, null)).toBe('no dates');
     expect(whenWords(TR, null)).toBe('tarih yok');
+  });
+});
+
+describe('the chip over a held edge', () => {
+  test('says the days the bar would cover and how many, in each language', () => {
+    expect(resizeWords(EN, at('2026-12-07'), at('2026-12-14'))).toBe('Dec 7 – Dec 14 · 8 days');
+    expect(resizeWords(EN, at('2026-12-14'), at('2026-12-14'))).toBe('Dec 14 · 1 day');
+    expect(resizeWords(TR, at('2026-12-30'), at('2027-01-02'))).toMatch(/ · 4 gün$/);
   });
 });
 

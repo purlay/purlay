@@ -1,5 +1,7 @@
 # D-397. Timeline and Calendar: the groundwork the server and the shared types carry first, and what the owner decided in the design review — amends D-377, D-389
 
+*Amended by D-412: Ctrl or ⌘ with Left and Right moves only the start.*
+
 **Decided (the owner, 2026-12-12).** The approved design (archive `2026-12-12/timeline-calendar-v1`) draws two planning views of
 release 0.11. Its "Data and API" notes name four things the data lacks; D-389 left Timeline and Calendar as upcoming types in
 "+ View" and `projects/0023` already stores their kind. This records the owner's answers from the design review and the first

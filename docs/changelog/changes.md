@@ -27,6 +27,8 @@ have it.
 
 ## Unreleased
 
-_Nothing yet._
+### Added
+
+- **Timeline** — a bar is made longer or shorter by dragging its start or end edge, a day at a time with Undo, and Ctrl or ⌘ with the arrows moves its start from the keyboard (D-412)
 
 ---

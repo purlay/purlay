@@ -643,6 +643,94 @@ describe('the Timeline', () => {
     guest.view.unmount();
   });
 
+  test('a bar’s edge dragged writes that day alone, never past the other; the bar itself is not moved', async () => {
+    const drawn = await draw();
+    const day = perDayOf('week');
+    const wireframes = rowNamed(drawn, /^WEB-2 /);
+    const bar = present(wireframes.querySelector<HTMLElement>('[data-timeline-bar]'));
+    const edge = (side: string): HTMLElement =>
+      present(wireframes.querySelector<HTMLElement>(`[data-timeline-edge="${side}"]`));
+    const carry = (type: string, to: number): void => {
+      fireEvent(window, Object.assign(new Event(type), { clientX: to }));
+    };
+    fireEvent.pointerDown(edge('start'), { clientX: 300, button: 0, pointerType: 'mouse' });
+    carry('pointermove', 300 - day * 3);
+    expect(bar.getAttribute('data-resizing')).toBe('start');
+    expect(bar.hasAttribute('data-dragging')).toBe(false);
+    expect(document.querySelector('[data-timeline-resize]')?.textContent).toBe(
+      'Dec 4 – Dec 15 · 12 days',
+    );
+    carry('pointerup', 300 - day * 3);
+    expect(drawn.changed).toEqual([{ id: id(2), request: { startsOn: '2026-12-04' } }]);
+    // The due day dragged far before the start stops on it: a bar of one day.
+    await wait(5);
+    fireEvent.pointerDown(edge('end'), { clientX: 300, button: 0, pointerType: 'mouse' });
+    carry('pointermove', 300 - day * 30);
+    carry('pointerup', 300 - day * 30);
+    expect(drawn.changed.at(-1)).toEqual({ id: id(2), request: { dueOn: '2026-12-07' } });
+    // A touch on an edge is the grid's scroll, and starts nothing.
+    fireEvent.pointerDown(edge('end'), { clientX: 300, button: 0, pointerType: 'touch' });
+    carry('pointermove', 400);
+    carry('pointerup', 400);
+    expect(drawn.changed).toHaveLength(2);
+    expect(bar.hasAttribute('data-resizing')).toBe(false);
+    drawn.view.unmount();
+  });
+
+  test('only a member’s bar of two real days, wide enough to keep a middle, has edges', async () => {
+    const short = anItem(9, {
+      parentId: id(1),
+      depth: 2,
+      title: 'One day',
+      startsOn: '2026-12-10',
+      dueOn: '2026-12-10',
+    });
+    const items = [...ITEMS, short];
+    const drawn = await draw({ items, allItems: items });
+    const edgesOf = (name: RegExp): number =>
+      rowNamed(drawn, name).querySelectorAll('[data-timeline-edge]').length;
+    expect(edgesOf(/^WEB-2 /)).toBe(2);
+    // A milestone, an assumed start, an open end, a stage's span and a bar of one day have none.
+    expect(edgesOf(/^WEB-4 /)).toBe(0);
+    expect(edgesOf(/^WEB-5 /)).toBe(0);
+    expect(edgesOf(/^WEB-6 /)).toBe(0);
+    expect(edgesOf(/^Design,/)).toBe(0);
+    expect(edgesOf(/^WEB-9 /)).toBe(0);
+    drawn.view.unmount();
+    const guest = await draw({ rights: { edit: false, containers: false } });
+    expect(guest.view.container.querySelector('[data-timeline-edge]')).toBeNull();
+    guest.view.unmount();
+  });
+
+  test('Ctrl or ⌘ with Left and Right moves a focused bar’s start alone, Shift a week; the browser’s Back is held', async () => {
+    const drawn = await draw();
+    const press = (row: HTMLElement, init: Record<string, unknown>): boolean => {
+      act(() => {
+        row.focus();
+      });
+      const event = createEvent.keyDown(row, init);
+      fireEvent(row, event);
+      return event.defaultPrevented;
+    };
+    const open = rowNamed(drawn, /^WEB-6 /);
+    expect(press(open, { key: 'ArrowRight', ctrlKey: true })).toBe(true);
+    // WEB-2 has a child: ⌘ moves it as Shift and Alt do, and the start stops on the due day.
+    const branch = rowNamed(drawn, /^WEB-2 /);
+    expect(press(branch, { key: 'ArrowLeft', metaKey: true, shiftKey: true })).toBe(true);
+    expect(press(branch, { key: 'ArrowRight', metaKey: true, shiftKey: true })).toBe(true);
+    expect(drawn.changed).toEqual([
+      { id: id(6), request: { startsOn: '2026-12-15' } },
+      { id: id(2), request: { startsOn: '2026-11-30' } },
+      { id: id(2), request: { startsOn: '2026-12-14' } },
+    ]);
+    // No start to move: nothing is written, and ⌘ ← does not leave the page. ⌘ ⌥ is the browser's.
+    const assumed = rowNamed(drawn, /^WEB-5 /);
+    expect(press(assumed, { key: 'ArrowLeft', metaKey: true })).toBe(true);
+    expect(press(assumed, { key: 'ArrowLeft', metaKey: true, altKey: true })).toBe(false);
+    expect(drawn.changed).toHaveLength(3);
+    drawn.view.unmount();
+  });
+
   test('the panel gives the focus back to a row, and J and K step through the rows', async () => {
     const drawn = await draw();
     expect(drawn.actions.stepItem?.current?.(id(2), 1)).toBe(id(3));
@@ -817,6 +905,8 @@ describe('the Timeline', () => {
       );
       const drawn = await draw();
       expect(drawn.view.getByText(/On a phone the timeline is for reading/)).toBeTruthy();
+      // A finger scrolls the chart: no bar offers its edges.
+      expect(drawn.view.container.querySelector('[data-timeline-edge]')).toBeNull();
       expect(drawn.view.getByRole('button', { name: 'Week' }).getAttribute('aria-pressed')).toBe(
         'true',
       );

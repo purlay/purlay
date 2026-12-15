@@ -90,6 +90,10 @@ export const spanWords = (words: TimelineWords, start: number, end: number): str
     ? words.day(start)
     : words.t('projects.timeline.span', { start: words.day(start), end: words.day(end) });
 
+/** What the chip over a held edge says (D-412): the days the bar would cover, and how many, "Dec 7 – Dec 14 · 8 days". */
+export const resizeWords = (words: TimelineWords, start: number, end: number): string =>
+  `${spanWords(words, start, end)} · ${words.t('projects.timeline.days', { count: end - start + 1 })}`;
+
 /** When an item is, in a row's name: its days, its due day, its assumed start, or no dates. */
 export const whenWords = (words: TimelineWords, span: Span | null): string => {
   const { t } = words;

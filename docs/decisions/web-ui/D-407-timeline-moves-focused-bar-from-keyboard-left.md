@@ -1,5 +1,7 @@
 # D-407. The Timeline moves a focused bar from the keyboard: Left and Right a day, Shift a week, Alt the due day alone — amends D-398
 
+*Amended by D-412: Ctrl or ⌘ moves the start alone, and an end moved alone stops on the other.*
+
 **Decided (the owner, 2026-12-12 design review, D-397; built 2026-12-14).** The Timeline was drawn read only (D-398): a plan
 could be looked at but not changed without opening the panel. The review decided the keys: plain Left and Right move a bar a
 day, Shift a week, Alt changes only the due date. This builds them, the first of the Timeline's three ways to change a day

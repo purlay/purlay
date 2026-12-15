@@ -1227,8 +1227,11 @@ describe('the views bar (G1.V)', () => {
       barWidth = 2000;
       watchers.length = 0;
       class FakeObserver {
-        constructor(callback: () => void) {
-          watchers.push(callback);
+        constructor(callback: ResizeObserverCallback) {
+          // Called as a browser calls it, with the entries and the observer: the floating menu's own observer reads them.
+          watchers.push(() => {
+            callback([], this);
+          });
         }
         observe(): void {
           // Nothing is watched: a test calls the callbacks itself.

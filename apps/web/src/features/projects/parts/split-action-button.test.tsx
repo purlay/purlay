@@ -4,7 +4,7 @@
  * with the arrows. The default survives a refused storage and falls back when it is no longer offered.
  */
 import { afterEach, describe, expect, spyOn, test } from 'bun:test';
-import { act, fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { expectNoAxeViolations } from '../../../testing/axe';
 import { installDom } from '../../../testing/dom';
 import { expectFocusOn } from '../../../testing/focus';
@@ -74,6 +74,16 @@ const openMenu = async (more: HTMLElement): Promise<void> => {
     more.focus();
     fireEvent.keyDown(more, { key: 'Enter' });
     await Promise.resolve();
+  });
+};
+
+/**
+ * A choice runs once the menu has closed and given the focus back, which Radix does a task after the close, as in a
+ * browser: waited for by what it does, not by a number of turns.
+ */
+const chosenRuns = async (runs: readonly string[], expected: readonly string[]): Promise<void> => {
+  await waitFor(() => {
+    expect(runs).toEqual(expected);
   });
 };
 
@@ -149,7 +159,7 @@ describe('a split primary', () => {
       fireEvent.click(view.getByRole('menuitemradio', { name: /Bug/ }));
       await Promise.resolve();
     });
-    expect(runs).toEqual(['bug']);
+    await chosenRuns(runs, ['bug']);
     expect(localStorage.getItem(rememberedKey('u1', CONTEXT))).toBe('bug');
     fireEvent.click(main());
     expect(runs).toEqual(['bug', 'bug']);
@@ -170,7 +180,7 @@ describe('a split primary', () => {
       fireEvent.keyDown(view.getByRole('menu'), { key: '3' });
       await Promise.resolve();
     });
-    expect(runs).toEqual(['epic']);
+    await chosenRuns(runs, ['epic']);
     expect(localStorage.getItem(rememberedKey('u1', CONTEXT))).toBe('epic');
     view.unmount();
   });
@@ -216,6 +226,7 @@ describe('the remembered default', () => {
         fireEvent.click(view.getByRole('menuitemradio', { name: /Epic/ }));
         await Promise.resolve();
       });
+      await chosenRuns(runs, ['epic']);
       fireEvent.click(main());
       expect(runs).toEqual(['epic', 'epic']);
       view.unmount();

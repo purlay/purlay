@@ -602,6 +602,11 @@ const Bar = ({
               span.start + (edge === 'start' ? count : 0),
               span.end + (edge === 'end' ? count : 0),
             ),
+          // The days in sight: right of the outline, which stays in place over them, to the scroller's edge.
+          lane: () => {
+            const box = (bar.closest('[data-timeline-scroller]') ?? bar).getBoundingClientRect();
+            return { left: box.left + lengthPx['size-timeline-outline'], right: box.right };
+          },
         },
         onStart: () => {
           onCard(item.id, null);

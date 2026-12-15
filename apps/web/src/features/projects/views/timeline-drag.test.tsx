@@ -117,6 +117,7 @@ describe('startBarDrag', () => {
             said.push(days);
             return `${String(4 + (side === 'start' ? -days : days))} days`;
           },
+          lane: () => ({ left: 300, right: 900 }),
         },
         onStart: () => undefined,
         onDrop: (days) => dropped.push(days),
@@ -135,6 +136,8 @@ describe('startBarDrag', () => {
     expect(element.style.getPropertyValue('--bar-grow')).toBe('40px');
     expect(chip()?.textContent).toBe('6 days');
     expect(chip()?.getAttribute('aria-hidden')).toBe('true');
+    // The edge is out of sight left of the lane: the chip stays in it.
+    expect(Number.parseFloat((chip() as HTMLElement).style.left)).toBeGreaterThanOrEqual(300);
     expect(document.body.style.cursor).toBe('col-resize');
     // Three days to the right and on: the start stops on the due day.
     window.dispatchEvent(point('pointermove', 400));

@@ -33,6 +33,8 @@ interface BarResize {
   readonly length: number;
   /** What the chip over the edge says for a resize of this many days. */
   readonly describe: (days: number) => string;
+  /** The part of the page the days are seen in: the chip stays inside it when the edge goes out of sight. */
+  readonly lane: () => { readonly left: number; readonly right: number };
 }
 
 export interface BarDrag {
@@ -73,7 +75,11 @@ export const startBarDrag = ({
     if (chip === null) return;
     chip.textContent = resize?.describe(count) ?? '';
     const box = element.getBoundingClientRect();
-    chip.style.left = `${String(side === 'start' ? box.left : box.right)}px`;
+    const lane = resize?.lane();
+    const half = chip.offsetWidth / 2;
+    const at = side === 'start' ? box.left : box.right;
+    const x = lane === undefined ? at : Math.max(lane.left + half, Math.min(at, lane.right - half));
+    chip.style.left = `${String(x)}px`;
     chip.style.top = `${String(box.top - CHIP_GAP_PX)}px`;
   };
   const move = (next: PointerEvent): void => {

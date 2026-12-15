@@ -969,30 +969,41 @@ describe('coloured columns (D-392)', () => {
   };
   const classes = (element: Element): string[] => element.className.split(' ');
 
-  test('a column is calm on the page (D-402): no band on its head, no tint on its body, a 2px line in its status’s hue under the head and a solid count in the hue (D-400)', async () => {
+  test('a column is a neutral well (D-418): its head the status’s pill in its hue, a solid count in the hue (D-400), no tint at rest', async () => {
     const { view } = await draw();
     const [todo, doing, done] = columns(view);
     if (todo === undefined || doing === undefined || done === undefined)
       throw new Error('no column');
     for (const column of [todo, doing, done]) {
+      // The well: the neutral column tint inside a hairline, the same for every status, so the hue tints nothing at rest.
+      expect(classes(column)).toContain('bg-board-tint-neutral');
+      expect(classes(column)).toContain('inset-ring-table-divider');
+      expect(classes(column).filter((name) => name.startsWith('bg-'))).toEqual([
+        'bg-board-tint-neutral',
+      ]);
+      expect(classes(body(column)).some((name) => name.startsWith('bg-'))).toBe(false);
+      // No band and no hue line on the head: the pill carries the status.
       expect(classes(head(column)).some((name) => name.startsWith('bg-pill-'))).toBe(false);
-      expect(classes(head(column)).some((name) => name.startsWith('inset-ring'))).toBe(false);
-      expect(classes(body(column)).some((name) => name.startsWith('bg-board-tint-'))).toBe(false);
-      expect(classes(body(column)).some((name) => name.includes('column-edge'))).toBe(false);
+      expect(classes(head(column)).some((name) => name.startsWith('after:'))).toBe(false);
     }
-    // The hue line: under the head, in the status's dot colour.
-    expect(classes(head(doing))).toContain('after:bg-pill-blue-dot');
-    expect(classes(head(done))).toContain('after:bg-pill-green-dot');
-    expect(classes(head(todo))).toContain('after:bg-pill-neutral-dot');
+    // The pill: the status's tint, words and edge, its glyph beside its name, as the List's group heads.
+    const pill = (column: HTMLElement): string[] => {
+      const found = column.querySelector('[data-column-pill]');
+      if (found === null) throw new Error('no pill');
+      return classes(found);
+    };
+    for (const name of ['bg-pill-blue-bg', 'text-pill-blue-ink', 'inset-ring-pill-blue-edge'])
+      expect(pill(doing)).toContain(name);
+    expect(pill(done)).toContain('bg-pill-green-bg');
+    expect(pill(todo)).toContain('bg-pill-neutral-bg');
+    expect(head(doing).querySelector('[data-column-pill] svg')).not.toBeNull();
+    expect(
+      within(head(doing)).getByText('In progress').closest('[data-column-pill]'),
+    ).not.toBeNull();
     const count = within(head(doing)).getByText('1');
     expect(classes(count)).toContain('bg-solid-blue-bg');
     expect(classes(count)).toContain('text-solid-blue-ink');
     expect(classes(within(head(todo)).getByText('2'))).toContain('bg-solid-neutral-bg');
-    // The status's name is in the page's ink, not the tone's.
-    const name = within(head(doing)).getByText('In progress').parentElement;
-    if (name === null) throw new Error('no name');
-    expect(classes(name)).toContain('text-ink');
-    expect(classes(name)).not.toContain('text-pill-blue-ink');
     view.unmount();
   });
 

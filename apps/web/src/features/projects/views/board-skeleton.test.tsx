@@ -1,4 +1,4 @@
-/** The Board while it loads (D-392): a column per status in its tone, so nothing changes colour when the cards arrive. */
+/** The Board while it loads (D-418): a column per status in its well, its pill in its tone, so nothing changes colour when the cards arrive. */
 import { describe, expect, test } from 'bun:test';
 import { installDom } from '../../../testing/dom';
 import { renderApp } from '../../../testing/render';
@@ -7,7 +7,7 @@ import { SkeletonBoard } from './board-skeleton';
 installDom();
 
 describe('the Board’s skeleton', () => {
-  test('says it is loading, and draws a column per status in its tone, its head a line in the hue, no band and no tint', async () => {
+  test('says it is loading, and draws a column per status in its well, its head’s pill in the hue, no tint', async () => {
     const view = await renderApp(
       <SkeletonBoard label="Loading the project" hues={['neutral', 'blue', 'green']} />,
     );
@@ -15,14 +15,19 @@ describe('the Board’s skeleton', () => {
     expect(status.getAttribute('aria-busy')).toBe('true');
     expect(status.textContent).toBe('Loading the project');
     const columns = [...view.container.querySelectorAll<HTMLElement>('[data-skeleton-column]')];
-    // Calm (D-402): no band, no tint; the hue is the 2px line under each head.
+    // The Board's own frame (D-418): every column the same neutral well, the hue only on its head's pill.
+    expect(columns.every((column) => column.className.split(' ').includes('bg-board-tint-neutral'))).toBe(
+      true,
+    );
     expect(
       columns.map((column) =>
-        column.firstElementChild?.className.split(' ').find((name) => name.startsWith('after:bg-')),
+        column
+          .querySelector('[data-skeleton-pill]')
+          ?.className.split(' ')
+          .find((name) => name.startsWith('bg-pill-')),
       ),
-    ).toEqual(['after:bg-pill-neutral-dot', 'after:bg-pill-blue-dot', 'after:bg-pill-green-dot']);
-    expect(columns.some((column) => column.innerHTML.includes('bg-board-tint-'))).toBe(false);
-    expect(columns.some((column) => /(^|[" ])bg-pill-/.test(column.innerHTML))).toBe(false);
+    ).toEqual(['bg-pill-neutral-bg', 'bg-pill-blue-bg', 'bg-pill-green-bg']);
+    expect(columns.some((column) => /bg-board-tint-(?!neutral)/.test(column.outerHTML))).toBe(false);
     view.unmount();
   });
 

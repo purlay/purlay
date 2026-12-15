@@ -69,7 +69,7 @@ test.describe('the smoke test’s layout defects', () => {
     { width: 390, height: 844 },
     { width: 1440, height: 900 },
   ]) {
-    test(`at ${String(viewport.width)} the Board’s head and cards start where the page’s title starts, and a name with room is whole`, async ({
+    test(`at ${String(viewport.width)} the Board’s column wells start where the page’s title starts, their pill and cards 8 inside, and a name with room is whole`, async ({
       page,
       signIn,
       api,
@@ -101,16 +101,18 @@ test.describe('the smoke test’s layout defects', () => {
 
       const column = page.locator('[data-board-column]').first();
       const text = await leftOf(page, 'main h1');
-      const mark = await column
-        .locator('header svg')
-        .first()
+      const well = await column.evaluate((e) => e.getBoundingClientRect().left);
+      const pill = await column
+        .locator('[data-column-pill]')
         .evaluate((e) => e.getBoundingClientRect().left);
       const card = await column
         .locator('[data-board-body] > *')
         .first()
         .evaluate((e) => e.getBoundingClientRect().left);
-      expect(mark, 'the head’s mark starts at the page’s text').toBeCloseTo(text, 0);
-      expect(card, 'the first card starts at the page’s text').toBeCloseTo(text, 0);
+      // A container starts on the page's text, as the List's table and the numbers above it do; what it holds sits inside (D-418).
+      expect(well, 'the column’s well starts at the page’s text').toBeCloseTo(text, 0);
+      expect(pill - text, 'the head’s pill sits 8 inside the well').toBeCloseTo(8, 0);
+      expect(card - text, 'the first card sits 8 inside the well').toBeCloseTo(8, 0);
 
       const title = column.locator('header [title]').first();
       await expect(title).toHaveText(LONG_STATUS);

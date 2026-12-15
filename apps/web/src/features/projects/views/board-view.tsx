@@ -38,7 +38,7 @@ import { useDueChange, useRename } from './card-changes';
 import { DEFAULT_DENSITY } from './view-state';
 import { accentHue, shownAccent, useCardOptions } from '../parts/card-options';
 import { DEFAULT_HIDDEN_SET } from '../parts/view-fields';
-import { DOT_TEXT, type Hue } from '../parts/pill';
+import { DOT_TEXT, pillLook, type Hue } from '../parts/pill';
 import { StatusGlyph } from '../../../ui/status-glyph';
 import { WorkIconButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
@@ -89,7 +89,7 @@ import { useAssigneeMove } from './assignee-move';
 import { columnSummary } from './column-summary';
 import { wipCards, wipState } from './wip-meter';
 import { useColumnChange, type ColumnChange } from './column-change';
-import { COLUMN_DROP_RING, COLUMN_HUE } from './column-hues';
+import { COLUMN_DROP_RING, COLUMN_GROUND, COLUMN_HUE, COLUMN_WELL } from './column-hues';
 import { ColumnCount, ColumnHead, ColumnMark, laneHue } from './board-column-head';
 import { NarrowPortContext, usePhone } from '../../shell/narrow';
 import { SHEET_HEIGHT } from '../parts/selection-bar';
@@ -506,8 +506,8 @@ interface ColumnProps {
 }
 
 /**
- * A column in its status's tone (D-392): the tonal head (`board-column-head.tsx`), then a body tinted toward the tone inside
- * the tone's hairline, its cards on it; folded, a strip in the head's colours.
+ * A column is a well (D-418): its head with the status's pill (`board-column-head.tsx`), then its cards raised white on it, as
+ * tall as the board's fullest column so the columns read as lanes; folded, a strip in the same well.
  */
 const Column = ({
   work,
@@ -552,9 +552,9 @@ const Column = ({
   const look = COLUMN_HUE[hue];
   if (collapsed) {
     return (
-      // A 44px strip, calm as the column is: its status's glyph, its count and its name on its side, the hue's line along its top;
-      // a click or Enter opens the column again. A card dropped on it moves to its status, as on the column. Its ring is drawn
-      // inside it: the board's scroller clips its edges.
+      // A 44px strip in the column's well: its count, then the status's pill on its side (D-418); a click or Enter opens the
+      // column again. A card dropped on it moves to its status, as on the column. Its ring is drawn inside it: the board's
+      // scroller clips its edges.
       <button
         type="button"
         ref={(strip) => {
@@ -568,16 +568,16 @@ const Column = ({
           onCollapsed(false);
         }}
         className={cn(
-          'relative flex w-11 shrink-0 cursor-pointer flex-col items-center gap-2 self-stretch rounded-3xl py-3 text-ink inset-ring inset-ring-edge-container transition-colors duration-hover ease-standard after:absolute after:inset-x-3 after:top-0 after:h-0-5 after:rounded-pill max-phone:snap-start',
-          look.line,
-          // Under the pointer it turns the hover grey; a card carried over it, the hue's tint in a ring.
-          over ? cn(look.drop, COLUMN_DROP_RING) : 'hover:bg-table-hover',
+          'relative flex w-11 shrink-0 cursor-pointer flex-col items-center gap-2 self-stretch py-3 text-ink transition-colors duration-hover ease-standard max-phone:snap-start',
+          COLUMN_WELL,
+          // Under the pointer it turns the buttons' hover grey; a card carried over it, the hue's tint in a ring.
+          over ? cn(look.drop, COLUMN_DROP_RING) : cn(COLUMN_GROUND, 'hover:bg-button-hover'),
         )}
       >
-        <ColumnMark work={work} lane={lane} />
         <ColumnCount hue={hue} count={cards.length} wip={wip} />
-        <span className="text-sideways text-control font-semibold whitespace-nowrap">
-          {lane.name}
+        <span className={pillLook(hue, 'side')}>
+          <ColumnMark work={work} lane={lane} />
+          <span className="whitespace-nowrap">{lane.name}</span>
         </span>
       </button>
     );
@@ -594,10 +594,19 @@ const Column = ({
     ) : null;
   return (
     <section
-      ref={element}
+      // The whole well is where a carried card lands, its padding too: the ring that says so is drawn round all of it.
+      ref={(section) => {
+        element(section);
+        body(section);
+      }}
       aria-label={label}
       data-board-column={lane.id}
-      className="flex max-w-board-column-max min-w-board-column flex-1 shrink-0 flex-col max-phone:w-board-column-narrow max-phone:max-w-none max-phone:min-w-0 max-phone:flex-none max-phone:snap-start"
+      className={cn(
+        'flex max-w-board-column-max min-w-board-column min-h-full flex-1 shrink-0 flex-col p-2 transition-colors duration-hover ease-standard max-phone:w-board-column-narrow max-phone:max-w-none max-phone:min-w-0 max-phone:flex-none max-phone:snap-start',
+        COLUMN_WELL,
+        // The hue's tint appears only on the column a card is carried over (D-402), the whole well in its ring.
+        over ? cn(look.drop, COLUMN_DROP_RING) : COLUMN_GROUND,
+      )}
     >
       <ColumnHead
         work={work}
@@ -616,15 +625,7 @@ const Column = ({
         wip={wip}
         wipRow={wipRow}
       />
-      <div
-        ref={body}
-        data-board-body=""
-        className={cn(
-          '-mx-2 flex min-h-30 flex-col gap-2 rounded-3xl p-2 transition-colors duration-hover ease-standard',
-          // The hue's tint appears only on the column a card is carried over (D-402).
-          over && cn(look.drop, COLUMN_DROP_RING),
-        )}
-      >
+      <div data-board-body="" className="flex min-h-30 flex-1 flex-col gap-2">
         {adds && adding === 'top' ? (
           <AddCard
             work={work}
@@ -670,11 +671,20 @@ const Column = ({
           </div>
         )}
         {cards.length > 0 || over || adding !== null ? null : (
-          // An empty column says so, and how it fills to whoever may add (the design's empty state).
-          <div className="flex flex-col items-center gap-1 rounded-2 border-hairline border-dashed border-edge-strong px-3 py-4 text-center text-control text-ink-tertiary">
+          // An empty column says so in a place a card would take, its status's glyph over the words, and how it fills to whoever
+          // may add (D-418).
+          <div
+            data-board-empty=""
+            className="flex flex-col items-center gap-1 rounded-2 border-hairline border-dashed border-edge-strong px-3 py-6 text-center text-control text-ink-secondary"
+          >
+            <span aria-hidden="true" className="mb-1 inline-flex text-ink-tertiary">
+              <ColumnMark work={work} lane={lane} />
+            </span>
             {t('projects.board.emptyColumn', { status: lane.name })}
             {!adds ? null : (
-              <span className="text-fine-loose">{t('projects.board.emptyHint')}</span>
+              <span className="text-fine-loose text-ink-tertiary">
+                {t('projects.board.emptyHint')}
+              </span>
             )}
           </div>
         )}
@@ -1520,8 +1530,8 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
         style={phone && choice.choosing ? { marginBottom: SHEET_HEIGHT } : undefined}
         className={cn(
           // 12 between columns in every density (Board design v1, D-394). The board clips sideways, so it gives a collapsed column's
-          // strip, a button at its edge, and a column's body, tinted while a card is over it, 8px of room, cancelled by a margin so nothing
-          // moves: the head and the cards stand where the page's text does. On a phone it snaps the columns that far in (UX §7).
+          // strip and a button at its edge 8px of room, cancelled by a margin so nothing moves: a column's well starts where the page's
+          // text does (D-418). On a phone it snaps the columns that far in (UX §7).
           'relative -mx-2 -mt-0-5 flex min-h-board-min items-start gap-3 overflow-x-auto px-2 pt-0-5 pb-4 max-phone:-mr-4 max-phone:scroll-pl-2 max-phone:snap-x max-phone:snap-mandatory max-phone:pr-4',
           drag !== null && 'cursor-grabbing select-none',
         )}

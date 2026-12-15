@@ -1,5 +1,7 @@
 # D-402. Board columns are calm on the page: a solid count, a 2px hue line, a tint only on the drop target — amends D-392
 
+*Amended by D-418: a column is a neutral well (`board-tint-neutral` in a `table-divider` hairline), its head the status's pill as the List draws it, the hue line gone; the drop tint fills the whole well.*
+
 **Decided (the owner, 2026-12-12, choosing option C of "Board column options", archive `2026-12-12/board-columns-options-202840.html`;
 the values are the builder's, measured, recorded here).** D-392 gave a column a tonal head band and a tinted body. Beside the
 white Projects page and the reference's calm board (D-400) it was the heaviest thing on the screen: four colour fields

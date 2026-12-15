@@ -154,7 +154,7 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
   path switch rings the chain that decides the end, says "Critical" and the end day, and hatches the working days of slack after
   the other items; a loop of blockers leaves it unavailable, with the item named beside it. A phone draws no arrows and its list
   names the items that start early. Read only in 0.11's third step: a guest is told members change dates, a phone reads it as a
-  chart or a list. On a phone the outline is wide enough for the key and the title; the Board's columns start where the page's text does (D-405).
+  chart or a list. On a phone the outline is wide enough for the key and the title; the Board's column wells start where the page's text does, their head and cards 8 inside (D-405, D-418).
 - **A project's Calendar** (D-397, D-406) — a month of six weeks, or a week, of days; each item a chip on its due day, or across
   the days from its start to its due day while **Show spans** is on (the default), cut at each week's edge, in its status's
   tone, a late one with a red edge; a day with more than its week holds says "+n more", which opens the day's list. Today's
@@ -1170,11 +1170,13 @@ A search or a filter shows what it finds inside folded stages and parents. In Ma
 **dragged** among its siblings of its kind: the rows part as it is carried — it and its open branch leave the List, its place (the
 row, faint, its branch folded) stands in the gap with a 2px line in the focus colour on its top edge, the rows moving by the
 layout FLIP (250 ms; under reduced motion at once, the place arriving by the 100 ms calm fade); the drop is one change said with
-one Undo, Escape puts it back; otherwise the Sort menu says why. A **Board column is calm on the page** (D-402, amending D-392): the glyph, the name, the count on a solid badge in the status's hue
-and a line of late cards and estimate, a 2px line in the hue along the head's foot, the body the page's own ground; while a card
-is carried over a column its body takes the hue's tint inside a 2px ring. Its menu renames the status and gives it another of
-the eight tones, and an empty column says so. A **Board column collapses** from its head or its menu to a
-44px strip of its glyph, count and name under the hue's line, kept per person and project on the device; a click or Enter
+one Undo, Escape puts it back; otherwise the Sort menu says why. A **Board column is a neutral well** (D-418, amending D-402): the neutral column tint inside a hairline, the same for every
+status and at least as tall as the board's view, its cards raised white on it; its head is the status's pill as the List's group
+heads draw it (glyph, name, the tone's tint and words), the count on a solid badge in the hue (D-400), and a line of late cards and
+estimate; while a card is carried over a column the whole well, its head included, takes the hue's tint inside a 2px ring. Its menu renames the status
+and gives it another of the eight tones (D-392), and an empty column says so in a dashed place a card would take, the status's glyph over
+the words. A **Board column collapses** from its head or its menu to a
+44px strip in the same well, its count over the status's pill on its side, kept per person and project on the device; a click or Enter
 opens it again. The strip is a lone control: its ring sits on it (offset 0), and the board gives its controls 2px of room so
 the ring is never cut. The bulk bar
 sets **Priority** too (keys 1–4, 0), hidden on a phone with Due date and Move.
@@ -1924,8 +1926,8 @@ in that column, the box in a card's key line (under the pointer, and on every ca
 on a phone a held card, then a tap. A chosen card is tinted, lined in the check's blue and ticked, and says "selected". The
 List's bulk bar acts on them, and a drag of a chosen card carries every chosen card to the column it is let go on, said
 once with one Undo.
-The Board's **Fields** are the List's control with a card's lines (assignee, due, priority, sub-items, dependencies,
-comments), kept with the view under the same keys; its **Card options** colour a card's left edge by priority (by status only where
+The Board's **Fields** are the List's control with a card's lines (assignee, due, priority, estimate, sub-items, dependencies,
+comments; every priority but none is a badge, as in the List, D-418), kept with the view under the same keys; its **Card options** colour a card's left edge by priority (by status only where
 columns are not statuses, so never on today's Board; the person's own on the device) and set the density (one setting for every table on the device). Choosing rows opens the **bulk bar** (status, assignee, due date, priority, move, delete), which says what it changed
 and what it refused, with one Undo. **An item's context menu** (D-417): a right click on a List row, a Board card or a Timeline row or bar
 opens the item's menu at the pointer, and Shift+F10 or the menu key under the focused one — the ⋯'s entries (Open, Assign to me,

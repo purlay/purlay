@@ -32,4 +32,8 @@ have it.
 - **Board** — choose many cards with ⌘ or Ctrl-click, Shift-click, Space or a held finger, change them from the bulk bar, and drag them to a column together (D-416)
 - **Projects** — A right click (or Shift+F10) on a List row, Board card, Timeline bar or My work row opens the item's menu, with Copy ID for its key (D-417)
 
+### Changed
+
+- **Board** — each column is a grey well with its status's coloured pill at the top, so columns and white cards stand apart; cards show every priority and their estimate, and an empty column is a dashed place for the first card (D-418)
+
 ---

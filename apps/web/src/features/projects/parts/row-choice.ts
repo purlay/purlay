@@ -1,9 +1,11 @@
 /**
  * The rows a person chooses for the bar at the foot (`selection-bar.tsx`), one rule for the List and My work: a box or Space
  * chooses one row and makes it the anchor; Shift with a box or Space chooses every row from the anchor to it; Shift+↑/↓ grows a
- * range from the row the keys started on; Ctrl or ⌘ A chooses a set of rows (the List's shown rows, My work's section).
+ * range from the row the keys started on; Ctrl or ⌘ A chooses a set of rows (the List's shown rows, My work's section, a Board
+ * column).
  *
- * The order is asked for only when a range needs it, so choosing one row of five thousand never walks them all.
+ * The order is asked for only when a range needs it, so choosing one row of five thousand never walks them all. It is asked with
+ * the row the range goes to: the Board's ranges stay in that card's column, so an anchor in another column chooses it alone.
  */
 import { useCallback, useRef, useState } from 'react';
 
@@ -65,8 +67,8 @@ export interface RowChoice {
   readonly letGo: (ids: Iterable<string>) => void;
 }
 
-/** The chosen rows' state; `orderOf` gives the rows drawn, in order, read only when a range needs it. */
-export const useRowChoice = (orderOf: () => readonly string[]): RowChoice => {
+/** The chosen rows' state; `orderOf` gives the rows drawn a range to `to` runs through, in order, read only when one needs it. */
+export const useRowChoice = (orderOf: (to: string) => readonly string[]): RowChoice => {
   const [chosen, setChosen] = useState<ReadonlySet<string>>(NONE);
   const anchor = useRef<string | null>(null);
   const order = useRef(orderOf);
@@ -74,7 +76,7 @@ export const useRowChoice = (orderOf: () => readonly string[]): RowChoice => {
   const choose = useCallback((id: string, range = false): void => {
     if (range) {
       const from = anchor.current;
-      setChosen((was) => ranged(was, order.current(), from, id));
+      setChosen((was) => ranged(was, order.current(id), from, id));
       return;
     }
     anchor.current = id;
@@ -82,7 +84,7 @@ export const useRowChoice = (orderOf: () => readonly string[]): RowChoice => {
   }, []);
   const extend = useCallback((from: string, to: string): void => {
     setChosen((was) => {
-      const next = extended(was, anchor.current, order.current(), from, to);
+      const next = extended(was, anchor.current, order.current(to), from, to);
       anchor.current = next.anchor;
       return next.chosen;
     });

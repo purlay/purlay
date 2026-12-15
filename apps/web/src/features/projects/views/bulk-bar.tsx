@@ -42,7 +42,14 @@ import {
   statusOfKey,
   type Place,
 } from '../project-work';
-import { outermostChosen, useBulkChange, type BulkBack, type BulkStep } from './bulk-changes';
+import {
+  assigneeStep,
+  outermostChosen,
+  statusStep,
+  useBulkChange,
+  type BulkBack,
+  type BulkStep,
+} from './bulk-changes';
 import { inManualOrder, placeAfter, siblingBefore } from './manual-order';
 import type { ProjectWork, WorkActions } from './project-views';
 
@@ -74,21 +81,8 @@ export const BulkBar = ({
   );
   const [statusOpen, setStatusOpen] = useState(false);
   const setStatus = (status: ProjectStatus): void => {
-    void bulk(
-      items,
-      (item): BulkStep =>
-        item.statusId === status.id
-          ? { kind: 'skip' }
-          : {
-              kind: 'change',
-              shown: { statusId: status.id, state: status.category },
-              request: { status: status.id },
-              back: {
-                shown: { statusId: item.statusId, state: item.state },
-                request: { status: item.statusId },
-              },
-            },
-      (count) => t('projects.bulk.moved', { count, status: status.name }),
+    void bulk(items, statusStep(status), (count) =>
+      t('projects.bulk.moved', { count, status: status.name }),
     );
   };
   const setDue = (day: string | null): void => {
@@ -268,21 +262,8 @@ export const BulkBar = ({
             checked={items.every((item) => item.assigneeId === member.user.id)}
             mark={<Face name={member.user.displayName} username={member.user.username} size="xs" />}
             onSelect={() => {
-              void bulk(
-                items,
-                (item): BulkStep =>
-                  item.assigneeId === member.user.id
-                    ? { kind: 'skip' }
-                    : {
-                        kind: 'change',
-                        shown: { assigneeId: member.user.id },
-                        request: { assigneeId: member.user.id },
-                        back: {
-                          shown: { assigneeId: item.assigneeId },
-                          request: { assigneeId: item.assigneeId },
-                        },
-                      },
-                (count) => t('projects.bulk.assigned', { count, name: member.user.displayName }),
+              void bulk(items, assigneeStep(member.user.id), (count) =>
+                t('projects.bulk.assigned', { count, name: member.user.displayName }),
               );
             }}
           >

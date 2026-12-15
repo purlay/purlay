@@ -6,7 +6,16 @@
  * arrows walk the cards, a number key moves the focused card to that status, Enter opens it. A refused move slides back
  * and says why. A column of thousands is drawn in windows. On a phone the columns are 280px and snap as they scroll.
  */
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { ProjectStatus, SavedViewDensity, SnapshotItem } from '@purlay/types';
 import { itemKeyOf, itemOrder } from '@purlay/types';
 import { useDescribeFailure } from '../../../data/failure';
@@ -80,6 +89,11 @@ import { wipCards, wipState } from './wip-meter';
 import { useColumnChange, type ColumnChange } from './column-change';
 import { COLUMN_DROP_RING, COLUMN_HUE } from './column-hues';
 import { ColumnCount, ColumnHead, ColumnMark, laneHue } from './board-column-head';
+import { NarrowPortContext, usePhone } from '../../shell/narrow';
+import { SHEET_HEIGHT } from '../parts/selection-bar';
+import { BulkBar } from './bulk-bar';
+import { BulkDeleteDialog, useBulkDelete } from './bulk-delete';
+import { CardChooseBox, CarriedStack, useBoardChoice, useCarryMany } from './board-choice';
 
 /** Cards by due day, the undated last, then in the order they were made. */
 const byDue = (a: SnapshotItem, b: SnapshotItem): number => {
@@ -122,6 +136,8 @@ interface Drag {
   /** The status column under the pointer, and the place among its cards the card would take. */
   readonly over: string | null;
   readonly at: number;
+  /** The chosen cards carried with it (D-416), it among them; none when it goes alone. */
+  readonly carried: readonly SnapshotItem[] | null;
 }
 
 /** What a card says beyond its own fields: its key, what it is in, its sub-items, its assignee. */
@@ -614,7 +630,9 @@ const Column = ({
             aria-label={label}
             className={cn('flex flex-col', CARD_GAP[density].list)}
           >
-            {cards.map((card, index) => [
+            {/* One flat list, each card keyed by its item: nested by place, a card was drawn anew as the cards above it left
+                (a bulk delete, a carry), and the focus on it fell to the page. */}
+            {cards.flatMap((card, index) => [
               drag !== null && over && drag.at === index ? placeholder : null,
               renderCard(card, false),
             ])}
@@ -712,6 +730,8 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     ];
     if (cardFacts.assignee !== null && shows('assignee'))
       parts.push(t('projects.board.cardAssignee', { name: cardFacts.assignee.name }));
+    // Chosen for the bar, said with the rest: its box is not its stop, the card is (D-416).
+    if (choice.selected.has(card.id)) parts.push(t('projects.board.cardSelected'));
     if (card.dueOn !== null && shows('due'))
       parts.push(
         t('projects.board.cardDue', {
@@ -778,6 +798,14 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     for (const cards of by.values()) cards.sort(order);
     return by;
   }, [work.items, cardItems, lanes, laneOf, view.sort, collator]);
+
+  // The cards chosen for the bulk bar, among those drawn (D-416): open columns only, as a folded one draws none.
+  const phone = usePhone(useContext(NarrowPortContext));
+  const drawn = useMemo(() => open.map((lane) => columns.get(lane.id) ?? []), [open, columns]);
+  const choice = useBoardChoice({ drawn, edit: work.rights.edit, phone });
+  const carryMany = useCarryMany(work, actions);
+  const deleteMany = useBulkDelete(work);
+  const [deletingMany, setDeletingMany] = useState(false);
 
   const cards = useRef(new Map<string, HTMLElement>());
   // The board's sideways scroller: a card the keyboard reaches partly past its edge is brought whole into it (r5 M1).
@@ -1002,6 +1030,18 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     });
   };
 
+  /** Focus on a card drawn in an open column: where Shift+↑/↓ takes a range's end (`board-choice.tsx`). */
+  const focusCard = (cardId: string): void => {
+    const laneIndex = open.findIndex((lane) =>
+      (columns.get(lane.id) ?? []).some((card) => card.id === cardId),
+    );
+    const column = columns.get(open[laneIndex]?.id ?? '') ?? [];
+    focusAt(
+      laneIndex,
+      column.findIndex((card) => card.id === cardId),
+    );
+  };
+
   const onKey = (event: React.KeyboardEvent<HTMLElement>, item: SnapshotItem): void => {
     if (event.target !== event.currentTarget) return;
     const laneIndex = open.findIndex((lane) => lane.id === laneOf(item));
@@ -1079,6 +1119,8 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
         const item = work.items.find((each) => each.id === pressed.itemId);
         if (item === undefined) return;
         dragged.current = true;
+        // A drag is not a hold: a narrow window's mouse that carries a card does not choose it half a second in.
+        choice.hold.letGo();
         setDrag({
           itemId: item.id,
           from: laneOf(item),
@@ -1089,6 +1131,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
           x: event.clientX,
           y: event.clientY,
           ...placeAt(event.clientX, event.clientY, item.id),
+          carried: choice.carriedWith(item.id),
         });
         return;
       }
@@ -1112,6 +1155,13 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
       if (to === undefined || to.id === laneOf(item) || !laneTakesCards(to)) {
         remember(item.id, box);
         setSettling(item.id);
+        return;
+      }
+      if (drag.carried !== null) {
+        // The chosen cards go together, said once with one Undo; the one under the pointer settles from where it was let go.
+        remember(item.id, box);
+        setSettling(item.id);
+        carryMany(drag.carried, to);
         return;
       }
       if (to.kind === 'status') move(item, to.status, box);
@@ -1187,6 +1237,10 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     const movingBack = work.movingBack.has(card.id);
     const edit = work.rights.edit;
     const live = card.id === hovered || card.id === pressed || card.id === focused;
+    const picked = choice.selected.has(card.id);
+    const carried =
+      drag !== null &&
+      (drag.carried?.some((each) => each.id === card.id) ?? drag.itemId === card.id);
     return (
       <BoardCard
         key={card.id}
@@ -1220,6 +1274,22 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
             : undefined
         }
         chosen={view.openId === card.id}
+        selected={picked}
+        {...(edit
+          ? {
+              chooseBox: (
+                <CardChooseBox
+                  title={card.title}
+                  chosen={picked}
+                  choosing={choice.choosing}
+                  reduced={reduced}
+                  onChoose={(range) => {
+                    choice.choose(card.id, range);
+                  }}
+                />
+              ),
+            }
+          : {})}
         note={work.notes.get(card.id)}
         {...(refusal === undefined || fixed
           ? {}
@@ -1237,7 +1307,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
             })}
         {...blockedProps(work, card.id)}
         {...cardLook(card)}
-        {...(drag?.itemId === card.id ? { style: { opacity: LEFT_BEHIND } } : {})}
+        {...(carried ? { style: { opacity: LEFT_BEHIND } } : {})}
         onPointerEnter={() => {
           setHovered(card.id);
         }}
@@ -1249,9 +1319,15 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
           if (boardRef.current !== null) revealFocused(boardRef.current, event.currentTarget);
         }}
         onKeyDown={(event) => {
+          if (event.target === event.currentTarget && choice.key(event, card.id, focusCard)) return;
           onKey(event, card);
         }}
+        onPointerMove={choice.hold.pointerMove}
+        onPointerUp={choice.hold.letGo}
+        onPointerCancel={choice.hold.letGo}
+        onContextMenu={choice.hold.contextMenu}
         onPointerDown={(event) => {
+          choice.hold.pointerDown(event, card.id);
           // Touch scrolls the board; on touch the card's menu moves it. A press on a control inside is the control's, and so is
           // one in the card's menu, which is drawn elsewhere in the page but bubbles here.
           if (event.button !== 0 || event.pointerType === 'touch' || !work.rights.edit) return;
@@ -1283,11 +1359,16 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
           )
             return;
           if (renaming === card.id) return;
+          // ⌘ or Ctrl, Shift, a phone's tap while cards are chosen, and the click that ends a hold choose: they do not open it.
+          if (choice.click(event, card.id)) return;
           actions.open(card.id);
         }}
         onDoubleClick={(event) => {
-          // A double click changes the title in place, for whoever may: not one on a control inside, nor in the card's menu.
+          // A double click changes the title in place, for whoever may: not one on a control inside, nor in the card's menu, nor
+          // two quick clicks that choose cards.
           if (!edit || !event.currentTarget.contains(event.target as Node)) return;
+          if (event.metaKey || event.ctrlKey || event.shiftKey || (phone && choice.choosing))
+            return;
           if (event.target instanceof Element && event.target.closest('button, textarea') !== null)
             return;
           setRenaming(card.id);
@@ -1355,110 +1436,153 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   const deletingUnder =
     deleting === null ? 0 : branchOf(work.allItems ?? work.items, deleting.id).size - 1;
 
+  /** The bar goes with the choice: the focus goes back to a chosen card, so the keys carry on from where the choosing was. */
+  const clearChosen = (): void => {
+    const back =
+      focused !== null && choice.selected.has(focused) ? focused : [...choice.selected][0];
+    choice.clear();
+    if (back !== undefined) actions.focusItem.current?.(back);
+  };
+
   return (
-    <div
-      ref={boardRef}
-      role="region"
-      aria-label={label}
-      className={cn(
-        // 12 between columns in every density (Board design v1, D-394). The board clips sideways, so it gives a collapsed column's
-        // strip, a button at its edge, and a column's body, tinted while a card is over it, 8px of room, cancelled by a margin so nothing
-        // moves: the head and the cards stand where the page's text does. On a phone it snaps the columns that far in (UX §7).
-        'relative -mx-2 -mt-0-5 flex min-h-board-min items-start gap-3 overflow-x-auto px-2 pt-0-5 pb-4 max-phone:-mr-4 max-phone:scroll-pl-2 max-phone:snap-x max-phone:snap-mandatory max-phone:pr-4',
-        drag !== null && 'cursor-grabbing select-none',
-      )}
-    >
-      <BlockedTip root={boardRef} entryOf={(itemId) => work.blockedBy.get(itemId)} />
-      {lanes.map((lane) => (
-        <Column
-          key={lane.id}
-          work={work}
-          change={changeColumn}
-          lane={lane}
-          cards={columns.get(lane.id) ?? []}
-          drag={drag}
-          body={(element) => {
-            if (element === null) bodies.current.delete(lane.id);
-            else bodies.current.set(lane.id, element);
-          }}
-          handle={(element) => {
-            if (element === null) handles.current.delete(lane.id);
-            else handles.current.set(lane.id, element);
-          }}
-          renderCard={renderCard}
-          density={density}
-          collapsed={collapsed.has(lane.id)}
-          onCollapsed={(to) => {
-            fold(lane.id, to);
-          }}
-          element={(element) => {
-            if (element === null) columnElements.current.delete(lane.id);
-            else columnElements.current.set(lane.id, element);
-          }}
-          wipRow={wipRow}
-        />
-      ))}
-      {drag !== null && lifted !== undefined ? (
-        <div
-          aria-hidden="true"
-          data-lifted-card=""
-          className="pointer-events-none fixed top-0 left-0 z-popover"
-          style={{
-            width: drag.width,
-            transform: `translate(${String(drag.x - drag.dx)}px, ${String(drag.y - drag.dy)}px)`,
-          }}
-        >
-          <div ref={liftIn} style={reduced ? undefined : { transform: LIFT }}>
-            <BoardCard
-              item={lifted}
-              facts={facts(lifted)}
-              today={work.today}
-              density={density}
-              toolbar={null}
-              {...blockedProps(work, lifted.id)}
-              {...cardLook(lifted)}
-              lifted
-              className="cursor-grabbing border-edge-strong"
-            />
+    <>
+      <div
+        ref={boardRef}
+        role="region"
+        aria-label={label}
+        // On a phone the bar is a sheet over the page's foot: the board ends above it while it is up.
+        style={phone && choice.choosing ? { marginBottom: SHEET_HEIGHT } : undefined}
+        className={cn(
+          // 12 between columns in every density (Board design v1, D-394). The board clips sideways, so it gives a collapsed column's
+          // strip, a button at its edge, and a column's body, tinted while a card is over it, 8px of room, cancelled by a margin so nothing
+          // moves: the head and the cards stand where the page's text does. On a phone it snaps the columns that far in (UX §7).
+          'relative -mx-2 -mt-0-5 flex min-h-board-min items-start gap-3 overflow-x-auto px-2 pt-0-5 pb-4 max-phone:-mr-4 max-phone:scroll-pl-2 max-phone:snap-x max-phone:snap-mandatory max-phone:pr-4',
+          drag !== null && 'cursor-grabbing select-none',
+        )}
+      >
+        <BlockedTip root={boardRef} entryOf={(itemId) => work.blockedBy.get(itemId)} />
+        {lanes.map((lane) => (
+          <Column
+            key={lane.id}
+            work={work}
+            change={changeColumn}
+            lane={lane}
+            cards={columns.get(lane.id) ?? []}
+            drag={drag}
+            body={(element) => {
+              if (element === null) bodies.current.delete(lane.id);
+              else bodies.current.set(lane.id, element);
+            }}
+            handle={(element) => {
+              if (element === null) handles.current.delete(lane.id);
+              else handles.current.set(lane.id, element);
+            }}
+            renderCard={renderCard}
+            density={density}
+            collapsed={collapsed.has(lane.id)}
+            onCollapsed={(to) => {
+              fold(lane.id, to);
+            }}
+            element={(element) => {
+              if (element === null) columnElements.current.delete(lane.id);
+              else columnElements.current.set(lane.id, element);
+            }}
+            wipRow={wipRow}
+          />
+        ))}
+        {drag !== null && lifted !== undefined ? (
+          <div
+            aria-hidden="true"
+            data-lifted-card=""
+            className="pointer-events-none fixed top-0 left-0 z-popover"
+            style={{
+              width: drag.width,
+              transform: `translate(${String(drag.x - drag.dx)}px, ${String(drag.y - drag.dy)}px)`,
+            }}
+          >
+            <div ref={liftIn} style={reduced ? undefined : { transform: LIFT }}>
+              {drag.carried === null ? null : <CarriedStack count={drag.carried.length} />}
+              <BoardCard
+                item={lifted}
+                facts={facts(lifted)}
+                today={work.today}
+                density={density}
+                toolbar={null}
+                {...blockedProps(work, lifted.id)}
+                {...cardLook(lifted)}
+                lifted
+                className="cursor-grabbing border-edge-strong"
+              />
+            </div>
           </div>
-        </div>
-      ) : null}
-      <WorkConfirmDialog
-        open={deleting !== null}
-        onOpenChange={(open) => {
-          if (!open) setDeleting(null);
-        }}
-        title={t('projects.items.deleteTitle')}
-        description={
-          deletingUnder === 0
-            ? t('projects.items.deleteBody', { title: deleting?.title ?? '' })
-            : t('projects.panel.deleteBranch', {
-                title: deleting?.title ?? '',
-                count: deletingUnder,
+        ) : null}
+        <WorkConfirmDialog
+          open={deleting !== null}
+          onOpenChange={(open) => {
+            if (!open) setDeleting(null);
+          }}
+          title={t('projects.items.deleteTitle')}
+          description={
+            deletingUnder === 0
+              ? t('projects.items.deleteBody', { title: deleting?.title ?? '' })
+              : t('projects.panel.deleteBranch', {
+                  title: deleting?.title ?? '',
+                  count: deletingUnder,
+                })
+          }
+          confirmLabel={t('projects.items.delete')}
+          confirmGlyph="trash"
+          onConfirm={() => {
+            if (deleting === null) return;
+            const gone = [...branchOf(work.allItems ?? work.items, deleting.id)];
+            void api
+              .deleteWorkItem(workspace.id, deleting.id)
+              .then(async () => {
+                for (const id of gone)
+                  removeFromSnapshot(client, workspace.id, work.project.id, id);
+                await client.invalidateQueries({
+                  queryKey: [...keys.workItems(workspace.id), 'overview'],
+                });
               })
-        }
-        confirmLabel={t('projects.items.delete')}
-        confirmGlyph="trash"
+              .catch((failure: unknown) => {
+                show({
+                  message: `${t('projects.items.deleteFailed')} ${deleteRefusalWords(t, describe, failure, work.project, deleting, linksOf(work))}`,
+                  ...requestDetail(t, failure),
+                });
+              });
+          }}
+        />
+      </div>
+      {/* Outside the board's sideways scroller, so it stands at the foot of the view however far the columns are scrolled. */}
+      {choice.choosing ? (
+        <BulkBar
+          work={work}
+          actions={actions}
+          selected={choice.selected}
+          onClear={clearChosen}
+          onDelete={() => {
+            setDeletingMany(true);
+          }}
+        />
+      ) : null}
+      <BulkDeleteDialog
+        work={work}
+        chosen={choice.selected}
+        open={deletingMany}
+        onOpenChange={setDeletingMany}
         onConfirm={() => {
-          if (deleting === null) return;
-          const gone = [...branchOf(work.allItems ?? work.items, deleting.id)];
-          void api
-            .deleteWorkItem(workspace.id, deleting.id)
-            .then(async () => {
-              for (const id of gone) removeFromSnapshot(client, workspace.id, work.project.id, id);
-              await client.invalidateQueries({
-                queryKey: [...keys.workItems(workspace.id), 'overview'],
-              });
-            })
-            .catch((failure: unknown) => {
-              show({
-                message: `${t('projects.items.deleteFailed')} ${deleteRefusalWords(t, describe, failure, work.project, deleting, linksOf(work))}`,
-                ...requestDetail(t, failure),
-              });
-            });
+          // The focus goes to the first card left in the first chosen card's column, else the board's first: never the page's start.
+          const left = drawn.flat().filter((card) => !choice.selected.has(card.id));
+          const first = drawn.flat().find((card) => choice.selected.has(card.id));
+          const next =
+            left.find((card) => first !== undefined && laneOf(card) === laneOf(first)) ?? left[0];
+          void deleteMany(choice.selected).then(() => {
+            choice.clear();
+            if (next !== undefined) actions.focusItem.current?.(next.id);
+          });
         }}
       />
-    </div>
+    </>
   );
 };
 

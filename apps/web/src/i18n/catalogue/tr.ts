@@ -2791,6 +2791,10 @@ export const tr = {
     one: '{count} iş {name} kişisine atandı',
     other: '{count} iş {name} kişisine atandı',
   },
+  'projects.bulk.unassigned': {
+    one: '{count} iş artık kimseye atanmış değil',
+    other: '{count} iş artık kimseye atanmış değil',
+  },
   'projects.bulk.dated': {
     one: '{count} işe {date} son tarihi verildi',
     other: '{count} işe {date} son tarihi verildi',
@@ -2999,6 +3003,7 @@ export const tr = {
   'projects.board.density.compact': 'Sıkı',
   'projects.board.density.spacious': 'Geniş',
   'projects.board.fields': 'Alanlar, görünümle kaydedilir',
+  'projects.board.cardSelected': 'seçili',
   'projects.board.cardName': '{key} {title}, {status}',
   'projects.board.cardAssignee': 'atanan: {name}',
   'projects.board.cardDue': 'son tarih {day}',

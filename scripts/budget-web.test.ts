@@ -438,6 +438,7 @@ describe("where each module's code is", () => {
       'features/projects/today.ts',
       'features/projects/views/add-view-menu.tsx',
       'features/projects/views/assignee-move.ts',
+      'features/projects/views/board-choice.tsx',
       'features/projects/views/board-column-head.tsx',
       'features/projects/views/board-lanes.ts',
       'features/projects/views/board-skeleton.tsx',

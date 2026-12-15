@@ -226,4 +226,58 @@ test.describe('an item’s context menu', () => {
       )
       .toBe(prepare.id);
   });
+
+  test('with the menu open, a press elsewhere is what it presses: a field keeps the focus and its keys, another row opens', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(60_000);
+    const owner = api('dogancan');
+    const name = uniqueName('Dışarı tık');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
+    const [plan] = made.stages;
+    if (plan === undefined) throw new Error('no stages');
+    const first = await addItem(owner, tenant.workspaceId, made.detail.id, 'Boya rengi seç', {
+      parentId: plan.id,
+    });
+    const second = await addItem(owner, tenant.workspaceId, made.detail.id, 'Halı ölçüsü', {
+      parentId: plan.id,
+    });
+    await signIn();
+    await page.goto(made.path);
+    await projectReady(page, name);
+    const row = itemRow(page, 'Boya rengi seç');
+    await row.scrollIntoViewIfNeeded();
+    const rowBox = await boxOf(row);
+    const menu = page.getByRole('menu', { name: `More for ${keyOf(made.detail, first)}` });
+
+    // A press in the search field closes the menu and leaves the focus there: the item does not take it back.
+    await page.mouse.click(rowBox.x + 240, rowBox.y + rowBox.height / 2, { button: 'right' });
+    await expect(menu).toBeVisible();
+    const search = page.getByRole('main').getByRole('searchbox', { name: 'Search items' });
+    await search.click();
+    await expect(menu).toBeHidden();
+    await expect(search).toBeFocused();
+    await page.keyboard.type('2');
+    await expect(search).toHaveValue('2');
+    // A number on the row would have set its status: nothing changed.
+    const before = (await snapshotOf(owner, tenant.workspaceId, made.detail.id)).find(
+      (item) => item.id === first.id,
+    );
+    expect(before?.statusId).toBe(first.statusId);
+    await search.fill('');
+
+    // A press on another row closes the menu and opens that row's item.
+    await page.mouse.click(rowBox.x + 240, rowBox.y + rowBox.height / 2, { button: 'right' });
+    await expect(menu).toBeVisible();
+    const other = itemRow(page, 'Halı ölçüsü');
+    // Left of the menu, which hangs over the rows below the one it is for.
+    const otherBox = await boxOf(other);
+    await page.mouse.click(otherBox.x + 130, otherBox.y + otherBox.height / 2);
+    await expect(menu).toBeHidden();
+    await expect(page).toHaveURL(new RegExp(`item=${second.id}`));
+    await expect(row).not.toBeFocused();
+  });
 });

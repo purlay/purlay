@@ -1156,7 +1156,7 @@ field, a menu or a dialog (the item panel excepted) has the focus, never with a 
 | `C` | Anywhere in Projects | New item: the current stage's add line on a project's screen, No project's own there, and the **New item dialog** over the Overview anywhere else (Title, Project — No project to begin with —, Type, Create; ⌘/Ctrl Enter makes it and keeps the dialog open; a title closed unmade is back, with its project and type, when the dialog opens again; an item made in no project is said so in its toast). A pasted text of more than one line is refused with a reason under the field; one item per line is bulk create's (G8b) |
 | `1`…`9` | A focused row or card | Set the status at that place in the project's order, said with Undo |
 | `J` `K` | The open panel | The next / previous item in the view's order |
-| `Space`, `Shift+Space`, `Shift+↑` `Shift+↓`, `Ctrl/⌘ A`, `Esc` | A List or My work row | Choose it, choose the rows from the last one chosen, grow a range a row at a time (past headings), choose every row shown (in My work, of the focused section), let them go |
+| `Space`, `Shift+Space`, `Shift+↑` `Shift+↓`, `Ctrl/⌘ A`, `Esc` | A List or My work row, a Board card | Choose it, choose the rows from the last one chosen, grow a range a row at a time (past headings; on the Board down the card's column), choose every row shown (in My work, of the focused section; on the Board, the card's column), let them go (D-416) |
 | `Alt+↑` `Alt+↓` (`⌥` on macOS) | A focused List row, or a control in it | Move it up or down among its siblings in the manual order (design §6.28), the row keeping the focus; the row takes the chord, so chat's Previous / next unread channel is not run from there (the shortcuts sheet says each chord's scope). Also **Move up** / **Move down** in the item menu |
 
 **Order and filters of a project's List**: *Manual order* is the default sort (absent from the address), then Due, Priority
@@ -1916,6 +1916,11 @@ as §7 lists. Sorted, filtered or grouped, none of those changes the manual orde
 down are off with the reason under them, and Alt+↑ or Alt+↓ moves nothing and says the same reason aloud (the Board's cards
 likewise). The Board has a column for each status in the project's order, its heading the count, how many cards are
 late and their estimated time; cards drag between columns, carried flat and never turned, and collapse to a strip.
+**Cards are chosen as rows are** (D-416): ⌘ or Ctrl with a click, Shift with a click for the cards from the last one chosen
+in that column, the box in a card's key line (under the pointer, and on every card while any is chosen), the keys of §7, and
+on a phone a held card, then a tap. A chosen card is tinted, lined in the check's blue and ticked, and says "selected". The
+List's bulk bar acts on them, and a drag of a chosen card carries every chosen card to the column it is let go on, said
+once with one Undo.
 The Board's **Fields** are the List's control with a card's lines (assignee, due, priority, sub-items, dependencies,
 comments), kept with the view under the same keys; its **Card options** colour a card's left edge by priority (by status only where
 columns are not statuses, so never on today's Board; the person's own on the device) and set the density (one setting for every table on the device). Choosing rows opens the **bulk bar** (status, assignee, due date, priority, move, delete), which says what it changed

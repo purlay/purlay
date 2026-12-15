@@ -125,6 +125,14 @@ const visit = async (
   } = {},
 ): Promise<Awaited<ReturnType<typeof renderApp>>> => {
   const modules = options.modules ?? ['chat', 'projects'];
+  // The screens these addresses draw and what they open are chunks of their own: read before the render, so a cold run (CI's,
+  // every file a fresh transpile) does not find a dialog or the opened item still loading when the test looks (#1810, #1707).
+  await Promise.all([
+    import('./no-project-screen'),
+    import('./new-project-dialog'),
+    import('./overview-screen'),
+    import('./opened-item'),
+  ]);
   const view = await renderApp(
     <>
       <Outlet />

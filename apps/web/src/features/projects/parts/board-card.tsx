@@ -48,7 +48,12 @@ interface BoardCardProps extends React.HTMLAttributes<HTMLDivElement> {
     | undefined;
   /** A refused finish over open blockers: its actions, in the line under the card's foot (G2 design §3.1). */
   readonly refusalActions?: React.ReactNode;
+  /** Open in the item panel. */
   readonly chosen?: boolean;
+  /** Chosen for the bulk bar (D-416): a thicker ring and the tick of its box, never the tint alone. */
+  readonly selected?: boolean;
+  /** Its box for the bulk bar, drawn over the glyph of its key line by the board: for whoever may change it. */
+  readonly chooseBox?: React.ReactNode;
   /** The view's density (D-394): comfortable by default. */
   readonly density?: SavedViewDensity;
   /** How many open items block it (0: none), the first as a line names it, and how many it holds back (plan G2.6). */
@@ -234,6 +239,8 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
       toolbar,
       note,
       chosen = false,
+      selected = false,
+      chooseBox,
       density = 'comfortable',
       refusalActions,
       blockedCount = 0,
@@ -350,20 +357,27 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
         {...rest}
         data-density={density}
         className={cn(
-          'group relative flex cursor-grab flex-col rounded-2 bg-table-surface text-left select-none transition duration-hover ease-standard active:cursor-grabbing',
-          // The hairline is a ring, outside the box, so it takes no room: each density's height is its lines and its air.
-          'ring-1',
-          // One shadow or the other, never both: the later rule of two in the same layer would win whatever the order here.
-          lifted ? 'shadow-lift' : 'shadow-work-card hover:shadow-raised',
+          'group relative flex cursor-grab flex-col rounded-2 text-left select-none transition duration-hover ease-standard active:cursor-grabbing',
+          // A card chosen for the bar is tinted and lined twice as thick in the check's blue, its tick beside its key, so its
+          // state is never its tint alone (D-416). The line is drawn inside, and the keyboard's ring 2px outside it, so a chosen
+          // card's focus still shows as a ring of its own. Its fill is set here, not over the surface's, as the later rule wins.
+          selected
+            ? 'bg-table-selected inset-ring-2 inset-ring-check-fill focus-visible:outline-offset-focus'
+            : 'bg-table-surface ring-1',
+          // One shadow or the other, never both: the later rule of two in the same layer would win whatever the order here. A
+          // chosen card has none, so its ring (a box shadow too) is the one drawn.
+          lifted ? 'shadow-lift' : selected ? null : 'shadow-work-card hover:shadow-raised',
           AIR[density].box,
           accent !== null && AIR[density].barred,
-          chosen
-            ? 'bg-table-selected ring-work-focus'
-            : note?.refused === true
-              ? 'ring-pill-red-dot'
-              : lifted
-                ? 'ring-edge-strong'
-                : 'ring-edge-container hover:ring-edge-strong',
+          selected
+            ? null
+            : chosen
+              ? 'bg-table-selected ring-work-focus'
+              : note?.refused === true
+                ? 'ring-pill-red-dot'
+                : lifted
+                  ? 'ring-edge-strong'
+                  : 'ring-edge-container hover:ring-edge-strong',
           fixed && 'h-full overflow-hidden',
           className,
         )}
@@ -381,7 +395,10 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
           />
         )}
         <div className="flex h-pill-sm items-center gap-1 text-fine text-ink-tertiary tabular-nums">
-          {facts.sub ? <WorkGlyph name="sub" size="xs" /> : <WorkGlyph name="task" size="sm" />}
+          <span className="relative inline-grid shrink-0 place-items-center">
+            {facts.sub ? <WorkGlyph name="sub" size="xs" /> : <WorkGlyph name="task" size="sm" />}
+            {chooseBox}
+          </span>
           <span>{facts.key}</span>
         </div>
         {toolbar}

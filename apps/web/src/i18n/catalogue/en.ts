@@ -2839,6 +2839,10 @@ export const en = {
     one: 'Assigned {count} item to {name}',
     other: 'Assigned {count} items to {name}',
   },
+  'projects.bulk.unassigned': {
+    one: 'Nobody is assigned {count} item now',
+    other: 'Nobody is assigned {count} items now',
+  },
   'projects.bulk.dated': {
     one: 'Due date set to {date} on {count} item',
     other: 'Due date set to {date} on {count} items',
@@ -3058,6 +3062,7 @@ export const en = {
   'projects.board.density.compact': 'Compact',
   'projects.board.density.spacious': 'Spacious',
   'projects.board.fields': 'Fields, saved with the view',
+  'projects.board.cardSelected': 'selected',
   'projects.board.cardName': '{key} {title}, {status}',
   'projects.board.cardAssignee': 'assigned to {name}',
   'projects.board.cardDue': 'due {day}',

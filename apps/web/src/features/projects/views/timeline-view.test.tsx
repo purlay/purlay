@@ -1066,3 +1066,102 @@ describe('the Timeline', () => {
     drawn.view.unmount();
   });
 });
+
+describe('the Timeline’s context menu (D-417)', () => {
+  /** The open menu's entries, by their words alone. */
+  const entriesOf = (menu: HTMLElement): string[] =>
+    [...menu.querySelectorAll('[role^="menuitem"]')].map((entry) => {
+      const words = entry.getAttribute('aria-labelledby');
+      return ((words === null ? null : document.getElementById(words)) ?? entry).textContent.trim();
+    });
+
+  test('a right click on an item’s bar or row opens its menu, with no Delete; a stage’s row keeps the browser’s', async () => {
+    const drawn = await draw();
+    const row = rowNamed(drawn, /^WEB-2 /);
+    const bar = present(row.querySelector('[data-timeline-bar]'));
+    expect(fireEvent.contextMenu(bar, { clientX: 300, clientY: 120 })).toBe(false);
+    const menu = await drawn.view.findByRole('menu', { name: 'More for WEB-2' });
+    expect(entriesOf(menu)).toEqual([
+      'Open',
+      'Assign to me',
+      'Change due date',
+      'Copy ID',
+      'Copy link',
+      'Add sub-item',
+      'Move to stage…',
+      'Move up',
+      'Move down',
+    ]);
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Open' }));
+    await settle();
+    expect(drawn.opened).toEqual([id(2)]);
+
+    expect(fireEvent.contextMenu(rowNamed(drawn, /^Design,/), { clientX: 30, clientY: 40 })).toBe(
+      true,
+    );
+    expect(drawn.view.queryByRole('menu')).toBeNull();
+    drawn.view.unmount();
+  });
+
+  test('Shift+F10 on a focused item’s row opens it; Escape gives the focus back to the row; a stage’s row opens none', async () => {
+    const drawn = await draw();
+    const row = rowNamed(drawn, /^WEB-4 /);
+    act(() => {
+      row.focus();
+    });
+    fireEvent.keyDown(row, { key: 'F10', shiftKey: true });
+    const menu = await drawn.view.findByRole('menu', { name: 'More for WEB-4' });
+    fireEvent.keyDown(menu, { key: 'Escape' });
+    await wait(20);
+    expect(drawn.view.queryByRole('menu')).toBeNull();
+    expect(document.activeElement?.getAttribute('aria-label')).toMatch(/^WEB-4 /);
+
+    const stage = rowNamed(drawn, /^Design,/);
+    act(() => {
+      stage.focus();
+    });
+    fireEvent.keyDown(stage, { key: 'ContextMenu' });
+    await settle();
+    expect(drawn.view.queryByRole('menu')).toBeNull();
+    drawn.view.unmount();
+  });
+
+  test('Copy link copies the item’s address; Move to stage… moves it, as the List’s does', async () => {
+    const copied: string[] = [];
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: (text: string): Promise<void> => {
+          copied.push(text);
+          return Promise.resolve();
+        },
+      },
+    });
+    const drawn = await draw();
+    fireEvent.contextMenu(rowNamed(drawn, /^WEB-4 /), { clientX: 30, clientY: 40 });
+    const menu = await drawn.view.findByRole('menu', { name: 'More for WEB-4' });
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Copy link' }));
+    await settle();
+    expect(copied.at(-1)).toContain(`item=${id(4)}`);
+
+    fireEvent.contextMenu(rowNamed(drawn, /^WEB-4 /), { clientX: 30, clientY: 40 });
+    const again = await drawn.view.findByRole('menu', { name: 'More for WEB-4' });
+    fireEvent.click(within(again).getByRole('menuitem', { name: 'Move to stage…' }));
+    const places = await drawn.view.findByRole('listbox', { name: 'Move to stage…' });
+    fireEvent.click(within(places).getByRole('option', { name: /No stage/ }));
+    await settle();
+    expect(drawn.changed.at(-1)).toMatchObject({ id: id(4), request: { parentId: null } });
+    drawn.view.unmount();
+  });
+
+  test('a guest is offered Open, Copy ID and Copy link alone', async () => {
+    const drawn = await draw({ rights: { edit: false, containers: false } });
+    fireEvent.contextMenu(rowNamed(drawn, /^WEB-4 /), { clientX: 30, clientY: 40 });
+    expect(entriesOf(await drawn.view.findByRole('menu', { name: 'More for WEB-4' }))).toEqual([
+      'Open',
+      'Copy ID',
+      'Copy link',
+    ]);
+    drawn.view.unmount();
+  });
+});

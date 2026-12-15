@@ -18,7 +18,7 @@
  * - **One view**, List, so no tab row: no saved views and no Board (MW5); Calendar's tab comes with it, never before (D-389).
  */
 import { lazy, Suspense, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { WorkItem } from '@purlay/types';
+import { itemKeyOf, type WorkItem } from '@purlay/types';
 import { cssVar } from '@purlay/tokens';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { Link, useRoute } from '../../../router/router-provider';
@@ -92,6 +92,8 @@ import {
 import { RowSheet, SectionMark, StepKeys } from './move-menu';
 import { MyWorkBar } from './my-work-bar';
 import { useMyWorkBulk } from './my-work-bulk';
+import { MyWorkContextMenu, mineSubject, type MineSubject } from './my-work-context-menu';
+import { isMenuKey, useItemContextMenu } from '../parts/item-context-menu';
 
 const NewItemDialog = lazy(() => import('../new-item-dialog'));
 
@@ -296,6 +298,8 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
   const [adding, setAdding] = useState<SectionKey | null>(null);
   const [addProject, setAddProject] = useState<string | null>(null);
   const [sheetFor, setSheetFor] = useState<string | null>(null);
+  // One context menu for the whole list, opened for the row asked (D-417).
+  const menu = useItemContextMenu<MineSubject>();
   const [moveAsked, setMoveAsked] = useState<{ readonly id: string; readonly n: number }>({
     id: '',
     n: 0,
@@ -1051,7 +1055,11 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
                     attributes.onFocus();
                     if (event.target === event.currentTarget) lastFocused.current = item.id;
                   }}
+                  onContextMenu={(event) => {
+                    menu.contextMenu(event, mineSubject(item.id, chosen));
+                  }}
                   onPointerDown={(event) => {
+                    menu.pointerDown(event);
                     drag.pointerDown(event, {
                       id: item.id,
                       section: line.section,
@@ -1134,14 +1142,11 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
                       event.preventDefault();
                       if (phone) setSheetFor(item.id);
                       else setMoveAsked((was) => ({ id: item.id, n: was.n + 1 }));
-                    } else if (
-                      event.key === 'ContextMenu' ||
-                      (event.key === 'F10' && event.shiftKey)
-                    ) {
-                      // The row's menu: on a phone its sheet, at a desk its Move to (the quick actions hold the rest).
+                    } else if (isMenuKey(event)) {
+                      // The row's menu: on a phone its sheet, at a desk its context menu, under the row (D-417).
                       event.preventDefault();
                       if (phone) setSheetFor(item.id);
-                      else setMoveAsked((was) => ({ id: item.id, n: was.n + 1 }));
+                      else menu.openUnder(event.currentTarget, mineSubject(item.id, chosen));
                     }
                   }}
                   className={cn(
@@ -1151,6 +1156,11 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
                     chosen.has(item.id)
                       ? 'bg-table-selected hover:bg-table-selected-hover'
                       : 'hover:bg-table-hover',
+                    // The row whose context menu is open stays marked while the pointer is in the menu.
+                    menu.target?.open === true &&
+                      menu.target.subject.itemId === item.id &&
+                      !chosen.has(item.id) &&
+                      'bg-table-hover',
                   )}
                   // The carried row's place, dimmed while its copy is under the pointer (spec §3).
                   style={
@@ -1220,6 +1230,28 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
               }}
             />
           ) : null}
+          {menu.target === null ? null : (
+            <MyWorkContextMenu
+              menu={menu}
+              target={menu.target}
+              itemOf={(itemId) => byId.get(itemId)}
+              nameOf={nameOf}
+              keyOf={(item) => {
+                const project = projectOf(item);
+                return project === undefined || item.number === null
+                  ? null
+                  : itemKeyOf(project.detail.key, item.number);
+              }}
+              canEdit={canEdit}
+              projectOf={projectOf}
+              actions={actions}
+              bulk={bulk}
+              askMove={(item) => {
+                setMoveAsked((was) => ({ id: item.id, n: was.n + 1 }));
+              }}
+              letGo={letGo}
+            />
+          )}
           <BlockedTip root={listBox} entryOf={blockedOf} />
           {target !== null && target.lineTop !== null ? (
             // Where the carried row lands: a 2px line in the focus colour with an end dot, across the title column on.

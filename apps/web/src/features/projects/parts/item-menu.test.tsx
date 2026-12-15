@@ -35,7 +35,9 @@ afterEach(async () => {
 const nameOf = (entry: Element): string => {
   const words = entry.getAttribute('aria-labelledby');
   const named = words === null ? null : document.getElementById(words);
-  return (named ?? entry).textContent.replace(/(↵|[A-Z0-9]|(Alt\+|⌥)[↑↓])$/, '').trim();
+  // Named by its words alone, it has no key to take off: Copy ID ends in a capital of its own.
+  if (named !== null) return named.textContent.trim();
+  return entry.textContent.replace(/(↵|[A-Z0-9]|(Alt\+|⌥)[↑↓])$/, '').trim();
 };
 
 /** The names of the open menu's entries, in order, without the keys drawn at their ends. */
@@ -60,6 +62,7 @@ const panelOf = (world: World): HTMLElement => {
 const SHARED = [
   'Assign to me',
   'Change due date',
+  'Copy ID',
   'Copy link',
   'Add sub-item',
   'Move to stage…',
@@ -112,10 +115,24 @@ describe('one item menu', () => {
     await leave(world);
   });
 
-  test('a guest is offered Open and Copy link alone', async () => {
+  test('a guest is offered Open, Copy ID and Copy link alone', async () => {
     const world = await open({ guest: true });
     await person().click(rowMore(world, 'Raf montajı'));
-    expect(await entries(world)).toEqual(['Open', 'Copy link']);
+    expect(await entries(world)).toEqual(['Open', 'Copy ID', 'Copy link']);
+    await leave(world);
+  });
+
+  test('in a sorted List Move up and Move down are off, and why is said once under the pair', async () => {
+    const world = await open({ path: '?sort=title' });
+    await person().click(rowMore(world, 'Raf montajı'));
+    const menu = await world.view.findByRole('menu');
+    expect(
+      within(menu).getAllByText('Sort by Manual order to move up or down', { exact: false }),
+    ).toHaveLength(1);
+    for (const name of [/^Move up/, /^Move down/])
+      expect(within(menu).getByRole('menuitem', { name }).getAttribute('aria-disabled')).toBe(
+        'true',
+      );
     await leave(world);
   });
 

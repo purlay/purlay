@@ -36,6 +36,7 @@ export const PlacePicker = ({
   trigger,
   open: held,
   onOpenChange,
+  onClosed,
 }: {
   /** What is chosen: the card's name and the field's. */
   readonly label: string;
@@ -50,6 +51,8 @@ export const PlacePicker = ({
   readonly trigger: React.ReactElement;
   readonly open?: boolean;
   readonly onOpenChange?: (open: boolean) => void;
+  /** Where the focus goes once it has closed, held open beside an anchor with no button of its own (a context menu's). */
+  readonly onClosed?: () => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
   const menuCard = useWorkMenuContentClasses();
@@ -133,7 +136,9 @@ export const PlacePicker = ({
           onCloseAutoFocus={(event) => {
             if (held === undefined) return;
             event.preventDefault();
-            anchor.current?.querySelector<HTMLElement>('button')?.focus();
+            const button = anchor.current?.querySelector<HTMLElement>('button');
+            if (button == null) onClosed?.();
+            else button.focus();
           }}
         >
           <input

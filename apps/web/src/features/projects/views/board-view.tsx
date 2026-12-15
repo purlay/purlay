@@ -7,6 +7,7 @@
  * and says why. A column of thousands is drawn in windows. On a phone the columns are 280px and snap as they scroll.
  */
 import {
+  Fragment,
   useCallback,
   useContext,
   useEffect,
@@ -41,13 +42,14 @@ import { DOT_TEXT, type Hue } from '../parts/pill';
 import { StatusGlyph } from '../../../ui/status-glyph';
 import { WorkIconButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
+import { ITEM_MENU_TRIGGER, ItemMenu, useCopyItemLink } from '../parts/item-menu';
 import {
-  ITEM_MENU_TRIGGER,
-  ItemMenu,
+  ContextAnchor,
+  contextTrigger,
   isMenuKey,
-  openItemMenu,
-  useCopyItemLink,
-} from '../parts/item-menu';
+  useItemContextMenu,
+  type ContextTarget,
+} from '../parts/item-context-menu';
 import { WorkMenuChoice, WorkMenuLabel, WorkMenuSeparator } from '../parts/work-menu';
 import {
   branchOf,
@@ -199,12 +201,19 @@ const CardMenu = ({
   onMoveUnder,
   onDelete,
   order,
+  context,
 }: {
   readonly work: ProjectWork;
   readonly actions: WorkActions;
   readonly item: SnapshotItem;
   readonly facts: CardFacts;
   readonly me: string;
+  /** Opened from the card itself, at the pointer or under the card (D-417), rather than from its ⋯ button. */
+  readonly context?: {
+    readonly target: ContextTarget<string>;
+    readonly onOpenChange: (open: boolean) => void;
+    readonly onClosed: () => void;
+  };
   /** Whether the cards stand in their manual order, which Move up and Move down change (`listDrag`). */
   readonly order: ListDrag;
   readonly onMove: (to: ProjectStatus) => void;
@@ -213,6 +222,7 @@ const CardMenu = ({
 }): React.JSX.Element => {
   const { t } = useI18n();
   const copyLink = useCopyItemLink(work.project.id);
+  const label = t('projects.board.cardMenu', { key: facts.key });
   return (
     <ItemMenu
       work={work}
@@ -221,22 +231,34 @@ const CardMenu = ({
       place="card"
       me={me}
       order={order}
-      label={t('projects.board.cardMenu', { key: facts.key })}
+      label={label}
+      {...(context === undefined
+        ? {}
+        : {
+            align: 'start',
+            open: context.target.open,
+            onOpenChange: context.onOpenChange,
+            onClosed: context.onClosed,
+          })}
       trigger={
-        <WorkIconButton
-          glyph="more"
-          size="sm"
-          className={livelyIconClasses}
-          label={t('projects.board.cardMenu', { key: facts.key })}
-          tabIndex={-1}
-          {...ITEM_MENU_TRIGGER}
-          onPointerDown={(event) => {
-            event.stopPropagation();
-          }}
-          onClick={(event) => {
-            event.stopPropagation();
-          }}
-        />
+        context !== undefined ? (
+          contextTrigger(label)
+        ) : (
+          <WorkIconButton
+            glyph="more"
+            size="sm"
+            className={livelyIconClasses}
+            label={t('projects.board.cardMenu', { key: facts.key })}
+            tabIndex={-1}
+            {...ITEM_MENU_TRIGGER}
+            onPointerDown={(event) => {
+              event.stopPropagation();
+            }}
+            onClick={(event) => {
+              event.stopPropagation();
+            }}
+          />
+        )
       }
       onCopyLink={() => {
         copyLink(item.id);
@@ -704,6 +726,8 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   latestWork.current = work;
   // The card whose Delete is being asked about.
   const [deleting, setDeleting] = useState<SnapshotItem | null>(null);
+  // One context menu for the whole board, opened for the card asked (D-417).
+  const menu = useItemContextMenu<string>();
   const reduced = useReducedMotion();
   const density: SavedViewDensity = view.density ?? DEFAULT_DENSITY;
   const facts = useFacts(work);
@@ -1063,8 +1087,9 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
       setRenaming(item.id);
       return;
     }
-    if (isMenuKey(event) && openItemMenu(event.currentTarget)) {
+    if (isMenuKey(event)) {
       event.preventDefault();
+      menu.openUnder(event.currentTarget, item.id);
       return;
     }
     const step: Readonly<Record<string, () => void>> = {
@@ -1237,6 +1262,40 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
       />
     );
 
+  /** A card's menu: from its ⋯ button, or with `context` opened from the card itself (D-417). */
+  const cardMenuOf = (
+    card: SnapshotItem,
+    cardFacts: CardFacts,
+    context?: React.ComponentProps<typeof CardMenu>['context'],
+  ): React.JSX.Element => (
+    <CardMenu
+      work={work}
+      actions={actions}
+      item={card}
+      facts={cardFacts}
+      me={user.id}
+      order={order}
+      {...(context === undefined ? {} : { context })}
+      onMove={(to) => {
+        // As from the keys: the card is drawn anew in its column, and the focus the menu held goes with it.
+        if (to.id !== card.statusId) {
+          following.current = {
+            itemId: card.id,
+            laneId: byPerson ? laneOf(card) : to.id,
+          };
+          keyed.current = card.id;
+        }
+        move(card, to);
+      }}
+      onMoveUnder={(parent) => {
+        moveUnder(card, parent);
+      }}
+      onDelete={() => {
+        setDeleting(card);
+      }}
+    />
+  );
+
   const renderCard = (card: SnapshotItem, fixed: boolean): React.ReactNode => {
     const cardFacts = facts(card);
     const refusal = work.notes.get(card.id)?.blocked;
@@ -1255,6 +1314,10 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
         role={fixed ? 'gridcell' : 'listitem'}
         data-item-id={card.id}
         data-board-card=""
+        // The card whose context menu is open looks as it does under the pointer while the pointer is in the menu.
+        data-menu-for={
+          menu.target?.open === true && menu.target.subject === card.id ? '' : undefined
+        }
         aria-label={cardName(card, cardFacts)}
         tabIndex={card.id === tabStop ? 0 : -1}
         item={card}
@@ -1329,9 +1392,13 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
         onPointerMove={choice.hold.pointerMove}
         onPointerUp={choice.hold.letGo}
         onPointerCancel={choice.hold.letGo}
-        onContextMenu={choice.hold.contextMenu}
+        onContextMenu={(event) => {
+          choice.hold.contextMenu(event);
+          menu.contextMenu(event, card.id);
+        }}
         onPointerDown={(event) => {
           choice.hold.pointerDown(event, card.id);
+          menu.pointerDown(event);
           // Touch scrolls the board; on touch the card's menu moves it. A press on a control inside is the control's, and so is
           // one in the card's menu, which is drawn elsewhere in the page but bubbles here.
           if (event.button !== 0 || event.pointerType === 'touch' || !work.rights.edit) return;
@@ -1401,33 +1468,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
               onOpen={() => {
                 actions.open(card.id);
               }}
-              menu={
-                <CardMenu
-                  work={work}
-                  actions={actions}
-                  item={card}
-                  facts={cardFacts}
-                  me={user.id}
-                  order={order}
-                  onMove={(to) => {
-                    // As from the keys: the card is drawn anew in its column, and the focus the menu held goes with it.
-                    if (to.id !== card.statusId) {
-                      following.current = {
-                        itemId: card.id,
-                        laneId: byPerson ? laneOf(card) : to.id,
-                      };
-                      keyed.current = card.id;
-                    }
-                    move(card, to);
-                  }}
-                  onMoveUnder={(parent) => {
-                    moveUnder(card, parent);
-                  }}
-                  onDelete={() => {
-                    setDeleting(card);
-                  }}
-                />
-              }
+              menu={cardMenuOf(card, cardFacts)}
             />
           )
         }
@@ -1436,6 +1477,9 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   };
 
   const lifted = drag === null ? undefined : work.items.find((item) => item.id === drag.itemId);
+  // The card the context menu is open for, as the board holds it now; one gone meanwhile has nothing left to act on.
+  const contextCard =
+    menu.target === null ? undefined : work.items.find((item) => item.id === menu.target?.subject);
   // What a card's Delete takes with it: its sub-items, named in the question where it has any.
   const deletingUnder =
     deleting === null ? 0 : branchOf(work.allItems ?? work.items, deleting.id).size - 1;
@@ -1465,6 +1509,22 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
         )}
       >
         <BlockedTip root={boardRef} entryOf={(itemId) => work.blockedBy.get(itemId)} />
+        {contextCard === undefined || menu.target === null ? null : (
+          <ContextAnchor box={menu.target.box}>
+            {/* Keyed by the opening: one opened anew never carries the last one's picker. */}
+            <Fragment key={menu.target.n}>
+              {cardMenuOf(contextCard, facts(contextCard), {
+                target: menu.target,
+                onOpenChange: (open) => {
+                  if (!open) menu.close();
+                },
+                onClosed: () => {
+                  actions.focusItem.current?.(contextCard.id);
+                },
+              })}
+            </Fragment>
+          </ContextAnchor>
+        )}
         {lanes.map((lane) => (
           <Column
             key={lane.id}

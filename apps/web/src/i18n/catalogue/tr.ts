@@ -2845,6 +2845,23 @@ export const tr = {
   'projects.menu.moveSort': 'Yukarı veya aşağı taşımak için Elle sıralamayı seçin',
   'projects.menu.moveNarrowed': 'Yukarı veya aşağı taşımak için gruplamayı ve filtreleri kaldırın',
   'projects.menu.moveToContainer': 'Bir {type} altına taşı…',
+  'projects.menu.copyId': 'Kimliği kopyala',
+  'projects.menu.copyIds': 'Kimlikleri kopyala',
+  'projects.menu.copyLinks': 'Bağlantıları kopyala',
+  'projects.menu.idCopied': '{key} kopyalandı',
+  'projects.menu.idsCopied': {
+    one: '{count} kimlik kopyalandı',
+    other: '{count} kimlik kopyalandı',
+  },
+  'projects.menu.linksCopied': {
+    one: '{count} bağlantı kopyalandı',
+    other: '{count} bağlantı kopyalandı',
+  },
+  'projects.menu.forChosen': { one: '{count} iş için işlemler', other: '{count} iş için işlemler' },
+  'projects.bulk.assignedToYou': {
+    one: '{count} iş size atandı',
+    other: '{count} iş size atandı',
+  },
   'projects.list.selected': { other: '{count} seçili' },
   'projects.list.bulk': 'Seçili işler',
   'projects.list.clearSelection': 'Seçimi temizle',

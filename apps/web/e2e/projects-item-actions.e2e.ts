@@ -44,6 +44,7 @@ test.describe('acting on items', () => {
       /^Open/,
       /^Assign to me/,
       /^Change due date/,
+      'Copy ID',
       'Copy link',
       'Add sub-item',
       'Move to stage…',

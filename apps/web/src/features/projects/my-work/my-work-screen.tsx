@@ -770,7 +770,7 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
                     className={cn(attributes.className, 'focus-visible:-outline-offset-focus')}
                   >
                     <DoneHeadCells
-                      role="gridcell"
+                      place="list"
                       count={line.count}
                       collapsed={line.collapsed}
                       onToggle={toggle}
@@ -795,7 +795,7 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
                     }}
                     className={cn(attributes.className, 'focus-visible:-outline-offset-focus')}
                   >
-                    <DoneNoteCells role="gridcell" note={line.note} onRetry={retry} />
+                    <DoneNoteCells place="list" note={line.note} onRetry={retry} />
                   </div>
                 );
               }
@@ -828,7 +828,7 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
                     )}
                   >
                     <DoneRowCells
-                      role="gridcell"
+                      place="list"
                       item={item}
                       project={projectOf(item)}
                       health={item.projectId === null ? undefined : health.get(item.projectId)}

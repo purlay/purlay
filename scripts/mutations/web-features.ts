@@ -803,6 +803,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/palette/command-palette-actions.test.tsx'],
   },
   {
+    id: 'palette-actions-pinned-before-sources-catch-up',
+    why: 'a row is pinned while a module still shows the rows it made for the words before, so an item its key finds comes in under a project of the same letters that keeps Enter (D-420)',
+    file: 'apps/web/src/features/palette/command-palette.tsx',
+    find: 'firstShownId === undefined || sourcesBehind) return;',
+    replace: 'firstShownId === undefined) return;',
+    tests: ['apps/web/src/features/palette/command-palette-actions.test.tsx'],
+  },
+  {
     id: 'palette-actions-run-with-the-palette-open',
     why: 'an item action runs before the focus goes back to where it came from, so the palette takes back the focus a dialog or field it opens should have (D-420)',
     file: 'apps/web/src/features/palette/command-palette.tsx',

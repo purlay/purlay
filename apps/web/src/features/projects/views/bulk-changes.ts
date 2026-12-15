@@ -13,7 +13,7 @@
  * No endpoint changes many items: each is its own `PATCH`, and so its own lock path (workspace → project → items).
  */
 import { useRef } from 'react';
-import { itemKeyOf, type SnapshotItem } from '@purlay/types';
+import { itemKeyOf, type ProjectStatus, type SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { useWorkToast } from '../parts/work-toast';
 import type { ItemChange, ProjectWork, WorkActions } from './project-views';
@@ -48,6 +48,38 @@ interface Changing {
 /** What one item is to become, and what puts it back; or why it is not changed at all. */
 export type BulkStep =
   Changing | { readonly kind: 'skip' } | { readonly kind: 'refuse'; readonly reason: string };
+
+/** Each item to `status`, one already there skipped, and back to its own: the bar's Status and a Board drop on a column. */
+export const statusStep =
+  (status: ProjectStatus) =>
+  (item: SnapshotItem): BulkStep =>
+    item.statusId === status.id
+      ? { kind: 'skip' }
+      : {
+          kind: 'change',
+          shown: { statusId: status.id, state: status.category },
+          request: { status: status.id },
+          back: {
+            shown: { statusId: item.statusId, state: item.state },
+            request: { status: item.statusId },
+          },
+        };
+
+/** Each item given to `assigneeId` (nobody for `null`), and back to whom it had: the bar's Assignee and a drop on a person. */
+export const assigneeStep =
+  (assigneeId: string | null) =>
+  (item: SnapshotItem): BulkStep =>
+    item.assigneeId === assigneeId
+      ? { kind: 'skip' }
+      : {
+          kind: 'change',
+          shown: { assigneeId },
+          request: { assigneeId },
+          back: {
+            shown: { assigneeId: item.assigneeId },
+            request: { assigneeId: item.assigneeId },
+          },
+        };
 
 /** Runs still sending, module-wide: while any is, the browser asks before the page is left. */
 let sending = 0;

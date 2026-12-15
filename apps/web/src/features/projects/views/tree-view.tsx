@@ -15,7 +15,6 @@
  * Not drawn, for want of data (M4): the Logged / est. column, the Blocked chip, the timer among the quick actions.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import {
   WORK_ITEM_DEPTH_MAX,
   buildTree,
@@ -25,8 +24,6 @@ import {
   updateTree,
 } from '@purlay/types';
 import { cssVar } from '@purlay/tokens';
-import { useDescribeFailure } from '../../../data/failure';
-import { keys } from '../../../data/keys';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { captureBoxes, layoutMotion, playFlip, type Boxes } from '../../../ui/flip';
@@ -36,7 +33,7 @@ import { screenParentChange, useMoveUnder } from '../item-moves';
 import { itemKeyFrom, pressOf } from '../keys';
 import { useStatusMove } from '../status-moves';
 import { isMenuKey, openItemMenu, useCopyItemLink } from '../parts/item-menu';
-import { useWorkToast, requestDetail } from '../parts/work-toast';
+import { useWorkToast } from '../parts/work-toast';
 import { WindowedRows, type WindowedRowsHandle } from '../../../ui/windowed-rows';
 import { useSession } from '../../session/session';
 import { useWorkspace } from '../../shell/workspace';
@@ -53,13 +50,10 @@ import {
   stageProgress,
   stageType,
   useExpanded,
-  deleteRefusalWords,
-  linksOf,
 } from '../project-work';
 import { rowChangesBetween } from '../project-store';
 import { blockedProps } from '../blocking';
 import { BlockedTip } from '../parts/blocked-chip';
-import { useProjectsApi } from '../projects-api';
 import type { ItemChange, ProjectViewProps, ProjectWork } from './project-views';
 import {
   RefusalActions,
@@ -68,11 +62,10 @@ import {
   textLinePixels,
   tokenPixels,
 } from './row-parts';
-import { WorkConfirmDialog } from '../parts/work-dialog';
 import { CloseStageDialog } from './close-stage-dialog';
 import { BulkBar } from './bulk-bar';
+import { BulkDeleteDialog, useBulkDelete } from './bulk-delete';
 import { SHEET_HEIGHT } from '../parts/selection-bar';
-import { outermostChosen, usePacedRun } from './bulk-changes';
 import { StageCell, type StageActions } from './stage-cell';
 import { TABLE_FRAME, TABLE_HEAD } from '../parts/table-frame';
 import { timeWords } from '../estimate';
@@ -123,11 +116,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   const { t, locale, format } = useI18n();
   const { workspace } = useWorkspace();
   const { user } = useSession();
-  const api = useProjectsApi();
-  const client = useQueryClient();
   const { show } = useWorkToast();
-  const describe = useDescribeFailure();
-  const pacedRun = usePacedRun();
   const copyLink = useCopyItemLink(work.project.id);
   const reduced = useReducedMotion();
   const density = useDensity();
@@ -880,9 +869,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   );
 
   const [deleting, setDeleting] = useState(false);
-  const refresh = async (): Promise<void> => {
-    await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
-  };
+  const deleteMany = useBulkDelete(work);
 
   // A row dragged among its siblings (addendum A4): offered as the Sort menu says, one change and one Undo for a drop.
   const listBox = useRef<HTMLDivElement>(null);
@@ -1576,21 +1563,12 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
           }}
         />
       )}
-      <WorkConfirmDialog
+      <BulkDeleteDialog
+        work={work}
+        chosen={selected}
         open={deleting}
         onOpenChange={setDeleting}
-        title={t('projects.list.deleteMany', { count: selected.size })}
-        // Their sub-items are named only where one of them has any (G0 minor 9).
-        description={t(
-          [...selected].some((each) => (tree.children.get(each)?.length ?? 0) > 0)
-            ? 'projects.list.deleteManyBody'
-            : 'projects.list.deleteManyBodyPlain',
-        )}
-        confirmLabel={t('projects.list.delete')}
-        confirmGlyph="trash"
         onConfirm={() => {
-          // A sub-item goes with its chosen parent: sent alone too, it would be gone already and said as a failure (r3 M16).
-          const ids = outermostChosen(work.allItems ?? work.items, selected).map((each) => each.id);
           // Focus goes to the first row after the deleted ones that stays, else the last before them (G0 minor 9): never to the
           // page's start.
           const gone = (line: Line): boolean =>
@@ -1602,28 +1580,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
             line !== undefined && (line.kind === 'item' || line.kind === 'stage') && !gone(line);
           const next =
             lines.slice(at + 1).find(stays) ?? lines.slice(0, Math.max(at, 0)).findLast(stays);
-          // At the server's pace, as every change of many is (`bulk-changes.ts`); the first failure is said.
-          let failure: { readonly reason: unknown; readonly id: string } | null = null;
-          void pacedRun(
-            ids,
-            (id) =>
-              api.deleteWorkItem(workspace.id, id).then(
-                () => true,
-                (reason: unknown) => {
-                  failure ??= { reason, id };
-                  return false;
-                },
-              ),
-            { doing: 'delete' },
-          ).then(async () => {
-            if (failure !== null) {
-              show({
-                message: `${t('projects.list.deleteFailed')} ${deleteRefusalWords(t, describe, failure.reason, work.project, tree.byId.get(failure.id), linksOf(work))}`,
-                ...requestDetail(t, failure.reason),
-              });
-            }
+          void deleteMany(selected).then(() => {
             clearChosen();
-            await refresh();
             if (next !== undefined) actions.focusItem.current?.(next.item.id);
           });
         }}

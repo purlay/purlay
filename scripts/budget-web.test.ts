@@ -445,6 +445,7 @@ describe("where each module's code is", () => {
       'features/projects/views/board-wip.tsx',
       'features/projects/views/bulk-bar.tsx',
       'features/projects/views/bulk-changes.ts',
+      'features/projects/views/bulk-delete.tsx',
       'features/projects/views/calendar-agenda.tsx',
       'features/projects/views/calendar-day-list.tsx',
       'features/projects/views/calendar-drag.ts',

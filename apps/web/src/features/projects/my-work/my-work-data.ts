@@ -18,6 +18,7 @@ import { useCallback, useMemo, useRef } from 'react';
 import { useQueries, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import {
   MY_WORK_PLACEMENTS_PER_REQUEST_MAX,
+  dashboardWindow,
   type CreateWorkItemRequest,
   type MyWorkPlacement,
   type ProjectDetail,
@@ -38,7 +39,6 @@ import { requestDetail, useWorkToast } from '../parts/work-toast';
 import {
   MY_WORK_PAGE_SIZE,
   applyMove,
-  doneLatelySince,
   newestDone,
   readMyWork,
   sectionOf,
@@ -95,7 +95,8 @@ export const useDoneLately = (today: string): UseQueryResult<readonly WorkItem[]
   const api = useProjectsApi();
   const { workspace } = useWorkspace();
   const { format } = useWorkspaceDays();
-  const since = doneLatelySince(today);
+  // The dashboard's "Finished, last 7 days" window, the server's count's own (D-413).
+  const since = dashboardWindow(today).since;
   const read = useQuery({
     queryKey: keys.myWorkDone(workspace.id, since),
     queryFn: async ({ signal }): Promise<readonly WorkItem[]> => {

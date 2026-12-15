@@ -5,7 +5,6 @@ import {
   MY_WORK_PAGE_SIZE,
   applyMove,
   blockedEntryOf,
-  doneLatelySince,
   dropMove,
   dueMarkOf,
   matchesSearch,
@@ -342,11 +341,6 @@ describe('blocked', () => {
 });
 
 describe('done lately', () => {
-  test('reads from six days before today: the last seven days, today included', () => {
-    expect(doneLatelySince('2026-12-15')).toBe('2026-12-09');
-    expect(doneLatelySince('2026-03-02')).toBe('2026-02-24');
-  });
-
   test('newest finish first, then by id, whatever the order the pages came in', () => {
     const done = (key: string, completedAt: string | null): WorkItem =>
       item(key, null, { state: 'done', completedAt });

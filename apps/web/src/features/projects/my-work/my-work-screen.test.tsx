@@ -9,6 +9,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import {
   addDays,
+  dayInZone,
   type ChangedWorkItem,
   type CreateWorkItemRequest,
   type MeResponse,
@@ -122,6 +123,7 @@ const visit = async ({
   hadWork = false,
   blocked = {},
   locale,
+  zone,
 }: {
   readonly items?: readonly WorkItem[];
   readonly placements?: Readonly<Record<string, MyWorkPlacement | null>>;
@@ -130,6 +132,8 @@ const visit = async ({
   readonly hadWork?: boolean;
   readonly blocked?: MyWorkPage['blocked'];
   readonly locale?: 'tr';
+  /** The workspace's zone, as the server resolved it; UTC where none is given. */
+  readonly zone?: string;
 } = {}): Promise<{ readonly view: Awaited<ReturnType<typeof renderApp>>; readonly sent: Sent }> => {
   await clearToasts();
   const sent: Sent = {
@@ -153,6 +157,7 @@ const visit = async ({
     memberships: session.memberships.map((membership) => ({
       ...membership,
       role: 'member',
+      ...(zone === undefined ? {} : { effectiveTimeZone: zone }),
       ...(guest ? { access: { kind: 'guest' as const, historySince: WHEN, expiresAt: null } } : {}),
     })),
   };
@@ -1705,6 +1710,18 @@ describe('Done lately (D-413)', () => {
       ),
     );
     expect(sectionTitles(view)).not.toContain('Finished 21');
+    view.unmount();
+  });
+
+  test("the seven days are the workspace's: in Istanbul they start at its midnight, 21:00 UTC the day before", async () => {
+    const zone = 'Europe/Istanbul';
+    const daysBefore = dayInZone(zone, new Date().toISOString());
+    const { view, sent } = await visit({ zone, items: [...ITEMS, finished(20, 1)] });
+    const daysAfter = dayInZone(zone, new Date().toISOString());
+    // Istanbul keeps UTC+3 the year round: its day starts at 21:00 UTC on the day before.
+    const starts = [daysBefore, daysAfter].map((today) => `${addDays(today, -7)}T21:00:00.000Z`);
+    const from = sent.asked.find((query) => query.state === 'done')?.completed_from;
+    expect(starts).toContain(must(from));
     view.unmount();
   });
 

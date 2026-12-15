@@ -38,11 +38,13 @@ fill and a faint shadow alone, which in dark is almost nothing.
 - **A pill under the pointer** (`PILL_HOVER` in `parts/pill.tsx`): its hover edge (`shadow-pill-hover`) used to replace the
   pill's resting edge (`inset-ring`). Now both are drawn, and a ring paints above the shadow, so the hover edge was hidden.
   The hover clears the resting ring's colour, so the pill looks as it did.
-- **Contrast of the state rings,** against the card's fill and the ground it sits on, computed from the page's colours. Light:
-  open ring 4.16:1 on the tint of the open card (`table-selected`) and 5.17:1 on the page; refused ring 4.83:1 on the card and the page. Dark and
-  midnight: open ring 4.54:1 and 6.22:1; refused ring 6.21:1 and 6.97:1. On a column tinted as the drop target the refused
-  ring is 4.08:1 at its lowest in light (violet) and 6.81:1 in dark and midnight (green), a new pair in `pairs.ts`. The resting hairline is decorative: 1.47:1 in light,
-  1.31:1 on the card in dark. No ring glows: each is 1px, solid, with no blur.
+- **Contrast of the state rings,** against the card's fill and the column's grey well it sits on (D-418), computed from the
+  page's colours. Light: open ring 4.16:1 on the open card's tint (`table-selected`) and 4.47:1 on the well; refused ring
+  4.83:1 on the card and 4.17:1 on the well. Dark and midnight: open ring 4.54:1 and 6.08:1; refused ring 6.21:1 and 6.82:1.
+  On a column tinted as the drop target the refused ring is 4.08:1 at its lowest in light (violet) and 6.81:1 in dark and
+  midnight (green), a new pair in `pairs.ts`. The resting hairline is decorative: 1.47:1 on the card and 1.27:1 on the well in
+  light, 1.31:1 and 1.44:1 in dark. A card chosen for the bar keeps D-416's line (`check-fill`, 4.16:1 on its tint and 4.47:1
+  on the well in light, 4.37:1 and 5.85:1 in dark). No ring glows: each is 1px, solid, with no blur.
 
 **Rejected.**
 

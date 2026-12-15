@@ -24,7 +24,16 @@
  */
 import { useDescribeFailure } from '../../data/failure';
 import * as RadixDialog from '@radix-ui/react-dialog';
-import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { SEARCH_QUERY_MAX } from '@purlay/types';
 import { Icon } from '../../components/icon';
 import { Avatar } from '../../ui/avatar';
@@ -42,7 +51,14 @@ import type { PaletteSource } from '../../modules/manifest';
 import { useWorkspace } from '../shell/workspace';
 import { RenderBoundary } from '../shell/failure-boundary';
 import { foundItems, useFind } from './find';
-import { GROUPS, rank, type PaletteGroup, type PaletteItem, type Shown } from './rank';
+import {
+  GROUPS,
+  rank,
+  type PaletteGroup,
+  type PaletteItem,
+  type PaletteStep,
+  type Shown,
+} from './rank';
 import { usePaletteItems } from './use-palette-items';
 
 export interface CommandPaletteProps {
@@ -85,6 +101,8 @@ const Emphasised = ({
 };
 
 const GROUP_LABEL = {
+  // Each subject's actions are a section headed by the subject (`section`, D-420); this one is never drawn as one.
+  actions: 'palette.title',
   views: 'palette.group.views',
   // Each module's places are a section headed by the module (`section`); this one is never drawn as one.
   places: 'palette.group.views',
@@ -96,7 +114,10 @@ const GROUP_LABEL = {
   search: 'palette.group.search',
 } as const satisfies Record<PaletteGroup, string>;
 
-/** The sections a group is drawn in: one for most groups, one for each source in the find's and each module's places. */
+/**
+ * The sections a group is drawn in: one for most groups, one for each source in the find's and each module's places, one for each
+ * subject of the actions.
+ */
 const sectionsOf = (
   group: PaletteGroup,
   entries: readonly Shown[],
@@ -106,7 +127,8 @@ const sectionsOf = (
   readonly heading: string;
   readonly entries: readonly Shown[];
 }[] => {
-  if (group !== 'found' && group !== 'places') return [{ id: group, heading, entries }];
+  if (group !== 'found' && group !== 'places' && group !== 'actions')
+    return [{ id: group, heading, entries }];
   const sections: { id: string; heading: string; entries: Shown[] }[] = [];
   for (const entry of entries) {
     const section = entry.item.section ?? { id: 'found', label: heading };
@@ -152,10 +174,14 @@ const sourceOf = (module: ModuleManifestOf): React.LazyExoticComponent<PaletteSo
  */
 const ModuleSources = ({
   onItems,
+  from,
+  query,
 }: {
   readonly onItems: React.Dispatch<
     React.SetStateAction<Readonly<Record<string, readonly PaletteItem[]>>>
   >;
+  readonly from: Element | null;
+  readonly query: string;
 }): React.JSX.Element => {
   const modules = useModules();
   return (
@@ -166,6 +192,8 @@ const ModuleSources = ({
           <RenderBoundary key={module.id} fallback={null}>
             <Suspense fallback={null}>
               <Source
+                from={from}
+                query={query}
                 onItems={(items) => {
                   onItems((was) =>
                     was[module.id] === items ? was : { ...was, [module.id]: items },
@@ -180,7 +208,32 @@ const ModuleSources = ({
   );
 };
 
-const Body = ({ onClose }: { readonly onClose: () => void }): React.JSX.Element => {
+/** A row the arrows stop on: an off row stops only where it has a reason to say, as a menu's disabled item does. */
+const reachable = (entry: Shown): boolean => entry.item.off?.reason !== null;
+
+/** What runs once the palette has gone, and whether the focus goes back first (`PaletteItem['after']`). */
+interface Then {
+  readonly after: 'return' | 'close';
+  readonly run: PaletteItem['run'];
+}
+
+/** The second list the palette is on, the query it left behind and the row that opened it, so going back finds both again. */
+interface OnStep {
+  readonly step: PaletteStep;
+  readonly query: string;
+  readonly from: string;
+}
+
+interface BodyProps {
+  /** Closes the palette; `then` runs once it has gone (`PaletteItem['after']`). */
+  readonly onClose: (then?: Then) => void;
+  /** What had the focus when the palette opened: where the module sources look for the item in focus (D-420). */
+  readonly from: Element | null;
+  /** Escape asks this first: on a second list it goes back and says so, and the palette stays. */
+  readonly stepBack: React.RefObject<(() => boolean) | null>;
+}
+
+const Body = ({ onClose, from, stepBack }: BodyProps): React.JSX.Element => {
   const { t } = useI18n();
   const describe = useDescribeFailure();
   const core = usePaletteItems();
@@ -189,30 +242,42 @@ const Body = ({ onClose }: { readonly onClose: () => void }): React.JSX.Element 
   const base = useId();
   const listId = `${base}-list`;
   const [query, setQuery] = useState('');
-  const [selected, setSelected] = useState(0);
+  // The current option by its id, not its place: a source that answers late adds rows above it, and Enter must still do what is
+  // highlighted (#1795). Null until one is pinned: then the first row the arrows stop on.
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [onStep, setOnStep] = useState<OnStep | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const pointer = useRef<{ x: number; y: number } | null>(null);
+  const field = useRef<HTMLInputElement>(null);
 
   const { navigate } = useRoute();
   const { workspace } = useWorkspace();
   const operators = useSearchOperators();
-  const found = useFind(query);
+  // On a second list nothing is asked of the find: what is typed narrows the choices.
+  const found = useFind(onStep === null ? query : '');
   const findFailure = found.failure === null ? null : describe(found.failure);
   // Searching the messages is chat's: a server without it offers no such last row.
   const chat = useRuns('chat');
+  const stepItems = useMemo(() => onStep?.step.items() ?? null, [onStep]);
   // Whatever was typed can always be searched for in the messages: the last row, never the only
   // way to find a channel, but the way to find what somebody said (`PRD.md` §4.6) — its operators
   // read as the search field reads them (D-224).
-  const matched = useMemo(() => rank(items, query), [items, query]);
+  const matched = useMemo(() => rank(stepItems ?? items, query), [stepItems, items, query]);
   const offered = useMemo(() => new Set(matched.map((entry) => entry.item.id)), [matched]);
   const shown = useMemo((): readonly Shown[] => {
+    if (stepItems !== null) return matched;
     const words = query.trim();
     const withFound = [
       ...matched,
       ...foundItems(found.groups, { t, slug: workspace.slug, navigate, words: query.trim() })
-        // A project a module already offers by its name is not offered a second time by the find.
-        .filter((item) => !offered.has(item.id.replace(/^find:projects:/, 'project:')))
+        // A project a module already offers by its name, or an item by its key, is not offered a second time by the find.
+        .filter(
+          (item) =>
+            !offered.has(
+              item.id.replace(/^find:projects:/, 'project:').replace(/^find:work_items:/, 'item:'),
+            ),
+        )
         .map((item) => ({
           item,
           positions: [],
@@ -239,9 +304,24 @@ const Body = ({ onClose }: { readonly onClose: () => void }): React.JSX.Element 
       },
     };
     return [...withFound, { item: searching, positions: [] }];
-  }, [matched, offered, query, t, navigate, workspace, operators, chat, found.groups]);
+  }, [stepItems, matched, offered, query, t, navigate, workspace, operators, chat, found.groups]);
+  const pinned =
+    selectedId === null ? -1 : shown.findIndex((entry) => entry.item.id === selectedId);
+  const selected = pinned === -1 ? Math.max(shown.findIndex(reachable), 0) : pinned;
   const current = shown[selected];
   const optionId = (index: number): string => `${base}-option-${String(index)}`;
+  const typed = query.trim() !== '';
+
+  // What a person typed and was shown stays highlighted while later answers arrive above it (#1795): the first row is pinned once
+  // drawn. Not the messages' search row, which is first only until the find answers, and never on an untyped list, whose first
+  // group is the item actions a module hands up a moment after the palette opens.
+  const firstShownId = current?.item.id;
+  const firstShownGroup = current?.item.group;
+  useEffect(() => {
+    if (selectedId !== null || !typed || firstShownId === undefined) return;
+    if (firstShownGroup === 'search') return;
+    setSelectedId(firstShownId);
+  }, [selectedId, typed, firstShownId, firstShownGroup]);
 
   // The current option stays in view as the arrows move it — with its group's heading when it is the
   // group's first, so wrapping round to the top never leaves the list opening on a nameless row.
@@ -255,16 +335,49 @@ const Body = ({ onClose }: { readonly onClose: () => void }): React.JSX.Element 
     option.scrollIntoView({ block: 'nearest' });
   }, [base, selected, shown]);
 
-  const move = (to: number): void => {
-    if (shown.length === 0) return;
-    setSelected(((to % shown.length) + shown.length) % shown.length);
+  const back = (): boolean => {
+    if (onStep === null) return false;
+    setQuery(onStep.query);
+    setSelectedId(onStep.from);
+    setOnStep(null);
+    setFailed(null);
+    return true;
+  };
+  // Read by the dialog's Escape, which Radix hears before the field does.
+  useEffect(() => {
+    stepBack.current = back;
+  });
+
+  /** The next row the arrows stop on from `at`, `by` one way, round the ends. */
+  const move = (at: number, by: 1 | -1): void => {
+    const count = shown.length;
+    for (let step = 0; step < count; step++) {
+      const next = shown[(((at + by * step) % count) + count) % count];
+      if (next !== undefined && reachable(next)) {
+        setSelectedId(next.item.id);
+        return;
+      }
+    }
   };
 
   const activate = async (entry: Shown | undefined): Promise<void> => {
     if (entry === undefined || busy) return;
+    const { item } = entry;
+    // An off row says why it is off (its reason is in its name); choosing it does nothing, as a menu's disabled item.
+    if (item.off !== undefined) return;
     setFailed(null);
+    if (item.step !== undefined) {
+      setOnStep({ step: item.step, query, from: item.id });
+      setQuery('');
+      setSelectedId(null);
+      return;
+    }
+    if (item.after !== undefined) {
+      onClose({ after: item.after, run: item.run });
+      return;
+    }
     try {
-      const result = entry.item.run();
+      const result = item.run();
       if (result instanceof Promise) {
         setBusy(true);
         await result;
@@ -284,63 +397,100 @@ const Body = ({ onClose }: { readonly onClose: () => void }): React.JSX.Element 
     switch (event.key) {
       case 'ArrowDown':
         event.preventDefault();
-        move(selected + 1);
+        move(selected + 1, 1);
         return;
       case 'ArrowUp':
         event.preventDefault();
-        move(selected - 1);
+        move(selected - 1, -1);
         return;
       case 'Home':
         event.preventDefault();
-        move(0);
+        move(0, 1);
         return;
       case 'End':
         event.preventDefault();
-        move(shown.length - 1);
+        move(shown.length - 1, -1);
         return;
       case 'Enter':
         event.preventDefault();
         void activate(current);
         return;
+      case 'Backspace':
+        // With nothing left to delete, Backspace steps back out of a second list, as Escape does.
+        if (query === '' && back()) event.preventDefault();
+        return;
     }
   };
 
-  const typed = query.trim() !== '';
   const listed = shown.filter((entry) => entry.item.group !== 'search').length;
-  const announcement = !typed
-    ? ''
-    : listed === 0
-      ? t('palette.empty', { query: query.trim() })
-      : t('palette.results', { count: listed });
+  const announcement =
+    onStep !== null && !typed
+      ? t('palette.step', { title: onStep.step.title, count: listed })
+      : !typed
+        ? ''
+        : listed === 0
+          ? t(onStep === null ? 'palette.empty' : 'palette.stepEmpty', { query: query.trim() })
+          : t('palette.results', { count: listed });
 
   let index = -1;
   return (
     <>
-      <ModuleSources onItems={setSourced} />
+      <ModuleSources onItems={setSourced} from={from} query={onStep === null ? query : ''} />
       {/* The field's edge is the rows' edge below it, and its glyph sits in the rows' glyph column. */}
       <div className="p-2">
         <div className="flex h-control max-narrow:h-touch items-center gap-3 rounded-row border-hairline border-border-subtle bg-surface-050 px-3 text-ink-subtle focus-within:outline-focus focus-within:outline-focus-ring focus-within:outline-offset-focus">
-          <span
-            aria-hidden="true"
-            className="inline-flex size-avatar-sm shrink-0 items-center justify-center"
-          >
-            <Icon name="search" />
-          </span>
+          {onStep === null ? (
+            <span
+              aria-hidden="true"
+              className="inline-flex size-avatar-sm shrink-0 items-center justify-center"
+            >
+              <Icon name="search" />
+            </span>
+          ) : (
+            // Back where there is no Escape or Backspace to press (a phone): the glyph's column, a finger's size on a narrow screen.
+            // Out of the Tab order: the keyboard has Escape and Backspace, and the field keeps the focus and its ring.
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-label={t('palette.back')}
+              onMouseDown={(event) => {
+                // The field keeps the focus, as a click on an option leaves it.
+                event.preventDefault();
+              }}
+              onClick={() => {
+                back();
+                field.current?.focus();
+              }}
+              className="-ml-1 inline-flex size-control shrink-0 cursor-pointer items-center justify-center rounded-md text-ink-muted hover:bg-surface-200 hover:text-ink max-narrow:-ml-3 max-narrow:size-touch"
+            >
+              <Icon name="back" />
+            </button>
+          )}
+          {onStep === null ? null : (
+            <span className="max-w-1/3 shrink-0 truncate rounded-sm bg-surface-200 px-1-5 text-caption font-medium text-ink-muted">
+              {onStep.step.subject}
+            </span>
+          )}
           <input
+            ref={field}
             type="text"
             role="combobox"
-            aria-label={t('palette.title')}
+            aria-label={onStep === null ? t('palette.title') : onStep.step.title}
             aria-expanded={shown.length > 0}
             aria-controls={shown.length > 0 ? listId : undefined}
             aria-autocomplete="list"
             aria-activedescendant={current === undefined ? undefined : optionId(selected)}
             autoComplete="off"
             spellCheck={false}
-            placeholder={t(chat ? 'palette.placeholder' : 'palette.placeholder.noChat')}
+            placeholder={
+              onStep !== null
+                ? onStep.step.title
+                : t(chat ? 'palette.placeholder' : 'palette.placeholder.noChat')
+            }
             value={query}
             onChange={(event) => {
               setQuery(event.target.value);
-              setSelected(0);
+              setSelectedId(null);
               setFailed(null);
             }}
             onKeyDown={onKeyDown}
@@ -353,14 +503,16 @@ const Body = ({ onClose }: { readonly onClose: () => void }): React.JSX.Element 
         // A long query is shortened in the words (`quoted`); the clamp only guards a narrow screen. Margins,
         // not padding, so a clamped third line is not drawn into them.
         <p className="mx-5 my-2 line-clamp-2 text-body text-ink-muted wrap-anywhere">
-          {t('palette.empty', { query: quoted(query.trim()) })}
+          {t(onStep === null ? 'palette.empty' : 'palette.stepEmpty', {
+            query: quoted(query.trim()),
+          })}
         </p>
       )}
       {shown.length === 0 ? null : (
         <div
           id={listId}
           role="listbox"
-          aria-label={t('palette.listLabel')}
+          aria-label={onStep === null ? t('palette.listLabel') : onStep.step.title}
           // Clicking an option must not take focus from the input: the combobox keeps it.
           onMouseDown={(event) => {
             event.preventDefault();
@@ -388,14 +540,13 @@ const Body = ({ onClose }: { readonly onClose: () => void }): React.JSX.Element 
                 {entries.map((entry) => {
                   index += 1;
                   const mine = index;
-                  const active = mine === selected;
                   return (
-                    <div
+                    <Row
                       key={entry.item.id}
                       id={optionId(mine)}
-                      role="option"
-                      aria-selected={active}
-                      onClick={() => {
+                      entry={entry}
+                      active={mine === selected}
+                      onActivate={() => {
                         void activate(entry);
                       }}
                       onPointerMove={(event) => {
@@ -403,42 +554,9 @@ const Body = ({ onClose }: { readonly onClose: () => void }): React.JSX.Element 
                         pointer.current = { x: event.clientX, y: event.clientY };
                         if (last !== null && last.x === event.clientX && last.y === event.clientY)
                           return;
-                        if (!active) setSelected(mine);
+                        if (mine !== selected && reachable(entry)) setSelectedId(entry.item.id);
                       }}
-                      // One height for every row, whatever its tile (glyph, avatar or faces): the list is a column.
-                      className={cn(
-                        'flex h-10 max-narrow:h-touch cursor-pointer items-center gap-3 rounded-row px-3 text-body text-ink',
-                        active && 'bg-accent-subtle',
-                      )}
-                    >
-                      {entry.item.faces !== undefined ? (
-                        <GroupFace
-                          peers={entry.item.faces}
-                          surface={active ? 'selected' : 'surface'}
-                        />
-                      ) : entry.item.avatar === undefined ? (
-                        <span
-                          aria-hidden="true"
-                          className="inline-flex size-avatar-sm shrink-0 items-center justify-center rounded-md bg-surface-200 text-ink-muted"
-                        >
-                          <Icon name={entry.item.glyph} />
-                        </span>
-                      ) : (
-                        <Avatar
-                          size="sm"
-                          name={entry.item.avatar.name}
-                          username={entry.item.avatar.username}
-                        />
-                      )}
-                      <span className="min-w-0 flex-1 truncate">
-                        <Emphasised text={entry.item.label} positions={entry.positions} />
-                      </span>
-                      {entry.item.hint === undefined ? null : (
-                        <span className="max-w-1/3 shrink-0 truncate text-caption text-ink-muted">
-                          {entry.item.hint}
-                        </span>
-                      )}
-                    </div>
+                    />
                   );
                 })}
               </div>
@@ -476,10 +594,90 @@ const Body = ({ onClose }: { readonly onClose: () => void }): React.JSX.Element 
         </span>
         <span className="flex items-center gap-2">
           <Kbd>Esc</Kbd>
-          {t('palette.hint.close')}
+          {t(onStep === null ? 'palette.hint.close' : 'palette.hint.back')}
         </span>
       </div>
     </>
+  );
+};
+
+/** One option: its tile, its words, and at its end its quiet second line, why it is off, its key or its check. */
+const Row = ({
+  id,
+  entry,
+  active,
+  onActivate,
+  onPointerMove,
+}: {
+  readonly id: string;
+  readonly entry: Shown;
+  readonly active: boolean;
+  readonly onActivate: () => void;
+  readonly onPointerMove: (event: React.PointerEvent<HTMLDivElement>) => void;
+}): React.JSX.Element => {
+  const { item } = entry;
+  const off = item.off;
+  const reason = off?.reason ?? null;
+  return (
+    <div
+      id={id}
+      role="option"
+      aria-selected={active}
+      aria-disabled={off === undefined ? undefined : true}
+      // The choice in use (the stage the item is in) is said, not only drawn: its check is hidden from a screen reader.
+      aria-checked={item.checked === true ? true : undefined}
+      onClick={onActivate}
+      onPointerMove={onPointerMove}
+      // One height for every row, whatever its tile (glyph, avatar or faces): the list is a column.
+      className={cn(
+        'flex h-10 max-narrow:h-touch items-center gap-3 rounded-row px-3 text-body',
+        off === undefined ? 'cursor-pointer' : 'cursor-default',
+        off !== undefined
+          ? 'text-ink-faint'
+          : item.danger === true
+            ? 'text-pill-red-ink'
+            : 'text-ink',
+        active && 'bg-accent-subtle',
+      )}
+    >
+      {item.faces !== undefined ? (
+        <GroupFace peers={item.faces} surface={active ? 'selected' : 'surface'} />
+      ) : item.avatar === undefined ? (
+        <span
+          aria-hidden="true"
+          className={cn(
+            'inline-flex size-avatar-sm shrink-0 items-center justify-center rounded-md bg-surface-200',
+            off === undefined && item.danger === true ? 'text-pill-red-ink' : 'text-ink-muted',
+          )}
+        >
+          {item.tile ?? <Icon name={item.glyph} />}
+        </span>
+      ) : (
+        <Avatar size="sm" name={item.avatar.name} username={item.avatar.username} />
+      )}
+      <span className="min-w-0 flex-1 truncate">
+        <Emphasised text={item.label} positions={entry.positions} />
+      </span>
+      {reason !== null && off?.said === false ? (
+        // Said once under the rows that share it, as a menu's note says it, but every one of them names it for a screen reader.
+        <VisuallyHidden>{reason}</VisuallyHidden>
+      ) : null}
+      {reason !== null && off?.said === true ? (
+        <span className="max-w-1/2 shrink-0 truncate text-caption text-ink-muted">{reason}</span>
+      ) : item.hint === undefined ? null : (
+        <span className="max-w-1/3 shrink-0 truncate text-caption text-ink-muted">{item.hint}</span>
+      )}
+      {item.shortcut === undefined || off !== undefined ? null : (
+        <span aria-hidden="true" className="shrink-0">
+          <Kbd>{item.shortcut}</Kbd>
+        </span>
+      )}
+      {item.checked === true ? (
+        <span aria-hidden="true" className="inline-flex shrink-0 text-accent-text">
+          <Icon name="confirm" />
+        </span>
+      ) : null}
+    </div>
   );
 };
 
@@ -487,6 +685,17 @@ export const CommandPalette = ({ open, onOpenChange }: CommandPaletteProps): Rea
   const { t } = useI18n();
   const chat = useRuns('chat');
   const returnTo = useRef<HTMLElement | null>(null);
+  // What runs once the palette has gone (an item action), after its return of focus or in place of it.
+  const then = useRef<Then | null>(null);
+  const stepBack = useRef<(() => boolean) | null>(null);
+  // What had the focus when it opened, read before Radix moves the focus in (its auto focus is a passive effect, after this one):
+  // the module sources find the item in focus from it (D-420).
+  const [from, setFrom] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (!open) return;
+    const active = document.activeElement;
+    setFrom(active instanceof HTMLElement && active !== document.body ? active : null);
+  }, [open]);
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       <RadixDialog.Portal>
@@ -498,9 +707,18 @@ export const CommandPalette = ({ open, onOpenChange }: CommandPaletteProps): Rea
             returnTo.current =
               document.activeElement instanceof HTMLElement ? document.activeElement : null;
           }}
+          onEscapeKeyDown={(event) => {
+            // On a second list Escape steps back to the first; on the first it closes.
+            if (stepBack.current?.() === true) event.preventDefault();
+          }}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
-            returnTo.current?.focus();
+            const next = then.current;
+            then.current = null;
+            // The opener may be gone (a row taken away while the palette was open): the focus is then left to the page.
+            if (next?.after !== 'close' && returnTo.current?.isConnected === true)
+              returnTo.current.focus();
+            void next?.run();
           }}
         >
           <VisuallyHidden asChild>
@@ -512,7 +730,10 @@ export const CommandPalette = ({ open, onOpenChange }: CommandPaletteProps): Rea
             </RadixDialog.Description>
           </VisuallyHidden>
           <Body
-            onClose={() => {
+            from={from}
+            stepBack={stepBack}
+            onClose={(next) => {
+              then.current = next ?? null;
               onOpenChange(false);
             }}
           />

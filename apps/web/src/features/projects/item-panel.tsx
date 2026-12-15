@@ -86,6 +86,7 @@ import { ItemMenu, ItemMenuOpener, useCopyItemLink } from './parts/item-menu';
 import { tabRound } from './parts/phone-cycle';
 import { typingAt } from './keys';
 import { useMoveUnder } from './item-moves';
+import { usePanelActions } from './palette-places';
 import { useStatusMove } from './status-moves';
 import { CONFLICT_TOAST_MS, Description } from './item-description';
 import {
@@ -895,6 +896,18 @@ const ItemPanel = ({
   const link = (): void => {
     copyLink(itemId);
   };
+  // The palette offers what the More menu does, for the open item (D-420).
+  usePanelActions({
+    work,
+    actions,
+    item: row,
+    me: user.id,
+    order,
+    moveUnder,
+    askDelete: () => {
+      setAsking(true);
+    },
+  });
 
   return (
     <aside

@@ -98,6 +98,7 @@ import { BulkDeleteDialog, useBulkDelete } from './bulk-delete';
 import { CardChooseBox, CarriedStack, useBoardChoice, useCarryMany } from './board-choice';
 import { useBulkChange } from './bulk-changes';
 import { ChosenMenu, chosenSubject, type ChosenSubject } from './chosen-menu';
+import { useProjectViewActions } from '../palette-places';
 
 /** Cards by due day, the undated last, then in the order they were made. */
 const byDue = (a: SnapshotItem, b: SnapshotItem): number => {
@@ -851,6 +852,21 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   const carryMany = useCarryMany(work, actions);
   const deleteMany = useBulkDelete(work);
   const [deletingMany, setDeletingMany] = useState(false);
+  // The palette offers what a card's menu does: for the card in focus, the cards chosen, or a card named by its key (D-420).
+  useProjectViewActions({
+    place: 'card',
+    work,
+    actions,
+    me: user.id,
+    order,
+    all: () => latestWork.current.allItems ?? latestWork.current.items,
+    chosen: choice.selected,
+    moveUnder,
+    askDelete: setDeleting,
+    onDeleteChosen: () => {
+      setDeletingMany(true);
+    },
+  });
 
   const cards = useRef(new Map<string, HTMLElement>());
   // The board's sideways scroller: a card the keyboard reaches partly past its edge is brought whole into it (r5 M1).

@@ -43,6 +43,7 @@ import {
   tallViewports,
 } from '../testing/project-world';
 import { applyMove, type MyWorkData } from './model';
+import { paletteGroups, publishedNow, type ActionGroup } from '../palette-actions';
 
 installDom();
 tallViewports();
@@ -2190,6 +2191,91 @@ describe('My work’s context menu (D-417)', () => {
     await waitFor(() => {
       expect(sent.updated.map((each) => each.itemId).toSorted()).toEqual([id(1), id(3)]);
     });
+    view.unmount();
+  });
+});
+
+describe('what My work offers the palette (D-420)', () => {
+  const ask = (from: Element | null, query = ''): readonly ActionGroup[] =>
+    paletteGroups(publishedNow(), { from, query });
+  const labels = (group: ActionGroup | undefined): string[] =>
+    group?.actions.map((action) => action.label) ?? [];
+
+  test('a row in focus offers its menu: Open, Mark done, Copy ID, Copy link and Move to; nothing in focus, nothing', async () => {
+    const { view } = await visit();
+    expect(ask(null)).toEqual([]);
+    const [group] = ask(rowOf(view, 'release notes'));
+    expect(group?.heading).toBe('Actions for IZM-2');
+    expect(labels(group)).toEqual(['Open', 'Mark done', 'Copy ID', 'Copy link', 'Move to']);
+    // An item in no project has no key: no Copy ID, and its title names it.
+    const [own] = ask(rowOf(view, 'Kişisel not'));
+    expect(own?.heading).toBe('Actions for “Kişisel not”');
+    expect(labels(own)).not.toContain('Copy ID');
+    view.unmount();
+  });
+
+  test('Move to goes on to the four sections under the menu’s note, its own checked, the others counted; a choice moves it', async () => {
+    const { view, sent } = await visit();
+    const step = ask(rowOf(view, 'release notes'))[0]?.steps['move-to-section'];
+    expect(step?.subject).toBe('IZM-2');
+    const choices = step?.items() ?? [];
+    expect(choices.map((choice) => choice.label)).toEqual([
+      'To plan',
+      'Do today',
+      'Do next week',
+      'Do later',
+    ]);
+    expect(choices[0]?.section?.label).toBe('Only you see where your items sit');
+    expect(choices[1]).toMatchObject({ checked: true });
+    expect(choices[0]?.hint).toBe('1');
+    await act(async () => {
+      await choices[1]?.run();
+    });
+    expect(sent.placed).toEqual([]);
+    await act(async () => {
+      await choices[3]?.run();
+    });
+    await settle();
+    expect(sent.placed.at(-1)).toMatchObject({ itemId: id(2), request: { section: 'later' } });
+    // Move to's own run, M's menu, opens nothing here: its choices are the palette's second list.
+    await act(async () => {
+      ask(rowOf(view, 'Sözleşme'))[0]
+        ?.actions.find((action) => action.id === 'move-to-section')
+        ?.run();
+      await Promise.resolve();
+    });
+    expect(view.queryByRole('menu')).toBeNull();
+    view.unmount();
+  });
+
+  test('rows chosen offer what their menu does to them all, headed as the bar says; Mark done lets the done ones go', async () => {
+    const { view, sent } = await visit();
+    const first = rowOf(view, 'Sözleşme');
+    act(() => {
+      first.focus();
+    });
+    fireEvent.keyDown(first, { key: ' ' });
+    fireEvent.keyDown(first, { key: 'ArrowDown', shiftKey: true });
+    await settle();
+    const [chosen] = ask(null);
+    expect(chosen).toMatchObject({ heading: '2 selected', weight: 2 });
+    expect(labels(chosen)).toEqual(['Mark done', 'Copy IDs', 'Copy links']);
+    await act(async () => {
+      chosen?.actions[0]?.run();
+      await Promise.resolve();
+    });
+    await settle();
+    expect(sent.updated.map((each) => each.itemId).toSorted()).toEqual([id(1), id(2)]);
+    view.unmount();
+  });
+
+  test('a row named by its key offers Open with its title; a number alone names none here', async () => {
+    const { view } = await visit();
+    const [found] = ask(null, 'izm-3');
+    expect(found).toMatchObject({ found: true, heading: 'Actions for IZM-3' });
+    expect(found?.hints).toEqual({ open: 'Taşıma firmasına envanteri ilet' });
+    expect(ask(null, '3')).toEqual([]);
+    expect(ask(null, 'IZM-9')).toEqual([]);
     view.unmount();
   });
 });

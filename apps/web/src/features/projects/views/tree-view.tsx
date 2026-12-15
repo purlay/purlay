@@ -69,6 +69,7 @@ import { BulkBar } from './bulk-bar';
 import { BulkDeleteDialog, useBulkDelete } from './bulk-delete';
 import { chosenSubject, type ChosenSubject } from './chosen-menu';
 import { ListContextMenu } from './list-context-menu';
+import { useProjectViewActions } from '../palette-places';
 import { SHEET_HEIGHT } from '../parts/selection-bar';
 import { StageCell, type StageActions } from './stage-cell';
 import { TABLE_FRAME, TABLE_HEAD } from '../parts/table-frame';
@@ -876,6 +877,23 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   const deleteMany = useBulkDelete(work);
   // One context menu for the whole List, opened for the row asked (D-417).
   const menu = useItemContextMenu<ChosenSubject>();
+  // The palette offers what this menu does: for the row in focus, the rows chosen, or a row named by its key (D-420).
+  useProjectViewActions({
+    place: 'row',
+    work,
+    actions,
+    me: user.id,
+    order,
+    all: rowContext.itemsNow,
+    chosen: selected,
+    moveUnder: rowContext.moveUnder,
+    askDelete: (item) => {
+      rowContext.askDelete(item.id);
+    },
+    onDeleteChosen: () => {
+      setDeleting(true);
+    },
+  });
 
   // A row dragged among its siblings (addendum A4): offered as the Sort menu says, one change and one Undo for a drop.
   const listBox = useRef<HTMLDivElement>(null);

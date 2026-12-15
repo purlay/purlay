@@ -16,20 +16,24 @@
  * best matches overall. The cap is there for the reader, not the machine: past fifty
  * results nobody scrolls, they type another letter.
  */
+import type { ReactNode } from 'react';
 import type { User } from '@purlay/types';
 import type { GlyphName } from '../../components/icon';
 import { matchText } from './match';
 import { compareText } from '../../lib/collation';
 
 /**
- * `found` holds what the workspace-wide find answered, a section for each source, after what the client already holds;
- * `search` holds one row, searching the messages for what was typed: always last.
+ * `actions` holds what can be done to the thing in focus, a section for each subject, first (D-420); `found` holds what the
+ * workspace-wide find answered, a section for each source, after what the client already holds; `search` holds one row,
+ * searching the messages for what was typed: always last.
  */
 export type PaletteGroup =
-  'views' | 'places' | 'channels' | 'people' | 'settings' | 'found' | 'search';
+  'actions' | 'views' | 'places' | 'channels' | 'people' | 'settings' | 'found' | 'search';
 
 /** The order the groups are shown in. */
 export const GROUPS = [
+  // What can be done to the item in focus or the items chosen, before anywhere to go (D-420).
+  'actions',
   'views',
   // A module's own places, by name (a project), each module's a section of its own.
   'places',
@@ -66,6 +70,40 @@ export interface PaletteItem {
   readonly section?: { readonly id: string; readonly label: string };
   /** Do it. A promise means the palette stays open until it settles. */
   readonly run: () => void | Promise<void>;
+  /** What its tile draws in place of `glyph`: a module's own glyph (an item action's). */
+  readonly tile?: ReactNode;
+  /** The key that does it where it came from, printed at the row's end as a cap (an item action's `I`). */
+  readonly shortcut?: string;
+  /** Off: shown, never run. With a reason it is reached and says why; with none it is passed by, as a menu passes it. */
+  readonly off?: PaletteOff;
+  /** What cannot be taken back (Delete): drawn in the danger ink, as its menu draws it. */
+  readonly danger?: boolean;
+  /** The current choice of a step (the stage an item is in): checked. */
+  readonly checked?: boolean;
+  /** Shown whatever is typed: what an item's key found is not matched again against the words that found it. */
+  readonly always?: boolean;
+  /**
+   * Runs once the palette has gone rather than while it is open (an item action, D-420): `return` once the focus is back where
+   * the palette came from, so what it does next (a question asked in a dialog, a row moved) starts from there; `close` in place of
+   * that return, for what opens something with a field (the panel at a date), which the return would close.
+   */
+  readonly after?: 'return' | 'close';
+  /** Chosen, it does not run: the palette goes on to a second list, its choices (Move to stage…'s stages). */
+  readonly step?: PaletteStep;
+}
+
+/** Why a row is off, and whether this row says it: two or more off for one reason say it once, as a menu's note does. */
+interface PaletteOff {
+  readonly reason: string | null;
+  readonly said: boolean;
+}
+
+/** A second list a row goes on to: its name, what it acts on, and its choices, worked out when it opens. */
+export interface PaletteStep {
+  readonly title: string;
+  /** What it acts on, as the field's chip says it (KMY-7). */
+  readonly subject: string;
+  readonly items: () => readonly PaletteItem[];
 }
 
 export interface Shown {
@@ -82,7 +120,7 @@ const byGroup = (a: Shown, b: Shown): number =>
  * Work's whiles stay shortest to longest, where the score put "1 hour" before "30 minutes" for
  * being the shorter label.
  */
-const KEEP_ORDER: readonly PaletteGroup[] = ['views', 'settings'];
+const KEEP_ORDER: readonly PaletteGroup[] = ['actions', 'views', 'settings'];
 
 const newestFirst = (a: PaletteItem, b: PaletteItem): number =>
   a.recency < b.recency ? 1 : a.recency > b.recency ? -1 : compareText(a.label, b.label);
@@ -99,6 +137,7 @@ export const rank = (items: readonly PaletteItem[], query: string): readonly Sho
     const all = (group: PaletteGroup): Shown[] =>
       items.filter((item) => item.group === group).map((item) => ({ item, positions: [] }));
     return [
+      ...all('actions'),
       ...all('views'),
       ...recent('places'),
       ...recent('channels'),
@@ -108,7 +147,12 @@ export const rank = (items: readonly PaletteItem[], query: string): readonly Sho
   }
 
   const scored: { shown: Shown; score: number }[] = [];
+  const always: Shown[] = [];
   for (const item of items) {
+    if (item.always === true) {
+      always.push({ item, positions: [] });
+      continue;
+    }
     const label = matchText(q, item.label);
     let best = label;
     for (const word of item.keywords ?? []) {
@@ -125,8 +169,8 @@ export const rank = (items: readonly PaletteItem[], query: string): readonly Sho
   // Array.prototype.sort is stable, so the best match of a group stays first inside it.
   const given = new Map(items.map((entry, index) => [entry, index]));
   const place = (shown: Shown): number => given.get(shown.item) ?? 0;
-  return scored
-    .slice(0, RESULT_CAP)
-    .map((entry) => entry.shown)
-    .sort((a, b) => byGroup(a, b) || (KEEP_ORDER.includes(a.item.group) ? place(a) - place(b) : 0));
+  return [
+    ...always,
+    ...scored.slice(0, RESULT_CAP - always.length).map((entry) => entry.shown),
+  ].sort((a, b) => byGroup(a, b) || (KEEP_ORDER.includes(a.item.group) ? place(a) - place(b) : 0));
 };

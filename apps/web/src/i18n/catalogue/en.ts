@@ -4610,6 +4610,14 @@ export const en = {
   'palette.view.feed': 'Feed',
   'palette.error': 'That did not open.',
   'palette.announce.channel': 'Opened {name}',
+  'palette.actionsFor': 'Actions for {name}',
+  'palette.back': 'Back',
+  'palette.hint.back': 'back',
+  'palette.step': {
+    one: '{title}: {count} choice',
+    other: '{title}: {count} choices',
+  },
+  'palette.stepEmpty': 'No choice matches “{query}”',
 
   // ── About, and the release notes (D-248) ────────────────────────────────
   'about.title': 'About',

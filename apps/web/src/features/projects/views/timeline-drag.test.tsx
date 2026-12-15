@@ -98,6 +98,93 @@ describe('startBarDrag', () => {
     expect(unmounted.dropped).toEqual([]);
   });
 
+  const holdEdge = (
+    side: 'start' | 'end',
+  ): { element: HTMLElement; dropped: number[]; said: number[] } => {
+    const element = document.createElement('span');
+    document.body.append(element);
+    const dropped: number[] = [];
+    const said: number[] = [];
+    ends.push(
+      startBarDrag({
+        element,
+        event: point('pointerdown', 100) as PointerEvent,
+        dayWidth: 20,
+        resize: {
+          side,
+          length: 4,
+          describe: (days) => {
+            said.push(days);
+            return `${String(4 + (side === 'start' ? -days : days))} days`;
+          },
+        },
+        onStart: () => undefined,
+        onDrop: (days) => dropped.push(days),
+      }),
+    );
+    return { element, dropped, said };
+  };
+  const chip = (): Element | null => document.querySelector('[data-timeline-resize]');
+
+  test('a held start edge moves the bar’s left end only, says its days over it, and stops a day short of the end', () => {
+    const { element, dropped } = holdEdge('start');
+    window.dispatchEvent(point('pointermove', 60));
+    expect(element.getAttribute('data-resizing')).toBe('start');
+    expect(element.hasAttribute('data-dragging')).toBe(false);
+    expect(element.style.marginLeft).toBe('-40px');
+    expect(element.style.getPropertyValue('--bar-grow')).toBe('40px');
+    expect(chip()?.textContent).toBe('6 days');
+    expect(chip()?.getAttribute('aria-hidden')).toBe('true');
+    expect(document.body.style.cursor).toBe('col-resize');
+    // Three days to the right and on: the start stops on the due day.
+    window.dispatchEvent(point('pointermove', 400));
+    expect(element.style.marginLeft).toBe('60px');
+    expect(element.style.getPropertyValue('--bar-grow')).toBe('-60px');
+    expect(chip()?.textContent).toBe('1 days');
+    window.dispatchEvent(point('pointerup', 400));
+    expect(dropped).toEqual([3]);
+    expect(element.style.marginLeft).toBe('');
+    expect(element.style.getPropertyValue('--bar-grow')).toBe('');
+    expect(element.hasAttribute('data-resizing')).toBe(false);
+    expect(chip()).toBeNull();
+    expect(document.body.style.cursor).toBe('');
+  });
+
+  test('a held end edge grows the bar without moving it, and stops a day short of the start', () => {
+    const { element, dropped } = holdEdge('end');
+    window.dispatchEvent(point('pointermove', 145));
+    expect(element.getAttribute('data-resizing')).toBe('end');
+    expect(element.style.marginLeft).toBe('');
+    expect(element.style.getPropertyValue('--bar-grow')).toBe('40px');
+    window.dispatchEvent(point('pointermove', -300));
+    expect(element.style.getPropertyValue('--bar-grow')).toBe('-60px');
+    window.dispatchEvent(point('pointerup', -300));
+    expect(dropped).toEqual([-3]);
+  });
+
+  test('Escape, a cancelled pointer or a resize put back writes nothing and gives the width back', () => {
+    for (const leave of ['escape', 'cancel', 'back'] as const) {
+      const { element, dropped } = holdEdge('end');
+      window.dispatchEvent(point('pointermove', 160));
+      if (leave === 'escape') window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      if (leave === 'cancel') window.dispatchEvent(point('pointercancel', 160));
+      if (leave === 'back') window.dispatchEvent(point('pointermove', 102));
+      window.dispatchEvent(point('pointerup', 102));
+      expect(dropped).toEqual([]);
+      expect(element.style.getPropertyValue('--bar-grow')).toBe('');
+      expect(chip()).toBeNull();
+    }
+  });
+
+  test('a press on an edge that does not move is a click: no chip, no resize', () => {
+    const { element, dropped, said } = holdEdge('start');
+    window.dispatchEvent(point('pointermove', 102));
+    window.dispatchEvent(point('pointerup', 102));
+    expect(said).toEqual([]);
+    expect(dropped).toEqual([]);
+    expect(element.hasAttribute('data-resizing')).toBe(false);
+  });
+
   test('the click that ends a drag is swallowed, and the next one is not', async () => {
     const { element, dropped } = hold();
     const clicks: number[] = [];

@@ -299,7 +299,7 @@ Authentication, sessions, permissions, privacy, tenant isolation, abuse limits
 | [D-371](security/D-371-projects-one-write-rule-guest-and-archived.md) | Projects' one write rule: a guest and an archived project are refused before the body is read | 2026-12-01 |  |
 | [D-373](security/D-373-projects-key-archive-governed-due-told-trail-named.md) | Projects: a project's key and its archive are its governors', its lead is told of a moved due date, and the trail names what changed | 2026-12-02 |  |
 
-### web-ui (93)
+### web-ui (94)
 
 The web client: design system, layout, screens, interaction, accessibility, copy
 
@@ -387,7 +387,7 @@ The web client: design system, layout, screens, interaction, accessibility, copy
 | [D-394](web-ui/D-394-board-card-three-densities-quick-actions-edits-in-place.md) | A Board card in three densities kept with the view, with quick actions and its title, due day and assignee changed in place | 2026-12-10 |  |
 | [D-395](web-ui/D-395-mentioned-in-two-groups-an-excerpt-a-jump.md) | "Mentioned in" is two groups that fail apart, each row a jump to where the item was named, with an excerpt of the words | 2026-12-12 |  |
 | [D-396](web-ui/D-396-board-column-work-in-progress-limit-soft-warns-hard-server-refuses.md) | A Board column's work-in-progress limit: soft warns, hard is refused by the server on every path into the status | 2026-12-10 |  |
-| [D-397](web-ui/D-397-timeline-and-calendar-groundwork-and-the-owners-design-decisions.md) | Timeline and Calendar: the groundwork the server and the shared types carry first, and what the owner decided in the design review | 2026-12-12 |  |
+| [D-397](web-ui/D-397-timeline-and-calendar-groundwork-and-the-owners-design-decisions.md) | Timeline and Calendar: the groundwork the server and the shared types carry first, and what the owner decided in the design review | 2026-12-12 | D-412 |
 | [D-398](web-ui/D-398-timeline-view-drawn-read-only-windowed-on-both-axes.md) | The Timeline view is drawn, read only, windowed on both axes, its zoom one custom property | 2026-12-12 | D-405, D-407, D-408 |
 | [D-400](web-ui/D-400-soft-button-and-field-edges-white-projects-page-solid-counts.md) | Soft button edges, one field edge for chat and Projects, a white Projects page and solid counts | 2026-12-12 |  |
 | [D-401](web-ui/D-401-design-gates-fail-on-provenance-and-accessibility-taste-is-a-report.md) | The design gates fail on provenance and accessibility only, past them only by a named exception; taste is a measured report | 2026-12-12 |  |
@@ -396,8 +396,9 @@ The web client: design system, layout, screens, interaction, accessibility, copy
 | [D-404](web-ui/D-404-one-radius-ladder-one-page-title-aligned-text-starts-an-angle-family-amends-d-387.md) | One radius ladder with a role for each floating kind, one page title, text that starts on the same x, an angle family and the Timeline's own tray row | 2026-12-12 |  |
 | [D-405](web-ui/D-405-phone-timeline-outline-192px-board-starts-on-page-text.md) | The phone Timeline's outline is 192px and shows an item's title, the Board's head and cards start on the page's text and a column's name takes the room it has | 2026-12-13 |  |
 | [D-406](web-ui/D-406-calendar-view-month-or-week-chips-their.md) | The Calendar view: a month or a week of chips on their days, drag to reschedule with Undo, quick add, an agenda on a phone | 2026-12-12 |  |
-| [D-407](web-ui/D-407-timeline-moves-focused-bar-from-keyboard-left.md) | The Timeline moves a focused bar from the keyboard: Left and Right a day, Shift a week, Alt the due day alone | 2026-12-12 |  |
+| [D-407](web-ui/D-407-timeline-moves-focused-bar-from-keyboard-left.md) | The Timeline moves a focused bar from the keyboard: Left and Right a day, Shift a week, Alt the due day alone | 2026-12-12 | D-412 |
 | [D-408](web-ui/D-408-timeline-moves-bar-when-it-dragged-other.md) | The Timeline moves a bar when it is dragged to other days, a day at a time, with Undo | 2026-12-14 |  |
+| [D-412](web-ui/D-412-timeline-resizes-bar-from-its-edges-held.md) | The Timeline resizes a bar from its edges: a held edge moves that day alone, Ctrl or ⌘ the start from the keyboard | 2026-12-12 |  |
 
 ### mobile (15)
 

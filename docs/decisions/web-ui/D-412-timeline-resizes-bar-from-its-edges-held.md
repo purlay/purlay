@@ -1,7 +1,7 @@
 # D-412. The Timeline resizes a bar from its edges: a held edge moves that day alone, Ctrl or ⌘ the start from the keyboard — amends D-397, D-407
 
-**Decided (the owner's review, 2026-12-12, D-397: keys, then drag and resize, then drag-create; the builder's choices within it,
-2026-12-15).** After the keys (D-407) and the drag (D-408) a bar could be moved but made longer or shorter only by its due day,
+**Decided (2026-12-15: the builder's choices within the owner's review of D-397, which ordered keys, then drag and resize,
+then drag-create).** After the keys (D-407) and the drag (D-408) a bar could be moved but made longer or shorter only by its due day,
 with Alt, and its start not at all without the panel. This is the resize step; drag-create stays the next one.
 
 **What changed.**
@@ -35,6 +35,9 @@ with Alt, and its start not at all without the panel. This is the resize step; d
 - **Ctrl with Alt for the start:** Ctrl with Option is VoiceOver's modifier on a Mac.
 - **Edges on an assumed or open bar that set the missing day:** the end held would not be where it is drawn, and making a day
   where there was none is drag-create's to decide.
+- **Edges on a bar under 32px**, a known limit: at the Week zoom (16px a day) a bar of one day has none, nor one of a day at
+  Month or Quarter; two 8px holds would cover it and leave nothing to drag it by. The keys resize it, and so does any closer
+  zoom.
 - **Leaving the rule of a day to the server for Alt:** a refusal the screen can prevent is a write and a toast for nothing.
 
 **Cost of reversing.** Take the edges out of the bar and `resize` out of `startBarDrag`, and the Ctrl or ⌘ branch out of

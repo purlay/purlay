@@ -398,7 +398,7 @@ The web client: design system, layout, screens, interaction, accessibility, copy
 | [D-406](web-ui/D-406-calendar-view-month-or-week-chips-their.md) | The Calendar view: a month or a week of chips on their days, drag to reschedule with Undo, quick add, an agenda on a phone | 2026-12-12 |  |
 | [D-407](web-ui/D-407-timeline-moves-focused-bar-from-keyboard-left.md) | The Timeline moves a focused bar from the keyboard: Left and Right a day, Shift a week, Alt the due day alone | 2026-12-12 | D-412 |
 | [D-408](web-ui/D-408-timeline-moves-bar-when-it-dragged-other.md) | The Timeline moves a bar when it is dragged to other days, a day at a time, with Undo | 2026-12-14 |  |
-| [D-412](web-ui/D-412-timeline-resizes-bar-from-its-edges-held.md) | The Timeline resizes a bar from its edges: a held edge moves that day alone, Ctrl or ⌘ the start from the keyboard | 2026-12-12 |  |
+| [D-412](web-ui/D-412-timeline-resizes-bar-from-its-edges-held.md) | The Timeline resizes a bar from its edges: a held edge moves that day alone, Ctrl or ⌘ the start from the keyboard | 2026-12-15 |  |
 
 ### mobile (15)
 

@@ -67,7 +67,8 @@ import {
 import { CloseStageDialog } from './close-stage-dialog';
 import { BulkBar } from './bulk-bar';
 import { BulkDeleteDialog, useBulkDelete } from './bulk-delete';
-import { ListContextMenu, listSubject, type ListSubject } from './list-context-menu';
+import { chosenSubject, type ChosenSubject } from './chosen-menu';
+import { ListContextMenu } from './list-context-menu';
 import { SHEET_HEIGHT } from '../parts/selection-bar';
 import { StageCell, type StageActions } from './stage-cell';
 import { TABLE_FRAME, TABLE_HEAD } from '../parts/table-frame';
@@ -874,7 +875,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   const [deleting, setDeleting] = useState(false);
   const deleteMany = useBulkDelete(work);
   // One context menu for the whole List, opened for the row asked (D-417).
-  const menu = useItemContextMenu<ListSubject>();
+  const menu = useItemContextMenu<ChosenSubject>();
 
   // A row dragged among its siblings (addendum A4): offered as the Sort menu says, one change and one Undo for a drop.
   const listBox = useRef<HTMLDivElement>(null);
@@ -1420,7 +1421,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                 onPointerCancel={hold.letGo}
                 onContextMenu={(event) => {
                   hold.contextMenu(event);
-                  menu.contextMenu(event, listSubject(item.id, selected));
+                  menu.contextMenu(event, chosenSubject(item.id, selected));
                 }}
                 onClick={(event) => {
                   // A choice in the row's menus is drawn elsewhere in the page but bubbles here: not a click on the row.
@@ -1464,7 +1465,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                     actions.open(item.id);
                   } else if (isMenuKey(event)) {
                     event.preventDefault();
-                    menu.openUnder(event.currentTarget, listSubject(item.id, selected));
+                    menu.openUnder(event.currentTarget, chosenSubject(item.id, selected));
                   } else if (event.key === ' ' && work.rights.edit) {
                     event.preventDefault();
                     choose(item.id, event.shiftKey);

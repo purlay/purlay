@@ -342,6 +342,81 @@ describe('the bar over chosen cards', () => {
   });
 });
 
+describe('the context menu over chosen cards (D-417)', () => {
+  const rightClick = (world: World, title: string): void => {
+    fireEvent.contextMenu(cardOf(world, title), { clientX: 120, clientY: 80, button: 2 });
+  };
+
+  test('a right click on a chosen card acts on every chosen card, as the bar does', async () => {
+    const world = await board();
+    await click(world, 'Kira sözleşmesi', { metaKey: true });
+    await click(world, 'Işık planı', { metaKey: true });
+    rightClick(world, 'Kira sözleşmesi');
+    const menu = await world.view.findByRole('menu', { name: 'Actions for 2 items' });
+    expect(within(menu).getByText('2 selected')).toBeTruthy();
+    // Işık is the viewer's already: only Kira is given, and said as one.
+    await person().click(within(menu).getByRole('menuitem', { name: 'Assign to me' }));
+    await settle();
+    expect(sent(world)).toEqual([{ itemId: id(2), request: { assigneeId: IDS.me } }]);
+    expect((await world.view.findAllByText('Assigned 1 item to you')).length).toBeGreaterThan(0);
+    expect(counted(world)).toBe('2 selected');
+
+    rightClick(world, 'Işık planı');
+    await person().click(
+      within(await world.view.findByRole('menu', { name: 'Actions for 2 items' })).getByRole(
+        'menuitem',
+        { name: 'Delete' },
+      ),
+    );
+    const dialog = await world.view.findByRole('dialog');
+    expect(dialog.textContent).toContain('Delete 2 items?');
+    await person().click(within(dialog).getByRole('button', { name: 'Delete' }));
+    await settle();
+    expect(world.deleted.toSorted()).toEqual([id(2), id(6)].toSorted());
+    expect(counted(world)).toBeNull();
+    await leave(world);
+  });
+
+  test('a right click on a card outside the choice acts on that card alone and leaves the choice as it is', async () => {
+    const world = await board();
+    await click(world, 'Kira sözleşmesi', { metaKey: true });
+    await click(world, 'Kasa kurulumu', { metaKey: true });
+    rightClick(world, 'Raf montajı');
+    const menu = await world.view.findByRole('menu', { name: 'More for IZM-3' });
+    await person().click(within(menu).getByRole('menuitem', { name: 'Assign to me' }));
+    await settle();
+    expect(sent(world)).toEqual([{ itemId: id(3), request: { assigneeId: IDS.me } }]);
+    expect(counted(world)).toBe('2 selected');
+    expect(isChosen(world, 'Raf montajı')).toBe(false);
+    // The choosing paths carry on after the menu: ⌘-click, Shift-click and Space.
+    await click(world, 'Raf montajı', { metaKey: true });
+    expect(counted(world)).toBe('3 selected');
+    await click(world, 'Tabela tasarımı', { shiftKey: true });
+    expect(counted(world)).toBe('4 selected');
+    focusOn(world, 'Tabela tasarımı');
+    await person().keyboard(' ');
+    expect(counted(world)).toBe('3 selected');
+    await leave(world);
+  });
+
+  test('one card chosen alone opens its own menu, and Shift+F10 on a chosen card opens the menu for them all', async () => {
+    const world = await board();
+    await click(world, 'Kira sözleşmesi', { metaKey: true });
+    rightClick(world, 'Kira sözleşmesi');
+    expect(await world.view.findByRole('menu', { name: 'More for IZM-2' })).toBeTruthy();
+    await person().keyboard('{Escape}');
+    await settle();
+    await click(world, 'Raf montajı', { metaKey: true });
+    focusOn(world, 'Raf montajı');
+    await person().keyboard('{Shift>}{F10}{/Shift}');
+    expect(await world.view.findByRole('menu', { name: 'Actions for 2 items' })).toBeTruthy();
+    await person().keyboard('{Escape}');
+    await settle();
+    expectFocusOn(cardOf(world, 'Raf montajı'));
+    await leave(world);
+  });
+});
+
 describe('a drag of a chosen card', () => {
   /** Lays the columns side by side, 300px apart, as happy-dom draws nothing: the drop lands by the pointer's x. */
   const layOut = (world: World): void => {

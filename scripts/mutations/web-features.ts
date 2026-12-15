@@ -1109,6 +1109,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/views/board-choose.test.tsx'],
   },
   {
+    id: 'projects-board-context-menu-chosen-ignored',
+    why: 'a right click on a Board card among several chosen acts on that card alone, not on the cards chosen (D-417)',
+    file: 'apps/web/src/features/projects/views/board-view.tsx',
+    find: '          menu.contextMenu(event, chosenSubject(card.id, choice.selected));',
+    replace: '          menu.contextMenu(event, chosenSubject(card.id, new Set()));',
+    tests: ['apps/web/src/features/projects/views/board-choose.test.tsx'],
+  },
+  {
     id: 'projects-board-delete-focus-on-a-gone-sub-item',
     why: 'after a bulk delete the focus goes to a card under a chosen parent, which goes with it, and the focus falls to the page (D-416)',
     file: 'apps/web/src/features/projects/views/board-view.tsx',
@@ -1135,7 +1143,7 @@ export const WEB_FEATURES: readonly Mutation[] = [
   {
     id: 'projects-context-menu-chosen-ignored',
     why: 'a right click on a List row among several chosen acts on that row alone, not on the rows chosen (D-417)',
-    file: 'apps/web/src/features/projects/views/list-context-menu.tsx',
+    file: 'apps/web/src/features/projects/views/chosen-menu.tsx',
     find: 'chosen: chosen.size > 1 && chosen.has(itemId) ? [...chosen] : [],',
     replace: 'chosen: [],',
     tests: ['apps/web/src/features/projects/parts/item-context-menu.test.tsx'],

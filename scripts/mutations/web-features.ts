@@ -1380,6 +1380,22 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/chat/messages/attachments.test.tsx'],
   },
   {
+    id: 'timeline-edge-dragged-past-the-other',
+    why: 'a Timeline bar’s held edge is drawn past its other end, a bar of no days or fewer',
+    file: 'apps/web/src/features/projects/views/timeline-drag.ts',
+    find: "  side === 'start' ? Math.min(days, length - 1) : Math.max(days, 1 - length);",
+    replace: '  days;',
+    tests: ['apps/web/src/features/projects/views/timeline-drag.test.tsx'],
+  },
+  {
+    id: 'timeline-resize-past-the-other-day',
+    why: 'an end of a Timeline bar moved alone is sent past the other, a start after the due day the server refuses',
+    file: 'apps/web/src/features/projects/views/timeline-keys.ts',
+    find: '    const start = item.dueOn === null ? was + count : Math.min(was + count, dayNumber(item.dueOn));',
+    replace: '    const start = was + count;',
+    tests: ['apps/web/src/features/projects/views/timeline-keys.test.ts'],
+  },
+  {
     id: 'tombstone-draws-its-attachments',
     why: 'a message deleted live still shows what was sent with it, until the page is read again',
     file: 'apps/web/src/features/chat/messages/message-row.tsx',

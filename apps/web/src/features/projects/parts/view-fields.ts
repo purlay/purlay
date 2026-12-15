@@ -30,6 +30,7 @@ export const BOARD_FIELDS: readonly ViewField[] = [
   { key: 'assignee', label: 'projects.list.column.assignee' },
   { key: 'due', label: 'projects.list.column.due' },
   { key: 'priority', label: 'projects.list.column.priority' },
+  { key: 'estimate', label: 'projects.board.field.estimate' },
   { key: 'subItems', label: 'projects.board.field.subItems' },
   { key: 'dependencies', label: 'projects.board.field.dependencies' },
   { key: 'comments', label: 'projects.board.field.comments' },

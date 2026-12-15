@@ -1871,6 +1871,12 @@ due go item by item at the server's pace, a move is one bulk placement a hundred
 Undo (a move put back to the sections it left, at their end), and what could not be changed is said as how many of how many,
 named, and stays chosen with Retry. The tabs are fixed: List, and Calendar drawn as not yet; no saved
 views, no Board. The client reads every page of the open work, up to 1 000 items, and says so when there are more.
+**Done lately** (G4.4, D-413) sits under Do later: what the person finished in the last seven days by the workspace's day
+(the dashboard's week), newest first, ten rows at most and the rest said as a count; a record, not a section, so a row has no
+box, drag or move and opens its item. It folds, the search narrows it, and its loading, failure (with Retry) and emptiness are
+said on its own line; with nothing open it stands under "No open items". A row whose item waits on open work carries the
+List's **Blocked** chip (lock and word, a count past one), its sentence for a screen reader and the one tooltip naming the
+first blocker.
 
 **Overview** (dashboard v1.7, D-375). The head names the workspace's projects, filters them (lead, type, health) and
 switches between the **Dashboard** and the **Table**, to the **Weekly review** and to **Export**; New project sits in the

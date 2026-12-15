@@ -327,6 +327,14 @@ export const PACKAGES_TOKENS: readonly Mutation[] = [
     tests: ['packages/tokens/src/scan.test.ts'],
   },
   {
+    id: 'shadow-writes-box-shadow-whole',
+    why: 'a token shadow utility writes box-shadow whole and erases a ring on its element: a Board card loses its edge (D-419)',
+    file: 'packages/tokens/src/emit.ts',
+    find: "`${declaration('--tw-shadow', value)}\\n${declaration('box-shadow', SHADOW_LAYERS)}`",
+    replace: "declaration('box-shadow', value)",
+    tests: ['packages/tokens/src/tokens.test.ts'],
+  },
+  {
     id: 'type-step-any-half-power',
     why: 'every type step may sit on the second strand, so 15 and 17 pass and the ratio restricts nothing (D-387)',
     file: 'packages/tokens/src/model.ts',

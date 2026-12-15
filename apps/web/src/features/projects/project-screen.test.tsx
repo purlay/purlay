@@ -1728,9 +1728,9 @@ describe('the Board', () => {
     const card = within(world.main()).getByRole('listitem', { name: /^IZM-6 Raf montajı,/ });
     const columns = [...world.main().querySelectorAll<HTMLElement>('[data-board-column]')];
     const doing = columns.find((column) => column.dataset['boardColumn'] === DOING);
-    const body = doing?.querySelector<HTMLElement>('section > div:last-child') ?? doing;
-    if (body === undefined) throw new Error('no column');
-    body.getBoundingClientRect = (): DOMRect => new DOMRect(300, 100, 280, 600);
+    if (doing === undefined) throw new Error('no column');
+    // The whole well takes a card, its head and padding too (D-418).
+    doing.getBoundingClientRect = (): DOMRect => new DOMRect(300, 100, 280, 600);
     fireEvent.pointerDown(card, { button: 0, pointerType: 'mouse', clientX: 10, clientY: 10 });
     await act(async () => {
       window.dispatchEvent(new MouseEvent('pointermove', { clientX: 320, clientY: 200 }));

@@ -2,8 +2,9 @@
  * My work through the real server (plan G4, D-386): the person's items land in To plan; M's Move to places one, Alt+↑ moves it
  * one place, a drag carries a row straight (a translation, never a tilt or a scale) into another section and Escape puts a
  * drag back; the server holds each placement. To plan refuses a step and says why. The bar for chosen rows moves two at once
- * and marks them done (G1.5b), by their boxes, and at 390 by the row's sheet and a tap. Light and dark, wide and narrow, by
- * the run's projects.
+ * and marks them done (G1.5b), by their boxes, and at 390 by the row's sheet and a tap. Done lately lists what was finished
+ * this week and takes what a row marks done; a blocked row says Blocked, and stops saying it once its blocker is done (D-413).
+ * Light and dark, wide and narrow, by the run's projects.
  */
 import type { Locator } from '@playwright/test';
 import { expect, test } from './fixtures';
@@ -182,5 +183,62 @@ test.describe('My work', () => {
     // Done work leaves the open list.
     await expect.poll(() => sectionOf(one)).toBeUndefined();
     await expect.poll(() => sectionOf(two)).toBeUndefined();
+  });
+
+  test('Done lately lists the week’s finishes and takes a row marked done; a blocked row says so until its blocker is done', async ({
+    newcomer,
+    expectNoAxe,
+  }) => {
+    test.setTimeout(60_000);
+    const person = await newcomer('my-work-done');
+    const workspace = await person.api.post<{ id: string; slug: string }>('/api/workspaces', {
+      name: 'My work done',
+      slug: `my-work-done-${crypto.randomUUID().slice(0, 8)}`,
+    });
+    const workItems = `/api/workspaces/${workspace.id}/work-items`;
+    const me = person.userId;
+    const make = (title: string): Promise<{ id: string }> =>
+      person.api.post<{ id: string }>(workItems, { title, assigneeId: me });
+    const finished = uniqueName('Teklif gönderildi');
+    const blocker = uniqueName('Tedarikçi onayı');
+    const waiting = uniqueName('Kurulum');
+    await person.api.patch(`${workItems}/${(await make(finished)).id}`, { state: 'done' });
+    const first = await make(blocker);
+    const second = await make(waiting);
+    await person.api.post(`${workItems}/${first.id}/links`, { kind: 'blocks', otherId: second.id });
+
+    const page = await person.page();
+    await page.goto(`/w/${workspace.slug}/projects/mine`);
+    await shellReady(page);
+    const main = page.getByRole('main');
+    // By id: the blocked row's sentence names its blocker's title too.
+    const rowOf = (id: string): Locator => main.locator(`[data-item-row][data-item="${id}"]`);
+    const done = main.locator('[data-line="done"]');
+    await expect(main.locator('[data-line="done-head"]')).toContainText('Done lately');
+    await expect(done).toHaveCount(1);
+    await expect(done.first()).toContainText(finished);
+    await expect(done.first()).toContainText('Done today');
+
+    // The chip says it in a word and a lock, and the row says what blocks it to a screen reader.
+    const chip = rowOf(second.id).locator('[data-chip="blocked"]').first();
+    await expect(chip).toBeVisible();
+    await expect(chip).toHaveText('Blocked');
+    await expect(rowOf(second.id)).toContainText(`Blocked by ${blocker}`);
+    await expect(rowOf(first.id).locator('[data-chip="blocked"]')).toHaveCount(0);
+    await expectNoAxe(page.locator('html'));
+    await chip.hover();
+    await expect(page.locator('[data-blocked-tooltip]')).toContainText(blocker);
+
+    // Marked done from its row, the blocker joins Done lately, newest first, and the other row is no longer blocked.
+    // Every run's width is a desk's (the narrowest 820), where the row's quick actions are.
+    await rowOf(first.id).hover();
+    await rowOf(first.id).getByRole('button', { name: 'Mark done' }).click();
+    await expect(done).toHaveCount(2);
+    await expect(done.first()).toContainText(blocker);
+    await expect(rowOf(second.id).locator('[data-chip="blocked"]')).toHaveCount(0);
+
+    // A finished row opens its item.
+    await done.first().click();
+    await expect(page).toHaveURL(new RegExp(`item=${first.id}|/i/${first.id}`));
   });
 });

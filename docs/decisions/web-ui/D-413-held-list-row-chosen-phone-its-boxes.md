@@ -11,12 +11,13 @@ status pill. A box column at rest (36px) would leave about 40px, so a title such
 
 **What changed.**
 
-- **A finger held on a row for half a second chooses it** (`views/row-hold.ts`). This is the phone's own long press, held for
-  as long as the chat sidebar's row menu holds. Several presses do not choose:
-  - a drift of more than 10px, which is a scroll;
+- **A press held on a row for half a second chooses it** (`views/row-hold.ts`). This is the phone's own long press, held for
+  as long as the chat sidebar's row menu holds. A finger, a pen and a mouse's main button all hold, so a window as narrow as
+  a phone, used with a mouse, has the same way in. Several presses do not choose:
+  - a drift of more than 12px, which is a scroll;
   - a lift before the half second, which is a tap and opens the item as before;
   - a press that starts on one of the row's own controls (its chevron, its status pill), which is the control's;
-  - a mouse or a pen.
+  - a mouse's other buttons.
   The click that ends a hold is the hold's, so the item does not open as well. A phone's own long-press menu is not drawn
   over a hold. The row selects no words. Only one who may edit can hold a row, as only they have the bar.
 - **While any row is chosen, a tap chooses another or lets it go**, as My work's tap does. The bar's Clear, or Escape, ends it,
@@ -29,7 +30,9 @@ status pill. A box column at rest (36px) would leave about 40px, so a title such
 - **The list ends above the sheet** while it is up (`SHEET_HEIGHT`), as My work's does, so the last rows can be scrolled
   clear of it.
 - The keyboard is unchanged at every width: Space, Shift, Shift+↑/↓, Ctrl or ⌘ A and Escape. A desk keeps D-383's boxes at rest,
-  and a tap there opens the item even while rows are chosen.
+  and a tap there opens the item even while rows are chosen, and nothing holds.
+- **The target is the whole row** while rows are chosen: a tap anywhere on it chooses it or lets it go, so the box's own 32px
+  press area is not the only way, and the row is 64px tall.
 
 **Rejected.**
 

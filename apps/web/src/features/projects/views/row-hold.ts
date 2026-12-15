@@ -1,7 +1,8 @@
 /**
- * A finger held on a List row chooses it (D-413): a phone's own long press, half a second as the chat sidebar's row menu
- * holds. A drift past a small step is a scroll, and lifting early is a tap, so neither chooses; the click that ends a hold
- * is the hold's, never also the row's opening. A press that starts on one of the row's own controls is that control's.
+ * A press held on a List row on a phone chooses it (D-413): a phone's own long press, half a second as the chat sidebar's row
+ * menu holds. A finger, a pen or a mouse's main button alike, so a narrow window with a mouse has the same way in. A drift past
+ * a small step is a scroll, and lifting early is a tap, so neither chooses; the click that ends a hold is the hold's, never
+ * also the row's opening. A press that starts on one of the row's own controls is that control's.
  */
 import { useEffect, useRef } from 'react';
 import { lengthPx } from '@purlay/tokens';
@@ -9,7 +10,7 @@ import { lengthPx } from '@purlay/tokens';
 /** How long a finger holds a row before it is chosen. */
 export const HOLD_MS = 500;
 /** How far a finger may drift and still be holding, not scrolling. */
-const DRIFT_PX = lengthPx['space-2-5'];
+const DRIFT_PX = lengthPx['space-3'];
 /** What a press on it belongs to, not the row's hold. */
 const OWN_CONTROL = 'button, a, input, textarea, select, [role="checkbox"]';
 
@@ -50,7 +51,7 @@ export const useRowHold = (enabled: boolean, onHold: (itemId: string) => void): 
     pointerDown: (event, itemId): void => {
       held.current = false;
       letGo();
-      if (!enabled || event.pointerType !== 'touch') return;
+      if (!enabled || event.button !== 0) return;
       if (
         event.target instanceof Element &&
         event.target !== event.currentTarget &&

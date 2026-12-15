@@ -676,17 +676,21 @@ test.describe('at a phone’s width', () => {
     const title = itemRow(page, one.title).getByTitle(one.title);
     const at = await title.boundingBox();
     if (at === null) throw new Error('the row is not drawn');
-    const finger = { pointerType: 'touch', isPrimary: true, clientX: at.x + 4, clientY: at.y + 4 };
-    await title.dispatchEvent('pointerdown', finger);
+    const boxCell = itemRow(page, one.title)
+      .getByRole('checkbox', { name: `Select ${one.title}` })
+      .locator('..');
+    // At rest a phone draws no boxes (D-383): the column is there for a screen reader only.
+    await expect(boxCell).toHaveCSS('opacity', '0');
+    // Held with the main button, as a finger holds (D-413): the project's phone width is a window, not a touch screen.
+    await page.mouse.move(at.x + 4, at.y + 4);
+    await page.mouse.down();
     await page.clock.runFor(600);
-    await title.dispatchEvent('pointerup', finger);
-    await title.dispatchEvent('click');
+    await page.mouse.up();
     await expect(bar.getByRole('status')).toHaveText('1 selected');
     // Chosen, not opened: the item panel stays shut.
     await expect(page.locator('[data-item-panel]')).toHaveCount(0);
-    await expect(
-      itemRow(page, one.title).getByRole('checkbox', { name: `Select ${one.title}` }),
-    ).toBeVisible();
+    // The boxes are drawn now (opaque), where at rest their column is transparent and out of the flow.
+    await expect(boxCell).toHaveCSS('opacity', '1');
     await itemRow(page, two.title).click();
     await expect(bar.getByRole('status')).toHaveText('2 selected');
     for (const control of ['Status', 'Assignee', 'Clear selection']) {

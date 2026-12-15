@@ -11,6 +11,7 @@
  *   with Undo (`my-work-data.ts`).
  * - **A guest** reads their items and places them (a placement changes no item): no boxes, add lines, Mark done, due change or
  *   New item, and a line saying why.
+ * - **Blocked** (D-413): a blocked row carries the List's Blocked chip, and the list one tooltip naming the first blocker.
  * - **States**: loading (the frame's skeleton), the list's read failed (Try again), nothing ever assigned (first use), all done,
  *   a section empty, the projects' shape not read.
  * - **One view**, List, so no tab row: no saved views and no Board (MW5); Calendar's tab comes with it, never before (D-389).
@@ -32,6 +33,8 @@ import { useSession } from '../../session/session';
 import { usePhone } from '../../shell/narrow';
 import { useWorkspace } from '../../shell/workspace';
 import { weekdayDay } from '../dashboard/days';
+import { BlockedTip } from '../parts/blocked-chip';
+import { blockerWords, type BlockedEntry } from '../blocking';
 import { asksNewItem, useNewItem, useNewItemKey, withoutNewItem } from '../new-item';
 import { useProjectOverview } from '../overview-query';
 import { useCanEditProjects } from '../projects-api';
@@ -64,6 +67,7 @@ import { useMyWorkDrag, type DropTarget } from './my-work-drag';
 import { MINE_COL, MyWorkRow, itemName, type RowActions } from './my-work-row';
 import {
   SECTION_KEYS,
+  blockedEntryOf,
   dropMove,
   dueMarkOf,
   matchesSearch,
@@ -536,6 +540,13 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
     setFollow(item.id);
   };
 
+  const blockedOf = useCallback(
+    (itemId: string): BlockedEntry | undefined => {
+      const why = data.blocked[itemId];
+      return why === undefined ? undefined : blockedEntryOf(why);
+    },
+    [data.blocked],
+  );
   const allChosen = chosen.size > 0 && chosen.size === order.length;
   const target = drag.state?.target ?? null;
   const carried = drag.state === null ? undefined : byId.get(drag.state.itemId);
@@ -891,6 +902,7 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
               }
               const item = line.item;
               const isCarried = drag.state?.itemId === item.id;
+              const blocked = blockedOf(item.id);
               return (
                 <div
                   {...attributes}
@@ -1026,6 +1038,8 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
                       section={line.section}
                       counts={counts}
                       today={today}
+                      blockedCount={blocked?.count ?? 0}
+                      firstBlocker={blocked === undefined ? '' : blockerWords(blocked.first)}
                       canEdit={canEdit}
                       chosen={chosen.has(item.id)}
                       reduced={reduced}
@@ -1073,6 +1087,7 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
               }}
             />
           ) : null}
+          <BlockedTip root={listBox} entryOf={blockedOf} />
           {target !== null && target.lineTop !== null ? (
             // Where the carried row lands: a 2px line in the focus colour with an end dot, across the title column on.
             <div

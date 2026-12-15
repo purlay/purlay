@@ -4,6 +4,7 @@ import {
   MY_WORK_CEILING,
   MY_WORK_PAGE_SIZE,
   applyMove,
+  blockedEntryOf,
   dropMove,
   dueMarkOf,
   matchesSearch,
@@ -72,6 +73,7 @@ const data: MyWorkData = {
     e: at('later', 'a'),
     f: at('today', 'k'),
   },
+  blocked: {},
   capped: false,
 };
 
@@ -307,11 +309,33 @@ describe('reading every page', () => {
     expect(read.capped).toBe(true);
   });
 
+  test('keeps why each item of every page is blocked, and nothing for an item not named', async () => {
+    const first = { id: 'b1', key: 'TED-9', title: 'Tedarikçi onayı' };
+    const read = await readMyWork((after) =>
+      after === undefined
+        ? page(0, 2, 'one').then((answer) => ({ ...answer, blocked: { i1: { count: 2, first } } }))
+        : page(2, 1, null),
+    );
+    expect(read.blocked).toEqual({ i1: { count: 2, first } });
+  });
+
   test('an item a later page names again is held once', async () => {
     const read = await readMyWork((after) =>
       after === undefined ? page(0, 2, 'one') : page(1, 2, null),
     );
     expect(read.items.map((each) => each.id)).toEqual(['i0', 'i1', 'i2']);
+  });
+});
+
+describe('blocked', () => {
+  test('the first blocker as the tooltip names it, without a project; one with no key by its title', () => {
+    const entry = blockedEntryOf({ count: 3, first: { id: 'b1', key: 'TED-9', title: 'Onay' } });
+    expect(entry.count).toBe(3);
+    expect(entry.first).toEqual({ id: 'b1', key: 'TED-9', title: 'Onay', project: null });
+    expect(entry.names).toEqual([entry.first]);
+    expect(
+      blockedEntryOf({ count: 1, first: { id: 'b2', key: null, title: 'Not' } }).first.key,
+    ).toBe('');
   });
 });
 

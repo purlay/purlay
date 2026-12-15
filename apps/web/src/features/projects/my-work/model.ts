@@ -14,12 +14,14 @@ import {
   MY_WORK_SECTIONS,
   rankAfter,
   rankBetween,
+  type BlockedBy,
   type MyWorkPage,
   type MyWorkPlacement,
   type MyWorkSection,
   type PlaceMyWorkRequest,
   type WorkItem,
 } from '@purlay/types';
+import type { BlockedEntry } from '../blocking';
 import { searchFold } from '../project-work';
 
 /** The screen's sections in order: To plan, then the three a person places work in. */
@@ -36,6 +38,8 @@ export interface MyWorkData {
   /** In due order, as the server pages them. */
   readonly items: readonly WorkItem[];
   readonly placements: Readonly<Record<string, MyWorkPlacement | null>>;
+  /** The blocked items by id, each with its open blockers' count and first (plan G2): an item not named is not blocked. */
+  readonly blocked: Readonly<Record<string, BlockedBy>>;
   /** Whether a page was left unread at the ceiling. */
   readonly capped: boolean;
 }
@@ -51,11 +55,12 @@ export type Move =
 export const readMyWork = async (
   page: (
     after: string | undefined,
-  ) => Promise<Pick<MyWorkPage, 'data' | 'nextCursor' | 'placements'>>,
+  ) => Promise<Pick<MyWorkPage, 'data' | 'nextCursor' | 'placements' | 'blocked'>>,
 ): Promise<MyWorkData> => {
   const items: WorkItem[] = [];
   const seen = new Set<string>();
   const placements: Record<string, MyWorkPlacement | null> = {};
+  const blocked: Record<string, BlockedBy> = {};
   let after: string | undefined;
   let pages = 0;
   do {
@@ -66,10 +71,12 @@ export const readMyWork = async (
       seen.add(each.id);
       items.push(each);
       placements[each.id] = read.placements[each.id] ?? null;
+      const why = read.blocked?.[each.id];
+      if (why !== undefined) blocked[each.id] = why;
     }
     after = read.nextCursor ?? undefined;
   } while (after !== undefined && pages < MY_WORK_CEILING / MY_WORK_PAGE_SIZE);
-  return { items, placements, capped: after !== undefined };
+  return { items, placements, blocked, capped: after !== undefined };
 };
 
 const byRank = (
@@ -93,6 +100,20 @@ export const sectionsOf = (data: MyWorkData): Sections => {
   const order = byRank(data.placements);
   for (const section of MY_WORK_SECTIONS) grouped[section].sort(order);
   return grouped;
+};
+
+/**
+ * Why an item is blocked as the List's tooltip and sentence name it (`../blocking.ts`): the page names the first open blocker
+ * alone, by its key and title, never its project, so the tooltip says it and "and n more".
+ */
+export const blockedEntryOf = (why: BlockedBy): BlockedEntry => {
+  const first = {
+    id: why.first.id,
+    key: why.first.key ?? '',
+    title: why.first.title,
+    project: null,
+  };
+  return { count: why.count, first, names: [first] };
 };
 
 /** Overdue or Today, the due date read by the workspace's day (D-375, MW3); never for done work. */

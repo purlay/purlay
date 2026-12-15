@@ -334,7 +334,10 @@ describe('the bar over chosen cards', () => {
     expect(counted(world)).toBe('2 selected');
     const done = world.main().querySelector<HTMLElement>(`section[data-board-column="${DONE}"]`);
     if (done === null) throw new Error('no Done column');
-    await person().click(within(done).getByRole('button', { name: /Collapse/ }));
+    const menu = done.querySelector<HTMLElement>('[data-column-menu]');
+    if (menu === null) throw new Error('no column menu');
+    await person().click(menu);
+    await person().click(await world.view.findByRole('menuitem', { name: 'Collapse column' }));
     await settle();
     expect(counted(world)).toBe('1 selected');
     localStorage.clear();
@@ -418,9 +421,9 @@ describe('the context menu over chosen cards (D-417)', () => {
 });
 
 describe('a drag of a chosen card', () => {
-  /** Lays the columns side by side, 300px apart, as happy-dom draws nothing: the drop lands by the pointer's x. */
+  /** Lays the wells side by side, 300px apart, as happy-dom draws nothing: the drop lands by the pointer's x (D-418). */
   const layOut = (world: World): void => {
-    const bodies = [...world.main().querySelectorAll<HTMLElement>('[data-board-body]')];
+    const bodies = [...world.main().querySelectorAll<HTMLElement>('section[data-board-column]')];
     bodies.forEach((body, at) => {
       Object.defineProperty(body, 'getBoundingClientRect', {
         configurable: true,

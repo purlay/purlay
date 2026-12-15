@@ -727,9 +727,9 @@ describe('a collapsed column (addendum Q5)', () => {
     await person().click(strip(again.view, /^Done, 1 item\. Expand column$/));
     await settle();
     expect(card(again.view, 'IZM-15')).toBeDefined();
-    // The focus is on what folds it again: its head's Collapse, at a desk (the menu on a phone, where that button is not drawn).
+    // The focus is on what folds it again: its head's menu (D-418).
     expect(
-      document.activeElement === again.view.getByRole('button', { name: 'Collapse Done' }),
+      document.activeElement === again.view.getByRole('button', { name: 'More for Done' }),
     ).toBe(true);
     again.view.unmount();
     const another = await draw({ project: { ...PROJECT, id: id(701) } });
@@ -999,7 +999,7 @@ describe('coloured columns (D-392)', () => {
   };
   const classes = (element: Element): string[] => element.className.split(' ');
 
-  test('a column is a neutral well (D-418): its head the status’s pill in its hue, a solid count in the hue (D-400), no tint at rest', async () => {
+  test('a column is a neutral well (D-418): its head the status’s pill in its hue, the count inside it as the List’s, no tint at rest', async () => {
     const { view } = await draw();
     const [todo, doing, done] = columns(view);
     if (todo === undefined || doing === undefined || done === undefined)
@@ -1007,7 +1007,7 @@ describe('coloured columns (D-392)', () => {
     for (const column of [todo, doing, done]) {
       // The well: the neutral column tint inside a hairline, the same for every status, so the hue tints nothing at rest.
       expect(classes(column)).toContain('bg-board-tint-neutral');
-      expect(classes(column)).toContain('inset-ring-table-divider');
+      expect(classes(column)).toContain('inset-ring-edge-container');
       expect(classes(column).filter((name) => name.startsWith('bg-'))).toEqual([
         'bg-board-tint-neutral',
       ]);
@@ -1030,10 +1030,12 @@ describe('coloured columns (D-392)', () => {
     expect(
       within(head(doing)).getByText('In progress').closest('[data-column-pill]'),
     ).not.toBeNull();
+    // The count is the pill's own words, as the List's group pill holds its count: no badge of its own beside the name.
     const count = within(head(doing)).getByText('1');
-    expect(classes(count)).toContain('bg-solid-blue-bg');
-    expect(classes(count)).toContain('text-solid-blue-ink');
-    expect(classes(within(head(todo)).getByText('2'))).toContain('bg-solid-neutral-bg');
+    expect(count.closest('[data-column-pill]')).not.toBeNull();
+    expect(classes(count).some((name) => name.startsWith('bg-'))).toBe(false);
+    expect(classes(count)).toContain('tabular-nums');
+    expect(within(head(todo)).getByText('2').closest('[data-column-pill]')).not.toBeNull();
     view.unmount();
   });
 
@@ -1057,12 +1059,17 @@ describe('coloured columns (D-392)', () => {
     reader.view.unmount();
   });
 
-  test('its head has a Collapse button of its own, as its menu’s Collapse column', async () => {
+  test('its head holds Add and the menu, no Collapse of its own: the menu folds it, so the name has the room (D-418)', async () => {
     localStorage.clear();
     const { view } = await draw();
     const done = columns(view)[2];
     if (done === undefined) throw new Error('no column');
-    await person().click(within(done).getByRole('button', { name: 'Collapse Done' }));
+    const head = done.querySelector('header');
+    if (head === null) throw new Error('no head');
+    expect(within(head).queryByRole('button', { name: /Collapse/ })).toBeNull();
+    expect(within(head).getByRole('button', { name: 'Add an item to Done' })).toBeDefined();
+    await person().click(within(head).getByRole('button', { name: 'More for Done' }));
+    await person().click(await view.findByRole('menuitem', { name: 'Collapse column' }));
     await settle();
     expect(view.getByRole('button', { name: /^Done, 1 item\. Expand column$/ })).toBeDefined();
     view.unmount();
@@ -1513,8 +1520,26 @@ describe('a column’s work-in-progress limit (D-396)', () => {
     const over = await draw({ project: limited(TODO, 1, 'soft') });
     const past = within(headOf(over.view, 0)).getByText('1 over limit');
     expect(past.className).toContain('text-pill-amber-ink');
-    expect(within(headOf(over.view, 0)).getByText('2/1').className).toContain('bg-solid-amber-bg');
+    const passed = within(headOf(over.view, 0)).getByText('2/1');
+    expect(passed.className).toContain('bg-solid-amber-bg');
+    // Inside the pill, as the List's count, its badge kept so the warning still stands out (D-418).
+    expect(passed.closest('[data-column-pill]')).not.toBeNull();
+    expect(passed.getAttribute('title')).toBe('2 cards, limit 1');
     over.view.unmount();
+  });
+
+  test('a folded column keeps its count and limit on the strip’s solid badge, its words in its title', async () => {
+    localStorage.clear();
+    const { view } = await draw({ project: limited(TODO, 3, 'soft') });
+    await person().click(within(headOf(view, 0)).getByRole('button', { name: 'More for To do' }));
+    await person().click(await view.findByRole('menuitem', { name: 'Collapse column' }));
+    await settle();
+    const folded = view.getByRole('button', { name: /^To do, 2 items\. Expand column$/ });
+    const count = within(folded).getByText('2/3');
+    expect(count.getAttribute('title')).toBe('2 cards, limit 3');
+    expect(count.className).toContain('bg-solid-neutral-bg');
+    view.unmount();
+    localStorage.clear();
   });
 
   test('the meter counts every card of the status, those the view’s filter hides too, as the server does', async () => {

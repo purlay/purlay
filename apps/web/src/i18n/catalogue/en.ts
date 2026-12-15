@@ -3002,7 +3002,6 @@ export const en = {
   'projects.board.columnMenu': 'More for {status}',
   'projects.board.addHere': 'Add item here',
   'projects.board.collapse': 'Collapse column',
-  'projects.board.collapseNamed': 'Collapse {status}',
   'projects.board.rename': 'Rename column',
   'projects.board.renameLabel': 'Column name',
   'projects.board.colour': 'Colour',

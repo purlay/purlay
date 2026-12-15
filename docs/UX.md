@@ -1130,7 +1130,7 @@ Apple's order, and Ctrl, Shift, Alt, Enter elsewhere, a cap per key (D-344). The
 
 | Key | Action |
 |---|---|
-| `Cmd/Ctrl+K` | Command palette — the views (open questions, inbox, saved, search), channels (public ones not joined, marked so), group conversations, people, every settings page the person may open, the theme and language; and, whatever was typed, **Search messages for “…”** as its last row, so a query never ends in nothing (D-157) |
+| `Cmd/Ctrl+K` | Command palette — the views (open questions, inbox, saved, search), channels (public ones not joined, marked so), group conversations, people, every settings page the person may open, the theme and language; and, whatever was typed, **Search messages for “…”** as its last row, so a query never ends in nothing (D-157). With an item in focus (a List row, Board card, Timeline bar or My work row, the item panel) or items chosen, its first group is that item's or those items' actions, from the item menus' one list; an item's key typed (`KMY-7`, or `7` on its project's screen) offers Open and its actions (D-420) |
 | `Cmd/Ctrl+/` | Shortcut reference |
 | `Cmd/Ctrl+,` | Settings (D-146) |
 | `Esc` | Close the topmost thing — the image viewer, palette, then edit, then the thread, files, pins or incident panel (focus returns to its root, or to the control that opened the panel) |
@@ -1144,6 +1144,7 @@ Apple's order, and Ctrl, Shift, Alt, Enter elsewhere, a cap per key (D-344). The
 | `Alt+↑` `Alt+↓` | Previous / next unread channel |
 | `Shift+F10` · `ContextMenu` | On a sidebar row: its context menu, under the row (D-165) |
 | `Shift+F10` · `ContextMenu` | On a focused List row, Board card, Timeline row or My work row (at a desk): the item's menu, under it; a right click opens the same menu at the pointer (D-417) |
+| `Backspace` · `Esc` | In the palette's second step (Move to stage…, Move to): back to the item's actions, the query as it was; Esc again closes, and the focus goes back to where ⌘K was pressed (D-420) |
 | `Cmd/Ctrl+Shift+D` | Toggle Deep Work — on for an hour; another while is the account menu's or the palette's |
 | `Shift+Esc` | Mark all channels read — every channel of the workspace the person is in, each to its newest message; an answer waiting in a thread still waits (D-147). Anywhere in the page, the composer included, but inside a dialog or a menu, whose Escape is its own; also **Mark all channels read** in the palette and the workspace menu (D-238) |
 
@@ -1871,7 +1872,7 @@ drag (straight, a drop line, a collapsed or empty section takes it whole, Escape
 first line says only the person sees it), by **Alt+↑/↓** one place and across a section's edge (refused in To plan, which
 says "Move to a section first"), and on a phone by the row's ⋯ sheet; a move to another section is said with Undo. A right
 click on a row, or Shift+F10 at a desk, opens its menu (D-417): Open, Mark done, Copy ID (an item in no project has none), Copy
-link and Move to, which opens the sections as M does; on a row among several chosen, Mark done, Copy IDs and Copy links. The quick
+link and Move to, which opens the sections as M does; on a row among several chosen, Mark done, Copy IDs and Copy links. ⌘K on a row offers the same, Move to going on to the sections in the palette; the whole key typed finds a row (D-420). The quick
 actions are Mark done (the project's first done status), Due date (whose first line says the date changes for everyone on
 the project), Move to and Open. Each section has its add line (Enter adds and keeps it open, leaving adds once). A guest
 places their own items but changes none, and is told so. **Choosing rows** (a row's box, Space, Shift for a range, Shift+↑/↓,
@@ -1939,7 +1940,11 @@ key ("Copied OT-1"). On a List row or a Board card among several chosen it acts 
 outside the choice, or chosen alone, it acts on that one and the choice stays. Escape
 gives the focus back to the item. A field, a link and a stage's heading keep the browser's own menu, and a long press on a touch
 screen keeps what it does (on a phone the List chooses the row, D-415). The entries are one list (`item-actions.ts`) that every
-item menu draws from. An empty project offers only its search and its one **New item**; **New item** is a
+item menu draws from. **⌘K on an item** (D-420): with a row, card or bar focused, items chosen or an item open in the panel, the
+palette's first group is "Actions for KMY-7" (or the bar's "2 selected"), the same list: an action that is off stays, dimmed,
+with its reason. Move to stage… goes on to the stages in the palette, the current one checked, Backspace or Esc going back. An
+item's key typed (`KMY-7`, or `7` here) offers Open and its actions whatever else matches. An action runs once the palette has
+closed, from the item. An empty project offers only its search and its one **New item**; **New item** is a
 split where the project has two types or more. **No project** is the same List for the items that belong to none, with its
 own add line; an item moved into a project lands as the destination's first plain type (a container as its first container type), in its first status of the item's open or done kind, with no parent; the toast names both.
 

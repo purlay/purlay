@@ -31,6 +31,7 @@ have it.
 
 - **Board** — choose many cards with ⌘ or Ctrl-click, Shift-click, Space or a held finger, change them from the bulk bar, and drag them to a column together (D-416)
 - **Projects** — A right click (or Shift+F10) on a List row, Board card, Timeline bar or My work row opens the item's menu, with Copy ID for its key (D-417)
+- **Projects** — ⌘K offers the actions of the item in focus or the items chosen, finds an item by its key (`KMY-7`), and moves it to a stage or section without leaving the palette (D-420)
 
 ### Changed
 

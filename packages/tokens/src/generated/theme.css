@@ -868,91 +868,113 @@
 }
 
 @utility shadow-card {
-  box-shadow: var(--shadow-card);
+  --tw-shadow: var(--shadow-card);
+  box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
 }
 
 @utility shadow-container {
-  box-shadow: var(--shadow-container);
+  --tw-shadow: var(--shadow-container);
+  box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
 }
 
 @utility shadow-work-card {
-  box-shadow: var(--shadow-work-card);
+  --tw-shadow: var(--shadow-work-card);
+  box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
 }
 
 @utility shadow-work-segment {
-  box-shadow: var(--shadow-work-segment);
+  --tw-shadow: var(--shadow-work-segment);
+  box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
 }
 
 @utility shadow-raised {
-  box-shadow: var(--shadow-raised);
+  --tw-shadow: var(--shadow-raised);
+  box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
 }
 
 @utility shadow-float {
-  box-shadow: var(--shadow-float);
+  --tw-shadow: var(--shadow-float);
+  box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
 }
 
 @utility shadow-lift {
-  box-shadow: var(--shadow-lift);
+  --tw-shadow: var(--shadow-lift);
+  box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
 }
 
 @utility shadow-control {
-  box-shadow: var(--shadow-control);
+  --tw-shadow: var(--shadow-control);
+  box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
 }
 
 @utility shadow-primary {
-  box-shadow: var(--shadow-primary);
+  --tw-shadow: var(--shadow-primary);
+  box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
 }
 
 @utility shadow-work-panel {
-  box-shadow: var(--shadow-work-panel);
+  --tw-shadow: var(--shadow-work-panel);
+  box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
 }
 
 @utility shadow-float-edge {
-  box-shadow: var(--shadow-float-edge);
+  --tw-shadow: var(--shadow-float-edge);
+  box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
 }
 
 @utility shadow-raised-edge {
-  box-shadow: var(--shadow-raised-edge);
+  --tw-shadow: var(--shadow-raised-edge);
+  box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
 }
 
 @utility shadow-face-ring {
-  box-shadow: var(--shadow-face-ring);
+  --tw-shadow: var(--shadow-face-ring);
+  box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
 }
 
 @utility shadow-open-row {
-  box-shadow: var(--shadow-open-row);
+  --tw-shadow: var(--shadow-open-row);
+  box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
 }
 
 @utility shadow-selected-template {
-  box-shadow: var(--shadow-selected-template);
+  --tw-shadow: var(--shadow-selected-template);
+  box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
 }
 
 @utility shadow-field-focus {
-  box-shadow: var(--shadow-field-focus);
+  --tw-shadow: var(--shadow-field-focus);
+  box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
 }
 
 @utility shadow-input-focus {
-  box-shadow: var(--shadow-input-focus);
+  --tw-shadow: var(--shadow-input-focus);
+  box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
 }
 
 @utility shadow-comment-focus {
-  box-shadow: var(--shadow-comment-focus);
+  --tw-shadow: var(--shadow-comment-focus);
+  box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
 }
 
 @utility shadow-title-focus {
-  box-shadow: var(--shadow-title-focus);
+  --tw-shadow: var(--shadow-title-focus);
+  box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
 }
 
 @utility shadow-title-focus-inset {
-  box-shadow: var(--shadow-title-focus-inset);
+  --tw-shadow: var(--shadow-title-focus-inset);
+  box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
 }
 
 @utility shadow-title-error-inset {
-  box-shadow: var(--shadow-title-error-inset);
+  --tw-shadow: var(--shadow-title-error-inset);
+  box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
 }
 
 @utility shadow-pill-hover {
-  box-shadow: var(--shadow-pill-hover);
+  --tw-shadow: var(--shadow-pill-hover);
+  box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
 }
 
 @utility size-control {

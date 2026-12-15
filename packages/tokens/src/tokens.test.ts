@@ -758,7 +758,7 @@ describe('the generated CSS', () => {
     for (const utility of [
       ['rounded-md', 'border-radius: var(--radius-md)'],
       ['size-icon-sm', 'width: var(--size-icon-sm)'],
-      ['shadow-float', 'box-shadow: var(--shadow-float)'],
+      ['shadow-float', '--tw-shadow: var(--shadow-float)'],
       ['font-mono', 'font-family: var(--font-mono)'],
     ] as const) {
       expect(css).toContain(`@utility ${utility[0]} {\n  ${utility[1]};`);

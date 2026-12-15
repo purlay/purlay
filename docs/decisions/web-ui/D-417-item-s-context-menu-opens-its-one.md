@@ -28,7 +28,8 @@ copied an item's key (`OT-1`), which is what people paste into chat, commits and
   the page's body, not from a button, so a windowed row drawn anew or a moving column cannot move it. Each view mounts one menu
   for the item asked, so a List of 5 000 rows pays for one, not one a row. Escape, or a choice that opens nothing, gives the focus
   back to the row or card; a choice that opens the panel or a picker leaves the focus there. A right click on another item while
-  one menu is open closes it and opens that item's, as a desk's menus do: the menu is not modal. Assign to me's Undo is held by
+  one menu is open closes it and opens that item's, as a desk's menus do: the menu is not modal. A press elsewhere
+  leaves the focus where it put it, and the page scrolled under the menu closes it. Assign to me's Undo is held by
   the view, not by the menu drawn anew at each opening, so it reads the project as it is when pressed. A right click on a stage's heading,
   on the head or on empty space keeps the browser's menu.
 - **A row among several chosen acts on them all**, where the view already chooses rows. On the List: Assign to me (as the bar

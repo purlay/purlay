@@ -5,10 +5,12 @@ import {
   MY_WORK_PAGE_SIZE,
   applyMove,
   blockedEntryOf,
+  doneLatelySince,
   dropMove,
   dueMarkOf,
   matchesSearch,
   menuMove,
+  newestDone,
   readMyWork,
   sectionOf,
   sectionsOf,
@@ -336,6 +338,25 @@ describe('blocked', () => {
     expect(
       blockedEntryOf({ count: 1, first: { id: 'b2', key: null, title: 'Not' } }).first.key,
     ).toBe('');
+  });
+});
+
+describe('done lately', () => {
+  test('reads from six days before today: the last seven days, today included', () => {
+    expect(doneLatelySince('2026-12-15')).toBe('2026-12-09');
+    expect(doneLatelySince('2026-03-02')).toBe('2026-02-24');
+  });
+
+  test('newest finish first, then by id, whatever the order the pages came in', () => {
+    const done = (key: string, completedAt: string | null): WorkItem =>
+      item(key, null, { state: 'done', completedAt });
+    const sorted = newestDone([
+      done('b', '2026-12-10T08:00:00.000Z'),
+      done('c', '2026-12-14T08:00:00.000Z'),
+      done('a', '2026-12-10T08:00:00.000Z'),
+      done('d', null),
+    ]);
+    expect(ids(sorted)).toEqual(['c', 'a', 'b', 'd']);
   });
 });
 

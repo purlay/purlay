@@ -103,4 +103,16 @@ export const myWorkEn = {
     other: 'Due date taken off {count} items',
   },
   'projects.mine.bulk.dueNote': 'Changes the due date for everyone on these items’ projects',
+  'projects.mine.done.title': 'Done lately',
+  'projects.mine.done.note': 'Finished in the last 7 days, newest first',
+  'projects.mine.done.count': { one: '{count} item finished', other: '{count} items finished' },
+  'projects.mine.done.today': 'Done today',
+  'projects.mine.done.on': 'Done {date}',
+  'projects.mine.done.loading': 'Loading what you finished',
+  'projects.mine.done.failed': 'What you finished couldn’t load.',
+  'projects.mine.done.empty': 'Nothing finished in the last 7 days',
+  'projects.mine.done.more': {
+    one: 'Showing the newest {shown} of {count}',
+    other: 'Showing the newest {shown} of {count}',
+  },
 } as const;

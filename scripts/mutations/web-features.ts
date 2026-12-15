@@ -539,6 +539,22 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/administration/modules.test.tsx'],
   },
   {
+    id: 'my-work-done-lately-unbounded',
+    why: 'Done lately draws every finish of the week, however many, instead of the newest ten and a count.',
+    file: 'apps/web/src/features/projects/my-work/done-lately.tsx',
+    find: 'const drawn = shown.slice(0, DONE_LATELY_SHOWN);',
+    replace: 'const drawn = shown;',
+    tests: ['apps/web/src/features/projects/my-work/my-work-screen.test.tsx'],
+  },
+  {
+    id: 'my-work-done-lately-whole-history',
+    why: 'Done lately asks for all done work instead of the last seven days by the workspace day.',
+    file: 'apps/web/src/features/projects/my-work/my-work-data.ts',
+    find: '            completed_from: from,\n',
+    replace: '',
+    tests: ['apps/web/src/features/projects/my-work/my-work-screen.test.tsx'],
+  },
+  {
     id: 'new-conversation-filter-ignores-turkish-letters',
     why: 'typing `isik` finds nobody called Işık in the new conversation’s people list, as `ist` finds no İstanbul',
     file: 'apps/web/src/features/chat/conversations/new-conversation.tsx',

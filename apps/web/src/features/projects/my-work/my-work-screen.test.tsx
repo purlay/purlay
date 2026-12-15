@@ -106,7 +106,12 @@ interface Sent {
   readonly unplaced: string[];
   readonly updated: { readonly itemId: string; readonly request: UpdateWorkItemRequest }[];
   readonly created: CreateWorkItemRequest[];
-  readonly asked: { readonly state?: string; readonly after?: string; readonly limit?: number }[];
+  readonly asked: {
+    readonly state?: string;
+    readonly completed_from?: string;
+    readonly after?: string;
+    readonly limit?: number;
+  }[];
 }
 
 const visit = async ({
@@ -523,7 +528,10 @@ describe('My work', () => {
     let page = 0;
     const { view } = await visit({
       over: {
-        myWork: () => {
+        myWork: (_workspace, query) => {
+          // Done lately's own read is not the open list's.
+          if (query.state === 'done')
+            return Promise.resolve({ data: [], nextCursor: null, placements: {} });
           page += 1;
           const data = Array.from({ length: 100 }, (_, at) => record(page * 1000 + at));
           return Promise.resolve({
@@ -1647,6 +1655,298 @@ describe('My work’s bar for chosen rows (G1.5b)', () => {
   });
 });
 
+/** A done record, finished `daysAgo` days before today at noon UTC (the fixtures' workspace reads its days in UTC). */
+const finished = (n: number, daysAgo: number, over: Partial<WorkItem> = {}): WorkItem =>
+  record(n, {
+    title: `Finished ${String(n)}`,
+    state: 'done',
+    statusId: DONE,
+    completedAt: `${addDays(TODAY, -daysAgo)}T12:00:00.000Z`,
+    ...over,
+  });
+
+const doneTitles = (view: Awaited<ReturnType<typeof visit>>['view']): string[] =>
+  [...main(view).querySelectorAll<HTMLElement>('[data-line="done"]')].map(
+    (row) => row.querySelector('[title]')?.getAttribute('title') ?? '',
+  );
+
+describe('Done lately (D-413)', () => {
+  test('reads the work finished since the start of the day six days ago, and draws it newest first under the sections', async () => {
+    const { view, sent } = await visit({
+      items: [
+        ...ITEMS,
+        finished(20, 3),
+        finished(21, 0),
+        finished(22, 6, { projectId: null, number: null, statusId: null }),
+      ],
+    });
+    expect(sent.asked).toContainEqual({
+      state: 'done',
+      completed_from: `${addDays(TODAY, -6)}T00:00:00.000Z`,
+      limit: 100,
+    });
+    const head = must(main(view).querySelector<HTMLElement>('[data-line="done-head"]'));
+    expect(head.querySelector('[data-group-pill]')?.textContent).toBe(
+      'Done lately3, 3 items finished',
+    );
+    expect(head.textContent).toContain('Finished in the last 7 days, newest first');
+    expect(doneTitles(view)).toEqual(['Finished 21', 'Finished 20', 'Finished 22']);
+    const rows = [...main(view).querySelectorAll<HTMLElement>('[data-line="done"]')];
+    expect(rows[0]?.textContent).toContain('IZM-21');
+    expect(rows[0]?.textContent).toContain('Done today');
+    expect(rows[1]?.textContent).toMatch(/Done \w/);
+    // In no project: the status is Done and the project No project.
+    expect(rows[2]?.textContent).toContain('No project');
+    // After Do later, never among the sections' rows.
+    const all = [...main(view).querySelectorAll<HTMLElement>('[data-line]')];
+    expect(all.indexOf(head)).toBeGreaterThan(
+      all.findIndex(
+        (line) => line.dataset['section'] === 'later' && line.dataset['line'] === 'head',
+      ),
+    );
+    expect(sectionTitles(view)).not.toContain('Finished 21');
+    view.unmount();
+  });
+
+  test('a finished row opens its item, by a click or Enter, and takes no move, choice or Alt+arrow', async () => {
+    const { view, sent } = await visit({ items: [...ITEMS, finished(20, 1)] });
+    const row = must(main(view).querySelector<HTMLElement>('[data-line="done"]'));
+    expect(row.querySelector('[role="checkbox"]')).toBeNull();
+    expect(row.querySelector('[data-blocked-tip]')).toBeNull();
+    const alt = fireEvent.keyDown(row, { key: 'ArrowDown', altKey: true });
+    expect(alt).toBe(false);
+    fireEvent.keyDown(row, { key: 'm' });
+    fireEvent.keyDown(row, { key: ' ' });
+    await settle();
+    expect(sent.placed).toEqual([]);
+    expect(sent.unplaced).toEqual([]);
+    expect(view.queryByRole('menu')).toBeNull();
+    // Every row chosen is every open row: the record is not one.
+    fireEvent.click(within(main(view)).getByRole('checkbox', { name: 'Select every item shown' }));
+    await settle();
+    expect(row.getAttribute('aria-selected')).toBeNull();
+    expect(main(view).querySelector('[data-selection-bar] [role="status"]')?.textContent).toBe(
+      '4 selected',
+    );
+    fireEvent.keyDown(row, { key: 'Enter' });
+    await settle();
+    expect(view.world.history.stack.at(-1)).toContain(`/projects/p/${PROJECT_ID}?item=${id(20)}`);
+    view.unmount();
+  });
+
+  test('a click on a finished row of no project opens it in No project', async () => {
+    const { view } = await visit({
+      items: [...ITEMS, finished(22, 1, { projectId: null, number: null, statusId: null })],
+    });
+    fireEvent.click(must(main(view).querySelector<HTMLElement>('[data-line="done"]')));
+    await settle();
+    expect(view.world.history.stack.at(-1)).toContain(`item=${id(22)}`);
+    view.unmount();
+  });
+
+  test('ten rows at most, the newest; how many more is said', async () => {
+    const many = Array.from({ length: 12 }, (_, at) =>
+      finished(100 + at, 0, { completedAt: `${TODAY}T${String(at).padStart(2, '0')}:00:00.000Z` }),
+    );
+    const { view } = await visit({ items: [...ITEMS, ...many] });
+    expect(doneTitles(view)).toHaveLength(10);
+    expect(doneTitles(view)[0]).toBe('Finished 111');
+    expect(main(view).querySelector('[data-line="done-note"]')?.textContent).toBe(
+      'Showing the newest 10 of 12',
+    );
+    view.unmount();
+  });
+
+  test('nothing finished lately says so; the search narrows it like the sections', async () => {
+    const empty = await visit();
+    expect(main(empty.view).querySelector('[data-line="done-note"]')?.textContent).toBe(
+      'Nothing finished in the last 7 days',
+    );
+    empty.view.unmount();
+    const { view } = await visit({ items: [...ITEMS, finished(20, 1), finished(21, 2)] });
+    await person().type(
+      within(main(view)).getByRole('searchbox', { name: 'Search my items' }),
+      'izm-21',
+    );
+    await settle();
+    expect(doneTitles(view)).toEqual(['Finished 21']);
+    await person().type(
+      within(main(view)).getByRole('searchbox', { name: 'Search my items' }),
+      'zzz',
+    );
+    await settle();
+    expect(main(view).querySelector('[data-line="done-note"]')?.textContent).toBe(
+      'No item here matches “izm-21zzz”',
+    );
+    view.unmount();
+  });
+
+  test('its read loading or failed is said on its own line, with Retry, while the open work is drawn', async () => {
+    let fail = true;
+    let hold: (() => void) | null = null;
+    const { view } = await visit({
+      over: {
+        myWork: (_workspace, query) => {
+          if (query.state !== 'done')
+            return Promise.resolve({
+              data: [...ITEMS],
+              nextCursor: null,
+              placements: { ...PLACEMENTS },
+            });
+          if (fail) return Promise.reject(new ApiError(500, 'INTERNAL', 'down'));
+          return new Promise((resolve) => {
+            hold = (): void => {
+              resolve({ data: [finished(20, 1)], nextCursor: null, placements: {} });
+            };
+          });
+        },
+      },
+    });
+    await waitFor(() => {
+      expect(main(view).querySelector('[data-line="done-note"]')?.textContent).toBe(
+        'What you finished couldn’t load.Retry',
+      );
+    });
+    expect(sectionTitles(view)).toHaveLength(4);
+    fail = false;
+    const note = must(main(view).querySelector<HTMLElement>('[data-line="done-note"]'));
+    fireEvent.keyDown(note, { key: 'Enter' });
+    await waitFor(() => {
+      expect(main(view).querySelector('[data-line="done-note"]')?.getAttribute('aria-busy')).toBe(
+        null,
+      );
+      expect(hold).not.toBeNull();
+    });
+    act(() => {
+      hold?.();
+    });
+    await waitFor(() => {
+      expect(doneTitles(view)).toEqual(['Finished 20']);
+    });
+    view.unmount();
+  });
+
+  test('a first read on its way says it is loading; Retry by its button', async () => {
+    let calls = 0;
+    const { view } = await visit({
+      over: {
+        myWork: (_workspace, query) => {
+          if (query.state !== 'done')
+            return Promise.resolve({
+              data: [...ITEMS],
+              nextCursor: null,
+              placements: { ...PLACEMENTS },
+            });
+          calls += 1;
+          return calls === 1
+            ? Promise.reject(new ApiError(500, 'INTERNAL', 'down'))
+            : new Promise(() => undefined);
+        },
+      },
+    });
+    const retry = await within(main(view)).findByRole('button', { name: 'Retry' });
+    fireEvent.click(retry);
+    await waitFor(() => {
+      const note = must(main(view).querySelector<HTMLElement>('[data-line="done-note"]'));
+      expect(note.textContent).toBe('Loading what you finished');
+    });
+    view.unmount();
+  });
+
+  test('folds from its chevron, Enter or the arrows, and opens again', async () => {
+    const { view } = await visit({ items: [...ITEMS, finished(20, 1)] });
+    fireEvent.click(within(main(view)).getByRole('button', { name: 'Collapse Done lately' }));
+    await settle();
+    expect(doneTitles(view)).toEqual([]);
+    const head = (): HTMLElement =>
+      must(main(view).querySelector<HTMLElement>('[data-line="done-head"]'));
+    expect(head().dataset['collapsed']).toBe('true');
+    fireEvent.keyDown(head(), { key: 'Enter' });
+    await settle();
+    expect(doneTitles(view)).toEqual(['Finished 20']);
+    act(() => {
+      head().focus();
+    });
+    fireEvent.keyDown(head(), { key: 'ArrowLeft' });
+    await settle();
+    expect(doneTitles(view)).toEqual([]);
+    fireEvent.keyDown(head(), { key: 'ArrowRight' });
+    await settle();
+    expect(doneTitles(view)).toEqual(['Finished 20']);
+    view.unmount();
+  });
+
+  test('an item marked done from its row is read into Done lately', async () => {
+    const { view } = await visit();
+    fireEvent.click(
+      within(rowOf(view, 'release notes')).getByRole('button', { name: 'Mark done' }),
+    );
+    await waitFor(() => {
+      expect(doneTitles(view)).toEqual(['Write the release notes']);
+    });
+    view.unmount();
+  });
+
+  test('with nothing open, what was finished lately is under “No open items”, each row opening its item', async () => {
+    const { view } = await visit({ items: [finished(20, 2), finished(21, 0)], hadWork: true });
+    expect(main(view).textContent).toContain('No open items');
+    const block = within(main(view)).getByRole('region', { name: 'Done lately' });
+    const buttons = within(block).getAllByRole('button');
+    expect(buttons.map((each) => each.textContent.includes('Finished 21'))).toEqual([true, false]);
+    fireEvent.click(must(buttons[1]));
+    await settle();
+    expect(view.world.history.stack.at(-1)).toContain(`/projects/p/${PROJECT_ID}?item=${id(20)}`);
+    view.unmount();
+  });
+
+  test('with nothing open, a failed read of what was finished is said under the state, with Retry', async () => {
+    let calls = 0;
+    const { view } = await visit({
+      hadWork: true,
+      items: [],
+      over: {
+        myWork: (_workspace, query) => {
+          if (query.state !== 'done')
+            return Promise.resolve({
+              data: query.limit === 1 ? [finished(20, 1)] : [],
+              nextCursor: null,
+              placements: {},
+            });
+          calls += 1;
+          return calls === 1
+            ? Promise.reject(new ApiError(500, 'INTERNAL', 'down'))
+            : Promise.resolve({ data: [finished(20, 1)], nextCursor: null, placements: {} });
+        },
+      },
+    });
+    const block = await within(main(view)).findByRole('region', { name: 'Done lately' });
+    expect(block.textContent).toContain('What you finished couldn’t load.');
+    // Reached by Tab: no row of a list takes the focus for it here.
+    const retry = within(block).getByRole('button', { name: 'Retry' });
+    expect(retry.hasAttribute('tabindex')).toBe(false);
+    await person().click(retry);
+    await waitFor(() => {
+      expect(within(block).getAllByRole('button')[0]?.textContent).toContain('Finished 20');
+    });
+    view.unmount();
+  });
+
+  test('with nothing open and nothing finished lately, only the state', async () => {
+    const { view } = await visit({ items: [], hadWork: true });
+    expect(main(view).textContent).toContain('No open items');
+    expect(within(main(view)).queryByRole('region', { name: 'Done lately' })).toBeNull();
+    view.unmount();
+  });
+
+  test('in Turkish', async () => {
+    const { view } = await visit({ items: [...ITEMS, finished(20, 0)], locale: 'tr' });
+    const head = must(main(view).querySelector<HTMLElement>('[data-line="done-head"]'));
+    expect(head.querySelector('[data-group-pill]')?.textContent).toBe('Son bitenler1, 1 iş bitti');
+    expect(main(view).querySelector('[data-line="done"]')?.textContent).toContain('Bugün bitti');
+    view.unmount();
+  });
+});
+
 describe('Blocked (D-413)', () => {
   const by = (count: number): BlockedBy => ({
     count,
@@ -1683,6 +1983,7 @@ describe('Blocked (D-413)', () => {
 
   test('a blocker with no key is named by its title; the screen passes axe with both new parts', async () => {
     const { view } = await visit({
+      items: [...ITEMS, finished(20, 1)],
       blocked: { [id(1)]: { count: 1, first: { id: id(901), key: null, title: 'Kişisel iş' } } },
     });
     expect(rowOf(view, 'Sözleşme').textContent).toContain('Blocked by Kişisel iş');

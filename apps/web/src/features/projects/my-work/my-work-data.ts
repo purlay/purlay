@@ -31,12 +31,15 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { useSession } from '../../session/session';
 import { useWorkspace } from '../../shell/workspace';
 import { useRefetchOnWindowFocus } from '../project-store';
+import { useWorkspaceDays } from '../workspace-days';
 import { projectQuery } from '../project-work';
 import { useProjectsApi } from '../projects-api';
 import { requestDetail, useWorkToast } from '../parts/work-toast';
 import {
   MY_WORK_PAGE_SIZE,
   applyMove,
+  doneLatelySince,
+  newestDone,
   readMyWork,
   sectionOf,
   sectionsOf,
@@ -77,6 +80,39 @@ export const useMyWork = (): UseQueryResult<MyWorkRead> => {
       if (data.items.length > 0) return { ...data, hadWork: true };
       const any = await api.myWork(workspace.id, { limit: 1 }, signal);
       return { ...data, hadWork: any.data.length > 0 };
+    },
+  });
+  useRefetchOnWindowFocus(read.refetch);
+  return read;
+};
+
+/**
+ * Done lately (G4.4, D-413): the person's work finished in the last seven days by the workspace's day, newest first. Every
+ * page is read, as the open list's are, since the server pages done work in due order: the newest finishes are anywhere in
+ * it. Its own query beside the open list's, so a placement never reads it again, and a change to any item does.
+ */
+export const useDoneLately = (today: string): UseQueryResult<readonly WorkItem[]> => {
+  const api = useProjectsApi();
+  const { workspace } = useWorkspace();
+  const { format } = useWorkspaceDays();
+  const since = doneLatelySince(today);
+  const read = useQuery({
+    queryKey: keys.myWorkDone(workspace.id, since),
+    queryFn: async ({ signal }): Promise<readonly WorkItem[]> => {
+      const from = format.dayStart(since);
+      const data = await readMyWork((after) =>
+        api.myWork(
+          workspace.id,
+          {
+            state: 'done',
+            completed_from: from,
+            limit: MY_WORK_PAGE_SIZE,
+            ...(after === undefined ? {} : { after }),
+          },
+          signal,
+        ),
+      );
+      return newestDone(data.items);
     },
   });
   useRefetchOnWindowFocus(read.refetch);

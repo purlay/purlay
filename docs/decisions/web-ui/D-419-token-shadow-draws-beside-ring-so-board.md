@@ -22,12 +22,13 @@ fill and a faint shadow alone, which in dark is almost nothing.
   compared before and after, at 1440 and 390 in light and dark. Only these changed:
   - **A Board card**: its `edge-container` hairline at rest, `edge-strong` under the pointer, `work-focus` while open in the
     panel, `pill-red-dot` after a refused move. Kept: the Board design draws them, and the code always asked for them. The
-    card carried under the pointer (`edge-strong` with `shadow-lift`), the two card edges stacked under a carried card
-    (D-416) and the loading skeleton's cards are the same rule. A card chosen for the bar keeps its 2px inner line and no
+    card carried under the pointer (`edge-strong` with `shadow-lift`) and the loading skeleton's cards draw theirs
+    too, and the two card edges stacked under a carried card (D-416) use the same classes. A card chosen for the bar keeps its 2px inner line and no
     shadow (D-416).
   - **A segmented control's key** (the view tabs, the density switch): D-400 gives it a button's soft edge (`button-edge`)
     as an inner ring, but `shadow-work-segment` also held a 1px outer edge of its own. Both drawn read as a 2px line. The
-    token's own edge is removed, so the key wears the one edge D-400 describes. The Board's work-in-progress switch, which
+    token's own edge is removed, so the key wears the one edge D-400 describes: a 1px opaque line inside it where a
+    translucent one stood outside it, a little firmer in light. The Board's work-in-progress switch, which
     D-400 names too, now shows that same edge for the first time.
   - **A Timeline bar on the critical path while it is dragged** keeps its `timeline-critical` ring beside the drag's shadow.
 - **A pill under the pointer** (`PILL_HOVER` in `parts/pill.tsx`): its hover edge (`shadow-pill-hover`) used to replace the
@@ -36,7 +37,7 @@ fill and a faint shadow alone, which in dark is almost nothing.
 - **Contrast of the state rings,** against the card's fill and the ground it sits on, computed from the page's colours. Light:
   open ring 4.16:1 on the chosen tint and 5.17:1 on the page; refused ring 4.83:1 on the card and the page. Dark and
   midnight: open ring 4.54:1 and 6.22:1; refused ring 6.21:1 and 6.97:1. On a column tinted as the drop target the refused
-  ring is 4.08:1 at its lowest (light, violet), a new pair in `pairs.ts`. The resting hairline is decorative: 1.47:1 in light,
+  ring is 4.08:1 at its lowest in light (violet) and 6.81:1 in dark and midnight (green), a new pair in `pairs.ts`. The resting hairline is decorative: 1.47:1 in light,
   1.31:1 on the card in dark. No ring glows: each is 1px, solid, with no blur.
 
 **Rejected.**

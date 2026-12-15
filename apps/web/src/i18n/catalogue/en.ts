@@ -2840,8 +2840,8 @@ export const en = {
     other: 'Assigned {count} items to {name}',
   },
   'projects.bulk.unassigned': {
-    one: 'Nobody is assigned {count} item now',
-    other: 'Nobody is assigned {count} items now',
+    one: 'Unassigned {count} item',
+    other: 'Unassigned {count} items',
   },
   'projects.bulk.dated': {
     one: 'Due date set to {date} on {count} item',

@@ -25,7 +25,7 @@ Undos.
   the server's pace and said once with one Undo (`views/bulk-changes.ts`). It is drawn outside the Board's sideways scroller,
   so it stays at the foot of the view however far the columns are scrolled. Clear gives the focus back to a chosen card. The
   bulk delete is shared with the List (`views/bulk-delete.tsx`). After it, the focus goes to the first card left in the first
-  chosen card's column, else the Board's first card.
+  chosen card's column, else the Board's first card. A card under a chosen one goes with it, so it is never "left".
 - **A drag of a chosen card carries every chosen card.** The card under the pointer shows two card edges stacked under it and
   the count on a badge at its corner. The chosen cards stay faint in their places while they travel. Let go on another column,
   they go to its status, or by person to that person (nobody on Nobody's column), as one change of many with one toast and

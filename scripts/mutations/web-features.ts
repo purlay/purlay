@@ -1071,8 +1071,8 @@ export const WEB_FEATURES: readonly Mutation[] = [
     id: 'projects-board-choose-folded-card-counted',
     why: 'a chosen card in a folded column is still counted and changed by the bar, though the person can no longer see it (D-416)',
     file: 'apps/web/src/features/projects/views/board-choice.tsx',
-    find: '    () => (chosen.size === 0 ? chosen : new Set([...chosen].filter((id) => columnOf.has(id)))),',
-    replace: '    () => chosen,',
+    find: '        : new Set([...chosen].filter((id) => columnOf.has(id))),',
+    replace: '        : new Set(chosen),',
     tests: ['apps/web/src/features/projects/views/board-choose.test.tsx'],
   },
   {
@@ -1106,6 +1106,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     file: 'apps/web/src/features/projects/parts/board-card.tsx',
     find: "            ? 'bg-table-selected inset-ring-2 inset-ring-check-fill focus-visible:outline-offset-focus'",
     replace: "            ? 'bg-table-selected'",
+    tests: ['apps/web/src/features/projects/views/board-choose.test.tsx'],
+  },
+  {
+    id: 'projects-board-delete-focus-on-a-gone-sub-item',
+    why: 'after a bulk delete the focus goes to a card under a chosen parent, which goes with it, and the focus falls to the page (D-416)',
+    file: 'apps/web/src/features/projects/views/board-view.tsx',
+    find: '          const left = drawn.flat().filter((card) => !goes(card.id));',
+    replace: '          const left = drawn.flat().filter((card) => !choice.selected.has(card.id));',
     tests: ['apps/web/src/features/projects/views/board-choose.test.tsx'],
   },
   {

@@ -307,6 +307,25 @@ describe('the bar over chosen cards', () => {
     await leave(world);
   });
 
+  test('after a delete the focus skips a card that goes with a chosen parent', async () => {
+    const world = await board({
+      items: ITEMS.map((each) =>
+        each.id === id(3) ? { ...each, parentId: id(2), depth: 3 } : each,
+      ),
+    });
+    await click(world, 'Kira sözleşmesi', { metaKey: true });
+    const bar = world.view.getByRole('toolbar', { name: 'Selected items' });
+    await person().click(within(bar).getByRole('button', { name: 'Delete' }));
+    const dialog = await world.view.findByRole('dialog');
+    await person().click(within(dialog).getByRole('button', { name: 'Delete' }));
+    await settle();
+    expect(world.deleted).toEqual([id(2)]);
+    await waitFor(() => {
+      expectFocusOn(cardOf(world, 'Tabela tasarımı'));
+    });
+    await leave(world);
+  });
+
   test('a card that is no longer drawn (its column folded) is not counted or acted on', async () => {
     localStorage.clear();
     const world = await board();
@@ -403,7 +422,7 @@ describe('a drag of a chosen card', () => {
     // Dogancan's column first, then Nobody's.
     await drag(world, 'Işık planı', 350);
     expect(sent(world).map((each) => each.request)).toEqual([{ assigneeId: null }]);
-    expect(await world.view.findByText('Nobody is assigned 1 item now')).toBeDefined();
+    expect(await world.view.findByText('Unassigned 1 item')).toBeDefined();
     await leave(world);
   });
 

@@ -850,6 +850,12 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   const [hovered, setHovered] = useState<string | null>(null);
   const [pressed, setPressed] = useState<string | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
+  const carriedList = drag?.carried ?? null;
+  // Asked of every card on every move of the pointer: a set, not a search of the carried cards.
+  const carriedIds = useMemo(
+    () => (carriedList === null ? null : new Set(carriedList.map((each) => each.id))),
+    [carriedList],
+  );
   const [settling, setSettling] = useState<string | null>(null);
   const press = useRef<{ itemId: string; x: number; y: number; box: DOMRect } | null>(null);
   const dragged = useRef(false);
@@ -1238,9 +1244,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     const edit = work.rights.edit;
     const live = card.id === hovered || card.id === pressed || card.id === focused;
     const picked = choice.selected.has(card.id);
-    const carried =
-      drag !== null &&
-      (drag.carried?.some((each) => each.id === card.id) ?? drag.itemId === card.id);
+    const carried = drag !== null && (carriedIds?.has(card.id) ?? drag.itemId === card.id);
     return (
       <BoardCard
         key={card.id}
@@ -1572,7 +1576,13 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
         onOpenChange={setDeletingMany}
         onConfirm={() => {
           // The focus goes to the first card left in the first chosen card's column, else the board's first: never the page's start.
-          const left = drawn.flat().filter((card) => !choice.selected.has(card.id));
+          // A card under a chosen one goes with it, at any depth.
+          const parents = new Map(
+            (work.allItems ?? work.items).map((item) => [item.id, item.parentId]),
+          );
+          const goes = (id: string | null): boolean =>
+            id !== null && (choice.selected.has(id) || goes(parents.get(id) ?? null));
+          const left = drawn.flat().filter((card) => !goes(card.id));
           const first = drawn.flat().find((card) => choice.selected.has(card.id));
           const next =
             left.find((card) => first !== undefined && laneOf(card) === laneOf(first)) ?? left[0];

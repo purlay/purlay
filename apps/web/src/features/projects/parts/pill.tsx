@@ -25,6 +25,12 @@ const PILL_HUE: Readonly<Record<Hue, string>> = {
   pink: 'bg-pill-pink-bg text-pill-pink-ink inset-ring inset-ring-pill-pink-edge',
 };
 
+/**
+ * A pill that opens something, under the pointer: its edge turns to a share of its words' colour (UX §2). The rest edge is a
+ * ring, drawn above any shadow, so it is cleared while the hover edge shows; a shadow utility no longer erases it (#1805).
+ */
+export const PILL_HOVER = 'hover:shadow-pill-hover hover:inset-ring-transparent';
+
 /** A bar of a priority's mark left unfilled, inside its badge: the badge's own edge colour. */
 const UNFILLED_BAR: Readonly<Record<Hue, string>> = {
   red: 'bg-pill-red-edge',

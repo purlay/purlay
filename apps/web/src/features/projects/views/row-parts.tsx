@@ -7,7 +7,7 @@ import type { ProjectStatus, SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { Face } from '../parts/face';
-import { DOT_TEXT, hueOfTone, pillLook, type Hue } from '../parts/pill';
+import { DOT_TEXT, PILL_HOVER, hueOfTone, pillLook, type Hue } from '../parts/pill';
 import { StatusGlyph, type StatusShape } from '../../../ui/status-glyph';
 import { WorkMenu, WorkMenuChoice, WorkMenuLabel } from '../parts/work-menu';
 import { useNarrow } from '../../shell/narrow';
@@ -161,7 +161,8 @@ export const StatusMenu = ({
           // On a phone the 24px pill takes a finger's 44 (polish v5.2), over the row's own padding.
           className={cn(
             pillLook(look.hue, 'md'),
-            'max-w-full hover:shadow-pill-hover max-phone:relative max-phone:after:absolute max-phone:after:-inset-x-1 max-phone:after:top-1/2 max-phone:after:h-touch max-phone:after:-translate-y-1/2',
+            PILL_HOVER,
+            'max-w-full max-phone:relative max-phone:after:absolute max-phone:after:-inset-x-1 max-phone:after:top-1/2 max-phone:after:h-touch max-phone:after:-translate-y-1/2',
           )}
         >
           <StatusGlyph shape={look.shape} />

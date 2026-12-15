@@ -7,7 +7,7 @@
  */
 import { itemHref } from '../../router/project-addresses';
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
-import { act, fireEvent, within } from '@testing-library/react';
+import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import type {
   ChangedWorkItem,
   CreateWorkItemRequest,
@@ -209,8 +209,12 @@ describe('the address the Issues screen had', () => {
       { path: '/w/acme/issues' },
     );
     expect(view.world.history.stack).toEqual(['/w/acme/projects/none']);
+    // Through the old address the items are read only after it is replaced, a few turns later than on a direct visit: on a
+    // busy runner, after `visit` has settled. Waited for, as a person would.
+    await waitFor(() => {
+      expect(rowOf(view, 'Item 1')).toBeDefined();
+    });
     expect(view.getByRole('heading', { level: 1, name: 'No project' })).toBeDefined();
-    expect(rowOf(view, 'Item 1')).toBeDefined();
     view.unmount();
   });
 });

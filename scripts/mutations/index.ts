@@ -66,6 +66,7 @@ import { WEB_FEATURES_FOLLOWED } from './web-features-followed';
 import { WEB_FEATURES_SETTINGS } from './web-features-settings';
 import { WEB_FEATURES_SIDEBAR } from './web-features-sidebar';
 import { WEB_REALTIME } from './web-realtime';
+import { WEB_TESTING } from './web-testing';
 
 export const MUTATIONS_BY_AREA: Readonly<Record<AreaName, readonly Mutation[]>> = {
   repo: REPO,
@@ -114,6 +115,7 @@ export const MUTATIONS_BY_AREA: Readonly<Record<AreaName, readonly Mutation[]>> 
   'api-testing': API_TESTING,
   'web-core': WEB_CORE,
   'web-realtime': WEB_REALTIME,
+  'web-testing': WEB_TESTING,
   'web-features': WEB_FEATURES,
   'web-features-shared': WEB_FEATURES_SHARED,
   'web-features-channel': WEB_FEATURES_CHANNEL,

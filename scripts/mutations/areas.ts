@@ -121,6 +121,7 @@ export const AREAS = [
     ],
   },
   { name: 'web-realtime', prefixes: ['apps/web/src/realtime/'] },
+  { name: 'web-testing', prefixes: ['apps/web/src/testing/'] },
   { name: 'web-features', prefixes: ['apps/web/src/features/'] },
   { name: 'web-features-shared', prefixes: ['apps/web/src/features/chat/shared/'] },
   { name: 'web-features-channel', prefixes: ['apps/web/src/features/chat/channel/'] },

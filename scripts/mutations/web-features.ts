@@ -1011,6 +1011,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/administration/problems.test.tsx'],
   },
   {
+    id: 'project-world-draws-before-the-screen-chunk',
+    why: 'every projects test that opens a project looks for its rows after a fixed number of turns, and on a cold CI run the screen has not arrived yet: the suite fails for no fault of the code (#1707)',
+    file: 'apps/web/src/features/projects/testing/project-world.tsx',
+    find: "    import('../project-screen'),\n",
+    replace: '',
+    tests: ['apps/web/src/features/projects/testing/project-world.test.tsx'],
+  },
+  {
     id: 'projects-delete-asks-without-the-title',
     why: 'the question before a delete does not say which item, so the wrong one of a long list is deleted',
     file: 'apps/web/src/features/projects/views/list-view.tsx',

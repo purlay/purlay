@@ -488,6 +488,12 @@ export const PAIRS: readonly Pair[] = [
     BOUNDARY,
     'the keyboard ring on a card of a Board column that is tinted as the drop target (D-402)',
   ),
+  ...cross(
+    ['pill-red-dot'],
+    BOARD_TINTS,
+    BOUNDARY,
+    'the ring of a Board card whose move was refused, in a column tinted as the drop target; drawn beside its shadow since D-419',
+  ),
   ...HUES.flatMap((hue) =>
     ['table-surface', 'table-page'].map((background): Pair => ({
       foreground: `pill-${hue}-dot`,

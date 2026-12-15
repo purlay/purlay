@@ -1,7 +1,7 @@
 /**
  * Choosing List rows on a phone (D-413, #1705): a held row is chosen, then a tap chooses another or lets it go, and the bar is
  * the sheet My work's is. At rest the box's column is not drawn (D-383) but stays for a screen reader; a short press still
- * opens the item, a drift is a scroll, a mouse never holds, and a press on the row's own control is the control's.
+ * opens the item, a drift is a scroll, a mouse's other buttons never hold, and a press on the row's own control is the control's.
  */
 import { afterEach, describe, expect, jest, test } from 'bun:test';
 import { act, fireEvent, within } from '@testing-library/react';
@@ -168,12 +168,34 @@ describe('choosing List rows on a phone', () => {
     });
   });
 
-  test('a mouse never holds, a press on the row’s own control is the control’s, and a guest chooses nothing', async () => {
+  test('a mouse’s main button holds as a finger does at a phone’s width; at a desk nothing holds', async () => {
     await onPhone(async () => {
       const world = await open();
       const target = within(rowOf(world, KIRA)).getByTitle(KIRA);
       jest.useFakeTimers();
       fireEvent.pointerDown(target, { pointerType: 'mouse', button: 0 });
+      act(() => {
+        jest.advanceTimersByTime(HOLD_MS);
+      });
+      fireEvent.pointerUp(target, { pointerType: 'mouse' });
+      fireEvent.click(target);
+      jest.useRealTimers();
+      await settle();
+      expect(chosenCount(world)).toBe('1 selected');
+      await leave(world);
+    });
+    const desk = await open();
+    await press(desk, KIRA, HOLD_MS);
+    expect(chosenCount(desk)).toBeNull();
+    await leave(desk);
+  });
+
+  test('another mouse button never holds, a press on the row’s own control is the control’s, and a guest chooses nothing', async () => {
+    await onPhone(async () => {
+      const world = await open();
+      const target = within(rowOf(world, KIRA)).getByTitle(KIRA);
+      jest.useFakeTimers();
+      fireEvent.pointerDown(target, { pointerType: 'mouse', button: 2 });
       act(() => {
         jest.advanceTimersByTime(HOLD_MS);
       });

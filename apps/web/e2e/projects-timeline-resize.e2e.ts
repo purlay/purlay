@@ -5,14 +5,14 @@
  */
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { addItem, makeProject, snapshotOf } from './projects-world';
+import { addItem, makeProject, snapshotOf, todayOf } from './projects-world';
 import { uniqueName } from './support';
 
 const DAY_MS = 86_400_000;
 
-/** A day `offset` days from today, as the API writes it (the browser tests' zone is UTC). */
-const dayFrom = (offset: number): string =>
-  new Date(Date.now() + offset * DAY_MS).toISOString().slice(0, 10);
+/** A day `offset` days after `day`, as the API writes it (the browser tests' zone is UTC). */
+const dayAfter = (day: string, offset: number): string =>
+  new Date(Date.parse(`${day}T00:00:00.000Z`) + offset * DAY_MS).toISOString().slice(0, 10);
 
 /** The width of a day the grid draws at, from its one custom property. */
 const dayWidth = (page: Page): Promise<number> =>
@@ -20,7 +20,7 @@ const dayWidth = (page: Page): Promise<number> =>
     .locator('[data-timeline-scroller]')
     .evaluate((element) => Number.parseFloat(getComputedStyle(element).getPropertyValue('--day')));
 
-/** Presses an edge and carries it `px` across, in steps, as a hand does; `release` lets go. */
+/** Presses an edge and carries it `px` across, in steps, as a hand does; the caller lets go. */
 const pull = async (page: Page, edge: Locator, px: number): Promise<void> => {
   const box = await edge.boundingBox();
   if (box === null) throw new Error('the edge is not drawn');
@@ -44,8 +44,13 @@ test.describe('the Timeline’s edges', () => {
     const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
     const [stage] = made.stages;
     if (stage === undefined) throw new Error('no stage');
-    const start = dayFrom(-2);
-    const due = dayFrom(4);
+    await signIn();
+    // Every day the test names, from the page's own today read once: a run across midnight compares the same days.
+    const today = await todayOf(page);
+    const start = dayAfter(today, -2);
+    const due = dayAfter(today, 4);
+    const dueLater = dayAfter(today, 6);
+    const startEarlier = dayAfter(today, -3);
     const added = await addItem(owner, tenant.workspaceId, made.detail.id, 'Sözleşme taslağı', {
       parentId: stage.id,
       startsOn: start,
@@ -58,7 +63,6 @@ test.describe('the Timeline’s edges', () => {
       return `${item?.startsOn ?? '-'} ${item?.dueOn ?? '-'}`;
     };
 
-    await signIn();
     await page.goto(`${made.path}?view=timeline`);
     const row = page.locator(`[data-timeline-row][data-item-id="${added.id}"]`);
     const bar = row.locator('[data-timeline-bar]');
@@ -78,7 +82,7 @@ test.describe('the Timeline’s edges', () => {
     await expect(page.locator('[data-timeline-resize]')).toHaveText(/ · 9 (days|gün)$/);
     await page.mouse.up();
     await expect(page.locator('[data-timeline-resize]')).toHaveCount(0);
-    await expect.poll(daysOf).toBe(`${start} ${dayFrom(6)}`);
+    await expect.poll(daysOf).toBe(`${start} ${dueLater}`);
     await page.getByRole('button', { name: /^(Undo|Geri al)$/ }).click();
     await expect.poll(daysOf).toBe(`${start} ${due}`);
 
@@ -94,7 +98,7 @@ test.describe('the Timeline’s edges', () => {
     const url = page.url();
     await row.focus();
     await page.keyboard.press('ControlOrMeta+ArrowLeft');
-    await expect.poll(daysOf).toBe(`${dayFrom(-3)} ${due}`);
+    await expect.poll(daysOf).toBe(`${startEarlier} ${due}`);
     expect(page.url()).toBe(url);
   });
 });

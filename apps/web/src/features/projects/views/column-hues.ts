@@ -77,5 +77,9 @@ export const COLUMN_HEAD = {
   third: 'flex h-4 min-w-0 items-center gap-2 pl-2',
 } as const;
 
-/** The ring a column wears while it is the drop target: inside its edge, so the board's scroller never clips it. */
-export const COLUMN_DROP_RING = 'outline-focus -outline-offset-focus outline-drop-edge';
+/**
+ * The ring a column wears while it is the drop target: inside its edge, so the board's scroller never clips it. Opaque
+ * `work-focus`, not the translucent `drop-edge` (about 1.9:1 on a well): a neutral column's drop tint is its well's own,
+ * so there the ring alone says where the card goes and holds 3:1 on every tint (D-418).
+ */
+export const COLUMN_DROP_RING = 'outline-focus -outline-offset-focus outline-work-focus';

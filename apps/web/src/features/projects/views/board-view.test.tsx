@@ -597,6 +597,36 @@ describe('a card carried by the pointer', () => {
     });
     expect(view.container.querySelector('[data-lifted-card]')).toBeNull();
   });
+
+  test('the whole well under it is the drop target: its hue’s tint in place of the ground, inside the opaque focus ring (D-418)', async () => {
+    const { view } = await draw();
+    const wells = [...view.container.querySelectorAll<HTMLElement>('section[data-board-column]')];
+    // Side by side, 300 apart, as the board lays them out.
+    wells.forEach((well, index) => {
+      well.getBoundingClientRect = (): DOMRect => new DOMRect(index * 300, 0, 280, 600);
+    });
+    const home = card(view, 'IZM-14').closest('section');
+    const target = wells.find((well) => well !== home);
+    if (target === undefined) throw new Error('one column only');
+    const x = wells.indexOf(target) * 300 + 4;
+    press(card(view, 'IZM-14'), 40, 20);
+    carry(60, 40);
+    // Over the well's own padding, beside its cards: the well still takes the card.
+    carry(x, 590);
+    expect(target.className).toContain('outline-work-focus');
+    expect(target.className).not.toContain('outline-drop-edge');
+    expect(target.className).not.toContain('bg-board-tint-neutral bg-');
+    expect(target.className.match(/\bbg-board-tint-\w+/g)).toHaveLength(1);
+    // The rest are wells at rest.
+    for (const well of wells.filter((each) => each !== target)) {
+      expect(well.className).not.toContain('outline-work-focus');
+      expect(well.className).toContain('bg-board-tint-neutral');
+    }
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    });
+    expect(target.className).not.toContain('outline-work-focus');
+  });
 });
 
 describe('the cards as the person chose them', () => {

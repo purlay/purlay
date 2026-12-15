@@ -379,11 +379,13 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     () => new Set([...chosen].filter((id) => tree.byId.has(id))),
     [chosen, tree],
   );
-  // On a phone a held row is chosen, and while any is, a tap chooses another (D-413): the column of boxes costs a title's
+  // On a phone a held row is chosen, and while any is, a tap chooses another (D-415): the column of boxes costs a title's
   // room there (D-383), so it is drawn only while rows are chosen (`data-choosing`, `tree-row.tsx`).
   const choosing = selected.size > 0 && work.rights.edit;
+  // The List holds one hold for all its rows, so a row whose item left under the finger (moved or removed by someone else) is
+  // not chosen half a second later: the tree is asked when the half second ends.
   const hold = useRowHold(phone && work.rights.edit, (id) => {
-    choose(id);
+    if (tree.byId.has(id)) choose(id);
   });
   /** An item as the tree holds it now: a row's line may be older than a change of it that moved nothing. */
   const rowNow = (item: SnapshotItem): SnapshotItem => tree.byId.get(item.id) ?? item;

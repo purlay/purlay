@@ -681,7 +681,7 @@ test.describe('at a phone’s width', () => {
       .locator('..');
     // At rest a phone draws no boxes (D-383): the column is there for a screen reader only.
     await expect(boxCell).toHaveCSS('opacity', '0');
-    // Held with the main button, as a finger holds (D-413): the project's phone width is a window, not a touch screen.
+    // Held with the main button, as a finger holds (D-415): the project's phone width is a window, not a touch screen.
     await page.mouse.move(at.x + 4, at.y + 4);
     await page.mouse.down();
     await page.clock.runFor(600);

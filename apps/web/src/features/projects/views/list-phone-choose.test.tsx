@@ -1,9 +1,10 @@
 /**
- * Choosing List rows on a phone (D-413, #1705): a held row is chosen, then a tap chooses another or lets it go, and the bar is
+ * Choosing List rows on a phone (D-415, #1705): a held row is chosen, then a tap chooses another or lets it go, and the bar is
  * the sheet My work's is. At rest the box's column is not drawn (D-383) but stays for a screen reader; a short press still
  * opens the item, a drift is a scroll, a mouse's other buttons never hold, and a press on the row's own control is the control's.
  */
 import { afterEach, describe, expect, jest, test } from 'bun:test';
+import type { SnapshotItem } from '@purlay/types';
 import { act, fireEvent, within } from '@testing-library/react';
 import { installDom } from '../../../testing/dom';
 import { person } from '../../../testing/user';
@@ -11,12 +12,13 @@ import {
   clearToasts,
   leave,
   open,
+  PROJECT_ID,
   rowOf,
   settle,
   tallViewports,
   type World,
 } from '../testing/project-world';
-import { HOLD_MS } from './row-hold';
+import { LONG_PRESS_MS } from '../../../ui/long-press';
 
 installDom();
 tallViewports();
@@ -96,7 +98,7 @@ describe('choosing List rows on a phone', () => {
     await onPhone(async () => {
       const world = await open();
       const before = world.here();
-      await press(world, KIRA, HOLD_MS);
+      await press(world, KIRA, LONG_PRESS_MS);
       expect(chosenCount(world)).toBe('1 selected');
       expect(world.here()).toBe(before);
       expect(box(world, KIRA).getAttribute('aria-checked')).toBe('true');
@@ -140,7 +142,7 @@ describe('choosing List rows on a phone', () => {
         jest.useFakeTimers();
         fireEvent.pointerDown(target, { pointerType: 'touch', clientX: 20, clientY: 20 });
         act(() => {
-          jest.advanceTimersByTime(HOLD_MS);
+          jest.advanceTimersByTime(LONG_PRESS_MS);
         });
         // A phone often sends no click after a long press, and none after a hold that turned into a scroll.
         if (end === 'lift') fireEvent.pointerUp(target, { pointerType: 'touch' });
@@ -157,6 +159,99 @@ describe('choosing List rows on a phone', () => {
     });
   });
 
+  test('a press held on the menu a row opened (its Status, portalled out of the row) is the menu’s, not the row’s hold', async () => {
+    await onPhone(async () => {
+      const world = await open();
+      await person().click(within(rowOf(world, KIRA)).getByRole('button', { name: /^Status/ }));
+      await settle();
+      const choice = world.view.getAllByRole('menuitemradio')[0];
+      if (choice === undefined) throw new Error('the Status menu has no choice');
+      // The choice is outside the row on the page, yet React hands its press to the row.
+      expect(rowOf(world, KIRA).contains(choice)).toBe(false);
+      jest.useFakeTimers();
+      fireEvent.pointerDown(choice, { pointerType: 'touch', clientX: 20, clientY: 20 });
+      act(() => {
+        jest.advanceTimersByTime(LONG_PRESS_MS);
+      });
+      jest.useRealTimers();
+      await settle();
+      expect(chosenCount(world)).toBeNull();
+      await leave(world);
+    });
+  });
+
+  test('a hold in flight is dropped when the window loses the focus or the page is hidden', async () => {
+    await onPhone(async () => {
+      const world = await open();
+      const target = within(rowOf(world, KIRA)).getByTitle(KIRA);
+      const hidden = Object.getOwnPropertyDescriptor(document, 'visibilityState');
+      jest.useFakeTimers();
+      fireEvent.pointerDown(target, { pointerType: 'touch', clientX: 20, clientY: 20 });
+      fireEvent.blur(window);
+      act(() => {
+        jest.advanceTimersByTime(LONG_PRESS_MS);
+      });
+      fireEvent.pointerDown(target, { pointerType: 'touch', clientX: 20, clientY: 20 });
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        get: () => 'hidden',
+      });
+      fireEvent(document, new Event('visibilitychange'));
+      act(() => {
+        jest.advanceTimersByTime(LONG_PRESS_MS);
+      });
+      if (hidden === undefined) Reflect.deleteProperty(document, 'visibilityState');
+      else Object.defineProperty(document, 'visibilityState', hidden);
+      jest.useRealTimers();
+      await settle();
+      expect(chosenCount(world)).toBeNull();
+      await leave(world);
+    });
+  });
+
+  test('a row whose item leaves the List under the finger is not chosen half a second later, nor when it comes back', async () => {
+    await onPhone(async () => {
+      const world = await open();
+      const { client } = world.view.world;
+      const found = client
+        .getQueriesData<{ readonly items: readonly SnapshotItem[] }>({
+          predicate: (query) => JSON.stringify(query.queryKey).includes(PROJECT_ID),
+        })
+        .find(([, data]) => Array.isArray(data?.items));
+      if (found?.[1] === undefined) throw new Error('the project has no snapshot');
+      const [key, snapshot] = found;
+      const target = within(rowOf(world, KIRA)).getByTitle(KIRA);
+      jest.useFakeTimers();
+      fireEvent.pointerDown(target, { pointerType: 'touch', clientX: 20, clientY: 20 });
+      // Someone else moves the item out of the project while the finger is down.
+      act(() => {
+        client.setQueryData(key, {
+          ...snapshot,
+          items: snapshot.items.filter((each) => each.title !== KIRA),
+        });
+        // The cache tells its readers on the next tick.
+        jest.advanceTimersByTime(1);
+      });
+      expect(world.view.queryByTitle(KIRA)).toBeNull();
+      act(() => {
+        jest.advanceTimersByTime(LONG_PRESS_MS);
+      });
+      act(() => {
+        client.setQueryData(key, snapshot);
+        jest.advanceTimersByTime(1);
+      });
+      // What the cache scheduled on the page's clock runs before the real clock is back, or it would never run.
+      act(() => {
+        jest.runOnlyPendingTimers();
+      });
+      jest.useRealTimers();
+      await settle();
+      expect(world.view.queryByTitle(KIRA)).not.toBeNull();
+      expect(chosenCount(world)).toBeNull();
+      await leave(world);
+    });
+  });
+
   test('a short press opens the item, and a finger that drifts is a scroll that chooses nothing', async () => {
     await onPhone(async () => {
       const world = await open();
@@ -166,14 +261,14 @@ describe('choosing List rows on a phone', () => {
       fireEvent.pointerDown(target, { pointerType: 'touch', clientX: 20, clientY: 20 });
       fireEvent.pointerMove(target, { pointerType: 'touch', clientX: 20, clientY: 60 });
       act(() => {
-        jest.advanceTimersByTime(HOLD_MS);
+        jest.advanceTimersByTime(LONG_PRESS_MS);
       });
       fireEvent.pointerCancel(target, { pointerType: 'touch' });
       jest.useRealTimers();
       await settle();
       expect(chosenCount(world)).toBeNull();
 
-      await press(world, KIRA, HOLD_MS - 100);
+      await press(world, KIRA, LONG_PRESS_MS - 100);
       expect(chosenCount(world)).toBeNull();
       expect(world.here()).not.toBe(before);
       await leave(world);
@@ -190,7 +285,7 @@ describe('choosing List rows on a phone', () => {
       // Android's long press asks for its menu while the finger is down.
       expect(fireEvent.contextMenu(target)).toBe(false);
       act(() => {
-        jest.advanceTimersByTime(HOLD_MS);
+        jest.advanceTimersByTime(LONG_PRESS_MS);
       });
       expect(fireEvent.contextMenu(target)).toBe(false);
       jest.useRealTimers();
@@ -207,7 +302,7 @@ describe('choosing List rows on a phone', () => {
       jest.useFakeTimers();
       fireEvent.pointerDown(target, { pointerType: 'mouse', button: 0 });
       act(() => {
-        jest.advanceTimersByTime(HOLD_MS);
+        jest.advanceTimersByTime(LONG_PRESS_MS);
       });
       fireEvent.pointerUp(target, { pointerType: 'mouse' });
       fireEvent.click(target);
@@ -217,7 +312,7 @@ describe('choosing List rows on a phone', () => {
       await leave(world);
     });
     const desk = await open();
-    await press(desk, KIRA, HOLD_MS);
+    await press(desk, KIRA, LONG_PRESS_MS);
     expect(chosenCount(desk)).toBeNull();
     await leave(desk);
   });
@@ -229,7 +324,7 @@ describe('choosing List rows on a phone', () => {
       jest.useFakeTimers();
       fireEvent.pointerDown(target, { pointerType: 'mouse', button: 2 });
       act(() => {
-        jest.advanceTimersByTime(HOLD_MS);
+        jest.advanceTimersByTime(LONG_PRESS_MS);
       });
       // Nothing held: the browser's own menu is left alone.
       expect(fireEvent.contextMenu(target)).toBe(true);
@@ -237,7 +332,7 @@ describe('choosing List rows on a phone', () => {
       if (pill === undefined) throw new Error('the row has no button');
       fireEvent.pointerDown(pill, { pointerType: 'touch' });
       act(() => {
-        jest.advanceTimersByTime(HOLD_MS);
+        jest.advanceTimersByTime(LONG_PRESS_MS);
       });
       jest.useRealTimers();
       await settle();
@@ -245,7 +340,7 @@ describe('choosing List rows on a phone', () => {
       await leave(world);
 
       const guest = await open({ guest: true });
-      await press(guest, KIRA, HOLD_MS);
+      await press(guest, KIRA, LONG_PRESS_MS);
       expect(chosenCount(guest)).toBeNull();
       expect(guest.main().querySelector('[data-choosing]')).toBeNull();
       await leave(guest);

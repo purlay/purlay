@@ -18,7 +18,8 @@ import { renderApp } from '../../../testing/render';
 import { person } from '../../../testing/user';
 import { Toaster } from '../../../ui/toast';
 import { ContentPortsContext } from '../../content/content-ports';
-import { LONG_PRESS_MS, isMenuKey } from './row-menu';
+import { isMenuKey } from './row-menu';
+import { LONG_PRESS_MS } from '../../../ui/long-press';
 
 installDom();
 

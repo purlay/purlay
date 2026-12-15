@@ -20,12 +20,7 @@ import { useStar } from '../channel/star-toggle';
 import { useContentPorts } from '../../content/content-ports';
 import type { MenuAnchor } from '../../../ui/menu';
 import { useToast } from '../../../ui/toast';
-
-/** How long a finger holds a row before its menu opens: a phone's own long press. */
-export const LONG_PRESS_MS = 500;
-
-/** How far a held finger may drift, in CSS pixels, before it is a scroll and not a press. */
-const DRIFT = 10;
+import { LONG_PRESS_MS, driftedPastPress } from '../../../ui/long-press';
 
 let loading: Promise<typeof Deferred> | null = null;
 
@@ -149,7 +144,7 @@ export const useRowMenu = (
     },
     onPointerMove: (event) => {
       const at = press.current;
-      if (at !== null && Math.hypot(event.clientX - at.x, event.clientY - at.y) > DRIFT) letGo();
+      if (at !== null && driftedPastPress(at, event)) letGo();
     },
     onPointerUp: letGo,
     onPointerCancel: letGo,

@@ -456,7 +456,7 @@ Deploying, self-hosting, configuration, mail delivery, monitoring, running the c
 | [D-336](operations/D-336-traces-without-sdk.md) | Traces across a request, a job and a fact's delivery, without an SDK and off by default (#1307) |  |  |
 | [D-349](operations/D-349-page-asked-while-client-being-rebuilt-gets.md) | A page asked for while the client is being rebuilt gets a short self-refreshing 503, and the demo confirms what its readers need | 2026-11-26 |  |
 
-### engineering (38)
+### engineering (39)
 
 The repository, CI, tests, coverage, tooling, how documents and decisions are kept
 
@@ -500,6 +500,7 @@ The repository, CI, tests, coverage, tooling, how documents and decisions are ke
 | [D-409](engineering/D-409-light-pull-request-skips-jobs-that-run.md) | A light pull request skips the jobs that run the code; the merge queue runs them on the commit it merges | 2026-12-14 | D-410 |
 | [D-410](engineering/D-410-merge-queue-s-commit-light-too-when.md) | The merge queue's commit is light too, when it only adds documents or a version line to a commit main has proved | 2026-12-14 |  |
 | [D-411](engineering/D-411-pinned-browser-image-pulled-from-this-repository.md) | The pinned browser image is pulled from this repository's registry, where a workflow copies its digest | 2026-12-14 |  |
+| [D-414](engineering/D-414-component-test-s-dom-there-before-its.md) | A component test's DOM is there before its imports | 2026-12-15 |  |
 
 ### integrations (7)
 

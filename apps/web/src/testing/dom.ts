@@ -16,14 +16,16 @@
  * `document is not defined`. It stayed hidden while one component test existed.
  * The second one (the icons, #137) found it. Hooks belong to the file that asks.
  *
- * One consequence worth knowing: Radix is imported *before* this DOM exists, and
- * decides at import time that there is none. `radix-preload.ts` is what makes it
- * work anyway.
+ * The call is also what `dom-preload.ts` looks for: a file that makes it gets its
+ * DOM before its imports run, because React and Radix decide at import time whether
+ * there is one. A run without `--isolate` still registers it here, after the
+ * imports; `radix-preload.ts` keeps Radix working even then.
  */
 import { afterAll, afterEach, beforeAll } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import { cleanup } from '@testing-library/react';
 import { createRequire } from 'node:module';
+import { TEST_DOM_OPTIONS } from './dom-first';
 
 interface Scheduler {
   readonly unstable_scheduleCallback: (priority: number, callback: () => void) => unknown;
@@ -63,9 +65,9 @@ export const settleScheduler = async (): Promise<void> => {
  */
 export const installDom = (): void => {
   beforeAll(() => {
-    // An origin, as the deployed client has: `about:blank` resolves no relative URL, so an
-    // `<img src="/api/…">` would fail the moment it was drawn.
-    GlobalRegistrator.register({ url: 'https://purlay.test/' });
+    // Registered already before the file's imports (`dom-preload.ts`), in every run with `--isolate`; here only
+    // for a run without it. The origin is there so an `<img src="/api/…">` does not fail the moment it is drawn.
+    if (!GlobalRegistrator.isRegistered) GlobalRegistrator.register(TEST_DOM_OPTIONS);
   });
 
   /**

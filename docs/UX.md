@@ -1173,7 +1173,7 @@ layout FLIP (250 ms; under reduced motion at once, the place arriving by the 100
 one Undo, Escape puts it back; otherwise the Sort menu says why. A **Board column is a neutral well** (D-418, amending D-402): the neutral column tint inside a hairline, the same for every
 status and at least as tall as the board's view, its cards raised white on it; its head is the status's pill as the List's group
 heads draw it (glyph, name, the tone's tint and words), the count on a solid badge in the hue (D-400), and a line of late cards and
-estimate; while a card is carried over a column the whole well, its head included, takes the hue's tint inside a 2px ring. Its menu renames the status
+estimate; while a card is carried over a column the whole well, its head included, takes the hue's tint inside a 2px focus-blue ring. Its menu renames the status
 and gives it another of the eight tones (D-392), and an empty column says so in a dashed place a card would take, the status's glyph over
 the words. A **Board column collapses** from its head or its menu to a
 44px strip in the same well, its count over the status's pill on its side, kept per person and project on the device; a click or Enter

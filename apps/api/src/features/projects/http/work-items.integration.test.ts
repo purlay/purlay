@@ -3387,10 +3387,13 @@ describe('integration: work items in projects (design §6.1, §6.6)', () => {
           ada,
         );
         const etag = (before.body as ProjectSnapshot).items;
+        // In id order: without one the two reads may take different plans (the index walks ids descending, a scan
+        // reads the heap), and the same rows compare unequal.
         const trailBefore = await db
           .selectFrom('audit_log')
           .select('id')
           .where('workspace_id', '=', w.id)
+          .orderBy('id')
           .execute();
         const moved = await call('PATCH', `${w.path}/${three.id}`, bob, { after: one.id });
         expect(moved.status).toBe(200);
@@ -3408,6 +3411,7 @@ describe('integration: work items in projects (design §6.1, §6.6)', () => {
           .selectFrom('audit_log')
           .select('id')
           .where('workspace_id', '=', w.id)
+          .orderBy('id')
           .execute();
         expect(trailAfter).toEqual(trailBefore);
         // The snapshot hashes the rank: a reorder is read on the next read, not answered 304.

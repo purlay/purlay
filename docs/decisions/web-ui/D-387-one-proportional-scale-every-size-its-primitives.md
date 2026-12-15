@@ -218,8 +218,10 @@ step 7 (§11).
       draw, so the negative and its matching padding stay one pair at 6 or 10:
       - the panel's title and description (6);
       - the comments' "older" ghost button (10). Its pair is `WorkButton`'s small padding, 10, which is shared, so
-        every small button keeps 10 until the pair moves. (The pair moved on 2026-12-15, #1711: a small button's side is
-        the role table's 8 for a 28px control, and the older button's bleed 8 with it.)
+        every small button keeps 10 until the pair moves. (The pair moved on 2026-12-15, #1711, as the builder's
+        default: a small button's side is the role table's 8 for a 28px control, and the older button's bleed 8 with it.
+        The rule that refused −10 → −8 was the old allow-list's; since D-401 a negative is a report finding, not a gate,
+        and the debt list keeps `space-2-5` for its other uses, so the ratchet holds.)
       - the phone crumb drawn up into the page's top padding (10);
       - the view options' button drawn into its tab's end, and its ruler (6);
       - the dashboard's timeline event and its flipped twin, the phone stage track, and the later link (6). The other

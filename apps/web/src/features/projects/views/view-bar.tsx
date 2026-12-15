@@ -838,7 +838,7 @@ const ClusterRuler = ({
       {tight ? null : <span className={MODIFIED_WORD}>{t('projects.views.modified')}</span>}
       {button(
         'ghost',
-        tight ? 'w-7 px-0 max-phone:w-10' : '',
+        tight ? 'w-7 px-0' : '',
         <>
           <WorkGlyph name="reset" />
           {tight ? null : t('projects.views.reset')}
@@ -855,7 +855,7 @@ const ClusterRuler = ({
             ? null
             : button(
                 'secondary',
-                '-ml-px rounded-l-none w-7 px-0 max-phone:w-10',
+                '-ml-px rounded-l-none w-7 px-0',
                 <WorkGlyph name="chevron" size="sm" />,
               )}
         </span>
@@ -911,7 +911,7 @@ export const ChangedCluster = ({
       glyph="reset"
       onClick={changes.onReset}
       {...(words ? {} : { 'aria-label': t('projects.views.reset') })}
-      className={cn('max-phone:h-10', !words && 'w-7 px-0 max-phone:w-10')}
+      className={cn('max-phone:h-10', !words && 'w-7 px-0')}
     >
       {words ? t('projects.views.reset') : null}
     </WorkButton>

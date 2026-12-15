@@ -758,6 +758,12 @@ export default defineConfig([
       ],
     },
   },
+  {
+    // The one web file that runs in Bun and never in a browser: the test preload that reads which test file it runs
+    // before, from `Bun.main` (D-414).
+    files: ['apps/web/src/testing/dom-preload.ts'],
+    rules: { 'no-restricted-globals': 'off' },
+  },
 
   // The web's modules (D-277, `MODULES.md` §6): a module imports no other, and the core imports none but through the
   // registry, apart from the files listed with their reasons, a list that only shrinks.

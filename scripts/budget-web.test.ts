@@ -472,6 +472,7 @@ describe("where each module's code is", () => {
       'features/projects/views/project-views.ts',
       'features/projects/views/refusal-toasts.ts',
       'features/projects/views/revealed.ts',
+      'features/projects/views/row-hold.ts',
       'features/projects/views/row-parts.tsx',
       'features/projects/views/saved-views-query.ts',
       'features/projects/views/saved-views.ts',

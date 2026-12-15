@@ -71,6 +71,7 @@ import {
 import { WorkConfirmDialog } from '../parts/work-dialog';
 import { CloseStageDialog } from './close-stage-dialog';
 import { BulkBar } from './bulk-bar';
+import { SHEET_HEIGHT } from '../parts/selection-bar';
 import { outermostChosen, usePacedRun } from './bulk-changes';
 import { StageCell, type StageActions } from './stage-cell';
 import { TABLE_FRAME, TABLE_HEAD } from '../parts/table-frame';
@@ -98,6 +99,7 @@ import {
   stepRefusal,
 } from './manual-order';
 import { useListDrag, type ListDragState } from './list-drag';
+import { useRowHold } from './row-hold';
 import { useRevealed } from './revealed';
 import { COL, LiftedRow, NO_ITEMS, RowBody, chooseBoxClasses, type RowContext } from './tree-row';
 
@@ -377,6 +379,12 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     () => new Set([...chosen].filter((id) => tree.byId.has(id))),
     [chosen, tree],
   );
+  // On a phone a held row is chosen, and while any is, a tap chooses another (D-413): the column of boxes costs a title's
+  // room there (D-383), so it is drawn only while rows are chosen (`data-choosing`, `tree-row.tsx`).
+  const choosing = selected.size > 0 && work.rights.edit;
+  const hold = useRowHold(phone && work.rights.edit, (id) => {
+    choose(id);
+  });
   /** An item as the tree holds it now: a row's line may be older than a change of it that moved nothing. */
   const rowNow = (item: SnapshotItem): SnapshotItem => tree.byId.get(item.id) ?? item;
   /**
@@ -1060,6 +1068,9 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       </div>
       <div
         ref={listBox}
+        data-choosing={choosing ? '' : undefined}
+        // On a phone the bar is a sheet over the page's foot: the list ends above it while it is up.
+        style={phone && choosing ? { marginBottom: SHEET_HEIGHT } : undefined}
         className={cn(
           'relative min-h-0 flex-1',
           // While a row is carried the rows under it do not answer the pointer: no hover, no quick actions under the copy.
@@ -1401,12 +1412,22 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                 data-item-id={item.id}
                 onPointerDown={(event) => {
                   drag.pointerDown(event, rowNow(item));
+                  hold.pointerDown(event, item.id);
                 }}
+                onPointerMove={hold.pointerMove}
+                onPointerUp={hold.letGo}
+                onPointerCancel={hold.letGo}
+                onContextMenu={hold.contextMenu}
                 onClick={(event) => {
                   // A choice in the row's menus is drawn elsewhere in the page but bubbles here: not a click on the row.
                   if (!event.currentTarget.contains(event.target as Node)) return;
-                  // The end of a drag is not a click on the row.
-                  if (drag.consumeClick()) return;
+                  // The end of a drag, or of a hold that chose the row, is not a click on the row.
+                  if (drag.consumeClick() || hold.consumeClick()) return;
+                  // With rows chosen, a tap on a phone chooses one more (or lets it go), as My work's does.
+                  if (phone && choosing) {
+                    choose(item.id);
+                    return;
+                  }
                   actions.open(item.id);
                 }}
                 onKeyDown={(event) => {
@@ -1471,7 +1492,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                 }}
                 className={cn(
                   attributes.className,
-                  'group focus-visible:-outline-offset-focus',
+                  // A held finger chooses the row on a phone: it selects no words on the way.
+                  'group focus-visible:-outline-offset-focus max-phone:select-none',
                   // A row that can be carried says so under the pointer (addendum A4).
                   draggable ? 'cursor-grab' : 'cursor-default',
                 )}
@@ -1503,7 +1525,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
           work={work}
         />
       )}
-      {selected.size > 0 && work.rights.edit && (
+      {choosing && (
         <BulkBar
           work={work}
           actions={actions}

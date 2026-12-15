@@ -652,6 +652,57 @@ test.describe('at a phone’s width', () => {
     await expect(row).toBeFocused();
   });
 
+  test('a held List row is chosen, a tap chooses another, and the bar’s sheet changes both, as the server holds them', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(60_000);
+    const owner = api('dogancan');
+    const name = uniqueName('Telefon seçimi');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
+    const under = { parentId: made.stages[0]?.id };
+    const one = await addItem(owner, tenant.workspaceId, made.detail.id, 'Şartname — Iğdır', under);
+    const two = await addItem(owner, tenant.workspaceId, made.detail.id, 'Çizim onayı', under);
+    await addItem(owner, tenant.workspaceId, made.detail.id, 'Kalan iş', under);
+    // The hold's half second is the page's clock, run forward, never waited for.
+    await page.clock.install();
+    await page.setViewportSize(PHONE);
+    await signIn();
+    await page.goto(made.path);
+    await projectReady(page, name);
+    const bar = page.getByRole('toolbar', { name: 'Selected items' });
+    const title = itemRow(page, one.title).getByTitle(one.title);
+    const at = await title.boundingBox();
+    if (at === null) throw new Error('the row is not drawn');
+    const finger = { pointerType: 'touch', isPrimary: true, clientX: at.x + 4, clientY: at.y + 4 };
+    await title.dispatchEvent('pointerdown', finger);
+    await page.clock.runFor(600);
+    await title.dispatchEvent('pointerup', finger);
+    await title.dispatchEvent('click');
+    await expect(bar.getByRole('status')).toHaveText('1 selected');
+    // Chosen, not opened: the item panel stays shut.
+    await expect(page.locator('[data-item-panel]')).toHaveCount(0);
+    await expect(
+      itemRow(page, one.title).getByRole('checkbox', { name: `Select ${one.title}` }),
+    ).toBeVisible();
+    await itemRow(page, two.title).click();
+    await expect(bar.getByRole('status')).toHaveText('2 selected');
+    for (const control of ['Status', 'Assignee', 'Clear selection']) {
+      const box = await bar.getByRole('button', { name: control }).boundingBox();
+      expect(box?.height, control).toBeGreaterThanOrEqual(44);
+    }
+    await bar.getByRole('button', { name: 'Status' }).click();
+    await page.getByRole('menuitemradio', { name: /^In progress/ }).click();
+    const statusOf = async (id: string): Promise<string | undefined> =>
+      (await snapshotOf(owner, tenant.workspaceId, made.detail.id)).find((item) => item.id === id)
+        ?.statusId;
+    const inProgress = made.detail.statuses.find((each) => each.name === 'In progress')?.id;
+    await expect.poll(() => statusOf(one.id)).toBe(inProgress);
+    await expect.poll(() => statusOf(two.id)).toBe(inProgress);
+  });
+
   test('the Board’s arrows bring the card they reach into view', async ({
     page,
     signIn,

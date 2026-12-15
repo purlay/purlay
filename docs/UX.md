@@ -1294,6 +1294,10 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
 - **Every List row shows its checkbox at rest**, the row open in the panel too (not on a phone), and its quick actions start
   with a quick add for one who may edit: under the row where something can go under it, beside it at the deepest level (the
   tree only, not a grouped List, never under a closed stage).
+- **On a phone a held List row is chosen** (D-413): half a second chooses it without opening it. A drift (a scroll), an early
+  lift (a tap, which opens the item) or a press on the row's own control does not. While any row is chosen, a tap chooses
+  another or lets it go, the boxes are drawn in the task glyph's room, and the bar is the sheet along the foot, its Clear
+  ending it. At rest the boxes stay out of sight but a screen reader still reaches them.
 - **The segmented switches slide**: the density switch and the Overview's Dashboard | Table move one raised key to the
   chosen segment (transform only, from where it is drawn), put in place at once under reduced motion. A view tab's line
   slides as it did.

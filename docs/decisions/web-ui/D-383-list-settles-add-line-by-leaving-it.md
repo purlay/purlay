@@ -1,5 +1,7 @@
 # D-383. The List settles an add line by leaving it, shows its checkboxes and frames its table
 
+*Amended by D-413: on a phone a held row is chosen, and the box column is drawn only while rows are chosen.*
+
 **Decided (the owner, 2026-12-08).** After v0.10.0 the owner left eight notes on the List:
 - Row checkboxes showed only on hover, so it wasn't clear that rows can be chosen.
 - A typed add line was lost unless the person pressed Enter.

@@ -1,5 +1,7 @@
 # D-405. The phone Timeline's outline is 192px and shows an item's title, the Board's head and cards start on the page's text and a column's name takes the room it has — amends D-398
 
+*Amended by D-418: the Board's column well starts on the page's text, as the List's table does, its head and cards 8 inside it.*
+
 **Decided (the owner, 2026-12-13, from the smoke test of #1691).** The smoke test found three things on main. At 390 the Timeline's
 outline was the design's 96px, "only the key" (D-398): with a 44px expand button a stage's name was drawn as "Ç…" and an item's title was
 not drawn at all. The Board's head and cards started at x=24 (16 at a phone) while the page's text starts at 16 (at 1440: 376 against 368),

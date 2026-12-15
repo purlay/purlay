@@ -34,6 +34,6 @@ have it.
 
 ### Changed
 
-- **Board** — each column is a grey well with its status's coloured pill at the top, so columns and white cards stand apart; cards show every priority and their estimate, and an empty column is a dashed place for the first card (D-418)
+- **Board** — each column is a grey well with its status's coloured pill, name and count at the top, every well as tall as the fullest, so columns and white cards stand apart; cards show every priority and their estimate, an empty column is a dashed place for the first card, and a column folds from its menu (D-418)
 
 ---

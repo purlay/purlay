@@ -1,5 +1,7 @@
 # D-400. Soft button edges, one field edge for chat and Projects, a white Projects page and solid counts — amends D-390, D-247
 
+*Amended by D-418: a Board column head's count is inside its status pill, as the List's group count; the folded strip keeps the solid badge.*
+
 **Decided (the owner, 2026-12-12: "the black-bordered buttons annoy me", "the work area behind the List is too dark", "the
 badges in My work and in projects are white and look strange", "the borders look bad in the dark theme too", with a reference
 he likes: a white work canvas in a light frame, soft-edged buttons, solid coloured counts; the values are the builder's,

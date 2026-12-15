@@ -12,6 +12,7 @@ import {
   type ChangedWorkItem,
   type CreateWorkItemRequest,
   type MeResponse,
+  type BlockedBy,
   type MyWorkPage,
   type MyWorkPlacement,
   type PlaceMyWorkBulkRequest,
@@ -114,6 +115,7 @@ const visit = async ({
   guest = false,
   over = {},
   hadWork = false,
+  blocked = {},
   locale,
 }: {
   readonly items?: readonly WorkItem[];
@@ -121,6 +123,7 @@ const visit = async ({
   readonly guest?: boolean;
   readonly over?: Partial<Api>;
   readonly hadWork?: boolean;
+  readonly blocked?: MyWorkPage['blocked'];
   readonly locale?: 'tr';
 } = {}): Promise<{ readonly view: Awaited<ReturnType<typeof renderApp>>; readonly sent: Sent }> => {
   await clearToasts();
@@ -132,7 +135,12 @@ const visit = async ({
     created: [],
     asked: [],
   };
-  let world: MyWorkData = { items: [...items], placements: { ...placements }, capped: false };
+  let world: MyWorkData = {
+    items: [...items],
+    placements: { ...placements },
+    blocked: {},
+    capped: false,
+  };
   const session = aSession();
   const me: MeResponse = {
     ...session,
@@ -167,6 +175,7 @@ const visit = async ({
           placements: Object.fromEntries(
             shown.map((each) => [each.id, world.placements[each.id] ?? null]),
           ),
+          blocked,
         };
         return Promise.resolve(page);
       },
@@ -1588,7 +1597,9 @@ describe('My work’s bar for chosen rows (G1.5b)', () => {
     expectFocusOn(rowOf(view, 'release notes'));
     fireEvent.click(within(rowOf(view, 'Kişisel not')).getByRole('checkbox'), { shiftKey: true });
     await settle();
-    expect(within(bar(view)).getByRole('status').textContent).toBe('4 selected');
+    expect(main(view).querySelector('[data-selection-bar] [role="status"]')?.textContent).toBe(
+      '4 selected',
+    );
     fireEvent.keyDown(rowOf(view, 'release notes'), { key: 'Escape' });
     await settle();
     expect(noBar(view)).toBe(true);
@@ -1631,6 +1642,61 @@ describe('My work’s bar for chosen rows (G1.5b)', () => {
       expect(must(picker.querySelector('input')).className).toContain('max-phone:h-touch');
       for (const button of within(picker).getAllByRole('button'))
         expect(button.className, button.textContent).toContain('max-phone:h-touch');
+      view.unmount();
+    });
+  });
+});
+
+describe('Blocked (D-413)', () => {
+  const by = (count: number): BlockedBy => ({
+    count,
+    first: { id: id(900), key: 'TED-9', title: 'Tedarikçi onayı' },
+  });
+
+  test('a blocked row carries the List’s chip, its lock and word, and one sentence naming the first blocker', async () => {
+    const { view } = await visit({ blocked: { [id(1)]: by(1), [id(2)]: by(3) } });
+    const one = rowOf(view, 'Sözleşme');
+    const chip = must(one.querySelector<HTMLElement>('[data-chip="blocked"]'));
+    expect(chip.textContent).toBe('Blocked');
+    expect(chip.querySelector('svg')).not.toBeNull();
+    expect(chip.getAttribute('aria-hidden')).toBe('true');
+    expect(one.textContent).toContain('Blocked by TED-9 Tedarikçi onayı');
+    const three = rowOf(view, 'release notes');
+    expect(three.querySelector('[data-chip="blocked"]')?.textContent).toBe('Blocked3');
+    expect(three.textContent).toContain('TED-9 Tedarikçi onayı');
+    expect(rowOf(view, 'Taşıma').querySelector('[data-chip="blocked"]')).toBeNull();
+    view.unmount();
+  });
+
+  test('the pointer resting on a chip shows the one tooltip: what it waits on, and how many more', async () => {
+    const { view } = await visit({ blocked: { [id(2)]: by(3) } });
+    const chip = must(
+      rowOf(view, 'release notes').querySelector<HTMLElement>('[data-chip="blocked"]'),
+    );
+    fireEvent.pointerOver(chip, { pointerType: 'mouse' });
+    const tip = await waitFor(() =>
+      must(document.querySelector<HTMLElement>('[data-blocked-tooltip]')),
+    );
+    expect(tip.textContent).toBe('Waiting onTED-9 Tedarikçi onayıand 2 more');
+    view.unmount();
+  });
+
+  test('a blocker with no key is named by its title; the screen passes axe with both new parts', async () => {
+    const { view } = await visit({
+      blocked: { [id(1)]: { count: 1, first: { id: id(901), key: null, title: 'Kişisel iş' } } },
+    });
+    expect(rowOf(view, 'Sözleşme').textContent).toContain('Blocked by Kişisel iş');
+    await expectNoAxeViolations(main(view));
+    view.unmount();
+  });
+
+  test('on a phone the chip is the second line’s first', async () => {
+    await onPhone(async () => {
+      const { view } = await visit({ blocked: { [id(1)]: by(1) } });
+      const chips = rowOf(view, 'Sözleşme').querySelectorAll('[data-chip="blocked"]');
+      expect(chips).toHaveLength(2);
+      expect(chips[0]?.className).toContain('max-phone:hidden');
+      expect(chips[1]?.parentElement?.className).toContain('max-phone:flex');
       view.unmount();
     });
   });

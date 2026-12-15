@@ -6,6 +6,8 @@
  *
  * - **Quick actions** on hover and focus: Mark done, Due date (whose menu says first it changes the date for everyone on the
  *   project), Move to (whose menu says only the person sees it), Open. A guest has Move to and Open: placing changes no item.
+ * - **Blocked** (G4.4, D-413): the List's chip beside the title (on a phone, first on the second line), its lock and word so it
+ *   never rests on colour, the row's one sentence for a screen reader, and the list's one tooltip naming the first blocker.
  * - **On a phone** the row is the title, then the project and the due badge, then a 44px ⋯ that opens the row's sheet.
  */
 import { memo, useState } from 'react';
@@ -15,6 +17,7 @@ import { cn } from '../../../ui/cn';
 import { movementClass } from '../../../ui/motion';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { daysFrom, shortDay } from '../health-words';
+import { BlockedChip, blockedSentence } from '../parts/blocked-chip';
 import { DayPicker } from '../parts/day-picker';
 import { HealthGlyph, PriorityMark, hueOfTone, pillLook, type HealthShape } from '../parts/pill';
 import { StatusGlyph } from '../../../ui/status-glyph';
@@ -63,6 +66,9 @@ interface MyWorkRowProps {
   readonly section: SectionKey;
   readonly counts: Readonly<Record<SectionKey, number>>;
   readonly today: string;
+  /** How many open items block it (0: none), and the first in words: primitives, so the row's memo holds. */
+  readonly blockedCount: number;
+  readonly firstBlocker: string;
   readonly canEdit: boolean;
   readonly chosen: boolean;
   readonly reduced: boolean;
@@ -91,6 +97,8 @@ export const MyWorkRow = memo(function MyWorkRow({
   section,
   counts,
   today,
+  blockedCount,
+  firstBlocker,
   canEdit,
   chosen,
   reduced,
@@ -187,9 +195,16 @@ export const MyWorkRow = memo(function MyWorkRow({
             >
               {item.title}
             </span>
+            {blockedCount > 0 ? (
+              <>
+                <BlockedChip itemId={item.id} count={blockedCount} className="max-phone:hidden" />
+                <VisuallyHidden>{blockedSentence(t, firstBlocker, blockedCount)}</VisuallyHidden>
+              </>
+            ) : null}
           </span>
-          {/* A phone's second line: the project, then the due badge and date. */}
+          {/* A phone's second line: Blocked, the project, then the due badge and date. */}
           <span className="hidden min-w-0 items-center gap-2 text-fine text-ink-tertiary tabular-nums max-phone:flex">
+            {blockedCount > 0 ? <BlockedChip itemId={item.id} count={blockedCount} /> : null}
             <span className="min-w-0 truncate">{projectName}</span>
             {badge}
             {dueWords === null ? null : (

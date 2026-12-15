@@ -5,6 +5,7 @@
  */
 import { itemKeyOf, type SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
+import { useAssignMe } from '../assign-me';
 import { screenParentChange, useMoveUnder } from '../item-moves';
 import { ContextAnchor, contextTrigger, type ItemContextMenu } from '../parts/item-context-menu';
 import { ItemMenu, useCopyItemLink } from '../parts/item-menu';
@@ -27,6 +28,8 @@ export const TimelineContextMenu = ({
   const { t } = useI18n();
   const moveUnder = useMoveUnder(work, actions, screenParentChange(actions));
   const copyLink = useCopyItemLink(work.project.id);
+  // Held here, not in the menu drawn anew at each opening, so an Undo pressed later reads the project as it is then.
+  const assignMe = useAssignMe(work, actions, me);
   const { target } = menu;
   const all = work.allItems ?? work.items;
   const item: SnapshotItem | undefined =
@@ -43,15 +46,18 @@ export const TimelineContextMenu = ({
         item={item}
         place="row"
         me={me}
+        onAssignMe={assignMe}
         label={label}
         trigger={contextTrigger(label)}
         align="start"
         open={target.open}
         onOpenChange={(open) => {
-          if (!open) menu.close();
+          if (!open) menu.close(target.n);
         }}
         onClosed={() => {
-          actions.focusItem.current?.(item.id);
+          menu.closed(target.n, () => {
+            actions.focusItem.current?.(item.id);
+          });
         }}
         // The chart's rows are the List's tree, in its manual order unless the view is sorted or narrowed.
         order={listDrag({

@@ -20,7 +20,7 @@ import {
   tallViewports,
   type World,
 } from '../testing/project-world';
-import { isMenuKey } from './item-context-menu';
+import { isMenuKey } from '../../../ui/menu';
 
 installDom();
 tallViewports();
@@ -142,6 +142,12 @@ describe('a List row’s context menu', () => {
     await person().click(within(menu).getByRole('menuitem', { name: 'Assign to me' }));
     await settle();
     expect(world.updated.at(-1)).toMatchObject({ itemId: id(6), request: { assigneeId: IDS.me } });
+    // The toast's Undo, pressed once the menu has gone, reads the project as it is now: it gives the item back.
+    const undo = (await world.view.findAllByRole('button', { name: 'Undo' })).at(-1);
+    if (undo === undefined) throw new Error('no Undo');
+    await person().click(undo);
+    await settle();
+    expect(world.updated.at(-1)).toMatchObject({ itemId: id(6), request: { assigneeId: null } });
     await leave(world);
   });
 

@@ -4528,6 +4528,13 @@ export const tr = {
   'palette.view.feed': 'Akış',
   'palette.error': 'Açılamadı.',
   'palette.announce.channel': '{name} açıldı',
+  'palette.actionsFor': '{name} için işlemler',
+  'palette.back': 'Geri',
+  'palette.hint.back': 'geri',
+  'palette.step': {
+    other: '{title}: {count} seçenek',
+  },
+  'palette.stepEmpty': '“{query}” ile eşleşen seçenek yok',
 
   // ── Hakkında ve sürüm notları (D-248) ────────────────────────────────────
   'about.title': 'Hakkında',

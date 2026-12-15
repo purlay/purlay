@@ -50,9 +50,14 @@ interface ModuleLink {
   readonly paletteElsewhere?: true;
 }
 
-/** A module's palette rows, handed up whenever they change (the palette's own `PaletteItem` rows). */
+/**
+ * A module's palette rows, handed up whenever they change (the palette's own `PaletteItem` rows), with what had the focus when
+ * the palette opened and what is typed: what a module offers for the thing in focus, or for a thing named by its key (D-420).
+ */
 export type PaletteSource = React.ComponentType<{
   readonly onItems: (items: readonly PaletteItem[]) => void;
+  readonly from: Element | null;
+  readonly query: string;
 }>;
 
 /** One row of the shortcuts reference, in the group it names, after the row it names (or last). */

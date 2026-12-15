@@ -93,6 +93,7 @@ import { RowSheet, SectionMark, StepKeys } from './move-menu';
 import { MyWorkBar } from './my-work-bar';
 import { useMyWorkBulk } from './my-work-bulk';
 import { MyWorkContextMenu, mineSubject, type MineSubject } from './my-work-context-menu';
+import { useMineViewActions } from './my-work-palette';
 import { isMenuKey } from '../../../ui/menu';
 import { useItemContextMenu } from '../parts/item-context-menu';
 
@@ -545,6 +546,26 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
     }),
     [navigate, workspace.slug, chooseRow, changes, projectOf, move, focusRow],
   );
+  // The palette offers what a row's menu does: for the row in focus, the rows chosen, or a row named by its key (D-420).
+  useMineViewActions({
+    itemOf: (itemId) => byId.get(itemId),
+    items: () => drawnData.current.items,
+    chosen,
+    canEdit,
+    projectOf,
+    keyOf: (item) => {
+      const project = projectOf(item);
+      return project === undefined || item.number === null
+        ? null
+        : itemKeyOf(project.detail.key, item.number);
+    },
+    nameOf,
+    actions,
+    bulk,
+    letGo,
+    sectionOf: (itemId) => sectionOf(drawnData.current, itemId),
+    counts,
+  });
 
   const sizes = useMemo(
     () => ({

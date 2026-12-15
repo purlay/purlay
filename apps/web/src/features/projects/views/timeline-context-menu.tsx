@@ -11,6 +11,9 @@ import { ContextAnchor, contextTrigger, type ItemContextMenu } from '../parts/it
 import { ItemMenu, useCopyItemLink } from '../parts/item-menu';
 import { listDrag } from './manual-order';
 import type { ProjectWork, WorkActions, WorkView } from './project-views';
+import { useProjectViewActions } from '../palette-places';
+
+const NOTHING_CHOSEN: ReadonlySet<string> = new Set();
 
 export const TimelineContextMenu = ({
   menu,
@@ -30,6 +33,24 @@ export const TimelineContextMenu = ({
   const copyLink = useCopyItemLink(work.project.id);
   // Held here, not in the menu drawn anew at each opening, so an Undo pressed later reads the project as it is then.
   const assignMe = useAssignMe(work, actions, me);
+  // The chart's rows are the List's tree, in its manual order unless the view is sorted or narrowed.
+  const order = listDrag({
+    sort: view.sort,
+    grouping: null,
+    narrowed: work.allItems !== undefined && work.items !== work.allItems,
+    edit: work.rights.edit && work.noProject === undefined,
+  });
+  // The palette offers what this menu does, for the row or bar in focus or a row named by its key (D-420); the chart chooses none.
+  useProjectViewActions({
+    place: 'row',
+    work,
+    actions,
+    me,
+    order,
+    all: () => work.allItems ?? work.items,
+    chosen: NOTHING_CHOSEN,
+    moveUnder,
+  });
   const { target } = menu;
   const all = work.allItems ?? work.items;
   const item: SnapshotItem | undefined =
@@ -59,13 +80,7 @@ export const TimelineContextMenu = ({
             actions.focusItem.current?.(item.id);
           });
         }}
-        // The chart's rows are the List's tree, in its manual order unless the view is sorted or narrowed.
-        order={listDrag({
-          sort: view.sort,
-          grouping: null,
-          narrowed: work.allItems !== undefined && work.items !== work.allItems,
-          edit: work.rights.edit && work.noProject === undefined,
-        })}
+        order={order}
         onCopyLink={() => {
           copyLink(item.id);
         }}

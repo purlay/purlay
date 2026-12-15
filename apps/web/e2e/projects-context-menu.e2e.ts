@@ -269,6 +269,14 @@ test.describe('an item’s context menu', () => {
     expect(before?.statusId).toBe(first.statusId);
     await search.fill('');
 
+    // The page scrolled under the menu closes it, rather than leaving it beside nothing.
+    await page.mouse.click(rowBox.x + 240, rowBox.y + rowBox.height / 2, { button: 'right' });
+    await expect(menu).toBeVisible();
+    await page.mouse.move(rowBox.x + 120, rowBox.y + rowBox.height / 2);
+    await page.mouse.wheel(0, 120);
+    await expect(menu).toBeHidden();
+    await row.scrollIntoViewIfNeeded();
+
     // A press on another row closes the menu and opens that row's item.
     await page.mouse.click(rowBox.x + 240, rowBox.y + rowBox.height / 2, { button: 'right' });
     await expect(menu).toBeVisible();

@@ -375,7 +375,7 @@
   --shadow-card: 0 1px 2px 0 rgba(0, 0, 0, 0.3), 0 2px 6px 0 rgba(0, 0, 0, 0.2);
   --shadow-container: 0 1px 2px 0 rgba(0, 0, 0, 0.3), 0 2px 6px 0 rgba(0, 0, 0, 0.2);
   --shadow-work-card: 0 1px 2px 0 rgba(0, 0, 0, 0.4), inset 0 1px 0 0 rgba(255, 255, 255, 0.045);
-  --shadow-work-segment: 0 1px 2px 0 rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.125);
+  --shadow-work-segment: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
   --shadow-raised: 0 1px 2px 0 rgba(0, 0, 0, 0.35), 0 4px 12px 0 rgba(0, 0, 0, 0.3), 0 12px 28px 0 rgba(0, 0, 0, 0.2);
   --shadow-float: 0 1px 3px 0 rgba(0, 0, 0, 0.4), 0 8px 24px 0 rgba(0, 0, 0, 0.4), 0 20px 48px 0 rgba(0, 0, 0, 0.3);
   --shadow-lift: 0 2px 4px 0 rgba(0, 0, 0, 0.4), 0 12px 28px 0 rgba(0, 0, 0, 0.45), 0 28px 56px 0 rgba(0, 0, 0, 0.35);
@@ -624,7 +624,7 @@
   --shadow-card: 0 1px 2px 0 rgba(16, 16, 24, 0.05), 0 2px 6px 0 rgba(16, 16, 24, 0.04);
   --shadow-container: 0 1px 2px 0 rgba(16, 16, 24, 0.05), 0 2px 6px 0 rgba(16, 16, 24, 0.04);
   --shadow-work-card: 0 1px 2px 0 rgba(16, 16, 24, 0.06), 0 1px 1px 0 rgba(16, 16, 24, 0.03);
-  --shadow-work-segment: 0 1px 2px 0 rgba(16, 16, 24, 0.06), 0 1px 1px 0 rgba(16, 16, 24, 0.03), 0 0 0 1px rgba(28, 28, 52, 0.15);
+  --shadow-work-segment: 0 1px 2px 0 rgba(16, 16, 24, 0.06), 0 1px 1px 0 rgba(16, 16, 24, 0.03);
   --shadow-raised: 0 1px 2px 0 rgba(16, 16, 24, 0.05), 0 4px 12px 0 rgba(16, 16, 24, 0.06), 0 12px 28px 0 rgba(16, 16, 24, 0.04);
   --shadow-float: 0 1px 3px 0 rgba(16, 16, 24, 0.06), 0 8px 24px 0 rgba(16, 16, 24, 0.09), 0 20px 48px 0 rgba(16, 16, 24, 0.06);
   --shadow-lift: 0 2px 4px 0 rgba(16, 16, 24, 0.06), 0 12px 28px 0 rgba(16, 16, 24, 0.14), 0 28px 56px 0 rgba(16, 16, 24, 0.1);
@@ -873,7 +873,7 @@
   --shadow-card: 0 1px 2px 0 rgba(0, 0, 0, 0.3), 0 2px 6px 0 rgba(0, 0, 0, 0.2);
   --shadow-container: 0 1px 2px 0 rgba(0, 0, 0, 0.3), 0 2px 6px 0 rgba(0, 0, 0, 0.2);
   --shadow-work-card: 0 1px 2px 0 rgba(0, 0, 0, 0.4), inset 0 1px 0 0 rgba(255, 255, 255, 0.045);
-  --shadow-work-segment: 0 1px 2px 0 rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.125);
+  --shadow-work-segment: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
   --shadow-raised: 0 1px 2px 0 rgba(0, 0, 0, 0.35), 0 4px 12px 0 rgba(0, 0, 0, 0.3), 0 12px 28px 0 rgba(0, 0, 0, 0.2);
   --shadow-float: 0 1px 3px 0 rgba(0, 0, 0, 0.4), 0 8px 24px 0 rgba(0, 0, 0, 0.4), 0 20px 48px 0 rgba(0, 0, 0, 0.3);
   --shadow-lift: 0 2px 4px 0 rgba(0, 0, 0, 0.4), 0 12px 28px 0 rgba(0, 0, 0, 0.45), 0 28px 56px 0 rgba(0, 0, 0, 0.35);

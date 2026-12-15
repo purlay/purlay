@@ -1931,7 +1931,8 @@ and what it refused, with one Undo. **An item's context menu** (D-417): a right 
 opens the item's menu at the pointer, and Shift+F10 or the menu key under the focused one — the ⋯'s entries (Open, Assign to me,
 Change due date, **Copy ID**, Copy link, Add sub-item, Move to stage…, Move up, Move down, Delete; a card's statuses; the
 Timeline has no Delete), each offered only to who may, a reader having Open, Copy ID and Copy link. Copy ID copies the item's
-key ("Copied OT-1"). On a List row among several chosen it acts on them all: Assign to me, Copy IDs, Copy links, Delete. Escape
+key ("Copied OT-1"). On a List row or a Board card among several chosen it acts on them all: Assign to me, Copy IDs, Copy links, Delete; on one
+outside the choice, or chosen alone, it acts on that one and the choice stays. Escape
 gives the focus back to the item. A field, a link and a stage's heading keep the browser's own menu, and a long press on a touch
 screen keeps what it does (on a phone the List chooses the row, D-415). The entries are one list (`item-actions.ts`) that every
 item menu draws from. An empty project offers only its search and its one **New item**; **New item** is a

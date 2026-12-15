@@ -702,7 +702,7 @@ describe('the Timeline', () => {
     guest.view.unmount();
   });
 
-  test('Ctrl or ⌘ with Left and Right moves a focused bar’s start alone, Shift a week; the browser’s Back is held', async () => {
+  test('Ctrl or ⌘ with Left and Right moves a focused bar’s start alone, Shift a week; the browser’s Back is held, for Alt too', async () => {
     const drawn = await draw();
     const press = (row: HTMLElement, init: Record<string, unknown>): boolean => {
       act(() => {
@@ -727,6 +727,8 @@ describe('the Timeline', () => {
     const assumed = rowNamed(drawn, /^WEB-5 /);
     expect(press(assumed, { key: 'ArrowLeft', metaKey: true })).toBe(true);
     expect(press(assumed, { key: 'ArrowLeft', metaKey: true, altKey: true })).toBe(false);
+    // No due day to move: Alt ← writes nothing and, being Back on Windows and Linux, stays on the page too.
+    expect(press(open, { key: 'ArrowLeft', altKey: true })).toBe(true);
     expect(drawn.changed).toHaveLength(3);
     drawn.view.unmount();
   });

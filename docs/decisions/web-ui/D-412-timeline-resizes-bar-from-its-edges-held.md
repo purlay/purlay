@@ -20,8 +20,9 @@ with Alt, and its start not at all without the panel. This is the resize step; d
 - **Ctrl or ⌘ with Left and Right moves the start alone**, Shift a week, the mirror of Alt for the due day. Either modifier is
   read, as `ui/keys.ts` reads every shortcut: on a Mac Ctrl with the arrows is the system's Spaces, so ⌘ is the one that
   reaches the page. On a bar the key is always taken, even where it moves nothing, because ⌘ with an arrow is the browser's
-  Back. Ctrl or ⌘ with Alt is left to the browser (⌘⌥ arrows change tabs). A row with children moves with it, as with Shift and
-  Alt; a stage does not.
+  Back on a Mac, as Alt with an arrow is on Windows and Linux; Alt is held the same way now that a due day stopped on the
+  start writes nothing. Ctrl or ⌘ with Alt is left to the browser (⌘⌥ arrows change tabs). A row with children moves with it,
+  as with Shift and Alt; a stage does not.
 - **Where there are no edges.** A milestone, a bar whose start is assumed from its estimate and one with no due day: their
   other end is drawn, not a day, so pulling it would move the bar, not resize it; the keys still move their real day. A
   stage's span, a guest's grid, a phone and a touch, as for the drag (D-408). A bar narrower than 32px, where two holds would

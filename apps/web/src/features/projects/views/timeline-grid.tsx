@@ -1245,9 +1245,9 @@ export const TimelineGrid = forwardRef<TimelineGridHandle, TimelineGridProps>(fu
         alt: event.altKey,
         mod,
       });
-      // ⌘ with an arrow is the browser's Back and Forward: on a bar it resizes, or does nothing where the start is held.
-      if (to !== null || (mod && !event.altKey && (key === 'ArrowLeft' || key === 'ArrowRight')))
-        event.preventDefault();
+      // Alt, or ⌘, with an arrow is the browser's Back and Forward: on a bar it resizes, or does nothing where that end is held.
+      const resizing = event.altKey !== mod && (key === 'ArrowLeft' || key === 'ArrowRight');
+      if (to !== null || resizing) event.preventDefault();
       if (to !== null) {
         move(moving.item, to);
         return;

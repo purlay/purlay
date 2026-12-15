@@ -88,16 +88,22 @@ const ratio = (one: string, two: string): number => {
   return ((light ?? 0) + 0.05) / ((dark ?? 0) + 0.05);
 };
 
-/** Every layer of a computed `box-shadow`: inset or not, and its four lengths. */
+/**
+ * Every drawn layer of a computed `box-shadow`: inset or not, and its four lengths. A token shadow writes Tailwind's ring
+ * layers beside its own (D-419); one that is unused computes as a transparent `0 0 0 0` and draws nothing, so it is left out.
+ */
 const shadowLayers = (shadow: string): readonly { inset: boolean; lengths: readonly number[] }[] =>
   shadow === 'none'
     ? []
-    : shadow.split(/,(?![^(]*\))/).map((layer) => ({
-        inset: layer.includes('inset'),
-        lengths: [...layer.replace(/rgba?\([^)]*\)/, '').matchAll(/(-?[\d.]+)px/g)].map((match) =>
-          Number.parseFloat(match[1] ?? '0'),
-        ),
-      }));
+    : shadow
+        .split(/,(?![^(]*\))/)
+        .filter((layer) => !/^\s*rgba\(0, 0, 0, 0\) 0px 0px 0px 0px\s*$/.test(layer))
+        .map((layer) => ({
+          inset: layer.includes('inset'),
+          lengths: [...layer.replace(/rgba?\([^)]*\)/, '').matchAll(/(-?[\d.]+)px/g)].map((match) =>
+            Number.parseFloat(match[1] ?? '0'),
+          ),
+        }));
 
 const RING_SIZES = [
   { width: 1440, height: 900 },

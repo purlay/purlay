@@ -80,6 +80,7 @@ describe('the card options', () => {
       'Assignee',
       'Due',
       'Priority',
+      'Estimate',
       'Sub-items',
       'Dependencies',
       'Comments',

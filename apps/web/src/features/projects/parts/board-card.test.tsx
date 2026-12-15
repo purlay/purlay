@@ -1,7 +1,7 @@
 /**
- * A card of the Board as the approved Board design v1 draws it (D-394): its key and title, what it is in when spacious, its
- * badges, its foot of due day, sub-items, comments and assignee, the refusal said on it while it stands, its three densities,
- * its title changed in place, and its due day and assignee as buttons for whoever may change them.
+ * A card of the Board as the approved Board design v1 draws it (D-394, D-418): its key and title, what it is in when spacious,
+ * its badges, its foot of due day, estimate, sub-items, comments and assignee, the refusal said on it while it stands, its
+ * three densities, its title changed in place, and its due day and assignee as buttons for whoever may change them.
  */
 import { describe, expect, test } from 'bun:test';
 import { fireEvent, within } from '@testing-library/react';
@@ -149,6 +149,81 @@ describe('a card of the Board', () => {
     // Blocked is its lock alone there, the words left to the card's sentence (Board design v1).
     expect(foot?.querySelector('[data-chip="blocked"]')?.textContent).toBe('');
     expect(foot?.textContent).toContain('High');
+  });
+
+  test('every priority but none is its badge, as the List draws it (D-418): medium and low too', async () => {
+    const badgeOf = async (priority: SnapshotItem['priority']): Promise<string | null> => {
+      const view = await renderApp(
+        <BoardCard item={{ ...ITEM, priority }} facts={FACTS} today={TODAY} toolbar={null} />,
+      );
+      const words = view.container.querySelector('[data-card-badges]')?.textContent ?? null;
+      view.unmount();
+      return words;
+    };
+    expect(await badgeOf('medium')).toBe('Medium');
+    expect(await badgeOf('low')).toBe('Low');
+    expect(await badgeOf('high')).toBe('High');
+    expect(await badgeOf('none')).toBeNull();
+    // Compact keeps it a mark in the foot, its word the screen reader's.
+    const compact = await renderApp(
+      <BoardCard
+        item={{ ...ITEM, priority: 'low' }}
+        facts={FACTS}
+        today={TODAY}
+        toolbar={null}
+        density="compact"
+      />,
+    );
+    expect(compact.container.querySelector('[data-card-priority]')?.textContent).toBe('Low');
+    compact.unmount();
+    // A view that hides the priority hides every level of it.
+    const hidden = await renderApp(
+      <BoardCard
+        item={{ ...ITEM, priority: 'medium' }}
+        facts={FACTS}
+        today={TODAY}
+        toolbar={null}
+        hiddenFields={new Set(['priority'])}
+      />,
+    );
+    expect(hidden.container.querySelector('[data-card-badges]')).toBeNull();
+  });
+
+  test('its estimate is in its foot, said whole; none, zero or a hidden field draw nothing (D-418)', async () => {
+    const view = await renderApp(
+      <BoardCard
+        item={{ ...ITEM, estimateMinutes: 90 }}
+        facts={FACTS}
+        today={TODAY}
+        toolbar={null}
+      />,
+    );
+    const estimate = view.container.querySelector<HTMLElement>(
+      '[data-card-foot] [data-card-estimate]',
+    );
+    if (estimate === null) throw new Error('no estimate');
+    expect(estimate.getAttribute('title')).toBe('Estimated at 1h 30m');
+    // Seen short beside its clock, said as a sentence.
+    expect(estimate.querySelector('[aria-hidden="true"]:not(svg)')?.textContent).toBe('1h 30m');
+    expect(within(estimate).getByText('Estimated at 1h 30m')).toBeTruthy();
+    view.unmount();
+    for (const [estimateMinutes, hiddenFields] of [
+      [null, new Set<string>()],
+      [0, new Set<string>()],
+      [120, new Set(['estimate'])],
+    ] as const) {
+      const none = await renderApp(
+        <BoardCard
+          item={{ ...ITEM, estimateMinutes }}
+          facts={FACTS}
+          today={TODAY}
+          toolbar={null}
+          hiddenFields={hiddenFields}
+        />,
+      );
+      expect(none.container.querySelector('[data-card-estimate]')).toBeNull();
+      none.unmount();
+    }
   });
 
   test('its due day: late a red badge with the days late, today amber, within three days its weekday, later its day', async () => {

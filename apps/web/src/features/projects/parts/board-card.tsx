@@ -1,21 +1,22 @@
 /**
  * A card of the Board, as the approved Board design v1 draws it (variant A, 2026-12-10; D-394): its key under a task's or a
  * sub-item's glyph, its title (one line compact, two comfortable, two larger spacious), what it is in when spacious, a row of
- * badges (its priority when high or urgent, Blocked, Blocks), and a foot of its due day (a red badge late, amber today, the
- * weekday within three days), its sub-items done with a bar, its comments and its assignee's face. Raised on the column's tint
- * with a hairline that takes no room, 8px round inside the column's 16 and its 8 of padding. Its quick actions (the board's)
- * sit at its top right on hover and focus.
+ * badges (its priority, as the List's column draws it, whatever it is but none (D-418); Blocked, Blocks), and a foot of its due
+ * day (a red badge late, amber today, the weekday within three days), its estimate, its sub-items done with a bar, its comments
+ * and its assignee's face. Raised white on the column's well with a hairline that takes no room, 8px round inside the well's 16
+ * and its 8 of padding. Its quick actions (the board's) sit at its top right on hover and focus.
  *
  * Each density is one height in a windowed column (`size-card-row*`): there a refusal takes the foot's facts' place rather
  * than a line of its own, the foot stays one line and the title its lines, so every row keeps its height.
  */
-import type { SavedViewDensity, SnapshotItem } from '@purlay/types';
+import type { SavedViewDensity, SnapshotItem, WorkItemPriority } from '@purlay/types';
 import { forwardRef, useEffect, useRef } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { BlockedChip, BlocksChip, blockedSentence, blocksSentence } from './blocked-chip';
 import { DueChip, dueState } from './card-due';
+import { timeWords } from '../estimate';
 import { Face } from './face';
 import { PriorityGlyph, PriorityMark, type Hue } from './pill';
 import { WorkGlyph } from './work-glyph';
@@ -78,6 +79,14 @@ interface BoardCardProps extends React.HTMLAttributes<HTMLDivElement> {
 }
 
 const NOTHING_HIDDEN: ReadonlySet<string> = new Set();
+
+/** A priority's word on its badge. */
+const PRIORITY_WORDS = {
+  urgent: 'projects.priority.urgent',
+  high: 'projects.priority.high',
+  medium: 'projects.priority.medium',
+  low: 'projects.priority.low',
+} as const satisfies Record<Exclude<WorkItemPriority, 'none'>, string>;
 
 /** The accent bar's fill: the status palette's dot, the strongest of each hue that still sits quietly on a card. */
 const ACCENT_FILL: Record<Hue, string> = {
@@ -260,14 +269,10 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
     const { t } = useI18n();
     const compact = density === 'compact';
     const shows = (field: string): boolean => !hiddenFields.has(field);
-    const pressing =
-      shows('priority') && (item.priority === 'urgent' || item.priority === 'high')
-        ? item.priority
-        : null;
-    const priorityLabel =
-      pressing === null
-        ? ''
-        : t(pressing === 'urgent' ? 'projects.priority.urgent' : 'projects.priority.high');
+    // Every priority but none, as the List's column draws it (D-418): a card's urgency reads at a glance without opening it.
+    const priority = shows('priority') && item.priority !== 'none' ? item.priority : null;
+    const priorityLabel = priority === null ? '' : t(PRIORITY_WORDS[priority]);
+    const estimate = shows('estimate') ? item.estimateMinutes : null;
     const blocked = shows('dependencies') ? blockedCount : 0;
     const blocks = shows('dependencies') ? blocksCount : 0;
     // The refusal in a line of its own under the title, where the card has its own height; in a window, in the foot's place.
@@ -291,10 +296,10 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
       </>
     );
     const badges =
-      compact || (pressing === null && blocked === 0 && blocks === 0) ? null : (
+      compact || (priority === null && blocked === 0 && blocks === 0) ? null : (
         <div data-card-badges="" className="flex h-pill-sm flex-wrap gap-1 overflow-hidden">
-          {/* The same badge the List and the panel draw (D-390): urgent solid red, high amber with its bars. */}
-          {pressing === null ? null : <PriorityMark priority={pressing} label={priorityLabel} />}
+          {/* The same badge the List and the panel draw (D-390): urgent solid red, the others in their hue with their bars. */}
+          {priority === null ? null : <PriorityMark priority={priority} label={priorityLabel} />}
           {chips}
         </div>
       );
@@ -447,14 +452,27 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
               noteWords
             ) : (
               <>
-                {compact && pressing !== null ? (
+                {compact && priority !== null ? (
                   <span data-card-priority="" className="inline-flex items-center">
-                    <PriorityGlyph priority={pressing} />
+                    <PriorityGlyph priority={priority} />
                     <VisuallyHidden>{priorityLabel}</VisuallyHidden>
                   </span>
                 ) : null}
                 {compact ? chips : null}
                 {due}
+                {estimate === null || estimate === 0 ? null : (
+                  <span
+                    data-card-estimate=""
+                    className="inline-flex items-center gap-1"
+                    title={t('projects.board.cardEstimate', { time: timeWords(t, estimate) })}
+                  >
+                    <WorkGlyph name="clock" size="xs" />
+                    <span aria-hidden="true">{timeWords(t, estimate)}</span>
+                    <VisuallyHidden>
+                      {t('projects.board.cardEstimate', { time: timeWords(t, estimate) })}
+                    </VisuallyHidden>
+                  </span>
+                )}
                 {facts.subItems === null || !shows('subItems') ? null : (
                   <SubProgress done={facts.subItems.done} total={facts.subItems.total} />
                 )}

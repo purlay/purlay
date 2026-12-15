@@ -36,4 +36,8 @@ have it.
 
 - **Board** — each column is a grey well with its status's coloured pill, name and count at the top, every well as tall as the fullest, so columns and white cards stand apart; cards show every priority and their estimate, an empty column is a dashed place for the first card, and a column folds from its menu (D-418)
 
+### Fixed
+
+- **Board** — a card shows its edge again, the card open in the panel its blue ring and a card whose move was refused its red one, in light and dark (D-419)
+
 ---

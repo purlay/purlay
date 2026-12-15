@@ -1256,7 +1256,8 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   the work glyphs' and the status marks' small size. It is the scale's 16 since step 5, still named `size-icon-compact`;
   `tokens.e2e.ts` checks the sidebar's first icon against the tokens' scale as the page computes it.
 - **Depth**: crisp contact shadows (`shadow-control`, `shadow-primary`, `shadow-work-card`, `shadow-work-segment`), and in
-  the dark theme a hairline of light along a raised surface's top edge.
+  the dark theme a hairline of light along a raised surface's top edge. A shadow is drawn beside a ring on the same element,
+  never over it: a Board card shows its hairline, the open card its blue ring and a refused card its red one (D-419).
 - **Targets**: nothing smaller than 24 takes a press smaller than 24 at a desk — a row's checkbox presses at 26, a chevron
   at 28, a crumb at 28, a toast's action at 32 — by a pseudo-element, so nothing moves.
 - **Light words keep their weight**: in the light theme the Projects surfaces draw with the system's own smoothing

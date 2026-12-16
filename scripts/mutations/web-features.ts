@@ -1252,6 +1252,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/testing/project-world.test.tsx'],
   },
   {
+    id: 'project-world-draws-before-the-sidebar-chunk',
+    why: 'every projects test that opens a project and reaches for the sidebar’s New item or its projects looks after a fixed number of turns, and on a cold CI run the sidebar’s chunk has not arrived yet: the suite fails for no fault of the code (#1799)',
+    file: 'apps/web/src/features/projects/testing/project-world.tsx',
+    find: "    import('../projects-sidebar'),\n",
+    replace: '',
+    tests: ['apps/web/src/features/projects/testing/project-world.test.tsx'],
+  },
+  {
     id: 'projects-board-carry-moves-one-card',
     why: 'a drag of a chosen card moves only that card, so the other chosen cards stay behind and the person has to carry each (D-416)',
     file: 'apps/web/src/features/projects/views/board-view.tsx',

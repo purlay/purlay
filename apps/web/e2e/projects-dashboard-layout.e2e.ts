@@ -19,7 +19,7 @@
 import { availableParallelism, loadavg } from 'node:os';
 import type { Locator, Page, Route } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { addItem, deliveriesWorld, todayOf, makeProject, populate } from './projects-world';
+import { addItem, deliveriesWorld, pinToday, makeProject, populate } from './projects-world';
 import { skipReleaseNotes, uniqueName } from './support';
 
 interface Box {
@@ -666,17 +666,16 @@ const answerOver = async (
 
 /**
  * A portfolio as the preview's: sixteen projects of every health, stages, history, dates ahead and overdue work. The
- * overview, the counts and the week are answered with it, against today, so the rows' fill is held where content can fill
- * them. Today is the page's (the e2e's zone is UTC): its navigation's own clock, not this process's.
+ * overview, the counts and the week are answered with it, against the day the page is pinned to (`pinToday`), so the rows'
+ * fill is held where content can fill them.
  */
 const answerWithPortfolio = async (
   page: Page,
   slug: string,
   mix: Readonly<Record<PortfolioHealth, number>> = PREVIEW_MIX,
 ): Promise<void> => {
+  const portfolio = fullPortfolio(await pinToday(page), mix);
   await page.goto(`/w/${slug}/projects?view=table`);
-  const now = await page.evaluate(() => performance.timeOrigin + performance.now());
-  const portfolio = fullPortfolio(new Date(now).toISOString().slice(0, 10), mix);
   await page.route('**/project-overview*', async (route) => {
     await answerOver(route, (real) => ({ ...real, rows: portfolio.rows }));
   });
@@ -1161,7 +1160,7 @@ test.describe('the lists behind Finished, Done this month and Due in 7 days line
     });
     const own = await person.page();
     await own.goto(`/w/${workspace.slug}/projects`);
-    await deliveriesWorld(person.api, workspace, person.userId, await todayOf(own));
+    await deliveriesWorld(person.api, workspace, person.userId, await pinToday(own));
     await own.goto(`/w/${workspace.slug}/projects?view=dashboard`);
     await ready(own);
 
@@ -1319,7 +1318,7 @@ test.describe('a list row’s second line ends in an ellipsis, never cut mid-wor
       { templateId: 'simple-list', leadId: tenant.userIds.dogancan },
     );
     await signIn();
-    const today = await todayOf(page);
+    const today = await pinToday(page);
     await addItem(owner, tenant.workspaceId, made.detail.id, 'Bayi sözleşmesi taslağını hazırla', {
       dueOn: today,
     });
@@ -1332,6 +1331,7 @@ test.describe('a list row’s second line ends in an ellipsis, never cut mid-wor
     });
     await skipReleaseNotes(turkish);
     const tr = await turkish.newPage();
+    await pinToday(tr, today);
     for (const [where, view, size, name] of [
       ['TR 390', tr, SIZES[2], /^7 günde son günü \d+ iş/],
       ['EN 1440', page, SIZES[0], /^Due in the next 7 days \d+ items?/],

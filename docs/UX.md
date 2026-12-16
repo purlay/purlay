@@ -1899,7 +1899,7 @@ project's changes of health, finishes and moved dates, each written when it happ
 before recording did says it was recorded in part, and a workspace whose time zone is not set reads its days in UTC and tells
 its owners and admins once; the zone is set in Settings → General (D-375). When the workspace's day turns at its midnight, the
 Overview and My work keep the day before's numbers and rows on screen until the new day's arrive: an open list stays open, and
-Escape still gives focus back to the number that opened it (D-421). The **Table** sorts by its headers (health, worst
+Escape still gives focus back to the number that opened it (D-422). The **Table** sorts by its headers (health, worst
 first and grouped, by default), says how many projects it shows and in which order, and offers the filter that would show
 more when nothing matches. The **Weekly review** walks the late and at-risk projects in meeting order: each is marked
 discussed and takes a note that stays on this device only. **Export** writes what is on screen as a spreadsheet (separator

@@ -31,7 +31,7 @@ describe('the viewer’s own day', () => {
   });
 });
 
-describe('a day-keyed read across the day turning (D-421)', () => {
+describe('a day-keyed read across the day turning (D-422)', () => {
   const overview = (workspace: string, day: string, depth = 'health'): readonly string[] => [
     'work-items',
     workspace,

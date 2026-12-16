@@ -406,8 +406,8 @@ The web client: design system, layout, screens, interaction, accessibility, copy
 | [D-418](web-ui/D-418-board-column-is-a-well-its-head-the-status-pill.md) | A Board column is a neutral well, its head the status's pill, and a card shows every priority and its estimate | 2026-12-15 | D-421 |
 | [D-419](web-ui/D-419-token-shadow-draws-beside-ring-so-board.md) | A token shadow draws beside a ring, so a Board card's edge and its open and refused rings show | 2026-12-16 |  |
 | [D-420](web-ui/D-420-palette-offers-item-focus-its-menu-s.md) | The palette offers the item in focus its menu's actions, and an item found by its key | 2026-12-16 |  |
-| [D-421](web-ui/D-421-day-turning-under-screen-keeps-its-answer.md) | A day turning under a screen keeps its answer until the new day's arrives | 2026-12-16 |  |
 | [D-421](web-ui/D-421-board-column-s-well-sits-step-below.md) | A Board column's well sits a step below the page in dark, so a card and its column part | 2026-12-16 |  |
+| [D-422](web-ui/D-422-day-turning-under-screen-keeps-its-answer.md) | A day turning under a screen keeps its answer until the new day's arrives | 2026-12-16 |  |
 
 ### mobile (15)
 

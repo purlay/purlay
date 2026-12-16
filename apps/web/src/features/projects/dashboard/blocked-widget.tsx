@@ -56,7 +56,7 @@ const BlockedDrill = ({
       ),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
-    // At the workspace's midnight the rows stay while the new day's are read (D-421).
+    // At the workspace's midnight the rows stay while the new day's are read (D-422).
     placeholderData: keepAcrossDayTurn(queryKey),
   });
   if (page.isError) return <LocalError text={t('projects.dashboard.blocked.failed')} />;

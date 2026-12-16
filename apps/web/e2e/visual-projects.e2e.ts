@@ -16,6 +16,7 @@ import {
   projectReady,
   type MadeProject,
 } from './projects-world';
+import { STILL, TOKEN_STEP } from './screenshot-tolerance';
 import { isNarrow } from './support';
 
 const PROJECT = 'Gebze depo kurulumu';
@@ -58,8 +59,17 @@ const still = async (page: Page): Promise<void> => {
   await page.evaluate(() => document.fonts.ready);
 };
 
-const snap = async (target: Locator, name: string, mask: Locator[] = []): Promise<void> => {
-  await expect(target).toHaveScreenshot(name, { mask });
+/**
+ * A picture compared at a token step's colour distance (`screenshot-tolerance.ts`, #1830): `STILL` when nothing in it moves
+ * with the day, `TOKEN_STEP` when a mask takes the width of the day's words.
+ */
+const snap = async (
+  target: Locator,
+  name: string,
+  tolerance: typeof STILL | typeof TOKEN_STEP,
+  mask: Locator[] = [],
+): Promise<void> => {
+  await expect(target).toHaveScreenshot(name, { ...tolerance, mask });
 };
 
 test.describe('the projects screens, photographed', () => {
@@ -75,7 +85,10 @@ test.describe('the projects screens, photographed', () => {
     await expect(main.locator('[data-project-row]', { hasText: PROJECT })).toBeVisible();
     await still(page);
     // The week the Overview is read in moves with the day, the time its health was read with the clock.
-    await snap(main, 'overview.png', [main.locator('h1 + div'), main.getByText(/^Health as of/)]);
+    await snap(main, 'overview.png', TOKEN_STEP, [
+      main.locator('h1 + div'),
+      main.getByText(/^Health as of/),
+    ]);
   });
 
   test('the Overview’s dashboard', async ({ newcomer, world }) => {
@@ -88,7 +101,7 @@ test.describe('the projects screens, photographed', () => {
     // What moves with the day is masked: the head's week and clock, every date a widget prints, and the charts drawn along
     // the calendar (the burn-up, the fortnight, the six weeks). The rest — the hero's ring, legend and figures, Needs
     // attention, This week, the status, the plan checks, the cards' frames and the layout — is the picture.
-    await snap(main, 'dashboard.png', [
+    await snap(main, 'dashboard.png', TOKEN_STEP, [
       page.locator('.work-dash-head [data-d~="sub"]'),
       main.locator('[data-d~="w-sub"]'),
       main.locator('time'),
@@ -112,7 +125,7 @@ test.describe('the projects screens, photographed', () => {
     await projectReady(page, PROJECT);
     await expect(itemRow(page, 'Yangın tüpü denetimi')).toBeVisible();
     await still(page);
-    await snap(page.getByRole('main'), 'list.png');
+    await snap(page.getByRole('main'), 'list.png', STILL);
   });
 
   test('a project’s Board', async ({ newcomer, world }) => {
@@ -123,7 +136,7 @@ test.describe('the projects screens, photographed', () => {
       page.getByRole('main').getByRole('listitem', { name: /Raf sistemi kurulumu/ }),
     ).toBeVisible();
     await still(page);
-    await snap(page.getByRole('main'), 'board.png');
+    await snap(page.getByRole('main'), 'board.png', STILL);
   });
 
   test('an item’s panel over the List', async ({ newcomer, world }) => {
@@ -136,7 +149,7 @@ test.describe('the projects screens, photographed', () => {
     await expect(panel.locator('[data-sub-item]')).toHaveCount(2);
     await still(page);
     // When the item was made and when the comment was written are the day the test runs.
-    await snap(page.getByRole('main'), 'panel.png', [
+    await snap(page.getByRole('main'), 'panel.png', TOKEN_STEP, [
       panel.locator('time'),
       panel.getByRole('list', { name: 'Comments' }).getByRole('listitem').first(),
     ]);
@@ -149,7 +162,7 @@ test.describe('the projects screens, photographed', () => {
     await expect(dialog.getByRole('radio', { name: /^Staged delivery/ })).toBeChecked();
     await still(page);
     // A date field draws its empty format in the machine's own language, not the page's.
-    await snap(dialog, 'new-project.png', [
+    await snap(dialog, 'new-project.png', STILL, [
       dialog.getByRole('textbox', { name: 'Start' }),
       dialog.getByRole('textbox', { name: 'Due' }),
     ]);

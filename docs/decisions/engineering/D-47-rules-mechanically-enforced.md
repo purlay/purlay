@@ -2,6 +2,8 @@
 
 *Amended by D-203: The required `verify` check is a fail-closed verdict over the static checks and the one run of every test.*
 
+*Amended by D-428: a run stopped at its time limit is reported timed out, not caught, and fails the run like a survivor or a stale entry.*
+
 This document's decisions and `SCHEMA.md`'s invariants number in the dozens. **None of them is
 currently enforced by anything but reading.** That is the mechanism by which a well-specified
 project becomes an ordinary one: the documents stay true and the code stops matching them, one

@@ -291,7 +291,7 @@ What belongs here is the discipline around them:
   call moved) to a copy of the repository and reports which the named tests catch; it exits
   non-zero on a survivor, on an entry that no longer applies, or on one whose run was stopped at its time limit
   (180 s): that is `timed-out`, not caught, since no test was seen failing. The fix is a faster, focused test file
-  for the entry, or, when the mutation hangs its tests, a test that bounds its own wait. Add an entry for a guard whose
+  for the entry, or, when the mutation hangs its tests, a test that bounds its own wait (D-428). Add an entry for a guard whose
   removal no existing test would fail on, and run it before touching the code it names. It needs
   `DATABASE_URL` for the integration tests (D-47, amended). A new entry goes in the area file
   `areaOf` names for the file it mutates (`scripts/mutations/areas.ts`), at the place its id sorts,

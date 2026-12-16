@@ -55,6 +55,17 @@ const member = (room: Room, name: string): NonNullable<Room['members'][string]> 
 /** The files the fixture's attachments name, kept as the store would. */
 let store = aMemoryStore();
 
+/** The shared view's definition, with the List table's sorts and columns (D-431): an export copies it as it is stored. */
+const SHARED_VIEW_DEFINITION = {
+  v: 1,
+  only: 'mine',
+  sorts: [
+    { key: 'priority', dir: 'desc' },
+    { key: 'due', dir: 'asc' },
+  ],
+  columns: { order: ['title', 'due'], widths: { title: 440 } },
+};
+
 const fill = async (
   db: Transaction,
   room: Room,
@@ -211,7 +222,7 @@ const fill = async (
         name: 'Bu hafta',
         name_key: 'bu hafta',
         kind: 'board',
-        definition: JSON.stringify({ v: 1, only: 'mine' }),
+        definition: JSON.stringify(SHARED_VIEW_DEFINITION),
         position: 0,
       },
       {
@@ -464,6 +475,10 @@ describe('integration: exporting a workspace', () => {
           if ('workspace_id' in row) expect(row['workspace_id']).toBe(a.workspaceId);
         }
       }
+
+      expect((await lines(target, 'project_saved_views')).map((row) => row['definition'])).toEqual([
+        SHARED_VIEW_DEFINITION,
+      ]);
 
       // Not one byte of the other workspace's, and no secret of either.
       let everything = '';

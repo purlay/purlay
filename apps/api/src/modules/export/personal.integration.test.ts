@@ -230,6 +230,13 @@ interface Fixture {
   tokenHash: string;
 }
 
+/** pat's own view, with the List table's sorts and columns (D-431): the export copies the definition as it is stored. */
+const PATS_VIEW_DEFINITION = {
+  v: 1,
+  sorts: [{ key: 'estimate', dir: 'desc' }],
+  columns: { order: ['title', 'estimate'], widths: { estimate: 80 } },
+};
+
 const aPersonWithAFootprint = async (db: Transaction): Promise<Fixture> => {
   const store = aMemoryStore();
   const a = await aRoom(db, ['pat', 'ann']);
@@ -398,6 +405,7 @@ const aPersonWithAFootprint = async (db: Transaction): Promise<Fixture> => {
     owner: Member | null,
     by: Member,
     name: string,
+    definition: object = { v: 1 },
   ): Readonly<
     Record<
       | 'id'
@@ -424,13 +432,13 @@ const aPersonWithAFootprint = async (db: Transaction): Promise<Fixture> => {
     name,
     name_key: name,
     kind: 'list',
-    definition: JSON.stringify({ v: 1 }),
+    definition: JSON.stringify(definition),
     position: 0,
   });
   await db
     .insertInto('project_saved_views')
     .values([
-      aView(pat, pat, 'pat’s own'),
+      aView(pat, pat, 'pat’s own', PATS_VIEW_DEFINITION),
       aView(ann, ann, 'ann’s own'),
       aView(null, pat, 'pat shared'),
     ])
@@ -653,6 +661,9 @@ describe('integration: exporting a person’s own data', () => {
       expect(
         (await lines(target, 'my_work_placements')).map((row) => [row['user_id'], row['section']]),
       ).toEqual([[pat.userId, 'today']]);
+      expect((await lines(target, 'project_saved_views')).map((row) => row['definition'])).toEqual([
+        PATS_VIEW_DEFINITION,
+      ]);
 
       // Every place a row names is there, and no other.
       const channels = new Set((await lines(target, 'channels')).map((row) => row['id']));

@@ -313,10 +313,15 @@ test.describe('the connection', () => {
     // to take a row of whatever is drawn under it (the header now; a bar that came and went once, #1832).
     const box = await bar.boundingBox();
     if (box === null) throw new Error('the bar is not drawn');
-    const top = Math.ceil(box.y);
+    const [left, top] = [Math.ceil(box.x), Math.ceil(box.y)];
     await expect(page).toHaveScreenshot('connection-lost.png', {
       ...STILL,
-      clip: { x: box.x, y: top, width: box.width, height: Math.floor(box.y + box.height) - top },
+      clip: {
+        x: left,
+        y: top,
+        width: Math.floor(box.x + box.width) - left,
+        height: Math.floor(box.y + box.height) - top,
+      },
     });
 
     // The browser says online a moment before sockets get anywhere, as it often does before the route

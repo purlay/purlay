@@ -30,6 +30,10 @@ jobs:
   shard:
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    permissions:
+      contents: read
+      # The pinned database images, from this repository's registry (D-430).
+      packages: read
     strategy:
       fail-fast: false
       matrix:
@@ -47,6 +51,13 @@ jobs:
 
       - run: bun install --frozen-lockfile
 
+      - name: pull the database images
+        env:
+          # Docker Hub refuses anonymous pulls from shared runners: this repository's copy first (D-430).
+          REGISTRY_TOKEN: ${{ github.token }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: bun run ci:images -- pull postgres redis
       - name: start the database and redis
         run: bun run db:up:tests
 

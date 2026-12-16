@@ -236,6 +236,14 @@ export const REPO: readonly Mutation[] = [
     tests: ['apps/api/src/metrics-docs.test.ts'],
   },
   {
+    id: 'database-images-are-never-copied',
+    why: 'the copy job runs and copies nothing, so every database job falls back to Docker Hub’s rate-limited pull (D-430)',
+    file: '.github/workflows/browser-image.yml',
+    find: 'run: bun run ci:images -- mirror',
+    replace: "run: echo 'nothing copied'",
+    tests: ['scripts/ci-images.test.ts'],
+  },
+  {
     id: 'docs-backup-cron-line-names-the-flat-layout',
     why: 'the documented nightly line looks for scripts/backup.sh in the deployment root, which a deploy replaced with releases/<commit>, and it fails only in a log nobody reads',
     file: 'docs/CONFIG.md',

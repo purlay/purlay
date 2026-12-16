@@ -241,6 +241,10 @@ jobs:
     if: needs.changes.outputs.modules == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+      # The pinned database images, from this repository's registry (D-430).
+      packages: read
     env:
       DATABASE_URL: postgres://purlay:purlay@localhost:5432/purlay
     steps:
@@ -256,6 +260,13 @@ jobs:
 
       - run: bun install --frozen-lockfile
 
+      - name: pull the database images
+        env:
+          # Docker Hub refuses anonymous pulls from shared runners: this repository's copy first (D-430).
+          REGISTRY_TOKEN: ${{ github.token }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: bun run ci:images -- pull postgres
       - name: start the database
         run: bun run db:up:postgres
 
@@ -283,6 +294,8 @@ jobs:
       contents: read
       # The runs, caches and artifacts a proof is checked against (D-399, `scripts/ci-proof.ts`).
       actions: read
+      # The pinned database images, from this repository's registry (D-430).
+      packages: read
     env:
       DATABASE_URL: postgres://purlay:purlay@localhost:5432/purlay
       REDIS_URL: redis://localhost:6379
@@ -319,6 +332,14 @@ jobs:
       - if: steps.proof.outputs.reused != 'true'
         run: bun install --frozen-lockfile
 
+      - name: pull the database images
+        if: steps.proof.outputs.reused != 'true'
+        env:
+          # Docker Hub refuses anonymous pulls from shared runners: this repository's copy first (D-430).
+          REGISTRY_TOKEN: ${{ github.token }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: bun run ci:images -- pull postgres redis
       - name: start the database and redis
         if: steps.proof.outputs.reused != 'true'
         run: bun run db:up:tests
@@ -348,6 +369,10 @@ jobs:
     if: needs.changes.outputs.modules == 'true' && needs.scope.outputs.light != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+      # The pinned database images, from this repository's registry (D-430).
+      packages: read
     env:
       DATABASE_URL: postgres://purlay:purlay@localhost:5432/purlay
     steps:
@@ -358,6 +383,13 @@ jobs:
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
+      - name: pull the database images
+        env:
+          # Docker Hub refuses anonymous pulls from shared runners: this repository's copy first (D-430).
+          REGISTRY_TOKEN: ${{ github.token }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: bun run ci:images -- pull postgres
       - name: start the database
         run: bun run db:up:postgres
       - name: every native workspace cohort stays below 200 ms
@@ -390,6 +422,10 @@ jobs:
     # A large changed list exceeded one job's 30 minutes. Disjoint shards retain every entry and
     # the same ceiling; needs.mutations-changed.result succeeds only when every shard does.
     timeout-minutes: 30
+    permissions:
+      contents: read
+      # The pinned database images, from this repository's registry (D-430).
+      packages: read
     env:
       DATABASE_URL: postgres://purlay:purlay@localhost:5432/purlay
       REDIS_URL: redis://localhost:6379
@@ -405,6 +441,13 @@ jobs:
 
       - run: bun install --frozen-lockfile
 
+      - name: pull the database images
+        env:
+          # Docker Hub refuses anonymous pulls from shared runners: this repository's copy first (D-430).
+          REGISTRY_TOKEN: ${{ github.token }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: bun run ci:images -- pull postgres redis
       - name: start the database and redis
         run: bun run db:up:tests
 
@@ -489,6 +532,14 @@ jobs:
       - if: steps.proof.outputs.reused != 'true'
         run: bun install --frozen-lockfile
 
+      - name: pull the database images
+        if: steps.proof.outputs.reused != 'true'
+        env:
+          # Docker Hub refuses anonymous pulls from shared runners: this repository's copy first (D-430).
+          REGISTRY_TOKEN: ${{ github.token }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: bun run ci:images -- pull postgres
       - name: start the database
         if: steps.proof.outputs.reused != 'true'
         run: bun run db:up:postgres
@@ -660,6 +711,14 @@ jobs:
       - if: steps.proof.outputs.reused != 'true'
         run: bun install --frozen-lockfile
 
+      - name: pull the database images
+        if: steps.proof.outputs.reused != 'true'
+        env:
+          # Docker Hub refuses anonymous pulls from shared runners: this repository's copy first (D-430).
+          REGISTRY_TOKEN: ${{ github.token }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: bun run ci:images -- pull postgres
       - name: start the database
         if: steps.proof.outputs.reused != 'true'
         run: bun run db:up:postgres
@@ -722,6 +781,8 @@ jobs:
       contents: read
       # The runs, caches and artifacts a proof is checked against (D-399, `scripts/ci-proof.ts`).
       actions: read
+      # The pinned database images, from this repository's registry (D-430).
+      packages: read
     # The whole suite took 1,425 s on one runner (2026-11-26, 30,222 tests); the largest area is about half of it,
     # with the same setup. Test timeouts, coverage and performance budgets remain unchanged.
     timeout-minutes: 30
@@ -784,6 +845,14 @@ jobs:
       # waited on until its health check passes. From docker-compose.yml, so each image is named in one
       # place. No object storage: nothing the integration tests reach reads it yet, so starting it would
       # cost a pull and a bootstrap for a service no test uses. The first test that reads attachments adds it (#53).
+      - name: pull the database images
+        if: matrix.area != 'web' && steps.proof.outputs.reused != 'true'
+        env:
+          # Docker Hub refuses anonymous pulls from shared runners: this repository's copy first (D-430).
+          REGISTRY_TOKEN: ${{ github.token }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: bun run ci:images -- pull postgres redis
       - name: start the database and redis
         if: matrix.area != 'web' && steps.proof.outputs.reused != 'true'
         run: bun run db:up:tests
@@ -896,6 +965,10 @@ jobs:
     if: needs.scope.outputs.light != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+      # The pinned database images, from this repository's registry (D-430).
+      packages: read
     env:
       DATABASE_URL: postgres://purlay:purlay@localhost:5432/purlay
       REDIS_URL: redis://localhost:6379
@@ -909,6 +982,13 @@ jobs:
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
+      - name: pull the database images
+        env:
+          # Docker Hub refuses anonymous pulls from shared runners: this repository's copy first (D-430).
+          REGISTRY_TOKEN: ${{ github.token }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: bun run ci:images -- pull postgres redis
       - name: start the database and redis
         run: bun run db:up:tests
 

@@ -178,7 +178,7 @@ const STEP = 1.08;
 const MENU_FROM_PAGE = 1.09;
 /**
  * A Board column's body while a card is carried over it, tinted toward its status's hue (D-402; D-392 tinted it always): the
- * cards on it, its Add item and its keyboard ring are drawn there. At rest the column is the page's own ground.
+ * cards on it, its Add item and its keyboard ring are drawn there. At rest the column is its well (`board-well`, D-421).
  */
 const BOARD_TINTS = HUES.map((hue) => `board-tint-${hue}`);
 /**
@@ -198,6 +198,16 @@ const TIMELINE_BAR_EDGES = [
 const TIMELINE_GROUNDS = ['table-surface', 'timeline-weekend', 'table-hover'];
 /** A card on its column stands off the tint as a raised surface off its page (D-368, D-390), in every theme. */
 const CARD_FROM_COLUMN = { light: 1.09, dark: 1.09, midnight: 1.09 } as const;
+/**
+ * A Board column's well at rest (`board-well`, D-418, D-421). In light it is a grey a tone off the white page. In dark it sits a
+ * step below the page, recessed, not between the page and the card: those two are 1.12:1 apart, too close for a tone between
+ * them to stand off both. That leaves the well 1.02:1 off the page and the card 1.10:1 off the well, which the owner could not
+ * tell apart (D-421). The floors are the steps the client contract knows (`bundle.test.ts`); they are refused, not reported,
+ * so the dark well cannot drift back to 1.02:1. No ceiling: the contract keeps those for a control's edge alone; `#000`, which
+ * stood 1.09:1 off the page and read as a hole in it, was turned down by eye (D-421).
+ */
+const WELL_FROM_PAGE = { light: 1.09, dark: 1.05, midnight: 1.05 } as const;
+const CARD_FROM_WELL = { light: 1.09, dark: 1.09, midnight: 1.09 } as const;
 const SYNTAX = [
   'syntax-keyword',
   'syntax-string',
@@ -493,6 +503,32 @@ export const PAIRS: readonly Pair[] = [
     BOARD_TINTS,
     BOUNDARY,
     'the ring of a Board card whose move was refused, in a column tinted as the drop target; drawn beside its shadow since D-419',
+  ),
+  ...Object.entries(WELL_FROM_PAGE).map(([theme, minimum]): Pair => ({
+    foreground: 'board-well',
+    background: 'table-page',
+    minimum,
+    why: 'a Board column’s well at rest, a tone off the page: below it in dark, recessed but never black (D-418, D-421)',
+    theme,
+  })),
+  ...Object.entries(CARD_FROM_WELL).map(([theme, minimum]): Pair => ({
+    foreground: 'table-surface',
+    background: 'board-well',
+    minimum,
+    why: 'a Board card a raised step off the well it rests in, in every theme (D-418, D-421)',
+    theme,
+  })),
+  ...cross(
+    ['ink', 'ink-secondary', 'ink-tertiary'],
+    ['board-well'],
+    TEXT,
+    'a Board column’s well at rest: its Add item, the line an empty column says and the hint under it (D-418)',
+  ),
+  ...cross(
+    ['work-focus', 'pill-red-dot', 'check-fill'],
+    ['board-well'],
+    BOUNDARY,
+    'on a Board well at rest: the open card’s ring and the drop target’s, a refused card’s ring, a chosen card’s line (D-416)',
   ),
   ...HUES.flatMap((hue) =>
     ['table-surface', 'table-page'].map((background): Pair => ({

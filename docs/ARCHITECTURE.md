@@ -1063,6 +1063,8 @@ was run, and the failure in the last-but-one paragraph was reproduced, not reaso
    import refuses that); put the old image back in `production.env`; `up -d --wait`. The database that was
    there is kept, renamed `purlay_before_restore_<time>`, until you drop it. Anything written after the
    backup is not in the restored database — that is what a rollback costs, and why step 1 is first.
+   Saved views add one rule of their own: once the web writes the List table's sorts and columns, never go back below the
+   release that let the API accept them ([runbooks/saved-view-rollback.md](runbooks/saved-view-rollback.md), D-431).
 7. **Key custody.** `ENCRYPTION_KEY` is in no backup, on purpose, and a restore onto a new server needs the
    same one. Keep a copy somewhere other than the server and other than the backups (a password manager, a
    sealed envelope). Lose it and the stored integration tokens (`github_integrations.access_token_encrypted`)

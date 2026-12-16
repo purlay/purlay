@@ -163,6 +163,22 @@ export const SCRIPTS: readonly Mutation[] = [
     tests: ['scripts/point-in-time-recovery.test.ts'],
   },
   {
+    id: 'check-docs-lets-a-base-decision-go',
+    why: 'a decision main has is renumbered or deleted, with its citations, and the merge queue lands it: a gap is no longer an error, so nothing else sees it (D-423)',
+    file: 'scripts/check-docs.py',
+    find: "    _gone = sorted(_base_numbers - defined['D'])",
+    replace: '    _gone = []',
+    tests: ['scripts/check-docs.test.ts'],
+  },
+  {
+    id: 'check-docs-lets-a-decision-run-far-past-the-base',
+    why: 'a stray digit numbers a decision hundreds past main, and every later decision is numbered after the typo (D-423)',
+    file: 'scripts/check-docs.py',
+    find: "    _far = sorted(n for n in defined['D'] if n > max(_base_numbers) + _MOST_DECISIONS_IN_FLIGHT)",
+    replace: '    _far = []',
+    tests: ['scripts/check-docs.test.ts'],
+  },
+  {
     id: 'ci-browser-skips-changes-to-its-container-action',
     why: 'a pull request can break browser startup without running any browser job',
     file: 'scripts/ci-changes.ts',
@@ -361,6 +377,15 @@ export const SCRIPTS: readonly Mutation[] = [
     find: '  if (others.length > 0) {',
     replace: '  if (others.length > 99) {',
     tests: ['scripts/board-rules.test.ts'],
+  },
+  {
+    id: 'decisions-base-tells-the-check-nothing',
+    why: 'the base branch could not be read, the step passes with no numbers, and `check:docs` lets a renumbered or deleted decision through without saying it checked nothing (D-423)',
+    file: 'scripts/decisions.ts',
+    find: "      console.error('the base branch’s decisions could not be read');\n      return 1;",
+    replace:
+      "      console.error('the base branch’s decisions could not be read');\n      return 0;",
+    tests: ['scripts/decisions.test.ts'],
   },
   {
     id: 'deploy-builds-on-a-cut-off-deploy',

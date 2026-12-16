@@ -330,11 +330,10 @@ describe('integration: the paved road of a new module', () => {
         .output.split('\n')
         .filter((line) => line !== '')
         .map((line) => line.split(':')[0]);
-      // Each module's decision is a file of its own (D-345): zz takes the next number, yy the one after; the record's
-      // index lists each by its title, which is still the placeholder until its author writes it.
+      // Each module's decision is a file of its own (D-345): zz takes the next number, yy the one after. The record's
+      // README lists no decision, so neither placeholder title is written there (D-423).
       expect(owed).toEqual([
         ...Array<string>(2).fill('docs/MODULES.md'),
-        ...Array<string>(2).fill('docs/decisions/README.md'),
         ...Array<string>(5).fill(
           `docs/decisions/architecture/D-${String(NEXT_DECISION)}-zz-module.md`,
         ),

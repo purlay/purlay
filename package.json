@@ -35,6 +35,7 @@
     "check:docs": "python3 scripts/check-docs.py && bun run scripts/decisions.ts index --check",
     "decision:new": "bun run scripts/decisions.ts new",
     "decisions:index": "bun run scripts/decisions.ts index",
+    "decisions:list": "bun run scripts/decisions.ts list",
     "decisions:base": "bun run scripts/decisions.ts base",
     "check:licenses": "bun run scripts/check-licenses.ts",
     "check:pr": "bun run scripts/check-pr.ts",

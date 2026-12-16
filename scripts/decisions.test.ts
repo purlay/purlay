@@ -1,5 +1,5 @@
 /**
- * The decision record's index and numbering (`scripts/decisions.ts`, D-345).
+ * The decision record's index and numbering (`scripts/decisions.ts`, D-345, D-423).
  */
 import { afterAll, describe, expect, spyOn, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -11,13 +11,14 @@ import {
   fileName,
   isCategory,
   main,
-  baseHighest,
-  highestOf,
+  baseNumbers,
+  numbersOf,
   nextNumber,
   parseDecision,
   readRecord,
   RECORD,
   renderIndex,
+  renderList,
   slugOf,
   withIndex,
 } from './decisions';
@@ -99,8 +100,8 @@ describe('the record', () => {
     expect(nextNumber([])).toBe(1);
   });
 
-  test('is indexed by category, linking each file and naming what amended it', () => {
-    const index = renderIndex(readRecord(root));
+  test('is listed by category, linking each file and naming what amended it', () => {
+    const index = renderList(readRecord(root));
     expect(index).toContain(
       `| [${D}1](product/${D}1-first.md) | First \\| with a bar |  | ${D}2 |`,
     );
@@ -110,8 +111,15 @@ describe('the record', () => {
     expect(index).toContain('2 decisions.');
   });
 
+  test('has a committed index of its categories alone, which no new decision changes', () => {
+    const index = renderIndex();
+    expect(index).toContain(`| [product](product/) | ${CATEGORIES[0][1]} |`);
+    expect(index).toContain('| [integrations](integrations/) |');
+    expect(index).not.toMatch(/D-\d|\d+ decisions|\(\d+\)/);
+  });
+
   test('replaces only what is between the markers, and refuses a README that lost them', () => {
-    const index = renderIndex(readRecord(root));
+    const index = renderIndex();
     const [start, end] = [index.split('\n')[0]!, index.split('\n').at(-1)!];
     const readme = `# Before\n\n${start}\nold\n${end}\n\nAfter\n`;
     expect(withIndex(readme, index)).toBe(`# Before\n\n${index}\n\nAfter\n`);
@@ -123,7 +131,7 @@ describe('the record', () => {
     const title = String.raw`Path\| group | next`;
     const escapedTitle = String.raw`Path\\\| group \| next`;
     const record = aRecord({ [path]: `# ${D}1. ${title}` });
-    expect(renderIndex(readRecord(record))).toContain(
+    expect(renderList(readRecord(record))).toContain(
       `| [${D}1](${path}) | ${escapedTitle} |  |  |`,
     );
   });
@@ -139,15 +147,15 @@ describe('a new decision', () => {
 
   test('is numbered past the highest a branch holds, read from its list of files', () => {
     expect(
-      highestOf([
+      numbersOf([
         `docs/decisions/product/${D}2-x.md`,
         `docs/decisions/web-ui/${D}10-y.md`,
         'docs/decisions/README.md',
         'docs/decisions/_template.md',
         `docs/decisions/data/${D}9-z.md`,
       ]),
-    ).toBe(10);
-    expect(highestOf(['docs/decisions/README.md'])).toBeUndefined();
+    ).toEqual([2, 9, 10]);
+    expect(numbersOf(['docs/decisions/README.md'])).toEqual([]);
   });
 
   test('goes in a known category', () => {
@@ -158,40 +166,44 @@ describe('a new decision', () => {
 });
 
 describe("the repository's own record", () => {
-  test('has an index that is what its files say', () => {
+  test('has an index that is what the categories say, and no line any decision pull request edits', () => {
     const readme = readFileSync(join(RECORD, 'README.md'), 'utf8');
-    expect(withIndex(readme, renderIndex(readRecord(RECORD)))).toBe(readme);
+    expect(withIndex(readme, renderIndex())).toBe(readme);
+    // A row, a count or an "amended by" cell is a line two pull requests that each add a decision would both edit.
+    expect(readme).not.toMatch(/^\| \[D-\d+\]|^\d+ decisions\.|^### \S+ \(\d+\)/m);
   });
 });
 
 describe('the decision commands', () => {
-  const repositoryReadme = '# Purlay\n\nWhy — 1 decisions, one file each.\n';
+  const repositoryReadme = '# Purlay\n\nWhy — every decision, one file each.\n';
   const document = (index: string): string => `# Decision record\n\n${index}\n\nKeep this prose.\n`;
-  const repository = (): string =>
+  const [start, end] = [renderIndex().split('\n')[0]!, renderIndex().split('\n').at(-1)!];
+  const stale = document(
+    `${start}\n\n2 decisions.\n\n| [${D}1](product/${D}1-first.md) | First |  |  |\n${end}`,
+  );
+  const repository = (readme = document(renderIndex())): string =>
     aRecord({
       'README.md': repositoryReadme,
-      [`${RECORD}/README.md`]: document(renderIndex([])),
+      [`${RECORD}/README.md`]: readme,
       [`${RECORD}/_template.md`]: readFileSync(join(RECORD, '_template.md'), 'utf8'),
       [`${RECORD}/product/${D}1-first.md`]: `# ${D}1. First\n`,
     });
 
   test('index check refuses a stale index without writing, and regenerating it keeps the surrounding prose', () => {
-    const root = repository();
+    const root = repository(stale);
     const readme = join(root, RECORD, 'README.md');
     const error = spyOn(console, 'error').mockImplementation(() => undefined);
     const out = spyOn(console, 'log').mockImplementation(() => undefined);
     try {
       expect(main(['index', '--check'], root)).toBe(1);
       expect(error).toHaveBeenCalledWith(expect.stringContaining('is out of date'));
-      expect(readFileSync(readme, 'utf8')).toBe(document(renderIndex([])));
+      expect(readFileSync(readme, 'utf8')).toBe(stale);
 
       expect(main(['index'], root)).toBe(0);
-      expect(out).toHaveBeenCalledWith('decisions index: wrote 1 decisions');
-      const checked = readFileSync(readme, 'utf8');
-      expect(checked).toBe(document(renderIndex(readRecord(join(root, RECORD)))));
-      expect(checked).toContain(`| [${D}1](product/${D}1-first.md) | First |`);
+      expect(out).toHaveBeenCalledWith('decisions index: wrote the categories');
+      expect(readFileSync(readme, 'utf8')).toBe(document(renderIndex()));
       expect(main(['index', '--check'], root)).toBe(0);
-      expect(out).toHaveBeenCalledWith('decisions index: 1 decisions, up to date');
+      expect(out).toHaveBeenCalledWith('decisions index: up to date');
       expect(readFileSync(join(root, 'README.md'), 'utf8')).toBe(repositoryReadme);
     } finally {
       error.mockRestore();
@@ -199,7 +211,7 @@ describe('the decision commands', () => {
     }
   });
 
-  test('new writes the next decision from the repository template and updates the index, and no count elsewhere', () => {
+  test('new writes the next decision from the repository template and edits no other file (D-423)', () => {
     const root = repository();
     const destination = join(RECORD, 'data', `${D}2-second-record.md`);
     const out = spyOn(console, 'log').mockImplementation(() => undefined);
@@ -209,57 +221,78 @@ describe('the decision commands', () => {
       const made = readFileSync(join(root, destination), 'utf8');
       expect(made).toStartWith(`# ${D}2. Second record\n`);
       expect(made).toMatch(/\*\*Decided \(the owner, \d{4}-\d{2}-\d{2}\)\.\*\*/);
-      expect(readFileSync(join(root, RECORD, 'README.md'), 'utf8')).toContain(
-        `| [${D}2](data/${D}2-second-record.md) | Second record |`,
-      );
-      // The README keeps no count: two pull requests adding a decision would both edit one line (D-399).
+      // Two pull requests that each add a decision then share no line to conflict on.
+      expect(readFileSync(join(root, RECORD, 'README.md'), 'utf8')).toBe(document(renderIndex()));
       expect(readFileSync(join(root, 'README.md'), 'utf8')).toBe(repositoryReadme);
     } finally {
       out.mockRestore();
     }
   });
 
-  test('base says the highest decision of a branch, fetched alone, and nothing when it cannot be read', () => {
+  test('list prints every decision by category, from the files as they are', () => {
+    const root = repository();
+    const out = spyOn(console, 'log').mockImplementation(() => undefined);
+    try {
+      expect(main(['list'], root)).toBe(0);
+      expect(out).toHaveBeenCalledWith(renderList(readRecord(join(root, RECORD))));
+      expect(out).toHaveBeenCalledWith(
+        expect.stringContaining(`| [${D}1](product/${D}1-first.md) | First |`),
+      );
+    } finally {
+      out.mockRestore();
+    }
+  });
+
+  test('base says every decision number of a branch, fetched alone, and nothing when it cannot be read', () => {
     const asked: string[][] = [];
     const git = (args: readonly string[]): string | undefined => {
       asked.push([...args]);
       return args[0] === 'fetch'
         ? ''
-        : `docs/decisions/data/${D}7-x.md\ndocs/decisions/web-ui/${D}12-y.md\n`;
+        : `docs/decisions/web-ui/${D}12-y.md\ndocs/decisions/data/${D}7-x.md\n`;
     };
-    expect(baseHighest('main', git)).toBe('12');
+    expect(baseNumbers('main', git)).toBe('7,12');
+    // The merge queue names its base as a ref.
+    expect(baseNumbers('refs/heads/main', git)).toBe('7,12');
     expect(asked).toEqual([
       ['fetch', '--depth=1', '--no-tags', 'origin', 'refs/heads/main'],
       ['ls-tree', '-r', '--name-only', 'FETCH_HEAD', RECORD],
+      ['fetch', '--depth=1', '--no-tags', 'origin', 'refs/heads/main'],
+      ['ls-tree', '-r', '--name-only', 'FETCH_HEAD', RECORD],
     ]);
-    expect(baseHighest('main', () => undefined)).toBe('');
-    expect(baseHighest('main', (args) => (args[0] === 'fetch' ? '' : undefined))).toBe('');
+    expect(baseNumbers('main', () => undefined)).toBe('');
+    expect(baseNumbers('main', (args) => (args[0] === 'fetch' ? '' : undefined))).toBe('');
+    expect(
+      baseNumbers('main', (args) => (args[0] === 'fetch' ? '' : 'docs/decisions/README.md\n')),
+    ).toBe('');
     // A branch name is text a pull request chose: anything but a plain name is not even asked for.
-    for (const branch of ['x;rm -rf', '../main', '', 'a b']) {
-      expect(baseHighest(branch, git), branch).toBe('');
+    for (const branch of ['x;rm -rf', '../main', '', 'a b', 'refs/heads/']) {
+      expect(baseNumbers(branch, git), branch).toBe('');
     }
   });
 
-  test('base writes what it found for CI to read, and says it', () => {
+  test('base writes what it found for CI to read, and fails when it found nothing, so the check is never told less', () => {
     const root = repository();
     const output = join(root, 'output');
     writeFileSync(output, '');
     const before = process.env['GITHUB_OUTPUT'];
     process.env['GITHUB_OUTPUT'] = output;
     const out = spyOn(console, 'log').mockImplementation(() => undefined);
+    const error = spyOn(console, 'error').mockImplementation(() => undefined);
     try {
       expect(
         main(['base', 'main'], root, (args) =>
-          args[0] === 'fetch' ? '' : `${RECORD}/data/${D}9-x.md`,
+          args[0] === 'fetch' ? '' : `${RECORD}/data/${D}9-x.md\n${RECORD}/data/${D}3-y.md`,
         ),
       ).toBe(0);
-      expect(readFileSync(output, 'utf8')).toBe('highest=9\n');
-      expect(out).toHaveBeenCalledWith(`the base branch’s highest decision: ${D}9`);
-      expect(main(['base', 'main'], root, () => undefined)).toBe(0);
-      expect(readFileSync(output, 'utf8')).toBe('highest=9\nhighest=\n');
-      expect(out).toHaveBeenLastCalledWith(expect.stringContaining('held contiguous'));
+      expect(readFileSync(output, 'utf8')).toBe('numbers=3,9\n');
+      expect(out).toHaveBeenCalledWith(`the base branch’s decisions: 2, up to ${D}9`);
+      expect(main(['base', 'main'], root, () => undefined)).toBe(1);
+      expect(readFileSync(output, 'utf8')).toBe('numbers=3,9\n');
+      expect(error).toHaveBeenLastCalledWith(expect.stringContaining('could not be read'));
     } finally {
       out.mockRestore();
+      error.mockRestore();
       if (before === undefined) delete process.env['GITHUB_OUTPUT'];
       else process.env['GITHUB_OUTPUT'] = before;
     }
@@ -281,7 +314,7 @@ describe('the decision commands', () => {
         expect.stringContaining('usage: bun run decision:new'),
       );
       expect(readdirSync(record).sort()).toEqual(['README.md', '_template.md', 'product']);
-      expect(readFileSync(join(record, 'README.md'), 'utf8')).toBe(document(renderIndex([])));
+      expect(readFileSync(join(record, 'README.md'), 'utf8')).toBe(document(renderIndex()));
       expect(readFileSync(join(root, 'README.md'), 'utf8')).toBe(repositoryReadme);
     } finally {
       error.mockRestore();

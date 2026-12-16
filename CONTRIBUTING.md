@@ -152,7 +152,7 @@ affected. `bun run test:storage` needs the compose Garage and is not part of thi
 | `bun run ci:latency-reference` | Which commit `api-measurements` measures as main on the same runner as the change (D-49, #1439): a pull request's base, a queue entry's group base, and on a push the last commit whose push passed (kept in the Actions cache), or the commit main was before it. `-- --passed` keeps the commit after a passing push. CI only |
 | `bun run ci:scope` | What a run has to prove (D-332): whether a pull request is *light* — only documents, or `package.json` with its version line the only line that moved — and, on main, whether the commit's content was already verified by the pull request that brought it (the same tree, with `static`, `schema`, the browser and the suites per cell run and green; or a light change on a verified base, as a release is). In CI it writes `light=…` and `reuse=…`; it refuses to guess when GitHub cannot be read |
 | `bun run ci:proof` | Whether a run GitHub vouches for already passed this job leg on exactly these inputs this week (D-399): the leg's fingerprint (every tracked file its family can read, by path, mode and blob, with the runner's image) and a proof kept as an Actions cache entry, believed from main and the merge queue by every run and from a pull request's own earlier runs by that pull request alone, and checked against the run's event, workflow and the job's conclusion. Writes `key=…`, `reused=…` and `run=…`; `-- --reused` says which run stood for the leg, `-- --artifact` downloads the artifact the proving run kept, `-- --unchanged` says whether a measurement's base has exactly these inputs. The repository variable `CI_PROOF_REUSE=off` turns the lookup off. CI only |
-| `bun run decisions:base -- <branch>` | The highest decision number on `origin/<branch>`, one commit fetched, written as `highest=…`: what `check:docs` on a pull request passes a gap above (D-399). CI only |
+| `bun run decisions:base -- <branch>` | Every decision number on `origin/<branch>` (or `refs/heads/<branch>`, as the merge queue names it), one commit fetched, written as `numbers=…`: what `check:docs` on a pull request and in the queue holds a change to, so that no decision the base has is renumbered or deleted (D-423). Fails when the branch cannot be read. CI only |
 | `bun run test:light` | Every test of every root that needs no database — which is every test that can read a document or the version — with no coverage run. What `light-suite` runs for a light change in place of `schema` (D-332); about three minutes |
 | `bun run module:new <id> [--requires a,b] [--optional c,d] [--dry-run]` | Makes a module: its folder, migration set, types, registry lines, the documents' rows, a decision skeleton and its starter mutations, from the templates in `apps/api/src/testing/module-new/`; a second run changes nothing, and a file it cannot edit stops it before anything is written. `docs/MODULE-GUIDE.md` says what to write next (D-294) |
 | `bun run modules:cells` | The `MODULES` values of CI's `module-suites` legs, as JSON, made from the modules the build carries, so the workflow lists no module |
@@ -593,13 +593,14 @@ what let it through, not who.
    **In progress** (it has an assignee), **In review** (an open pull request closes it, so write
    `Closes #N` in the pull request body) and **Done** (D-313).
 
-   A decision is a file of its own (`docs/decisions/<category>/D-<n>-….md`, D-345), so two pull requests no
-   longer edit one file, but they can take one number: the number is taken when the pull request is ready to
-   merge. Rebase on `main`, and if `D-<n>` is taken, rename the file and its heading to the next free number and
-   run `bun run decisions:index`. While another open pull request holds a number, yours may take the one after it:
-   `check:docs` on a pull request passes a gap above `main`'s highest decision, and the merge queue holds the numbers
-   contiguous again, so whichever merges second renumbers (D-399). A migration number follows the same rule, which is why only one `database` issue
-   is under way at a time.
+   A decision is a file of its own (`docs/decisions/<category>/D-<n>-….md`, D-345), and the committed index names
+   only the categories, so two pull requests that each add a decision edit no line in common and merge in either
+   order without a rebase (D-423); `bun run decisions:list` prints every decision from the files. They can still
+   take one number: `decision:new` takes the next after `main`'s highest, so if another open pull request
+   (`gh pr list`) already holds it, rename your file and its heading to the next free number. A gap that leaves is
+   not an error: the number is the other pull request's, or one that never landed. Two files of one number are, and
+   the merge queue refuses whichever lands second. A migration number is still taken in order, which is why only one
+   `database` issue is under way at a time.
 3. **Minimal delta.** Only the code the task requires. Do not refactor unrelated files.
 4. **Update the documents in the same change.** Schema change → `SCHEMA.md`. Protocol change →
    `ARCHITECTURE.md`. Scope change → `PRD.md`. A non-obvious choice → a new decision,

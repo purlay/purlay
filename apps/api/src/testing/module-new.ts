@@ -153,13 +153,6 @@ export const main = (
   });
   if (formatted.exitCode !== 0)
     say('prettier could not format what was written: run bun run format');
-  // The record's index lists every decision, the skeleton's among them; `check:docs` holds it.
-  const indexed = Bun.spawnSync(['bun', '--no-env-file', 'run', 'scripts/decisions.ts', 'index'], {
-    cwd: root,
-    stdout: 'ignore',
-  });
-  if (indexed.exitCode !== 0)
-    say('the decision index could not be rewritten: run bun run decisions:index');
   regenerateSchema(root, say);
   say(
     'next: fill what scaffold-leftovers.test.ts lists, then bun run check:docs and bun run verify',

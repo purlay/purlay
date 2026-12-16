@@ -18,6 +18,9 @@ them yet.
    both is refused: two answers to "what order?" are not representable. A chain names each key once: JSON Schema's
    `uniqueItems` compares whole objects, so `due asc` beside `due desc` passes the shape, and the API refuses it
    `400 VALIDATION_FAILED` on `definition` (`savedViewDefinitionFault`).
+   One cost of the union: a definition that fits neither shape is refused on `definition` as a whole ("Expected union value"),
+   where a wrong clause used to be named by its path (`definition/sort`). The code and the field stay the same, and no client
+   reads the deeper path.
 3. **The stored lists are their own** (review S14, option a). `SAVED_VIEW_SORTS` is `manual due priority start title created`
    and `status assignee estimate edited createdBy`; `SAVED_VIEW_GROUPS` is `status assignee stage` and `priority due` (a label
    grouping waits for labels). Neither is tied to `TreeSort` or `TreeGrouping` any longer. The web reads a view through

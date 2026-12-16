@@ -332,6 +332,20 @@ describe('the grid is never left without a tab stop when the head that held it g
   });
 });
 
+describe('the phone’s line is the stylesheet’s (max-phone: is width < 720px)', () => {
+  for (const [width, phone] of [
+    [719, true],
+    [720, false],
+    [721, false],
+  ] as const)
+    test(`at ${String(width)} px the List is ${phone ? 'a phone’s, two lines a row and no head' : 'a table, with its head'}`, async () => {
+      await withWindow(async () => {
+        const world = await open();
+        expect(within(grid(world)).queryAllByRole('columnheader').length > 0).toBe(!phone);
+      }, width);
+    });
+});
+
 describe('what a row says it is', () => {
   test('chosen rows are selected; the row open in the panel is current, not selected', async () => {
     const world = await open({ path: `?item=${id(4)}` });

@@ -2399,8 +2399,10 @@ describe('the List’s other shapes', () => {
     const real = window.matchMedia.bind(window);
     const told: (() => void)[] = [];
     let narrow = false;
+    // The List's phone is the stylesheet's `max-phone:` line, read from its token (`shell/narrow.ts`).
+    document.documentElement.style.setProperty('--size-phone', '720px');
     window.matchMedia = (query: string): MediaQueryList => {
-      if (query !== '(max-width: 720px)') return real(query);
+      if (query !== '(width < 720px)') return real(query);
       const list = {
         media: query,
         onchange: null,
@@ -2431,6 +2433,7 @@ describe('the List’s other shapes', () => {
       await leave(world);
     } finally {
       window.matchMedia = real;
+      document.documentElement.style.removeProperty('--size-phone');
     }
   });
 });

@@ -114,7 +114,7 @@ import {
   listColumns,
   type RowContext,
 } from './tree-row';
-import { useBelowLaptop } from '../../shell/narrow';
+import { useBelowLaptop, usePhone } from '../../shell/narrow';
 
 /** How many changes of a stage's close go at once, and how often a batch may start: the server's ten writes a second. */
 const WRITES_PER_BATCH = 10;
@@ -1804,24 +1804,5 @@ const DraggedCopy = ({
       </div>
     </div>
   );
-
-/** Whether the window is a phone's (≤720px), where a row is two lines: its title, then its due date and face. */
-const usePhone = (): boolean => {
-  const query = '(max-width: 720px)';
-  const [phone, setPhone] = useState(
-    () => typeof window !== 'undefined' && window.matchMedia(query).matches,
-  );
-  useEffect(() => {
-    const media = window.matchMedia(query);
-    const changed = (): void => {
-      setPhone(media.matches);
-    };
-    media.addEventListener('change', changed);
-    return (): void => {
-      media.removeEventListener('change', changed);
-    };
-  }, []);
-  return phone;
-};
 
 export default TreeView;

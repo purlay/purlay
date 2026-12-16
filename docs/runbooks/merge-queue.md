@@ -92,5 +92,8 @@ queue**; the workflows need no other change.
   numbers land in either order. Two that took the same number both pass alone, and the queue's `documents` refuses
   whichever lands second ("two files hold the same decision") until it is renumbered. `documents` also holds every
   number of the commit an entry was built on: a decision renumbered or deleted fails there.
+- **Changelog entries.** Each pull request's entry is a file of its own in `docs/changelog/unreleased/` (D-424), so
+  two entries, or a release and an entry, land in either order. Two pull requests that chose the same file name
+  conflict and the second rebases; together, more than three Featured entries fail the queue's tests.
 - **Proofs.** To make every leg run for real (after a fingerprint missed an input, say), set the repository variable
   `CI_PROOF_REUSE` to `off`; delete it to reuse again. Proofs expire with the ISO week in their key.

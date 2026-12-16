@@ -38,7 +38,7 @@ confirm:
 - [ ] Contracts live in `@purlay/types`; no ad-hoc shape declared inside an app
 - [ ] **No rule was loosened to make this pass** — no new lint exception, no widened budget, no
       waived violation. If one was genuinely unavoidable it is linked to an issue (D-48)
-- [ ] `docs/changelog/changes.md` updated, if this is notable
+- [ ] If this is notable, its entry is a file `docs/changelog/unreleased/<branch>.md` (`changes.md` says the shape)
 - [ ] The commit messages carry no tool name and no ticket reference (`CONTRIBUTING.md` §8)
 
 ## New runtime dependency?

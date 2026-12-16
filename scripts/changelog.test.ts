@@ -269,7 +269,9 @@ describe('gathering the entries into notes', () => {
     expect(unrecorded([fragment(ENTRY), fragment(ENTRY, 'feat-x.md')], new Set([12]))).toEqual([]);
     expect(
       unrecorded([fragment(`### Added\n\n- **A** — b (D-12, ${MISSING})\n`)], new Set([12])),
-    ).toEqual([`feat-search-by-author.md names ${MISSING}, which is not in docs/decisions`]);
+    ).toEqual([
+      `feat-search-by-author.md names ${MISSING}, which the decision record does not hold`,
+    ]);
   });
 
   test('gathers notes the judge accepts, and nothing from nothing', () => {

@@ -173,7 +173,10 @@ export const unrecorded = (
   fragments.flatMap((each) =>
     citedDecisions(each.text)
       .filter((number) => !recorded.has(number))
-      .map((number) => `${each.name} names D-${String(number)}, which is not in docs/decisions`),
+      .map(
+        (number) =>
+          `${each.name} names D-${String(number)}, which the decision record does not hold`,
+      ),
   );
 
 /**

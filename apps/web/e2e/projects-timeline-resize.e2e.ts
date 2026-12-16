@@ -5,7 +5,7 @@
  */
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { addItem, makeProject, snapshotOf, todayOf } from './projects-world';
+import { addItem, makeProject, snapshotOf, pinToday } from './projects-world';
 import { uniqueName } from './support';
 
 const DAY_MS = 86_400_000;
@@ -46,7 +46,7 @@ test.describe('the Timeline’s edges', () => {
     if (stage === undefined) throw new Error('no stage');
     await signIn();
     // Every day the test names, from the page's own today read once: a run across midnight compares the same days.
-    const today = await todayOf(page);
+    const today = await pinToday(page);
     const start = dayAfter(today, -2);
     const due = dayAfter(today, 4);
     const dueLater = dayAfter(today, 6);

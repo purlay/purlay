@@ -17,7 +17,7 @@ import { movesVisibly, recordMotion, startedMotion } from './motion';
 import {
   addItem,
   deliveriesWorld,
-  todayOf,
+  pinToday,
   itemRow,
   makeProject,
   populate,
@@ -634,10 +634,8 @@ test.describe('projects focus', () => {
     const own = await overviewWorld(newcomer);
     const page = await own.page();
     // A week of eight recorded lines, so the card shows four and offers the sheet: the server's own week is too young for it.
-    // Today as the page reads it (the e2e's zone is UTC): its navigation's own clock, not this process's.
+    const today = await pinToday(page);
     await page.goto(`/w/${own.slug}/projects?view=table`);
-    const now = await page.evaluate(() => performance.timeOrigin + performance.now());
-    const today = new Date(now).toISOString().slice(0, 10);
     await page.route('**/project-events?*', async (route) => {
       const real = (await (await route.fetch()).json()) as { projects: { id: string }[] };
       const overview = (await (
@@ -709,7 +707,7 @@ test.describe('projects focus', () => {
     });
     const page = await person.page();
     await page.goto(`/w/${workspace.slug}/projects`);
-    await deliveriesWorld(person.api, workspace, person.userId, await todayOf(page));
+    await deliveriesWorld(person.api, workspace, person.userId, await pinToday(page));
     await page.goto(`/w/${workspace.slug}/projects?view=dashboard`);
     await expect(page.locator('#w-health')).toBeVisible();
     const cut: string[] = [];
@@ -903,7 +901,7 @@ test.describe('projects focus', () => {
       own.api,
       { id: own.workspaceId, slug: own.slug },
       own.userId,
-      await todayOf(page),
+      await pinToday(page),
     );
     const hidden: string[] = [];
     for (const locale of ['en', 'tr'] as const) {

@@ -297,11 +297,20 @@ export const nameAs = (
   if (ran.status !== 0) throw new Error(`naming ${username} failed: ${ran.stdout}\n${ran.stderr}`);
 };
 
-/** Today as the page reads it (the browser tests' zone is UTC): its navigation's own clock, not this process's. */
-export const todayOf = async (page: Page): Promise<string> =>
-  new Date(await page.evaluate(() => performance.timeOrigin + performance.now()))
-    .toISOString()
-    .slice(0, 10);
+/**
+ * Today for a test that dates its world from it: the run's UTC day (the browser tests' zone), and the page's clock pinned at
+ * its noon, twelve hours from either midnight (#1817, #1818). The world and the page then read one day from the first step to
+ * the last, even when the run crosses midnight; the server takes the day, which is within a day of its own. Only `Date` is
+ * fixed: the page's timers run, so nothing waits on a clock that does not move. Another page of the test is pinned to the same
+ * day by passing it.
+ */
+export const pinToday = async (
+  page: Page,
+  day = wallClock().toISOString().slice(0, 10),
+): Promise<string> => {
+  await page.clock.setFixedTime(new Date(`${day}T12:00:00.000Z`));
+  return day;
+};
 
 /** A day `days` after `day` (before when negative). */
 const dayAfter = (day: string, days: number): string =>

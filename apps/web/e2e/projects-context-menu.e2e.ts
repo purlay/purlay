@@ -15,7 +15,7 @@ import {
   makeProject,
   projectReady,
   snapshotOf,
-  todayOf,
+  pinToday,
 } from './projects-world';
 import { isNarrow, uniqueName } from './support';
 
@@ -102,7 +102,7 @@ test.describe('an item’s context menu', () => {
     const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
     const [plan] = made.stages;
     if (plan === undefined) throw new Error('no stages');
-    const today = await todayOf(page);
+    const today = await pinToday(page);
     const task = await addItem(owner, tenant.workspaceId, made.detail.id, 'Kapı kolu değişimi', {
       parentId: plan.id,
       startsOn: today,

@@ -10,7 +10,7 @@
 import type { Locator, Page } from '@playwright/test';
 import type { WorkItem } from '@purlay/types';
 import { expect, tabTo, test, type Newcomer } from './fixtures';
-import { addItem, makeProject, todayOf, type MadeProject } from './projects-world';
+import { addItem, makeProject, pinToday, type MadeProject } from './projects-world';
 import { isNarrow } from './support';
 
 /** A day `days` after `day` (before when negative). */
@@ -44,7 +44,7 @@ export const aHealthWorld = async (
 ): Promise<HealthWorld> => {
   const person = await newcomer('health');
   const page = await person.page();
-  const today = await todayOf(page);
+  const today = await pinToday(page);
   const api = person.api;
   const workspace = await api.post<{ id: string; slug: string }>('/api/workspaces', {
     name: 'Kuzey Lojistik',

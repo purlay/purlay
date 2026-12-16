@@ -20,6 +20,8 @@ import { Value } from '@sinclair/typebox/value';
 import {
   BUILT_PROJECT_VIEW_KINDS,
   PERSONAL_VIEWS_PER_PERSON_MAX,
+  SAVED_VIEW_COLUMNS_MAX,
+  SAVED_VIEW_COLUMN_WIDTH_STEP,
   SAVED_VIEW_DEFINITION_MAX_BYTES,
   SAVED_VIEW_NAME_KEY_MAX,
   SHARED_VIEWS_PER_PROJECT_MAX,
@@ -29,6 +31,7 @@ import {
   savedViewName,
   savedViewDefinitionBytes,
   savedViewNameKey,
+  savedViewDefinitionFault,
   type CreateSavedViewRequest,
   type DuplicateSavedViewRequest,
   type ProjectViewKind,
@@ -36,6 +39,7 @@ import {
   type PutViewDefaultRequest,
   type ReorderSavedViewsRequest,
   type SavedView,
+  type SavedViewDefinitionFault,
   type SavedViewVisibility,
   type UpdateSavedViewRequest,
   type ViewChoice,
@@ -323,12 +327,24 @@ const requireRoomIn = async (
   return held.last === null ? 0 : held.last + 1;
 };
 
-/** A definition over its bound is refused by name, before the table's own check would answer it as a 500. */
+/** How each fault of a definition (`savedViewDefinitionFault`) is said on `definition`. */
+const FAULT_WORDS: Readonly<Record<SavedViewDefinitionFault, string>> = {
+  'sort-repeated': 'A view sorts by each column once: remove the repeated sort.',
+  'width-off-step': `A column's width is a multiple of ${String(SAVED_VIEW_COLUMN_WIDTH_STEP)} pixels.`,
+  'too-many-widths': `A view keeps the widths of at most ${String(SAVED_VIEW_COLUMNS_MAX)} columns.`,
+};
+
+/**
+ * What the shape cannot say of a definition, refused by name on `definition` (D-431), and a definition over its bound, before
+ * the table's own check would answer it as a 500.
+ */
 const requireDefinitionFits = (definition: SavedViewDefinition): void => {
+  const fault = savedViewDefinitionFault(definition);
+  if (fault !== null) throw invalid('definition', FAULT_WORDS[fault]);
   if (savedViewDefinitionBytes(definition) > SAVED_VIEW_DEFINITION_MAX_BYTES)
     throw invalid(
       'definition',
-      `A view's definition is at most ${String(SAVED_VIEW_DEFINITION_MAX_BYTES)} bytes.`,
+      `A view's definition is at most ${String(SAVED_VIEW_DEFINITION_MAX_BYTES)} bytes: remove some people from its filter, or some columns.`,
     );
 };
 

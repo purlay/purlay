@@ -962,6 +962,144 @@ describe('integration: the limits of a saved view (spec §4)', () => {
     });
   });
 
+  test('the List table’s sorts, columns and widths are kept as sent, version 1 still; what cannot be one order is refused on definition (D-431)', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const make = async (definition: unknown): Promise<Answer> =>
+        await world.call('POST', world.views, world.mel, {
+          id: anId(),
+          name: `Tablo ${String(tick)}`,
+          kind: 'list',
+          visibility: 'personal',
+          definition,
+        });
+      const table: SavedViewDefinition = {
+        v: 1,
+        group: 'due',
+        sorts: [
+          { key: 'priority', dir: 'desc' },
+          { key: 'estimate', dir: 'asc' },
+          { key: 'createdBy', dir: 'asc' },
+        ],
+        columns: { order: ['title', 'status', 'due'], widths: { title: 440, due: 32 } },
+      };
+      const first = await make(table);
+      expect(outcome(first)).toEqual({ status: 201, code: undefined });
+      const view = first.body as SavedView;
+      expect(view.definition).toEqual(table);
+      const stored = await db
+        .selectFrom('project_saved_views')
+        .select('definition')
+        .where('id', '=', view.id)
+        .executeTakeFirstOrThrow();
+      expect(stored.definition).toEqual(table);
+      expect((await listOf(world, world.mel)).views.map((each) => each.definition)).toEqual([
+        table,
+      ]);
+      // Saved again with one sort in its natural direction: the chain is gone, nothing of it left beside the sort.
+      const saved = await world.call('PATCH', `${world.views}/${view.id}`, world.mel, {
+        definition: { v: 1, sort: 'title', columns: { widths: { title: 720 } } },
+      });
+      expect(saved.status).toBe(200);
+      expect((saved.body as SavedView).definition).toEqual({
+        v: 1,
+        sort: 'title',
+        columns: { widths: { title: 720 } },
+      });
+      const refusedOnDefinition = (answer: Answer): void => {
+        expect(outcome(answer)).toEqual({ status: 400, code: 'VALIDATION_FAILED' });
+        expect(answer.body).toMatchObject({
+          error: { details: { fields: { definition: expect.any(String) as string } } },
+        });
+      };
+      const sort = (key: string, dir = 'asc'): { key: string; dir: string } => ({ key, dir });
+      for (const wrong of [
+        { v: 1, sort: 'due', sorts: [sort('due')] },
+        { v: 1, sorts: [sort('due'), sort('title'), sort('start'), sort('created')] },
+        { v: 1, sorts: [sort('remaining')] },
+        { v: 1, sorts: [sort('labels')] },
+        { v: 1, sorts: [sort('due', 'sideways')] },
+        { v: 1, group: 'label' },
+        { v: 1, columns: { order: ['title', 'title'] } },
+        { v: 1, columns: { order: ['Title'] } },
+        { v: 1, columns: { widths: { title: 30 } } },
+        { v: 1, columns: { widths: { title: 722 } } },
+        { v: 1, columns: { widths: { title: 101 } } },
+        { v: 1, columns: { widths: { 'due-day': 120 } } },
+      ])
+        refusedOnDefinition(await make(wrong));
+      // The same key twice in a chain, in two directions: refused by name, on a make and on a save.
+      const twice = { v: 1, sorts: [sort('due'), sort('due', 'desc')] };
+      refusedOnDefinition(await make(twice));
+      refusedOnDefinition(
+        await world.call('PATCH', `${world.views}/${view.id}`, world.mel, { definition: twice }),
+      );
+      // The bound holds with the new clauses as with the old: a filter of many people leaves no room for the columns.
+      const people = Array.from(
+        { length: 100 },
+        (_, at) => `00000000-0000-7000-8000-${String(at).padStart(12, '0')}`,
+      );
+      const crowded: SavedViewDefinition = { ...table, filter: { assignees: people } };
+      expect(savedViewDefinitionBytes(crowded)).toBeGreaterThan(SAVED_VIEW_DEFINITION_MAX_BYTES);
+      const tooBig = await make(crowded);
+      // Read before the matcher below, which bun's `toMatchObject` leaves in the body it matched.
+      const says = (tooBig.body as { error: { details: { fields: { definition: string } } } }).error
+        .details.fields.definition;
+      expect(says).toContain(String(SAVED_VIEW_DEFINITION_MAX_BYTES));
+      expect(says).toContain('columns');
+      refusedOnDefinition(tooBig);
+    });
+  });
+
+  test('a row a later build wrote, with a clause this one does not know, is left out of the list, not the list refused; reordering then meets it (D-431)', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const kept = await made(world, world.mel, 'Kept');
+      // What a rollback leaves: a view saved by a later build, its definition one this build cannot read.
+      await db
+        .insertInto('project_saved_views')
+        .values({
+          id: anId(),
+          workspace_id: world.workspace,
+          project_id: world.project.id,
+          visibility: 'personal',
+          owner_id: world.mel.userId,
+          created_by: world.mel.userId,
+          name: 'Later',
+          name_key: 'later',
+          kind: 'list',
+          definition: JSON.stringify({ v: 1, group: 'label', pinned: ['title'] }),
+          position: 1,
+        })
+        .execute();
+      const list = await world.call('GET', world.views, world.mel);
+      expect(list.status).toBe(200);
+      expect(namesOf(list.body as ProjectViews)).toEqual(['Kept']);
+      // The order a person can give names only the views they see, and the part holds one more: refused every time
+      // (docs/runbooks/saved-view-rollback.md).
+      expect(
+        outcome(
+          await world.call('PUT', `${world.views}/order`, world.mel, {
+            visibility: 'personal',
+            ids: [kept.id],
+          }),
+        ),
+      ).toEqual({ status: 409, code: 'SAVED_VIEW_CHANGED' });
+      // The unseen view's name is still taken in the part.
+      expect(
+        outcome(
+          await world.call('POST', world.views, world.mel, {
+            id: anId(),
+            name: 'Later',
+            kind: 'list',
+            visibility: 'personal',
+            definition: { v: 1 },
+          }),
+        ),
+      ).toEqual({ status: 409, code: 'SAVED_VIEW_NAME_TAKEN' });
+    });
+  });
+
   test('fifty personal views a person and fifty shared a project: the next is SAVED_VIEWS_LIMIT, a share into a full part too', async () => {
     await withRollback(async (db) => {
       const world = await aWorld(db);

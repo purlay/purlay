@@ -13,7 +13,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { UNRELEASED } from './changelog';
-import { builtOn, type Git, spawnGit } from './decisions';
+import { builtOn, fetchAlone, type Git, spawnGit } from './decisions';
 import { readVersion } from './release-prepare';
 
 /** What is wrong, or undefined: the base's and the change's package.json, and the entries waiting in the change. */
@@ -30,9 +30,7 @@ export const leftoverProblem = (
 export const main = (root = '.', git: Git = spawnGit): number => {
   const base = builtOn(git);
   const basePackage =
-    base === '' || git(['fetch', '--depth=1', '--no-tags', 'origin', base]) === undefined
-      ? undefined
-      : git(['show', 'FETCH_HEAD:package.json']);
+    base === '' || !fetchAlone(base, git) ? undefined : git(['show', 'FETCH_HEAD:package.json']);
   if (basePackage === undefined) {
     console.error('the package.json of the commit this tree was built on could not be read');
     return 1;

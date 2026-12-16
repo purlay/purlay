@@ -53,6 +53,8 @@ const place = (
   const calls: string[] = [];
   const known: Record<string, string | undefined> = {
     'cat-file -p HEAD': `tree x\nparent ${BASE}\nparent ${'b'.repeat(40)}\n`,
+    // CI's checkout is one commit deep.
+    'rev-parse --is-shallow-repository': 'true\n',
     [`fetch --depth=1 --no-tags origin ${BASE}`]: '',
     'show FETCH_HEAD:package.json': PACKAGE('0.13.0'),
     ...answers,
@@ -86,6 +88,19 @@ describe('the command', () => {
       [`fetch --depth=1 --no-tags origin ${BASE}`]: undefined,
     });
     expect(main(noFetch.root, noFetch.git)).toBe(1);
+    const unsure = place('0.13.1', [], { 'rev-parse --is-shallow-repository': undefined });
+    expect(main(unsure.root, unsure.git)).toBe(1);
+    expect(unsure.calls.some((call) => call.startsWith('fetch'))).toBe(false);
+  });
+
+  test('fetches the base with no depth in a full clone, which `--depth=1` would make shallow (#1846)', () => {
+    const { root, git, calls } = place('0.13.1', [], {
+      'rev-parse --is-shallow-repository': 'false\n',
+      [`fetch --no-tags origin ${BASE}`]: '',
+    });
+    expect(main(root, git)).toBe(0);
+    expect(calls).toContain(`fetch --no-tags origin ${BASE}`);
+    expect(calls.some((call) => call.includes('--depth'))).toBe(false);
   });
 
   test('is what `bun run release:leftovers` runs', () => {

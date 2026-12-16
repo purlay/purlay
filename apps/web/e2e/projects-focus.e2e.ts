@@ -13,6 +13,7 @@
  */
 import type { Locator, Page } from '@playwright/test';
 import { expect, test, type Newcomer } from './fixtures';
+import { movesVisibly, recordMotion, startedMotion } from './motion';
 import {
   addItem,
   deliveriesWorld,
@@ -1230,39 +1231,42 @@ test.describe('the views bar (G1.V)', () => {
     await page.goto(made.path);
     await projectReady(page, name);
     const bar = page.getByRole('main').getByRole('navigation', { name: 'Views' });
-    // What moves right after a choice: the line's transform, the leaving copy, the arriving content.
-    const moving = (): Promise<{ line: boolean; copies: number; arriving: boolean }> =>
-      page.evaluate(() => {
-        const animated = document.getAnimations().map((each) => {
-          const effect = each.effect as KeyframeEffect | null;
-          return { target: effect?.target ?? null, frames: effect?.getKeyframes() ?? [] };
-        });
-        const line = document.querySelector('[data-view-bar] .view-line');
-        const layer = document.querySelector('[data-view-layer]');
-        const content = document.querySelector('[data-view-content]');
-        return {
-          line: animated.some(
-            (each) => each.target === line && each.frames.some((frame) => 'transform' in frame),
-          ),
-          copies: layer?.childElementCount ?? -1,
-          arriving: animated.some((each) => each.target === content),
-        };
-      });
+    // What moved after a choice: the line's transform, the leaving copy, the arriving content. Recorded as each starts: the
+    // copy is gone in 100 ms, sooner than a busy runner's next read. The copy is a clone of the content, so the content is
+    // the one outside the layer.
+    const moving = async (): Promise<{ line: boolean; copies: number; arriving: boolean }> => {
+      const started = await startedMotion(page);
+      return {
+        line: started.some(
+          (motion) => motion.on.includes('line') && motion.properties.includes('transform'),
+        ),
+        copies: started.filter((motion) => motion.on.includes('copy')).length,
+        arriving: started.some((motion) => motion.on.includes('content')),
+      };
+    };
+    const viewMarks = {
+      line: '[data-view-bar] .view-line',
+      copy: '[data-view-layer] > *',
+      content: '[data-view-content]:not([data-view-layer] *)',
+    };
     const still = (): Promise<{ copies: number; style: string }> =>
       page.evaluate(() => ({
         copies: document.querySelector('[data-view-layer]')?.childElementCount ?? -1,
         style: document.querySelector('[data-view-content]')?.getAttribute('style') ?? '',
       }));
 
+    await recordMotion(page, viewMarks);
     await bar.getByRole('link', { name: 'Board', exact: true }).click();
-    expect(
-      await moving(),
-      'the line slides, the old view leaves as a copy, the new one arrives',
-    ).toEqual({
-      line: true,
-      copies: 1,
-      arriving: true,
-    });
+    // Polled because the new view arrives once its route has drawn it, after the click; the record only grows.
+    await expect
+      .poll(moving, {
+        message: 'the line slides, the old view leaves as a copy, the new one arrives',
+      })
+      .toEqual({
+        line: true,
+        copies: 1,
+        arriving: true,
+      });
     await page.waitForTimeout(600);
     expect(await still(), 'nothing is left once the move is over').toEqual({
       copies: 0,
@@ -1298,23 +1302,19 @@ test.describe('the views bar (G1.V)', () => {
 
     // Reduced motion: the content fades in place, nothing slides, the line jumps.
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    await recordMotion(page, viewMarks);
     await bar.getByRole('link', { name: 'Board', exact: true }).click();
-    const calm = await page.evaluate(() =>
-      document
-        .getAnimations()
-        .map((each) => (each.effect as KeyframeEffect | null)?.getKeyframes() ?? [])
-        .filter((frames) => frames.some((frame) => 'opacity' in frame || 'transform' in frame))
-        .map((frames) =>
-          frames.some(
-            (frame) => typeof frame['transform'] === 'string' && frame['transform'] !== 'none',
+    // The new view's own fade, made once its route has drawn it: read before that, a slide it came with would go unseen.
+    await expect
+      .poll(
+        async () =>
+          (await startedMotion(page)).some(
+            (motion) => motion.on.includes('content') && motion.properties.includes('opacity'),
           ),
-        ),
-    );
-    expect(calm.length, 'a fade plays').toBeGreaterThan(0);
-    expect(
-      calm.every((slides) => !slides),
-      'nothing slides',
-    ).toBe(true);
+        { message: 'the new view fades in' },
+      )
+      .toBe(true);
+    expect((await startedMotion(page)).filter(movesVisibly), 'nothing slides').toEqual([]);
   });
 
   test('on a phone a tab the arrows bring in stands clear of the strip’s faded edge, its ring whole', async ({

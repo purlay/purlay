@@ -141,7 +141,11 @@ export const citedDecisions = (text: string): readonly number[] =>
 export const fragmentProblems = ({ name, text }: Fragment): readonly string[] => {
   if (!FRAGMENT_NAME.test(name))
     return [
-      `${name} is not a branch name made a file name (lower case, "-" for "/", ".md"): "chore/x-y" is "chore-x-y.md"`,
+      `${name} is not a branch name made a file name: lower case, "-" for "/" and for "_", ending ".md" ("chore/x-y" is "chore-x-y.md", "dependabot/npm_and_yarn/x-1.2" is "dependabot-npm-and-yarn-x-1.2.md")`,
+    ];
+  if (text.includes('\r'))
+    return [
+      `${name} has Windows line endings (CR LF); save it with LF, or its bullet is not read as one`,
     ];
   const lines = text.split('\n');
   const headings = lines.filter((line) => line.startsWith('#')).length;
@@ -155,16 +159,31 @@ export const fragmentProblems = ({ name, text }: Fragment): readonly string[] =>
   if (!ENTRY.test(bullets[0] ?? ''))
     problems.push(`${name}: the bullet does not start "- **Area** — " followed by its sentence`);
   if (!CITATION.test(bulletOf(text)))
-    problems.push(`${name}: the bullet does not end with the decision that explains it, "(D-n)"`);
+    problems.push(
+      `${name}: the bullet does not end with the decision that explains it, "(D-n)". A fix with no decision of its own names the decision that governs its area; when there is none, take one with \`bun run decision:new\``,
+    );
   return problems;
 };
+
+/** Each decision an entry cites that the record does not hold, one line each; `recorded` is the record's numbers. */
+export const unrecorded = (
+  fragments: readonly Fragment[],
+  recorded: ReadonlySet<number>,
+): readonly string[] =>
+  fragments.flatMap((each) =>
+    citedDecisions(each.text)
+      .filter((number) => !recorded.has(number))
+      .map((number) => `${each.name} names D-${String(number)}, which is not in docs/decisions`),
+  );
 
 /**
  * The body of the notes the entries make: each category once, in the order of `CATEGORIES`, its bullets in the
  * order of their files' names, which is the same on every machine. Nothing from no entries.
  */
 export const gather = (fragments: readonly Fragment[]): string => {
-  const sorted = [...fragments].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  // Without ".md", so that a pull request's `<branch>-2.md` follows its `<branch>.md`.
+  const key = (each: Fragment): string => each.name.replace(/\.md$/, '');
+  const sorted = [...fragments].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
   return CATEGORIES.flatMap((category) => {
     const bullets = sorted
       .filter((each) => new RegExp(`^### ${category}\\s*$`, 'm').test(each.text))

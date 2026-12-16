@@ -18,7 +18,9 @@ import {
   NOTES_HEADING,
   problemsIn,
   UNRELEASED,
+  unrecorded,
 } from './changelog';
+import { numbersOf } from './decisions';
 
 const CHANGELOG = join(import.meta.dir, '../docs/changelog');
 
@@ -127,6 +129,8 @@ describe('what the judge refuses', () => {
   });
 });
 
+// Built from pieces, so this file is not itself a source citing a decision that does not exist.
+const MISSING = ['D', '99999'].join('-');
 const fragment = (text: string, name = 'feat-search-by-author.md'): Fragment => ({ name, text });
 const ENTRY = '### Added\n\n- **Search** — find a message by its author (D-12)\n';
 
@@ -201,6 +205,24 @@ describe('an entry waiting for a release (D-424)', () => {
     }
   });
 
+  test('says what a fix with no decision of its own does: cite the one that governs its area, or take one', () => {
+    const [problem = ''] = fragmentProblems(fragment('### Fixed\n\n- **Search** — finds again\n'));
+    expect(problem).toContain('the decision that governs its area');
+    expect(problem).toContain('bun run decision:new');
+  });
+
+  test('says how a branch with an underscore is named: Dependabot writes them', () => {
+    const [problem = ''] = fragmentProblems(fragment(ENTRY, 'dependabot-npm_and_yarn-x.md'));
+    expect(problem).toContain('"_"');
+    expect(problem).toContain('dependabot-npm-and-yarn-x-1.2.md');
+  });
+
+  test('refuses Windows line endings, which would hide a bullet from the notes', () => {
+    expect(fragmentProblems(fragment(ENTRY.replaceAll('\n', '\r\n')))).toEqual([
+      expect.stringContaining('line endings'),
+    ]);
+  });
+
   test('names the decisions a bullet cites', () => {
     expect(citedDecisions(ENTRY)).toEqual([12]);
     expect(citedDecisions('### Added\n\n- **A** — b\n  c (D-376, D-379, D-380)\n')).toEqual([
@@ -235,6 +257,21 @@ describe('gathering the entries into notes', () => {
     );
   });
 
+  test("a pull request's second entry, <branch>-2.md, comes after its first", () => {
+    const first = fragment('### Added\n\n- **Board** — first (D-1)\n', 'feat-board.md');
+    const second = fragment('### Added\n\n- **Board** — second (D-1)\n', 'feat-board-2.md');
+    expect(gather([second, first])).toBe(
+      '### Added\n\n- **Board** — first (D-1)\n- **Board** — second (D-1)',
+    );
+  });
+
+  test('names each decision an entry cites that the record does not hold', () => {
+    expect(unrecorded([fragment(ENTRY), fragment(ENTRY, 'feat-x.md')], new Set([12]))).toEqual([]);
+    expect(
+      unrecorded([fragment(`### Added\n\n- **A** — b (D-12, ${MISSING})\n`)], new Set([12])),
+    ).toEqual([`feat-search-by-author.md names ${MISSING}, which is not in docs/decisions`]);
+  });
+
   test('gathers notes the judge accepts, and nothing from nothing', () => {
     expect(problemsIn(gather([fixed, added, featured, another]))).toEqual([]);
     expect(gather([])).toBe('');
@@ -263,17 +300,11 @@ describe('the files', () => {
 
   test('every decision an entry waiting names is in the record', () => {
     const recorded = new Set(
-      readdirSync(join(import.meta.dir, '../docs/decisions'), { recursive: true })
-        .map((path) => /(?:^|\/)D-(\d+)-[^/]*\.md$/.exec(String(path))?.[1])
-        .filter((number) => number !== undefined)
-        .map(Number),
+      numbersOf(
+        readdirSync(join(import.meta.dir, '../docs/decisions'), { recursive: true }).map(String),
+      ),
     );
-    const missing = fragments.flatMap((each) =>
-      citedDecisions(each.text)
-        .filter((number) => !recorded.has(number))
-        .map((number) => `${each.name} names D-${String(number)}, which is not in docs/decisions`),
-    );
-    expect(missing).toEqual([]);
+    expect(unrecorded(fragments, recorded)).toEqual([]);
   });
 
   test('changes.md holds the rules and no entry: entries are files, so two of them never edit one line', () => {

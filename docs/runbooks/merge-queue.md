@@ -88,7 +88,9 @@ queue**; the workflows need no other change.
 - A required check named in the rule that no queue run reports (a renamed or removed job) blocks the queue until the
   rule is edited. Renaming any job in the table is a protection change.
 - A failed entry removes itself and the entries behind it are rebuilt; rerun a flaky job from the queue run's page.
-- **Decision numbers.** A pull request may hold a number past another open pull request's (D-399); the queue's
-  `documents` holds the numbers contiguous, so the second of the two fails in the queue until it is renumbered.
+- **Decision numbers.** A gap in the decision numbers is not an error (D-423): pull requests holding different
+  numbers land in either order. Two that took the same number both pass alone, and the queue's `documents` refuses
+  whichever lands second ("two files hold the same decision") until it is renumbered. `documents` also holds every
+  number of the commit an entry was built on: a decision renumbered or deleted fails there.
 - **Proofs.** To make every leg run for real (after a fingerprint missed an input, say), set the repository variable
   `CI_PROOF_REUSE` to `off`; delete it to reuse again. Proofs expire with the ISO week in their key.

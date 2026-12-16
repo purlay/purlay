@@ -28,9 +28,13 @@ that each add a decision through `bun run decision:new`:
    - *A citation of a missing number* is refused by the identifier check in documents and in source, as before.
    - *Two files of one number*, as two pull requests that each took the next number make once both land, are
      refused as before. The merge queue refuses whichever lands second.
-   - *A decision renumbered or deleted* is held against the branch a change merges into. On a pull request and in
-     the merge queue, `documents` runs `bun run decisions:base` and passes the base's decision numbers to `check:docs`
-     (`DECISIONS_BASE_NUMBERS`). Each of those numbers must still be in the change. The step fails when it cannot read
+   - *A decision renumbered or deleted* is held against the commit the change's tree was built on: HEAD's first
+     parent, which is the base GitHub merged a pull request into, or what a queue entry was built on. It is not held
+     against the branch as it is when the check runs, since a decision landing on main after the merge commit was
+     built (or before a rerun) would read as one the change lost. On a pull request and in the merge queue,
+     `documents` runs `bun run decisions:base` and passes that commit's decision numbers to `check:docs`
+     (`DECISIONS_BASE_NUMBERS`). Each of those numbers must still be in the change, and
+     `merge-queue-workflows.test.ts` holds the wiring. The step fails when it cannot read
      the base, so the check is never told less than it needs. This is stricter than the gap check, which could not see
      the highest decision being deleted.
    - *A typo in a number* (a stray digit) is refused when the number is more than 20 past the base branch's
@@ -55,7 +59,10 @@ that each add a decision through `bun run decision:new`:
   runs, so a closed pull request would turn main red. A number that never lands harms nothing that is not already
   refused: nothing may cite it.
 
-**What is given up.** The README is no longer one page that lists every decision, so a reader on GitHub opens a
+**What remains, and what is given up.** Two pull requests that amend the same decision still both add an
+`*Amended by*` line under its title, and git conflicts there (tried in a scratch clone: "Automatic merge failed"), so
+the second rebases. Two that each add a bullet to the same category of the changelog's Unreleased section conflict too:
+a separate cause, not changed here. The README is no longer one page that lists every decision, so a reader on GitHub opens a
 category's directory (files sorted by name, not number) or runs `bun run decisions:list`. A pull request that never
 lands leaves its number unused for good, so the record's highest number is no longer its count. The base's numbers are held
 in CI alone, on a pull request and in the merge queue: `check:docs` run locally, in `bun run verify` or in the weekly

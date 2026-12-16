@@ -175,6 +175,12 @@ interface Sourced {
   readonly query: string;
 }
 
+/** A module's source that failed to render: its rows leave the palette, so they cannot hold its pin (`sourcesBehind`). */
+const DroppedSource = ({ onDrop }: { readonly onDrop: () => void }): null => {
+  useEffect(onDrop, [onDrop]);
+  return null;
+};
+
 /**
  * The rows the modules the server runs offer from their own data (a project by its name), each loaded from the module's
  * chunk when the palette opens; nothing waits for them, and a module whose source fails to load offers its fixed places.
@@ -194,7 +200,21 @@ const ModuleSources = ({
       {running(modules).map((module) => {
         const Source = sourceOf(module);
         return Source === null ? null : (
-          <RenderBoundary key={module.id} fallback={null}>
+          <RenderBoundary
+            key={module.id}
+            fallback={
+              <DroppedSource
+                onDrop={() => {
+                  onItems((was) => {
+                    if (!(module.id in was)) return was;
+                    return Object.fromEntries(
+                      Object.entries(was).filter(([id]) => id !== module.id),
+                    );
+                  });
+                }}
+              />
+            }
+          >
             <Suspense fallback={null}>
               <Source
                 from={from}

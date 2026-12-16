@@ -2919,7 +2919,7 @@ describe('the widgets’ menus say where their numbers come from', () => {
   });
 });
 
-describe('the workspace’s day turning under an open list (D-421)', () => {
+describe('the workspace’s day turning under an open list (D-422)', () => {
   /** The next day after `TODAY`, by the calendar. */
   const tomorrow = ((): string => {
     const at = new Date(`${TODAY}T00:00:00.000Z`);

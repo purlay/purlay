@@ -61,7 +61,7 @@ export const onlyDayDiffers = (before: QueryKey, after: QueryKey): boolean =>
   before.every((part, at) => part === after[at] || (isDay(part) && isDay(after[at])));
 
 /**
- * A read keyed on the day keeps the day before's answer on screen while the new day's is read (D-421): when the day turns
+ * A read keyed on the day keeps the day before's answer on screen while the new day's is read (D-422): when the day turns
  * under a person, the screen is not drawn again from a skeleton, so a sheet open on it stays open and the keyboard keeps its
  * place. Only the day may have changed: another workspace's, zone's or list's answer is never shown for this one.
  */

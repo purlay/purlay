@@ -738,7 +738,7 @@ test.describe('projects focus', () => {
     expect(cut, 'every ring is drawn whole').toEqual([]);
   });
 
-  test('the workspace’s day turning under an open list keeps it open, and Escape gives focus back to the figure that opened it (D-421)', async ({
+  test('the workspace’s day turning under an open list keeps it open, and Escape gives focus back to the figure that opened it (D-422)', async ({
     newcomer,
   }) => {
     test.setTimeout(90_000);

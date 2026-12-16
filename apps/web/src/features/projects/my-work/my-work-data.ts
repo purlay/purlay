@@ -101,7 +101,7 @@ export const useDoneLately = (today: string): UseQueryResult<readonly WorkItem[]
   const queryKey = keys.myWorkDone(workspace.id, since);
   const read = useQuery({
     queryKey,
-    // Across midnight the rows stay while the new seven days are read: a person on one of them keeps their place (D-421).
+    // Across midnight the rows stay while the new seven days are read: a person on one of them keeps their place (D-422).
     placeholderData: keepAcrossDayTurn(queryKey),
     queryFn: async ({ signal }): Promise<readonly WorkItem[]> => {
       const from = format.dayStart(since);

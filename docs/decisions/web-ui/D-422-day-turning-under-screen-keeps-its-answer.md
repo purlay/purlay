@@ -1,4 +1,4 @@
-# D-421. A day turning under a screen keeps its answer until the new day's arrives
+# D-422. A day turning under a screen keeps its answer until the new day's arrives
 
 **Decided (2026-12-16: the builder's choice, within the owner's standing "work without asking"; issues #1817 and #1818).** At
 00:00 UTC on 2026-12-16 the browser tests of three runs failed at the same minute: in Chromium the Overview's drill list closed

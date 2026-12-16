@@ -375,6 +375,18 @@ describe('the command', () => {
     });
   });
 
+  test('CI_DB_MIRROR=off goes straight to Docker Hub’s pins, says so, and leaves compose as it is', async () => {
+    const fake = fakeDocker();
+    const done = await command(['pull', 'postgres', 'redis'], fake, { CI_DB_MIRROR: 'off' });
+    expect(done.exitCode).toBe(0);
+    expect(fake.lines()).toEqual([
+      `pull --quiet ${postgres.reference}`,
+      `pull --quiet ${redis.reference}`,
+    ]);
+    expect(done.said).toContain('CI_DB_MIRROR=off');
+    expect(done.environment).toBe('');
+  });
+
   test('an empty secret is no secret: nothing signs in to Docker Hub', async () => {
     const fake = fakeDocker([[/pull --quiet ghcr\.io/, ['manifest unknown']]]);
     const done = await command(['pull', 'postgres'], fake);
@@ -501,6 +513,7 @@ describe('the workflows', () => {
           expect(pull?.if, where).toBe(step.if);
           expect(pull?.env?.['REGISTRY_TOKEN'], where).toBe('${{ github.token }}');
           expect(pull?.env?.['DOCKERHUB_TOKEN'], where).toBe('${{ secrets.DOCKERHUB_TOKEN }}');
+          expect(pull?.env?.['CI_DB_MIRROR'], where).toBe('${{ vars.CI_DB_MIRROR }}');
           expect(job.permissions?.['packages'], where).toBe('read');
         });
       }

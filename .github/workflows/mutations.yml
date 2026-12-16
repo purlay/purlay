@@ -57,6 +57,8 @@ jobs:
           REGISTRY_TOKEN: ${{ github.token }}
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          # `off` pulls straight from Docker Hub when this repository's registry is broken (docs/runbooks/ci-images.md).
+          CI_DB_MIRROR: ${{ vars.CI_DB_MIRROR }}
         run: bun run ci:images -- pull postgres redis
       - name: start the database and redis
         run: bun run db:up:tests

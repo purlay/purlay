@@ -35,6 +35,8 @@ way. The limit is Docker Hub's, counted per address over hours: no wait inside a
 - **A workflow of its own for the copy**: a run by hand of a branch's version needs a file that is on main already, and
   `browser-image.yml` copies by digest already.
 
-**Cost of reversing.** Delete the `databases` job, `scripts/ci-images.ts` and the pull steps: compose pulls from Docker
+**Cost of reversing.** At once and without a commit: the repository variable `CI_DB_MIRROR=off` makes every pull step go
+straight to Docker Hub's pins (`gh variable set CI_DB_MIRROR --body off`; delete the variable to undo). For good: revert
+the merge commit, or delete the `databases` job, `scripts/ci-images.ts` and the pull steps: compose pulls from Docker
 Hub as before D-430. Deleting `browser-image.yml`, as D-411's reversal says, now removes this copy too. The two packages
 left in the registry can be deleted by hand.

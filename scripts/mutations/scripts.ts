@@ -291,6 +291,14 @@ export const SCRIPTS: readonly Mutation[] = [
     tests: ['scripts/ci-images.test.ts'],
   },
   {
+    id: 'ci-images-mirror-switch-is-ignored',
+    why: 'with this repository’s registry broken and CI_DB_MIRROR=off set, every job still spends two minutes on the copy before Docker Hub (D-430)',
+    file: 'scripts/ci-images.ts',
+    find: "const mirrorOff = CI_DB_MIRROR === 'off';",
+    replace: 'const mirrorOff = CI_DB_MIRROR === undefined && false;',
+    tests: ['scripts/ci-images.test.ts'],
+  },
+  {
     id: 'ci-images-never-pulls-the-copy',
     why: 'every database image comes from Docker Hub, anonymously, from addresses it rate-limits, and 23 jobs of a run fail again (#1863, D-430)',
     file: 'scripts/ci-images.ts',

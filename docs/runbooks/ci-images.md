@@ -23,6 +23,19 @@ for over 25 minutes on `429 Too Many Requests` (#1863).
 - **A pull request that changes a pin** pulls the new digest from Docker Hub until it is merged and copied; a red infra job
   there is rerun after a pause, per the flake policy.
 
+## The copy is broken
+
+When this repository's registry is down or serves something wrong, switch the copy off for every job at once, without a
+commit:
+
+```sh
+gh variable set CI_DB_MIRROR --body off   # every pull step goes straight to Docker Hub's pins and says so
+gh variable delete CI_DB_MIRROR           # back to the copy first
+```
+
+Jobs then depend on Docker Hub's anonymous (or signed-in) pulls again, with its waits between tries. To remove the copy
+altogether, revert the merge commit that added it (D-430, *Cost of reversing*).
+
 ## The owner's steps
 
 These need an organisation owner; nothing else in the repository changes for them.

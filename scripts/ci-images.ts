@@ -277,6 +277,7 @@ export const main = async (
     DOCKERHUB_TOKEN,
     GITHUB_ENV,
     RUNNER_TEMP,
+    CI_DB_MIRROR,
   } = env;
   const hub = { hubUsername: nonEmpty(DOCKERHUB_USERNAME), hubToken: nonEmpty(DOCKERHUB_TOKEN) };
   if (command === 'mirror') {
@@ -296,9 +297,17 @@ export const main = async (
     log(USAGE);
     return 2;
   }
+  // The repository variable that switches the copy off when this repository's registry is broken (docs/runbooks/ci-images.md).
+  const mirrorOff = CI_DB_MIRROR === 'off';
+  if (mirrorOff)
+    log('CI_DB_MIRROR=off: pulling the pins from Docker Hub, not this repository’s copy');
   const pulled = await pullImages(
     names.map((name) => pins[name as Service]),
-    { repository: nonEmpty(GITHUB_REPOSITORY), registryToken: nonEmpty(REGISTRY_TOKEN), ...hub },
+    {
+      repository: nonEmpty(GITHUB_REPOSITORY),
+      registryToken: mirrorOff ? undefined : nonEmpty(REGISTRY_TOKEN),
+      ...hub,
+    },
     dependencies,
   );
   for (const [service, reference] of Object.entries(pulled)) log(`${service}: ${reference}`);

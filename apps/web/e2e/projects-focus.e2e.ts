@@ -752,8 +752,9 @@ test.describe('projects focus', () => {
     const midnight = Date.parse(`${today}T00:00:00.000Z`);
     await deliveriesWorld(person.api, workspace, person.userId, today);
     const page = await person.page();
-    // A minute before it, for the page to load in; then 23:59:55, and the page's own time runs across it.
-    await page.clock.install({ time: new Date(midnight - 60_000) });
+    // Five minutes before it, more than the test's whole time, for the page to load in; then 23:59:55, and the page's own time
+    // runs across it.
+    await page.clock.install({ time: new Date(midnight - 300_000) });
     await page.goto(`/w/${workspace.slug}/projects?view=dashboard`);
     await expect(page.locator('#w-health')).toBeVisible();
     const opener = page

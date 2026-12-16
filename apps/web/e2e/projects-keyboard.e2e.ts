@@ -11,7 +11,7 @@
 import { errors } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { shellReady, uniqueName } from './support';
+import { onEngine, shellReady, uniqueName } from './support';
 import type { SnapshotItem, WorkItemLinks } from '@purlay/types';
 import {
   addItem,
@@ -525,5 +525,101 @@ test.describe('the projects module by keyboard alone', () => {
           )?.state,
       )
       .toBe('done');
+  });
+
+  test('the List’s head is reached from its first row, and a row the keys reach is never under it (D-428)', async ({
+    page,
+    signIn,
+    tenant,
+    api,
+  }, info) => {
+    test.setTimeout(90_000);
+    const owner = api('dogancan');
+    const name = uniqueName('Uzun liste');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
+    const plan = made.stages[0];
+    if (plan === undefined) throw new Error('the project has no stages');
+    // Enough rows that the List scrolls past 2 000 px: one at a time, so they are numbered in order.
+    for (let at = 1; at <= 70; at += 1)
+      await addItem(owner, tenant.workspaceId, made.detail.id, `Satır ${String(at)}`, {
+        parentId: plan.id,
+      });
+    await signIn();
+    await page.goto(`${made.path}?sort=due`);
+    await projectReady(page, name);
+    const grid = page.getByRole('main').getByRole('treegrid');
+    const head = grid.getByRole('columnheader');
+    const firstRow = grid.locator('[aria-rowindex="2"]');
+
+    // WebKit's Tab reaches form controls alone on macOS: there the List is entered at its row, the walk is the same.
+    if (onEngine(info, 'webkit')) await firstRow.focus();
+    else await tabTo(page, firstRow);
+    await expect(firstRow).toBeFocused();
+
+    await page.keyboard.press('ArrowUp');
+    await focusedWithRing(page, head.filter({ hasText: 'Item' }), 'the Item head');
+    for (let press = 0; press < 3; press += 1) await page.keyboard.press('ArrowRight');
+    const due = head.filter({ hasText: 'Due' });
+    await focusedWithRing(page, due, 'the Due head');
+    await expect(due).toHaveAttribute('aria-sort', 'ascending');
+    // One Tab stop for the grid, wherever its focus is.
+    await expect(grid.locator('[tabindex="0"]')).toHaveCount(1);
+    await page.keyboard.press('ArrowDown');
+    await expect(firstRow).toBeFocused();
+
+    /** Where the focused row sits against the head's band and the List's own bottom edge. */
+    const clearance = (): Promise<{ readonly above: number; readonly below: number }> =>
+      page.evaluate(() => {
+        const row = document.activeElement;
+        const scroller = row?.closest('[role="treegrid"]');
+        const band = scroller?.querySelector('[role="rowgroup"]');
+        if (
+          !(row instanceof HTMLElement) ||
+          !(scroller instanceof HTMLElement) ||
+          !(band instanceof HTMLElement)
+        )
+          throw new Error('the focus is not on a row of the List');
+        const box = row.getBoundingClientRect();
+        const edge = scroller.getBoundingClientRect();
+        return {
+          above: box.top - band.getBoundingClientRect().bottom,
+          below: edge.top + scroller.clientHeight - box.bottom,
+        };
+      });
+    for (const key of [
+      'PageDown',
+      'PageDown',
+      'PageDown',
+      'PageUp',
+      'PageUp',
+      'ArrowUp',
+      'ArrowUp',
+    ]) {
+      await page.keyboard.press(key);
+      const { above, below } = await clearance();
+      expect(above, `after ${key} the row is clear of the head`).toBeGreaterThanOrEqual(0);
+      expect(below, `after ${key} the row is above the List's bottom edge`).toBeGreaterThanOrEqual(
+        0,
+      );
+    }
+    // Brought back up by the keys, a row stops the ring's 8 px short of the head (UX §7, room for the ring).
+    expect((await clearance()).above).toBeGreaterThanOrEqual(7.5);
+
+    // Past 2 000 px the head is still at the top of the List.
+    await grid.evaluate((element) => {
+      element.scrollTop = 2000;
+    });
+    await expect
+      .poll(() => grid.evaluate((element) => element.scrollTop))
+      .toBeGreaterThanOrEqual(2000);
+    const pinned = await grid.evaluate((element) => {
+      const band = element.querySelector('[role="rowgroup"]');
+      return band === null
+        ? null
+        : band.getBoundingClientRect().top - element.getBoundingClientRect().top;
+    });
+    expect(pinned).not.toBeNull();
+    expect(Math.abs(pinned ?? 99)).toBeLessThanOrEqual(1);
+    await expect(head.filter({ hasText: 'Due' })).toBeInViewport();
   });
 });

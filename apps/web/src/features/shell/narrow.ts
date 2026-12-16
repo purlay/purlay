@@ -57,3 +57,10 @@ export const useNarrow = (port: NarrowPort = browserNarrow): boolean =>
  */
 export const usePhone = (port: NarrowPort = browserNarrow): boolean =>
   useNarrowerThan('--size-phone', port);
+
+/**
+ * Whether the window is narrower than a laptop's, by the line the stylesheet's `max-laptop:` draws (`--size-laptop`): where the
+ * List has no room for its Priority column and draws none, so its grid counts the columns it shows (D-428).
+ */
+export const useBelowLaptop = (port: NarrowPort = browserNarrow): boolean =>
+  useNarrowerThan('--size-laptop', port);

@@ -2377,3 +2377,31 @@ describe('what My work offers the palette (D-420)', () => {
     view.unmount();
   });
 });
+
+describe('My work keeps its own grid while the List takes a head row (D-428)', () => {
+  test('a grid with no head: rows count from 1, ↑ on the first row stays on it, Done lately and Blocked still drawn', async () => {
+    const { view } = await visit({
+      items: [...ITEMS, finished(20, 1)],
+      blocked: {
+        [id(1)]: { count: 1, first: { id: id(900), key: 'TED-9', title: 'Tedarikçi onayı' } },
+      },
+    });
+    const grids = within(main(view)).getAllByRole('grid');
+    expect(within(main(view)).queryByRole('treegrid')).toBeNull();
+    for (const grid of grids) {
+      expect(within(grid).queryAllByRole('columnheader')).toHaveLength(0);
+      expect(within(grid).queryAllByRole('rowgroup')).toHaveLength(0);
+      expect(grid.getAttribute('aria-multiselectable')).toBeNull();
+    }
+    const rows = [...main(view).querySelectorAll<HTMLElement>('[role="row"][aria-rowindex]')];
+    const first = must(rows.find((row) => row.getAttribute('aria-rowindex') === '1'));
+    act(() => {
+      first.focus();
+    });
+    fireEvent.keyDown(first, { key: 'ArrowUp' });
+    expectFocusOn(first);
+    expect(main(view).querySelector('[data-line="done-head"]')).not.toBeNull();
+    expect(rowOf(view, 'Sözleşme').querySelector('[data-chip="blocked"]')).not.toBeNull();
+    view.unmount();
+  });
+});

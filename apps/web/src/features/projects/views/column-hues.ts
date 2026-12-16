@@ -11,7 +11,7 @@ export const COLUMN_HUE: Readonly<
   Record<
     Hue,
     {
-      /** The well's ground while it is the drop target; a neutral column's is its well's own, its ring the target. */
+      /** The well's ground while it is the drop target; in light a neutral column's is its well's own, its ring the target. */
       readonly drop: string;
       /** The count's solid badge: a deep tone with a white number in light, a light one with a dark number in dark (D-400). */
       readonly count: string;
@@ -53,16 +53,19 @@ export const COLUMN_HUE: Readonly<
 };
 
 /**
- * A column's well (D-418, amending D-402): the neutral column tint (`COLUMN_GROUND`) inside the hairline the List table frame wears (`edge-container`), so a
- * column is one contained surface apart from the white page and from its white cards: in light by its tone, in dark, where the
- * page and the tint sit close, by its edge, a card a raised surface's step off it in every theme (`pairs.ts` holds the card, the
- * words and the keyboard ring on it). 16 round, 8 inside, so a card's 8 round sits concentric in it. The folded strip and the
- * skeleton wear the same well.
+ * A column's well (D-418, amending D-402): its own ground (`COLUMN_GROUND`) inside the hairline the List table frame wears
+ * (`edge-container`), so a column is one contained surface apart from the page and from its cards: in light a grey a tone off
+ * the white page, in dark a step below the page, recessed (D-421), a card a raised surface's step off it in every theme
+ * (`pairs.ts` holds the well, the card, the words and the rings on it). 16 round, 8 inside, so a card's 8 round sits
+ * concentric in it. The folded strip and the skeleton wear the same well.
  */
 export const COLUMN_WELL = 'rounded-3xl inset-ring inset-ring-edge-container';
 
-/** The well's ground at rest; a drop target's is its hue's tint instead (`COLUMN_HUE[hue].drop`), never both on one element. */
-export const COLUMN_GROUND = 'bg-board-tint-neutral';
+/**
+ * The well's ground at rest, the Board's own token (`board-well`, D-421): nothing else reads it. A drop target's is its hue's
+ * tint instead (`COLUMN_HUE[hue].drop`), never both on one element; in dark every tint stands a step above the recessed well.
+ */
+export const COLUMN_GROUND = 'bg-board-well';
 
 /**
  * A column head's frame, inside the well (D-418): a first line as tall as its buttons (44 to the touch on a phone) with the
@@ -79,7 +82,7 @@ export const COLUMN_HEAD = {
 
 /**
  * The ring a column wears while it is the drop target: inside its edge, so the board's scroller never clips it. Opaque
- * `work-focus`, not the translucent `drop-edge` (about 1.9:1 on a well): a neutral column's drop tint is its well's own,
- * so there the ring alone says where the card goes and holds 3:1 on every tint (D-418).
+ * `work-focus`, not the translucent `drop-edge` (about 1.9:1 on a well): in light a neutral column's drop tint is its
+ * well's own, so there the ring alone says where the card goes and holds 3:1 on every tint (D-418).
  */
 export const COLUMN_DROP_RING = 'outline-focus -outline-offset-focus outline-work-focus';

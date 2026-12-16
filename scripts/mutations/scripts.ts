@@ -232,7 +232,7 @@ export const SCRIPTS: readonly Mutation[] = [
     file: 'scripts/check-docs.py',
     find: "    _gone = sorted(_base_numbers - defined['D'])",
     replace: '    _gone = []',
-    tests: ['scripts/check-docs.test.ts'],
+    tests: ['scripts/check-docs-base-numbers.test.ts'],
   },
   {
     id: 'check-docs-lets-a-decision-run-far-past-the-base',
@@ -240,7 +240,7 @@ export const SCRIPTS: readonly Mutation[] = [
     file: 'scripts/check-docs.py',
     find: "    _far = sorted(n for n in defined['D'] if n > max(_base_numbers) + _MOST_DECISIONS_IN_FLIGHT)",
     replace: '    _far = []',
-    tests: ['scripts/check-docs.test.ts'],
+    tests: ['scripts/check-docs-base-numbers.test.ts'],
   },
   {
     id: 'check-docs-needs-an-entry-waiting',

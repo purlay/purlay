@@ -478,6 +478,7 @@ esac
 
 interface WorkflowStep {
   name?: string;
+  'timeout-minutes'?: number;
   if?: string;
   run?: string;
   env?: Record<string, string>;
@@ -514,6 +515,7 @@ describe('the workflows', () => {
           expect(pull?.env?.['REGISTRY_TOKEN'], where).toBe('${{ github.token }}');
           expect(pull?.env?.['DOCKERHUB_TOKEN'], where).toBe('${{ secrets.DOCKERHUB_TOKEN }}');
           expect(pull?.env?.['CI_DB_MIRROR'], where).toBe('${{ vars.CI_DB_MIRROR }}');
+          expect(pull?.['timeout-minutes'], where).toBe(6);
           expect(job.permissions?.['packages'], where).toBe('read');
         });
       }

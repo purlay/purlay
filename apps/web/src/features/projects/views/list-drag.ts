@@ -134,7 +134,7 @@ export const useListDrag = ({
       const { x, y } = pointer.current;
       if (lifted.current !== null)
         lifted.current.style.transform = `translate(${String(x - moving.dx)}px, ${String(y - moving.dy)}px)`;
-      // The copy's top among the rows, measured from where they start (below the head row, D-428): the place nearest it is
+      // The copy's top among the rows, measured from where they start (below the head row, D-429): the place nearest it is
       // the one drawn under it.
       const rows = scroll.lastElementChild;
       const rowsStart = rows instanceof HTMLElement ? rows.offsetTop : 0;

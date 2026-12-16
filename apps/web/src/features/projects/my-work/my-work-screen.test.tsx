@@ -2378,7 +2378,7 @@ describe('what My work offers the palette (D-420)', () => {
   });
 });
 
-describe('My work keeps its own grid while the List takes a head row (D-428)', () => {
+describe('My work keeps its own grid while the List takes a head row (D-429)', () => {
   test('a grid with no head: rows count from 1, ↑ on the first row stays on it, Done lately and Blocked still drawn', async () => {
     const { view } = await visit({
       items: [...ITEMS, finished(20, 1)],

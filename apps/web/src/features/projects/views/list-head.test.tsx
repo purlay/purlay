@@ -1,5 +1,5 @@
 /**
- * The List's column heads as a real head row and the List as a tree grid in every grouping (D-428):
+ * The List's column heads as a real head row and the List as a tree grid in every grouping (D-429):
  *
  * - the heads are row 1 of the grid, column heads a screen reader can read, with the current sort on its head;
  * - the head is reached from the keyboard (↑ from the first line), walked with ← →, left with ↓, and the grid keeps one tab stop;

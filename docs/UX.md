@@ -1313,7 +1313,7 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   (`fields=` in the address, `-` for every column shown), so Modified says it and a saved view keeps it. A grouped List's
   headings say beside their count how many items are late, their estimate and the share done (not under a status).
 - The List's tree and the Overview's table sit in one soft frame (`table-border`, a card's corners) on the page's ground.
-- **The List's head is a row of the grid** (D-428): its column names sit inside the scroller, sticky at its top, a shadow under
+- **The List's head is a row of the grid** (D-429): its column names sit inside the scroller, sticky at its top, a shadow under
   them once rows run beneath; each is a column header, and the one the sort follows says it (`aria-sort`). ↑ on the first line
   reaches the head (Item, or the head left last), ← → Home End walk it, ↓ or Escape go back; the grid keeps one Tab stop. A row
   the keys reach stops 8px clear of the head and of the chosen rows' bar. The List is a tree grid in every grouping (a group's head

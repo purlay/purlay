@@ -527,7 +527,7 @@ test.describe('the projects module by keyboard alone', () => {
       .toBe('done');
   });
 
-  test('the List’s head is reached from its first row, and a row the keys reach is never under it (D-428)', async ({
+  test('the List’s head is reached from its first row, and a row the keys reach is never under it (D-429)', async ({
     page,
     signIn,
     tenant,
@@ -623,7 +623,7 @@ test.describe('the projects module by keyboard alone', () => {
     await expect(head.filter({ hasText: 'Due' })).toBeInViewport();
   });
 
-  test('a head that held the List’s tab stop and is gone at a narrower window hands it back, and Tab reaches the List (D-428)', async ({
+  test('a head that held the List’s tab stop and is gone at a narrower window hands it back, and Tab reaches the List (D-429)', async ({
     page,
     signIn,
     tenant,

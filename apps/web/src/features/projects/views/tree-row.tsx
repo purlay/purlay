@@ -33,7 +33,7 @@ export const COL = {
 } as const;
 const cellClasses = 'flex h-full min-w-0 items-center px-2';
 
-/** The List's columns in the order they are drawn: the box, the item, then the fields it does not hide (D-428). */
+/** The List's columns in the order they are drawn: the box, the item, then the fields it does not hide (D-429). */
 export const listColumns = (hidden: ReadonlySet<string>): readonly string[] => [
   'check',
   'title',

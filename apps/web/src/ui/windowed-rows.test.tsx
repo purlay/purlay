@@ -416,7 +416,7 @@ describe('the window of a long list', () => {
   });
 });
 
-describe('a head row of column heads inside the scroller (the List, D-428)', () => {
+describe('a head row of column heads inside the scroller (the List, D-429)', () => {
   const HEAD = 36;
   const COLUMNS = ['check', 'title', 'status', 'due'] as const;
 

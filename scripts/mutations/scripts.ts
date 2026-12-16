@@ -248,7 +248,7 @@ export const SCRIPTS: readonly Mutation[] = [
     file: 'scripts/check-docs.py',
     find: "                          'docs/changelog/unreleased'}",
     replace: '                          }',
-    tests: ['scripts/check-docs.test.ts'],
+    tests: ['scripts/check-docs-after-release.test.ts'],
   },
   {
     id: 'ci-browser-skips-changes-to-its-container-action',

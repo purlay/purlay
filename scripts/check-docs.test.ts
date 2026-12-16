@@ -8,19 +8,10 @@
  * exit status red — and the untouched copy must stay green, or "red" would mean
  * nothing either.
  */
-import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { afterEach, describe, expect, setDefaultTimeout, test } from 'bun:test';
+import { cpSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { aCopy, removeCopies, run, SCRIPT } from './check-docs-copy';
 
 /**
  * Each test copies every tracked file and runs the whole check on the copy, which takes the better part of
@@ -32,38 +23,6 @@ setDefaultTimeout(60_000);
 /** Written in two parts, so that this file does not itself cite a decision or a section that does not exist. */
 const DECISION = 'D-';
 const SECTION = '§';
-
-const SCRIPT = resolve('scripts/check-docs.py');
-const copies: string[] = [];
-
-afterAll(() => {
-  for (const copy of copies) rmSync(copy, { recursive: true, force: true });
-});
-
-/**
- * Every file of the working tree git would commit: the tracked ones that are still there and the new ones it does
- * not ignore. Not only the documents: a link may point at any file, and a copy missing one would fail the check for
- * a reason no test here is about. A file deleted but not yet committed is not copied, as the check does not see it.
- * Outside a repository (the copy `bun run mutate` runs these tests in has no `.git`) it is every file but the
- * installed packages: that copy holds what git would commit already.
- */
-const aCopy = (): string => {
-  const root = mkdtempSync(join(tmpdir(), 'check-docs-'));
-  copies.push(root);
-  if (!existsSync('.git')) {
-    cpSync('.', root, {
-      recursive: true,
-      filter: (source) => !source.split(/[\\/]/).includes('node_modules'),
-    });
-    return root;
-  }
-  const listed = Bun.spawnSync(['git', 'ls-files', '--cached', '--others', '--exclude-standard']);
-  // In a repository, a git that fails is a fault of the run: a copy of everything would hide it.
-  if (listed.exitCode !== 0) throw new Error(`git ls-files failed: ${listed.stderr.toString()}`);
-  const files = listed.stdout.toString().trim().split('\n');
-  for (const file of files) if (existsSync(file)) cpSync(file, join(root, file));
-  return root;
-};
 
 /** The decision record's file for a number, found by its name (`docs/decisions/<category>/D-<n>-….md`). */
 const decisionFile = (root: string, number: number): string => {
@@ -87,10 +46,7 @@ const edit = (root: string, file: string, change: (text: string) => string): voi
   writeFileSync(path, after);
 };
 
-const run = (root: string): { status: number; output: string } => {
-  const result = Bun.spawnSync(['python3', SCRIPT], { cwd: root });
-  return { status: result.exitCode, output: result.stdout.toString() };
-};
+afterEach(removeCopies);
 
 describe('the document check', () => {
   test('passes on the repository as it is', () => {
@@ -116,16 +72,6 @@ describe('the document check', () => {
         `Bun 1.4.3 was used. It claims 9 decisions.\n${'<'.repeat(7)} HEAD\n`,
       );
     }
-    const { status, output } = run(root);
-    expect({ status, output }).toEqual({
-      status: 0,
-      output: expect.stringContaining('[ok]') as string,
-    });
-  });
-
-  test('passes after a release, when no entry waits and git has dropped the empty directory (D-424)', () => {
-    const root = aCopy();
-    rmSync(join(root, 'docs/changelog/unreleased'), { recursive: true, force: true });
     const { status, output } = run(root);
     expect({ status, output }).toEqual({
       status: 0,

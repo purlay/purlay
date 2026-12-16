@@ -28,6 +28,7 @@ const TOO_MANY =
 interface Call {
   readonly args: readonly string[];
   readonly input?: string | undefined;
+  readonly timeoutMs?: number | undefined;
 }
 /** An exit code, or the error text of a failed command. */
 type Answer = number | string;
@@ -45,7 +46,7 @@ const fakeDocker = (rules: readonly (readonly [RegExp, readonly Answer[]])[] = [
   const calls: Call[] = [];
   const answers = rules.map(([pattern, results]) => ({ pattern, results: [...results] }));
   const docker: Docker = (args, options) => {
-    calls.push({ args, input: options?.input });
+    calls.push({ args, input: options?.input, timeoutMs: options?.timeoutMs });
     const rule = answers.find(({ pattern }) => pattern.test(args.join(' ')));
     const answer =
       rule === undefined ? 0 : rule.results.length > 1 ? rule.results.shift() : rule.results[0];
@@ -104,8 +105,10 @@ describe('pulling the images', () => {
     expect(fake.calls[0]).toEqual({
       args: ['login', 'ghcr.io', '--username', 'ci', '--password-stdin'],
       input: 'token',
+      timeoutMs: 30_000,
     });
     expect(fake.lines().slice(1)).toEqual([`pull --quiet ${MIRROR}`]);
+    expect(fake.calls[1]?.timeoutMs).toBe(60_000);
   });
 
   test('takes Docker Hub’s image when this repository’s copy answers 429 twice', async () => {
@@ -134,18 +137,65 @@ describe('pulling the images', () => {
     ]);
   });
 
-  test('a run with no token (a fork’s) or a sign-in that fails never pulls the copy', async () => {
-    for (const [context, rules] of [
-      [{ repository: REPOSITORY }, []],
-      [signedIn, [[/^login ghcr/, [1]]]],
-    ] as const) {
-      const fake = fakeDocker(rules);
-      const pulled = await pullImages([postgres], context, { docker: fake.docker, ...quiet });
-      expect(pulled).toEqual({ postgres: postgres.reference });
-      expect(fake.lines().filter((line) => line.startsWith('pull'))).toEqual([
-        `pull --quiet ${postgres.reference}`,
-      ]);
-    }
+  test('a run with no token never pulls the copy', async () => {
+    const fake = fakeDocker();
+    const pulled = await pullImages(
+      [postgres],
+      { repository: REPOSITORY },
+      { docker: fake.docker, ...quiet },
+    );
+    expect(pulled).toEqual({ postgres: postgres.reference });
+    expect(fake.lines()).toEqual([`pull --quiet ${postgres.reference}`]);
+  });
+
+  test('a sign-in that fails is said, with Docker’s answer and never the token, and the copy is not pulled', async () => {
+    const fake = fakeDocker([
+      [/^login ghcr/, ['Error response from daemon: Get "https://ghcr.io/v2/": denied']],
+    ]);
+    const said: string[] = [];
+    const pulled = await pullImages([postgres], signedIn, {
+      docker: fake.docker,
+      sleep: noWait,
+      log: (line) => {
+        said.push(line);
+      },
+    });
+    expect(pulled).toEqual({ postgres: postgres.reference });
+    expect(fake.lines().filter((line) => line.startsWith('pull'))).toEqual([
+      `pull --quiet ${postgres.reference}`,
+    ]);
+    expect(said.join('\n')).toContain('signing in to ghcr.io failed');
+    expect(said.join('\n')).toContain('Get "https://ghcr.io/v2/": denied');
+    expect(said.join('\n')).not.toContain('token');
+  });
+
+  test('a fork’s run signs in with its read-only token, is denied the copy once, and takes Docker Hub’s image', async () => {
+    const fake = fakeDocker([[/pull --quiet ghcr\.io/, ['Error response from daemon: denied']]]);
+    const pulled = await pullImages([postgres], signedIn, { docker: fake.docker, ...quiet });
+    expect(pulled).toEqual({ postgres: postgres.reference });
+    expect(fake.lines().filter((line) => line.startsWith('pull'))).toEqual([
+      `pull --quiet ${MIRROR}`,
+      `pull --quiet ${postgres.reference}`,
+    ]);
+  });
+
+  test('Docker Hub’s “authentication required” is tried again, and its “denied” is not', async () => {
+    const required =
+      'Error response from daemon: authentication required - incorrect username or password';
+    const flaky = fakeDocker([[/pull --quiet postgres/, [required, 0]]]);
+    expect(await pullImages([postgres], {}, { docker: flaky.docker, ...quiet })).toEqual({
+      postgres: postgres.reference,
+    });
+    expect(flaky.lines()).toHaveLength(2);
+
+    const denied = fakeDocker([
+      [/pull --quiet postgres/, ['Error response from daemon: pull access denied for postgres']],
+    ]);
+    const failure = await failureOf(
+      pullImages([postgres], {}, { docker: denied.docker, ...quiet }),
+    );
+    expect(failure).toContain('could not be pulled');
+    expect(denied.lines()).toHaveLength(1);
   });
 
   test('waits longer before each new try of Docker Hub, and fails after the last', async () => {
@@ -167,6 +217,7 @@ describe('pulling the images', () => {
     expect(fake.calls[0]).toEqual({
       args: ['login', 'docker.io', '--username', 'purlay', '--password-stdin'],
       input: 'read-only',
+      timeoutMs: 30_000,
     });
 
     const refused = fakeDocker([[/^login docker\.io/, [1]]]);
@@ -228,6 +279,7 @@ describe('copying the images to this repository’s registry', () => {
     expect(fake.calls[0]).toEqual({
       args: ['login', 'docker.io', '--username', 'purlay', '--password-stdin'],
       input: 'read-only',
+      timeoutMs: 30_000,
     });
   });
 

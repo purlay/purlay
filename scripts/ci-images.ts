@@ -39,7 +39,10 @@ interface Dependencies {
   readonly log: (line: string) => void;
 }
 
-/** Who may sign in where. A fork's run has no token for this repository's registry, and no Docker Hub secret. */
+/**
+ * Who may sign in where. A fork's run has a read-only job token too: it signs in, is denied the copy, and pulls from Docker
+ * Hub. It has no Docker Hub secret.
+ */
 interface Context {
   readonly repository?: string | undefined;
   readonly registryToken?: string | undefined;
@@ -56,6 +59,8 @@ const MIRROR_TRIES = 2;
 export const HUB_BACKOFF_MS = [15_000, 45_000, 90_000] as const;
 /** A pull of either image took 6 to 10 seconds in CI; one that has not finished in a minute has stalled (as D-411's). */
 const PULL_TIMEOUT_MS = 60_000;
+/** A sign-in is one request to the registry: one that has not answered in half a minute will not. */
+const LOGIN_TIMEOUT_MS = 30_000;
 /** What a registry says when it does not have the image, or will not let this job read it: trying again changes nothing. */
 const ABSENT = /manifest unknown|not found|denied/i;
 const DIGEST = /^sha256:[a-f0-9]{64}$/;
@@ -85,22 +90,31 @@ const mirrorRepository = (pin: Pin, repository: string): string =>
 export const mirrorReference = (pin: Pin, repository: string): string =>
   `${mirrorRepository(pin, repository)}@${pin.digest}`;
 
+/**
+ * Signs in with the token on standard input, so it is never in an argument or the log; a failure is said with Docker's
+ * answer and what happens instead.
+ */
 const signIn = async (
   registry: string,
   username: string,
   token: string,
-  { docker }: Dependencies,
-): Promise<boolean> =>
-  (await docker(['login', registry, '--username', username, '--password-stdin'], { input: token }))
-    .exitCode === 0;
+  instead: string,
+  { docker, log }: Dependencies,
+): Promise<boolean> => {
+  const done = await docker(['login', registry, '--username', username, '--password-stdin'], {
+    input: token,
+    timeoutMs: LOGIN_TIMEOUT_MS,
+  });
+  if (done.exitCode !== 0)
+    log(`signing in to ${registry} failed (${done.output.trim()}): ${instead}`);
+  return done.exitCode === 0;
+};
 
 /** Signs in to Docker Hub when its read-only token is given; a sign-in that fails leaves the reads anonymous. */
 const signInToHub = async (context: Context, dependencies: Dependencies): Promise<void> => {
   const { hubUsername, hubToken } = context;
   if (hubUsername === undefined || hubToken === undefined) return;
-  if (!(await signIn('docker.io', hubUsername, hubToken, dependencies))) {
-    dependencies.log('signing in to Docker Hub failed: reading it anonymously');
-  }
+  await signIn('docker.io', hubUsername, hubToken, 'reading Docker Hub anonymously', dependencies);
 };
 
 /** Pulls `reference`, up to `tries` times with `waits` before the second and later; true when it is there. */
@@ -138,7 +152,7 @@ export const pullImages = async (
   const mirrorOf =
     repository !== undefined &&
     registryToken !== undefined &&
-    (await signIn('ghcr.io', 'ci', registryToken, dependencies))
+    (await signIn('ghcr.io', 'ci', registryToken, 'pulling from Docker Hub', dependencies))
       ? (pin: Pin): string | undefined => mirrorReference(pin, repository)
       : (): string | undefined => undefined;
   let hubSignedIn = false;

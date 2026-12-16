@@ -8,6 +8,11 @@
  *
  * List, each Board column and My work draw their rows through it; the Timeline's days take the same `windowOf` on their
  * own axis when they are built.
+ *
+ * The List also gives it a head (D-428): a row of column heads drawn inside the same scroller, sticky at its top, so it moves
+ * sideways with the rows and is row 1 of the grid. The roving tab stop is shared between the heads and the rows: ↑ from the
+ * first row enters the head, ← → Home End walk it, ↓ and Escape come back. A row the keys reach is kept 8 px clear of the head
+ * and of any sticky foot (`insetBottom`), so the focus is never under them (WCAG 2.4.11).
  */
 import {
   useCallback,
@@ -23,6 +28,8 @@ import {
 export const WINDOW_ALL_BELOW = 200;
 /** Rows drawn beyond each edge of the viewport, so a quick scroll finds them already there. */
 const OVERSCAN = 5;
+/** The room a focused row keeps from sticky chrome over the rows, so its ring shows whole beside it (UX §7, room for the ring). */
+const RING_ROOM = 8;
 
 export interface WindowQuery {
   readonly scrollTop: number;
@@ -138,6 +145,26 @@ interface RowAttributes {
   readonly onFocus: () => void;
 }
 
+/** What a column head that takes the focus carries: its share of the roving tab stop. */
+interface HeadCellAttributes {
+  readonly tabIndex: 0 | -1;
+  readonly 'data-head-cell': string;
+  readonly onFocus: () => void;
+}
+
+/** A head row drawn above the rows, inside the scroller. */
+export interface WindowedHead {
+  /** Its height in px, arithmetic like the rows': the rows start below it. */
+  readonly height: number;
+  /** The column ↑ from the first row lands on, until the focus has been on another head. */
+  readonly landing: string;
+  /**
+   * Draws the head row (`role="row"`, `aria-rowindex={1}`). Each head the keys can reach spreads `cell(column)` on the element
+   * that takes the focus — the head itself, or the one control it holds — in the order the keys walk them.
+   */
+  readonly render: (cell: (column: string) => HeadCellAttributes) => React.ReactNode;
+}
+
 export interface WindowedRowsProps<Row> {
   /** The list's name for a screen reader. */
   readonly label: string;
@@ -166,6 +193,14 @@ export interface WindowedRowsProps<Row> {
   readonly moveFrom?: (key: string, index: number) => number | null;
   /** What the caller may ask of the list: focus a row, scrolling it into sight (focus coming back from a panel). */
   readonly handle?: React.Ref<WindowedRowsHandle>;
+  /** A head of column heads, sticky above the rows: row 1, the rows from 2. */
+  readonly head?: WindowedHead;
+  /** Sticky chrome over the rows' foot, in px (a bar over the list): a row the keys reach stays clear of it. */
+  readonly insetBottom?: number;
+  /** How many columns the grid has (`aria-colcount`). */
+  readonly colCount?: number | undefined;
+  /** Whether more than one row can be chosen (`aria-multiselectable`). */
+  readonly multiselectable?: boolean | undefined;
 }
 
 export interface WindowedRowsHandle {
@@ -173,6 +208,22 @@ export interface WindowedRowsHandle {
   /** Scrolls a row into sight without moving the focus or the tab stop: a row made elsewhere, shown where it landed. */
   readonly showRow: (index: number) => void;
 }
+
+/** The head a key moves the focus to among `count` heads, or none for a key the walk along the head does not take. */
+const nextHead = (key: string, at: number, count: number): number | null => {
+  switch (key) {
+    case 'ArrowRight':
+      return Math.min(count - 1, at + 1);
+    case 'ArrowLeft':
+      return Math.max(0, at - 1);
+    case 'Home':
+      return 0;
+    case 'End':
+      return count - 1;
+    default:
+      return null;
+  }
+};
 
 /** The row a key moves the focus to, or none for a key the list does not take. */
 const nextIndex = (key: string, at: number, count: number, page: number): number | null => {
@@ -205,12 +256,24 @@ export const WindowedRows = <Row,>({
   role = 'grid',
   moveFrom,
   handle,
+  head,
+  insetBottom = 0,
+  colCount,
+  multiselectable,
 }: WindowedRowsProps<Row>): React.JSX.Element => {
   const viewport = useRef<HTMLDivElement>(null);
+  const headGroup = useRef<HTMLDivElement>(null);
   const elements = useRef(new Map<number, HTMLElement>());
   const [scrollTop, setScrollTop] = useState(0);
   const [height, setHeight] = useState(0);
   const [active, setActive] = useState(0);
+  // The head holding the tab stop while the focus is in the head (none while it is on a row), and the one ↑ lands on.
+  const [headStop, setHeadStop] = useState<string | null>(null);
+  const [headColumn, setHeadColumn] = useState<string | null>(null);
+  // Whether rows run under the head, which then lifts with an edge.
+  const [scrolled, setScrolled] = useState(false);
+  const headHeight = head?.height ?? 0;
+  const headRows = head === undefined ? 0 : 1;
   // A row the keys moved to, focused once it is drawn.
   const [toFocus, setToFocus] = useState<number | null>(null);
 
@@ -256,30 +319,37 @@ export const WindowedRows = <Row,>({
   );
   const heightAt = useCallback((index: number): number => topOf(index + 1) - topOf(index), [topOf]);
   const flowing = flowWhenShort && count < WINDOW_ALL_BELOW;
-  const windowAt = (top: number): { readonly start: number; readonly end: number } =>
-    offsets === null
-      ? windowOf({ scrollTop: top, height, rowHeight, count, overscan: OVERSCAN })
-      : windowOfOffsets({ scrollTop: top, height, offsets, count, overscan: OVERSCAN });
+  // The rows start below the head: the window is found from where the scroll is among them.
+  const windowAt = (top: number): { readonly start: number; readonly end: number } => {
+    const among = Math.max(0, top - headHeight);
+    return offsets === null
+      ? windowOf({ scrollTop: among, height, rowHeight, count, overscan: OVERSCAN })
+      : windowOfOffsets({ scrollTop: among, height, offsets, count, overscan: OVERSCAN });
+  };
   const { start, end } = windowAt(scrollTop);
   const drawn = Array.from({ length: end - start }, (_, offset) => start + offset);
   // The row with the tab stop stays in the page wherever the list is scrolled.
   if (count > 0 && (current < start || current >= end)) drawn.unshift(current);
 
-  /** Scrolls `next` into sight, the least that shows it whole. */
+  // What covers the rows at each edge, with the ring's room beside it: the head, the foot; nothing at a bare edge.
+  const coverTop = headHeight === 0 ? 0 : headHeight + RING_ROOM;
+  const coverBottom = insetBottom === 0 ? 0 : insetBottom + RING_ROOM;
+  /** Scrolls `next` into sight, the least that shows it whole and clear of the head and the foot. */
   const show = useCallback(
     (next: number): void => {
       const element = viewport.current;
       if (element === null) return;
       const drawnRow = flowing ? elements.current.get(next) : undefined;
-      const top = drawnRow === undefined ? topOf(next) : drawnRow.offsetTop;
+      const top = headHeight + (drawnRow === undefined ? topOf(next) : drawnRow.offsetTop);
       const bottom = top + (drawnRow === undefined ? heightAt(next) : drawnRow.offsetHeight);
-      let scrolled = element.scrollTop;
-      if (top < scrolled) scrolled = top;
-      else if (bottom > scrolled + element.clientHeight) scrolled = bottom - element.clientHeight;
-      element.scrollTop = scrolled;
-      setScrollTop(scrolled);
+      let to = element.scrollTop;
+      if (top - coverTop < to) to = top - coverTop;
+      else if (bottom + coverBottom > to + element.clientHeight)
+        to = bottom + coverBottom - element.clientHeight;
+      element.scrollTop = Math.max(0, to);
+      setScrollTop(element.scrollTop);
     },
-    [topOf, heightAt, flowing],
+    [topOf, heightAt, flowing, headHeight, coverTop, coverBottom],
   );
   /** Scrolls `next` into sight, makes it the tab stop and focuses it once it is drawn. */
   const goTo = useCallback(
@@ -309,33 +379,78 @@ export const WindowedRows = <Row,>({
     [count, goTo, show, flowing],
   );
 
-  const onKeyDown = useCallback(
-    (event: React.KeyboardEvent<HTMLDivElement>): void => {
-      const element = viewport.current;
-      if (element === null || count === 0) return;
-      // A key from inside a row's own control (a menu button, a field) is the control's.
-      if (
-        !(event.target instanceof HTMLElement) ||
-        event.target.getAttribute('aria-rowindex') === null
-      )
-        return;
-      // A key held with a modifier is the screen's (Alt+↑ moves a row among its siblings), never a step of the focus.
-      if (event.altKey || event.ctrlKey || event.metaKey) return;
-      const page = Math.max(1, Math.floor(element.clientHeight / rowHeight));
-      const next = moveFrom?.(event.key, current) ?? nextIndex(event.key, current, count, page);
-      if (next === null || next < 0 || next >= count) return;
+  /** The heads the keys can reach, in the order they walk them. */
+  const headCells = (): HTMLElement[] =>
+    headGroup.current === null
+      ? []
+      : [...headGroup.current.querySelectorAll<HTMLElement>('[data-head-cell]')];
+
+  /** A key on a head: the walk along the head, and the way back to the rows. */
+  const onHeadKey = (event: React.KeyboardEvent<HTMLDivElement>, at: HTMLElement): void => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === 'ArrowDown' || event.key === 'Escape') {
+      if (count === 0) return;
       event.preventDefault();
-      goTo(next);
+      goTo(0);
+      return;
+    }
+    const cells = headCells();
+    const next = nextHead(event.key, cells.indexOf(at), cells.length);
+    if (next === null) return;
+    event.preventDefault();
+    cells[next]?.focus();
+  };
+
+  const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
+    const element = viewport.current;
+    if (element === null || !(event.target instanceof HTMLElement)) return;
+    const onHead = event.target.closest<HTMLElement>('[data-head-cell]');
+    if (onHead !== null && headGroup.current?.contains(onHead) === true) {
+      onHeadKey(event, onHead);
+      return;
+    }
+    // A key from inside a row's own control (a menu button, a field) is the control's.
+    if (count === 0 || event.target.getAttribute('aria-rowindex') === null) return;
+    // A key held with a modifier is the screen's (Alt+↑ moves a row among its siblings), never a step of the focus.
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    // ↑ on the first row enters the head, at the column the focus last had there.
+    if (event.key === 'ArrowUp' && current === 0 && head !== undefined) {
+      const cells = headCells();
+      const wanted = headColumn ?? head.landing;
+      const to = cells.find((each) => each.dataset['headCell'] === wanted) ?? cells[0];
+      if (to === undefined) return;
+      event.preventDefault();
+      to.focus();
+      return;
+    }
+    // A page is the rows that show between the head and the foot.
+    const page = Math.max(
+      1,
+      Math.floor((element.clientHeight - headHeight - insetBottom) / rowHeight),
+    );
+    const next = moveFrom?.(event.key, current) ?? nextIndex(event.key, current, count, page);
+    if (next === null || next < 0 || next >= count) return;
+    event.preventDefault();
+    goTo(next);
+  };
+
+  const cell = (column: string): HeadCellAttributes => ({
+    tabIndex: headStop === column ? 0 : -1,
+    'data-head-cell': column,
+    onFocus: (): void => {
+      setHeadStop(column);
+      setHeadColumn(column);
     },
-    [count, current, rowHeight, moveFrom, goTo],
-  );
+  });
 
   return (
     <div
       ref={viewport}
       role={role}
       aria-label={label}
-      aria-rowcount={count}
+      aria-rowcount={count + headRows}
+      aria-colcount={colCount}
+      aria-multiselectable={multiselectable}
       onKeyDown={onKeyDown}
       onScroll={(event) => {
         // Drawn again only when the scroll changes which rows are in the window: most scroll events of a fling stay
@@ -343,10 +458,23 @@ export const WindowedRows = <Row,>({
         const top = event.currentTarget.scrollTop;
         const next = windowAt(top);
         if (next.start !== start || next.end !== end) setScrollTop(top);
+        if (head !== undefined && top > 0 !== scrolled) setScrolled(top > 0);
       }}
       className="relative h-full overflow-auto contain-strict"
     >
+      {head === undefined ? null : (
+        <div
+          ref={headGroup}
+          role="rowgroup"
+          data-scrolled={scrolled ? '' : undefined}
+          className="sticky top-0 z-sticky"
+          style={{ height: headHeight }}
+        >
+          {head.render(cell)}
+        </div>
+      )}
       <div
+        role={head === undefined ? undefined : 'rowgroup'}
         className="relative"
         // A row can tell it is windowed, at a fixed height, from flowing at the height of its words.
         data-windowed={flowing ? undefined : ''}
@@ -356,8 +484,8 @@ export const WindowedRows = <Row,>({
           const row = rows[index];
           if (row === undefined) return null;
           const attributes: RowAttributes = {
-            'aria-rowindex': index + 1,
-            tabIndex: index === current ? 0 : -1,
+            'aria-rowindex': index + 1 + headRows,
+            tabIndex: index === current && headStop === null ? 0 : -1,
             className: flowing ? 'relative' : 'absolute inset-x-0 top-0',
             style: flowing
               ? {}
@@ -368,6 +496,9 @@ export const WindowedRows = <Row,>({
             },
             onFocus: () => {
               setActive(index);
+              setHeadStop(null);
+              // Focused by Tab or a click, the browser shows the row the least it can, which may leave it under the head.
+              if (coverTop > 0 || coverBottom > 0) show(index);
             },
           };
           return <RowSlot key={rowKey(row)}>{renderRow(row, attributes, index)}</RowSlot>;

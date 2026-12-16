@@ -4,7 +4,7 @@
  * a resize of the viewport redraws the window without losing the focused row, and a short list is drawn whole.
  */
 import { afterEach, describe, expect, test } from 'bun:test';
-import { act, fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render, within } from '@testing-library/react';
 import { installDom } from '../testing/dom';
 import { expectFocusOn } from '../testing/focus';
 import {
@@ -413,5 +413,218 @@ describe('the window of a long list', () => {
     fireEvent.scroll(grid);
     expect(view.getByText('Row 101').style.transform).toBe(`translateY(${String(ROW * 101)}px)`);
     expect(view.getByText('Row 101').style.height).toBe(`${String(ROW * 2)}px`);
+  });
+});
+
+describe('a head row of column heads inside the scroller (the List, D-428)', () => {
+  const HEAD = 36;
+  const COLUMNS = ['check', 'title', 'status', 'due'] as const;
+
+  /** The list with a head of four columns: the box's holds a control, the rest are heads that take the focus themselves. */
+  const aHeadedList = (
+    count: number,
+    height: number,
+    extra: { readonly insetBottom?: number } = {},
+  ): ReturnType<typeof render> => {
+    observeResizes();
+    const view = render(
+      <WindowedRows
+        label="Items"
+        rows={rowsOf(count)}
+        rowHeight={ROW}
+        rowKey={(row) => row}
+        colCount={COLUMNS.length}
+        multiselectable
+        {...extra}
+        head={{
+          height: HEAD,
+          landing: 'title',
+          render: (cell) => (
+            <div role="row" aria-rowindex={1}>
+              {COLUMNS.map((column, at) =>
+                column === 'check' ? (
+                  <div key={column} role="columnheader" aria-colindex={at + 1}>
+                    <button type="button" role="checkbox" aria-checked={false} {...cell(column)}>
+                      Select all
+                    </button>
+                  </div>
+                ) : (
+                  <div key={column} role="columnheader" aria-colindex={at + 1} {...cell(column)}>
+                    {column}
+                  </div>
+                ),
+              )}
+            </div>
+          ),
+        }}
+        renderRow={(row, attributes) => (
+          <div {...attributes} role="row">
+            {row}
+          </div>
+        )}
+      />,
+    );
+    const grid = view.getByRole('grid');
+    Object.defineProperty(grid, 'clientHeight', { configurable: true, value: height });
+    act(() => {
+      resized?.();
+    });
+    return view;
+  };
+  const head = (view: ReturnType<typeof render>, name: string): HTMLElement =>
+    view.getByRole('columnheader', { name });
+  const press = (key: string): void => {
+    fireEvent.keyDown(document.activeElement ?? document.body, { key });
+  };
+  const stops = (view: ReturnType<typeof render>): readonly string[] =>
+    [...view.getByRole('grid').querySelectorAll('[tabindex="0"]')].map(
+      (element) => element.textContent,
+    );
+
+  test('the head is row 1 in a rowgroup of its own, the body rows follow from 2, and the count says both', () => {
+    const view = aHeadedList(5000, 320);
+    const grid = view.getByRole('grid');
+    expect(grid.getAttribute('aria-rowcount')).toBe('5001');
+    expect(grid.getAttribute('aria-colcount')).toBe('4');
+    expect(grid.getAttribute('aria-multiselectable')).toBe('true');
+    const [head, body, ...more] = view.getAllByRole('rowgroup');
+    expect(more).toHaveLength(0);
+    if (head === undefined || body === undefined) throw new Error('the grid has no two rowgroups');
+    expect(within(head).getAllByRole('columnheader')).toHaveLength(4);
+    expect(view.getByText('Row 1').getAttribute('aria-rowindex')).toBe('2');
+    expect(within(body).getByText('Row 1')).toBeDefined();
+  });
+
+  test('↑ from the first row enters the head at its landing column; ← → Home End walk the heads; ↓ goes back; one tab stop throughout', () => {
+    const view = aHeadedList(50, 320);
+    expect(stops(view)).toEqual(['Row 1']);
+    act(() => {
+      view.getByText('Row 1').focus();
+    });
+    press('ArrowUp');
+    expectFocusOn(head(view, 'title'));
+    expect(stops(view)).toEqual(['title']);
+    press('ArrowRight');
+    expectFocusOn(head(view, 'status'));
+    press('End');
+    expectFocusOn(head(view, 'due'));
+    press('ArrowRight');
+    expectFocusOn(head(view, 'due'));
+    press('Home');
+    // The box's head is its control: the focus lands on the checkbox itself.
+    expectFocusOn(view.getByRole('checkbox', { name: 'Select all' }));
+    press('ArrowLeft');
+    expectFocusOn(view.getByRole('checkbox', { name: 'Select all' }));
+    press('ArrowRight');
+    press('ArrowRight');
+    expect(stops(view)).toEqual(['status']);
+    press('ArrowDown');
+    expectFocusOn(view.getByText('Row 1'));
+    expect(stops(view)).toEqual(['Row 1']);
+    // The head remembers its column: ↑ again lands where the focus left it.
+    press('ArrowUp');
+    expectFocusOn(head(view, 'status'));
+    press('Escape');
+    expectFocusOn(view.getByText('Row 1'));
+  });
+
+  test('↓ from the head goes to the first row even when the tab stop was further down', () => {
+    const view = aHeadedList(50, 320);
+    act(() => {
+      view.getByText('Row 5').focus();
+    });
+    act(() => {
+      head(view, 'due').focus();
+    });
+    expect(stops(view)).toEqual(['due']);
+    press('ArrowDown');
+    expectFocusOn(view.getByText('Row 1'));
+  });
+
+  test('a key the head does not take is left alone', () => {
+    const view = aHeadedList(50, 320);
+    act(() => {
+      head(view, 'status').focus();
+    });
+    const event = fireEvent.keyDown(head(view, 'status'), { key: 'Enter' });
+    expect(event).toBe(true);
+    expect(fireEvent.keyDown(head(view, 'status'), { key: 'ArrowUp' })).toBe(true);
+    expect(fireEvent.keyDown(head(view, 'status'), { key: 'ArrowRight', altKey: true })).toBe(true);
+    expectFocusOn(head(view, 'status'));
+  });
+
+  test('without a head, ↑ on the first row stays there and the rows count from 1 (My work, the Board)', () => {
+    const view = aList(50, 320);
+    const grid = view.getByRole('grid');
+    expect(grid.getAttribute('aria-rowcount')).toBe('50');
+    expect(grid.getAttribute('aria-colcount')).toBeNull();
+    expect(grid.getAttribute('aria-multiselectable')).toBeNull();
+    expect(view.queryAllByRole('rowgroup')).toHaveLength(0);
+    expect(view.getByText('Row 1').getAttribute('aria-rowindex')).toBe('1');
+    act(() => {
+      view.getByText('Row 1').focus();
+    });
+    press('ArrowUp');
+    expectFocusOn(view.getByText('Row 1'));
+  });
+
+  test('the rows in the window are found below the head: scrolled to row 101, rows from 96 are drawn', () => {
+    const view = aHeadedList(5000, 320);
+    const grid = view.getByRole('grid');
+    grid.scrollTop = HEAD + ROW * 100;
+    fireEvent.scroll(grid);
+    expect(drawn(view)).toContain('Row 96');
+    expect(drawn(view)).not.toContain('Row 90');
+  });
+
+  test('a page is the rows that show between the head and the foot', () => {
+    const view = aHeadedList(5000, 320, { insetBottom: 64 });
+    act(() => {
+      view.getByText('Row 1').focus();
+    });
+    press('PageDown');
+    // 320 − 36 − 64 = 220 px: six rows of 32.
+    expect(document.activeElement?.textContent).toBe('Row 7');
+  });
+
+  test('a row the keys reach is kept 8 px clear of the sticky head going up, and of the foot going down', () => {
+    const view = aHeadedList(5000, 320, { insetBottom: 64 });
+    const grid = view.getByRole('grid');
+    act(() => {
+      view.getByText('Row 1').focus();
+    });
+    for (let step = 0; step < 30; step += 1) press('ArrowDown');
+    expect(document.activeElement?.textContent).toBe('Row 31');
+    // Row 31's bottom is the head and 31 rows down; it ends 64 + 8 above the viewport's foot.
+    expect(grid.scrollTop).toBe(HEAD + 31 * ROW - 320 + 64 + 8);
+    for (let step = 0; step < 20; step += 1) press('ArrowUp');
+    expect(document.activeElement?.textContent).toBe('Row 11');
+    // Row 11's top sits 8 px below the head, never under it.
+    expect(grid.scrollTop).toBe(HEAD + 10 * ROW - HEAD - 8);
+  });
+
+  test('a row focused from outside the keys (Tab, a click) while under the head is scrolled clear of it', () => {
+    const view = aHeadedList(5000, 320);
+    const grid = view.getByRole('grid');
+    // Row 11 half under the head.
+    grid.scrollTop = 10 * ROW + ROW / 2;
+    fireEvent.scroll(grid);
+    act(() => {
+      view.getByText('Row 11').focus();
+    });
+    expect(grid.scrollTop).toBe(10 * ROW - 8);
+  });
+
+  test('the head says once rows run under it, so it can lift with an edge', () => {
+    const view = aHeadedList(5000, 320);
+    const grid = view.getByRole('grid');
+    const group = view.getAllByRole('rowgroup')[0];
+    expect(group?.hasAttribute('data-scrolled')).toBe(false);
+    grid.scrollTop = 4;
+    fireEvent.scroll(grid);
+    expect(group?.hasAttribute('data-scrolled')).toBe(true);
+    grid.scrollTop = 0;
+    fireEvent.scroll(grid);
+    expect(group?.hasAttribute('data-scrolled')).toBe(false);
   });
 });

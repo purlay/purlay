@@ -19,7 +19,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { rollChanges } from './release-prepare';
+import { notesFrom } from './release-prepare';
 
 const repo = join(import.meta.dir, '..');
 
@@ -302,13 +302,15 @@ describe('a release', () => {
     expect(body).toContain('blob/v0.1.0/docs/changelog/v0.1.0.md');
   });
 
-  test('publishes what `bun run release` writes: the notes it rolls out of Unreleased', () => {
+  test('publishes what `bun run release` writes: the notes it gathers from the entries waiting', () => {
     const place = sandbox();
-    const changes =
-      '## Unreleased\n\n### Security\n\n- **Sign-in** — A thing that was hardened (D-179)\n\n---\n';
+    const entry = {
+      name: 'fix-sign-in.md',
+      text: '### Security\n\n- **Sign-in** — A thing that was hardened (D-179)\n',
+    };
     writeFileSync(
       join(place.checkout, 'docs/changelog/v0.1.0.md'),
-      rollChanges(changes, '0.1.0', '2026-10-26').notes,
+      notesFrom([entry], '0.1.0', '2026-10-26'),
     );
     git(place.checkout, 'commit', '--quiet', '-am', 'rolled');
     const sha = git(place.checkout, 'rev-parse', 'HEAD');
@@ -321,42 +323,20 @@ describe('a release', () => {
 
   test('publishes every category, Featured first: what GitHub is given is what the window will read (D-261)', () => {
     const place = sandbox();
-    const changes = [
-      '## Unreleased',
-      '',
-      '### Featured',
-      '',
-      '- **Editor** — It reads what you paste',
-      '- **Notes** — Sorted by what they are',
-      '',
-      '### Added',
-      '',
-      '- **Search** — Find by author',
-      '',
-      '### Changed',
-      '',
-      '- **Sidebar** — Rows have room',
-      '',
-      '### Deprecated',
-      '',
-      '- **API** — The old route',
-      '',
-      '### Removed',
-      '',
-      '- **Badge** — A leftover',
-      '',
-      '### Fixed',
-      '',
-      '- **Feed** — The place is kept',
-      '',
-      '### Security',
-      '',
-      '- **Sign-in** — Hardened (D-179)',
-      '',
-      '---',
-      '',
-    ].join('\n');
-    const rolled = rollChanges(changes, '0.1.0', '2026-10-26').notes;
+    const entries = [
+      ['Featured', 'feat-editor.md', '- **Editor** — It reads what you paste (D-1)'],
+      ['Featured', 'feat-notes.md', '- **Notes** — Sorted by what they are (D-1)'],
+      ['Added', 'feat-search.md', '- **Search** — Find by author (D-1)'],
+      ['Changed', 'chore-sidebar.md', '- **Sidebar** — Rows have room (D-1)'],
+      ['Deprecated', 'chore-api.md', '- **API** — The old route (D-1)'],
+      ['Removed', 'chore-badge.md', '- **Badge** — A leftover (D-1)'],
+      ['Fixed', 'fix-feed.md', '- **Feed** — The place is kept (D-1)'],
+      ['Security', 'fix-sign-in.md', '- **Sign-in** — Hardened (D-179)'],
+    ].map(([category = '', name = '', bullet = '']) => ({
+      name,
+      text: `### ${category}\n\n${bullet}\n`,
+    }));
+    const rolled = notesFrom(entries, '0.1.0', '2026-10-26');
     writeFileSync(join(place.checkout, 'docs/changelog/v0.1.0.md'), rolled);
     git(place.checkout, 'commit', '--quiet', '-am', 'rolled');
     const outcome = publish(place, {}, [git(place.checkout, 'rev-parse', 'HEAD')]);

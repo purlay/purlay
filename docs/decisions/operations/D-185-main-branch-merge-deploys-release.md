@@ -2,6 +2,8 @@
 
 *Amended by D-229 and on 2026-11-09: Actions publishes tested releases on hosted runners; Dockhand applies them (D-262). No workflow runs on the production host.*
 
+*Amended by D-424: an entry waits for its release as a file of its own in `docs/changelog/unreleased/`, not under Unreleased in `changes.md`; `bun run release` gathers and deletes those files.*
+
 **Decided (the owner, 2026-10-26), builds on D-73, D-86, D-92, D-94 and D-95.** How a change reaches the
 team's server, and what a release is, were a list of commands run by hand: build on the server (the Mac
 cannot, D-92), copy the source, change `PURLAY_IMAGE`, `up -d`, look.

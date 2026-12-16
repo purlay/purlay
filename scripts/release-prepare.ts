@@ -7,8 +7,8 @@
  * A release is a pull request, because `main` is protected and nothing lands on it any other
  * way. This opens it: a `chore/release-v<x.y.z>` branch from `origin/main` that
  *
- * - moves everything under `## Unreleased` in `docs/changelog/changes.md` into
- *   `docs/changelog/v<x.y.z>.md` and leaves Unreleased empty, and
+ * - gathers the entries waiting in `docs/changelog/unreleased/`, one file each, into
+ *   `docs/changelog/v<x.y.z>.md` and deletes those files, and no other (D-424), and
  * - sets `"version"` in the root `package.json` — the one home of the version, and
  * - writes the manifests of the modules as this release ships them to `released-manifests.json` and clears its
  *   exceptions, which is what the next release's manifests and the schema fingerprints of its facts are held against
@@ -24,9 +24,9 @@
  * What it judges comes from `origin/main`, read with `git show`, never from whatever is on disk:
  * a local copy that is behind would otherwise release a version that already exists.
  */
-import { writeFileSync } from 'node:fs';
+import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { NOTHING, problemsIn } from './changelog';
+import { type Fragment, fragmentProblems, gather, problemsIn, UNRELEASED } from './changelog';
 
 /** Where `bun run manifests:snapshot` writes; staged with the release. */
 const MANIFEST_SNAPSHOT = 'apps/api/src/released-manifests.json';
@@ -91,35 +91,22 @@ export const nextVersion = (current: string, request: string): string => {
 };
 
 /**
- * Moves what is under `## Unreleased` (up to the first `---` after it) into the release's notes.
- * Both ends are looked for, not assumed: a changelog whose shape changed is refused rather than
- * cut somewhere that merely looks right. What moves must be the standard shape (`./changelog`:
- * Added, Changed, Deprecated, Removed, Fixed, Security, as bullets), so every release's notes read alike.
- * A `---` inside the Unreleased entries would end the section early; none belongs there.
+ * The release's notes: the entries waiting, gathered by category under the release's heading (`./changelog`).
+ * Every entry must be the standard shape, and so must what they make together (Featured holds three at most,
+ * which no single entry shows), so every release's notes read alike.
  */
-export const rollChanges = (
-  changes: string,
+export const notesFrom = (
+  fragments: readonly Fragment[],
   version: string,
   date: string,
-): { readonly changes: string; readonly notes: string } => {
-  const heading = /^## Unreleased[ \t]*$/m.exec(changes);
-  if (heading === null) throw new Error('changes.md has no "## Unreleased" heading');
-  const afterHeading = heading.index + heading[0].length;
-  const end = /^---[ \t]*$/m.exec(changes.slice(afterHeading));
-  if (end === null)
-    throw new Error('changes.md has no "---" after "## Unreleased" to end the section');
-  const bodyEnd = afterHeading + end.index;
-  const body = changes.slice(afterHeading, bodyEnd).trim();
-  if (body === '' || body === NOTHING)
-    throw new Error('nothing is unreleased: there is nothing to release');
-  const problems = problemsIn(body);
+): string => {
+  if (fragments.length === 0) throw new Error('nothing is unreleased: there is nothing to release');
+  const body = gather(fragments);
+  const problems = [...fragments.flatMap(fragmentProblems), ...problemsIn(body)];
   if (problems.length > 0) {
-    throw new Error(`Unreleased is not in the standard shape:\n  ${problems.join('\n  ')}`);
+    throw new Error(`the entries are not in the standard shape:\n  ${problems.join('\n  ')}`);
   }
-  return {
-    notes: `# Purlay v${version} — ${date}\n\n${body}\n`,
-    changes: `${changes.slice(0, heading.index)}## Unreleased\n\n${NOTHING}\n\n${changes.slice(bodyEnd)}`,
-  };
+  return `# Purlay v${version} — ${date}\n\n${body}\n`;
 };
 
 /**
@@ -135,7 +122,7 @@ const failureModes = (version: string): readonly string[] => [
   '- **Concurrency:** publication is serialized (`deploy`) and so is image promotion (`release-image`); a version already published is not published again, and `release` never moves back to an older release.',
   `- **Partial failure:** if this commit's \`ci\` or \`image\` push run fails, nothing is published: no tag v${version}, no GitHub Release, and \`release\` does not move. No workflow rolls anything back (no database restore, no return to an earlier image): Dockhand migrates as the new API starts, and going back is the operator's (the stack's hourly dump and the earlier release's tag, docs/DEPLOY.md).`,
   '- **Network and time:** publication waits for both push runs of this exact commit, whichever finishes last, and never reaches the server; a run of `deploy` by hand retries publication of a tested commit on `main`. Dockhand pulls `release` on its own schedule, so the running revision and readiness are checked on the host: publication is not a deployment receipt.',
-  `- **Volume:** no code changes; the notes move from Unreleased to docs/changelog/v${version}.md.`,
+  `- **Volume:** no code changes; the entries waiting in docs/changelog/unreleased/ become docs/changelog/v${version}.md.`,
 ];
 
 export interface PrepareOptions {
@@ -151,6 +138,8 @@ export interface PrepareOptions {
 
 export interface Prepared {
   readonly version: string;
+  /** What `docs/changelog/v<version>.md` holds, or would on a dry run. */
+  readonly notes: string;
   /** The pull request's address; absent on a dry run. */
   readonly pullRequest?: string;
 }
@@ -172,14 +161,20 @@ export const prepare = (options: PrepareOptions): Prepared => {
   }
   run('git', 'fetch', 'origin', 'main');
   const packageJson = run('git', 'show', 'origin/main:package.json');
-  const changes = run('git', 'show', 'origin/main:docs/changelog/changes.md');
+  const waiting = run('git', 'ls-tree', '--name-only', 'origin/main', `${UNRELEASED}/`)
+    .split('\n')
+    .filter((path) => path !== '');
+  const fragments = waiting.map((path) => ({
+    name: path.slice(UNRELEASED.length + 1),
+    text: run('git', 'show', `origin/main:${path}`),
+  }));
 
   const version = nextVersion(readVersion(packageJson), request);
-  const rolled = rollChanges(changes, version, date);
+  const notes = notesFrom(fragments, version, date);
   if (run('git', 'ls-remote', '--tags', 'origin', `refs/tags/v${version}`).trim() !== '') {
     throw new Error(`the tag v${version} already exists on the remote`);
   }
-  if (dryRun) return { version };
+  if (dryRun) return { version, notes };
 
   const branch = `chore/release-v${version}`;
   run('git', 'switch', '-c', branch, 'origin/main');
@@ -187,8 +182,9 @@ export const prepare = (options: PrepareOptions): Prepared => {
   let issue: string | undefined;
   try {
     writeFileSync(join(root, 'package.json'), setVersion(packageJson, version));
-    writeFileSync(join(root, 'docs/changelog/changes.md'), rolled.changes);
-    writeFileSync(join(root, `docs/changelog/v${version}.md`), rolled.notes);
+    writeFileSync(join(root, `docs/changelog/v${version}.md`), notes);
+    // Only what was gathered: an entry merged to main since is not on this branch, and waits for the next release.
+    for (const path of waiting) rmSync(join(root, path));
     // After the switch: the manifests are those of origin/main, which is what the release ships.
     run('bun', 'run', 'manifests:snapshot');
     run('git', 'add', 'package.json', 'docs/changelog', MANIFEST_SNAPSHOT);
@@ -211,7 +207,7 @@ export const prepare = (options: PrepareOptions): Prepared => {
     issue = /\/issues\/(\d+)\s*$/.exec(filed.trim())?.[1];
     if (issue === undefined) throw new Error('gh issue create did not say which issue it made');
     const body = [
-      `Releases v${version}: the version, and the notes moved out of Unreleased into docs/changelog/v${version}.md.`,
+      `Releases v${version}: the version, and the entries waiting in docs/changelog/unreleased/ gathered into docs/changelog/v${version}.md.`,
       '',
       `Closes #${issue}`,
       '',
@@ -237,8 +233,8 @@ export const prepare = (options: PrepareOptions): Prepared => {
     );
     const address = created.trim().split('\n').at(-1);
     return address === undefined || address === ''
-      ? { version }
-      : { version, pullRequest: address };
+      ? { version, notes }
+      : { version, notes, pullRequest: address };
   } catch (error) {
     // Leave the checkout where it was found, with no half-made release branch in it — and none on the
     // remote if it got that far. A step of the clean-up that fails is said, not swallowed.
@@ -309,6 +305,7 @@ export const cli = (argv: readonly string[], io: CliIo): number => {
         ? `would release v${result.version}: nothing was changed`
         : `release v${result.version} is prepared: ${result.pullRequest ?? 'the pull request'}`,
     );
+    if (dryRun) io.out(result.notes);
     return 0;
   } catch (error) {
     io.err(`FAIL: ${error instanceof Error ? error.message : String(error)}`);

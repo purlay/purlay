@@ -9,7 +9,7 @@
  * List, each Board column and My work draw their rows through it; the Timeline's days take the same `windowOf` on their
  * own axis when they are built.
  *
- * The List also gives it a head (D-428): a row of column heads drawn inside the same scroller, sticky at its top, so it moves
+ * The List also gives it a head (D-429): a row of column heads drawn inside the same scroller, sticky at its top, so it moves
  * sideways with the rows and is row 1 of the grid. The roving tab stop is shared between the heads and the rows: ↑ from the
  * first row enters the head, ← → Home End walk it, ↓ and Escape come back. A row the keys reach is kept 8 px clear of the head
  * and of any sticky foot (`insetBottom`), so the focus is never under them (WCAG 2.4.11).

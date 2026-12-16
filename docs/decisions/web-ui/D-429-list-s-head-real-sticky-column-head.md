@@ -1,4 +1,4 @@
-# D-428. The List's head is a real sticky column head; the List is a treegrid in every grouping — amends D-366
+# D-429. The List's head is a real sticky column head; the List is a treegrid in every grouping — amends D-366
 
 **Decided (2026-12-16: the owner approved the List table design and its plan; this is its first pull request, issue #1858).**
 On main the List's column names were `aria-hidden` boxes drawn above the grid, outside its scroller: a screen reader heard no

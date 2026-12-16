@@ -592,7 +592,7 @@ test.describe('work inside a project', () => {
     await expect(two).toBeFocused();
   });
 
-  test('a row partly under the sticky head or the chosen rows’ bar takes a pointer’s click where it was pressed (D-428)', async ({
+  test('a row partly under the sticky head or the chosen rows’ bar takes a pointer’s click where it was pressed (D-429)', async ({
     page,
     signIn,
     api,

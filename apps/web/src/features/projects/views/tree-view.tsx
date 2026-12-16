@@ -131,7 +131,7 @@ const NEW_ROW_TINT_MS = 1_200;
 /** The carried copy, as drawn: a little see-through, turned a little. */
 const LIFTED_OPACITY = 0.96;
 const LIFTED_TURN = 'rotate(-0.6deg)';
-/** The column a sort orders by and which way it reads, for that head's `aria-sort` (D-428); a sort no column shows has none. */
+/** The column a sort orders by and which way it reads, for that head's `aria-sort` (D-429); a sort no column shows has none. */
 const SORTED_COLUMN: Partial<Record<TreeSort, readonly [string, 'ascending' | 'descending']>> = {
   title: ['title', 'ascending'],
   due: ['due', 'ascending'],
@@ -169,7 +169,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   });
   const collator = useMemo(() => new Intl.Collator(locale), [locale]);
   // The columns the view hides (notion-gap #1), and Priority below a laptop's width, which has no room for it: the head and
-  // every row leave them out, so the grid's count of columns and each cell's place say what is drawn (D-428).
+  // every row leave them out, so the grid's count of columns and each cell's place say what is drawn (D-429).
   const belowLaptop = useBelowLaptop();
   const hidden = useMemo(() => {
     const asked = view.hidden ?? DEFAULT_HIDDEN_SET;
@@ -1090,7 +1090,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
 
   const [sortedColumn, sortedWay] = SORTED_COLUMN[view.sort] ?? [null, null];
   /**
-   * The head row (D-428): row 1 of the grid, a column head per column drawn, the current sort's head marked. Each head takes the
+   * The head row (D-429): row 1 of the grid, a column head per column drawn, the current sort's head marked. Each head takes the
    * focus from the keyboard; the box's head gives it to the box it holds. It sorts nothing yet: the Sort menu does.
    */
   // The box's head is drawn only where rows can be chosen and there is an item to choose.
@@ -1193,7 +1193,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       >
         <BlockedTip root={listBox} entryOf={blockedEntryOf} />
         <WindowedRows
-          // A tree grid in every grouping: a group's head is a row whose items sit a level under it (D-428).
+          // A tree grid in every grouping: a group's head is a row whose items sit a level under it (D-429).
           role="treegrid"
           label={label}
           multiselectable={work.rights.edit ? true : undefined}

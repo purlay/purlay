@@ -666,18 +666,24 @@ const answerOver = async (
 
 /**
  * A portfolio as the preview's: sixteen projects of every health, stages, history, dates ahead and overdue work. The
- * overview, the counts and the week are answered with it, against today, so the rows' fill is held where content can fill
- * them. Today is the page's (the e2e's zone is UTC): its navigation's own clock, not this process's. Not pinned (`pinToday`):
- * the frames of the view switch are measured on this world, and a page whose clock is pinned draws them later.
+ * overview, the counts and the week are answered with it, against the day the page is pinned to (`pinToday`), so the rows'
+ * fill is held where content can fill them. A test that measures the frames of the view switch passes `pinned: false`:
+ * a page whose clock is pinned drew them later, and the world is then dated from the page's own clock (the e2e's zone is UTC).
  */
 const answerWithPortfolio = async (
   page: Page,
   slug: string,
   mix: Readonly<Record<PortfolioHealth, number>> = PREVIEW_MIX,
+  { pinned = true }: { readonly pinned?: boolean } = {},
 ): Promise<void> => {
+  const pinnedDay = pinned ? await pinToday(page) : undefined;
   await page.goto(`/w/${slug}/projects?view=table`);
-  const now = await page.evaluate(() => performance.timeOrigin + performance.now());
-  const portfolio = fullPortfolio(new Date(now).toISOString().slice(0, 10), mix);
+  const day =
+    pinnedDay ??
+    new Date(await page.evaluate(() => performance.timeOrigin + performance.now()))
+      .toISOString()
+      .slice(0, 10);
+  const portfolio = fullPortfolio(day, mix);
   await page.route('**/project-overview*', async (route) => {
     await answerOver(route, (real) => ({ ...real, rows: portfolio.rows }));
   });
@@ -1928,7 +1934,7 @@ test.describe('Dashboard ⇄ Table moves as option C (v1.7 §6)', () => {
       'the CPU is slowed through CDP',
     );
     await signIn();
-    await answerWithPortfolio(page, tenant.slug);
+    await answerWithPortfolio(page, tenant.slug, PREVIEW_MIX, { pinned: false });
     await page.setViewportSize(SIZES[0]);
     await page.goto(`/w/${tenant.slug}/projects?view=dashboard`);
     await ready(page);

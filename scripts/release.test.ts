@@ -121,7 +121,7 @@ describe('the notes the entries make', () => {
     });
     expect(() => notesFrom(unknown, '0.1.0', '2026-10-26', RECORDED)).toThrow(
       new RegExp(
-        `not in the standard shape[\\s\\S]*names ${MISSING}, which is not in docs/decisions`,
+        `not in the standard shape[\\s\\S]*names ${MISSING}, which the decision record does not hold`,
       ),
     );
   });
@@ -268,7 +268,9 @@ describe('preparing a release', () => {
     const place = checkout({
       [RECORD]: { stdout: 'docs/decisions/web-ui/D-182-one-check-box.md\n' },
     });
-    expect(() => prepare(options(place))).toThrow('names D-184, which is not in docs/decisions');
+    expect(() => prepare(options(place))).toThrow(
+      'names D-184, which the decision record does not hold',
+    );
     expect(place.calls.some((call) => call.startsWith('git switch'))).toBe(false);
   });
 

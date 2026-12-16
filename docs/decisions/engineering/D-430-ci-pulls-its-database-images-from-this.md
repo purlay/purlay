@@ -1,4 +1,4 @@
-# D-430. CI pulls its database images from this repository's registry, where a workflow copies their digests
+# D-430. CI pulls its database images from this repository's registry, where a workflow copies their digests — amends D-411
 
 **Decided (the owner, 2026-12-17, #1863).** Every job that starts PostgreSQL or Redis had compose pull the pinned images
 from Docker Hub, anonymously, from runner addresses that thousands of other jobs share. On 2026-12-16 Docker Hub answered
@@ -36,4 +36,5 @@ way. The limit is Docker Hub's, counted per address over hours: no wait inside a
   `browser-image.yml` copies by digest already.
 
 **Cost of reversing.** Delete the `databases` job, `scripts/ci-images.ts` and the pull steps: compose pulls from Docker
-Hub as before D-430. The two packages left in the registry can be deleted by hand.
+Hub as before D-430. Deleting `browser-image.yml`, as D-411's reversal says, now removes this copy too. The two packages
+left in the registry can be deleted by hand.

@@ -1,5 +1,7 @@
 # D-411. The pinned browser image is pulled from this repository's registry, where a workflow copies its digest — amends D-304
 
+*Amended by D-430: `browser-image.yml` also copies the database images CI starts; deleting it removes both copies.*
+
 **Decided (the owner, 2026-12-14: "tarayıcı imajı takılmasının kök nedenini çöz … kesin çözülsün").** The browser legs of `ci`
 start from the maker's pinned image (D-304), pulled from `mcr.microsoft.com`.
 

@@ -867,6 +867,14 @@ export const WEB_CORE: readonly Mutation[] = [
     tests: ['apps/web/src/data/cache.test.ts'],
   },
   {
+    id: 'screenshot-step-at-playwrights-default',
+    why: 'a projects picture counts a pixel only past a colour distance of 0.2, so a ground recoloured by a token step (the dark Board well, D-421) passes against a stale baseline (#1830)',
+    file: 'apps/web/screenshot-tolerance.ts',
+    find: 'export const TOKEN_STEP = { threshold: 0.01 } as const;',
+    replace: 'export const TOKEN_STEP = { threshold: 0.2 } as const;',
+    tests: ['apps/web/screenshot-tolerance.test.ts'],
+  },
+  {
     id: 'search-asked-below-the-minimum',
     why: 'an address with two letters asks the server, which refuses it, and the screen shows a failure for what it should have explained',
     file: 'apps/web/src/data/queries.ts',
@@ -922,6 +930,14 @@ export const WEB_CORE: readonly Mutation[] = [
     find: '  if (until !== null && new Date(until).getTime() <= now) return null;\n',
     replace: '',
     tests: ['apps/web/src/features/chat/profile/profile.test.tsx'],
+  },
+  {
+    id: 'still-picture-allows-the-suites-share',
+    why: 'the Board, the List and the New project dialog pass with up to 0.2 % of their pixels changed, so a count moved into its pill (D-418) passes against a stale baseline (#1830)',
+    file: 'apps/web/screenshot-tolerance.ts',
+    find: 'export const STILL = { ...TOKEN_STEP, maxDiffPixels: 0 } as const;',
+    replace: 'export const STILL = { ...TOKEN_STEP } as const;',
+    tests: ['apps/web/screenshot-tolerance.test.ts'],
   },
   {
     id: 'theme-init-forgets-midnight',

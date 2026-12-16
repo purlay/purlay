@@ -2407,7 +2407,7 @@ export const API_PLATFORM: readonly Mutation[] = [
     file: 'apps/api/src/platform/migrate-on-start.ts',
     find: '    if (kind === undefined) return;\n',
     replace: '    return;\n',
-    tests: ['apps/api/src/platform/migrate-on-start.integration.test.ts'],
+    tests: ['apps/api/src/platform/until-migrated.integration.test.ts'],
   },
   {
     id: 'setup-cookie-sent-cross-site',
@@ -2650,7 +2650,7 @@ export const API_PLATFORM: readonly Mutation[] = [
     file: 'apps/api/src/platform/migrate-on-start.ts',
     find: '      const history = await migrationHistoryProblem(database, undefined, undefined, sets);',
     replace: '      const history = await migrationHistoryProblem(database);',
-    tests: ['apps/api/src/platform/migrate-on-start.integration.test.ts'],
+    tests: ['apps/api/src/platform/until-migrated.integration.test.ts'],
   },
   {
     id: 'wait-for-migrations-wants-every-set',
@@ -2658,7 +2658,7 @@ export const API_PLATFORM: readonly Mutation[] = [
     file: 'apps/api/src/platform/migrate-on-start.ts',
     find: 'history === undefined ? await pendingMigrations(database, undefined, sets) : []',
     replace: 'history === undefined ? await pendingMigrations(database) : []',
-    tests: ['apps/api/src/platform/migrate-on-start.integration.test.ts'],
+    tests: ['apps/api/src/platform/until-migrated.integration.test.ts'],
   },
   {
     id: 'worker-deadline-longer-than-an-hour-accepted',

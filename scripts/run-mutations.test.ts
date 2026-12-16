@@ -94,7 +94,9 @@ afterAll(() => {
 describe('the mutation command used by CI', () => {
   test('refuses a changed entry that survives even when it declares equivalence', () => {
     const result = command(aRepository(true), '--changed=HEAD^');
-    expect(result.output).toContain('1 mutations: 0 caught, 0 survived, 0 stale, 1 equivalent');
+    expect(result.output).toContain(
+      '1 mutations: 0 caught, 0 survived, 0 timed out, 0 stale, 1 equivalent',
+    );
     expect(result.code).toBe(1);
   });
 
@@ -106,7 +108,9 @@ describe('the mutation command used by CI', () => {
 
   test('passes a changed entry whose named test catches the mutation', () => {
     const result = command(aRepository(false), '--changed=HEAD^');
-    expect(result.output).toContain('1 mutations: 1 caught, 0 survived, 0 stale, 0 equivalent');
+    expect(result.output).toContain(
+      '1 mutations: 1 caught, 0 survived, 0 timed out, 0 stale, 0 equivalent',
+    );
     expect(result.code).toBe(0);
   });
 

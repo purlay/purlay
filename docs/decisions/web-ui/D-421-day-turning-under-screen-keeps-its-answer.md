@@ -14,10 +14,12 @@ component test and in Chromium and WebKit (`projects-focus.e2e.ts`, "the workspa
 
 1. **A read keyed on the day keeps the day before's answer on screen while the new day's is read** (`keepAcrossDayTurn` in
    `features/projects/today.ts`, a `placeholderData` of TanStack Query). That covers the overview at both depths, the
-   dashboard's counts, the recorded week, the list behind a number and Done lately. Nothing is drawn again from a skeleton, so the
-   dashboard and its figures stay the same elements: an open drill list or the week's changes stays open with its rows (the
-   sheet is not opened again, so nothing in it is reset), and Escape gives focus back to the figure that opened it. When the new day's answer arrives, it
-   takes the old one's place as any refetch does (a change to an item already reads these again).
+   dashboard's counts, the recorded week, the list behind a number, Blocked work's list of every blocked task and Done lately.
+   Nothing is drawn again from a skeleton, so the dashboard and its figures stay the same elements: an open drill list or the
+   week's changes stays open with its rows (the sheet is not opened again, so nothing in it is reset), and Escape gives focus
+   back to the figure that opened it. When the new day's answer arrives, it takes the old one's place as any refetch does (a
+   change to an item already reads these again): a list then holds its first page again, as after any refetch. Until then the
+   head's "as of" names the week without a time, since the answer on screen was not read for the new day.
 2. **Only the day may differ.** The old answer is kept when the previous read's key differs from the new one in its
    `YYYY-MM-DD` parts alone (`onlyDayDiffers`). Another workspace, another depth, another zone or another list never shows this
    one's answer; those still draw their loading state.

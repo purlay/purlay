@@ -10,6 +10,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import {
   addItem,
+  chooseView,
   itemRow,
   keyOf,
   makeProject,
@@ -287,5 +288,99 @@ test.describe('an item’s context menu', () => {
     await expect(menu).toBeHidden();
     await expect(page).toHaveURL(new RegExp(`item=${second.id}`));
     await expect(row).not.toBeFocused();
+  });
+
+  test('an item someone else deletes while its menu is open: the menu goes, the focus to the next row, said as removed (#1812)', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(60_000);
+    const owner = api('dogancan');
+    // The second person: the project's lead, who makes the item and so may delete it.
+    const lead = api('alice');
+    const name = uniqueName('Silinen iş');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name, {
+      leadId: tenant.userIds.alice,
+    });
+    const [plan] = made.stages;
+    if (plan === undefined) throw new Error('no stages');
+    const doomed = await addItem(lead, tenant.workspaceId, made.detail.id, 'Çatı ölçüsü al', {
+      parentId: plan.id,
+    });
+    await addItem(owner, tenant.workspaceId, made.detail.id, 'Işık planı çiz', {
+      parentId: plan.id,
+    });
+    await signIn();
+    await page.goto(made.path);
+    await projectReady(page, name);
+
+    // Keyboard only: the row focused, its menu opened with Shift+F10, an entry reached by the arrows.
+    const row = itemRow(page, 'Çatı ölçüsü al');
+    await row.focus();
+    await page.keyboard.press('Shift+F10');
+    const menu = page.getByRole('menu', { name: `More for ${keyOf(made.detail, doomed)}` });
+    await expect(menu).toBeVisible();
+    await page.keyboard.press('ArrowDown');
+
+    await lead.del(`/api/workspaces/${tenant.workspaceId}/work-items/${doomed.id}`);
+    // The screen reads the project again as it does when the window takes the focus back.
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    await expect(row).toHaveCount(0);
+    await expect(menu).toBeHidden();
+    await expect(itemRow(page, 'Işık planı çiz')).toBeFocused();
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false);
+    await expect(
+      page.getByRole('main').locator('[role="status"]', { hasText: 'That item was removed' }),
+    ).toHaveCount(1);
+    // The keys carry on from the row the focus is on: its menu opens.
+    await page.keyboard.press('Shift+F10');
+    await expect(page.getByRole('menu', { name: /^More for / })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(itemRow(page, 'Işık planı çiz')).toBeFocused();
+  });
+
+  test('a Board card someone else deletes while its menu is open: the focus goes to the card left in its column (#1812)', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(60_000);
+    const owner = api('dogancan');
+    const lead = api('alice');
+    const name = uniqueName('Silinen kart');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name, {
+      leadId: tenant.userIds.alice,
+    });
+    const [plan] = made.stages;
+    if (plan === undefined) throw new Error('no stages');
+    await addItem(owner, tenant.workspaceId, made.detail.id, 'Zemin seç', { parentId: plan.id });
+    const doomed = await addItem(lead, tenant.workspaceId, made.detail.id, 'Dolap ölç', {
+      parentId: plan.id,
+    });
+    await signIn();
+    await page.goto(made.path);
+    await projectReady(page, name);
+    await chooseView(page, 'Board');
+    const card = page.getByRole('listitem', { name: /Dolap ölç/ });
+    await card.focus();
+    await page.keyboard.press('Shift+F10');
+    const menu = page.getByRole('menu', { name: `More for ${keyOf(made.detail, doomed)}` });
+    await expect(menu).toBeVisible();
+
+    await lead.del(`/api/workspaces/${tenant.workspaceId}/work-items/${doomed.id}`);
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    await expect(card).toHaveCount(0);
+    await expect(menu).toBeHidden();
+    await expect(page.getByRole('listitem', { name: /Zemin seç/ })).toBeFocused();
+    await expect(
+      page.getByRole('main').locator('[role="status"]', { hasText: 'That item was removed' }),
+    ).toHaveCount(1);
   });
 });

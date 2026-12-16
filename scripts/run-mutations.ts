@@ -1,5 +1,5 @@
 /**
- * `bun run mutate [id ...] [--changed=<ref>] [--shard=<index>/<count>]`: applies the mutations in
+ * `bun run mutate [id ...] [--changed=<ref>] [--shard=<index>/<count>] [--timeout=<seconds>]`: applies the mutations in
  * `scripts/mutations/` (see `scripts/mutate.ts`).
  *
  * - ids: only those entries.
@@ -7,6 +7,8 @@
  *   What every pull request that touches the list runs (`ci.yml`'s `mutations-changed`).
  * - `--shard=2/6`: the second of six divisions of the list by area file (the weekly run, `mutations.yml`).
  *   With `--changed`, divides only the changed entries evenly; every entry runs in exactly one shard.
+ * - `--timeout=60`: the longest one entry's run may take, in seconds (180 when left out); a run stopped there is
+ *   `timed-out` and fails the command (D-428).
  */
 import { join } from 'node:path';
 import { acceptable, report, runMutations } from './mutate';
@@ -18,6 +20,19 @@ const flag = (name: string): string | undefined =>
 const wanted = process.argv.slice(2).filter((argument) => !argument.startsWith('--'));
 const changedSince = flag('changed');
 const shard = flag('shard');
+const timeout = flag('timeout');
+
+/** The limit for one entry's run, in milliseconds; `undefined` keeps the runner's own. */
+const timeoutMs = (): number | undefined => {
+  if (timeout === undefined) return undefined;
+  const seconds = Number(timeout);
+  if (!Number.isInteger(seconds) || seconds < 1) {
+    console.error(`--timeout wants a whole number of seconds above 0, not \`${timeout}\``);
+    process.exit(2);
+  }
+  return seconds * 1000;
+};
+const limit = timeoutMs();
 
 const select = async (): Promise<readonly (typeof MUTATIONS)[number][]> => {
   if (changedSince !== undefined) {
@@ -46,6 +61,7 @@ if (chosen.length === 0) {
 const verdicts = runMutations({
   root: join(import.meta.dir, '..'),
   mutations: chosen,
+  ...(limit === undefined ? {} : { timeoutMs: limit }),
   onStart: (id): void => {
     console.log(`testing ${id}`);
   },

@@ -798,6 +798,14 @@ export const SCRIPTS: readonly Mutation[] = [
     tests: ['scripts/mutate.test.ts'],
   },
   {
+    id: 'mutation-timeout-flag-ignored',
+    why: 'a run of the command with a shorter limit is held to 180 s per entry, so a slow machine waits three minutes on each hanging mutant instead of the limit asked for (D-428)',
+    file: 'scripts/run-mutations.ts',
+    find: '  ...(limit === undefined ? {} : { timeoutMs: limit }),\n',
+    replace: '',
+    tests: ['scripts/run-mutations.test.ts'],
+  },
+  {
     id: 'prune-wal-keeps-from-the-newest-base-backup',
     why: 'the archive is cut at the newest base backup and every older one in the retention window can no longer be restored to',
     file: 'scripts/prune-wal.sh',

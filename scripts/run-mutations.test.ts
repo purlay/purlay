@@ -42,8 +42,12 @@ const catalogue = (root: string, entries: readonly Mutation[]): void => {
   );
 };
 
-/** A complete tiny repository, using the actual command, selector and runner. */
-const aRepository = (equivalent: boolean): string => {
+/**
+ * A complete tiny repository, using the actual command, selector and runner, with one changed entry: one its test
+ * catches, one declared equivalent that it does not, or one that holds the test run for a minute.
+ */
+const aRepository = (kind: 'caught' | 'equivalent' | 'hangs'): string => {
+  const equivalent = kind === 'equivalent';
   const root = mkdtempSync(join(tmpdir(), 'purlay-mutation-command-'));
   roots.push(root);
   mkdirSync(join(root, 'scripts/mutations'), { recursive: true });
@@ -64,7 +68,11 @@ const aRepository = (equivalent: boolean): string => {
       why: 'the value changed',
       file: 'target.ts',
       find: '= 1;',
-      replace: '= 2;',
+      // A top-level wait in the module the test imports: the run is stopped at its limit before any test runs.
+      replace:
+        kind === 'hangs'
+          ? '= 1;\nawait new Promise((resolve) => setTimeout(resolve, 60_000));'
+          : '= 2;',
       tests: ['target.test.ts'],
       ...(equivalent ? { equivalent: 'Both values are positive.' } : {}),
     },
@@ -73,9 +81,9 @@ const aRepository = (equivalent: boolean): string => {
   return root;
 };
 
-const command = (root: string, flag: string): { code: number; output: string } => {
+const command = (root: string, ...flags: string[]): { code: number; output: string } => {
   const result = Bun.spawnSync(
-    [process.execPath, '--no-env-file', 'scripts/run-mutations.ts', flag],
+    [process.execPath, '--no-env-file', 'scripts/run-mutations.ts', ...flags],
     {
       cwd: root,
       env: { PATH: process.env['PATH'] ?? '' },
@@ -93,7 +101,7 @@ afterAll(() => {
 
 describe('the mutation command used by CI', () => {
   test('refuses a changed entry that survives even when it declares equivalence', () => {
-    const result = command(aRepository(true), '--changed=HEAD^');
+    const result = command(aRepository('equivalent'), '--changed=HEAD^');
     expect(result.output).toContain(
       '1 mutations: 0 caught, 0 survived, 0 timed out, 0 stale, 1 equivalent',
     );
@@ -101,21 +109,43 @@ describe('the mutation command used by CI', () => {
   });
 
   test('retains declared equivalents in a weekly shard of the existing list', () => {
-    const result = command(aRepository(true), '--shard=1/1');
+    const result = command(aRepository('equivalent'), '--shard=1/1');
     expect(result.output).toContain('1 equivalent');
     expect(result.code).toBe(0);
   });
 
   test('passes a changed entry whose named test catches the mutation', () => {
-    const result = command(aRepository(false), '--changed=HEAD^');
+    const result = command(aRepository('caught'), '--changed=HEAD^');
     expect(result.output).toContain(
       '1 mutations: 1 caught, 0 survived, 0 timed out, 0 stale, 0 equivalent',
     );
     expect(result.code).toBe(0);
   });
 
+  test('refuses a changed entry whose run is stopped at its time limit, naming the entry and the limit', () => {
+    const result = command(aRepository('hangs'), '--changed=HEAD^', '--timeout=3');
+    expect(result.output).toContain('timed-out  fixture-value-changed — stopped at the 3 s limit');
+    expect(result.output).toContain(
+      '1 mutations: 0 caught, 0 survived, 1 timed out, 0 stale, 0 equivalent',
+    );
+    expect(result.code).toBe(1);
+  }, 20_000);
+
+  test('a weekly shard with an entry stopped at its time limit fails too', () => {
+    const result = command(aRepository('hangs'), '--shard=1/1', '--timeout=3');
+    expect(result.output).toContain('1 timed out');
+    expect(result.code).toBe(1);
+  }, 20_000);
+
+  test('refuses a limit that is not a whole number of seconds, before running anything', () => {
+    const result = command(aRepository('caught'), '--changed=HEAD^', '--timeout=0');
+    expect(result.output).toContain('--timeout wants a whole number of seconds above 0, not `0`');
+    expect(result.output).not.toContain('mutations:');
+    expect(result.code).toBe(2);
+  });
+
   test('passes a change with no changed entries without running mutations', () => {
-    const result = command(aRepository(true), '--changed=HEAD');
+    const result = command(aRepository('equivalent'), '--changed=HEAD');
     expect(result.output).toContain('none');
     expect(result.output).not.toContain('mutations:');
     expect(result.code).toBe(0);

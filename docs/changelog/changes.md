@@ -28,7 +28,9 @@ as it was written in [`pre-0.1.0.md`](pre-0.1.0.md).
   **Featured**, and its details may follow under **Added**.
 - One bullet, one line (two at most): `- **Area** — what a person can now do, or what the system now does (D-123)`.
   The area is a product word (Messages, Channels, Sign-in, Operations), the sentence is plain language, and
-  the decision that explains it is named in parentheses at the end.
+  the decision that explains it is named in parentheses at the end. A fix with no decision of its own names the
+  decision that governs its area (the one the broken behaviour was built under); when there is none, take one with
+  `bun run decision:new`.
 - Write what is different, not what was typed: no issue numbers, no refactors, nothing only a test or a build
   would notice.
 - Hardening of who may do what, what is limited, and what is kept secret is **Security**, not Changed.

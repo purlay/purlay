@@ -530,6 +530,22 @@ describe('a group found by its key', () => {
   });
 });
 
+describe('a place that changes while the palette is open', () => {
+  test('is asked again: an item gone from it takes its actions out of the palette', async () => {
+    let offered = true;
+    const palette = await mount(() =>
+      offered ? [group({ actions: [action('copy-id', 'Copy ID')] })] : [],
+    );
+    await palette.open();
+    expect(palette.options()).toContain('Copy ID');
+    // The place draws anew without the item (here: any render of it), with the palette still open.
+    offered = false;
+    fireEvent.click(palette.view.getByRole('button', { name: 'take the row away', hidden: true }));
+    await settle();
+    expect(palette.options()).not.toContain('Copy ID');
+  });
+});
+
 describe('the current option is kept by what it is, not where it stands (#1795)', () => {
   test('a source that answers late, above it, does not move Enter onto its row', async () => {
     let answer: (overview: ProjectOverview) => void = () => undefined;

@@ -72,6 +72,9 @@ export const usePaletteActions = (provider: Provider): void => {
   const latest = useRef(provider);
   useEffect(() => {
     latest.current = provider;
+    // The place drew anew (an item gone, a choice changed): an open palette asks again. Only an open palette listens, so a
+    // place drawing with the palette shut costs nothing.
+    if (listeners.size > 0) changed();
   });
   useEffect(() => {
     const entry = {

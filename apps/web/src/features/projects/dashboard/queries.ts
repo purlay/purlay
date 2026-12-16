@@ -20,7 +20,7 @@ import { keys } from '../../../data/keys';
 import { useWorkspace } from '../../shell/workspace';
 import { useProjectsApi } from '../projects-api';
 import { useRefetchOnWindowFocus } from '../project-store';
-import { useToday } from '../today';
+import { keepAcrossDayTurn, useToday } from '../today';
 import { useWorkspaceDays } from '../workspace-days';
 import { wholeWeek } from './changes';
 import type { Drill } from './model';
@@ -45,7 +45,12 @@ export const useProjectDashboardQuery = (): {
  * morning's numbers all day): the browser asks with the answer's `ETag`, so an unchanged portfolio is a `304` of no bytes.
  */
 export const useProjectDashboard = (): UseQueryResult<ProjectDashboard> => {
-  const query = useQuery({ ...useProjectDashboardQuery(), refetchOnWindowFocus: 'always' });
+  const read = useProjectDashboardQuery();
+  const query = useQuery({
+    ...read,
+    placeholderData: keepAcrossDayTurn(read.queryKey),
+    refetchOnWindowFocus: 'always',
+  });
   useRefetchOnWindowFocus(query.refetch);
   return query;
 };
@@ -59,10 +64,12 @@ export const useProjectEvents = (): UseQueryResult<ProjectEventPage> => {
   const { workspace } = useWorkspace();
   const { zone } = useWorkspaceDays();
   const today = useToday();
+  const queryKey = keys.projectEvents(workspace.id, today, zone);
   const query = useQuery({
-    queryKey: keys.projectEvents(workspace.id, today, zone),
+    queryKey,
     queryFn: ({ signal }) =>
       wholeWeek((before) => api.projectEvents(workspace.id, today, zone, before, signal)),
+    placeholderData: keepAcrossDayTurn(queryKey),
     refetchOnWindowFocus: 'always',
   });
   useRefetchOnWindowFocus(query.refetch);
@@ -124,12 +131,13 @@ export const useDashboardItems = (
   const today = useToday();
   // A finish is put on its day in the workspace's zone: another zone is another list.
   const key = drill === null ? '' : drillKey(drill);
+  const queryKey = keys.projectDashboardItems(
+    workspace.id,
+    today,
+    drill?.kind === 'finished' ? `${key}@${zone}` : key,
+  );
   return useInfiniteQuery({
-    queryKey: keys.projectDashboardItems(
-      workspace.id,
-      today,
-      drill?.kind === 'finished' ? `${key}@${zone}` : key,
-    ),
+    queryKey,
     queryFn: ({ pageParam, signal }) =>
       api.projectDashboardItems(
         workspace.id,
@@ -141,6 +149,8 @@ export const useDashboardItems = (
       ),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
+    // An open list keeps its rows while the new day's are read, and the place a person had in them.
+    placeholderData: keepAcrossDayTurn(queryKey),
     enabled: drill !== null,
   });
 };

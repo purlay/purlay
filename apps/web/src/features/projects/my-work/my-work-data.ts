@@ -32,6 +32,7 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { useSession } from '../../session/session';
 import { useWorkspace } from '../../shell/workspace';
 import { useRefetchOnWindowFocus } from '../project-store';
+import { keepAcrossDayTurn } from '../today';
 import { useWorkspaceDays } from '../workspace-days';
 import { projectQuery } from '../project-work';
 import { useProjectsApi } from '../projects-api';
@@ -97,8 +98,11 @@ export const useDoneLately = (today: string): UseQueryResult<readonly WorkItem[]
   const { format } = useWorkspaceDays();
   // The dashboard's "Finished, last 7 days" window, the server's count's own (D-413).
   const since = dashboardWindow(today).since;
+  const queryKey = keys.myWorkDone(workspace.id, since);
   const read = useQuery({
-    queryKey: keys.myWorkDone(workspace.id, since),
+    queryKey,
+    // Across midnight the rows stay while the new seven days are read: a person on one of them keeps their place (D-421).
+    placeholderData: keepAcrossDayTurn(queryKey),
     queryFn: async ({ signal }): Promise<readonly WorkItem[]> => {
       const from = format.dayStart(since);
       const data = await readMyWork((after) =>

@@ -3,7 +3,16 @@
  * languages; a legend row narrows every widget, is kept in the address and named in the head; what arrives later is said once;
  * a number opens the list it counts, kept in the history; and the Table is one switch away and remembered.
  */
-import { afterEach, beforeAll, beforeEach, describe, expect, setSystemTime, test } from 'bun:test';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  jest,
+  setSystemTime,
+  test,
+} from 'bun:test';
 import { act, fireEvent, within } from '@testing-library/react';
 import type {
   DashboardItemPage,
@@ -2907,5 +2916,93 @@ describe('the widgets’ menus say where their numbers come from', () => {
     }
     // The dashboard draws every one of these cards for the first fixture (the Weekly review's own card has its own screen).
     expect(asked).toBe(Object.keys(SOURCES).length);
+  });
+});
+
+describe('the workspace’s day turning under an open list (D-421)', () => {
+  /** The next day after `TODAY`, by the calendar. */
+  const tomorrow = ((): string => {
+    const at = new Date(`${TODAY}T00:00:00.000Z`);
+    at.setUTCDate(at.getUTCDate() + 1);
+    return at.toISOString().slice(0, 10);
+  })();
+  /** The page's own time, run forward: its timers, its `Date`, and what React and the cache queued on them. */
+  const run = async (ms: number): Promise<void> => {
+    for (let turn = 0; turn < 8; turn++) {
+      await act(async () => {
+        jest.advanceTimersByTime(turn === 0 ? ms : 0);
+        await Promise.resolve();
+      });
+    }
+  };
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  test('the list stays open with its rows, the dashboard under it is not redrawn, and Escape gives focus back to the tile', async () => {
+    jest.useFakeTimers({ now: new Date(`${TODAY}T23:59:55.000Z`) });
+    const late: DashboardItemPage = {
+      data: [
+        {
+          id: id(10),
+          projectId: id(1),
+          key: 'IZM-4',
+          title: 'Tadilat firması seçimi',
+          assigneeId: null,
+          status: 'İncelemede',
+          kind: 'review',
+          dueOn: daysAgo(3),
+          completedOn: null,
+        },
+      ],
+      nextCursor: null,
+      people: [],
+    };
+    // The new day's answers are held, so what the page draws while it waits for them is what is checked.
+    const days: string[] = [];
+    let release = (): void => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const answer = async <T,>(day: string, value: T): Promise<T> => {
+      days.push(day);
+      if (day === tomorrow) await held;
+      return value;
+    };
+    const view = await renderApp(<Outlet />, {
+      path: '/w/acme/projects',
+      api: serving({
+        projectOverview: (_workspace, day) => answer(day, OVERVIEW),
+        projectDashboard: (_workspace, day) => answer(day, DASHBOARD),
+        projectDashboardItems: (_workspace, query) => answer(query.today, late),
+        projectEvents: (_workspace, day) => answer(day, recordedWeek([])),
+      }),
+    });
+    await run(0);
+    const opener = figure(view, /^Overdue items 3/);
+    opener.focus();
+    fireEvent.click(opener);
+    await run(0);
+    const sheet = part(view, '[data-d~="drill"]');
+    expect(sheet.getAttribute('data-d')).toContain('on');
+
+    await run(10_000);
+    // The day did turn: the screen asked for the new one.
+    expect(days).toContain(tomorrow);
+    expect(sheet.isConnected).toBe(true);
+    expect(sheet.getAttribute('data-d')).toContain('on');
+    expect(within(sheet).getByText('Tadilat firması seçimi')).toBeTruthy();
+    expect(opener.isConnected).toBe(true);
+    // The week's lines are the day before's until the new day's come, never a gap where they were.
+    expect(within(part(view, '#w-week')).getByText(/^Nothing changed health/)).toBeTruthy();
+
+    release();
+    await run(0);
+    expect(sheet.getAttribute('data-d')).toContain('on');
+    expect(within(sheet).getByText('Tadilat firması seçimi')).toBeTruthy();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await run(0);
+    expect(sheet.getAttribute('aria-hidden')).toBe('true');
+    expectFocusOn(opener);
   });
 });

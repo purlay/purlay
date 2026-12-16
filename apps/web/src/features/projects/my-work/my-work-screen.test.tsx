@@ -5,7 +5,7 @@
  * changes nothing; and the states: loading, failed, first use, all done, the ceiling.
  */
 import { cssVar } from '@purlay/tokens';
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, jest, test } from 'bun:test';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import {
   addDays,
@@ -2003,6 +2003,59 @@ describe('Done lately (D-413)', () => {
       expect(within(block).getAllByRole('button')[0]?.textContent).toContain('Finished 20');
     });
     view.unmount();
+  });
+
+  test('across midnight, what was finished stays on the list while the new day’s seven days are read (D-421)', async () => {
+    // The screen's chunk is read first: loading it is the disk's time, which the page's clock below does not run.
+    await import('./my-work-screen');
+    // The page's own time, run forward from just before midnight: its timers, its `Date`, and what React queued on them.
+    jest.useFakeTimers({ now: new Date(`${TODAY}T23:59:55.000Z`) });
+    const run = async (ms: number): Promise<void> => {
+      for (let turn = 0; turn < 8; turn++)
+        await act(async () => {
+          jest.advanceTimersByTime(turn === 0 ? ms : 0);
+          await Promise.resolve();
+        });
+    };
+    try {
+      // The new day's seven days are held, so what the list draws while it waits for them is what is checked.
+      const newWindow = `${addDays(TODAY, -5)}T00:00:00.000Z`;
+      const asked: string[] = [];
+      const done = [finished(20, 1)];
+      const session = aSession();
+      const view = await renderApp(<Outlet />, {
+        path: '/w/acme/projects/mine',
+        api: aSignedInApi({
+          me: () => Promise.resolve({ ...session, modules: ['chat', 'projects'] }),
+          project: () => Promise.resolve(PROJECT),
+          projects: () => Promise.resolve({ data: [], nextCursor: null }),
+          projectOverview: () =>
+            Promise.resolve({ rows: [ROW], noProjectCount: 0, myOpenCount: ITEMS.length }),
+          myWork: (_workspace, query) => {
+            if (query.state !== 'done')
+              return Promise.resolve({
+                data: [...ITEMS],
+                nextCursor: null,
+                placements: PLACEMENTS,
+                blocked: {},
+              });
+            asked.push(query.completed_from ?? '');
+            return query.completed_from === newWindow
+              ? new Promise<MyWorkPage>(() => undefined)
+              : Promise.resolve({ data: done, nextCursor: null, placements: {}, blocked: {} });
+          },
+        }),
+      });
+      await run(0);
+      const row = must(main(view).querySelector<HTMLElement>('[data-line="done"]'));
+      await run(10_000);
+      // The day did turn: the list asked for the new seven days.
+      expect(asked).toContain(newWindow);
+      expect(row.isConnected).toBe(true);
+      expect(doneTitles(view)).toEqual(['Finished 20']);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   test('with nothing open and nothing finished lately, only the state', async () => {

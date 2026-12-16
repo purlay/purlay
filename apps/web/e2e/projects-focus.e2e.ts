@@ -24,7 +24,7 @@ import {
   projectReady,
   saveViews,
 } from './projects-world';
-import { isNarrow, shellReady, uniqueName } from './support';
+import { isNarrow, shellReady, uniqueName, wallClock } from './support';
 
 const THEMES = ['light', 'dark'] as const;
 type Theme = (typeof THEMES)[number];
@@ -736,6 +736,45 @@ test.describe('projects focus', () => {
         }
       }
     expect(cut, 'every ring is drawn whole').toEqual([]);
+  });
+
+  test('the workspace’s day turning under an open list keeps it open, and Escape gives focus back to the figure that opened it (D-421)', async ({
+    newcomer,
+  }) => {
+    test.setTimeout(90_000);
+    const person = await newcomer('midnight');
+    const workspace = await person.api.post<{ id: string; slug: string }>('/api/workspaces', {
+      name: 'Gece Yarısı',
+      slug: `gece-${crypto.randomUUID().slice(0, 8)}`,
+    });
+    // The midnight that began the run's day (a new workspace's days are UTC's): the server takes the day before it and this one.
+    const today = wallClock().toISOString().slice(0, 10);
+    const midnight = Date.parse(`${today}T00:00:00.000Z`);
+    await deliveriesWorld(person.api, workspace, person.userId, today);
+    const page = await person.page();
+    // A minute before it, for the page to load in; then 23:59:55, and the page's own time runs across it.
+    await page.clock.install({ time: new Date(midnight - 60_000) });
+    await page.goto(`/w/${workspace.slug}/projects?view=dashboard`);
+    await expect(page.locator('#w-health')).toBeVisible();
+    const opener = page
+      .locator('#w-health')
+      .getByRole('button', { name: /^Due in (the next )?7 days/ });
+    await opener.focus();
+    await page.keyboard.press('Enter');
+    const sheet = page.locator('[data-d~="drill"][data-d~="on"]');
+    await expect(sheet).toBeVisible();
+    await expect(sheet.locator('[data-d~="drow"]').first()).toBeVisible();
+
+    const newDay = page.waitForRequest((request) => request.url().includes(`today=${today}`));
+    await page.clock.pauseAt(new Date(midnight - 5_000));
+    await page.clock.runFor(10_000);
+    await newDay;
+    await page.clock.resume();
+    await expect(sheet).toBeVisible();
+    await expect(sheet.locator('[data-d~="drow"]').first()).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(sheet).toHaveCount(0);
+    await expect(opener).toBeFocused();
   });
 
   test('a check box clicked in the export dialog draws no edge of a field; from the keyboard its ring sits on it', async ({

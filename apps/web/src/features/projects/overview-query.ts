@@ -16,7 +16,7 @@ import { codeOf, useDescribeFailure } from '../../data/failure';
 import { useI18n } from '../../i18n/i18n-provider';
 import { keys } from '../../data/keys';
 import { useWorkspace } from '../shell/workspace';
-import { useToday } from './today';
+import { keepAcrossDayTurn, useToday } from './today';
 
 /**
  * The overview at one of its two depths (design §6.15): `health`, what the sidebar's marks, a project's head and the other readers
@@ -28,10 +28,12 @@ export const useProjectOverview = (
   const api = useProjectsApi();
   const { workspace } = useWorkspace();
   const today = useToday();
+  const queryKey = keys.projectOverview(workspace.id, today, depth);
   return useQuery({
-    queryKey: keys.projectOverview(workspace.id, today, depth),
+    queryKey,
     queryFn: ({ signal }) =>
       api.projectOverview(workspace.id, today, signal, depth === 'cause' ? 'cause' : undefined),
+    placeholderData: keepAcrossDayTurn(queryKey),
   });
 };
 

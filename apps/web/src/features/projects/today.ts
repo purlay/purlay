@@ -4,6 +4,7 @@
  * else the browser's), and it turns at that zone's midnight, so the screen and the recorded week judge a project on one day.
  */
 import { useEffect, useState } from 'react';
+import type { QueryKey } from '@tanstack/react-query';
 import type { Formatters } from '../../i18n/format';
 import type { Clock } from '../../lib/clock';
 import { systemClock } from '../../system-clock';
@@ -48,3 +49,28 @@ export const useToday = (clock: Clock = systemClock): string => {
   }, [format, clock, today.day]);
   return today.day;
 };
+
+/** A calendar day as a read's key carries it. */
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const isDay = (part: unknown): part is string => typeof part === 'string' && DAY.test(part);
+
+/** Whether two reads' keys differ in their days alone: the same read, asked on another day. */
+export const onlyDayDiffers = (before: QueryKey, after: QueryKey): boolean =>
+  before.length === after.length &&
+  before.some((part, at) => part !== after[at]) &&
+  before.every((part, at) => part === after[at] || (isDay(part) && isDay(after[at])));
+
+/**
+ * A read keyed on the day keeps the day before's answer on screen while the new day's is read (D-421): when the day turns
+ * under a person, the screen is not drawn again from a skeleton, so a sheet open on it stays open and the keyboard keeps its
+ * place. Only the day may have changed: another workspace's, zone's or list's answer is never shown for this one.
+ */
+export const keepAcrossDayTurn =
+  (queryKey: QueryKey) =>
+  <T>(
+    previous: T | undefined,
+    previousQuery: { readonly queryKey: QueryKey } | undefined,
+  ): T | undefined =>
+    previousQuery !== undefined && onlyDayDiffers(previousQuery.queryKey, queryKey)
+      ? previous
+      : undefined;

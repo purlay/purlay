@@ -530,6 +530,12 @@ export const PAIRS: readonly Pair[] = [
     BOUNDARY,
     'on a Board well at rest: the open card’s ring and the drop target’s, a refused card’s ring, a chosen card’s line (D-416)',
   ),
+  ...cross(
+    ['ink-tertiary', 'pill-green-ink'],
+    ['progress-track'],
+    BOUNDARY,
+    'a small bar’s done share on its empty part, grey while partly done and green when all is: a Board card’s, the Overview’s and the List table’s (#1858); the count is also said in words',
+  ),
   ...HUES.flatMap((hue) =>
     ['table-surface', 'table-page'].map((background): Pair => ({
       foreground: `pill-${hue}-dot`,
@@ -752,7 +758,7 @@ export const EXEMPT: Readonly<Record<string, string>> = {
     ]),
   ),
   'progress-track':
-    'decorative: a bar’s empty part; the percentage or the count is said in words beside it',
+    'decorative: a bar’s empty part; the percentage or the count is said in words beside it, and the done share drawn on it is a pair above',
   'split-divider':
     'decorative: the line between a split button’s two parts; each part is a button with its own name and its own focus ring',
   danger:

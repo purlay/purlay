@@ -24,7 +24,9 @@ describe('the projects pictures use the tolerance that sees a token step', () =>
   });
 
   test('the suite takes its own options from the same file, so the tolerance test judges what runs', () => {
-    expect(readFileSync('apps/web/playwright.config.ts', 'utf8')).toMatch(/^\s*toHaveScreenshot: SUITE,$/m);
+    expect(readFileSync('apps/web/playwright.config.ts', 'utf8')).toMatch(
+      /^\s*toHaveScreenshot: SUITE,$/m,
+    );
   });
 
   test('no spec sets its own colour threshold', () => {

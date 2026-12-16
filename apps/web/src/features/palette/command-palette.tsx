@@ -646,7 +646,8 @@ const Row = ({
       // One height for every row, whatever its tile (glyph, avatar or faces): the list is a column.
       className={cn(
         'flex h-10 max-narrow:h-touch items-center gap-3 rounded-row px-3 text-body',
-        off === undefined ? 'cursor-pointer' : 'cursor-default',
+        // An off row reads as the menu's disabled entry: its pointer says no, its glyph is as faint as its words.
+        off === undefined ? 'cursor-pointer' : 'cursor-not-allowed',
         off !== undefined
           ? 'text-ink-faint'
           : item.danger === true
@@ -662,7 +663,11 @@ const Row = ({
           aria-hidden="true"
           className={cn(
             'inline-flex size-avatar-sm shrink-0 items-center justify-center rounded-md bg-surface-200',
-            off === undefined && item.danger === true ? 'text-pill-red-ink' : 'text-ink-muted',
+            off !== undefined
+              ? 'text-ink-faint'
+              : item.danger === true
+                ? 'text-pill-red-ink'
+                : 'text-ink-muted',
           )}
         >
           {item.tile ?? <Icon name={item.glyph} />}

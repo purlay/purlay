@@ -20,8 +20,22 @@ for over 25 minutes on `429 Too Many Requests` (#1863).
   Docker Hub refused four times. Look at the lines above it. `manifest unknown` from `ghcr.io` means the pin changed and the
   copy has not been made yet: run `gh workflow run browser-image.yml` on main (or wait for the push that changed the pin),
   then rerun only the red jobs. `denied` means the job cannot read the package: see the owner's steps below.
-- **A pull request that changes a pin** pulls the new digest from Docker Hub until it is merged and copied; a red infra job
-  there is rerun after a pause, per the flake policy.
+- A red infra job is rerun after a pause, per the flake policy; never the whole run.
+
+## A pull request that changes a pin
+
+The copy is made on a push to main, so a new digest is not in this repository's registry until then. The pull request's
+own runs, its merge-queue run and the first run on main after the merge all pull the new digest from Docker Hub (signed in
+if the secrets are set), and fail with it when it is rate-limiting. To spare them, fill the copy before the pull request
+runs, from its branch:
+
+```sh
+gh workflow run browser-image.yml --ref <branch>   # the branch's own pins, by digest, as on main
+gh run watch "$(gh run list --workflow browser-image.yml --branch <branch> --limit 1 --json databaseId --jq '.[0].databaseId')"
+```
+
+The run copies what the branch's `docker-compose.yml` pins and refuses a copy of another digest, so a pin that never
+merges leaves an unused digest behind, and the tag on it; nothing reads the tag, every pull names the digest. This is how D-430's own pull request filled the copy before its CI ran.
 
 ## The copy is broken
 

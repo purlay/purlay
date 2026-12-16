@@ -4595,6 +4595,8 @@ export const en = {
   'palette.group.settings': 'Settings',
   'palette.hint.move': 'move',
   'palette.hint.open': 'open',
+  'palette.hint.choose': 'choose',
+  'palette.hint.run': 'run',
   'palette.hint.close': 'close',
 
   // ── Command palette, continued ──────────────────────────────────────────

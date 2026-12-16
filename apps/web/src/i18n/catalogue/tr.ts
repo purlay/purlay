@@ -4514,6 +4514,8 @@ export const tr = {
   'palette.group.settings': 'Ayarlar',
   'palette.hint.move': 'gez',
   'palette.hint.open': 'aç',
+  'palette.hint.choose': 'seç',
+  'palette.hint.run': 'uygula',
   'palette.hint.close': 'kapat',
 
   // ── Komut paleti, devamı ────────────────────────────────────────────────

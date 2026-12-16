@@ -18,7 +18,7 @@ import { Skeleton } from '../ui/skeleton';
 
 export const AppSkeleton = (): React.JSX.Element => (
   <div aria-hidden="true" className="flex h-screen bg-surface-100">
-    {/* The workspace's mark heads the rail (`rail.tsx`): its square is drawn where it will be, and only its letter, a word,
+    {/* The workspace's mark heads the rail (D-427): its square is drawn where it will be, and only its letter, a word,
         arrives with the page. The places below it are the modules' and are not known yet. */}
     <div className="flex w-rail shrink-0 flex-col items-center border-r-hairline border-nav-border bg-nav-rail py-3 max-narrow:hidden">
       <span className="size-10 shrink-0 rounded-row bg-accent" />

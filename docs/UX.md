@@ -49,7 +49,8 @@ for no benefit at this size; what the person arranges about the sidebar is what 
  └────┴──────────────────┴────────────────────────────────────────────────┴─────────┘
 ```
 
-- **Rail (72px)** — not the workspace, which heads the sidebar beside it (D-206). As the approved Projects design draws it
+- **Rail (72px)** — not the workspace's door, which heads the sidebar beside it (D-206); the workspace's mark heads it
+  as a picture, and the page painted before JavaScript already holds its square (D-427). As the approved Projects design draws it
   (`docs/specs/2026-11-30-projects-approved-design.md`; the owner, 2026-12-01), and the same whichever product is open: the
   product doors, **Chat** and **Projects** (each where the server runs it); a hairline; then four places. The **inbox**,
   with how many wait — the channels' unread mentions added up, the same fact as their badges (D-106), and the updates a

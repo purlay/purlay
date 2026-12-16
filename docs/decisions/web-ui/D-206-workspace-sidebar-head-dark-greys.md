@@ -1,5 +1,7 @@
 # D-206. The workspace is drawn once, at the head of the sidebar; the dark theme is layered greys, not black — amends D-110, D-184
 
+*Amended by D-427: the workspace's mark heads the rail again, as a picture, and the prerendered frame holds its square.*
+
 *Amended by D-318: the dark theme's layered greys are deeper and carry a faint cool tint.*
 
 *Amended by D-317: the rail and the sidebar no longer begin below an empty strip; they start on the header's line.*

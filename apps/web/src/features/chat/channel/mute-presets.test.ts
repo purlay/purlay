@@ -49,6 +49,15 @@ describe('the end of a mute', () => {
     expect(end).toBeGreaterThan(now.getTime() + 23.9 * HOUR_MS);
   });
 
+  test('chosen in the minute after nine, until tomorrow is the bound less its margin, 08:59 there (#1719)', () => {
+    // 09:00:30 in Istanbul: tomorrow at nine is 23 h 59.5 min away, past the bound less the page's minute.
+    const now = new Date('2026-11-20T06:00:30.000Z');
+    expect(muteEnd('tomorrow', now, zone('Europe/Istanbul'))).toBe('2026-11-21T05:59:30.000Z');
+    // From a minute past nine, nine itself fits.
+    const later = new Date('2026-11-20T06:01:00.000Z');
+    expect(muteEnd('tomorrow', later, zone('Europe/Istanbul'))).toBe('2026-11-21T06:00:00.000Z');
+  });
+
   test('every choice ends ahead of now and inside the bound', () => {
     const now = new Date('2026-03-29T00:30:00.000Z');
     for (const name of ['UTC', 'Europe/Istanbul', 'Europe/London', 'Pacific/Auckland']) {

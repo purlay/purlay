@@ -1,6 +1,6 @@
 // Area api-root: ids ascending; areas.ts says what belongs here.
 import type { Mutation } from '../mutate';
-import { BOOT_TESTS, CROSS_TENANT_TESTS, LIFECYCLE_TESTS } from './shared';
+import { BOOT_TESTS, crossTenantPart, LIFECYCLE_TESTS } from './shared';
 
 const LIFECYCLE = 'apps/api/src/lifecycle.ts';
 
@@ -11,7 +11,7 @@ export const API_ROOT: readonly Mutation[] = [
     file: 'apps/api/src/testing/cross-tenant-suite.ts',
     find: "    ['PUT', `/api/messages/${root}/pin`, undefined],\n",
     replace: '',
-    tests: CROSS_TENANT_TESTS,
+    tests: [crossTenantPart(3)],
   },
   {
     id: 'attached-file-read-whether-or-not-its-module-runs',

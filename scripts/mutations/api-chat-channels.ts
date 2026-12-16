@@ -1,6 +1,6 @@
 // Area api-chat-channels: ids ascending; areas.ts says what belongs here.
 import type { Mutation } from '../mutate';
-import { ANNOUNCEMENT_TESTS, CROSS_TENANT_TESTS } from './shared';
+import { ANNOUNCEMENT_TESTS } from './shared';
 
 export const API_CHAT_CHANNELS: readonly Mutation[] = [
   {
@@ -286,10 +286,8 @@ export const API_CHAT_CHANNELS: readonly Mutation[] = [
     file: 'apps/api/src/features/chat/channels/settings.ts',
     find: "      throw error instanceof AppError && error.body.code === 'WORKSPACE_NOT_FOUND'\n",
     replace: "      throw error instanceof AppError && error.body.code === 'NO_SUCH_CODE'\n",
-    tests: [
-      'apps/api/src/ingress/http/channel-settings.integration.test.ts',
-      ...CROSS_TENANT_TESTS,
-    ],
+    // The channel's own file catches it; the sixteen parts of the cross-tenant suite as well ran past the limit (#1838).
+    tests: ['apps/api/src/ingress/http/channel-settings.integration.test.ts'],
   },
   {
     id: 'channel-retention-an-admins-call',

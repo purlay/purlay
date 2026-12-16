@@ -1,6 +1,6 @@
 // Area api-projects: ids ascending; areas.ts says what belongs here.
 import type { Mutation } from '../mutate';
-import { CROSS_TENANT_TESTS } from './shared';
+import { crossTenantPart } from './shared';
 
 export const API_PROJECTS: readonly Mutation[] = [
   {
@@ -9,7 +9,7 @@ export const API_PROJECTS: readonly Mutation[] = [
     file: 'apps/api/src/features/projects/list.ts',
     find: "    .select(ITEM_COLUMNS)\n    .where('workspace_id', '=', context.workspaceId)\n    .limit(limit + 1);",
     replace: '    .select(ITEM_COLUMNS)\n    .limit(limit + 1);',
-    tests: CROSS_TENANT_TESTS,
+    tests: [crossTenantPart(14), crossTenantPart(16)],
   },
   {
     id: 'a-query-asks-by-a-column-no-index-starts-with',

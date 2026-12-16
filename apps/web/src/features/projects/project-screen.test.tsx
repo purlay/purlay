@@ -4,7 +4,7 @@
  * lead or an admin, a stage's refusal with the server's count, the Board and its keys, the search, filter, grouping and sort
  * kept in the address, the bulk bar, the project's menu, a guest's read-only screen, and the states it loads and fails in.
  */
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, jest, test } from 'bun:test';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import type { ChangedWorkItem, ProjectDetail } from '@purlay/types';
 import { ApiError } from '../../data/errors';
@@ -50,6 +50,22 @@ const quickAdd = async (): Promise<void> => {
   await settle();
 };
 tallViewports();
+
+/**
+ * The fake clock run on by `ms`, then the turns of what React and the answers queued on it. Each turn is a millisecond: a
+ * 0 ms timer runs a millisecond on, and Bun's fake clock moves a millisecond on an advance by 0 too.
+ */
+const onTheClock = async (ms: number): Promise<void> => {
+  await act(async () => {
+    jest.advanceTimersByTime(ms);
+    await Promise.resolve();
+  });
+  for (let turn = 0; turn < 9; turn += 1)
+    await act(async () => {
+      jest.advanceTimersByTime(1);
+      await Promise.resolve();
+    });
+};
 
 afterEach(async () => {
   await clearToasts();
@@ -1013,20 +1029,39 @@ describe('a closed stage, and closing one (G0 M1)', () => {
     const many = Array.from({ length: 25 }, (_, at) =>
       item(100 + at, { parentId: id(2), depth: 2, title: `İş ${String(at + 1)}` }),
     );
-    const world = await open({ project, items: [...ITEMS, ...many] });
+    // When each write reached the server, on the page's clock: the server records each change before it decides on it.
+    const sentAt: number[] = [];
+    const world = await open({
+      project,
+      items: [...ITEMS, ...many],
+      refuse: () => {
+        sentAt.push(Date.now());
+        return false;
+      },
+    });
     await person().click(
       within(stageOf(world, 'Hazırlık')).getByRole('button', { name: 'Close stage' }),
     );
     const dialog = within(await world.view.findByRole('dialog'));
-    await person().click(
-      dialog.getByRole('button', { name: 'Mark the rest “Not needed” and close' }),
-    );
-    await settle();
-    expect(world.updated).toHaveLength(10);
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 2_200));
-    });
-    await settle();
+    // The batches' pace on a clock of the test's own, from the press on: on the real one, a slow run's batches outlasted a
+    // fixed sleep, and the stage was not yet closed when the test looked (#1824).
+    jest.useFakeTimers();
+    try {
+      fireEvent.click(dialog.getByRole('button', { name: 'Mark the rest “Not needed” and close' }));
+      await onTheClock(0);
+      expect(world.updated).toHaveLength(10);
+      // Three seconds of the page's time, a tenth at a time: two more batches, each a second after the one before.
+      for (let tenth = 0; tenth < 30; tenth += 1) await onTheClock(100);
+    } finally {
+      act(() => {
+        jest.runOnlyPendingTimers();
+      });
+      jest.useRealTimers();
+    }
+    // Never more than ten writes in any second: the server's write budget (`WRITE_BUDGET`).
+    const inTheSecondFrom = (at: number): number =>
+      sentAt.filter((other) => other >= at && other < at + 1_000).length;
+    expect(Math.max(...sentAt.map(inTheSecondFrom))).toBe(10);
     // 26 open items (Raf montajı and the 25), then the stage.
     expect(world.updated.map((each) => each.request.status)).toEqual([
       ...Array.from({ length: 26 }, () => NOT_NEEDED),

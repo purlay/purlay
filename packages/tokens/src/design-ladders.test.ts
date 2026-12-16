@@ -76,6 +76,45 @@ describe('the sizes the Timeline owns', () => {
   });
 });
 
+describe('the sizes the List’s table owns (programme #1858)', () => {
+  const size = (name: string): string | undefined =>
+    model.size.find((token) => token.name === name)?.value;
+
+  test('a comfortable row is 40, between the compact 32 and the spacious 48', () => {
+    expect(size('size-row-compact')).toBe('32px');
+    expect(size('size-row-medium')).toBe('40px');
+    expect(size('size-row-comfortable')).toBe('48px');
+  });
+
+  test('a phone card is 72 on its own token; My work’s and the Timeline tray’s phone row stays 64', () => {
+    expect(size('size-row-card-phone')).toBe('72px');
+    expect(size('size-row-phone')).toBe('64px');
+  });
+
+  test('the new columns have their default widths, the head row its height and a resize grip its pointer and touch widths', () => {
+    expect(size('size-list-item')).toBe('360px');
+    expect(size('size-list-estimate')).toBe('80px');
+    expect(size('size-list-labels')).toBe('120px');
+    expect(size('size-list-head')).toBe('36px');
+    expect(size('size-list-grip')).toBe('8px');
+    expect(size('size-list-grip-coarse')).toBe('24px');
+  });
+
+  test('none of them is off the 4px scale', () => {
+    const names = new Set([
+      'size-row-medium',
+      'size-row-card-phone',
+      'size-list-item',
+      'size-list-estimate',
+      'size-list-labels',
+      'size-list-head',
+      'size-list-grip',
+      'size-list-grip-coarse',
+    ]);
+    expect(offScale(model).filter((one) => names.has(one.name))).toEqual([]);
+  });
+});
+
 describe('the angle family', () => {
   const angle = (name: string): string | undefined =>
     model.angle.find((token) => token.name === name)?.value;

@@ -609,8 +609,9 @@ what let it through, not who.
 5. **Verify.** `bun run verify`, with the database (§2). Paste real output.
 6. **Log it.** A notable change adds its entry as a file of its own, `docs/changelog/unreleased/<branch>.md` (the
    branch's name with `/` written as `-`), in the shape `docs/changelog/changes.md` describes: one category, one
-   bullet. Two pull requests add two files, so their entries merge in either order (D-424). A change nobody would
-   notice adds none.
+   bullet, ending with the decision that explains it; a fix with no decision of its own names the one that governs
+   its area, or takes one with `bun run decision:new`. Two pull requests add two files, so their entries merge in
+   either order (D-424). A change nobody would notice adds none.
 
 **Running it.** `bun run dev` starts both processes; `bun run dev:api` and `bun run dev:web` start
 one. They read the root `.env` (each passes it with `--env-file`, since each runs from its own

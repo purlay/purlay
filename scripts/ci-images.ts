@@ -54,8 +54,8 @@ const MIRROR_TRIES = 2;
  * outlast it (the copy is the fix); the waits only ride out a short refusal, two and a half minutes at most.
  */
 export const HUB_BACKOFF_MS = [15_000, 45_000, 90_000] as const;
-/** A pull of either image takes seconds; one that has not finished in two minutes has stalled. */
-const PULL_TIMEOUT_MS = 120_000;
+/** A pull of either image took 6 to 10 seconds in CI; one that has not finished in a minute has stalled (as D-411's). */
+const PULL_TIMEOUT_MS = 60_000;
 /** What a registry says when it does not have the image, or will not let this job read it: trying again changes nothing. */
 const ABSENT = /manifest unknown|not found|denied/i;
 const DIGEST = /^sha256:[a-f0-9]{64}$/;

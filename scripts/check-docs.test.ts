@@ -160,6 +160,14 @@ describe('the document check', () => {
     expect(output).toContain('99999999');
   });
 
+  test('fails on a gap in invariant numbering', () => {
+    const root = aCopy();
+    edit(root, 'docs/SCHEMA.md', (text) => text.replace(/^\| I-2 \|.*\n/m, ''));
+    const { status, output } = run(root);
+    expect(status).toBe(1);
+    expect(output).toContain('I-numbering has a gap');
+  });
+
   describe('numbers held by pull requests open at the same time (D-423)', () => {
     const MODEL = 386;
     /** Every decision number of a copy, read from the files' names. */

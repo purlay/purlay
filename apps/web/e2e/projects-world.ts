@@ -301,8 +301,8 @@ export const nameAs = (
  * Today for a test that dates its world from it: the run's UTC day (the browser tests' zone), and the page's clock pinned at
  * its noon, twelve hours from either midnight (#1817, #1818). The world and the page then read one day from the first step to
  * the last, even when the run crosses midnight; the server takes the day, which is within a day of its own. Only `Date` is
- * fixed: the page's timers run, so nothing waits on a clock that does not move. Another page of the test is pinned to the same
- * day by passing it.
+ * fixed: the page's timers run, so nothing waits on a clock that does not move, but no answer grows stale by its age while it
+ * is pinned. Another page of the test is pinned to the same day by passing it.
  */
 export const pinToday = async (
   page: Page,

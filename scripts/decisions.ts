@@ -3,7 +3,7 @@
  *
  * `docs/decisions/<category>/D-<n>-<slug>.md` holds one decision, headed `# D-<n>. <title>`. The index committed in
  * `docs/decisions/README.md`, between two markers, names the categories alone: a list of every decision is printed
- * from the files on demand, never committed, so two pull requests that each add a decision share no line (D-423).
+ * from the files on demand, never committed, so two pull requests that each add a decision do not both edit it (D-423).
  *
  *   bun run decision:new <category> <title…>   the next number, from the template, in its category
  *   bun run decisions:list                     print every decision by category, with its day and what amended it
@@ -204,19 +204,32 @@ const spawnGit: Git = (args) => {
   return done.exitCode === 0 ? done.stdout.toString() : undefined;
 };
 
+/** A full commit hash, which `git fetch` takes as it takes a branch. */
+const COMMIT = /^[0-9a-f]{40}$/;
+
 /**
- * Every decision number of `branch` on `origin`, comma-separated, for `check:docs` on a pull request and in the merge
- * queue (D-423): a number the base has and the change lacks was renumbered or deleted. Fetched alone, one commit deep;
- * the queue names its base as `refs/heads/<branch>`. Any failure is an empty answer, which the command refuses.
+ * Every decision number of a commit or branch on `origin`, comma-separated, for `check:docs` on a pull request and in
+ * the merge queue (D-423): a number the base has and the change lacks was renumbered or deleted. Fetched alone, one
+ * commit deep; a branch may be named as `refs/heads/<branch>`. Any failure is an empty answer, which the command
+ * refuses.
  */
 export const baseNumbers = (ref: string, git: Git = spawnGit): string => {
   const branch = ref.replace(/^refs\/heads\//, '');
-  if (!/^[\w./-]+$/.test(branch) || branch.includes('..')) return '';
-  if (git(['fetch', '--depth=1', '--no-tags', 'origin', `refs/heads/${branch}`]) === undefined)
-    return '';
+  const wanted = COMMIT.test(ref) ? ref : `refs/heads/${branch}`;
+  if (!COMMIT.test(ref) && (!/^[\w./-]+$/.test(branch) || branch.includes('..'))) return '';
+  if (git(['fetch', '--depth=1', '--no-tags', 'origin', wanted]) === undefined) return '';
   const listed = git(['ls-tree', '-r', '--name-only', 'FETCH_HEAD', RECORD]);
   return listed === undefined ? '' : numbersOf(listed.split('\n')).join(',');
 };
+
+/**
+ * The commit HEAD was built on: its first parent, read from the commit itself, since CI's clone is one commit deep and
+ * knows no parent to walk to. A pull request's checkout is the merge commit GitHub built on its base, and a queue
+ * entry's is built on main or the entry ahead: the base the tree was built from, which main may have moved past by the
+ * time the check runs, or when it is run again. Empty when HEAD has no parent or cannot be read.
+ */
+export const builtOn = (git: Git = spawnGit): string =>
+  /^parent ([0-9a-f]{40})$/m.exec(git(['cat-file', '-p', 'HEAD']) ?? '')?.[1] ?? '';
 
 /** The next number: one past the highest there is. */
 export const nextNumber = (decisions: readonly Decision[]): number =>
@@ -269,7 +282,7 @@ export const main = (argv: readonly string[], root = '.', git: Git = spawnGit): 
     );
     console.log(path);
   } else if (command === 'base') {
-    const numbers = baseNumbers(rest[0] ?? '', git);
+    const numbers = baseNumbers(rest[0] ?? builtOn(git), git);
     if (numbers === '') {
       // Told nothing, the check could not see a decision the change lost: a refusal, not a weaker check.
       console.error('the base branch’s decisions could not be read');
@@ -281,7 +294,7 @@ export const main = (argv: readonly string[], root = '.', git: Git = spawnGit): 
     console.log(`the base branch’s decisions: ${String(list.length)}, up to D-${list.at(-1)!}`);
   } else {
     console.error(
-      'usage: bun scripts/decisions.ts index [--check] | list | new <category> <title…> | base <branch>',
+      'usage: bun scripts/decisions.ts index [--check] | list | new <category> <title…> | base [<branch>|<commit>]',
     );
     return 1;
   }

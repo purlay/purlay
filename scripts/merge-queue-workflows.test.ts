@@ -312,3 +312,27 @@ describe('the scripts on a merge_group event', () => {
     expect(named('push')).toBe(1);
   });
 });
+
+describe("the documents job tells the check the base's decision numbers (D-423)", () => {
+  const steps = load('ci.yml').jobs['documents']?.steps ?? [];
+  const base = steps.find((step) => step.run?.startsWith('bun run decisions:base') === true);
+  const check = steps.find((step) => step.run === 'bun run check:docs');
+
+  test('on a pull request and in the queue alike, read from the commit the tree was built on', () => {
+    expect(base?.if).toBe(
+      "github.event_name == 'pull_request' || github.event_name == 'merge_group'",
+    );
+    // Named nothing, the command reads HEAD's first parent; a branch named here would be read as it is by then.
+    expect(base?.run).toBe('bun run decisions:base');
+    expect(base?.env).toBeUndefined();
+  });
+
+  test('and check:docs is given what it read: told nothing, it would let a lost decision through', () => {
+    const id = (base as { id?: string } | undefined)?.id;
+    expect(id).toBeDefined();
+    expect(check?.env?.['DECISIONS_BASE_NUMBERS']).toBe(
+      `\${{ steps.${String(id)}.outputs.numbers }}`,
+    );
+    expect(steps.indexOf(base!)).toBeLessThan(steps.indexOf(check!));
+  });
+});

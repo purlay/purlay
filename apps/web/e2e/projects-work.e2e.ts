@@ -591,6 +591,105 @@ test.describe('work inside a project', () => {
     await expect(panel).toBeHidden();
     await expect(two).toBeFocused();
   });
+
+  test('a row partly under the sticky head or the chosen rows’ bar takes a pointer’s click where it was pressed (D-428)', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(90_000);
+    const owner = api('dogancan');
+    const name = uniqueName('Yarı örtülü');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
+    const plan = made.stages[0];
+    if (plan === undefined) throw new Error('the project has no stages');
+    for (let at = 1; at <= 40; at += 1)
+      await addItem(owner, tenant.workspaceId, made.detail.id, `Kalem ${String(at)}`, {
+        parentId: plan.id,
+      });
+    await signIn();
+    await page.goto(made.path);
+    await projectReady(page, name);
+    const grid = page.getByRole('main').getByRole('treegrid');
+
+    /**
+     * Scrolls the List a pixel at a time until a row's `target` (its box or its title) has its middle `from`..`to` px past an
+     * edge (`head`: below the head's band; `bar`: above the bar's top) while the row itself runs under that edge. Returns the
+     * row's title and where the List stands.
+     */
+    const partlyCovered = (edge: 'head' | 'bar'): Promise<{ title: string; scrollTop: number }> =>
+      grid.evaluate((scroller, which) => {
+        const line = (): number => {
+          if (which === 'head') {
+            const band = scroller.querySelector('[role="rowgroup"]');
+            if (band === null) throw new Error('no head');
+            return band.getBoundingClientRect().bottom;
+          }
+          const bar = document.querySelector('[role="toolbar"][aria-label="Selected items"]');
+          if (bar === null) throw new Error('no bar');
+          return bar.getBoundingClientRect().top;
+        };
+        for (let step = 0; step < 200; step += 1) {
+          const edgeAt = line();
+          for (const row of scroller.querySelectorAll<HTMLElement>('[data-item-row]')) {
+            const box = row.getBoundingClientRect();
+            // The title is the span that names itself (its whole title on hover); the box is the row's checkbox.
+            const control =
+              which === 'head'
+                ? [...row.querySelectorAll<HTMLElement>('span[title]')].find(
+                    (each) => each.getAttribute('title') === each.textContent,
+                  )
+                : row.querySelector<HTMLElement>('[role="checkbox"]');
+            if (control === undefined) continue;
+            if (control === null) continue;
+            const mid =
+              control.getBoundingClientRect().top + control.getBoundingClientRect().height / 2;
+            const covered = which === 'head' ? box.top < edgeAt : box.bottom > edgeAt;
+            const clear = which === 'head' ? mid - edgeAt : edgeAt - mid;
+            if (covered && clear >= 4 && clear <= 12)
+              return { title: row.textContent, scrollTop: scroller.scrollTop };
+          }
+          scroller.scrollTop += 1;
+        }
+        throw new Error(`no row runs under the ${which}`);
+      }, edge);
+    const centre = async (target: Locator): Promise<{ x: number; y: number }> => {
+      const box = await target.boundingBox();
+      if (box === null) throw new Error('not drawn');
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    };
+
+    // The bar is up once one row is chosen; a row half under it is chosen by a real click on its box, and nothing scrolls.
+    const rowTitled = (title: string): Locator =>
+      grid.locator('[data-item-row]', { hasText: new RegExp(`${title}(?!\\d)`) });
+    await rowTitled('Kalem 1').getByRole('checkbox').click();
+    await expect(
+      page.getByRole('main').getByRole('toolbar', { name: 'Selected items' }),
+    ).toBeVisible();
+    await grid.evaluate((scroller) => {
+      scroller.scrollTop = 300;
+    });
+    const low = await partlyCovered('bar');
+    const lowRow = rowTitled(low.title.match(/Kalem \d+/)?.[0] ?? '');
+    const box = lowRow.getByRole('checkbox');
+    const at = await centre(box);
+    await page.mouse.click(at.x, at.y);
+    await expect(box).toBeChecked();
+    expect(await grid.evaluate((scroller) => scroller.scrollTop)).toBe(low.scrollTop);
+
+    // A row half under the head opens in the panel from a click on its title, and nothing scrolls.
+    await page.reload();
+    await projectReady(page, name);
+    const high = await partlyCovered('head');
+    const title = high.title.match(/Kalem \d+/)?.[0] ?? '';
+    const where = await centre(rowTitled(title).locator(`span[title="${title}"]`));
+    await page.mouse.click(where.x, where.y);
+    await expect(
+      page.locator('[data-item-panel]').getByRole('textbox', { name: 'Title' }),
+    ).toHaveValue(title);
+    expect(await grid.evaluate((scroller) => scroller.scrollTop)).toBe(high.scrollTop);
+  });
 });
 
 /**

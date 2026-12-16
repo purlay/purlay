@@ -603,12 +603,71 @@ describe('a head row of column heads inside the scroller (the List, D-428)', () 
     expect(grid.scrollTop).toBe(HEAD + 10 * ROW - HEAD - 8);
   });
 
-  test('a row focused from outside the keys (Tab, a click) while under the head is scrolled clear of it', () => {
+  test('a row focused from outside the keys (Tab) while under the head is scrolled clear of it', () => {
     const view = aHeadedList(5000, 320);
     const grid = view.getByRole('grid');
     // Row 11 half under the head.
     grid.scrollTop = 10 * ROW + ROW / 2;
     fireEvent.scroll(grid);
+    act(() => {
+      view.getByText('Row 11').focus();
+    });
+    expect(grid.scrollTop).toBe(10 * ROW - 8);
+  });
+
+  test('a row pressed with the pointer while partly under the head stays where it is, so the press lands on what it was over', () => {
+    const view = aHeadedList(5000, 320, { insetBottom: 64 });
+    const grid = view.getByRole('grid');
+    grid.scrollTop = 10 * ROW + ROW / 2;
+    fireEvent.scroll(grid);
+    const row = view.getByText('Row 11');
+    // A press focuses on its way down; the click that follows must find the same control under the pointer.
+    fireEvent.pointerDown(row);
+    act(() => {
+      row.focus();
+    });
+    fireEvent.click(row);
+    expect(grid.scrollTop).toBe(10 * ROW + ROW / 2);
+    // Near the bar at the foot likewise: nothing scrolls under a pointer.
+    const low = view.getByText('Row 18');
+    fireEvent.pointerDown(low);
+    act(() => {
+      low.focus();
+    });
+    fireEvent.click(low);
+    expect(grid.scrollTop).toBe(10 * ROW + ROW / 2);
+  });
+
+  test('after a press, the next focus the keys bring is cleared of the head again', () => {
+    const view = aHeadedList(5000, 320);
+    const grid = view.getByRole('grid');
+    grid.scrollTop = 10 * ROW + ROW / 2;
+    fireEvent.scroll(grid);
+    const pressed = view.getByText('Row 15');
+    fireEvent.pointerDown(pressed);
+    act(() => {
+      pressed.focus();
+    });
+    fireEvent.click(pressed);
+    act(() => {
+      view.getByText('Row 11').focus();
+    });
+    expect(grid.scrollTop).toBe(10 * ROW - 8);
+  });
+
+  test('a press that never clicked (a drag) ends once the focus leaves the list', () => {
+    const view = aHeadedList(5000, 320);
+    const grid = view.getByRole('grid');
+    grid.scrollTop = 10 * ROW + ROW / 2;
+    fireEvent.scroll(grid);
+    const pressed = view.getByText('Row 15');
+    fireEvent.pointerDown(pressed);
+    act(() => {
+      pressed.focus();
+    });
+    act(() => {
+      pressed.blur();
+    });
     act(() => {
       view.getByText('Row 11').focus();
     });

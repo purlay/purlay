@@ -270,6 +270,8 @@ export const WindowedRows = <Row,>({
   // The head holding the tab stop while the focus is in the head (none while it is on a row), and the one ↑ lands on.
   const [headStop, setHeadStop] = useState<string | null>(null);
   const [headColumn, setHeadColumn] = useState<string | null>(null);
+  // Between a pointer's press and its click: a focus then is the pointer's, and scrolling it would move what the click lands on.
+  const pressing = useRef(false);
   // Whether rows run under the head, which then lifts with an edge.
   const [scrolled, setScrolled] = useState(false);
   const headHeight = head?.height ?? 0;
@@ -452,6 +454,23 @@ export const WindowedRows = <Row,>({
       aria-colcount={colCount}
       aria-multiselectable={multiselectable}
       onKeyDown={onKeyDown}
+      onPointerDownCapture={() => {
+        pressing.current = true;
+      }}
+      onClickCapture={() => {
+        pressing.current = false;
+      }}
+      onKeyDownCapture={() => {
+        pressing.current = false;
+      }}
+      onBlur={(event) => {
+        // A press that never clicked (a drag let go elsewhere) ends when the focus leaves the list.
+        if (
+          !(event.relatedTarget instanceof Node) ||
+          !event.currentTarget.contains(event.relatedTarget)
+        )
+          pressing.current = false;
+      }}
       onScroll={(event) => {
         // Drawn again only when the scroll changes which rows are in the window: most scroll events of a fling stay
         // inside it, and drawing the window's rows on each of them was the List's whole cost of scrolling.
@@ -497,8 +516,9 @@ export const WindowedRows = <Row,>({
             onFocus: () => {
               setActive(index);
               setHeadStop(null);
-              // Focused by Tab or a click, the browser shows the row the least it can, which may leave it under the head.
-              if (coverTop > 0 || coverBottom > 0) show(index);
+              // Focused by Tab, the browser shows the row the least it can, which may leave it under the head. A press is
+              // left where it is: scrolled now, the click that follows would land on another row.
+              if (!pressing.current && (coverTop > 0 || coverBottom > 0)) show(index);
             },
           };
           return <RowSlot key={rowKey(row)}>{renderRow(row, attributes, index)}</RowSlot>;

@@ -76,6 +76,7 @@ describe('integration: the demo seed', () => {
         expect(byName['incidents']?.state?.unreadMentionCount).toBeGreaterThanOrEqual(1);
         expect(byName['alice']?.type).toBe('direct_message');
         expect(byName['alice']?.state?.unreadCount).toBe(2);
+        expect(byName['design']?.state?.unreadCount).toBe(0);
 
         // Keyset pagination has something to page through.
         const page = (await get(

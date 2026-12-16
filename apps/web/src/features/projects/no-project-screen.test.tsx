@@ -132,6 +132,7 @@ const visit = async (
     import('./new-project-dialog'),
     import('./overview-screen'),
     import('./opened-item'),
+    import('./item-route'),
   ]);
   const view = await renderApp(
     <>

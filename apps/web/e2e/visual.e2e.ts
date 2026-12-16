@@ -11,6 +11,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { shellReady } from './support';
+import { STILL } from '../screenshot-tolerance';
 
 // This fixture photographs rich message text. Metadata availability must not depend on a live website;
 // web-link-previews.e2e.ts owns the positive card, origin failure, scrolling and keyboard states.
@@ -140,6 +141,6 @@ test.describe('the overlays over a conversation', () => {
     await page.keyboard.press('ControlOrMeta+/');
     const dialog = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
     await expect(dialog).toBeVisible();
-    await expect(dialog).toHaveScreenshot('shortcuts.png');
+    await expect(dialog).toHaveScreenshot('shortcuts.png', STILL);
   });
 });

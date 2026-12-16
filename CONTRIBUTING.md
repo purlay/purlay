@@ -323,8 +323,8 @@ What belongs here is the discipline around them:
   `purlay_e2e`, in both themes and at two widths; `bun run test:e2e:update` rewrites the
   screenshots, which you then look at before committing (they depend on the machine's fonts).
   CI's Linux baselines come from a failed run's `playwright-report-*` artifact: each `*-actual.png` over its baseline.
-  The projects pictures are compared at a colour distance that sees a token step, the still ones to the pixel
-  (`apps/web/screenshot-tolerance.ts`, D-425); the rest keep the suite's options (#1832).
+  Every picture is compared at a colour distance that sees a token step, and one in which nothing moves with the day to
+  the pixel (`apps/web/screenshot-tolerance.ts`, D-425, D-426).
   `bun run test:modules-none` serves the same seeded world with `MODULES=none` and drives one spec in a real browser (no chat
   route asked for, no chat screen drawn, no console error); CI runs it beside the suite in each project (D-250).
   `bun run test:modules-projects` does the same with `MODULES=projects`: one product door, the Overview as the front door,

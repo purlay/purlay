@@ -10,6 +10,7 @@
 import type { Locator, Page, Route } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { openNavigation } from './support';
+import { STILL } from '../screenshot-tolerance';
 
 const channelPath = (slug: string, id: string): string => `/w/${slug}/c/${id}`;
 
@@ -303,7 +304,7 @@ test.describe('the connection', () => {
     await page.locator('textarea[data-composer]').fill('still writing');
     await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeEnabled();
     // The bar alone: what is under it is the feed, which depends on the day the seed ran.
-    await expect(bar).toHaveScreenshot('connection-lost.png');
+    await expect(bar).toHaveScreenshot('connection-lost.png', STILL);
 
     // The browser says online a moment before sockets get anywhere, as it often does before the route
     // works. The next attempt comes on the first rung, not after the backoff earned offline (#626).

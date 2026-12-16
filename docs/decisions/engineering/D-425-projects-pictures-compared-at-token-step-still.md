@@ -1,5 +1,7 @@
 # D-425. The projects pictures are compared at a token step, and a still picture to the pixel
 
+*Amended by D-426: every browser picture is compared at a token step, the suite's own options included, and six more pictures are still.*
+
 **Decided under the owner's standing instruction to decide and proceed (2026-12-16)**, from #1830. The Board's Linux
 `board.png` was last taken in #1807, before the rest of #1807 (the count inside the status pill, no left chevron, the
 well's edge) and before D-421 put the dark well a step below the page. `visual-projects.e2e.ts` kept passing in both

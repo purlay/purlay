@@ -9,6 +9,7 @@
  * reflow.
  */
 import { expect, test } from './fixtures';
+import { STILL } from '../screenshot-tolerance';
 
 test.describe('before JavaScript', () => {
   test.use({ javaScriptEnabled: false });
@@ -26,7 +27,7 @@ test.describe('before JavaScript', () => {
     // Hidden from assistive technology: nothing to read yet, and "block, block, block" is noise.
     await expect(root.locator('[aria-hidden="true"]').first()).toBeAttached();
     expect((await root.innerText()).trim()).toBe('');
-    await expect(page).toHaveScreenshot('shell-before-javascript.png');
+    await expect(page).toHaveScreenshot('shell-before-javascript.png', STILL);
   });
 
   test('is served with no inline script, so a strict content security policy can allow it', async ({

@@ -6,6 +6,7 @@
  */
 import { expect, focused, tabTo, test } from './fixtures';
 import { onEngine, shellReady, uniqueName, WEBKIT_TAB } from './support';
+import { STILL } from '../screenshot-tolerance';
 
 test.describe('the keyboard', () => {
   test('the first Tab finds the skip link, and following it moves focus to main', async ({
@@ -51,7 +52,7 @@ test.describe('an address that leads nowhere', () => {
     await page.goto('/nowhere');
     await expect(page.getByRole('heading', { level: 1, name: 'Nothing here' })).toBeVisible();
     await expectNoAxe();
-    await expect(page).toHaveScreenshot('not-found.png');
+    await expect(page).toHaveScreenshot('not-found.png', STILL);
   });
 });
 
@@ -65,7 +66,7 @@ test.describe('the gallery', () => {
     await expect(page.getByRole('heading', { level: 2, name: 'Dark' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: 'Light' })).toBeVisible();
     await expectNoAxe();
-    await expect(page).toHaveScreenshot('gallery.png', { fullPage: true });
+    await expect(page).toHaveScreenshot('gallery.png', { ...STILL, fullPage: true });
   });
 });
 

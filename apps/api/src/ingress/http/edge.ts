@@ -231,6 +231,7 @@ const DOCUMENT_SECURITY_POLICY = [
   "img-src 'self'",
   "font-src 'self'",
   "connect-src 'self'",
+  "frame-src 'self' https://www.youtube-nocookie.com",
   "object-src 'none'",
   "base-uri 'none'",
   "form-action 'self'",
@@ -238,8 +239,8 @@ const DOCUMENT_SECURITY_POLICY = [
 ].join('; ');
 
 /**
- * The powerful features the page never uses, off for anything that ever runs in it (#638). Two stay
- * this origin's: the clipboard, which Copy code writes, and fullscreen, a video's own control.
+ * The powerful features the page never uses, off for anything that ever runs in it (#638). Only the
+ * application can write the clipboard. Video controls may enter fullscreen here and in YouTube frames.
  * Notifications are not governed by this header; they ask the person (D-126).
  */
 const DOCUMENT_PERMISSIONS = [
@@ -253,7 +254,7 @@ const DOCUMENT_PERMISSIONS = [
   'midi=()',
   'display-capture=()',
   'clipboard-write=(self)',
-  'fullscreen=(self)',
+  'fullscreen=(self "https://www.youtube-nocookie.com")',
 ].join(', ');
 
 /** What the document carries in place of the API's policy (D-102). */

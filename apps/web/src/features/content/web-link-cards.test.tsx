@@ -8,6 +8,7 @@ import { installDom, settleScheduler } from '../../testing/dom';
 import { IDS, aMessage, aSignedInApi } from '../../testing/fixtures';
 import { renderApp } from '../../testing/render';
 import { WebLinkCards } from './web-link-cards';
+import { youtubeVideoId } from './youtube-player';
 import { systemClock } from '../../system-clock';
 import { expectFocusOn } from '../../testing/focus';
 
@@ -238,4 +239,42 @@ test('images go through the proxy, failures disappear, and a replaced image gets
       encodeURIComponent('https://images.example/new.jpg'),
     );
   });
+});
+
+test('recognizes YouTube video paths and rejects unrelated hosts and malformed IDs', () => {
+  const id = 'a_B-1234567';
+  for (const path of [
+    'www.youtube.com/watch?v=',
+    'm.youtube.com/shorts/',
+    'youtube.com/live/',
+    'music.youtube.com/watch?v=',
+    'youtube.com/embed/',
+    'youtu.be/',
+  ]) {
+    expect(youtubeVideoId(`https://${path}${id}`)).toBe(id);
+  }
+  for (const path of [
+    'youtube.com.example/watch?v=' + id,
+    'youtube.com/watch',
+    'youtube.com/channel/' + id,
+    'youtu.be/short',
+    'youtu.be/' + id + '/extra',
+  ]) {
+    expect(youtubeVideoId('https://' + path)).toBeNull();
+  }
+});
+
+test('a visible YouTube link shows its player without metadata or autoplay', async () => {
+  const url = 'https://youtu.be/a_B-1234567?si=discard';
+  const view = await show(() => Promise.resolve(null), url, 'tr');
+  expect(view.container.querySelector('iframe')).toBeNull();
+  await visible();
+  const frame = await view.findByTitle('YouTube oynatıcısı');
+  expect(frame.getAttribute('src')).toBe('https://www.youtube-nocookie.com/embed/a_B-1234567');
+  expect(frame.getAttribute('referrerpolicy')).toBe('strict-origin-when-cross-origin');
+  fireEvent.click(view.getByRole('button', { name: 'Oynatıcıyı kapat' }));
+  expect(view.container.querySelector('iframe')).toBeNull();
+  expect(view.getByRole('link').getAttribute('href')).toBe(url);
+  fireEvent.click(view.getByRole('button', { name: 'Oynatıcıyı göster' }));
+  expect(view.getByTitle('YouTube oynatıcısı')).toBeDefined();
 });

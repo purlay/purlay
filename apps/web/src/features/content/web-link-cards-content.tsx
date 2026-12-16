@@ -3,6 +3,7 @@ import { useQueries } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { WebLinkPreviewResponse } from '@purlay/types';
 import { webLinksOf } from '@purlay/markdown';
+import { YouTubePlayer, youtubeVideoId } from './youtube-player';
 import { readBody } from './render-content';
 import type { WebLinkCardsProps } from './web-link-cards';
 import { useApi } from '../../data/api-provider';
@@ -50,13 +51,22 @@ const WebLinkCardsContent = ({
     })),
   });
   const drawn = links.flatMap((url, index) => {
-    const card = answers[index]?.data;
-    return card === undefined || card === null ? [] : [{ url, card }];
+    const videoId = youtubeVideoId(url);
+    const card =
+      answers[index]?.data ??
+      (videoId === null
+        ? null
+        : {
+            title: 'YouTube',
+            description: null,
+            imageUrl: null,
+          });
+    return card === null ? [] : [{ url, card, videoId }];
   });
   if (drawn.length === 0) return null;
   return (
     <div className="mt-1 flex max-w-feed flex-col gap-2">
-      {drawn.map(({ url, card }) => (
+      {drawn.map(({ url, card, videoId }) => (
         <article
           key={url}
           data-web-link-card=""
@@ -83,6 +93,7 @@ const WebLinkCardsContent = ({
             </span>
             {card.imageUrl !== null && <Cover key={card.imageUrl} url={card.imageUrl} />}
           </a>
+          {videoId !== null && <YouTubePlayer id={videoId} />}
         </article>
       ))}
     </div>

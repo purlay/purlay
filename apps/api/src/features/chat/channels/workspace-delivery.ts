@@ -163,6 +163,9 @@ export const workspaceFrameProjector = (
     readonly reject: (error: unknown) => void;
   }
   const readyGroups = new WeakMap<object, Ready[]>();
+  // Workspace-only checks of a channel frame share its key: kept apart, a batch is all channel or all
+  // workspace entries, and no channel entry is ever answered by the workspace-only statement.
+  const workspaceReadyGroups = new WeakMap<object, Ready[]>();
   const personalReadyGroups = new WeakMap<object, Ready[]>();
   const counterKey = {};
   const scopeKey = (row: ReadyRow, entry: Ready): string =>
@@ -330,7 +333,11 @@ export const workspaceFrameProjector = (
   ): Promise<Result> => {
     const personal =
       permit === 'off' && identity.companyWorkspaceId === undefined && channelId !== undefined;
-    const groups = personal ? personalReadyGroups : readyGroups;
+    const groups = personal
+      ? personalReadyGroups
+      : channelId === undefined
+        ? workspaceReadyGroups
+        : readyGroups;
     const batchKey = frame.event === 'CHANNEL_STATE' ? counterKey : frame;
     const limit = personal ? 100 : FINAL_BATCH_MAX;
     let group = groups.get(batchKey);
@@ -569,6 +576,29 @@ export const workspaceFrameProjector = (
     const permit = await sourceFor(frame, workspaceId, identity.sessionId, identity.userId, signal);
     if (permit === undefined || (permit !== 'off' && !permit.decision.allowed))
       return { workspaceId, channelIds: [] };
-    return await ready(identity, workspaceId, channelId, frame, signal, channelScope, permit);
+    const result = await ready(
+      identity,
+      workspaceId,
+      channelId,
+      frame,
+      signal,
+      channelScope,
+      permit,
+    );
+    if (channelId === undefined || !('workspaceId' in result) || result.changed === true)
+      return result;
+    // No row says the channel or the workspace refused. A channel archived, left or closed after
+    // the frame was published is a hidden resource (API.md: 404, never WORKSPACE_ACCESS_REQUIRED):
+    // the frame is dropped. Only the workspace's own final statement may deny the workspace.
+    const workspace = await ready(
+      identity,
+      workspaceId,
+      undefined,
+      frame,
+      signal,
+      undefined,
+      permit,
+    );
+    return 'frame' in workspace ? { frame: undefined } : workspace;
   };
 };

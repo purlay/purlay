@@ -49,10 +49,11 @@ describe('integration: personal delivery batches', () => {
               await project(identity, [room.channelId], frame, new AbortController().signal),
           ),
         );
-      const results = await deliver();
-      expect(results[0]).toEqual({ frame });
-      for (const result of results.slice(1))
-        expect(result).toEqual({ workspaceId: room.workspaceId, channelIds: [] });
+      const [allowed, gone, outsider] = await deliver();
+      expect(allowed).toEqual({ frame });
+      // Out of the private channel but still in the workspace: a hidden channel, not a refused workspace.
+      expect(gone).toEqual({ frame: undefined });
+      expect(outsider).toEqual({ workspaceId: room.workspaceId, channelIds: [] });
       await db
         .updateTable('workspaces')
         .set({ access_policy_epoch: '1' })
@@ -60,6 +61,45 @@ describe('integration: personal delivery batches', () => {
         .execute();
       for (const result of await deliver())
         expect(result).toEqual({ workspaceId: room.workspaceId, channelIds: [] });
+    });
+  });
+
+  test('integration: a channel archived under a queued counter frame drops the frame, never the workspace (#1837)', async () => {
+    await withRollback(async (db) => {
+      const room = await aRoom(db, ['reader']);
+      const person = room.members['reader'];
+      if (person === undefined) throw new Error('Missing reader');
+      const clock = aMovableClock(new Date());
+      const session = await aSession(db, clock, person.userId);
+      const identity = { userId: person.userId, sessionId: session.sessionId };
+      const project = workspaceFrameProjector(db, clock, () => NO_SESSION_LIFETIME);
+      const frame: ServerFrame = {
+        event: 'CHANNEL_STATE',
+        ts: 1,
+        version: 1,
+        data: {
+          channelId: room.channelId,
+          state: { lastReadMessageId: null, unreadCount: 0, unreadMentionCount: 0 },
+        },
+      };
+      // The read published its counters; the archive committed before they were projected.
+      await db
+        .updateTable('channels')
+        .set({ deleted_at: clock.now() })
+        .where('id', '=', room.channelId)
+        .execute();
+      expect(
+        await project(identity, [room.channelId], frame, new AbortController().signal),
+      ).toEqual({ frame: undefined });
+      // A workspace whose policy is on still refuses the workspace, not only the channel.
+      await db
+        .updateTable('workspaces')
+        .set({ access_policy_epoch: '1' })
+        .where('id', '=', room.workspaceId)
+        .execute();
+      expect(
+        await project(identity, [room.channelId], frame, new AbortController().signal),
+      ).toEqual({ workspaceId: room.workspaceId, channelIds: [] });
     });
   });
 
@@ -112,7 +152,8 @@ describe('integration: personal delivery batches', () => {
         channelIds: [],
       });
       expect(reads).toBeGreaterThan(0);
-      expect(reads).toBeLessThanOrEqual(2);
+      // The channel statement finds no row, and the workspace's own statement then denies it.
+      expect(reads).toBeLessThanOrEqual(3);
     });
   });
 });

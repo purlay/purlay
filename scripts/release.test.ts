@@ -7,7 +7,7 @@
  * behaviour this file watches happen, with no repository and no network.
  */
 import { afterAll, describe, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { unansweredFailureModes } from './check-pull-request';
@@ -18,34 +18,26 @@ import {
   nextVersion,
   type PrepareOptions,
   prepare,
+  notesFrom,
   readVersion,
-  rollChanges,
   setVersion,
   spawnIn,
 } from './release-prepare';
 
 const PACKAGE = '{\n  "name": "purlay",\n  "version": "0.0.0",\n  "private": true\n}\n';
 
-const CHANGES = `# Purlay — Changelog
+const WAITING = 'docs/changelog/unreleased';
 
-Notable changes, newest first. Releases get their own file: \`docs/changelog/v{x.y.z}.md\`.
+/** The entries waiting on origin/main, one file each (D-424). */
+const FRAGMENTS = {
+  [`${WAITING}/feat-midnight.md`]:
+    '### Added\n\n- **Appearance** — Dark is black now, and Midnight is a theme of its own (D-184)\n',
+  [`${WAITING}/fix-check-boxes.md`]:
+    '### Fixed\n\n- **Appearance** — One check box and one radio, drawn the same on every screen (D-182)\n',
+} as const;
 
----
-
-## Unreleased
-
-### Added
-
-- **Appearance** — Dark is black now, and Midnight is a theme of its own (D-184)
-
-### Fixed
-
-- **Appearance** — One check box and one radio, drawn the same on every screen (D-182)
-
----
-
-Earlier entries are in pre-0.1.0.md.
-`;
+const fragmentsOf = (files: Record<string, string>): { name: string; text: string }[] =>
+  Object.entries(files).map(([path, text]) => ({ name: path.slice(WAITING.length + 1), text }));
 
 describe('versions', () => {
   test('reads the one the root package.json holds', () => {
@@ -82,51 +74,47 @@ describe('versions', () => {
   });
 });
 
-describe('rolling the changelog', () => {
-  const rolled = rollChanges(CHANGES, '0.1.0', '2026-10-26');
+describe('the notes the entries make', () => {
+  const notes = notesFrom(fragmentsOf(FRAGMENTS), '0.1.0', '2026-10-26');
 
-  test('moves what was unreleased into the release notes, verbatim, under a heading', () => {
-    expect(rolled.notes.startsWith('# Purlay v0.1.0 — 2026-10-26\n\n### Added\n')).toBe(true);
-    expect(rolled.notes).toContain('- **Appearance** — Dark is black now');
-    expect(rolled.notes).toContain('### Fixed');
-    expect(rolled.notes.endsWith('\n')).toBe(true);
-  });
-
-  test('leaves Unreleased empty and says so', () => {
-    expect(rolled.changes).toContain('## Unreleased\n\n_Nothing yet._\n\n---');
-    expect(rolled.changes).not.toContain('Dark is black now');
-  });
-
-  test('leaves everything before and after it as it was', () => {
-    expect(rolled.changes.startsWith(CHANGES.slice(0, CHANGES.indexOf('## Unreleased')))).toBe(
-      true,
+  test('are the entries gathered by category under a heading', () => {
+    expect(notes).toBe(
+      [
+        '# Purlay v0.1.0 — 2026-10-26',
+        '',
+        '### Added',
+        '',
+        '- **Appearance** — Dark is black now, and Midnight is a theme of its own (D-184)',
+        '',
+        '### Fixed',
+        '',
+        '- **Appearance** — One check box and one radio, drawn the same on every screen (D-182)',
+        '',
+      ].join('\n'),
     );
-    expect(rolled.changes.endsWith('---\n\nEarlier entries are in pre-0.1.0.md.\n')).toBe(true);
   });
 
   test('refuses to release nothing', () => {
-    expect(() => rollChanges(rolled.changes, '0.2.0', '2026-10-27')).toThrow(
-      'nothing is unreleased',
+    expect(() => notesFrom([], '0.2.0', '2026-10-27')).toThrow('nothing is unreleased');
+  });
+
+  test('refuses an entry that is not in the standard shape, and says which and what is wrong', () => {
+    const prose = fragmentsOf({
+      ...FRAGMENTS,
+      [`${WAITING}/feat-midnight.md`]: '### Change — 2026-10-24: a black dark theme\n\n- x\n',
+    });
+    expect(() => notesFrom(prose, '0.1.0', '2026-10-26')).toThrow(
+      /not in the standard shape[\s\S]*feat-midnight\.md[\s\S]*is not a category/,
     );
   });
 
-  test('refuses an Unreleased that is not in the standard shape, and says what is wrong', () => {
-    const prose = CHANGES.replace('### Added', '### Change — 2026-10-24: a black dark theme');
-    expect(() => rollChanges(prose, '0.1.0', '2026-10-26')).toThrow(
-      /not in the standard shape[\s\S]*is not a category/,
-    );
-  });
-
-  test('refuses a changelog with no Unreleased heading, rather than guessing where it ends', () => {
-    expect(() => rollChanges('# Changelog\n\n### Added\n', '0.1.0', '2026-10-26')).toThrow(
-      'no "## Unreleased"',
-    );
-  });
-
-  test('refuses an Unreleased that never ends, since it cannot say what is in it', () => {
-    expect(() =>
-      rollChanges('## Unreleased\n\n### Added\n\n- **A** — x\n', '0.1.0', '2026-10-26'),
-    ).toThrow('no "---"');
+  test('refuses a fourth Featured, which no single entry shows', () => {
+    const featured = Array.from({ length: 4 }, (_, at) => ({
+      name: `feat-big-${String(at)}.md`,
+      text: `### Featured\n\n- **Big ${String(at)}** — a thing (D-1)\n`,
+    }));
+    expect(() => notesFrom(featured.slice(0, 3), '0.1.0', '2026-10-26')).not.toThrow();
+    expect(() => notesFrom(featured, '0.1.0', '2026-10-26')).toThrow(/holds 4 bullets/);
   });
 });
 
@@ -143,11 +131,22 @@ interface Recorder {
 
 const STALE = PACKAGE.replace('0.0.0', '0.7.0');
 
-/** What `git show origin/main:<file>` says; the files on disk are stale on purpose. */
+const LIST = `git ls-tree --name-only origin/main ${WAITING}/`;
+
+/** What `git show origin/main:<file>` and the listing of the entries say; the files on disk are stale on purpose. */
 const SHOWN: Record<string, Partial<ExecResult>> = {
   'git show origin/main:package.json': { stdout: PACKAGE },
-  'git show origin/main:docs/changelog/changes.md': { stdout: CHANGES },
+  [LIST]: { stdout: `${Object.keys(FRAGMENTS).join('\n')}\n` },
+  ...Object.fromEntries(
+    Object.entries(FRAGMENTS).map(([path, text]) => [
+      `git show origin/main:${path}$`,
+      { stdout: text },
+    ]),
+  ),
 };
+
+/** An entry merged to main after the release read it: on disk in the checkout, and not in the listing. */
+const LATER = `${WAITING}/fix-later.md`;
 
 /** What `gh issue create` says: every release gets an issue of its own, for the pull request to close. */
 const ISSUE: Record<string, Partial<ExecResult>> = {
@@ -158,9 +157,12 @@ const ISSUE: Record<string, Partial<ExecResult>> = {
 const checkout = (answers: Record<string, Partial<ExecResult>> = {}): Recorder => {
   const root = mkdtempSync(join(tmpdir(), 'release-prepare-'));
   sandboxes.push(root);
-  mkdirSync(join(root, 'docs/changelog'), { recursive: true });
+  mkdirSync(join(root, WAITING), { recursive: true });
   writeFileSync(join(root, 'package.json'), STALE);
-  writeFileSync(join(root, 'docs/changelog/changes.md'), '# a local copy that is not main\n');
+  writeFileSync(join(root, 'docs/changelog/changes.md'), '# the rules\n');
+  for (const path of Object.keys(FRAGMENTS))
+    writeFileSync(join(root, path), '# a local copy that is not main\n');
+  writeFileSync(join(root, LATER), '### Fixed\n\n- **Feed** — later (D-2)\n');
   const calls: string[] = [];
   const exec: Exec = (command, args) => {
     const line = [command, ...args].join(' ');
@@ -197,7 +199,9 @@ describe('preparing a release', () => {
       'git status --porcelain',
       'git fetch origin main',
       'git show origin/main:package.json',
-      'git show origin/main:docs/changelog/changes.md',
+      LIST,
+      `git show origin/main:${WAITING}/feat-midnight.md`,
+      `git show origin/main:${WAITING}/fix-check-boxes.md`,
       'git ls-remote --tags origin refs/tags/v0.1.0',
       `git switch -c ${BRANCH} origin/main`,
       'bun run manifests:snapshot',
@@ -214,9 +218,32 @@ describe('preparing a release', () => {
     expect(readFileSync(join(place.root, 'docs/changelog/v0.1.0.md'), 'utf8')).toContain(
       '# Purlay v0.1.0 — 2026-10-26',
     );
-    expect(readFileSync(join(place.root, 'docs/changelog/changes.md'), 'utf8')).toContain(
-      '_Nothing yet._',
+  });
+
+  test('deletes the entries it gathered, and only those: one merged since stays for the next release', () => {
+    const place = checkout(PR);
+    prepare(options(place));
+    for (const path of Object.keys(FRAGMENTS))
+      expect(existsSync(join(place.root, path))).toBe(false);
+    expect(existsSync(join(place.root, LATER))).toBe(true);
+    // The deletions are staged with the rest: `git add` of the directory takes what is gone too.
+    expect(place.calls).toContain(
+      'git add package.json docs/changelog apps/api/src/released-manifests.json',
     );
+  });
+
+  test('leaves changes.md alone, so a release and a pull request never edit one file', () => {
+    const place = checkout(PR);
+    prepare(options(place));
+    expect(readFileSync(join(place.root, 'docs/changelog/changes.md'), 'utf8')).toBe(
+      '# the rules\n',
+    );
+  });
+
+  test('refuses when nothing waits, before it makes a branch', () => {
+    const place = checkout({ [LIST]: { stdout: '' } });
+    expect(() => prepare(options(place))).toThrow('nothing is unreleased');
+    expect(place.calls.some((call) => call.startsWith('git switch'))).toBe(false);
   });
 
   test('says in the pull request what merging it does', () => {
@@ -285,6 +312,25 @@ describe('preparing a release', () => {
       [],
     );
     expect(readFileSync(join(place.root, 'package.json'), 'utf8')).toBe(STALE);
+    for (const path of Object.keys(FRAGMENTS))
+      expect(existsSync(join(place.root, path))).toBe(true);
+  });
+
+  test('a dry run says the notes it would write', () => {
+    const place = checkout();
+    const said: string[] = [];
+    expect(
+      cli(['minor', '--dry-run'], {
+        root: place.root,
+        exec: place.exec,
+        today: '2026-10-26',
+        out: (line) => said.push(line),
+        err: () => undefined,
+      }),
+    ).toBe(0);
+    expect(said.join('\n')).toContain(
+      '# Purlay v0.1.0 — 2026-10-26\n\n### Added\n\n- **Appearance** — Dark is black now',
+    );
   });
 
   test('refuses a working tree with changes in it, before touching anything', () => {
@@ -311,10 +357,10 @@ describe('preparing a release', () => {
     );
   });
 
-  test('refuses an Unreleased that is not in the standard shape before it makes a branch', () => {
+  test('refuses an entry that is not in the standard shape before it makes a branch', () => {
     const place = checkout({
-      'git show origin/main:docs/changelog/changes.md': {
-        stdout: CHANGES.replace('### Added', '### Change — 2026-10-24: prose'),
+      [`git show origin/main:${WAITING}/feat-midnight.md$`]: {
+        stdout: '### Change — 2026-10-24: prose\n\n- x\n',
       },
     });
     expect(() => prepare(options(place))).toThrow('not in the standard shape');
@@ -413,7 +459,7 @@ describe('the command', () => {
     const place = checkout();
     const said = io(place);
     expect(cli(['--dry-run'], said.io)).toBe(0);
-    expect(said.out).toEqual(['would release v0.0.1: nothing was changed']);
+    expect(said.out[0]).toBe('would release v0.0.1: nothing was changed');
     const plain = io(checkout(PR));
     expect(cli([], plain.io)).toBe(0);
     expect(plain.out).toEqual([
@@ -424,14 +470,14 @@ describe('the command', () => {
   test('the dry run may come first or last', () => {
     const said = io(checkout());
     expect(cli(['--dry-run', 'minor'], said.io)).toBe(0);
-    expect(said.out).toEqual(['would release v0.1.0: nothing was changed']);
+    expect(said.out[0]).toBe('would release v0.1.0: nothing was changed');
   });
 
   test('a dry run says what it would do and exits 0', () => {
     const place = checkout();
     const said = io(place);
     expect(cli(['minor', '--dry-run'], said.io)).toBe(0);
-    expect(said.out).toEqual(['would release v0.1.0: nothing was changed']);
+    expect(said.out[0]).toBe('would release v0.1.0: nothing was changed');
   });
 
   test('a release says where the pull request is and exits 0', () => {

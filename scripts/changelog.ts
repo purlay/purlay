@@ -5,6 +5,9 @@
  * Fixed, Security — so that a person can scan what a version did in two minutes, not read a transcript. The
  * shape lives here so that the command that cuts a release (`scripts/release.ts`) and the test that
  * holds the files (`scripts/changelog.test.ts`) judge the same thing.
+ *
+ * An entry waits for its release as a file of its own in `UNRELEASED`, one per bullet, named for the branch
+ * that wrote it (D-424): two pull requests add two files, so neither edits a line the other edits.
  */
 
 /** The categories, in the order a release lists them. */
@@ -24,11 +27,8 @@ export const CATEGORIES = [
  */
 export const FEATURED_MAX = 3;
 
-/** What Unreleased says while it holds nothing. */
-export const NOTHING = '_Nothing yet._';
-
 /**
- * What is wrong with the body of an Unreleased section or of a release's notes, one line per
+ * What is wrong with the body of a release's notes, or of an entry waiting for one, one line per
  * problem; empty when it is the standard. The body is what is under the `##` heading, without it.
  *
  * - every `###` heading is a category, once, and in the order of `CATEGORIES`;
@@ -100,6 +100,82 @@ export const problemsIn = (body: string): readonly string[] => {
   }
   closeCategory();
   return problems;
+};
+
+/** Where the entries waiting for the next release are, one file each; `bun run release` gathers and deletes them. */
+export const UNRELEASED = 'docs/changelog/unreleased';
+
+/** An entry waiting in `UNRELEASED`: its file's name and what the file holds. */
+export interface Fragment {
+  readonly name: string;
+  readonly text: string;
+}
+
+/** A branch's name made a file name: lower case, `/` written as `-` (`chore/x-y` is `chore-x-y.md`). */
+const FRAGMENT_NAME = /^[a-z0-9]+(?:[.-][a-z0-9]+)*\.md$/;
+/** `- **Area** — sentence`: the area is the label above the sentence, or a Featured card's title. */
+const ENTRY = /^- \*\*[^*\s][^*]*\*\* — \S/;
+/** The decisions that explain the entry, in parentheses at its end: `(D-12)` or `(D-12, D-14)`. */
+const CITATION = /\((D-\d+(?:, D-\d+)*)\)$/;
+
+/** The bullet's lines joined as one sentence. */
+const bulletOf = (text: string): string =>
+  text
+    .split('\n')
+    .filter((line) => line.startsWith('- ') || line.startsWith('  '))
+    .map((line) => line.trim())
+    .join(' ');
+
+/** The decision numbers an entry names at its end. */
+export const citedDecisions = (text: string): readonly number[] =>
+  (CITATION.exec(bulletOf(text))?.[1] ?? '')
+    .split(', ')
+    .filter((citation) => citation !== '')
+    .map((citation) => Number(citation.slice('D-'.length)));
+
+/**
+ * What is wrong with an entry waiting for its release, one line per problem; empty when it is the standard: a
+ * file named for its branch, holding one category with one bullet (`problemsIn` judges the rest), the bullet
+ * starting with its area and ending with the decision that explains it.
+ */
+export const fragmentProblems = ({ name, text }: Fragment): readonly string[] => {
+  if (!FRAGMENT_NAME.test(name))
+    return [
+      `${name} is not a branch name made a file name (lower case, "-" for "/", ".md"): "chore/x-y" is "chore-x-y.md"`,
+    ];
+  const lines = text.split('\n');
+  const headings = lines.filter((line) => line.startsWith('#')).length;
+  if (headings !== 1) return [`${name}: one category heading, not ${String(headings)}`];
+  const shape = problemsIn(text).map((problem) => `${name}: ${problem}`);
+  if (shape.length > 0) return shape;
+  const bullets = lines.filter((line) => line.startsWith('- '));
+  if (bullets.length !== 1)
+    return [`${name}: one bullet, not ${String(bullets.length)}; another entry is another file`];
+  const problems: string[] = [];
+  if (!ENTRY.test(bullets[0] ?? ''))
+    problems.push(`${name}: the bullet does not start "- **Area** — " followed by its sentence`);
+  if (!CITATION.test(bulletOf(text)))
+    problems.push(`${name}: the bullet does not end with the decision that explains it, "(D-n)"`);
+  return problems;
+};
+
+/**
+ * The body of the notes the entries make: each category once, in the order of `CATEGORIES`, its bullets in the
+ * order of their files' names, which is the same on every machine. Nothing from no entries.
+ */
+export const gather = (fragments: readonly Fragment[]): string => {
+  const sorted = [...fragments].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  return CATEGORIES.flatMap((category) => {
+    const bullets = sorted
+      .filter((each) => new RegExp(`^### ${category}\\s*$`, 'm').test(each.text))
+      .map((each) =>
+        each.text
+          .split('\n')
+          .filter((line) => line.startsWith('- ') || line.startsWith('  '))
+          .join('\n'),
+      );
+    return bullets.length === 0 ? [] : [`### ${category}\n\n${bullets.join('\n')}`];
+  }).join('\n\n');
 };
 
 /** The release notes' first line: `# Purlay v0.1.0 — 2026-10-26`. */

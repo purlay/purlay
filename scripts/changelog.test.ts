@@ -1,14 +1,24 @@
 /**
- * The changelog is in the standard shape (D-185).
+ * The changelog is in the standard shape (D-185, D-424).
  *
- * "Write entries by category, one line each" was a sentence in a header; this is what holds it: the
- * Unreleased section and every release's notes are read by the same judge `bun run release` uses, so
- * a changelog that drifts back into prose fails the build on the change that did it.
+ * "Write entries by category, one line each" was a sentence in a header; this is what holds it: every entry
+ * waiting in `docs/changelog/unreleased/` and every release's notes are read by the same judge `bun run release`
+ * uses, so a changelog that drifts back into prose fails the build on the change that did it.
  */
 import { describe, expect, test } from 'bun:test';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CATEGORIES, FEATURED_MAX, NOTES_HEADING, NOTHING, problemsIn } from './changelog';
+import {
+  CATEGORIES,
+  citedDecisions,
+  FEATURED_MAX,
+  type Fragment,
+  fragmentProblems,
+  gather,
+  NOTES_HEADING,
+  problemsIn,
+  UNRELEASED,
+} from './changelog';
 
 const CHANGELOG = join(import.meta.dir, '../docs/changelog');
 
@@ -117,22 +127,160 @@ describe('what the judge refuses', () => {
   });
 });
 
-/** The text under `## Unreleased`, up to the `---` that ends it. */
-const unreleased = (): string => {
-  const text = readFileSync(join(CHANGELOG, 'changes.md'), 'utf8');
-  const start = text.indexOf('\n## Unreleased\n');
-  expect(start, 'changes.md has no "## Unreleased"').toBeGreaterThan(-1);
-  const rest = text.slice(start + '\n## Unreleased\n'.length);
-  const end = rest.search(/^---[ \t]*$/m);
-  expect(end, 'Unreleased has no "---" after it').toBeGreaterThan(-1);
-  return rest.slice(0, end).trim();
-};
+const fragment = (text: string, name = 'feat-search-by-author.md'): Fragment => ({ name, text });
+const ENTRY = '### Added\n\n- **Search** — find a message by its author (D-12)\n';
+
+describe('an entry waiting for a release (D-424)', () => {
+  test('is a file named for its branch, holding one category and one bullet', () => {
+    expect(fragmentProblems(fragment(ENTRY))).toEqual([]);
+    expect(fragmentProblems(fragment(ENTRY, 'fix-v0.13.1-notes.md'))).toEqual([]);
+    expect(
+      fragmentProblems(
+        fragment('### Fixed\n\n- **Search** — a long sentence\n  that goes on (D-12, D-14)\n'),
+      ),
+    ).toEqual([]);
+  });
+
+  test.each([
+    'Feat-search.md',
+    'feat/search.md',
+    'feat_search.md',
+    'feat-search.txt',
+    '-feat.md',
+    'feat--search.md',
+    'README.md',
+  ])('refuses the name %p, which is not a branch made a file name', (name) => {
+    expect(fragmentProblems(fragment(ENTRY, name))).toEqual([
+      expect.stringContaining('is not a branch name'),
+    ]);
+  });
+
+  test('refuses two categories, or two bullets: each entry is a file of its own', () => {
+    expect(
+      fragmentProblems(fragment(`${ENTRY}\n### Fixed\n\n- **Feed** — the place is kept (D-3)\n`)),
+    ).toEqual([expect.stringContaining('one category')]);
+    expect(fragmentProblems(fragment(`${ENTRY}- **Feed** — the place is kept (D-3)\n`))).toEqual([
+      expect.stringContaining('one bullet'),
+    ]);
+  });
+
+  test('refuses what the notes refuse, and an empty file', () => {
+    expect(fragmentProblems(fragment('### Change\n\n- **A** — b (D-1)\n')).join('\n')).toContain(
+      'is not a category',
+    );
+    expect(fragmentProblems(fragment(`Some prose.\n\n${ENTRY}`)).join('\n')).toContain(
+      'text above the first category',
+    );
+    expect(fragmentProblems(fragment(''))).toEqual([expect.stringContaining('one category')]);
+  });
+
+  test('refuses a bullet that does not start with its area in bold and a dash', () => {
+    for (const bullet of [
+      '- Search — find (D-1)',
+      '- **Search** find (D-1)',
+      '- **Search** - find (D-1)',
+      '- **** — find (D-1)',
+      '- **Search** —  (D-1)',
+    ]) {
+      expect(fragmentProblems(fragment(`### Added\n\n${bullet}\n`))).toEqual([
+        expect.stringContaining('**Area** —'),
+      ]);
+    }
+  });
+
+  test('refuses a bullet that does not end by naming its decision', () => {
+    for (const bullet of [
+      '- **Search** — find a message',
+      '- **Search** — find a message (D-12) and more',
+      '- **Search** — find a message (#1829)',
+      '- **Search** — find a message (D-)',
+    ]) {
+      expect(fragmentProblems(fragment(`### Added\n\n${bullet}\n`))).toEqual([
+        expect.stringContaining('(D-n)'),
+      ]);
+    }
+  });
+
+  test('names the decisions a bullet cites', () => {
+    expect(citedDecisions(ENTRY)).toEqual([12]);
+    expect(citedDecisions('### Added\n\n- **A** — b\n  c (D-376, D-379, D-380)\n')).toEqual([
+      376, 379, 380,
+    ]);
+  });
+});
+
+describe('gathering the entries into notes', () => {
+  const added = fragment('### Added\n\n- **Search** — by author (D-1)\n', 'feat-b.md');
+  const fixed = fragment('### Fixed\n\n- **Feed** — the place is kept (D-2)\n', 'fix-a.md');
+  const featured = fragment('### Featured\n\n- **Editor** — it reads a paste (D-3)\n', 'feat-z.md');
+  const another = fragment('### Added\n\n- **Board** — many cards\n  at once (D-4)\n', 'feat-a.md');
+
+  test('lists the categories in their order, and within one the files by name', () => {
+    expect(gather([fixed, another, featured, added])).toBe(
+      [
+        '### Featured',
+        '',
+        '- **Editor** — it reads a paste (D-3)',
+        '',
+        '### Added',
+        '',
+        '- **Board** — many cards',
+        '  at once (D-4)',
+        '- **Search** — by author (D-1)',
+        '',
+        '### Fixed',
+        '',
+        '- **Feed** — the place is kept (D-2)',
+      ].join('\n'),
+    );
+  });
+
+  test('gathers notes the judge accepts, and nothing from nothing', () => {
+    expect(problemsIn(gather([fixed, added, featured, another]))).toEqual([]);
+    expect(gather([])).toBe('');
+  });
+});
 
 describe('the files', () => {
-  test('Unreleased is empty or in the standard shape', () => {
-    const body = unreleased();
-    if (body === NOTHING) return;
-    expect(problemsIn(body)).toEqual([]);
+  const waiting = join(import.meta.dir, '..', UNRELEASED);
+  const fragments: readonly Fragment[] = existsSync(waiting)
+    ? readdirSync(waiting).map((name) => ({
+        name,
+        text: readFileSync(join(waiting, name), 'utf8'),
+      }))
+    : [];
+
+  test.each(fragments.map((each) => [each.name, each] as const))(
+    'unreleased/%s is one entry in the standard shape',
+    (_name, each) => {
+      expect(fragmentProblems(each)).toEqual([]);
+    },
+  );
+
+  test('the entries waiting gather into notes in the standard shape: Featured holds three at most', () => {
+    expect(problemsIn(gather(fragments))).toEqual([]);
+  });
+
+  test('every decision an entry waiting names is in the record', () => {
+    const recorded = new Set(
+      readdirSync(join(import.meta.dir, '../docs/decisions'), { recursive: true })
+        .map((path) => /(?:^|\/)D-(\d+)-[^/]*\.md$/.exec(String(path))?.[1])
+        .filter((number) => number !== undefined)
+        .map(Number),
+    );
+    const missing = fragments.flatMap((each) =>
+      citedDecisions(each.text)
+        .filter((number) => !recorded.has(number))
+        .map((number) => `${each.name} names D-${String(number)}, which is not in docs/decisions`),
+    );
+    expect(missing).toEqual([]);
+  });
+
+  test('changes.md holds the rules and no entry: entries are files, so two of them never edit one line', () => {
+    const changes = readFileSync(join(CHANGELOG, 'changes.md'), 'utf8');
+    expect(changes).not.toMatch(/^## Unreleased/m);
+    expect(changes).not.toMatch(new RegExp(`^### (${CATEGORIES.join('|')})\\s*$`, 'm'));
+    expect(changes).not.toMatch(/^- \*\*[^*]+\*\* — /m);
   });
 
   const releases = readdirSync(CHANGELOG).filter((name) => /^v\d+\.\d+\.\d+\.md$/.test(name));

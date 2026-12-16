@@ -31,7 +31,7 @@ describe('a light change', () => {
     expect(
       isLight([
         { filename: 'package.json', patch: bump },
-        { filename: 'docs/changelog/changes.md' },
+        { filename: 'docs/changelog/unreleased/feat-search.md' },
         { filename: 'docs/changelog/v0.8.0.md' },
       ]),
     ).toBe(true);

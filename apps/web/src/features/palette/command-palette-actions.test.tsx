@@ -19,6 +19,7 @@ import type { ItemAction, ItemActionId } from '../projects/item-actions';
 import { usePaletteActions, type ActionGroup, type PaletteAsk } from '../projects/palette-actions';
 import { SessionGate } from '../session/session';
 import { WorkspaceScopeProvider } from '../shell/workspace';
+import { Toaster } from '../../ui/toast';
 import { CommandPalette } from './command-palette';
 import type { PaletteItem } from './rank';
 
@@ -95,6 +96,7 @@ const Harness = ({
         take the row away
       </button>
       <input aria-label="elsewhere" />
+      <Toaster dismissLabel="Close" />
       <Publisher groups={groups} />
       <CommandPalette
         open={open}
@@ -289,6 +291,25 @@ describe('the item in focus', () => {
     await settle();
     expect(order).toEqual(['after']);
     expectFocusOn(palette.view.getByRole('textbox', { name: 'elsewhere' }));
+  });
+
+  test('an action that fails once the palette has gone says so in a toast, in the words the palette would have used', async () => {
+    const palette = await mount(() => [
+      group({
+        actions: [
+          action('copy-id', 'Copy ID', {
+            run: () => {
+              throw new Error('the clipboard said no');
+            },
+          }),
+        ],
+      }),
+    ]);
+    await palette.open();
+    await person().keyboard('{Enter}');
+    await settle();
+    expect(palette.closed).toEqual([false]);
+    expect(await palette.view.findByText(/^That did not open\./)).toBeDefined();
   });
 });
 

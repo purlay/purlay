@@ -23,6 +23,7 @@
  * semibold, so the emphasis survives every theme and every kind of colour vision.
  */
 import { useDescribeFailure } from '../../data/failure';
+import { useToast } from '../../ui/toast';
 import * as RadixDialog from '@radix-ui/react-dialog';
 import {
   lazy,
@@ -714,6 +715,16 @@ export const CommandPalette = ({ open, onOpenChange }: CommandPaletteProps): Rea
   const returnTo = useRef<HTMLElement | null>(null);
   // What runs once the palette has gone (an item action), after its return of focus or in place of it.
   const then = useRef<Then | null>(null);
+  const describe = useDescribeFailure();
+  const toast = useToast();
+  // The palette is gone by then, so an action that fails says so in a toast, in the words the palette would have used.
+  const runAfterClose = async (run: Then['run']): Promise<void> => {
+    try {
+      await run();
+    } catch (failure) {
+      toast.show({ tone: 'error', message: `${t('palette.error')} ${describe(failure)}` });
+    }
+  };
   const stepBack = useRef<(() => boolean) | null>(null);
   // What had the focus when it opened, read before Radix moves the focus in (its auto focus is a passive effect, after this one):
   // the module sources find the item in focus from it (D-420).
@@ -745,7 +756,7 @@ export const CommandPalette = ({ open, onOpenChange }: CommandPaletteProps): Rea
             // The opener may be gone (a row taken away while the palette was open): the focus is then left to the page.
             if (next?.after !== 'close' && returnTo.current?.isConnected === true)
               returnTo.current.focus();
-            void next?.run();
+            if (next !== null) void runAfterClose(next.run);
           }}
         >
           <VisuallyHidden asChild>

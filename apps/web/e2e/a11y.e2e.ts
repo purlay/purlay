@@ -220,6 +220,25 @@ test.describe('the projects screens', () => {
     await expectNoAxe();
   });
 
+  test('a project’s List grouped by status, a tree grid with its head row, sorted by due', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+    expectNoAxe,
+  }) => {
+    const { made, name } = await aProject({ signIn, api, tenant });
+    await page.goto(`${made.path}?group=status&sort=due`);
+    await projectReady(page, name);
+    const grid = page.getByRole('main').getByRole('treegrid');
+    await expect(grid.getByRole('columnheader', { name: 'Due' })).toHaveAttribute(
+      'aria-sort',
+      'ascending',
+    );
+    await expect(itemRow(page, 'Yangın tüpü denetimi')).toHaveAttribute('aria-level', '2');
+    await expectNoAxe();
+  });
+
   test('an item’s panel, with its sub-items and a comment', async ({
     page,
     signIn,

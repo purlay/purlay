@@ -35,6 +35,7 @@ export const StageCell = memo(function StageCell({
   canReopen,
   noun,
   stop,
+  span,
   actions,
   inner,
   first = false,
@@ -53,6 +54,8 @@ export const StageCell = memo(function StageCell({
   /** The container's name for Close and Reopen, lower-cased where the language writes it so; null for a stage's own words. */
   readonly noun: string | null;
   readonly stop: 0 | -1;
+  /** How many of the List's columns its one cell spans (`aria-colspan`); none on a phone, whose List has no columns. */
+  readonly span?: number | undefined;
   readonly actions: StageActions;
   /** The List's inner boxes by item, for its FLIP: a heading moves with the rows when they part or settle. */
   readonly inner: { readonly current: Map<string, HTMLElement> };
@@ -71,6 +74,7 @@ export const StageCell = memo(function StageCell({
         else inner.current.set(item.id, element);
       }}
       role="gridcell"
+      aria-colspan={span}
       className={cn(
         'flex h-full items-center gap-3 border-b-hairline border-table-divider pb-2 pl-2 max-phone:flex-wrap max-phone:gap-y-1 max-phone:pt-5',
         first ? 'pt-3' : comfortable ? 'pt-8' : 'pt-7',

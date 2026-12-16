@@ -21,6 +21,7 @@ import {
   itemKeyOf,
   type ItemTree,
   type SnapshotItem,
+  type TreeSort,
   updateTree,
 } from '@purlay/types';
 import { cssVar } from '@purlay/tokens';
@@ -37,7 +38,11 @@ import { useItemContextMenu } from '../parts/item-context-menu';
 import { useKeptPlace } from '../parts/kept-place';
 import { useCopyItemLink } from '../parts/item-menu';
 import { useWorkToast } from '../parts/work-toast';
-import { WindowedRows, type WindowedRowsHandle } from '../../../ui/windowed-rows';
+import {
+  WindowedRows,
+  type WindowedHead,
+  type WindowedRowsHandle,
+} from '../../../ui/windowed-rows';
 import { useSession } from '../../session/session';
 import { useWorkspace } from '../../shell/workspace';
 import { useDensity } from '../parts/density';
@@ -75,7 +80,7 @@ import { SHEET_HEIGHT } from '../parts/selection-bar';
 import { StageCell, type StageActions } from './stage-cell';
 import { TABLE_FRAME, TABLE_HEAD } from '../parts/table-frame';
 import { timeWords } from '../estimate';
-import { DEFAULT_HIDDEN_SET } from '../parts/view-fields';
+import { DEFAULT_HIDDEN_SET, LIST_FIELDS } from '../parts/view-fields';
 import { useWorkspaceDays } from '../workspace-days';
 import { AddItem } from './tree-add-item';
 import {
@@ -100,7 +105,16 @@ import {
 import { useListDrag, type ListDragState } from './list-drag';
 import { useRowHold } from './row-hold';
 import { useRevealed } from './revealed';
-import { COL, LiftedRow, NO_ITEMS, RowBody, chooseBoxClasses, type RowContext } from './tree-row';
+import {
+  COL,
+  LiftedRow,
+  NO_ITEMS,
+  RowBody,
+  chooseBoxClasses,
+  listColumns,
+  type RowContext,
+} from './tree-row';
+import { useBelowLaptop } from '../../shell/narrow';
 
 /** How many changes of a stage's close go at once, and how often a batch may start: the server's ten writes a second. */
 const WRITES_PER_BATCH = 10;
@@ -117,6 +131,25 @@ const NEW_ROW_TINT_MS = 1_200;
 /** The carried copy, as drawn: a little see-through, turned a little. */
 const LIFTED_OPACITY = 0.96;
 const LIFTED_TURN = 'rotate(-0.6deg)';
+/** The column a sort orders by and which way it reads, for that head's `aria-sort` (D-428); a sort no column shows has none. */
+const SORTED_COLUMN: Partial<Record<TreeSort, readonly [string, 'ascending' | 'descending']>> = {
+  title: ['title', 'ascending'],
+  due: ['due', 'ascending'],
+  // Most urgent first.
+  priority: ['priority', 'descending'],
+};
+/** A column head that takes the focus: the ring drawn inside it, as a row's is. */
+const HEAD_CELL = 'flex h-full items-center focus-visible:-outline-offset-focus';
+/** Each field's head as wide as its cells (`COL`). */
+const HEAD_WIDTH: Readonly<Record<string, string>> = {
+  status: COL.status,
+  assignee: COL.who,
+  due: COL.due,
+  priority: COL.prio,
+  createdBy: COL.createdBy,
+  editedBy: COL.editedBy,
+  edited: COL.edited,
+};
 
 const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.Element => {
   const { t, locale, format } = useI18n();
@@ -135,8 +168,15 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     edit: work.rights.edit && work.noProject === undefined,
   });
   const collator = useMemo(() => new Intl.Collator(locale), [locale]);
-  // The columns the view hides (notion-gap #1): the head and every row leave them out.
-  const hidden = view.hidden ?? DEFAULT_HIDDEN_SET;
+  // The columns the view hides (notion-gap #1), and Priority below a laptop's width, which has no room for it: the head and
+  // every row leave them out, so the grid's count of columns and each cell's place say what is drawn (D-428).
+  const belowLaptop = useBelowLaptop();
+  const hidden = useMemo(() => {
+    const asked = view.hidden ?? DEFAULT_HIDDEN_SET;
+    return belowLaptop && !asked.has('priority') ? new Set([...asked, 'priority']) : asked;
+  }, [view.hidden, belowLaptop]);
+  // A phone's row is a title and a line under it, no table of columns: it has no head, and its cells name no column.
+  const columns = useMemo(() => (phone ? null : listColumns(hidden)), [phone, hidden]);
   // The workspace's days, for Last edited: read here once, not in every drawn row.
   const { dayOf } = useWorkspaceDays();
   // The tree after a change is the last one with the changed items swapped in, where nothing moved (`updateTree`): a status
@@ -264,6 +304,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   const sizes = useMemo(
     () => ({
       row: tokenPixels('--size-row-comfortable'),
+      // The head row of column heads (`h-9`), sticky over the rows inside the scroller.
+      head: tokenPixels('--space-9'),
       compact: tokenPixels('--size-row-compact'),
       // Two lines of title at most, then its date and face (G0c UX-H2): a longer title is cut, never drawn over the next row.
       phoneRow: tokenPixels('--size-row-phone'),
@@ -285,6 +327,9 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       // The first line's heading has 12 above it, under the table's head row, not the 28 that parts groups: the heading's own height
       // less that difference, so it follows the heading's tokens (the approved design's first heading).
       firstLess: tokenPixels('--space-7') - tokenPixels('--space-3'),
+      // The chosen rows' bar over the List's foot: its control between 8 above and below, lifted 24 off the foot.
+      bulkBar:
+        tokenPixels('--space-6') + 2 * tokenPixels('--space-2') + tokenPixels('--size-control'),
       refusal: tokenPixels('--size-refusal'),
       // One more line of the refusal's note (`text-note`): its second sentence wraps once at a phone's width.
       phoneRefusalMore: textLinePixels('note'),
@@ -869,9 +914,21 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       itemsNow: () => latest.current.work.allItems ?? latest.current.work.items,
       order,
       hidden,
+      columns,
       dayOf,
     }),
-    [rowWork, actions, view.grouping, workspace.id, reduced, user.id, order, hidden, dayOf],
+    [
+      rowWork,
+      actions,
+      view.grouping,
+      workspace.id,
+      reduced,
+      user.id,
+      order,
+      hidden,
+      columns,
+      dayOf,
+    ],
   );
 
   const [deleting, setDeleting] = useState(false);
@@ -1031,75 +1088,95 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     });
   }, [reduced, placeId, placeGap]);
 
-  return (
-    <div className={cn(TABLE_FRAME, 'relative flex min-h-0 flex-1 flex-col')}>
+  const [sortedColumn, sortedWay] = SORTED_COLUMN[view.sort] ?? [null, null];
+  /**
+   * The head row (D-428): row 1 of the grid, a column head per column drawn, the current sort's head marked. Each head takes the
+   * focus from the keyboard; the box's head gives it to the box it holds. It sorts nothing yet: the Sort menu does.
+   */
+  const listHead = (shown: readonly string[]): WindowedHead => ({
+    height: sizes.head,
+    landing: 'title',
+    render: (cell) => (
       <div
+        role="row"
+        aria-rowindex={1}
         className={cn(
-          'flex h-9 shrink-0 items-center text-fine-loose font-medium whitespace-nowrap text-ink-secondary max-phone:hidden',
+          'flex h-full items-stretch text-fine-loose font-medium whitespace-nowrap text-ink-secondary transition-shadow duration-hover ease-standard [[data-scrolled]>&]:shadow-card',
           TABLE_HEAD,
         )}
       >
-        <div className={cn(COL.check, 'flex h-full items-center px-2')}>
-          {/* Every row shown chosen, or let go: empty, mixed while some are, checked (addendum Q2). */}
-          {!work.rights.edit || !lines.some((line) => line.kind === 'item') ? null : (
-            <button
-              type="button"
-              role="checkbox"
-              aria-checked={allChosen ? true : selected.size > 0 ? 'mixed' : false}
-              aria-label={t('projects.list.selectAll')}
-              onClick={() => {
-                if (allChosen) clearChosen();
-                else chooseAll();
-              }}
-              className={chooseBoxClasses(selected.size > 0)}
+        {shown.map((column, at) => {
+          const place = { role: 'columnheader', 'aria-colindex': at + 1 } as const;
+          const sort = column === sortedColumn ? { 'aria-sort': sortedWay } : {};
+          if (column === 'check')
+            return (
+              <div
+                key={column}
+                {...place}
+                className={cn(COL.check, 'flex h-full items-center px-2')}
+              >
+                {/* Every row shown chosen, or let go: empty, mixed while some are, checked (addendum Q2). */}
+                {!work.rights.edit || !lines.some((line) => line.kind === 'item') ? null : (
+                  <button
+                    type="button"
+                    role="checkbox"
+                    {...cell(column)}
+                    aria-checked={allChosen ? true : selected.size > 0 ? 'mixed' : false}
+                    aria-label={t('projects.list.selectAll')}
+                    onClick={() => {
+                      if (allChosen) clearChosen();
+                      else chooseAll();
+                    }}
+                    className={chooseBoxClasses(selected.size > 0)}
+                  >
+                    {allChosen ? (
+                      <WorkGlyph name="check" size="xs" />
+                    ) : selected.size > 0 ? (
+                      <span
+                        aria-hidden="true"
+                        className="block h-0-5 w-2 rounded-pill bg-current"
+                      />
+                    ) : null}
+                  </button>
+                )}
+              </div>
+            );
+          if (column === 'title')
+            return (
+              <div
+                key={column}
+                {...place}
+                {...sort}
+                {...cell(column)}
+                className={cn(HEAD_CELL, 'min-w-0 flex-1 pl-14')}
+              >
+                {t('projects.list.column.item')}
+              </div>
+            );
+          const field = LIST_FIELDS.find((each) => each.key === column);
+          if (field === undefined) return null;
+          return (
+            <div
+              key={column}
+              {...place}
+              {...sort}
+              {...cell(column)}
+              // Narrower than a desk the Assignee column shows faces only, its word left out: the head keeps its name.
+              {...(column === 'assignee' ? { 'aria-label': t(field.label) } : {})}
+              className={cn(HEAD_CELL, HEAD_WIDTH[column], 'px-2')}
             >
-              {allChosen ? (
-                <WorkGlyph name="check" size="xs" />
-              ) : selected.size > 0 ? (
-                <span aria-hidden="true" className="block h-0-5 w-2 rounded-pill bg-current" />
-              ) : null}
-            </button>
-          )}
-        </div>
-        <div aria-hidden="true" className="min-w-0 flex-1 pl-9">
-          {t('projects.list.column.item')}
-        </div>
-        {hidden.has('status') ? null : (
-          <div aria-hidden="true" className={cn(COL.status, 'px-2')}>
-            {t('projects.list.column.status')}
-          </div>
-        )}
-        {hidden.has('assignee') ? null : (
-          <div aria-hidden="true" className={cn(COL.who, 'px-2')}>
-            <span className="max-desk:hidden">{t('projects.list.column.assignee')}</span>
-          </div>
-        )}
-        {hidden.has('due') ? null : (
-          <div aria-hidden="true" className={cn(COL.due, 'px-2')}>
-            {t('projects.list.column.due')}
-          </div>
-        )}
-        {hidden.has('priority') ? null : (
-          <div aria-hidden="true" className={cn(COL.prio, 'px-2')}>
-            {t('projects.list.column.priority')}
-          </div>
-        )}
-        {hidden.has('createdBy') ? null : (
-          <div aria-hidden="true" className={cn(COL.createdBy, 'truncate px-2')}>
-            {t('projects.list.column.createdBy')}
-          </div>
-        )}
-        {hidden.has('editedBy') ? null : (
-          <div aria-hidden="true" className={cn(COL.editedBy, 'truncate px-2')}>
-            {t('projects.list.column.editedBy')}
-          </div>
-        )}
-        {hidden.has('edited') ? null : (
-          <div aria-hidden="true" className={cn(COL.edited, 'truncate px-2')}>
-            {t('projects.list.column.edited')}
-          </div>
-        )}
+              <span className={cn('truncate', column === 'assignee' && 'max-desk:hidden')}>
+                {t(field.label)}
+              </span>
+            </div>
+          );
+        })}
       </div>
+    ),
+  });
+
+  return (
+    <div className={cn(TABLE_FRAME, 'relative flex min-h-0 flex-1 flex-col')}>
       <div
         ref={listBox}
         data-choosing={choosing ? '' : undefined}
@@ -1113,8 +1190,14 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       >
         <BlockedTip root={listBox} entryOf={blockedEntryOf} />
         <WindowedRows
-          role={view.grouping === null ? 'treegrid' : 'grid'}
+          // A tree grid in every grouping: a group's head is a row whose items sit a level under it (D-428).
+          role="treegrid"
           label={label}
+          multiselectable={work.rights.edit ? true : undefined}
+          colCount={columns?.length}
+          {...(columns === null ? {} : { head: listHead(columns) })}
+          // Over the rows' foot, the bar of the chosen rows: a row the keys reach stays clear of it.
+          insetBottom={choosing && !phone ? sizes.bulkBar : 0}
           rows={shown}
           rowHeight={rowHeight}
           heightOf={heightOf}
@@ -1171,11 +1254,14 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                   {...attributes}
                   role="row"
                   aria-level={1}
+                  // Its items are a level under it, shown: a group does not fold yet.
+                  aria-expanded
                   className={cn(attributes.className, 'focus-visible:-outline-offset-focus')}
                 >
                   <div
                     ref={innerBox(line.key)}
                     role="gridcell"
+                    aria-colspan={columns?.length}
                     className={cn(
                       'flex h-full items-end gap-3 border-b-hairline border-table-divider pb-2 pl-2',
                       !phone && keyOfLine(line) === firstKey
@@ -1236,7 +1322,12 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                   role="row"
                   className={cn(attributes.className, 'focus-visible:-outline-offset-focus')}
                 >
-                  <div ref={innerBox(line.key)} role="gridcell" className="h-full pt-2 pb-1 pl-2">
+                  <div
+                    ref={innerBox(line.key)}
+                    role="gridcell"
+                    aria-colspan={columns?.length}
+                    className="h-full pt-2 pb-1 pl-2"
+                  >
                     <div
                       {...(line.blocked === undefined
                         ? { role: 'alert' }
@@ -1284,7 +1375,12 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                   }}
                   className={cn(attributes.className, 'focus-visible:-outline-offset-focus')}
                 >
-                  <div ref={innerBox(line.key)} role="gridcell" className="h-full">
+                  <div
+                    ref={innerBox(line.key)}
+                    role="gridcell"
+                    aria-colspan={columns?.length}
+                    className="h-full"
+                  >
                     <button
                       type="button"
                       tabIndex={-1}
@@ -1309,7 +1405,12 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                   role="row"
                   className={cn(attributes.className, 'focus-visible:-outline-offset-focus')}
                 >
-                  <div ref={innerBox(line.key)} role="gridcell" className="h-full">
+                  <div
+                    ref={innerBox(line.key)}
+                    role="gridcell"
+                    aria-colspan={columns?.length}
+                    className="h-full"
+                  >
                     <AddItem
                       target={{ parent: line.stage, projectId: work.project.id }}
                       depth={line.depth}
@@ -1342,7 +1443,12 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                   }}
                   className={cn(attributes.className, 'focus-visible:-outline-offset-focus')}
                 >
-                  <div ref={innerBox(line.key)} role="gridcell" className="h-full">
+                  <div
+                    ref={innerBox(line.key)}
+                    role="gridcell"
+                    aria-colspan={columns?.length}
+                    className="h-full"
+                  >
                     {editing ? (
                       <AddItem
                         target={{ parent: line.stage, projectId: work.project.id }}
@@ -1419,6 +1525,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                     canReopen={reopenStatus !== undefined}
                     noun={containerNoun}
                     stop={attributes.tabIndex}
+                    span={columns?.length}
                     actions={stageActions}
                     first={!phone && keyOfLine(line) === firstKey}
                   />
@@ -1434,9 +1541,12 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
               <div
                 {...attributes}
                 role="row"
-                aria-level={line.level}
+                // Grouped, an item sits under its group's head: a level below it.
+                aria-level={view.grouping === null ? line.level : line.level + 1}
                 aria-expanded={line.hasChildren ? line.expanded : undefined}
-                aria-selected={opened}
+                // Selected is chosen (D-416), where rows can be chosen; the row open in the panel is the current one.
+                aria-selected={work.rights.edit ? isChosen : undefined}
+                aria-current={opened ? 'true' : undefined}
                 onFocus={(event) => {
                   // The list's own: the row with the tab stop.
                   attributes.onFocus();

@@ -134,8 +134,11 @@ export const useListDrag = ({
       const { x, y } = pointer.current;
       if (lifted.current !== null)
         lifted.current.style.transform = `translate(${String(x - moving.dx)}px, ${String(y - moving.dy)}px)`;
-      // The copy's top in the List: the place nearest it is the one drawn under it.
-      const top = y - moving.dy - scroll.getBoundingClientRect().top + scroll.scrollTop;
+      // The copy's top among the rows, measured from where they start (below the head row, D-428): the place nearest it is
+      // the one drawn under it.
+      const rows = scroll.lastElementChild;
+      const rowsStart = rows instanceof HTMLElement ? rows.offsetTop : 0;
+      const top = y - moving.dy - scroll.getBoundingClientRect().top + scroll.scrollTop - rowsStart;
       const found = nearestGap(moving.gaps, moving.tops, top);
       if (found === null || found.index === now.gap) return;
       latest.current.beforeShift(null);

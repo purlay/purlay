@@ -17,20 +17,28 @@ import type { ListDrag } from './manual-order';
 import type { Note, ProjectWork, WorkActions, WorkView } from './project-views';
 import { Assignee, Person, StatusMenu } from './row-parts';
 import type { Line } from './tree-lines';
+import { LIST_FIELDS } from '../parts/view-fields';
 
-/** The columns' widths, as the design narrows them at 1360 and drops Priority at 1180. */
+/** The columns' widths, as the design narrows them at 1360; below 1180 the List draws no Priority column (`useBelowLaptop`). */
 export const COL = {
   check: 'w-9 shrink-0',
   status: 'w-list-status shrink-0 max-desk:w-list-status-narrow',
   who: 'w-list-who shrink-0 max-desk:w-list-who-narrow',
   due: 'w-list-due shrink-0 max-desk:w-list-due-narrow max-laptop:w-list-due-laptop',
-  prio: 'w-list-prio shrink-0 max-desk:w-list-prio-narrow max-laptop:hidden',
+  prio: 'w-list-prio shrink-0 max-desk:w-list-prio-narrow',
   // The who-and-when columns (notion-gap #2), hidden until a view shows them: a person's width and a date's.
   createdBy: 'w-list-who shrink-0 max-desk:w-list-who-narrow',
   editedBy: 'w-list-who shrink-0 max-desk:w-list-who-narrow',
   edited: 'w-list-due shrink-0 max-desk:w-list-due-narrow max-laptop:w-list-due-laptop',
 } as const;
 const cellClasses = 'flex h-full min-w-0 items-center px-2';
+
+/** The List's columns in the order they are drawn: the box, the item, then the fields it does not hide (D-428). */
+export const listColumns = (hidden: ReadonlySet<string>): readonly string[] => [
+  'check',
+  'title',
+  ...LIST_FIELDS.map((field) => field.key).filter((key) => !hidden.has(key)),
+];
 const phoneOff = 'max-phone:hidden';
 /**
  * On a phone the box's column costs a title's room (D-383), so it is drawn only while rows are chosen (`data-choosing` on the
@@ -74,8 +82,13 @@ export interface RowContext {
   readonly itemsNow: () => readonly SnapshotItem[];
   /** Whether the List shows the manual order a step changes (`listDrag`). */
   readonly order: ListDrag;
-  /** The columns the view hides (`parts/view-fields.ts`). */
+  /** The columns the view hides (`parts/view-fields.ts`), and Priority below a laptop's width. */
   readonly hidden: ReadonlySet<string>;
+  /**
+   * The columns drawn, in order (`listColumns`), whose places the cells name (`aria-colindex`); none on a phone, whose row is
+   * no table of columns.
+   */
+  readonly columns: readonly string[] | null;
   /** The day an instant falls on in the workspace's zone (`useWorkspaceDays`), read once for every row. */
   readonly dayOf: (instant: string) => string;
 }
@@ -148,7 +161,11 @@ export const RowBody = memo(function RowBody({
   ctx,
 }: RowBodyProps): React.JSX.Element {
   const { t, locale, format } = useI18n();
-  const { work, actions, reduced, inner, choose, open, measure, keyOf, hidden, dayOf } = ctx;
+  const { work, actions, reduced, inner, choose, open, measure, keyOf, hidden, dayOf, columns } =
+    ctx;
+  /** A cell's place among the columns drawn, for a screen reader; none where the row is no table of columns. */
+  const at = (column: string): number | undefined =>
+    columns === null ? undefined : columns.indexOf(column) + 1;
   // The row's own item as the held snapshot has it now: a change of it is drawn here in the change's own task (D-369).
   const item = useSnapshotRow(ctx.workspaceId, work.project.id, line.item);
   const due = item.dueOn;
@@ -178,6 +195,7 @@ export const RowBody = memo(function RowBody({
     >
       <div
         role="gridcell"
+        aria-colindex={at('check')}
         className={cn(COL.check, 'flex h-full items-center px-2', phoneChooseCellClasses)}
       >
         {/* Every row shows its box, the open one too (D-383: the owner's "always visible"; the design drew none on the open
@@ -204,6 +222,7 @@ export const RowBody = memo(function RowBody({
       </div>
       <div
         role="gridcell"
+        aria-colindex={at('title')}
         className="relative flex h-full min-w-0 flex-1 items-center gap-2 pr-2"
         style={{
           paddingInlineStart: `calc(var(--space-6) * ${String(line.depth - 1)} + var(--space-1))`,
@@ -442,6 +461,7 @@ export const RowBody = memo(function RowBody({
       {hidden.has('status') ? null : (
         <div
           role="gridcell"
+          aria-colindex={at('status')}
           className={cn(COL.status, cellClasses, 'max-phone:w-auto max-phone:pr-2')}
         >
           <StatusMenu
@@ -456,13 +476,18 @@ export const RowBody = memo(function RowBody({
         </div>
       )}
       {hidden.has('assignee') ? null : (
-        <div role="gridcell" className={cn(COL.who, cellClasses, phoneOff)}>
+        <div
+          role="gridcell"
+          aria-colindex={at('assignee')}
+          className={cn(COL.who, cellClasses, phoneOff)}
+        >
           <Assignee work={work} item={item} named />
         </div>
       )}
       {hidden.has('due') ? null : (
         <div
           role="gridcell"
+          aria-colindex={at('due')}
           className={cn(
             COL.due,
             cellClasses,
@@ -486,7 +511,11 @@ export const RowBody = memo(function RowBody({
         </div>
       )}
       {hidden.has('priority') ? null : (
-        <div role="gridcell" className={cn(COL.prio, cellClasses, phoneOff)}>
+        <div
+          role="gridcell"
+          aria-colindex={at('priority')}
+          className={cn(COL.prio, cellClasses, phoneOff)}
+        >
           <PriorityMark
             priority={item.priority}
             label={t(`projects.priority.${item.priority}`)}
@@ -497,6 +526,7 @@ export const RowBody = memo(function RowBody({
       {hidden.has('createdBy') ? null : (
         <div
           role="gridcell"
+          aria-colindex={at('createdBy')}
           className={cn(COL.createdBy, cellClasses, 'text-control font-normal', phoneOff)}
         >
           <Person work={work} personId={item.createdBy} named />
@@ -505,6 +535,7 @@ export const RowBody = memo(function RowBody({
       {hidden.has('editedBy') ? null : (
         <div
           role="gridcell"
+          aria-colindex={at('editedBy')}
           className={cn(COL.editedBy, cellClasses, 'text-control font-normal', phoneOff)}
         >
           <Person work={work} personId={item.updatedBy} named />
@@ -513,6 +544,7 @@ export const RowBody = memo(function RowBody({
       {hidden.has('edited') ? null : (
         <div
           role="gridcell"
+          aria-colindex={at('edited')}
           className={cn(
             COL.edited,
             cellClasses,

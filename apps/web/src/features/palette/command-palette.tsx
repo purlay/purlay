@@ -169,10 +169,19 @@ const sourceOf = (module: ModuleManifestOf): React.LazyExoticComponent<PaletteSo
   return made;
 };
 
-/** A module's rows, with the words they were made for. */
+/** The current option and the list it was chosen in (`listOf`). */
+interface Selection {
+  readonly id: string;
+  readonly list: string;
+}
+
+/** Which list the palette shows: the first one or a second step's, with the words typed in it. */
+const listOf = (onStep: boolean, query: string): string => `${onStep ? 'step' : 'first'}:${query}`;
+
+/** A module's rows, with the words they were made for; `null` for a source that failed, which holds nothing for any words. */
 interface Sourced {
   readonly items: readonly PaletteItem[];
-  readonly query: string;
+  readonly query: string | null;
 }
 
 /** A module's source that failed to render: its rows leave the palette, so they cannot hold its pin (`sourcesBehind`). */
@@ -205,12 +214,11 @@ const ModuleSources = ({
             fallback={
               <DroppedSource
                 onDrop={() => {
-                  onItems((was) => {
-                    if (!(module.id in was)) return was;
-                    return Object.fromEntries(
-                      Object.entries(was).filter(([id]) => id !== module.id),
-                    );
-                  });
+                  onItems((was) =>
+                    was[module.id]?.query === null
+                      ? was
+                      : { ...was, [module.id]: { items: [], query: null } },
+                  );
                 }}
               />
             }
@@ -265,6 +273,12 @@ const Body = ({ onClose, from, stepBack }: BodyProps): React.JSX.Element => {
   const describe = useDescribeFailure();
   const core = usePaletteItems();
   const [sourced, setSourced] = useState<Readonly<Record<string, Sourced>>>({});
+  const modules = useModules();
+  // The modules whose sources the palette waits on before it pins a row (`sourcesBehind`).
+  const sourceIds = useMemo(
+    () => running(modules).flatMap((module) => (sourceOf(module) === null ? [] : [module.id])),
+    [modules],
+  );
   const items = useMemo(
     () => [...core, ...Object.values(sourced).flatMap((source) => source.items)],
     [core, sourced],
@@ -273,9 +287,16 @@ const Body = ({ onClose, from, stepBack }: BodyProps): React.JSX.Element => {
   const listId = `${base}-list`;
   const [query, setQuery] = useState('');
   // The current option by its id, not its place: a source that answers late adds rows above it, and Enter must still do what is
-  // highlighted (#1795). Null until one is pinned: then the first row the arrows stop on.
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // highlighted (#1795). Kept with the list it was chosen in, so one chosen for other words is no choice here: a pin whose effect
+  // React runs after the next key's reset (a commit's effects flushed ahead of a typed key) cannot outlive the words it was for.
+  // None until one is pinned: then the first row the arrows stop on.
+  const [selection, setSelection] = useState<Selection | null>(null);
   const [onStep, setOnStep] = useState<OnStep | null>(null);
+  const list = listOf(onStep !== null, query);
+  const selectedId = selection?.list === list ? selection.id : null;
+  const setSelectedId = (id: string | null): void => {
+    setSelection(id === null ? null : { id, list });
+  };
   // The words the modules are asked with: none in a second step, whose choices are its own.
   const sourceQuery = onStep === null ? query : '';
   const [failed, setFailed] = useState<string | null>(null);
@@ -355,16 +376,20 @@ const Body = ({ onClose, from, stepBack }: BodyProps): React.JSX.Element => {
   // drawn. Not the messages' search row, which is first only until the find answers, and never on an untyped list, whose first
   // group is the item actions a module hands up a moment after the palette opens.
   // Nor while a module still shows the rows it made for the words before: they are handed up after the list is drawn, so its rows
-  // for these words (an item found by its key) would come in above a row pinned a moment too soon. A module not loaded yet does
-  // not hold it: its rows coming late are what the pin is for.
+  // for these words (an item found by its key) would come in above a row pinned a moment too soon. A module whose source has not
+  // arrived yet (its chunk loads as the palette opens) holds it too, or the find's row of the same letters would keep Enter from
+  // the item the key names; one that failed holds nothing. Until then the first row is current without being pinned.
   const firstShownId = current?.item.id;
   const firstShownGroup = current?.item.group;
-  const sourcesBehind = Object.values(sourced).some((source) => source.query !== sourceQuery);
+  const sourcesBehind = sourceIds.some((id) => {
+    const source = sourced[id];
+    return source === undefined || (source.query !== null && source.query !== sourceQuery);
+  });
   useEffect(() => {
     if (selectedId !== null || !typed || firstShownId === undefined || sourcesBehind) return;
     if (firstShownGroup === 'search') return;
-    setSelectedId(firstShownId);
-  }, [selectedId, typed, firstShownId, firstShownGroup, sourcesBehind]);
+    setSelection({ id: firstShownId, list });
+  }, [selectedId, typed, firstShownId, firstShownGroup, sourcesBehind, list]);
 
   // The current option stays in view as the arrows move it — with its group's heading when it is the
   // group's first, so wrapping round to the top never leaves the list opening on a nameless row.
@@ -381,7 +406,7 @@ const Body = ({ onClose, from, stepBack }: BodyProps): React.JSX.Element => {
   const back = (): boolean => {
     if (onStep === null) return false;
     setQuery(onStep.query);
-    setSelectedId(onStep.from);
+    setSelection({ id: onStep.from, list: listOf(false, onStep.query) });
     setOnStep(null);
     setFailed(null);
     return true;

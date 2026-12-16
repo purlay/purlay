@@ -55,9 +55,10 @@ interface ModuleLink {
  * the palette opened and what is typed: what a module offers for the thing in focus, or for a thing named by its key (D-420).
  *
  * **Its contract with the palette:** it hands up its rows (`onItems`) after every render in which `query` changed, an empty
- * list included, so the palette knows its rows are for the words typed. Until it has, the palette pins no row for those words
- * (the current option kept by what it is, #1795), so a source that stops answering would leave the first row free to move. A
- * source that fails to render is dropped from the palette's rows, and holds nothing.
+ * list included, so the palette knows its rows are for the words typed. Until it has, its chunk still loading included, the
+ * palette pins no row for those words (the current option kept by what it is, #1795): the first row is current but not pinned,
+ * so a source that never answers leaves it free to move. A source that fails to render is dropped from the palette's rows, and
+ * holds nothing.
  */
 export type PaletteSource = React.ComponentType<{
   readonly onItems: (items: readonly PaletteItem[]) => void;

@@ -671,7 +671,7 @@ test.describe('work inside a project', () => {
       scroller.scrollTop = 300;
     });
     const low = await partlyCovered('bar');
-    const lowRow = rowTitled(low.title.match(/Kalem \d+/)?.[0] ?? '');
+    const lowRow = rowTitled(/Kalem \d+/.exec(low.title)?.[0] ?? '');
     const box = lowRow.getByRole('checkbox');
     const at = await centre(box);
     await page.mouse.click(at.x, at.y);
@@ -682,7 +682,7 @@ test.describe('work inside a project', () => {
     await page.reload();
     await projectReady(page, name);
     const high = await partlyCovered('head');
-    const title = high.title.match(/Kalem \d+/)?.[0] ?? '';
+    const title = /Kalem \d+/.exec(high.title)?.[0] ?? '';
     const where = await centre(rowTitled(title).locator(`span[title="${title}"]`));
     await page.mouse.click(where.x, where.y);
     await expect(

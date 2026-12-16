@@ -474,7 +474,7 @@ describe('a head row of column heads inside the scroller (the List, D-429)', () 
     });
     return {
       ...view,
-      drawWith: (columns) => {
+      drawWith: (columns): void => {
         view.rerender(list(columns));
       },
     };
@@ -688,7 +688,7 @@ describe('a head row of column heads inside the scroller (the List, D-429)', () 
     });
     press('ArrowUp');
     press('End');
-    expect(document.activeElement).toBe(head(view, 'due'));
+    expectFocusOn(head(view, 'due'));
     view.drawWith(['check', 'title', 'status']);
     // Without the column the grid would have no stop at all, and Tab would pass it by.
     expect(stops(view)).toEqual(['Row 1']);
@@ -707,7 +707,7 @@ describe('a head row of column heads inside the scroller (the List, D-429)', () 
     press('ArrowDown');
     view.drawWith(['check', 'title', 'status']);
     press('ArrowUp');
-    expect(document.activeElement).toBe(head(view, 'title'));
+    expectFocusOn(head(view, 'title'));
   });
 
   test('on a head, ↑ and Space do not scroll the list (nothing is above the head; a head is not a button)', () => {
@@ -717,11 +717,11 @@ describe('a head row of column heads inside the scroller (the List, D-429)', () 
     });
     press('ArrowUp');
     const title = head(view, 'title');
-    expect(document.activeElement).toBe(title);
+    expectFocusOn(title);
     // `fireEvent` answers false when the default was prevented.
     expect(fireEvent.keyDown(title, { key: 'ArrowUp' })).toBe(false);
     expect(fireEvent.keyDown(title, { key: ' ' })).toBe(false);
-    expect(document.activeElement).toBe(title);
+    expectFocusOn(title);
     // The box's head is a control: Space is its own, to choose every row.
     press('Home');
     const box = view.getByRole('checkbox', { name: 'Select all' });

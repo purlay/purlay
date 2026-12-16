@@ -115,6 +115,26 @@ describe('a narrow window', () => {
     await expectNoAxeViolations(panel);
   });
 
+  test('hides the whole screen under it from a screen reader, what the screen draws while it is open included', async () => {
+    const { view } = await open(channel, true);
+    const screen = document.querySelector<HTMLElement>('[data-shell="work"]');
+    if (screen === null) throw new Error('no screen beside the sidebar');
+    // A live region keeps its ancestors visible to Radix's one-time hiding, the screen's own box among them (#1839).
+    expect(screen.querySelector('main [aria-live]')).not.toBeNull();
+    await person().click(view.getByRole('button', { name: 'Open navigation' }));
+    await settle();
+    // A screen drawn anew under the open drawer: a channel restored, a notice replaced by its conversation.
+    const drawnAfter = document.createElement('button');
+    drawnAfter.textContent = 'Drawn after the drawer opened';
+    screen.querySelector('main')?.append(drawnAfter);
+    expect(view.queryByRole('button', { name: 'Drawn after the drawer opened' })).toBeNull();
+    expect(view.queryByRole('button', { name: 'Open navigation' })).toBeNull();
+
+    await person().keyboard('{Escape}');
+    await settle();
+    expect(view.getByRole('button', { name: 'Drawn after the drawer opened' })).toBeDefined();
+  });
+
   test('Escape closes it and puts focus back on the toggle', async () => {
     const { view } = await open(channel, true);
     const toggle = view.getByRole('button', { name: 'Open navigation' });

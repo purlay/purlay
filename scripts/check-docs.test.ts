@@ -50,14 +50,16 @@ afterAll(() => {
 const aCopy = (): string => {
   const root = mkdtempSync(join(tmpdir(), 'check-docs-'));
   copies.push(root);
-  const listed = Bun.spawnSync(['git', 'ls-files', '--cached', '--others', '--exclude-standard']);
-  if (listed.exitCode !== 0) {
+  if (!existsSync('.git')) {
     cpSync('.', root, {
       recursive: true,
       filter: (source) => !source.split(/[\\/]/).includes('node_modules'),
     });
     return root;
   }
+  const listed = Bun.spawnSync(['git', 'ls-files', '--cached', '--others', '--exclude-standard']);
+  // In a repository, a git that fails is a fault of the run: a copy of everything would hide it.
+  if (listed.exitCode !== 0) throw new Error(`git ls-files failed: ${listed.stderr.toString()}`);
   const files = listed.stdout.toString().trim().split('\n');
   for (const file of files) if (existsSync(file)) cpSync(file, join(root, file));
   return root;

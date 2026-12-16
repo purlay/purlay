@@ -12,6 +12,7 @@ import {
   isCategory,
   main,
   baseNumbers,
+  builtOn,
   numbersOf,
   nextNumber,
   parseDecision,
@@ -221,7 +222,7 @@ describe('the decision commands', () => {
       const made = readFileSync(join(root, destination), 'utf8');
       expect(made).toStartWith(`# ${D}2. Second record\n`);
       expect(made).toMatch(/\*\*Decided \(the owner, \d{4}-\d{2}-\d{2}\)\.\*\*/);
-      // Two pull requests that each add a decision then share no line to conflict on.
+      // Two pull requests that each add a decision then do not both edit the README.
       expect(readFileSync(join(root, RECORD, 'README.md'), 'utf8')).toBe(document(renderIndex()));
       expect(readFileSync(join(root, 'README.md'), 'utf8')).toBe(repositoryReadme);
     } finally {
@@ -269,6 +270,104 @@ describe('the decision commands', () => {
     for (const branch of ['x;rm -rf', '../main', '', 'a b', 'refs/heads/']) {
       expect(baseNumbers(branch, git), branch).toBe('');
     }
+  });
+
+  test('base reads a commit named by its hash, and with no name the commit HEAD was built on (its first parent)', () => {
+    const [built, other] = ['a'.repeat(40), 'b'.repeat(40)];
+    const asked: string[][] = [];
+    const git = (args: readonly string[]): string | undefined => {
+      asked.push([...args]);
+      if (args[0] === 'cat-file')
+        return `tree ${'c'.repeat(40)}\nparent ${built}\nparent ${other}\nauthor x\n`;
+      return args[0] === 'fetch' ? '' : `docs/decisions/data/${D}7-x.md\n`;
+    };
+    expect(baseNumbers(other, git)).toBe('7');
+    expect(builtOn(git)).toBe(built);
+    expect(asked).toEqual([
+      ['fetch', '--depth=1', '--no-tags', 'origin', other],
+      ['ls-tree', '-r', '--name-only', 'FETCH_HEAD', RECORD],
+      ['cat-file', '-p', 'HEAD'],
+    ]);
+    // A commit with no parent, or none to read, names no base: the command then refuses.
+    expect(builtOn((args) => (args[0] === 'cat-file' ? `tree ${built}\nauthor x\n` : ''))).toBe('');
+    expect(builtOn(() => undefined)).toBe('');
+
+    // Named nothing, the command reads the commit HEAD was built on: what CI runs.
+    const out = spyOn(console, 'log').mockImplementation(() => undefined);
+    try {
+      asked.length = 0;
+      expect(main(['base'], aRecord({}), git)).toBe(0);
+      expect(asked[1]).toEqual(['fetch', '--depth=1', '--no-tags', 'origin', built]);
+    } finally {
+      out.mockRestore();
+    }
+  });
+
+  describe('base, in a clone CI makes of a pull request', () => {
+    /** Runs git in one directory, and answers its output, or undefined when it failed (the type `main` takes). */
+    const gitIn =
+      (directory: string) =>
+      (args: readonly string[]): string | undefined => {
+        const done = Bun.spawnSync(['git', '-C', directory, ...args], {
+          env: {
+            ...process.env,
+            GIT_AUTHOR_NAME: 'x',
+            GIT_AUTHOR_EMAIL: 'x@x',
+            GIT_COMMITTER_NAME: 'x',
+            GIT_COMMITTER_EMAIL: 'x@x',
+          },
+        });
+        return done.exitCode === 0 ? done.stdout.toString() : undefined;
+      };
+    const must = (answer: string | undefined): string => {
+      if (answer === undefined) throw new Error('a git command of the setup failed');
+      return answer;
+    };
+    const add = (
+      git: (args: readonly string[]) => string | undefined,
+      directory: string,
+      path: string,
+    ): void => {
+      mkdirSync(join(directory, path, '..'), { recursive: true });
+      writeFileSync(join(directory, path), `# ${/D-\d+/.exec(path)![0]}. x\n`);
+      must(git(['add', '.']));
+      must(git(['commit', '-qm', path]));
+    };
+
+    test('reads the base the tree was built on, not main as it is by then: a decision main got later is not "gone"', () => {
+      const root = aRecord({});
+      const [origin, work, ci] = ['origin', 'work', 'ci'].map((name) => join(root, name)) as [
+        string,
+        string,
+        string,
+      ];
+      for (const directory of [origin, work, ci]) mkdirSync(directory);
+      must(gitIn(origin)(['init', '-q', '--bare', '-b', 'main']));
+      must(gitIn(origin)(['config', 'uploadpack.allowReachableSHA1InWant', 'true']));
+      const git = gitIn(work);
+      must(git(['init', '-q', '-b', 'main']));
+      add(git, work, `${RECORD}/data/${D}1-first.md`);
+      must(git(['push', '-q', origin, 'main']));
+      // The pull request adds D-3; GitHub builds its merge commit on main as it is now.
+      must(git(['checkout', '-q', '-b', 'pull']));
+      add(git, work, `${RECORD}/data/${D}3-pulled.md`);
+      must(git(['checkout', '-q', 'main']));
+      must(git(['merge', '-q', '--no-ff', '--no-edit', 'pull']));
+      must(git(['push', '-q', origin, 'HEAD:refs/pull/1/merge']));
+      // Main then gets D-2 from another pull request, before this one's check runs (or before a rerun).
+      must(git(['reset', '-q', '--hard', 'HEAD^1']));
+      add(git, work, `${RECORD}/data/${D}2-landed-meanwhile.md`);
+      must(git(['push', '-q', origin, 'main']));
+      // CI's clone: the merge commit alone, one commit deep, as `actions/checkout` makes it.
+      const clone = gitIn(ci);
+      must(clone(['init', '-q']));
+      must(clone(['remote', 'add', 'origin', origin]));
+      must(clone(['fetch', '-q', '--depth=1', 'origin', 'refs/pull/1/merge']));
+      must(clone(['checkout', '-q', 'FETCH_HEAD']));
+
+      expect(baseNumbers('main', clone)).toBe('1,2');
+      expect(baseNumbers(builtOn(clone), clone)).toBe('1');
+    });
   });
 
   test('base writes what it found for CI to read, and fails when it found nothing, so the check is never told less', () => {

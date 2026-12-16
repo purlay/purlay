@@ -1055,15 +1055,15 @@ jobs:
           # versions after a dependency bump, silently.
           bun-version-file: package.json
       # A gap in the decision numbers is not an error (D-423): pull requests open at the same time land in any order.
-      # What a gap used to show, a decision renumbered or deleted, is held against the branch this merges into: the
-      # check is told its decision numbers, and each must still be here. A pull request and the queue are told; the
-      # step fails when it cannot read them, so the check is never told less. A push to main is what the queue checked.
-      - name: the decisions of the branch this merges into
+      # What a gap used to show, a decision renumbered or deleted, is held against the commit this tree was built on
+      # (HEAD's first parent: the base GitHub merged a pull request into, or what a queue entry was built on), not the
+      # branch as it is by now, which another merge may have moved. Its decision numbers must all still be here. A pull
+      # request and the queue are told; the step fails when it cannot read them, so the check is never told less. A push
+      # to main is what the queue checked. `merge-queue-workflows.test.ts` holds this wiring.
+      - name: the decisions of the commit this tree was built on
         id: base
         if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
-        env:
-          BASE: ${{ github.base_ref || github.event.merge_group.base_ref }}
-        run: bun run decisions:base -- "$BASE"
+        run: bun run decisions:base
       - name: cross-document references resolve
         env:
           DECISIONS_BASE_NUMBERS: ${{ steps.base.outputs.numbers }}

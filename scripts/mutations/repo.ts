@@ -244,6 +244,23 @@ export const REPO: readonly Mutation[] = [
     tests: ['scripts/point-in-time-recovery.test.ts'],
   },
   {
+    id: 'documents-base-reads-main-as-it-is-now',
+    why: 'a decision lands on main after a pull request’s merge commit was built, and its check calls that decision gone from the pull request, which never had it (D-423)',
+    file: '.github/workflows/ci.yml',
+    find: '        run: bun run decisions:base\n',
+    replace: '        run: bun run decisions:base -- main\n',
+    tests: ['scripts/merge-queue-workflows.test.ts'],
+  },
+  {
+    id: 'documents-base-skips-the-merge-queue',
+    why: 'the queue’s check is told no base numbers, so a renumbered or deleted decision lands on main with nothing to see it (D-423)',
+    file: '.github/workflows/ci.yml',
+    find: "        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'\n        run: bun run decisions:base\n",
+    replace:
+      "        if: github.event_name == 'pull_request'\n        run: bun run decisions:base\n",
+    tests: ['scripts/merge-queue-workflows.test.ts'],
+  },
+  {
     id: 'find-alert-rule-fires-on-a-source-that-is-off',
     why: 'the rule on a skipped search source counts `off` too, so a server that does not run a module alerts for ever (D-326)',
     file: 'docker/alerts/purlay-outbox.rules.yml',

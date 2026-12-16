@@ -1597,6 +1597,15 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/shell/rail.test.tsx'],
   },
   {
+    id: 'projects-saved-chain-drawn-by-last-key',
+    why: 'a saved view sorted by a chain opens sorted by its last key, the one that only breaks ties, not by the key it leads with (D-431)',
+    file: 'apps/web/src/features/projects/views/saved-sort.ts',
+    find: "  const key = 'sorts' in definition ? definition.sorts[0]?.key : definition.sort;",
+    replace:
+      "  const key = 'sorts' in definition ? definition.sorts.at(-1)?.key : definition.sort;",
+    tests: ['apps/web/src/features/projects/views/saved-sort.test.ts'],
+  },
+  {
     id: 'projects-small-button-off-scale',
     why: 'a small Projects button keeps the 10px half step either side, off the scale’s role table, where a 28px control’s side is 8 (D-387, #1711)',
     file: 'apps/web/src/features/projects/parts/work-button.tsx',

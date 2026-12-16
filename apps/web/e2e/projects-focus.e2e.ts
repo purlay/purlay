@@ -747,9 +747,12 @@ test.describe('projects focus', () => {
       name: 'Gece Yarısı',
       slug: `gece-${crypto.randomUUID().slice(0, 8)}`,
     });
-    // The midnight that began the run's day (a new workspace's days are UTC's): the server takes the day before it and this one.
+    // The midnight that ends the run's day (a new workspace's days are UTC's): the page turns from this day to the next, both of
+    // which the server takes, even if the run itself crosses it. A task of the world is due two days on, so the list has a row
+    // on either side.
     const today = wallClock().toISOString().slice(0, 10);
-    const midnight = Date.parse(`${today}T00:00:00.000Z`);
+    const midnight = Date.parse(`${today}T00:00:00.000Z`) + 86_400_000;
+    const tomorrow = new Date(midnight).toISOString().slice(0, 10);
     await deliveriesWorld(person.api, workspace, person.userId, today);
     const page = await person.page();
     // Five minutes before it, more than the test's whole time, for the page to load in; then 23:59:55, and the page's own time
@@ -766,7 +769,7 @@ test.describe('projects focus', () => {
     await expect(sheet).toBeVisible();
     await expect(sheet.locator('[data-d~="drow"]').first()).toBeVisible();
 
-    const newDay = page.waitForRequest((request) => request.url().includes(`today=${today}`));
+    const newDay = page.waitForRequest((request) => request.url().includes(`today=${tomorrow}`));
     await page.clock.pauseAt(new Date(midnight - 5_000));
     await page.clock.runFor(10_000);
     await newDay;

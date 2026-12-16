@@ -95,6 +95,10 @@ const visit = async (
   api: Api = serving(['chat', 'projects']),
   locale?: 'tr',
 ): Promise<Awaited<ReturnType<typeof renderApp>>> => {
+  // The module's screens and its sidebar (the manifest's `sidebar` chunk: the projects, the counts, New item) are chunks of
+  // their own: read before the render, so a cold run (CI's, every file a fresh transpile) does not find the column still
+  // loading after the turns `settle` waits (#1822, as #1810 for the screens).
+  await Promise.all([import('./no-project-screen'), import('./projects-sidebar')]);
   const view = await renderApp(<Outlet />, {
     path,
     api,

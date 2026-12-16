@@ -40,7 +40,7 @@ test.describe('before JavaScript', () => {
 });
 
 test.describe('the swap', () => {
-  test('puts the real frame where the skeleton was: the sidebar and the header do not move', async ({
+  test('puts the real frame where the skeleton was: the sidebar, the header and the rail’s mark do not move', async ({
     browser,
     context,
     signIn,
@@ -61,9 +61,12 @@ test.describe('the swap', () => {
     const skeleton = await before.evaluate(() => {
       const sidebar = document.querySelector('#root div.w-sidebar');
       const header = document.querySelector('#root [data-skeleton-header]');
+      const mark = document.querySelector('#root div.w-rail > span');
+      const box = mark?.getBoundingClientRect();
       return {
         sidebarWidth: sidebar?.getBoundingClientRect().width ?? -1,
         headerHeight: header?.getBoundingClientRect().height ?? -1,
+        mark: box === undefined ? null : [box.x, box.y, box.width, box.height],
       };
     });
     await securityPolicy.settle(bare);
@@ -80,9 +83,12 @@ test.describe('the swap', () => {
     const after = await page.evaluate(() => {
       const sidebar = document.querySelector('aside');
       const header = document.querySelector('header');
+      const mark = document.querySelector('nav[data-shell="rail"] > span:first-child');
+      const box = mark?.getBoundingClientRect();
       return {
         sidebarWidth: sidebar?.getBoundingClientRect().width ?? -1,
         headerHeight: header?.getBoundingClientRect().height ?? -1,
+        mark: box === undefined ? null : [box.x, box.y, box.width, box.height],
       };
     });
     if (narrow) {
@@ -92,6 +98,9 @@ test.describe('the swap', () => {
     } else {
       expect(skeleton.sidebarWidth).toBeGreaterThan(0);
       expect(after.sidebarWidth).toBe(skeleton.sidebarWidth);
+      // The workspace's mark heads the rail: the skeleton holds its square, so only its letter arrives.
+      expect(after.mark).not.toBeNull();
+      expect(skeleton.mark).toEqual(after.mark);
     }
     // The header only exists once a channel screen does; when it does it must match.
     if (after.headerHeight > 0) expect(after.headerHeight).toBe(skeleton.headerHeight);

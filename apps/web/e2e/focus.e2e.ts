@@ -340,10 +340,14 @@ test.describe('focus', () => {
     }
     expect(head.length, `the head's stops: ${head.join(', ')}`).toBe(3);
     // Chat's channel list is its own and unchanged until its redesign: a channel's row draws the ring 2px inward.
-    await sidebar
+    // The row can sit far down a list every earlier test added a room to. WebKit scrolls a focused element into view a moment
+    // after `focus()` returns (measured: the list still at 0 right after it, the row thousands of pixels below), so the ring is
+    // measured once the row is in the window, as a person would see it (#1841).
+    const row = sidebar
       .getByRole('navigation', { name: 'Channels', exact: true })
-      .getByRole('link', { name: new RegExp(made.name) })
-      .focus();
+      .getByRole('link', { name: new RegExp(made.name) });
+    await row.focus();
+    await expect(row).toBeInViewport({ ratio: 1 });
     const channel = await shellRingOfFocused(page);
     expect(channel?.offset, 'a channel row').toBe('-2px');
     expect(channel?.cut, 'a channel row: nothing cuts it').toEqual([]);

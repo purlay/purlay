@@ -45,6 +45,7 @@ export const ALWAYS = [
   'docker-compose.yml',
   'tsconfig.json',
   'scripts/ci-proof.ts',
+  'scripts/ci-images.ts',
 ] as const;
 
 /** One kind of file a family never reads, and why that is so. */

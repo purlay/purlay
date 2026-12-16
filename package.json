@@ -32,6 +32,7 @@
     "ci:scope": "bun run scripts/ci-scope.ts",
     "ci:proof": "bun run scripts/ci-proof.ts",
     "ci:gate": "bun run scripts/ci-gate.ts",
+    "ci:images": "bun run scripts/ci-images.ts",
     "check:docs": "python3 scripts/check-docs.py && bun run scripts/decisions.ts index --check",
     "decision:new": "bun run scripts/decisions.ts new",
     "decisions:index": "bun run scripts/decisions.ts index",

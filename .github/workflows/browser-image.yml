@@ -3,12 +3,17 @@ name: browser-image
 # The browsers of CI run from the maker's pinned image (D-304). Its registry stalls one pull in about twenty-five, so this
 # copies the very same digest to this repository's registry, which the runners reach without leaving GitHub (D-411). The
 # copy is by digest: nothing in the image changes, and a copy whose digest differs is refused.
+#
+# The database images CI starts are copied here too, from Docker Hub, which refuses anonymous pulls from the runners' shared
+# addresses (D-430, #1863). The name stays: a run by hand of a branch's version needs the file on main under this name.
 on:
   push:
     branches: [main]
     paths:
       - .github/actions/browsers/action.yml
       - .github/workflows/browser-image.yml
+      - docker-compose.yml
+      - scripts/ci-images.ts
   workflow_dispatch:
 
 permissions:
@@ -63,3 +68,30 @@ jobs:
             exit 1
           fi
           echo "copied $source to $target:$tag"
+
+  databases:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      # Push the images to this repository's container registry.
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: copy the pinned database images by digest
+        env:
+          # The copy reads Docker Hub: signed in when the read-only token is set (docs/runbooks/ci-images.md).
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: bun run ci:images -- mirror

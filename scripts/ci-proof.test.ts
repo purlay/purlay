@@ -1105,13 +1105,8 @@ describe('the workflow', () => {
     const job = workflow.jobs[name];
     describe(name, () => {
       test('may read the runs, caches and artifacts a proof is checked against', () => {
-        // The browser jobs also read this repository's registry, where their pinned image is (D-411).
-        const browsers = name === 'browser' || name === 'webkit';
-        expect(job?.permissions).toEqual({
-          contents: 'read',
-          actions: 'read',
-          ...(browsers ? { packages: 'read' } : {}),
-        });
+        // Each also reads this repository's registry, where the pinned browser image (D-411) and database images (D-430) are.
+        expect(job?.permissions).toEqual({ contents: 'read', actions: 'read', packages: 'read' });
       });
 
       const steps = job?.steps ?? [];

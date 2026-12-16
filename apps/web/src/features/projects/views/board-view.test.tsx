@@ -615,12 +615,13 @@ describe('a card carried by the pointer', () => {
     carry(x, 590);
     expect(target.className).toContain('outline-work-focus');
     expect(target.className).not.toContain('outline-drop-edge');
-    expect(target.className).not.toContain('bg-board-tint-neutral bg-');
+    // The drop target wears its hue's tint instead of the well's ground, never both (D-421).
+    expect(target.className).not.toContain('bg-board-well');
     expect(target.className.match(/\bbg-board-tint-\w+/g)).toHaveLength(1);
     // The rest are wells at rest.
     for (const well of wells.filter((each) => each !== target)) {
       expect(well.className).not.toContain('outline-work-focus');
-      expect(well.className).toContain('bg-board-tint-neutral');
+      expect(well.className).toContain('bg-board-well');
     }
     act(() => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
@@ -1005,12 +1006,10 @@ describe('coloured columns (D-392)', () => {
     if (todo === undefined || doing === undefined || done === undefined)
       throw new Error('no column');
     for (const column of [todo, doing, done]) {
-      // The well: the neutral column tint inside a hairline, the same for every status, so the hue tints nothing at rest.
-      expect(classes(column)).toContain('bg-board-tint-neutral');
+      // The well: its own ground (D-421) inside a hairline, the same for every status, so the hue tints nothing at rest.
+      expect(classes(column)).toContain('bg-board-well');
       expect(classes(column)).toContain('inset-ring-edge-container');
-      expect(classes(column).filter((name) => name.startsWith('bg-'))).toEqual([
-        'bg-board-tint-neutral',
-      ]);
+      expect(classes(column).filter((name) => name.startsWith('bg-'))).toEqual(['bg-board-well']);
       expect(classes(body(column)).some((name) => name.startsWith('bg-'))).toBe(false);
       // No band and no hue line on the head: the pill carries the status.
       expect(classes(head(column)).some((name) => name.startsWith('bg-pill-'))).toBe(false);

@@ -1,7 +1,7 @@
 /**
  * The application frame before there is anything to put in it.
  *
- * Rail, sidebar, header, a few message rows and the composer, drawn as shapes. It is
+ * Rail and its mark, sidebar, header, a few message rows and the composer, drawn as shapes. It is
  * what `AppProviders` shows while the first catalogue loads, and it is the markup
  * the build will prerender into `index.html` (D-50, #141): the first paint is real
  * layout, and the JavaScript fills it rather than creating it. So it must hold no
@@ -18,8 +18,11 @@ import { Skeleton } from '../ui/skeleton';
 
 export const AppSkeleton = (): React.JSX.Element => (
   <div aria-hidden="true" className="flex h-screen bg-surface-100">
-    {/* The rail holds places, not the workspace (D-206): nothing on it to draw before they load. */}
-    <div className="w-rail shrink-0 border-r-hairline border-nav-border bg-nav-rail max-narrow:hidden" />
+    {/* The workspace's mark heads the rail (`rail.tsx`): its square is drawn where it will be, and only its letter, a word,
+        arrives with the page. The places below it are the modules' and are not known yet. */}
+    <div className="flex w-rail shrink-0 flex-col items-center border-r-hairline border-nav-border bg-nav-rail py-3 max-narrow:hidden">
+      <span className="size-10 shrink-0 rounded-row bg-accent" />
+    </div>
     <div className="flex w-sidebar shrink-0 flex-col border-r-hairline max-narrow:hidden border-nav-border bg-nav-surface pb-3">
       <div className="flex h-header shrink-0 items-center border-b-hairline border-nav-border px-5">
         <Skeleton className="w-members" />

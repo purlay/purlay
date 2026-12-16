@@ -205,13 +205,17 @@ test.describe('an item’s context menu', () => {
     // A letter jumps to the first entry it starts, as in any menu.
     await page.keyboard.press('c');
     await expect(menu.getByRole('menuitem', { name: /^Change due date/ })).toBeFocused();
-    // The arrows walk it to Move to stage….
+    // The arrows walk it to Move to stage…, one entry a press. The menu moves the focus a task after the key (Radix's roving
+    // focus defers it), so each step is waited for before the next press: a press made on a stale read of the focus walked past
+    // the entry to Delete (#1834).
     const move = menu.getByRole('menuitem', { name: 'Move to stage…' });
-    for (let press = 0; press < 12; press++) {
-      if (await move.evaluate((element) => element === document.activeElement)) break;
+    const walk = [/^Copy ID/, /^Copy link/, /^Add sub-item/].map((name) =>
+      menu.getByRole('menuitem', { name }),
+    );
+    for (const entry of [...walk, move]) {
       await page.keyboard.press('ArrowDown');
+      await expect(entry).toBeFocused();
     }
-    await expect(move).toBeFocused();
     await page.keyboard.press('Enter');
     const places = page.getByRole('listbox', { name: 'Move to stage…' });
     await expect(places).toBeVisible();

@@ -17,7 +17,7 @@ way. The limit is Docker Hub's, counted per address over hours: no wait inside a
   two tries; then Docker Hub, signed in when the secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` are set and anonymously
   otherwise, four tries with waits of 15, 45 and 90 seconds. Each pull stops after a minute. A refusal answers at once, so
   an image Docker Hub keeps refusing costs about two and a half minutes; if every pull stalled instead, an image would cost
-  eight and a half, and the job's own timeout ends it first. A copy the registry does not have, or will not let the job read
+  eight and a half, and the step's own bound of six minutes ends it first. A copy the registry does not have, or will not let the job read
   (a fork's run, or a pin changed by a pull request that is not on main yet), goes to Docker Hub at once.
 - **Compose starts the digest that was pulled**: the step writes a compose file naming the copies and points `COMPOSE_FILE`
   at it for the rest of the job, so `docker compose up` finds every image already there and pulls nothing. The pinned

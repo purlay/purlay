@@ -1897,7 +1897,9 @@ numbers (overdue, due in the next 7 days, finished in the last 7 days, each open
 **Needs attention** (late and at-risk projects, worst first), the blocked items, and the recorded week, **What changed**: a
 project's changes of health, finishes and moved dates, each written when it happened and never rebuilt. A week that begins
 before recording did says it was recorded in part, and a workspace whose time zone is not set reads its days in UTC and tells
-its owners and admins once; the zone is set in Settings → General (D-375). The **Table** sorts by its headers (health, worst
+its owners and admins once; the zone is set in Settings → General (D-375). When the workspace's day turns at its midnight, the
+Overview and My work keep the day before's numbers and rows on screen until the new day's arrive: an open list stays open, and
+Escape still gives focus back to the number that opened it (D-421). The **Table** sorts by its headers (health, worst
 first and grouped, by default), says how many projects it shows and in which order, and offers the filter that would show
 more when nothing matches. The **Weekly review** walks the late and at-risk projects in meeting order: each is marked
 discussed and takes a note that stays on this device only. **Export** writes what is on screen as a spreadsheet (separator

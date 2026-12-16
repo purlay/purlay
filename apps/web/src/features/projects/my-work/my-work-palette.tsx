@@ -3,7 +3,7 @@
  * else the rows chosen, and a row named by its key, each offered as the row's menu offers it (`useMineActions`), Move to going on
  * to the four sections as M's menu lists them.
  */
-import type { WorkItem } from '@purlay/types';
+import { itemKeyOf, parseItemKey, type WorkItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import type { PaletteItem, PaletteStep } from '../../palette/rank';
 import type { ItemAction } from '../item-actions';
@@ -108,10 +108,13 @@ export const useMineViewActions = (input: MineInput): void => {
       };
     };
     const groups: ActionGroup[] = [];
-    // A key alone: My work holds items of every project, so a number alone names none.
-    const words = ask.query.trim().toUpperCase();
+    // A key alone: My work holds items of every project, so a number alone names none. Read as a project's screen reads it
+    // (`parseItemKey`: only a-z raised, so a Turkish dotless ı is no i, and no leading zero).
+    const key = parseItemKey(ask.query);
     const named =
-      words === '' ? undefined : input.items().find((item) => input.keyOf(item) === words);
+      key === null
+        ? undefined
+        : input.items().find((item) => input.keyOf(item) === itemKeyOf(key.projectKey, key.number));
     const found = named === undefined ? null : groupOf([named], 0, true);
     if (found !== null) groups.push(found);
     const heldId = heldItemId(ask.from, 'data-item');

@@ -2276,6 +2276,9 @@ describe('what My work offers the palette (D-420)', () => {
     expect(found?.hints).toEqual({ open: 'Taşıma firmasına envanteri ilet' });
     expect(ask(null, '3')).toEqual([]);
     expect(ask(null, 'IZM-9')).toEqual([]);
+    // Read as a project's screen reads a key: no leading zero, and only a-z raised (a dotless ı is no i, an İ no I).
+    for (const query of ['IZM-03', 'ızm-3', 'İZM-3']) expect(ask(null, query)).toEqual([]);
+    expect(ask(null, ' Izm-3 ')[0]?.found).toBe(true);
     view.unmount();
   });
 });

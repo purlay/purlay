@@ -985,8 +985,8 @@ the removal threshold, the behaviour, the hot path of `HOT_PATHS`, and the web f
   no fact schema changed under the same `shape` (§8 says what the snapshot holds of a fact).
   A break is a dated entry under `exceptions` in that file, where a reviewer sees it; the release clears them. Until a
   release carries the module the snapshot does not name it.
-- `docs/changelog/changes.md` gets an entry under **Added** when the module is something a person can use (a module with
-  no user-visible effect has none; the shape of an entry is in that file's header, `CONTRIBUTING.md` §7 item 6). The README states no
+- The changelog gets an entry under **Added**, a file in `docs/changelog/unreleased/` (D-424), when the module is something a person can use (a module with
+  no user-visible effect has none; the shape of an entry is in the header of `docs/changelog/changes.md`, `CONTRIBUTING.md` §7 item 6). The README states no
   decision count: the record's index counts them, generated, so two pull requests adding a decision do not edit one line (D-399). **The changelog entry is
   not held by a guard**, and not worth one: what is user-visible is a judgement a test would have to make for the author. A reviewer reads it.
 

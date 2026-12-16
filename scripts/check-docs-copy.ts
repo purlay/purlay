@@ -19,23 +19,28 @@ const copies: string[] = [];
  * not ignore. Not only the documents: a link may point at any file, and a copy missing one would fail the check for
  * a reason no test here is about. A file deleted but not yet committed is not copied, as the check does not see it.
  * Outside a repository (the copy `bun run mutate` runs these tests in has no `.git`) it is every file but the
- * installed packages: that copy holds what git would commit already.
+ * installed packages: that copy holds what git would commit already. `from` is the tree copied, the repository's root
+ * when left out.
  */
-export const aCopy = (): string => {
+export const aCopy = (from = '.'): string => {
   const root = mkdtempSync(join(tmpdir(), 'check-docs-'));
   copies.push(root);
-  if (!existsSync('.git')) {
-    cpSync('.', root, {
+  if (!existsSync(join(from, '.git'))) {
+    cpSync(from, root, {
       recursive: true,
       filter: (source) => !source.split(/[\\/]/).includes('node_modules'),
     });
     return root;
   }
-  const listed = Bun.spawnSync(['git', 'ls-files', '--cached', '--others', '--exclude-standard']);
+  const listed = Bun.spawnSync(['git', 'ls-files', '--cached', '--others', '--exclude-standard'], {
+    cwd: from,
+  });
   // In a repository, a git that fails is a fault of the run: a copy of everything would hide it.
   if (listed.exitCode !== 0) throw new Error(`git ls-files failed: ${listed.stderr.toString()}`);
   const files = listed.stdout.toString().trim().split('\n');
-  for (const file of files) if (existsSync(file)) cpSync(file, join(root, file));
+  for (const file of files) {
+    if (existsSync(join(from, file))) cpSync(join(from, file), join(root, file));
+  }
   return root;
 };
 

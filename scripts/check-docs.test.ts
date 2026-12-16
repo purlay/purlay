@@ -123,6 +123,16 @@ describe('the document check', () => {
     });
   });
 
+  test('passes after a release, when no entry waits and git has dropped the empty directory (D-424)', () => {
+    const root = aCopy();
+    rmSync(join(root, 'docs/changelog/unreleased'), { recursive: true, force: true });
+    const { status, output } = run(root);
+    expect({ status, output }).toEqual({
+      status: 0,
+      output: expect.stringContaining('[ok]') as string,
+    });
+  });
+
   test('fails on a citation of a decision that does not exist', () => {
     const root = aCopy();
     // Built from pieces so this file is not itself a source that cites a decision that does not exist.

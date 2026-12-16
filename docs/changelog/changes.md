@@ -1,9 +1,9 @@
 # Purlay — Changelog
 
 What changed, in the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) shape (D-185). Each release's notes
-are `docs/changelog/v{x.y.z}.md`. What has merged since the last release waits in
-[`unreleased/`](unreleased/), one file per entry (D-424); `bun run release -- <patch|minor|major>` gathers those
-files into the next release's notes and deletes them, and a merge of that pull request is the release.
+are `docs/changelog/v{x.y.z}.md`. What has merged since the last release waits in `docs/changelog/unreleased/`,
+one file per entry, and the directory is gone while nothing waits (D-424). `bun run release -- <patch|minor|major>`
+gathers those files into the next release's notes and deletes them, and a merge of that pull request is the release.
 `bun run release -- --dry-run` prints the notes the files would make. What came before the first release is kept
 as it was written in [`pre-0.1.0.md`](pre-0.1.0.md).
 

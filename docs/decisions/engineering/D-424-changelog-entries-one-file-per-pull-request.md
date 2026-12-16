@@ -22,7 +22,9 @@ Unreleased to `_Nothing yet._`, and the v0.13.0 release pull request conflicted 
    `docs/changelog/v{x.y.z}.md` with each category once in Keep a Changelog's order and, within one, the files in
    the order of their names, judges the gathered notes again (Featured holds at most three, which no single file
    shows), and deletes the files it gathered and no other. An entry merged after the release read the list stays for
-   the next release. `--dry-run` prints the notes the files would make. The GitHub Release's body is still the notes
+   the next release. `--dry-run` prints the notes the files would make. Git keeps no empty directory, so after a
+   release `docs/changelog/unreleased/` is gone until the next entry; `check:docs` names it as a path that may be
+   absent, and nothing else reads it from the disk without asking whether it is there. The GitHub Release's body is still the notes
    file (`scripts/release-publish.sh`), and the client still reads only `v*.md`.
 4. **The test judges each file.** `scripts/changelog.test.ts` holds every file waiting to a name made from a branch
    (lower-case letters, digits, `-` and `.`, ending `.md`, so two names cannot differ by case alone), to one category

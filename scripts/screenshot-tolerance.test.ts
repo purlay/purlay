@@ -34,7 +34,7 @@ describe('the browser pictures use the tolerance that sees a token step', () => 
     for (const [file, names] of Object.entries(still)) {
       const spec = read(file);
       for (const name of names)
-        expect(spec).toMatch(new RegExp(`'${name}', (\\{ \\.\\.\\.)?STILL\\b`));
+        expect(spec).toMatch(new RegExp(`'${name}', (\\{\\s*\\.\\.\\.)?STILL\\b`));
     }
   });
 

@@ -303,8 +303,15 @@ test.describe('the connection', () => {
     // An empty box has nothing to send, and says so with aria-disabled; with a draft in it Send is live.
     await page.locator('textarea[data-composer]').fill('still writing');
     await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeEnabled();
-    // The bar alone: what is under it is the feed, which depends on the day the seed ran.
-    await expect(bar).toHaveScreenshot('connection-lost.png', STILL);
+    // The bar alone, its whole rows only: it is a fraction of a pixel taller than 28, and an element's picture rounds up
+    // to take a row of whatever is drawn under it (the header now; a bar that came and went once, #1832).
+    const box = await bar.boundingBox();
+    if (box === null) throw new Error('the bar is not drawn');
+    const top = Math.ceil(box.y);
+    await expect(page).toHaveScreenshot('connection-lost.png', {
+      ...STILL,
+      clip: { x: box.x, y: top, width: box.width, height: Math.floor(box.y + box.height) - top },
+    });
 
     // The browser says online a moment before sockets get anywhere, as it often does before the route
     // works. The next attempt comes on the first rung, not after the backoff earned offline (#626).

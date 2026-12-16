@@ -1,12 +1,21 @@
 /**
  * A copy of the repository for a test of the document check to plant a defect in, and the check run on it
- * (`check-docs.test.ts`, `check-docs-after-release.test.ts`).
+ * (`check-docs.test.ts`, `check-docs-base-numbers.test.ts`, `check-docs-after-release.test.ts`), and the edits they plant it with.
  *
  * A copy is the whole tree, some four thousand files, so it is removed as soon as the test that made it ends
  * (`removeCopies` in an `afterEach`): left for one hook at the end, forty-five copies took 79 s to delete on a CI
  * runner and failed the hook's limit in the merge queue (#1831).
  */
-import { cpSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { expect } from 'bun:test';
+import {
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -53,4 +62,29 @@ export const removeCopies = (): void => {
 export const run = (root: string): { status: number; output: string } => {
   const result = Bun.spawnSync(['python3', SCRIPT], { cwd: root });
   return { status: result.exitCode, output: result.stdout.toString() };
+};
+
+/** Written in two parts, so that this file does not itself cite a decision that does not exist. */
+export const DECISION = 'D-';
+
+/** The decision record's file for a number, found by its name (`docs/decisions/<category>/D-<n>-….md`). */
+export const decisionFile = (root: string, number: number): string => {
+  const record = join(root, 'docs/decisions');
+  for (const category of readdirSync(record, { withFileTypes: true })) {
+    if (!category.isDirectory()) continue;
+    const name = readdirSync(join(record, category.name)).find((file) =>
+      file.startsWith(`${DECISION}${String(number)}-`),
+    );
+    if (name !== undefined) return `docs/decisions/${category.name}/${name}`;
+  }
+  throw new Error(`no file for ${DECISION}${String(number)}`);
+};
+
+/** Changes one file of a copy; an edit that matched nothing would make the red result after it mean nothing. */
+export const edit = (root: string, file: string, change: (text: string) => string): void => {
+  const path = join(root, file);
+  const before = readFileSync(path, 'utf8');
+  const after = change(before);
+  expect(after).not.toBe(before);
+  writeFileSync(path, after);
 };

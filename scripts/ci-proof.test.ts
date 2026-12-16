@@ -219,9 +219,9 @@ describe('what each family leaves out', () => {
     {
       family: '*',
       files:
-        'scripts/{check-docs.py,decisions.ts,verify-enforcement.ts,restore-rehearsal.sh,mutation-selection.ts}',
+        'scripts/{check-docs.py,check-docs-copy.ts,decisions.ts,verify-enforcement.ts,restore-rehearsal.sh,mutation-selection.ts}',
       named: '*',
-      why: 'the documents check, the decision commands, the enforcement check, the rehearsal and the mutation selection: `static`, `documents` and their own jobs run them, not this family',
+      why: 'the documents check and the copy its tests plant defects in, the decision commands, the enforcement check, the rehearsal and the mutation selection: `static`, `documents` and their own jobs run them, not this family',
     },
     {
       family: 'module-suites',

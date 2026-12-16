@@ -7,6 +7,14 @@
  */
 import type { Locator, Page } from '@playwright/test';
 import { expect, tabTo, test } from './fixtures';
+import {
+  CALM_FADE_MS,
+  fadesLongerThanCalm,
+  movesABox,
+  movesVisibly,
+  recordMotion,
+  startedMotion,
+} from './motion';
 import { addItem, itemRow, keyOf, makeProject, projectReady, snapshotOf } from './projects-world';
 import { WEBKIT_TAB, uniqueName } from './support';
 
@@ -450,62 +458,62 @@ test('Alt+↓ trades two rows by the same move; under reduced motion a drag and 
   const row = itemRow(page, 'Kira sözleşmesi');
   await row.hover();
   await row.getByRole('checkbox').focus();
+  // Recorded as they start: a 250 ms move can fall between two reads of the page (#1809).
+  await recordMotion(page, { row: '[data-item-row] > *' });
   await page.keyboard.press('Alt+ArrowDown');
-  // Both rows move, on transform, for the layout token's length.
-  await expect
-    .poll(async () =>
-      (await animations(page)).filter(
-        (each) => each.property === 'transform' && each.duration === 250,
-      ),
-    )
-    .toHaveLength(2);
   await expect
     .poll(() => orderUnderPlan(owner, tenant.workspaceId, made))
     .toEqual(['Tadilat firması seçimi', 'Kira sözleşmesi', 'Raf montajı']);
   await expect.poll(() => animations(page)).toEqual([]);
+  // The two rows moved, on transform, for the layout token's length: two moves, both rows'.
+  expect(
+    (await startedMotion(page))
+      .filter((motion) => motion.properties.includes('transform') && motion.duration === 250)
+      .map(({ properties, duration, on }) => ({ properties, duration, on })),
+  ).toEqual([
+    { properties: ['transform'], duration: 250, on: ['row'] },
+    { properties: ['transform'], duration: 250, on: ['row'] },
+  ]);
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.evaluate(() => {
-    const seen: string[] = [];
-    Reflect.set(window, '__moves', seen);
-    const sample = (): void => {
-      for (const animation of document.getAnimations()) {
-        const effect = animation.effect;
-        if (!(effect instanceof KeyframeEffect)) continue;
-        // The pointer crosses rows during the drag. Their hover colour can change
-        // independently of the motion of the row or its placeholder.
-        if (
-          animation instanceof CSSTransition &&
-          animation.transitionProperty === 'background-color'
-        )
-          continue;
-        const keys = effect.getKeyframes().flatMap((frame) => Object.keys(frame));
-        if (
-          keys.some(
-            (key) =>
-              key !== 'opacity' &&
-              !['offset', 'easing', 'composite', 'computedOffset'].includes(key),
-          ) ||
-          Number(effect.getTiming().duration) > 100
-        )
-          seen.push(`${keys.join(',')} ${String(effect.getTiming().duration)}`);
-      }
-      requestAnimationFrame(sample);
-    };
-    requestAnimationFrame(sample);
-  });
+  // From here every start is heard, so a colour still fading from the last hover is read for what it is: not motion (#1811).
+  await recordMotion(page, { row: '[data-item-row] > *' });
   await row.getByRole('checkbox').focus();
   await page.keyboard.press('Alt+ArrowUp');
+  await expect
+    .poll(() => orderUnderPlan(owner, tenant.workspaceId, made))
+    .toEqual(['Kira sözleşmesi', 'Tadilat firması seçimi', 'Raf montajı']);
   const raf = await itemRow(page, 'Raf montajı').boundingBox();
   if (raf === null) throw new Error('rows not drawn');
   await page.mouse.move(raf.x + 300, raf.y + raf.height / 2);
   await page.mouse.down();
   await page.mouse.move(raf.x + 300, raf.y + raf.height / 2 - 12, { steps: 3 });
   await page.mouse.move(raf.x + 300, raf.y + raf.height / 2 - 2 * raf.height, { steps: 8 });
+  // The carry engaged: its place stood in the gap and arrived by the calm fade.
+  await expect(page.locator('[data-item-row][aria-hidden="true"]')).toHaveCount(1);
   await page.keyboard.press('Escape');
   await page.mouse.up();
-  await page.waitForTimeout(300);
-  expect(await page.evaluate(() => Reflect.get(window, '__moves') as string[])).toEqual([]);
+  await expect(page.locator('[data-item-row][aria-hidden="true"]')).toHaveCount(0);
+  const started = await startedMotion(page);
+  expect(
+    started.some(
+      (motion) =>
+        motion.on.includes('row') &&
+        motion.properties.length === 1 &&
+        motion.properties[0] === 'opacity' &&
+        motion.duration === CALM_FADE_MS,
+    ),
+    'the place’s calm fade',
+  ).toBe(true);
+  expect(
+    started.filter((motion) => movesVisibly(motion) || fadesLongerThanCalm(motion)),
+    'nothing moved',
+  ).toEqual([]);
+  // Nor is a move started on a row at all, a 0 ms one included: the List starts none under reduced motion (`ui/flip.ts`).
+  expect(
+    started.filter((motion) => motion.on.includes('row') && movesABox(motion)),
+    'no row move started',
+  ).toEqual([]);
 });
 
 test('a row this person just made is tinted once, the tint fading over 1.2 s; rows read on arrival are not (addendum Q8)', async ({

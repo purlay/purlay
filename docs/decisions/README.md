@@ -15,7 +15,8 @@ Each decision is one file, `<category>/D-<n>-<a-few-words>.md`, headed `# D-<n>.
 directories listed below. A citation such as "D-207" in code or in another document means the file whose name starts
 `D-207-`: search for it. `bun run decisions:list` prints every decision by category with the day it was decided and
 the decisions that later amended it, read from the files as they are; that list is not committed, so two pull
-requests that each add a decision share no line of this file (D-423).
+requests that each add a decision do not both edit this file (D-423). Two that amend the same decision still both
+edit its `*Amended by*` lines, and the second rebases.
 
 From D-203 on, decisions were numbered after the first release; a decision that changes an earlier one says so in its
 title (`amends D-n`) and the earlier one carries a note that points back.
@@ -30,7 +31,8 @@ title (`amends D-n`) and the earlier one carries a note that points back.
    `*Amended by D-<n>: what changed.*`
 4. Cite it where it acts (the document or code it governs): a decision nothing cites is either not propagated or dead.
 5. `bun run check:docs` holds all of this, and that the list of categories below is what `scripts/decisions.ts` says
-   (`bun run decisions:index` rewrites it).
+   (`bun run decisions:index` rewrites it). The rule on the base branch's numbers below is held only in CI, which
+   tells the check those numbers; run locally, it is not told them.
 
 A decision is never renumbered, moved between numbers or deleted; one that stopped being true is amended by a later
 one. Moving a file to another category is fine: its number is its name. A gap in the numbers is a number a pull

@@ -11,6 +11,12 @@
  * the specs to them.
  */
 
+/**
+ * Every picture of the suite (`playwright.config.ts`): up to 0.2 % of its pixels may differ, at Playwright's colour
+ * distance, and nothing is caught moving. Said here so the projects pictures' test judges what the suite runs.
+ */
+export const SUITE = { maxDiffPixelRatio: 0.002, animations: 'disabled' } as const;
+
 /** Every projects picture: a token step on a ground counts, pixel by pixel. */
 export const TOKEN_STEP = { threshold: 0.01 } as const;
 

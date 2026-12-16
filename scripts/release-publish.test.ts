@@ -310,7 +310,7 @@ describe('a release', () => {
     };
     writeFileSync(
       join(place.checkout, 'docs/changelog/v0.1.0.md'),
-      notesFrom([entry], '0.1.0', '2026-10-26'),
+      notesFrom([entry], '0.1.0', '2026-10-26', new Set([179])),
     );
     git(place.checkout, 'commit', '--quiet', '-am', 'rolled');
     const sha = git(place.checkout, 'rev-parse', 'HEAD');
@@ -336,7 +336,7 @@ describe('a release', () => {
       name,
       text: `### ${category}\n\n${bullet}\n`,
     }));
-    const rolled = notesFrom(entries, '0.1.0', '2026-10-26');
+    const rolled = notesFrom(entries, '0.1.0', '2026-10-26', new Set([1, 179]));
     writeFileSync(join(place.checkout, 'docs/changelog/v0.1.0.md'), rolled);
     git(place.checkout, 'commit', '--quiet', '-am', 'rolled');
     const outcome = publish(place, {}, [git(place.checkout, 'rev-parse', 'HEAD')]);

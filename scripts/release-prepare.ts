@@ -26,7 +26,15 @@
  */
 import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { type Fragment, fragmentProblems, gather, problemsIn, UNRELEASED } from './changelog';
+import {
+  type Fragment,
+  fragmentProblems,
+  gather,
+  problemsIn,
+  UNRELEASED,
+  unrecorded,
+} from './changelog';
+import { numbersOf, RECORD } from './decisions';
 
 /** Where `bun run manifests:snapshot` writes; staged with the release. */
 const MANIFEST_SNAPSHOT = 'apps/api/src/released-manifests.json';
@@ -93,16 +101,22 @@ export const nextVersion = (current: string, request: string): string => {
 /**
  * The release's notes: the entries waiting, gathered by category under the release's heading (`./changelog`).
  * Every entry must be the standard shape, and so must what they make together (Featured holds three at most,
- * which no single entry shows), so every release's notes read alike.
+ * which no single entry shows), and every decision an entry names must be in `recorded`, the record's numbers, so
+ * every release's notes read alike and send a reader to a decision that is there.
  */
 export const notesFrom = (
   fragments: readonly Fragment[],
   version: string,
   date: string,
+  recorded: ReadonlySet<number>,
 ): string => {
   if (fragments.length === 0) throw new Error('nothing is unreleased: there is nothing to release');
   const body = gather(fragments);
-  const problems = [...fragments.flatMap(fragmentProblems), ...problemsIn(body)];
+  const problems = [
+    ...fragments.flatMap(fragmentProblems),
+    ...problemsIn(body),
+    ...unrecorded(fragments, recorded),
+  ];
   if (problems.length > 0) {
     throw new Error(`the entries are not in the standard shape:\n  ${problems.join('\n  ')}`);
   }
@@ -169,8 +183,12 @@ export const prepare = (options: PrepareOptions): Prepared => {
     text: run('git', 'show', `origin/main:${path}`),
   }));
 
+  const recorded = new Set(
+    numbersOf(run('git', 'ls-tree', '-r', '--name-only', 'origin/main', RECORD).split('\n')),
+  );
+
   const version = nextVersion(readVersion(packageJson), request);
-  const notes = notesFrom(fragments, version, date);
+  const notes = notesFrom(fragments, version, date, recorded);
   if (run('git', 'ls-remote', '--tags', 'origin', `refs/tags/v${version}`).trim() !== '') {
     throw new Error(`the tag v${version} already exists on the remote`);
   }

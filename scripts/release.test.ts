@@ -74,8 +74,14 @@ describe('versions', () => {
   });
 });
 
+// Built from pieces, so this file is not itself a source citing a decision that does not exist.
+const MISSING = ['D', '99999'].join('-');
+
+/** The decisions the record on origin/main holds. */
+const RECORDED: ReadonlySet<number> = new Set([1, 182, 184]);
+
 describe('the notes the entries make', () => {
-  const notes = notesFrom(fragmentsOf(FRAGMENTS), '0.1.0', '2026-10-26');
+  const notes = notesFrom(fragmentsOf(FRAGMENTS), '0.1.0', '2026-10-26', RECORDED);
 
   test('are the entries gathered by category under a heading', () => {
     expect(notes).toBe(
@@ -95,7 +101,7 @@ describe('the notes the entries make', () => {
   });
 
   test('refuses to release nothing', () => {
-    expect(() => notesFrom([], '0.2.0', '2026-10-27')).toThrow('nothing is unreleased');
+    expect(() => notesFrom([], '0.2.0', '2026-10-27', RECORDED)).toThrow('nothing is unreleased');
   });
 
   test('refuses an entry that is not in the standard shape, and says which and what is wrong', () => {
@@ -103,8 +109,20 @@ describe('the notes the entries make', () => {
       ...FRAGMENTS,
       [`${WAITING}/feat-midnight.md`]: '### Change — 2026-10-24: a black dark theme\n\n- x\n',
     });
-    expect(() => notesFrom(prose, '0.1.0', '2026-10-26')).toThrow(
+    expect(() => notesFrom(prose, '0.1.0', '2026-10-26', RECORDED)).toThrow(
       /not in the standard shape[\s\S]*feat-midnight\.md[\s\S]*is not a category/,
+    );
+  });
+
+  test('refuses an entry that names a decision the record does not hold', () => {
+    const unknown = fragmentsOf({
+      ...FRAGMENTS,
+      [`${WAITING}/feat-midnight.md`]: `### Added\n\n- **Appearance** — Midnight (${MISSING})\n`,
+    });
+    expect(() => notesFrom(unknown, '0.1.0', '2026-10-26', RECORDED)).toThrow(
+      new RegExp(
+        `not in the standard shape[\\s\\S]*names ${MISSING}, which is not in docs/decisions`,
+      ),
     );
   });
 
@@ -113,8 +131,8 @@ describe('the notes the entries make', () => {
       name: `feat-big-${String(at)}.md`,
       text: `### Featured\n\n- **Big ${String(at)}** — a thing (D-1)\n`,
     }));
-    expect(() => notesFrom(featured.slice(0, 3), '0.1.0', '2026-10-26')).not.toThrow();
-    expect(() => notesFrom(featured, '0.1.0', '2026-10-26')).toThrow(/holds 4 bullets/);
+    expect(() => notesFrom(featured.slice(0, 3), '0.1.0', '2026-10-26', RECORDED)).not.toThrow();
+    expect(() => notesFrom(featured, '0.1.0', '2026-10-26', RECORDED)).toThrow(/holds 4 bullets/);
   });
 });
 
@@ -132,11 +150,16 @@ interface Recorder {
 const STALE = PACKAGE.replace('0.0.0', '0.7.0');
 
 const LIST = `git ls-tree --name-only origin/main ${WAITING}/`;
+const RECORD = 'git ls-tree -r --name-only origin/main docs/decisions';
 
 /** What `git show origin/main:<file>` and the listing of the entries say; the files on disk are stale on purpose. */
 const SHOWN: Record<string, Partial<ExecResult>> = {
   'git show origin/main:package.json': { stdout: PACKAGE },
   [LIST]: { stdout: `${Object.keys(FRAGMENTS).join('\n')}\n` },
+  [RECORD]: {
+    stdout:
+      'docs/decisions/README.md\ndocs/decisions/web-ui/D-182-one-check-box.md\ndocs/decisions/web-ui/D-184-midnight.md\n',
+  },
   ...Object.fromEntries(
     Object.entries(FRAGMENTS).map(([path, text]) => [
       `git show origin/main:${path}$`,
@@ -202,6 +225,7 @@ describe('preparing a release', () => {
       LIST,
       `git show origin/main:${WAITING}/feat-midnight.md`,
       `git show origin/main:${WAITING}/fix-check-boxes.md`,
+      RECORD,
       'git ls-remote --tags origin refs/tags/v0.1.0',
       `git switch -c ${BRANCH} origin/main`,
       'bun run manifests:snapshot',
@@ -238,6 +262,14 @@ describe('preparing a release', () => {
     expect(readFileSync(join(place.root, 'docs/changelog/changes.md'), 'utf8')).toBe(
       '# the rules\n',
     );
+  });
+
+  test('refuses an entry naming a decision main does not hold, before it makes a branch', () => {
+    const place = checkout({
+      [RECORD]: { stdout: 'docs/decisions/web-ui/D-182-one-check-box.md\n' },
+    });
+    expect(() => prepare(options(place))).toThrow('names D-184, which is not in docs/decisions');
+    expect(place.calls.some((call) => call.startsWith('git switch'))).toBe(false);
   });
 
   test('refuses when nothing waits, before it makes a branch', () => {

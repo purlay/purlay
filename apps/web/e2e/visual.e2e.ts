@@ -143,6 +143,8 @@ test.describe('the overlays over a conversation', () => {
     await page.keyboard.press('ControlOrMeta+/');
     const dialog = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
     await expect(dialog).toBeVisible();
+    // On a narrow window the dialog fills the screen, and the toaster draws inside it.
+    await hideToasts(page);
     await expect(dialog).toHaveScreenshot('shortcuts.png', STILL);
   });
 });

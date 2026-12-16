@@ -34,7 +34,9 @@ describe('the browser pictures use the tolerance that sees a token step', () => 
     for (const [file, names] of Object.entries(still)) {
       const spec = read(file);
       for (const name of names)
-        expect(spec).toMatch(new RegExp(`'${name}', (\\{\\s*\\.\\.\\.)?STILL\\b`));
+        expect(spec).toMatch(
+          new RegExp(`'${name.replace('.', '\\.')}', (\\{\\s*\\.\\.\\.)?STILL\\b`),
+        );
     }
   });
 
@@ -44,10 +46,10 @@ describe('the browser pictures use the tolerance that sees a token step', () => 
     );
   });
 
-  test('no spec sets its own colour threshold', () => {
+  test('no spec sets its own colour threshold or pixel budget', () => {
     const setting = readdirSync(E2E, { recursive: true, encoding: 'utf8' })
       .filter((path) => path.endsWith('.ts'))
-      .filter((path) => /\bthreshold\s*:/.test(read(path)));
+      .filter((path) => /\b(threshold|maxDiffPixels|maxDiffPixelRatio)\s*:/.test(read(path)));
     expect(setting).toEqual([]);
   });
 });

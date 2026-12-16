@@ -21,6 +21,8 @@ export const youtubeVideoId = (href: string): string | null => {
   return id !== null && /^[\w-]{11}$/.test(id) ? id : null;
 };
 
+const VIDEO_ASPECT_RATIO = '16 / 9';
+
 export const YouTubePlayer = ({ id }: { readonly id: string }): React.JSX.Element => {
   const { t } = useI18n();
   const [open, setOpen] = useState(true);
@@ -28,7 +30,8 @@ export const YouTubePlayer = ({ id }: { readonly id: string }): React.JSX.Elemen
     <div className="flex flex-col gap-2 px-3 pb-2">
       {open && (
         <iframe
-          className="aspect-video w-full rounded-row"
+          className="w-full rounded-row"
+          style={{ aspectRatio: VIDEO_ASPECT_RATIO }}
           title={t('message.youtube.player')}
           src={`https://www.youtube-nocookie.com/embed/${id}`}
           referrerPolicy="strict-origin-when-cross-origin"

@@ -9,7 +9,7 @@
  */
 import type { Locator, Page, Route } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { openNavigation } from './support';
+import { hideToasts, openNavigation } from './support';
 import { STILL } from '../screenshot-tolerance';
 
 const channelPath = (slug: string, id: string): string => `/w/${slug}/c/${id}`;
@@ -48,6 +48,7 @@ test.describe('the channel feed', () => {
     await expect(page.getByRole('status').filter({ hasText: 'Loading messages' })).toBeVisible();
     await expect(page.locator('textarea[data-composer]')).toBeVisible();
     await expectNoAxe();
+    await hideToasts(page);
     await expect(page.getByRole('main')).toHaveScreenshot('feed-loading.png');
     gate.release();
     await expect(page.getByRole('status').filter({ hasText: 'Loading messages' })).toBeHidden();
@@ -65,6 +66,7 @@ test.describe('the channel feed', () => {
     await expect(page.getByRole('heading', { name: 'No messages yet' })).toBeVisible();
     await expect(page.locator('textarea[data-composer]')).toBeFocused();
     await expectNoAxe();
+    await hideToasts(page);
     await expect(page.getByRole('main')).toHaveScreenshot('feed-empty.png');
   });
 
@@ -85,6 +87,7 @@ test.describe('the channel feed', () => {
     await expect(alert).toContainText('Couldn’t load messages');
     await expect(page.locator('textarea[data-composer]')).toBeEnabled();
     await expectNoAxe();
+    await hideToasts(page);
     await expect(page.getByRole('main')).toHaveScreenshot('feed-error.png');
     failing = false;
     await page.getByRole('button', { name: 'Retry' }).click();
@@ -102,6 +105,7 @@ test.describe('the open questions', () => {
       page.getByRole('status').filter({ hasText: 'Loading open questions' }),
     ).toBeVisible();
     await expectNoAxe();
+    await hideToasts(page);
     await expect(page.getByRole('main')).toHaveScreenshot('questions-loading.png');
     gate.release();
   });
@@ -119,6 +123,7 @@ test.describe('the open questions', () => {
     await page.goto(`/w/${world.workspace.slug}/questions`);
     await expect(page.getByRole('heading', { name: 'Every thread is resolved' })).toBeVisible();
     await expectNoAxe();
+    await hideToasts(page);
     await expect(page.getByRole('main')).toHaveScreenshot('questions-empty.png');
   });
 
@@ -129,6 +134,7 @@ test.describe('the open questions', () => {
     await expect(page.getByRole('alert')).toContainText('Couldn’t load open questions');
     await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible();
     await expectNoAxe();
+    await hideToasts(page);
     await expect(page.getByRole('main')).toHaveScreenshot('questions-error.png');
   });
 });

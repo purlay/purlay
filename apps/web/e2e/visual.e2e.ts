@@ -10,7 +10,7 @@
  */
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { shellReady } from './support';
+import { hideToasts, shellReady } from './support';
 import { STILL } from '../screenshot-tolerance';
 
 // This fixture photographs rich message text. Metadata availability must not depend on a live website;
@@ -54,6 +54,7 @@ const ready = async (page: Page): Promise<void> => {
 };
 
 const snap = async (page: Page, name: string): Promise<void> => {
+  await hideToasts(page);
   await expect(page.locator('main')).toHaveScreenshot(name, { mask: masks(page) });
 };
 
@@ -125,6 +126,7 @@ test.describe('a conversation', () => {
     await box.press('Enter');
     await expect(page.getByText(/is not available/).first()).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
+    await hideToasts(page);
     await expect(page.locator('main')).toHaveScreenshot('failed-and-refused.png', {
       mask: [page.locator('time'), page.locator('[data-header-title]'), page.getByRole('textbox')],
     });

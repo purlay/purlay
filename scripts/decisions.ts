@@ -199,7 +199,7 @@ export const numbersOf = (paths: readonly string[]): readonly number[] =>
 /** Runs git and answers its output, or undefined when it failed. */
 export type Git = (args: readonly string[]) => string | undefined;
 
-const spawnGit: Git = (args) => {
+export const spawnGit: Git = (args) => {
   const done = Bun.spawnSync(['git', ...args]);
   return done.exitCode === 0 ? done.stdout.toString() : undefined;
 };

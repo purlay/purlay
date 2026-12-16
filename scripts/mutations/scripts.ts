@@ -948,6 +948,22 @@ export const SCRIPTS: readonly Mutation[] = [
     tests: ['scripts/release.test.ts'],
   },
   {
+    id: 'release-leftovers-lets-a-late-entry-through',
+    why: 'a release lands with an entry merged after it read main, its notes leave it out, and the next release calls it new (D-424)',
+    file: 'scripts/release-leftovers.ts',
+    find: '  if (readVersion(basePackage) === version || waiting.length === 0) return undefined;',
+    replace: '  return undefined;',
+    tests: ['scripts/release-leftovers.test.ts'],
+  },
+  {
+    id: 'release-leftovers-passes-an-unread-base',
+    why: 'the base cannot be read, the check passes a release it never judged, and a late entry lands unlisted (D-424)',
+    file: 'scripts/release-leftovers.ts',
+    find: "    console.error('the package.json of the commit this tree was built on could not be read');\n    return 1;",
+    replace: '    return 0;',
+    tests: ['scripts/release-leftovers.test.ts'],
+  },
+  {
     id: 'release-lets-a-fourth-featured-through',
     why: 'four entries each featuring one thing pass alone, and the release features four',
     file: 'scripts/release-prepare.ts',

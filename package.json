@@ -84,6 +84,7 @@
     "queue": "bun run scripts/queue.ts",
     "manifests:snapshot": "bun run apps/api/src/cli/manifest-snapshot.ts",
     "release": "bun run scripts/release.ts",
+    "release:leftovers": "bun run scripts/release-leftovers.ts",
     "scale:ratchet": "bun run packages/tokens/src/ratchet-cli.ts packages/tokens/scale-debt.json",
     "design:check": "bun run packages/tokens/src/design-cli.ts check",
     "design:report": "bun run packages/tokens/src/design-cli.ts report",

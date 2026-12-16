@@ -336,3 +336,18 @@ describe("the documents job tells the check the base's decision numbers (D-423)"
     expect(steps.indexOf(base!)).toBeLessThan(steps.indexOf(check!));
   });
 });
+
+describe('the documents job fails a release that left an entry behind (D-424)', () => {
+  const steps = load('ci.yml').jobs['documents']?.steps ?? [];
+  const leftovers = steps.find((step) => step.run === 'bun run release:leftovers');
+
+  test('on a pull request and in the queue alike, judged against the commit the tree was built on', () => {
+    expect(leftovers).toBeDefined();
+    // A push to main is what the queue checked; it has no base to read.
+    expect(leftovers?.if).toBe(
+      "github.event_name == 'pull_request' || github.event_name == 'merge_group'",
+    );
+    // Named nothing, the command reads HEAD's first parent; a branch named here would be read as it is by then.
+    expect(leftovers?.env).toBeUndefined();
+  });
+});

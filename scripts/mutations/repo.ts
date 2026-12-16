@@ -261,6 +261,15 @@ export const REPO: readonly Mutation[] = [
     tests: ['scripts/merge-queue-workflows.test.ts'],
   },
   {
+    id: 'documents-skips-release-leftovers-in-the-queue',
+    why: "a pull request's check ran before a late entry was merged, the queue does not look again, and the release lands without it (D-424)",
+    file: '.github/workflows/ci.yml',
+    find: "        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'\n        run: bun run release:leftovers\n",
+    replace:
+      "        if: github.event_name == 'pull_request'\n        run: bun run release:leftovers\n",
+    tests: ['scripts/merge-queue-workflows.test.ts'],
+  },
+  {
     id: 'find-alert-rule-fires-on-a-source-that-is-off',
     why: 'the rule on a skipped search source counts `off` too, so a server that does not run a module alerts for ever (D-326)',
     file: 'docker/alerts/purlay-outbox.rules.yml',

@@ -1068,3 +1068,9 @@ jobs:
         env:
           DECISIONS_BASE_NUMBERS: ${{ steps.base.outputs.numbers }}
         run: bun run check:docs
+      # A release gathers the changelog entries waiting on main and deletes them (D-424). One merged after it read main
+      # is not on its branch, so git sees no conflict; a change that moves the version while an entry still waits is
+      # that release, and is sent back to be cut again. Read against the same first parent as the step above.
+      - name: no changelog entry left behind by a release
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        run: bun run release:leftovers

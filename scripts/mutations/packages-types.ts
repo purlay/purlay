@@ -493,6 +493,14 @@ export const PACKAGES_TYPES: readonly Mutation[] = [
     tests: ['packages/types/src/releases.test.ts'],
   },
   {
+    id: 'saved-view-column-order-repeats',
+    why: 'a saved view orders one column twice, so the List would draw it twice or guess which place it means (D-431)',
+    file: 'packages/types/src/projects-views.ts',
+    find: '        maxItems: SAVED_VIEW_COLUMNS_MAX,\n        uniqueItems: true,\n',
+    replace: '        maxItems: SAVED_VIEW_COLUMNS_MAX,\n',
+    tests: ['packages/types/src/projects-views.test.ts'],
+  },
+  {
     id: 'saved-view-column-width-key-unchecked',
     why: 'a saved view keeps a width under a key no column can have (Title, due-day): a record keyed by a pattern does not refuse other keys by itself (D-431)',
     file: 'packages/types/src/projects-views.ts',
@@ -514,6 +522,23 @@ export const PACKAGES_TYPES: readonly Mutation[] = [
     file: 'packages/types/src/projects-views.ts',
     find: "  if (widths.length > SAVED_VIEW_COLUMNS_MAX) return 'too-many-widths';\n",
     replace: '',
+    tests: ['packages/types/src/projects-views.test.ts'],
+  },
+  {
+    id: 'saved-view-sort-beside-sorts',
+    why: 'a definition keeps one sort and a chain together, two answers to what order the view has, and an older tab shows the one the view no longer means (D-431)',
+    file: 'packages/types/src/projects-views.ts',
+    find: '    ...DEFINITION_CLAUSES,\n    sorts:',
+    replace:
+      '    ...DEFINITION_CLAUSES,\n    sort: /* @__PURE__ */ Type.Optional(SavedSortKey),\n    sorts:',
+    tests: ['packages/types/src/projects-views.test.ts'],
+  },
+  {
+    id: 'saved-view-sort-chain-unbounded',
+    why: 'a saved view keeps a chain of four sorts, past the three the List offers and the API documents (D-431)',
+    file: 'packages/types/src/projects-views.ts',
+    find: '      maxItems: SAVED_VIEW_SORTS_MAX,\n',
+    replace: '      maxItems: SAVED_VIEW_SORTS_MAX + 1,\n',
     tests: ['packages/types/src/projects-views.test.ts'],
   },
   {

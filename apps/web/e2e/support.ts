@@ -368,6 +368,18 @@ export const onEngine = (info: TestInfo, ...engines: readonly Engine[]): boolean
 export const canGrantClipboard = (info: TestInfo): boolean => engineOf(info) === 'chromium';
 
 /**
+ * The toasts are hidden for a picture: a toast is another test's news (a mention in a room of its own, in the same world)
+ * arriving while this one is photographed, so it sat over the composer in one run and not in the next (#1832). The
+ * toaster, the one `status` region on the toast layer, stays mounted; hiding it hides every toast that comes later too.
+ * Set by script, not by a style sheet, which the content security policy would refuse.
+ */
+export const hideToasts = async (page: Page): Promise<void> => {
+  await page.locator('div[role="status"].z-toast').evaluate((toaster: HTMLElement) => {
+    toaster.style.visibility = 'hidden';
+  });
+};
+
+/**
  * The app's frame is up — the sidebar at a desktop width, its toggle at a narrow one — and the
  * screen has its title. Keys are listened for only after this. At a narrow width a thread open in
  * its panel covers the channel, toggle and title included (D-122), so the panel's own heading is

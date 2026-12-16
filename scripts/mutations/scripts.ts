@@ -451,6 +451,14 @@ export const SCRIPTS: readonly Mutation[] = [
     tests: ['scripts/board-rules.test.ts'],
   },
   {
+    id: 'decisions-base-makes-a-full-clone-shallow',
+    why: "the base is fetched one commit deep into a developer's full clone, which writes `.git/shallow`: the clone and every worktree sharing it lose their history, and `git pull --ff-only` fails (#1846)",
+    file: 'scripts/decisions.ts',
+    find: "  const depth = shallow === 'true' ? ['--depth=1'] : [];",
+    replace: "  const depth = shallow !== '' ? ['--depth=1'] : [];",
+    tests: ['scripts/decisions.test.ts'],
+  },
+  {
     id: 'decisions-base-tells-the-check-nothing',
     why: 'the base branch could not be read, the step passes with no numbers, and `check:docs` lets a renumbered or deleted decision through without saying it checked nothing (D-423)',
     file: 'scripts/decisions.ts',

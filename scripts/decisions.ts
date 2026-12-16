@@ -208,16 +208,29 @@ export const spawnGit: Git = (args) => {
 const COMMIT = /^[0-9a-f]{40}$/;
 
 /**
+ * Fetches one commit or branch of `origin` into FETCH_HEAD, keeping the clone as deep as it is; false when it could
+ * not. CI's checkout is one commit deep, so the fetch is too. A full clone (a developer's, and every worktree that
+ * shares it) is fetched with no depth: `--depth=1` there would write `.git/shallow` and cut the whole clone's history
+ * (#1846). A clone whose depth cannot be read is not fetched at all.
+ */
+export const fetchAlone = (wanted: string, git: Git = spawnGit): boolean => {
+  const shallow = git(['rev-parse', '--is-shallow-repository'])?.trim();
+  if (shallow === undefined) return false;
+  const depth = shallow === 'true' ? ['--depth=1'] : [];
+  return git(['fetch', ...depth, '--no-tags', 'origin', wanted]) !== undefined;
+};
+
+/**
  * Every decision number of a commit or branch on `origin`, comma-separated, for `check:docs` on a pull request and in
- * the merge queue (D-423): a number the base has and the change lacks was renumbered or deleted. Fetched alone, one
- * commit deep; a branch may be named as `refs/heads/<branch>`. Any failure is an empty answer, which the command
+ * the merge queue (D-423): a number the base has and the change lacks was renumbered or deleted. Fetched alone
+ * (`fetchAlone`); a branch may be named as `refs/heads/<branch>`. Any failure is an empty answer, which the command
  * refuses.
  */
 export const baseNumbers = (ref: string, git: Git = spawnGit): string => {
   const branch = ref.replace(/^refs\/heads\//, '');
   const wanted = COMMIT.test(ref) ? ref : `refs/heads/${branch}`;
   if (!COMMIT.test(ref) && (!/^[\w./-]+$/.test(branch) || branch.includes('..'))) return '';
-  if (git(['fetch', '--depth=1', '--no-tags', 'origin', wanted]) === undefined) return '';
+  if (!fetchAlone(wanted, git)) return '';
   const listed = git(['ls-tree', '-r', '--name-only', 'FETCH_HEAD', RECORD]);
   return listed === undefined ? '' : numbersOf(listed.split('\n')).join(',');
 };

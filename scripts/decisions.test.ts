@@ -2,7 +2,15 @@
  * The decision record's index and numbering (`scripts/decisions.ts`, D-345, D-423).
  */
 import { afterAll, describe, expect, spyOn, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -246,8 +254,10 @@ describe('the decision commands', () => {
 
   test('base says every decision number of a branch, fetched alone, and nothing when it cannot be read', () => {
     const asked: string[][] = [];
+    // CI's checkout is one commit deep, so the base is fetched one commit deep too.
     const git = (args: readonly string[]): string | undefined => {
       asked.push([...args]);
+      if (args[0] === 'rev-parse') return 'true\n';
       return args[0] === 'fetch'
         ? ''
         : `docs/decisions/web-ui/${D}12-y.md\ndocs/decisions/data/${D}7-x.md\n`;
@@ -256,20 +266,51 @@ describe('the decision commands', () => {
     // The merge queue names its base as a ref.
     expect(baseNumbers('refs/heads/main', git)).toBe('7,12');
     expect(asked).toEqual([
+      ['rev-parse', '--is-shallow-repository'],
       ['fetch', '--depth=1', '--no-tags', 'origin', 'refs/heads/main'],
       ['ls-tree', '-r', '--name-only', 'FETCH_HEAD', RECORD],
+      ['rev-parse', '--is-shallow-repository'],
       ['fetch', '--depth=1', '--no-tags', 'origin', 'refs/heads/main'],
       ['ls-tree', '-r', '--name-only', 'FETCH_HEAD', RECORD],
     ]);
     expect(baseNumbers('main', () => undefined)).toBe('');
-    expect(baseNumbers('main', (args) => (args[0] === 'fetch' ? '' : undefined))).toBe('');
     expect(
-      baseNumbers('main', (args) => (args[0] === 'fetch' ? '' : 'docs/decisions/README.md\n')),
+      baseNumbers('main', (args) =>
+        args[0] === 'rev-parse' ? 'true\n' : args[0] === 'fetch' ? '' : undefined,
+      ),
+    ).toBe('');
+    expect(
+      baseNumbers('main', (args) =>
+        args[0] === 'rev-parse'
+          ? 'true\n'
+          : args[0] === 'fetch'
+            ? ''
+            : 'docs/decisions/README.md\n',
+      ),
     ).toBe('');
     // A branch name is text a pull request chose: anything but a plain name is not even asked for.
     for (const branch of ['x;rm -rf', '../main', '', 'a b', 'refs/heads/']) {
       expect(baseNumbers(branch, git), branch).toBe('');
     }
+  });
+
+  test('base fetches with no depth in a full clone, and fetches nothing when it cannot tell which clone it is in', () => {
+    const asked: string[][] = [];
+    const full = (args: readonly string[]): string | undefined => {
+      asked.push([...args]);
+      if (args[0] === 'rev-parse') return 'false\n';
+      return args[0] === 'fetch' ? '' : `docs/decisions/data/${D}7-x.md\n`;
+    };
+    expect(baseNumbers('main', full)).toBe('7');
+    expect(asked[1]).toEqual(['fetch', '--no-tags', 'origin', 'refs/heads/main']);
+
+    asked.length = 0;
+    const unsure = (args: readonly string[]): string | undefined => {
+      asked.push([...args]);
+      return args[0] === 'rev-parse' ? undefined : '';
+    };
+    expect(baseNumbers('main', unsure)).toBe('');
+    expect(asked).toEqual([['rev-parse', '--is-shallow-repository']]);
   });
 
   test('base reads a commit named by its hash, and with no name the commit HEAD was built on (its first parent)', () => {
@@ -279,11 +320,13 @@ describe('the decision commands', () => {
       asked.push([...args]);
       if (args[0] === 'cat-file')
         return `tree ${'c'.repeat(40)}\nparent ${built}\nparent ${other}\nauthor x\n`;
+      if (args[0] === 'rev-parse') return 'true\n';
       return args[0] === 'fetch' ? '' : `docs/decisions/data/${D}7-x.md\n`;
     };
     expect(baseNumbers(other, git)).toBe('7');
     expect(builtOn(git)).toBe(built);
     expect(asked).toEqual([
+      ['rev-parse', '--is-shallow-repository'],
       ['fetch', '--depth=1', '--no-tags', 'origin', other],
       ['ls-tree', '-r', '--name-only', 'FETCH_HEAD', RECORD],
       ['cat-file', '-p', 'HEAD'],
@@ -297,13 +340,13 @@ describe('the decision commands', () => {
     try {
       asked.length = 0;
       expect(main(['base'], aRecord({}), git)).toBe(0);
-      expect(asked[1]).toEqual(['fetch', '--depth=1', '--no-tags', 'origin', built]);
+      expect(asked[2]).toEqual(['fetch', '--depth=1', '--no-tags', 'origin', built]);
     } finally {
       out.mockRestore();
     }
   });
 
-  describe('base, in a clone CI makes of a pull request', () => {
+  describe('base, in real clones', () => {
     /** Runs git in one directory, and answers its output, or undefined when it failed (the type `main` takes). */
     const gitIn =
       (directory: string) =>
@@ -367,6 +410,44 @@ describe('the decision commands', () => {
 
       expect(baseNumbers('main', clone)).toBe('1,2');
       expect(baseNumbers(builtOn(clone), clone)).toBe('1');
+      // CI's clone stays as it was made: shallow, and the base read one commit deep.
+      expect(clone(['rev-parse', '--is-shallow-repository'])).toBe('true\n');
+      expect(clone(['rev-list', '--count', 'FETCH_HEAD'])).toBe('1\n');
+    });
+
+    test("leaves a developer's full clone full: no `.git/shallow`, and the base's whole history (#1846)", () => {
+      const root = aRecord({});
+      const [origin, work, developer] = ['origin', 'work', 'developer'].map((name) =>
+        join(root, name),
+      ) as [string, string, string];
+      for (const directory of [origin, work]) mkdirSync(directory);
+      must(gitIn(origin)(['init', '-q', '--bare', '-b', 'main']));
+      must(gitIn(origin)(['config', 'uploadpack.allowReachableSHA1InWant', 'true']));
+      const git = gitIn(work);
+      must(git(['init', '-q', '-b', 'main']));
+      add(git, work, `${RECORD}/data/${D}1-first.md`);
+      add(git, work, `${RECORD}/data/${D}2-second.md`);
+      must(git(['push', '-q', origin, 'main']));
+      must(gitIn(root)(['clone', '-q', origin, developer]));
+      const clone = gitIn(developer);
+      const stayedFull = (): void => {
+        expect(existsSync(join(developer, '.git/shallow'))).toBe(false);
+        expect(clone(['rev-parse', '--is-shallow-repository'])).toBe('false\n');
+      };
+
+      // Main moves on after the clone: the branch named, and a commit named by its hash, are both new to it.
+      add(git, work, `${RECORD}/data/${D}3-third.md`);
+      must(git(['push', '-q', origin, 'main']));
+      expect(baseNumbers('main', clone)).toBe('1,2,3');
+      stayedFull();
+      expect(clone(['rev-list', '--count', 'FETCH_HEAD'])).toBe('3\n');
+
+      add(git, work, `${RECORD}/data/${D}4-fourth.md`);
+      must(git(['push', '-q', origin, 'main']));
+      const fourth = must(git(['rev-parse', 'HEAD'])).trim();
+      expect(baseNumbers(fourth, clone)).toBe('1,2,3,4');
+      stayedFull();
+      expect(clone(['rev-list', '--count', 'FETCH_HEAD'])).toBe('4\n');
     });
   });
 

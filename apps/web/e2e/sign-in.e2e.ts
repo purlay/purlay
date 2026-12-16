@@ -4,6 +4,7 @@
  * github.com.
  */
 import { expect, test } from './fixtures';
+import { STILL } from '../screenshot-tolerance';
 
 test.describe('the sign-in screen', () => {
   test('is what a signed-out visitor gets, from any address', async ({ page }) => {
@@ -28,7 +29,7 @@ test.describe('the sign-in screen', () => {
     // The company's door is closed until asked for: the summary is there, the field opens with it.
     await page.getByText('Sign in with your company', { exact: true }).click();
     await expect(page.getByLabel('Workspace address', { exact: true })).toBeVisible();
-    await expect(page).toHaveScreenshot('sign-in.png');
+    await expect(page).toHaveScreenshot('sign-in.png', STILL);
   });
 
   test('offers no link by email where the server sends no mail, as the demo does not', async ({

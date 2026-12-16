@@ -5,8 +5,8 @@
  * defaults to 0.2. At that default the Board's dark well went from `board-tint-neutral` to `board-well` (D-421) across
  * 30 % of `board.png` and the comparison counted none of it; the count moved into its pill (D-418) was counted, 739
  * pixels, and passed under the suite's share of 1 987. The baseline passed while it showed the Board before both. This
- * holds the projects pictures' tolerance (`screenshot-tolerance.ts`, over the suite's own options, which
- * `playwright.config.ts` takes from it) to steps the Board draws, through Playwright's own comparator, so loosening it
+ * holds the pictures' tolerance (`screenshot-tolerance.ts`: the suite's own options, which `playwright.config.ts` takes
+ * from it, and the still pictures' over them) to steps the Board draws, through Playwright's own comparator, so loosening it
  * fails here rather than in a stale picture nobody notices.
  */
 import { describe, expect, test } from 'bun:test';
@@ -54,6 +54,8 @@ const { PNG } = fromPlaywright('playwright-core/lib/utilsBundle') as PngModule;
 
 const suite: Screenshot = SUITE;
 const TOLERANCES = [
+  // What a picture with no options of its own is compared with (D-426).
+  ['SUITE', suite],
   ['TOKEN_STEP', { ...suite, ...TOKEN_STEP }],
   ['STILL', { ...suite, ...STILL }],
 ] as const;
@@ -124,7 +126,7 @@ const STEPS = [
   ['the light Board well on its page', 'table-page', 'board-well', 'light'],
 ] as const;
 
-describe('the projects pictures see a token step', () => {
+describe('the browser pictures see a token step', () => {
   test.each(TOLERANCES)('%s: a picture unchanged is the same picture', (_, options) => {
     const well = colour('board-well', 'dark');
     expect(compare(picture(well, well, 0), picture(well, well, 0), options)).toBeNull();

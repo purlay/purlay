@@ -940,6 +940,14 @@ export const WEB_CORE: readonly Mutation[] = [
     tests: ['apps/web/screenshot-tolerance.test.ts'],
   },
   {
+    id: 'suite-picture-at-playwrights-default',
+    why: 'a picture outside the projects counts a pixel only past a colour distance of 0.2 again, so a recoloured ground passes against a stale baseline, as the prerendered shell and the not-found page did (#1832)',
+    file: 'apps/web/screenshot-tolerance.ts',
+    find: "export const SUITE = { ...TOKEN_STEP, maxDiffPixelRatio: 0.002, animations: 'disabled' } as const;",
+    replace: "export const SUITE = { maxDiffPixelRatio: 0.002, animations: 'disabled' } as const;",
+    tests: ['apps/web/screenshot-tolerance.test.ts'],
+  },
+  {
     id: 'theme-init-forgets-midnight',
     why: 'the script that runs before first paint does not know Midnight, so it flashes black before the page settles (D-184)',
     file: 'apps/web/public/theme-init.js',

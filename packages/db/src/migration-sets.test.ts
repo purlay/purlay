@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'bun:test';
 import {
@@ -192,7 +192,7 @@ describe('a retired module id (D-364)', () => {
   test('issues is read as projects, the module that absorbed it, until the minor release after the one that ships projects', () => {
     expect(successor).toBe('projects');
     // Which release ships projects is read where a release writes it, so the version is never a guess that nothing holds: the
-    // deprecation's bullet is in Unreleased until a release moves it into its notes, and `bun run release` writes the manifests
+    // deprecation's bullet waits in `docs/changelog/unreleased/` until a release gathers it into its notes (D-424), and `bun run release` writes the manifests
     // that release ships and the version it has (`scripts/release-prepare.ts`).
     const root = join(import.meta.dir, '../../..');
     const version = (
@@ -204,12 +204,15 @@ describe('a retired module id (D-364)', () => {
       }
     ).manifests.map((manifest) => manifest.id);
     const changelog = join(root, 'docs/changelog');
-    const [notes, ...more] = readdirSync(changelog).filter(
-      (name) =>
-        /^(?:changes|v\d+\.\d+\.\d+)\.md$/.test(name) &&
-        readFileSync(join(changelog, name), 'utf8').includes(
-          'the module id `issues` is read as `projects`',
-        ),
+    const waiting = join(changelog, 'unreleased');
+    const candidates = [
+      ...readdirSync(changelog).filter((name) => /^v\d+\.\d+\.\d+\.md$/.test(name)),
+      ...(existsSync(waiting) ? readdirSync(waiting).map((name) => `unreleased/${name}`) : []),
+    ];
+    const [notes, ...more] = candidates.filter((name) =>
+      readFileSync(join(changelog, name), 'utf8').includes(
+        'the module id `issues` is read as `projects`',
+      ),
     );
     expect(more).toEqual([]);
     expect(readFileSync(join(changelog, notes ?? ''), 'utf8')).toContain(
@@ -219,7 +222,7 @@ describe('a retired module id (D-364)', () => {
       const [major = 0, minor = 0] = of.split('.').map(Number);
       return `${String(major)}.${String(minor + 1)}.0`;
     };
-    if (notes === 'changes.md') {
+    if (notes?.startsWith('unreleased/') === true) {
       // Not released yet: the release that ships it is the next minor (D-364), and the one after it refuses the old id. A
       // patch or a major release that ships it moves the bullet into its notes, and the branch below then names the fix.
       expect(released).toContain('issues');

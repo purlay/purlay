@@ -27,9 +27,18 @@ export const SERVER_TESTS = 'apps/api/src/ingress/http/server.integration.test.t
  */
 const CROSS_TENANT_PARTS = 16;
 
+/**
+ * One part of the suite, for an entry that one or two parts catch: all sixteen run past the mutation runner's limit
+ * for one entry (#1838). The suite deals its cases out round-robin, so a case added before the one an entry needs
+ * moves that case to another part; the entry then survives the weekly run, and is pointed at the part found again by
+ * running a copy of it against each one.
+ */
+export const crossTenantPart = (part: number): string =>
+  `apps/api/src/ingress/http/cross-tenant-${String(part)}.integration.test.ts`;
+
 export const CROSS_TENANT_TESTS: readonly string[] = Array.from(
   { length: CROSS_TENANT_PARTS },
-  (_, index) => `apps/api/src/ingress/http/cross-tenant-${String(index + 1)}.integration.test.ts`,
+  (_, index) => crossTenantPart(index + 1),
 );
 
 export const OIDC_TESTS = 'apps/api/src/ingress/http/oidc-sign-in.integration.test.ts';

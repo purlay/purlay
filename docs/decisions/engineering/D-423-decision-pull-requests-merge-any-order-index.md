@@ -41,10 +41,11 @@ that each add a decision through `bun run decision:new`:
 **Rejected.**
 
 - *Keeping the tables committed and resolving them with `merge=union` in `.gitattributes`, or a custom merge
-  driver.* Two rows added at the end of one category's table land in whichever order the merge takes, and the count
-  lines both survive a union. The result still fails the check: the conflict is only moved to the merge queue. Whether
-  GitHub's merge and its merge queue apply `merge=union` at all was not tested: neither option is needed once the
-  tables are not committed.
+  driver.* Tried with local git in the same scratch clone: with `merge=union` the two branches merged without a
+  conflict in either category case, but the index still failed `decisions:index --check`. Both branches had written
+  the same new count, so the union kept one count line and it was one short. The conflict only moves to the merge
+  queue. Whether GitHub's merge and its merge queue apply `merge=union` at all was not tested: once the tables are not
+  committed, neither option is needed.
 - *A bot that regenerates the tables on main after each merge.* It needs a token that writes to the protected branch,
   and a commit after every merge for a table `decisions:list` prints on demand.
 - *Reserving numbers (an issue, a counter file, a number per category).* A counter file is the same one line every
@@ -56,8 +57,10 @@ that each add a decision through `bun run decision:new`:
 
 **What is given up.** The README is no longer one page that lists every decision, so a reader on GitHub opens a
 category's directory (files sorted by name, not number) or runs `bun run decisions:list`. A pull request that never
-lands leaves its number unused for good, so the record's highest number is no longer its count. A push to main is not
-held to the base's numbers on its own: what reaches main has been through the queue, which was.
+lands leaves its number unused for good, so the record's highest number is no longer its count. The base's numbers are held
+in CI alone, on a pull request and in the merge queue: `check:docs` run locally, in `bun run verify` or in the weekly
+scheduled run is not told them, and does not see a renumbered or deleted decision. A push to main is not held to them
+either: what reaches main has been through the queue, which was.
 
 **Cost of reversing.** Small. Restore `renderList` as the committed index between the markers. Restore the
 contiguity check in `check-docs.py` and D-399's tolerance of a gap above the base's highest on a pull request. Then

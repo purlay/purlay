@@ -228,11 +228,14 @@ for figure, homes in sorted(figure_homes.items()):
 # A path a document names in backticks exists. A file that was renamed or deleted leaves a sentence that sends a reader
 # nowhere (the audit found `ingress/http/messages.ts` and `issues-budget.integration.test.ts` named long after they moved).
 # History keeps what was true on its date, and the module guide's `acme` is an example, so both are left out; the few
-# paths below are named on purpose as what is not there (a build output, a rejected directory, the file a decision removed).
+# paths below are named on purpose as what is not there (a build output, a rejected directory, the file a decision removed,
+# a directory that is there only while it holds something).
 PATH_HISTORY_PREFIXES = ('docs/changelog/', 'docs/spikes/', 'docs/specs/', 'docs/plans/', '.')
 PATH_ABSENT_ON_PURPOSE = {'.github/dependabot.yml', 'apps/macos', 'apps/desktop', 'apps/web/dist',
                           # removed by D-401, named by D-387 and D-401 as what was there
-                          'apps/web/scale-allowlist.json', 'apps/web/src/scale.test.ts'}
+                          'apps/web/scale-allowlist.json', 'apps/web/src/scale.test.ts',
+                          # the entries waiting for a release (D-424): a release deletes them all, and git keeps no empty directory
+                          'docs/changelog/unreleased'}
 path_re = re.compile(r'`((?:apps|packages|scripts|docs|docker)/[A-Za-z0-9_./@-]+?)(?::\d+)?`')
 for f, s in docs.items():
     if f.startswith(PATH_HISTORY_PREFIXES) or f == 'docs/MODULE-GUIDE.md':

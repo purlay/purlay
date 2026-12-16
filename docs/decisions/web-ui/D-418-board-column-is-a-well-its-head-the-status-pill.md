@@ -1,5 +1,7 @@
 # D-418. A Board column is a neutral well, its head the status's pill, and a card shows every priority and its estimate — amends D-402, D-394, D-405, D-392 and D-400
 
+*Amended by D-421: the well's ground is its own token, `board-well`, a step below the page in dark and midnight (`#060607`: 1.05:1 off the page, a card 1.18:1 off it); light is unchanged.*
+
 **Decided (2026-12-15: the builder's choice, within the owner's standing "work without asking"; issue #1804).** The owner looked at
 the Board and said it was too empty and white, and that its columns and cards must stand apart from each other. Measured on main
 (v0.12.0, Chromium, the preview's world): a column's body was the page's own white (D-402), so a column had no edge below its head;

@@ -40,5 +40,6 @@ have it.
 ### Fixed
 
 - **Board** — a card shows its edge, the card open in the panel its blue ring and a card whose move was refused its red one, in light and dark (D-419)
+- **Board** — in the dark themes a column sits a step darker than the page, so its cards stand clearly apart from it (D-421)
 
 ---

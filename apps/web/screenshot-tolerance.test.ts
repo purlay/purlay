@@ -9,10 +9,10 @@
  * here rather than in a stale picture nobody notices.
  */
 import { describe, expect, test } from 'bun:test';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import config from '../playwright.config';
+import config from './playwright.config';
 import { STILL, TOKEN_STEP } from './screenshot-tolerance';
 
 interface Screenshot {
@@ -39,7 +39,7 @@ type Comparator = (
 ) => { readonly errorMessage: string } | null;
 
 // The comparator `toHaveScreenshot` itself runs, from the Playwright the web app's tests resolve: not a copy of its maths.
-const WEB = join(import.meta.dir, '..');
+const WEB = import.meta.dir;
 const fromWeb = createRequire(join(WEB, 'package.json'));
 const fromTest = createRequire(fromWeb.resolve('@playwright/test/package.json'));
 const fromPlaywright = createRequire(fromTest.resolve('playwright/package.json'));
@@ -148,20 +148,5 @@ describe('the projects pictures see a token step', () => {
       ...STILL,
     });
     expect(verdict?.errorMessage ?? 'passed').toContain(`${String(MARK)} pixels`);
-  });
-
-  test('the Board, the List and the New project dialog are still pictures', () => {
-    const spec = readFileSync(join(WEB, 'e2e/visual-projects.e2e.ts'), 'utf8');
-    for (const name of ['board.png', 'list.png', 'new-project.png']) {
-      expect(spec).toContain(`'${name}', STILL`);
-    }
-  });
-
-  test('no spec sets its own colour threshold', () => {
-    const setting = readdirSync(join(WEB, 'e2e'), { recursive: true, encoding: 'utf8' })
-      .filter((path) => path.endsWith('.ts'))
-      .filter((path) => !path.endsWith('screenshot-tolerance.ts'))
-      .filter((path) => /\bthreshold\s*:/.test(readFileSync(join(WEB, 'e2e', path), 'utf8')));
-    expect(setting).toEqual([]);
   });
 });

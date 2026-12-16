@@ -16,7 +16,7 @@ import {
   projectReady,
   type MadeProject,
 } from './projects-world';
-import { STILL, TOKEN_STEP } from './screenshot-tolerance';
+import { STILL, TOKEN_STEP } from '../screenshot-tolerance';
 import { isNarrow } from './support';
 
 const PROJECT = 'Gebze depo kurulumu';

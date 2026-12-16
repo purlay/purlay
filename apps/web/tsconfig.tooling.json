@@ -7,6 +7,12 @@
     "types": ["bun", "vite/client"],
     "lib": ["ES2023", "DOM", "DOM.Iterable"]
   },
-  "files": ["vite.config.ts", "playwright.config.ts", "package.json"],
+  "files": [
+    "vite.config.ts",
+    "playwright.config.ts",
+    "screenshot-tolerance.ts",
+    "screenshot-tolerance.test.ts",
+    "package.json"
+  ],
   "include": ["e2e/**/*.ts", "scripts/**/*.ts"]
 }

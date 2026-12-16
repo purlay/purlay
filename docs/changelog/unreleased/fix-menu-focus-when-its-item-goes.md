@@ -1,0 +1,3 @@
+### Fixed
+
+- **Projects** — an item someone else deletes, or that leaves the view, while its menu, a picker that menu opened, its sheet or the bar's menu for it is open no longer drops the focus to the page: the menu closes, the focus goes to the next item still drawn (else the one before, in a Board card's own column first, else the page's heading), and a screen reader hears "That item was removed", on the List, the Board, the Timeline and My work. A Delete question left open over such an item gives the focus to the same neighbour when it closes, and a row the person's own action takes away (Delete, a status the filter hides, an action the server refuses as gone) keeps the focus on the row beside it (D-417)

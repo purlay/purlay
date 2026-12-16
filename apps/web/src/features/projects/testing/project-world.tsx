@@ -275,6 +275,13 @@ export interface World {
   readonly updated: { readonly itemId: string; readonly request: UpdateWorkItemRequest }[];
   readonly projectChanges: UpdateProjectRequest[];
   readonly deleted: string[];
+  /**
+   * Someone else's change: the server's items become `change`'s, and the screen reads them again as it does when the window takes
+   * the focus back.
+   */
+  readonly elsewhere: (
+    change: (items: readonly SnapshotItem[]) => readonly SnapshotItem[],
+  ) => Promise<void>;
 }
 
 export const recordOf = (row: SnapshotItem): WorkItem => ({
@@ -451,6 +458,11 @@ export const open = async ({
     updated,
     projectChanges,
     deleted,
+    elsewhere: async (change): Promise<void> => {
+      snapshot = change(snapshot);
+      window.dispatchEvent(new Event('focus'));
+      await settle();
+    },
   };
 };
 

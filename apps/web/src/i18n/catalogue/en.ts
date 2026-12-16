@@ -2906,6 +2906,10 @@ export const en = {
     one: 'Actions for {count} item',
     other: 'Actions for {count} items',
   },
+  'projects.menu.itemGone': {
+    one: 'That item was removed',
+    other: 'Those {count} items were removed',
+  },
   'projects.bulk.assignedToYou': {
     one: 'Assigned {count} item to you',
     other: 'Assigned {count} items to you',

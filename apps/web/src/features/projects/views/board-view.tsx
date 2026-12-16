@@ -49,6 +49,7 @@ import {
   useItemContextMenu,
   type ContextTarget,
 } from '../parts/item-context-menu';
+import { useKeptPlace } from '../parts/kept-place';
 import { isMenuKey } from '../../../ui/menu';
 import { WorkMenuChoice, WorkMenuLabel, WorkMenuSeparator } from '../parts/work-menu';
 import {
@@ -849,6 +850,19 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   const phone = usePhone(useContext(NarrowPortContext));
   const drawn = useMemo(() => open.map((lane) => columns.get(lane.id) ?? []), [open, columns]);
   const choice = useBoardChoice({ drawn, edit: work.rights.edit, phone });
+  // A card gone from under its open menu, the bar's or a picker's: the focus to the card beside it in its column (#1812).
+  const drawnIds = useMemo(() => drawn.map((cards) => cards.map((card) => card.id)), [drawn]);
+  useKeptPlace({
+    drawn: drawnIds,
+    chosen: choice.selected,
+    focusItem: (itemId) => {
+      actions.focusItem.current?.(itemId);
+    },
+    say: (words) => {
+      actions.say?.(words);
+    },
+    onGone: menu.dismiss,
+  });
   const carryMany = useCarryMany(work, actions);
   const deleteMany = useBulkDelete(work);
   const [deletingMany, setDeletingMany] = useState(false);

@@ -47,6 +47,8 @@ export interface ItemContextMenu<S> {
   readonly openUnder: (element: Element, subject: S) => void;
   /** The menu of opening `n` closed: a later opening (a right click on another item) is left open. */
   readonly close: (n: number) => void;
+  /** The item it was for has left the view (`kept-place.ts`): nothing is held for it, so the item back opens no menu by itself. */
+  readonly dismiss: () => void;
   /**
    * Runs `focus` once the menu of opening `n` has gone, unless another has opened since: the focus is the new menu's then, and
    * taking it back to the old item would close the new one.
@@ -111,6 +113,9 @@ export const useItemContextMenu = <S,>(): ItemContextMenu<S> => {
     },
     close: (n): void => {
       setTarget((was) => (was?.n !== n ? was : { ...was, open: false }));
+    },
+    dismiss: (): void => {
+      setTarget(null);
     },
     closed: (n, focus): void => {
       if (latest.current === n && scrolledShut.current !== n) focus();

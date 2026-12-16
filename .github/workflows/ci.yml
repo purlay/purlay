@@ -805,18 +805,8 @@ jobs:
       # The area's tests with a database where it needs one, under the floor at zero: the area's process also loads
       # files of other areas, which their own area answers for, so the floor is applied to each file by `schema`.
       # Refuses here if the database is missing.
-      # The documents check's own tests run on this tree, so they are told what `documents` is told (D-399).
-      - name: the highest decision of the branch this merges into
-        id: base
-        if: github.event_name == 'pull_request' && matrix.area != 'web' && steps.proof.outputs.reused != 'true'
-        env:
-          BASE: ${{ github.base_ref }}
-        run: bun run decisions:base -- "$BASE"
-
       - name: this area's tests, with coverage
         if: steps.proof.outputs.reused != 'true'
-        env:
-          DECISIONS_BASE_HIGHEST: ${{ steps.base.outputs.highest }}
         run: bun run test:all
 
       - name: the proven area’s coverage, from the run that proved it
@@ -895,16 +885,7 @@ jobs:
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
-      # The documents check's own tests are among them, and are told what `documents` is told (D-399).
-      - name: the highest decision of the branch this merges into
-        id: base
-        if: github.event_name == 'pull_request'
-        env:
-          BASE: ${{ github.base_ref }}
-        run: bun run decisions:base -- "$BASE"
       - name: every test that needs no database
-        env:
-          DECISIONS_BASE_HIGHEST: ${{ steps.base.outputs.highest }}
         run: bun run test:light
 
   # A light pull request skips this and the other heavy jobs (D-409); the merge queue's run of the very commit is not light, and runs them.
@@ -1073,16 +1054,17 @@ jobs:
           # well is how the pipeline and the repository end up on different
           # versions after a dependency bump, silently.
           bun-version-file: package.json
-      # A pull request may number its decision past one another open pull request holds (D-399): the check is told the
-      # highest decision of the branch this merges into, and passes a gap above it. The queue and main are told none, so
-      # what lands is contiguous. An answer it cannot read leaves the check strict.
-      - name: the highest decision of the branch this merges into
+      # A gap in the decision numbers is not an error (D-423): pull requests open at the same time land in any order.
+      # What a gap used to show, a decision renumbered or deleted, is held against the branch this merges into: the
+      # check is told its decision numbers, and each must still be here. A pull request and the queue are told; the
+      # step fails when it cannot read them, so the check is never told less. A push to main is what the queue checked.
+      - name: the decisions of the branch this merges into
         id: base
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
         env:
-          BASE: ${{ github.base_ref }}
+          BASE: ${{ github.base_ref || github.event.merge_group.base_ref }}
         run: bun run decisions:base -- "$BASE"
       - name: cross-document references resolve
         env:
-          DECISIONS_BASE_HIGHEST: ${{ steps.base.outputs.highest }}
+          DECISIONS_BASE_NUMBERS: ${{ steps.base.outputs.numbers }}
         run: bun run check:docs

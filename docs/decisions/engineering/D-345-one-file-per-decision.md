@@ -1,5 +1,7 @@
 # D-345. The decision record is one file per decision, indexed by category, and a new one is made by a command
 
+*Amended by D-423: the committed index names the categories alone; the list of every decision is printed by `bun run decisions:list`, and a gap in the numbers is not an error.*
+
 **Decided (the owner, 2026-11-26).** `DECISIONS.md` had grown to 16,788 lines and 343 decisions in one file. Nobody
 could read it, every pull request that recorded a decision edited the same end of the same file, and the owner asked
 for it to be divided, put into categories and given a way of working that does not end in the same place again.

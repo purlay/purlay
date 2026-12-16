@@ -1,5 +1,7 @@
 # D-399. A job leg is not run again on inputs a trusted run already passed; main reuses the queue's run of its very commit; a pull request may number its decision past an open one — amends D-332
 
+*Amended by D-423: a gap in the decision numbers is no longer an error anywhere, so neither the pull request's tolerance of item 6 nor whichever-merges-second renumbering is needed; the base branch's numbers are held instead.*
+
 **Decided under the owner's standing instruction to decide and proceed (2026-12-12)**, from the request to stop
 re-running CI work whose inputs did not change, without lowering what a change must pass (#1713). Measured over the 37
 pull requests merged from 2026-12-09 to 12-12 (`ci` runs only): a median of 8 runs per pull request, 303 run-attempts

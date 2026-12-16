@@ -110,19 +110,26 @@ defined = {
  'I': {int(m) for m in re.findall(r'^\| I-(\d+) \|', sch, re.M)},
  'O': {int(m) for m in re.findall(r'\*\*O-(\d+)\s*·', dec)},
 }
-# Numbering is contiguous: a gap is a decision or invariant that was renumbered,
-# deleted, or never written, and every citation of the missing number is a lie.
-# A pull request may number its decision past one another open pull request holds (D-399): CI names the highest
-# decision of the branch it merges into, and a missing number above it is that other pull request's, not a lie. The
-# merge queue and main name none, so what lands is contiguous.
-_base_highest = os.environ.get('DECISIONS_BASE_HIGHEST', '').strip()
-_tolerated_above = {'D': int(_base_highest)} if _base_highest.isdigit() else {}
-for kind in ('D', 'I'):
-    known = defined[kind]
-    missing = sorted(set(range(1, max(known) + 1)) - known) if known else []
-    missing = [n for n in missing if n <= _tolerated_above.get(kind, max(known, default=0))]
-    if missing:
-        problems[f'{kind}-numbering has a gap'].append(', '.join(f'{kind}-{n}' for n in missing))
+# Invariants are numbered without a gap: a gap is one that was renumbered, deleted, or never written, and every
+# citation of the missing number is a lie.
+_known_invariants = defined['I']
+_missing_invariants = sorted(set(range(1, max(_known_invariants) + 1)) - _known_invariants) if _known_invariants else []
+if _missing_invariants:
+    problems['I-numbering has a gap'].append(', '.join(f'I-{n}' for n in _missing_invariants))
+# Decisions may have a gap (D-423): pull requests open at the same time each hold a number and land in any order, and
+# one that never lands leaves its number unused. A citation of a missing number is still refused below, and two files
+# of one number above. What a gap used to show besides, a decision renumbered or deleted, is held against the branch a
+# change merges into: CI names that branch's decision numbers (`bun run decisions:base`), and each must still be here.
+# A new number more than this far past that branch's highest is a typo, not one of the pull requests in flight.
+_MOST_DECISIONS_IN_FLIGHT = 20
+_base_numbers = {int(n) for n in os.environ.get('DECISIONS_BASE_NUMBERS', '').split(',') if n.strip().isdigit()}
+if _base_numbers:
+    _gone = sorted(_base_numbers - defined['D'])
+    if _gone:
+        problems['a decision the base branch has is gone (renumbered or deleted)'].append(', '.join(f'D-{n}' for n in _gone))
+    _far = sorted(n for n in defined['D'] if n > max(_base_numbers) + _MOST_DECISIONS_IN_FLIGHT)
+    if _far:
+        problems[f'a decision is numbered far past the base branch (D-{max(_base_numbers)}, by more than {_MOST_DECISIONS_IN_FLIGHT})'].append(', '.join(f'D-{n}' for n in _far))
 
 for f, s in docs.items():
     for kind, known in defined.items():

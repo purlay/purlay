@@ -5,16 +5,15 @@
  * defaults to 0.2. At that default the Board's dark well went from `board-tint-neutral` to `board-well` (D-421) across
  * 30 % of `board.png` and the comparison counted none of it; the count moved into its pill (D-418) was counted, 739
  * pixels, and passed under the suite's share of 1 987. The baseline passed while it showed the Board before both. This
- * holds the projects pictures' tolerance (`screenshot-tolerance.ts`, over the suite's own options in `playwright.config.ts`)
- * to steps the Board draws, through Playwright's own comparator, so loosening it fails here rather than in a stale
- * picture nobody notices.
+ * holds the projects pictures' tolerance (`screenshot-tolerance.ts`, over the suite's own options, which
+ * `playwright.config.ts` takes from it) to steps the Board draws, through Playwright's own comparator, so loosening it
+ * fails here rather than in a stale picture nobody notices.
  */
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import config from './playwright.config';
-import { STILL, TOKEN_STEP } from './screenshot-tolerance';
+import { STILL, SUITE, TOKEN_STEP } from './screenshot-tolerance';
 
 interface Screenshot {
   readonly threshold?: number;
@@ -53,7 +52,7 @@ const compare = (
 ).utils.getComparator('image/png');
 const { PNG } = fromPlaywright('playwright-core/lib/utilsBundle') as PngModule;
 
-const suite = (config.expect?.toHaveScreenshot ?? {}) as Screenshot;
+const suite: Screenshot = SUITE;
 const TOLERANCES = [
   ['TOKEN_STEP', { ...suite, ...TOKEN_STEP }],
   ['STILL', { ...suite, ...STILL }],

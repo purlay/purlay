@@ -17,6 +17,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineConfig, devices, type PlaywrightTestConfig } from '@playwright/test';
+import { SUITE } from './screenshot-tolerance';
 
 type Project = NonNullable<PlaywrightTestConfig['projects']>[number];
 
@@ -244,7 +245,7 @@ export default defineConfig({
     // A flow crosses a socket, a server transaction and a cache; on a busy machine five seconds is
     // a guess, ten is a verdict. (Latency *claims* are measured in the page, not by this timeout.)
     timeout: 10_000,
-    toHaveScreenshot: { maxDiffPixelRatio: 0.002, animations: 'disabled' },
+    toHaveScreenshot: SUITE,
   },
   projects: [
     ...chosen.map(project),

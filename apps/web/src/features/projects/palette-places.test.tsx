@@ -152,6 +152,8 @@ describe('the List', () => {
     expect(ask(null, 'OFS-6')).toEqual([]);
     expect(ask(null, '99')).toEqual([]);
     expect(ask(null, 'raf')).toEqual([]);
+    // A key's number has no leading zero, typed alone or after the key, and only a-z is raised: a dotless ı is no i.
+    for (const query of ['06', 'IZM-06', 'ızm-6']) expect(ask(null, query)).toEqual([]);
     // Found and in focus: offered once, as found.
     expect(ask(rowOf(world, 'Raf montajı'), '6')).toHaveLength(1);
     // Found beside another in focus: both, what was found first.

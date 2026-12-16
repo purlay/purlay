@@ -192,7 +192,8 @@ export const viewSubject = (
 /** The number of the item a query names in a project: its key (`KMY-7`, any case), or its number alone (`7`); else null. */
 export const numberNamed = (query: string, projectKey: string): number | null => {
   const words = query.trim();
-  if (/^\d{1,9}$/.test(words)) return Number(words);
+  // As a key's number is written: no leading zero, so `08` names nothing, as `DAI-08` does not.
+  if (/^[1-9]\d{0,8}$/.test(words)) return Number(words);
   const key = parseItemKey(words);
   return key?.projectKey === projectKey ? key.number : null;
 };

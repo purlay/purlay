@@ -7,7 +7,8 @@
  * whole well changed in both themes and `board.png` still passed. 0.01 sees a step of two or three levels of grey; the
  * pinned browser image (D-411) draws the same picture to the pixel on every run, so it adds no noise.
  *
- * `screenshot-tolerance.test.ts` beside it holds both to the design's steps; `scripts/screenshot-tolerance.test.ts` holds the specs to them.
+ * `screenshot-tolerance.test.ts` beside it holds both to the design's steps; `scripts/screenshot-tolerance.test.ts` holds
+ * the specs to them.
  */
 
 /** Every projects picture: a token step on a ground counts, pixel by pixel. */

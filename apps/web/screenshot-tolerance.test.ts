@@ -5,8 +5,9 @@
  * defaults to 0.2. At that default the Board's dark well went from `board-tint-neutral` to `board-well` (D-421) across
  * 30 % of `board.png` and the comparison counted none of it; the count moved into its pill (D-418) was counted, 739
  * pixels, and passed under the suite's share of 1 987. The baseline passed while it showed the Board before both. This
- * holds the projects pictures' tolerance (`screenshot-tolerance.ts`, over the suite's own options in `playwright.config.ts`) to steps the Board draws, through Playwright's own comparator, so loosening it fails
- * here rather than in a stale picture nobody notices.
+ * holds the projects pictures' tolerance (`screenshot-tolerance.ts`, over the suite's own options in `playwright.config.ts`)
+ * to steps the Board draws, through Playwright's own comparator, so loosening it fails here rather than in a stale
+ * picture nobody notices.
  */
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
@@ -39,6 +40,8 @@ type Comparator = (
 ) => { readonly errorMessage: string } | null;
 
 // The comparator `toHaveScreenshot` itself runs, from the Playwright the web app's tests resolve: not a copy of its maths.
+// `lib/coreBundle` and `lib/utilsBundle` are in playwright-core's exports but `utils.getComparator` and `PNG` are not its
+// public API: a Playwright upgrade that moves them breaks this file at its first line, and this is where to look.
 const WEB = import.meta.dir;
 const fromWeb = createRequire(join(WEB, 'package.json'));
 const fromTest = createRequire(fromWeb.resolve('@playwright/test/package.json'));

@@ -40,6 +40,11 @@ fourth copy.
 - **The current option is kept by what it is, not where it stands.** Once a typed query's first row is drawn, a source answering
   late above it (the projects' places, the find) does not move Enter onto its row. This was flake #1795: "finds a person who has
   no conversation yet" opened a project whose name matched the same letters and arrived after People.
+  - No row is pinned until every running module with a source has handed up its rows for the words typed, a source whose chunk
+    is still loading included; until then the first row is current without being pinned. A source that fails holds nothing.
+  - A pin is kept with the words it was made for. Under load React can run a commit's effects after the next key has reset the
+    choice; a pin made a render behind the typing is then no choice for the new words. On CI a project named like the key
+    ("Palet seçimi-…6" for `pam-6`) kept Enter from the item the key named this way.
 
 **Rejected.**
 

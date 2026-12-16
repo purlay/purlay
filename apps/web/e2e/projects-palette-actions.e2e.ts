@@ -131,6 +131,19 @@ test.describe('⌘K on an item', () => {
       parentId: plan.id,
     });
     const key = keyOf(made.detail, task);
+    // A project whose name holds the same letters, which the server's find answers with: on CI another test's "Palet
+    // seçimi-…6" did, for `pam-6`, while the projects source's chunk was still on its way (#1816).
+    const decoy = uniqueName(`${key} hazırlık`);
+    await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, decoy);
+    // The source's chunk is held until the find has answered, so the find's row is drawn first every time.
+    let letSourceGo = (): void => undefined;
+    const sourceHeld = new Promise<void>((resolve) => {
+      letSourceGo = resolve;
+    });
+    await page.route(/\/assets\/palette-source-[^/]+\.js$/, async (route) => {
+      await sourceHeld;
+      await route.continue();
+    });
     await signIn();
     await page.goto(made.path);
     await projectReady(page, name);
@@ -138,6 +151,9 @@ test.describe('⌘K on an item', () => {
     await page.keyboard.press('ControlOrMeta+k');
     await expect(field(page)).toBeFocused();
     await page.keyboard.type(key.toLowerCase());
+    await expect(palette(page).getByRole('option', { name: decoy })).toBeVisible();
+    letSourceGo();
+    // The item the key names leads and is current once the source lands: the find's row did not keep Enter.
     await expect(palette(page).getByRole('group', { name: `Actions for ${key}` })).toBeVisible();
     await expect(current(page)).toHaveAccessibleName(/^Open.*Barkod okuyucu/);
     // The find's own hit for the same item is not offered a second time.

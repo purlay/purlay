@@ -149,7 +149,7 @@ export const useDashboardItems = (
       ),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
-    // An open list keeps its rows while the new day's are read, and the place a person had in them.
+    // An open list keeps its rows while the new day's first page is read, so the sheet is not drawn again from nothing.
     placeholderData: keepAcrossDayTurn(queryKey),
     enabled: drill !== null,
   });

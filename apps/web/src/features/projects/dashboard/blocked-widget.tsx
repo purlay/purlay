@@ -15,6 +15,7 @@ import { Link } from '../../../router/router-provider';
 import { cn } from '../../../ui/cn';
 import { useWorkspace } from '../../shell/workspace';
 import { daysFrom, shortDay, waitingWords } from '../health-words';
+import { keepAcrossDayTurn } from '../today';
 import { WorkGlyph } from '../parts/work-glyph';
 import { narrowed, type DashRow } from './model';
 import { LocalError, Widget, WidgetHead, useDashboard } from './parts';
@@ -39,8 +40,9 @@ const BlockedDrill = ({
   const api = useProjectsApi();
   const { workspace } = useWorkspace();
   const { rows, openItem, today } = useDashboard();
+  const queryKey = keys.projectDashboardItems(workspace.id, today, 'blocked');
   const page = useInfiniteQuery({
-    queryKey: keys.projectDashboardItems(workspace.id, today, 'blocked'),
+    queryKey,
     queryFn: ({ pageParam, signal }) =>
       api.projectDashboardItems(
         workspace.id,
@@ -54,6 +56,8 @@ const BlockedDrill = ({
       ),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
+    // At the workspace's midnight the rows stay while the new day's are read (D-421).
+    placeholderData: keepAcrossDayTurn(queryKey),
   });
   if (page.isError) return <LocalError text={t('projects.dashboard.blocked.failed')} />;
   if (page.data === undefined)

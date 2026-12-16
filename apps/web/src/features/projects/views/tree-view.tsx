@@ -1645,8 +1645,12 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
           const at = lines.findIndex(gone);
           const stays = (line: Line | undefined): line is Line & { kind: 'item' | 'stage' } =>
             line !== undefined && (line.kind === 'item' || line.kind === 'stage') && !gone(line);
+          // None of them drawn any more (deleted by someone else while the question was open): there is no place here to
+          // count from, and the place the question kept takes the focus (`useKeptPlace`).
           const next =
-            lines.slice(at + 1).find(stays) ?? lines.slice(0, Math.max(at, 0)).findLast(stays);
+            at === -1
+              ? undefined
+              : (lines.slice(at + 1).find(stays) ?? lines.slice(0, at).findLast(stays));
           void deleteMany(selected).then(() => {
             clearChosen();
             if (next !== undefined) actions.focusItem.current?.(next.item.id);

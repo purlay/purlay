@@ -16,6 +16,7 @@ import {
   DONE,
   ITEMS,
   id,
+  item,
   leave,
   open,
   rowOf,
@@ -31,6 +32,9 @@ tallViewports();
 
 afterEach(async () => {
   await clearToasts();
+  // A stage or a branch folded here is remembered: the next test starts from the List as it first opens.
+  for (const key of Object.keys(localStorage))
+    if (key.startsWith('purlay.projects.expanded.')) localStorage.removeItem(key);
 });
 
 const KIRA = 'Kira sözleşmesi';
@@ -65,6 +69,12 @@ const spoken = (): string =>
 const rightClick = (target: Element): void => {
   fireEvent.contextMenu(target, { clientX: 120, clientY: 80, button: 2 });
 };
+
+/** Whether a row or a card of this title is drawn in the view (not a toast that names it). */
+const drawnRow = (world: World, title: string): boolean =>
+  [...world.main().querySelectorAll('[data-item-row], [data-item-id]')].some((row) =>
+    row.textContent.includes(title),
+  );
 
 const menuOf = (world: World, name: RegExp | string): Promise<HTMLElement> =>
   world.view.findByRole('menu', { name });
@@ -189,9 +199,9 @@ describe('a List row’s menu whose item someone else deletes', () => {
     await person().click(within(dialog).getByRole('button', { name: /Delete/ }));
     await settle();
     expect(world.deleted).toEqual([]);
-    // The question goes, and the focus with it to a line of the List, never to the page.
+    // The question goes, and the focus to the row that was beside the item: not the List's top.
     expect(world.view.queryByRole('dialog')).toBeNull();
-    expect(document.activeElement?.closest('[data-item-row], [data-stage-row]')).not.toBeNull();
+    expectFocusOn(rowOf(world, TADILAT));
     await leave(world);
   });
 
@@ -265,6 +275,18 @@ describe('a List row’s menu whose item someone else deletes', () => {
     await leave(world);
   });
 
+  test('a row merely in focus, no menu open, deleted by someone else: the focus goes quietly to the next row', async () => {
+    const world = await open();
+    act(() => {
+      rowOf(world, KIRA).focus();
+    });
+    await world.elsewhere(without(id(3)));
+    expectFocusOn(rowOf(world, TADILAT));
+    // Nothing waited on it, so nothing is said: whether it should be is an open question, not this change's.
+    expect(spoken()).not.toContain(REMOVED);
+    await leave(world);
+  });
+
   test('a row someone else deleted while its menu was open lets an entry pressed then do nothing', async () => {
     const world = await open();
     rightClick(rowOf(world, KIRA));
@@ -308,6 +330,60 @@ describe('the bar’s menu whose chosen rows someone else deletes', () => {
       world.view.getByRole('toolbar', { name: 'Selected items', hidden: true }).textContent,
     ).toContain('1 selected');
     expect(spoken()).not.toContain(REMOVED);
+    // The rest deleted too: the bar goes, said for the one it still waited on, not for both.
+    await world.elsewhere(without(id(6)));
+    expect(spoken()).toContain(REMOVED);
+    expect(spoken()).not.toContain('Those 2 items were removed');
+    await leave(world);
+  });
+
+  test('a chosen row folded away is no row its menu loses: a change elsewhere says nothing and moves nothing', async () => {
+    const world = await open();
+    await person().click(within(rowOf(world, KIRA)).getByRole('checkbox'));
+    // Its stage folded: the row is chosen still, but drawn no more.
+    await person().click(within(stageOf(world, 'Plan')).getByRole('button', { name: /^Plan/ }));
+    const bar = world.view.getByRole('toolbar', { name: 'Selected items' });
+    await person().click(within(bar).getByRole('button', { name: 'Status' }));
+    const status = await world.view.findByRole('menu', { name: 'Status' });
+    await world.elsewhere((items) =>
+      items.map((each) => (each.id === id(6) ? { ...each, title: 'Raf montajı (yeni)' } : each)),
+    );
+    expect(status.isConnected).toBe(true);
+    expect(status.contains(document.activeElement)).toBe(true);
+    expect(spoken()).not.toContain(REMOVED);
+    await leave(world);
+  });
+
+  test('chosen rows the person sets to Done by its number, with done hidden, are their change, not said as removed', async () => {
+    const world = await open({ path: '?done=hide' });
+    await person().click(within(rowOf(world, RAF)).getByRole('checkbox'));
+    const bar = world.view.getByRole('toolbar', { name: 'Selected items' });
+    await person().click(within(bar).getByRole('button', { name: 'Status' }));
+    const menu = await world.view.findByRole('menu', { name: 'Status' });
+    const statuses = within(menu).getAllByRole('menuitemradio');
+    const done = statuses.findIndex((radio) => radio.textContent.startsWith('Done'));
+    await person().keyboard(String(done + 1));
+    await settle();
+    expect(world.updated.at(-1)).toMatchObject({ itemId: id(6), request: { status: DONE } });
+    expect(drawnRow(world, RAF)).toBe(false);
+    expect(spoken()).not.toContain(REMOVED);
+    await leave(world);
+  });
+
+  test('chosen rows the person moves under a folded item with the picker’s Enter are their move, not said as removed', async () => {
+    const world = await open({
+      items: [...ITEMS, item(7, { parentId: id(4), depth: 2, title: 'Montaj planı' })],
+    });
+    await person().click(within(rowOf(world, RAF)).getByRole('checkbox'));
+    const bar = world.view.getByRole('toolbar', { name: 'Selected items' });
+    await person().click(within(bar).getByRole('button', { name: 'Move' }));
+    await world.view.findByRole('listbox', { name: 'Move' });
+    await person().keyboard('Montaj{Enter}');
+    await settle();
+    expect(world.updated.at(-1)).toMatchObject({ itemId: id(6), request: { parentId: id(7) } });
+    // The item the person moved is unfolded to (G0c CO-P7), a render after it left its old place: their move, not a removal.
+    expect(drawnRow(world, RAF)).toBe(true);
+    expect(spoken()).not.toContain(REMOVED);
     await leave(world);
   });
 });
@@ -336,6 +412,42 @@ describe('a Board card’s menu whose item someone else deletes', () => {
     await leave(world);
   });
 
+  test('a Delete asked, the card deleted by someone else, and the question answered: the not-found words, the focus to the card beside it', async () => {
+    const world = await open({
+      path: '?view=board',
+      over: {
+        deleteWorkItem: () => Promise.reject(new ApiError(404, 'WORK_ITEM_NOT_FOUND', 'Gone.')),
+      },
+    });
+    rightClick(world.view.getByRole('listitem', { name: /Raf montajı/ }));
+    await person().click(
+      within(await menuOf(world, 'More for IZM-6')).getByRole('menuitem', { name: 'Delete' }),
+    );
+    const dialog = await world.view.findByRole('dialog');
+    await world.elsewhere(without(id(6)));
+    await person().click(within(dialog).getByRole('button', { name: /Delete/ }));
+    await settle();
+    expect(world.view.getAllByText(/no longer available/).length).toBeGreaterThan(0);
+    expectFocusOn(world.view.getByRole('listitem', { name: /Açılış daveti/ }));
+    await leave(world);
+  });
+
+  test('a Delete asked from the bar, its card deleted by someone else, and the question answered: the focus to the card nearest it', async () => {
+    const world = await open({ path: '?view=board' });
+    const card = (name: RegExp): HTMLElement => world.view.getByRole('listitem', { name });
+    await person().click(within(card(/Kira sözleşmesi/)).getByRole('checkbox', { hidden: true }));
+    const bar = world.view.getByRole('toolbar', { name: 'Selected items' });
+    await person().click(within(bar).getByRole('button', { name: /Delete/ }));
+    const dialog = await world.view.findByRole('dialog');
+    await world.elsewhere(without(id(3)));
+    await person().click(within(dialog).getByRole('button', { name: /Delete/ }));
+    await settle();
+    expect(world.deleted).toEqual([]);
+    // Its column emptied: the card before it in the board's reading order, not the board's first card.
+    expectFocusOn(card(/Tadilat firması/));
+    await leave(world);
+  });
+
   test('a card among several chosen, deleted, takes the menu for them all with it', async () => {
     const world = await open({ path: '?view=board' });
     const card = (name: RegExp): HTMLElement => world.view.getByRole('listitem', { name });
@@ -349,6 +461,41 @@ describe('a Board card’s menu whose item someone else deletes', () => {
     expect(spoken()).toContain(REMOVED);
     await leave(world);
   });
+});
+
+describe('a long Board column’s card whose item someone else deletes', () => {
+  /** `count` cards under one parent, in one column: from 200 a column is drawn in a window (`WINDOW_ALL_BELOW`). */
+  const boxes = (count: number): readonly SnapshotItem[] => [
+    ...ITEMS,
+    ...Array.from({ length: count }, (_, at) =>
+      item(100 + at, { parentId: id(2), depth: 2, title: `Koli ${String(at + 1)}` }),
+    ),
+  ];
+  const boxCard = (world: World, n: number): HTMLElement => {
+    const found = [...world.main().querySelectorAll<HTMLElement>('[data-item-id]')].find(
+      (card) => card.dataset['itemId'] === id(100 + n - 1),
+    );
+    if (found === undefined) throw new Error(`Koli ${String(n)} is not drawn`);
+    return found;
+  };
+
+  for (const count of [250, 200]) {
+    test(`in a column of ${String(count)}, the first card’s menu gone leaves the focus on the second`, async () => {
+      const world = await open({ path: '?view=board', items: boxes(count) });
+      rightClick(boxCard(world, 1));
+      await world.view.findByRole('menu');
+      await world.elsewhere(without(id(100)));
+      expect(world.view.queryByRole('menu')).toBeNull();
+      // A windowed column focuses the card's row, which holds it; a column drawn whole focuses the card.
+      const active = document.activeElement;
+      const focused =
+        active?.closest<HTMLElement>('[data-item-id]') ??
+        active?.querySelector<HTMLElement>(':scope > [data-item-id]');
+      expect(focused?.dataset['itemId']).toBe(id(101));
+      expect(spoken()).toContain(REMOVED);
+      await leave(world);
+    });
+  }
 });
 
 describe('a Timeline row’s menu whose item someone else deletes', () => {

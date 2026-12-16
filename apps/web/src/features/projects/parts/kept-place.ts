@@ -8,8 +8,8 @@
  * - **What the focus waits on is read from the page as it moves**, not told by each menu: a menu, a picker or a sheet the focus
  *   went into from a row, a card or a bar (or a right click on one) waits on that row's item, or on the items the bar holds.
  *   The focus back on the page lets go.
- * - **What the person chooses is theirs**: an entry, an option or a button chosen (a click, Enter or Space on it, Enter in a
- *   picker's search, a status's number) lets go too, so an item their own choice takes away (Delete, a status the filter hides,
+ * - **What the person chooses is theirs**: an entry, an option or a button chosen (a click, or Enter or Space, which click it;
+ *   Enter in a picker's search; a status's number) lets go too, so an item their own choice takes away (Delete, a status the filter hides,
  *   a move) is not said as removed by someone else. A press that opens a menu, or lands on a label or an entry that is off,
  *   does not.
  * - **The order is the one drawn before the change**, so the neighbour is the one the person saw beside the item.
@@ -70,15 +70,15 @@ const chooses = (target: EventTarget | null): boolean =>
   target instanceof Element && target.closest(OPENER) === null && target.closest(CHOICE) !== null;
 
 /**
- * Whether a key chooses something: Enter or Space on an entry, Enter in a picker's search (it picks the option in view), or a
- * status's number in a menu that has that many (a status menu's keys).
+ * Whether a key chooses something no click stands for: Enter in a picker's search (it takes the option in view, and the item
+ * moved is gone from its old place a render before the view unfolds to its new one), or a status's number in a menu that has
+ * that many (a status menu's keys). Enter and Space on an entry or a button click it, which `chooses` reads.
  */
 const keyChooses = (event: KeyboardEvent): boolean => {
   const target = event.target;
   if (!(target instanceof Element)) return false;
   if (event.key === 'Enter')
-    return chooses(target) || (target.closest(FIELD) !== null && target.closest(LAYER) !== null);
-  if (event.key === ' ') return target.closest(FIELD) === null && chooses(target);
+    return target.closest(FIELD) !== null && target.closest(LAYER) !== null;
   if (!/^[1-9]$/.test(event.key)) return false;
   const menu = target.closest('[role="menu"]');
   return (

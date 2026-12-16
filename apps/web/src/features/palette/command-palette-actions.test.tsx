@@ -577,6 +577,22 @@ describe('a place that changes while the palette is open', () => {
   });
 });
 
+describe('a module whose palette rows fail to draw', () => {
+  test('takes its rows out of the palette, so none of them is offered or holds the current option', async () => {
+    const palette = await mount((ask) => {
+      if (ask.query === 'copy i') throw new Error('the place broke');
+      return [group({ actions: [action('copy-id', 'Copy ID')] })];
+    });
+    await palette.open();
+    await person().type(palette.input(), 'copy ');
+    await settle();
+    expect(palette.options()).toContain('Copy ID');
+    await person().type(palette.input(), 'i');
+    await settle();
+    expect(palette.options()).not.toContain('Copy ID');
+  });
+});
+
 describe('the current option is kept by what it is, not where it stands (#1795)', () => {
   test('a source that answers late, above it, does not move Enter onto its row', async () => {
     let answer: (overview: ProjectOverview) => void = () => undefined;

@@ -1093,9 +1093,12 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
    * The head row (D-428): row 1 of the grid, a column head per column drawn, the current sort's head marked. Each head takes the
    * focus from the keyboard; the box's head gives it to the box it holds. It sorts nothing yet: the Sort menu does.
    */
+  // The box's head is drawn only where rows can be chosen and there is an item to choose.
+  const boxDrawn = work.rights.edit && lines.some((line) => line.kind === 'item');
   const listHead = (shown: readonly string[]): WindowedHead => ({
     height: sizes.head,
     landing: 'title',
+    columns: boxDrawn ? shown : shown.filter((column) => column !== 'check'),
     render: (cell) => (
       <div
         role="row"
@@ -1116,7 +1119,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                 className={cn(COL.check, 'flex h-full items-center px-2')}
               >
                 {/* Every row shown chosen, or let go: empty, mixed while some are, checked (addendum Q2). */}
-                {!work.rights.edit || !lines.some((line) => line.kind === 'item') ? null : (
+                {!boxDrawn ? null : (
                   <button
                     type="button"
                     role="checkbox"

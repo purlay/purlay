@@ -424,24 +424,26 @@ describe('a head row of column heads inside the scroller (the List, D-428)', () 
   const aHeadedList = (
     count: number,
     height: number,
-    extra: { readonly insetBottom?: number } = {},
-  ): ReturnType<typeof render> => {
+    extra: { readonly insetBottom?: number; readonly columns?: readonly string[] } = {},
+  ): ReturnType<typeof render> & { readonly drawWith: (columns: readonly string[]) => void } => {
     observeResizes();
-    const view = render(
+    const { columns: shown = COLUMNS, ...rest } = extra;
+    const list = (columns: readonly string[]): React.ReactElement => (
       <WindowedRows
         label="Items"
         rows={rowsOf(count)}
         rowHeight={ROW}
         rowKey={(row) => row}
-        colCount={COLUMNS.length}
+        colCount={columns.length}
         multiselectable
-        {...extra}
+        {...rest}
         head={{
           height: HEAD,
           landing: 'title',
+          columns,
           render: (cell) => (
             <div role="row" aria-rowindex={1}>
-              {COLUMNS.map((column, at) =>
+              {columns.map((column, at) =>
                 column === 'check' ? (
                   <div key={column} role="columnheader" aria-colindex={at + 1}>
                     <button type="button" role="checkbox" aria-checked={false} {...cell(column)}>
@@ -462,14 +464,20 @@ describe('a head row of column heads inside the scroller (the List, D-428)', () 
             {row}
           </div>
         )}
-      />,
+      />
     );
+    const view = render(list(shown));
     const grid = view.getByRole('grid');
     Object.defineProperty(grid, 'clientHeight', { configurable: true, value: height });
     act(() => {
       resized?.();
     });
-    return view;
+    return {
+      ...view,
+      drawWith: (columns) => {
+        view.rerender(list(columns));
+      },
+    };
   };
   const head = (view: ReturnType<typeof render>, name: string): HTMLElement =>
     view.getByRole('columnheader', { name });
@@ -672,6 +680,35 @@ describe('a head row of column heads inside the scroller (the List, D-428)', () 
       view.getByText('Row 11').focus();
     });
     expect(grid.scrollTop).toBe(10 * ROW - 8);
+  });
+
+  test('a head that holds the tab stop and then goes (a column hidden, a narrower window) hands the stop back to the rows', () => {
+    const view = aHeadedList(5000, 320);
+    act(() => {
+      view.getByText('Row 1').focus();
+    });
+    press('ArrowUp');
+    press('End');
+    expect(document.activeElement).toBe(head(view, 'due'));
+    view.drawWith(['check', 'title', 'status']);
+    // Without the column the grid would have no stop at all, and Tab would pass it by.
+    expect(stops(view)).toEqual(['Row 1']);
+    // Drawn again, the column does not take the stop back from the row.
+    view.drawWith(COLUMNS);
+    expect(stops(view)).toEqual(['Row 1']);
+  });
+
+  test('↑ from the first row lands on the landing column when the head last left is gone', () => {
+    const view = aHeadedList(5000, 320);
+    act(() => {
+      view.getByText('Row 1').focus();
+    });
+    press('ArrowUp');
+    press('End');
+    press('ArrowDown');
+    view.drawWith(['check', 'title', 'status']);
+    press('ArrowUp');
+    expect(document.activeElement).toBe(head(view, 'title'));
   });
 
   test('the head says once rows run under it, so it can lift with an edge', () => {

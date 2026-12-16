@@ -19,6 +19,7 @@ import {
   must,
   open,
   rowOf,
+  settle,
   stageOf,
   tallViewports,
   type World,
@@ -199,6 +200,135 @@ describe('the keyboard reaches the head', () => {
     expectFocusOn(all);
     await person().keyboard(' ');
     expect(all.getAttribute('aria-checked')).toBe('true');
+  });
+});
+
+/**
+ * Runs `body` with a window whose width the test moves (`resize`), as a browser's media queries answer it: the lines are the
+ * stylesheet's own (`width < N` for the tokens, `max-width` for anything older).
+ */
+const withWindow = async (
+  body: (resize: (width: number) => void) => Promise<void>,
+  width = 1440,
+): Promise<void> => {
+  const real = Object.getOwnPropertyDescriptor(window, 'matchMedia');
+  const root = document.documentElement.style;
+  root.setProperty('--size-laptop', '1180px');
+  root.setProperty('--size-phone', '720px');
+  root.setProperty('--size-narrow', '900px');
+  let now = width;
+  const told = new Set<() => void>();
+  const answer = (query: string): boolean => {
+    const below = /\(width < (\d+)px\)/.exec(query);
+    if (below !== null) return now < Number(below[1]);
+    const most = /\(max-width: (\d+)px\)/.exec(query);
+    if (most !== null) return now <= Number(most[1]);
+    return false;
+  };
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    writable: true,
+    value: (query: string): MediaQueryList =>
+      ({
+        media: query,
+        get matches(): boolean {
+          return answer(query);
+        },
+        addEventListener: (_type: string, listener: () => void): void => {
+          told.add(listener);
+        },
+        removeEventListener: (_type: string, listener: () => void): void => {
+          told.delete(listener);
+        },
+      }) as unknown as MediaQueryList,
+  });
+  try {
+    await body((next) => {
+      now = next;
+      act(() => {
+        for (const listener of told) listener();
+      });
+    });
+  } finally {
+    for (const token of ['--size-laptop', '--size-phone', '--size-narrow'])
+      root.removeProperty(token);
+    if (real === undefined) Reflect.deleteProperty(window, 'matchMedia');
+    else Object.defineProperty(window, 'matchMedia', real);
+  }
+};
+
+describe('the grid is never left without a tab stop when the head that held it goes', () => {
+  /**
+   * The grid's roving stop, on a row or a head: there is always exactly one. (A stage row's own buttons are stops of their own
+   * until cells take the focus, PR 7; they are not the roving stop.)
+   */
+  const stopsOf = (world: World): readonly Element[] => [
+    ...grid(world).querySelectorAll(
+      '[tabindex="0"][aria-rowindex], [tabindex="0"][data-head-cell]',
+    ),
+  ];
+  const toHead = (world: World, name: string): void => {
+    act(() => {
+      stageOf(world, 'Plan').focus();
+    });
+    press('ArrowUp');
+    act(() => {
+      headNamed(world, name).focus();
+    });
+  };
+
+  test('Due’s head held it, then Fields hid Due', async () => {
+    const world = await open();
+    toHead(world, 'Due');
+    await person().click(within(world.main()).getByRole('button', { name: /^Fields/ }));
+    await person().click(await world.view.findByRole('menuitemcheckbox', { name: 'Due' }));
+    await person().keyboard('{Escape}');
+    await settle();
+    expect(within(grid(world)).queryByRole('columnheader', { name: 'Due' })).toBeNull();
+    expect(stopsOf(world)).toHaveLength(1);
+    expect(stopsOf(world)[0]?.getAttribute('aria-rowindex')).not.toBeNull();
+  });
+
+  test('Priority’s head held it (End), then the window narrowed past a laptop’s', async () => {
+    await withWindow(async (resize) => {
+      const world = await open();
+      act(() => {
+        stageOf(world, 'Plan').focus();
+      });
+      press('ArrowUp');
+      press('End');
+      expectFocusOn(headNamed(world, 'Priority'));
+      resize(1100);
+      await settle();
+      expect(within(grid(world)).queryByRole('columnheader', { name: 'Priority' })).toBeNull();
+      expect(stopsOf(world)).toHaveLength(1);
+      expect(stopsOf(world)[0]?.getAttribute('aria-rowindex')).not.toBeNull();
+    });
+  });
+
+  test('a head held it, then the window became a phone’s, which draws no head', async () => {
+    await withWindow(async (resize) => {
+      const world = await open();
+      toHead(world, 'Status');
+      resize(390);
+      await settle();
+      expect(within(grid(world)).queryAllByRole('columnheader')).toHaveLength(0);
+      expect(stopsOf(world)).toHaveLength(1);
+    });
+  });
+
+  test('the box’s head held it, then every item went and the box with them', async () => {
+    const world = await open();
+    act(() => {
+      stageOf(world, 'Plan').focus();
+    });
+    press('ArrowUp');
+    press('Home');
+    await world.elsewhere((items) => items.filter((each) => each.parentId === null));
+    expect(
+      within(must(heads(world)[0])).queryByRole('checkbox', { name: 'Select every item shown' }),
+    ).toBeNull();
+    expect(stopsOf(world)).toHaveLength(1);
   });
 });
 

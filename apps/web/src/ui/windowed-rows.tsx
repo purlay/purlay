@@ -159,6 +159,11 @@ export interface WindowedHead {
   /** The column ↑ from the first row lands on, until the focus has been on another head. */
   readonly landing: string;
   /**
+   * The columns whose heads take the focus now. A head that held the tab stop and is gone (a column hidden, a narrower window, a
+   * box no longer drawn) hands it back to the rows, so the grid is never left without one.
+   */
+  readonly columns: readonly string[];
+  /**
    * Draws the head row (`role="row"`, `aria-rowindex={1}`). Each head the keys can reach spreads `cell(column)` on the element
    * that takes the focus — the head itself, or the one control it holds — in the order the keys walk them.
    */
@@ -268,8 +273,16 @@ export const WindowedRows = <Row,>({
   const [height, setHeight] = useState(0);
   const [active, setActive] = useState(0);
   // The head holding the tab stop while the focus is in the head (none while it is on a row), and the one ↑ lands on.
-  const [headStop, setHeadStop] = useState<string | null>(null);
-  const [headColumn, setHeadColumn] = useState<string | null>(null);
+  const [heldStop, setHeadStop] = useState<string | null>(null);
+  const [heldColumn, setHeadColumn] = useState<string | null>(null);
+  // Only a head still drawn holds the stop, or is gone back to.
+  const headStop = heldStop !== null && head?.columns.includes(heldStop) === true ? heldStop : null;
+  const headColumn =
+    heldColumn !== null && head?.columns.includes(heldColumn) === true ? heldColumn : null;
+  // Gone once, it stays gone: drawn again, the column does not take the stop back from the row that has it.
+  useEffect(() => {
+    if (heldStop !== null && headStop === null) setHeadStop(null);
+  }, [heldStop, headStop]);
   // Between a pointer's press and its click: a focus then is the pointer's, and scrolling it would move what the click lands on.
   const pressing = useRef(false);
   // Whether rows run under the head, which then lifts with an edge.

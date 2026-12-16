@@ -622,4 +622,42 @@ test.describe('the projects module by keyboard alone', () => {
     expect(Math.abs(pinned ?? 99)).toBeLessThanOrEqual(1);
     await expect(head.filter({ hasText: 'Due' })).toBeInViewport();
   });
+
+  test('a head that held the List’s tab stop and is gone at a narrower window hands it back, and Tab reaches the List (D-428)', async ({
+    page,
+    signIn,
+    tenant,
+    api,
+  }, info) => {
+    // WebKit's Tab reaches form controls alone on macOS: there the List is entered at its row and the stop is counted.
+    const webkit = onEngine(info, 'webkit');
+    const owner = api('dogancan');
+    const name = uniqueName('Daralan pencere');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
+    const plan = made.stages[0];
+    if (plan === undefined) throw new Error('the project has no stages');
+    await addItem(owner, tenant.workspaceId, made.detail.id, 'Pencere ölçüsü', {
+      parentId: plan.id,
+    });
+    await signIn();
+    await page.goto(made.path);
+    await projectReady(page, name);
+    const grid = page.getByRole('main').getByRole('treegrid');
+    const roving = grid.locator('[tabindex="0"][aria-rowindex], [tabindex="0"][data-head-cell]');
+
+    if (webkit) await grid.locator('[aria-rowindex="2"]').focus();
+    else await tabTo(page, grid.locator('[aria-rowindex="2"]'));
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('End');
+    await expect(grid.getByRole('columnheader', { name: 'Priority' })).toBeFocused();
+    // Below a laptop's width the List draws no Priority column: the head that held the stop is gone.
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await expect(grid.getByRole('columnheader', { name: 'Priority' })).toHaveCount(0);
+    await expect(roving).toHaveCount(1);
+    await page
+      .getByRole('main')
+      .getByRole('button', { name: /^Fields/ })
+      .focus();
+    await tabTo(page, roving);
+  });
 });

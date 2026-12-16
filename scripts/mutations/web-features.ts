@@ -165,6 +165,22 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/parts/day-picker-model.test.ts'],
   },
   {
+    id: 'day-turn-blocked-list-thrown-away',
+    why: "At the workspace's midnight the list of every blocked task falls back to its skeleton while the new day's is read.",
+    file: 'apps/web/src/features/projects/dashboard/blocked-widget.tsx',
+    find: '    placeholderData: keepAcrossDayTurn(queryKey),\n',
+    replace: '',
+    tests: ['apps/web/src/features/projects/dashboard/overview-dashboard.test.tsx'],
+  },
+  {
+    id: 'day-turn-dashboard-counts-thrown-away',
+    why: "At the workspace's midnight the dashboard draws its skeleton, so the figure an open list gives focus back to is gone.",
+    file: 'apps/web/src/features/projects/dashboard/queries.ts',
+    find: '    placeholderData: keepAcrossDayTurn(read.queryKey),\n',
+    replace: '',
+    tests: ['apps/web/src/features/projects/dashboard/overview-dashboard.test.tsx'],
+  },
+  {
     id: 'day-turn-done-lately-thrown-away',
     why: "At the workspace's midnight Done lately's rows vanish while the new seven days are read, and a person on one loses it.",
     file: 'apps/web/src/features/projects/my-work/my-work-data.ts',
@@ -194,6 +210,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     file: 'apps/web/src/features/projects/overview-query.ts',
     find: '    placeholderData: keepAcrossDayTurn(queryKey),\n',
     replace: '',
+    tests: ['apps/web/src/features/projects/dashboard/overview-dashboard.test.tsx'],
+  },
+  {
+    id: 'day-turn-recorded-week-thrown-away',
+    why: "At the workspace's midnight This week's lines vanish, and the button that opens the week's changes with them.",
+    file: 'apps/web/src/features/projects/dashboard/queries.ts',
+    find: "    placeholderData: keepAcrossDayTurn(queryKey),\n    refetchOnWindowFocus: 'always',",
+    replace: "    refetchOnWindowFocus: 'always',",
     tests: ['apps/web/src/features/projects/dashboard/overview-dashboard.test.tsx'],
   },
   {

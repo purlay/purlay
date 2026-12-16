@@ -3005,4 +3005,56 @@ describe('the workspace’s day turning under an open list (D-421)', () => {
     expect(sheet.getAttribute('aria-hidden')).toBe('true');
     expectFocusOn(opener);
   });
+
+  test('the list of every blocked task stays with its rows while the new day’s are read', async () => {
+    jest.useFakeTimers({ now: new Date(`${TODAY}T23:59:55.000Z`) });
+    const blocker = { count: 1, first: { id: id(51), key: 'IZM-16', title: 'Belediye izni' } };
+    const one: ProjectDashboard = {
+      ...DASHBOARD,
+      projects: [
+        {
+          ...counts(id(1)),
+          blocked: {
+            count: 1,
+            first: {
+              id: id(60),
+              key: 'IZM-60',
+              title: 'Vitrin camı',
+              dueOn: null,
+              blocker: blocker.first,
+            },
+          },
+        },
+        counts(id(2)),
+      ],
+    };
+    const days: string[] = [];
+    const view = await renderApp(<Outlet />, {
+      path: '/w/acme/projects',
+      api: serving({
+        projectDashboard: () => Promise.resolve(one),
+        projectDashboardItems: (_workspace, query) => {
+          days.push(query.today);
+          return query.today === tomorrow
+            ? new Promise<DashboardItemPage>(() => undefined)
+            : Promise.resolve({
+                data: [blockedTask(60, 'Vitrin camı', id(1))],
+                nextCursor: null,
+                people: [],
+                blocked: { [id(60)]: blocker },
+              });
+        },
+      }),
+    });
+    await run(0);
+    const widget = part(view, '#w-blocked');
+    fireEvent.click(within(widget).getByRole('button', { name: /Show every blocked task/ }));
+    await run(0);
+    const list = within(widget).getByRole('list', { name: 'Every blocked task' });
+
+    await run(10_000);
+    expect(days).toContain(tomorrow);
+    expect(list.isConnected).toBe(true);
+    expect(list.textContent).toContain('Vitrin camı');
+  });
 });

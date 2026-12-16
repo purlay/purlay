@@ -850,19 +850,6 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   const phone = usePhone(useContext(NarrowPortContext));
   const drawn = useMemo(() => open.map((lane) => columns.get(lane.id) ?? []), [open, columns]);
   const choice = useBoardChoice({ drawn, edit: work.rights.edit, phone });
-  // A card gone from under its open menu, the bar's or a picker's: the focus to the card beside it in its column (#1812).
-  const drawnIds = useMemo(() => drawn.map((cards) => cards.map((card) => card.id)), [drawn]);
-  useKeptPlace({
-    drawn: drawnIds,
-    chosen: choice.selected,
-    focusItem: (itemId) => {
-      actions.focusItem.current?.(itemId);
-    },
-    say: (words) => {
-      actions.say?.(words);
-    },
-    onGone: menu.dismiss,
-  });
   const carryMany = useCarryMany(work, actions);
   const deleteMany = useBulkDelete(work);
   const [deletingMany, setDeletingMany] = useState(false);
@@ -1056,6 +1043,21 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
       setFocused(itemId);
       cards.current.get(itemId)?.focus();
     };
+  });
+
+  // A card gone from under its open menu, the bar's or a picker's: the focus to the card beside it in its column (#1812).
+  // After the handle above is set for this render, so the focus is put by the columns as they are drawn now, not as they were.
+  const drawnIds = useMemo(() => drawn.map((cards) => cards.map((card) => card.id)), [drawn]);
+  useKeptPlace({
+    drawn: drawnIds,
+    chosen: choice.selected,
+    focusItem: (itemId) => {
+      actions.focusItem.current?.(itemId);
+    },
+    say: (words) => {
+      actions.say?.(words);
+    },
+    onGone: menu.dismiss,
   });
 
   // A card moved from the keyboard is drawn anew in its new column: the focus follows it there, so the keys carry on from it.
@@ -1727,8 +1729,12 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
             id !== null && (choice.selected.has(id) || goes(parents.get(id) ?? null));
           const left = drawn.flat().filter((card) => !goes(card.id));
           const first = drawn.flat().find((card) => choice.selected.has(card.id));
+          // None of them drawn any more (deleted by someone else while the question was open): the place the question kept
+          // takes the focus (`useKeptPlace`), not the board's first card.
           const next =
-            left.find((card) => first !== undefined && laneOf(card) === laneOf(first)) ?? left[0];
+            first === undefined
+              ? undefined
+              : (left.find((card) => laneOf(card) === laneOf(first)) ?? left[0]);
           void deleteMany(choice.selected).then(() => {
             choice.clear();
             if (next !== undefined) actions.focusItem.current?.(next.id);

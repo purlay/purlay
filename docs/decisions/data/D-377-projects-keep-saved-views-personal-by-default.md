@@ -2,6 +2,7 @@
 
 *Amended by D-389: + View's menu lists the types not built yet, disabled with their release; a view's menu shows the actions the person may not take, disabled, with why.*
 *Amended by D-397: the API also stores Timeline and Calendar views and defaults, ahead of their screens; the web draws only the kinds it has shipped.*
+*Amended by D-431: a definition also keeps a chain of up to three sorts (`sorts`, never beside `sort`), the List table's column order and widths (`columns`), and the stored sorts and groupings are lists of their own (grouping by priority and due); still `v: 1`, the 4 096-octet bound kept, `remaining` still out.*
 
 **Decided (the owner, 2026-12-04).** The views leave the sidebar and sit above the tasks as a bar (plan G1.V, views spec v1
 §1 V1–V17). The owner approved the data it needs: one migration, `projects/0023`, with `project_saved_views`,

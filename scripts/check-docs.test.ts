@@ -44,14 +44,21 @@ afterAll(() => {
  * Every file of the working tree git would commit: the tracked ones that are still there and the new ones it does
  * not ignore. Not only the documents: a link may point at any file, and a copy missing one would fail the check for
  * a reason no test here is about. A file deleted but not yet committed is not copied, as the check does not see it.
+ * Outside a repository (the copy `bun run mutate` runs these tests in has no `.git`) it is every file but the
+ * installed packages: that copy holds what git would commit already.
  */
 const aCopy = (): string => {
   const root = mkdtempSync(join(tmpdir(), 'check-docs-'));
   copies.push(root);
-  const files = Bun.spawnSync(['git', 'ls-files', '--cached', '--others', '--exclude-standard'])
-    .stdout.toString()
-    .trim()
-    .split('\n');
+  const listed = Bun.spawnSync(['git', 'ls-files', '--cached', '--others', '--exclude-standard']);
+  if (listed.exitCode !== 0) {
+    cpSync('.', root, {
+      recursive: true,
+      filter: (source) => !source.split(/[\\/]/).includes('node_modules'),
+    });
+    return root;
+  }
+  const files = listed.stdout.toString().trim().split('\n');
   for (const file of files) if (existsSync(file)) cpSync(file, join(root, file));
   return root;
 };

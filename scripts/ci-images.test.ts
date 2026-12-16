@@ -6,8 +6,10 @@ import { dirname, join, resolve } from 'node:path';
 import {
   composeOverride,
   copyToMirror,
+  dockerAt,
   HUB_BACKOFF_MS,
   type Docker,
+  main,
   mirrorReference,
   pinsOf,
   pullImages,
@@ -140,7 +142,7 @@ describe('pulling the images', () => {
       const fake = fakeDocker(rules);
       const pulled = await pullImages([postgres], context, { docker: fake.docker, ...quiet });
       expect(pulled).toEqual({ postgres: postgres.reference });
-      expect(fake.lines().some((line) => line.includes('ghcr.io/'))).toBe(false);
+      expect(fake.lines().some((line) => /\bghcr\.io\//.test(line))).toBe(false);
     }
   });
 
@@ -256,66 +258,59 @@ describe('copying the images to this repository’s registry', () => {
   });
 });
 
-describe('the command, with a Docker on the path that answers 429 for this repository’s copy', () => {
+describe('the command', () => {
   const directories: string[] = [];
   afterEach(() => {
     for (const directory of directories.splice(0))
       rmSync(directory, { recursive: true, force: true });
   });
-
-  const run = (
-    mirrorAnswer: 'ok' | 'too-many',
-  ): {
-    exitCode: number;
-    output: string;
-    calls: string;
-    environment: string;
-    directory: string;
-  } => {
+  const scratch = (): string => {
     const directory = mkdtempSync(join(tmpdir(), 'purlay-ci-images-'));
     directories.push(directory);
-    mkdirSync(join(directory, 'bin'));
-    const calls = join(directory, 'calls');
+    return directory;
+  };
+
+  /** Runs the command in-process with a fake Docker, in a job whose environment file and temporary directory are fresh. */
+  const command = async (
+    argv: readonly string[],
+    fake: FakeDocker,
+    over: Record<string, string> = {},
+  ): Promise<{ exitCode: number; said: string; environment: string; directory: string }> => {
+    const directory = scratch();
     const environmentFile = join(directory, 'env');
-    writeFileSync(calls, '');
     writeFileSync(environmentFile, '');
-    writeFileSync(
-      join(directory, 'bin/docker'),
-      `#!/bin/sh
-printf '%s\\n' "$*" >> "$CALLS"
-case "$*" in
-  "pull --quiet ghcr.io/"*) [ "$MIRROR" = ok ] || { echo '${TOO_MANY}' >&2; exit 1; } ;;
-esac
-`,
-      { mode: 0o755 },
-    );
-    const done = Bun.spawnSync(
-      ['bun', '--no-env-file', 'scripts/ci-images.ts', 'pull', 'postgres', 'redis'],
+    const said: string[] = [];
+    const exitCode = await main(
+      argv,
       {
-        env: {
-          PATH: `${join(directory, 'bin')}:${dirname(process.execPath)}:/usr/bin:/bin`,
-          GITHUB_REPOSITORY: REPOSITORY,
-          REGISTRY_TOKEN: 'token',
-          GITHUB_ENV: environmentFile,
-          RUNNER_TEMP: directory,
-          CALLS: calls,
-          MIRROR: mirrorAnswer,
+        GITHUB_REPOSITORY: REPOSITORY,
+        REGISTRY_TOKEN: 'token',
+        DOCKERHUB_USERNAME: '',
+        DOCKERHUB_TOKEN: '',
+        GITHUB_ENV: environmentFile,
+        RUNNER_TEMP: directory,
+        ...over,
+      },
+      {
+        docker: fake.docker,
+        sleep: noWait,
+        log: (line) => {
+          said.push(line);
         },
       },
     );
     return {
-      exitCode: done.exitCode,
-      output: done.stdout.toString() + done.stderr.toString(),
-      calls: readFileSync(calls, 'utf8'),
+      exitCode,
+      said: said.join('\n'),
       environment: readFileSync(environmentFile, 'utf8'),
       directory,
     };
   };
 
-  test('pulls both copies and points compose at them for the rest of the job', () => {
-    const done = run('ok');
-    expect(done.exitCode, done.output).toBe(0);
-    expect(done.calls).not.toContain(`pull --quiet ${postgres.reference}`);
+  test('pulls both copies, says so, and points compose at them for the rest of the job', async () => {
+    const done = await command(['pull', 'postgres', 'redis'], fakeDocker());
+    expect(done.exitCode).toBe(0);
+    expect(done.said).toContain(`postgres: ${MIRROR}`);
     const override = join(done.directory, 'ci-images.compose.yml');
     expect(done.environment).toBe(`COMPOSE_FILE=${resolve('docker-compose.yml')}:${override}\n`);
     expect(Bun.YAML.parse(readFileSync(override, 'utf8'))).toEqual({
@@ -326,13 +321,92 @@ esac
     });
   });
 
-  test('falls back to Docker Hub’s pinned images, and leaves compose as it is', () => {
-    const done = run('too-many');
-    expect(done.exitCode, done.output).toBe(0);
-    expect(done.output).toContain('429 Too Many Requests');
-    expect(done.calls).toContain(`pull --quiet ${postgres.reference}\n`);
-    expect(done.calls).toContain(`pull --quiet ${redis.reference}\n`);
+  test('an empty secret is no secret: nothing signs in to Docker Hub', async () => {
+    const fake = fakeDocker([[/pull --quiet ghcr\.io/, ['manifest unknown']]]);
+    const done = await command(['pull', 'postgres'], fake);
+    expect(done.exitCode).toBe(0);
+    expect(fake.lines().some((line) => line.startsWith('login docker.io'))).toBe(false);
     expect(done.environment).toBe('');
+  });
+
+  test('copies the pins, and refuses to without the repository', async () => {
+    const fake = fakeDocker([[/imagetools inspect/, [0]]]);
+    expect((await command(['mirror'], fake)).exitCode).toBe(0);
+    expect(fake.lines().filter((line) => line.includes('imagetools inspect'))).toHaveLength(2);
+    const unnamed = await command(['mirror'], fakeDocker(), { GITHUB_REPOSITORY: '' });
+    expect(unnamed.exitCode).toBe(2);
+    expect(unnamed.said).toContain('GITHUB_REPOSITORY');
+  });
+
+  test('refuses an unknown command, no service, or a service CI does not start', async () => {
+    for (const argv of [['start'], ['pull'], ['pull', 'garage']]) {
+      const fake = fakeDocker();
+      const done = await command(argv, fake);
+      expect(done.exitCode, argv.join(' ')).toBe(2);
+      expect(done.said).toContain('usage');
+      expect(fake.calls).toHaveLength(0);
+    }
+  });
+
+  /** A `docker` on disk that records its arguments and standard input, and answers 429 for this repository's copy. */
+  const dockerOnDisk = (directory: string): { binary: string; calls: string } => {
+    mkdirSync(join(directory, 'bin'));
+    const calls = join(directory, 'calls');
+    writeFileSync(calls, '');
+    const binary = join(directory, 'bin/docker');
+    writeFileSync(
+      binary,
+      `#!/bin/sh
+printf '%s\\n' "$*" >> "${calls}"
+case "$*" in
+  login*) cat >> "${calls}"; printf '\\n' >> "${calls}" ;;
+  "pull --quiet ghcr.io/"*) echo '${TOO_MANY}' >&2; exit 1 ;;
+esac
+`,
+      { mode: 0o755 },
+    );
+    return { binary, calls };
+  };
+
+  test('runs a real Docker binary, the token on its standard input', async () => {
+    const { binary, calls } = dockerOnDisk(scratch());
+    const docker = dockerAt(binary);
+    expect(await docker(['login', 'ghcr.io'], { input: 'token' })).toEqual({
+      exitCode: 0,
+      output: '',
+    });
+    const refused = await docker(['pull', '--quiet', MIRROR], { timeoutMs: 10_000 });
+    expect(refused.exitCode).toBe(1);
+    expect(refused.output).toContain('429 Too Many Requests');
+    expect(readFileSync(calls, 'utf8')).toBe(`login ghcr.io\ntoken\npull --quiet ${MIRROR}\n`);
+  });
+
+  test('as CI runs it, with a Docker on the path that answers 429 for the copy, falls back to Docker Hub and leaves compose as it is', () => {
+    const directory = scratch();
+    const { calls } = dockerOnDisk(directory);
+    const environmentFile = join(directory, 'env');
+    writeFileSync(environmentFile, '');
+    const done = Bun.spawnSync(
+      ['bun', '--no-env-file', 'scripts/ci-images.ts', 'pull', 'postgres', 'redis'],
+      {
+        env: {
+          PATH: `${join(directory, 'bin')}:${dirname(process.execPath)}:/usr/bin:/bin`,
+          GITHUB_REPOSITORY: REPOSITORY,
+          REGISTRY_TOKEN: 'token',
+          GITHUB_ENV: environmentFile,
+          RUNNER_TEMP: directory,
+        },
+      },
+    );
+    const output = done.stdout.toString() + done.stderr.toString();
+    expect(done.exitCode, output).toBe(0);
+    expect(output).toContain('429 Too Many Requests');
+    expect(output).toContain(`postgres: ${postgres.reference}`);
+    const made = readFileSync(calls, 'utf8');
+    expect(made).toContain(`pull --quiet ${MIRROR}\n`);
+    expect(made).toContain(`pull --quiet ${postgres.reference}\n`);
+    expect(made).toContain(`pull --quiet ${redis.reference}\n`);
+    expect(readFileSync(environmentFile, 'utf8')).toBe('');
   });
 });
 

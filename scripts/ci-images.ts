@@ -223,33 +223,37 @@ export const copyToMirror = async (
   }
 };
 
-const realDocker: Docker = async (args, options) => {
-  const child = Bun.spawn(['docker', ...args], {
-    stdin: options?.input === undefined ? 'ignore' : new TextEncoder().encode(options.input),
-    stdout: 'pipe',
-    stderr: 'pipe',
-    ...(options?.timeoutMs === undefined ? {} : { timeout: options.timeoutMs }),
-  });
-  const [stdout, stderr, exitCode] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ]);
-  return { exitCode, output: stdout + stderr };
-};
+/** Runs the Docker at `binary`, giving `input` on standard input and stopping it after `timeoutMs`. */
+export const dockerAt =
+  (binary: string): Docker =>
+  async (args, options) => {
+    const child = Bun.spawn([binary, ...args], {
+      stdin: options?.input === undefined ? 'ignore' : new TextEncoder().encode(options.input),
+      stdout: 'pipe',
+      stderr: 'pipe',
+      ...(options?.timeoutMs === undefined ? {} : { timeout: options.timeoutMs }),
+    });
+    const [stdout, stderr, exitCode] = await Promise.all([
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+      child.exited,
+    ]);
+    return { exitCode, output: stdout + stderr };
+  };
 
 /** An unset secret reaches a step as an empty string. */
 const nonEmpty = (value: string | undefined): string | undefined =>
   value === '' ? undefined : value;
 
-const main = async (argv: readonly string[], env: NodeJS.ProcessEnv): Promise<number> => {
-  const dependencies: Dependencies = {
-    docker: realDocker,
-    sleep: (ms) => Bun.sleep(ms),
-    log: (line) => {
-      console.error(line);
-    },
-  };
+const USAGE = `usage: ci-images pull <${SERVICES.join('|')}>... | ci-images mirror`;
+
+/** The command: `env` is the step's environment, read from `docker-compose.yml` in the working directory. */
+export const main = async (
+  argv: readonly string[],
+  env: Readonly<Record<string, string | undefined>>,
+  dependencies: Dependencies,
+): Promise<number> => {
+  const { log } = dependencies;
   const pins = pinsOf(readFileSync('docker-compose.yml', 'utf8'));
   const [command, ...names] = argv;
   const {
@@ -263,9 +267,7 @@ const main = async (argv: readonly string[], env: NodeJS.ProcessEnv): Promise<nu
   const hub = { hubUsername: nonEmpty(DOCKERHUB_USERNAME), hubToken: nonEmpty(DOCKERHUB_TOKEN) };
   if (command === 'mirror') {
     if (!GITHUB_REPOSITORY) {
-      console.error(
-        'ci-images mirror copies to this repository’s registry: GITHUB_REPOSITORY is not set',
-      );
+      log('ci-images mirror copies to this repository’s registry: GITHUB_REPOSITORY is not set');
       return 2;
     }
     await copyToMirror(
@@ -277,20 +279,15 @@ const main = async (argv: readonly string[], env: NodeJS.ProcessEnv): Promise<nu
   }
   const unknown = names.filter((name) => !(SERVICES as readonly string[]).includes(name));
   if (command !== 'pull' || names.length === 0 || unknown.length > 0) {
-    console.error(`usage: ci-images pull <${SERVICES.join('|')}>... | ci-images mirror`);
+    log(USAGE);
     return 2;
   }
   const pulled = await pullImages(
     names.map((name) => pins[name as Service]),
-    {
-      repository: nonEmpty(GITHUB_REPOSITORY),
-      registryToken: nonEmpty(REGISTRY_TOKEN),
-      ...hub,
-    },
+    { repository: nonEmpty(GITHUB_REPOSITORY), registryToken: nonEmpty(REGISTRY_TOKEN), ...hub },
     dependencies,
   );
-  for (const [service, reference] of Object.entries(pulled))
-    console.log(`${service}: ${reference}`);
+  for (const [service, reference] of Object.entries(pulled)) log(`${service}: ${reference}`);
   const override = composeOverride(pulled);
   if (override !== undefined && GITHUB_ENV && RUNNER_TEMP) {
     const file = join(RUNNER_TEMP, 'ci-images.compose.yml');
@@ -300,4 +297,7 @@ const main = async (argv: readonly string[], env: NodeJS.ProcessEnv): Promise<nu
   return 0;
 };
 
-if (import.meta.main) process.exit(await main(process.argv.slice(2), process.env));
+if (import.meta.main) {
+  const dependencies = { docker: dockerAt('docker'), sleep: Bun.sleep, log: console.error };
+  process.exit(await main(process.argv.slice(2), process.env, dependencies));
+}

@@ -12,7 +12,7 @@ radius ladder (D-404), the light theme's greys (D-362) and the projects module's
 
 One was a regression the stale picture hid: the approved design of 2026-11-30 put the workspace's mark back at the head
 of the rail, but the prerendered skeleton kept D-206's empty rail, so the mark appeared from nothing when the client
-mounted. It is fixed apart from this decision, with a test that compares the two boxes.
+mounted. It is fixed apart from this decision (D-427), with a test that compares the two boxes.
 
 **What changed.**
 

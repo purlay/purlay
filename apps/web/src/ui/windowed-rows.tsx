@@ -409,6 +409,11 @@ export const WindowedRows = <Row,>({
       goTo(0);
       return;
     }
+    // Nothing is above the head, and a head that is not a control has no use for Space: neither scrolls the list.
+    if (event.key === 'ArrowUp' || (event.key === ' ' && !(at instanceof HTMLButtonElement))) {
+      event.preventDefault();
+      return;
+    }
     const cells = headCells();
     const next = nextHead(event.key, cells.indexOf(at), cells.length);
     if (next === null) return;

@@ -556,7 +556,6 @@ describe('a head row of column heads inside the scroller (the List, D-428)', () 
     });
     const event = fireEvent.keyDown(head(view, 'status'), { key: 'Enter' });
     expect(event).toBe(true);
-    expect(fireEvent.keyDown(head(view, 'status'), { key: 'ArrowUp' })).toBe(true);
     expect(fireEvent.keyDown(head(view, 'status'), { key: 'ArrowRight', altKey: true })).toBe(true);
     expectFocusOn(head(view, 'status'));
   });
@@ -709,6 +708,24 @@ describe('a head row of column heads inside the scroller (the List, D-428)', () 
     view.drawWith(['check', 'title', 'status']);
     press('ArrowUp');
     expect(document.activeElement).toBe(head(view, 'title'));
+  });
+
+  test('on a head, ↑ and Space do not scroll the list (nothing is above the head; a head is not a button)', () => {
+    const view = aHeadedList(5000, 320);
+    act(() => {
+      view.getByText('Row 1').focus();
+    });
+    press('ArrowUp');
+    const title = head(view, 'title');
+    expect(document.activeElement).toBe(title);
+    // `fireEvent` answers false when the default was prevented.
+    expect(fireEvent.keyDown(title, { key: 'ArrowUp' })).toBe(false);
+    expect(fireEvent.keyDown(title, { key: ' ' })).toBe(false);
+    expect(document.activeElement).toBe(title);
+    // The box's head is a control: Space is its own, to choose every row.
+    press('Home');
+    const box = view.getByRole('checkbox', { name: 'Select all' });
+    expect(fireEvent.keyDown(box, { key: ' ' })).toBe(true);
   });
 
   test('the head says once rows run under it, so it can lift with an edge', () => {

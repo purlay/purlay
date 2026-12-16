@@ -766,7 +766,7 @@ export const WEB_FEATURES: readonly Mutation[] = [
     id: 'palette-actions-current-moves-with-a-late-source',
     why: 'a source answering late above the row a person typed for moves Enter onto its own row: a project opened in place of a person (D-420, #1795)',
     file: 'apps/web/src/features/palette/command-palette.tsx',
-    find: "    if (firstShownGroup === 'search') return;\n    setSelectedId(firstShownId);",
+    find: "    if (firstShownGroup === 'search') return;\n    setSelection({ id: firstShownId, list });",
     replace: "    if (firstShownGroup === 'search') return;",
     tests: ['apps/web/src/features/palette/command-palette-actions.test.tsx'],
   },
@@ -859,6 +859,23 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/palette/command-palette-actions.test.tsx'],
   },
   {
+    id: 'palette-actions-pin-outlives-its-words',
+    why: 'a row pinned for the words before, its effect run after the next key reset the choice, stays the current option, so Enter opens a project of the same letters instead of the item the key names (D-420, #1816 CI)',
+    file: 'apps/web/src/features/palette/command-palette.tsx',
+    find: '  const selectedId = selection?.list === list ? selection.id : null;',
+    replace: '  const selectedId = selection?.id ?? null;',
+    tests: ['apps/web/src/features/palette/command-palette-late-source.test.tsx'],
+  },
+  {
+    id: 'palette-actions-pinned-before-a-source-arrives',
+    why: 'a module whose palette source has not arrived yet does not hold the pin, so the find’s row of the same letters keeps Enter from the item the key names once the source lands (D-420, #1816 CI)',
+    file: 'apps/web/src/features/palette/command-palette.tsx',
+    find: '    return source === undefined || (source.query !== null && source.query !== sourceQuery);',
+    replace:
+      '    return source !== undefined && source.query !== null && source.query !== sourceQuery;',
+    tests: ['apps/web/src/features/palette/command-palette-late-source.test.tsx'],
+  },
+  {
     id: 'palette-actions-pinned-before-sources-catch-up',
     why: 'a row is pinned while a module still shows the rows it made for the words before, so an item its key finds comes in under a project of the same letters that keeps Enter (D-420)',
     file: 'apps/web/src/features/palette/command-palette.tsx',
@@ -878,8 +895,8 @@ export const WEB_FEATURES: readonly Mutation[] = [
     id: 'palette-actions-step-back-forgets-the-action',
     why: 'going back from a second step leaves the first row current, not the action that opened it (D-420)',
     file: 'apps/web/src/features/palette/command-palette.tsx',
-    find: '    setSelectedId(onStep.from);\n',
-    replace: '    setSelectedId(null);\n',
+    find: '    setSelection({ id: onStep.from, list: listOf(false, onStep.query) });\n',
+    replace: '    setSelection(null);\n',
     tests: ['apps/web/src/features/palette/command-palette-actions.test.tsx'],
   },
   {

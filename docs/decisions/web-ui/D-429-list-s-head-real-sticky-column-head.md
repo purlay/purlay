@@ -20,20 +20,26 @@ Page Up would hide under it (WCAG 2.4.11).
 2. **The current sort is on its head**: `aria-sort` ascending on Item for Title and on Due for Due, descending on Priority (most
    urgent first); Manual order, Start, Created and Remaining have no column, so no head says it. A head sorts nothing on a click or
    a key yet (Sort does; sorting from the heads comes with multi-column sort).
-3. **The keyboard reaches the head**, and the grid keeps one Tab stop. ↑ on the first line moves the focus to the head, on Item the
+3. **The keyboard reaches the head**, and the rows and heads together keep one tab stop. ↑ on the first line moves the focus to the head, on Item the
    first time and after that on the head it last left; ← → walk the heads, Home and End go to the first and last; ↓ and Escape go
    back to the first line. The box column's head is its Select every item shown box, which takes the focus itself and keeps
-   Space. While the head has the focus no row is a Tab stop.
+   Space. While the head has the focus no row is a tab stop, and a head that held it and is no longer drawn (a column hidden in
+   Fields, Priority below a laptop's width, any head on a phone, the box once no item is left) hands it back to the rows, so the
+   grid is never left without one. ↑ and Space on a head scroll nothing. *Not yet one stop for the whole grid*: a stage row's own
+   buttons and the focused row's status pill are stops of their own until cells take the focus (the keyboard grid's work).
 4. **A tree grid in every grouping.** Grouped by status, assignee or stage, the List is still a `treegrid`: a group's head is
    level 1 and says it is expanded (a group does not fold yet; the fold comes with the group heads' own work), the items under it
    level 2. The plan's stages stay level 1 and their items follow the tree. `WindowedRows` keeps `grid` for My work and the Board.
+   The List is a phone's on the stylesheet's own line (`max-phone:`, below 720, the shared `usePhone`), not at it.
 5. **Selected is chosen.** A row says `aria-selected` true once it is chosen and false while it is not, and the grid
-   `aria-multiselectable`, only where rows can be chosen (not for a guest or a reader); the row open in the panel is
-   `aria-current`.
+   `aria-multiselectable`, only where rows can be chosen (not for a guest or a reader); the row open in the panel, an item's or a
+   stage's, is `aria-current`.
 6. **The focus is never under the head or the bar.** `WindowedRows` keeps a row the keys reach 8 px clear of the head and of
    `insetBottom` (the chosen rows' bar at a desk), the room for the ring of UX §7; a page is the rows between them, and the window
-   of drawn rows is found below the head. A row focused another way (Tab back into the List, a click) is brought clear too. The
-   rows are focused with `preventScroll`, so this is arithmetic in `show()`, not `scroll-padding`.
+   of drawn rows is found below the head. A row Tab brings back into the List is brought clear too. A row pressed with the pointer
+   is not: scrolled on the press, the click that follows would land on another row, so it stays where it was until the click,
+   a key or the focus leaving the List. The rows are focused with `preventScroll`, so this is arithmetic in `show()`, not
+   `scroll-padding`.
 7. **The head lifts once rows run under it**: the card's shadow (`shadow-card`) under its band.
 
 **Rejected.** *`scroll-padding-top` on the scroller*: the rows are focused with `preventScroll`, so it would never apply to the

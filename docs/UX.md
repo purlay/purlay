@@ -1315,8 +1315,9 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
 - The List's tree and the Overview's table sit in one soft frame (`table-border`, a card's corners) on the page's ground.
 - **The List's head is a row of the grid** (D-429): its column names sit inside the scroller, sticky at its top, a shadow under
   them once rows run beneath; each is a column header, and the one the sort follows says it (`aria-sort`). ↑ on the first line
-  reaches the head (Item, or the head left last), ← → Home End walk it, ↓ or Escape go back; the grid keeps one Tab stop. A row
-  the keys reach stops 8px clear of the head and of the chosen rows' bar. The List is a tree grid in every grouping (a group's head
+  reaches the head (Item, or the head left last), ← → Home End walk it, ↓ or Escape go back; the rows and heads keep one tab stop
+  between them (a stage row's buttons and the focused row's status pill are still stops of their own). A row the keys reach stops
+  8px clear of the head and of the chosen rows' bar; a row pressed with the pointer stays where it is, so the click lands. The List is a tree grid in every grouping (a group's head
   level 1, expanded), a chosen row says selected and the row open in the panel current. No head on a phone, and no Priority
   column below a laptop's width.
 - Chat keeps its own buttons until its redesign.

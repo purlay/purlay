@@ -2858,7 +2858,7 @@ export const tr = {
     other: '{count} bağlantı kopyalandı',
   },
   'projects.menu.forChosen': { one: '{count} iş için işlemler', other: '{count} iş için işlemler' },
-  'projects.menu.itemGone': { one: 'O iş kaldırıldı', other: 'O {count} iş kaldırıldı' },
+  'projects.menu.itemGone': { one: 'O iş kaldırıldı', other: '{count} iş kaldırıldı' },
   'projects.bulk.assignedToYou': {
     one: '{count} iş size atandı',
     other: '{count} iş size atandı',

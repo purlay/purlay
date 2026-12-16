@@ -1044,6 +1044,8 @@
   --size-row-compact: 32px;
   --size-row-overview: 68px;
   --size-row-phone: 64px;
+  --size-row-medium: 40px;
+  --size-row-card-phone: 72px;
   --size-row-overview-compact: 48px;
   --size-primary: 36px;
   --size-input: var(--size-control-l);
@@ -1103,6 +1105,12 @@
   --size-list-due-laptop: 88px;
   --size-list-prio: 100px;
   --size-list-prio-narrow: 92px;
+  --size-list-item: 360px;
+  --size-list-estimate: 80px;
+  --size-list-labels: 120px;
+  --size-list-head: 36px;
+  --size-list-grip: 8px;
+  --size-list-grip-coarse: 24px;
   --size-stage-head: 68px;
   --size-stage-head-comfortable: 72px;
   --size-stage-head-phone: 84px;

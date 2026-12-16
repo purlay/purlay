@@ -777,6 +777,8 @@ describe('integration: a migration waits for a lock only so long', () => {
    * granted lock is held, and a migration that fails for it says what to do.
    */
   const LOCK_TIMEOUT = 300;
+  /** Far past `LOCK_TIMEOUT` even on a loaded runner: a migration still waiting then waits without end. */
+  const UNBOUNDED_AFTER = 10_000;
   const BASE = { '0001_t.sql': 'CREATE TABLE t (id int PRIMARY KEY);' };
 
   const waiting = async (): Promise<boolean> => {
@@ -836,9 +838,27 @@ describe('integration: a migration waits for a lock only so long', () => {
         ...BASE,
         '0002_change.sql': 'ALTER TABLE t ADD COLUMN extra int;',
       });
-      const { error, results } = await migrateToLatest(db, directory, {
+      const migrating = migrateToLatest(db, directory, {
         lockTimeoutMilliseconds: LOCK_TIMEOUT,
       });
+      // Bounded here, not by the test's own limit: a migration that waits without end would keep the table, the
+      // migrator's advisory lock and so every later test of this file waiting, and the run would never end (#1838).
+      let deadline: ReturnType<typeof setTimeout> | undefined;
+      const settled = await Promise.race([
+        migrating.then(() => true),
+        new Promise<false>((resolve) => {
+          deadline = setTimeout(() => {
+            resolve(false);
+          }, UNBOUNDED_AFTER);
+        }),
+      ]);
+      clearTimeout(deadline);
+      if (!settled) await release();
+      const { error, results } = await migrating;
+      expect(
+        settled,
+        `the migration still waited for the lock after ${String(UNBOUNDED_AFTER)} ms`,
+      ).toBe(true);
       const message = error instanceof Error ? error.message : String(error);
       expect(message).toContain('0002_change');
       expect(message).toContain('lock');

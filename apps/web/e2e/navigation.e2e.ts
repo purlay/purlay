@@ -130,10 +130,17 @@ test.describe('the command palette', () => {
     await page.keyboard.press(`${modifier}+K`);
     const dialog = page.getByRole('dialog', { name: 'Command palette' });
     await dialog.getByRole('combobox').fill('Carol');
-    const option = dialog.getByRole('option', { name: /Carol/ }).first();
+    // The person, by their group: a project of the same letters (the shared world has them) is drawn above People (#1795).
+    const option = dialog
+      .getByRole('group', { name: 'People' })
+      .getByRole('option', { name: /Carol/ });
     await expect(option).toBeVisible();
-    await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('ArrowUp');
+    // Walked to by the arrows, and said current before Enter: a bounded walk, so a regression fails here, not by timing out.
+    for (let step = 0; step < 20; step++) {
+      if ((await option.getAttribute('aria-selected')) === 'true') break;
+      await page.keyboard.press('ArrowDown');
+    }
+    await expect(option).toHaveAttribute('aria-selected', 'true');
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/c\/[0-9a-f-]{36}$/);
     await expect(page.getByRole('heading', { level: 1 })).toContainText(/carol/i);

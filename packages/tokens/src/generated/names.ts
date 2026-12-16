@@ -200,6 +200,7 @@ export const colorTokens = [
   'pill-pink-bg',
   'pill-pink-dot',
   'pill-pink-edge',
+  'board-well',
   'board-tint-red',
   'board-tint-amber',
   'board-tint-green',

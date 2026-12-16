@@ -323,12 +323,14 @@ export const open = async ({
   readonly linkedItems?: readonly LinkedItem[];
 } = {}): Promise<World> => {
   await clearToasts();
-  // The module's screens and the views are chunks of their own: read before the screen draws, so a cold run (CI's, every file
-  // a fresh transpile) does not find the screen or the List still a skeleton after the turns `settle` waits (#1707). What a
+  // The module's screens, the views and the sidebar (its rows and its head's New item, the manifest's `sidebar` chunk) are
+  // chunks of their own: read before the screen draws, so a cold run (CI's, every file a fresh transpile) does not find the
+  // screen or the List still a skeleton, or the sidebar without New item, after the turns `settle` waits (#1707, #1799). What a
   // test asserts is the screen, not the chunk's load.
   await Promise.all([
     import('../no-project-screen'),
     import('../project-screen'),
+    import('../projects-sidebar'),
     import('../views/tree-view'),
     import('../views/board-view'),
   ]);

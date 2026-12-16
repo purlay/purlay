@@ -1140,6 +1140,14 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/saved-views.integration.test.ts'],
   },
   {
+    id: 'projects-saved-view-definition-fault-kept',
+    why: 'a view whose chain of sorts names one key twice, or whose widths are off their step, is made or saved, which the shape alone cannot refuse (D-431)',
+    file: 'apps/api/src/features/projects/saved-views.ts',
+    find: "  if (fault !== null) throw invalid('definition', FAULT_WORDS[fault]);\n",
+    replace: '',
+    tests: ['apps/api/src/features/projects/http/saved-views.integration.test.ts'],
+  },
+  {
     id: 'projects-saved-view-duplicate-repeat-after-delete',
     why: 'a duplicate repeated after its source was deleted answers 404, though the copy its id made is there (D-377)',
     file: 'apps/api/src/features/projects/saved-views.ts',

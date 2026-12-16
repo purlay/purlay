@@ -194,6 +194,11 @@ describe('the item in focus', () => {
     );
     expect(palette.options().slice(0, 3)).toEqual(['Open', 'Assign to me', 'Copy ID']);
     expect(palette.selected()).toBe('Open');
+    // The foot says what Enter does to the current row: Open opens, an action runs.
+    expect(palette.view.getByText('open')).toBeDefined();
+    await person().keyboard('{ArrowDown}');
+    expect(palette.view.getByText('run')).toBeDefined();
+    expect(palette.view.queryByText('open')).toBeNull();
     // Its key is printed as a cap at its end, never read as part of its name.
     expect(palette.view.getAllByRole('option')[1]?.querySelector('kbd')?.textContent).toBe('I');
     // The page under the open palette is hidden from assistive technology: the row is found among the hidden.
@@ -378,7 +383,10 @@ describe('a second step', () => {
   test('goes on to the choices, names what it acts on and says how many there are', async () => {
     const palette = await mount(() => [stepped([])]);
     await palette.open();
-    await person().keyboard('{ArrowDown}{Enter}');
+    await person().keyboard('{ArrowDown}');
+    // Enter opens the second step: the foot says open, not run.
+    expect(palette.view.getByText('open')).toBeDefined();
+    await person().keyboard('{Enter}');
     await settle();
     expect(palette.closed).toEqual([]);
     expect(palette.options()).toEqual(['No stage', 'DesignKMY-2', 'LaunchKMY-3']);
@@ -391,6 +399,8 @@ describe('a second step', () => {
     ).toEqual(['true', null, null]);
     expect(palette.view.getByRole('status').textContent).toBe('Move to stage…: 3 choices');
     expect(palette.view.getByText('back')).toBeDefined();
+    // Enter chooses here: the foot says so.
+    expect(palette.view.getByText('choose')).toBeDefined();
     await expectNoAxeViolations(palette.view.getByRole('dialog'));
   });
 

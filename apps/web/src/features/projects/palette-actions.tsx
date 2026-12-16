@@ -163,6 +163,7 @@ export const groupRows = (group: ActionGroup): readonly PaletteItem[] =>
             },
           }),
       ...(action.danger ? { danger: true } : {}),
+      ...(action.id === 'open' || step !== undefined ? {} : { runs: true }),
       ...(group.found ? { always: true } : {}),
       ...(step === undefined ? {} : { step }),
       // Run once the palette has gone, as a menu's are: from the item, or in place of its focus for what opens a field.

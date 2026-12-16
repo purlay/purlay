@@ -320,6 +320,13 @@ const Body = ({ onClose, from, stepBack }: BodyProps): React.JSX.Element => {
     selectedId === null ? -1 : shown.findIndex((entry) => entry.item.id === selectedId);
   const selected = pinned === -1 ? Math.max(shown.findIndex(reachable), 0) : pinned;
   const current = shown[selected];
+  // What Enter does to the current row, said in the foot: a second step's choice is chosen, an item's action is run, the rest open.
+  const enterHint =
+    onStep !== null
+      ? 'palette.hint.choose'
+      : current?.item.runs === true
+        ? 'palette.hint.run'
+        : 'palette.hint.open';
   const optionId = (index: number): string => `${base}-option-${String(index)}`;
   const typed = query.trim() !== '';
 
@@ -605,7 +612,7 @@ const Body = ({ onClose, from, stepBack }: BodyProps): React.JSX.Element => {
         </span>
         <span className="flex items-center gap-2">
           <Kbd>Enter</Kbd>
-          {t('palette.hint.open')}
+          {t(enterHint)}
         </span>
         <span className="flex items-center gap-2">
           <Kbd>Esc</Kbd>

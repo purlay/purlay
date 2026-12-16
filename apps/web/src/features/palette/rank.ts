@@ -76,6 +76,8 @@ export interface PaletteItem {
   readonly shortcut?: string;
   /** Off: shown, never run. With a reason it is reached and says why; with none it is passed by, as a menu passes it. */
   readonly off?: PaletteOff;
+  /** Enter does it to something rather than opening it (an item's Copy ID, not its Open): the foot says run. */
+  readonly runs?: true;
   /** What cannot be taken back (Delete): drawn in the danger ink, as its menu draws it. */
   readonly danger?: boolean;
   /** The current choice of a step (the stage an item is in): checked. */

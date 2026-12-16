@@ -1,5 +1,5 @@
 /**
- * How different a projects picture may be from its baseline (#1830), stricter than the suite's own `toHaveScreenshot`
+ * How different a projects picture may be from its baseline (D-425), stricter than the suite's own `toHaveScreenshot`
  * options (`playwright.config.ts`), which leave the per-pixel colour `threshold` at Playwright's 0.2.
  *
  * At 0.2 a pixel counts only past a YIQ distance of 0.2, and a ground recoloured by a token step is far nearer than that:

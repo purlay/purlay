@@ -57,7 +57,7 @@ test.describe('cold load', () => {
     signIn,
     world,
   }, info) => {
-    // Bob, not the viewer whose unread state the seeded-data spec asserts: a visit can mark a channel read.
+    // Bob, not the viewer: a visit can mark a channel read, and the viewer's unread state is the one other specs read.
     await signIn('bob');
     const route = `/w/${world.workspace.slug}/c/${world.channels.api}`;
     // The frame is the sidebar, or — below the breakpoint, where it is an overlay — the toggle that opens it.

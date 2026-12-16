@@ -45,7 +45,7 @@ test.describe('the seeded workspace, as the viewer sees it', () => {
     expect(me.memberships[0]?.role).toBe('owner');
   });
 
-  test('has the channels, the private one hidden, and the unread state the seed set', async ({
+  test('has the channels, the private one hidden, each with the viewer’s unread state', async ({
     page,
     world,
   }) => {
@@ -70,12 +70,17 @@ test.describe('the seeded workspace, as the viewer sees it', () => {
       'incidents',
     ]);
     expect(channels.some((c) => c.id === world.channels.security)).toBe(false);
-    // The viewer read #deploys to the 120th of 200, and #api to the middle.
-    expect(byName.get('deploys')?.state?.unreadCount).toBe(80);
-    expect(byName.get('api')?.state?.unreadCount).toBeGreaterThan(5);
-    expect(byName.get('api')?.state?.unreadMentionCount).toBeGreaterThanOrEqual(3);
-    expect(byName.get('alice')?.state?.unreadCount).toBe(2);
-    expect(byName.get('design')?.state?.unreadCount).toBe(0);
+    // Every channel comes with where the viewer is in it. Not how far: the world is shared, and any spec that opens a seeded
+    // channel as the viewer reads it (#api's mentions were read in one run, #1814), so a number the seed set holds only on a
+    // fresh world. That is where `demo-seed.integration.test.ts` reads the seed's positions back, before anyone has read on.
+    for (const channel of seeded) {
+      expect(channel.state?.unreadCount, channel.name ?? 'a conversation').toEqual(
+        expect.any(Number),
+      );
+      expect(channel.state?.unreadMentionCount, channel.name ?? 'a conversation').toEqual(
+        expect.any(Number),
+      );
+    }
   });
 
   test('pages #deploys by keyset: a full page, a cursor, and an older page that does not repeat it', async ({

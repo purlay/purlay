@@ -12,7 +12,7 @@ import { openNavigation } from './support';
 
 test.describe('the tokens, as computed', () => {
   test.beforeEach(async ({ page, signIn }) => {
-    // Bob: a visit marks channels read, and the viewer's unread state is what the seeded-data spec asserts.
+    // Bob: a visit marks channels read, and the viewer's unread state is the one other specs read.
     await signIn('bob');
     await page.goto('/');
     // `/` goes on to the workspace and then to a channel, and a navigation closes the overlay:

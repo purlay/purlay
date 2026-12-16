@@ -62,8 +62,8 @@ test.describe('at a phone width', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
   test('nothing runs off the side of any screen', async ({ page, signIn, world }) => {
-    // Bob, not the viewer the seeded-data spec asserts about: opening a channel marks it read, and a
-    // spec that changes what another spec expects makes both depend on the order they ran in.
+    // Bob, not the viewer: opening a channel marks it read, and a spec that changes what another spec expects makes both
+    // depend on the order they ran in.
     await signIn('bob');
     const slug = world.workspace.slug;
     const screens: [string, string][] = [

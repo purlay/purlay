@@ -227,6 +227,14 @@ export const SCRIPTS: readonly Mutation[] = [
     tests: ['scripts/check-docs.test.ts'],
   },
   {
+    id: 'check-docs-needs-an-entry-waiting',
+    why: 'a release deletes every entry, git drops the empty directory, and every document naming it fails the check (D-424)',
+    file: 'scripts/check-docs.py',
+    find: "                          'docs/changelog/unreleased'}",
+    replace: '                          }',
+    tests: ['scripts/check-docs.test.ts'],
+  },
+  {
     id: 'ci-browser-skips-changes-to-its-container-action',
     why: 'a pull request can break browser startup without running any browser job',
     file: 'scripts/ci-changes.ts',

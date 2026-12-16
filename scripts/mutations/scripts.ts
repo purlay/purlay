@@ -615,8 +615,10 @@ export const SCRIPTS: readonly Mutation[] = [
     id: 'failure-modes-comments-removed-once',
     why: 'one pass leaves the comment that removing another joins together, and the answer inside it counts (D-178)',
     file: 'scripts/check-pull-request.ts',
-    find: "  for (let before = ''; before !== visible;) {\n",
-    replace: "  for (let before = ''; before === '';) {\n",
+    // One pass written out, not the loop's condition bent: a loop that stops only on a non-empty text hung on the
+    // empty body of a test, and the run was stopped at its limit with no test seen failing (#1838).
+    find: "  for (let before = ''; before !== visible;) {\n    before = visible;\n    visible = visible.replace(/<!--[\\s\\S]*?-->/g, '');\n  }\n",
+    replace: "  visible = visible.replace(/<!--[\\s\\S]*?-->/g, '');\n",
     tests: ['scripts/check-pull-request.test.ts'],
   },
   {

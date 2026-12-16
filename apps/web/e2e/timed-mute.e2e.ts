@@ -104,19 +104,21 @@ test.describe('muting a channel for a while', () => {
     await page.goto(made.path);
     await shellReady(page);
 
+    // The page's clock is held at the server's instant, so the end is worked out from the moment the test reads (#1719).
     const now = await serverClock(page);
+    await page.clock.setFixedTime(now);
     await muteFor(page, /^Until tomorrow$/);
     await expect
       .poll(async () => (await channelOf(page, made.id)).notificationLevelUntil ?? null)
       .not.toBeNull();
     const until = Date.parse((await channelOf(page, made.id)).notificationLevelUntil ?? '');
     expect(until).toBeGreaterThan(now);
-    expect(until).toBeLessThanOrEqual(now + 24 * 3_600_000 + 1_000);
-    // Nine in Istanbul — unless that is further than the server's 24 hours, which only happens when
-    // it is chosen between five and nine there, and then the end is the bound.
-    const hourThere = Number(istanbulClock(now).slice(0, 2));
-    if (hourThere < 5 || hourThere >= 9) expect(istanbulClock(until)).toBe('09:00');
-    else expect(until).toBeGreaterThan(now + 23 * 3_600_000);
+    // Nine in Istanbul, unless that is past the server's 24 hours less the page's minute of margin (`mute-presets.ts`): chosen
+    // from five until a minute past nine there, the end is that bound, 08:59 at nine itself.
+    const bound = now + 24 * 3_600_000 - 60_000;
+    const clockThere = istanbulClock(now);
+    if (clockThere < '05:00' || clockThere >= '09:01') expect(istanbulClock(until)).toBe('09:00');
+    else expect(until).toBe(bound);
   });
 
   test('an end the server refuses puts the level back and says why', async ({

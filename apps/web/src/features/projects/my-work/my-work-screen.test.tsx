@@ -27,6 +27,7 @@ import { ApiError } from '../../../data/errors';
 import { expectNoAxeViolations } from '../../../testing/axe';
 import { expectFocusOn } from '../../../testing/focus';
 import { installDom } from '../../../testing/dom';
+import { holdDay } from '../../../testing/hold-day';
 import { IDS, WHEN, aSession, aSignedInApi } from '../../../testing/fixtures';
 import { renderApp } from '../../../testing/render';
 import { person } from '../../../testing/user';
@@ -53,6 +54,7 @@ afterEach(async () => {
 });
 
 const TODAY = new Date().toISOString().slice(0, 10);
+holdDay(TODAY);
 
 const record = (n: number, over: Partial<WorkItem> = {}): WorkItem => ({
   id: id(n),

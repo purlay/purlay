@@ -12,6 +12,7 @@ import type {
 } from '@purlay/types';
 import { Outlet } from '../../../app/outlet';
 import { installDom } from '../../../testing/dom';
+import { holdDay } from '../../../testing/hold-day';
 import { IDS, aSession, aSignedInApi } from '../../../testing/fixtures';
 import { renderApp } from '../../../testing/render';
 import { person } from '../../../testing/user';
@@ -30,6 +31,7 @@ const id = (n: number): string =>
   `0199155c-${(0x7700 + n).toString(16).padStart(4, '0')}-7b7f-8c11-2a4d3f9e1b70`;
 
 const TODAY = new Date().toISOString().slice(0, 10);
+holdDay(TODAY);
 const daysAgo = (n: number): string => {
   const at = new Date(`${TODAY}T00:00:00.000Z`);
   at.setUTCDate(at.getUTCDate() - n);

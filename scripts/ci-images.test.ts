@@ -142,7 +142,9 @@ describe('pulling the images', () => {
       const fake = fakeDocker(rules);
       const pulled = await pullImages([postgres], context, { docker: fake.docker, ...quiet });
       expect(pulled).toEqual({ postgres: postgres.reference });
-      expect(fake.lines().some((line) => /\bghcr\.io\//.test(line))).toBe(false);
+      expect(fake.lines().filter((line) => line.startsWith('pull'))).toEqual([
+        `pull --quiet ${postgres.reference}`,
+      ]);
     }
   });
 

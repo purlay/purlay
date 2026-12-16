@@ -24,7 +24,7 @@ import { ScheduledDeletions } from './scheduled-deletions';
 import { GlobalKeys } from './global-keys';
 import { WhenRun } from './module-gate';
 import { NotFound } from './not-found';
-import { NavProvider } from './nav';
+import { NavProvider, useNav } from './nav';
 import { OverlayProvider } from './overlay';
 import { SidebarSlot } from './sidebar-slot';
 import { BackgroundAlerts } from '../alerts/background-alerts';
@@ -35,6 +35,28 @@ import { WorkspaceScopeProvider } from './workspace';
 import { WorkspaceAccessGuard } from './workspace-access-guard';
 import { SaveIntentsProvider } from '../chat/saved/save-toggle';
 import { OutboxProvider } from '../chat/composer/uploads';
+
+/**
+ * The screen beside the sidebar. While the narrow overlay covers it, it is hidden from a screen reader as a whole. The dialog
+ * hides the page once, as it opens, and leaves every live region's ancestors readable (the composer's, the feed's), so a screen
+ * drawn anew under the open overlay — a restored channel's conversation in place of its notice — was readable behind it, its
+ * header and toggle included (#1839). The screen's live regions (the connection bar's, the composer's, the feed's) are silent
+ * with it while the overlay is open, as a modal's page is; the toasts are outside it and still speak. `aria-hidden` rather than
+ * `inert`: no style reads it, so opening the overlay restyles nothing, and the attribute is gone as the overlay starts to close,
+ * before the focus is given back to the toggle.
+ */
+const Work = ({ children }: { readonly children: React.ReactNode }): React.JSX.Element => {
+  const covered = useNav()?.open === true;
+  return (
+    <div
+      data-shell="work"
+      aria-hidden={covered ? true : undefined}
+      className="flex min-w-0 flex-1 flex-col overflow-hidden"
+    >
+      {children}
+    </div>
+  );
+};
 
 export const Shell = ({
   slug,
@@ -69,10 +91,7 @@ export const Shell = ({
                       className="relative flex h-screen overflow-clip bg-surface-100 text-ink"
                     >
                       <SidebarSlot />
-                      <div
-                        data-shell="work"
-                        className="flex min-w-0 flex-1 flex-col overflow-hidden"
-                      >
+                      <Work>
                         <ConnectionBar />
                         <UpdateBar />
                         <DeepWorkBar />
@@ -80,7 +99,7 @@ export const Shell = ({
                         <Main className="flex min-h-0 flex-1 flex-col">
                           <ScreenBoundary>{children}</ScreenBoundary>
                         </Main>
-                      </div>
+                      </Work>
                     </div>
                   </NavProvider>
                 </DeepWorkProvider>

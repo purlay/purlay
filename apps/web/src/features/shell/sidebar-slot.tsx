@@ -7,7 +7,8 @@
  * when they are: Tab stays inside, Escape and a press outside the panel (on the scrim) close it, and
  * the page behind is hidden from a screen reader; the body never scrolls anyway (`shell.tsx`). What the frame adds is
  * where focus lands afterwards (`nav.tsx`): the toggle when the person dismissed it, the page
- * when they chose somewhere.
+ * when they chose somewhere. It also keeps the screen behind hidden for as long as the panel is open (`shell.tsx`): Radix
+ * hides the page once, as the panel opens, and leaves every live region's ancestors readable.
  *
  * The title and description are required by the primitive and are not drawn: the sidebar's own
  * headings say what is in it, and a dialog with no name is announced as nothing.

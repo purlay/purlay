@@ -1941,7 +1941,10 @@ Change due date, **Copy ID**, Copy link, Add sub-item, Move to stage…, Move up
 Timeline has no Delete), each offered only to who may, a reader having Open, Copy ID and Copy link. Copy ID copies the item's
 key ("Copied OT-1"). On a List row or a Board card among several chosen it acts on them all: Assign to me, Copy IDs, Copy links, Delete; on one
 outside the choice, or chosen alone, it acts on that one and the choice stays. Escape
-gives the focus back to the item. A field, a link and a stage's heading keep the browser's own menu, and a long press on a touch
+gives the focus back to the item. An item that leaves the view while its menu, a picker that menu opened, its sheet or the bar's
+menu for it is open (deleted by someone else, filtered out) closes it, and the focus goes to the next item still drawn, else the
+one before (a card's own column first), else the page's heading, never the page, said politely as "That item was removed"; what
+the person chose themselves is not said as removed, but keeps the same place; a Delete question left open over it gives the focus there once it closes. A field, a link and a stage's heading keep the browser's own menu, and a long press on a touch
 screen keeps what it does (on a phone the List chooses the row, D-415). The entries are one list (`item-actions.ts`) that every
 item menu draws from. **⌘K on an item** (D-420): with a row, card or bar focused, items chosen or an item open in the panel, the
 palette's first group is "Actions for KMY-7" (or the bar's "2 selected"), the same list: an action that is off stays, dimmed,

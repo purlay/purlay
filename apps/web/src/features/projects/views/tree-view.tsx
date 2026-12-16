@@ -34,6 +34,7 @@ import { itemKeyFrom, pressOf } from '../keys';
 import { useStatusMove } from '../status-moves';
 import { isMenuKey } from '../../../ui/menu';
 import { useItemContextMenu } from '../parts/item-context-menu';
+import { useKeptPlace } from '../parts/kept-place';
 import { useCopyItemLink } from '../parts/item-menu';
 import { useWorkToast } from '../parts/work-toast';
 import { WindowedRows, type WindowedRowsHandle } from '../../../ui/windowed-rows';
@@ -877,6 +878,26 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   const deleteMany = useBulkDelete(work);
   // One context menu for the whole List, opened for the row asked (D-417).
   const menu = useItemContextMenu<ChosenSubject>();
+  // An item gone from under its open menu, the bar's or a picker's: the focus to the row beside it, never to the page (#1812).
+  const drawnIds = useMemo(
+    () => [
+      lines.flatMap((line) =>
+        line.kind === 'item' || line.kind === 'stage' ? [line.item.id] : [],
+      ),
+    ],
+    [lines],
+  );
+  useKeptPlace({
+    drawn: drawnIds,
+    chosen: selected,
+    focusItem: (itemId) => {
+      actions.focusItem.current?.(itemId);
+    },
+    say: (words) => {
+      actions.say?.(words);
+    },
+    onGone: menu.dismiss,
+  });
   // The palette offers what this menu does: for the row in focus, the rows chosen, or a row named by its key (D-420).
   useProjectViewActions({
     place: 'row',

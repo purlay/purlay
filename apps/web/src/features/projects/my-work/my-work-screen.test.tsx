@@ -137,7 +137,14 @@ const visit = async ({
   readonly locale?: 'tr';
   /** The workspace's zone, as the server resolved it; UTC where none is given. */
   readonly zone?: string;
-} = {}): Promise<{ readonly view: Awaited<ReturnType<typeof renderApp>>; readonly sent: Sent }> => {
+} = {}): Promise<{
+  readonly view: Awaited<ReturnType<typeof renderApp>>;
+  readonly sent: Sent;
+  /** Someone else's change of the items: read again as the screen does when the window takes the focus back. */
+  readonly elsewhere: (
+    change: (items: readonly WorkItem[]) => readonly WorkItem[],
+  ) => Promise<void>;
+}> => {
   await clearToasts();
   const sent: Sent = {
     placed: [],
@@ -258,7 +265,14 @@ const visit = async ({
       throw new Error('My work has not drawn yet');
   });
   await settle();
-  return { view, sent };
+  const elsewhere = async (
+    change: (items: readonly WorkItem[]) => readonly WorkItem[],
+  ): Promise<void> => {
+    world = { ...world, items: [...change(world.items)] };
+    window.dispatchEvent(new Event('focus'));
+    await settle();
+  };
+  return { view, sent, elsewhere };
 };
 
 /** Runs `body` on a phone's width: every width query of the page matches (`usePhone`). */
@@ -2247,6 +2261,32 @@ describe('My work’s context menu (D-417)', () => {
       expect(sent.updated.map((each) => each.itemId).toSorted()).toEqual([id(1), id(3)]);
     });
     view.unmount();
+  });
+
+  test('a row someone else deletes while its menu is open: the menu goes, the focus to the next row, said as removed (#1812)', async () => {
+    const { view, elsewhere } = await visit();
+    fireEvent.contextMenu(rowOf(view, 'release notes'), { clientX: 200, clientY: 100 });
+    await view.findByRole('menu', { name: 'More for IZM-2' });
+    await elsewhere((items) => items.filter((each) => each.id !== id(2)));
+    expect(view.queryByRole('menu')).toBeNull();
+    expectFocusOn(rowOf(view, 'Taşıma'));
+    expect(main(view).textContent).toContain('That item was removed');
+    view.unmount();
+  });
+
+  test('on a phone, a row’s sheet whose item someone else deletes goes, the focus to the next row (#1812)', async () => {
+    await onPhone(async () => {
+      const { view, elsewhere } = await visit();
+      await person().click(
+        within(rowOf(view, 'release notes')).getByRole('button', { name: 'More for IZM-2' }),
+      );
+      await view.findByRole('dialog', { name: 'IZM-2' });
+      await elsewhere((items) => items.filter((each) => each.id !== id(2)));
+      expect(view.queryByRole('dialog')).toBeNull();
+      expectFocusOn(rowOf(view, 'Taşıma'));
+      expect(main(view).textContent).toContain('That item was removed');
+      view.unmount();
+    });
   });
 });
 

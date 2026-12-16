@@ -96,6 +96,7 @@ import { MyWorkContextMenu, mineSubject, type MineSubject } from './my-work-cont
 import { useMineViewActions } from './my-work-palette';
 import { isMenuKey } from '../../../ui/menu';
 import { useItemContextMenu } from '../parts/item-context-menu';
+import { useKeptPlace } from '../parts/kept-place';
 
 const NewItemDialog = lazy(() => import('../new-item-dialog'));
 
@@ -498,6 +499,18 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
   const focusRow = useCallback((itemId: string): void => {
     setFollow(itemId);
   }, []);
+  // An item gone from under its open menu, its sheet or the bar's: the focus to the row beside it, never to the page (#1812).
+  const drawnIds = useMemo(() => [order], [order]);
+  useKeptPlace({
+    drawn: drawnIds,
+    chosen,
+    focusItem: focusRow,
+    say: (words) => {
+      // The same words again are said again: a line that does not change is not read anew.
+      setSaid((was) => (was === words ? `${words}\u00a0` : words));
+    },
+    onGone: menu.dismiss,
+  });
 
   const drag = useMyWorkDrag({
     enabled: !phone,

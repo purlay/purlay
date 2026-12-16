@@ -162,6 +162,8 @@ export interface WorkActions {
   readonly addContainer?: () => void;
   /** Where the view puts focus on an item's row or card when the panel closes; set by the view once it is drawn. */
   readonly focusItem: { current: ((itemId: string) => void) | null };
+  /** Says a line politely, on the screen's own live line: an item that left the view under an open menu (`kept-place.ts`). */
+  readonly say?: (words: string) => void;
   /** Opens the view down to an item that moved, without taking the focus (the List unfolds its stage); set by the view. */
   readonly revealItem?: { current: ((itemId: string) => void) | null };
   /**

@@ -407,6 +407,7 @@ describe("where each module's code is", () => {
       'features/projects/parts/health-pill.tsx',
       'features/projects/parts/item-context-menu.tsx',
       'features/projects/parts/item-menu.tsx',
+      'features/projects/parts/kept-place.ts',
       'features/projects/parts/person-picker.tsx',
       'features/projects/parts/phone-cycle.ts',
       'features/projects/parts/pill.tsx',

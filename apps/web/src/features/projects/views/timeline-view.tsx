@@ -36,6 +36,7 @@ import { useRefusalToasts } from './refusal-toasts';
 import { TimelineGrid, type TimelineGridHandle } from './timeline-grid';
 import { TimelineContextMenu } from './timeline-context-menu';
 import { useItemContextMenu } from '../parts/item-context-menu';
+import { useKeptPlace } from '../parts/kept-place';
 import {
   ZOOMS,
   dayNumber,
@@ -57,6 +58,8 @@ import { useItemLooks } from './item-looks';
 const OPEN_AT_FIRST_UP_TO = 300;
 /** The tray is open at first from this width of the window on; narrower, the grid keeps the room. */
 const TRAY_FROM_WIDTH = 1200;
+const NOTHING_CHOSEN: ReadonlySet<string> = new Set();
+
 /** A phone offers the zooms a thumb can read. */
 const PHONE_ZOOMS: readonly ZoomId[] = ['week', 'month'];
 const TimelineBody = ({ work, view, actions, label }: ProjectViewProps): React.JSX.Element => {
@@ -91,6 +94,19 @@ const TimelineBody = ({ work, view, actions, label }: ProjectViewProps): React.J
     work.finding === true && work.allItems !== undefined && work.items !== work.allItems,
   );
   const rows = useMemo(() => timelineRows(tree, expanded), [tree, expanded]);
+  // An item gone from under its open menu or a picker it opened: the focus to the row beside it (#1812). The chart chooses none.
+  const drawnIds = useMemo(() => [rows.map((row) => row.item.id)], [rows]);
+  useKeptPlace({
+    drawn: drawnIds,
+    chosen: NOTHING_CHOSEN,
+    focusItem: (itemId) => {
+      actions.focusItem.current?.(itemId);
+    },
+    say: (words) => {
+      actions.say?.(words);
+    },
+    onGone: menu.dismiss,
+  });
   const rollups = useMemo(() => rollupsOf(tree), [tree]);
   const spans = useMemo(() => spansOf(work.items, container), [work.items, container]);
   const range = useMemo(

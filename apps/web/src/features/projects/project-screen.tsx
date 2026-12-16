@@ -1016,6 +1016,10 @@ const WorkScreen = ({
           }
         : {}),
       focusItem,
+      say: (words): void => {
+        // The same words again are said again: a line that does not change is not read anew.
+        setSaid((was) => (was === words ? `${words}\u00a0` : words));
+      },
       revealItem,
       stepItem,
       showItem,

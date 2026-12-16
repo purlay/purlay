@@ -8,7 +8,7 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { acceptable, mutate, report, runMutations, type Mutation } from './mutate';
+import { acceptable, mutate, report, runMutations, type Mutation, type Verdict } from './mutate';
 
 const roots: string[] = [];
 
@@ -112,6 +112,46 @@ describe('the mutation runner', () => {
     ).toThrow('fail before any mutation');
     expect(started).toEqual([]);
   });
+  test('a run stopped at its time limit is timed out, not caught: no test was seen failing', () => {
+    const root = aRepository();
+    // Only the mutated clamp keeps the process alive, far past the limit; the unmutated one exits at once.
+    writeFileSync(
+      join(root, 'probe.ts'),
+      "import { clamp } from './src/clamp';\nif (clamp(99) !== 10) setTimeout(() => {}, 60_000);\n",
+    );
+    const verdicts = runMutations({
+      root,
+      mutations: [killed, survivor],
+      command: [process.execPath, '--no-env-file', 'probe.ts'],
+      // Room for the survivor's process to start and exit on a loaded runner; the hanging one waits a minute.
+      timeoutMs: 3_000,
+    });
+    expect(verdicts.map((v) => [v.id, v.outcome])).toEqual([
+      ['upper-guard-removed', 'timed-out'],
+      ['lower-guard-removed', 'survived'],
+    ]);
+    expect(verdicts[0]?.detail).toContain('the 3 s limit');
+    expect(acceptable(verdicts.slice(0, 1))).toBe(false);
+    expect(report(verdicts)).toContain('timed-out  upper-guard-removed — ');
+    expect(report(verdicts)).toContain(
+      '2 mutations: 0 caught, 1 survived, 1 timed out, 0 stale, 0 equivalent',
+    );
+  });
+
+  test('a baseline stopped at its own limit refuses to judge, and says it was the time', () => {
+    const root = aRepository();
+    writeFileSync(join(root, 'probe.ts'), 'setTimeout(() => {}, 60_000);\n');
+    expect(() =>
+      runMutations({
+        root,
+        mutations: [killed],
+        command: [process.execPath, '--no-env-file', 'probe.ts'],
+        timeoutMs: 60_000,
+        baselineTimeoutMs: 3_000,
+      }),
+    ).toThrow('the tests ran past the 3 s limit before any mutation');
+  });
+
   test('reports a mutation the tests notice as caught, and one they do not as survived', () => {
     const root = aRepository();
     const verdicts = runMutations({ root, mutations: [killed, survivor] });
@@ -120,7 +160,9 @@ describe('the mutation runner', () => {
       ['lower-guard-removed', 'survived'],
     ]);
     expect(acceptable(verdicts)).toBe(false);
-    expect(report(verdicts)).toContain('2 mutations: 1 caught, 1 survived, 0 stale, 0 equivalent');
+    expect(report(verdicts)).toContain(
+      '2 mutations: 1 caught, 1 survived, 0 timed out, 0 stale, 0 equivalent',
+    );
   });
 
   test('never touches the repository it was pointed at', () => {
@@ -164,5 +206,40 @@ describe('the mutation runner', () => {
       "import { test, expect } from 'bun:test';\ntest('red', () => { expect(1).toBe(2); });\n",
     );
     expect(() => runMutations({ root, mutations: [killed] })).toThrow('fail before any mutation');
+  });
+});
+
+describe('the weekly report (`mutations.yml`)', () => {
+  /** The pattern the report job picks a shard's findings out of its report with. */
+  const findings = (): RegExp => {
+    const workflow = readFileSync(
+      join(import.meta.dir, '../.github/workflows/mutations.yml'),
+      'utf8',
+    );
+    const pattern = /grep -E '([^']+)'/.exec(workflow)?.[1];
+    expect(pattern, 'no grep -E in mutations.yml').toBeDefined();
+    return new RegExp(pattern ?? '');
+  };
+
+  test('lists every entry that fails a run, a timed-out one by name, and nothing that passes', () => {
+    const outcomes: readonly Verdict['outcome'][] = [
+      'caught',
+      'survived',
+      'timed-out',
+      'stale',
+      'equivalent',
+    ];
+    const verdicts = outcomes.map((outcome): Verdict => ({
+      id: `an-entry-${outcome}`,
+      outcome,
+      detail: 'why',
+    }));
+    const listed = report(verdicts)
+      .split('\n')
+      .filter((line) => findings().test(line));
+    expect(listed).toEqual(
+      verdicts.filter((v) => !acceptable([v])).map((v) => `${v.outcome.padEnd(10)} ${v.id} — why`),
+    );
+    expect(listed.some((line) => line.startsWith('timed-out '))).toBe(true);
   });
 });

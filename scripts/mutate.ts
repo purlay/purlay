@@ -45,7 +45,13 @@ export interface Mutation {
   readonly equivalent?: string;
 }
 
-type Outcome = 'caught' | 'survived' | 'stale' | 'equivalent';
+/**
+ * `timed-out`: the run was stopped at its limit, so no test was seen failing. It is neither caught (a slow file would
+ * then "catch" every mutation pointed at it) nor survived (the mutant may well be noticed, given the time): it fails the
+ * run. The fix is a faster, focused test file for the entry, or, for a mutation that hangs its tests, a test that bounds
+ * its own wait or a mutation that does not hang.
+ */
+type Outcome = 'caught' | 'survived' | 'timed-out' | 'stale' | 'equivalent';
 
 export interface Verdict {
   readonly id: string;
@@ -59,7 +65,7 @@ export interface Options {
   /** The test command; the mutation's test files are appended. */
   readonly command?: readonly string[];
   readonly env?: Readonly<Record<string, string | undefined>>;
-  /** Longest a run may take. A mutation that hangs the tests is caught by them. */
+  /** Longest one mutation's run may take; a run stopped there is `timed-out`. A hang a test notices is its own timeout's failure. */
   readonly timeoutMs?: number;
   /** Longest the unmutated run may take: it runs every file the mutations name, not the few of one. */
   readonly baselineTimeoutMs?: number;
@@ -106,6 +112,11 @@ export const mutate = (text: string, mutation: Mutation): string | undefined => 
   return text.slice(0, first) + mutation.replace + text.slice(first + mutation.find.length);
 };
 
+/** How a run ended: its tests passed, one failed (or its output was cut off), or it was stopped at its time limit. */
+type RunEnd = 'passed' | 'failed' | 'timed-out';
+
+const seconds = (ms: number): string => `${String(ms / 1000)} s`;
+
 const run = (
   copy: string,
   command: readonly string[],
@@ -113,7 +124,7 @@ const run = (
   env: Options['env'],
   timeoutMs: number,
   outputMaxBytes: number,
-): { passed: boolean; output: string } => {
+): { end: RunEnd; output: string } => {
   const process = Bun.spawnSync([...command, ...tests], {
     cwd: copy,
     env: { ...Bun.env, ...env },
@@ -125,8 +136,9 @@ const run = (
   const output = process.stdout.toString() + process.stderr.toString();
   // A run stopped for its output or its time did not finish, whatever code the stopped child is read as having: the
   // verdict does not wait on how the kill and the exit were ordered.
-  const finished = !process.exitedDueToTimeout && !process.exitedDueToMaxBuffer;
-  return { passed: process.exitCode === 0 && finished, output };
+  if (process.exitedDueToTimeout) return { end: 'timed-out', output };
+  const passed = process.exitCode === 0 && !process.exitedDueToMaxBuffer;
+  return { end: passed ? 'passed' : 'failed', output };
 };
 
 export const runMutations = (options: Options): Verdict[] => {
@@ -152,7 +164,12 @@ export const runMutations = (options: Options): Verdict[] => {
       baselineTimeoutMs,
       outputMaxBytes,
     );
-    if (!baseline.passed) {
+    if (baseline.end === 'timed-out') {
+      throw new Error(
+        `the tests ran past the ${seconds(baselineTimeoutMs)} limit before any mutation, so no mutation can be judged:\n${baseline.output.slice(-2000)}`,
+      );
+    }
+    if (baseline.end === 'failed') {
       throw new Error(
         `the tests fail before any mutation, so a failure would prove nothing:\n${baseline.output.slice(-2000)}`,
       );
@@ -173,12 +190,18 @@ export const runMutations = (options: Options): Verdict[] => {
       try {
         options.onStart?.(mutation.id);
         const result = run(copy, command, mutation.tests, options.env, timeoutMs, outputMaxBytes);
-        if (result.passed && mutation.equivalent !== undefined) {
-          return { id: mutation.id, outcome: 'equivalent', detail: mutation.equivalent };
+        if (result.end === 'timed-out') {
+          return {
+            id: mutation.id,
+            outcome: 'timed-out',
+            detail: `stopped at the ${seconds(timeoutMs)} limit before its tests finished, so no test was seen failing: its test files are slower than that, or the mutation hangs them`,
+          };
         }
-        return result.passed
+        if (result.end === 'failed')
+          return { id: mutation.id, outcome: 'caught', detail: 'a test failed' };
+        return mutation.equivalent === undefined
           ? { id: mutation.id, outcome: 'survived', detail: 'every test still passed' }
-          : { id: mutation.id, outcome: 'caught', detail: 'a test failed' };
+          : { id: mutation.id, outcome: 'equivalent', detail: mutation.equivalent };
       } finally {
         writeFileSync(path, original);
       }
@@ -188,7 +211,7 @@ export const runMutations = (options: Options): Verdict[] => {
   }
 };
 
-/** Whether the verdicts are acceptable: nothing survived, nothing stale. */
+/** Whether the verdicts are acceptable: nothing survived, timed out or stale. */
 export const acceptable = (verdicts: readonly Verdict[]): boolean =>
   verdicts.every((v) => v.outcome === 'caught' || v.outcome === 'equivalent');
 
@@ -200,7 +223,7 @@ export const report = (verdicts: readonly Verdict[]): string => {
   lines.push(
     '',
     `${String(verdicts.length)} mutations: ${String(count('caught'))} caught, ${String(count('survived'))} survived, ` +
-      `${String(count('stale'))} stale, ${String(count('equivalent'))} equivalent`,
+      `${String(count('timed-out'))} timed out, ${String(count('stale'))} stale, ${String(count('equivalent'))} equivalent`,
   );
   return lines.join('\n');
 };

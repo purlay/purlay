@@ -788,6 +788,14 @@ export const SCRIPTS: readonly Mutation[] = [
     tests: ['scripts/mutate.test.ts'],
   },
   {
+    id: 'mutation-timeout-counted-as-caught',
+    why: 'a mutation pointed at a test file slower than the limit is stopped and reported caught with no test seen failing, so the guard it names is held by nothing (#1838)',
+    file: 'scripts/mutate.ts',
+    find: "if (process.exitedDueToTimeout) return { end: 'timed-out', output };",
+    replace: "if (process.exitedDueToTimeout) return { end: 'failed', output };",
+    tests: ['scripts/mutate.test.ts'],
+  },
+  {
     id: 'prune-wal-keeps-from-the-newest-base-backup',
     why: 'the archive is cut at the newest base backup and every older one in the retention window can no longer be restored to',
     file: 'scripts/prune-wal.sh',

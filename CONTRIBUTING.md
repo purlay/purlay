@@ -289,7 +289,9 @@ What belongs here is the discipline around them:
 - **Coverage says a line ran, not that a test would notice if it were wrong.** `bun run mutate`
   applies the hand-written mutations in `scripts/mutations/` (a guard removed, a limit raised, a
   call moved) to a copy of the repository and reports which the named tests catch; it exits
-  non-zero on a survivor or on an entry that no longer applies. Add an entry for a guard whose
+  non-zero on a survivor, on an entry that no longer applies, or on one whose run was stopped at its time limit
+  (180 s): that is `timed-out`, not caught, since no test was seen failing. The fix is a faster, focused test file
+  for the entry, or, when the mutation hangs its tests, a test that bounds its own wait. Add an entry for a guard whose
   removal no existing test would fail on, and run it before touching the code it names. It needs
   `DATABASE_URL` for the integration tests (D-47, amended). A new entry goes in the area file
   `areaOf` names for the file it mutates (`scripts/mutations/areas.ts`), at the place its id sorts,
@@ -301,8 +303,8 @@ What belongs here is the discipline around them:
   divided over four isolated shards, with every changed entry run exactly once and every shard required),
   and each must be caught, so an equivalent or broken mutant fails the change that adds it; a pull request that
   touches no mutation file skips the job, and the gate accepts only that skip. The whole list is applied weekly by
-  `mutations.yml`, sharded by area file (`bun run mutate --shard=2/12`), which is not a required check: a survivor or a
-  stale entry turns the run red and opens one tracking issue. In between, a test weakened by a change that
+  `mutations.yml`, sharded by area file (`bun run mutate --shard=2/12`), which is not a required check: a survivor, a
+  timed-out or a stale entry turns the run red and opens one tracking issue. In between, a test weakened by a change that
   touches no entry is seen at the next weekly run. `bun run mutate --changed=origin/main` runs the pull request's job
   locally. Declared equivalents already in the list remain accepted by a full or weekly run, with their recorded
   reason; a new or edited equivalent cannot satisfy the changed-entry job.

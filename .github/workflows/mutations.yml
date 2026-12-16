@@ -7,8 +7,9 @@
 #
 # The list is divided by area file over the parallel jobs of the matrix (`bun run mutate --shard=<index>/<count>`), each
 # a copy of the repository and its own database. It is not a required check and does not run on pull requests.
-# On a survivor, a stale entry or a shard that failed to run, the run turns red and one tracking issue is
-# opened (or its body replaced, when it is open already); a clean run closes it.
+# On a survivor, an entry whose run was stopped at its time limit (`timed-out`: no test was seen failing), a stale
+# entry or a shard that failed to run, the run turns red and one tracking issue is opened (or its body replaced, when
+# it is open already); a clean run closes it. The title stays as it is, so the open issue is still the one found.
 name: mutations
 
 on:
@@ -98,11 +99,12 @@ jobs:
           fi
 
           # Entries that are neither caught nor declared equivalent, and the shards that produced no report at all.
+          # A timed-out entry is its own line: its test file is too slow to say anything, not a test that stopped catching.
           {
             echo "The weekly run of every mutation ($RUN_URL) did not end clean. Fix the entry or the test that stopped catching it; \`bun run mutate <id>\` reproduces one."
             echo
             echo '```'
-            cat reports/*/report.txt 2>/dev/null | grep -E '^(survived|stale) ' || echo '(no survivor or stale entry in a report: a shard failed before it could report; see the run)'
+            cat reports/*/report.txt 2>/dev/null | grep -E '^(survived|timed-out|stale) ' || echo '(no survivor, timed-out or stale entry in a report: a shard failed before it could report; see the run)'
             echo '```'
           } > body.md
 

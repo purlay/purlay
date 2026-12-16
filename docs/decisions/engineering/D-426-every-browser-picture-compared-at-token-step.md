@@ -8,7 +8,7 @@ differed from their committed Linux baselines at threshold 0, 28 of them by fewe
 plainly stale: the page painted before JavaScript (`shell-before-javascript.png`) still showed the indigo navigation
 and the rail's accent square that D-206 took away, and `not-found.png` the white ground D-362 replaced with the front
 door's gradient. The rest were design changes the comparison could not see: the field's bottom edge (D-400), the one
-radius ladder (D-403), the light theme's greys (D-362) and the projects module's words (D-364).
+radius ladder (D-404), the light theme's greys (D-362) and the projects module's words (D-364).
 
 One was a regression the stale picture hid: the approved design of 2026-11-30 put the workspace's mark back at the head
 of the rail, but the prerendered skeleton kept D-206's empty rail, so the mark appeared from nothing when the client
@@ -22,7 +22,8 @@ mounted. It is fixed apart from this decision, with a test that compares the two
 2. A picture nothing in moves with the day is `STILL` (not one pixel may differ): the page before JavaScript, the
    not-found page, the gallery, sign-in, the shortcuts dialog and the connection bar. They draw no date, no clock, no
    count another test moves and no mask. The gallery is the suite's only `fullPage` picture, so it also stops taking a
-   share of its 1440 by 14 585 pixels (about 42 000) as its budget.
+   share of its 1440 by 14 585 pixels (about 42 000) as its budget. The connection bar is a fraction of a pixel taller
+   than 28, so its element picture took a row of whatever lay under it; it is clipped to its whole rows.
 3. The pictures in the seeded world's channel keep the suite's share: the header's open-questions count moves with
    other tests, the conversation's times are masked by width, and the item pictures draw the run's own items.
 4. Every stale Linux baseline was taken again from CI's actuals (CONTRIBUTING's browser-test paragraph), after each

@@ -361,6 +361,13 @@ describe('what a row says it is', () => {
     expect(rowOf(world, TADILAT).getAttribute('aria-selected')).toBe('false');
   });
 
+  test('a stage open in the panel is current, as an item is; the other stages are not', async () => {
+    const world = await open({ path: `?item=${id(1)}` });
+    expect(stageOf(world, 'Plan').getAttribute('aria-current')).toBe('true');
+    expect(stageOf(world, 'Hazırlık').getAttribute('aria-current')).toBeNull();
+    expect(rowOf(world, TADILAT).getAttribute('aria-current')).toBeNull();
+  });
+
   test('where nothing can be chosen (a guest), no row claims to be selectable', async () => {
     const world = await open({ guest: true });
     expect(grid(world).getAttribute('aria-multiselectable')).toBeNull();

@@ -1491,6 +1491,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                   role="row"
                   aria-level={1}
                   aria-expanded={line.hasChildren ? line.expanded : undefined}
+                  aria-current={view.openId === item.id ? 'true' : undefined}
                   data-stage-row=""
                   {...placed}
                   onPointerDown={(event) => {

@@ -27,6 +27,7 @@ import type { Only } from '../project-work';
 import { DEFAULT_HIDDEN, canonicalHidden, sameHidden } from '../parts/view-fields';
 import { filterAddress, filterIn } from './more-filters';
 import { groupingIn, onlyIn, sortIn } from './project-views';
+import { treeGroupingOf, treeSortOf } from './saved-sort';
 
 export interface ViewState {
   readonly only: Only | null;
@@ -205,8 +206,8 @@ export const definitionOf = (state: ViewState): SavedViewDefinition => {
 export const stateOfDefinition = (definition: SavedViewDefinition): ViewState => ({
   only: definition.only ?? null,
   filter: definition.filter ?? {},
-  grouping: definition.group ?? null,
-  sort: definition.sort ?? 'manual',
+  grouping: treeGroupingOf(definition),
+  sort: treeSortOf(definition),
   ...(definition.fields === undefined || sameHidden(definition.fields.hidden, DEFAULT_HIDDEN)
     ? {}
     : { hidden: canonicalHidden(definition.fields.hidden) }),

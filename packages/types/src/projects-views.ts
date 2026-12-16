@@ -13,7 +13,6 @@
 import { Type, type Static } from '@sinclair/typebox';
 import { FromClient, Timestamp, Uuid } from './models';
 import { STATUSES_PER_PROJECT_MAX, TYPES_PER_PROJECT_MAX, WorkItemPriority } from './projects';
-import type { TreeGrouping, TreeSort } from './projects-tree';
 
 /** The shared views of one project: `409 SAVED_VIEWS_LIMIT` past it, as Asana's tabs are bounded. */
 export const SHARED_VIEWS_PER_PROJECT_MAX = 50;
@@ -58,13 +57,17 @@ export const SavedViewVisibility = /* @__PURE__ */ Type.Union([
 ]);
 export type SavedViewVisibility = Static<typeof SavedViewVisibility>;
 
-/** How a saved view groups a List; none is the stage tree. */
-export const SAVED_VIEW_GROUPS = [
-  'status',
-  'assignee',
-  'stage',
-] as const satisfies readonly TreeGrouping[];
-/** How a saved view sorts; `remaining` sorts by nothing the product sets yet and is not offered (QC m3e M3). */
+/**
+ * How a saved view groups a List; none is the stage tree. The stored contract, its own union rather than the tree's
+ * (`TreeGrouping`): a view may keep a grouping the web draws only from a later build on, and the web maps what it cannot draw
+ * yet to none (`saved-sort.ts`, D-431).
+ */
+export const SAVED_VIEW_GROUPS = ['status', 'assignee', 'stage', 'priority', 'due'] as const;
+export type SavedViewGroup = (typeof SAVED_VIEW_GROUPS)[number];
+/**
+ * What a saved view sorts by, its own union like the groups (D-431). `remaining` sorts by nothing the product sets yet and is
+ * not offered (QC m3e M3): it stays out.
+ */
 export const SAVED_VIEW_SORTS = [
   'manual',
   'due',
@@ -72,7 +75,21 @@ export const SAVED_VIEW_SORTS = [
   'start',
   'title',
   'created',
-] as const satisfies readonly TreeSort[];
+  'status',
+  'assignee',
+  'estimate',
+  'edited',
+  'createdBy',
+] as const;
+export type SavedViewSortKey = (typeof SAVED_VIEW_SORTS)[number];
+/** The longest chain of sorts a view keeps: a key, then what breaks its ties, then what breaks theirs. */
+export const SAVED_VIEW_SORTS_MAX = 3;
+/** The most columns a view orders or sizes: as many as it may hide. */
+export const SAVED_VIEW_COLUMNS_MAX = 32;
+/** A column's width a view keeps, in pixels: from the narrowest a head can be to the widest, on the grid's 4 px step. */
+export const SAVED_VIEW_COLUMN_WIDTH_MIN = 32;
+export const SAVED_VIEW_COLUMN_WIDTH_MAX = 720;
+export const SAVED_VIEW_COLUMN_WIDTH_STEP = 4;
 
 /**
  * How much air a saved Board view gives its cards (D-394): compact (one line of title), comfortable (the default, two lines) or
@@ -117,14 +134,54 @@ const SavedFilter = /* @__PURE__ */ FromClient({
   blocked: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.Boolean()),
 });
 
-/** A field a view hides, by the key the web gives its column or card field. */
+/** A field a view hides, orders or sizes, by the key the web gives its column or card field. */
 const FieldKey = /* @__PURE__ */ Type.String({ pattern: '^[a-z][A-Za-z]{0,31}$' });
 
+const SavedSortKey = /* @__PURE__ */ Type.Union(
+  SAVED_VIEW_SORTS.map((sort) => /* @__PURE__ */ Type.Literal(sort)),
+);
+
+/** One link of a chain of sorts: a key and its direction. */
+const SavedSort = /* @__PURE__ */ FromClient({
+  key: SavedSortKey,
+  dir: /* @__PURE__ */ Type.Union([
+    /* @__PURE__ */ Type.Literal('asc'),
+    /* @__PURE__ */ Type.Literal('desc'),
+  ]),
+});
+export type SavedSort = Static<typeof SavedSort>;
+
 /**
- * What a saved view holds besides its name and type, version 1: the quick filter (`only`), More filters, the grouping, the sort,
- * the fields it hides and its cards' density. A clause left out is the view type's default. Nothing else is taken (`additionalProperties: false`).
+ * The List table's columns (D-431): `order`, the columns in the order they stand, only when it differs from the standard one;
+ * `widths`, a column's width only where it was changed. Each says something when present, so neither is ever empty.
  */
-export const SavedViewDefinition = /* @__PURE__ */ FromClient({
+const SavedColumns = /* @__PURE__ */ FromClient(
+  {
+    order: /* @__PURE__ */ Type.Optional(
+      /* @__PURE__ */ Type.Array(FieldKey, {
+        minItems: 1,
+        maxItems: SAVED_VIEW_COLUMNS_MAX,
+        uniqueItems: true,
+      }),
+    ),
+    widths: /* @__PURE__ */ Type.Optional(
+      /* @__PURE__ */ Type.Record(
+        FieldKey,
+        /* @__PURE__ */ Type.Integer({
+          minimum: SAVED_VIEW_COLUMN_WIDTH_MIN,
+          maximum: SAVED_VIEW_COLUMN_WIDTH_MAX,
+        }),
+        // A record keyed by a pattern does not refuse other keys by itself. Its number and the step are the fault's
+        // (`savedViewDefinitionFault`): the client generator's vocabulary has no `maxProperties` or `multipleOf`.
+        { additionalProperties: false, minProperties: 1 },
+      ),
+    ),
+  },
+  { minProperties: 1 },
+);
+
+/** The clauses every definition may hold, whichever way it sorts. */
+const DEFINITION_CLAUSES = {
   v: /* @__PURE__ */ Type.Literal(1),
   only: /* @__PURE__ */ Type.Optional(
     /* @__PURE__ */ Type.Union([
@@ -138,9 +195,6 @@ export const SavedViewDefinition = /* @__PURE__ */ FromClient({
       SAVED_VIEW_GROUPS.map((group) => /* @__PURE__ */ Type.Literal(group)),
     ),
   ),
-  sort: /* @__PURE__ */ Type.Optional(
-    /* @__PURE__ */ Type.Union(SAVED_VIEW_SORTS.map((sort) => /* @__PURE__ */ Type.Literal(sort))),
-  ),
   fields: /* @__PURE__ */ Type.Optional(
     /* @__PURE__ */ FromClient({
       hidden: /* @__PURE__ */ Type.Array(FieldKey, {
@@ -149,13 +203,61 @@ export const SavedViewDefinition = /* @__PURE__ */ FromClient({
       }),
     }),
   ),
+  columns: /* @__PURE__ */ Type.Optional(SavedColumns),
   density: /* @__PURE__ */ Type.Optional(
     /* @__PURE__ */ Type.Union(
       SAVED_VIEW_DENSITIES.map((density) => /* @__PURE__ */ Type.Literal(density)),
     ),
   ),
-});
+};
+
+/**
+ * What a saved view holds besides its name and type, version 1: the quick filter (`only`), More filters, the grouping, the sort,
+ * the fields it hides, the List table's columns and its cards' density. A clause left out is the view type's default. Nothing
+ * else is taken (`additionalProperties: false`).
+ *
+ * It sorts one of two ways, never both (D-431): `sort`, one key in its natural direction, what a view kept before chains and
+ * what an older tab reads; or `sorts`, a chain of one to `SAVED_VIEW_SORTS_MAX` keys with their directions. Both at once could
+ * say two different orders, so the shape refuses it. Each key at most once in a chain, and the widths on their step and
+ * bounded in number, are `savedViewDefinitionFault`'s.
+ */
+export const SavedViewDefinition = /* @__PURE__ */ Type.Union([
+  /* @__PURE__ */ FromClient({
+    ...DEFINITION_CLAUSES,
+    sort: /* @__PURE__ */ Type.Optional(SavedSortKey),
+  }),
+  /* @__PURE__ */ FromClient({
+    ...DEFINITION_CLAUSES,
+    sorts: /* @__PURE__ */ Type.Array(SavedSort, {
+      minItems: 1,
+      maxItems: SAVED_VIEW_SORTS_MAX,
+      uniqueItems: true,
+    }),
+  }),
+]);
 export type SavedViewDefinition = Static<typeof SavedViewDefinition>;
+
+/**
+ * What a definition's shape cannot say, each refused `400` on `definition`: a chain of sorts that names a key twice (no order
+ * follows both), a width off the 4 px step, more widths than `SAVED_VIEW_COLUMNS_MAX`. The shape is the contract a native client
+ * is generated from, whose vocabulary has no `multipleOf` or `maxProperties` (`apps/api/src/contract/bundle.ts`), and
+ * `uniqueItems` compares whole objects, so `due asc` beside `due desc` passes it.
+ */
+export type SavedViewDefinitionFault = 'sort-repeated' | 'width-off-step' | 'too-many-widths';
+
+export const savedViewDefinitionFault = (
+  definition: SavedViewDefinition,
+): SavedViewDefinitionFault | null => {
+  if (
+    'sorts' in definition &&
+    new Set(definition.sorts.map((sort) => sort.key)).size !== definition.sorts.length
+  )
+    return 'sort-repeated';
+  const widths = Object.values(definition.columns?.widths ?? {});
+  if (widths.some((width) => width % SAVED_VIEW_COLUMN_WIDTH_STEP !== 0)) return 'width-off-step';
+  if (widths.length > SAVED_VIEW_COLUMNS_MAX) return 'too-many-widths';
+  return null;
+};
 
 /** The size a definition is held to: the octets of its compact JSON. */
 export const savedViewDefinitionBytes = (definition: SavedViewDefinition): number =>

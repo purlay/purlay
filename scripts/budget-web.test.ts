@@ -485,6 +485,7 @@ describe("where each module's code is", () => {
       'features/projects/views/revealed.ts',
       'features/projects/views/row-hold.ts',
       'features/projects/views/row-parts.tsx',
+      'features/projects/views/saved-sort.ts',
       'features/projects/views/saved-views-query.ts',
       'features/projects/views/saved-views.ts',
       'features/projects/views/shipped-views.ts',

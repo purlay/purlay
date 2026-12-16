@@ -191,4 +191,23 @@ describe('the saved definition (D-377, version 1)', () => {
     expect(readDefinition(null)).toBeNull();
     expect(readDefinition('v1')).toBeNull();
   });
+
+  test('a view with the List table’s sorts and columns opens as the nearest state this build draws, and none is written (D-431)', () => {
+    const table = {
+      v: 1,
+      group: 'priority',
+      sorts: [
+        { key: 'due', dir: 'desc' },
+        { key: 'title', dir: 'asc' },
+      ],
+      columns: { order: ['title', 'due'], widths: { title: 440 } },
+    };
+    const read = readDefinition(table);
+    if (read === null)
+      throw new Error('a definition with sorts and columns is one this build reads');
+    const state = stateOfDefinition(read);
+    expect(state).toEqual({ only: null, filter: {}, grouping: null, sort: 'due' });
+    // Saved again from this build, the view keeps what this build draws: no chain, no columns, no grouping it cannot draw.
+    expect(definitionOf(state)).toEqual({ v: 1, sort: 'due' });
+  });
 });

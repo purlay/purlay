@@ -10,7 +10,9 @@ import {
   PutViewDefaultRequest,
   SAVED_VIEW_DEFINITION_MAX_BYTES,
   SAVED_VIEW_DENSITIES,
+  SAVED_VIEW_GROUPS,
   SAVED_VIEW_NAME_MAX,
+  SAVED_VIEW_SORTS,
   SHARED_VIEWS_PER_PROJECT_MAX,
   SavedViewDefinition,
   UpdateSavedViewRequest,
@@ -18,9 +20,19 @@ import {
   savedViewDefinitionBytes,
   savedViewName,
   savedViewNameKey,
+  savedViewDefinitionFault,
+  type SavedViewDefinitionFault,
 } from './projects-views';
 
 const ID = '01890a5d-ac96-774b-bcce-b302099a8057';
+
+/** `count` column keys a view may keep, each a valid key of three letters: `caa`, `cab`, … */
+const columnKeys = (count: number): string[] =>
+  Array.from(
+    { length: count },
+    (_, at) =>
+      `c${String.fromCodePoint(97 + Math.floor(at / 26))}${String.fromCodePoint(97 + (at % 26))}`,
+  );
 
 describe('the limits of saved views (D-377, spec §4)', () => {
   test('each has the value the spec gives it', () => {
@@ -136,7 +148,7 @@ describe('a saved view’s definition (version 1)', () => {
       { v: 2 },
       { v: 1, extra: true },
       { v: 1, sort: 'remaining' },
-      { v: 1, group: 'priority' },
+      { v: 1, group: 'label' },
       { v: 1, filter: { statuses: [ID, ID] } },
       { v: 1, filter: { due: { kind: 'before' } } },
       { v: 1, filter: { blocked: 'yes' } },
@@ -149,6 +161,117 @@ describe('a saved view’s definition (version 1)', () => {
         wrong,
         valid: false,
       });
+  });
+
+  test('keeps the List table’s sorts, columns and widths beside what it held, still version 1 (D-431)', () => {
+    const table: SavedViewDefinition = {
+      v: 1,
+      group: 'priority',
+      sorts: [
+        { key: 'priority', dir: 'desc' },
+        { key: 'due', dir: 'asc' },
+        { key: 'createdBy', dir: 'asc' },
+      ],
+      columns: { order: ['title', 'status', 'estimate'], widths: { title: 440, estimate: 32 } },
+    };
+    expect(Value.Check(SavedViewDefinition, table)).toBe(true);
+    expect(
+      Value.Check(SavedViewDefinition, { v: 1, group: 'due', columns: { widths: { a: 720 } } }),
+    ).toBe(true);
+    expect(SAVED_VIEW_GROUPS).toEqual(['status', 'assignee', 'stage', 'priority', 'due']);
+    expect(SAVED_VIEW_SORTS).toEqual([
+      'manual',
+      'due',
+      'priority',
+      'start',
+      'title',
+      'created',
+      'status',
+      'assignee',
+      'estimate',
+      'edited',
+      'createdBy',
+    ]);
+    for (const key of SAVED_VIEW_SORTS) {
+      expect(Value.Check(SavedViewDefinition, { v: 1, sort: key })).toBe(true);
+      expect(Value.Check(SavedViewDefinition, { v: 1, sorts: [{ key, dir: 'desc' }] })).toBe(true);
+    }
+    const sort = (key: string, dir = 'asc'): { key: string; dir: string } => ({ key, dir });
+    const columns = columnKeys(33);
+    for (const wrong of [
+      // One sort or a chain, never both: an older tab reads `sort` and would show what the chain does not say.
+      { v: 1, sort: 'due', sorts: [sort('due')] },
+      { v: 1, sorts: [] },
+      { v: 1, sorts: [sort('due'), sort('title'), sort('start'), sort('created')] },
+      { v: 1, sorts: [sort('remaining')] },
+      { v: 1, sorts: [sort('labels')] },
+      { v: 1, sorts: [sort('due', 'up')] },
+      { v: 1, sorts: [{ key: 'due' }] },
+      { v: 1, sorts: [{ key: 'due', dir: 'asc', nulls: 'first' }] },
+      { v: 1, sorts: [sort('due'), sort('due')] },
+      { v: 1, columns: {} },
+      { v: 1, columns: { order: [] } },
+      { v: 1, columns: { hidden: ['title'] } },
+      { v: 1, columns: { order: ['title', 'title'] } },
+      { v: 1, columns: { order: ['Title'] } },
+      { v: 1, columns: { order: ['due-day'] } },
+      { v: 1, columns: { order: columns } },
+      { v: 1, columns: { widths: {} } },
+      { v: 1, columns: { widths: { title: 28 } } },
+      { v: 1, columns: { widths: { title: 724 } } },
+      { v: 1, columns: { widths: { title: 440.5 } } },
+      { v: 1, columns: { widths: { title: '440' } } },
+      { v: 1, columns: { widths: { Title: 440 } } },
+      { v: 1, columns: { widths: { 'due-day': 440 } } },
+    ])
+      expect({ wrong, valid: Value.Check(SavedViewDefinition, wrong) }).toEqual({
+        wrong,
+        valid: false,
+      });
+  });
+
+  test('what the shape cannot say, the fault says: a key twice in a chain, a width off the 4 px step, more than 32 widths (D-431)', () => {
+    // Each passes the shape: the generator's vocabulary has no `multipleOf` or `maxProperties`, and `uniqueItems` compares
+    // whole objects, so `due asc` beside `due desc` is two different items.
+    const widths = (count: number): Record<string, number> =>
+      Object.fromEntries(columnKeys(count).map((key) => [key, 120]));
+    const faults: [SavedViewDefinition, SavedViewDefinitionFault | null][] = [
+      [{ v: 1 }, null],
+      [{ v: 1, sort: 'due' }, null],
+      [
+        {
+          v: 1,
+          sorts: [
+            { key: 'priority', dir: 'desc' },
+            { key: 'due', dir: 'asc' },
+          ],
+        },
+        null,
+      ],
+      [
+        {
+          v: 1,
+          sorts: [
+            { key: 'due', dir: 'asc' },
+            { key: 'due', dir: 'desc' },
+          ],
+        },
+        'sort-repeated',
+      ],
+      [{ v: 1, columns: { widths: { title: 32, due: 720, item: 444 } } }, null],
+      [{ v: 1, columns: { widths: { title: 101 } } }, 'width-off-step'],
+      [{ v: 1, columns: { widths: { title: 440, due: 442 } } }, 'width-off-step'],
+      [{ v: 1, columns: { widths: widths(32) } }, null],
+      [{ v: 1, columns: { widths: widths(33) } }, 'too-many-widths'],
+      [{ v: 1, columns: { order: ['title'] } }, null],
+    ];
+    for (const [definition, fault] of faults) {
+      expect(Value.Check(SavedViewDefinition, definition)).toBe(true);
+      expect({ definition, fault: savedViewDefinitionFault(definition) }).toEqual({
+        definition,
+        fault,
+      });
+    }
   });
 
   test('its size is the octets of its compact JSON, Turkish letters counted as two', () => {

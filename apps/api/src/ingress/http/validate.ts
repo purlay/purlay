@@ -39,7 +39,11 @@ const fitsInCodePoints = (issue: ValueError): boolean =>
   Array.from(issue.schema['format'] === 'name' ? issue.value.trim() : issue.value).length <=
     issue.schema['maxLength'];
 
-/** A field's refusal in words a person reads: the rule it broke, never the schema's own vocabulary. */
+/**
+ * A field's refusal in words a person reads where TypeBox's own would say the schema rather than the rule: a length counted
+ * in characters, a name's format, a value that fits none of a union's shapes. Any other issue keeps TypeBox's message, which
+ * names the rule ("Expected string") and never the value or the schema itself.
+ */
 const wordsFor = (issue: ValueError): string => {
   if (
     issue.type === ValueErrorType.StringMaxLength &&
@@ -48,6 +52,8 @@ const wordsFor = (issue: ValueError): string => {
     return `At most ${String(issue.schema['maxLength'])} characters.`;
   if (issue.type === ValueErrorType.StringFormat && issue.schema['format'] === 'name')
     return 'One line of visible text, without line breaks, control characters or text-direction overrides.';
+  // A union's own message names the schema's construct ("Expected union value"); which shape was meant is not knowable here.
+  if (issue.type === ValueErrorType.Union) return 'Is not any of the shapes this field may take.';
   return issue.message;
 };
 

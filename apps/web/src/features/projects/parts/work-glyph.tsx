@@ -43,6 +43,13 @@ const GLYPHS = {
     </>
   ),
   density: <path d="M4 6h16M4 10h16M4 14h16M4 18h16" />,
+  // A table's frame and its column rules: the List's Fields (D-433).
+  columns: (
+    <>
+      <path d="M5 4.5h14a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1 -1.5 1.5h-14a1.5 1.5 0 0 1 -1.5 -1.5v-12a1.5 1.5 0 0 1 1.5 -1.5Z" />
+      <path d="M9.5 4.5v15M15 4.5v15" />
+    </>
+  ),
   timeline: (
     <>
       <path d="M4 6h9M8 12h10M6 18h7" />

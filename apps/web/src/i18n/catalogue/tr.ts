@@ -2672,7 +2672,7 @@ export const tr = {
   'projects.toolbar.fields': 'Alanlar',
   'projects.toolbar.fieldsLabel': 'Bu görünümde gösterilen alanlar',
   'projects.toolbar.fieldsReset': 'Varsayılan alanları göster',
-  'projects.toolbar.fieldsCount': 'Alanlar, {total} alandan {shown} tanesi gösteriliyor',
+  'projects.toolbar.fieldsCount': '{total} alandan {shown} tanesi gösteriliyor',
   'projects.toolbar.fieldsHint': 'Sürükleyin ya da Alt+↑ ↓',
   'projects.toolbar.fieldsRows': 'Satırlar',
   'projects.toolbar.fieldsLocked': 'İş her zaman gösterilir, ilk sırada',

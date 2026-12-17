@@ -169,6 +169,9 @@ export const drawnColumns = (
 /** The widths a view changed: `[key, px]` pairs sorted by key, none at its column's default. */
 export type ColumnWidths = readonly (readonly [string, number])[];
 
+/** No width changed: one list, so a view that names none draws no row again for a new empty one. */
+export const NO_WIDTHS: ColumnWidths = [];
+
 const STEP = SAVED_VIEW_COLUMN_WIDTH_STEP;
 const snap = (px: number): number => Math.round(px / STEP) * STEP;
 

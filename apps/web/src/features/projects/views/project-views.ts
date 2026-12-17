@@ -26,6 +26,7 @@ import type {
   WorkspaceMember,
 } from '@purlay/types';
 import type { ItemView } from './item-views';
+import type { ColumnWidths } from './list-columns';
 import type { BlockedEntry } from '../blocking';
 
 /** How a change ended for the view that asked: taken by the server, or not (refused, or another person's write kept). */
@@ -132,6 +133,9 @@ export interface WorkView {
   readonly openId: string | null;
   /** The fields the view hides (`parts/view-fields.ts`): the List's columns it does not draw; left out, the default set. */
   readonly hidden?: ReadonlySet<string>;
+  /** The List's columns past Item in their order, and the widths a view changed (D-433); left out, the standard List's. */
+  readonly order?: readonly string[];
+  readonly widths?: ColumnWidths;
   /** How much air a Board gives its cards (D-394); left out, comfortable. */
   readonly density?: SavedViewDensity;
   /**

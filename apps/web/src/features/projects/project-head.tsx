@@ -49,8 +49,9 @@ import { SortChainLine } from './views/sort-chain-line';
 import { sortKeyWord, sortValue } from './views/sort-words';
 import type { ListDrag } from './views/manual-order';
 import { MoreFiltersPanel, type FilterChoices } from './views/more-filters-panel';
-import { FieldsPicker } from './parts/fields-picker';
-import { BOARD_FIELDS, LIST_FIELDS } from './parts/view-fields';
+import { FieldsPopover, type ListColumnsState } from './views/fields-popover';
+import { BOARD_FIELDS } from './parts/view-fields';
+import type { ColumnWidths } from './views/list-columns';
 
 const metaLabel = 'text-ink-tertiary';
 
@@ -414,6 +415,10 @@ export interface Toolbar {
   /** The fields the view hides, and how the Fields menu changes them (notion-gap #1). */
   readonly hidden: ReadonlySet<string>;
   readonly onHidden: (hidden: readonly string[]) => void;
+  /** The List's column order past Item and its changed widths (D-433), and how Fields changes them with the hidden fields. */
+  readonly order: readonly string[];
+  readonly widths: ColumnWidths;
+  readonly onColumns: (next: ListColumnsState) => void;
   /** A Board's density (D-394), kept with the view, and how Card options changes it. */
   readonly density: SavedViewDensity;
   readonly onDensity: (density: SavedViewDensity) => void;
@@ -733,7 +738,8 @@ export const ViewRow = memo(function ViewRow({
   return (
     // The view's own controls, under the views bar (views spec §2): the search first, New item at the row's end.
     <div className="mt-3-25 flex flex-wrap items-center gap-2">
-      <label className="relative flex items-center max-phone:flex-1">
+      {/* Narrower than a desk the search gives up its width first, down to 120 px, so New item keeps the line at 1180 (spec §3.4). */}
+      <label className="relative flex items-center max-desk:min-w-30 max-desk:max-w-search max-desk:flex-1 max-phone:max-w-none max-phone:min-w-0">
         <VisuallyHidden>{t('projects.toolbar.search')}</VisuallyHidden>
         <WorkGlyph
           name="search"
@@ -747,7 +753,7 @@ export const ViewRow = memo(function ViewRow({
           onChange={(event) => {
             toolbar.onQuery(event.target.value);
           }}
-          className={toolbarSearchClasses}
+          className={cn(toolbarSearchClasses, 'max-desk:w-full')}
         />
       </label>
       {toolbar.empty
@@ -795,13 +801,15 @@ export const ViewRow = memo(function ViewRow({
             {groupChoices}
           </WorkMenu>
           {sortMenu}
-          <FieldsPicker
-            fields={LIST_FIELDS}
-            hidden={toolbar.hidden}
-            onHidden={toolbar.onHidden}
+          <FieldsPopover
+            hidden={[...toolbar.hidden]}
+            order={toolbar.order}
+            widths={toolbar.widths}
+            onColumns={toolbar.onColumns}
             className="max-phone:hidden"
           />
-          <DensitySwitch className="max-phone:hidden" />
+          {/* Below a desk's width the density is in Fields, so New item keeps the toolbar's line (review visual S10). */}
+          <DensitySwitch className="max-desk:hidden" />
         </>
       ) : (
         // The Board's own (UI-C, views gap V2): Group (its columns by status or by person) and Sort, then its Fields, the List's

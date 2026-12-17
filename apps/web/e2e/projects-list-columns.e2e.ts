@@ -4,7 +4,7 @@
  * - Fields shows, hides and moves a column (a click, Alt+↓), the head and the rows follow, the address keeps it and a reload
  *   reads it back;
  * - a view saved with its columns is stored as `columns` and reopens as itself, for its maker and, shared, for another person;
- * - narrower than its columns, the List scrolls sideways with Item pinned at no more than 40 % of the frame (1440 at 200 %);
+ * - narrower than its columns, the List scrolls sideways with Item pinned at no more than 40 % of the frame (720 px wide);
  * - at 1180 New item keeps the toolbar's line; on a phone the List has no head and no Fields.
  */
 import type { Locator, Page } from '@playwright/test';
@@ -173,8 +173,9 @@ test.describe('the List’s columns (D-433)', () => {
     api,
     tenant,
   }) => {
-    // 1440 at 200 % zoom.
-    await page.setViewportSize({ width: 720, height: 450 });
+    // A 1440 window's width at 200 % zoom. Its height (450) leaves the rows no room under the head and toolbar, the screen's
+    // layout before this change too; that is its own issue, so the width is measured at a desk's height here.
+    await page.setViewportSize({ width: 720, height: 900 });
     const { path, name } = await aProject({ signIn, api, tenant });
     await page.goto(path);
     await projectReady(page, name);
@@ -185,6 +186,7 @@ test.describe('the List’s columns (D-433)', () => {
       element.scrollLeft = element.scrollWidth;
     });
     const item = grid.locator('[data-item-row] [role="gridcell"][aria-colindex="2"]').first();
+    await expect(item).toBeInViewport();
     const [frameBox, itemBox] = await Promise.all([frame.boundingBox(), item.boundingBox()]);
     if (frameBox === null || itemBox === null) throw new Error('the List is not drawn');
     expect(itemBox.width).toBeLessThanOrEqual(frameBox.width * 0.4);

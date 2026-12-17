@@ -204,6 +204,19 @@ describe('the List’s Fields', () => {
     await leave(world);
   });
 
+  test('a column’s name is its box’s label: a click on it shows or hides the column', async () => {
+    const world = await open();
+    await person().click(within(world.main()).getByRole('button', { name: /^Fields/ }));
+    const dialog = await world.view.findByRole('dialog', { name: 'Fields shown in this view' });
+    await person().click(within(dialog).getByText('Start'));
+    await settle();
+    expect(
+      within(dialog).getByRole('checkbox', { name: 'Start' }).getAttribute('aria-checked'),
+    ).toBe('true');
+    expect(within(dialog).getByRole('status').textContent).toBe('Start shown');
+    await leave(world);
+  });
+
   test('a changed width is shown with its way back to the standard one', async () => {
     const world = await open({ path: '?w=due.120' });
     await person().click(within(world.main()).getByRole('button', { name: /^Fields/ }));

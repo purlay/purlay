@@ -1,0 +1,219 @@
+/**
+ * The List's columns from one model (D-433), end to end against the real API:
+ *
+ * - Fields shows, hides and moves a column (a click, Alt+↓), the head and the rows follow, the address keeps it and a reload
+ *   reads it back;
+ * - a view saved with its columns is stored as `columns` and reopens as itself, for its maker and, shared, for another person;
+ * - narrower than its columns, the List scrolls sideways with Item pinned at no more than 40 % of the frame (1440 at 200 %);
+ * - at 1180 New item keeps the toolbar's line; on a phone the List has no head and no Fields.
+ */
+import type { Locator, Page } from '@playwright/test';
+import { messageId, type SavedView } from '@purlay/types';
+import { expect, test } from './fixtures';
+import { uniqueName, wallClock, type ApiClient, type Tenant } from './support';
+import { makeProject, populate, projectReady } from './projects-world';
+
+const heads = (page: Page): Promise<readonly string[]> =>
+  page.getByRole('main').getByRole('treegrid').getByRole('columnheader').allTextContents();
+const colsOf = (page: Page): string | null => new URL(page.url()).searchParams.get('cols');
+const fieldsOf = (page: Page): Locator =>
+  page.getByRole('dialog', { name: 'Fields shown in this view' });
+
+test.describe('the List’s columns (D-433)', () => {
+  const aProject = async ({
+    signIn,
+    api,
+    tenant,
+  }: {
+    signIn: () => Promise<void>;
+    api: (persona: 'dogancan') => ApiClient;
+    tenant: Tenant;
+  }): Promise<{ readonly path: string; readonly name: string; readonly projectId: string }> => {
+    const owner = api('dogancan');
+    const name = uniqueName('Sütunlu depo');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name, {
+      leadId: tenant.userIds.dogancan,
+    });
+    await populate(owner, tenant.workspaceId, made, tenant.userIds.dogancan);
+    await signIn();
+    return { path: made.path, name, projectId: made.detail.id };
+  };
+
+  test('Fields shows, hides and moves a column; the head follows, and a reload reads it back', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const { path, name } = await aProject({ signIn, api, tenant });
+    await page.goto(path);
+    await projectReady(page, name);
+    expect(await heads(page)).toEqual([
+      '',
+      'Item',
+      'Status',
+      'Assignee',
+      'Due',
+      'Priority',
+      'Estimate',
+    ]);
+
+    const button = page.getByRole('main').getByRole('button', { name: 'Fields 5 of 9 shown' });
+    await button.click();
+    const fields = fieldsOf(page);
+    await fields.getByRole('checkbox', { name: 'Start' }).click();
+    await fields.getByRole('checkbox', { name: 'Priority' }).click();
+    await expect(fields.getByRole('checkbox', { name: 'Start' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    // Alt+↓ moves Status a place, the focus staying on its box.
+    await fields.getByRole('checkbox', { name: 'Status' }).focus();
+    await page.keyboard.press('Alt+ArrowDown');
+    await expect(fields.getByRole('checkbox', { name: 'Status' })).toBeFocused();
+    await expect(fields.getByRole('status')).toHaveText('Status moved to place 3');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('main').getByRole('button', { name: /^Fields/ })).toBeFocused();
+    expect(colsOf(page)).toBe('assignee,status,start,due,estimate');
+    expect(await heads(page)).toEqual([
+      '',
+      'Item',
+      'Assignee',
+      'Status',
+      'Start',
+      'Due',
+      'Estimate',
+    ]);
+    await expect(page.getByRole('main').getByRole('treegrid')).toHaveAttribute(
+      'aria-colcount',
+      '7',
+    );
+
+    await page.reload();
+    await projectReady(page, name);
+    expect(await heads(page)).toEqual([
+      '',
+      'Item',
+      'Assignee',
+      'Status',
+      'Start',
+      'Due',
+      'Estimate',
+    ]);
+  });
+
+  test('a view saved with its columns is kept as columns, and opens as itself for another person', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+    asPerson,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const { path, name, projectId } = await aProject({ signIn, api, tenant });
+    await page.goto(`${path}?cols=due,status,createdBy&w=due.120`);
+    await projectReady(page, name);
+    const saved = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' && /\/projects\/[^/]+\/views$/.test(response.url()),
+    );
+    await page.getByRole('main').getByRole('button', { name: 'Save as new view…' }).first().click();
+    const dialog = page.getByRole('dialog', { name: 'New view' });
+    await dialog.getByRole('textbox', { name: /Name/ }).fill('Tarihe göre');
+    await dialog.getByRole('button', { name: 'Create view' }).click();
+    const view = (await (await saved).json()) as SavedView;
+    expect(view.definition.columns).toEqual({
+      // The shown columns take the places the shown ones had; a hidden one keeps its own (D-433).
+      order: [
+        'due',
+        'assignee',
+        'start',
+        'status',
+        'priority',
+        'estimate',
+        'createdBy',
+        'editedBy',
+        'edited',
+      ],
+      widths: { due: 120 },
+    });
+    const stored = await api('dogancan').get<{ views: readonly SavedView[] }>(
+      `/api/workspaces/${tenant.workspaceId}/projects/${projectId}/views`,
+    );
+    expect(stored.views.find((each) => each.id === view.id)?.definition).toEqual(view.definition);
+
+    await page.goto(`${path}?view=${view.id}`);
+    await projectReady(page, name);
+    expect(await heads(page)).toEqual(['', 'Item', 'Due', 'Status', 'Created by']);
+    await expect(page.getByRole('main').getByText('Modified')).toHaveCount(0);
+
+    // Shared, another person opens a view kept with columns as it was saved.
+    const shared = await api('dogancan').post<SavedView>(
+      `/api/workspaces/${tenant.workspaceId}/projects/${projectId}/views`,
+      {
+        id: messageId(wallClock()),
+        name: 'Ortak sütunlar',
+        kind: 'list',
+        visibility: 'shared',
+        definition: view.definition,
+      },
+    );
+    const alice = await asPerson('alice');
+    await alice.setViewportSize({ width: 1440, height: 900 });
+    await alice.goto(`${path}?view=${shared.id}`);
+    await projectReady(alice, name);
+    expect(await heads(alice)).toEqual(['', 'Item', 'Due', 'Status', 'Created by']);
+    await expect(alice.getByRole('main').getByText('Modified')).toHaveCount(0);
+  });
+
+  test('narrower than its columns the List scrolls sideways, Item pinned at no more than 40 % of the frame', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    // 1440 at 200 % zoom.
+    await page.setViewportSize({ width: 720, height: 450 });
+    const { path, name } = await aProject({ signIn, api, tenant });
+    await page.goto(path);
+    await projectReady(page, name);
+    const frame = page.locator('[data-list-frame]');
+    await expect(frame).toHaveAttribute('data-pinned', '');
+    const grid = page.getByRole('main').getByRole('treegrid');
+    await grid.evaluate((element) => {
+      element.scrollLeft = element.scrollWidth;
+    });
+    const item = grid.locator('[data-item-row] [role="gridcell"][aria-colindex="2"]').first();
+    const [frameBox, itemBox] = await Promise.all([frame.boundingBox(), item.boundingBox()]);
+    if (frameBox === null || itemBox === null) throw new Error('the List is not drawn');
+    expect(itemBox.width).toBeLessThanOrEqual(frameBox.width * 0.4);
+    // Still at the frame's left edge, after the 36 px box, however far the rows went.
+    expect(Math.abs(itemBox.x - (frameBox.x + 36))).toBeLessThanOrEqual(1);
+    await expect(grid).toHaveAttribute('data-scrolled-x', '');
+  });
+
+  test('at 1180 New item keeps the toolbar’s line, the density in Fields; a phone has no head and no Fields', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    await page.setViewportSize({ width: 1180, height: 800 });
+    const { path, name } = await aProject({ signIn, api, tenant });
+    await page.goto(path);
+    await projectReady(page, name);
+    const main = page.getByRole('main');
+    const search = await main.getByRole('searchbox').boundingBox();
+    const newItem = await main.getByRole('button', { name: 'New item', exact: true }).boundingBox();
+    expect(Math.abs((search?.y ?? 0) - (newItem?.y ?? 99))).toBeLessThanOrEqual(1);
+    await expect(main.getByRole('group', { name: 'Row density' })).toBeHidden();
+    await main.getByRole('button', { name: /^Fields/ }).click();
+    await expect(fieldsOf(page).getByRole('group', { name: 'Row density' })).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(main.getByRole('columnheader')).toHaveCount(0);
+    await expect(main.getByRole('button', { name: /^Fields/ })).toBeHidden();
+  });
+});

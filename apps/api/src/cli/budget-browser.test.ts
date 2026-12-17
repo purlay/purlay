@@ -53,6 +53,7 @@ describe('what the browser tests measured', () => {
         scroll: { frames: { p50: 16.7, mean: 16.7 } },
         branch: { toFrame: { p50: 55 } },
         status: { toFrame: { p50: 48 } },
+        sort: { toFrame: { p50: 70 } },
         panel: { toFrame: { p50: 60 } },
       },
       'projects-list-cpu1-chromium-light.json': { panel: { firstToFrame: 148 } },
@@ -68,6 +69,7 @@ describe('what the browser tests measured', () => {
       'projects List scroll at 4× CPU, frame median': 16.7,
       'projects branch at 4× CPU, to the frame, median': 55,
       'projects status change at 4× CPU, to the frame, median': 48,
+      'projects sort of three keys at 4× CPU, to the frame, median': 70,
       'projects panel at 4× CPU, to the frame, median': 60,
       'projects first panel at 1× CPU': 148,
       'projects Board column scroll at 4× CPU, frame mean': 16.7,
@@ -470,6 +472,7 @@ describe('the measurements in shards (#1713)', () => {
       scroll: { frames: { p50: 16.7, mean: 16.7 } },
       branch: { toFrame: { p50: 55 } },
       status: { toFrame: { p50: 48 } },
+      sort: { toFrame: { p50: 70 } },
       panel: { toFrame: { p50: 60 } },
     },
     'projects-board-cpu1-chromium-light.json': { viewSwitch: { firstToFrame: 44 } },
@@ -489,10 +492,11 @@ describe('the measurements in shards (#1713)', () => {
       'projects List scroll at 4× CPU, frame median',
       'projects branch at 4× CPU, to the frame, median',
       'projects status change at 4× CPU, to the frame, median',
+      'projects sort of three keys at 4× CPU, to the frame, median',
       'projects panel at 4× CPU, to the frame, median',
       'projects first Board at 1× CPU',
     ]);
-    expect(Object.keys(await measured(folder, 'chromium-light'))).toHaveLength(10);
+    expect(Object.keys(await measured(folder, 'chromium-light'))).toHaveLength(11);
   });
 
   test('every measure belongs to exactly one shard', () => {
@@ -523,6 +527,7 @@ describe('the measurements in shards (#1713)', () => {
         scroll: { frames: { p50: 90, mean: 90 } },
         branch: { toFrame: { p50: 55 } },
         status: { toFrame: { p50: 48 } },
+        sort: { toFrame: { p50: 70 } },
         panel: { toFrame: { p50: 60 } },
       },
     });
@@ -547,6 +552,7 @@ describe('the measurements in shards (#1713)', () => {
             scroll: { frames: { p50: 16.7, mean: 16.7 } },
             branch: { toFrame: { p50: 55 } },
             status: { toFrame: { p50: 48 } },
+            sort: { toFrame: { p50: 70 } },
             panel: { toFrame: { p50: 60 } },
           }),
         );

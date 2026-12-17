@@ -15,7 +15,8 @@
  *   takes to look before acting), and before anything else is done on the page.
  * - At 4×, the rest of §6.23: **a branch** opened or closed ≤ 100 ms to the next painted frame; **a status change** in the
  *   document within 16 ms of the key and painted in the frame after; **the panel** opened again ≤ 100 ms to its first frame;
- *   **a view switch** with its chunk cached ≤ 150 ms. **Layout shift** while the screen arrives, CLS ≤ 0.01, at both speeds.
+ *   **a view switch** with its chunk cached ≤ 150 ms; **a sort of three keys** from a column head, every row ordered again,
+ *   ≤ 150 ms to its frame (D-432). **Layout shift** while the screen arrives, CLS ≤ 0.01, at both speeds.
  *
  * A frame's length is read from `requestAnimationFrame`, whose times are the display's vsync with a few tenths of a
  * millisecond of jitter: one 60 Hz frame reads 16.6 to 16.8 ms. A frame line is therefore held to within `JITTER_MS` of it,
@@ -34,7 +35,7 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { CDPSession, Page } from '@playwright/test';
+import type { CDPSession, Locator, Page } from '@playwright/test';
 import { expect, test, type Newcomer } from './fixtures';
 import { chooseView, makeProject, populate, saveViews, snapshotOf } from './projects-world';
 import { isNarrow, onEngine, type ApiClient } from './support';
@@ -84,6 +85,8 @@ const BRANCH_MS = 100;
 const NEXT_FRAME_WORK_MS = 16;
 const NEXT_FRAME_MS = 16 + 17;
 const SWITCH_CACHED_MS = 150;
+/** A sort of three keys from a column head, the 5 000 rows ordered again, to its frame (D-432). */
+const SORT_MS = 150;
 const PANEL_MS = 100;
 const CLS_LINE = 0.01;
 /** Where the List keeps the branches a person left open (`project-work.ts`). */
@@ -620,6 +623,30 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
           .toBe(true);
         await page.waitForTimeout(600);
       }
+      // A sort of three keys from the heads (D-432): Priority, then Due and Item added; then Item turned, ten times, so each
+      // click orders all 5 000 rows again by the whole chain. The head says the new direction in the commit that orders them.
+      await grid.evaluate((element) => {
+        element.scrollTop = 0;
+      });
+      // A head's name grows its place once it is sorted ("Due, sorted 2nd, ascending"): matched from its start.
+      const head = (name: string): Locator =>
+        grid.getByRole('columnheader', { name: new RegExp(`^${name}(,|$)`) });
+      await head('Priority').click();
+      await head('Due').click({ modifiers: ['Shift'] });
+      await head('Item').click({ modifiers: ['Shift'] });
+      await expect(
+        grid.locator('[role="columnheader"][aria-label="Item, sorted 3rd, ascending"]'),
+      ).toHaveCount(1);
+      const sort: Latency[] = [];
+      for (let turn = 0; turn < 10; turn++) {
+        const way = turn % 2 === 0 ? 'descending' : 'ascending';
+        await arm(page, `[role="columnheader"][aria-label="Item, sorted 3rd, ${way}"]`);
+        await grid
+          .locator('[role="columnheader"][aria-label^="Item, sorted 3rd"]')
+          .click({ modifiers: ['Shift'] });
+        sort.push(await taken(page));
+        await page.waitForTimeout(250);
+      }
       await slowed(cdp, 1);
 
       const again = panel.slice(1);
@@ -642,6 +669,10 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
           toFrame: summary(status.map((one) => one.toFrame)),
         },
         drag: framesOf(dragFrames, dragLong),
+        sort: {
+          toDocument: summary(sort.map((one) => one.toDocument)),
+          toFrame: summary(sort.map((one) => one.toFrame)),
+        },
         panel: {
           firstToFrame: tenth(panel[0]?.toFrame ?? Number.NaN),
           toDocument: summary(again.map((one) => one.toDocument)),
@@ -669,6 +700,7 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
         'status change: the frame that carries it',
       );
       underTheLine(numbers.panel.toFrame.p95, PANEL_MS, 'the panel again: its first frame');
+      underTheLine(numbers.sort.toFrame.p95, SORT_MS, 'a sort of three keys: to its frame');
     });
 
     // The saved views are measured on their own project, once at each speed.

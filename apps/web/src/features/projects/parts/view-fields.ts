@@ -9,6 +9,7 @@
  * to the hidden-by-default set later shows in it until it is hidden there too.
  */
 import type { PlainKey } from '../../../i18n/types';
+import { LIST_COLUMNS } from '../views/list-columns';
 
 export interface ViewField {
   readonly key: string;
@@ -27,10 +28,13 @@ export const BOARD_FIELDS: readonly ViewField[] = [
 ];
 
 /**
- * What a view hides when it says nothing: the List's Start and its who-and-when columns (D-433), sorted as an address writes a
- * list. No Board card line is among them, so a Board shows every line until one is hidden.
+ * What a view hides when it says nothing: the List's columns its model does not show (Start and the who-and-when columns, D-433),
+ * sorted as an address writes a list. No Board card line is among them, so a Board shows every line until one is hidden.
  */
-export const DEFAULT_HIDDEN: readonly string[] = ['createdBy', 'edited', 'editedBy', 'start'];
+export const DEFAULT_HIDDEN: readonly string[] = [...LIST_COLUMNS.values()]
+  .filter((column) => !column.shown)
+  .map((column) => column.key)
+  .toSorted();
 
 /** The default set as a set, for a view that is given none. */
 export const DEFAULT_HIDDEN_SET: ReadonlySet<string> = new Set(DEFAULT_HIDDEN);

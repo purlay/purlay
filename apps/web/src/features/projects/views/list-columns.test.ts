@@ -8,6 +8,7 @@ import {
   columnTemplate,
   drawnColumns,
   LEGACY_ADDED,
+  PERSON_COLUMNS,
   hiddenInLegacy,
   keepsUnknownColumns,
   movedAmongShown,
@@ -22,6 +23,8 @@ import {
   withShownOrder,
   withWidth,
 } from './list-columns';
+import { DEFAULT_HIDDEN } from '../parts/view-fields';
+import { SORT_KEY_OF_COLUMN } from './sort-chain';
 
 describe('the column model', () => {
   test('Item is first and locked; the standard order and widths are the design table', () => {
@@ -43,6 +46,15 @@ describe('the column model', () => {
     expect(columnOf('title')).toMatchObject({ width: 360, min: 240, max: 720 });
     expect(columnOf('estimate')).toMatchObject({ width: 80, min: 64, max: 140, end: true });
     expect(columnOf('assignee')).toMatchObject({ width: 148, min: 44, max: 280 });
+  });
+
+  test('the lists that name columns are read off the model: the hidden by default, the people, the sort keys', () => {
+    const keys = [...LIST_COLUMNS.keys()];
+    expect(DEFAULT_HIDDEN).toEqual(keys.filter((key) => columnOf(key)?.shown === false).toSorted());
+    expect(DEFAULT_HIDDEN).toEqual(['createdBy', 'edited', 'editedBy', 'start']);
+    expect(PERSON_COLUMNS).toEqual(['assignee', 'createdBy', 'editedBy']);
+    // Every column sorts but Last edited by, which no sort key orders (D-432).
+    expect(keys.filter((key) => !SORT_KEY_OF_COLUMN.has(key))).toEqual(['editedBy']);
   });
 
   test('a key no column has, an inherited property among them, is no column', () => {

@@ -89,6 +89,7 @@ import {
   drawnColumns,
   widthOf,
   NO_WIDTHS,
+  PERSON_COLUMNS,
 } from './list-columns';
 import { useWorkspaceDays } from '../workspace-days';
 import { AddItem } from './tree-add-item';
@@ -148,8 +149,7 @@ const LIFTED_TURN = 'rotate(-0.6deg)';
 /** A column head that takes the focus: the ring drawn inside it, as a row's is. */
 const HEAD_CELL = 'flex h-full items-center focus-visible:-outline-offset-focus';
 
-/** The columns that draw a person, and the width at or under which they draw the face alone (spec §3.2). */
-const PERSON_COLUMNS: readonly string[] = ['assignee', 'createdBy', 'editedBy'];
+/** The width at or under which a person's column draws the face alone (spec §3.2). */
 const FACES_ONLY_WIDTH = 64;
 
 const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.Element => {

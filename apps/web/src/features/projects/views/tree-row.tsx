@@ -554,7 +554,6 @@ export const RowBody = memo(function RowBody({
             <PriorityMark
               priority={item.priority}
               label={t(`projects.priority.${item.priority}`)}
-              compact
             />
           </div>
         );

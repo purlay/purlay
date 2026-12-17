@@ -289,7 +289,7 @@ export const PriorityMark = ({
 }: {
   readonly priority: WorkItemPriority;
   readonly label: string;
-  /** In the List's priority column: the bars give way to the word below the desk width. */
+  /** In My work's narrow priority column: the bars give way to the word below the desk width (the List keeps them, D-433). */
   readonly compact?: boolean;
 }): React.JSX.Element => {
   if (priority === 'none') return <PriorityGlyph priority="none" />;

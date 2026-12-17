@@ -2363,6 +2363,8 @@ export const tr = {
     'Bu projede tutabileceğiniz kadar kişisel görünümünüz var ({max}). Yer açmak için birini silin.',
   'projects.views.tooBig':
     'Bu görünümün filtresinde sütunlarını tutmak için çok fazla kişi var. Birkaç kişiyi ya da sütunu kaldırın',
+  'projects.views.tooBigBoard':
+    'Bu görünümün filtresinde kaydedilemeyecek kadar çok kişi var. Filtreden birkaç kişiyi kaldırın',
   'projects.views.changed':
     'Bu görünümü bu arada başka biri değiştirdi. Şimdi onun hâli görünüyor; sizinkini tutmak için yeniden kaydedin.',
   'projects.views.gone': 'O görünüm bu arada silindi.',

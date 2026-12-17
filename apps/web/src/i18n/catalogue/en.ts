@@ -2402,6 +2402,8 @@ export const en = {
     'You have as many views of your own on this project as you can keep ({max}). Delete one to make room.',
   'projects.views.tooBig':
     'This view holds too many people in its filter to keep its columns. Remove some people or columns',
+  'projects.views.tooBigBoard':
+    'This view holds too many people in its filter to keep. Remove some people from it',
   'projects.views.changed':
     'Someone changed this view meanwhile. It now shows their version; save again to keep yours.',
   'projects.views.gone': 'That view was deleted meanwhile.',

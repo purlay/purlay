@@ -173,7 +173,11 @@ const SavedColumns = /* @__PURE__ */ FromClient(
         }),
         // A record keyed by a pattern does not refuse other keys by itself. Its number and the step are the fault's
         // (`savedViewDefinitionFault`): the client generator's vocabulary has no `maxProperties` or `multipleOf`.
-        { additionalProperties: false, minProperties: 1 },
+        {
+          additionalProperties: false,
+          minProperties: 1,
+          description: `Each width is a multiple of ${String(SAVED_VIEW_COLUMN_WIDTH_STEP)} px, and at most ${String(SAVED_VIEW_COLUMNS_MAX)} columns are sized; more, or off the step, is 400 VALIDATION_FAILED on definition.`,
+        },
       ),
     ),
   },
@@ -232,6 +236,7 @@ export const SavedViewDefinition = /* @__PURE__ */ Type.Union([
       minItems: 1,
       maxItems: SAVED_VIEW_SORTS_MAX,
       uniqueItems: true,
+      description: 'Each key at most once; a key twice is 400 VALIDATION_FAILED on definition.',
     }),
   }),
 ]);

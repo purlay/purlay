@@ -14,12 +14,15 @@ moves both together. The order is therefore by release, not by process:
    rollback below it changes nothing a person sees.
 2. Only a **later** release, after the D-431 release is out, has the web write them: D-432 (sorts from the heads and
    multi-column sort) writes `sorts` and the keys status, assignee, estimate, edited and createdBy; D-433 (the column model
-   and the Fields popover) writes `columns`, a List view's order and changed widths.
-3. **Once such a release is out, never roll the image back below the D-431 release.** With D-433's release out, that floor is
-   no longer theoretical: List views saved from it on hold `columns`. Back to the D-431 or D-432 release is safe: their web
-   reads `columns` and opens such a view as the nearest view, with Save as new alone, so nothing stored is lost or
-   overwritten. Going back to any image from the D-431 release on is safe for the clauses D-431 added. The floor repeats at every extension of the contract: labels add a grouping
-   (`label`) and a filter clause (`labels`), and once a web writes those, the floor is the release that let the API accept them.
+   and the Fields popover) writes `columns` on every List view it saves: the whole order and the changed widths.
+3. **Once such a release is out, never roll the image back below the D-431 release** (v0.13.2 is the first that holds it).
+   The release that contains D-433 is such a release, and D-432 ships in it too (it is not in v0.13.2): from it on, every List
+   view saved holds `columns`, its whole order, even at the standard columns. Back to the D-431 release is safe: its web treats
+   any view holding `columns` as one it cannot draw whole and opens it as the nearest view, with Save as new alone, so a List
+   view the newer web saved is never saved over there, and nothing stored is lost or overwritten. Views no newer web saved
+   (no `columns`) are read and saved there as before. Going back to any image from the D-431 release on is safe for the
+   clauses D-431 added. The floor repeats at every extension of the contract: labels add a grouping (`label`) and a filter
+   clause (`labels`), and once a web writes those, the floor is the release that let the API accept them.
 
 ## What a rollback below the D-431 release does, once views hold the new clauses
 

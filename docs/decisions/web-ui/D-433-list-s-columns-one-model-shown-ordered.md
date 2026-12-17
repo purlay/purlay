@@ -81,9 +81,10 @@ starts with it).
 **Deviation from the spec.** The spec moves the density switch into Fields and shortens the Fields button below 1280 px. The
 tokens have no 1280 line, and a token needs its own pull request, so this uses the desk line (1360 px).
 
-**Rollback.** From this release on the web writes `columns`. The image is never rolled back below D-431's release
-(`docs/runbooks/saved-view-rollback.md`). Back to D-431's or D-432's release, a view holding `columns` opens as the nearest
-view with Save as new alone, and nothing stored is lost.
+**Rollback.** From the release that contains this decision (D-432 ships in it too) the web writes `columns` on every List
+view it saves. The image is never rolled back below D-431's release, v0.13.2 (`docs/runbooks/saved-view-rollback.md`). Back
+to it, a view holding `columns` opens as the nearest view with Save as new alone, so no List view this web saved is saved
+over and nothing stored is lost; one with no `columns` was never saved by this web and reads there as before.
 
 **Rejected.**
 

@@ -33,18 +33,21 @@ export const SORT_KEYS: readonly SortKey[] = [
   'createdBy',
 ];
 
-/** The key a List column sorts by; a column that sorts by nothing (Last edited by) has none. */
-export const SORT_KEY_OF_COLUMN: Readonly<Partial<Record<string, SortKey>>> = {
-  title: 'title',
-  status: 'status',
-  assignee: 'assignee',
-  start: 'start',
-  due: 'due',
-  priority: 'priority',
-  estimate: 'estimate',
-  createdBy: 'createdBy',
-  edited: 'edited',
-};
+/**
+ * The key a List column sorts by; a column that sorts by nothing (Last edited by) has none. A `Map`, as a column's key may come
+ * from an address or a saved view, where `constructor` is a key a plain object would answer (D-431).
+ */
+export const SORT_KEY_OF_COLUMN: ReadonlyMap<string, SortKey> = new Map<string, SortKey>([
+  ['title', 'title'],
+  ['status', 'status'],
+  ['assignee', 'assignee'],
+  ['start', 'start'],
+  ['due', 'due'],
+  ['priority', 'priority'],
+  ['estimate', 'estimate'],
+  ['createdBy', 'createdBy'],
+  ['edited', 'edited'],
+]);
 
 const offered = (key: string | undefined): SortKey | undefined =>
   SORT_KEYS.find((each) => each === key);

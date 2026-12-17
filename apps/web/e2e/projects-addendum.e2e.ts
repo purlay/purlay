@@ -277,10 +277,12 @@ for (const width of [1440, 1280] as const) {
       const from = await itemRow(page, 'Kira sözleşmesi').boundingBox();
       const to = await itemRow(page, 'Tadilat firması seçimi').boundingBox();
       if (from === null || to === null) throw new Error('rows not drawn');
-      await page.mouse.move(from.x + 300, from.y + from.height / 2);
+      // On the title: at 1280 Item is pinned at 40 % of the frame and its row tools sit at its end (D-433).
+      const GRAB_X = 200;
+      await page.mouse.move(from.x + GRAB_X, from.y + from.height / 2);
       await page.mouse.down();
-      await page.mouse.move(from.x + 300, from.y + from.height / 2 + 12, { steps: 3 });
-      await page.mouse.move(from.x + 300, to.y + to.height - 4, { steps: 6 });
+      await page.mouse.move(from.x + GRAB_X, from.y + from.height / 2 + 12, { steps: 3 });
+      await page.mouse.move(from.x + GRAB_X, to.y + to.height - 4, { steps: 6 });
       await page.mouse.up();
       await expect(
         toasts(page).getByText(`Moved ${keyOf(made.detail, { number: numbers[0] ?? null })}`),
@@ -297,9 +299,9 @@ for (const width of [1440, 1280] as const) {
       // Escape while carrying puts it back and asks for nothing.
       const again = await itemRow(page, 'Raf montajı').boundingBox();
       if (again === null) throw new Error('row not drawn');
-      await page.mouse.move(again.x + 300, again.y + again.height / 2);
+      await page.mouse.move(again.x + GRAB_X, again.y + again.height / 2);
       await page.mouse.down();
-      await page.mouse.move(again.x + 300, again.y - 40, { steps: 4 });
+      await page.mouse.move(again.x + GRAB_X, again.y - 40, { steps: 4 });
       await page.keyboard.press('Escape');
       await page.mouse.up();
       expect(await orderUnderPlan(owner, tenant.workspaceId, made)).toEqual([

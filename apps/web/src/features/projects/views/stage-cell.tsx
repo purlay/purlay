@@ -9,6 +9,7 @@ import { pillLook, type Hue } from '../parts/pill';
 import { WorkButton, WorkIconButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
 import type { Line } from './tree-lines';
+import { SPANNING } from './tree-row';
 
 /** What a stage's heading does, the same functions for every render, so the heading is drawn again only when it changes. */
 export interface StageActions {
@@ -75,6 +76,7 @@ export const StageCell = memo(function StageCell({
       }}
       role="gridcell"
       aria-colspan={span}
+      style={span === undefined ? undefined : SPANNING}
       className={cn(
         'flex h-full items-center gap-3 border-b-hairline border-table-divider pb-2 pl-2 max-phone:flex-wrap max-phone:gap-y-1 max-phone:pt-5',
         first ? 'pt-3' : comfortable ? 'pt-8' : 'pt-7',

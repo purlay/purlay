@@ -1,7 +1,8 @@
 /**
  * The fields a view can show or hide (notion-gap #1, #2): one registry of keys, each the key a saved view's `fields.hidden`
- * keeps (`SavedViewDefinition`, `^[a-z][A-Za-z]{0,31}$`), with the words its column or card line is named by. The List's columns
- * are here, and the Board's card lines under the same keys: a field hidden in a view is hidden wherever that view draws it.
+ * keeps (`SavedViewDefinition`, `^[a-z][A-Za-z]{0,31}$`), with the words its card line is named by. The List's columns are
+ * `views/list-columns.ts` (D-433), and the Board's card lines share their keys: a field hidden in a view is hidden wherever that
+ * view draws it.
  *
  * The who-and-when columns are hidden until someone shows them: a view that says nothing about its fields hides them, so every
  * view saved before they existed looks as it did. A view saved with a list of its own keeps exactly that list, so a field added
@@ -13,17 +14,6 @@ export interface ViewField {
   readonly key: string;
   readonly label: PlainKey;
 }
-
-/** The List's columns past the item's own, in the order they are drawn. */
-export const LIST_FIELDS: readonly ViewField[] = [
-  { key: 'status', label: 'projects.list.column.status' },
-  { key: 'assignee', label: 'projects.list.column.assignee' },
-  { key: 'due', label: 'projects.list.column.due' },
-  { key: 'priority', label: 'projects.list.column.priority' },
-  { key: 'createdBy', label: 'projects.list.column.createdBy' },
-  { key: 'editedBy', label: 'projects.list.column.editedBy' },
-  { key: 'edited', label: 'projects.list.column.edited' },
-];
 
 /** A Board card's lines past its key and title, in the order they are drawn; assignee, due and priority are the List's keys. */
 export const BOARD_FIELDS: readonly ViewField[] = [

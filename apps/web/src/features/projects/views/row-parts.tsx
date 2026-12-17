@@ -213,7 +213,7 @@ export const Person = ({
         label={person.displayName}
       />
       {named && (
-        <span aria-hidden="true" className="truncate max-desk:hidden">
+        <span aria-hidden="true" className="truncate">
           {person.displayName}
         </span>
       )}

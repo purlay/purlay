@@ -9,10 +9,13 @@ none and opened a view holding them as one it would not save over.
 
 1. **One model** (`apps/web/src/features/projects/views/list-columns.ts`). Every column the List has, in its standard order, with
    its key, its words, its standard width (its `size-list-*` token, read through `lengthPx`, D-387), the narrowest and widest it
-   may be, and whether the standard List shows it: Item (360, locked first and shown), Status, Assignee, Start (hidden), Due,
-   Priority, Estimate, Created by, Last edited by, Last edited (the last three hidden). The head, every row, a group's heading,
-   Fields, the address and the saved view all read it; a column is added in one place. Columns are kept in a `Map`, and so is
-   the sort key of each head (`SORT_KEY_OF_COLUMN`): a key comes from an address or a saved view, where `constructor`,
+   may be, whether the standard List shows it, the key its head sorts by, whether it draws a person, and whether it came with
+   this model: Item (360, locked first and shown), Status, Assignee, Start (hidden), Due, Priority, Estimate, Created by, Last
+   edited by, Last edited (the last three hidden). The lists that name columns are read off it: the fields a view hides by
+   default (`DEFAULT_HIDDEN`), the people's columns (faces alone when narrow), each head's sort key (`SORT_KEY_OF_COLUMN`) and
+   the columns an old view never had. The head, Fields, the address and the saved view read it; each row draws a column by its
+   own cell, so a new column is a model entry plus its cell, and a test fails when the model holds a column a row does not
+   draw. Columns and sort keys are kept in a `Map`: a key comes from an address or a saved view, where `constructor`,
    `toString` and `valueOf` pass the key pattern (D-431).
 2. **Start and Estimate** are new, read-only columns. Start is a day as Due writes it, never coloured; Estimate is the panel's
    words (6h, 1h 30m) against the column's end edge in tabular figures. Each is a dash when empty.

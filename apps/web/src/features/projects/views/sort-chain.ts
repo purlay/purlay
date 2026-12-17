@@ -15,6 +15,7 @@ import {
   type SortLink,
   type TreeSort,
 } from '@purlay/types';
+import { LIST_COLUMNS } from './list-columns';
 
 /**
  * The keys the List sorts by, in the Sort menu's order: the design's first two after Manual order (Due, Priority), then the rest.
@@ -34,20 +35,14 @@ export const SORT_KEYS: readonly SortKey[] = [
 ];
 
 /**
- * The key a List column sorts by; a column that sorts by nothing (Last edited by) has none. A `Map`, as a column's key may come
- * from an address or a saved view, where `constructor` is a key a plain object would answer (D-431).
+ * The key a List column sorts by, read off the column model; a column that sorts by nothing (Last edited by) has none. A `Map`, as
+ * a column's key may come from an address or a saved view, where `constructor` is a key a plain object would answer (D-431).
  */
-export const SORT_KEY_OF_COLUMN: ReadonlyMap<string, SortKey> = new Map<string, SortKey>([
-  ['title', 'title'],
-  ['status', 'status'],
-  ['assignee', 'assignee'],
-  ['start', 'start'],
-  ['due', 'due'],
-  ['priority', 'priority'],
-  ['estimate', 'estimate'],
-  ['createdBy', 'createdBy'],
-  ['edited', 'edited'],
-]);
+export const SORT_KEY_OF_COLUMN: ReadonlyMap<string, SortKey> = new Map(
+  [...LIST_COLUMNS.values()].flatMap((column) =>
+    column.sortKey === undefined ? [] : [[column.key, column.sortKey] as const],
+  ),
+);
 
 const offered = (key: string | undefined): SortKey | undefined =>
   SORT_KEYS.find((each) => each === key);

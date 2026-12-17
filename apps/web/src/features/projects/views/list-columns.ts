@@ -14,6 +14,7 @@ import {
   SAVED_VIEW_COLUMN_WIDTH_MIN,
   SAVED_VIEW_COLUMN_WIDTH_STEP,
 } from '@purlay/types';
+import type { SortKey } from '@purlay/types';
 import { lengthPx } from '@purlay/tokens';
 import type { PlainKey } from '../../../i18n/types';
 
@@ -27,8 +28,12 @@ export interface ListColumn {
   readonly width: number;
   readonly min: number;
   readonly max: number;
-  /** Shown in the standard List. */
+  /** Shown in the standard List: the rest are what a view hides when it says nothing (`DEFAULT_HIDDEN`). */
   readonly shown: boolean;
+  /** The key its head sorts by (D-432); none for a column no sort orders. */
+  readonly sortKey?: SortKey;
+  /** Draws a person: at or under the faces-only width, the face alone (spec §3.2). */
+  readonly person?: true;
   /** Numbers, drawn against the column's end edge. */
   readonly end?: boolean;
   /** Added with this model (D-433): a List view saved before it, without `columns`, never showed it, so keeps it hidden. */
@@ -49,6 +54,7 @@ const COLUMNS: readonly ListColumn[] = [
     min: 240,
     max: 720,
     shown: true,
+    sortKey: 'title',
   },
   {
     key: 'status',
@@ -57,6 +63,7 @@ const COLUMNS: readonly ListColumn[] = [
     min: 96,
     max: 240,
     shown: true,
+    sortKey: 'status',
   },
   {
     key: 'assignee',
@@ -65,6 +72,8 @@ const COLUMNS: readonly ListColumn[] = [
     min: 44,
     max: 280,
     shown: true,
+    sortKey: 'assignee',
+    person: true,
   },
   {
     key: 'start',
@@ -73,6 +82,7 @@ const COLUMNS: readonly ListColumn[] = [
     min: 80,
     max: 160,
     shown: false,
+    sortKey: 'start',
     sinceModel: true,
   },
   {
@@ -82,6 +92,7 @@ const COLUMNS: readonly ListColumn[] = [
     min: 80,
     max: 160,
     shown: true,
+    sortKey: 'due',
   },
   {
     key: 'priority',
@@ -90,6 +101,7 @@ const COLUMNS: readonly ListColumn[] = [
     min: 44,
     max: 180,
     shown: true,
+    sortKey: 'priority',
   },
   {
     key: 'estimate',
@@ -98,6 +110,7 @@ const COLUMNS: readonly ListColumn[] = [
     min: 64,
     max: 140,
     shown: true,
+    sortKey: 'estimate',
     end: true,
     sinceModel: true,
   },
@@ -108,6 +121,8 @@ const COLUMNS: readonly ListColumn[] = [
     min: 44,
     max: 240,
     shown: false,
+    sortKey: 'createdBy',
+    person: true,
   },
   {
     key: 'editedBy',
@@ -116,6 +131,7 @@ const COLUMNS: readonly ListColumn[] = [
     min: 44,
     max: 240,
     shown: false,
+    person: true,
   },
   {
     key: 'edited',
@@ -124,6 +140,7 @@ const COLUMNS: readonly ListColumn[] = [
     min: 80,
     max: 160,
     shown: false,
+    sortKey: 'edited',
   },
 ];
 
@@ -134,6 +151,11 @@ export const LIST_COLUMNS: ReadonlyMap<string, ListColumn> = new Map(
 
 /** A column by a key from outside, or none: a key no column has (an inherited name among them) is no column. */
 export const columnOf = (key: string): ListColumn | undefined => LIST_COLUMNS.get(key);
+
+/** The columns that draw a person, in the standard order. */
+export const PERSON_COLUMNS: readonly string[] = COLUMNS.filter((column) => column.person).map(
+  (column) => column.key,
+);
 
 /** The columns past Item, in the order the standard List draws them. */
 export const STANDARD_ORDER: readonly string[] = COLUMNS.slice(1).map((column) => column.key);

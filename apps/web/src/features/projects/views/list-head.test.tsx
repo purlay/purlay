@@ -25,6 +25,7 @@ import {
   tallViewports,
   type World,
 } from '../testing/project-world';
+import { STANDARD_ORDER } from './list-columns';
 
 installDom();
 tallViewports();
@@ -108,6 +109,15 @@ describe('the head row', () => {
     // Status is the fifth cell, its pill under its own head; the dates before it are words.
     expect(within(must(cells[4])).queryByRole('button')).not.toBeNull();
     expect(within(must(cells[2])).queryByRole('button')).toBeNull();
+  });
+
+  test('every column of the model draws a head and a cell in each row: a column added to the model alone fails here', async () => {
+    const world = await open({ path: `?cols=${STANDARD_ORDER.join(',')}` });
+    expect(heads(world)).toHaveLength(STANDARD_ORDER.length + 2);
+    const cells = within(rowOf(world, TADILAT)).getAllByRole('gridcell');
+    expect(cells.map((cell) => cell.getAttribute('aria-colindex'))).toEqual(
+      Array.from({ length: STANDARD_ORDER.length + 2 }, (_, at) => String(at + 1)),
+    );
   });
 
   test('every column is the same width in the head and in every row: one value on the frame (D-433)', async () => {

@@ -1210,7 +1210,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                 colIndex={at + 1}
                 onSort={sortFromHead}
                 // A person's column narrowed to its faces leaves its word out: the head keeps its name.
-                {...(faces ? { labelClassName: 'sr-only' } : {})}
+                {...(faces ? { labelClassName: 'hidden' } : {})}
                 {...(pin === undefined ? {} : { className: pin })}
                 zoneClassName={words}
               />
@@ -1223,7 +1223,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
               {...(faces ? { 'aria-label': label } : {})}
               className={cn(HEAD_CELL, 'min-w-0', pin, words)}
             >
-              <span className={cn('truncate', faces && 'sr-only')}>{label}</span>
+              <span className={cn('truncate', faces && 'hidden')}>{label}</span>
             </div>
           );
         })}
@@ -1239,16 +1239,17 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
         data-choosing={choosing ? '' : undefined}
         // The columns as one CSS value and the frame's width (D-433): a width changed is drawn by CSS, no row drawn again.
         data-pinned={layout?.pinned === true ? '' : undefined}
-        style={{
-          ...(layout === null
-            ? {}
+        // A phone has no columns; its bar is a sheet over the page's foot, so the list ends above it while it is up.
+        style={
+          layout === null
+            ? phone && choosing
+              ? { marginBottom: SHEET_HEIGHT }
+              : undefined
             : {
                 ['--cols' as string]: layout.template,
                 ['--list-frame' as string]: `${String(frame)}px`,
-              }),
-          // On a phone the bar is a sheet over the page's foot: the list ends above it while it is up.
-          ...(phone && choosing ? { marginBottom: SHEET_HEIGHT } : {}),
-        }}
+              }
+        }
         className={cn(
           'relative min-h-0 flex-1',
           // While a row is carried the rows under it do not answer the pointer: no hover, no quick actions under the copy.

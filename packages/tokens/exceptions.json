@@ -217,6 +217,7 @@
       "sites": [
         "unresolved max-height var(--radix-dropdown-menu-content-available-height) max-h-menu-room in ROOM",
         "unresolved max-height var(--radix-popover-content-available-height) max-h-popover-room in MoreFiltersPanel",
+        "unresolved max-height var(--radix-popover-content-available-height) max-h-popover-room in FieldsPopover",
         "unresolved max-height var(--radix-dropdown-menu-content-available-height) max-h-menu-room in contentClasses",
         "unresolved @utility max-h-popover-room { max-height: var(--radix-popover-content-available-height) }",
         "unresolved @utility max-h-menu-room { max-height: var(--radix-dropdown-menu-content-available-height) }"
@@ -422,7 +423,9 @@
         "raw-value sideOffset={4} in AnchoredMenu",
         "raw-value collisionPadding={8} in AnchoredMenu",
         "raw-value sideOffset={look === 'slip' ? (side === 'right' ? 8 : 6) : 4} in Tooltip",
-        "raw-value collisionPadding={8} in Tooltip"
+        "raw-value collisionPadding={8} in Tooltip",
+        "raw-value sideOffset={4} in FieldsPopover",
+        "raw-value collisionPadding={8} in FieldsPopover"
       ],
       "value": "4, 6, 8 px off the trigger; 8 or 16 px from the viewport edge",
       "reason": "Radix places a menu, a popover and a tooltip by a number of px and takes no custom property. Found by the scanner’s new reach (any numeric attribute is judged now); reading them from lengthPx is the follow-up.",
@@ -565,6 +568,25 @@
       "value": "one seventh of a week's width",
       "reason": "A Calendar week has seven days (D-406): the divisor is a count of columns, not a length. A chip placed across the week counts its days in this width, so its place follows the week's width without a measurement.",
       "decision": "D-406"
+    },
+    {
+      "id": "list-column-bounds",
+      "gate": "constant",
+      "sites": [
+        "COLUMNS holds 44 64 80 96 140 160 180 240 280 720 in columnTemplate",
+        "ITEM_PINNED_SHARE = 0.4 in columnTemplate"
+      ],
+      "value": "each column's least and most width in px; Item's 40 % of the frame",
+      "reason": "The List table spec's resize bounds per column (its defaults are the size-list-* tokens) and the pinned Item's cap: limits a width is clamped to, not drawn lengths.",
+      "decision": "D-433"
+    },
+    {
+      "id": "fields-word-below-desk",
+      "gate": "raw-value",
+      "sites": ["raw-value max-desk:sr-only in FieldsPopover"],
+      "value": "the word Fields out of sight below a desk",
+      "reason": "Below 1360 px the Fields button draws its glyph and count alone; its word stays its accessible name's start (WCAG 2.5.3), so it is clipped, not removed.",
+      "decision": "D-433"
     }
   ]
 }

@@ -131,7 +131,8 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
   columns by status, or by assignee: oneself first, then by name, a former member, Nobody last; a card carried to a
   person's column is given to them) and Sort, both kept by a saved Board view. A change of
   filter, grouping or sort is the person's own until saved: a dot on the tab and **Modified · Reset · Save view** (Save as
-  new view… where the person may not change the view), held in the address as what differs from the view (an empty value
+  new view… where the person may not change the view, or where the view keeps options this version cannot show, which
+  Modified's tip then says, D-431), held in the address as what differs from the view (an empty value
   clears a clause the view has). A guest reads every view and keeps none of their own: no +, no Save, no default, Reset
   only. Saved views that fail to load say so with Retry beside the standard views, which keep working; a link to a view the
   person cannot open opens the default and says so once. The bar is **one Tab stop** (→ ← Home End, Enter or Space opens,

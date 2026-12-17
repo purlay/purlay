@@ -50,6 +50,25 @@ describe('the saved views as the bar reads them', () => {
     expect(read.views[1]?.definition).toBeNull();
   });
 
+  test('a view that keeps more than this build draws is read, and marked so it is never saved over (D-431)', () => {
+    const read = readViews(
+      answer([
+        received(1, { definition: { v: 1, sort: 'due', group: 'status' } }),
+        received(2, { definition: { v: 1, sorts: [{ key: 'due', dir: 'asc' }] } }),
+        received(3, { definition: { v: 1, columns: { order: ['title'] } } }),
+        received(4, { definition: { v: 1, group: 'due' } }),
+        received(5, { definition: { v: 1, sort: 'estimate' } }),
+      ]),
+    );
+    expect(read.views.map((view) => [view.definition === null, view.newer])).toEqual([
+      [false, false],
+      [false, true],
+      [false, true],
+      [false, true],
+      [false, true],
+    ]);
+  });
+
   test('a project opens on the person’s default, else the project’s, else List, skipping what cannot open', () => {
     const views = [received(1), received(2, { visibility: 'shared', createdBy: AYSE })];
     expect(openingId(undefined)).toBe('list');

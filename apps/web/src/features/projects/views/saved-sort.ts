@@ -16,3 +16,14 @@ export const treeSortOf = (definition: SavedViewDefinition): TreeSort => {
 /** The grouping a view asks, as the List draws it: one it cannot draw yet is the stage tree. */
 export const treeGroupingOf = (definition: SavedViewDefinition): TreeGrouping | null =>
   GROUPINGS.find((grouping) => grouping === definition.group) ?? null;
+
+/**
+ * Whether a view keeps more than this build draws: a chain of sorts, the List table's columns, or a sort or grouping the List
+ * lacks. Such a view opens as the nearest view this build can show, and is never saved over, since Save writes only what is
+ * shown and would drop the rest (D-431).
+ */
+export const keepsMoreThanDrawn = (definition: SavedViewDefinition): boolean =>
+  'sorts' in definition ||
+  definition.columns !== undefined ||
+  treeSortOf(definition) !== (definition.sort ?? 'manual') ||
+  treeGroupingOf(definition) !== (definition.group ?? null);

@@ -4,7 +4,9 @@
  *
  * - **Read on its own.** A view of a kind this build has not built is left out of the bar (it cannot be drawn); one whose
  *   definition is of a newer version is kept, opens as its kind with nothing applied, and is never saved over (`definition`
- *   `null`): Save as new keeps what the person sees, Save would destroy what they cannot.
+ *   `null`): Save as new keeps what the person sees, Save would destroy what they cannot. One a later build saved with clauses
+ *   this one reads but cannot draw (a chain of sorts, the List table's columns) opens as the nearest view it can show and is
+ *   never saved over either (`newer`, D-431).
  * - **The opening view**: the person's default, else the project's, else List, skipping a step that cannot be opened.
  */
 import {
@@ -15,6 +17,7 @@ import {
   type SavedViewVisibility,
   type ViewChoice,
 } from '@purlay/types';
+import { keepsMoreThanDrawn } from './saved-sort';
 import { isShippedViewKind, type ShippedViewKind } from './shipped-views';
 import { readDefinition } from './view-state';
 
@@ -28,6 +31,8 @@ export interface BarView {
   readonly updatedAt: string;
   /** What it keeps, or `null` for a definition of a version this build cannot read. */
   readonly definition: SavedViewDefinition | null;
+  /** It keeps more than this build draws (`keepsMoreThanDrawn`): Save as new only, never Save over it. */
+  readonly newer: boolean;
 }
 
 interface ViewDefaults {
@@ -50,22 +55,26 @@ const choiceOf = (choice: ProjectViewsReceived['defaults']['mine']): ViewChoice 
   return isShippedViewKind(choice.kind) ? { kind: choice.kind } : null;
 };
 
+/** One received view as the bar reads it, or nothing for a kind this build has not built. */
+const barViewOf = (view: ProjectViewsReceived['views'][number]): BarView[] => {
+  if (!isShippedViewKind(view.kind)) return [];
+  const definition = readDefinition(view.definition);
+  return [
+    {
+      id: view.id,
+      name: view.name,
+      kind: view.kind,
+      visibility: view.visibility,
+      createdBy: view.createdBy,
+      updatedAt: view.updatedAt,
+      definition,
+      newer: definition !== null && keepsMoreThanDrawn(definition),
+    },
+  ];
+};
+
 export const readViews = (received: ProjectViewsReceived): ViewsRead => ({
-  views: received.views.flatMap((view): BarView[] =>
-    isShippedViewKind(view.kind)
-      ? [
-          {
-            id: view.id,
-            name: view.name,
-            kind: view.kind,
-            visibility: view.visibility,
-            createdBy: view.createdBy,
-            updatedAt: view.updatedAt,
-            definition: readDefinition(view.definition),
-          },
-        ]
-      : [],
-  ),
+  views: received.views.flatMap(barViewOf),
   defaults: {
     project: choiceOf(received.defaults.project),
     mine: choiceOf(received.defaults.mine),

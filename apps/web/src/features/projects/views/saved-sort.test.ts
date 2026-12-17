@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { SAVED_VIEW_GROUPS, SAVED_VIEW_SORTS } from '@purlay/types';
-import { treeGroupingOf, treeSortOf } from './saved-sort';
+import { keepsMoreThanDrawn, treeGroupingOf, treeSortOf } from './saved-sort';
 
 describe('a saved view’s sort and grouping as this build draws them (D-431)', () => {
   test('every stored sort key maps: one the List sorts by is itself, any other manual order', () => {
@@ -48,5 +48,17 @@ describe('a saved view’s sort and grouping as this build draws them (D-431)', 
       due: null,
     });
     expect(treeGroupingOf({ v: 1 })).toBeNull();
+  });
+
+  test('a definition keeps more than this build draws when it holds a chain, columns, or a sort or grouping the List lacks', () => {
+    expect(keepsMoreThanDrawn({ v: 1 })).toBe(false);
+    expect(
+      keepsMoreThanDrawn({ v: 1, sort: 'title', group: 'stage', fields: { hidden: ['due'] } }),
+    ).toBe(false);
+    expect(keepsMoreThanDrawn({ v: 1, density: 'compact', only: 'mine' })).toBe(false);
+    expect(keepsMoreThanDrawn({ v: 1, sorts: [{ key: 'due', dir: 'asc' }] })).toBe(true);
+    expect(keepsMoreThanDrawn({ v: 1, columns: { widths: { title: 440 } } })).toBe(true);
+    expect(keepsMoreThanDrawn({ v: 1, sort: 'createdBy' })).toBe(true);
+    expect(keepsMoreThanDrawn({ v: 1, group: 'priority' })).toBe(true);
   });
 });

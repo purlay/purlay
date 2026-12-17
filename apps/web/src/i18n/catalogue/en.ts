@@ -2354,6 +2354,8 @@ export const en = {
   'projects.views.delete': 'Delete view',
   'projects.views.modified': 'Modified',
   'projects.views.modifiedTip': 'Only you see these changes until you save them',
+  'projects.views.newerTip':
+    'This view uses options this version can’t show. Save your changes as a new view.',
   'projects.views.reset': 'Reset',
   'projects.views.save': 'Save view',
   'projects.views.saveMore': 'More ways to save',

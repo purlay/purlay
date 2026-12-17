@@ -284,6 +284,38 @@ describe('the views bar (G1.V)', () => {
     await leave(world);
   });
 
+  test('a view a later build saved with a chain of sorts and columns opens as the nearest view, and is saved only as new (D-431)', async () => {
+    const later = view(4, {
+      name: 'Triage',
+      definition: {
+        v: 1,
+        group: 'priority',
+        sorts: [
+          { key: 'due', dir: 'desc' },
+          { key: 'title', dir: 'asc' },
+        ],
+        columns: { order: ['title', 'due'], widths: { title: 440 } },
+      },
+    });
+    const world = await open({
+      path: `?view=${later.id}&sort=title`,
+      over: { projectViews: () => Promise.resolve(answer([later])) },
+    });
+    // What this build draws of it: its first sort; the chain, the columns and the grouping stay stored, unsaved over.
+    expect(currentOf(world)).toBe('Triage, Modified');
+    const main = within(world.main());
+    expect(main.queryByRole('button', { name: 'Save view' })).toBeNull();
+    expect(main.getAllByRole('button', { name: 'Save as new view…' }).length).toBeGreaterThan(0);
+    // The word Modified, the one that takes the focus, says why.
+    const modified = main.getAllByText('Modified').find((word) => word.tabIndex === 0);
+    if (modified === undefined) throw new Error('the Modified word is shown');
+    await person().hover(modified);
+    await world.view.findByText(
+      'This view uses options this version can’t show. Save your changes as a new view.',
+    );
+    await leave(world);
+  });
+
   test('with no view asked the project opens on the person’s default, then the project’s', async () => {
     const world = await open({
       over: {

@@ -1,5 +1,7 @@
 # D-431. Saved views keep sorts, columns and widths — amends D-377
 
+*Amended by D-432: the web writes `sorts` (and `sort` for one key in its natural direction) and draws every stored sort key and whole chains; only columns, a grouping the List lacks, or a chain holding `manual` still open as the nearest view with Save as new alone.*
+
 **Decided (the owner, 2026-12-16: the List table design and its plan v2, issue #1858; this is its third pull request).** The List
 becomes a data table: sorting by up to three columns, columns that a person orders, sizes and hides, and grouping by priority and
 due. A saved view (D-377) must keep all of that, or a view would open as something other than what was saved. The definition held

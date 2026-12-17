@@ -195,8 +195,8 @@ test.describe('the List’s sorts (D-432)', () => {
     await options.click();
     const menu = page.getByRole('menu', { name: 'Display options' });
     await expect(menu.getByText('Then Due')).toBeVisible();
-    await menu.getByRole('menuitemradio', { name: 'Title' }).click();
-    // Title comes first; the keys it had are kept after it.
+    await menu.getByRole('menuitemradio', { name: 'Item' }).click();
+    // Item comes first; the keys it had are kept after it.
     await expect.poll(() => sortOf(page)).toBe('title.asc,priority.desc,due.asc');
   });
 });

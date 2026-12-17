@@ -36,6 +36,7 @@ import {
   STANDARD_ORDER,
   columnOrder,
   hiddenAtShipping,
+  hiddenBeforeShipping,
   shownOrder,
   widthsAddress,
   widthsIn,
@@ -230,7 +231,12 @@ const columnsIn = (
   const widths = { ...widthsPart(widthsIn(new URLSearchParams(read).get('w') ?? '')) };
   const cols = asked.get('cols');
   if (cols !== null && cols !== '') return { ...colsIn(cols, base), ...widths };
-  if (asked.has('fields')) return { ...orderPart(orderOf(base)), ...fieldsIn(read), ...widths };
+  if (asked.has('fields'))
+    return {
+      ...orderPart(orderOf(base)),
+      ...hiddenPart(hiddenBeforeShipping(fieldsIn(read).hidden ?? DEFAULT_HIDDEN)),
+      ...widths,
+    };
   if (cols === '') return widths;
   return { ...orderPart(orderOf(base)), ...hiddenPart(hiddenOf(base)), ...widths };
 };

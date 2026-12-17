@@ -10,8 +10,8 @@ import {
   drawnColumns,
   hiddenAtShipping,
   keepsUnknownColumns,
-  movedColumn,
-  placedBefore,
+  movedAmongShown,
+  placedAmongShown,
   shownOrder,
   snapWidth,
   widthOf,
@@ -19,6 +19,7 @@ import {
   widthsIn,
   widthsOf,
   widthsRecord,
+  withShownOrder,
   withWidth,
 } from './list-columns';
 
@@ -86,29 +87,68 @@ describe('order', () => {
     ).toEqual(['due', 'status', 'assignee']);
   });
 
-  test('a column moves one place, never past either end', () => {
-    expect(movedColumn(STANDARD_ORDER, 'assignee', -1).slice(0, 2)).toEqual(['assignee', 'status']);
-    expect(movedColumn(STANDARD_ORDER, 'status', 1).slice(0, 2)).toEqual(['assignee', 'status']);
-    expect(movedColumn(STANDARD_ORDER, 'status', -1)).toBe(STANDARD_ORDER);
-    expect(movedColumn(STANDARD_ORDER, 'edited', 1)).toBe(STANDARD_ORDER);
-    expect(movedColumn(STANDARD_ORDER, 'labels', 1)).toBe(STANDARD_ORDER);
+  // The standard List hides Start: Due is shown right after it, Assignee right before it.
+  const STANDARD_HIDDEN = new Set(['createdBy', 'edited', 'editedBy', 'start']);
+
+  test('a shown column moves one shown place, past a hidden one, never past either end', () => {
+    // Due over the hidden Start to Assignee's place; Start keeps its own (the address names only shown columns, D-433).
+    expect(movedAmongShown(STANDARD_ORDER, STANDARD_HIDDEN, 'due', -1).slice(0, 4)).toEqual([
+      'status',
+      'due',
+      'start',
+      'assignee',
+    ]);
+    expect(movedAmongShown(STANDARD_ORDER, STANDARD_HIDDEN, 'status', 1).slice(0, 2)).toEqual([
+      'assignee',
+      'status',
+    ]);
+    expect(movedAmongShown(STANDARD_ORDER, STANDARD_HIDDEN, 'status', -1)).toBe(STANDARD_ORDER);
+    expect(movedAmongShown(STANDARD_ORDER, STANDARD_HIDDEN, 'estimate', 1)).toBe(STANDARD_ORDER);
+    // A hidden column, or a key no column has, does not move.
+    expect(movedAmongShown(STANDARD_ORDER, STANDARD_HIDDEN, 'start', -1)).toBe(STANDARD_ORDER);
+    expect(movedAmongShown(STANDARD_ORDER, STANDARD_HIDDEN, 'labels', 1)).toBe(STANDARD_ORDER);
   });
 
-  test('a column dropped on another is placed just before it', () => {
-    expect(placedBefore(STANDARD_ORDER, 'due', 'status').slice(0, 3)).toEqual([
+  test('a shown column dropped on a row is placed before it; on a hidden row, before the next shown one', () => {
+    const shown = (order: readonly string[]): readonly string[] =>
+      shownOrder(order, STANDARD_HIDDEN);
+    expect(shown(placedAmongShown(STANDARD_ORDER, STANDARD_HIDDEN, 'due', 'status'))).toEqual([
       'due',
       'status',
       'assignee',
+      'priority',
+      'estimate',
     ]);
-    expect(placedBefore(STANDARD_ORDER, 'status', 'priority').slice(0, 4)).toEqual([
+    // Dropped on the hidden Start: before Due, the next shown column.
+    expect(shown(placedAmongShown(STANDARD_ORDER, STANDARD_HIDDEN, 'status', 'start'))).toEqual([
       'assignee',
+      'status',
+      'due',
+      'priority',
+      'estimate',
+    ]);
+    // On the last hidden rows: at the end.
+    expect(shown(placedAmongShown(STANDARD_ORDER, STANDARD_HIDDEN, 'status', 'edited'))).toEqual([
+      'assignee',
+      'due',
+      'priority',
+      'estimate',
+      'status',
+    ]);
+    expect(placedAmongShown(STANDARD_ORDER, STANDARD_HIDDEN, 'due', 'due')).toBe(STANDARD_ORDER);
+    expect(placedAmongShown(STANDARD_ORDER, STANDARD_HIDDEN, 'start', 'status')).toBe(
+      STANDARD_ORDER,
+    );
+    expect(placedAmongShown(STANDARD_ORDER, STANDARD_HIDDEN, 'labels', 'due')).toBe(STANDARD_ORDER);
+    expect(placedAmongShown(STANDARD_ORDER, STANDARD_HIDDEN, 'due', 'labels')).toBe(STANDARD_ORDER);
+  });
+
+  test('the shown columns written in the places shown columns hold; a hidden one keeps its own', () => {
+    expect(withShownOrder(['status', 'start', 'due'], ['due', 'status'])).toEqual([
+      'due',
       'start',
-      'due',
       'status',
     ]);
-    expect(placedBefore(STANDARD_ORDER, 'due', 'due')).toBe(STANDARD_ORDER);
-    expect(placedBefore(STANDARD_ORDER, 'labels', 'due')).toBe(STANDARD_ORDER);
-    expect(placedBefore(STANDARD_ORDER, 'due', 'labels')).toBe(STANDARD_ORDER);
   });
 
   test('the columns drawn: the box, Item, then the shown ones in order', () => {

@@ -70,6 +70,8 @@ describe('the List’s Fields', () => {
 
     await person().click(within(dialog).getByRole('button', { name: 'Show the default fields' }));
     await settle();
+    // The button is disabled now; the focus is the popover's, never the page's.
+    expectFocusOn(dialog);
     expect(cellsOf(row())).toBe(before);
     expect(within(row()).queryByText('Dogancan')).toBeNull();
     expect(world.here()).not.toContain('cols=');
@@ -130,6 +132,32 @@ describe('the List’s Fields', () => {
     await leave(world);
   });
 
+  test('Alt+↑ moves a column past a hidden one, as the address keeps it; a hidden column does not move', async () => {
+    const world = await open();
+    await person().click(within(world.main()).getByRole('button', { name: /^Fields/ }));
+    const dialog = await world.view.findByRole('dialog', { name: 'Fields shown in this view' });
+    // Start is hidden between Assignee and Due: Due goes over it, to Assignee's place.
+    within(dialog).getByRole('checkbox', { name: 'Due' }).focus();
+    await person().keyboard('{Alt>}{ArrowUp}{/Alt}');
+    await settle();
+    expect(decodeURIComponent(world.here())).toContain(
+      'cols=status,due,assignee,priority,estimate',
+    );
+    expect(within(dialog).getByRole('status').textContent).toBe('Due moved to place 3');
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Due');
+    // Start itself, hidden, has no place the address keeps: nothing moves and nothing is said.
+    within(dialog).getByRole('checkbox', { name: 'Start' }).focus();
+    await person().keyboard('{Alt>}{ArrowUp}{/Alt}');
+    await settle();
+    expect(decodeURIComponent(world.here())).toContain(
+      'cols=status,due,assignee,priority,estimate',
+    );
+    expect(within(dialog).getByRole('status').textContent).toBe('Due moved to place 3');
+    const startLine = within(dialog).getByRole('checkbox', { name: 'Start' }).closest('li');
+    expect(startLine?.getAttribute('draggable')).toBe('false');
+    await leave(world);
+  });
+
   test('a column dragged by its row lands before the one it is dropped on, a line showing where while it is carried', async () => {
     const world = await open();
     await person().click(within(world.main()).getByRole('button', { name: /^Fields/ }));
@@ -180,10 +208,13 @@ describe('the List’s Fields', () => {
     const dialog = await world.view.findByRole('dialog', { name: 'Fields shown in this view' });
     expect(within(dialog).getAllByText('96px').length).toBeGreaterThan(0);
     await person().click(
-      within(dialog).getByRole('button', { name: 'Due is 120 pixels wide. Back to 96 pixels' }),
+      within(dialog).getByRole('button', { name: 'Due: 120px. Back to the standard 96px' }),
     );
     await settle();
     expect(world.here()).not.toContain('w=');
+    // Said with its column, and the focus goes to that column's box, not to the page.
+    expect(within(dialog).getByRole('status').textContent).toBe('Due back to 96px');
+    expectFocusOn(within(dialog).getByRole('checkbox', { name: 'Due' }));
     await leave(world);
   });
 

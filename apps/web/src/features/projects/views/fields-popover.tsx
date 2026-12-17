@@ -51,6 +51,7 @@ const lineClasses =
 /** The locked Item's box, and a row while it is carried: as a carried List row is left behind. */
 const DIMMED = cssVar('opacity-carried');
 const MOVE_HINT_ID = 'fields-move-hint';
+const BOX_ID = 'fields-box';
 /** A change whose control is gone with it gives the focus to no box: to the popover itself. */
 const DEFAULTS_FOCUS = '';
 
@@ -283,6 +284,7 @@ export const FieldsPopover = ({
                   <button
                     type="button"
                     role="checkbox"
+                    id={`${BOX_ID}-${key}`}
                     data-field-box={key}
                     aria-checked={on}
                     aria-label={t(column.label)}
@@ -297,7 +299,10 @@ export const FieldsPopover = ({
                   >
                     {on ? <WorkGlyph name="check" size="xs" /> : null}
                   </button>
-                  <span className="min-w-0 truncate">{t(column.label)}</span>
+                  {/* The box's label: a click on the name shows or hides the column, as a checkbox's label does. */}
+                  <label htmlFor={`${BOX_ID}-${key}`} className="min-w-0 cursor-pointer truncate">
+                    {t(column.label)}
+                  </label>
                   {widthText(key)}
                 </li>
               );

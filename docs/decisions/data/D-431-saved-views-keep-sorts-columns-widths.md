@@ -18,9 +18,9 @@ them yet.
    both is refused: two answers to "what order?" are not representable. A chain names each key once: JSON Schema's
    `uniqueItems` compares whole objects, so `due asc` beside `due desc` passes the shape, and the API refuses it
    `400 VALIDATION_FAILED` on `definition` (`savedViewDefinitionFault`).
-   One cost of the union: a definition that fits neither shape is refused on `definition` as a whole ("Expected union value"),
-   where a wrong clause used to be named by its path (`definition/sort`). The code and the field stay the same, and no client
-   reads the deeper path.
+   One cost of the union: a definition that fits neither shape is refused on `definition` as a whole ("Is not any of the shapes
+   this field may take."), where a wrong clause used to be named by its path (`definition/sort`). The code and the field stay
+   the same, and no client reads the deeper path.
 3. **The stored lists are their own** (review S14, option a). `SAVED_VIEW_SORTS` is `manual due priority start title created`
    and `status assignee estimate edited createdBy`; `SAVED_VIEW_GROUPS` is `status assignee stage` and `priority due` (a label
    grouping waits for labels). Neither is tied to `TreeSort` or `TreeGrouping` any longer. The web reads a view through
@@ -38,17 +38,31 @@ them yet.
    **Two rules are the API's, not the shape's:** a width is on the 4 px step, and there are at most 32 widths. The contract is
    what the native client is generated from, and the generator's vocabulary (`SUPPORTED_KEYWORDS`,
    `apps/api/src/contract/bundle.ts`) has no `multipleOf` or `maxProperties`. Both are refused `400` on `definition` by the same
-   pure check as a repeated sort key (`savedViewDefinitionFault` in `@purlay/types`), which the web can run before it saves.
-6. **The bound stays 4 096 octets** of compact JSON (D-377). The new clauses take about 480 bytes at most, which a filter of many
-   people can crowd out; over the bound the refusal says what to remove: some people from the filter, or some columns.
+   pure check as a repeated sort key (`savedViewDefinitionFault` in `@purlay/types`), which the web can run before it saves;
+   the schema's `description` says them in words, so a generated client carries them as text.
+   **For the reader of `widths` (PR 5a):** `constructor`, `toString` and `valueOf` match the key pattern and are kept as width
+   or order keys (`__proto__` does not, and is refused). A reader looks a width up with `Object.hasOwn` or through a `Map`,
+   never with `widths[key]` on a plain object, so such a key never reads an inherited function.
+6. **The bound stays 4 096 octets** of compact JSON (D-377). With today's column keys the new clauses take about 480 bytes at
+   most; the contract itself allows more, 32 order keys of 32 letters and 32 widths with three sorts being about 2.5 KB, and the
+   bound holds either way. A filter of many people crowds them out, and over the bound the refusal says what to remove: some
+   people from the filter, or some columns.
+7. **A tab of this build never saves over what it cannot draw.** A view whose definition keeps a chain, columns, or a sort or
+   grouping the List lacks (`keepsMoreThanDrawn`) opens as the nearest view this build shows, and Save is not offered on it:
+   Save writes only what is shown and would drop the rest. Save as new view stays, and Modified says why ("This view uses
+   options this version can't show. Save your changes as a new view."). It is the guard a newer definition version always had
+   (D-377: "Save would destroy what they cannot"), kept for the clauses this build reads but cannot draw. Tabs are not reloaded
+   on a deploy, so a tab of this build open after PR 4 or 5a ships meets such views.
 
 **Rollback.** API and web ship in one image (`docs/DEPLOY.md`), so the web cannot be rolled back first. Rolled back below this
 change after a later build has written `sorts`, `columns` or a new key, an older server leaves those views out of the list (not
 deleted), refuses every reorder of that person's or that project's part (`409 SAVED_VIEW_CHANGED`, since the order must name every
-row), counts the hidden views toward the 50, and still holds their names. Hence the rule that once the web writes these clauses,
-the image is never rolled back below this change's release (`docs/runbooks/saved-view-rollback.md`). A tab opened on a build before
-this change reads such a view as unreadable, the tested fallback since D-377. A tab of this build saving such a view again writes
-what this build draws: one sort, no columns, a grouping it can draw.
+row), counts the hidden views toward the 50, and still holds their names. A rename or a duplicate of such a view, sent by a tab
+still open from the newer build, is answered `500 INTERNAL` by the older server (its answer would be a view it cannot draw), with
+nothing changed and an error in its log. Hence the rule that once the web writes these clauses, the image is never rolled back
+below this change's release (`docs/runbooks/saved-view-rollback.md`); the same floor moves up with every later extension of the
+contract (labels add a grouping and a filter clause). A tab opened on a build before this change cannot read such a view and
+keeps it out of its writes, the tested fallback since D-377.
 
 **Rejected.**
 

@@ -15,7 +15,8 @@ moves both together. The order is therefore by release, not by process:
 2. Only a **later** release, after the D-431 release is out, has the web write them (sorts from the heads and multi-column
    sort; the column model and the Fields popover).
 3. **Once such a release is out, never roll the image back below the D-431 release.** Going back to any image from the D-431
-   release on is safe for saved views: it reads every clause a later web writes.
+   release on is safe for the clauses D-431 added. The floor repeats at every extension of the contract: labels add a grouping
+   (`label`) and a filter clause (`labels`), and once a web writes those, the floor is the release that let the API accept them.
 
 ## What a rollback below the D-431 release does, once views hold the new clauses
 
@@ -29,7 +30,11 @@ are not touched. The older API does not read a definition it does not know, and 
   the part.
 - **Hidden views count toward the limit** of 50 per part (`409 SAVED_VIEWS_LIMIT` sooner than the bar suggests).
 - **Their names are still taken** (`409 SAVED_VIEW_NAME_TAKEN` for a name nobody can see).
-- A tab left open from the newer build reads such views as unreadable and keeps them out of its writes.
+- **A rename or a duplicate of such a view answers `500 INTERNAL`.** Only a tab still open from the newer build can ask it, as
+  that tab still shows the view. The older server rolls the change back, so nothing is changed, but it logs an error for each:
+  expect them in the logs until the server is rolled forward or the tab is reloaded.
+- A tab opened on the older build cannot read such a view: it is unreadable there and kept out of that tab's writes. A tab still
+  open from the newer build reads it, but the older API no longer sends it.
 
 Rolling forward again to the D-431 release or later brings every hidden view back exactly as it was stored.
 

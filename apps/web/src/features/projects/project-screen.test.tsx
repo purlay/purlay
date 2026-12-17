@@ -1464,21 +1464,22 @@ describe('the toolbar', () => {
   });
 
   test('a phone’s options say the chosen key’s direction and the keys kept after it, each with its own, read with it (D-432)', async () => {
-    const world = await open({ path: '?sort=priority.asc,due,title' });
+    const world = await open({ path: '?sort=priority.asc,due.desc,title' });
     await person().click(within(world.main()).getByRole('button', { name: 'Display options' }));
     const menu = await world.view.findByRole('menu', { name: 'Display options' });
     const priority = within(menu).getByRole('menuitemradio', { name: 'Priority' });
     expect(priority.getAttribute('aria-checked')).toBe('true');
-    const line = 'Ascending, then Due ascending, Item ascending';
+    const line = 'Ascending, then Due descending, Item ascending';
     expect(priority.textContent).toContain(line);
     expect(descriptionOf(priority)).toBe(line);
-    // Each direction is drawn as its arrow beside its word: up for ascending.
-    expect(priority.querySelectorAll('[data-sort-way="asc"]')).toHaveLength(3);
+    // Each direction is drawn as its own arrow beside its word: up for ascending, down for descending.
+    expect(priority.querySelectorAll('[data-sort-way="asc"]')).toHaveLength(2);
+    expect(priority.querySelectorAll('[data-sort-way="desc"]')).toHaveLength(1);
     await person().click(within(menu).getByRole('menuitemradio', { name: 'Start' }));
     await settle();
     // A new key first keeps the chain at three: the last goes.
     expect(new URLSearchParams(world.here().split('?')[1]).get('sort')).toBe(
-      'start.asc,priority.asc,due.asc',
+      'start.asc,priority.asc,due.desc',
     );
     await leave(world);
   });

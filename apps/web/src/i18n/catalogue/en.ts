@@ -733,6 +733,8 @@ export const en = {
   'signIn.password.missing': 'Enter your password.',
   'signIn.capsLock': 'Caps Lock is on',
   'signIn.offline': 'You are offline. You can sign in once you are connected.',
+  // Read before the host, which is drawn without a label.
+  'signIn.server': 'Server:',
   'signIn.password.wrong': 'Wrong email or password.',
   'signIn.password.tooMany': {
     one: 'Too many attempts. Try again in {count} minute.',

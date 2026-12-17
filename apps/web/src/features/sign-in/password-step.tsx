@@ -252,93 +252,101 @@ export const PasswordStep = ({
         event.preventDefault();
         void (withPassword ? signIn() : askForLink());
       }}
-      className="flex w-full flex-col gap-3 text-left"
+      className="flex w-full min-w-0 flex-col text-left"
     >
-      <TextField
-        ref={email}
-        label={t('signIn.email.label')}
-        name="email"
-        type="email"
-        inputMode="email"
-        defaultValue={typed.email}
-        required
-        maxLength={EMAIL_MAX}
-        autoComplete={withPassword ? 'username' : 'email'}
-        autoCapitalize="none"
-        spellCheck={false}
-        enterKeyHint={withPassword ? 'next' : 'go'}
-        invalid={emailRefused}
-        {...(emailReadWith === '' ? {} : { describedBy: emailReadWith })}
-        onChange={() => {
-          if (emailRefused) setRefusal(null);
-          // The allowance is the address's: another one is asked again.
-          wait.clear();
-        }}
-      />
-      {withPassword && (
-        <PasswordField
-          field={password}
-          defaultValue={typed.password}
-          describedBy={answerId}
-          invalid={refusal?.field === 'password'}
-          shown={shown}
-          onShow={setShown}
-          onEdit={() => {
-            if (refusal?.field === 'password') setRefusal(null);
+      <div className="sign-in-fields">
+        <TextField
+          ref={email}
+          label={t('signIn.email.label')}
+          name="email"
+          type="email"
+          inputMode="email"
+          defaultValue={typed.email}
+          required
+          maxLength={EMAIL_MAX}
+          autoComplete={withPassword ? 'username' : 'email'}
+          autoCapitalize="none"
+          spellCheck={false}
+          enterKeyHint={withPassword ? 'next' : 'go'}
+          invalid={emailRefused}
+          {...(emailReadWith === '' ? {} : { describedBy: emailReadWith })}
+          onChange={() => {
+            if (emailRefused) setRefusal(null);
+            // The allowance is the address's: another one is asked again.
+            wait.clear();
           }}
-          onCapsLock={setCapsLock}
-          labelEnd={
-            forgot === 'reset' ? (
-              <Link
-                to="signInReset"
-                className="rounded-sm text-caption text-accent-text underline"
-                onClick={() => {
-                  holdAddress(read().email);
-                }}
-              >
-                {t('signIn.password.forgot')}
-              </Link>
-            ) : undefined
-          }
         />
-      )}
+        {withPassword && (
+          <PasswordField
+            field={password}
+            defaultValue={typed.password}
+            describedBy={answerId}
+            invalid={refusal?.field === 'password'}
+            shown={shown}
+            onShow={setShown}
+            onEdit={() => {
+              if (refusal?.field === 'password') setRefusal(null);
+            }}
+            onCapsLock={setCapsLock}
+            labelEnd={
+              forgot === 'reset' ? (
+                <Link
+                  to="signInReset"
+                  className="sign-in-link text-caption"
+                  onClick={() => {
+                    holdAddress(read().email);
+                  }}
+                >
+                  {t('signIn.password.forgot')}
+                </Link>
+              ) : undefined
+            }
+          />
+        )}
+      </div>
       {answer}
       {withPassword ? (
         <>
-          <SubmitButton
-            phase={phase}
-            held={wait.minutes !== null}
-            busyLabel={t('signIn.password.busy')}
-            doneLabel={t('signIn.password.done')}
-          >
-            {t('signIn.password.submit')}
-          </SubmitButton>
-          {mail && (
-            <button
-              type="button"
-              aria-disabled={asking || phase !== 'idle' || undefined}
-              className="w-fit cursor-pointer rounded-sm text-label text-accent-text underline aria-disabled:cursor-progress aria-disabled:text-ink-muted"
-              onClick={() => {
-                void askForLink();
-              }}
+          <div data-glides="">
+            <SubmitButton
+              phase={phase}
+              held={wait.minutes !== null}
+              busyLabel={t('signIn.password.busy')}
+              doneLabel={t('signIn.password.done')}
             >
-              {t('signIn.email.linkInstead')}
-            </button>
+              {t('signIn.password.submit')}
+            </SubmitButton>
+          </div>
+          {mail && (
+            <div data-glides="" className="mt-3">
+              <button
+                type="button"
+                aria-disabled={asking || phase !== 'idle' || undefined}
+                className="sign-in-link cursor-pointer text-left text-label font-normal aria-disabled:cursor-progress"
+                onClick={() => {
+                  void askForLink();
+                }}
+              >
+                {t('signIn.email.linkInstead')}
+              </button>
+            </div>
           )}
           {forgot === 'administrator' && (
-            <p className="text-pretty text-caption text-ink-muted">
+            <p data-glides="" className="mt-3 text-pretty text-caption text-ink-muted">
               {t('signIn.password.forgotAdmin')}
             </p>
           )}
         </>
       ) : (
-        <SubmitButton
-          phase={asking ? 'busy' : 'idle'}
-          busyLabel={t('signIn.email.submit')}
-          doneLabel={t('signIn.email.submit')}
-        >
-          {t('signIn.email.submit')}
-        </SubmitButton>
+        <div data-glides="">
+          <SubmitButton
+            phase={asking ? 'busy' : 'idle'}
+            busyLabel={t('signIn.email.submit')}
+            doneLabel={t('signIn.email.submit')}
+          >
+            {t('signIn.email.submit')}
+          </SubmitButton>
+        </div>
       )}
     </form>
   );

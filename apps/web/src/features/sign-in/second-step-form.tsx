@@ -165,12 +165,13 @@ export const SecondStepForm = ({
         event.preventDefault();
         void verify(code);
       }}
-      className="flex w-full flex-col gap-3 text-left"
+      className="flex w-full min-w-0 flex-col text-left"
     >
       <button
         ref={restart}
         type="button"
-        className="-ml-2 inline-flex h-8 w-fit cursor-pointer items-center gap-1-5 rounded-sm px-2 text-label text-ink-muted transition-colors duration-hover ease-standard hover:bg-surface-200 hover:text-ink max-phone:h-touch"
+        data-door="back"
+        className="-mt-1-5 mb-3 -ml-2 inline-flex min-h-8 w-fit cursor-pointer items-center gap-1-5 rounded-sm px-2 text-label text-ink-muted transition-colors duration-hover ease-standard hover:bg-surface-200 hover:text-ink"
         onClick={() => {
           if (working.current) return;
           onRestart(null);
@@ -179,42 +180,44 @@ export const SecondStepForm = ({
         <Icon name="back" />
         {t('signIn.code.restart')}
       </button>
-      <h1 className="text-balance text-display">{t('signIn.code.form')}</h1>
-      <p className="text-pretty text-body text-ink-muted">
+      <h1 className="sign-in-title">{t('signIn.code.form')}</h1>
+      <p className="my-1 text-pretty text-body text-ink-muted">
         {kind === 'app'
           ? t('signIn.code.appHint', { digits: TWO_FACTOR_CODE_DIGITS })
           : t('signIn.code.backupHint')}
       </p>
-      <p className="break-words text-label text-ink-muted">
+      <p className="mb-5 break-words text-label font-normal text-ink-muted">
         {before}
         <b className="font-medium text-ink">{email}</b>
         {after}
       </p>
-      <TextField
-        ref={field}
-        label={t(kind === 'app' ? 'signIn.code.appLabel' : 'signIn.code.backupLabel')}
-        name="code"
-        value={code}
-        required
-        // The app's code is digits, and the phone's own suggestion of one is welcome; a backup code is not.
-        {...(kind === 'app'
-          ? { inputMode: 'numeric' as const, autoComplete: 'one-time-code' }
-          : { autoComplete: 'off' })}
-        maxLength={CODE_FIELD_MAX}
-        autoCapitalize="none"
-        spellCheck={false}
-        enterKeyHint="done"
-        readOnly={held}
-        aria-disabled={held || undefined}
-        invalid={refusal?.wrong === true}
-        describedBy={answerId}
-        onChange={(event) => {
-          const entered = event.target.value;
-          setCode(entered);
-          if (refusal !== null) setRefusal(null);
-          if (kind === 'app' && isWholeAppCode(withoutSpaces(entered))) void verify(entered);
-        }}
-      />
+      <div className={kind === 'app' ? 'sign-in-code' : undefined}>
+        <TextField
+          ref={field}
+          label={t(kind === 'app' ? 'signIn.code.appLabel' : 'signIn.code.backupLabel')}
+          name="code"
+          value={code}
+          required
+          // The app's code is digits, and the phone's own suggestion of one is welcome; a backup code is not.
+          {...(kind === 'app'
+            ? { inputMode: 'numeric' as const, autoComplete: 'one-time-code' }
+            : { autoComplete: 'off' })}
+          maxLength={CODE_FIELD_MAX}
+          autoCapitalize="none"
+          spellCheck={false}
+          enterKeyHint="done"
+          readOnly={held}
+          aria-disabled={held || undefined}
+          invalid={refusal?.wrong === true}
+          describedBy={answerId}
+          onChange={(event) => {
+            const entered = event.target.value;
+            setCode(entered);
+            if (refusal !== null) setRefusal(null);
+            if (kind === 'app' && isWholeAppCode(withoutSpaces(entered))) void verify(entered);
+          }}
+        />
+      </div>
       <AnswerLine
         id={answerId}
         tone={held ? 'wait' : 'refused'}
@@ -222,17 +225,21 @@ export const SecondStepForm = ({
           wait.minutes === null ? (refusal?.words ?? null) : t(reason, { count: wait.minutes })
         }
       />
-      <SubmitButton
-        phase={phase}
-        held={held}
-        busyLabel={t('signIn.code.busy')}
-        doneLabel={t('signIn.password.done')}
-      >
-        {t('signIn.code.submit')}
-      </SubmitButton>
+      <div data-glides="">
+        <SubmitButton
+          phase={phase}
+          held={held}
+          busyLabel={t('signIn.code.busy')}
+          doneLabel={t('signIn.password.done')}
+        >
+          {t('signIn.code.submit')}
+        </SubmitButton>
+      </div>
       <Button
         variant="ghost"
-        className="w-full"
+        data-glides=""
+        data-door="control"
+        className="mt-2 w-full"
         onClick={() => {
           if (working.current) return;
           setKind(kind === 'app' ? 'backup' : 'app');

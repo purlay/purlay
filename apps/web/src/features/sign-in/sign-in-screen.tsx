@@ -17,26 +17,27 @@
  * API says why the round trip through GitHub did not finish — one sentence per reason in
  * `SignInFailure` (D-121); each says what to do, none blames.
  *
- * The brand panel sits beside the form and becomes a compact header on phones.
+ * The server's side stands beside the steps in the navigation's own tone, with the name and the host of the server the
+ * password is typed for, and becomes a row in the card's head in a narrow or a short window. The card stands at the top and
+ * never re-centres (#1475).
  */
-import { InstanceIdentity } from '../session/admission';
+import { Icon } from '../../components/icon';
+import { InstanceRules, useInstanceInfo } from '../session/admission';
 import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react';
 import { signInFailureIn, type SignInFailure } from '@purlay/types';
 import { useAuthMethods, useMe } from '../../data/queries';
 import { useI18n } from '../../i18n/i18n-provider';
 import { href, workspaceAccessHref } from '../../router/routes';
 import { Link, useRoute } from '../../router/router-provider';
-import { Button, buttonStyle } from '../../ui/button';
 import { Disclosure } from '../../ui/disclosure';
 import { cn } from '../../ui/cn';
-import { movementClass } from '../../ui/motion';
-import { useReducedMotion } from '../../ui/reduced-motion';
 import { LoadingStatus, Skeleton } from '../../ui/skeleton';
 import { browserNativePorts, nativeAppName, pendingNativeHandoff } from '../native/pending';
 import { Main } from '../../ui/main';
 import { GitHubButton } from './github-button';
 import { GoogleButton } from './google-button';
 import { OidcButton } from './oidc-button';
+import { ServerIdentity, Wordmark } from './server-identity';
 import { SignInSteps } from './sign-in-steps';
 import { useReadIdentity } from './use-identity';
 
@@ -94,9 +95,20 @@ const sentenceFor = (failure: SignInFailure, mail: boolean): SentenceKey => {
   }
 };
 
+/** Whether the card has been drawn since the page was loaded. */
+let arrived = false;
+
+const Or = (): React.JSX.Element => {
+  const { t } = useI18n();
+  return (
+    <p aria-hidden="true" className="sign-in-or text-caption text-ink-muted">
+      {t('signIn.or')}
+    </p>
+  );
+};
+
 export const SignInScreen = (): React.JSX.Element => {
   const { t } = useI18n();
-  const reduced = useReducedMotion();
   const { search, navigate } = useRoute();
   const me = useMe();
   const methods = useAuthMethods();
@@ -153,167 +165,165 @@ export const SignInScreen = (): React.JSX.Element => {
       navigate(href('home'), { replace: true });
   }, [me.isSuccess, me.data?.companyWorkspaceId, independent, workspace, navigate]);
 
-  return (
-    <Main className="flex min-h-screen items-center justify-center bg-surface-000 p-6 text-ink max-phone:items-start max-phone:bg-surface-100 max-phone:p-0">
-      <div className="grid w-full max-w-settings grid-cols-2 overflow-clip rounded-card border-hairline border-border-subtle bg-surface-100 shadow-float max-phone:grid-cols-1 max-phone:rounded-none max-phone:border-none max-phone:shadow-none">
-        <div
-          data-theme="dark"
-          className="sign-in-brand flex min-w-0 flex-col justify-between gap-4 p-10 max-phone:items-start max-phone:gap-1 max-phone:px-6 max-phone:py-5"
-        >
-          <div aria-hidden="true" className="flex items-center gap-2 text-display text-nav-ink">
-            <img src="/purlay-mark.svg" alt="" className="hidden size-avatar-lg max-phone:block" />
-            Purlay
+  const instance = useInstanceInfo();
+  // The card rises once as a person arrives, and not again when they come back to it in the same visit.
+  const [rises] = useState(() => !arrived);
+  useEffect(() => {
+    arrived = true;
+  }, []);
+
+  const hasRules =
+    instance !== undefined &&
+    (instance.allowedEmailDomains.length > 0 ||
+      instance.requireAccountApproval ||
+      instance.supportUrl !== null);
+  const anotherWay = oidc !== null || github || google || methods.isError;
+
+  const beside = (
+    <>
+      {methods.data === undefined && !methods.isError && (
+        <>
+          <Or />
+          <LoadingStatus label={t('common.loading')} className="w-full">
+            <div data-door="control">
+              <Skeleton className="h-full w-full" />
+            </div>
+          </LoadingStatus>
+        </>
+      )}
+      {anotherWay && (
+        <>
+          <Or />
+          <div className="sign-in-ways">
+            {oidc !== null && <OidcButton name={oidc.name} variant="secondary" />}
+            {(github || methods.isError) && (
+              <>
+                <GitHubButton variant="secondary" />
+                <p className="mt-0-5 mb-1 text-balance text-caption text-ink-muted">
+                  {t('signIn.scope')}
+                </p>
+              </>
+            )}
+            {google && <GoogleButton variant="secondary" />}
           </div>
-          <img
-            src="/purlay-mark.svg"
-            alt=""
-            className="w-full max-w-filter-panel self-center max-phone:hidden"
-          />
-          <p className="max-w-filter-panel text-balance text-title text-nav-ink max-phone:text-caption max-phone:text-nav-ink-muted">
-            {t('signIn.lede')}
-          </p>
+        </>
+      )}
+      {methods.data?.company !== undefined && !independent && (
+        <div data-door="company">
+          {' '}
+          <Disclosure
+            open={workspace !== ''}
+            className="mt-4 w-full text-left text-label"
+            summary={t('company.signIn.title')}
+          >
+            <Suspense
+              fallback={
+                <LoadingStatus label={t('common.loading')} className="w-full">
+                  <Skeleton />
+                </LoadingStatus>
+              }
+            >
+              <CompanySignIn key={workspace} initialWorkspace={workspace} bare />
+            </Suspense>
+          </Disclosure>
         </div>
-        <section className="mx-auto flex w-full min-w-0 max-w-dialog flex-col items-stretch justify-center gap-5 px-10 py-10 max-phone:px-6 max-phone:py-8">
+      )}
+      <div className="mt-5 flex flex-col items-start gap-2 text-left text-label font-normal text-ink-muted empty:hidden">
+        {methods.data !== undefined &&
+          !anotherWay &&
+          !mail &&
+          methods.data.company === undefined && (
+            <>
+              <h2 className="text-label text-ink">{t('signIn.notSetUp.title')}</h2>
+              <p className="text-pretty">{t('signIn.notSetUp.body')}</p>
+              <a href={href('setup')} className="sign-in-link">
+                {t('signIn.notSetUp.action')}
+              </a>
+            </>
+          )}
+        {methods.isError && (
+          <p className="text-pretty">
+            {t('signIn.methods.unchecked')}{' '}
+            <button
+              type="button"
+              className="sign-in-link cursor-pointer"
+              onClick={() => {
+                void methods.refetch();
+              }}
+            >
+              {t('signIn.methods.retry')}
+            </button>
+          </p>
+        )}
+        {methods.data?.signUp === 'open' && (
+          <p className="text-pretty">
+            {t('signIn.createAccount.prompt')}{' '}
+            <Link to="signUp" className="sign-in-link">
+              {t('signIn.createAccount.action')}
+            </Link>
+          </p>
+        )}
+        {methods.data?.signUp === 'invite-only' && (
+          <p className="text-pretty">{t('signIn.byInvitation')}</p>
+        )}
+        {hasRules && <InstanceRules info={instance} />}
+      </div>
+    </>
+  );
+
+  return (
+    <Main className="sign-in-ground text-ink">
+      <div className={cn('sign-in-card', rises && 'sign-in-enter')}>
+        <div className="sign-in-brand">
+          <div className="flex flex-col gap-6">
+            <Wordmark />
+            <ServerIdentity displayName={instance?.displayName} />
+          </div>
+          <p className="sign-in-lede max-w-filter-panel text-balance">{t('signIn.lede')}</p>
+        </div>
+        <section className="sign-in-pane">
+          <div className="sign-in-compact">
+            <Wordmark />
+            <ServerIdentity displayName={instance?.displayName} />
+          </div>
           <SignInSteps
             withPassword={methods.data?.password !== false}
             mail={mail}
             {...(forgot === undefined ? {} : { forgot })}
             {...(note === null && !reset ? {} : { noteId })}
             note={
-              <>
-                {note !== null && (
-                  <p
-                    id={noteId}
-                    role="status"
-                    className={cn(
-                      'w-full text-pretty rounded-md bg-warning-subtle px-3 py-2 text-left text-label font-normal text-warning-text',
-                      movementClass('rise-in', reduced),
-                    )}
-                  >
-                    {note}
-                  </p>
-                )}
-                {reset && (
-                  <p
-                    id={noteId}
-                    role="status"
-                    className={cn(
-                      'w-full text-pretty rounded-md bg-success-subtle px-3 py-2 text-left text-label font-normal text-success-text',
-                      movementClass('rise-in', reduced),
-                    )}
-                  >
-                    {t('signIn.reset.signedIn')}
-                  </p>
-                )}
-              </>
+              (note !== null || reset) && (
+                <p
+                  id={noteId}
+                  role="status"
+                  className={cn(
+                    'flex items-start gap-2 rounded-control px-3 py-2-5 text-left text-label font-normal',
+                    note === null
+                      ? 'bg-success-subtle text-success-text'
+                      : 'bg-warning-subtle text-warning-text',
+                  )}
+                >
+                  <span className="mt-0-5 inline-flex shrink-0">
+                    <Icon name={note === null ? 'resolved' : 'warning'} />
+                  </span>
+                  <span className="min-w-0 text-pretty">{note ?? t('signIn.reset.signedIn')}</span>
+                </p>
+              )
             }
             lead={
-              <>
-                <InstanceIdentity />
-                {native !== null && (
-                  <p className="text-balance text-label text-ink-muted">
-                    {t('signIn.native', { app: nativeAppName(native.platform) })}
-                  </p>
-                )}
-              </>
+              native !== null && (
+                <p className="mt-1 text-pretty text-body text-ink-muted">
+                  {t('signIn.native', { app: nativeAppName(native.platform) })}
+                </p>
+              )
             }
+            beside={beside}
             identify={identify}
             onSignedIn={() => {
               navigate(workspace === '' ? href('home') : workspaceAccessHref(workspace), {
                 replace: true,
               });
             }}
-            beside={
-              methods.data === undefined && !methods.isError ? (
-                <LoadingStatus label={t('common.loading')} className="flex w-full flex-col gap-3">
-                  <Skeleton className="h-control w-full rounded-md max-narrow:h-touch" />
-                </LoadingStatus>
-              ) : (
-                <>
-                  {!methods.isError &&
-                    !github &&
-                    !google &&
-                    oidc === null &&
-                    !mail &&
-                    methods.data.company === undefined && (
-                      <div className="flex w-full flex-col items-center gap-3">
-                        <h2 className="text-title">{t('signIn.notSetUp.title')}</h2>
-                        <p className="text-balance text-body text-ink-muted">
-                          {t('signIn.notSetUp.body')}
-                        </p>
-                        <a href={href('setup')} className={cn(buttonStyle('secondary'), 'w-full')}>
-                          {t('signIn.notSetUp.action')}
-                        </a>
-                      </div>
-                    )}
-                  {(oidc !== null || github || google || methods.isError) && (
-                    <>
-                      <p
-                        aria-hidden="true"
-                        className="flex w-full items-center gap-3 text-caption text-ink-muted before:flex-1 before:border-t-hairline before:border-border-subtle after:flex-1 after:border-t-hairline after:border-border-subtle"
-                      >
-                        {t('signIn.or')}
-                      </p>
-                      <div className="flex w-full flex-col items-center gap-3">
-                        {oidc !== null && <OidcButton name={oidc.name} variant="secondary" />}
-                        {(github || methods.isError) && (
-                          <>
-                            <GitHubButton variant="secondary" />
-                            <p className="text-balance text-caption text-ink-muted">
-                              {t('signIn.scope')}
-                            </p>
-                          </>
-                        )}
-                        {google && <GoogleButton variant="secondary" />}
-                      </div>
-                    </>
-                  )}
-                  {methods.data?.company !== undefined && !independent && (
-                    <Disclosure
-                      open={workspace !== ''}
-                      className="w-full text-left text-label"
-                      summary={t('company.signIn.title')}
-                    >
-                      <Suspense
-                        fallback={
-                          <LoadingStatus label={t('common.loading')} className="w-full">
-                            <Skeleton />
-                          </LoadingStatus>
-                        }
-                      >
-                        <CompanySignIn key={workspace} initialWorkspace={workspace} bare />
-                      </Suspense>
-                    </Disclosure>
-                  )}
-                  {methods.isError && (
-                    <p className="flex flex-wrap items-center justify-center gap-x-1 text-balance text-caption text-ink-muted">
-                      {t('signIn.methods.unchecked')}
-                      <Button
-                        variant="secondary"
-                        onClick={() => {
-                          void methods.refetch();
-                        }}
-                      >
-                        {t('signIn.methods.retry')}
-                      </Button>
-                    </p>
-                  )}
-                  {methods.data?.signUp === 'open' && (
-                    <p className="text-balance text-label text-ink-muted">
-                      {t('signIn.createAccount.prompt')}{' '}
-                      <Link to="signUp" className="text-accent-text underline">
-                        {t('signIn.createAccount.action')}
-                      </Link>
-                    </p>
-                  )}
-                  {methods.data?.signUp === 'invite-only' && (
-                    <p className="text-balance text-label text-ink-muted">
-                      {t('signIn.byInvitation')}
-                    </p>
-                  )}
-                </>
-              )
-            }
           />
         </section>
       </div>

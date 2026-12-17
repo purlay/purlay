@@ -15,10 +15,12 @@ const CHOICES = [
 ] as const;
 
 /** A segment of a `SegmentTrack`: its raised key is the track's, sliding under the chosen one, so a segment is only its words. */
-export const segmentLook = (chosen: boolean, words: 'pill' | 'control' = 'pill'): string =>
+export const segmentLook = (chosen: boolean, words: 'pill' | 'control' | 'icon' = 'pill'): string =>
   cn(
-    'press-icon inline-flex h-small items-center gap-1 rounded-segment',
-    words === 'pill' ? 'px-2 text-pill' : 'px-3 text-control',
+    'press-icon inline-flex items-center gap-1 rounded-segment',
+    // A glyph alone that is a control by itself (a sort's direction) is the 32px square every target holds to.
+    words === 'icon' ? 'size-control justify-center' : 'h-small',
+    words === 'pill' ? 'px-2 text-pill' : words === 'control' ? 'px-3 text-control' : null,
     chosen ? 'text-ink' : 'text-ink-secondary hover:text-ink',
   );
 

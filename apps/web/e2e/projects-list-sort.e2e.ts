@@ -125,6 +125,12 @@ test.describe('the List’s sorts (D-432)', () => {
     const sort = page.getByRole('dialog', { name: 'Sort items in each group' });
     const field = sort.getByRole('combobox', { name: 'Field of sort 2' });
     await expect(sort.getByRole('combobox', { name: 'Field of sort 1' })).toBeFocused();
+    // Each direction is a target of its own, at least the 32px square every control holds to.
+    for (const way of await sort.getByRole('button', { name: /^(Ascending|Descending)$/ }).all()) {
+      const box = await way.boundingBox();
+      expect(box?.width).toBeGreaterThanOrEqual(32);
+      expect(box?.height).toBeGreaterThanOrEqual(32);
+    }
     await field.focus();
     await field.selectOption('status');
     await expect.poll(() => sortOf(page)).toBe('due.asc,status.asc');

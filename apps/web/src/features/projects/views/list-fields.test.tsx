@@ -217,6 +217,24 @@ describe('the List’s Fields', () => {
     await leave(world);
   });
 
+  test('the width’s way back, Show the default fields and the density keys are 32px targets', async () => {
+    const world = await open({ path: '?w=due.120' });
+    await person().click(within(world.main()).getByRole('button', { name: /^Fields/ }));
+    const dialog = await world.view.findByRole('dialog', { name: 'Fields shown in this view' });
+    const back = within(dialog).getByRole('button', {
+      name: 'Due: 120px. Back to the standard 96px',
+    });
+    expect(back.className).toMatch(/\bh-8\b/);
+    expect(
+      within(dialog).getByRole('button', { name: 'Show the default fields' }).className,
+    ).toMatch(/\bh-8\b/);
+    for (const key of within(
+      within(dialog).getByRole('group', { name: 'Row density' }),
+    ).getAllByRole('button'))
+      expect(key.className).toMatch(/\bsize-control\b/);
+    await leave(world);
+  });
+
   test('a changed width is shown with its way back to the standard one', async () => {
     const world = await open({ path: '?w=due.120' });
     await person().click(within(world.main()).getByRole('button', { name: /^Fields/ }));

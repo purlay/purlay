@@ -33,6 +33,7 @@ import { WorkGlyph, type WorkGlyphName } from './parts/work-glyph';
 import {
   WorkMenu,
   WorkMenuChoice,
+  WorkMenuGroup,
   WorkMenuItem,
   WorkMenuLabel,
   WorkMenuSeparator,
@@ -554,8 +555,7 @@ export const ViewRow = memo(function ViewRow({
     </Popover.Root>
   );
   const filterChoices = (at: MoreAt): React.JSX.Element => (
-    <>
-      <WorkMenuLabel>{t('projects.toolbar.filterLabel')}</WorkMenuLabel>
+    <WorkMenuGroup label={t('projects.toolbar.filterLabel')}>
       <WorkMenuChoice
         checked={toolbar.only === 'mine'}
         mark={<WorkGlyph name="user" className="text-ink-tertiary" />}
@@ -619,11 +619,10 @@ export const ViewRow = memo(function ViewRow({
           </WorkMenuItem>
         </>
       )}
-    </>
+    </WorkMenuGroup>
   );
   const groupChoices = (
-    <>
-      <WorkMenuLabel>{t('projects.toolbar.groupLabel')}</WorkMenuLabel>
+    <WorkMenuGroup label={t('projects.toolbar.groupLabel')}>
       {GROUP_CHOICES.map((choice) => (
         <WorkMenuChoice
           key={choice.value ?? 'stage'}
@@ -638,11 +637,10 @@ export const ViewRow = memo(function ViewRow({
             : t(choice.value === null ? groupWord(null, toolbar.staged) : choice.label)}
         </WorkMenuChoice>
       ))}
-    </>
+    </WorkMenuGroup>
   );
   const boardGroupChoices = (
-    <>
-      <WorkMenuLabel>{t('projects.toolbar.groupLabel')}</WorkMenuLabel>
+    <WorkMenuGroup label={t('projects.toolbar.groupLabel')}>
       {BOARD_GROUP_CHOICES.map((choice) => (
         <WorkMenuChoice
           key={choice.value ?? 'status'}
@@ -655,14 +653,13 @@ export const ViewRow = memo(function ViewRow({
           {t(choice.label)}
         </WorkMenuChoice>
       ))}
-    </>
+    </WorkMenuGroup>
   );
   // One key at a time, for the Board (which reads the first key alone) and a phone's options: the chain's other keys are kept
   // after it and named (D-432, spec §10). A desk's List has the Sort popover, whose rows make the whole chain.
   const [firstLink, ...keptLinks] = toolbar.sort;
   const sortChoices = (
-    <>
-      <WorkMenuLabel>{t('projects.toolbar.sortLabel')}</WorkMenuLabel>
+    <WorkMenuGroup label={t('projects.toolbar.sortLabel')}>
       <WorkMenuChoice
         checked={firstLink === undefined}
         onSelect={() => {
@@ -710,7 +707,7 @@ export const ViewRow = memo(function ViewRow({
           </WorkMenuLabel>
         </>
       ) : null}
-    </>
+    </WorkMenuGroup>
   );
   const sortMenu = list ? (
     <SortMenu

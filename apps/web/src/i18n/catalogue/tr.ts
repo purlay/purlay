@@ -2680,6 +2680,7 @@ export const tr = {
   'projects.toolbar.fieldsWidth': '{width} px',
   'projects.toolbar.fieldsWidthReset': '{name}: {width} px. Varsayılana döndür ({standard} px)',
   'projects.toolbar.fieldsWidthBack': '{name} yeniden {width} px',
+  'projects.toolbar.fieldsHiddenStays': '{name} gizli. Taşımak için önce gösterin',
   'projects.toolbar.fieldsShown': '{name} gösterildi',
   'projects.toolbar.fieldsHidden': '{name} gizlendi',
   'projects.toolbar.fieldsMoved': '{name} {place}. sıraya taşındı',

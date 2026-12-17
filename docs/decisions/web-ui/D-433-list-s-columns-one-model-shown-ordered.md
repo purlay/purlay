@@ -1,0 +1,89 @@
+# D-433. The List's columns are one model, shown, ordered and sized per view — amends D-429, D-431
+
+**Decided (the owner, 2026-12-17: the List table design and its plan v2, issue #1858; this is its fifth pull request, 5a).** The
+List drew a fixed set of columns from a list of fields and a set of width classes, narrowed them at 1360 px and dropped Priority
+below 1180 px. Fields could only show or hide them, as a menu. A saved view could keep `columns` since D-431, but this build wrote
+none and opened a view holding them as one it would not save over.
+
+**What changed.**
+
+1. **One model** (`apps/web/src/features/projects/views/list-columns.ts`). Every column the List has, in its standard order, with
+   its key, its words, its standard width (its `size-list-*` token, read through `lengthPx`, D-387), the narrowest and widest it
+   may be, and whether the standard List shows it: Item (360, locked first and shown), Status, Assignee, Start (hidden), Due,
+   Priority, Estimate, Created by, Last edited by, Last edited (the last three hidden). The head, every row, a group's heading,
+   Fields, the address and the saved view all read it; a column is added in one place. Columns are kept in a `Map`, and so is
+   the sort key of each head (`SORT_KEY_OF_COLUMN`): a key comes from an address or a saved view, where `constructor`,
+   `toString` and `valueOf` pass the key pattern (D-431).
+2. **Start and Estimate** are new, read-only columns. Start is a day as Due writes it, never coloured; Estimate is the panel's
+   words (6h, 1h 30m) against the column's end edge in tabular figures. Each is a dash when empty.
+3. **Widths are one CSS value.** The frame of the List carries `--cols`, the grid template of the drawn columns (the box at
+   36 px, Item at its width growing into the slack, each other column at its width), and the head and every desk row are a grid
+   on `var(--cols)`. A width a view keeps changes one value and draws no row again, so it is never part of the rows' memo
+   (D-369). A person's column at 64 px or less draws faces alone (spec §3.2), its head keeping its name for a screen reader.
+4. **No column is dropped for the window.** Wider than the frame, the columns keep their widths and the rows scroll sideways.
+   The box and Item are then pinned at the frame's left edge, Item at most 40 % of the frame (rounded down to the 4 px step), and
+   nothing is pinned where the pinned columns would take more than half the frame (review S8). Pinned cells take their row's
+   surface over what scrolls under them, and Item's edge firms from the divider to the strong edge once the rows are scrolled
+   sideways. A stage, a group heading, an add line or a refusal is one cell as wide as the frame, held at its left edge, so its
+   words stay in sight. The 1360 px narrowing and the Priority column's absence below 1180 px are gone (amends D-429).
+5. **Fields** is a popover (a dialog), no longer a menu: Item first, locked (its lock, never a box), then each column with a grip,
+   its box (a `checkbox` button), its name and its width, or ↺ to put a changed width back to its standard. ↑ ↓ walk the boxes,
+   **Alt+↑ / Alt+↓** move the focused column a place (the focus stays on it), a pointer drags a row by its grip; each change is
+   said politely ("Status moved to place 3", "Created by shown"). Its foot says the hint ("Drag or Alt+↑ ↓") and offers Show the
+   default fields, which puts back the standard List's columns, order and widths. Its **Rows** line holds the density switch.
+   Below a desk's width (1360 px) the toolbar's density switch leaves the toolbar for that line and the Fields button is its glyph
+   and its count ("5/9"); the search gives up its width (to 120 px), so New item keeps the toolbar's line at 1180 px. The button's
+   name starts with its visible words, "Fields 5 of 9 shown" (WCAG 2.5.3). Escape closes it and gives the focus back to the button.
+6. **The address.** A List writes `cols=`, the shown columns past Item in order (`-` for none; nothing for the standard List's),
+   and `w=key.px,…` for changed widths (nothing for none). A Board keeps `fields=`. An old List link with `fields=` still opens,
+   and is written back as `cols=` at its next change; since the List writes `cols=` from this build on, a List `fields=` was
+   written before Start and Estimate existed, and they stay hidden in it. An asked `cols=` wins over an asked `fields=`. Reading
+   `cols=` keeps each hidden column in its place in the order, so a move never shuffles what is out of sight.
+7. **The saved view.** A List view writes `columns: { order?, widths? }` (D-431): the whole order when it is not the standard
+   one, Item left out (always first); a width only where it was changed. The merge rule: a kept order's missing keys are
+   appended at its end, unknown keys are ignored, and **a column shipped after a List view was last saved is hidden in it**
+   (`COLUMNS_SHIPPED`: Start and Estimate, 2026-12-17T00:00Z), so an existing view never gains a column uninvited. The instant
+   errs early on purpose: a view an older build saves on the release's day merely gains Estimate, while a later instant would
+   hide a column this build's person had chosen to show. A Board's fields are read as kept (its card already had `estimate`).
+8. **The guard shrinks again** (amends D-431 point 7, after D-432). A view whose `columns` name only columns this build draws
+   opens as itself and is saved over as any view. Only a column key this build has none for, a grouping the List lacks, or a
+   chain holding `manual` still open as the nearest view with Save as new alone.
+9. **Too big is refused before it is sent.** A definition over the 4 KB bound (`SAVED_VIEW_DEFINITION_MAX_BYTES`) is never cut
+   to fit: Save says "This view holds too many people in its filter to keep its columns. Remove some people or columns" as an
+   error toast, and Create view says it in its form; nothing reaches the server.
+10. **Sorting by a hidden column** (the spec is silent; D-429's precedent): the sort stays, Sort names it, and no head carries
+    `aria-sort`, since none is drawn. Grouping is unaffected.
+11. **The head cell** stays the grid's focus, keyboard and click target (D-429, D-432). Its words and arrow sit in a sort zone
+    that fills it but its own siblings, so plan PR 5b's resize grip and head menu can stand beside the zone inside the same
+    `columnheader`, stopping their own clicks, with no control nested in another.
+12. **The phone** keeps its row (the box, the title with its line under it, the status pill): no head and no columns, so neither
+    `--cols` nor the pinned columns apply. The phone card is plan PR 10.
+
+The places stay right as columns hide or move: `aria-colcount` is the number drawn and each cell's `aria-colindex` its place in
+the drawn order; a head that held the grid's tab stop and is hidden hands it back to the row (D-429).
+
+**Deviation from the spec.** The spec moves the density switch into Fields and shortens the Fields button below 1280 px. The
+tokens have no 1280 line, and a token needs its own pull request, so this uses the desk line (1360 px).
+
+**Rollback.** From this release on the web writes `columns`. The image is never rolled back below D-431's release
+(`docs/runbooks/saved-view-rollback.md`). Back to D-431's or D-432's release, a view holding `columns` opens as the nearest
+view with Save as new alone, and nothing stored is lost.
+
+**Rejected.**
+
+- **Widths in the rows' memo** (a width prop on each row): a drag of a width would draw every row of a 5000-item List on every
+  frame. One CSS value draws none.
+- **Narrowing or dropping columns for the window** (D-429's 1360 and 1180 lines): a column a person chose to show would vanish
+  at a width they cannot see. Sideways scroll with Item pinned keeps every column and the item's name in sight.
+- **A `<button>` for the sort inside each head**: as D-432 records, the head is the grid's focus target; a second focusable
+  element per head would split it. The sort zone is layout, not a control.
+- **Fields as a menu of checkbox items** (as before): a menu cannot hold a reorder, a width and the density, and its items cannot
+  be walked and moved with the same keys. A dialog with real checkboxes can.
+- **Hiding a shipped column by a marker in the definition** (an always-written `columns`): `columns` is written only when it
+  says something (D-431, `minProperties: 1`), and widening it for a marker would change the contract for one release's merge.
+- **Resetting Fields to the saved view** rather than the standard List: Reset in the views bar already returns to the saved
+  view; Fields' button says the default fields, the standard List's.
+- **Drag-reorder in the head, resizing and the head menu** in this pull request: plan PR 5b.
+
+**Cost of reversing.** One pull request in the web: a List would again write `fields=` and no `columns`, and views saved with
+`columns` would open as the nearest view (D-431's guard); nothing stored would be deleted.

@@ -318,6 +318,13 @@ describe('sorting from the heads (D-432)', () => {
     expect(
       await world.view.findByText('Three sorts at most. Remove one in Sort first'),
     ).toBeDefined();
+    // Asked again, the one toast is said again in its place, never stacked under itself.
+    shiftClick(headNamed(world, 'Status'));
+    shiftClick(headNamed(world, 'Assignee'));
+    await settle();
+    expect(world.view.getAllByText('Three sorts at most. Remove one in Sort first')).toHaveLength(
+      1,
+    );
   });
 
   test('from the keyboard: Enter or Space sorts, Shift with either adds; a held key sorts once; the focus stays on the head', async () => {

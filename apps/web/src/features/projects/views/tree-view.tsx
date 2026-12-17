@@ -1097,7 +1097,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     if (sortBy === undefined) return;
     const asked = headSort(view.sort, key, add);
     if ('full' in asked) {
-      show({ message: t('projects.list.sortFull') });
+      // Tagged, so asking again replaces the toast rather than stacking copies of it.
+      show({ message: t('projects.list.sortFull'), tag: 'sort-full' });
       return;
     }
     sortBy(asked.chain);

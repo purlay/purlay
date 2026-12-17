@@ -78,7 +78,7 @@ const WideSlot = ({ hidden }: { readonly hidden: boolean }): React.JSX.Element =
   const leaving = hidden && present;
   // The sidebar moves inside a box that starts at the rail's edge and clips it, so it slides under the rail, never over it.
   return (
-    <div className="relative flex shrink-0">
+    <div data-shell="navigation" className="relative flex shrink-0">
       <Rail />
       {present ? (
         <div

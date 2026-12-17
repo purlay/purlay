@@ -18,6 +18,8 @@ import { person } from '../../testing/user';
 import { renderApp } from '../../testing/render';
 import { systemClock } from '../../system-clock';
 import { Announcer } from '../../ui/announcer';
+import { browserInvitationPorts, forgetInvitation, keepInvitation } from '../invitations/pending';
+import { browserNativePorts, forgetNativeHandoff, keepNativeHandoff } from '../native/pending';
 
 installDom();
 
@@ -746,10 +748,10 @@ describe('a server with passwords off', () => {
 });
 
 describe('where a sign-in goes', () => {
-  const signingIn = (): Partial<Api> => {
+  const signingIn = (who: MeResponse = aSession()): Partial<Api> => {
     let signedIn = false;
     return {
-      me: () => (signedIn ? Promise.resolve(aSession()) : Promise.reject(unauthenticated())),
+      me: () => (signedIn ? Promise.resolve(who) : Promise.reject(unauthenticated())),
       signInWithPassword: (): ReturnType<Api['signInWithPassword']> => {
         signedIn = true;
         return Promise.resolve('signed-in' as const);
@@ -765,9 +767,105 @@ describe('where a sign-in goes', () => {
     expect(view.world.history.stack.at(-1)).not.toContain('/sign-in');
   });
 
+  /** The browser's view transitions, counted: each runs its change at once and is over. */
+  const countingTransitions = (): { readonly count: () => number; readonly stop: () => void } => {
+    const viewing = document as unknown as { startViewTransition?: unknown };
+    let count = 0;
+    viewing.startViewTransition = (update: () => Promise<void>): unknown => {
+      count++;
+      const drawn = update();
+      return {
+        ready: drawn,
+        finished: drawn,
+        updateCallbackDone: drawn,
+        skipTransition: (): void => undefined,
+      };
+    };
+    return {
+      count: () => count,
+      stop: (): void => {
+        delete viewing.startViewTransition;
+      },
+    };
+  };
+
+  test('into the first workspace, as one movement, and it is said', async () => {
+    const transitions = countingTransitions();
+    try {
+      const view = await visit(signingIn());
+      await type(view);
+      await press(view);
+      expect(view.world.history.stack.at(-1)).toStartWith('/w/acme');
+      expect(view.world.history.stack).not.toContain('/');
+      expect(transitions.count()).toBe(1);
+      expect(region(view, 'polite')).toBe('Signed in. Opening the workspace.');
+    } finally {
+      transitions.stop();
+    }
+  });
+
+  test.each([
+    ['a person with no workspace', { memberships: [] }, '/'],
+    ['a person who has to set up a second step first', { mustEnrolTwoFactor: true }, '/'],
+    [
+      'a session the company’s door opened for one workspace',
+      { companyWorkspaceId: 'one' },
+      '/w/acme',
+    ],
+  ])('%s goes to the front door plainly', async (_who, over, lands) => {
+    const transitions = countingTransitions();
+    try {
+      const view = await visit(signingIn({ ...aSession(), ...over }));
+      await type(view);
+      await press(view);
+      expect(view.world.history.stack.at(-1)).toStartWith(lands);
+      expect(transitions.count()).toBe(0);
+      expect(region(view, 'polite')).not.toBe('Signed in. Opening the workspace.');
+    } finally {
+      transitions.stop();
+    }
+  });
+
+  test('an invitation in hand is where they go, not the workspace', async () => {
+    const transitions = countingTransitions();
+    keepInvitation('a'.repeat(64), browserInvitationPorts());
+    try {
+      const view = await visit(signingIn());
+      await type(view);
+      await press(view);
+      expect(view.world.history.stack.at(-1)).not.toContain('/w/');
+      expect(transitions.count()).toBe(0);
+    } finally {
+      forgetInvitation(browserInvitationPorts());
+      transitions.stop();
+    }
+  });
+
+  test('the native application that waits for its answer is where they go, not the workspace', async () => {
+    const transitions = countingTransitions();
+    keepNativeHandoff({ challenge: 'a'.repeat(43), state: 'b'.repeat(22) }, browserNativePorts());
+    try {
+      const view = await visit(signingIn());
+      await type(view);
+      await press(view);
+      expect(view.world.history.stack).toContain('/sign-in/native');
+      expect(view.world.history.stack.join(' ')).not.toContain('/w/');
+      expect(transitions.count()).toBe(0);
+    } finally {
+      forgetNativeHandoff(browserNativePorts());
+      transitions.stop();
+    }
+  });
+
   test('somebody already signed in is sent on without a word', async () => {
-    const view = await visit({ me: () => Promise.resolve(aSession()) });
-    expect(view.world.history.stack.at(-1)).toContain('/w/');
-    expect(region(view, 'polite')).toBe('');
+    const transitions = countingTransitions();
+    try {
+      const view = await visit({ me: () => Promise.resolve(aSession()) });
+      expect(view.world.history.stack.at(-1)).toContain('/w/');
+      expect(region(view, 'polite')).toBe('');
+      expect(transitions.count()).toBe(0);
+    } finally {
+      transitions.stop();
+    }
   });
 });

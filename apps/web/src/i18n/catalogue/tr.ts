@@ -750,6 +750,7 @@ export const tr = {
   'signIn.offline': 'Bağlantı yok. Bağlanınca oturum açabilirsiniz.',
   // Read before the host, which is drawn without a label.
   'signIn.server': 'Sunucu:',
+  'signIn.handoff': 'Oturum açıldı. Çalışma alanı açılıyor.',
   'signIn.password.wrong': 'E-posta ya da parola yanlış.',
   'signIn.password.tooMany': {
     other: 'Çok fazla deneme yapıldı. {count} dakika sonra yeniden deneyin.',

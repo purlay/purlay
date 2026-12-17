@@ -23,8 +23,11 @@
  */
 import { Icon } from '../../components/icon';
 import { InstanceRules, useInstanceInfo } from '../session/admission';
+import { useQueryClient } from '@tanstack/react-query';
 import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react';
-import { signInFailureIn, type SignInFailure } from '@purlay/types';
+import { flushSync } from 'react-dom';
+import { signInFailureIn, type MeResponse, type SignInFailure } from '@purlay/types';
+import { keys } from '../../data/keys';
 import { useAuthMethods, useMe } from '../../data/queries';
 import { useI18n } from '../../i18n/i18n-provider';
 import { href, workspaceAccessHref } from '../../router/routes';
@@ -33,10 +36,13 @@ import { Disclosure } from '../../ui/disclosure';
 import { cn } from '../../ui/cn';
 import { LoadingStatus, Skeleton } from '../../ui/skeleton';
 import { browserNativePorts, nativeAppName, pendingNativeHandoff } from '../native/pending';
+import { announce } from '../../ui/announcer';
 import { Main } from '../../ui/main';
+import { frontDoorTarget, waitingInThisTab } from '../shell/front-door';
 import { GitHubButton } from './github-button';
 import { GoogleButton } from './google-button';
 import { OidcButton } from './oidc-button';
+import { handOff } from './hand-off';
 import { ServerIdentity, Wordmark } from './server-identity';
 import { SignInSteps } from './sign-in-steps';
 import { useReadIdentity } from './use-identity';
@@ -147,6 +153,9 @@ export const SignInScreen = (): React.JSX.Element => {
 
   // A sign-in made on this card goes on from where it was made; the effect is for somebody who was signed in already.
   const madeHere = useRef(false);
+  const client = useQueryClient();
+  // Nothing of the card can be reached once it leaves.
+  const [leaving, setLeaving] = useState(false);
   const readIdentity = useReadIdentity();
   const identify = async (): Promise<boolean> => {
     madeHere.current = true;
@@ -164,6 +173,33 @@ export const SignInScreen = (): React.JSX.Element => {
     )
       navigate(href('home'), { replace: true });
   }, [me.isSuccess, me.data?.companyWorkspaceId, independent, workspace, navigate]);
+
+  /**
+   * On from a sign-in made here: to the workspace the address names, or into the first one as one movement, named directly since
+   * `/` would draw nothing on the way. Everything else that waits for a person is the front door's to say (`front-door.ts`).
+   */
+  const goOn = (): void => {
+    if (workspace !== '') {
+      navigate(workspaceAccessHref(workspace), { replace: true });
+      return;
+    }
+    const who = client.getQueryData<MeResponse>(keys.me);
+    const target =
+      who === undefined || who.mustEnrolTwoFactor || who.companyWorkspaceId !== undefined
+        ? null
+        : frontDoorTarget(waitingInThisTab(), who.memberships);
+    if (target?.to !== 'workspace') {
+      navigate(href('home'), { replace: true });
+      return;
+    }
+    announce('polite', t('signIn.handoff'));
+    flushSync(() => {
+      setLeaving(true);
+    });
+    handOff(() => {
+      navigate(target.href, { replace: true });
+    });
+  };
 
   const instance = useInstanceInfo();
   // The card rises once as a person arrives, and not again when they come back to it in the same visit.
@@ -210,7 +246,6 @@ export const SignInScreen = (): React.JSX.Element => {
       )}
       {methods.data?.company !== undefined && !independent && (
         <div data-door="company">
-          {' '}
           <Disclosure
             open={workspace !== ''}
             className="mt-4 w-full text-left text-label"
@@ -273,7 +308,7 @@ export const SignInScreen = (): React.JSX.Element => {
 
   return (
     <Main className="sign-in-ground text-ink">
-      <div className={cn('sign-in-card', rises && 'sign-in-enter')}>
+      <div inert={leaving} className={cn('sign-in-card', rises && 'sign-in-enter')}>
         <div className="sign-in-brand">
           <div className="flex flex-col gap-6">
             <Wordmark />
@@ -319,11 +354,7 @@ export const SignInScreen = (): React.JSX.Element => {
             }
             beside={beside}
             identify={identify}
-            onSignedIn={() => {
-              navigate(workspace === '' ? href('home') : workspaceAccessHref(workspace), {
-                replace: true,
-              });
-            }}
+            onSignedIn={goOn}
           />
         </section>
       </div>

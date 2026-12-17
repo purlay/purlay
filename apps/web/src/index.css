@@ -1610,6 +1610,53 @@
 }
 
 /*
+ * The sign-in card becoming the workspace (`UX.md` §9): its server's side grows into the rail and the sidebar, whose contents
+ * come once it is there, while the card leaves and the workspace comes in behind it. Everything is under the hand-off's own
+ * mark (`sign-in/hand-off.ts`), so the work views' morph above is as it was. Where the two have no column in common (a narrow
+ * window, whose navigation is a drawer) and where less motion is asked for, nothing is named and the pages only cross.
+ */
+@media (width >= 900px) and (prefers-reduced-motion: no-preference) {
+  :root[data-handoff] :is(.sign-in-brand, .sign-in-compact, [data-shell='navigation']) {
+    view-transition-name: door-nav;
+  }
+}
+:root[data-handoff]::view-transition-group(door-nav) {
+  overflow: clip;
+  background: var(--nav-rail);
+  animation-duration: var(--duration-layout);
+  animation-timing-function: var(--easing-standard);
+}
+:root[data-handoff]::view-transition-old(door-nav),
+:root[data-handoff]::view-transition-new(door-nav) {
+  width: auto;
+  height: auto;
+  object-fit: none;
+  object-position: left top;
+}
+:root[data-handoff]::view-transition-old(door-nav) {
+  animation: fade-out var(--duration-exit) var(--easing-standard) both;
+}
+:root[data-handoff]::view-transition-new(door-nav) {
+  animation: fade-in var(--duration-exit) var(--easing-standard)
+    calc(var(--duration-exit) + var(--duration-morph-delay)) both;
+}
+:root[data-handoff]::view-transition-old(root) {
+  animation: fade-out var(--duration-exit) var(--easing-exit) both;
+}
+:root[data-handoff]::view-transition-new(root) {
+  animation: fade-in var(--duration-step) var(--easing-enter) var(--duration-morph-delay) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  /* The card stays under the workspace as it comes, so the two cross without a dip between them. */
+  :root[data-handoff]::view-transition-old(root) {
+    animation: none;
+  }
+  :root[data-handoff]::view-transition-new(root) {
+    animation: fade-in var(--duration-calm) var(--easing-standard) both;
+  }
+}
+
+/*
  * The Overview's export dialog (approved design v1.6, spec §3): its body inside the product dialog, which portals out of
  * `.work-dash`, so the parts are named by `data-d` under this one class. Tiles are radios with a 1px edge, the chosen one
  * accent-edged on the selected fill (`TileRadio`, D-182); a keyboard's focus is the tile's own 2px ring, never a glow. Motion lengths are tokens,

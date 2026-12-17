@@ -17,8 +17,7 @@ import { Button } from '../../ui/button';
 import { LogoMark } from '../../ui/notice';
 import { ScheduledDeletions } from './scheduled-deletions';
 import { useSession } from '../session/session';
-import { browserInvitationPorts, pendingInvitation } from '../invitations/pending';
-import { browserNativePorts, pendingNativeHandoff } from '../native/pending';
+import { frontDoorTarget, waitingInThisTab } from './front-door';
 import { StandaloneScreen } from './standalone';
 
 export { SLUG, slugOf } from './workspace-slug';
@@ -27,25 +26,16 @@ export const Home = (): React.JSX.Element | null => {
   const { t } = useI18n();
   const { memberships, mayCreateWorkspace, isServerAdmin } = useSession();
   const { navigate } = useRoute();
-  const first = memberships[0]?.workspace.slug;
-  // Back from signing in with an invitation in hand: that is where the person was going (D-115).
-  const [invited] = useState(
-    () => pendingInvitation(browserInvitationPorts(), window.location) !== null,
-  );
-
-  // Or from signing in for the native application, which sent the person here and is still waiting for
-  // an answer (D-191). An invitation in hand comes first: it is a join the person started themselves.
-  const [asked] = useState(
-    () => pendingNativeHandoff(browserNativePorts(), window.location) !== null,
-  );
+  // Read once: what waits is taken up by the screen it leads to, and must not change the way there meanwhile.
+  const [waiting] = useState(waitingInThisTab);
+  const target = frontDoorTarget(waiting, memberships);
+  const leadsTo = target.to === 'stay' ? null : target.href;
 
   useEffect(() => {
-    if (invited) navigate(href('invite'), { replace: true });
-    else if (asked) navigate(href('signInNative'), { replace: true });
-    else if (first !== undefined) navigate(href('workspace', { slug: first }), { replace: true });
-  }, [invited, asked, first, navigate]);
+    if (leadsTo !== null) navigate(leadsTo, { replace: true });
+  }, [leadsTo, navigate]);
 
-  if (invited || asked || first !== undefined) return null;
+  if (leadsTo !== null) return null;
   return (
     <StandaloneScreen placement="top">
       <div className="flex w-full max-w-dialog flex-col gap-6 rounded-overlay border-hairline border-border-subtle bg-surface-100 p-8 shadow-card">

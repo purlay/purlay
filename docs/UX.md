@@ -1328,7 +1328,7 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   one. Show the default fields puts back the standard List; the **Rows** line holds the density, and below a desk's width the
   toolbar's density switch moves there and the button is its glyph and count. The choice is the view's state (`cols=` and
   `w=` in the address; an old `fields=` link still opens), so Modified says it and a saved view keeps its columns, their order
-  and widths. Start and Estimate are read-only: a day as Due writes it, and the estimate's words at the column's end edge. A grouped List's
+  and widths. A List view saved before Start and Estimate existed opens as it always did, without them, until someone shows them. Start and Estimate are read-only: a day as Due writes it, and the estimate's words at the column's end edge. A grouped List's
   headings say beside their count how many items are late, their estimate and the share done (not under a status).
 - The List's tree and the Overview's table sit in one soft frame (`table-border`, a card's corners) on the page's ground.
 - **The List's head is a row of the grid** (D-429): its column names sit inside the scroller, sticky at its top, a shadow under

@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'bun:test';
 import {
-  COLUMNS_SHIPPED,
   ITEM_COLUMN,
   LIST_COLUMNS,
   STANDARD_ORDER,
@@ -8,7 +7,8 @@ import {
   columnOrder,
   columnTemplate,
   drawnColumns,
-  hiddenAtShipping,
+  LEGACY_ADDED,
+  hiddenInLegacy,
   keepsUnknownColumns,
   movedAmongShown,
   placedAmongShown,
@@ -269,20 +269,11 @@ describe('the frame', () => {
 });
 
 describe('saved views', () => {
-  test('columns shipped after a view was saved are hidden in it', () => {
-    const before = '2026-12-01T10:00:00.000Z';
-    expect(hiddenAtShipping(['createdBy'], before)).toEqual(['createdBy', 'estimate', 'start']);
-    expect(hiddenAtShipping(['createdBy', 'start'], before)).toEqual([
-      'createdBy',
-      'estimate',
-      'start',
-    ]);
-    expect(hiddenAtShipping(['createdBy'], '2027-01-01T00:00:00.000Z')).toEqual(['createdBy']);
-  });
-
-  test('the shipping instant is before any view this build can save', () => {
-    for (const shipped of COLUMNS_SHIPPED.values())
-      expect(shipped <= '2026-12-17T00:00:00.000Z').toBe(true);
+  test('a view saved before the model had no Start or Estimate: they stay hidden in it, whatever else it hides', () => {
+    expect(LEGACY_ADDED).toEqual(['estimate', 'start']);
+    expect(hiddenInLegacy(['createdBy'])).toEqual(['createdBy', 'estimate', 'start']);
+    expect(hiddenInLegacy(['createdBy', 'start'])).toEqual(['createdBy', 'estimate', 'start']);
+    expect(hiddenInLegacy([])).toEqual(['estimate', 'start']);
   });
 
   test('columns naming a key this build has no column for are kept for a later build', () => {

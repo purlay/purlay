@@ -199,12 +199,10 @@ export const useViewBar = ({
   const kind: ShippedViewKind = current?.kind ?? (isStandardId(currentId) ? currentId : 'list');
 
   // The view's own state, its clauses read against what the project holds: a clause dropped is never a change.
-  // A List's columns are its own (`cols=`, `w=`, D-433); a List view saved before a column shipped keeps that column hidden.
+  // A List's columns are its own (`cols=`, `w=`, D-433); a List view saved before the model keeps its new columns hidden.
   const list = kind === 'list';
   const baseRaw =
-    current?.definition == null
-      ? PLAIN_STATE
-      : stateOfDefinition(current.definition, list ? current.updatedAt : undefined);
+    current?.definition == null ? PLAIN_STATE : stateOfDefinition(current.definition, list);
   const shownRaw = stateIn(search, baseRaw, list);
   const knownOf = useCallback(
     (state: ViewState): { readonly state: ViewState; readonly dropped: boolean } => {

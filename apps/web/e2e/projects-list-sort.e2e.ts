@@ -170,6 +170,20 @@ test.describe('the List’s sorts (D-432)', () => {
         { key: 'priority', dir: 'desc' },
         { key: 'due', dir: 'desc' },
       ],
+      // A List view always keeps its columns (D-433): the standard order here.
+      columns: {
+        order: [
+          'status',
+          'assignee',
+          'start',
+          'due',
+          'priority',
+          'estimate',
+          'createdBy',
+          'editedBy',
+          'edited',
+        ],
+      },
     });
     const stored = await api('dogancan').get<{ views: readonly SavedView[] }>(
       `/api/workspaces/${tenant.workspaceId}/projects/${projectId}/views`,

@@ -6,7 +6,8 @@
  * - **Keys come from outside** (an address, a saved view a later build wrote), and `constructor`, `toString` and `valueOf` match
  *   the key pattern (D-431): every lookup goes through a `Map` or `Object.hasOwn`, never `record[key]` on a plain object.
  * - **Merge rule** (review S16): keys missing from a kept order are appended at its end; a key no column has is ignored, never
- *   "unreadable"; a column shipped after a saved view was last saved is hidden in it (`hiddenAtShipping`).
+ *   "unreadable"; a List view saved without `columns` was saved before this model, and the columns added with it stay hidden in
+ *   it (`hiddenInLegacy`). Structural, never by time: a rename, a share or a copy changes a view's time, not what it says.
  */
 import {
   SAVED_VIEW_COLUMN_WIDTH_MAX,
@@ -30,6 +31,8 @@ export interface ListColumn {
   readonly shown: boolean;
   /** Numbers, drawn against the column's end edge. */
   readonly end?: boolean;
+  /** Added with this model (D-433): a List view saved before it, without `columns`, never showed it, so keeps it hidden. */
+  readonly sinceModel?: true;
 }
 
 /** The locked first column: the item's key and title. */
@@ -70,6 +73,7 @@ const COLUMNS: readonly ListColumn[] = [
     min: 80,
     max: 160,
     shown: false,
+    sinceModel: true,
   },
   {
     key: 'due',
@@ -95,6 +99,7 @@ const COLUMNS: readonly ListColumn[] = [
     max: 140,
     shown: true,
     end: true,
+    sinceModel: true,
   },
   {
     key: 'createdBy',
@@ -133,15 +138,10 @@ export const columnOf = (key: string): ListColumn | undefined => LIST_COLUMNS.ge
 /** The columns past Item, in the order the standard List draws them. */
 export const STANDARD_ORDER: readonly string[] = COLUMNS.slice(1).map((column) => column.key);
 
-/**
- * When each column added after saved views existed shipped (D-433): a saved view last saved before it keeps it hidden. Set before
- * any view this build can write, so a view this build saved never loses a column it showed; a view an older build saved on the
- * day of the release merely gains one.
- */
-export const COLUMNS_SHIPPED: ReadonlyMap<string, string> = new Map([
-  ['start', '2026-12-17T00:00:00.000Z'],
-  ['estimate', '2026-12-17T00:00:00.000Z'],
-]);
+/** The columns added with this model, sorted: what a List view saved before it never showed (`sinceModel`). */
+export const LEGACY_ADDED: readonly string[] = COLUMNS.filter((column) => column.sinceModel)
+  .map((column) => column.key)
+  .toSorted();
 
 /** A kept order as the List draws it: its known keys once each, Item left out, then every column it lacks, in the standard order. */
 export const columnOrder = (asked: readonly string[] | undefined): readonly string[] => {
@@ -331,23 +331,12 @@ export const columnTemplate = (
   };
 };
 
-/** A saved view's hidden fields with every column shipped after it was last saved hidden too, sorted. */
-export const hiddenAtShipping = (
-  hidden: readonly string[],
-  updatedAt: string,
-): readonly string[] => {
-  const later = [...COLUMNS_SHIPPED].flatMap(([key, shipped]) =>
-    new Date(shipped).getTime() > new Date(updatedAt).getTime() ? [key] : [],
-  );
-  return [...new Set([...hidden, ...later])].toSorted();
-};
-
 /**
- * A List's `fields=` hidden list with every column shipped since hidden too, sorted: the List writes `cols=` from the build that
- * shipped them, so a List address naming `fields=` was written before any of them existed.
+ * Hidden fields written before this model (a List view without `columns`, a List link with `fields=`) as the List reads them, sorted:
+ * the columns added with the model hidden too, since what wrote them had none of them to show. Every other key keeps its meaning.
  */
-export const hiddenBeforeShipping = (hidden: readonly string[]): readonly string[] =>
-  [...new Set([...hidden, ...COLUMNS_SHIPPED.keys()])].toSorted();
+export const hiddenInLegacy = (hidden: readonly string[]): readonly string[] =>
+  [...new Set([...hidden, ...LEGACY_ADDED])].toSorted();
 
 /** Whether kept columns name a key this build has no column for: a later build's, which Save here would drop (D-431). */
 export const keepsUnknownColumns = (

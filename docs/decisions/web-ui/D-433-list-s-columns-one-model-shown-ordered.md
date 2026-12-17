@@ -46,12 +46,16 @@ none and opened a view holding them as one it would not save over.
    and is written back as `cols=` at its next change; since the List writes `cols=` from this build on, a List `fields=` was
    written before Start and Estimate existed, and they stay hidden in it. An asked `cols=` wins over an asked `fields=`. Reading
    `cols=` keeps each hidden column in its place in the order, so a move never shuffles what is out of sight.
-7. **The saved view.** A List view writes `columns: { order?, widths? }` (D-431): the whole order when it is not the standard
-   one, Item left out (always first); a width only where it was changed. The merge rule: a kept order's missing keys are
-   appended at its end, unknown keys are ignored, and **a column shipped after a List view was last saved is hidden in it**
-   (`COLUMNS_SHIPPED`: Start and Estimate, 2026-12-17T00:00Z), so an existing view never gains a column uninvited. The instant
-   errs early on purpose: a view an older build saves on the release's day merely gains Estimate, while a later instant would
-   hide a column this build's person had chosen to show. A Board's fields are read as kept (its card already had `estimate`).
+7. **The saved view.** A List view writes `columns: { order, widths? }` (D-431) every time it is saved: the whole order, even
+   the standard one, Item left out (always first), and a width only where it was changed. The merge rule: a kept order's
+   missing keys are appended at its end, unknown keys are ignored, and **a List view without `columns` was saved before this
+   model and is read as the List of then**: its `fields.hidden` (or, saying none, the default set) hides what it hid, and the
+   columns added with the model (`sinceModel` in the model: Start and Estimate) stay hidden in it. A view with `columns`, and
+   the standard List, take the model's defaults (Estimate shown, Start hidden). The rule reads what the view says, never when
+   it was saved: a rename, a share or an unshare moves `updated_at`, and a copy is a new row, so a rule by time let an old view
+   gain Estimate (and, hiding its own list, Start too) without being modified. Since this build always writes `columns`, a view
+   it saved is never read as an old one, and a tab of an older build still open after the release writes none, so what it saves
+   stays an old view. A Board's fields are read as kept (its card already had `estimate`).
 8. **The guard shrinks again** (amends D-431 point 7, after D-432). A view whose `columns` name only columns this build draws
    opens as itself and is saved over as any view. Only a column key this build has none for, a grouping the List lacks, or a
    chain holding `manual` still open as the nearest view with Save as new alone.
@@ -91,8 +95,11 @@ view with Save as new alone, and nothing stored is lost.
   element per head would split it. The sort zone is layout, not a control.
 - **Fields as a menu of checkbox items** (as before): a menu cannot hold a reorder, a width and the density, and its items cannot
   be walked and moved with the same keys. A dialog with real checkboxes can.
-- **Hiding a shipped column by a marker in the definition** (an always-written `columns`): `columns` is written only when it
-  says something (D-431, `minProperties: 1`), and widening it for a marker would change the contract for one release's merge.
+- **Telling an old view by its time** (`updated_at` against the release's instant, this pull request's first round): a rename,
+  a share, an unshare and a copy change the time and nothing the view shows, so old views gained columns unasked (the
+  independent audit measured it in Chromium and WebKit). What the definition holds is the only thing that says who wrote it.
+- **A marker of its own in `columns`** (a version or a flag): `columns` already says it, as `minProperties: 1` (D-431) is met
+  by the order this build always writes; a new key would widen the contract for one release's merge.
 - **Resetting Fields to the saved view** rather than the standard List: Reset in the views bar already returns to the saved
   view; Fields' button says the default fields, the standard List's.
 - **Drag-reorder in the head, resizing and the head menu** in this pull request: plan PR 5b.

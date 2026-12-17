@@ -331,14 +331,17 @@ describe('the List’s columns in the address and the definition (D-433)', () =>
     return (state.order ?? STANDARD_ORDER).filter((key) => !hidden.has(key));
   };
 
-  test('the standard List writes nothing for its columns, and shows the launch set', () => {
+  test('the standard List writes nothing for its columns in the address, and shows the launch set', () => {
     expect(addressOf(PLAIN_STATE, PLAIN_STATE, LIST)).toMatchObject({
       cols: null,
       w: null,
       fields: null,
     });
     expect(shownIn(stateIn('', PLAIN_STATE, LIST))).toEqual(LAUNCH);
-    expect(definitionOf(PLAIN_STATE, LIST)).toEqual({ v: 1 });
+    expect(definitionOf(PLAIN_STATE, LIST)).toEqual({
+      v: 1,
+      columns: { order: [...STANDARD_ORDER] },
+    });
   });
 
   test('cols= is the shown columns in order; hidden and order read back, and the address round-trips', () => {
@@ -440,7 +443,7 @@ describe('the List’s columns in the address and the definition (D-433)', () =>
     ]);
   });
 
-  test('a view keeps its columns only where they differ: the order whole, the widths changed', () => {
+  test('a List view keeps its whole order, always, and only the widths changed', () => {
     const state: ViewState = {
       ...PLAIN_STATE,
       order: ['due', ...STANDARD_ORDER.filter((key) => key !== 'due')],
@@ -448,8 +451,10 @@ describe('the List’s columns in the address and the definition (D-433)', () =>
     };
     const definition = definitionOf(state, LIST);
     expect(definition.columns).toEqual({ order: [...(state.order ?? [])], widths: { title: 440 } });
-    expect(stateOfDefinition(definition)).toEqual(state);
-    expect(definitionOf({ ...PLAIN_STATE, order: STANDARD_ORDER }, LIST).columns).toBeUndefined();
+    expect(stateOfDefinition(definition, LIST)).toEqual(state);
+    // The standard order is written too: `columns` is what says this build wrote the view (D-433).
+    expect(definitionOf(PLAIN_STATE, LIST).columns).toEqual({ order: [...STANDARD_ORDER] });
+    expect(definitionOf(PLAIN_STATE).columns).toBeUndefined();
   });
 
   test('kept widths are read by their own keys alone: constructor, toString and valueOf are no width', () => {
@@ -464,7 +469,7 @@ describe('the List’s columns in the address and the definition (D-433)', () =>
     expect(state.order?.[0]).toBe('due');
   });
 
-  test('a legacy view opens unmodified, and Save writes back what it held', () => {
+  test('a legacy view opens unmodified, and Save writes back what it showed, with columns', () => {
     const shapes: readonly SavedViewDefinition[] = [
       { v: 1 },
       { v: 1, fields: { hidden: [] } },
@@ -472,29 +477,62 @@ describe('the List’s columns in the address and the definition (D-433)', () =>
       { v: 1, sort: 'due', group: 'status' },
     ];
     for (const shape of shapes) {
-      const base = stateOfDefinition(shape, '2027-01-02T00:00:00.000Z');
+      const base = stateOfDefinition(shape, LIST);
       expect(isModified(base, stateIn('', base, LIST), LIST)).toBe(false);
-      expect(definitionOf(base, LIST)).toEqual(shape);
+      const saved = definitionOf(base, LIST);
+      expect(saved.columns).toEqual({ order: [...STANDARD_ORDER] });
+      // Read back as this build's, it shows the same columns: nothing gained, nothing lost.
+      expect(shownIn(stateOfDefinition(saved, LIST))).toEqual(shownIn(base));
     }
   });
 
-  test('a List view saved before Start and Estimate shipped keeps them hidden; the standard List shows Estimate', () => {
-    const base = stateOfDefinition(
-      { v: 1, fields: { hidden: ['priority'] } },
-      '2026-11-01T09:00:00.000Z',
-    );
-    expect(hiddenOf(base)).toEqual(['estimate', 'priority', 'start']);
-    expect(isModified(base, stateIn('', base, LIST), LIST)).toBe(false);
-    expect(shownIn(stateOfDefinition({ v: 1 }, '2026-11-01T09:00:00.000Z'))).toEqual([
+  test('a List view saved without columns is read as the List of then, whatever its time: Start and Estimate stay hidden', () => {
+    // No timestamp is read: a rename, a share or a duplicate (a new row) of an old view changes none of this.
+    expect(shownIn(stateOfDefinition({ v: 1 }, LIST))).toEqual([
       'status',
       'assignee',
       'due',
       'priority',
     ]);
-    // A Board's estimate is no List column: read without the List's rule, it stays shown.
+    const base = stateOfDefinition({ v: 1, fields: { hidden: ['priority'] } }, LIST);
+    expect(hiddenOf(base)).toEqual(['estimate', 'priority', 'start']);
+    expect(isModified(base, stateIn('', base, LIST), LIST)).toBe(false);
+    // Hiding nothing then meant every column of then: the who-and-when columns show, Start and Estimate do not.
+    expect(shownIn(stateOfDefinition({ v: 1, fields: { hidden: [] } }, LIST))).toEqual([
+      'status',
+      'assignee',
+      'due',
+      'priority',
+      'createdBy',
+      'editedBy',
+      'edited',
+    ]);
+  });
+
+  test('a List view with columns is this build’s: the model’s defaults apply, Estimate shown, Start hidden', () => {
+    expect(
+      shownIn(stateOfDefinition({ v: 1, columns: { order: [...STANDARD_ORDER] } }, LIST)),
+    ).toEqual(['status', 'assignee', 'due', 'priority', 'estimate']);
+    const showsStart = stateOfDefinition(
+      {
+        v: 1,
+        fields: { hidden: ['createdBy', 'edited', 'editedBy'] },
+        columns: { widths: { due: 120 } },
+      },
+      LIST,
+    );
+    expect(shownIn(showsStart)).toContain('start');
+    // A later build's column key keeps it this build's view too: the guard, not the legacy rule, handles it (D-431).
+    expect(
+      shownIn(stateOfDefinition({ v: 1, columns: { order: ['later', 'due'] } }, LIST)),
+    ).toContain('estimate');
+  });
+
+  test('a Board’s fields are read as kept, with or without columns: its estimate is no new List column', () => {
     expect(hiddenOf(stateOfDefinition({ v: 1, fields: { hidden: ['comments'] } }))).toEqual([
       'comments',
     ]);
+    expect(hiddenOf(stateOfDefinition({ v: 1 }))).not.toContain('estimate');
   });
 });
 

@@ -31,6 +31,7 @@ import {
   type World,
 } from '../testing/project-world';
 import { tabMenuPlacement } from './view-bar';
+import { STANDARD_ORDER } from './list-columns';
 
 installDom();
 tallViewports();
@@ -66,8 +67,10 @@ const DUE_SOON = view(1, {
   definition: { v: 1, sort: 'due', only: 'overdue' },
 });
 const MINE = view(2, { name: 'Benim işlerim', definition: { v: 1, only: 'mine' } });
-/** The default hidden set of a List view saved before Start and Estimate shipped: both kept out of it (D-433). */
+/** The default hidden set of a List view saved before the column model: Start and Estimate kept out of it (D-433). */
 const OLD_LIST_HIDDEN = ['createdBy', 'edited', 'editedBy', 'estimate', 'start'];
+/** What this build writes for a List view's columns at their standard order: always written (D-433). */
+const STANDARD_COLUMNS = { order: [...STANDARD_ORDER] };
 
 const answer = (
   views: readonly SavedViewReceived[],
@@ -204,10 +207,10 @@ describe('the views bar (G1.V)', () => {
     expect(world.here()).toContain('only=');
     await person().click(must(main.getAllByRole('button', { name: 'Save view' })[0]));
     await settle();
-    // Saved before Estimate shipped, the view keeps it out of sight, and Save writes that down (D-433).
+    // Saved before the model, the view keeps Estimate out of sight, and Save writes that down with its columns (D-433).
     expect(saves).toEqual([
       {
-        definition: { v: 1, fields: { hidden: OLD_LIST_HIDDEN } },
+        definition: { v: 1, fields: { hidden: OLD_LIST_HIDDEN }, columns: STANDARD_COLUMNS },
         expectedUpdatedAt: MINE.updatedAt,
       },
     ]);
@@ -376,6 +379,7 @@ describe('the views bar (G1.V)', () => {
           { key: 'due', dir: 'desc' },
         ],
         fields: { hidden: OLD_LIST_HIDDEN },
+        columns: STANDARD_COLUMNS,
       },
     ]);
     await leave(world);
@@ -451,6 +455,36 @@ describe('the views bar (G1.V)', () => {
           widths: { due: 120 },
         },
       },
+    ]);
+    await leave(world);
+  });
+
+  test('a List view saved before the model, renamed, shared or copied since, still opens without Start and Estimate (D-433)', async () => {
+    // A rename or a share moves updatedAt past the release, and a copy is a new row: none of it says what the view showed.
+    const old = view(7, {
+      name: 'Eski',
+      createdAt: '2027-01-05T09:00:00.000Z',
+      updatedAt: '2027-01-05T09:00:00.000Z',
+      definition: { v: 1, fields: { hidden: ['priority'] } },
+    });
+    const world = await open({
+      path: `?view=${old.id}`,
+      over: { projectViews: () => Promise.resolve(answer([old])) },
+    });
+    expect(currentOf(world)).toBe('Eski');
+    expect(
+      within(within(world.main()).getByRole('treegrid'))
+        .getAllByRole('columnheader')
+        .map((head) => head.textContent),
+    ).toEqual([
+      '',
+      'Item',
+      'Status',
+      'Assignee',
+      'Due',
+      'Created by',
+      'Last edited by',
+      'Last edited',
     ]);
     await leave(world);
   });

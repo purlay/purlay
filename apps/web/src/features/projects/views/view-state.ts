@@ -35,8 +35,7 @@ import {
   LIST_COLUMNS,
   STANDARD_ORDER,
   columnOrder,
-  hiddenAtShipping,
-  hiddenBeforeShipping,
+  hiddenInLegacy,
   shownOrder,
   widthsAddress,
   widthsIn,
@@ -234,7 +233,7 @@ const columnsIn = (
   if (asked.has('fields'))
     return {
       ...orderPart(orderOf(base)),
-      ...hiddenPart(hiddenBeforeShipping(fieldsIn(read).hidden ?? DEFAULT_HIDDEN)),
+      ...hiddenPart(hiddenInLegacy(fieldsIn(read).hidden ?? DEFAULT_HIDDEN)),
       ...widths,
     };
   if (cols === '') return widths;
@@ -291,15 +290,14 @@ const savedFilterOf = (filter: ItemFilter): NonNullable<SavedViewDefinition['fil
   ...(filter.blocked === undefined ? {} : { blocked: filter.blocked }),
 });
 
-/** The List's columns as a definition keeps them: the whole order where it is not the standard one, the widths changed. */
+/**
+ * The List's columns as a definition keeps them: the whole order, always, and the widths changed. Always written, so a List view
+ * this build saved is never read as one saved before the model (`stateOfDefinition`), and an older build's Save guard (D-431)
+ * keeps its hands off it after a rollback.
+ */
 const savedColumnsOf = (state: ViewState): Pick<SavedViewDefinition, 'columns'> => {
-  const order = orderOf(state);
   const widths = widthsRecord(state.widths ?? []);
-  const kept = {
-    ...(sameList(order, STANDARD_ORDER) ? {} : { order: [...order] }),
-    ...(widths === undefined ? {} : { widths }),
-  };
-  return Object.keys(kept).length === 0 ? {} : { columns: kept };
+  return { columns: { order: [...orderOf(state)], ...(widths === undefined ? {} : { widths }) } };
 };
 
 /**
@@ -321,16 +319,14 @@ export const definitionOf = (state: ViewState, list = false): SavedViewDefinitio
 };
 
 /**
- * A saved view's state. A List view gives `listSavedAt`, when it was last saved: a column shipped after it stays hidden in it
- * (D-433's merge rule), so Start and Estimate never appear uninvited in a List view saved before them. A Board's fields are read
- * as kept: its card's estimate is no new List column.
+ * A saved view's state. A List view (`list`) without `columns` was saved before the model, by this build never (it always writes
+ * them): it is read as the List of then, the columns added with the model hidden (D-433's merge rule). Read off what the view
+ * says, never its time, so a rename, a share or a copy of it changes nothing. A Board's fields are read as kept: its card's
+ * estimate is no new List column.
  */
-export const stateOfDefinition = (
-  definition: SavedViewDefinition,
-  listSavedAt?: string,
-): ViewState => {
+export const stateOfDefinition = (definition: SavedViewDefinition, list = false): ViewState => {
   const kept = definition.fields?.hidden ?? DEFAULT_HIDDEN;
-  const hidden = listSavedAt === undefined ? kept : hiddenAtShipping(kept, listSavedAt);
+  const hidden = list && definition.columns === undefined ? hiddenInLegacy(kept) : kept;
   return {
     only: definition.only ?? null,
     filter: definition.filter ?? {},

@@ -72,6 +72,12 @@ const isStandardId = (id: string): id is ShippedViewKind =>
 /** Where the once-only first-use hint is remembered as seen, per person. */
 const HINT_SEEN = 'purlay.projects.viewsHintSeen';
 
+/** Why a view over the bound is refused: a List's columns crowded out, or another view's filter alone, as it keeps no columns. */
+const tooBigWords = (
+  kind: ShippedViewKind,
+): 'projects.views.tooBig' | 'projects.views.tooBigBoard' =>
+  kind === 'list' ? 'projects.views.tooBig' : 'projects.views.tooBigBoard';
+
 export interface ViewBarInputs {
   readonly projectId: string;
   /** The items in no project: standard views alone, and no saved views asked for. */
@@ -341,7 +347,7 @@ export const useViewBar = ({
         ? definitionOf(state, ask.kind === 'list')
         : { v: 1 as const };
       // Over the bound the server would refuse it: the reason is said, nothing is cut to fit (spec §9.1).
-      if (!definitionFits(definition)) return t('projects.views.tooBig');
+      if (!definitionFits(definition)) return t(tooBigWords(ask.kind));
       try {
         await writes.create({
           id,
@@ -380,7 +386,7 @@ export const useViewBar = ({
     const definition = definitionOf(state, current.kind === 'list');
     if (!definitionFits(definition)) {
       const refused = new Error('saved view definition over its bound');
-      show({ tone: 'error', message: t('projects.views.tooBig') });
+      show({ tone: 'error', message: t(tooBigWords(current.kind)) });
       // Thrown, so Saved is never said for a view not saved; said here, not again by `failed`.
       throw refused;
     }

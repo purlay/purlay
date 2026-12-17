@@ -641,6 +641,40 @@ describe('the views bar (G1.V)', () => {
     await leave(world);
   });
 
+  test('a Board view too big to keep says so without naming columns, which a Board has none of', async () => {
+    const people = Array.from(
+      { length: 120 },
+      (_, at) => `0199155c-8100-7b7f-8c11-${String(at).padStart(12, '0')}`,
+    );
+    const board = view(8, { name: 'Pano', kind: 'board' });
+    const world = await open({
+      path: `?view=${board.id}&assignee=${people.join(',')}`,
+      over: {
+        projectViews: () => Promise.resolve(answer([board])),
+        members: () =>
+          Promise.resolve([
+            ...MEMBERS,
+            ...people.map((each, at) => ({
+              user: aUser(`kisi${String(at)}`, each),
+              role: 'member' as const,
+              joinedAt: WHEN,
+              profile: NO_PROFILE,
+            })),
+          ]),
+      },
+    });
+    await person().click(
+      must(within(world.main()).getAllByRole('button', { name: 'Save view' })[0]),
+    );
+    await settle();
+    expect(
+      await world.view.findByText(
+        'This view holds too many people in its filter to keep. Remove some people from it',
+      ),
+    ).toBeDefined();
+    await leave(world);
+  });
+
   /** A world whose server records every view delete, with whether it was sent to outlive the page. */
   const deleting = async (
     refuse = false,

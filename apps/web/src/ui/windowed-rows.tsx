@@ -206,7 +206,8 @@ export interface WindowedRowsProps<Row> {
   readonly colCount?: number | undefined;
   /**
    * How wide the head and the rows are at least, in px (the List's columns, D-433): wider than the list, they scroll sideways,
-   * and the list says so (`data-scrolled-x`) once they have, for what stays pinned at its left edge to firm its edge.
+   * and the list says so (`data-scrolled-x`) once they have, for what stays pinned at its left edge to firm its edge, and while
+   * any of them lies past its right edge (`data-more-x`), for a cue that there is more to see.
    */
   readonly minWidth?: number | undefined;
   /**
@@ -299,8 +300,24 @@ export const WindowedRows = <Row,>({
   const pressing = useRef(false);
   // Whether rows run under the head, which then lifts with an edge.
   const [scrolled, setScrolled] = useState(false);
-  // Whether the rows are scrolled sideways, for a list wider than itself.
+  // Whether the rows are scrolled sideways, and whether any of them lies past the right edge, for a list wider than itself.
   const [scrolledX, setScrolledX] = useState(false);
+  const [moreX, setMoreX] = useState(false);
+  /** Reads where the rows stand sideways: a scroll, a frame of another width or other columns may each change it. */
+  // What was last read, so a scroll that changes neither asks no render: most of a fling's events change nothing (D-369).
+  const readX = useRef({ scrolled: false, more: false });
+  const measureX = useCallback(
+    (element: HTMLElement): void => {
+      if (minWidth === undefined) return;
+      const scrolledNow = element.scrollLeft > 0;
+      // A pixel's slack: a zoomed page rounds the widths, and the last pixel is no column out of sight.
+      const moreNow = element.scrollLeft + element.clientWidth < element.scrollWidth - 1;
+      if (scrolledNow !== readX.current.scrolled) setScrolledX(scrolledNow);
+      if (moreNow !== readX.current.more) setMoreX(moreNow);
+      readX.current = { scrolled: scrolledNow, more: moreNow };
+    },
+    [minWidth],
+  );
   const wide = minWidth === undefined ? undefined : { minWidth };
   const headHeight = head?.height ?? 0;
   const headRows = head === undefined ? 0 : 1;
@@ -316,12 +333,18 @@ export const WindowedRows = <Row,>({
       setHeight(element.clientHeight);
       // The kept offset may trail the real one by less than a row (scrolls inside the window are not kept).
       setScrollTop(element.scrollTop);
+      measureX(element);
     });
     observer.observe(element);
     return (): void => {
       observer.disconnect();
     };
-  }, []);
+  }, [measureX]);
+
+  // Other columns make the rows wider or narrower without the frame changing.
+  useLayoutEffect(() => {
+    if (viewport.current !== null) measureX(viewport.current);
+  }, [minWidth, measureX]);
 
   useLayoutEffect(() => {
     if (toFocus === null) return;
@@ -523,10 +546,10 @@ export const WindowedRows = <Row,>({
         const next = windowAt(top);
         if (next.start !== start || next.end !== end) setScrollTop(top);
         if (head !== undefined && top > 0 !== scrolled) setScrolled(top > 0);
-        const sideways = event.currentTarget.scrollLeft > 0;
-        if (minWidth !== undefined && sideways !== scrolledX) setScrolledX(sideways);
+        measureX(event.currentTarget);
       }}
       data-scrolled-x={scrolledX ? '' : undefined}
+      data-more-x={moreX ? '' : undefined}
       style={pinnedWidth === undefined ? undefined : { scrollPaddingLeft: pinnedWidth }}
       className="relative h-full overflow-auto contain-strict"
     >

@@ -424,7 +424,11 @@ describe('a head row of column heads inside the scroller (the List, D-429)', () 
   const aHeadedList = (
     count: number,
     height: number,
-    extra: { readonly insetBottom?: number; readonly columns?: readonly string[] } = {},
+    extra: {
+      readonly insetBottom?: number;
+      readonly columns?: readonly string[];
+      readonly minWidth?: number;
+    } = {},
   ): ReturnType<typeof render> & { readonly drawWith: (columns: readonly string[]) => void } => {
     observeResizes();
     const { columns: shown = COLUMNS, ...rest } = extra;
@@ -534,6 +538,49 @@ describe('a head row of column heads inside the scroller (the List, D-429)', () 
     expectFocusOn(head(view, 'status'));
     press('Escape');
     expectFocusOn(view.getByText('Row 1'));
+  });
+
+  test('says there is more to the right until the rows reach their end, as they scroll and as the frame changes', () => {
+    const view = aHeadedList(50, 320, { minWidth: 1000 });
+    const grid = view.getByRole('grid');
+    const sized = (client: number, content: number, left: number): void => {
+      Object.defineProperty(grid, 'clientWidth', { configurable: true, value: client });
+      Object.defineProperty(grid, 'scrollWidth', { configurable: true, value: content });
+      Object.defineProperty(grid, 'scrollLeft', {
+        configurable: true,
+        writable: true,
+        value: left,
+      });
+    };
+    sized(600, 1000, 0);
+    act(() => {
+      resized?.();
+    });
+    expect(grid.hasAttribute('data-more-x')).toBe(true);
+    expect(grid.hasAttribute('data-scrolled-x')).toBe(false);
+    sized(600, 1000, 400);
+    fireEvent.scroll(grid);
+    expect(grid.hasAttribute('data-more-x')).toBe(false);
+    expect(grid.hasAttribute('data-scrolled-x')).toBe(true);
+    // A wider frame holds every column: nothing to the right, nothing scrolled.
+    sized(1200, 1200, 0);
+    act(() => {
+      resized?.();
+    });
+    expect(grid.hasAttribute('data-more-x')).toBe(false);
+    expect(grid.hasAttribute('data-scrolled-x')).toBe(false);
+  });
+
+  test('a list that never scrolls sideways says nothing of more to the right', () => {
+    const view = aHeadedList(50, 320);
+    const grid = view.getByRole('grid');
+    Object.defineProperty(grid, 'clientWidth', { configurable: true, value: 600 });
+    Object.defineProperty(grid, 'scrollWidth', { configurable: true, value: 1000 });
+    act(() => {
+      resized?.();
+    });
+    fireEvent.scroll(grid);
+    expect(grid.hasAttribute('data-more-x')).toBe(false);
   });
 
   test('a head the keys reach is scrolled the least that shows it, at once, never by the focus itself', () => {

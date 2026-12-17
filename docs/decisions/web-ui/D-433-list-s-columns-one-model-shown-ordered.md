@@ -29,7 +29,11 @@ none and opened a view holding them as one it would not save over.
    surface over what scrolls under them, and Item's edge firms from the divider to the strong edge once the rows are scrolled
    sideways. A cell or head the focus moves to is scrolled clear of the pinned columns (the scroller's left scroll padding, WCAG
    2.4.11); a head the keys reach is scrolled whole into sight, the least that shows it and at once, since focus alone left a
-   sticky head at the far edge mostly out of view. A stage, a group heading, an add line or a refusal is one cell as wide as the frame, held at its left edge, so its
+   sticky head at the far edge mostly out of view. **Cues at the edges**: while any column lies past the frame's right edge
+   (`data-more-x` on the scroller), a soft shadow (`shadow-float`, cast in by a strip just outside the edge) says there is more,
+   since macOS hides the scrollbar; while columns have gone under the pinned Item, the same shadow is cast from Item's edge
+   beside its firmer rule. Each fades in and out with the scroll (an opacity change, kept under reduced motion as it moves
+   nothing). Forced colours drop shadows, and Windows, the one system with them, then draws its scrollbar. A stage, a group heading, an add line or a refusal is one cell as wide as the frame, held at its left edge, so its
    words stay in sight. The 1360 px narrowing, the priority bars dropped below it, and the Priority column's absence below
    1180 px are gone (amends D-429). The standard List's columns are 948 px wide, so a window under about 1350 px with the
    sidebar open (1280 included) scrolls them sideways with Item pinned and capped, and a row's hover tools, at Item's end, stand

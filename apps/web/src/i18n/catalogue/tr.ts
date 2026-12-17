@@ -2681,7 +2681,7 @@ export const tr = {
   'projects.toolbar.fieldsMove': 'Alt+Yukarı ya da Alt+Aşağı ile taşınır',
   'projects.toolbar.fieldsWidth': '{width} px',
   'projects.toolbar.fieldsWidthReset': '{name}: {width} px. Varsayılana döndür ({standard} px)',
-  'projects.toolbar.fieldsWidthBack': '{name} yeniden {width} px',
+  'projects.toolbar.fieldsWidthBack': '{name} varsayılan genişliğe döndü ({width} px)',
   'projects.toolbar.fieldsHiddenStays': '{name} gizli. Taşımak için önce gösterin',
   'projects.toolbar.fieldsShown': '{name} gösterildi',
   'projects.toolbar.fieldsHidden': '{name} gizlendi',

@@ -145,14 +145,16 @@ describe('the List’s Fields', () => {
     );
     expect(within(dialog).getByRole('status').textContent).toBe('Due moved to place 3');
     expect(document.activeElement?.getAttribute('aria-label')).toBe('Due');
-    // Start itself, hidden, has no place the address keeps: nothing moves and nothing is said.
+    // Start itself, hidden, has no place the address keeps: nothing moves, and it is said why.
     within(dialog).getByRole('checkbox', { name: 'Start' }).focus();
     await person().keyboard('{Alt>}{ArrowUp}{/Alt}');
     await settle();
     expect(decodeURIComponent(world.here())).toContain(
       'cols=status,due,assignee,priority,estimate',
     );
-    expect(within(dialog).getByRole('status').textContent).toBe('Due moved to place 3');
+    expect(within(dialog).getByRole('status').textContent).toBe(
+      'Start is hidden. Show it to move it',
+    );
     const startLine = within(dialog).getByRole('checkbox', { name: 'Start' }).closest('li');
     expect(startLine?.getAttribute('draggable')).toBe('false');
     await leave(world);

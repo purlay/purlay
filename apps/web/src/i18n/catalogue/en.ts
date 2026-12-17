@@ -2723,6 +2723,7 @@ export const en = {
   'projects.toolbar.fieldsWidth': '{width}px',
   'projects.toolbar.fieldsWidthReset': '{name}: {width}px. Back to the standard {standard}px',
   'projects.toolbar.fieldsWidthBack': '{name} back to {width}px',
+  'projects.toolbar.fieldsHiddenStays': '{name} is hidden. Show it to move it',
   'projects.toolbar.fieldsShown': '{name} shown',
   'projects.toolbar.fieldsHidden': '{name} hidden',
   'projects.toolbar.fieldsMoved': '{name} moved to place {place}',

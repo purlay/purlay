@@ -123,7 +123,10 @@ export const FieldsPopover = ({
     event.stopPropagation();
     const step = event.key === 'ArrowUp' ? -1 : 1;
     if (event.altKey) {
-      move(key, movedAmongShown(order, hiddenSet, key, step));
+      // A hidden column has no place the address keeps (`cols=`): said, so the key is not met with silence.
+      if (hiddenSet.has(key))
+        setSaid(t('projects.toolbar.fieldsHiddenStays', { name: nameOf(key) }));
+      else move(key, movedAmongShown(order, hiddenSet, key, step));
       return;
     }
     const boxes = [...(content.current?.querySelectorAll<HTMLElement>('[data-field-box]') ?? [])];

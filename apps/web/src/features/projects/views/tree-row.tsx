@@ -17,29 +17,39 @@ import type { ListDrag } from './manual-order';
 import type { Note, ProjectWork, WorkActions, WorkView } from './project-views';
 import { Assignee, Person, StatusMenu } from './row-parts';
 import type { Line } from './tree-lines';
-import { LIST_FIELDS } from '../parts/view-fields';
+import { timeWords } from '../estimate';
 
-/** The columns' widths, as the design narrows them at 1360; below 1180 the List draws no Priority column (`useBelowLaptop`). */
-export const COL = {
+/** The box's column and a status pill's, as a carried row and a phone's row draw them: the desk's grid sizes its own. */
+const COL = {
   check: 'w-9 shrink-0',
-  status: 'w-list-status shrink-0 max-desk:w-list-status-narrow',
-  who: 'w-list-who shrink-0 max-desk:w-list-who-narrow',
-  due: 'w-list-due shrink-0 max-desk:w-list-due-narrow max-laptop:w-list-due-laptop',
-  prio: 'w-list-prio shrink-0 max-desk:w-list-prio-narrow',
-  // The who-and-when columns (notion-gap #2), hidden until a view shows them: a person's width and a date's.
-  createdBy: 'w-list-who shrink-0 max-desk:w-list-who-narrow',
-  editedBy: 'w-list-who shrink-0 max-desk:w-list-who-narrow',
-  edited: 'w-list-due shrink-0 max-desk:w-list-due-narrow max-laptop:w-list-due-laptop',
+  status: 'w-list-status shrink-0',
 } as const;
 const cellClasses = 'flex h-full min-w-0 items-center px-2';
+/** A column of numbers: against its end edge, with the 16 px gutter of the spec's numeric cells (review visual N4). */
+const endCellClasses = 'flex h-full min-w-0 items-center justify-end pr-4 pl-2';
 
-/** The List's columns in the order they are drawn: the box, the item, then the fields it does not hide (D-429). */
-export const listColumns = (hidden: ReadonlySet<string>): readonly string[] => [
-  'check',
-  'title',
-  ...LIST_FIELDS.map((field) => field.key).filter((key) => !hidden.has(key)),
-];
+/**
+ * The desk's row is a grid on the frame's columns (`--cols`, `list-columns.ts`), so a width a view keeps is one CSS value and
+ * draws no row again (D-433). While the columns are wider than the frame (`data-pinned` on it), the box and Item stay at its left
+ * edge, on the row's own surface, Item's edge firming once the rows are scrolled sideways.
+ */
+export const ROW_GRID: React.CSSProperties = { gridTemplateColumns: 'var(--cols)' };
+/**
+ * A line of one cell spanning the columns (a stage, a group, an add line, a refusal): as wide as the frame (`--list-frame`) and
+ * held at its left edge, so its words stay in sight while the columns are scrolled sideways.
+ */
+export const SPANNING: React.CSSProperties = {
+  position: 'sticky',
+  left: 0,
+  width: 'var(--list-frame)',
+};
+export const PINNED_BOX =
+  '[[data-pinned]_&]:sticky [[data-pinned]_&]:left-0 [[data-pinned]_&]:z-raised [[data-pinned]_&]:bg-inherit';
+export const PINNED_ITEM =
+  '[[data-pinned]_&]:sticky [[data-pinned]_&]:left-9 [[data-pinned]_&]:z-raised [[data-pinned]_&]:bg-inherit [[data-pinned]_&]:border-r-hairline [[data-pinned]_&]:border-table-divider [[data-scrolled-x]_&]:border-edge-strong';
 const phoneOff = 'max-phone:hidden';
+const PHONE_COLUMNS: readonly string[] = ['check', 'title'];
+const PHONE_COLUMNS_STATUS: readonly string[] = ['check', 'title', 'status'];
 /**
  * On a phone the box's column costs a title's room (D-383), so it is drawn only while rows are chosen (`data-choosing` on the
  * List, set once a held row or Space chose one, D-415); at rest it stays out of the flow, unseen and untouched, for a screen
@@ -82,13 +92,15 @@ export interface RowContext {
   readonly itemsNow: () => readonly SnapshotItem[];
   /** Whether the List shows the manual order a step changes (`listDrag`). */
   readonly order: ListDrag;
-  /** The columns the view hides (`parts/view-fields.ts`), and Priority below a laptop's width. */
+  /** The columns the view hides (`parts/view-fields.ts`). */
   readonly hidden: ReadonlySet<string>;
   /**
-   * The columns drawn, in order (`listColumns`), whose places the cells name (`aria-colindex`); none on a phone, whose row is
+   * The columns drawn, in order (`drawnColumns`), whose places the cells name (`aria-colindex`); none on a phone, whose row is
    * no table of columns.
    */
   readonly columns: readonly string[] | null;
+  /** The person columns narrowed to their faces (64 px or less, spec §3.2): their cells leave the name out. */
+  readonly facesOnly: ReadonlySet<string>;
   /** The day an instant falls on in the workspace's zone (`useWorkspaceDays`), read once for every row. */
   readonly dayOf: (instant: string) => string;
 }
@@ -173,6 +185,437 @@ export const RowBody = memo(function RowBody({
   const done = item.state === 'done';
   const key = keyOf(item);
   const childrenDone = children.filter((child) => child.state === 'done').length;
+  // A phone's row is the box, the title with its line under it, and the status pill: no table of columns (D-429).
+  const phoneColumns = hidden.has('status') ? PHONE_COLUMNS : PHONE_COLUMNS_STATUS;
+  /** A cell by its column's key: the box, Item, then the fields (`list-columns.ts`). */
+  const cellOf = (column: string): React.JSX.Element | null => {
+    switch (column) {
+      case 'check':
+        return (
+          <div
+            key="check"
+            role="gridcell"
+            aria-colindex={at('check')}
+            className={cn(
+              COL.check,
+              'flex h-full items-center px-2',
+              phoneChooseCellClasses,
+              PINNED_BOX,
+            )}
+          >
+            {/* Every row shows its box, the open one too (D-383: the owner's "always visible"; the design drew none on the open
+            row). The open row keeps only its quick actions off. */}
+            {!work.rights.edit ? null : (
+              <button
+                type="button"
+                role="checkbox"
+                tabIndex={-1}
+                aria-checked={isChosen}
+                aria-label={t('projects.list.select', { title: item.title })}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  choose(item.id, event.shiftKey);
+                }}
+                // Drawn at rest on every row (owner, after v0.10.0): a box shown only under the pointer hid that rows can be chosen.
+                className={chooseBoxClasses(isChosen)}
+              >
+                {isChosen && (
+                  <WorkGlyph
+                    name="check"
+                    size="xs"
+                    className={movementClass('mark-settle', reduced)}
+                  />
+                )}
+              </button>
+            )}
+          </div>
+        );
+      case 'title':
+        return (
+          <div
+            key="title"
+            role="gridcell"
+            aria-colindex={at('title')}
+            className={cn(
+              'relative flex h-full min-w-0 flex-1 items-center gap-2 pr-2',
+              PINNED_ITEM,
+            )}
+            style={{
+              paddingInlineStart: `calc(var(--space-6) * ${String(line.depth - 1)} + var(--space-1))`,
+            }}
+          >
+            {Array.from({ length: line.depth - 1 }, (_, at) => (
+              <span
+                key={at}
+                aria-hidden="true"
+                className={cn(
+                  'absolute top-0 w-hair bg-table-divider',
+                  line.last && at === line.depth - 2 ? 'bottom-1/2' : 'bottom-0',
+                )}
+                style={{ left: `calc(var(--space-6) * ${String(at)} + var(--space-3-25))` }}
+              />
+            ))}
+            {line.depth > 1 && (
+              // From its parent's stroke to 2px short of where the row's own content starts (its 4px inset).
+              <span
+                aria-hidden="true"
+                className="absolute top-1/2 h-hair w-3 bg-table-divider"
+                style={{
+                  left: `calc(var(--space-6) * ${String(line.depth - 2)} + var(--space-3-5))`,
+                }}
+              />
+            )}
+            {line.hasChildren ? (
+              <button
+                type="button"
+                tabIndex={-1}
+                aria-expanded={line.expanded}
+                aria-label={t(line.expanded ? 'projects.work.collapse' : 'projects.work.expand', {
+                  title: item.title,
+                })}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  open(line, !line.expanded);
+                }}
+                className="relative inline-grid size-5 shrink-0 place-items-center rounded-check text-ink-tertiary transition-colors duration-hover ease-standard after:absolute after:-inset-1 hover:bg-tint-hover hover:text-ink max-phone:after:-inset-y-3 max-phone:after:-right-5 max-phone:after:-left-1"
+              >
+                <WorkGlyph
+                  name="chevron"
+                  size="sm"
+                  turned={!line.expanded}
+                  className="transition-transform duration-opening ease-standard"
+                />
+              </button>
+            ) : (
+              <span aria-hidden="true" className="w-5 shrink-0" />
+            )}
+            <span className="flex min-w-0 flex-1 flex-col gap-0-5">
+              <span className="flex min-w-0 items-center gap-2 max-phone:flex-wrap">
+                <WorkGlyph
+                  name="task"
+                  size={line.depth === 1 ? 'md' : 'sm'}
+                  className={cn('text-ink-tertiary', phoneChoosingOff)}
+                />
+                {key === '' ? null : (
+                  <span className="min-w-key shrink-0 text-fine-loose text-ink-tertiary tabular-nums">
+                    {key}
+                  </span>
+                )}
+                <span
+                  className={cn(
+                    // On a phone a title wraps; in a windowed List, whose rows are one height, at two lines at most (G0c UX-H2).
+                    'min-w-0 truncate max-phone:flex-1 max-phone:basis-0 max-phone:whitespace-normal max-phone:[[data-windowed]_&]:line-clamp-2',
+                    done ? 'text-ink-tertiary' : 'text-ink',
+                  )}
+                  title={item.title}
+                >
+                  {item.title}
+                </span>
+                {blockedCount > 0 ? (
+                  <BlockedChip itemId={item.id} count={blockedCount} className={phoneOff} />
+                ) : null}
+                {/* With the panel open the title keeps its room: Blocks is the quieter fact, and goes first. */}
+                {blocksCount > 0 && !opened ? (
+                  <BlocksChip count={blocksCount} className={phoneOff} />
+                ) : null}
+                {blockedCount > 0 ? (
+                  <VisuallyHidden>{blockedSentence(t, firstBlocker, blockedCount)}</VisuallyHidden>
+                ) : null}
+                {blocksCount > 0 ? (
+                  <VisuallyHidden>{blocksSentence(t, blocksCount)}</VisuallyHidden>
+                ) : null}
+                {children.length > 0 && (
+                  <span
+                    title={t('projects.list.subDone')}
+                    className="inline-flex shrink-0 items-center gap-1 text-fine-loose text-ink-tertiary tabular-nums"
+                  >
+                    <WorkGlyph name="sub" size="xs" />
+                    {`${format.number(childrenDone)}/${format.number(children.length)}`}
+                  </span>
+                )}
+                {item.commentCount > 0 && (
+                  <span
+                    className={cn(
+                      'inline-flex shrink-0 items-center gap-1 text-fine-loose text-ink-tertiary tabular-nums',
+                      phoneOff,
+                    )}
+                  >
+                    <WorkGlyph name="comment" size="xs" />
+                    <span aria-hidden="true">{format.number(item.commentCount)}</span>
+                    <VisuallyHidden>
+                      {t('projects.list.comments', { count: item.commentCount })}
+                    </VisuallyHidden>
+                  </span>
+                )}
+                {noted !== undefined && !noted.refused ? (
+                  <span
+                    className="min-w-0 truncate text-fine-loose text-pill-amber-ink"
+                    title={noted.words}
+                  >
+                    {noted.words}
+                  </span>
+                ) : noted?.refused === true && noted.blocked === undefined ? (
+                  <span
+                    className="min-w-0 truncate text-fine-loose text-pill-red-ink"
+                    title={noted.words}
+                  >
+                    {noted.words}
+                  </span>
+                ) : (
+                  !line.expanded &&
+                  line.overdueBelow > 0 && (
+                    // On a phone it is said on the line under the title, beside the date (G0c UX-H2): beside the title it took a
+                    // line of its own, and a windowed row has room for two.
+                    <span className={cn(pillLook('red', 'sm'), 'shrink-0', phoneOff)}>
+                      {t('projects.work.overdueBelow', { count: line.overdueBelow })}
+                    </span>
+                  )
+                )}
+              </span>
+              <span className="hidden items-center gap-2 text-fine text-ink-tertiary tabular-nums max-phone:flex">
+                {blockedCount > 0 ? <BlockedChip itemId={item.id} count={blockedCount} /> : null}
+                {blocksCount > 0 ? <BlocksChip count={blocksCount} /> : null}
+                {noted === undefined && !line.expanded && line.overdueBelow > 0 ? (
+                  <span className={cn(pillLook('red', 'sm'), 'shrink-0')}>
+                    {t('projects.work.overdueBelow', { count: line.overdueBelow })}
+                  </span>
+                ) : null}
+                {due === null ? null : (
+                  <span className={overdue ? 'font-medium text-pill-red-ink' : ''}>
+                    {overdue
+                      ? t('projects.work.dueLate', { date: shortDay(locale, due) })
+                      : shortDay(locale, due)}
+                  </span>
+                )}
+                <Assignee work={work} item={item} named={false} />
+              </span>
+            </span>
+            {/* A refusal beside the title has the room the quick actions would cover (G0 minor 11). */}
+            {opened || noted?.refused === true ? null : (
+              <div
+                role="group"
+                aria-label={t('projects.list.quick')}
+                // Only the buttons take a click (G0 minor 8): the space around them is the row's, which opens the item.
+                className="pointer-events-none absolute top-1/2 right-2 z-sticky flex -translate-y-1/2 gap-0-5 rounded-row bg-table-surface p-0-5 opacity-0 shadow-raised-edge transition-opacity duration-hover ease-standard group-hover:opacity-100 group-hover:*:pointer-events-auto group-focus-within:opacity-100 group-focus-within:*:pointer-events-auto max-phone:hidden"
+              >
+                {/* The quick add, as a stage's heading has one (owner, after v0.10.0): under the row where something can go
+                under it, beside it at the deepest level. In the tree only: a grouped List has no place under a row; and
+                never under a closed stage. */}
+                {work.rights.edit && ctx.grouping === null && ctx.canAddUnder(item) ? (
+                  <WorkIconButton
+                    glyph="plus"
+                    size="sm"
+                    tabIndex={-1}
+                    label={t(
+                      item.depth < WORK_ITEM_DEPTH_MAX
+                        ? 'projects.list.addSub'
+                        : 'projects.list.addBeside',
+                    )}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      ctx.addUnder(item);
+                    }}
+                    // Its press 32 over its 28 (`.tmp/ui-rules.md`, Fitts), out to the gap beside it.
+                    className="relative after:absolute after:-inset-0-5"
+                  />
+                ) : null}
+                <WorkIconButton
+                  glyph="arrow-right"
+                  size="sm"
+                  tabIndex={-1}
+                  label={t('projects.list.open')}
+                  shortcut="Enter"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    actions.open(item.id);
+                  }}
+                />
+                <WorkIconButton
+                  glyph="link"
+                  size="sm"
+                  tabIndex={-1}
+                  label={t('projects.list.copyLink')}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    ctx.copyLink(item);
+                  }}
+                />
+                <ItemMenu
+                  work={work}
+                  actions={actions}
+                  item={item}
+                  place="row"
+                  me={ctx.me}
+                  label={t('projects.list.moreFor', { key: ctx.keyOf(item) })}
+                  itemsNow={ctx.itemsNow}
+                  order={ctx.order}
+                  trigger={
+                    <WorkIconButton
+                      glyph="more"
+                      size="sm"
+                      tabIndex={-1}
+                      {...ITEM_MENU_TRIGGER}
+                      label={t('projects.list.moreFor', { key: ctx.keyOf(item) })}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                      }}
+                    />
+                  }
+                  onCopyLink={() => {
+                    ctx.copyLink(item);
+                  }}
+                  onMove={(parent) => {
+                    ctx.moveUnder(item, parent);
+                  }}
+                  onDelete={() => {
+                    ctx.askDelete(item.id);
+                  }}
+                />
+              </div>
+            )}
+          </div>
+        );
+      case 'status':
+        return (
+          <div
+            key="status"
+            role="gridcell"
+            aria-colindex={at('status')}
+            className={cn(cellClasses, 'max-phone:w-auto max-phone:pr-2')}
+          >
+            <StatusMenu
+              work={work}
+              move={ctx.moveStatus}
+              item={item}
+              tabIndex={stop}
+              // A status moves a row only where the List is grouped by status: measuring every row for a move that cannot
+              // happen forces the page's layout in the change's own task (D-366's budget).
+              {...(ctx.grouping === 'status' ? { onBeforeChange: measure } : {})}
+            />
+          </div>
+        );
+      case 'assignee':
+        return (
+          <div
+            key="assignee"
+            role="gridcell"
+            aria-colindex={at('assignee')}
+            className={cellClasses}
+          >
+            <Assignee work={work} item={item} named={!ctx.facesOnly.has('assignee')} />
+          </div>
+        );
+      case 'start':
+        return (
+          <div
+            key="start"
+            role="gridcell"
+            aria-colindex={at('start')}
+            className={cn(cellClasses, 'text-control font-normal tabular-nums whitespace-nowrap')}
+          >
+            {item.startsOn === null ? (
+              <span className="text-ink-faint">—</span>
+            ) : (
+              <span className="text-ink-secondary">{shortDay(locale, item.startsOn)}</span>
+            )}
+          </div>
+        );
+      case 'due':
+        return (
+          <div
+            key="due"
+            role="gridcell"
+            aria-colindex={at('due')}
+            className={cn(cellClasses, 'text-control font-normal tabular-nums whitespace-nowrap')}
+          >
+            {due === null ? (
+              <span className="text-ink-tertiary">—</span>
+            ) : overdue ? (
+              <span
+                className="font-medium text-pill-red-ink"
+                title={t('projects.list.daysOverdue', { count: daysFrom(due, work.today) })}
+              >
+                {shortDay(locale, due)}
+                <VisuallyHidden>{`, ${t('projects.list.daysOverdue', { count: daysFrom(due, work.today) })}`}</VisuallyHidden>
+              </span>
+            ) : (
+              <span className="text-ink-secondary">{shortDay(locale, due)}</span>
+            )}
+          </div>
+        );
+      case 'priority':
+        return (
+          <div
+            key="priority"
+            role="gridcell"
+            aria-colindex={at('priority')}
+            className={cellClasses}
+          >
+            <PriorityMark
+              priority={item.priority}
+              label={t(`projects.priority.${item.priority}`)}
+              compact
+            />
+          </div>
+        );
+      case 'estimate':
+        return (
+          <div
+            key="estimate"
+            role="gridcell"
+            aria-colindex={at('estimate')}
+            className={cn(
+              endCellClasses,
+              'text-control font-normal tabular-nums whitespace-nowrap',
+            )}
+          >
+            {item.estimateMinutes === null ? (
+              <span className="text-ink-faint">—</span>
+            ) : (
+              <span className="text-ink-secondary">{timeWords(t, item.estimateMinutes)}</span>
+            )}
+          </div>
+        );
+      case 'createdBy':
+        return (
+          <div
+            key="createdBy"
+            role="gridcell"
+            aria-colindex={at('createdBy')}
+            className={cn(cellClasses, 'text-control font-normal')}
+          >
+            <Person work={work} personId={item.createdBy} named={!ctx.facesOnly.has('createdBy')} />
+          </div>
+        );
+      case 'editedBy':
+        return (
+          <div
+            key="editedBy"
+            role="gridcell"
+            aria-colindex={at('editedBy')}
+            className={cn(cellClasses, 'text-control font-normal')}
+          >
+            <Person work={work} personId={item.updatedBy} named={!ctx.facesOnly.has('editedBy')} />
+          </div>
+        );
+      case 'edited':
+        return (
+          <div
+            key="edited"
+            role="gridcell"
+            aria-colindex={at('edited')}
+            className={cn(
+              cellClasses,
+              'text-control font-normal text-ink-secondary tabular-nums whitespace-nowrap',
+            )}
+          >
+            {shortDay(locale, dayOf(item.updatedAt))}
+          </div>
+        );
+      default:
+        return null;
+    }
+  };
   return (
     <div
       ref={(element) => {
@@ -182,379 +625,21 @@ export const RowBody = memo(function RowBody({
       onAnimationEnd={() => {
         if (movingBack) actions.movedBack(item.id);
       }}
+      style={columns === null ? undefined : ROW_GRID}
       className={cn(
         // Its tint layer, under its words: a new row's highlight plays on it (`tree-view.tsx`, addendum Q8).
-        'relative isolate flex h-full items-center border-b-hairline border-table-divider text-row transition-colors duration-hover ease-standard after:pointer-events-none after:absolute after:inset-0 after:-z-10 after:bg-table-selected after:opacity-0 max-phone:items-start max-phone:py-2',
+        'relative isolate h-full items-center border-b-hairline border-table-divider text-row transition-colors duration-hover ease-standard after:pointer-events-none after:absolute after:inset-0 after:-z-10 after:bg-table-selected after:opacity-0 max-phone:items-start max-phone:py-2',
+        columns === null ? 'flex' : 'grid',
         opened
           ? 'bg-table-selected shadow-open-row hover:bg-table-selected-hover'
           : isChosen
             ? 'bg-table-selected hover:bg-table-selected-hover'
-            : 'hover:bg-table-hover group-data-menu-for:bg-table-hover',
+            : // Its own surface at rest, which the pinned box and Item take up (`bg-inherit`) over what scrolls under them.
+              'bg-table-surface hover:bg-table-hover group-data-menu-for:bg-table-hover',
         movingBack && movementClass('move-back', reduced),
       )}
     >
-      <div
-        role="gridcell"
-        aria-colindex={at('check')}
-        className={cn(COL.check, 'flex h-full items-center px-2', phoneChooseCellClasses)}
-      >
-        {/* Every row shows its box, the open one too (D-383: the owner's "always visible"; the design drew none on the open
-            row). The open row keeps only its quick actions off. */}
-        {!work.rights.edit ? null : (
-          <button
-            type="button"
-            role="checkbox"
-            tabIndex={-1}
-            aria-checked={isChosen}
-            aria-label={t('projects.list.select', { title: item.title })}
-            onClick={(event) => {
-              event.stopPropagation();
-              choose(item.id, event.shiftKey);
-            }}
-            // Drawn at rest on every row (owner, after v0.10.0): a box shown only under the pointer hid that rows can be chosen.
-            className={chooseBoxClasses(isChosen)}
-          >
-            {isChosen && (
-              <WorkGlyph name="check" size="xs" className={movementClass('mark-settle', reduced)} />
-            )}
-          </button>
-        )}
-      </div>
-      <div
-        role="gridcell"
-        aria-colindex={at('title')}
-        className="relative flex h-full min-w-0 flex-1 items-center gap-2 pr-2"
-        style={{
-          paddingInlineStart: `calc(var(--space-6) * ${String(line.depth - 1)} + var(--space-1))`,
-        }}
-      >
-        {Array.from({ length: line.depth - 1 }, (_, at) => (
-          <span
-            key={at}
-            aria-hidden="true"
-            className={cn(
-              'absolute top-0 w-hair bg-table-divider',
-              line.last && at === line.depth - 2 ? 'bottom-1/2' : 'bottom-0',
-            )}
-            style={{ left: `calc(var(--space-6) * ${String(at)} + var(--space-3-25))` }}
-          />
-        ))}
-        {line.depth > 1 && (
-          // From its parent's stroke to 2px short of where the row's own content starts (its 4px inset).
-          <span
-            aria-hidden="true"
-            className="absolute top-1/2 h-hair w-3 bg-table-divider"
-            style={{
-              left: `calc(var(--space-6) * ${String(line.depth - 2)} + var(--space-3-5))`,
-            }}
-          />
-        )}
-        {line.hasChildren ? (
-          <button
-            type="button"
-            tabIndex={-1}
-            aria-expanded={line.expanded}
-            aria-label={t(line.expanded ? 'projects.work.collapse' : 'projects.work.expand', {
-              title: item.title,
-            })}
-            onClick={(event) => {
-              event.stopPropagation();
-              open(line, !line.expanded);
-            }}
-            className="relative inline-grid size-5 shrink-0 place-items-center rounded-check text-ink-tertiary transition-colors duration-hover ease-standard after:absolute after:-inset-1 hover:bg-tint-hover hover:text-ink max-phone:after:-inset-y-3 max-phone:after:-right-5 max-phone:after:-left-1"
-          >
-            <WorkGlyph
-              name="chevron"
-              size="sm"
-              turned={!line.expanded}
-              className="transition-transform duration-opening ease-standard"
-            />
-          </button>
-        ) : (
-          <span aria-hidden="true" className="w-5 shrink-0" />
-        )}
-        <span className="flex min-w-0 flex-1 flex-col gap-0-5">
-          <span className="flex min-w-0 items-center gap-2 max-phone:flex-wrap">
-            <WorkGlyph
-              name="task"
-              size={line.depth === 1 ? 'md' : 'sm'}
-              className={cn('text-ink-tertiary', phoneChoosingOff)}
-            />
-            {key === '' ? null : (
-              <span className="min-w-key shrink-0 text-fine-loose text-ink-tertiary tabular-nums">
-                {key}
-              </span>
-            )}
-            <span
-              className={cn(
-                // On a phone a title wraps; in a windowed List, whose rows are one height, at two lines at most (G0c UX-H2).
-                'min-w-0 truncate max-phone:flex-1 max-phone:basis-0 max-phone:whitespace-normal max-phone:[[data-windowed]_&]:line-clamp-2',
-                done ? 'text-ink-tertiary' : 'text-ink',
-              )}
-              title={item.title}
-            >
-              {item.title}
-            </span>
-            {blockedCount > 0 ? (
-              <BlockedChip itemId={item.id} count={blockedCount} className={phoneOff} />
-            ) : null}
-            {/* With the panel open the title keeps its room: Blocks is the quieter fact, and goes first. */}
-            {blocksCount > 0 && !opened ? (
-              <BlocksChip count={blocksCount} className={phoneOff} />
-            ) : null}
-            {blockedCount > 0 ? (
-              <VisuallyHidden>{blockedSentence(t, firstBlocker, blockedCount)}</VisuallyHidden>
-            ) : null}
-            {blocksCount > 0 ? (
-              <VisuallyHidden>{blocksSentence(t, blocksCount)}</VisuallyHidden>
-            ) : null}
-            {children.length > 0 && (
-              <span
-                title={t('projects.list.subDone')}
-                className="inline-flex shrink-0 items-center gap-1 text-fine-loose text-ink-tertiary tabular-nums"
-              >
-                <WorkGlyph name="sub" size="xs" />
-                {`${format.number(childrenDone)}/${format.number(children.length)}`}
-              </span>
-            )}
-            {item.commentCount > 0 && (
-              <span
-                className={cn(
-                  'inline-flex shrink-0 items-center gap-1 text-fine-loose text-ink-tertiary tabular-nums',
-                  phoneOff,
-                )}
-              >
-                <WorkGlyph name="comment" size="xs" />
-                <span aria-hidden="true">{format.number(item.commentCount)}</span>
-                <VisuallyHidden>
-                  {t('projects.list.comments', { count: item.commentCount })}
-                </VisuallyHidden>
-              </span>
-            )}
-            {noted !== undefined && !noted.refused ? (
-              <span
-                className="min-w-0 truncate text-fine-loose text-pill-amber-ink"
-                title={noted.words}
-              >
-                {noted.words}
-              </span>
-            ) : noted?.refused === true && noted.blocked === undefined ? (
-              <span
-                className="min-w-0 truncate text-fine-loose text-pill-red-ink"
-                title={noted.words}
-              >
-                {noted.words}
-              </span>
-            ) : (
-              !line.expanded &&
-              line.overdueBelow > 0 && (
-                // On a phone it is said on the line under the title, beside the date (G0c UX-H2): beside the title it took a
-                // line of its own, and a windowed row has room for two.
-                <span className={cn(pillLook('red', 'sm'), 'shrink-0', phoneOff)}>
-                  {t('projects.work.overdueBelow', { count: line.overdueBelow })}
-                </span>
-              )
-            )}
-          </span>
-          <span className="hidden items-center gap-2 text-fine text-ink-tertiary tabular-nums max-phone:flex">
-            {blockedCount > 0 ? <BlockedChip itemId={item.id} count={blockedCount} /> : null}
-            {blocksCount > 0 ? <BlocksChip count={blocksCount} /> : null}
-            {noted === undefined && !line.expanded && line.overdueBelow > 0 ? (
-              <span className={cn(pillLook('red', 'sm'), 'shrink-0')}>
-                {t('projects.work.overdueBelow', { count: line.overdueBelow })}
-              </span>
-            ) : null}
-            {due === null ? null : (
-              <span className={overdue ? 'font-medium text-pill-red-ink' : ''}>
-                {overdue
-                  ? t('projects.work.dueLate', { date: shortDay(locale, due) })
-                  : shortDay(locale, due)}
-              </span>
-            )}
-            <Assignee work={work} item={item} named={false} />
-          </span>
-        </span>
-        {/* A refusal beside the title has the room the quick actions would cover (G0 minor 11). */}
-        {opened || noted?.refused === true ? null : (
-          <div
-            role="group"
-            aria-label={t('projects.list.quick')}
-            // Only the buttons take a click (G0 minor 8): the space around them is the row's, which opens the item.
-            className="pointer-events-none absolute top-1/2 right-2 z-sticky flex -translate-y-1/2 gap-0-5 rounded-row bg-table-surface p-0-5 opacity-0 shadow-raised-edge transition-opacity duration-hover ease-standard group-hover:opacity-100 group-hover:*:pointer-events-auto group-focus-within:opacity-100 group-focus-within:*:pointer-events-auto max-phone:hidden"
-          >
-            {/* The quick add, as a stage's heading has one (owner, after v0.10.0): under the row where something can go
-                under it, beside it at the deepest level. In the tree only: a grouped List has no place under a row; and
-                never under a closed stage. */}
-            {work.rights.edit && ctx.grouping === null && ctx.canAddUnder(item) ? (
-              <WorkIconButton
-                glyph="plus"
-                size="sm"
-                tabIndex={-1}
-                label={t(
-                  item.depth < WORK_ITEM_DEPTH_MAX
-                    ? 'projects.list.addSub'
-                    : 'projects.list.addBeside',
-                )}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  ctx.addUnder(item);
-                }}
-                // Its press 32 over its 28 (`.tmp/ui-rules.md`, Fitts), out to the gap beside it.
-                className="relative after:absolute after:-inset-0-5"
-              />
-            ) : null}
-            <WorkIconButton
-              glyph="arrow-right"
-              size="sm"
-              tabIndex={-1}
-              label={t('projects.list.open')}
-              shortcut="Enter"
-              onClick={(event) => {
-                event.stopPropagation();
-                actions.open(item.id);
-              }}
-            />
-            <WorkIconButton
-              glyph="link"
-              size="sm"
-              tabIndex={-1}
-              label={t('projects.list.copyLink')}
-              onClick={(event) => {
-                event.stopPropagation();
-                ctx.copyLink(item);
-              }}
-            />
-            <ItemMenu
-              work={work}
-              actions={actions}
-              item={item}
-              place="row"
-              me={ctx.me}
-              label={t('projects.list.moreFor', { key: ctx.keyOf(item) })}
-              itemsNow={ctx.itemsNow}
-              order={ctx.order}
-              trigger={
-                <WorkIconButton
-                  glyph="more"
-                  size="sm"
-                  tabIndex={-1}
-                  {...ITEM_MENU_TRIGGER}
-                  label={t('projects.list.moreFor', { key: ctx.keyOf(item) })}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                  }}
-                />
-              }
-              onCopyLink={() => {
-                ctx.copyLink(item);
-              }}
-              onMove={(parent) => {
-                ctx.moveUnder(item, parent);
-              }}
-              onDelete={() => {
-                ctx.askDelete(item.id);
-              }}
-            />
-          </div>
-        )}
-      </div>
-      {hidden.has('status') ? null : (
-        <div
-          role="gridcell"
-          aria-colindex={at('status')}
-          className={cn(COL.status, cellClasses, 'max-phone:w-auto max-phone:pr-2')}
-        >
-          <StatusMenu
-            work={work}
-            move={ctx.moveStatus}
-            item={item}
-            tabIndex={stop}
-            // A status moves a row only where the List is grouped by status: measuring every row for a move that cannot
-            // happen forces the page's layout in the change's own task (D-366's budget).
-            {...(ctx.grouping === 'status' ? { onBeforeChange: measure } : {})}
-          />
-        </div>
-      )}
-      {hidden.has('assignee') ? null : (
-        <div
-          role="gridcell"
-          aria-colindex={at('assignee')}
-          className={cn(COL.who, cellClasses, phoneOff)}
-        >
-          <Assignee work={work} item={item} named />
-        </div>
-      )}
-      {hidden.has('due') ? null : (
-        <div
-          role="gridcell"
-          aria-colindex={at('due')}
-          className={cn(
-            COL.due,
-            cellClasses,
-            'text-control font-normal tabular-nums whitespace-nowrap',
-            phoneOff,
-          )}
-        >
-          {due === null ? (
-            <span className="text-ink-tertiary">—</span>
-          ) : overdue ? (
-            <span
-              className="font-medium text-pill-red-ink"
-              title={t('projects.list.daysOverdue', { count: daysFrom(due, work.today) })}
-            >
-              {shortDay(locale, due)}
-              <VisuallyHidden>{`, ${t('projects.list.daysOverdue', { count: daysFrom(due, work.today) })}`}</VisuallyHidden>
-            </span>
-          ) : (
-            <span className="text-ink-secondary">{shortDay(locale, due)}</span>
-          )}
-        </div>
-      )}
-      {hidden.has('priority') ? null : (
-        <div
-          role="gridcell"
-          aria-colindex={at('priority')}
-          className={cn(COL.prio, cellClasses, phoneOff)}
-        >
-          <PriorityMark
-            priority={item.priority}
-            label={t(`projects.priority.${item.priority}`)}
-            compact
-          />
-        </div>
-      )}
-      {hidden.has('createdBy') ? null : (
-        <div
-          role="gridcell"
-          aria-colindex={at('createdBy')}
-          className={cn(COL.createdBy, cellClasses, 'text-control font-normal', phoneOff)}
-        >
-          <Person work={work} personId={item.createdBy} named />
-        </div>
-      )}
-      {hidden.has('editedBy') ? null : (
-        <div
-          role="gridcell"
-          aria-colindex={at('editedBy')}
-          className={cn(COL.editedBy, cellClasses, 'text-control font-normal', phoneOff)}
-        >
-          <Person work={work} personId={item.updatedBy} named />
-        </div>
-      )}
-      {hidden.has('edited') ? null : (
-        <div
-          role="gridcell"
-          aria-colindex={at('edited')}
-          className={cn(
-            COL.edited,
-            cellClasses,
-            'text-control font-normal text-ink-secondary tabular-nums whitespace-nowrap',
-            phoneOff,
-          )}
-        >
-          {shortDay(locale, dayOf(item.updatedAt))}
-        </div>
-      )}
+      {(columns ?? phoneColumns).map(cellOf)}
     </div>
   );
 }, sameRow);

@@ -13,12 +13,16 @@ import {
   SAVED_VIEW_COLUMN_WIDTH_MIN,
   SAVED_VIEW_COLUMN_WIDTH_STEP,
 } from '@purlay/types';
+import { lengthPx } from '@purlay/tokens';
 import type { PlainKey } from '../../../i18n/types';
 
 export interface ListColumn {
   readonly key: string;
   readonly label: PlainKey;
-  /** The standard width, and the narrowest and widest it may be, in px on the 4 px step (the PR 2 `size-list-*` tokens). */
+  /**
+   * The standard width (its `size-list-*` token, D-387: one number for the stylesheet and the code), and the narrowest and widest
+   * it may be, in px on the 4 px step.
+   */
   readonly width: number;
   readonly min: number;
   readonly max: number;
@@ -38,7 +42,7 @@ const COLUMNS: readonly ListColumn[] = [
   {
     key: ITEM_COLUMN,
     label: 'projects.list.column.item',
-    width: 360,
+    width: lengthPx['size-list-item'],
     min: 240,
     max: 720,
     shown: true,
@@ -46,7 +50,7 @@ const COLUMNS: readonly ListColumn[] = [
   {
     key: 'status',
     label: 'projects.list.column.status',
-    width: 128,
+    width: lengthPx['size-list-status'],
     min: 96,
     max: 240,
     shown: true,
@@ -54,7 +58,7 @@ const COLUMNS: readonly ListColumn[] = [
   {
     key: 'assignee',
     label: 'projects.list.column.assignee',
-    width: 148,
+    width: lengthPx['size-list-who'],
     min: 44,
     max: 280,
     shown: true,
@@ -62,16 +66,23 @@ const COLUMNS: readonly ListColumn[] = [
   {
     key: 'start',
     label: 'projects.list.column.start',
-    width: 96,
+    width: lengthPx['size-list-due'],
     min: 80,
     max: 160,
     shown: false,
   },
-  { key: 'due', label: 'projects.list.column.due', width: 96, min: 80, max: 160, shown: true },
+  {
+    key: 'due',
+    label: 'projects.list.column.due',
+    width: lengthPx['size-list-due'],
+    min: 80,
+    max: 160,
+    shown: true,
+  },
   {
     key: 'priority',
     label: 'projects.list.column.priority',
-    width: 100,
+    width: lengthPx['size-list-prio'],
     min: 44,
     max: 180,
     shown: true,
@@ -79,7 +90,7 @@ const COLUMNS: readonly ListColumn[] = [
   {
     key: 'estimate',
     label: 'projects.list.column.estimate',
-    width: 80,
+    width: lengthPx['size-list-estimate'],
     min: 64,
     max: 140,
     shown: true,
@@ -88,7 +99,7 @@ const COLUMNS: readonly ListColumn[] = [
   {
     key: 'createdBy',
     label: 'projects.list.column.createdBy',
-    width: 148,
+    width: lengthPx['size-list-who'],
     min: 44,
     max: 240,
     shown: false,
@@ -96,7 +107,7 @@ const COLUMNS: readonly ListColumn[] = [
   {
     key: 'editedBy',
     label: 'projects.list.column.editedBy',
-    width: 148,
+    width: lengthPx['size-list-who'],
     min: 44,
     max: 240,
     shown: false,
@@ -104,7 +115,7 @@ const COLUMNS: readonly ListColumn[] = [
   {
     key: 'edited',
     label: 'projects.list.column.edited',
-    width: 112,
+    width: lengthPx['size-list-due'],
     min: 80,
     max: 160,
     shown: false,
@@ -154,6 +165,18 @@ export const movedColumn = (
   return next;
 };
 
+/** The order with `key` taken out and put just before `before` (a drop in Fields); the same order for a key it lacks. */
+export const placedBefore = (
+  order: readonly string[],
+  key: string,
+  before: string,
+): readonly string[] => {
+  if (key === before || !order.includes(key) || !order.includes(before)) return order;
+  const rest = order.filter((each) => each !== key);
+  rest.splice(rest.indexOf(before), 0, key);
+  return rest;
+};
+
 /** The shown columns past Item, in order. */
 export const shownOrder = (
   order: readonly string[],
@@ -200,17 +223,12 @@ const keptWidths = (pairs: Iterable<readonly [string, number]>): ColumnWidths =>
   return sortedWidths(kept);
 };
 
-/** A saved view's widths, read by its own keys alone (an inherited `constructor` never reads as a width). */
+/**
+ * A saved view's widths, read by its own entries alone and each key looked up in the column `Map` (`keptWidths`), so an inherited
+ * or an own `constructor` never reads as a width.
+ */
 export const widthsOf = (record: Readonly<Record<string, number>> | undefined): ColumnWidths =>
-  record === undefined
-    ? []
-    : keptWidths(
-        Object.keys(record).flatMap((key) =>
-          Object.hasOwn(record, key) && typeof record[key] === 'number'
-            ? [[key, record[key]] as const]
-            : [],
-        ),
-      );
+  record === undefined ? [] : keptWidths(Object.entries(record));
 
 /** A column's width: the view's, else its default. */
 export const widthOf = (widths: ColumnWidths, key: string): number =>
@@ -257,7 +275,7 @@ export const columnTemplate = (
   drawn: readonly string[],
   widths: ColumnWidths,
   frame: number,
-): { readonly template: string; readonly pinned: boolean } => {
+): { readonly template: string; readonly pinned: boolean; readonly width: number } => {
   const item = widthOf(widths, ITEM_COLUMN);
   const total = drawn.reduce(
     (sum, key) => sum + (key === BOX_COLUMN ? BOX_WIDTH : widthOf(widths, key)),
@@ -274,7 +292,7 @@ export const columnTemplate = (
           : `${String(widthOf(widths, key))}px`,
     )
     .join(' ');
-  return { template, pinned };
+  return { template, pinned, width: total - item + (pinned ? capped : item) };
 };
 
 /** A saved view's hidden fields with every column shipped after it was last saved hidden too, sorted. */
@@ -287,6 +305,13 @@ export const hiddenAtShipping = (
   );
   return [...new Set([...hidden, ...later])].toSorted();
 };
+
+/**
+ * A List's `fields=` hidden list with every column shipped since hidden too, sorted: the List writes `cols=` from the build that
+ * shipped them, so a List address naming `fields=` was written before any of them existed.
+ */
+export const hiddenBeforeShipping = (hidden: readonly string[]): readonly string[] =>
+  [...new Set([...hidden, ...COLUMNS_SHIPPED.keys()])].toSorted();
 
 /** Whether kept columns name a key this build has no column for: a later build's, which Save here would drop (D-431). */
 export const keepsUnknownColumns = (

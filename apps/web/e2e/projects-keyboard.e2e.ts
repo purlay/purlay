@@ -623,7 +623,7 @@ test.describe('the projects module by keyboard alone', () => {
     await expect(head.filter({ hasText: 'Due' })).toBeInViewport();
   });
 
-  test('a head that held the List’s tab stop and is gone at a narrower window hands it back, and Tab reaches the List (D-429)', async ({
+  test('a head that held the List’s tab stop and is hidden from Fields hands it back, and Tab reaches the List (D-429, D-433)', async ({
     page,
     signIn,
     tenant,
@@ -632,7 +632,7 @@ test.describe('the projects module by keyboard alone', () => {
     // WebKit's Tab reaches form controls alone on macOS: there the List is entered at its row and the stop is counted.
     const webkit = onEngine(info, 'webkit');
     const owner = api('dogancan');
-    const name = uniqueName('Daralan pencere');
+    const name = uniqueName('Gizlenen sütun');
     const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
     const plan = made.stages[0];
     if (plan === undefined) throw new Error('the project has no stages');
@@ -649,15 +649,18 @@ test.describe('the projects module by keyboard alone', () => {
     else await tabTo(page, grid.locator('[aria-rowindex="2"]'));
     await page.keyboard.press('ArrowUp');
     await page.keyboard.press('End');
-    await expect(grid.getByRole('columnheader', { name: 'Priority' })).toBeFocused();
-    // Below a laptop's width the List draws no Priority column: the head that held the stop is gone.
-    await page.setViewportSize({ width: 1100, height: 900 });
-    await expect(grid.getByRole('columnheader', { name: 'Priority' })).toHaveCount(0);
-    await expect(roving).toHaveCount(1);
+    await expect(grid.getByRole('columnheader', { name: 'Estimate' })).toBeFocused();
+    // Fields hides the last column: the head that held the stop is gone, and Escape gives the focus back to Fields.
+    const fields = page.getByRole('main').getByRole('button', { name: /^Fields/ });
+    await fields.click();
     await page
-      .getByRole('main')
-      .getByRole('button', { name: /^Fields/ })
-      .focus();
+      .getByRole('dialog', { name: 'Fields shown in this view' })
+      .getByRole('checkbox', { name: 'Estimate' })
+      .click();
+    await page.keyboard.press('Escape');
+    await expect(fields).toBeFocused();
+    await expect(grid.getByRole('columnheader', { name: 'Estimate' })).toHaveCount(0);
+    await expect(roving).toHaveCount(1);
     await tabTo(page, roving);
   });
 });

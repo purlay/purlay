@@ -6,7 +6,7 @@
  * - the head is reached from the keyboard (↑ from the first line), walked with ← →, left with ↓, and the grid keeps one tab stop;
  * - `aria-selected` says which rows are chosen, `aria-current` which one is open in the panel;
  * - grouped, the List is still a tree grid: group heads are level 1, the items under them level 2;
- * - every item cell names its column, so a column hidden at a narrow width or by the view never shifts the others' places.
+ * - every item cell names its column, so a column the view hides or moves never shifts the others' places (D-433).
  */
 import { afterEach, describe, expect, test } from 'bun:test';
 import { act, fireEvent, within } from '@testing-library/react';
@@ -49,30 +49,6 @@ const press = (key: string): void => {
   fireEvent.keyDown(document.activeElement ?? document.body, { key });
 };
 
-/** Runs `body` with the window narrower than the laptop line (1180), where the List draws no Priority column. */
-const onLaptop = async (body: () => Promise<void>): Promise<void> => {
-  const real = Object.getOwnPropertyDescriptor(window, 'matchMedia');
-  document.documentElement.style.setProperty('--size-laptop', '1180px');
-  Object.defineProperty(window, 'matchMedia', {
-    configurable: true,
-    writable: true,
-    value: (query: string): MediaQueryList =>
-      ({
-        matches: query === '(width < 1180px)',
-        media: query,
-        addEventListener: (): void => undefined,
-        removeEventListener: (): void => undefined,
-      }) as unknown as MediaQueryList,
-  });
-  try {
-    await body();
-  } finally {
-    document.documentElement.style.removeProperty('--size-laptop');
-    if (real === undefined) Reflect.deleteProperty(window, 'matchMedia');
-    else Object.defineProperty(window, 'matchMedia', real);
-  }
-};
-
 describe('the head row', () => {
   test('is row 1 of the grid: column heads, each with its place, none hidden from a screen reader', async () => {
     const world = await open();
@@ -89,13 +65,14 @@ describe('the head row', () => {
       ['Assignee', '4'],
       ['Due', '5'],
       ['Priority', '6'],
+      ['Estimate', '7'],
     ]);
     expect(
       within(must(heads(world)[0])).getByRole('checkbox', {
         name: 'Select every item shown',
       }),
     ).toBeDefined();
-    expect(table.getAttribute('aria-colcount')).toBe('6');
+    expect(table.getAttribute('aria-colcount')).toBe('7');
     // Six lines of the plan (two stages, four items under them) and the two add lines, under the head.
     const lines = table.querySelectorAll('[role="rowgroup"]:last-child > [role="row"]').length;
     expect(table.getAttribute('aria-rowcount')).toBe(String(lines + 1));
@@ -110,19 +87,49 @@ describe('the head row', () => {
     expect(cells.map((cell) => cell.getAttribute('aria-colindex'))).toEqual(['1', '2', '3', '4']);
   });
 
-  test('narrower than a laptop, Priority is not a column at all: the count and the places agree with what is drawn', async () => {
-    await onLaptop(async () => {
-      const world = await open();
-      expect(heads(world).map((each) => each.textContent)).toEqual([
-        '',
-        'Item',
-        'Status',
-        'Assignee',
-        'Due',
-      ]);
-      expect(grid(world).getAttribute('aria-colcount')).toBe('5');
-      expect(within(rowOf(world, TADILAT)).getAllByRole('gridcell')).toHaveLength(5);
-    });
+  test('draws the columns in the view’s order, each cell under its own head, the places following what is drawn', async () => {
+    const world = await open({ path: '?cols=due,start,status' });
+    expect(heads(world).map((each) => each.textContent)).toEqual([
+      '',
+      'Item',
+      'Due',
+      'Start',
+      'Status',
+    ]);
+    expect(grid(world).getAttribute('aria-colcount')).toBe('5');
+    const cells = within(rowOf(world, TADILAT)).getAllByRole('gridcell');
+    expect(cells.map((cell) => cell.getAttribute('aria-colindex'))).toEqual([
+      '1',
+      '2',
+      '3',
+      '4',
+      '5',
+    ]);
+    // Status is the fifth cell, its pill under its own head; the dates before it are words.
+    expect(within(must(cells[4])).queryByRole('button')).not.toBeNull();
+    expect(within(must(cells[2])).queryByRole('button')).toBeNull();
+  });
+
+  test('every column is the same width in the head and in every row: one value on the frame (D-433)', async () => {
+    const world = await open({ path: '?w=due.120' });
+    const frame = must(grid(world).closest<HTMLElement>('[data-list-frame]'));
+    expect(frame.style.getPropertyValue('--cols').split(' ')).toContain('120px');
+    const head = must(heads(world)[0]?.closest<HTMLElement>('[role="row"]'));
+    const row = must(within(rowOf(world, TADILAT)).getAllByRole('gridcell')[0]?.parentElement);
+    for (const each of [head, row]) expect(each.style.gridTemplateColumns).toBe('var(--cols)');
+  });
+
+  test('Estimate is read-only words at the end edge, a dash where none is given', async () => {
+    const world = await open();
+    const at = heads(world).findIndex((head) => head.textContent === 'Estimate');
+    const cell = (title: string): HTMLElement =>
+      must(
+        within(rowOf(world, title))
+          .getAllByRole('gridcell')
+          .find((each) => each.getAttribute('aria-colindex') === String(at + 1)),
+      );
+    expect(cell(TADILAT).className).toContain('justify-end');
+    expect(within(cell(TADILAT)).queryByRole('button')).toBeNull();
   });
 
   test('names the Assignee head even where its word is drawn only for a wide window', async () => {
@@ -172,7 +179,7 @@ describe('the keyboard reaches the head', () => {
       }),
     );
     press('End');
-    expectFocusOn(headNamed(world, 'Priority'));
+    expectFocusOn(headNamed(world, 'Estimate'));
     press('ArrowDown');
     expectFocusOn(stageOf(world, 'Plan'));
     expect(stageOf(world, 'Plan').getAttribute('tabindex')).toBe('0');
@@ -204,7 +211,6 @@ const withWindow = async (
 ): Promise<void> => {
   const real = Object.getOwnPropertyDescriptor(window, 'matchMedia');
   const root = document.documentElement.style;
-  root.setProperty('--size-laptop', '1180px');
   root.setProperty('--size-phone', '720px');
   root.setProperty('--size-narrow', '900px');
   let now = width;
@@ -241,7 +247,7 @@ const withWindow = async (
       });
     });
   } finally {
-    for (const token of ['--size-laptop', '--size-phone', '--size-narrow'])
+    for (const token of ['--size-phone', '--size-narrow'])
       root.removeProperty(token);
     if (real === undefined) Reflect.deleteProperty(window, 'matchMedia');
     else Object.defineProperty(window, 'matchMedia', real);
@@ -418,29 +424,12 @@ describe('the grid is never left without a tab stop when the head that held it g
     const world = await open();
     toHead(world, 'Due');
     await person().click(within(world.main()).getByRole('button', { name: /^Fields/ }));
-    await person().click(await world.view.findByRole('menuitemcheckbox', { name: 'Due' }));
+    await person().click(await world.view.findByRole('checkbox', { name: 'Due' }));
     await person().keyboard('{Escape}');
     await settle();
     expect(within(grid(world)).queryByRole('columnheader', { name: 'Due' })).toBeNull();
     expect(stopsOf(world)).toHaveLength(1);
     expect(stopsOf(world)[0]?.getAttribute('aria-rowindex')).not.toBeNull();
-  });
-
-  test('Priority’s head held it (End), then the window narrowed past a laptop’s', async () => {
-    await withWindow(async (resize) => {
-      const world = await open();
-      act(() => {
-        stageOf(world, 'Plan').focus();
-      });
-      press('ArrowUp');
-      press('End');
-      expectFocusOn(headNamed(world, 'Priority'));
-      resize(1100);
-      await settle();
-      expect(within(grid(world)).queryByRole('columnheader', { name: 'Priority' })).toBeNull();
-      expect(stopsOf(world)).toHaveLength(1);
-      expect(stopsOf(world)[0]?.getAttribute('aria-rowindex')).not.toBeNull();
-    });
   });
 
   test('a head held it, then the window became a phone’s, which draws no head', async () => {

@@ -3,6 +3,10 @@
  * sort is the manual order; Shift adds it to the chain or turns it there. Enter and Space on the focused head do the same, Shift
  * with them adding. The head stays the grid's own focus target (D-429), so the keys walk it as any head.
  *
+ * The head is the grid's focus, keyboard and click target. Its words and arrow sit in a sort zone (`data-sort-zone`) that
+ * fills the head but its own siblings, so the head menu's chevron and the resize grip (plan PR 5b) can stand beside it inside
+ * the same `columnheader`, stopping their own clicks, without nesting one control in another (D-433).
+ *
  * Its look (review S13): sorted, the label in `ink` and the arrow beside it, and with two keys or more the column's place as an
  * 11 px tabular numeral after the arrow, never a superscript. The place is said in the head's name; `aria-sort` is on the first
  * key's head alone.
@@ -16,7 +20,9 @@ import { headName } from './sort-words';
 
 /** A head that takes the focus and sorts: the ring inside it, the pointer's and the press's grey on the head's band. */
 const SORT_HEAD =
-  'flex h-full cursor-pointer items-center gap-1 select-none transition-colors duration-hover ease-standard hover:bg-table-hover hover:text-ink focus-visible:-outline-offset-focus active:bg-button-press';
+  'flex h-full min-w-0 cursor-pointer items-stretch select-none transition-colors duration-hover ease-standard hover:bg-table-hover hover:text-ink focus-visible:-outline-offset-focus active:bg-button-press';
+/** The head's words and arrow: all of the head but what stands beside it. */
+const SORT_ZONE = 'flex h-full min-w-0 flex-1 items-center gap-1';
 
 export interface SortHeadProps extends Omit<React.ComponentPropsWithoutRef<'div'>, 'onClick'> {
   readonly label: string;
@@ -25,8 +31,10 @@ export interface SortHeadProps extends Omit<React.ComponentPropsWithoutRef<'div'
   readonly colIndex: number;
   /** Asked with the key and whether the head adds to the chain (Shift) rather than sorts by the column alone. */
   readonly onSort: (key: SortKey, add: boolean) => void;
-  /** The label's own classes: a narrow window may draw the Assignee column's faces alone, its word out of sight. */
+  /** The label's own classes: a person's column narrowed to its faces keeps its word out of sight. */
   readonly labelClassName?: string;
+  /** The sort zone's own classes: its padding and where its words sit. */
+  readonly zoneClassName?: string;
 }
 
 export const SortHead = ({
@@ -36,6 +44,7 @@ export const SortHead = ({
   colIndex,
   onSort,
   labelClassName,
+  zoneClassName,
   className,
   onKeyDown,
   ...rest
@@ -70,15 +79,17 @@ export const SortHead = ({
       }}
       className={cn(SORT_HEAD, at !== null && 'text-ink', className)}
     >
-      <span className={cn('truncate', labelClassName)}>{label}</span>
-      {at === null ? null : (
-        <span aria-hidden="true" className="inline-flex shrink-0 items-center text-ink">
-          <WorkGlyph name={at.link.dir === 'asc' ? 'arrow-up' : 'arrow-down'} size="xs" />
-          {many ? (
-            <span className="text-door text-ink-secondary tabular-nums">{at.place}</span>
-          ) : null}
-        </span>
-      )}
+      <div data-sort-zone="" className={cn(SORT_ZONE, zoneClassName)}>
+        <span className={cn('truncate', labelClassName)}>{label}</span>
+        {at === null ? null : (
+          <span aria-hidden="true" className="inline-flex shrink-0 items-center text-ink">
+            <WorkGlyph name={at.link.dir === 'asc' ? 'arrow-up' : 'arrow-down'} size="xs" />
+            {many ? (
+              <span className="text-door text-ink-secondary tabular-nums">{at.place}</span>
+            ) : null}
+          </span>
+        )}
+      </div>
     </div>
   );
 };

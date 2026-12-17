@@ -146,9 +146,12 @@ describe('the chain as the menus and heads read it', () => {
   });
 
   test('every column that sorts names a key the List offers; Last edited by sorts by nothing', () => {
-    const keys = Object.values(SORT_KEY_OF_COLUMN);
-    expect(keys.every((key) => key !== undefined && SORT_KEYS.includes(key))).toBe(true);
-    expect(SORT_KEY_OF_COLUMN['editedBy']).toBeUndefined();
+    const keys = [...SORT_KEY_OF_COLUMN.values()];
+    expect(keys.every((key) => SORT_KEYS.includes(key))).toBe(true);
+    expect(SORT_KEY_OF_COLUMN.get('editedBy')).toBeUndefined();
+    // A key from outside that a plain object would answer with a function sorts by nothing (D-431).
+    for (const inherited of ['constructor', 'toString', 'valueOf'])
+      expect(SORT_KEY_OF_COLUMN.get(inherited)).toBeUndefined();
     expect(SORT_KEYS).not.toContain('remaining');
   });
 });

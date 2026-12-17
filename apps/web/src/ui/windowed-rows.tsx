@@ -204,6 +204,11 @@ export interface WindowedRowsProps<Row> {
   readonly insetBottom?: number;
   /** How many columns the grid has (`aria-colcount`). */
   readonly colCount?: number | undefined;
+  /**
+   * How wide the head and the rows are at least, in px (the List's columns, D-433): wider than the list, they scroll sideways,
+   * and the list says so (`data-scrolled-x`) once they have, for what stays pinned at its left edge to firm its edge.
+   */
+  readonly minWidth?: number | undefined;
   /** Whether more than one row can be chosen (`aria-multiselectable`). */
   readonly multiselectable?: boolean | undefined;
 }
@@ -264,6 +269,7 @@ export const WindowedRows = <Row,>({
   head,
   insetBottom = 0,
   colCount,
+  minWidth,
   multiselectable,
 }: WindowedRowsProps<Row>): React.JSX.Element => {
   const viewport = useRef<HTMLDivElement>(null);
@@ -287,6 +293,9 @@ export const WindowedRows = <Row,>({
   const pressing = useRef(false);
   // Whether rows run under the head, which then lifts with an edge.
   const [scrolled, setScrolled] = useState(false);
+  // Whether the rows are scrolled sideways, for a list wider than itself.
+  const [scrolledX, setScrolledX] = useState(false);
+  const wide = minWidth === undefined ? undefined : { minWidth };
   const headHeight = head?.height ?? 0;
   const headRows = head === undefined ? 0 : 1;
   // A row the keys moved to, focused once it is drawn.
@@ -496,7 +505,10 @@ export const WindowedRows = <Row,>({
         const next = windowAt(top);
         if (next.start !== start || next.end !== end) setScrollTop(top);
         if (head !== undefined && top > 0 !== scrolled) setScrolled(top > 0);
+        const sideways = event.currentTarget.scrollLeft > 0;
+        if (minWidth !== undefined && sideways !== scrolledX) setScrolledX(sideways);
       }}
+      data-scrolled-x={scrolledX ? '' : undefined}
       className="relative h-full overflow-auto contain-strict"
     >
       {head === undefined ? null : (
@@ -505,7 +517,7 @@ export const WindowedRows = <Row,>({
           role="rowgroup"
           data-scrolled={scrolled ? '' : undefined}
           className="sticky top-0 z-sticky"
-          style={{ height: headHeight }}
+          style={{ height: headHeight, ...wide }}
         >
           {head.render(cell)}
         </div>
@@ -515,7 +527,7 @@ export const WindowedRows = <Row,>({
         className="relative"
         // A row can tell it is windowed, at a fixed height, from flowing at the height of its words.
         data-windowed={flowing ? undefined : ''}
-        style={flowing ? {} : { height: topOf(count) }}
+        style={flowing ? wide : { height: topOf(count), ...wide }}
       >
         {drawn.map((index) => {
           const row = rows[index];

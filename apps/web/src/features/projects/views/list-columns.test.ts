@@ -11,6 +11,7 @@ import {
   hiddenAtShipping,
   keepsUnknownColumns,
   movedColumn,
+  placedBefore,
   shownOrder,
   snapWidth,
   widthOf,
@@ -91,6 +92,23 @@ describe('order', () => {
     expect(movedColumn(STANDARD_ORDER, 'status', -1)).toBe(STANDARD_ORDER);
     expect(movedColumn(STANDARD_ORDER, 'edited', 1)).toBe(STANDARD_ORDER);
     expect(movedColumn(STANDARD_ORDER, 'labels', 1)).toBe(STANDARD_ORDER);
+  });
+
+  test('a column dropped on another is placed just before it', () => {
+    expect(placedBefore(STANDARD_ORDER, 'due', 'status').slice(0, 3)).toEqual([
+      'due',
+      'status',
+      'assignee',
+    ]);
+    expect(placedBefore(STANDARD_ORDER, 'status', 'priority').slice(0, 4)).toEqual([
+      'assignee',
+      'start',
+      'due',
+      'status',
+    ]);
+    expect(placedBefore(STANDARD_ORDER, 'due', 'due')).toBe(STANDARD_ORDER);
+    expect(placedBefore(STANDARD_ORDER, 'labels', 'due')).toBe(STANDARD_ORDER);
+    expect(placedBefore(STANDARD_ORDER, 'due', 'labels')).toBe(STANDARD_ORDER);
   });
 
   test('the columns drawn: the box, Item, then the shown ones in order', () => {
@@ -177,6 +195,7 @@ describe('the frame', () => {
     expect(columnTemplate(launch, [], 1038)).toEqual({
       template: '36px minmax(360px, 1fr) 128px 148px 96px 100px 80px',
       pinned: false,
+      width: 948,
     });
   });
 
@@ -184,6 +203,7 @@ describe('the frame', () => {
     expect(columnTemplate(launch, [], 880)).toEqual({
       template: '36px minmax(352px, 1fr) 128px 148px 96px 100px 80px',
       pinned: true,
+      width: 940,
     });
     // 948 px of columns fit 1 000: nothing to pin.
     expect(columnTemplate(launch, [], 1000).pinned).toBe(false);

@@ -81,7 +81,15 @@ import { SHEET_HEIGHT } from '../parts/selection-bar';
 import { StageCell, type StageActions } from './stage-cell';
 import { TABLE_FRAME, TABLE_HEAD } from '../parts/table-frame';
 import { timeWords } from '../estimate';
-import { DEFAULT_HIDDEN_SET, LIST_FIELDS } from '../parts/view-fields';
+import { DEFAULT_HIDDEN_SET } from '../parts/view-fields';
+import {
+  columnOf,
+  columnOrder,
+  columnTemplate,
+  drawnColumns,
+  widthOf,
+  NO_WIDTHS,
+} from './list-columns';
 import { useWorkspaceDays } from '../workspace-days';
 import { AddItem } from './tree-add-item';
 import {
@@ -110,15 +118,17 @@ import { useSortContext } from './sort-context';
 import { useRowHold } from './row-hold';
 import { useRevealed } from './revealed';
 import {
-  COL,
   LiftedRow,
   NO_ITEMS,
   RowBody,
+  PINNED_BOX,
+  PINNED_ITEM,
+  ROW_GRID,
+  SPANNING,
   chooseBoxClasses,
-  listColumns,
   type RowContext,
 } from './tree-row';
-import { useBelowLaptop, usePhone } from '../../shell/narrow';
+import { usePhone } from '../../shell/narrow';
 
 /** How many changes of a stage's close go at once, and how often a batch may start: the server's ten writes a second. */
 const WRITES_PER_BATCH = 10;
@@ -137,16 +147,10 @@ const LIFTED_OPACITY = 0.96;
 const LIFTED_TURN = 'rotate(-0.6deg)';
 /** A column head that takes the focus: the ring drawn inside it, as a row's is. */
 const HEAD_CELL = 'flex h-full items-center focus-visible:-outline-offset-focus';
-/** Each field's head as wide as its cells (`COL`). */
-const HEAD_WIDTH: Readonly<Record<string, string>> = {
-  status: COL.status,
-  assignee: COL.who,
-  due: COL.due,
-  priority: COL.prio,
-  createdBy: COL.createdBy,
-  editedBy: COL.editedBy,
-  edited: COL.edited,
-};
+
+/** The columns that draw a person, and the width at or under which they draw the face alone (spec §3.2). */
+const PERSON_COLUMNS: readonly string[] = ['assignee', 'createdBy', 'editedBy'];
+const FACES_ONLY_WIDTH = 64;
 
 const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.Element => {
   const { t, locale, format } = useI18n();
@@ -167,15 +171,28 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   const collator = useMemo(() => new Intl.Collator(locale), [locale]);
   // What the sort reads besides the items: names in the screen's language, the statuses' order (D-432).
   const sortContext = useSortContext(collator, work.project.statuses, work.members);
-  // The columns the view hides (notion-gap #1), and Priority below a laptop's width, which has no room for it: the head and
-  // every row leave them out, so the grid's count of columns and each cell's place say what is drawn (D-429).
-  const belowLaptop = useBelowLaptop();
-  const hidden = useMemo(() => {
-    const asked = view.hidden ?? DEFAULT_HIDDEN_SET;
-    return belowLaptop && !asked.has('priority') ? new Set([...asked, 'priority']) : asked;
-  }, [view.hidden, belowLaptop]);
+  // The columns the view hides (notion-gap #1) and the order it draws the rest in (D-433): the head and every row leave the
+  // hidden ones out, so the grid's count of columns and each cell's place say what is drawn (D-429). A narrower frame keeps
+  // every column at its width and scrolls sideways, Item pinned (spec §3.4).
+  const hidden = view.hidden ?? DEFAULT_HIDDEN_SET;
   // A phone's row is a title and a line under it, no table of columns: it has no head, and its cells name no column.
-  const columns = useMemo(() => (phone ? null : listColumns(hidden)), [phone, hidden]);
+  const columns = useMemo(
+    () => (phone ? null : drawnColumns(columnOrder(view.order), hidden)),
+    [phone, hidden, view.order],
+  );
+  const widths = view.widths ?? NO_WIDTHS;
+  // A person's column narrowed to 64 px or less shows faces alone (spec §3.2): known from the view's widths, not measured.
+  const facesOnly = useMemo(
+    (): ReadonlySet<string> =>
+      new Set(PERSON_COLUMNS.filter((column) => widthOf(widths, column) <= FACES_ONLY_WIDTH)),
+    [widths],
+  );
+  // The List's frame, as wide as it is drawn: the columns are pinned and capped against it (`columnTemplate`).
+  const [frame, setFrame] = useState(0);
+  const layout = useMemo(
+    () => (columns === null ? null : columnTemplate(columns, widths, frame)),
+    [columns, widths, frame],
+  );
   // The workspace's days, for Last edited: read here once, not in every drawn row.
   const { dayOf } = useWorkspaceDays();
   // The tree after a change is the last one with the changed items swapped in, where nothing moved (`updateTree`): a status
@@ -914,6 +931,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       order,
       hidden,
       columns,
+      facesOnly,
       dayOf,
     }),
     [
@@ -926,6 +944,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       order,
       hidden,
       columns,
+      facesOnly,
       dayOf,
     ],
   );
@@ -974,6 +993,21 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
 
   // A row dragged among its siblings (addendum A4): offered as the Sort menu says, one change and one Undo for a drop.
   const listBox = useRef<HTMLDivElement>(null);
+  // Measured on a resize alone, never on a scroll; the rows read the result from CSS, so none is drawn again for it (D-369).
+  useLayoutEffect((): (() => void) | undefined => {
+    const box = listBox.current;
+    if (box === null || phone) return;
+    const measure = (): void => {
+      setFrame(Math.round(box.clientWidth));
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    return () => {
+      observer.disconnect();
+    };
+  }, [phone]);
   const blockedEntryOf = (itemId: string): ReturnType<typeof work.blockedBy.get> =>
     work.blockedBy.get(itemId);
   const draggable = order === 'ready' && !phone;
@@ -1113,20 +1147,21 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       <div
         role="row"
         aria-rowindex={1}
+        style={ROW_GRID}
         className={cn(
-          'flex h-full items-stretch text-fine-loose font-medium whitespace-nowrap text-ink-secondary transition-shadow duration-hover ease-standard [[data-scrolled]>&]:shadow-card',
+          'grid h-full items-stretch text-fine-loose font-medium whitespace-nowrap text-ink-secondary transition-shadow duration-hover ease-standard [[data-scrolled]>&]:shadow-card',
           TABLE_HEAD,
         )}
       >
         {shown.map((column, at) => {
           const place = { role: 'columnheader', 'aria-colindex': at + 1 } as const;
-          const sortKey = SORT_KEY_OF_COLUMN[column];
+          const sortKey = SORT_KEY_OF_COLUMN.get(column);
           if (column === 'check')
             return (
               <div
                 key={column}
                 {...place}
-                className={cn(COL.check, 'flex h-full items-center px-2')}
+                className={cn('flex h-full items-center bg-table-head px-2', PINNED_BOX)}
               >
                 {/* Every row shown chosen, or let go: empty, mixed while some are, checked (addendum Q2). */}
                 {!boxDrawn ? null : (
@@ -1154,12 +1189,16 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                 )}
               </div>
             );
-          const field =
-            column === 'title' ? undefined : LIST_FIELDS.find((each) => each.key === column);
-          if (column !== 'title' && field === undefined) return null;
-          const label = t(field?.label ?? 'projects.list.column.item');
-          const width =
-            column === 'title' ? 'min-w-0 flex-1 pl-14' : cn(HEAD_WIDTH[column], 'px-2');
+          const field = columnOf(column);
+          if (field === undefined) return null;
+          const label = t(field.label);
+          const faces = facesOnly.has(column);
+          // The head itself (pinned for Item), and where its words sit: Item's over the title, a number's at the end edge.
+          const pin = column === 'title' ? cn('bg-table-head', PINNED_ITEM) : undefined;
+          const words =
+            column === 'title'
+              ? 'pl-14 pr-2'
+              : cn('px-2', field.end === true && 'justify-end pr-4');
           if (sortKey !== undefined && sortBy !== undefined)
             return (
               <SortHead
@@ -1170,9 +1209,10 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                 chain={view.sort}
                 colIndex={at + 1}
                 onSort={sortFromHead}
-                // Narrower than a desk the Assignee column shows faces only, its word left out: the head keeps its name.
-                {...(column === 'assignee' ? { labelClassName: 'max-desk:hidden' } : {})}
-                className={width}
+                // A person's column narrowed to its faces leaves its word out: the head keeps its name.
+                {...(faces ? { labelClassName: 'sr-only' } : {})}
+                {...(pin === undefined ? {} : { className: pin })}
+                zoneClassName={words}
               />
             );
           return (
@@ -1180,12 +1220,10 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
               key={column}
               {...place}
               {...cell(column)}
-              {...(column === 'assignee' ? { 'aria-label': label } : {})}
-              className={cn(HEAD_CELL, width)}
+              {...(faces ? { 'aria-label': label } : {})}
+              className={cn(HEAD_CELL, 'min-w-0', pin, words)}
             >
-              <span className={cn('truncate', column === 'assignee' && 'max-desk:hidden')}>
-                {label}
-              </span>
+              <span className={cn('truncate', faces && 'sr-only')}>{label}</span>
             </div>
           );
         })}
@@ -1197,9 +1235,20 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     <div className={cn(TABLE_FRAME, 'relative flex min-h-0 flex-1 flex-col')}>
       <div
         ref={listBox}
+        data-list-frame=""
         data-choosing={choosing ? '' : undefined}
-        // On a phone the bar is a sheet over the page's foot: the list ends above it while it is up.
-        style={phone && choosing ? { marginBottom: SHEET_HEIGHT } : undefined}
+        // The columns as one CSS value and the frame's width (D-433): a width changed is drawn by CSS, no row drawn again.
+        data-pinned={layout?.pinned === true ? '' : undefined}
+        style={{
+          ...(layout === null
+            ? {}
+            : {
+                ['--cols' as string]: layout.template,
+                ['--list-frame' as string]: `${String(frame)}px`,
+              }),
+          // On a phone the bar is a sheet over the page's foot: the list ends above it while it is up.
+          ...(phone && choosing ? { marginBottom: SHEET_HEIGHT } : {}),
+        }}
         className={cn(
           'relative min-h-0 flex-1',
           // While a row is carried the rows under it do not answer the pointer: no hover, no quick actions under the copy.
@@ -1213,6 +1262,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
           label={label}
           multiselectable={work.rights.edit ? true : undefined}
           colCount={columns?.length}
+          minWidth={layout?.width}
           {...(columns === null ? {} : { head: listHead(columns) })}
           // Over the rows' foot, the bar of the chosen rows: a row the keys reach stays clear of it.
           insetBottom={choosing && !phone ? sizes.bulkBar : 0}
@@ -1280,6 +1330,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                     ref={innerBox(line.key)}
                     role="gridcell"
                     aria-colspan={columns?.length}
+                    style={columns === null ? undefined : SPANNING}
                     className={cn(
                       'flex h-full items-end gap-3 border-b-hairline border-table-divider pb-2 pl-2',
                       !phone && keyOfLine(line) === firstKey
@@ -1344,6 +1395,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                     ref={innerBox(line.key)}
                     role="gridcell"
                     aria-colspan={columns?.length}
+                    style={columns === null ? undefined : SPANNING}
                     className="h-full pt-2 pb-1 pl-2"
                   >
                     <div
@@ -1397,6 +1449,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                     ref={innerBox(line.key)}
                     role="gridcell"
                     aria-colspan={columns?.length}
+                    style={columns === null ? undefined : SPANNING}
                     className="h-full"
                   >
                     <button
@@ -1427,6 +1480,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                     ref={innerBox(line.key)}
                     role="gridcell"
                     aria-colspan={columns?.length}
+                    style={columns === null ? undefined : SPANNING}
                     className="h-full"
                   >
                     <AddItem
@@ -1465,6 +1519,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                     ref={innerBox(line.key)}
                     role="gridcell"
                     aria-colspan={columns?.length}
+                    style={columns === null ? undefined : SPANNING}
                     className="h-full"
                   >
                     {editing ? (

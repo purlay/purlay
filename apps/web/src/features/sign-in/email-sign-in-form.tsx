@@ -1,53 +1,23 @@
 /**
- * Signing in with an address, under GitHub on the sign-in card.
- *
- * **The password** is offered (`withPassword`) unless the server's administrator turned password sign-in off
- * (D-239): the setup's administrator has one, on a server with or without mail (R30). It is the library's route, answered in one sentence that never says whether
- * the address exists: a wrong address, a wrong password and an account with no password are the same
- * "wrong email or password". A wait is told in minutes, from `Retry-After`. An account with two-step
- * verification on is asked for its code after a right password (`SecondStepForm`, D-236).
- *
- * **A link by email** (D-138) is offered only where the server can send mail — as the form's only action
- * on the sign-up screen, and as the second action under the password on the sign-in screen. The answer
- * is the same whatever the address (§1), so the screen says the same thing too: a link is on its way if
- * the address can use one. An invitation this tab holds rides in the link (§4), because the mail opens in
- * another tab, which has none; the invitation page's `beforeLink` asks for its passport first.
+ * Signing in with a link by email and nothing else (D-138): the form of the sign-up screen and of an invitation. It is
+ * offered only where the server can send mail. The answer is the same whatever the address (§1), so the screen says the same
+ * thing too: a link is on its way if the address can use one. The invitation page's `beforeLink` asks for its passport first.
+ * The sign-in card's own form, with a password, is `sign-in-form.tsx`.
  */
 import { EMAIL_MAX, SIGN_IN_LINK_TTL_MINUTES } from '@purlay/types';
-import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { useApi } from '../../data/api-provider';
-import { isApiError, isLibraryFailure } from '../../data/errors';
-import { useDescribeFailure } from '../../data/failure';
-import { keys } from '../../data/keys';
 import { useI18n } from '../../i18n/i18n-provider';
-import { waitMinutes } from '../../lib/wait-minutes';
-import { Link } from '../../router/router-provider';
 import { Button } from '../../ui/button';
 import { cn } from '../../ui/cn';
 import { movementClass } from '../../ui/motion';
 import { useReducedMotion } from '../../ui/reduced-motion';
 import { TextField } from '../../ui/text-field';
-import { browserInvitationPorts, pendingInvitation } from '../invitations/pending';
-import { browserNativePorts, pendingNativeHandoff } from '../native/pending';
-import { PASSWORD_FIELD_MAX } from '../password/password-rules';
-import { heldAddress, holdAddress, releaseAddress } from './reset-handoff';
-import { SecondStepForm } from './second-step-form';
-
-interface Failure {
-  readonly field: 'email' | 'form';
-  readonly message: string;
-}
-
-/** Whether a page's own errand before the link allows it to go on (`false`: it said why, stop). */
-type BeforeLink = (email: string) => Promise<boolean>;
+import { heldAddress, releaseAddress } from './reset-handoff';
+import { useLinkRequest, type BeforeLink, type LinkRefusal } from './use-link-request';
 
 interface EmailSignInFormProps {
-  readonly onSignedIn?: () => void;
   /** No GitHub button above it: the form is the card's only way in, so it has no rule to hang from. */
   readonly alone?: boolean;
-  /** The password field and Sign in; without it the form is the link's alone (the sign-up screen). */
-  readonly withPassword?: boolean;
   /** What the invitation page does before a link is asked for: its passport for this address. */
   readonly beforeLink?: BeforeLink;
   /**
@@ -55,36 +25,22 @@ interface EmailSignInFormProps {
    * there, never again by a form that mounts under an answer that failed (it would ask by itself).
    */
   readonly mail: boolean;
-  /**
-   * What the password form says of a forgotten password (D-363 §8): `reset` offers the link's page where the server
-   * can mail one, `administrator` says once, quietly, that the server's administrator resets it where it cannot,
-   * and nothing where the page could not ask.
-   */
-  readonly forgot?: 'reset' | 'administrator';
 }
 
 export const looksLikeAddress = (value: string): boolean => /^[^\s@]+@[^\s@]+$/.test(value);
 
 export const EmailSignInForm = ({
   alone = false,
-  onSignedIn,
-  withPassword = false,
   beforeLink,
   mail,
-  forgot,
 }: EmailSignInFormProps): React.JSX.Element | null => {
-  const { t, locale } = useI18n();
-  const api = useApi();
-  const client = useQueryClient();
-  const describe = useDescribeFailure();
+  const { t } = useI18n();
+  const requestLink = useLinkRequest();
   // An address carried from the reset card, when a person came back from it (`reset-handoff.ts`).
   const [email, setEmail] = useState(heldAddress);
-  const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState<'password' | 'link' | null>(null);
+  const [busy, setBusy] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
-  // The password was right and the account asks for a code (D-236): no session yet.
-  const [secondStep, setSecondStep] = useState(false);
-  const [failure, setFailure] = useState<Failure | null>(null);
+  const [failure, setFailure] = useState<LinkRefusal | null>(null);
   // Where focus goes when one view replaces the other: the sentence that was sent, or the field again.
   const said = useRef<HTMLParagraphElement>(null);
   const field = useRef<HTMLInputElement>(null);
@@ -98,10 +54,9 @@ export const EmailSignInForm = ({
     if (!switched) return;
     if (sentTo === null) field.current?.focus();
     else said.current?.focus();
-  }, [sentTo, switched, secondStep]);
+  }, [sentTo, switched]);
 
-  // The link-only form (sign-up) is nothing without mail; the password form is never nothing.
-  if (!withPassword && !mail) return null;
+  if (!mail) return null;
   // Under the GitHub button a rule parts the two ways in; with no button there is nothing to part.
   const ruled = alone ? '' : 'border-t-hairline border-border-subtle pt-6';
 
@@ -129,80 +84,6 @@ export const EmailSignInForm = ({
     );
   }
 
-  if (secondStep) {
-    return (
-      <SecondStepForm
-        className={cn('flex w-full flex-col gap-3 text-left', ruled, enter)}
-        {...(onSignedIn === undefined ? {} : { onSignedIn })}
-        onRestart={(words) => {
-          setSecondStep(false);
-          setFailure(words === null ? null : { field: 'form', message: words });
-          setSwitched(true);
-        }}
-      />
-    );
-  }
-
-  const passwordFailure = (caught: unknown): string => {
-    if (isLibraryFailure(caught)) {
-      if (caught.status === 429) {
-        return t('signIn.password.tooMany', { count: waitMinutes(caught.retryAfter) });
-      }
-      if (caught.code === 'NETWORK') return t('signIn.password.unreachable');
-      // The administrator turned password sign-in off since this page asked how to sign in (D-239).
-      if (caught.code === 'PASSWORD_SIGN_IN_DISABLED') {
-        void client.invalidateQueries({ queryKey: keys.authMethods });
-        return t('signIn.password.off');
-      }
-      // One sentence for an address nobody has, a wrong password and a password the address has none
-      // of; a shape the library would not read is no more telling.
-      if (caught.status === 401 || caught.status === 400) return t('signIn.password.wrong');
-    }
-    return t('signIn.password.failed');
-  };
-
-  const signInWithPassword = async (): Promise<void> => {
-    setBusy('password');
-    setFailure(null);
-    try {
-      const outcome = await api.signInWithPassword({ email: email.trim(), password });
-      if (outcome === 'second-step') {
-        setPassword('');
-        setBusy(null);
-        setSecondStep(true);
-        return;
-      }
-      // The session is there now: the screen asks who it is, and a person who has one is sent on.
-      await client.invalidateQueries({ queryKey: keys.me });
-      onSignedIn?.();
-    } catch (caught) {
-      setFailure({ field: 'form', message: passwordFailure(caught) });
-      setBusy(null);
-    }
-  };
-
-  /** What a request for a link that did not go through says, and which field it is about. */
-  const linkFailure = (caught: unknown): Failure => {
-    if (isApiError(caught)) {
-      if (caught.code === 'VALIDATION_FAILED') {
-        return { field: 'email', message: t('signIn.email.invalid') };
-      }
-      if (caught.code === 'EMAIL_SIGN_IN_UNAVAILABLE') {
-        return { field: 'form', message: t('signIn.email.unavailable') };
-      }
-      if (caught.code === 'RATE_LIMITED') {
-        return {
-          field: 'form',
-          message: t('signIn.email.tooMany', { count: waitMinutes(caught.retryAfter) }),
-        };
-      }
-      if (caught.code === 'NETWORK') {
-        return { field: 'form', message: t('signIn.email.unreachable') };
-      }
-    }
-    return { field: 'form', message: `${t('signIn.email.failed')} ${describe(caught)}` };
-  };
-
   const askForLink = async (): Promise<void> => {
     const address = email.trim();
     if (!looksLikeAddress(address)) {
@@ -210,38 +91,25 @@ export const EmailSignInForm = ({
       field.current?.focus();
       return;
     }
-    setBusy('link');
+    setBusy(true);
     setFailure(null);
-    const invitation = pendingInvitation(browserInvitationPorts(), window.location);
-    // The native application's question, if this tab holds one: the mail may open in another browser, so
-    // the pair rides in the link, as an invitation does (D-191).
-    const native = pendingNativeHandoff(browserNativePorts(), window.location);
-    try {
-      if (beforeLink !== undefined && !(await beforeLink(address))) {
-        setBusy(null);
-        return;
-      }
-      await api.requestEmailSignIn({
-        email: address,
-        locale,
-        ...(invitation === null ? {} : { invitation }),
-        ...(native === null ? {} : { native }),
-      });
-      setSentTo(address);
-      setSwitched(true);
-    } catch (caught) {
-      setFailure(linkFailure(caught));
-    } finally {
-      setBusy(null);
+    const answer = await requestLink(address, beforeLink);
+    setBusy(false);
+    if (answer === 'stopped') return;
+    if (answer !== 'sent') {
+      setFailure(answer);
+      return;
     }
+    setSentTo(address);
+    setSwitched(true);
   };
 
   return (
     <form
-      aria-label={t(withPassword ? 'signIn.password.form' : 'signIn.email.label')}
+      aria-label={t('signIn.email.label')}
       onSubmit={(event) => {
         event.preventDefault();
-        void (withPassword ? signInWithPassword() : askForLink());
+        void askForLink();
       }}
       className={cn('flex w-full flex-col gap-3 text-left', ruled, enterBack)}
     >
@@ -252,40 +120,13 @@ export const EmailSignInForm = ({
         value={email}
         required
         maxLength={EMAIL_MAX}
-        autoComplete={withPassword ? 'username' : 'email'}
+        autoComplete="email"
         spellCheck={false}
         {...(failure?.field === 'email' ? { error: failure.message } : {})}
         onChange={(event) => {
           setEmail(event.target.value);
         }}
       />
-      {withPassword && (
-        <TextField
-          label={t('signIn.password.label')}
-          type="password"
-          value={password}
-          required
-          maxLength={PASSWORD_FIELD_MAX}
-          autoComplete="current-password"
-          spellCheck={false}
-          // The sentence below is about the pair, not about this field alone.
-          invalid={failure?.field === 'form'}
-          onChange={(event) => {
-            setPassword(event.target.value);
-          }}
-        />
-      )}
-      {withPassword && forgot === 'reset' && (
-        <Link
-          to="signInReset"
-          className="w-fit self-end rounded-sm text-caption text-accent-text underline"
-          onClick={() => {
-            holdAddress(email.trim());
-          }}
-        >
-          {t('signIn.password.forgot')}
-        </Link>
-      )}
       {failure?.field === 'form' && (
         <p
           role="alert"
@@ -294,39 +135,14 @@ export const EmailSignInForm = ({
           {failure.message}
         </p>
       )}
-      {withPassword ? (
-        <>
-          <Button type="submit" variant="primary" busy={busy === 'password'} className="w-full">
-            {t('signIn.password.submit')}
-          </Button>
-          {mail && (
-            <Button
-              variant="ghost"
-              busy={busy === 'link'}
-              className="w-full"
-              onClick={() => {
-                void askForLink();
-              }}
-            >
-              {t('signIn.email.linkInstead')}
-            </Button>
-          )}
-          {forgot === 'administrator' && (
-            <p className="text-balance text-center text-caption text-ink-muted">
-              {t('signIn.password.forgotAdmin')}
-            </p>
-          )}
-        </>
-      ) : (
-        <Button
-          type="submit"
-          variant={alone ? 'primary' : 'secondary'}
-          busy={busy === 'link'}
-          className="w-full"
-        >
-          {t('signIn.email.submit')}
-        </Button>
-      )}
+      <Button
+        type="submit"
+        variant={alone ? 'primary' : 'secondary'}
+        busy={busy}
+        className="w-full"
+      >
+        {t('signIn.email.submit')}
+      </Button>
     </form>
   );
 };

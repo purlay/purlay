@@ -129,7 +129,7 @@ test.describe('the sign-in screen', () => {
     });
     await page.goto('/sign-in');
     await expect(page.getByRole('link', { name: 'Continue with GitHub' })).toBeVisible();
-    await expect(page.getByText(/could not check which sign‑in options/)).toHaveCount(0);
+    await expect(page.getByText(/could not be read/)).toHaveCount(0);
     expect(asked).toBe(2);
 
     await page.unroute('**/api/auth/methods');
@@ -138,7 +138,7 @@ test.describe('the sign-in screen', () => {
     });
     await page.goto('/sign-in');
     await expect(
-      page.getByText('We could not check which sign‑in options this server offers.'),
+      page.getByText('Which ways of signing in this server offers could not be read.'),
     ).toBeVisible();
     await expect(page.getByRole('link', { name: 'Continue with GitHub' })).toBeVisible();
     await expect(page.getByRole('button', { name: /sign-in link/ })).toHaveCount(0);

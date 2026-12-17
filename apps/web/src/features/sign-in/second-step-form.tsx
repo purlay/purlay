@@ -1,27 +1,34 @@
 /**
- * The second step of a password sign-in (D-236): the password was right and the account asks for a code — from
- * the authenticator app, or one of the backup codes. Nothing is signed in until the code is right.
+ * The second step of a password sign-in (D-236), a step of its own on the card: the password was right and the account asks
+ * for a code, from the authenticator app or one of the backup codes. Nothing is signed in until the code is right.
  *
- * A wrong code is one sentence and the field again. A challenge that is over — ten minutes passed, or five wrong
- * codes spent it — sends the person back to the password with a sentence that says so (`onRestart`). Too many
- * wrong codes in a row lock the step; the wait is told in minutes.
+ * The app's code is sent as its last digit is entered, once for each code entered; a backup code waits for its button. A
+ * wrong code is one sentence and the field again. A challenge that is over — ten minutes passed, or five wrong codes spent
+ * it — sends the person back to the password with a sentence that says so (`onRestart`). Too many wrong codes in a row hold
+ * the step: the field takes nothing, so no code is typed and dropped, and focus goes to *Start over*, the one thing that
+ * still works.
  */
 import { TWO_FACTOR_CODE_DIGITS, TWO_FACTOR_LOCK_MINUTES } from '@purlay/types';
-import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { Icon } from '../../components/icon';
 import { useApi } from '../../data/api-provider';
 import { isLibraryFailure } from '../../data/errors';
-import { keys } from '../../data/keys';
 import { useI18n } from '../../i18n/i18n-provider';
-import { waitMinutes } from '../../lib/wait-minutes';
+import { announce } from '../../ui/announcer';
 import { Button } from '../../ui/button';
+import { isOnline } from '../../ui/online';
+import { SubmitButton, type SubmitPhase } from '../../ui/submit-button';
 import { TextField } from '../../ui/text-field';
+import { AnswerLine } from './answer-line';
+import { useWait } from './use-wait';
 
 /**
  * What either field takes: a backup code is ten letters and digits in two halves, an app's code six digits that
  * some apps show in two groups; room for the spaces a person or a paste puts in, which are taken out.
  */
 const CODE_FIELD_MAX = 32;
+const SECONDS_IN_MINUTE = 60;
 
 /** The library's answers that mean this challenge is over: the password is asked again. */
 const CHALLENGE_OVER: ReadonlySet<string> = new Set([
@@ -29,83 +36,164 @@ const CHALLENGE_OVER: ReadonlySet<string> = new Set([
   'TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE',
 ]);
 
+type HoldReason = 'signIn.code.locked' | 'signIn.password.tooMany';
+
+const withoutSpaces = (value: string): string => value.replace(/\s+/g, '');
+
+const isWholeAppCode = (code: string): boolean =>
+  code.length === TWO_FACTOR_CODE_DIGITS && /^\d+$/.test(code);
+
 interface SecondStepFormProps {
-  readonly onSignedIn?: () => void;
+  readonly email: string;
+  readonly identify: () => Promise<boolean>;
+  readonly onSignedIn: () => void;
   /** Back to the password: with a sentence when the challenge ended by itself, without one when asked. */
   readonly onRestart: (said: string | null) => void;
-  readonly className?: string;
+  readonly onOffline: () => void;
 }
 
 export const SecondStepForm = ({
-  onRestart,
+  email,
+  identify,
   onSignedIn,
-  className,
+  onRestart,
+  onOffline,
 }: SecondStepFormProps): React.JSX.Element => {
   const { t } = useI18n();
   const api = useApi();
-  const client = useQueryClient();
+  const answerId = useId();
+  const field = useRef<HTMLInputElement>(null);
+  const restart = useRef<HTMLButtonElement>(null);
   const [kind, setKind] = useState<'app' | 'backup'>('app');
   const [code, setCode] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [said, setSaid] = useState<string | null>(null);
-  const field = useRef<HTMLInputElement>(null);
+  const [phase, setPhase] = useState<SubmitPhase>('idle');
+  const working = useRef(false);
+  const [refusal, setRefusal] = useState<{
+    readonly words: string;
+    readonly wrong: boolean;
+  } | null>(null);
+  const [reason, setReason] = useState<HoldReason>('signIn.code.locked');
+  const wait = useWait();
+  const held = wait.minutes !== null;
   // The field is where the person is wanted, when the step opens and when the kind of code changes.
   useEffect(() => {
     field.current?.focus();
   }, [kind]);
 
-  const refusal = (caught: unknown): string => {
-    if (!isLibraryFailure(caught)) return t('signIn.password.failed');
-    if (caught.code === 'INVALID_CODE' || caught.code === 'INVALID_BACKUP_CODE') {
-      return t('signIn.code.wrong');
-    }
-    if (caught.code === 'ACCOUNT_TEMPORARILY_LOCKED') {
-      return t('signIn.code.locked', { count: TWO_FACTOR_LOCK_MINUTES });
-    }
-    if (caught.status === 429) {
-      return t('signIn.password.tooMany', { count: waitMinutes(caught.retryAfter) });
-    }
-    if (caught.code === 'NETWORK') return t('signIn.password.unreachable');
-    return t('signIn.password.failed');
+  const refuse = (words: string, wrong: boolean): void => {
+    flushSync(() => {
+      setRefusal({ words, wrong });
+    });
+    if (document.activeElement === field.current) announce('assertive', words);
+    else field.current?.focus();
   };
 
-  const verify = async (): Promise<void> => {
-    setBusy(true);
-    setSaid(null);
-    try {
-      await api.verifySignInCode({ code: code.replace(/\s+/g, ''), kind });
-      // The session is there now: the screen asks who it is, and a person who has one is sent on.
-      await client.invalidateQueries({ queryKey: keys.me });
-      onSignedIn?.();
-    } catch (caught) {
-      setBusy(false);
-      if (isLibraryFailure(caught) && CHALLENGE_OVER.has(caught.code)) {
+  const hold = (why: HoldReason, seconds: number | null): void => {
+    setReason(why);
+    announce('polite', t(why, { count: wait.start(seconds) }));
+    restart.current?.focus();
+  };
+
+  const refused = (caught: unknown): void => {
+    if (isLibraryFailure(caught)) {
+      if (CHALLENGE_OVER.has(caught.code)) {
         onRestart(t('signIn.code.expired'));
         return;
       }
-      setSaid(refusal(caught));
-      setCode('');
-      field.current?.focus();
+      if (caught.code === 'ACCOUNT_TEMPORARILY_LOCKED') {
+        hold('signIn.code.locked', TWO_FACTOR_LOCK_MINUTES * SECONDS_IN_MINUTE);
+        return;
+      }
+      if (caught.status === 429) {
+        hold('signIn.password.tooMany', caught.retryAfter);
+        return;
+      }
+      if (caught.code === 'INVALID_CODE' || caught.code === 'INVALID_BACKUP_CODE') {
+        refuse(t('signIn.code.wrong'), true);
+        return;
+      }
+      if (caught.code === 'NETWORK') {
+        refuse(t('signIn.password.unreachable'), false);
+        return;
+      }
     }
+    refuse(t('signIn.password.failed'), false);
   };
 
+  const verify = async (entered: string): Promise<void> => {
+    if (working.current || held) return;
+    announce('assertive', '');
+    setRefusal(null);
+    const sent = withoutSpaces(entered);
+    if (sent === '') {
+      refuse(t('signIn.code.missing'), true);
+      return;
+    }
+    if (!isOnline()) {
+      onOffline();
+      return;
+    }
+    working.current = true;
+    setPhase('busy');
+    announce('polite', t('signIn.code.busy'));
+    try {
+      await api.verifySignInCode({ code: sent, kind });
+      setPhase('done');
+      if (await identify()) {
+        onSignedIn();
+        return;
+      }
+      setPhase('idle');
+      refuse(t('signIn.password.failed'), false);
+    } catch (caught) {
+      flushSync(() => {
+        setPhase('idle');
+        setCode('');
+      });
+      refused(caught);
+    }
+    working.current = false;
+  };
+
+  // The address stands out in the sentence: it is what the person checks.
+  const [before = '', after = ''] = t('signIn.link.as', { email }).split(email);
   return (
     <form
+      noValidate
       aria-label={t('signIn.code.form')}
       onSubmit={(event) => {
         event.preventDefault();
-        void verify();
+        void verify(code);
       }}
-      className={className}
+      className="flex w-full flex-col gap-3 text-left"
     >
-      <p className="text-body text-ink">
+      <button
+        ref={restart}
+        type="button"
+        className="-ml-2 inline-flex h-8 w-fit cursor-pointer items-center gap-1-5 rounded-sm px-2 text-label text-ink-muted transition-colors duration-hover ease-standard hover:bg-surface-200 hover:text-ink max-phone:h-touch"
+        onClick={() => {
+          if (working.current) return;
+          onRestart(null);
+        }}
+      >
+        <Icon name="back" />
+        {t('signIn.code.restart')}
+      </button>
+      <h1 className="text-balance text-display">{t('signIn.code.form')}</h1>
+      <p className="text-pretty text-body text-ink-muted">
         {kind === 'app'
           ? t('signIn.code.appHint', { digits: TWO_FACTOR_CODE_DIGITS })
           : t('signIn.code.backupHint')}
       </p>
+      <p className="break-words text-label text-ink-muted">
+        {before}
+        <b className="font-medium text-ink">{email}</b>
+        {after}
+      </p>
       <TextField
         ref={field}
         label={t(kind === 'app' ? 'signIn.code.appLabel' : 'signIn.code.backupLabel')}
+        name="code"
         value={code}
         required
         // The app's code is digits, and the phone's own suggestion of one is welcome; a backup code is not.
@@ -113,36 +201,46 @@ export const SecondStepForm = ({
           ? { inputMode: 'numeric' as const, autoComplete: 'one-time-code' }
           : { autoComplete: 'off' })}
         maxLength={CODE_FIELD_MAX}
+        autoCapitalize="none"
         spellCheck={false}
-        {...(said === null ? {} : { error: said })}
+        enterKeyHint="done"
+        readOnly={held}
+        aria-disabled={held || undefined}
+        invalid={refusal?.wrong === true}
+        describedBy={answerId}
         onChange={(event) => {
-          setCode(event.target.value);
+          const entered = event.target.value;
+          setCode(entered);
+          if (refusal !== null) setRefusal(null);
+          if (kind === 'app' && isWholeAppCode(withoutSpaces(entered))) void verify(entered);
         }}
       />
-      <Button type="submit" variant="primary" busy={busy} className="w-full">
+      <AnswerLine
+        id={answerId}
+        tone={held ? 'wait' : 'refused'}
+        words={
+          wait.minutes === null ? (refusal?.words ?? null) : t(reason, { count: wait.minutes })
+        }
+      />
+      <SubmitButton
+        phase={phase}
+        held={held}
+        busyLabel={t('signIn.code.busy')}
+        doneLabel={t('signIn.password.done')}
+      >
         {t('signIn.code.submit')}
-      </Button>
+      </SubmitButton>
       <Button
         variant="ghost"
         className="w-full"
-        disabled={busy}
         onClick={() => {
+          if (working.current) return;
           setKind(kind === 'app' ? 'backup' : 'app');
           setCode('');
-          setSaid(null);
+          setRefusal(null);
         }}
       >
         {t(kind === 'app' ? 'signIn.code.useBackup' : 'signIn.code.useApp')}
-      </Button>
-      <Button
-        variant="ghost"
-        className="w-full"
-        disabled={busy}
-        onClick={() => {
-          onRestart(null);
-        }}
-      >
-        {t('signIn.code.restart')}
       </Button>
     </form>
   );

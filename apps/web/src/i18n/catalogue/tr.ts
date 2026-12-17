@@ -696,8 +696,7 @@ export const tr = {
   'signIn.busy': 'Purlay şu an yoğun — bir dakika bekleyip yeniden deneyin.',
   'signIn.failed': 'Oturum açma tamamlanamadı — yeniden deneyin.',
   'signIn.ended': 'Oturumunuz sona erdi. Devam etmek için yeniden oturum açın.',
-  'signIn.methods.unchecked':
-    'Bu sunucunun hangi oturum açma seçeneklerini sunduğunu denetleyemedik.',
+  'signIn.methods.unchecked': 'Bu sunucunun hangi oturum açma yollarını sunduğu okunamadı.',
   'signIn.methods.retry': 'Yeniden dene',
   'signIn.notSetUp.title': 'Bu sunucu henüz kurulmadı',
   'signIn.notSetUp.body':
@@ -710,6 +709,7 @@ export const tr = {
   'signIn.email.sent':
     '{email} e-postayla oturum açabiliyorsa bağlantı yolda. Bir kez ve {minutes} dakika boyunca çalışır.',
   'signIn.email.another': 'Başka bir adres kullan',
+  'signIn.email.missing': 'E-posta adresinizi girin.',
   'signIn.email.invalid': 'Bu bir e-posta adresi değil.',
   'signIn.email.unavailable': 'Bu sunucuda e-postayla oturum açılamıyor.',
   'signIn.email.failed': 'Bağlantı istenemedi.',
@@ -742,6 +742,12 @@ export const tr = {
   'signIn.password.form': 'Parolayla oturum aç',
   'signIn.password.label': 'Parola',
   'signIn.password.submit': 'Oturum aç',
+  'signIn.password.busy': 'Oturum açılıyor',
+  'signIn.password.done': 'Oturum açıldı',
+  'signIn.password.show': 'Parolayı göster',
+  'signIn.password.missing': 'Parolanızı girin.',
+  'signIn.capsLock': 'Caps Lock açık',
+  'signIn.offline': 'Bağlantı yok. Bağlanınca oturum açabilirsiniz.',
   'signIn.password.wrong': 'E-posta ya da parola yanlış.',
   'signIn.password.tooMany': {
     other: 'Çok fazla deneme yapıldı. {count} dakika sonra yeniden deneyin.',
@@ -806,6 +812,8 @@ export const tr = {
   'signIn.code.appLabel': 'Kod',
   'signIn.code.backupLabel': 'Yedek kod',
   'signIn.code.submit': 'Doğrula',
+  'signIn.code.busy': 'Doğrulanıyor',
+  'signIn.code.missing': 'Kodu girin.',
   'signIn.code.useBackup': 'Bunun yerine yedek kod kullan',
   'signIn.code.useApp': 'Uygulamadaki kodu kullan',
   'signIn.code.restart': 'Baştan başla',

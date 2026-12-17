@@ -171,6 +171,14 @@ const WorkingRing = (props: React.SVGProps<SVGSVGElement>): React.JSX.Element =>
     <path d="M12 3a9 9 0 1 1-9 9" />
   </svg>
 );
+/** The eye with a line through it: a password being shown. */
+const PreviewStruck = (props: React.SVGProps<SVGSVGElement>): React.JSX.Element => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" {...props}>
+    <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />
+    <path d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0" />
+    <path d="M3 3l18 18" />
+  </svg>
+);
 const DrawnTick = (props: React.SVGProps<SVGSVGElement>): React.JSX.Element => (
   <svg
     viewBox="0 0 24 24"
@@ -268,6 +276,7 @@ const glyphs = {
   'numbered-list': ListOrdered,
   emoji: Smile,
   preview: Eye,
+  'preview-struck': PreviewStruck,
   mention: AtSign,
   edit: Pencil,
   delete: Trash2,

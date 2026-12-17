@@ -17,6 +17,7 @@ import { useContext, useEffect, useMemo, useRef } from 'react';
 import { useI18n } from '../i18n/i18n-provider';
 import { useRoute } from '../router/router-provider';
 import { NarrowPortContext, useNarrow } from '../features/shell/narrow';
+import { Announcer } from '../ui/announcer';
 import { MAIN_ID, MainFocus, takeFocus } from '../ui/main';
 import { SkipLink } from '../ui/skip-link';
 import { useMe } from '../data/queries';
@@ -57,6 +58,7 @@ const Frame = (): React.JSX.Element => {
       <MainFocus.Provider value={focus}>
         <Outlet />
       </MainFocus.Provider>
+      <Announcer />
       <Toaster dismissLabel={t('common.close')} />
       <Confetti />
     </>

@@ -1,0 +1,173 @@
+/**
+ * What the sign-in card asks for, one step at a time: the address and password, the second step's code where the account asks
+ * for one (D-236), and the sentence that a link is on its way. Each step has its own title, which is the page's heading. What
+ * stands beside the password — the other ways in, the company's door, the line about new accounts (`beside`) — belongs to
+ * that step and leaves with it. What was typed is kept here, so coming back to the password finds it.
+ */
+import { SIGN_IN_LINK_TTL_MINUTES } from '@purlay/types';
+import { useEffect, useRef, useState } from 'react';
+import { Icon } from '../../components/icon';
+import { useI18n } from '../../i18n/i18n-provider';
+import { Button } from '../../ui/button';
+import { useOnline } from '../../ui/online';
+import { PasswordStep, type Typed } from './password-step';
+import { heldAddress, releaseAddress } from './reset-handoff';
+import { SecondStepForm } from './second-step-form';
+
+type Step =
+  | {
+      readonly at: 'password';
+      readonly focus: 'email' | 'password' | null;
+      readonly said: string | null;
+    }
+  | { readonly at: 'code' }
+  | { readonly at: 'sent' };
+
+interface SignInStepsProps {
+  readonly withPassword: boolean;
+  /** Whether this server can send a link, as the page's own read of `/api/auth/methods` says. */
+  readonly mail: boolean;
+  /**
+   * What the password form says of a forgotten password (D-363 §8): `reset` offers the link's page where the server
+   * can mail one, `administrator` says once, quietly, that the server's administrator resets it where it cannot,
+   * and nothing where the page could not ask.
+   */
+  readonly forgot?: 'reset' | 'administrator';
+  /** Why the person is here again; it stays above every step. The address is read with it (`noteId`). */
+  readonly note: React.ReactNode;
+  readonly noteId?: string;
+  /** Under the first step's title. */
+  readonly lead: React.ReactNode;
+  readonly beside: React.ReactNode;
+  /** Reads who a sign-in just made here belongs to, and answers whether it could. */
+  readonly identify: () => Promise<boolean>;
+  readonly onSignedIn: () => void;
+}
+
+/** With a pointer the address is where the person is wanted; on touch a keyboard nobody asked for would cover the card. */
+const focusOnArrival = (address: string): 'email' | 'password' | null => {
+  if (typeof window.matchMedia !== 'function') return null;
+  if (!window.matchMedia('(pointer: fine)').matches) return null;
+  return address === '' ? 'email' : 'password';
+};
+
+const LinkSent = ({
+  email,
+  onAnother,
+}: {
+  readonly email: string;
+  readonly onAnother: () => void;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const said = useRef<HTMLParagraphElement>(null);
+  // The button pressed is gone: focus is on what replaced it, so a screen reader reads it.
+  useEffect(() => {
+    said.current?.focus();
+  }, []);
+  return (
+    <section className="flex w-full flex-col items-start gap-3 text-left">
+      <h1 className="text-balance text-display">{t('signIn.reset.sentTitle')}</h1>
+      <p ref={said} tabIndex={-1} className="text-pretty text-body text-ink-muted">
+        {t('signIn.email.sent', { email, minutes: SIGN_IN_LINK_TTL_MINUTES })}
+      </p>
+      <Button variant="ghost" onClick={onAnother}>
+        {t('signIn.email.another')}
+      </Button>
+    </section>
+  );
+};
+
+export const SignInSteps = ({
+  withPassword,
+  mail,
+  forgot,
+  note,
+  noteId,
+  lead,
+  beside,
+  identify,
+  onSignedIn,
+}: SignInStepsProps): React.JSX.Element => {
+  const { t } = useI18n();
+  const online = useOnline();
+  const offline = useRef<HTMLParagraphElement>(null);
+  // An address carried from the reset card, when a person came back from it (`reset-handoff.ts`).
+  const [typed, setTyped] = useState<Typed>(() => ({ email: heldAddress(), password: '' }));
+  const [step, setStep] = useState<Step>(() => ({
+    at: 'password',
+    focus: focusOnArrival(heldAddress()),
+    said: null,
+  }));
+  // What was carried here is used; it is not kept for the next visit.
+  useEffect(() => {
+    releaseAddress();
+  }, []);
+  const goToOffline = (): void => {
+    offline.current?.focus();
+  };
+  return (
+    <>
+      {!online && (
+        <p
+          ref={offline}
+          tabIndex={-1}
+          className="flex items-start gap-2 text-left text-label text-ink-muted"
+        >
+          <span className="mt-0-5 inline-flex shrink-0">
+            <Icon name="info" />
+          </span>
+          {t('signIn.offline')}
+        </p>
+      )}
+      {note}
+      {step.at === 'password' && (
+        <>
+          <div className="flex min-w-0 flex-col gap-2">
+            <h1 className="min-w-0 break-words text-balance text-display">{t('signIn.title')}</h1>
+            {lead}
+          </div>
+          <PasswordStep
+            typed={typed}
+            focus={step.focus}
+            said={step.said}
+            withPassword={withPassword}
+            mail={mail}
+            {...(forgot === undefined ? {} : { forgot })}
+            {...(noteId === undefined ? {} : { noteId })}
+            identify={identify}
+            onSignedIn={onSignedIn}
+            onSecondStep={(now) => {
+              setTyped(now);
+              setStep({ at: 'code' });
+            }}
+            onLinkSent={(now) => {
+              setTyped(now);
+              setStep({ at: 'sent' });
+            }}
+            onOffline={goToOffline}
+          />
+          {beside}
+        </>
+      )}
+      {step.at === 'code' && (
+        <SecondStepForm
+          email={typed.email}
+          identify={identify}
+          onSignedIn={onSignedIn}
+          onRestart={(said) => {
+            setStep({ at: 'password', focus: 'password', said });
+          }}
+          onOffline={goToOffline}
+        />
+      )}
+      {step.at === 'sent' && (
+        <LinkSent
+          email={typed.email}
+          onAnother={() => {
+            setStep({ at: 'password', focus: 'email', said: null });
+          }}
+        />
+      )}
+    </>
+  );
+};

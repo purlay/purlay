@@ -107,7 +107,7 @@ describe('the card options', () => {
     await person().click(await view.findByRole('menuitemcheckbox', { name: 'Comments' }));
     expect(hiddens).toEqual([['comments', 'createdBy', 'due', 'edited', 'editedBy']]);
     await person().click(view.getByRole('menuitem', { name: 'Show the default fields' }));
-    expect(hiddens.at(-1)).toEqual(['createdBy', 'edited', 'editedBy']);
+    expect(hiddens.at(-1)).toEqual(['createdBy', 'edited', 'editedBy', 'start']);
   });
 
   test('on columns of statuses the colour is none or priority: a status colour would repeat its column', async () => {

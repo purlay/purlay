@@ -374,21 +374,20 @@ describe('the List’s columns in the address and the definition (D-433)', () =>
     expect(state).toEqual(PLAIN_STATE);
   });
 
-  test('an old fields= link still reads, and is written back as cols=', () => {
+  test('an old fields= link still reads, Start and Estimate out of it as before they shipped, and is written back as cols=', () => {
     const state = stateIn('?fields=status,due', PLAIN_STATE, LIST);
-    expect(shownIn(state)).toEqual([
-      'assignee',
-      'start',
-      'priority',
-      'estimate',
-      'createdBy',
-      'editedBy',
-      'edited',
-    ]);
+    expect(shownIn(state)).toEqual(['assignee', 'priority', 'createdBy', 'editedBy', 'edited']);
     expect(addressOf(PLAIN_STATE, state, LIST)).toMatchObject({
       fields: null,
-      cols: 'assignee,start,priority,estimate,createdBy,editedBy,edited',
+      cols: 'assignee,priority,createdBy,editedBy,edited',
     });
+    // Naming the default set, it is the List of then: Estimate is not drawn.
+    expect(shownIn(stateIn('?fields=createdBy,edited,editedBy', PLAIN_STATE, LIST))).toEqual([
+      'status',
+      'assignee',
+      'due',
+      'priority',
+    ]);
   });
 
   test('asked cols= wins over an asked fields=', () => {

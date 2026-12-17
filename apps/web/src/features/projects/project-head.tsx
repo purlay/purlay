@@ -45,6 +45,7 @@ import type { ItemFilter, SavedViewDensity, TreeGrouping, TreeSort } from '@purl
 import { GROUPINGS } from './views/project-views';
 import { SORT_KEYS, withFirst } from './views/sort-chain';
 import { SortMenu } from './views/sort-menu';
+import { SortChainLine } from './views/sort-chain-line';
 import { sortKeyWord, sortValue } from './views/sort-words';
 import type { ListDrag } from './views/manual-order';
 import { MoreFiltersPanel, type FilterChoices } from './views/more-filters-panel';
@@ -682,14 +683,11 @@ export const ViewRow = memo(function ViewRow({
                   : withFirst(toolbar.sort, key),
               );
             }}
-            // The keys kept after it, under the key they follow, and read with it (D-432).
-            {...(chosen !== undefined && keptLinks.length > 0
-              ? {
-                  description: t('projects.toolbar.sortKept', {
-                    keys: keptLinks.map((link) => sortKeyWord(t, link.key)).join(', '),
-                  }),
-                }
-              : {})}
+            // Its direction and the keys kept after it, each with its own, under the key and read with it (D-432): a phone
+            // has no head to show an arrow on.
+            {...(chosen === undefined
+              ? {}
+              : { description: <SortChainLine first={chosen} kept={keptLinks} /> })}
           >
             {sortKeyWord(t, key)}
           </WorkMenuChoice>

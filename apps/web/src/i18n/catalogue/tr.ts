@@ -2606,7 +2606,7 @@ export const tr = {
   'projects.toolbar.sortRemove': '{number}. sıralamayı kaldır',
   'projects.toolbar.sortAdd': 'Sıralama ekle',
   'projects.toolbar.sortMax': 'En çok üç sıralama',
-  'projects.toolbar.sortKept': 'Sonra {keys}',
+  'projects.toolbar.sortThen': 'sonra',
   'projects.toolbar.sortHint': 'Sütun başlığına Shift ile tıklamak sıralama ekler',
   'projects.toolbar.newItem': 'Yeni iş',
   'projects.toolbar.otherKinds': 'Diğer iş türleri',

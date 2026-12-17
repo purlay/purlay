@@ -489,6 +489,7 @@ describe("where each module's code is", () => {
       'features/projects/views/saved-views-query.ts',
       'features/projects/views/saved-views.ts',
       'features/projects/views/shipped-views.ts',
+      'features/projects/views/sort-chain-line.tsx',
       'features/projects/views/sort-chain.ts',
       'features/projects/views/sort-context.ts',
       'features/projects/views/sort-head.tsx',

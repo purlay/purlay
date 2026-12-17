@@ -2649,7 +2649,7 @@ export const en = {
   'projects.toolbar.sortRemove': 'Remove sort {number}',
   'projects.toolbar.sortAdd': 'Add a sort',
   'projects.toolbar.sortMax': 'Three sorts at most',
-  'projects.toolbar.sortKept': 'Then {keys}',
+  'projects.toolbar.sortThen': 'then',
   'projects.toolbar.sortHint': 'Shift+click a column head adds a sort',
   'projects.toolbar.newItem': 'New item',
   'projects.toolbar.otherKinds': 'Other kinds of item',

@@ -194,8 +194,10 @@ test.describe('the List’s sorts (D-432)', () => {
     const options = page.getByRole('main').getByRole('button', { name: 'Display options' });
     await options.click();
     const menu = page.getByRole('menu', { name: 'Display options' });
-    await expect(menu.getByText('Then Due')).toBeVisible();
-    await menu.getByRole('menuitemradio', { name: 'Item' }).click();
+    // The key chosen says its direction and the keys kept after it, each with its own (D-432).
+    await expect(menu.getByText('Descending, then Due ascending')).toBeVisible();
+    const sorting = menu.getByRole('group', { name: 'Sort items in each group' });
+    await sorting.getByRole('menuitemradio', { name: 'Item' }).click();
     // Item comes first; the keys it had are kept after it.
     await expect.poll(() => sortOf(page)).toBe('title.asc,priority.desc,due.asc');
   });

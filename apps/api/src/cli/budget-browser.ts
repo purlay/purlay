@@ -76,6 +76,8 @@ export const MEASURES = [
   // The projects' 5 000-item project (`projects-performance.e2e.ts`, D-369): the middle of each run at 4× CPU, and the
   // first openings at 1×, which happen once a page and have no middle.
   ...frameTimes('projects List scroll at 4× CPU', 'projects-list-cpu4', ['scroll']),
+  // Every column shown at its widest, scrolled sideways with Item pinned, at 1× (D-433).
+  ...frameTimes('projects List sideways scroll at 1× CPU', 'projects-list-cpu1', ['sideways']),
   {
     name: 'projects branch at 4× CPU, to the frame, median',
     file: 'projects-list-cpu4',

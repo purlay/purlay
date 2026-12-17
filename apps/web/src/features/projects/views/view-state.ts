@@ -1,6 +1,6 @@
 /**
  * What a view shows the items as (plan G1.V, views spec §2, D-377): the quick filter, More filters, the grouping, the sort, the
- * fields it hides and a Board's density (D-394).
+ * fields it hides, the List's column order and widths (D-433) and a Board's density (D-394).
  * One codec writes it to the address and to a saved view's definition, so a saved view opens the same address and a link with
  * parameters reproduces a changed view exactly.
  *
@@ -11,13 +11,18 @@
  *   search box are never part of a view.
  * - **The definition is versioned**: one this build cannot read (a later version, or broken) is `null`, never thrown, and the
  *   screen keeps it out of its writes.
+ * - **The List writes its columns as `cols=`** (the shown columns past Item, in order) and `w=` (changed widths); every other
+ *   view writes the fields it hides as `fields=`. A List still reads an old `fields=` link; an asked `cols=` wins over it. The
+ *   functions take `list` for the List's way: the address and the definition are the same codec, only the columns differ.
  */
 import { Value } from '@sinclair/typebox/value';
 import {
   MANUAL_ORDER,
+  SAVED_VIEW_DEFINITION_MAX_BYTES,
   SAVED_VIEW_DENSITIES,
   SAVED_VIEW_HIDDEN_FIELDS_MAX,
   SavedViewDefinition,
+  savedViewDefinitionBytes,
   type ItemFilter,
   type SavedViewDensity,
   type TreeGrouping,
@@ -25,6 +30,19 @@ import {
 } from '@purlay/types';
 import type { Only } from '../project-work';
 import { DEFAULT_HIDDEN, canonicalHidden, sameHidden } from '../parts/view-fields';
+import {
+  ITEM_COLUMN,
+  LIST_COLUMNS,
+  STANDARD_ORDER,
+  columnOrder,
+  hiddenAtShipping,
+  shownOrder,
+  widthsAddress,
+  widthsIn,
+  widthsOf,
+  widthsRecord,
+  type ColumnWidths,
+} from './list-columns';
 import { filterAddress, filterIn } from './more-filters';
 import { groupingIn, onlyIn, sortIn } from './project-views';
 import { treeGroupingOf, treeSortOf } from './saved-sort';
@@ -37,9 +55,31 @@ export interface ViewState {
   readonly sort: TreeSort;
   /** The fields it hides (`parts/view-fields.ts`); left out, the default set. Read through `hiddenOf`. */
   readonly hidden?: readonly string[];
+  /** The List's columns past Item in the order they stand, only where it is not the standard one. Read through `orderOf`. */
+  readonly order?: readonly string[];
+  /** The List's widths a person changed (`list-columns.ts`), only where any are. */
+  readonly widths?: ColumnWidths;
   /** How much air a Board gives its cards; left out, comfortable. Read through `densityOf`. */
   readonly density?: SavedViewDensity;
 }
+
+/** A state's List column order past Item, the standard one where it says none. */
+export const orderOf = (state: ViewState): readonly string[] => columnOrder(state.order);
+
+const sameList = (a: readonly string[], b: readonly string[]): boolean =>
+  a.length === b.length && a.every((key, at) => key === b[at]);
+
+/** An order as a state keeps it: left out where it is the standard one. */
+const orderPart = (order: readonly string[]): { readonly order?: readonly string[] } =>
+  sameList(order, STANDARD_ORDER) ? {} : { order };
+
+/** Widths as a state keeps them: left out where none changed. */
+const widthsPart = (widths: ColumnWidths): { readonly widths?: ColumnWidths } =>
+  widths.length === 0 ? {} : { widths };
+
+/** Hidden fields as a state keeps them: left out where they are the default set. */
+const hiddenPart = (hidden: readonly string[]): { readonly hidden?: readonly string[] } =>
+  sameHidden(hidden, DEFAULT_HIDDEN) ? {} : { hidden: canonicalHidden(hidden) };
 
 /** The density a view's cards stand in when nothing else is asked; a Board's own when a view says none. */
 export const DEFAULT_DENSITY: SavedViewDensity = 'comfortable';
@@ -83,6 +123,8 @@ const STATE_PARAMS = [
   'done',
   'blocked',
   'fields',
+  'cols',
+  'w',
   'density',
 ] as const;
 type StateParam = (typeof STATE_PARAMS)[number];
@@ -102,6 +144,8 @@ export const CLEARED_STATE: StateAddress = {
   done: null,
   blocked: null,
   fields: null,
+  cols: null,
+  w: null,
   density: null,
 };
 
@@ -129,24 +173,72 @@ const fieldsIn = (search: string): { readonly hidden?: readonly string[] } => {
   return sameHidden(hidden, DEFAULT_HIDDEN) ? {} : { hidden };
 };
 
+/** The List's shown columns as `cols=` writes them: nothing for the standard List's, `-` for none past Item. */
+const colsAddress = (state: ViewState): string | null => {
+  const shown = shownOrder(orderOf(state), new Set(hiddenOf(state)));
+  const standard = shownOrder(STANDARD_ORDER, new Set(DEFAULT_HIDDEN));
+  if (sameList(shown, standard)) return null;
+  return shown.length === 0 ? NONE_HIDDEN : shown.join(LIST);
+};
+
+/**
+ * The List's columns `cols=` asks over `base`: the shown ones in the order it names, each hidden column keeping its place in the
+ * base's order (so a move never shuffles what is out of sight), and the base's hidden fields that are no List column kept.
+ */
+const colsIn = (
+  written: string,
+  base: ViewState,
+): { readonly order?: readonly string[]; readonly hidden?: readonly string[] } => {
+  const asked =
+    written === NONE_HIDDEN
+      ? []
+      : [...new Set(written.split(LIST))].filter(
+          (key) => key !== ITEM_COLUMN && LIST_COLUMNS.has(key),
+        );
+  const shown = new Set(asked);
+  const queue = [...asked];
+  const order = orderOf(base).map((key) => (shown.has(key) ? (queue.shift() ?? key) : key));
+  const hidden = [
+    ...hiddenOf(base).filter((key) => !LIST_COLUMNS.has(key)),
+    ...STANDARD_ORDER.filter((key) => !shown.has(key)),
+  ];
+  return { ...orderPart(order), ...hiddenPart(hidden) };
+};
+
 /** A state as its parameters, `null` for each default, lists in their canonical order. */
-const paramsOf = (state: ViewState): StateAddress => {
+const paramsOf = (state: ViewState, list: boolean): StateAddress => {
   const written: Record<StateParam, string | null> = {
     only: state.only,
     group: state.grouping,
     sort: chainAddress(state.sort),
     ...filterAddress(state.filter),
-    fields: fieldsAddress(hiddenOf(state)),
+    fields: list ? null : fieldsAddress(hiddenOf(state)),
+    cols: list ? colsAddress(state) : null,
+    w: list ? widthsAddress(state.widths ?? []) : null,
     density: densityOf(state) === DEFAULT_DENSITY ? null : densityOf(state),
   };
   for (const param of STATE_PARAMS) written[param] = canonical(param, written[param]);
   return written;
 };
 
+/** The columns and fields the address asks: an asked `cols=`, else an asked `fields=`, else the view's own. */
+const columnsIn = (
+  asked: URLSearchParams,
+  read: string,
+  base: ViewState,
+): Pick<ViewState, 'hidden' | 'order' | 'widths'> => {
+  const widths = { ...widthsPart(widthsIn(new URLSearchParams(read).get('w') ?? '')) };
+  const cols = asked.get('cols');
+  if (cols !== null && cols !== '') return { ...colsIn(cols, base), ...widths };
+  if (asked.has('fields')) return { ...orderPart(orderOf(base)), ...fieldsIn(read), ...widths };
+  if (cols === '') return widths;
+  return { ...orderPart(orderOf(base)), ...hiddenPart(hiddenOf(base)), ...widths };
+};
+
 /** What the address asks a view to show: each parameter it holds, even empty, over the view's own value. */
-export const stateIn = (search: string, base: ViewState): ViewState => {
+export const stateIn = (search: string, base: ViewState, list = false): ViewState => {
   const asked = new URLSearchParams(search);
-  const own = paramsOf(base);
+  const own = paramsOf(base, list);
   const merged = new URLSearchParams();
   for (const param of STATE_PARAMS) {
     const value = asked.has(param) ? asked.get(param) : own[param];
@@ -158,7 +250,7 @@ export const stateIn = (search: string, base: ViewState): ViewState => {
     filter: filterIn(read),
     grouping: groupingIn(read),
     sort: sortIn(read),
-    ...fieldsIn(read),
+    ...(list ? columnsIn(asked, read, base) : fieldsIn(read)),
     ...densityIn(read),
   };
 };
@@ -167,9 +259,9 @@ export const stateIn = (search: string, base: ViewState): ViewState => {
  * The address's changes that show `next` over the view `base`: left out where the two agree, the value where they differ, and
  * an empty value where `next` clears what `base` holds.
  */
-export const addressOf = (base: ViewState, next: ViewState): StateAddress => {
-  const own = paramsOf(base);
-  const wanted = paramsOf(next);
+export const addressOf = (base: ViewState, next: ViewState, list = false): StateAddress => {
+  const own = paramsOf(base, list);
+  const wanted = paramsOf(next, list);
   const changes: Record<StateParam, string | null> = { ...wanted };
   for (const param of STATE_PARAMS)
     changes[param] = wanted[param] === own[param] ? null : (wanted[param] ?? '');
@@ -177,8 +269,8 @@ export const addressOf = (base: ViewState, next: ViewState): StateAddress => {
 };
 
 /** Whether what is shown differs from the view's own state. */
-export const isModified = (base: ViewState, state: ViewState): boolean =>
-  Object.values(addressOf(base, state)).some((value) => value !== null);
+export const isModified = (base: ViewState, state: ViewState, list = false): boolean =>
+  Object.values(addressOf(base, state, list)).some((value) => value !== null);
 
 const hasClauses = (filter: ItemFilter): boolean => Object.keys(filter).length > 0;
 
@@ -193,8 +285,22 @@ const savedFilterOf = (filter: ItemFilter): NonNullable<SavedViewDefinition['fil
   ...(filter.blocked === undefined ? {} : { blocked: filter.blocked }),
 });
 
-/** A state as a saved view keeps it, its defaults left out: the fields it hides only where they are not the default set. */
-export const definitionOf = (state: ViewState): SavedViewDefinition => {
+/** The List's columns as a definition keeps them: the whole order where it is not the standard one, the widths changed. */
+const savedColumnsOf = (state: ViewState): Pick<SavedViewDefinition, 'columns'> => {
+  const order = orderOf(state);
+  const widths = widthsRecord(state.widths ?? []);
+  const kept = {
+    ...(sameList(order, STANDARD_ORDER) ? {} : { order: [...order] }),
+    ...(widths === undefined ? {} : { widths }),
+  };
+  return Object.keys(kept).length === 0 ? {} : { columns: kept };
+};
+
+/**
+ * A state as a saved view keeps it, its defaults left out: the fields it hides only where they are not the default set, and a
+ * List's columns (`list`) only where they differ from the standard List's.
+ */
+export const definitionOf = (state: ViewState, list = false): SavedViewDefinition => {
   const hidden = hiddenOf(state);
   return {
     v: 1,
@@ -203,22 +309,42 @@ export const definitionOf = (state: ViewState): SavedViewDefinition => {
     ...(state.grouping === null ? {} : { group: state.grouping }),
     ...definitionSort(state.sort),
     ...(sameHidden(hidden, DEFAULT_HIDDEN) ? {} : { fields: { hidden: [...hidden] } }),
+    ...(list ? savedColumnsOf(state) : {}),
     ...(densityOf(state) === DEFAULT_DENSITY ? {} : { density: densityOf(state) }),
   };
 };
 
-export const stateOfDefinition = (definition: SavedViewDefinition): ViewState => ({
-  only: definition.only ?? null,
-  filter: definition.filter ?? {},
-  grouping: treeGroupingOf(definition),
-  sort: treeSortOf(definition),
-  ...(definition.fields === undefined || sameHidden(definition.fields.hidden, DEFAULT_HIDDEN)
-    ? {}
-    : { hidden: canonicalHidden(definition.fields.hidden) }),
-  ...(definition.density === undefined || definition.density === DEFAULT_DENSITY
-    ? {}
-    : { density: definition.density }),
-});
+/**
+ * A saved view's state. A List view gives `listSavedAt`, when it was last saved: a column shipped after it stays hidden in it
+ * (D-433's merge rule), so Start and Estimate never appear uninvited in a List view saved before them. A Board's fields are read
+ * as kept: its card's estimate is no new List column.
+ */
+export const stateOfDefinition = (
+  definition: SavedViewDefinition,
+  listSavedAt?: string,
+): ViewState => {
+  const kept = definition.fields?.hidden ?? DEFAULT_HIDDEN;
+  const hidden = listSavedAt === undefined ? kept : hiddenAtShipping(kept, listSavedAt);
+  return {
+    only: definition.only ?? null,
+    filter: definition.filter ?? {},
+    grouping: treeGroupingOf(definition),
+    sort: treeSortOf(definition),
+    ...hiddenPart(hidden),
+    ...orderPart(columnOrder(definition.columns?.order)),
+    ...widthsPart(widthsOf(definition.columns?.widths)),
+    ...(definition.density === undefined || definition.density === DEFAULT_DENSITY
+      ? {}
+      : { density: definition.density }),
+  };
+};
+
+/**
+ * Whether a definition is within the bound the server holds it to (D-377, 4 096 octets of compact JSON). A view over it is
+ * refused with its reason before it is sent, never cut to fit: a filter of many people crowds out its columns (spec §9.1).
+ */
+export const definitionFits = (definition: SavedViewDefinition): boolean =>
+  savedViewDefinitionBytes(definition) <= SAVED_VIEW_DEFINITION_MAX_BYTES;
 
 /** A definition this build reads, or `null` for one it cannot: a later version, or one that is not a definition. */
 export const readDefinition = (received: unknown): SavedViewDefinition | null =>

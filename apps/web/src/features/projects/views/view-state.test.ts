@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import {
   PLAIN_STATE,
   addressOf,
+  definitionFits,
   definitionOf,
   densityOf,
   hiddenOf,
@@ -11,7 +12,8 @@ import {
   stateOfDefinition,
   type ViewState,
 } from './view-state';
-import type { TreeSort } from '@purlay/types';
+import type { SavedViewDefinition, TreeSort } from '@purlay/types';
+import { STANDARD_ORDER } from './list-columns';
 
 const STATUS = '0199155c-8100-7b7f-8c11-2a4d3f9e1b01';
 const OTHER_STATUS = '0199155c-8100-7b7f-8c11-2a4d3f9e1b02';
@@ -147,8 +149,13 @@ describe('the saved definition (D-377, version 1)', () => {
   });
 
   test('the fields a view hides: by default the who and when columns, kept in a definition only where they differ', () => {
-    // Nothing asked: the default set (Created by, Last edited by, Last edited), and nothing written for it.
-    expect(hiddenOf(stateIn('', PLAIN_STATE))).toEqual(['createdBy', 'edited', 'editedBy']);
+    // Nothing asked: the default set (Start, Created by, Last edited by, Last edited), and nothing written for it.
+    expect(hiddenOf(stateIn('', PLAIN_STATE))).toEqual([
+      'createdBy',
+      'edited',
+      'editedBy',
+      'start',
+    ]);
     expect(definitionOf(SAVED).fields).toBeUndefined();
     // Every column shown is `-`, a list is kept sorted, so the same choice is the same address.
     expect(hiddenOf(stateIn('?fields=-', PLAIN_STATE))).toEqual([]);
@@ -163,7 +170,10 @@ describe('the saved definition (D-377, version 1)', () => {
     expect(isModified(PLAIN_STATE, shown)).toBe(true);
     expect(addressOf(PLAIN_STATE, shown).fields).toBe('-');
     expect(
-      isModified(PLAIN_STATE, { ...PLAIN_STATE, hidden: ['editedBy', 'createdBy', 'edited'] }),
+      isModified(PLAIN_STATE, {
+        ...PLAIN_STATE,
+        hidden: ['editedBy', 'start', 'createdBy', 'edited'],
+      }),
     ).toBe(false);
     // Saved where it differs, and opened as the same state.
     const priorityOff: ViewState = { ...SAVED, hidden: ['priority'] };
@@ -206,7 +216,7 @@ describe('the saved definition (D-377, version 1)', () => {
     expect(readDefinition('v1')).toBeNull();
   });
 
-  test('a view with the List table’s columns and a grouping this build lacks opens as the nearest state; its chain of sorts is drawn whole (D-431, D-432)', () => {
+  test('a view with the List table’s columns and a grouping this build lacks opens as the nearest state with its columns; its chain of sorts is drawn whole (D-431, D-432, D-433)', () => {
     const table = {
       v: 1,
       group: 'priority',
@@ -224,14 +234,25 @@ describe('the saved definition (D-377, version 1)', () => {
       { key: 'due', dir: 'desc' },
       { key: 'title', dir: 'asc' },
     ];
-    expect(state).toEqual({ only: null, filter: {}, grouping: null, sort: chain });
+    expect(state).toEqual({
+      only: null,
+      filter: {},
+      grouping: null,
+      sort: chain,
+      order: ['due', ...STANDARD_ORDER.filter((key) => key !== 'due')],
+      widths: [['title', 440]],
+    });
     // What this build writes of it is only what it draws: why the bar never saves over such a view (`keepsMoreThanDrawn`).
-    expect(definitionOf(state)).toEqual({
+    expect(definitionOf(state, true)).toEqual({
       v: 1,
       sorts: [
         { key: 'due', dir: 'desc' },
         { key: 'title', dir: 'asc' },
       ],
+      columns: {
+        order: ['due', ...STANDARD_ORDER.filter((key) => key !== 'due')],
+        widths: { title: 440 },
+      },
     });
   });
 });
@@ -299,5 +320,196 @@ describe('a chain of sorts in the address and the definition (D-432)', () => {
       expect(readDefinition(definition)).toEqual(definition);
       expect(stateOfDefinition(definition).sort).toEqual(sort);
     }
+  });
+});
+
+describe('the List’s columns in the address and the definition (D-433)', () => {
+  const LIST = true;
+  const LAUNCH = ['status', 'assignee', 'due', 'priority', 'estimate'];
+  const shownIn = (state: ViewState): readonly string[] => {
+    const hidden = new Set(hiddenOf(state));
+    return (state.order ?? STANDARD_ORDER).filter((key) => !hidden.has(key));
+  };
+
+  test('the standard List writes nothing for its columns, and shows the launch set', () => {
+    expect(addressOf(PLAIN_STATE, PLAIN_STATE, LIST)).toMatchObject({
+      cols: null,
+      w: null,
+      fields: null,
+    });
+    expect(shownIn(stateIn('', PLAIN_STATE, LIST))).toEqual(LAUNCH);
+    expect(definitionOf(PLAIN_STATE, LIST)).toEqual({ v: 1 });
+  });
+
+  test('cols= is the shown columns in order; hidden and order read back, and the address round-trips', () => {
+    const state = stateIn('?cols=due,status,start', PLAIN_STATE, LIST);
+    expect(shownIn(state)).toEqual(['due', 'status', 'start']);
+    expect(hiddenOf(state)).toEqual([
+      'assignee',
+      'createdBy',
+      'edited',
+      'editedBy',
+      'estimate',
+      'priority',
+    ]);
+    expect(addressOf(PLAIN_STATE, state, LIST).cols).toBe('due,status,start');
+    expect(addressOf(PLAIN_STATE, state, LIST).fields).toBeNull();
+    expect(isModified(PLAIN_STATE, state, LIST)).toBe(true);
+    expect(stateIn(applied('', addressOf(PLAIN_STATE, state, LIST)), PLAIN_STATE, LIST)).toEqual(
+      state,
+    );
+  });
+
+  test('cols=- shows no column past Item; unknown keys, Item and repeats are dropped', () => {
+    expect(shownIn(stateIn('?cols=-', PLAIN_STATE, LIST))).toEqual([]);
+    expect(
+      shownIn(stateIn('?cols=constructor,title,due,labels,due,toString', PLAIN_STATE, LIST)),
+    ).toEqual(['due']);
+    expect(addressOf(PLAIN_STATE, stateIn('?cols=-', PLAIN_STATE, LIST), LIST).cols).toBe('-');
+  });
+
+  test('the launch set asked outright is the standard List: not modified, nothing written', () => {
+    const state = stateIn(`?cols=${LAUNCH.join(',')}`, PLAIN_STATE, LIST);
+    expect(isModified(PLAIN_STATE, state, LIST)).toBe(false);
+    expect(state).toEqual(PLAIN_STATE);
+  });
+
+  test('an old fields= link still reads, and is written back as cols=', () => {
+    const state = stateIn('?fields=status,due', PLAIN_STATE, LIST);
+    expect(shownIn(state)).toEqual([
+      'assignee',
+      'start',
+      'priority',
+      'estimate',
+      'createdBy',
+      'editedBy',
+      'edited',
+    ]);
+    expect(addressOf(PLAIN_STATE, state, LIST)).toMatchObject({
+      fields: null,
+      cols: 'assignee,start,priority,estimate,createdBy,editedBy,edited',
+    });
+  });
+
+  test('asked cols= wins over an asked fields=', () => {
+    expect(shownIn(stateIn('?fields=-&cols=due', PLAIN_STATE, LIST))).toEqual(['due']);
+  });
+
+  test('a Board keeps fields= and never writes cols= or w=', () => {
+    const state: ViewState = { ...PLAIN_STATE, hidden: ['estimate'], widths: [['due', 120]] };
+    expect(addressOf(PLAIN_STATE, state)).toMatchObject({
+      fields: 'estimate',
+      cols: null,
+      w: null,
+    });
+    expect(definitionOf({ ...state, order: ['due'] })).toEqual({
+      v: 1,
+      fields: { hidden: ['estimate'] },
+    });
+  });
+
+  test('w= keeps changed widths, snapped; an empty w= over a view clears its widths', () => {
+    const state = stateIn('?w=due.121,title.440,labels.200', PLAIN_STATE, LIST);
+    expect(state.widths).toEqual([
+      ['due', 120],
+      ['title', 440],
+    ]);
+    expect(addressOf(PLAIN_STATE, state, LIST).w).toBe('due.120,title.440');
+    const saved = stateOfDefinition({ v: 1, columns: { widths: { due: 120 } } });
+    const reset: ViewState = { ...saved, widths: [] };
+    expect(addressOf(saved, reset, LIST).w).toBe('');
+    expect(stateIn(applied('', addressOf(saved, reset, LIST)), saved, LIST).widths).toBeUndefined();
+  });
+
+  test('over a saved view, cols= keeps its hidden columns in their places', () => {
+    const saved = stateOfDefinition({
+      v: 1,
+      fields: { hidden: ['assignee', 'createdBy', 'edited', 'editedBy'] },
+      columns: { order: ['due', 'assignee', 'status', 'start'] },
+    });
+    // Nothing asked: the view's own columns, unmodified.
+    expect(stateIn('', saved, LIST)).toEqual(saved);
+    expect(isModified(saved, stateIn('', saved, LIST), LIST)).toBe(false);
+    // Status moved before Due: Assignee, hidden, keeps its slot.
+    const moved = stateIn('?cols=status,due,start,priority,estimate', saved, LIST);
+    expect(moved.order?.slice(0, 4)).toEqual(['status', 'assignee', 'due', 'start']);
+    expect(definitionOf(moved, LIST).columns?.order?.slice(0, 4)).toEqual([
+      'status',
+      'assignee',
+      'due',
+      'start',
+    ]);
+  });
+
+  test('a view keeps its columns only where they differ: the order whole, the widths changed', () => {
+    const state: ViewState = {
+      ...PLAIN_STATE,
+      order: ['due', ...STANDARD_ORDER.filter((key) => key !== 'due')],
+      widths: [['title', 440]],
+    };
+    const definition = definitionOf(state, LIST);
+    expect(definition.columns).toEqual({ order: [...(state.order ?? [])], widths: { title: 440 } });
+    expect(stateOfDefinition(definition)).toEqual(state);
+    expect(definitionOf({ ...PLAIN_STATE, order: STANDARD_ORDER }, LIST).columns).toBeUndefined();
+  });
+
+  test('kept widths are read by their own keys alone: constructor, toString and valueOf are no width', () => {
+    const kept = readDefinition(
+      JSON.parse(
+        '{"v":1,"columns":{"order":["constructor","due"],"widths":{"constructor":200,"toString":120,"valueOf":64,"due":120}}}',
+      ),
+    );
+    if (kept === null) throw new Error('the pattern lets these keys through (D-431)');
+    const state = stateOfDefinition(kept);
+    expect(state.widths).toEqual([['due', 120]]);
+    expect(state.order?.[0]).toBe('due');
+  });
+
+  test('a legacy view opens unmodified, and Save writes back what it held', () => {
+    const shapes: readonly SavedViewDefinition[] = [
+      { v: 1 },
+      { v: 1, fields: { hidden: [] } },
+      { v: 1, fields: { hidden: ['priority'] } },
+      { v: 1, sort: 'due', group: 'status' },
+    ];
+    for (const shape of shapes) {
+      const base = stateOfDefinition(shape, '2027-01-02T00:00:00.000Z');
+      expect(isModified(base, stateIn('', base, LIST), LIST)).toBe(false);
+      expect(definitionOf(base, LIST)).toEqual(shape);
+    }
+  });
+
+  test('a List view saved before Start and Estimate shipped keeps them hidden; the standard List shows Estimate', () => {
+    const base = stateOfDefinition(
+      { v: 1, fields: { hidden: ['priority'] } },
+      '2026-11-01T09:00:00.000Z',
+    );
+    expect(hiddenOf(base)).toEqual(['estimate', 'priority', 'start']);
+    expect(isModified(base, stateIn('', base, LIST), LIST)).toBe(false);
+    expect(shownIn(stateOfDefinition({ v: 1 }, '2026-11-01T09:00:00.000Z'))).toEqual([
+      'status',
+      'assignee',
+      'due',
+      'priority',
+    ]);
+    // A Board's estimate is no List column: read without the List's rule, it stays shown.
+    expect(hiddenOf(stateOfDefinition({ v: 1, fields: { hidden: ['comments'] } }))).toEqual([
+      'comments',
+    ]);
+  });
+});
+
+describe('the bound a definition is held to (D-377, spec §9.1)', () => {
+  test('a definition over 4 096 octets does not fit; one at the bound does', () => {
+    const people = (count: number): (string | null)[] =>
+      Array.from(
+        { length: count },
+        (_, at) => `0199155c-8100-7b7f-8c11-${String(at).padStart(12, '0')}`,
+      );
+    const crowded: SavedViewDefinition = { v: 1, filter: { assignees: people(120) } };
+    expect(definitionFits(crowded)).toBe(false);
+    expect(definitionFits({ v: 1, filter: { assignees: people(10) } })).toBe(true);
+    const order = [...STANDARD_ORDER];
+    expect(definitionFits({ v: 1, columns: { order } })).toBe(true);
   });
 });

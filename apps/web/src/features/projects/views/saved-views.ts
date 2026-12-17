@@ -5,8 +5,9 @@
  * - **Read on its own.** A view of a kind this build has not built is left out of the bar (it cannot be drawn); one whose
  *   definition is of a newer version is kept, opens as its kind with nothing applied, and is never saved over (`definition`
  *   `null`): Save as new keeps what the person sees, Save would destroy what they cannot. One a later build saved with clauses
- *   this one reads but cannot draw (a chain of sorts, the List table's columns) opens as the nearest view it can show and is
- *   never saved over either (`newer`, D-431).
+ *   this one reads but cannot draw (a grouping the List lacks, a chain holding manual order, a column this build has no key
+ *   for) opens as the nearest view it can show and is never saved over either (`newer`, D-431); columns it knows it draws
+ *   (D-433).
  * - **The opening view**: the person's default, else the project's, else List, skipping a step that cannot be opened.
  */
 import {

@@ -163,8 +163,9 @@ export const FieldsPopover = ({
             key,
           );
         }}
-        // ↺ before the width and the padding pulled back, so every width ends on one edge (review: the number column).
-        className="press-icon -mr-1-5 ml-auto inline-flex h-6 items-center gap-1 rounded-md px-1-5 text-fine-loose text-ink-secondary tabular-nums transition-colors duration-hover ease-standard hover:bg-table-hover hover:text-ink focus-visible:-outline-offset-focus"
+        // ↺ before the width and the padding pulled back, so every width ends on one edge (review: the number column); 32 px
+        // tall, the target a desk's control holds to (spec §11).
+        className="press-icon -mr-1-5 ml-auto inline-flex h-8 items-center gap-1 rounded-md px-1-5 text-fine-loose text-ink-secondary tabular-nums transition-colors duration-hover ease-standard hover:bg-table-hover hover:text-ink focus-visible:-outline-offset-focus"
       >
         <WorkGlyph name="reset" size="xs" />
         {t('projects.toolbar.fieldsWidth', { width })}
@@ -311,7 +312,7 @@ export const FieldsPopover = ({
           <div aria-hidden="true" className={workMenuSeparatorClasses} />
           <div className={cn(lineClasses, 'justify-between')}>
             <span className="text-ink-secondary">{t('projects.toolbar.fieldsRows')}</span>
-            <DensitySwitch />
+            <DensitySwitch target="control" />
           </div>
           <div className="mt-1 flex items-center justify-between gap-2 border-t-hairline border-table-divider px-2 pt-1">
             <span className="text-fine-loose whitespace-nowrap text-ink-tertiary">
@@ -337,7 +338,7 @@ export const FieldsPopover = ({
                   DEFAULTS_FOCUS,
                 );
               }}
-              className="press-icon inline-flex h-7 items-center rounded-md px-2 text-control text-ink transition-colors duration-hover ease-standard whitespace-nowrap hover:bg-table-hover focus-visible:-outline-offset-focus disabled:cursor-default disabled:text-ink-faint disabled:hover:bg-transparent"
+              className="press-icon inline-flex h-8 items-center rounded-md px-2 text-control text-ink transition-colors duration-hover ease-standard whitespace-nowrap hover:bg-table-hover focus-visible:-outline-offset-focus disabled:cursor-default disabled:text-ink-faint disabled:hover:bg-transparent"
             >
               {t('projects.toolbar.fieldsReset')}
             </button>

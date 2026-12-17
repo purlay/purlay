@@ -26,8 +26,11 @@ export const segmentLook = (chosen: boolean, words: 'pill' | 'control' | 'icon' 
 
 export const DensitySwitch = ({
   className,
+  target = 'pill',
 }: {
   readonly className?: string;
+  /** `control`: each key the 32px square a control holds to (in Fields, spec §11); the toolbar's are a pill's height. */
+  readonly target?: 'pill' | 'control';
 }): React.JSX.Element => {
   const { t } = useI18n();
   const density = useDensity();
@@ -47,7 +50,10 @@ export const DensitySwitch = ({
             onClick={() => {
               setDensity(choice.value satisfies Density);
             }}
-            className={segmentLook(density === choice.value)}
+            className={segmentLook(
+              density === choice.value,
+              target === 'control' ? 'icon' : 'pill',
+            )}
           >
             <WorkGlyph name={choice.glyph} size="sm" />
           </button>

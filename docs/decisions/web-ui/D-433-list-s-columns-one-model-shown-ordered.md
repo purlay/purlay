@@ -24,12 +24,19 @@ none and opened a view holding them as one it would not save over.
    The box and Item are then pinned at the frame's left edge, Item at most 40 % of the frame (rounded down to the 4 px step), and
    nothing is pinned where the pinned columns would take more than half the frame (review S8). Pinned cells take their row's
    surface over what scrolls under them, and Item's edge firms from the divider to the strong edge once the rows are scrolled
-   sideways. A stage, a group heading, an add line or a refusal is one cell as wide as the frame, held at its left edge, so its
-   words stay in sight. The 1360 px narrowing and the Priority column's absence below 1180 px are gone (amends D-429).
+   sideways. A cell or head the focus moves to is scrolled clear of the pinned columns (the scroller's left scroll padding, WCAG
+   2.4.11). A stage, a group heading, an add line or a refusal is one cell as wide as the frame, held at its left edge, so its
+   words stay in sight. The 1360 px narrowing, the priority bars dropped below it, and the Priority column's absence below
+   1180 px are gone (amends D-429). The standard List's columns are 948 px wide, so a window under about 1350 px with the
+   sidebar open (1280 included) scrolls them sideways with Item pinned and capped, and a row's hover tools, at Item's end, stand
+   over the end of a long title there.
 5. **Fields** is a popover (a dialog), no longer a menu: Item first, locked (its lock, never a box), then each column with a grip,
    its box (a `checkbox` button), its name and its width, or ↺ to put a changed width back to its standard. ↑ ↓ walk the boxes,
-   **Alt+↑ / Alt+↓** move the focused column a place (the focus stays on it), a pointer drags a row by its grip; each change is
-   said politely ("Status moved to place 3", "Created by shown"). Its foot says the hint ("Drag or Alt+↑ ↓") and offers Show the
+   **Alt+↑ / Alt+↓** move the focused column a shown place, past any hidden one (the focus stays on it), a pointer drags a row by
+   its grip; a hidden column is not moved, as the address keeps only the shown columns' order (`cols=`). Each change is said
+   politely with its place among the drawn columns ("Status moved to place 3", "Created by shown", "Due back to 96px"); a
+   control that goes with its change hands the focus to its column's box or to the popover, never to the page. It is as tall
+   as the window lets it be and scrolls inside past that. Its foot says the hint ("Drag or Alt+↑ ↓") and offers Show the
    default fields, which puts back the standard List's columns, order and widths. Its **Rows** line holds the density switch.
    Below a desk's width (1360 px) the toolbar's density switch leaves the toolbar for that line and the Fields button is its glyph
    and its count ("5/9"); the search gives up its width (to 120 px), so New item keeps the toolbar's line at 1180 px. The button's

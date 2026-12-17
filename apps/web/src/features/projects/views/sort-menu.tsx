@@ -48,7 +48,6 @@ const withKey = (chain: TreeSort, at: number, key: SortKey): TreeSort =>
 const withDirection = (chain: TreeSort, at: number, dir: SortDirection): TreeSort =>
   chain.map((link, place) => (place === at ? { ...link, dir } : link));
 
-/** The chain with one more key at its end: the first the chain does not hold, in its own first direction. */
 /** Where the focus goes once a change has been drawn: a row's field or Remove, or Add a sort when no row is left. */
 type FocusAfter = { readonly at: number; readonly part: 'field' | 'remove' } | 'add';
 
@@ -65,6 +64,7 @@ const focusAfterRemoving = (at: number, length: number): FocusAfter => {
 /** A quiet line under the rows: the bound, why rows cannot be dragged, the hint. */
 const noteClasses = 'm-0 px-3 py-1 text-fine-loose text-ink-tertiary';
 
+/** The chain with one more key at its end: the first the chain does not hold, in its own first direction. */
 const withAnother = (chain: TreeSort): TreeSort => {
   const key = SORT_KEYS.find((each) => !chain.some((link) => link.key === each));
   return key === undefined ? chain : [...chain, { key, dir: naturalDirection(key) }];

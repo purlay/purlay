@@ -109,8 +109,7 @@ describe('the email form on the sign-in card', () => {
     await expectNoAxeViolations(view.container);
     await ask(view, ' ada@example.test ');
     expect(asked).toEqual([{ email: 'ada@example.test', locale: 'en' }]);
-    const said = view.getByRole('status');
-    expect(said.textContent).toContain(
+    const said = view.getByText(
       'If ada@example.test can sign in by email, a link is on its way. It works once, for 15 minutes.',
     );
     // The button pressed is gone: focus is on what replaced it, so a screen reader reads it.
@@ -140,7 +139,7 @@ describe('the email form on the sign-in card', () => {
     );
     await settle();
     expect(asked).toEqual([{ email: 'ada@example.test', locale: 'tr', invitation: INVITATION }]);
-    expect(view.getByRole('status').textContent).toContain('bağlantı yolda');
+    expect(view.getByText(/bağlantı yolda/)).toBeDefined();
   });
 
   test('carries the native question and platform this tab holds, since the mail may open in another browser', async () => {
@@ -202,8 +201,9 @@ describe('the email form on the sign-in card', () => {
     expect(field.getAttribute('aria-invalid')).toBe('true');
     const described = document.getElementById(field.getAttribute('aria-describedby') ?? '');
     expect(described?.textContent).toBe('That is not an email address.');
-    // The field's own message is the only thing said: nothing above the button.
-    expect(view.getAllByRole('alert').map((alert) => alert.id)).toEqual([described?.id ?? 'none']);
+    // Focus is on the field, so its description is read; no alert says it a second time.
+    expectFocusOn(field);
+    expect(view.queryByRole('alert')).toBeNull();
   });
 
   test.each([
@@ -227,20 +227,20 @@ describe('the email form on the sign-in card', () => {
       signedOut({ requestEmailSignIn: () => Promise.reject(failure) }),
     );
     await ask(view, 'ada@example.test');
-    expect(view.getByRole('alert').textContent).toContain(words);
+    expect(view.getByText(words, { exact: false })).toBeDefined();
     expect(
       view.getByRole('textbox', { name: 'Email address' }).getAttribute('aria-invalid'),
     ).toBeNull();
-    expect(view.getByRole('textbox', { name: 'Email address' })).toBeDefined();
-    expect(view.queryByRole('status')).toBeNull();
+    expect(view.queryByRole('heading', { name: 'Check your email' })).toBeNull();
   });
 
-  test('until the server says it sends mail, or if it cannot say, the card offers no form', async () => {
+  test('until the server says it sends mail, or if it cannot say, the card offers no link', async () => {
     const pending = await visit(
       '/sign-in',
       signedOut({ authMethods: () => new Promise(() => undefined) }),
     );
-    expect(pending.queryByRole('textbox')).toBeNull();
+    const link = { name: 'Email me a sign-in link instead' };
+    expect(pending.queryByRole('button', link)).toBeNull();
     // Nor a button it has not been told works: the card waits for the server's word (`UX.md` §11).
     expect(pending.queryByRole('link', { name: 'Continue with GitHub' })).toBeNull();
     pending.unmount();
@@ -248,7 +248,7 @@ describe('the email form on the sign-in card', () => {
       '/sign-in',
       signedOut({ authMethods: () => Promise.reject(new ApiError(0, 'NETWORK', 'offline')) }),
     );
-    expect(failing.queryByRole('textbox')).toBeNull();
+    expect(failing.queryByRole('button', link)).toBeNull();
   });
 });
 

@@ -680,7 +680,7 @@ export const en = {
   'signIn.busy': 'Purlay is busy right now — wait a minute and try again.',
   'signIn.failed': 'Sign-in did not finish — try again.',
   'signIn.ended': 'Your session ended. Sign in again to carry on.',
-  'signIn.methods.unchecked': 'We could not check which sign‑in options this server offers.',
+  'signIn.methods.unchecked': 'Which ways of signing in this server offers could not be read.',
   'signIn.methods.retry': 'Try again',
   'signIn.notSetUp.title': 'This server is not set up yet',
   'signIn.notSetUp.body':
@@ -693,6 +693,7 @@ export const en = {
   'signIn.email.sent':
     'If {email} can sign in by email, a link is on its way. It works once, for {minutes} minutes.',
   'signIn.email.another': 'Use another address',
+  'signIn.email.missing': 'Enter your email address.',
   'signIn.email.invalid': 'That is not an email address.',
   'signIn.email.unavailable': 'This server does not sign in by email.',
   'signIn.email.failed': 'The link could not be asked for.',
@@ -726,6 +727,12 @@ export const en = {
   'signIn.password.form': 'Sign in with a password',
   'signIn.password.label': 'Password',
   'signIn.password.submit': 'Sign in',
+  'signIn.password.busy': 'Signing in',
+  'signIn.password.done': 'Signed in',
+  'signIn.password.show': 'Show password',
+  'signIn.password.missing': 'Enter your password.',
+  'signIn.capsLock': 'Caps Lock is on',
+  'signIn.offline': 'You are offline. You can sign in once you are connected.',
   'signIn.password.wrong': 'Wrong email or password.',
   'signIn.password.tooMany': {
     one: 'Too many attempts. Try again in {count} minute.',
@@ -795,6 +802,8 @@ export const en = {
   'signIn.code.appLabel': 'Code',
   'signIn.code.backupLabel': 'Backup code',
   'signIn.code.submit': 'Verify',
+  'signIn.code.busy': 'Verifying',
+  'signIn.code.missing': 'Enter the code.',
   'signIn.code.useBackup': 'Use a backup code instead',
   'signIn.code.useApp': 'Use the code from your app',
   'signIn.code.restart': 'Start over',

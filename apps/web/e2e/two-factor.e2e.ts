@@ -9,7 +9,7 @@
  * server hold the light and the narrow.
  */
 import { createHmac } from 'node:crypto';
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { portFor, startFresh, type FreshServer } from './fresh';
 import { wallClock, skipReleaseNotes } from './support';
 
@@ -61,6 +61,12 @@ const askedForTheCode = async (browser: Browser, origin: string): Promise<Page> 
   expect((await page.request.get('/api/me')).status()).toBe(401);
   return page;
 };
+
+/** The refusal as the form shows it; the same words are in the live region that reads them out. */
+const answerIn = (page: Page): Locator =>
+  page
+    .getByRole('form', { name: 'Two-step verification' })
+    .getByText('That code is not right. Try again.');
 
 test('the administrator turns it on, and then signs in with the password and a code', async ({
   browser,
@@ -116,11 +122,10 @@ test('the administrator turns it on, and then signs in with the password and a c
 
   // Another browser: the password, then a wrong code, then the right one.
   const signingIn = await askedForTheCode(browser, origin);
+  // The app's code is sent by its last digit, with no press.
   await signingIn.getByLabel('Code').fill(codeFor(shownKey, 5));
-  await signingIn.getByRole('button', { name: 'Verify' }).click();
-  await expect(signingIn.getByText('That code is not right. Try again.')).toBeVisible();
+  await expect(answerIn(signingIn)).toBeVisible();
   await signingIn.getByLabel('Code').fill(codeFor(shownKey));
-  await signingIn.getByRole('button', { name: 'Verify' }).click();
   await expect(signingIn).not.toHaveURL(/\/sign-in/);
   expect((await signingIn.request.get('/api/me')).status()).toBe(200);
   await signingIn.context().close();
@@ -136,7 +141,7 @@ test('the administrator turns it on, and then signs in with the password and a c
   await spent.getByRole('button', { name: 'Use a backup code instead' }).click();
   await spent.getByLabel('Backup code').fill(backupCode);
   await spent.getByRole('button', { name: 'Verify' }).click();
-  await expect(spent.getByText('That code is not right. Try again.')).toBeVisible();
+  await expect(answerIn(spent)).toBeVisible();
   await spent.context().close();
   await context.close();
 });

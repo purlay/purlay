@@ -169,7 +169,7 @@ describe('what an address shows', () => {
 
 describe('focus follows navigation', () => {
   test('is not moved on first render, where the browser has already done it', async () => {
-    await mounted('/sign-in');
+    await mounted('/nowhere');
     expectFocusOn(document.body);
   });
 
@@ -179,7 +179,7 @@ describe('focus follows navigation', () => {
   test('is not moved on first render when the effect runs twice for one address', async () => {
     render(
       <StrictMode>
-        <App {...worldPorts('/sign-in')} />
+        <App {...worldPorts('/nowhere')} />
       </StrictMode>,
     );
     await settle();
@@ -189,7 +189,9 @@ describe('focus follows navigation', () => {
   test('moves to main when the address changes, with the effects run twice', async () => {
     const { getByRole } = render(
       <StrictMode>
-        <App {...worldPorts('/nowhere')} />
+        <NarrowPortContext.Provider value={windowThat(true)}>
+          <App {...worldPorts('/nowhere')} />
+        </NarrowPortContext.Provider>
       </StrictMode>,
     );
     await settle();
@@ -200,7 +202,13 @@ describe('focus follows navigation', () => {
   });
 
   test('moves to main when the address changes', async () => {
-    const { getByRole } = await mounted('/nowhere');
+    // A narrow window: on a wide one the sign-in card's address keeps the focus it took (#697).
+    const { getByRole } = render(
+      <NarrowPortContext.Provider value={windowThat(true)}>
+        <App {...worldPorts('/nowhere')} />
+      </NarrowPortContext.Provider>,
+    );
+    await settle();
     const link = getByRole('link', { name: 'Go to your start page' });
     act(() => {
       link.focus();
@@ -218,6 +226,18 @@ describe('focus follows navigation', () => {
       addEventListener: (): void => undefined,
       removeEventListener: (): void => undefined,
     });
+
+  test('on a wide window, leaves focus in the address of the sign-in card it arrives at (#697)', async () => {
+    const { getByRole } = render(
+      <NarrowPortContext.Provider value={windowThat(false)}>
+        <App {...worldPorts('/nowhere')} />
+      </NarrowPortContext.Provider>,
+    );
+    await settle();
+    fireEvent.click(getByRole('link', { name: 'Go to your start page' }));
+    await settle();
+    expectFocusOn(getByRole('textbox', { name: 'Email address' }));
+  });
 
   test('reaches a main that was not there yet when the address changed', async () => {
     // `/` asks who is signed in before it has a page, so the first thing it shows has no <main>.
@@ -243,6 +263,18 @@ describe('focus follows navigation', () => {
     fireEvent.click(getByRole('link', { name: 'Go to your start page' }));
     await settle();
     expectFocusOn(getByRole('textbox', { name: 'Message api' }));
+  });
+});
+
+describe('the live regions', () => {
+  test('both are in the frame from the first paint, empty', async () => {
+    const { container } = await mounted('/nowhere');
+    const regions = [...container.querySelectorAll('[data-announcer]')];
+    expect(regions.map((region) => region.getAttribute('aria-live'))).toEqual([
+      'polite',
+      'assertive',
+    ]);
+    expect(regions.map((region) => region.textContent)).toEqual(['', '']);
   });
 });
 

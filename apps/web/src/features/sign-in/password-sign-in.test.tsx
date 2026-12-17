@@ -85,6 +85,13 @@ const submit = async (
   await settle();
 };
 
+/** What the card answered: the sentence the field is read with, since no alert says it a second time. */
+const answerAt = (field: HTMLElement): string =>
+  (field.getAttribute('aria-describedby') ?? '')
+    .split(' ')
+    .map((id) => document.getElementById(id)?.textContent ?? '')
+    .join('');
+
 describe('the password form on the sign-in card', () => {
   test('sends the address trimmed and the password as typed, then the person is let in', async () => {
     const sent: { email: string; password: string }[] = [];
@@ -127,8 +134,10 @@ describe('the password form on the sign-in card', () => {
   ])('%s is said in one sentence and the form stays', async (failure, words) => {
     const view = await visit({ signInWithPassword: () => Promise.reject(failure) });
     await submit(view, { email: 'ada@example.test', password: 'whatever-it-is' });
-    expect(view.getByRole('alert').textContent).toBe(words);
-    expect(view.getByLabelText('Password').getAttribute('aria-invalid')).toBe('true');
+    const field = view.getByLabelText('Password');
+    expect(answerAt(field)).toBe(words);
+    // Only a wrong pair marks the field: a wait or a server that did not answer is not about what was typed.
+    expect(field.getAttribute('aria-invalid')).toBe(words.startsWith('Wrong') ? 'true' : null);
     expect(view.world.history.stack.at(-1)).toBe('/sign-in');
   });
 
@@ -140,7 +149,12 @@ describe('the password form on the sign-in card', () => {
           Promise.reject(new LibraryFailure(401, 'INVALID_EMAIL_OR_PASSWORD')),
       });
       await submit(view, { email: address, password: 'not-the-password' });
-      said.push(view.getByRole('alert').outerHTML.replace(/id="[^"]*"/g, ''));
+      // The whole form, not only the sentence: nothing on it may tell the two apart.
+      said.push(
+        view
+          .getByRole('form', { name: 'Sign in with a password' })
+          .outerHTML.replace(/(id|for|aria-describedby)="[^"]*"/g, ''),
+      );
       view.unmount();
     }
     expect(said[0]).toBe(said[1]);
@@ -159,7 +173,7 @@ describe('the password form on the sign-in card', () => {
     await user.type(view.getByLabelText('Parola'), 'yanlis-parola');
     await user.click(view.getByRole('button', { name: 'Oturum aç' }));
     await settle();
-    expect(view.getByRole('alert').textContent).toBe('E-posta ya da parola yanlış.');
+    expect(answerAt(view.getByLabelText('Parola'))).toBe('E-posta ya da parola yanlış.');
   });
 });
 
@@ -185,11 +199,12 @@ describe('the second step, for an account with two-step verification on (D-236)'
     view: Awaited<ReturnType<typeof renderApp>>,
     label: string,
     code: string,
-    button = 'Verify',
+    button?: string,
   ): Promise<void> => {
     const user = person();
     await user.type(view.getByLabelText(label), code);
-    await user.click(view.getByRole('button', { name: button }));
+    // The app's code is sent by its last digit; a backup code by its button.
+    if (button !== undefined) await user.click(view.getByRole('button', { name: button }));
     await settle();
   };
 
@@ -223,15 +238,14 @@ describe('the second step, for an account with two-step verification on (D-236)'
     await person().click(view.getByRole('button', { name: 'Use a backup code instead' }));
     await settle();
     expectFocusOn(view.getByLabelText('Backup code'));
-    await enter(view, 'Backup code', 'abcde-12345');
+    await enter(view, 'Backup code', 'abcde-12345', 'Verify');
     expect(sent).toEqual([{ code: 'abcde-12345', kind: 'backup' }]);
-    expect(view.getByRole('alert').textContent).toContain('That code is not right. Try again.');
+    expect(answerAt(view.getByLabelText('Backup code'))).toBe('That code is not right. Try again.');
     expect(view.getByLabelText('Backup code').getAttribute('aria-invalid')).toBe('true');
     await expectNoAxeViolations(view.container);
     await person().click(view.getByRole('button', { name: 'Use the code from your app' }));
     await settle();
-    expect(view.getByLabelText('Code')).toBeDefined();
-    expect(view.queryByRole('alert')).toBeNull();
+    expect(answerAt(view.getByLabelText('Code'))).toBe('');
   });
 
   test.each([
@@ -253,7 +267,7 @@ describe('the second step, for an account with two-step verification on (D-236)'
   ])('%s is said on the field, which is emptied, and nobody is let in', async (failure, words) => {
     const view = await asked(() => Promise.reject(failure));
     await enter(view, 'Code', '654321');
-    expect(view.getByRole('alert').textContent).toContain(words);
+    expect(answerAt(view.getByLabelText('Code'))).toBe(words);
     expect((view.getByLabelText('Code') as HTMLInputElement).value).toBe('');
     expect(view.world.history.stack.at(-1)).toBe('/sign-in');
   });
@@ -263,8 +277,7 @@ describe('the second step, for an account with two-step verification on (D-236)'
     async (code) => {
       const view = await asked(() => Promise.reject(new LibraryFailure(401, code)));
       await enter(view, 'Code', '654321');
-      expect(view.getByLabelText('Password')).toBeDefined();
-      expect(view.getByRole('alert').textContent).toBe(
+      expect(answerAt(view.getByLabelText('Password'))).toBe(
         'Enter your password again: that took too long, or too many codes were wrong.',
       );
     },
@@ -274,9 +287,9 @@ describe('the second step, for an account with two-step verification on (D-236)'
     const view = await asked(() => Promise.resolve());
     await person().click(view.getByRole('button', { name: 'Start over' }));
     await settle();
-    expect(view.getByLabelText('Password')).toBeDefined();
-    expect(view.queryByRole('alert')).toBeNull();
-    expectFocusOn(view.getByRole('textbox', { name: 'Email address' }));
+    expect(answerAt(view.getByLabelText('Password'))).toBe('');
+    // The address is still there: the password is what is asked again.
+    expectFocusOn(view.getByLabelText('Password'));
   });
 
   test('says it in Turkish', async () => {
@@ -287,8 +300,8 @@ describe('the second step, for an account with two-step verification on (D-236)'
     await user.click(view.getByRole('button', { name: 'Oturum aç' }));
     await settle();
     expect(view.getByText('Doğrulama uygulamanızdaki 6 haneli kodu girin.')).toBeDefined();
-    await enter(view, 'Kod', '123456', 'Doğrula');
-    expect(view.getByRole('alert').textContent).toContain('Bu kod doğru değil. Yeniden deneyin.');
+    await enter(view, 'Kod', '123456');
+    expect(answerAt(view.getByLabelText('Kod'))).toBe('Bu kod doğru değil. Yeniden deneyin.');
   });
 
   test('a server whose administrator turned passwords off draws no password form (D-239)', async () => {

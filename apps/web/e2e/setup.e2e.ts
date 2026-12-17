@@ -135,7 +135,10 @@ test('walks a fresh server from the code to its first workspace', async ({ brows
   await again.getByLabel('Email address').fill('ayse@example.test');
   await again.getByLabel('Password', { exact: true }).fill('not the password at all 1');
   await again.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(again.getByRole('alert')).toHaveText('Wrong email or password.');
+  // The answer is the password's own description, read with the field as focus moves to it.
+  await expect(again.getByLabel('Password', { exact: true })).toHaveAccessibleDescription(
+    'Wrong email or password.',
+  );
   await again.getByLabel('Password', { exact: true }).fill('a long and unusual phrase 7');
   await again.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(again).toHaveURL(/\/w\/acme-engineering/);

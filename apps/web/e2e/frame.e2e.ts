@@ -13,10 +13,11 @@ test.describe('the keyboard', () => {
     page,
   }) => {
     test.skip(onEngine(test.info(), 'webkit'), WEBKIT_TAB);
-    await page.goto('/sign-in');
+    // A page that takes no focus for itself, as the sign-in card's address does.
+    await page.goto('/nowhere');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await page.keyboard.press('Tab');
-    // /sign-in holds no conversation: the link says it skips to the content (a channel's says conversation).
+    // It holds no conversation: the link says it skips to the content (a channel's says conversation).
     expect(await focused(page)).toContain('Skip to the content');
     await page.keyboard.press('Enter');
     await expect(page.locator('#main')).toBeFocused();
@@ -27,8 +28,8 @@ test.describe('the keyboard', () => {
   }) => {
     test.skip(onEngine(test.info(), 'webkit'), WEBKIT_TAB);
     await page.goto('/sign-in');
-    // The address and password lead, so the single sign-on link is behind the form: the skip link, the two
-    // fields, Sign in and the link by email are the presses before it.
+    // Focus starts in the address, and the password leads, so the GitHub link is behind the form: the password, its
+    // Show, Sign in and the link by email are the presses before it.
     const presses = await tabTo(page, page.getByRole('link', { name: 'Continue with GitHub' }));
     expect(presses).toBeLessThanOrEqual(6);
   });
@@ -40,7 +41,11 @@ test.describe('the keyboard', () => {
     await page.getByRole('link', { name: 'Go to your start page' }).click();
     // `/` asks who is signed in, finds nobody, and goes to sign-in: three steps, one focus.
     await expect(page.getByRole('heading', { level: 1, name: 'Sign in to Purlay' })).toBeVisible();
-    await expect(page.locator('#main')).toBeFocused();
+    // A wide window keeps the focus the card's address took; a narrow one starts at the page, with no keyboard over it (#697).
+    const narrow = (page.viewportSize()?.width ?? 0) < 900;
+    await expect(
+      narrow ? page.locator('#main') : page.getByRole('textbox', { name: 'Email address' }),
+    ).toBeFocused();
   });
 });
 

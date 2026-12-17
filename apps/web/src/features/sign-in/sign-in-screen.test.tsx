@@ -419,7 +419,7 @@ describe('what the screen offers is what the server has connected', () => {
     expect(again.queryByRole('link', { name: GITHUB })).not.toBeNull();
     expect(again.queryByRole('button', { name: 'Email me a sign-in link instead' })).toBeNull();
     expect(
-      again.queryByText('We could not check which sign‑in options this server offers.'),
+      again.queryByText('Which ways of signing in this server offers could not be read.'),
     ).not.toBeNull();
     expect(again.queryByText('This server is not set up yet')).toBeNull();
     await act(async () => {
@@ -430,7 +430,7 @@ describe('what the screen offers is what the server has connected', () => {
     // Asked again, the server's word is what the screen offers: email only, and the line is gone.
     expect(again.queryByRole('link', { name: GITHUB })).toBeNull();
     expect(again.queryByRole('button', { name: 'Email me a sign-in link instead' })).not.toBeNull();
-    expect(again.queryByText(/could not check which sign‑in options/)).toBeNull();
+    expect(again.queryByText(/could not be read/)).toBeNull();
     again.unmount();
   });
 
@@ -460,7 +460,7 @@ describe('what the screen offers is what the server has connected', () => {
     await settle();
     expect(tries).toBe(2);
     expect(view.queryByRole('link', { name: GITHUB })).not.toBeNull();
-    expect(view.queryByText(/could not check which sign‑in options/)).toBeNull();
+    expect(view.queryByText(/could not be read/)).toBeNull();
     view.unmount();
   });
 });

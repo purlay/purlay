@@ -1606,6 +1606,22 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/views/saved-sort.test.ts'],
   },
   {
+    id: 'projects-saved-view-newer-saved-over',
+    why: 'a tab of this build saves over a view a later build made with a chain of sorts and columns, and Save writes only what it shows, so the chain, the columns and the grouping are lost (D-431)',
+    file: 'apps/web/src/features/projects/views/use-view-bar.tsx',
+    find: '    const ownable = current?.definition != null && !current.newer && mayChange(current, rights);',
+    replace: '    const ownable = current?.definition != null && mayChange(current, rights);',
+    tests: ['apps/web/src/features/projects/views/view-bar.test.tsx'],
+  },
+  {
+    id: 'projects-saved-view-newer-unseen',
+    why: 'a view a later build made with columns is not marked as keeping more than this build draws, so Save is offered over it (D-431)',
+    file: 'apps/web/src/features/projects/views/saved-sort.ts',
+    find: '  definition.columns !== undefined ||\n',
+    replace: '',
+    tests: ['apps/web/src/features/projects/views/saved-sort.test.ts'],
+  },
+  {
     id: 'projects-small-button-off-scale',
     why: 'a small Projects button keeps the 10px half step either side, off the scale’s role table, where a 28px control’s side is 8 (D-387, #1711)',
     file: 'apps/web/src/features/projects/parts/work-button.tsx',

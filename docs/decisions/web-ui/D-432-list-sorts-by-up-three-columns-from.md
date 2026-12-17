@@ -46,11 +46,16 @@ by) since D-431, but this build drew only a chain's first key and opened a view 
    left edge, so it does not slide while the button's words change; opened by a click the popover takes the focus (no ring for
    a click), from the keyboard its first field does; a field changed keeps the focus, Remove hands it to the Remove of the row
    that takes its place (else the one before, else Add a sort), Add a sort to the new row's field. The Board's Sort menu and a phone's
-   options keep one key at a time: choosing a key puts it first and keeps the others after it (three at most), named under the
-   chosen key and read with it ("Then Due"); choosing the key already first turns it, since a phone has no head to click. The
-   Board reads the first key alone, as before (a card's column is already one key's group).
+   options keep one key at a time: choosing a key puts it first and keeps the others after it (three at most). Under the
+   chosen key a line says its direction and the keys kept after it, each with the head's arrow beside its word ("↓ Descending,
+   then Due ↑ ascending"), read with it as its description; choosing the key already first turns it, since a phone has no head
+   to click. Group by, Sort and Show only are each a labelled group of the menu, so Status and Assignee, a grouping and a sort
+   alike, are said inside their own group. The Board reads the first key alone, as before (a card's column is already one
+   key's group). The `title` key is called **Item** in every sort (the head's word, D-429; the design spec §6.34's "Title"
+   names the field, not the sort), so a head, its announcement and Sort say the same word.
 9. **The address and the view.** `sort=due` for one key in its natural direction (every old link still opens),
-   `sort=priority.desc,due.asc` otherwise; an unknown key or direction, a key twice, `remaining` and links past the third are
+   `sort=priority.desc,due.asc` otherwise, written `priority.desc%2Cdue.asc` since the address is written by `URLSearchParams`,
+   as `fields` already is (a typed comma reads the same); an unknown key or direction, a key twice, `remaining` and links past the third are
    dropped. A saved view is written `{ sort }` for one natural key, what a tab of an older build reads, and `{ sorts }` for
    anything else (D-431). Both read back to the same chain, so a view saved one way and shown the other is not Modified.
 10. **The guard shrinks** (amends D-431 point 7). A view keeping a chain, or a sort by status, assignee, estimate, last edited

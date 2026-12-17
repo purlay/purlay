@@ -1,5 +1,7 @@
 # D-429. The List's head is a real sticky column head; the List is a treegrid in every grouping — amends D-366
 
+*Amended by D-432: the heads sort — a click by the column alone (again turns it, a third time the manual order), Shift or Shift+Enter/Space adds it to a chain of up to three; `aria-sort` stays on the first key's head, and the others say their place in their name.*
+
 **Decided (2026-12-16: the owner approved the List table design and its plan; this is its first pull request, issue #1858).**
 On main the List's column names were `aria-hidden` boxes drawn above the grid, outside its scroller: a screen reader heard no
 column, the current sort was said nowhere, and the head could never move sideways with the rows. The rows said `aria-selected` for

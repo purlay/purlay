@@ -1161,10 +1161,20 @@ field, a menu or a dialog (the item panel excepted) has the focus, never with a 
 | `1`…`9` | A focused row or card | Set the status at that place in the project's order, said with Undo |
 | `J` `K` | The open panel | The next / previous item in the view's order |
 | `Space`, `Shift+Space`, `Shift+↑` `Shift+↓`, `Ctrl/⌘ A`, `Esc` | A List or My work row, a Board card | Choose it, choose the rows from the last one chosen, grow a range a row at a time (past headings; on the Board down the card's column), choose every row shown (in My work, of the focused section; on the Board, the card's column), let them go (D-416) |
+| `Enter`, `Space`; `Shift+Enter`, `Shift+Space` | A focused List column head (↑ from the first line) | Sort the List by that column alone, again to turn it, a third time back to Manual order; with Shift, add it to the sort (up to three keys) or turn it where it stands, as Shift+click does (D-432) |
 | `Alt+↑` `Alt+↓` (`⌥` on macOS) | A focused List row, or a control in it | Move it up or down among its siblings in the manual order (design §6.28), the row keeping the focus; the row takes the chord, so chat's Previous / next unread channel is not run from there (the shortcuts sheet says each chord's scope). Also **Move up** / **Move down** in the item menu |
 
-**Order and filters of a project's List**: *Manual order* is the default sort (absent from the address), then Due, Priority
-(urgent first, none last, ties in manual order), Start, Title and Created; the Board's columns follow the List's sort. Filter
+**Order and filters of a project's List** (D-432): *Manual order* is the default sort (absent from the address); the List sorts
+by up to three keys, each breaking the ties of the one before — Due, Priority (urgent first), Start, Title, Created, Status (the
+project's order), Assignee and Created by (by name in the screen's language), Estimate and Last edited (newest first) — each
+ascending or descending, an empty value last either way; what every key leaves tied keeps the order the items were made in, and
+a sort that ends in Priority keeps its ties in manual order. **A click on a column head** sorts by it alone, again turns it, a
+third time returns to Manual order; **Shift+click** adds it to the sort or turns it there (a fourth is refused: "Three sorts at
+most. Remove one in Sort first"). A sorted head is drawn in ink with its arrow, and from two keys on its place as a small number;
+the new order is said politely. **Sort** opens a popover on a desk: a row per key (the field, Ascending | Descending, Remove),
+Add a sort, Manual order, and the hint. The address says `sort=due` for one key in its usual direction, else
+`sort=priority.desc,due.asc`. The Board's columns follow the List's first key; the Board's Sort menu and a phone's options choose
+one key at a time and keep the others after it, named. Filter
 offers Assigned to me, Overdue and **Hide finished** (`done=hide`, also said in the summary line as "18 finished hidden · Show");
 **More filters…** opens a popover on Filter (status, assignee with Nobody, priority, types of work, due before / between / none;
 each choice applied at once, Clear and the live count in its footer). Its clauses live in the address (`status=`, `assignee=`,
@@ -1315,7 +1325,8 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   headings say beside their count how many items are late, their estimate and the share done (not under a status).
 - The List's tree and the Overview's table sit in one soft frame (`table-border`, a card's corners) on the page's ground.
 - **The List's head is a row of the grid** (D-429): its column names sit inside the scroller, sticky at its top, a shadow under
-  them once rows run beneath; each is a column header, and the one the sort follows says it (`aria-sort`). ↑ on the first line
+  them once rows run beneath; each is a column header, and the one the sort follows says it (`aria-sort`); a click, Shift+click, Enter or
+  Space on a head sorts (D-432, above). ↑ on the first line
   reaches the head (Item, or the head left last), ← → Home End walk it, ↓ or Escape go back; the rows and heads keep one tab stop
   between them (a stage row's buttons and the focused row's status pill are still stops of their own). A row the keys reach stops
   8px clear of the head and of the chosen rows' bar; a row pressed with the pointer stays where it is, so the click lands. The List is a tree grid in every grouping (a group's head

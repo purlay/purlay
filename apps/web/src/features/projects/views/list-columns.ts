@@ -1,0 +1,297 @@
+/**
+ * The List's columns (D-433, spec §3.2): which exist, their keys, the order and widths they stand in by default, and how a view's
+ * kept order and widths are read. Pure: the codec (`view-state.ts`), the List (`tree-view.tsx`) and Fields read it alike.
+ *
+ * - **Item is first and locked**: it is never hidden or moved, so no order names it; its width may change, and it takes the slack.
+ * - **Keys come from outside** (an address, a saved view a later build wrote), and `constructor`, `toString` and `valueOf` match
+ *   the key pattern (D-431): every lookup goes through a `Map` or `Object.hasOwn`, never `record[key]` on a plain object.
+ * - **Merge rule** (review S16): keys missing from a kept order are appended at its end; a key no column has is ignored, never
+ *   "unreadable"; a column shipped after a saved view was last saved is hidden in it (`hiddenAtShipping`).
+ */
+import {
+  SAVED_VIEW_COLUMN_WIDTH_MAX,
+  SAVED_VIEW_COLUMN_WIDTH_MIN,
+  SAVED_VIEW_COLUMN_WIDTH_STEP,
+} from '@purlay/types';
+import type { PlainKey } from '../../../i18n/types';
+
+export interface ListColumn {
+  readonly key: string;
+  readonly label: PlainKey;
+  /** The standard width, and the narrowest and widest it may be, in px on the 4 px step (the PR 2 `size-list-*` tokens). */
+  readonly width: number;
+  readonly min: number;
+  readonly max: number;
+  /** Shown in the standard List. */
+  readonly shown: boolean;
+  /** Numbers, drawn against the column's end edge. */
+  readonly end?: boolean;
+}
+
+/** The locked first column: the item's key and title. */
+export const ITEM_COLUMN = 'title';
+/** The box that chooses a row: always first, 36 px, no key a view keeps. */
+const BOX_COLUMN = 'check';
+const BOX_WIDTH = 36;
+
+const COLUMNS: readonly ListColumn[] = [
+  {
+    key: ITEM_COLUMN,
+    label: 'projects.list.column.item',
+    width: 360,
+    min: 240,
+    max: 720,
+    shown: true,
+  },
+  {
+    key: 'status',
+    label: 'projects.list.column.status',
+    width: 128,
+    min: 96,
+    max: 240,
+    shown: true,
+  },
+  {
+    key: 'assignee',
+    label: 'projects.list.column.assignee',
+    width: 148,
+    min: 44,
+    max: 280,
+    shown: true,
+  },
+  {
+    key: 'start',
+    label: 'projects.list.column.start',
+    width: 96,
+    min: 80,
+    max: 160,
+    shown: false,
+  },
+  { key: 'due', label: 'projects.list.column.due', width: 96, min: 80, max: 160, shown: true },
+  {
+    key: 'priority',
+    label: 'projects.list.column.priority',
+    width: 100,
+    min: 44,
+    max: 180,
+    shown: true,
+  },
+  {
+    key: 'estimate',
+    label: 'projects.list.column.estimate',
+    width: 80,
+    min: 64,
+    max: 140,
+    shown: true,
+    end: true,
+  },
+  {
+    key: 'createdBy',
+    label: 'projects.list.column.createdBy',
+    width: 148,
+    min: 44,
+    max: 240,
+    shown: false,
+  },
+  {
+    key: 'editedBy',
+    label: 'projects.list.column.editedBy',
+    width: 148,
+    min: 44,
+    max: 240,
+    shown: false,
+  },
+  {
+    key: 'edited',
+    label: 'projects.list.column.edited',
+    width: 112,
+    min: 80,
+    max: 160,
+    shown: false,
+  },
+];
+
+/** Every column by its key, Item first, in the standard order. */
+export const LIST_COLUMNS: ReadonlyMap<string, ListColumn> = new Map(
+  COLUMNS.map((column) => [column.key, column]),
+);
+
+/** A column by a key from outside, or none: a key no column has (an inherited name among them) is no column. */
+export const columnOf = (key: string): ListColumn | undefined => LIST_COLUMNS.get(key);
+
+/** The columns past Item, in the order the standard List draws them. */
+export const STANDARD_ORDER: readonly string[] = COLUMNS.slice(1).map((column) => column.key);
+
+/**
+ * When each column added after saved views existed shipped (D-433): a saved view last saved before it keeps it hidden. Set before
+ * any view this build can write, so a view this build saved never loses a column it showed; a view an older build saved on the
+ * day of the release merely gains one.
+ */
+export const COLUMNS_SHIPPED: ReadonlyMap<string, string> = new Map([
+  ['start', '2026-12-17T00:00:00.000Z'],
+  ['estimate', '2026-12-17T00:00:00.000Z'],
+]);
+
+/** A kept order as the List draws it: its known keys once each, Item left out, then every column it lacks, in the standard order. */
+export const columnOrder = (asked: readonly string[] | undefined): readonly string[] => {
+  if (asked === undefined) return STANDARD_ORDER;
+  const kept = [...new Set(asked)].filter((key) => key !== ITEM_COLUMN && LIST_COLUMNS.has(key));
+  return [...kept, ...STANDARD_ORDER.filter((key) => !kept.includes(key))];
+};
+
+/** The order with `key` one place earlier (`-1`) or later (`1`); the same order where it cannot move. */
+export const movedColumn = (
+  order: readonly string[],
+  key: string,
+  step: -1 | 1,
+): readonly string[] => {
+  const at = order.indexOf(key);
+  const to = at + step;
+  if (at < 0 || to < 0 || to >= order.length) return order;
+  const next = [...order];
+  next.splice(at, 1);
+  next.splice(to, 0, key);
+  return next;
+};
+
+/** The shown columns past Item, in order. */
+export const shownOrder = (
+  order: readonly string[],
+  hidden: ReadonlySet<string>,
+): readonly string[] => order.filter((key) => !hidden.has(key));
+
+/** The columns drawn: the box, Item, then the shown ones in order (D-429's `aria-colindex` places). */
+export const drawnColumns = (
+  order: readonly string[],
+  hidden: ReadonlySet<string>,
+): readonly string[] => [BOX_COLUMN, ITEM_COLUMN, ...shownOrder(order, hidden)];
+
+/** The widths a view changed: `[key, px]` pairs sorted by key, none at its column's default. */
+export type ColumnWidths = readonly (readonly [string, number])[];
+
+const STEP = SAVED_VIEW_COLUMN_WIDTH_STEP;
+const snap = (px: number): number => Math.round(px / STEP) * STEP;
+
+/** A width for a column, on the step and within its bounds; none for a key no column has. */
+export const snapWidth = (key: string, px: number): number | null => {
+  const column = columnOf(key);
+  if (column === undefined || !Number.isFinite(px)) return null;
+  const within = Math.min(
+    Math.max(snap(px), column.min, SAVED_VIEW_COLUMN_WIDTH_MIN),
+    column.max,
+    SAVED_VIEW_COLUMN_WIDTH_MAX,
+  );
+  return within;
+};
+
+const sortedWidths = (pairs: Iterable<readonly [string, number]>): ColumnWidths =>
+  [...pairs].toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+
+/** Width pairs as the List keeps them: known keys once, snapped, those at their default dropped. */
+const keptWidths = (pairs: Iterable<readonly [string, number]>): ColumnWidths => {
+  const kept = new Map<string, number>();
+  for (const [key, px] of pairs) {
+    const width = snapWidth(key, px);
+    if (width !== null && width !== columnOf(key)?.width) kept.set(key, width);
+  }
+  return sortedWidths(kept);
+};
+
+/** A saved view's widths, read by its own keys alone (an inherited `constructor` never reads as a width). */
+export const widthsOf = (record: Readonly<Record<string, number>> | undefined): ColumnWidths =>
+  record === undefined
+    ? []
+    : keptWidths(
+        Object.keys(record).flatMap((key) =>
+          Object.hasOwn(record, key) && typeof record[key] === 'number'
+            ? [[key, record[key]] as const]
+            : [],
+        ),
+      );
+
+/** A column's width: the view's, else its default. */
+export const widthOf = (widths: ColumnWidths, key: string): number =>
+  widths.find(([each]) => each === key)?.[1] ?? columnOf(key)?.width ?? 0;
+
+/** The widths with one column's changed, or back to its default (`null`). */
+export const withWidth = (widths: ColumnWidths, key: string, px: number | null): ColumnWidths => {
+  if (columnOf(key) === undefined) return widths;
+  const others = widths.filter(([each]) => each !== key);
+  return px === null ? others : keptWidths([...others, [key, px]]);
+};
+
+/** The widths as a definition keeps them (`columns.widths`), or none where nothing changed. */
+export const widthsRecord = (widths: ColumnWidths): Record<string, number> | undefined =>
+  widths.length === 0 ? undefined : Object.fromEntries(widths);
+
+const WIDTH_LIST = ',';
+const WIDTH_PAIR = '.';
+
+/** The widths as the address writes them (`w=due.120,title.440`), or none. */
+export const widthsAddress = (widths: ColumnWidths): string | null =>
+  widths.length === 0
+    ? null
+    : widths.map(([key, px]) => `${key}${WIDTH_PAIR}${String(px)}`).join(WIDTH_LIST);
+
+/** The widths an address names: pairs of a known key and a whole number, the rest dropped. */
+export const widthsIn = (written: string): ColumnWidths =>
+  keptWidths(
+    written.split(WIDTH_LIST).flatMap((pair) => {
+      const [key = '', px = ''] = pair.split(WIDTH_PAIR);
+      return /^\d{1,4}$/.test(px) ? [[key, Number(px)] as const] : [];
+    }),
+  );
+
+/** Item's share of a frame its pinned width may take, and the pinned columns' share above which nothing is pinned (review S8). */
+const ITEM_PINNED_SHARE = 0.4;
+const PINNED_MAX_SHARE = 0.5;
+
+/**
+ * The grid's columns as one CSS value (`--cols`) and whether the box and Item are pinned: only when the columns are wider than the
+ * frame, Item then at most 40 % of it, and never when the pinned columns would take more than half of it.
+ */
+export const columnTemplate = (
+  drawn: readonly string[],
+  widths: ColumnWidths,
+  frame: number,
+): { readonly template: string; readonly pinned: boolean } => {
+  const item = widthOf(widths, ITEM_COLUMN);
+  const total = drawn.reduce(
+    (sum, key) => sum + (key === BOX_COLUMN ? BOX_WIDTH : widthOf(widths, key)),
+    0,
+  );
+  const capped = Math.min(item, Math.floor((frame * ITEM_PINNED_SHARE) / STEP) * STEP);
+  const pinned = frame > 0 && total > frame && BOX_WIDTH + capped <= frame * PINNED_MAX_SHARE;
+  const template = drawn
+    .map((key) =>
+      key === BOX_COLUMN
+        ? `${String(BOX_WIDTH)}px`
+        : key === ITEM_COLUMN
+          ? `minmax(${String(pinned ? capped : item)}px, 1fr)`
+          : `${String(widthOf(widths, key))}px`,
+    )
+    .join(' ');
+  return { template, pinned };
+};
+
+/** A saved view's hidden fields with every column shipped after it was last saved hidden too, sorted. */
+export const hiddenAtShipping = (
+  hidden: readonly string[],
+  updatedAt: string,
+): readonly string[] => {
+  const later = [...COLUMNS_SHIPPED].flatMap(([key, shipped]) =>
+    new Date(shipped).getTime() > new Date(updatedAt).getTime() ? [key] : [],
+  );
+  return [...new Set([...hidden, ...later])].toSorted();
+};
+
+/** Whether kept columns name a key this build has no column for: a later build's, which Save here would drop (D-431). */
+export const keepsUnknownColumns = (
+  columns:
+    | { readonly order?: readonly string[]; readonly widths?: Readonly<Record<string, number>> }
+    | undefined,
+): boolean =>
+  columns !== undefined &&
+  [...(columns.order ?? []), ...Object.keys(columns.widths ?? {})].some(
+    (key) => !LIST_COLUMNS.has(key),
+  );

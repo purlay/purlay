@@ -132,6 +132,18 @@ describe('the head row', () => {
     expect(within(cell(TADILAT)).queryByRole('button')).toBeNull();
   });
 
+  test('a priority keeps its bars at every width: its column is never narrowed for the window (D-433)', async () => {
+    const world = await open();
+    const at = String(heads(world).findIndex((head) => head.textContent === 'Priority') + 1);
+    const cells = within(grid(world))
+      .getAllByRole('gridcell')
+      .filter((cell) => cell.getAttribute('aria-colindex') === at);
+    const bars = cells.flatMap((cell) => [...cell.querySelectorAll('[aria-hidden="true"]')]);
+    expect(bars.length).toBeGreaterThan(0);
+    for (const each of bars)
+      expect(each.getAttribute('class') ?? '').not.toContain('max-desk:hidden');
+  });
+
   test('names the Assignee head even where its word is drawn only for a wide window', async () => {
     const world = await open();
     expect(headNamed(world, 'Assignee')).toBeDefined();
@@ -247,8 +259,7 @@ const withWindow = async (
       });
     });
   } finally {
-    for (const token of ['--size-phone', '--size-narrow'])
-      root.removeProperty(token);
+    for (const token of ['--size-phone', '--size-narrow']) root.removeProperty(token);
     if (real === undefined) Reflect.deleteProperty(window, 'matchMedia');
     else Object.defineProperty(window, 'matchMedia', real);
   }

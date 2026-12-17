@@ -149,6 +149,19 @@ const LIFTED_TURN = 'rotate(-0.6deg)';
 /** A column head that takes the focus: the ring drawn inside it, as a row's is. */
 const HEAD_CELL = 'flex h-full items-center focus-visible:-outline-offset-focus';
 
+/**
+ * The cues that the columns go on past an edge (D-433): a soft shadow cast in from the right edge while any column lies past it
+ * (macOS hides the scrollbar), and one cast from the pinned Item's edge while columns have gone under it. Each fades in and out
+ * with the scroll. Forced colours drop shadows; Windows, the one system with them, then draws its scrollbar, which says it.
+ */
+/** A strip just past the frame's right edge (which clips it) casts its shadow in over the columns. */
+const EDGE_CUE_MORE =
+  'pointer-events-none absolute inset-y-0 left-full z-raised w-6 opacity-0 shadow-float transition-opacity duration-hover ease-standard [[data-more-x]~&]:opacity-100';
+/** A box from the pinned Item's edge on, which clips a strip just before it to the shadow it casts in. */
+const EDGE_CUE_UNDER =
+  'pointer-events-none absolute inset-y-0 z-raised w-8 overflow-clip opacity-0 transition-opacity duration-hover ease-standard [[data-scrolled-x]~&]:opacity-100';
+const EDGE_CUE_UNDER_LINE = 'absolute inset-y-0 right-full w-6 shadow-float';
+
 /** The width at or under which a person's column draws the face alone (spec §3.2). */
 const FACES_ONLY_WIDTH = 64;
 
@@ -1746,6 +1759,21 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
             );
           }}
         />
+        {layout === null ? null : (
+          <>
+            <span aria-hidden data-edge-cue="more" className={EDGE_CUE_MORE} />
+            {layout.pinned ? (
+              <span
+                aria-hidden
+                data-edge-cue="under"
+                className={EDGE_CUE_UNDER}
+                style={{ left: layout.pinnedWidth }}
+              >
+                <span className={EDGE_CUE_UNDER_LINE} />
+              </span>
+            ) : null}
+          </>
+        )}
       </div>
       {carrying === null ? null : (
         <DraggedCopy

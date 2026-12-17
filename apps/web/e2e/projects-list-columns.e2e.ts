@@ -243,6 +243,34 @@ test.describe('the List’s columns (D-433)', () => {
     }
   });
 
+  test('a shadow at the right edge says more columns lie past it, and one by the pinned Item says some went under it', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const { path, name } = await aProject({ signIn, api, tenant });
+    await page.goto(
+      `${path}?cols=status,assignee,start,due,priority,estimate,createdBy,editedBy,edited`,
+    );
+    await projectReady(page, name);
+    const grid = page.getByRole('main').getByRole('treegrid');
+    const more = page.locator('[data-edge-cue="more"]');
+    const under = page.locator('[data-edge-cue="under"]');
+    await expect(more).toHaveCSS('opacity', '1');
+    await expect(under).toHaveCSS('opacity', '0');
+    await grid.evaluate((element) => {
+      element.scrollLeft = element.scrollWidth;
+    });
+    await expect(more).toHaveCSS('opacity', '0');
+    await expect(under).toHaveCSS('opacity', '1');
+    // The standard List fits a desk window: no cue at all.
+    await page.goto(path);
+    await projectReady(page, name);
+    await expect(more).toHaveCSS('opacity', '0');
+  });
+
   test('at 1180 New item keeps the toolbar’s line, the density in Fields; a phone has no head and no Fields', async ({
     page,
     signIn,

@@ -1165,7 +1165,7 @@ field, a menu or a dialog (the item panel excepted) has the focus, never with a 
 | `Alt+↑` `Alt+↓` (`⌥` on macOS) | A focused List row, or a control in it | Move it up or down among its siblings in the manual order (design §6.28), the row keeping the focus; the row takes the chord, so chat's Previous / next unread channel is not run from there (the shortcuts sheet says each chord's scope). Also **Move up** / **Move down** in the item menu |
 
 **Order and filters of a project's List** (D-432): *Manual order* is the default sort (absent from the address); the List sorts
-by up to three keys, each breaking the ties of the one before — Due, Priority (urgent first), Start, Title, Created, Status (the
+by up to three keys, each breaking the ties of the one before — Due, Priority (urgent first), Start, Item (its title), Created, Status (the
 project's order), Assignee and Created by (by name in the screen's language), Estimate and Last edited (newest first) — each
 ascending or descending, an empty value last either way; what every key leaves tied keeps the order the items were made in, and
 a sort that ends in Priority keeps its ties in manual order. **A click on a column head** sorts by it alone, again turns it, a
@@ -1173,8 +1173,10 @@ third time returns to Manual order; **Shift+click** adds it to the sort or turns
 most. Remove one in Sort first"). A sorted head is drawn in ink with its arrow, and from two keys on its place as a small number;
 the new order is said politely. **Sort** opens a popover on a desk: a row per key (the field, Ascending | Descending, Remove),
 Add a sort, Manual order, and the hint. The address says `sort=due` for one key in its usual direction, else
-`sort=priority.desc,due.asc`. The Board's columns follow the List's first key; the Board's Sort menu and a phone's options choose
-one key at a time and keep the others after it, named. Filter
+`sort=priority.desc,due.asc` (the comma written `%2C`, as in `fields`; a typed comma reads the same). The Board's columns follow
+the List's first key; the Board's Sort menu and a phone's options choose one key at a time and keep the others after it; under the
+chosen key its direction and each kept key's are drawn with their arrows and said with it, and Group by, Sort and Show only are
+labelled groups. Filter
 offers Assigned to me, Overdue and **Hide finished** (`done=hide`, also said in the summary line as "18 finished hidden · Show");
 **More filters…** opens a popover on Filter (status, assignee with Nobody, priority, types of work, due before / between / none;
 each choice applied at once, Clear and the live count in its footer). Its clauses live in the address (`status=`, `assignee=`,

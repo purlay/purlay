@@ -161,6 +161,12 @@ describe('the contract', () => {
     expect(refsIn(contract).size).toBeGreaterThan(50);
   });
 
+  test('says in words the saved view’s rules its vocabulary cannot: the width step, the widths’ count, a sort key once (D-431)', () => {
+    const definition = JSON.stringify(contract.schemas['SavedViewDefinition']);
+    expect(definition).toContain('a multiple of 4 px, and at most 32 columns are sized');
+    expect(definition).toContain('Each key at most once');
+  });
+
   test('speaks only the vocabulary the generator is taught', () => {
     expect(vocabularyProblems(contract)).toEqual([]);
     expect(SUPPORTED_KEYWORDS.length).toBeGreaterThan(10);

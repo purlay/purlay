@@ -207,7 +207,7 @@ describe('the saved definition (D-377, version 1)', () => {
       throw new Error('a definition with sorts and columns is one this build reads');
     const state = stateOfDefinition(read);
     expect(state).toEqual({ only: null, filter: {}, grouping: null, sort: 'due' });
-    // Saved again from this build, the view keeps what this build draws: no chain, no columns, no grouping it cannot draw.
+    // What this build writes of it is only what it draws: why the bar never saves over such a view (`keepsMoreThanDrawn`).
     expect(definitionOf(state)).toEqual({ v: 1, sort: 'due' });
   });
 });

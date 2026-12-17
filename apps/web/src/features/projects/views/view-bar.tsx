@@ -64,6 +64,8 @@ export interface BarChanges {
   readonly afterSave?: () => void;
   /** Save as new view…; absent for a guest, who keeps no view of their own. */
   readonly onSaveAsNew?: () => void;
+  /** The view keeps options this build cannot show, so it is saved only as a new view; Modified says why (D-431). */
+  readonly newer?: boolean;
 }
 
 export interface ViewBarProps {
@@ -919,7 +921,13 @@ export const ChangedCluster = ({
   return (
     <div className={cn(CLUSTER, className)}>
       {words ? (
-        <Tooltip look="slip" side="bottom" content={t('projects.views.modifiedTip')}>
+        <Tooltip
+          look="slip"
+          side="bottom"
+          content={t(
+            changes.newer === true ? 'projects.views.newerTip' : 'projects.views.modifiedTip',
+          )}
+        >
           <span tabIndex={0} className={MODIFIED_WORD}>
             {t('projects.views.modified')}
           </span>

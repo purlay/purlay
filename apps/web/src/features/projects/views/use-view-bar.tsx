@@ -819,9 +819,11 @@ export const useViewBar = ({
   const mayAdd = rights.write && saved === 'ready';
   const changes = useMemo((): BarChanges | null => {
     if (!modified && settling === null) return null;
-    const ownable = current?.definition != null && mayChange(current, rights);
+    // A view a later build saved with what this one cannot draw is never saved over: Save writes only what is shown (D-431).
+    const ownable = current?.definition != null && !current.newer && mayChange(current, rights);
     return {
       onReset: reset,
+      ...(current?.newer === true ? { newer: true } : {}),
       ...(ownable ? { onSave: save, afterSave } : {}),
       ...(mayAdd
         ? {

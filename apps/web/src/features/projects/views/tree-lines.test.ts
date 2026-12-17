@@ -3,7 +3,14 @@
  * line while it is open; the items in no stage under a heading of their own; and, grouped, a heading per status with its work.
  */
 import { describe, expect, test } from 'bun:test';
-import { buildTree, updateTree, type ProjectDetail, type SnapshotItem } from '@purlay/types';
+import {
+  buildTree,
+  updateTree,
+  type ProjectDetail,
+  type SnapshotItem,
+  type SortContext,
+  type TreeSort,
+} from '@purlay/types';
 import type { ProjectWork } from './project-views';
 import { gapsAmong, nearestGap } from './manual-order';
 import {
@@ -64,7 +71,8 @@ const item = (
   ...over,
 });
 
-const compare = new Intl.Collator('tr').compare;
+const compare: SortContext = { compareTitles: new Intl.Collator('tr').compare };
+const BY_CREATED: TreeSort = [{ key: 'created', dir: 'asc' }];
 const words = { nobody: 'Kimse', noStage: 'Aşamasız' };
 
 const workOf = (items: readonly SnapshotItem[], over: Partial<ProjectWork> = {}): ProjectWork =>
@@ -79,7 +87,7 @@ const workOf = (items: readonly SnapshotItem[], over: Partial<ProjectWork> = {})
     ...over,
   }) as unknown as ProjectWork;
 
-const ungrouped = { grouping: null, sort: 'created', addStage: false } as const;
+const ungrouped = { grouping: null, sort: BY_CREATED, addStage: false } as const;
 
 const shapeOf = (lines: readonly Line[]): string[] =>
   lines.map((line) =>
@@ -103,7 +111,7 @@ const items: readonly SnapshotItem[] = [
   item('loose-1', null, 7),
   item('loose-2', null, 8),
 ];
-const tree = buildTree(items, 'created', compare);
+const tree = buildTree(items, BY_CREATED, compare);
 const everyBranch = new Set(['stage-a', 'task-1', 'stage-b']);
 
 describe('the List ungrouped', () => {
@@ -165,7 +173,7 @@ describe('the List ungrouped', () => {
       item('loose-sub-1', 'loose-1', 9, { depth: 2 }),
       item('loose-sub-2', 'loose-1', 10, { depth: 2 }),
     ];
-    const subTree = buildTree(withSubs, 'created', compare);
+    const subTree = buildTree(withSubs, BY_CREATED, compare);
     for (const open of [new Set<string>(), new Set(['loose-1'])]) {
       const heading = linesOf(
         workOf(withSubs),
@@ -210,7 +218,7 @@ describe('the List after a change that moves nothing', () => {
         ? { ...each, state: 'open' as const, statusId: 'todo', dueOn: '2026-11-01' }
         : each,
     );
-    const lateTree = buildTree(late, 'created', compare);
+    const lateTree = buildTree(late, BY_CREATED, compare);
     const lines = linesOf(
       workOf(late),
       ungrouped,
@@ -241,7 +249,7 @@ describe('the List after a change that moves nothing', () => {
       { ...was, title: 'Başka' },
     ]) {
       const next = late.with(at, now);
-      const nextTree = updateTree({ items: late, tree: lateTree }, next, 'created', compare, [
+      const nextTree = updateTree({ items: late, tree: lateTree }, next, BY_CREATED, compare, [
         { was, now },
       ]);
       const patched = patchedLines(drawn, nextTree, next, workOf(next), ungrouped, [{ was, now }]);
@@ -313,7 +321,7 @@ describe('a group heading’s summary (notion-gap #3)', () => {
     linesOf(
       workOf(people),
       { ...ungrouped, grouping },
-      buildTree(people, 'created', compare),
+      buildTree(people, BY_CREATED, compare),
       new Set(['stage-a']),
       compare,
       words,
@@ -367,7 +375,7 @@ describe('stages in the plan order', () => {
         item('loose', null, 2, { title: 'Beta' }),
         item('stage-a', null, 3, { title: 'Alfa' }),
       ],
-      'title',
+      [{ key: 'title', dir: 'asc' }],
       compare,
     );
     expect(byTitle.roots.map((root) => root.id)).toEqual(['stage-a', 'loose', 'stage-z']);

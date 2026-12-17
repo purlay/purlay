@@ -159,7 +159,9 @@ describe('the outline', () => {
   });
   const sub = item('u3', { parentId: 't2', depth: 3, dueOn: '2026-12-08', state: 'done' });
   const loose = item('t4');
-  const tree = buildTree([stage, task, sub, loose], 'manual', (a, b) => a.localeCompare(b));
+  const tree = buildTree([stage, task, sub, loose], [], {
+    compareTitles: (a, b) => a.localeCompare(b),
+  });
 
   test('the rows as the List draws them: a branch open shows its children, a folded one hides them', () => {
     const open = timelineRows(tree, new Set(['s1', 't2']));

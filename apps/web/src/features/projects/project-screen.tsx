@@ -141,6 +141,7 @@ import { preloadable, usePreloadWhenIdle } from './parts/preloadable';
 import { WorkConfirmDialog } from './parts/work-dialog';
 import { FinishAnywayDialog } from './finish-anyway-dialog';
 import { SummaryStrip } from './parts/summary-strip';
+import { sortSentence } from './views/sort-words';
 
 const { Component: ItemPanel, preload: preloadItemPanel } = preloadable(
   () => import('./item-panel'),
@@ -972,8 +973,16 @@ const WorkScreen = ({
     [grouping, sort, openId, hidden, density, views.currentId],
   );
   // What the views and the panel do, one object while the screen shows the project: each reads the screen's latest state.
-  const latestActions = useRef({ go, change, containerType, navigate, slug: workspace.slug });
-  latestActions.current = { go, change, containerType, navigate, slug: workspace.slug };
+  const latestActions = useRef({
+    go,
+    change,
+    containerType,
+    navigate,
+    slug: workspace.slug,
+    views,
+    t,
+  });
+  latestActions.current = { go, change, containerType, navigate, slug: workspace.slug, views, t };
   const addsContainer = containerType !== undefined;
   const actions: WorkActions = useMemo(
     () => ({
@@ -1018,6 +1027,13 @@ const WorkScreen = ({
       focusItem,
       say: (words): void => {
         // The same words again are said again: a line that does not change is not read anew.
+        setSaid((was) => (was === words ? `${words}\u00a0` : words));
+      },
+      sortBy: (next): void => {
+        const latest = latestActions.current;
+        latest.views.change({ ...latest.views.state, sort: next });
+        // The new order is said politely (spec §11), from the heads and from Sort alike.
+        const words = sortSentence(latest.t, next);
         setSaid((was) => (was === words ? `${words}\u00a0` : words));
       },
       revealItem,
@@ -1207,7 +1223,7 @@ const WorkScreen = ({
       sort,
       drag: order,
       onSort: (next): void => {
-        changeView({ ...viewState, sort: next });
+        actions.sortBy?.(next);
       },
       hidden,
       onHidden: (next): void => {
@@ -1253,6 +1269,7 @@ const WorkScreen = ({
       density,
       changeView,
       viewState,
+      actions,
       newItemType,
       kindOptions,
       chooseNewItem,

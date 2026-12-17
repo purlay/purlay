@@ -1,0 +1,84 @@
+/**
+ * A List column head that sorts (D-432, spec §4.1): a click sorts by the column alone, again turns it, a third time on the lone
+ * sort is the manual order; Shift adds it to the chain or turns it there. Enter and Space on the focused head do the same, Shift
+ * with them adding. The head stays the grid's own focus target (D-429), so the keys walk it as any head.
+ *
+ * Its look (review S13): sorted, the label in `ink` and the arrow beside it, and with two keys or more the column's place as an
+ * 11 px tabular numeral after the arrow, never a superscript. The place is said in the head's name; `aria-sort` is on the first
+ * key's head alone.
+ */
+import type { SortKey, TreeSort } from '@purlay/types';
+import { useI18n } from '../../../i18n/i18n-provider';
+import { cn } from '../../../ui/cn';
+import { WorkGlyph } from '../parts/work-glyph';
+import { placeInChain } from './sort-chain';
+import { headName } from './sort-words';
+
+/** A head that takes the focus and sorts: the ring inside it, the pointer's and the press's grey on the head's band. */
+const SORT_HEAD =
+  'flex h-full cursor-pointer items-center gap-1 select-none transition-colors duration-hover ease-standard hover:bg-table-hover hover:text-ink focus-visible:-outline-offset-focus active:bg-button-press';
+
+export interface SortHeadProps extends Omit<React.ComponentPropsWithoutRef<'div'>, 'onClick'> {
+  readonly label: string;
+  readonly sortKey: SortKey;
+  readonly chain: TreeSort;
+  readonly colIndex: number;
+  /** Asked with the key and whether the head adds to the chain (Shift) rather than sorts by the column alone. */
+  readonly onSort: (key: SortKey, add: boolean) => void;
+  /** The label's own classes: a narrow window may draw the Assignee column's faces alone, its word out of sight. */
+  readonly labelClassName?: string;
+}
+
+export const SortHead = ({
+  label,
+  sortKey,
+  chain,
+  colIndex,
+  onSort,
+  labelClassName,
+  className,
+  onKeyDown,
+  ...rest
+}: SortHeadProps): React.JSX.Element => {
+  const { t } = useI18n();
+  const at = placeInChain(chain, sortKey);
+  const many = chain.length > 1;
+  return (
+    <div
+      {...rest}
+      role="columnheader"
+      aria-colindex={colIndex}
+      // Named in full: its label, and in a chain of two or more where it stands. The arrow and the numeral say it to the eye.
+      aria-label={headName(t, label, chain, sortKey)}
+      {...(at?.place === 1
+        ? { 'aria-sort': at.link.dir === 'asc' ? 'ascending' : 'descending' }
+        : {})}
+      data-sorted={at === null ? undefined : ''}
+      onClick={(event) => {
+        // As from the keyboard, a chord is the screen's or the system's, never a sort; Shift alone adds.
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
+        onSort(sortKey, event.shiftKey);
+      }}
+      onKeyDown={(event) => {
+        onKeyDown?.(event);
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
+        event.preventDefault();
+        // A held key sorts once: a repeat would turn the column back and forth.
+        if (event.repeat) return;
+        onSort(sortKey, event.shiftKey);
+      }}
+      className={cn(SORT_HEAD, at !== null && 'text-ink', className)}
+    >
+      <span className={cn('truncate', labelClassName)}>{label}</span>
+      {at === null ? null : (
+        <span aria-hidden="true" className="inline-flex shrink-0 items-center text-ink">
+          <WorkGlyph name={at.link.dir === 'asc' ? 'arrow-up' : 'arrow-down'} size="xs" />
+          {many ? (
+            <span className="text-door text-ink-secondary tabular-nums">{at.place}</span>
+          ) : null}
+        </span>
+      )}
+    </div>
+  );
+};

@@ -180,8 +180,10 @@ describe('the views bar (G1.V)', () => {
     expect(currentOf(world)).toBe('Benim işlerim');
     expect(main.getByRole('button', { name: /^Filter/ }).textContent).toContain('Assigned to me');
     expect(main.queryByText('Modified')).toBeNull();
-    await person().click(main.getByRole('button', { name: /^Sort/ }));
-    await person().click(world.view.getByRole('menuitemradio', { name: 'Due' }));
+    // A sort from a column head marks the view as any change does (D-432).
+    await person().click(
+      within(main.getByRole('treegrid')).getByRole('columnheader', { name: 'Due' }),
+    );
     await settle();
     expect(world.here()).toContain('sort=due');
     expect(currentOf(world)).toBe('Benim işlerim, Modified');
@@ -301,7 +303,7 @@ describe('the views bar (G1.V)', () => {
       path: `?view=${later.id}&sort=title`,
       over: { projectViews: () => Promise.resolve(answer([later])) },
     });
-    // What this build draws of it: its first sort; the chain, the columns and the grouping stay stored, unsaved over.
+    // What this build draws of it: its chain of sorts (D-432); the columns and the grouping stay stored, unsaved over.
     expect(currentOf(world)).toBe('Triage, Modified');
     const main = within(world.main());
     expect(main.queryByRole('button', { name: 'Save view' })).toBeNull();
@@ -313,6 +315,59 @@ describe('the views bar (G1.V)', () => {
     await world.view.findByText(
       'This view uses options this version can’t show. Save your changes as a new view.',
     );
+    await leave(world);
+  });
+
+  test('a view keeping a chain of sorts opens as itself, its heads marked, and a change to the chain is saved over it (D-432)', async () => {
+    const chained = view(5, {
+      name: 'Acil',
+      definition: {
+        v: 1,
+        sorts: [
+          { key: 'priority', dir: 'desc' },
+          { key: 'due', dir: 'asc' },
+        ],
+      },
+    });
+    const saves: UpdateSavedViewRequest[] = [];
+    const world = await open({
+      path: `?view=${chained.id}`,
+      over: {
+        projectViews: () => Promise.resolve(answer([chained])),
+        updateSavedView: (_w, _p, _v, input) => {
+          saves.push(input);
+          return Promise.resolve({
+            ...chained,
+            definition: input.definition ?? chained.definition,
+          });
+        },
+      },
+    });
+    expect(currentOf(world)).toBe('Acil');
+    const main = within(world.main());
+    const grid = within(main.getByRole('treegrid'));
+    expect(
+      grid
+        .getByRole('columnheader', { name: 'Priority, sorted 1st, descending' })
+        .getAttribute('aria-sort'),
+    ).toBe('descending');
+    expect(grid.getByRole('columnheader', { name: 'Due, sorted 2nd, ascending' })).toBeDefined();
+    fireEvent.click(grid.getByRole('columnheader', { name: 'Due, sorted 2nd, ascending' }), {
+      shiftKey: true,
+    });
+    await settle();
+    expect(currentOf(world)).toBe('Acil, Modified');
+    await person().click(must(main.getAllByRole('button', { name: 'Save view' })[0]));
+    await settle();
+    expect(saves.map((save) => save.definition)).toEqual([
+      {
+        v: 1,
+        sorts: [
+          { key: 'priority', dir: 'desc' },
+          { key: 'due', dir: 'desc' },
+        ],
+      },
+    ]);
     await leave(world);
   });
 

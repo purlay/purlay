@@ -13,44 +13,101 @@ import {
 } from './projects';
 
 /**
- * What a list is sorted by: the manual order people set by hand (design §6.28), the priority (urgent first, none last, ties in
- * manual order, design §6.34), the due day, the start, when it was made, its title, or what is left of it.
+ * A key a list is sorted by (D-432): the priority (urgent first, none last, design §6.34), the due day, the start, when it was
+ * made, its title, what is left of it, its status (in the project's order), its assignee and who made it (by name), its estimate,
+ * and when it was last changed.
  */
-export type TreeSort = 'manual' | 'priority' | 'due' | 'start' | 'created' | 'title' | 'remaining';
+export type SortKey =
+  | 'priority'
+  | 'due'
+  | 'start'
+  | 'created'
+  | 'title'
+  | 'remaining'
+  | 'status'
+  | 'assignee'
+  | 'estimate'
+  | 'edited'
+  | 'createdBy';
 
-/** What a list is grouped by: its status, its assignee, or the item at the top of its branch (a stage). */
+export type SortDirection = 'asc' | 'desc';
+
+/** One key of a chain of sorts, and which way it reads. */
+export interface SortLink {
+  readonly key: SortKey;
+  readonly dir: SortDirection;
+}
+
+/**
+ * What a list is sorted by (D-432): a chain of up to `TREE_SORTS_MAX` keys, each breaking the ties of the one before; none at
+ * all is the manual order people set by hand (design §6.28).
+ */
+export type TreeSort = readonly SortLink[];
+
+/** The longest chain of sorts: a key, what breaks its ties, and what breaks theirs. */
+export const TREE_SORTS_MAX = 3;
+
+/** The manual order: no key at all. */
+export const MANUAL_ORDER: TreeSort = [];
+
+/**
+ * The way a key reads first, where a person expects it: the most urgent priority and the latest change first, every other key
+ * from the smallest (the earliest day, A before Z, the first status, the shortest estimate).
+ */
+export const naturalDirection = (key: SortKey): SortDirection =>
+  key === 'priority' || key === 'edited' ? 'desc' : 'asc';
+
+/** What is grouped by: its status, its assignee, or the item at the top of its branch (a stage). */
 export type TreeGrouping = 'status' | 'assignee' | 'stage';
 
 /** Titles compared as a person reads them, in their language: `new Intl.Collator(locale).compare` in the browser. */
 export type CompareTitles = (a: string, b: string) => number;
 
-/** A list's own order of keys; a missing value sorts last, ties by id. */
+/**
+ * What a sort reads beyond the items themselves: titles and names compared in the reader's language, a status's place in the
+ * project's order, and a person's name. A status the project does not list sorts last; a person nobody can name (none, or one
+ * the workspace no longer lists) sorts with nobody, last.
+ */
+export interface SortContext {
+  readonly compareTitles: CompareTitles;
+  readonly statusPlace?: (statusId: string) => number | undefined;
+  readonly nameOf?: (personId: string) => string | undefined;
+}
+
+type Compare = (a: SnapshotItem, b: SnapshotItem) => number;
+
+/** A key's own order, one way or the other; a missing value sorts last either way. */
 const byNullable = <Value>(
   value: (item: SnapshotItem) => Value | null,
   compare: (a: Value, b: Value) => number,
-): ((a: SnapshotItem, b: SnapshotItem) => number) => {
+  dir: SortDirection = 'asc',
+): Compare => {
+  const way = dir === 'asc' ? 1 : -1;
   return (a, b) => {
     const left = value(a);
     const right = value(b);
     if (left === null && right === null) return 0;
     if (left === null) return 1;
     if (right === null) return -1;
-    return compare(left, right);
+    return way * compare(left, right);
   };
 };
 
 const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+const byNumber = (a: number, b: number): number => a - b;
 
-/** Higher first: `WORK_ITEM_PRIORITIES` holds them lowest first. */
+/** Lowest first, as `WORK_ITEM_PRIORITIES` holds them; none is no priority at all, so it is a missing value. */
 const priorityPlace = new Map<WorkItemPriority, number>(
   WORK_ITEM_PRIORITIES.map((priority, at) => [priority, at]),
 );
-const byPriority = (a: SnapshotItem, b: SnapshotItem): number =>
-  (priorityPlace.get(b.priority) ?? 0) - (priorityPlace.get(a.priority) ?? 0);
+const priorityOf = (item: SnapshotItem): number | null =>
+  item.priority === 'none' ? null : (priorityPlace.get(item.priority) ?? null);
 
 /** Siblings in the manual order: by rank, compared byte by byte as the database compares it, ties by id (design §6.28). */
-const byRank = (a: SnapshotItem, b: SnapshotItem): number =>
-  byText(a.rank, b.rank) || byText(a.id, b.id);
+const byRank: Compare = (a, b) => byText(a.rank, b.rank) || byText(a.id, b.id);
+
+/** The order the project numbered its items in, the id settling what is left. */
+const byNumbered: Compare = (a, b) => a.number - b.number || byText(a.id, b.id);
 
 /**
  * What is left of an item, in minutes, as the sort by remaining reads it: none for a done item, the remaining set by hand, or
@@ -59,27 +116,65 @@ const byRank = (a: SnapshotItem, b: SnapshotItem): number =>
 export const remainingOf = (item: SnapshotItem): number | null =>
   item.state === 'done' ? 0 : (item.remainingMinutes ?? item.estimateMinutes);
 
-/** The comparison a sort uses, ties broken by the order the items were numbered in. */
-export const compareBy = (
-  sort: TreeSort,
-  compareTitles: CompareTitles,
-): ((a: SnapshotItem, b: SnapshotItem) => number) => {
-  if (sort === 'manual') return byRank;
-  if (sort === 'priority')
-    return (a: SnapshotItem, b: SnapshotItem): number => byPriority(a, b) || byRank(a, b);
-  const primary =
-    sort === 'due'
-      ? byNullable((item) => item.dueOn, byText)
-      : sort === 'start'
-        ? byNullable((item) => item.startsOn, byText)
-        : sort === 'title'
-          ? (a: SnapshotItem, b: SnapshotItem): number => compareTitles(a.title, b.title)
-          : sort === 'remaining'
-            ? byNullable(remainingOf, (a, b) => a - b)
-            : (): number => 0;
-  // "Created" is the order the project numbered its items in, and every sort's last word: an id is made in time order only to
-  // the millisecond (UUIDv7 is random after it), and a template makes its stages within one. The id settles what is left.
-  return (a, b) => primary(a, b) || a.number - b.number || byText(a.id, b.id);
+/** One key's comparison in its direction, nothing broken yet. */
+const byLink = ({ key, dir }: SortLink, context: SortContext): Compare => {
+  const nameOf = (personId: string | null): string | null =>
+    personId === null ? null : (context.nameOf?.(personId) ?? null);
+  switch (key) {
+    case 'priority':
+      return byNullable(priorityOf, byNumber, dir);
+    case 'due':
+      return byNullable((item) => item.dueOn, byText, dir);
+    case 'start':
+      return byNullable((item) => item.startsOn, byText, dir);
+    case 'created':
+      return byNullable((item) => item.number, byNumber, dir);
+    case 'title':
+      return byNullable((item) => item.title, context.compareTitles, dir);
+    case 'remaining':
+      return byNullable(remainingOf, byNumber, dir);
+    case 'status':
+      return byNullable((item) => context.statusPlace?.(item.statusId) ?? null, byNumber, dir);
+    case 'assignee':
+      return byNullable((item) => nameOf(item.assigneeId), context.compareTitles, dir);
+    case 'createdBy':
+      return byNullable((item) => nameOf(item.createdBy), context.compareTitles, dir);
+    case 'estimate':
+      return byNullable((item) => item.estimateMinutes, byNumber, dir);
+    case 'edited':
+      return byNullable((item) => item.updatedAt, byText, dir);
+  }
+};
+
+/** Each key of a chain in turn, every one asked only where those before it tie. */
+const byChain = (sort: TreeSort, context: SortContext): Compare => {
+  const links = sort.map((link) => byLink(link, context));
+  return (a, b) => {
+    for (const compare of links) {
+      const said = compare(a, b);
+      if (said !== 0) return said;
+    }
+    return 0;
+  };
+};
+
+/**
+ * Whether a chain's last ties are the manual order: under no key at all, and after priority, whose ties were always the order
+ * people set (design §6.34). Every other chain ends in the order the items were numbered in.
+ */
+const tiesInManualOrder = (sort: TreeSort): boolean =>
+  sort.length === 0 || sort[sort.length - 1]?.key === 'priority';
+
+/**
+ * The comparison of siblings a sort uses. Its ties end in the manual order where `tiesInManualOrder` says so, and then, as every
+ * sort's last word, in the order the project numbered its items in: an id is made in time order only to the millisecond (UUIDv7
+ * is random after it), and a template makes its stages within one. The id settles what is left.
+ */
+export const compareBy = (sort: TreeSort, context: SortContext): Compare => {
+  if (sort.length === 0) return byRank;
+  const chain = byChain(sort, context);
+  if (tiesInManualOrder(sort)) return (a, b) => chain(a, b) || byRank(a, b);
+  return (a, b) => chain(a, b) || byNumbered(a, b);
 };
 
 /** The items under each parent, and those at the top, each list in the sort's order. */
@@ -96,10 +191,10 @@ export interface ItemTree {
 export const buildTree = (
   items: readonly SnapshotItem[],
   sort: TreeSort,
-  compareTitles: CompareTitles,
+  context: SortContext,
 ): ItemTree => {
   const byId = new Map(items.map((item) => [item.id, item]));
-  const compare = compareBy(sort, compareTitles);
+  const compare = compareBy(sort, context);
   const children = new Map<string, SnapshotItem[]>();
   const roots: SnapshotItem[] = [];
   for (const item of items) {
@@ -170,17 +265,45 @@ class OverlayMap implements ReadonlyMap<string, SnapshotItem> {
   }
 }
 
-/** Whether a change of an item can move it in the tree under a sort: its parent, or what the sort reads. */
-const placedAlike = (a: SnapshotItem, b: SnapshotItem, sort: TreeSort): boolean => {
-  if (a.parentId !== b.parentId || a.number !== b.number) return false;
-  if (sort === 'manual') return a.rank === b.rank;
-  if (sort === 'priority') return a.rank === b.rank && a.priority === b.priority;
-  if (sort === 'due') return a.dueOn === b.dueOn;
-  if (sort === 'start') return a.startsOn === b.startsOn;
-  if (sort === 'title') return a.title === b.title;
-  if (sort === 'remaining') return remainingOf(a) === remainingOf(b);
-  return true;
+/** Whether two versions of an item read alike to one key of a sort. */
+const linkAlike = (a: SnapshotItem, b: SnapshotItem, key: SortKey): boolean => {
+  switch (key) {
+    case 'priority':
+      return a.priority === b.priority;
+    case 'due':
+      return a.dueOn === b.dueOn;
+    case 'start':
+      return a.startsOn === b.startsOn;
+    case 'created':
+      return true;
+    case 'title':
+      return a.title === b.title;
+    case 'remaining':
+      return remainingOf(a) === remainingOf(b);
+    case 'status':
+      return a.statusId === b.statusId;
+    case 'assignee':
+      return a.assigneeId === b.assigneeId;
+    case 'createdBy':
+      return a.createdBy === b.createdBy;
+    case 'estimate':
+      return a.estimateMinutes === b.estimateMinutes;
+    case 'edited':
+      return a.updatedAt === b.updatedAt;
+  }
 };
+
+/**
+ * Whether a change of an item leaves it where it was among its siblings under a sort: the same parent and number, and the same
+ * value for every key of the chain, the rank too where the chain's ties are the manual order. What else changed (a status under
+ * a sort by due, an assignee under the manual order) moves nothing.
+ */
+export const placedAlike = (a: SnapshotItem, b: SnapshotItem, sort: TreeSort): boolean =>
+  a.id === b.id &&
+  a.parentId === b.parentId &&
+  a.number === b.number &&
+  (!tiesInManualOrder(sort) || a.rank === b.rank) &&
+  sort.every((link) => linkAlike(a, b, link.key));
 
 /**
  * The tree after a change, built again only where it must be (D-366's budget: a status change at 5 000 items): when the items
@@ -192,7 +315,7 @@ export const updateTree = (
   previous: { readonly items: readonly SnapshotItem[]; readonly tree: ItemTree },
   items: readonly SnapshotItem[],
   sort: TreeSort,
-  compareTitles: CompareTitles,
+  context: SortContext,
   /**
    * The rows replaced in place between `previous.items` and `items`, where the caller knows them (the client's snapshot tells
    * them beside a patch): then nothing is walked to find them. Absent, the items are walked index by index.
@@ -200,11 +323,11 @@ export const updateTree = (
   changed?: readonly { readonly was: SnapshotItem; readonly now: SnapshotItem }[],
 ): ItemTree => {
   if (items === previous.items) return previous.tree;
-  if (items.length !== previous.items.length) return buildTree(items, sort, compareTitles);
+  if (items.length !== previous.items.length) return buildTree(items, sort, context);
   const replaced: SnapshotItem[] = [];
   if (changed !== undefined) {
     for (const { was, now } of changed) {
-      if (!placedAlike(was, now, sort)) return buildTree(items, sort, compareTitles);
+      if (!placedAlike(was, now, sort)) return buildTree(items, sort, context);
       replaced.push(now);
     }
   } else {
@@ -213,8 +336,8 @@ export const updateTree = (
       const item = items[at];
       const was = previous.items[at];
       if (was === item || item === undefined) continue;
-      if (was?.id !== item.id || !placedAlike(was, item, sort))
-        return buildTree(items, sort, compareTitles);
+      if (was === undefined || !placedAlike(was, item, sort))
+        return buildTree(items, sort, context);
       replaced.push(item);
     }
   }
@@ -314,17 +437,17 @@ const topOf = (item: SnapshotItem, byId: ReadonlyMap<string, SnapshotItem>): Sna
 };
 
 /**
- * How items taken from every level — a group's, a Board column's — are ordered: by the sort; under manual order, and for the ties of priority, by
+ * How items taken from every level — a group's, a Board column's — are ordered: by the sort; under manual order, and for the ties of a chain that ends in priority, by
  * each item's place in the tree read depth first — a parent's place, then its children's (design §6.28) — since a rank orders an
  * item only among its siblings.
  */
 export const itemOrder = (
   items: readonly SnapshotItem[],
   sort: TreeSort,
-  compareTitles: CompareTitles,
-): ((a: SnapshotItem, b: SnapshotItem) => number) => {
-  if (sort !== 'manual' && sort !== 'priority') return compareBy(sort, compareTitles);
-  const tree = buildTree(items, 'manual', compareTitles);
+  context: SortContext,
+): Compare => {
+  if (!tiesInManualOrder(sort)) return compareBy(sort, context);
+  const tree = buildTree(items, MANUAL_ORDER, context);
   const place = new Map<string, number>();
   const visit = (item: SnapshotItem): void => {
     place.set(item.id, place.size);
@@ -333,9 +456,9 @@ export const itemOrder = (
   for (const root of tree.roots) visit(root);
   const byPlace = (a: SnapshotItem, b: SnapshotItem): number =>
     (place.get(a.id) ?? 0) - (place.get(b.id) ?? 0);
-  return sort === 'manual'
-    ? byPlace
-    : (a: SnapshotItem, b: SnapshotItem): number => byPriority(a, b) || byPlace(a, b);
+  if (sort.length === 0) return byPlace;
+  const chain = byChain(sort, context);
+  return (a, b) => chain(a, b) || byPlace(a, b);
 };
 
 /**
@@ -347,9 +470,8 @@ export const itemOrder = (
 export const groupItems = (
   items: readonly SnapshotItem[],
   grouping: TreeGrouping,
-  options: {
+  options: SortContext & {
     readonly sort: TreeSort;
-    readonly compareTitles: CompareTitles;
     readonly order: readonly string[];
     readonly isStage: (item: SnapshotItem) => boolean;
   },
@@ -369,7 +491,7 @@ export const groupItems = (
     if (group === undefined) groups.set(key, [item]);
     else group.push(item);
   }
-  const compare = itemOrder(items, options.sort, options.compareTitles);
+  const compare = itemOrder(items, options.sort, options);
   const rank = new Map(options.order.map((key, at) => [key, at]));
   const placeOf = (key: string | null): number =>
     key === null ? Number.POSITIVE_INFINITY : (rank.get(key) ?? options.order.length);

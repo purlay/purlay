@@ -53,6 +53,7 @@ import { useTimelinePlan } from './timeline-plan';
 import { TimelineList, TimelineTray } from './timeline-tray';
 import { timelineWords } from './timeline-words';
 import { useItemLooks } from './item-looks';
+import { useSortContext } from './sort-context';
 
 /** A project this large opens with its branches closed, as the List does. */
 const OPEN_AT_FIRST_UP_TO = 300;
@@ -77,11 +78,12 @@ const TimelineBody = ({ work, view, actions, label }: ProjectViewProps): React.J
   const weekStart = useMemo(() => weekStartOf(locale), [locale]);
   const today = dayNumber(work.today);
   const collator = useMemo(() => new Intl.Collator(locale), [locale]);
+  const sortContext = useSortContext(collator, project.statuses, work.members);
   const container = useCallback((item: SnapshotItem) => isContainer(project, item), [project]);
 
   const tree = useMemo(
-    () => inPlanOrder(buildTree(work.items, view.sort, collator.compare), container),
-    [work.items, view.sort, collator, container],
+    () => inPlanOrder(buildTree(work.items, view.sort, sortContext), container),
+    [work.items, view.sort, sortContext, container],
   );
   const stored = useExpanded(project.id, () =>
     work.items.length > OPEN_AT_FIRST_UP_TO

@@ -237,7 +237,7 @@ export const ITEMS: readonly SnapshotItem[] = [
   item(6, { parentId: id(2), depth: 2, title: 'Raf montajı', dueOn: '2026-11-20' }),
 ];
 
-const MEMBERS: readonly WorkspaceMember[] = [
+export const MEMBERS: readonly WorkspaceMember[] = [
   { user: AYSE, role: 'member', joinedAt: WHEN, profile: NO_PROFILE },
   {
     user: { ...aUser('dogancan', IDS.me), displayName: 'Dogancan' },
@@ -301,7 +301,7 @@ const rankAfterSibling = (
 ): string => {
   const siblings = items
     .filter((each) => each.parentId === moved.parentId && each.id !== moved.id)
-    .toSorted(compareBy('manual', () => 0));
+    .toSorted(compareBy([], { compareTitles: () => 0 }));
   const at = after === null ? -1 : siblings.findIndex((each) => each.id === after);
   return rankBetween(siblings[at]?.rank ?? null, siblings[at + 1]?.rank ?? null);
 };

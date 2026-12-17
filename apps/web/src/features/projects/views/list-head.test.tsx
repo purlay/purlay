@@ -1,7 +1,8 @@
 /**
  * The List's column heads as a real head row and the List as a tree grid in every grouping (D-429):
  *
- * - the heads are row 1 of the grid, column heads a screen reader can read, with the current sort on its head;
+ * - the heads are row 1 of the grid, column heads a screen reader can read, with the current sort on its head; they sort
+ *   (D-432: a click alone, Shift adding to a chain of three, Enter and Space from the keyboard);
  * - the head is reached from the keyboard (↑ from the first line), walked with ← →, left with ↓, and the grid keeps one tab stop;
  * - `aria-selected` says which rows are chosen, `aria-current` which one is open in the panel;
  * - grouped, the List is still a tree grid: group heads are level 1, the items under them level 2;
@@ -177,16 +178,6 @@ describe('the keyboard reaches the head', () => {
     expect(stageOf(world, 'Plan').getAttribute('tabindex')).toBe('0');
   });
 
-  test('Enter on a head sorts nothing yet: the address keeps its sort', async () => {
-    const world = await open();
-    act(() => {
-      headNamed(world, 'Due').focus();
-    });
-    press('Enter');
-    expect(world.here()).not.toContain('sort=');
-    expectFocusOn(headNamed(world, 'Due'));
-  });
-
   test('Space on the head’s box chooses every row, from the keyboard alone', async () => {
     const world = await open();
     const all = within(must(heads(world)[0])).getByRole('checkbox', {
@@ -256,6 +247,145 @@ const withWindow = async (
     else Object.defineProperty(window, 'matchMedia', real);
   }
 };
+
+describe('sorting from the heads (D-432)', () => {
+  /** The address's chain, its commas read back. */
+  const sortOf = (world: World): string | null =>
+    new URLSearchParams(world.here().split('?')[1] ?? '').get('sort');
+  /** The words on the screen's polite line, where a change of sort is said. */
+  const said = (world: World, words: string): HTMLElement =>
+    must(world.view.getAllByText(words).find((each) => each.closest('[role="status"]') !== null));
+  const shiftClick = (head: HTMLElement): void => {
+    fireEvent.click(head, { shiftKey: true });
+  };
+  const titles = (world: World): readonly string[] =>
+    within(grid(world))
+      .getAllByRole('row')
+      .filter((row) => row.getAttribute('aria-level') === '2')
+      .map((row) => row.textContent);
+
+  test('a click sorts by the column alone, again turns it, a third time is the manual order, each said', async () => {
+    const world = await open();
+    await person().click(headNamed(world, 'Due'));
+    await settle();
+    expect(sortOf(world)).toBe('due');
+    expect(sorted(world)).toEqual([['Due', 'ascending']]);
+    expect(said(world, 'Sorted by Due, ascending')).toBeDefined();
+    await person().click(headNamed(world, 'Due'));
+    await settle();
+    expect(sortOf(world)).toBe('due.desc');
+    expect(sorted(world)).toEqual([['Due', 'descending']]);
+    await person().click(headNamed(world, 'Due'));
+    await settle();
+    expect(sortOf(world)).toBeNull();
+    expect(sorted(world)).toEqual([]);
+    expect(said(world, 'Manual order')).toBeDefined();
+  });
+
+  test('Priority reads most urgent first; a click on another column replaces the sort', async () => {
+    const world = await open({ path: '?sort=due' });
+    await person().click(headNamed(world, 'Priority'));
+    await settle();
+    expect(sortOf(world)).toBe('priority');
+    expect(sorted(world)).toEqual([['Priority', 'descending']]);
+  });
+
+  test('Shift+click builds a chain: the first head says the sort, each sorted head its place, a numeral after its arrow', async () => {
+    const world = await open();
+    await person().click(headNamed(world, 'Due'));
+    shiftClick(headNamed(world, 'Priority'));
+    await settle();
+    expect(sortOf(world)).toBe('due.asc,priority.desc');
+    expect(sorted(world).map(([, way]) => way)).toEqual(['ascending']);
+    const due = headNamed(world, 'Due, sorted 1st, ascending');
+    const priority = headNamed(world, 'Priority, sorted 2nd, descending');
+    expect(due.getAttribute('aria-sort')).toBe('ascending');
+    expect(priority.hasAttribute('aria-sort')).toBe(false);
+    expect(due.textContent).toBe('Due1');
+    expect(priority.textContent).toBe('Priority2');
+    expect(said(world, 'Sorted by Due, ascending, then Priority, descending')).toBeDefined();
+    // Shift on a column in the chain turns it where it stands.
+    shiftClick(headNamed(world, 'Due, sorted 1st, ascending'));
+    await settle();
+    expect(sortOf(world)).toBe('due.desc,priority.desc');
+  });
+
+  test('a fourth column is refused and said; the chain stays as it was', async () => {
+    const world = await open({ path: '?sort=due,priority,title' });
+    shiftClick(headNamed(world, 'Status'));
+    await settle();
+    expect(sortOf(world)).toBe('due,priority,title');
+    expect(
+      await world.view.findByText('Three sorts at most. Remove one in Sort first'),
+    ).toBeDefined();
+  });
+
+  test('from the keyboard: Enter or Space sorts, Shift with either adds; a held key sorts once; the focus stays on the head', async () => {
+    const world = await open();
+    act(() => {
+      headNamed(world, 'Due').focus();
+    });
+    press('Enter');
+    await settle();
+    expect(sortOf(world)).toBe('due');
+    expectFocusOn(headNamed(world, 'Due'));
+    fireEvent.keyDown(headNamed(world, 'Due'), { key: 'Enter', repeat: true });
+    await settle();
+    expect(sortOf(world)).toBe('due');
+    press(' ');
+    await settle();
+    expect(sortOf(world)).toBe('due.desc');
+    press('ArrowRight');
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Enter', shiftKey: true });
+    await settle();
+    expect(sortOf(world)).toBe('due.desc,priority.desc');
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: ' ', shiftKey: true });
+    await settle();
+    expect(sortOf(world)).toBe('due.desc,priority.asc');
+    expectFocusOn(headNamed(world, 'Priority, sorted 2nd, ascending'));
+    // A chord is the screen's, never a sort.
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Enter', ctrlKey: true });
+    await settle();
+    expect(sortOf(world)).toBe('due.desc,priority.asc');
+  });
+
+  test('a click with Ctrl, Alt or ⌘ is the system’s, never a sort, as from the keyboard', async () => {
+    const world = await open({ path: '?sort=due' });
+    for (const chord of [{ ctrlKey: true }, { altKey: true }, { metaKey: true }])
+      fireEvent.click(headNamed(world, 'Priority'), chord);
+    await settle();
+    expect(sortOf(world)).toBe('due');
+  });
+
+  test('every column that sorts sorts from its head; Last edited by sorts by nothing', async () => {
+    const world = await open({ path: '?fields=-' });
+    for (const [name, sort] of [
+      ['Item', 'title'],
+      ['Status', 'status'],
+      ['Assignee', 'assignee'],
+      ['Created by', 'createdBy'],
+      ['Last edited', 'edited'],
+    ] as const) {
+      await person().click(headNamed(world, name));
+      await settle();
+      expect(sortOf(world)).toBe(sort);
+    }
+    await person().click(headNamed(world, 'Last edited by'));
+    await settle();
+    expect(sortOf(world)).toBe('edited');
+    expect(headNamed(world, 'Last edited by').hasAttribute('aria-sort')).toBe(false);
+  });
+
+  test('the rows follow the chain, in each group too', async () => {
+    const world = await open({ path: '?group=status&sort=title' });
+    const byTitle = titles(world);
+    expect(byTitle.length).toBeGreaterThan(1);
+    await person().click(headNamed(world, 'Item'));
+    await settle();
+    expect(sortOf(world)).toBe('title.desc');
+    expect(titles(world)).not.toEqual(byTitle);
+  });
+});
 
 describe('the grid is never left without a tab stop when the head that held it goes', () => {
   /**

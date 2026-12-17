@@ -196,7 +196,7 @@ const draw = async (
     work,
     view: {
       grouping: null,
-      sort: 'manual',
+      sort: [],
       openId: null,
       ...(viewId === undefined ? {} : { id: viewId }),
     },

@@ -469,6 +469,32 @@ export const PACKAGES_TYPES: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
   },
   {
+    id: 'projects-tree-chain-reads-its-first-key-only',
+    why: 'a chain of sorts orders by its first key alone, so the keys a person added never break its ties (D-432)',
+    file: 'packages/types/src/projects-tree.ts',
+    find: '      if (said !== 0) return said;\n    }\n    return 0;',
+    replace: '      return said;\n    }\n    return 0;',
+    tests: ['packages/types/src/projects-tree.test.ts'],
+  },
+  {
+    id: 'projects-tree-descending-puts-the-missing-first',
+    why: 'a descending sort turns the missing values too, so the undated and unestimated items lead the List (D-432)',
+    file: 'packages/types/src/projects-tree.ts',
+    find: '    if (left === null) return 1;\n    if (right === null) return -1;\n    return way * compare(left, right);',
+    replace:
+      '    if (left === null) return way;\n    if (right === null) return -way;\n    return way * compare(left, right);',
+    tests: ['packages/types/src/projects-tree.test.ts'],
+  },
+  {
+    id: 'projects-tree-update-ignores-a-later-key',
+    why: 'a change to the second key of a chain keeps the tree as it was, so the item stays out of place until the page is opened again (D-432)',
+    file: 'packages/types/src/projects-tree.ts',
+    find: '  sort.every((link) => linkAlike(a, b, link.key));',
+    replace: '  sort.slice(0, 1).every((link) => linkAlike(a, b, link.key));',
+    tests: ['packages/types/src/projects-tree.test.ts'],
+  },
+
+  {
     id: 'quiet-hours-overnight-ignores-the-day-before',
     why: 'a window past midnight stops at midnight: the morning of a chosen evening interrupts (D-234)',
     file: 'packages/types/src/quiet-hours.ts',

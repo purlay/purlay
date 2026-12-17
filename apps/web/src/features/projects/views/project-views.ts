@@ -11,6 +11,7 @@ import type {
   TreeSort,
 } from '@purlay/types';
 import type { ShippedViewKind } from './shipped-views';
+import { chainIn } from './sort-chain';
 import type { PlainKey } from '../../../i18n/types';
 import type { WorkGlyphName } from '../parts/work-glyph';
 import type { OptimisticChanges } from '../optimistic-change';
@@ -162,6 +163,11 @@ export interface WorkActions {
   readonly addContainer?: () => void;
   /** Where the view puts focus on an item's row or card when the panel closes; set by the view once it is drawn. */
   readonly focusItem: { current: ((itemId: string) => void) | null };
+  /**
+   * Sorts the view by a chain (D-432), as the Sort menu does: the address changes, and the new order is said politely. Absent
+   * where the view's sort cannot be changed from inside it.
+   */
+  readonly sortBy?: (sort: TreeSort) => void;
   /** Says a line politely, on the screen's own live line: an item that left the view under an open menu (`kept-place.ts`). */
   readonly say?: (words: string) => void;
   /** Opens the view down to an item that moved, without taking the focus (the List unfolds its stage); set by the view. */
@@ -238,28 +244,18 @@ export const standardView = (kind: ShippedViewKind): StandardView =>
   PROJECT_VIEWS.find((view) => view.id === kind) ?? PROJECT_VIEWS[0];
 
 export const GROUPINGS: readonly TreeGrouping[] = ['status', 'assignee', 'stage'];
-// The design's three first — Manual order (the default, design §6.28), Due date, Priority — then the extras. What is left
-// (`remaining`) is not offered: nothing in the product sets it yet, so it would sort by nothing (QC m3e M3).
-export const SORTS: readonly TreeSort[] = [
-  'manual',
-  'due',
-  'priority',
-  'start',
-  'title',
-  'created',
-];
-
 /** The grouping an address names (`?group=`), none for anything else. */
 export const groupingIn = (search: string): TreeGrouping | null => {
   const named = new URLSearchParams(search).get('group');
   return GROUPINGS.find((grouping) => grouping === named) ?? null;
 };
 
-/** The sort an address names (`?sort=`), manual order for anything else; an old address's `sort=created` still opens. */
-export const sortIn = (search: string): TreeSort => {
-  const named = new URLSearchParams(search).get('sort');
-  return SORTS.find((sort) => sort === named) ?? 'manual';
-};
+/**
+ * The chain of sorts an address names (`?sort=due`, `?sort=priority.desc,due.asc`, D-432), the manual order for none; an old
+ * address's `sort=created` still opens.
+ */
+export const sortIn = (search: string): TreeSort =>
+  chainIn(new URLSearchParams(search).get('sort'));
 
 /** The filter in the address (`?only=mine|overdue`), or none. */
 const ONLY_PARAM = 'only';

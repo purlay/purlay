@@ -12,10 +12,19 @@ import {
   remainingOf,
   updateTree,
   type ItemFilter,
+  naturalDirection,
+  placedAlike,
+  type SortContext,
+  type SortLink,
+  type SortKey,
   type TreeSort,
 } from './projects-tree';
 
-const turkish = new Intl.Collator('tr').compare;
+const turkishTitles = new Intl.Collator('tr').compare;
+const turkish: SortContext = { compareTitles: turkishTitles };
+
+/** A chain of one key, in the way it reads first. */
+const by = (key: SortKey): TreeSort => [{ key, dir: naturalDirection(key) }];
 
 /** An item of the snapshot; ids sort in the order the test makes them. */
 const item = (n: number, over: Partial<SnapshotItem> = {}): SnapshotItem => ({
@@ -61,7 +70,7 @@ const isStage = (one: SnapshotItem): boolean => one.typeId === 'type-stage';
 
 describe('the tree of a project', () => {
   test('three levels, each parent before its children, children only under an open parent', () => {
-    const tree = buildTree(ITEMS, 'created', turkish);
+    const tree = buildTree(ITEMS, by('created'), turkish);
     const all = new Set([id(1), id(2), id(6)]);
     expect(
       flattenTree(tree, all, TODAY).map((row) => [row.item.title, row.level, row.hasChildren]),
@@ -90,7 +99,7 @@ describe('the tree of a project', () => {
   });
 
   test('a collapsed parent says how many open items under it are overdue, two levels down included', () => {
-    const tree = buildTree(ITEMS, 'created', turkish);
+    const tree = buildTree(ITEMS, by('created'), turkish);
     const [stage] = flattenTree(tree, new Set(), TODAY);
     expect(stage?.overdueBelow).toBe(1);
     expect(overdueBelow(tree, id(2), TODAY)).toBe(1);
@@ -98,7 +107,7 @@ describe('the tree of a project', () => {
     expect(overdueBelow(tree, id(2), '2026-11-25')).toBe(0);
     expect(
       overdueBelow(
-        buildTree([STAGE, { ...TASK }, { ...SUB, state: 'done' }], 'created', turkish),
+        buildTree([STAGE, { ...TASK }, { ...SUB, state: 'done' }], by('created'), turkish),
         id(1),
         TODAY,
       ),
@@ -106,7 +115,7 @@ describe('the tree of a project', () => {
   });
 
   test('an item whose parent is not in the snapshot is shown at the top, not lost', () => {
-    const tree = buildTree([TASK, SUB], 'created', turkish);
+    const tree = buildTree([TASK, SUB], by('created'), turkish);
     expect(tree.roots.map((root) => root.title)).toEqual(['İş 1']);
   });
 });
@@ -120,9 +129,9 @@ describe('the sorts, each stable by when an item was made', () => {
     const b = item(11, { title: 'b', dueOn: '2026-12-01' });
     const c = item(12, { title: 'c' });
     const d = item(13, { title: 'd', dueOn: '2026-12-01', startsOn: '2026-11-01' });
-    expect(ordered('due', [c, a, d, b])).toEqual(['b', 'd', 'a', 'c']);
-    expect(ordered('start', [c, a, d, b])).toEqual(['d', 'a', 'b', 'c']);
-    expect(ordered('created', [d, c, b, a])).toEqual(['a', 'b', 'c', 'd']);
+    expect(ordered(by('due'), [c, a, d, b])).toEqual(['b', 'd', 'a', 'c']);
+    expect(ordered(by('start'), [c, a, d, b])).toEqual(['d', 'a', 'b', 'c']);
+    expect(ordered(by('created'), [d, c, b, a])).toEqual(['a', 'b', 'c', 'd']);
   });
 
   test('items made in one millisecond, as a template’s stages are, keep the order they were numbered in', () => {
@@ -137,15 +146,15 @@ describe('the sorts, each stable by when an item was made', () => {
       made(5, 'Handover', '730-aea8-664da023c922'),
     ];
     const order = ['Plan', 'Prepare', 'Trial', 'Approval', 'Handover'];
-    expect(ordered('created', stages.toReversed())).toEqual(order);
-    expect(ordered('due', stages.toReversed())).toEqual(order);
+    expect(ordered(by('created'), stages.toReversed())).toEqual(order);
+    expect(ordered(by('due'), stages.toReversed())).toEqual(order);
   });
 
   test('by title in Turkish: dotted and dotless letters where a Turkish reader looks for them', () => {
     const titles = ['ışık', 'İş', 'Iğdır', 'iş', 'Zaman', 'çay'].map((title, at) =>
       item(20 + at, { title }),
     );
-    expect(ordered('title', titles)).toEqual(['çay', 'Iğdır', 'ışık', 'iş', 'İş', 'Zaman']);
+    expect(ordered(by('title'), titles)).toEqual(['çay', 'Iğdır', 'ışık', 'iş', 'İş', 'Zaman']);
   });
 
   test('by remaining: a done item has none left, a set remaining before the estimate, the unknown last', () => {
@@ -155,7 +164,7 @@ describe('the sorts, each stable by when an item was made', () => {
     const unknown = item(33, { title: 'unknown' });
     expect(remainingOf(done)).toBe(0);
     expect(remainingOf(set)).toBe(30);
-    expect(ordered('remaining', [unknown, estimated, set, done])).toEqual([
+    expect(ordered(by('remaining'), [unknown, estimated, set, done])).toEqual([
       'done',
       'set',
       'estimated',
@@ -164,7 +173,7 @@ describe('the sorts, each stable by when an item was made', () => {
   });
 
   test('siblings in the tree are sorted, every level by itself', () => {
-    const tree = buildTree(ITEMS, 'due', turkish);
+    const tree = buildTree(ITEMS, by('due'), turkish);
     expect(tree.roots.map((root) => root.title)).toEqual([
       'Teslim',
       'Onay Aşaması',
@@ -187,17 +196,17 @@ describe('manual order and priority (design §6.28, §6.34)', () => {
   ];
 
   test('the tree reads each sibling set by its rank, compared byte by byte, ties by id', () => {
-    const tree = buildTree(HAND, 'manual', turkish);
+    const tree = buildTree(HAND, [], turkish);
     expect(tree.roots.map((one) => one.id)).toEqual([id(5), id(6), id(1)]);
     expect(tree.children.get(id(1))?.map((one) => one.id)).toEqual([id(4), id(2)]);
-    const tied = buildTree([item(9, { rank: 'V' }), item(8, { rank: 'V' })], 'manual', turkish);
+    const tied = buildTree([item(9, { rank: 'V' }), item(8, { rank: 'V' })], [], turkish);
     expect(tied.roots.map((one) => one.id)).toEqual([id(8), id(9)]);
   });
 
   test('a flat or grouped list under manual order reads the tree’s order: a parent’s place, then its children’s', () => {
     const [none] = groupItems(HAND, 'assignee', {
-      sort: 'manual',
-      compareTitles: turkish,
+      sort: [],
+      compareTitles: turkishTitles,
       order: [],
       isStage,
     });
@@ -221,7 +230,7 @@ describe('manual order and priority (design §6.28, §6.34)', () => {
       item(5, { priority: 'high', rank: 'd' }),
       item(6, { priority: 'medium', rank: 'e' }),
     ];
-    expect(buildTree(items, 'priority', turkish).roots.map((one) => one.number)).toEqual([
+    expect(buildTree(items, by('priority'), turkish).roots.map((one) => one.number)).toEqual([
       4, 2, 5, 6, 3, 1,
     ]);
   });
@@ -233,8 +242,8 @@ describe('manual order and priority (design §6.28, §6.34)', () => {
       item(3, { title: 'Iğdır', priority: 'urgent', parentId: id(1), depth: 2, rank: 'V' }),
     ];
     const [group] = groupItems(items, 'status', {
-      sort: 'priority',
-      compareTitles: turkish,
+      sort: by('priority'),
+      compareTitles: turkishTitles,
       order: [],
       isStage,
     });
@@ -242,7 +251,7 @@ describe('manual order and priority (design §6.28, §6.34)', () => {
   });
 
   test('a change of status under manual order or priority keeps the tree; a change of rank or priority builds it anew', () => {
-    for (const sort of ['manual', 'priority'] as const) {
+    for (const sort of [[], by('priority')]) {
       const tree = buildTree(HAND, sort, turkish);
       const statusChanged = HAND.map((one) =>
         one.id === id(2) ? { ...one, statusId: 'status-done' } : one,
@@ -262,10 +271,191 @@ describe('manual order and priority (design §6.28, §6.34)', () => {
   });
 });
 
+describe('a chain of sorts (D-432)', () => {
+  const PEOPLE = new Map([
+    ['p-cem', 'Cem'],
+    ['p-cagri', 'Çağrı'],
+    ['p-deniz', 'Deniz'],
+    ['p-ilker', 'İlker'],
+    ['p-irmak', 'Irmak'],
+  ]);
+  const STATUSES = ['status-to-do', 'status-doing', 'status-done'];
+  const context: SortContext = {
+    compareTitles: turkishTitles,
+    statusPlace: (statusId) => {
+      const at = STATUSES.indexOf(statusId);
+      return at === -1 ? undefined : at;
+    },
+    nameOf: (personId) => PEOPLE.get(personId),
+  };
+  const numbers = (sort: TreeSort, items: readonly SnapshotItem[]): number[] =>
+    items.toSorted(compareBy(sort, context)).map((one) => one.number);
+  const asc = (key: SortKey): SortLink => ({ key, dir: 'asc' });
+  const desc = (key: SortKey): SortLink => ({ key, dir: 'desc' });
+
+  test('each key reads first the way a person expects: urgent and the latest change first, the rest from the smallest', () => {
+    expect(naturalDirection('priority')).toBe('desc');
+    expect(naturalDirection('edited')).toBe('desc');
+    for (const key of [
+      'due',
+      'start',
+      'title',
+      'created',
+      'status',
+      'assignee',
+      'estimate',
+      'createdBy',
+    ] as const)
+      expect(naturalDirection(key)).toBe('asc');
+  });
+
+  test('a missing value is last both ways: no due day, no estimate, no priority', () => {
+    const items = [
+      item(1, { dueOn: null, estimateMinutes: 30, priority: 'none' }),
+      item(2, { dueOn: '2026-12-02', estimateMinutes: null, priority: 'low' }),
+      item(3, { dueOn: '2026-12-01', estimateMinutes: 90, priority: 'urgent' }),
+    ];
+    expect(numbers([asc('due')], items)).toEqual([3, 2, 1]);
+    expect(numbers([desc('due')], items)).toEqual([2, 3, 1]);
+    expect(numbers([asc('estimate')], items)).toEqual([1, 3, 2]);
+    expect(numbers([desc('estimate')], items)).toEqual([3, 1, 2]);
+    expect(numbers([desc('priority')], items)).toEqual([3, 2, 1]);
+    expect(numbers([asc('priority')], items)).toEqual([2, 3, 1]);
+  });
+
+  test('by status in the project’s order, a status it does not list last', () => {
+    const items = [
+      item(1, { statusId: 'status-done' }),
+      item(2, { statusId: 'status-gone' }),
+      item(3, { statusId: 'status-to-do' }),
+      item(4, { statusId: 'status-doing' }),
+    ];
+    expect(numbers([asc('status')], items)).toEqual([3, 4, 1, 2]);
+    expect(numbers([desc('status')], items)).toEqual([1, 4, 3, 2]);
+  });
+
+  test('by assignee and by who made it, names in Turkish order (Çağrı between Cem and Deniz), nobody and the unknown last', () => {
+    const items = [
+      item(1, { assigneeId: 'p-deniz', createdBy: null }),
+      item(2, { assigneeId: null, createdBy: 'p-irmak' }),
+      item(3, { assigneeId: 'p-cagri', createdBy: 'p-ilker' }),
+      item(4, { assigneeId: 'p-former', createdBy: 'p-cem' }),
+      item(5, { assigneeId: 'p-cem', createdBy: 'p-cagri' }),
+      item(6, { assigneeId: 'p-irmak', createdBy: 'p-deniz' }),
+      item(7, { assigneeId: 'p-ilker', createdBy: 'p-former' }),
+    ];
+    expect(numbers([asc('assignee')], items)).toEqual([5, 3, 1, 6, 7, 2, 4]);
+    expect(numbers([desc('assignee')], items)).toEqual([7, 6, 1, 3, 5, 2, 4]);
+    expect(numbers([asc('createdBy')], items)).toEqual([4, 5, 6, 2, 3, 1, 7]);
+  });
+
+  test('by last edited, the latest first; by created, the newest last unless turned', () => {
+    const items = [
+      item(1, { updatedAt: '2026-12-01T10:00:00.000Z' }),
+      item(2, { updatedAt: '2026-12-03T10:00:00.000Z' }),
+      item(3, { updatedAt: '2026-12-02T10:00:00.000Z' }),
+    ];
+    expect(numbers(by('edited'), items)).toEqual([2, 3, 1]);
+    expect(numbers([asc('edited')], items)).toEqual([1, 3, 2]);
+    expect(numbers([desc('created')], items)).toEqual([3, 2, 1]);
+  });
+
+  test('each key breaks the ties of the one before; what is still tied keeps the order it was numbered in', () => {
+    const items = [
+      item(1, { priority: 'high', dueOn: '2026-12-03', rank: 'a' }),
+      item(2, { priority: 'urgent', dueOn: '2026-12-09', rank: 'b' }),
+      item(3, { priority: 'high', dueOn: '2026-12-01', rank: 'c' }),
+      item(4, { priority: 'high', dueOn: '2026-12-01', rank: 'b' }),
+    ];
+    expect(numbers([desc('priority'), asc('due')], items)).toEqual([2, 3, 4, 1]);
+    expect(numbers([desc('priority'), desc('due')], items)).toEqual([2, 1, 3, 4]);
+    expect(numbers([asc('due'), desc('priority')], items)).toEqual([4, 3, 1, 2]);
+  });
+
+  test('a chain that ends in priority keeps its ties in manual order, as priority alone always did', () => {
+    const items = [
+      item(1, { priority: 'high', dueOn: '2026-12-01', rank: 'z' }),
+      item(2, { priority: 'high', dueOn: '2026-12-01', rank: 'a' }),
+      item(3, { priority: 'urgent', dueOn: '2026-12-01', rank: 'm' }),
+    ];
+    expect(numbers([asc('due'), desc('priority')], items)).toEqual([3, 2, 1]);
+    expect(numbers([desc('priority'), asc('due')], items)).toEqual([3, 1, 2]);
+  });
+
+  test('a group across the levels follows the chain; ending in priority, its ties are the tree’s order', () => {
+    const items = [
+      item(1, { title: 'Parent', priority: 'high', rank: 'z', dueOn: '2026-12-05' }),
+      item(2, {
+        title: 'Child',
+        priority: 'high',
+        parentId: id(1),
+        depth: 2,
+        rank: 'a',
+        dueOn: '2026-12-05',
+      }),
+      item(3, { title: 'Other', priority: 'high', rank: 'a', dueOn: '2026-12-05' }),
+    ];
+    const [group] = groupItems(items, 'status', {
+      ...context,
+      sort: [asc('due'), desc('priority')],
+      order: [],
+      isStage,
+    });
+    expect(group?.items.map((one) => one.number)).toEqual([3, 1, 2]);
+    const [byDue] = groupItems(items, 'status', {
+      ...context,
+      sort: [asc('due')],
+      order: [],
+      isStage,
+    });
+    expect(byDue?.items.map((one) => one.number)).toEqual([1, 2, 3]);
+  });
+
+  test('a change moves an item only where a key of the chain reads it, or its rank where ties are manual', () => {
+    const was = item(1, { rank: 'a' });
+    const changes: readonly [SortKey, Partial<SnapshotItem>][] = [
+      ['priority', { priority: 'urgent' }],
+      ['due', { dueOn: '2026-12-01' }],
+      ['start', { startsOn: '2026-12-01' }],
+      ['title', { title: 'Renamed' }],
+      ['remaining', { remainingMinutes: 5 }],
+      ['status', { statusId: 'status-done' }],
+      ['assignee', { assigneeId: 'p-cem' }],
+      ['createdBy', { createdBy: 'p-cem' }],
+      ['estimate', { estimateMinutes: 60 }],
+      ['edited', { updatedAt: '2026-12-09T00:00:00.000Z' }],
+    ];
+    for (const [key, change] of changes) {
+      const now = { ...was, ...change };
+      expect(placedAlike(was, now, [asc(key)])).toBe(false);
+      expect(placedAlike(was, now, [asc('created')])).toBe(true);
+      // A key further down the chain places an item as much as the first.
+      expect(placedAlike(was, now, [asc('created'), asc(key)])).toBe(false);
+    }
+    const reranked = { ...was, rank: 'b' };
+    expect(placedAlike(was, reranked, [])).toBe(false);
+    expect(placedAlike(was, reranked, [asc('due'), desc('priority')])).toBe(false);
+    expect(placedAlike(was, reranked, [desc('priority'), asc('due')])).toBe(true);
+    expect(placedAlike(was, { ...was, parentId: id(9) }, [asc('created')])).toBe(false);
+  });
+
+  test('a status changed under a sort by status builds the tree anew in the new order', () => {
+    const items = [item(1, { statusId: 'status-doing' }), item(2, { statusId: 'status-to-do' })];
+    const tree = buildTree(items, [asc('status')], context);
+    expect(tree.roots.map((one) => one.number)).toEqual([2, 1]);
+    const next = items.map((one) =>
+      one.number === 1 ? { ...one, statusId: 'status-to-do' } : one,
+    );
+    expect(
+      updateTree({ items, tree }, next, [asc('status')], context).roots.map((one) => one.number),
+    ).toEqual([1, 2]);
+  });
+});
+
 describe('groups across the levels', () => {
   const options = {
-    sort: 'created' as const,
-    compareTitles: turkish,
+    sort: by('created'),
+    compareTitles: turkishTitles,
     isStage,
     order: [] as readonly string[],
   };
@@ -342,10 +532,10 @@ describe('a tree drawn again after a change', () => {
     before.map((each) => (each.id === id(n) ? { ...each, ...over } : each));
 
   test('a change that moves nothing keeps the order: only the changed item’s place is new, every other list is the one it was', () => {
-    const was = buildTree(before, 'due', turkish);
+    const was = buildTree(before, by('due'), turkish);
     const next = changed(3, { statusId: 'status-done', state: 'done', assigneeId: 'someone' });
-    const tree = updateTree({ items: before, tree: was }, next, 'due', turkish);
-    expect(plain(tree)).toEqual(plain(buildTree(next, 'due', turkish)));
+    const tree = updateTree({ items: before, tree: was }, next, by('due'), turkish);
+    expect(plain(tree)).toEqual(plain(buildTree(next, by('due'), turkish)));
     expect(tree.roots).toBe(was.roots);
     expect(tree.children.get(id(5))).toBe(was.children.get(id(5)));
     expect(tree.children.get(id(2))).toBe(was.children.get(id(2)));
@@ -354,7 +544,7 @@ describe('a tree drawn again after a change', () => {
   });
 
   test('a change of what the sort reads, of the parent, or of which items there are is a tree built anew', () => {
-    const was = buildTree(before, 'due', turkish);
+    const was = buildTree(before, by('due'), turkish);
     for (const next of [
       changed(3, { dueOn: '2026-12-09' }),
       changed(4, { parentId: id(3) }),
@@ -362,21 +552,21 @@ describe('a tree drawn again after a change', () => {
       [...before, item(7, { parentId: id(5), depth: 2 })],
       before.toReversed(),
     ]) {
-      expect(updateTree({ items: before, tree: was }, next, 'due', turkish)).toEqual(
-        buildTree(next, 'due', turkish),
+      expect(updateTree({ items: before, tree: was }, next, by('due'), turkish)).toEqual(
+        buildTree(next, by('due'), turkish),
       );
     }
     // By title, a renamed item may move; by remaining, a finished one does.
-    const byTitle = buildTree(before, 'title', turkish);
+    const byTitle = buildTree(before, by('title'), turkish);
     const renamed = changed(2, { title: 'Aaa' });
-    expect(updateTree({ items: before, tree: byTitle }, renamed, 'title', turkish)).toEqual(
-      buildTree(renamed, 'title', turkish),
+    expect(updateTree({ items: before, tree: byTitle }, renamed, by('title'), turkish)).toEqual(
+      buildTree(renamed, by('title'), turkish),
     );
-    const byRemaining = buildTree(before, 'remaining', turkish);
+    const byRemaining = buildTree(before, by('remaining'), turkish);
     const finished = changed(2, { state: 'done' });
     expect(
-      updateTree({ items: before, tree: byRemaining }, finished, 'remaining', turkish),
-    ).toEqual(buildTree(finished, 'remaining', turkish));
+      updateTree({ items: before, tree: byRemaining }, finished, by('remaining'), turkish),
+    ).toEqual(buildTree(finished, by('remaining'), turkish));
   });
 
   test('change after change reads as the tree built anew, however many changes have been laid over it', () => {
@@ -384,16 +574,16 @@ describe('a tree drawn again after a change', () => {
     let items: readonly SnapshotItem[] = Array.from({ length: 100 }, (_, at) =>
       at < 10 ? item(at + 1) : item(at + 1, { parentId: id((at % 10) + 1), depth: 2 }),
     );
-    let tree = buildTree(items, 'created', turkish);
+    let tree = buildTree(items, by('created'), turkish);
     for (let turn = 0; turn < 150; turn += 1) {
       const n = (turn % 100) + 1;
       const next = items.map((each) =>
         each.id === id(n) ? { ...each, statusId: `status-${String(turn)}` } : each,
       );
-      tree = updateTree({ items, tree }, next, 'created', turkish);
+      tree = updateTree({ items, tree }, next, by('created'), turkish);
       items = next;
     }
-    const built = buildTree(items, 'created', turkish);
+    const built = buildTree(items, by('created'), turkish);
     expect(plain(tree)).toEqual(plain(built));
     expect([...tree.byId.keys()]).toEqual([...built.byId.keys()]);
     expect([...tree.byId.values()]).toEqual([...built.byId.values()]);
@@ -411,25 +601,25 @@ describe('a tree drawn again after a change', () => {
   };
 
   test('the rows a caller tells as changed are read without a walk, to the same tree', () => {
-    const was = buildTree(before, 'due', turkish);
+    const was = buildTree(before, by('due'), turkish);
     const next = changed(4, { statusId: 'status-done', state: 'done' });
     const told = [{ was: rowAt(before, 3), now: rowAt(next, 3) }];
-    const tree = updateTree({ items: before, tree: was }, next, 'due', turkish, told);
-    expect(plain(tree)).toEqual(plain(buildTree(next, 'due', turkish)));
+    const tree = updateTree({ items: before, tree: was }, next, by('due'), turkish, told);
+    expect(plain(tree)).toEqual(plain(buildTree(next, by('due'), turkish)));
     expect(tree.byId.get(id(4))?.state).toBe('done');
     expect(tree.children.get(id(1))).toBe(was.children.get(id(1)));
     // A told change of what the sort reads is a tree built anew.
     const moved = changed(3, { dueOn: '2026-12-09' });
     expect(
-      updateTree({ items: before, tree: was }, moved, 'due', turkish, [
+      updateTree({ items: before, tree: was }, moved, by('due'), turkish, [
         { was: rowAt(before, 2), now: rowAt(moved, 2) },
       ]),
-    ).toEqual(buildTree(moved, 'due', turkish));
+    ).toEqual(buildTree(moved, by('due'), turkish));
   });
 
   test('nothing changed is the same tree', () => {
-    const was = buildTree(before, 'created', turkish);
-    expect(updateTree({ items: before, tree: was }, before, 'created', turkish)).toBe(was);
+    const was = buildTree(before, by('created'), turkish);
+    expect(updateTree({ items: before, tree: was }, before, by('created'), turkish)).toBe(was);
   });
 });
 

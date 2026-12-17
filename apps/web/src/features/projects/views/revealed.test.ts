@@ -37,8 +37,8 @@ const FOUND = buildTree(
     item('sub-1', 'task-1'),
     item('stage-b', null),
   ],
-  'manual',
-  (a, b) => a.localeCompare(b),
+  [],
+  { compareTitles: (a, b) => a.localeCompare(b) },
 );
 
 describe('what a search finds is shown wherever it is', () => {

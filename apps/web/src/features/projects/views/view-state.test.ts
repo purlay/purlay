@@ -11,10 +11,15 @@ import {
   stateOfDefinition,
   type ViewState,
 } from './view-state';
+import type { TreeSort } from '@purlay/types';
 
 const STATUS = '0199155c-8100-7b7f-8c11-2a4d3f9e1b01';
 const OTHER_STATUS = '0199155c-8100-7b7f-8c11-2a4d3f9e1b02';
 const ADA = '0199155c-8100-7b7f-8c11-2a4d3f9e1b04';
+
+const DUE: TreeSort = [{ key: 'due', dir: 'asc' }];
+const TITLE: TreeSort = [{ key: 'title', dir: 'asc' }];
+const PRIORITY: TreeSort = [{ key: 'priority', dir: 'desc' }];
 
 /** The address a change writes, as the screen's `go` applies it over what is there. */
 const applied = (search: string, changes: Readonly<Record<string, string | null>>): string => {
@@ -31,7 +36,7 @@ const SAVED: ViewState = {
   only: 'mine',
   filter: { statuses: [STATUS], hideFinished: true },
   grouping: 'status',
-  sort: 'due',
+  sort: DUE,
 };
 
 describe('a standard view in the address (plan G1.V, spec §2)', () => {
@@ -41,12 +46,12 @@ describe('a standard view in the address (plan G1.V, spec §2)', () => {
       only: 'overdue',
       filter: { statuses: [STATUS] },
       grouping: null,
-      sort: 'due',
+      sort: DUE,
     });
   });
 
   test('a change is written as today: a value, or nothing for the default', () => {
-    const next = { ...PLAIN_STATE, sort: 'priority' as const, grouping: 'assignee' as const };
+    const next = { ...PLAIN_STATE, sort: PRIORITY, grouping: 'assignee' as const };
     expect(applied('?view=board', addressOf(PLAIN_STATE, next))).toBe(
       '?view=board&group=assignee&sort=priority',
     );
@@ -69,14 +74,14 @@ describe('a saved view in the address', () => {
       only: null,
       filter: { hideFinished: true },
       grouping: 'status',
-      sort: 'title',
+      sort: TITLE,
     });
     // `sort=` back to Manual order, `group=` back to the stage tree: the defaults, cleared explicitly.
-    expect(stateIn('?sort=&group=', SAVED)).toMatchObject({ sort: 'manual', grouping: null });
+    expect(stateIn('?sort=&group=', SAVED)).toMatchObject({ sort: [], grouping: null });
   });
 
   test('a change writes only what differs from the view, and an explicit empty value for a cleared clause', () => {
-    const cleared: ViewState = { ...SAVED, only: null, sort: 'manual' };
+    const cleared: ViewState = { ...SAVED, only: null, sort: [] };
     expect(applied('', addressOf(SAVED, cleared))).toBe('?only=&sort=');
     const back = applied('?only=&sort=', addressOf(SAVED, SAVED));
     expect(back).toBe('');
@@ -87,7 +92,16 @@ describe('a saved view in the address', () => {
     const states: ViewState[] = [
       PLAIN_STATE,
       SAVED,
-      { only: 'overdue', filter: { assignees: [ADA, null] }, grouping: null, sort: 'manual' },
+      { only: 'overdue', filter: { assignees: [ADA, null] }, grouping: null, sort: [] },
+      {
+        ...PLAIN_STATE,
+        sort: [
+          { key: 'priority', dir: 'desc' },
+          { key: 'due', dir: 'asc' },
+          { key: 'assignee', dir: 'desc' },
+        ],
+      },
+      { ...PLAIN_STATE, sort: [{ key: 'due', dir: 'desc' }] },
       { ...SAVED, filter: { statuses: [STATUS, OTHER_STATUS], due: { kind: 'none' } } },
     ];
     for (const base of states) {
@@ -192,7 +206,7 @@ describe('the saved definition (D-377, version 1)', () => {
     expect(readDefinition('v1')).toBeNull();
   });
 
-  test('a view with the List table’s sorts and columns opens as the nearest state this build draws, and none is written (D-431)', () => {
+  test('a view with the List table’s columns and a grouping this build lacks opens as the nearest state; its chain of sorts is drawn whole (D-431, D-432)', () => {
     const table = {
       v: 1,
       group: 'priority',
@@ -206,8 +220,84 @@ describe('the saved definition (D-377, version 1)', () => {
     if (read === null)
       throw new Error('a definition with sorts and columns is one this build reads');
     const state = stateOfDefinition(read);
-    expect(state).toEqual({ only: null, filter: {}, grouping: null, sort: 'due' });
+    const chain: TreeSort = [
+      { key: 'due', dir: 'desc' },
+      { key: 'title', dir: 'asc' },
+    ];
+    expect(state).toEqual({ only: null, filter: {}, grouping: null, sort: chain });
     // What this build writes of it is only what it draws: why the bar never saves over such a view (`keepsMoreThanDrawn`).
-    expect(definitionOf(state)).toEqual({ v: 1, sort: 'due' });
+    expect(definitionOf(state)).toEqual({
+      v: 1,
+      sorts: [
+        { key: 'due', dir: 'desc' },
+        { key: 'title', dir: 'asc' },
+      ],
+    });
+  });
+});
+
+describe('a chain of sorts in the address and the definition (D-432)', () => {
+  const CHAIN: TreeSort = [
+    { key: 'priority', dir: 'desc' },
+    { key: 'due', dir: 'asc' },
+  ];
+
+  test('one key in its natural direction is a bare key, as old links wrote it; anything else names each direction', () => {
+    expect(stateIn('?sort=due', PLAIN_STATE).sort).toEqual(DUE);
+    expect(stateIn('?sort=created', PLAIN_STATE).sort).toEqual([{ key: 'created', dir: 'asc' }]);
+    expect(applied('', addressOf(PLAIN_STATE, { ...PLAIN_STATE, sort: DUE }))).toBe('?sort=due');
+    expect(applied('', addressOf(PLAIN_STATE, { ...PLAIN_STATE, sort: CHAIN }))).toBe(
+      '?sort=priority.desc%2Cdue.asc',
+    );
+    const turned: TreeSort = [{ key: 'due', dir: 'desc' }];
+    expect(applied('', addressOf(PLAIN_STATE, { ...PLAIN_STATE, sort: turned }))).toBe(
+      '?sort=due.desc',
+    );
+    expect(stateIn('?sort=priority.desc,due.asc', PLAIN_STATE).sort).toEqual(CHAIN);
+  });
+
+  test('the same order written two ways is the same view: a bare key and its natural direction', () => {
+    const base = stateIn('?sort=due', PLAIN_STATE);
+    expect(isModified(base, stateIn('?sort=due.asc', PLAIN_STATE))).toBe(false);
+    expect(isModified(base, stateIn('?sort=due.desc', PLAIN_STATE))).toBe(true);
+    const saved = stateOfDefinition({ v: 1, sort: 'due' });
+    expect(
+      isModified(saved, stateOfDefinition({ v: 1, sorts: [{ key: 'due', dir: 'asc' }] })),
+    ).toBe(false);
+  });
+
+  test('what cannot be a chain is dropped: an unknown key or direction, remaining, a key twice, a fourth key; manual is none', () => {
+    expect(
+      stateIn(
+        '?sort=due.sideways,nonsense,remaining,title,title.desc,start,created,edited',
+        PLAIN_STATE,
+      ).sort,
+    ).toEqual([
+      { key: 'title', dir: 'asc' },
+      { key: 'start', dir: 'asc' },
+      { key: 'created', dir: 'asc' },
+    ]);
+    expect(stateIn('?sort=manual', PLAIN_STATE).sort).toEqual([]);
+    expect(stateIn('?sort=due.asc.x', PLAIN_STATE).sort).toEqual([]);
+  });
+
+  test('a view keeps one natural key as `sort`, what an older tab reads, and anything else as `sorts`', () => {
+    expect(definitionOf({ ...PLAIN_STATE, sort: PRIORITY })).toEqual({ v: 1, sort: 'priority' });
+    expect(definitionOf({ ...PLAIN_STATE, sort: [{ key: 'priority', dir: 'asc' }] })).toEqual({
+      v: 1,
+      sorts: [{ key: 'priority', dir: 'asc' }],
+    });
+    expect(definitionOf({ ...PLAIN_STATE, sort: CHAIN })).toEqual({
+      v: 1,
+      sorts: [
+        { key: 'priority', dir: 'desc' },
+        { key: 'due', dir: 'asc' },
+      ],
+    });
+    for (const sort of [DUE, PRIORITY, CHAIN, [{ key: 'edited', dir: 'asc' }] as TreeSort]) {
+      const definition = definitionOf({ ...PLAIN_STATE, sort });
+      expect(readDefinition(definition)).toEqual(definition);
+      expect(stateOfDefinition(definition).sort).toEqual(sort);
+    }
   });
 });

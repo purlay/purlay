@@ -41,7 +41,10 @@ import { pageTitleClasses } from './parts/work-page';
 import { rowChangesBetween } from './project-store';
 import { containerLabel } from './project-work';
 import type { ItemFilter, SavedViewDensity, TreeGrouping, TreeSort } from '@purlay/types';
-import { GROUPINGS, SORTS } from './views/project-views';
+import { GROUPINGS } from './views/project-views';
+import { SORT_KEYS, withFirst } from './views/sort-chain';
+import { SortMenu } from './views/sort-menu';
+import { sortKeyWord, sortValue } from './views/sort-words';
 import type { ListDrag } from './views/manual-order';
 import { MoreFiltersPanel, type FilterChoices } from './views/more-filters-panel';
 import { FieldsPicker } from './parts/fields-picker';
@@ -654,20 +657,47 @@ export const ViewRow = memo(function ViewRow({
       ))}
     </>
   );
+  // One key at a time, for the Board (which reads the first key alone) and a phone's options: the chain's other keys are kept
+  // after it and named (D-432, spec §10). A desk's List has the Sort popover, whose rows make the whole chain.
+  const [firstLink, ...keptLinks] = toolbar.sort;
   const sortChoices = (
     <>
       <WorkMenuLabel>{t('projects.toolbar.sortLabel')}</WorkMenuLabel>
-      {SORTS.map((sort) => (
-        <WorkMenuChoice
-          key={sort}
-          checked={toolbar.sort === sort}
-          onSelect={() => {
-            toolbar.onSort(sort);
-          }}
-        >
-          {t(`projects.work.sort.${sort}`)}
-        </WorkMenuChoice>
-      ))}
+      <WorkMenuChoice
+        checked={firstLink === undefined}
+        onSelect={() => {
+          toolbar.onSort([]);
+        }}
+      >
+        {t('projects.work.sort.manual')}
+      </WorkMenuChoice>
+      {SORT_KEYS.map((key) => {
+        const chosen = firstLink?.key === key ? firstLink : undefined;
+        return (
+          <WorkMenuChoice
+            key={key}
+            checked={chosen !== undefined}
+            onSelect={() => {
+              // The key already first turns, so a phone, which has no head to click, sorts either way (spec §10).
+              toolbar.onSort(
+                chosen !== undefined
+                  ? [{ key, dir: chosen.dir === 'asc' ? 'desc' : 'asc' }, ...keptLinks]
+                  : withFirst(toolbar.sort, key),
+              );
+            }}
+            // The keys kept after it, under the key they follow, and read with it (D-432).
+            {...(chosen !== undefined && keptLinks.length > 0
+              ? {
+                  description: t('projects.toolbar.sortKept', {
+                    keys: keptLinks.map((link) => sortKeyWord(t, link.key)).join(', '),
+                  }),
+                }
+              : {})}
+          >
+            {sortKeyWord(t, key)}
+          </WorkMenuChoice>
+        );
+      })}
       {toolbar.drag === 'sort' || toolbar.drag === 'narrowed' ? (
         <>
           <WorkMenuSeparator />
@@ -682,7 +712,14 @@ export const ViewRow = memo(function ViewRow({
       ) : null}
     </>
   );
-  const sortMenu = (
+  const sortMenu = list ? (
+    <SortMenu
+      chain={toolbar.sort}
+      onSort={toolbar.onSort}
+      drag={toolbar.drag}
+      className="max-phone:hidden"
+    />
+  ) : (
     <WorkMenu
       align="end"
       label={t('projects.toolbar.sortLabel')}
@@ -690,7 +727,7 @@ export const ViewRow = memo(function ViewRow({
         <WorkButton glyph="sort" className="max-phone:hidden">
           {t('projects.toolbar.sort')}
           <span className="font-normal text-ink-tertiary">
-            {t(`projects.work.sort.${toolbar.sort}`)}
+            {sortValue(t, toolbar.sort.slice(0, 1))}
           </span>
         </WorkButton>
       }

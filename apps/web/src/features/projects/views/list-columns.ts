@@ -304,6 +304,8 @@ export const columnTemplate = (
   readonly template: string;
   readonly pinned: boolean;
   readonly width: number;
+  /** How wide the pinned box and Item are, 0 when nothing is pinned. */
+  readonly pinnedWidth: number;
 } => {
   const item = widthOf(widths, ITEM_COLUMN);
   const total = drawn.reduce(
@@ -325,6 +327,7 @@ export const columnTemplate = (
     template,
     pinned,
     width: total - item + (pinned ? capped : item),
+    pinnedWidth: pinned ? BOX_WIDTH + capped : 0,
   };
 };
 

@@ -236,6 +236,7 @@ describe('the frame', () => {
       template: '36px minmax(360px, 1fr) 128px 148px 96px 100px 80px',
       pinned: false,
       width: 948,
+      pinnedWidth: 0,
     });
   });
 
@@ -244,6 +245,8 @@ describe('the frame', () => {
       template: '36px minmax(352px, 1fr) 128px 148px 96px 100px 80px',
       pinned: true,
       width: 940,
+      // The box and the capped Item: what a focused cell is scrolled clear of.
+      pinnedWidth: 388,
     });
     // 948 px of columns fit 1 000: nothing to pin.
     expect(columnTemplate(launch, [], 1000).pinned).toBe(false);

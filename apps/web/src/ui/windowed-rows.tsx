@@ -209,6 +209,11 @@ export interface WindowedRowsProps<Row> {
    * and the list says so (`data-scrolled-x`) once they have, for what stays pinned at its left edge to firm its edge.
    */
   readonly minWidth?: number | undefined;
+  /**
+   * How wide what is pinned at the left edge is, in px (the box and Item, D-433): a cell the focus moves to is scrolled clear of
+   * it, never left under it (WCAG 2.4.11).
+   */
+  readonly pinnedWidth?: number | undefined;
   /** Whether more than one row can be chosen (`aria-multiselectable`). */
   readonly multiselectable?: boolean | undefined;
 }
@@ -270,6 +275,7 @@ export const WindowedRows = <Row,>({
   insetBottom = 0,
   colCount,
   minWidth,
+  pinnedWidth,
   multiselectable,
 }: WindowedRowsProps<Row>): React.JSX.Element => {
   const viewport = useRef<HTMLDivElement>(null);
@@ -509,6 +515,7 @@ export const WindowedRows = <Row,>({
         if (minWidth !== undefined && sideways !== scrolledX) setScrolledX(sideways);
       }}
       data-scrolled-x={scrolledX ? '' : undefined}
+      style={pinnedWidth === undefined ? undefined : { scrollPaddingLeft: pinnedWidth }}
       className="relative h-full overflow-auto contain-strict"
     >
       {head === undefined ? null : (

@@ -1263,6 +1263,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
           multiselectable={work.rights.edit ? true : undefined}
           colCount={columns?.length}
           minWidth={layout?.width}
+          pinnedWidth={layout?.pinned === true ? layout.pinnedWidth : undefined}
           {...(columns === null ? {} : { head: listHead(columns) })}
           // Over the rows' foot, the bar of the chosen rows: a row the keys reach stays clear of it.
           insetBottom={choosing && !phone ? sizes.bulkBar : 0}

@@ -14,9 +14,9 @@
  */
 import { Value } from '@sinclair/typebox/value';
 import {
+  MANUAL_ORDER,
   SAVED_VIEW_DENSITIES,
   SAVED_VIEW_HIDDEN_FIELDS_MAX,
-  SAVED_VIEW_SORTS,
   SavedViewDefinition,
   type ItemFilter,
   type SavedViewDensity,
@@ -28,6 +28,7 @@ import { DEFAULT_HIDDEN, canonicalHidden, sameHidden } from '../parts/view-field
 import { filterAddress, filterIn } from './more-filters';
 import { groupingIn, onlyIn, sortIn } from './project-views';
 import { treeGroupingOf, treeSortOf } from './saved-sort';
+import { chainAddress, definitionSort } from './sort-chain';
 
 export interface ViewState {
   readonly only: Only | null;
@@ -62,7 +63,12 @@ const NONE_HIDDEN = '-';
 const FIELD_KEY = /^[a-z][A-Za-z]{0,31}$/;
 
 /** A standard view: nothing filtered, the stage tree, manual order. */
-export const PLAIN_STATE: ViewState = { only: null, filter: {}, grouping: null, sort: 'manual' };
+export const PLAIN_STATE: ViewState = {
+  only: null,
+  filter: {},
+  grouping: null,
+  sort: MANUAL_ORDER,
+};
 
 /** The parameters a view's state is written as, each written or cleared as one. */
 const STATE_PARAMS = [
@@ -128,7 +134,7 @@ const paramsOf = (state: ViewState): StateAddress => {
   const written: Record<StateParam, string | null> = {
     only: state.only,
     group: state.grouping,
-    sort: state.sort === 'manual' ? null : state.sort,
+    sort: chainAddress(state.sort),
     ...filterAddress(state.filter),
     fields: fieldsAddress(hiddenOf(state)),
     density: densityOf(state) === DEFAULT_DENSITY ? null : densityOf(state),
@@ -190,14 +196,12 @@ const savedFilterOf = (filter: ItemFilter): NonNullable<SavedViewDefinition['fil
 /** A state as a saved view keeps it, its defaults left out: the fields it hides only where they are not the default set. */
 export const definitionOf = (state: ViewState): SavedViewDefinition => {
   const hidden = hiddenOf(state);
-  // The address offers no sort a view cannot keep (`SORTS`); one that is not kept is the default.
-  const sort = SAVED_VIEW_SORTS.find((each) => each === state.sort);
   return {
     v: 1,
     ...(state.only === null ? {} : { only: state.only }),
     ...(hasClauses(state.filter) ? { filter: savedFilterOf(state.filter) } : {}),
     ...(state.grouping === null ? {} : { group: state.grouping }),
-    ...(sort === undefined || sort === 'manual' ? {} : { sort }),
+    ...definitionSort(state.sort),
     ...(sameHidden(hidden, DEFAULT_HIDDEN) ? {} : { fields: { hidden: [...hidden] } }),
     ...(densityOf(state) === DEFAULT_DENSITY ? {} : { density: densityOf(state) }),
   };

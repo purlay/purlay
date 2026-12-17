@@ -100,6 +100,7 @@ import { CardChooseBox, CarriedStack, useBoardChoice, useCarryMany } from './boa
 import { useBulkChange } from './bulk-changes';
 import { ChosenMenu, chosenSubject, type ChosenSubject } from './chosen-menu';
 import { useProjectViewActions } from '../palette-places';
+import { useSortContext } from './sort-context';
 
 /** Cards by due day, the undated last, then in the order they were made. */
 const byDue = (a: SnapshotItem, b: SnapshotItem): number => {
@@ -722,6 +723,7 @@ const Column = ({
 const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.Element => {
   const { t, locale } = useI18n();
   const collator = useMemo(() => new Intl.Collator(locale), [locale]);
+  const sortContext = useSortContext(collator, work.project.statuses, work.members);
   const { show } = useWorkToast();
   const { user } = useSession();
   const { workspace } = useWorkspace();
@@ -840,11 +842,16 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   const columns = useMemo(() => {
     const by = new Map<string, SnapshotItem[]>(lanes.map((lane) => [lane.id, []]));
     for (const item of cardItems) by.get(laneOf(item))?.push(item);
-    // In the List's chosen order (design §6.28), manual by default; by due date, the undated last, as the Board always was.
-    const order = view.sort === 'due' ? byDue : itemOrder(work.items, view.sort, collator.compare);
+    // In the List's chosen order (design §6.28), manual by default, by its first key alone (D-432: a card's column is already
+    // one key's group); by due date, the undated last, as the Board always was.
+    const first = view.sort.slice(0, 1);
+    const order =
+      first[0]?.key === 'due' && first[0].dir === 'asc'
+        ? byDue
+        : itemOrder(work.items, first, sortContext);
     for (const cards of by.values()) cards.sort(order);
     return by;
-  }, [work.items, cardItems, lanes, laneOf, view.sort, collator]);
+  }, [work.items, cardItems, lanes, laneOf, view.sort, sortContext]);
 
   // The cards chosen for the bulk bar, among those drawn (D-416): open columns only, as a folded one draws none.
   const phone = usePhone(useContext(NarrowPortContext));

@@ -19,7 +19,7 @@ import { blockOf, type Line } from './tree-lines';
 export type Step = 'up' | 'down';
 
 /** Siblings in the manual order: by rank, compared byte by byte, ties by id (the titles are never read). */
-const byRank = compareBy('manual', () => 0);
+const byRank = compareBy([], { compareTitles: () => 0 });
 
 /**
  * Where a step puts the item: right after `after` (`null`: first), and the key that place takes between its new neighbours, or
@@ -124,7 +124,7 @@ export const listDrag = (asked: {
   readonly edit: boolean;
 }): ListDrag => {
   if (!asked.edit) return 'none';
-  if (asked.sort !== 'manual') return 'sort';
+  if (asked.sort.length > 0) return 'sort';
   return asked.grouping !== null || asked.narrowed ? 'narrowed' : 'ready';
 };
 

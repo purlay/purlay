@@ -3,6 +3,8 @@ import {
   flattenTree,
   groupItems,
   overdueBelow,
+  placedAlike,
+  type SortContext,
   type ItemTree,
   type SnapshotItem,
   type TreeRow,
@@ -199,7 +201,8 @@ export const linesOf = (
   view: Pick<WorkView, 'grouping' | 'sort'> & { readonly addStage: boolean },
   tree: ItemTree,
   expanded: ReadonlySet<string>,
-  compare: (a: string, b: string) => number,
+  /** What the sort reads besides the items (`sort-context.ts`): names, the statuses' order. */
+  context: SortContext,
   words: { readonly nobody: string; readonly noStage: string },
   adding: boolean,
   me: string,
@@ -277,7 +280,7 @@ export const linesOf = (
   const people = work.members
     .map((member) => member.user)
     .toSorted((a, b) =>
-      a.id === me ? -1 : b.id === me ? 1 : compare(a.displayName, b.displayName),
+      a.id === me ? -1 : b.id === me ? 1 : context.compareTitles(a.displayName, b.displayName),
     );
   const order =
     grouping === 'status'
@@ -290,8 +293,8 @@ export const linesOf = (
   const workItems =
     grouping === 'stage' ? work.items : work.items.filter((item) => isWork(work.project, item));
   const groups = groupItems(workItems, grouping, {
+    ...context,
     sort: view.sort,
-    compareTitles: compare,
     order,
     isStage: (item) => isContainer(work.project, item),
   });
@@ -344,18 +347,6 @@ export interface Drawn {
   readonly index: ReadonlyMap<string, number>;
 }
 
-/** Whether a change of an item leaves it where it was in an ungrouped tree under this sort: its parent and its sort key. */
-const staysPut = (was: SnapshotItem, now: SnapshotItem, sort: WorkView['sort']): boolean =>
-  was.id === now.id &&
-  was.parentId === now.parentId &&
-  was.number === now.number &&
-  (sort !== 'due' || was.dueOn === now.dueOn) &&
-  (sort !== 'start' || was.startsOn === now.startsOn) &&
-  (sort !== 'title' || was.title === now.title) &&
-  (sort !== 'remaining' || was.remainingMinutes === now.remainingMinutes) &&
-  (sort !== 'manual' || was.rank === now.rank) &&
-  (sort !== 'priority' || (was.rank === now.rank && was.priority === now.priority));
-
 /**
  * The rows after a change of a few items that moved nothing (D-369, a status change at 5 000 items): the last rows with those
  * items swapped into their own rows, and the overdue count of every row above them made again, instead of the whole tree walked
@@ -378,7 +369,7 @@ export const patchedLines = (
   const late = (item: SnapshotItem): boolean => isOverdue(item, work.today);
   const lateChanged = new Set<string>();
   const weigh = (was: SnapshotItem, item: SnapshotItem): boolean => {
-    if (!staysPut(was, item, view.sort) || isContainer(work.project, item)) return false;
+    if (!placedAlike(was, item, view.sort) || isContainer(work.project, item)) return false;
     changed.push(item);
     if (late(was) !== late(item)) lateChanged.add(item.id);
     return true;

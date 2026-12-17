@@ -200,7 +200,7 @@ const draw = async (over: Partial<ProjectWork> = {}, viewId?: string): Promise<D
     work,
     view: {
       grouping: null,
-      sort: 'manual',
+      sort: [],
       openId: null,
       ...(viewId === undefined ? {} : { id: viewId }),
     },

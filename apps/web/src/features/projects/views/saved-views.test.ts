@@ -50,7 +50,7 @@ describe('the saved views as the bar reads them', () => {
     expect(read.views[1]?.definition).toBeNull();
   });
 
-  test('a view that keeps more than this build draws is read, and marked so it is never saved over (D-431)', () => {
+  test('a view that keeps more than this build draws is read, and marked so it is never saved over (D-431, D-432)', () => {
     const read = readViews(
       answer([
         received(1, { definition: { v: 1, sort: 'due', group: 'status' } }),
@@ -58,13 +58,25 @@ describe('the saved views as the bar reads them', () => {
         received(3, { definition: { v: 1, columns: { order: ['title'] } } }),
         received(4, { definition: { v: 1, group: 'due' } }),
         received(5, { definition: { v: 1, sort: 'estimate' } }),
+        received(6, {
+          definition: {
+            v: 1,
+            sorts: [
+              { key: 'due', dir: 'asc' },
+              { key: 'manual', dir: 'asc' },
+            ],
+          },
+        }),
       ]),
     );
+    // A chain and every stored sort key are drawn whole since D-432; columns, a grouping the List lacks and a chain holding
+    // manual order are not.
     expect(read.views.map((view) => [view.definition === null, view.newer])).toEqual([
+      [false, false],
       [false, false],
       [false, true],
       [false, true],
-      [false, true],
+      [false, false],
       [false, true],
     ]);
   });

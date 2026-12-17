@@ -167,7 +167,7 @@ const draw = async (
   over: Partial<ProjectWork> = {},
   api: Partial<Api> = {},
   extra: Partial<WorkActions> = {},
-  sort: ProjectViewProps['view']['sort'] = 'created',
+  sort: ProjectViewProps['view']['sort'] = [{ key: 'created', dir: 'asc' }],
   hidden?: ReadonlySet<string>,
   density?: SavedViewDensity,
 ): Promise<{
@@ -311,7 +311,14 @@ describe('the board', () => {
 
   test('a card says its key, what it is in, its priority when high or urgent, its due day, sub-items, comments and assignee', async () => {
     // What a card is in shows when it is spacious (Board design v1).
-    const { view } = await draw({}, {}, {}, 'created', undefined, 'spacious');
+    const { view } = await draw(
+      {},
+      {},
+      {},
+      [{ key: 'created', dir: 'asc' }],
+      undefined,
+      'spacious',
+    );
     const task = card(view, 'IZM-14');
     expect(task.textContent).toContain('IZM-14');
     // A task is in its stage; a sub-item is in its task, by key.
@@ -554,7 +561,13 @@ describe('a column’s heading', () => {
 describe('a saved view on the Board', () => {
   test('one that hides `due`, the List’s key, hides the date on every card, and nothing else', async () => {
     const state = stateOfDefinition({ v: 1, fields: { hidden: ['due'] } });
-    const { view } = await draw({}, {}, {}, 'created', new Set(hiddenOf(state)));
+    const { view } = await draw(
+      {},
+      {},
+      {},
+      [{ key: 'created', dir: 'asc' }],
+      new Set(hiddenOf(state)),
+    );
     const task = card(view, 'IZM-14');
     expect(task.textContent).not.toContain('Nov 18');
     expect(card(view, 'IZM-19').textContent).not.toContain('Dec 2');
@@ -637,7 +650,7 @@ describe('the cards as the person chose them', () => {
         {},
         {},
         {},
-        'created',
+        [{ key: 'created', dir: 'asc' }],
         new Set(['assignee', 'comments', 'priority', 'createdBy']),
       );
       const task = card(view, 'IZM-14');
@@ -790,7 +803,7 @@ describe('the board, its order and its hand-offs to the screen', () => {
       anItem(31, { title: 'Tarihsiz ikinci' }),
       anItem(30, { title: 'Tarihsiz birinci' }),
     ];
-    const { view } = await draw({ items, allItems: items }, {}, {}, 'due');
+    const { view } = await draw({ items, allItems: items }, {}, {}, [{ key: 'due', dir: 'asc' }]);
     const [first] = columns(view);
     if (first === undefined) throw new Error('no column');
     expect(
@@ -1225,7 +1238,7 @@ describe('a card’s densities, quick actions and changes in place (D-394)', () 
     const plain = await draw();
     expect(card(plain.view, 'IZM-19').dataset['density']).toBe('comfortable');
     plain.view.unmount();
-    const compact = await draw({}, {}, {}, 'created', undefined, 'compact');
+    const compact = await draw({}, {}, {}, [{ key: 'created', dir: 'asc' }], undefined, 'compact');
     expect(card(compact.view, 'IZM-19').dataset['density']).toBe('compact');
   });
 

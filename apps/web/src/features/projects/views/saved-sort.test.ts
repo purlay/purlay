@@ -1,39 +1,37 @@
 import { describe, expect, test } from 'bun:test';
-import { SAVED_VIEW_GROUPS, SAVED_VIEW_SORTS } from '@purlay/types';
+import { SAVED_VIEW_GROUPS, SAVED_VIEW_SORTS, naturalDirection } from '@purlay/types';
 import { keepsMoreThanDrawn, treeGroupingOf, treeSortOf } from './saved-sort';
 
-describe('a saved view’s sort and grouping as this build draws them (D-431)', () => {
-  test('every stored sort key maps: one the List sorts by is itself, any other manual order', () => {
-    const drawn = Object.fromEntries(
-      SAVED_VIEW_SORTS.map((sort) => [sort, treeSortOf({ v: 1, sort })]),
-    );
-    expect(drawn).toEqual({
-      manual: 'manual',
-      due: 'due',
-      priority: 'priority',
-      start: 'start',
-      title: 'title',
-      created: 'created',
-      status: 'manual',
-      assignee: 'manual',
-      estimate: 'manual',
-      edited: 'manual',
-      createdBy: 'manual',
-    });
-    expect(treeSortOf({ v: 1 })).toBe('manual');
+describe('a saved view’s sort and grouping as this build draws them (D-431, D-432)', () => {
+  test('every stored sort key is drawn as itself in its natural direction; manual order is no key', () => {
+    for (const sort of SAVED_VIEW_SORTS) {
+      const drawn = treeSortOf({ v: 1, sort });
+      if (sort === 'manual') expect(drawn).toEqual([]);
+      else expect(drawn).toEqual([{ key: sort, dir: naturalDirection(sort) }]);
+    }
+    expect(treeSortOf({ v: 1 })).toEqual([]);
   });
 
-  test('a chain is drawn by its first key alone, in that key’s own direction, until the List sorts by chains', () => {
+  test('a chain is drawn whole, each key in the direction it keeps', () => {
+    const chain = [
+      { key: 'priority', dir: 'asc' },
+      { key: 'due', dir: 'desc' },
+      { key: 'assignee', dir: 'asc' },
+    ] as const;
+    expect(treeSortOf({ v: 1, sorts: [...chain] })).toEqual(chain);
+  });
+
+  test('a chain the web never writes, with manual order inside it, is drawn up to that link', () => {
     expect(
       treeSortOf({
         v: 1,
         sorts: [
-          { key: 'priority', dir: 'asc' },
-          { key: 'due', dir: 'desc' },
+          { key: 'due', dir: 'asc' },
+          { key: 'manual', dir: 'asc' },
+          { key: 'title', dir: 'asc' },
         ],
       }),
-    ).toBe('priority');
-    expect(treeSortOf({ v: 1, sorts: [{ key: 'estimate', dir: 'desc' }] })).toBe('manual');
+    ).toEqual([{ key: 'due', dir: 'asc' }]);
   });
 
   test('every stored grouping maps: one the List groups by is itself, any other the stage tree', () => {
@@ -50,15 +48,34 @@ describe('a saved view’s sort and grouping as this build draws them (D-431)', 
     expect(treeGroupingOf({ v: 1 })).toBeNull();
   });
 
-  test('a definition keeps more than this build draws when it holds a chain, columns, or a sort or grouping the List lacks', () => {
+  test('a definition keeps more than this build draws when it holds columns, a grouping the List lacks, or a chain cut short', () => {
     expect(keepsMoreThanDrawn({ v: 1 })).toBe(false);
     expect(
       keepsMoreThanDrawn({ v: 1, sort: 'title', group: 'stage', fields: { hidden: ['due'] } }),
     ).toBe(false);
     expect(keepsMoreThanDrawn({ v: 1, density: 'compact', only: 'mine' })).toBe(false);
-    expect(keepsMoreThanDrawn({ v: 1, sorts: [{ key: 'due', dir: 'asc' }] })).toBe(true);
+    expect(keepsMoreThanDrawn({ v: 1, sorts: [{ key: 'due', dir: 'asc' }] })).toBe(false);
+    expect(keepsMoreThanDrawn({ v: 1, sort: 'createdBy' })).toBe(false);
+    expect(
+      keepsMoreThanDrawn({
+        v: 1,
+        sorts: [
+          { key: 'estimate', dir: 'desc' },
+          { key: 'edited', dir: 'asc' },
+          { key: 'status', dir: 'asc' },
+        ],
+      }),
+    ).toBe(false);
+    expect(
+      keepsMoreThanDrawn({
+        v: 1,
+        sorts: [
+          { key: 'due', dir: 'asc' },
+          { key: 'manual', dir: 'asc' },
+        ],
+      }),
+    ).toBe(true);
     expect(keepsMoreThanDrawn({ v: 1, columns: { widths: { title: 440 } } })).toBe(true);
-    expect(keepsMoreThanDrawn({ v: 1, sort: 'createdBy' })).toBe(true);
     expect(keepsMoreThanDrawn({ v: 1, group: 'priority' })).toBe(true);
   });
 });

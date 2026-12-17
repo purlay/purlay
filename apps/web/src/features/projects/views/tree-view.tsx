@@ -21,7 +21,8 @@ import {
   itemKeyOf,
   type ItemTree,
   type SnapshotItem,
-  type TreeSort,
+  type SortContext,
+  type SortKey,
   updateTree,
 } from '@purlay/types';
 import { cssVar } from '@purlay/tokens';
@@ -103,6 +104,9 @@ import {
   stepRefusal,
 } from './manual-order';
 import { useListDrag, type ListDragState } from './list-drag';
+import { SortHead } from './sort-head';
+import { SORT_KEY_OF_COLUMN, chainAddress, headSort } from './sort-chain';
+import { useSortContext } from './sort-context';
 import { useRowHold } from './row-hold';
 import { useRevealed } from './revealed';
 import {
@@ -131,13 +135,6 @@ const NEW_ROW_TINT_MS = 1_200;
 /** The carried copy, as drawn: a little see-through, turned a little. */
 const LIFTED_OPACITY = 0.96;
 const LIFTED_TURN = 'rotate(-0.6deg)';
-/** The column a sort orders by and which way it reads, for that head's `aria-sort` (D-429); a sort no column shows has none. */
-const SORTED_COLUMN: Partial<Record<TreeSort, readonly [string, 'ascending' | 'descending']>> = {
-  title: ['title', 'ascending'],
-  due: ['due', 'ascending'],
-  // Most urgent first.
-  priority: ['priority', 'descending'],
-};
 /** A column head that takes the focus: the ring drawn inside it, as a row's is. */
 const HEAD_CELL = 'flex h-full items-center focus-visible:-outline-offset-focus';
 /** Each field's head as wide as its cells (`COL`). */
@@ -168,6 +165,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     edit: work.rights.edit && work.noProject === undefined,
   });
   const collator = useMemo(() => new Intl.Collator(locale), [locale]);
+  // What the sort reads besides the items: names in the screen's language, the statuses' order (D-432).
+  const sortContext = useSortContext(collator, work.project.statuses, work.members);
   // The columns the view hides (notion-gap #1), and Priority below a laptop's width, which has no room for it: the head and
   // every row leave them out, so the grid's count of columns and each cell's place say what is drawn (D-429).
   const belowLaptop = useBelowLaptop();
@@ -184,27 +183,27 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   const built = useRef<{
     readonly items: readonly SnapshotItem[];
     readonly sort: typeof view.sort;
-    readonly compare: Intl.Collator['compare'];
+    readonly context: SortContext;
     readonly tree: ItemTree;
   } | null>(null);
   const tree = useMemo(() => {
     const was = built.current;
     const next =
-      was !== null && was.sort === view.sort && was.compare === collator.compare
+      was !== null && was.sort === view.sort && was.context === sortContext
         ? updateTree(
             was,
             work.items,
             view.sort,
-            collator.compare,
+            sortContext,
             rowChangesBetween(was.items, work.items),
           )
-        : buildTree(work.items, view.sort, collator.compare);
-    built.current = { items: work.items, sort: view.sort, compare: collator.compare, tree: next };
+        : buildTree(work.items, view.sort, sortContext);
+    built.current = { items: work.items, sort: view.sort, context: sortContext, tree: next };
     // Under manual order the stages are where people put them (design §6.28); under any other sort, in the plan's order.
-    return view.sort === 'manual'
+    return view.sort.length === 0
       ? next
       : inPlanOrder(next, (item) => isContainer(work.project, item));
-  }, [work.items, view.sort, collator, work.project]);
+  }, [work.items, view.sort, sortContext, work.project]);
   // A stage's numbers count every item of the project, so a search or a filter never makes a stage read as one with nothing
   // done (G0 minor 3); with nothing filtered the tree holds them all and is counted as it is drawn.
   const filteredProgress = useMemo(
@@ -240,7 +239,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       work.today,
       work.notes,
       actions.addContainer === undefined,
-      collator,
+      sortContext,
       t,
       user.id,
     ];
@@ -261,7 +260,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
         { grouping: view.grouping, sort: view.sort, addStage: actions.addContainer !== undefined },
         tree,
         expanded,
-        collator.compare,
+        sortContext,
         {
           nobody: t('projects.items.nobody'),
           noStage: noContainerWords(t, locale, stageType(work.project)),
@@ -279,7 +278,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
           );
     drawn.current = { tree, items: work.items, expanded, shape, lines: next, index };
     return drawn.current;
-  }, [work, view, actions, tree, expanded, collator, t, locale, user.id]);
+  }, [work, view, actions, tree, expanded, sortContext, t, locale, user.id]);
   // The items a row's quick add opened an add line under (owner, after v0.10.0), each drawn after its branch. `from` is the row
   // whose quick add opened it, where Escape gives the focus back. A line closes itself (D-383): opening another never takes
   // away one whose title is still on its way, so a refused title always has its line to come back to.
@@ -553,7 +552,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     const still = new Map([...first.boxes].filter(([element]) => element.isConnected));
     playFlip(still, layoutMotion(reduced));
   });
-  const shownAs = `${view.grouping ?? ''}:${view.sort}`;
+  const shownAs = `${view.grouping ?? ''}:${chainAddress(view.sort) ?? ''}`;
   const lastShownAs = useRef(shownAs);
   if (lastShownAs.current !== shownAs) {
     lastShownAs.current = shownAs;
@@ -1088,11 +1087,21 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     });
   }, [reduced, placeId, placeGap]);
 
-  const [sortedColumn, sortedWay] = SORTED_COLUMN[view.sort] ?? [null, null];
   /**
-   * The head row (D-429): row 1 of the grid, a column head per column drawn, the current sort's head marked. Each head takes the
-   * focus from the keyboard; the box's head gives it to the box it holds. It sorts nothing yet: the Sort menu does.
+   * The head row (D-429): row 1 of the grid, a column head per column drawn. Each head takes the focus from the keyboard; the
+   * box's head gives it to the box it holds. A column that sorts sorts from its head (D-432): a click or Enter alone, Shift
+   * with either adding it to the chain.
    */
+  const sortBy = actions.sortBy;
+  const sortFromHead = (key: SortKey, add: boolean): void => {
+    if (sortBy === undefined) return;
+    const asked = headSort(view.sort, key, add);
+    if ('full' in asked) {
+      show({ message: t('projects.list.sortFull') });
+      return;
+    }
+    sortBy(asked.chain);
+  };
   // The box's head is drawn only where rows can be chosen and there is an item to choose.
   const boxDrawn = work.rights.edit && lines.some((line) => line.kind === 'item');
   const listHead = (shown: readonly string[]): WindowedHead => ({
@@ -1110,7 +1119,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       >
         {shown.map((column, at) => {
           const place = { role: 'columnheader', 'aria-colindex': at + 1 } as const;
-          const sort = column === sortedColumn ? { 'aria-sort': sortedWay } : {};
+          const sortKey = SORT_KEY_OF_COLUMN[column];
           if (column === 'check')
             return (
               <div
@@ -1144,32 +1153,37 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                 )}
               </div>
             );
-          if (column === 'title')
+          const field =
+            column === 'title' ? undefined : LIST_FIELDS.find((each) => each.key === column);
+          if (column !== 'title' && field === undefined) return null;
+          const label = t(field?.label ?? 'projects.list.column.item');
+          const width =
+            column === 'title' ? 'min-w-0 flex-1 pl-14' : cn(HEAD_WIDTH[column], 'px-2');
+          if (sortKey !== undefined && sortBy !== undefined)
             return (
-              <div
+              <SortHead
                 key={column}
-                {...place}
-                {...sort}
                 {...cell(column)}
-                className={cn(HEAD_CELL, 'min-w-0 flex-1 pl-14')}
-              >
-                {t('projects.list.column.item')}
-              </div>
+                label={label}
+                sortKey={sortKey}
+                chain={view.sort}
+                colIndex={at + 1}
+                onSort={sortFromHead}
+                // Narrower than a desk the Assignee column shows faces only, its word left out: the head keeps its name.
+                {...(column === 'assignee' ? { labelClassName: 'max-desk:hidden' } : {})}
+                className={width}
+              />
             );
-          const field = LIST_FIELDS.find((each) => each.key === column);
-          if (field === undefined) return null;
           return (
             <div
               key={column}
               {...place}
-              {...sort}
               {...cell(column)}
-              // Narrower than a desk the Assignee column shows faces only, its word left out: the head keeps its name.
-              {...(column === 'assignee' ? { 'aria-label': t(field.label) } : {})}
-              className={cn(HEAD_CELL, HEAD_WIDTH[column], 'px-2')}
+              {...(column === 'assignee' ? { 'aria-label': label } : {})}
+              className={cn(HEAD_CELL, width)}
             >
               <span className={cn('truncate', column === 'assignee' && 'max-desk:hidden')}>
-                {t(field.label)}
+                {label}
               </span>
             </div>
           );

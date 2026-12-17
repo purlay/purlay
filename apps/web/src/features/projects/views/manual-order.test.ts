@@ -94,14 +94,16 @@ describe('Alt with an arrow on a row', () => {
 
 describe('dragging a List row (addendum A4)', () => {
   test('is offered only in Manual order, ungrouped, with nothing narrowing the List, to one who may change it', () => {
-    const ready = { sort: 'manual', grouping: null, narrowed: false, edit: true } as const;
+    const ready = { sort: [], grouping: null, narrowed: false, edit: true } as const;
     expect(listDrag(ready)).toBe('ready');
-    expect(listDrag({ ...ready, sort: 'due' })).toBe('sort');
+    expect(listDrag({ ...ready, sort: [{ key: 'due', dir: 'asc' }] })).toBe('sort');
     expect(listDrag({ ...ready, grouping: 'status' })).toBe('narrowed');
     expect(listDrag({ ...ready, narrowed: true })).toBe('narrowed');
     expect(listDrag({ ...ready, edit: false })).toBe('none');
     // Another sort is said first: Manual order is the first thing to choose.
-    expect(listDrag({ ...ready, sort: 'title', grouping: 'status' })).toBe('sort');
+    expect(listDrag({ ...ready, sort: [{ key: 'title', dir: 'asc' }], grouping: 'status' })).toBe(
+      'sort',
+    );
   });
 
   test('a drop is placed after its new sibling, with the key between it and the next', () => {

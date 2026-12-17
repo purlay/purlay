@@ -371,6 +371,19 @@ describe('the List’s columns in the address and the definition (D-433)', () =>
     expect(addressOf(PLAIN_STATE, stateIn('?cols=-', PLAIN_STATE, LIST), LIST).cols).toBe('-');
   });
 
+  test('cols= naming no column this build has is no ask: the view keeps its own columns, unmodified', () => {
+    for (const written of ['constructor', 'labels,toString', 'title', ',,']) {
+      const state = stateIn(`?cols=${written}`, PLAIN_STATE, LIST);
+      expect(shownIn(state)).toEqual(LAUNCH);
+      expect(isModified(PLAIN_STATE, state, LIST)).toBe(false);
+    }
+    const own: ViewState = {
+      ...PLAIN_STATE,
+      hidden: ['createdBy', 'edited', 'editedBy', 'estimate'],
+    };
+    expect(shownIn(stateIn('?cols=labels', own, LIST))).toEqual(shownIn(own));
+  });
+
   test('the launch set asked outright is the standard List: not modified, nothing written', () => {
     const state = stateIn(`?cols=${LAUNCH.join(',')}`, PLAIN_STATE, LIST);
     expect(isModified(PLAIN_STATE, state, LIST)).toBe(false);

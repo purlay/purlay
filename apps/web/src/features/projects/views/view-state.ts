@@ -185,17 +185,19 @@ const colsAddress = (state: ViewState): string | null => {
 /**
  * The List's columns `cols=` asks over `base`: the shown ones in the order it names, each hidden column keeping its place in the
  * base's order (so a move never shuffles what is out of sight), and the base's hidden fields that are no List column kept.
+ * `null` where it names no column this build has (a later build's, a mistyped link): no ask, rather than Item alone.
  */
 const colsIn = (
   written: string,
   base: ViewState,
-): { readonly order?: readonly string[]; readonly hidden?: readonly string[] } => {
+): { readonly order?: readonly string[]; readonly hidden?: readonly string[] } | null => {
   const asked =
     written === NONE_HIDDEN
       ? []
       : [...new Set(written.split(LIST))].filter(
           (key) => key !== ITEM_COLUMN && LIST_COLUMNS.has(key),
         );
+  if (written !== NONE_HIDDEN && asked.length === 0) return null;
   const shown = new Set(asked);
   const order = withShownOrder(orderOf(base), asked);
   const hidden = [
@@ -229,7 +231,8 @@ const columnsIn = (
 ): Pick<ViewState, 'hidden' | 'order' | 'widths'> => {
   const widths = { ...widthsPart(widthsIn(new URLSearchParams(read).get('w') ?? '')) };
   const cols = asked.get('cols');
-  if (cols !== null && cols !== '') return { ...colsIn(cols, base), ...widths };
+  const fromCols = cols === null || cols === '' ? null : colsIn(cols, base);
+  if (fromCols !== null) return { ...fromCols, ...widths };
   if (asked.has('fields'))
     return {
       ...orderPart(orderOf(base)),

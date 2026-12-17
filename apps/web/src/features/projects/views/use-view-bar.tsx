@@ -56,6 +56,7 @@ import {
   CLEARED_STATE,
   PLAIN_STATE,
   addressOf,
+  definitionFits,
   definitionOf,
   isModified,
   stateIn,
@@ -198,8 +199,13 @@ export const useViewBar = ({
   const kind: ShippedViewKind = current?.kind ?? (isStandardId(currentId) ? currentId : 'list');
 
   // The view's own state, its clauses read against what the project holds: a clause dropped is never a change.
-  const baseRaw = current?.definition == null ? PLAIN_STATE : stateOfDefinition(current.definition);
-  const shownRaw = stateIn(search, baseRaw);
+  // A List's columns are its own (`cols=`, `w=`, D-433); a List view saved before a column shipped keeps that column hidden.
+  const list = kind === 'list';
+  const baseRaw =
+    current?.definition == null
+      ? PLAIN_STATE
+      : stateOfDefinition(current.definition, list ? current.updatedAt : undefined);
+  const shownRaw = stateIn(search, baseRaw, list);
   const knownOf = useCallback(
     (state: ViewState): { readonly state: ViewState; readonly dropped: boolean } => {
       if (known === null) return { state, dropped: false };
@@ -214,7 +220,7 @@ export const useViewBar = ({
   const base = useStable(knownOf(baseRaw).state);
   const shownKnown = knownOf(shownRaw);
   const state = useStable(shownKnown.state);
-  const modified = !pending && isModified(base, state);
+  const modified = !pending && isModified(base, state, list);
 
   const go = useCallback(
     (changes: Readonly<Record<string, string | null>>, replace = false): void => {
@@ -224,9 +230,9 @@ export const useViewBar = ({
   );
   const change = useCallback(
     (next: ViewState): void => {
-      go(addressOf(base, next), true);
+      go(addressOf(base, next, list), true);
     },
-    [go, base],
+    [go, base, list],
   );
 
   // A filter that names what the project no longer holds: said once, and the address put right where it named it.
@@ -240,8 +246,8 @@ export const useViewBar = ({
     saidDropped.current = currentId;
     show({ tone: 'error', message: t('projects.toolbar.filterDropped') });
     if (known !== null && knownFilter(filterIn(search), known).dropped)
-      go(addressOf(base, state), true);
-  }, [shownKnown.dropped, currentId, known, search, base, state, show, t, go]);
+      go(addressOf(base, state, list), true);
+  }, [shownKnown.dropped, currentId, known, search, base, state, show, t, go, list]);
 
   // A view the person cannot open: the default instead, said once, its parameters gone with it.
   const openingName = nameOf(t, views, opening);
@@ -333,7 +339,11 @@ export const useViewBar = ({
   const create = useCallback(
     async (ask: NewViewAsk): Promise<string | null> => {
       const id = messageId(systemClock.now());
-      const definition = ask.fromCurrent ? definitionOf(state) : { v: 1 as const };
+      const definition = ask.fromCurrent
+        ? definitionOf(state, ask.kind === 'list')
+        : { v: 1 as const };
+      // Over the bound the server would refuse it: the reason is said, nothing is cut to fit (spec §9.1).
+      if (!definitionFits(definition)) return t('projects.views.tooBig');
       try {
         await writes.create({
           id,
@@ -369,9 +379,16 @@ export const useViewBar = ({
   const [settling, setSettling] = useState<string | null>(null);
   const save = useCallback(async (): Promise<void> => {
     if (current?.definition == null) return;
+    const definition = definitionOf(state, current.kind === 'list');
+    if (!definitionFits(definition)) {
+      const refused = new Error('saved view definition over its bound');
+      show({ tone: 'error', message: t('projects.views.tooBig') });
+      // Thrown, so Saved is never said for a view not saved; said here, not again by `failed`.
+      throw refused;
+    }
     try {
       await writes.update(current.id, {
-        definition: definitionOf(state),
+        definition,
         expectedUpdatedAt: current.updatedAt,
       });
     } catch (failure) {

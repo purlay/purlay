@@ -48,7 +48,7 @@ describe('a saved view’s sort and grouping as this build draws them (D-431, D-
     expect(treeGroupingOf({ v: 1 })).toBeNull();
   });
 
-  test('a definition keeps more than this build draws when it holds columns, a grouping the List lacks, or a chain cut short', () => {
+  test('a definition keeps more than this build draws when its columns name one this build lacks, a grouping the List lacks, or a chain cut short', () => {
     expect(keepsMoreThanDrawn({ v: 1 })).toBe(false);
     expect(
       keepsMoreThanDrawn({ v: 1, sort: 'title', group: 'stage', fields: { hidden: ['due'] } }),
@@ -75,7 +75,11 @@ describe('a saved view’s sort and grouping as this build draws them (D-431, D-
         ],
       }),
     ).toBe(true);
-    expect(keepsMoreThanDrawn({ v: 1, columns: { widths: { title: 440 } } })).toBe(true);
+    // Columns are drawn since D-433: only a column this build has no key for is kept for a later build.
+    expect(keepsMoreThanDrawn({ v: 1, columns: { widths: { title: 440 } } })).toBe(false);
+    expect(keepsMoreThanDrawn({ v: 1, columns: { order: ['due', 'status'] } })).toBe(false);
+    expect(keepsMoreThanDrawn({ v: 1, columns: { order: ['labels', 'due'] } })).toBe(true);
+    expect(keepsMoreThanDrawn({ v: 1, columns: { widths: { constructor: 200 } } })).toBe(true);
     expect(keepsMoreThanDrawn({ v: 1, group: 'priority' })).toBe(true);
   });
 });

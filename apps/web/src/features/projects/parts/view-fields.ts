@@ -36,8 +36,11 @@ export const BOARD_FIELDS: readonly ViewField[] = [
   { key: 'comments', label: 'projects.board.field.comments' },
 ];
 
-/** What a view hides when it says nothing: the who-and-when columns, sorted as an address writes a list. */
-export const DEFAULT_HIDDEN: readonly string[] = ['createdBy', 'edited', 'editedBy'];
+/**
+ * What a view hides when it says nothing: the List's Start and its who-and-when columns (D-433), sorted as an address writes a
+ * list. No Board card line is among them, so a Board shows every line until one is hidden.
+ */
+export const DEFAULT_HIDDEN: readonly string[] = ['createdBy', 'edited', 'editedBy', 'start'];
 
 /** The default set as a set, for a view that is given none. */
 export const DEFAULT_HIDDEN_SET: ReadonlySet<string> = new Set(DEFAULT_HIDDEN);

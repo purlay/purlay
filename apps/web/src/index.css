@@ -475,6 +475,12 @@
     outline-offset: calc(var(--stroke-focus) * -1);
   }
 }
+/* A drop line (a List row's, a Fields row's) is a fill forced colours drop: it is drawn in the system's highlight (D-433). */
+@utility drop-line-forced {
+  @media (forced-colors: active) {
+    background-color: Highlight;
+  }
+}
 @utility calendar-pressed-forced {
   @media (forced-colors: active) {
     &[aria-pressed='true'] {

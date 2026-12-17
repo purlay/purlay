@@ -28,8 +28,8 @@ import {
   LIST_COLUMNS,
   STANDARD_ORDER,
   columnOf,
-  movedColumn,
-  placedBefore,
+  movedAmongShown,
+  placedAmongShown,
   shownOrder,
   widthOf,
   withWidth,
@@ -48,6 +48,8 @@ export interface ListColumnsState {
 const lineClasses =
   'flex h-9 items-center gap-2 rounded-md pr-1 pl-2 text-control font-normal text-ink';
 const MOVE_HINT_ID = 'fields-move-hint';
+/** A change whose control is gone with it gives the focus to no box: to the popover itself. */
+const DEFAULTS_FOCUS = '';
 
 export const FieldsPopover = ({
   hidden,
@@ -79,12 +81,14 @@ export const FieldsPopover = ({
     setSaid(words);
     onColumns({ hidden, order, widths, ...next });
   };
+  // After a move, or after the control that was pressed is gone (a width put back, the defaults shown): never to the page.
   useEffect(() => {
     const key = focusAfter.current;
     if (key === null) return;
     focusAfter.current = null;
-    content.current?.querySelector<HTMLElement>(`[data-field-box="${key}"]`)?.focus();
-  }, [order]);
+    const box = content.current?.querySelector<HTMLElement>(`[data-field-box="${key}"]`);
+    (box ?? content.current)?.focus();
+  }, [order, widths, hidden]);
   const toggle = (key: string): void => {
     const next = new Set(hidden);
     const showing = next.has(key);
@@ -102,7 +106,10 @@ export const FieldsPopover = ({
     // Its place among the columns drawn, Item first.
     change(
       { order: next },
-      t('projects.toolbar.fieldsMoved', { name: nameOf(key), place: next.indexOf(key) + 2 }),
+      t('projects.toolbar.fieldsMoved', {
+        name: nameOf(key),
+        place: shownOrder(next, hiddenSet).indexOf(key) + 2,
+      }),
       key,
     );
   };
@@ -113,7 +120,7 @@ export const FieldsPopover = ({
     event.stopPropagation();
     const step = event.key === 'ArrowUp' ? -1 : 1;
     if (event.altKey) {
-      move(key, movedColumn(order, key, step));
+      move(key, movedAmongShown(order, hiddenSet, key, step));
       return;
     }
     const boxes = [...(content.current?.querySelectorAll<HTMLElement>('[data-field-box]') ?? [])];
@@ -145,13 +152,15 @@ export const FieldsPopover = ({
         onClick={() => {
           change(
             { widths: withWidth(widths, key, null) },
-            t('projects.toolbar.fieldsWidth', { width: column.width }),
+            t('projects.toolbar.fieldsWidthBack', { name: nameOf(key), width: column.width }),
+            key,
           );
         }}
-        className="press-icon ml-auto inline-flex h-6 items-center gap-1 rounded-md px-1-5 text-fine-loose text-ink-secondary tabular-nums transition-colors duration-hover ease-standard hover:bg-table-hover hover:text-ink focus-visible:-outline-offset-focus"
+        // ↺ before the width and the padding pulled back, so every width ends on one edge (review: the number column).
+        className="press-icon -mr-1-5 ml-auto inline-flex h-6 items-center gap-1 rounded-md px-1-5 text-fine-loose text-ink-secondary tabular-nums transition-colors duration-hover ease-standard hover:bg-table-hover hover:text-ink focus-visible:-outline-offset-focus"
       >
-        {t('projects.toolbar.fieldsWidth', { width })}
         <WorkGlyph name="reset" size="xs" />
+        {t('projects.toolbar.fieldsWidth', { width })}
       </button>
     );
   };
@@ -192,7 +201,11 @@ export const FieldsPopover = ({
             content.current?.focus();
           }}
           aria-label={t('projects.toolbar.fieldsLabel')}
-          className={cn(workMenuContentClasses, 'flex w-filter-panel flex-col outline-none')}
+          // As tall as the window lets it be, scrolling inside past that (a short window, 200 % zoom), as More filters.
+          className={cn(
+            workMenuContentClasses,
+            'flex max-h-popover-room w-filter-panel flex-col overflow-y-auto overscroll-contain outline-none',
+          )}
         >
           <p className={cn(workMenuLabelClasses, 'm-0')}>{t('projects.toolbar.fieldsLabel')}</p>
           <VisuallyHidden id={MOVE_HINT_ID}>{t('projects.toolbar.fieldsMove')}</VisuallyHidden>
@@ -215,7 +228,8 @@ export const FieldsPopover = ({
               return (
                 <li
                   key={key}
-                  draggable
+                  // Only a shown column has a place the address keeps (`cols=`), so only a shown one is carried.
+                  draggable={on}
                   onDragStart={(event) => {
                     event.dataTransfer.effectAllowed = 'move';
                     event.dataTransfer.setData('text/plain', key);
@@ -226,7 +240,7 @@ export const FieldsPopover = ({
                     setDropOn(null);
                   }}
                   onDragOver={(event) => {
-                    if (dragging === null || dragging === key) return;
+                    if (dragging === null || dragging === key || hiddenSet.has(dragging)) return;
                     event.preventDefault();
                     setDropOn(key);
                   }}
@@ -235,13 +249,15 @@ export const FieldsPopover = ({
                   }}
                   onDrop={(event) => {
                     event.preventDefault();
-                    if (dragging !== null) move(dragging, placedBefore(order, dragging, key));
+                    if (dragging !== null)
+                      move(dragging, placedAmongShown(order, hiddenSet, dragging, key));
                     setDragging(null);
                     setDropOn(null);
                   }}
                   className={cn(
                     lineClasses,
-                    'cursor-grab transition-colors duration-hover ease-standard hover:bg-table-hover',
+                    on && 'cursor-grab',
+                    'transition-colors duration-hover ease-standard hover:bg-table-hover',
                     'relative',
                     dragging === key && 'opacity-carried',
                   )}
@@ -250,7 +266,7 @@ export const FieldsPopover = ({
                     // Where it lands: a 2 px line in the focus colour on the row's top edge, as a List row's drop.
                     <span
                       aria-hidden="true"
-                      className="pointer-events-none absolute inset-x-1 top-0 h-0-5 -translate-y-1/2 rounded-pill bg-focus-ring"
+                      className="pointer-events-none absolute inset-x-1 top-0 h-0-5 -translate-y-1/2 rounded-pill bg-focus-ring drop-line-forced"
                     />
                   ) : null}
                   <WorkGlyph name="grip" size="sm" className="shrink-0 text-ink-faint" />
@@ -302,6 +318,8 @@ export const FieldsPopover = ({
                     widths: [],
                   },
                   t('projects.toolbar.fieldsDefault'),
+                  // The button is disabled now: the focus goes to the popover, not to the page.
+                  DEFAULTS_FOCUS,
                 );
               }}
               className="press-icon inline-flex h-7 items-center rounded-md px-2 text-control text-ink transition-colors duration-hover ease-standard whitespace-nowrap hover:bg-table-hover focus-visible:-outline-offset-focus disabled:cursor-default disabled:text-ink-faint disabled:hover:bg-transparent"

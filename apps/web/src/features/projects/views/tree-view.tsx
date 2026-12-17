@@ -1313,7 +1313,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
               // Where the carried row lands: a 2px line in the focus colour across the title column (addendum A4).
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute top-0 right-0 left-11 h-0-5 -translate-y-1/2 rounded-pill bg-focus-ring"
+                className="pointer-events-none absolute top-0 right-0 left-11 h-0-5 -translate-y-1/2 rounded-pill bg-focus-ring drop-line-forced"
               />
             ) : null;
             if (line.kind === 'group') {

@@ -1516,6 +1516,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/views/view-state.test.ts'],
   },
   {
+    id: 'projects-list-column-moves-onto-hidden',
+    why: 'Alt+↑ in Fields swaps a shown column with a hidden neighbour, which the address cannot keep: it says the column moved and nothing moves (D-433)',
+    file: 'apps/web/src/features/projects/views/list-columns.ts',
+    find: '  const shown = [...shownOrder(order, hidden)];\n  const at = shown.indexOf(key);',
+    replace: '  const shown = [...order];\n  const at = shown.indexOf(key);',
+    tests: ['apps/web/src/features/projects/views/list-columns.test.ts'],
+  },
+  {
     id: 'projects-list-column-pinned-past-half',
     why: 'the box and Item stay pinned when they would take more than half the frame, leaving too little room to scroll the other columns into (D-433)',
     file: 'apps/web/src/features/projects/views/list-columns.ts',

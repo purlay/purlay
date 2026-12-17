@@ -42,6 +42,7 @@ import {
   widthsIn,
   widthsOf,
   widthsRecord,
+  withShownOrder,
   type ColumnWidths,
 } from './list-columns';
 import { filterAddress, filterIn } from './more-filters';
@@ -197,8 +198,7 @@ const colsIn = (
           (key) => key !== ITEM_COLUMN && LIST_COLUMNS.has(key),
         );
   const shown = new Set(asked);
-  const queue = [...asked];
-  const order = orderOf(base).map((key) => (shown.has(key) ? (queue.shift() ?? key) : key));
+  const order = withShownOrder(orderOf(base), asked);
   const hidden = [
     ...hiddenOf(base).filter((key) => !LIST_COLUMNS.has(key)),
     ...STANDARD_ORDER.filter((key) => !shown.has(key)),

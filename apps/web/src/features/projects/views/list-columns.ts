@@ -150,38 +150,63 @@ export const columnOrder = (asked: readonly string[] | undefined): readonly stri
   return [...kept, ...STANDARD_ORDER.filter((key) => !kept.includes(key))];
 };
 
-/** The order with `key` one place earlier (`-1`) or later (`1`); the same order where it cannot move. */
-export const movedColumn = (
-  order: readonly string[],
-  key: string,
-  step: -1 | 1,
-): readonly string[] => {
-  const at = order.indexOf(key);
-  const to = at + step;
-  if (at < 0 || to < 0 || to >= order.length) return order;
-  const next = [...order];
-  next.splice(at, 1);
-  next.splice(to, 0, key);
-  return next;
-};
-
-/** The order with `key` taken out and put just before `before` (a drop in Fields); the same order for a key it lacks. */
-export const placedBefore = (
-  order: readonly string[],
-  key: string,
-  before: string,
-): readonly string[] => {
-  if (key === before || !order.includes(key) || !order.includes(before)) return order;
-  const rest = order.filter((each) => each !== key);
-  rest.splice(rest.indexOf(before), 0, key);
-  return rest;
-};
-
 /** The shown columns past Item, in order. */
 export const shownOrder = (
   order: readonly string[],
   hidden: ReadonlySet<string>,
 ): readonly string[] => order.filter((key) => !hidden.has(key));
+
+/**
+ * `order` with the columns of `shown` written, in `shown`'s order, into the places those columns hold; every other column keeps its
+ * own. An address names only the shown columns (`cols=`), so this is how it is read, and how Fields moves one (D-433).
+ */
+export const withShownOrder = (
+  order: readonly string[],
+  shown: readonly string[],
+): readonly string[] => {
+  const asked = new Set(shown);
+  const queue = [...shown];
+  return order.map((key) => (asked.has(key) ? (queue.shift() ?? key) : key));
+};
+
+/**
+ * A shown column one shown place earlier (`-1`) or later (`1`), past any hidden column between: what the address can keep. The
+ * same order for a hidden column, a key no column has, or a column at either end.
+ */
+export const movedAmongShown = (
+  order: readonly string[],
+  hidden: ReadonlySet<string>,
+  key: string,
+  step: -1 | 1,
+): readonly string[] => {
+  const shown = [...shownOrder(order, hidden)];
+  const at = shown.indexOf(key);
+  const to = at + step;
+  const other = shown[to];
+  if (at < 0 || other === undefined) return order;
+  shown[to] = key;
+  shown[at] = other;
+  return withShownOrder(order, shown);
+};
+
+/**
+ * A shown column dropped on a row of Fields: put just before that row's column, or, a hidden row's, before the next shown column
+ * after it (at the end where none is). The same order for a hidden column, itself, or a key no column has.
+ */
+export const placedAmongShown = (
+  order: readonly string[],
+  hidden: ReadonlySet<string>,
+  key: string,
+  before: string,
+): readonly string[] => {
+  if (key === before || hidden.has(key) || !order.includes(key) || !order.includes(before))
+    return order;
+  const rest = shownOrder(order, hidden).filter((each) => each !== key);
+  const next = order.slice(order.indexOf(before)).find((each) => rest.includes(each));
+  const shown = [...rest];
+  shown.splice(next === undefined ? shown.length : shown.indexOf(next), 0, key);
+  return withShownOrder(order, shown);
+};
 
 /** The columns drawn: the box, Item, then the shown ones in order (D-429's `aria-colindex` places). */
 export const drawnColumns = (
@@ -275,7 +300,11 @@ export const columnTemplate = (
   drawn: readonly string[],
   widths: ColumnWidths,
   frame: number,
-): { readonly template: string; readonly pinned: boolean; readonly width: number } => {
+): {
+  readonly template: string;
+  readonly pinned: boolean;
+  readonly width: number;
+} => {
   const item = widthOf(widths, ITEM_COLUMN);
   const total = drawn.reduce(
     (sum, key) => sum + (key === BOX_COLUMN ? BOX_WIDTH : widthOf(widths, key)),
@@ -292,7 +321,11 @@ export const columnTemplate = (
           : `${String(widthOf(widths, key))}px`,
     )
     .join(' ');
-  return { template, pinned, width: total - item + (pinned ? capped : item) };
+  return {
+    template,
+    pinned,
+    width: total - item + (pinned ? capped : item),
+  };
 };
 
 /** A saved view's hidden fields with every column shipped after it was last saved hidden too, sorted. */

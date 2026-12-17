@@ -36,7 +36,7 @@ export interface ListColumn {
 export const ITEM_COLUMN = 'title';
 /** The box that chooses a row: always first, 36 px, no key a view keeps. */
 const BOX_COLUMN = 'check';
-const BOX_WIDTH = 36;
+const BOX_WIDTH = lengthPx['space-9'];
 
 const COLUMNS: readonly ListColumn[] = [
   {

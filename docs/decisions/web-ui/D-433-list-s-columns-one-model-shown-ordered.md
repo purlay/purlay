@@ -69,6 +69,11 @@ none and opened a view holding them as one it would not save over.
 The places stay right as columns hide or move: `aria-colcount` is the number drawn and each cell's `aria-colindex` its place in
 the drawn order; a head that held the grid's tab stop and is hidden hands it back to the row (D-429).
 
+**Exceptions to the design gate (D-401).** Two values stand outside the tokens, named in `packages/tokens/exceptions.json`:
+`list-column-bounds` (each column's least and most width and the pinned Item's 40 %, limits a width is clamped to; the defaults
+are the `size-list-*` tokens) and `fields-word-below-desk` (the Fields button's word clipped below a desk, so its name still
+starts with it).
+
 **Deviation from the spec.** The spec moves the density switch into Fields and shortens the Fields button below 1280 px. The
 tokens have no 1280 line, and a token needs its own pull request, so this uses the desk line (1360 px).
 

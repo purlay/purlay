@@ -209,7 +209,7 @@ moves toward the scale. A use of one is reported by `bun run design:report`, not
 
 ## Named exceptions
 
-44 exceptions in `packages/tokens/exceptions.json`, the only way past a hard design gate (D-401): a raw
+46 exceptions in `packages/tokens/exceptions.json`, the only way past a hard design gate (D-401): a raw
 value, a place the scanner cannot read, a contrast under its floor. Each names its sites by content, its value, why, and the
 record that allows it and names it.
 
@@ -233,7 +233,7 @@ record that allows it and names it.
 | `arrival-glow` | calc-factor | 800ms (4 × duration-arrive) | The arrival’s glow fades in four times the rise (UX §9, D-387 §8); no step holds it. | D-401 | 1 |
 | `confetti-spin` | calc-factor | 0.45 of a piece’s spin | A confetti piece turns less than it travels; the celebration has its own cap. | D-401 | 1 |
 | `flex-basis-pair` | calc-factor | 160px (2 × space-20) | Two columns’ basis, a step doubled. | D-401 | 1 |
-| `radix-room` | not-understood | the room left in the viewport | Radix sets this at runtime to the room under or over the trigger; a menu’s and a popover’s height stops there. | D-401 | 5 |
+| `radix-room` | not-understood | the room left in the viewport | Radix sets this at runtime to the room under or over the trigger; a menu’s and a popover’s height stops there. | D-401 | 6 |
 | `drag-transform` | not-understood | the drag library’s transform | dnd-kit sets the dragged row’s transform at runtime. | D-401 | 3 |
 | `measured-positions` | not-understood | a position measured at runtime | A tip placed beside its mark, a confetti piece’s flight: measured or randomised when drawn. | D-401 | 2 |
 | `heat-stagger-index` | not-understood | a cell’s index (week × 7 + day) | The heat calendar’s stagger: the stylesheet multiplies a duration token by it. | D-401 | 1 |
@@ -248,7 +248,7 @@ record that allows it and names it.
 | `overscan-rows` | constant | 4, 6 rows | How many rows a window draws past its edge: a count, which places rows at their token heights. | D-401 | 7 |
 | `new-row-tint` | constant | 1200ms | The new row’s tint fades over 1.2s; no step holds it. Its motion moves onto the tokens in polish round 2’s motion PR. | D-401 | 1 |
 | `lifted-row-opacity` | constant | 0.96 | A dragged row’s opacity, kept in a constant; it moves into the opacity family (`cssVar`) in a follow-up. | D-401 | 1 |
-| `popover-placement` | raw-value | 4, 6, 8 px off the trigger; 8 or 16 px from the viewport edge | Radix places a menu, a popover and a tooltip by a number of px and takes no custom property. Found by the scanner’s new reach (any numeric attribute is judged now); reading them from lengthPx is the follow-up. | D-401 | 32 |
+| `popover-placement` | raw-value | 4, 6, 8 px off the trigger; 8 or 16 px from the viewport edge | Radix places a menu, a popover and a tooltip by a number of px and takes no custom property. Found by the scanner’s new reach (any numeric attribute is judged now); reading them from lengthPx is the follow-up. | D-401 | 34 |
 | `feed-motion-class` | not-understood | `animate-feed-${movement}` | The chat feed’s arrival motion picks its animation class by name at runtime, through classList, which no gate read before. Found by the scanner’s new reach; a table of whole class names replaces it in a follow-up. | D-401 | 1 |
 | `burn-up-label-offsets` | raw-value | 4, 8 and 16 off a point or the plot | The burn-up chart’s labels sit a few px off the point or the plot they name, in the chart’s own SVG space. | D-401 | 10 |
 | `burn-up-margins` | constant | margins 10, 26, 34; right 64 or 140; the tip 70 above | The burn-up chart’s plot margins and its tip’s offset, in the chart’s own SVG space. | D-401 | 4 |
@@ -259,6 +259,8 @@ record that allows it and names it.
 | `soft-control-edge` | contrast | 1.67–1.89:1 in light (3:1 and over in dark and midnight) | A control’s resting edge in the light theme is soft by design (D-247): the field’s fill and its label say it is a control, which WCAG 1.4.11 accepts when the boundary is not the only cue. It was held to 1.6 in pairs.ts; the floor is 3:1 now, so the soft edge is a decision the owner sees here instead of a lower number in a table. | D-401 | 6 |
 | `composer-focus-edge` | contrast | 1.65–2.77:1 | The focused composer’s edge is a neutral grey a step firmer than at rest; the caret is the other focus cue. It was held to 1.6 in pairs.ts; under the 3:1 floor it is a named exception until the composer’s focus is reviewed. | D-401 | 12 |
 | `calendar-week-columns` | calc-factor | one seventh of a week's width | A Calendar week has seven days (D-406): the divisor is a count of columns, not a length. A chip placed across the week counts its days in this width, so its place follows the week's width without a measurement. | D-406 | 1 |
+| `list-column-bounds` | constant | each column's least and most width in px; Item's 40 % of the frame | The List table spec's resize bounds per column (its defaults are the size-list-* tokens) and the pinned Item's cap: limits a width is clamped to, not drawn lengths. | D-433 | 2 |
+| `fields-word-below-desk` | raw-value | the word Fields out of sight below a desk | Below 1360 px the Fields button draws its glyph and count alone; its word stays its accessible name's start (WCAG 2.5.3), so it is clipped, not removed. | D-433 | 1 |
 
 ### `dashboard-dark-ramps`
 
@@ -372,6 +374,7 @@ record that allows it and names it.
 
 - `unresolved max-height var(--radix-dropdown-menu-content-available-height) max-h-menu-room in ROOM`
 - `unresolved max-height var(--radix-popover-content-available-height) max-h-popover-room in MoreFiltersPanel`
+- `unresolved max-height var(--radix-popover-content-available-height) max-h-popover-room in FieldsPopover`
 - `unresolved max-height var(--radix-dropdown-menu-content-available-height) max-h-menu-room in contentClasses`
 - `unresolved @utility max-h-popover-room { max-height: var(--radix-popover-content-available-height) }`
 - `unresolved @utility max-h-menu-room { max-height: var(--radix-dropdown-menu-content-available-height) }`
@@ -499,6 +502,8 @@ record that allows it and names it.
 - `raw-value collisionPadding={8} in AnchoredMenu`
 - `raw-value sideOffset={look === 'slip' ? (side === 'right' ? 8 : 6) : 4} in Tooltip`
 - `raw-value collisionPadding={8} in Tooltip`
+- `raw-value sideOffset={4} in FieldsPopover`
+- `raw-value collisionPadding={8} in FieldsPopover`
 
 ### `feed-motion-class`
 
@@ -581,3 +586,12 @@ record that allows it and names it.
 ### `calendar-week-columns`
 
 - `calc-factor @utility calendar-week { --calendar-column: calc(100% / 7) }`
+
+### `list-column-bounds`
+
+- `COLUMNS holds 44 64 80 96 140 160 180 240 280 720 in columnTemplate`
+- `ITEM_PINNED_SHARE = 0.4 in columnTemplate`
+
+### `fields-word-below-desk`
+
+- `raw-value max-desk:sr-only in FieldsPopover`

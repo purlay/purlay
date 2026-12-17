@@ -9,6 +9,7 @@
  * item keeps its line (review visual S10). The density is still this device's (`parts/density.ts`) until the List reads the
  * view's (plan PR 5c).
  */
+import { cssVar } from '@purlay/tokens';
 import * as Popover from '@radix-ui/react-popover';
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
@@ -47,6 +48,8 @@ export interface ListColumnsState {
 /** A line of the popover: 36 px, its grip, box, name and width in one row. */
 const lineClasses =
   'flex h-9 items-center gap-2 rounded-md pr-1 pl-2 text-control font-normal text-ink';
+/** The locked Item's box, and a row while it is carried: as a carried List row is left behind. */
+const DIMMED = cssVar('opacity-carried');
 const MOVE_HINT_ID = 'fields-move-hint';
 /** A change whose control is gone with it gives the focus to no box: to the popover itself. */
 const DEFAULTS_FOCUS = '';
@@ -213,7 +216,11 @@ export const FieldsPopover = ({
             {item === undefined ? null : (
               <li className={cn(lineClasses, 'text-ink-tertiary')}>
                 <WorkGlyph name="lock" size="sm" className="shrink-0" />
-                <span aria-hidden="true" className={cn(chooseBoxClasses(true), 'opacity-60')}>
+                <span
+                  aria-hidden="true"
+                  className={chooseBoxClasses(true)}
+                  style={{ opacity: DIMMED }}
+                >
                   <WorkGlyph name="check" size="xs" />
                 </span>
                 <span>{t(item.label)}</span>
@@ -259,8 +266,8 @@ export const FieldsPopover = ({
                     on && 'cursor-grab',
                     'transition-colors duration-hover ease-standard hover:bg-table-hover',
                     'relative',
-                    dragging === key && 'opacity-carried',
                   )}
+                  style={dragging === key ? { opacity: DIMMED } : undefined}
                 >
                   {dropOn === key ? (
                     // Where it lands: a 2 px line in the focus colour on the row's top edge, as a List row's drop.

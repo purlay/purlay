@@ -1605,6 +1605,22 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/palette/command-palette.test.tsx'],
   },
   {
+    id: 'projects-phone-sort-groups-unnamed',
+    why: "a phone's options lose their groups' names, so Status and Assignee are two same-named choices side by side (D-432)",
+    file: 'apps/web/src/features/projects/parts/work-menu.tsx',
+    find: '    <RadixMenu.Group aria-labelledby={labelId}>',
+    replace: '    <RadixMenu.Group>',
+    tests: ['apps/web/src/features/projects/project-screen.test.tsx'],
+  },
+  {
+    id: 'projects-phone-sort-kept-keys-take-the-first-way',
+    why: "a phone's sort line draws and says every kept key in the first key's direction, so a mixed chain reads wrong (D-432)",
+    file: 'apps/web/src/features/projects/views/sort-chain-line.tsx',
+    find: '            dir={link.dir}',
+    replace: '            dir={first.dir}',
+    tests: ['apps/web/src/features/projects/project-screen.test.tsx'],
+  },
+  {
     id: 'projects-phone-sort-never-turns',
     why: 'on a phone, which draws no column heads, the chosen sort key cannot be turned, so nothing sorts descending there (D-432)',
     file: 'apps/web/src/features/projects/project-head.tsx',
@@ -1667,6 +1683,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     find: '    if (chain.some((link) => link.key === key)) continue;\n',
     replace: '',
     tests: ['apps/web/src/features/projects/views/sort-chain.test.ts'],
+  },
+  {
+    id: 'projects-sort-full-toast-stacks',
+    why: 'a fourth sort asked again stacks another copy of the same toast instead of replacing it (D-432)',
+    file: 'apps/web/src/features/projects/views/tree-view.tsx',
+    find: "show({ message: t('projects.list.sortFull'), tag: 'sort-full' });",
+    replace: "show({ message: t('projects.list.sortFull') });",
+    tests: ['apps/web/src/features/projects/views/list-head.test.tsx'],
   },
   {
     id: 'projects-sort-lone-key-saved-as-sorts',

@@ -1805,6 +1805,393 @@
   }
 }
 
+/*
+ * The sign-in card (`UX.md` §11): the server's side in the navigation's own tone, the steps beside it. The card stands at the
+ * top and never re-centres, so a step of another height moves only its bottom edge. Under 900px the two sides become one
+ * column with the server's side as a row in its head; on a phone the card is the screen; in a short window (a phone on its side,
+ * a laptop with its keyboard up) the other ways in stand beside the password, so the password and its button are in view.
+ */
+@utility sign-in-ground {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  min-height: 100dvh;
+  padding: clamp(var(--space-6), 11vh, var(--space-30)) var(--space-6) var(--space-10);
+  background-image: linear-gradient(to bottom, var(--nav-surface), var(--nav-rail));
+  @media (width < 720px) {
+    align-items: stretch;
+    padding: 0;
+    background: var(--surface-100);
+  }
+  @media (height <= 640px) and (width >= 560px) {
+    align-items: flex-start;
+    padding: var(--space-2) var(--space-4);
+    background: linear-gradient(to bottom, var(--nav-surface), var(--nav-rail));
+  }
+}
+
+@utility sign-in-card {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  width: min(var(--size-settings), 100%);
+  overflow: clip;
+  border: var(--stroke-hairline) solid var(--border-subtle);
+  border-radius: var(--radius-overlay);
+  background: var(--surface-100);
+  box-shadow: var(--shadow-float);
+  /* On the light page the subtle hairline is next to nothing: the default edge keeps the card a shape. */
+  [data-theme='light'] & {
+    border-color: var(--border-default);
+  }
+  & label {
+    margin-bottom: var(--space-0-5);
+  }
+  /* Every control of the card is one height, the fields and the buttons under them. */
+  &
+    :is(
+      input,
+      button[type='submit'],
+      [data-door='control'],
+      .sign-in-ways > a,
+      [data-door='company'] button
+    ) {
+    height: var(--size-input);
+    border-radius: var(--radius-control);
+  }
+  & input {
+    transition-property: border-color, box-shadow;
+    transition-duration: var(--duration-feedback);
+    transition-timing-function: var(--easing-standard);
+  }
+  & input:not([aria-invalid='true']):hover {
+    border-color: var(--field-edge-hover);
+  }
+  /* The field's own edge takes the ring's colour and thickens inward; the outline stays for a contrast theme to draw. */
+  & input:focus-visible {
+    outline-color: transparent;
+    box-shadow: inset 0 0 0 var(--stroke-hairline) var(--focus-ring);
+  }
+  & input:not([aria-invalid='true']):focus-visible {
+    border-color: var(--focus-ring);
+  }
+  & input[aria-invalid='true']:focus-visible {
+    box-shadow: inset 0 0 0 var(--stroke-hairline) var(--danger);
+  }
+  /* A password manager's fill keeps the field's own ground. */
+  & input:autofill {
+    -webkit-text-fill-color: var(--ink);
+    caret-color: var(--ink);
+    box-shadow: inset 0 0 0 var(--space-12) var(--surface-100);
+  }
+  & input:autofill:focus-visible {
+    box-shadow:
+      inset 0 0 0 var(--stroke-hairline) var(--focus-ring),
+      inset 0 0 0 var(--space-12) var(--surface-100);
+  }
+  @media (width < 900px) {
+    grid-template-columns: minmax(0, 1fr);
+    width: min(var(--size-dialog), 100%);
+  }
+  @media (width < 720px) {
+    align-content: start;
+    width: 100%;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  @media (height <= 640px) and (width >= 560px) {
+    grid-template-columns: minmax(0, 1fr);
+    width: min(var(--size-dialog-lg), 100%);
+    border: var(--stroke-hairline) solid var(--border-subtle);
+    border-radius: var(--radius-overlay);
+    box-shadow: var(--shadow-float);
+    & input {
+      font-size: var(--text-lg);
+    }
+  }
+  @media (width < 720px), (pointer: coarse) {
+    &
+      :is(
+        input,
+        button[type='submit'],
+        [data-door='control'],
+        .sign-in-ways > a,
+        [data-door='company'] button
+      ) {
+      height: var(--size-touch);
+    }
+    /* 16px, so a phone does not zoom into the page on focus. */
+    & input {
+      font-size: var(--text-lg);
+    }
+    & [data-door='reveal'] {
+      width: var(--size-touch);
+      height: var(--size-touch);
+    }
+    & :is(summary, [data-door='back']) {
+      min-height: var(--size-touch);
+    }
+    /* A link in a line takes a finger's height without moving the line. */
+    & .sign-in-link {
+      display: inline-block;
+      padding-block: var(--space-3-5);
+      margin-block: calc(var(--space-3-5) * -1);
+    }
+  }
+}
+
+/* The server's side: the theme's navigation tone, which the hand-off turns into the workspace's navigation. */
 @utility sign-in-brand {
-  background: radial-gradient(ellipse at center, var(--accent-subtle), var(--nav-rail));
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-8);
+  min-width: 0;
+  padding: var(--space-10);
+  border-right: var(--stroke-hairline) solid var(--nav-border);
+  background: var(--nav-rail);
+  color: var(--nav-ink);
+  @media (width < 900px), ((height <= 640px) and (width >= 560px)) {
+    display: none;
+  }
+}
+
+/* The same, as a row in the card's head: on a phone a strip across the screen in the navigation's tone. */
+@utility sign-in-compact {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  @media (width < 900px) {
+    display: flex;
+    margin-bottom: var(--space-6);
+  }
+  @media (width < 720px) {
+    margin: calc(var(--space-5) * -1) calc(var(--space-6) * -1) var(--space-6);
+    padding: var(--space-3) var(--space-6);
+    border-bottom: var(--stroke-hairline) solid var(--nav-border);
+    background: var(--nav-rail);
+    color: var(--nav-ink);
+  }
+  @media (height <= 640px) and (width >= 560px) {
+    display: flex;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink);
+  }
+}
+
+@utility sign-in-wordmark {
+  font-size: var(--text-xl);
+  line-height: var(--leading-7);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-tight);
+  @media (width < 720px) {
+    font-size: var(--text-lg);
+  }
+}
+
+@utility sign-in-lede {
+  font-size: var(--text-2xl-plus);
+  line-height: var(--leading-7);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-tighter);
+}
+
+/* The server's name over its host, beside one glyph; in the compact head only the host, at its end. */
+@utility sign-in-server {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: var(--space-2-5);
+  row-gap: var(--space-0-5);
+  align-items: center;
+  margin-block: var(--space-3);
+  color: var(--nav-ink-muted);
+  & > [data-door='glyph'] {
+    grid-row: 1 / -1;
+  }
+  & > [data-door='host'] {
+    grid-column: 2;
+  }
+  & > b {
+    color: var(--nav-ink);
+  }
+  .sign-in-compact & {
+    grid-template-columns: minmax(0, 1fr);
+    text-align: end;
+    & > :is(b, [data-door='glyph']) {
+      display: none;
+    }
+    & > [data-door='host'] {
+      grid-column: 1;
+    }
+  }
+  @media (height <= 640px) and (width >= 560px) {
+    color: var(--ink-muted);
+  }
+}
+
+@utility sign-in-pane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+  padding: var(--space-12) var(--space-14);
+  & > * {
+    width: 100%;
+    max-width: var(--size-field);
+  }
+  @media (width < 900px) {
+    padding: var(--space-10);
+    & > * {
+      max-width: none;
+    }
+  }
+  @media (width < 720px) {
+    gap: var(--space-5);
+    padding: var(--space-5) var(--space-6) var(--space-8);
+    & > .sign-in-compact {
+      width: auto;
+    }
+  }
+  @media (height <= 640px) and (width >= 560px) {
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-6) var(--space-4);
+    & > * {
+      max-width: none;
+    }
+  }
+}
+
+/* One cell: while two steps cross, the card is as tall as the taller, so neither is cut. */
+@utility sign-in-steps {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+@utility sign-in-step {
+  grid-area: 1 / 1;
+  align-self: start;
+  min-width: 0;
+}
+
+@utility sign-in-title {
+  font-size: var(--text-display-size);
+  line-height: var(--text-display-leading);
+  font-weight: var(--text-display-weight);
+  letter-spacing: var(--text-display-tracking);
+  text-wrap: balance;
+  overflow-wrap: break-word;
+  @media (height <= 640px) and (width >= 560px) {
+    font-size: var(--text-title-size);
+    line-height: var(--text-title-leading);
+  }
+}
+
+@utility sign-in-head {
+  margin-bottom: var(--space-6);
+  @media (height <= 640px) and (width >= 560px) {
+    margin-bottom: var(--space-3);
+  }
+}
+@utility sign-in-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  @media (height <= 640px) and (width >= 560px) {
+    gap: var(--space-3);
+  }
+}
+@utility sign-in-columns {
+  @media (height <= 640px) and (width >= 560px) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: var(--space-8);
+    align-items: start;
+    & > .sign-in-head {
+      grid-column: 1 / -1;
+    }
+    /* The other ways in are read beside the password: the rule that parts them from what is above has nothing to part. */
+    & .sign-in-or {
+      margin-top: 0;
+    }
+  }
+}
+
+@utility sign-in-or {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-6) 0 var(--space-4);
+  &::before,
+  &::after {
+    content: '';
+    flex: 1;
+    border-top: var(--stroke-hairline) solid var(--border-subtle);
+  }
+}
+
+@utility sign-in-ways {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  & > a {
+    gap: var(--space-2);
+  }
+}
+
+@utility sign-in-link {
+  width: fit-content;
+  border-radius: var(--radius-sm);
+  color: var(--accent-text);
+  text-decoration-line: underline;
+}
+
+/* The app's code: large, in figures of one width. */
+@utility sign-in-code {
+  & input {
+    font-family: var(--font-mono);
+    font-size: var(--text-xl);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* What the card plays by itself (`UX.md` §9): it rises once as a person arrives, an answer rises into its line, the mark of a
+ * link sent settles. Each is an opacity fade over `duration-calm` where less motion is asked for. */
+@keyframes sign-in-rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-2));
+  }
+}
+@keyframes sign-in-says {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-1));
+  }
+}
+@keyframes sign-in-mark {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+@utility sign-in-enter {
+  animation: sign-in-rise var(--duration-panel) var(--easing-enter);
+  @media (prefers-reduced-motion: reduce) {
+    animation: fade-in var(--duration-calm) var(--easing-standard);
+  }
+}
+@utility sign-in-says {
+  animation: sign-in-says var(--duration-overlay) var(--easing-standard);
+  @media (prefers-reduced-motion: reduce) {
+    animation: fade-in var(--duration-calm) var(--easing-standard);
+  }
+}
+@utility sign-in-mark {
+  animation: sign-in-mark var(--duration-mark) var(--easing-spring) var(--duration-morph-delay) both;
+  @media (prefers-reduced-motion: reduce) {
+    animation: fade-in var(--duration-calm) var(--easing-standard);
+  }
 }

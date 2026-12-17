@@ -748,6 +748,8 @@ export const tr = {
   'signIn.password.missing': 'Parolanızı girin.',
   'signIn.capsLock': 'Caps Lock açık',
   'signIn.offline': 'Bağlantı yok. Bağlanınca oturum açabilirsiniz.',
+  // Read before the host, which is drawn without a label.
+  'signIn.server': 'Sunucu:',
   'signIn.password.wrong': 'E-posta ya da parola yanlış.',
   'signIn.password.tooMany': {
     other: 'Çok fazla deneme yapıldı. {count} dakika sonra yeniden deneyin.',

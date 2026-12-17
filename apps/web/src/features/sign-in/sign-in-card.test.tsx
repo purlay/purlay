@@ -205,6 +205,66 @@ describe('arriving', () => {
   });
 });
 
+describe('the card arriving', () => {
+  test('it rises at most once a visit: coming back to it is not arriving', async () => {
+    const before = await visit();
+    before.unmount();
+    const again = await visit();
+    expect(again.container.querySelector('.sign-in-card')?.classList).not.toContain(
+      'sign-in-enter',
+    );
+  });
+
+  test('a field the keyboard covers is brought into what is left of the window', async () => {
+    const viewport = Object.assign(new EventTarget(), { height: window.innerHeight });
+    Object.defineProperty(window, 'visualViewport', { configurable: true, value: viewport });
+    try {
+      const view = await visit();
+      const brought: unknown[] = [];
+      password(view).scrollIntoView = (options): void => {
+        brought.push(options);
+      };
+      act(() => {
+        password(view).focus();
+      });
+      viewport.dispatchEvent(new Event('resize'));
+      expect(brought).toEqual([]);
+      viewport.height = window.innerHeight / 2;
+      viewport.dispatchEvent(new Event('resize'));
+      expect(brought).toEqual([{ block: 'center' }]);
+    } finally {
+      Reflect.deleteProperty(window, 'visualViewport');
+    }
+  });
+});
+
+describe('which server it is', () => {
+  const instance = (displayName: string): Partial<Api> => ({
+    instanceInfo: () =>
+      Promise.resolve({
+        displayName,
+        supportUrl: 'https://help.example.test/',
+        allowedEmailDomains: ['example.test'],
+        requireAccountApproval: true,
+      }),
+  });
+
+  test('the host is said beside the name its administrator gave it, and what joining takes is kept', async () => {
+    const view = await visit(instance('Acme Mühendislik'));
+    const server = view.getAllByText(window.location.host)[0]?.closest('p');
+    expect(server?.textContent).toBe(`Acme MühendislikServer: ${window.location.host}`);
+    expect(view.getByText(/example\.test$/)).toBeDefined();
+    expect(view.getByText('New accounts need administrator approval.')).toBeDefined();
+    expect(view.getByRole('link', { name: 'Contact support' })).toBeDefined();
+  });
+
+  test('a server with no name of its own is its host alone', async () => {
+    const view = await visit(instance('Purlay'));
+    const server = view.getAllByText(window.location.host)[0]?.closest('p');
+    expect(server?.textContent).toBe(`Server: ${window.location.host}`);
+  });
+});
+
 describe('a refusal', () => {
   test('wrong: the password is marked, focused and selected, and read once, as its description', async () => {
     const view = await visit({

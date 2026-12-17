@@ -10,9 +10,11 @@ import { Icon } from '../../components/icon';
 import { useI18n } from '../../i18n/i18n-provider';
 import { Button } from '../../ui/button';
 import { useOnline } from '../../ui/online';
+import { DoorSteps } from './door-steps';
 import { PasswordStep, type Typed } from './password-step';
 import { heldAddress, releaseAddress } from './reset-handoff';
 import { SecondStepForm } from './second-step-form';
+import { useFieldInView } from './use-field-in-view';
 
 type Step =
   | {
@@ -65,17 +67,33 @@ const LinkSent = ({
     said.current?.focus();
   }, []);
   return (
-    <section className="flex w-full flex-col items-start gap-3 text-left">
-      <h1 className="text-balance text-display">{t('signIn.reset.sentTitle')}</h1>
-      <p ref={said} tabIndex={-1} className="text-pretty text-body text-ink-muted">
+    <section className="flex w-full flex-col items-start text-left">
+      <span
+        aria-hidden="true"
+        className="sign-in-mark mb-4 inline-flex size-avatar-lg items-center justify-center rounded-pill bg-accent-subtle text-accent-text"
+      >
+        <Icon name="send" />
+      </span>
+      <h1 className="sign-in-title">{t('signIn.reset.sentTitle')}</h1>
+      <p
+        ref={said}
+        tabIndex={-1}
+        className="mt-1 mb-4 text-pretty break-words text-body text-ink-muted outline-none"
+      >
         {t('signIn.email.sent', { email, minutes: SIGN_IN_LINK_TTL_MINUTES })}
       </p>
-      <Button variant="ghost" onClick={onAnother}>
+      <Button variant="ghost" data-door="control" className="-ml-4" onClick={onAnother}>
         {t('signIn.email.another')}
       </Button>
     </section>
   );
 };
+
+interface Visit {
+  readonly key: number;
+  readonly step: Step;
+  readonly back: boolean;
+}
 
 export const SignInSteps = ({
   withPassword,
@@ -90,14 +108,18 @@ export const SignInSteps = ({
 }: SignInStepsProps): React.JSX.Element => {
   const { t } = useI18n();
   const online = useOnline();
+  useFieldInView();
   const offline = useRef<HTMLParagraphElement>(null);
   // An address carried from the reset card, when a person came back from it (`reset-handoff.ts`).
   const [typed, setTyped] = useState<Typed>(() => ({ email: heldAddress(), password: '' }));
-  const [step, setStep] = useState<Step>(() => ({
-    at: 'password',
-    focus: focusOnArrival(heldAddress()),
-    said: null,
+  const [visit, setVisit] = useState<Visit>(() => ({
+    key: 0,
+    step: { at: 'password', focus: focusOnArrival(heldAddress()), said: null },
+    back: false,
   }));
+  const go = (step: Step, back: boolean): void => {
+    setVisit((from) => ({ key: from.key + 1, step, back }));
+  };
   // What was carried here is used; it is not kept for the next visit.
   useEffect(() => {
     releaseAddress();
@@ -105,6 +127,63 @@ export const SignInSteps = ({
   const goToOffline = (): void => {
     offline.current?.focus();
   };
+
+  const content = (step: Step): React.JSX.Element => {
+    switch (step.at) {
+      case 'password':
+        return (
+          <div className="sign-in-columns">
+            <div className="sign-in-head">
+              <h1 className="sign-in-title">{t('signIn.title')}</h1>
+              {lead}
+            </div>
+            <PasswordStep
+              typed={typed}
+              focus={step.focus}
+              said={step.said}
+              withPassword={withPassword}
+              mail={mail}
+              {...(forgot === undefined ? {} : { forgot })}
+              {...(noteId === undefined ? {} : { noteId })}
+              identify={identify}
+              onSignedIn={onSignedIn}
+              onSecondStep={(now) => {
+                setTyped(now);
+                go({ at: 'code' }, false);
+              }}
+              onLinkSent={(now) => {
+                setTyped(now);
+                go({ at: 'sent' }, false);
+              }}
+              onOffline={goToOffline}
+            />
+            <div data-glides="">{beside}</div>
+          </div>
+        );
+      case 'code':
+        return (
+          <SecondStepForm
+            email={typed.email}
+            identify={identify}
+            onSignedIn={onSignedIn}
+            onRestart={(said) => {
+              go({ at: 'password', focus: 'password', said }, true);
+            }}
+            onOffline={goToOffline}
+          />
+        );
+      case 'sent':
+        return (
+          <LinkSent
+            email={typed.email}
+            onAnother={() => {
+              go({ at: 'password', focus: 'email', said: null }, true);
+            }}
+          />
+        );
+    }
+  };
+
   return (
     <>
       {!online && (
@@ -120,54 +199,7 @@ export const SignInSteps = ({
         </p>
       )}
       {note}
-      {step.at === 'password' && (
-        <>
-          <div className="flex min-w-0 flex-col gap-2">
-            <h1 className="min-w-0 break-words text-balance text-display">{t('signIn.title')}</h1>
-            {lead}
-          </div>
-          <PasswordStep
-            typed={typed}
-            focus={step.focus}
-            said={step.said}
-            withPassword={withPassword}
-            mail={mail}
-            {...(forgot === undefined ? {} : { forgot })}
-            {...(noteId === undefined ? {} : { noteId })}
-            identify={identify}
-            onSignedIn={onSignedIn}
-            onSecondStep={(now) => {
-              setTyped(now);
-              setStep({ at: 'code' });
-            }}
-            onLinkSent={(now) => {
-              setTyped(now);
-              setStep({ at: 'sent' });
-            }}
-            onOffline={goToOffline}
-          />
-          {beside}
-        </>
-      )}
-      {step.at === 'code' && (
-        <SecondStepForm
-          email={typed.email}
-          identify={identify}
-          onSignedIn={onSignedIn}
-          onRestart={(said) => {
-            setStep({ at: 'password', focus: 'password', said });
-          }}
-          onOffline={goToOffline}
-        />
-      )}
-      {step.at === 'sent' && (
-        <LinkSent
-          email={typed.email}
-          onAnother={() => {
-            setStep({ at: 'password', focus: 'email', said: null });
-          }}
-        />
-      )}
+      <DoorSteps step={{ key: visit.key, content: content(visit.step) }} back={visit.back} />
     </>
   );
 };

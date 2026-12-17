@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import type { OwnAdmission } from '@purlay/types';
+import type { InstanceInfo, OwnAdmission } from '@purlay/types';
 import { useApi } from '../../data/api-provider';
 import { useI18n } from '../../i18n/i18n-provider';
 import { Button } from '../../ui/button';
@@ -21,28 +21,21 @@ export const useOwnAdmission = (enabled: boolean): ReturnType<typeof useQuery<Ow
     refetchInterval: (query) => (query.state.data?.state === 'pending' ? 5_000 : false),
   });
 };
-export const InstanceIdentity = (): React.JSX.Element | null => {
+/** This server's public identity, or `undefined` until it has answered, or where it could not. */
+export const useInstanceInfo = (): InstanceInfo | undefined => {
   const api = useApi();
-  const { t } = useI18n();
-  const query = useQuery({
+  return useQuery({
     queryKey: ['instance'],
     queryFn: async ({ signal }) => await api.instanceInfo(signal),
     retry: false,
-  });
-  if (query.data === undefined) return null;
-  const info = query.data;
-  if (
-    info.displayName === 'Purlay' &&
-    info.allowedEmailDomains.length === 0 &&
-    !info.requireAccountApproval &&
-    info.supportUrl === null
-  )
-    return null;
+  }).data;
+};
+
+/** What an account here takes, and who to ask: nothing where the server asks nothing. */
+export const InstanceRules = ({ info }: { readonly info: InstanceInfo }): React.JSX.Element => {
+  const { t } = useI18n();
   return (
-    <div className="flex flex-col items-center gap-2 text-center">
-      {info.displayName !== 'Purlay' && (
-        <p className="text-title text-ink break-words">{info.displayName}</p>
-      )}
+    <>
       {info.allowedEmailDomains.length > 0 && (
         <p className="text-caption text-ink-muted break-words">
           {t('admission.domains', { domains: info.allowedEmailDomains.join(', ') })}
@@ -56,6 +49,26 @@ export const InstanceIdentity = (): React.JSX.Element | null => {
           {t('admission.support')}
         </a>
       )}
+    </>
+  );
+};
+
+export const InstanceIdentity = (): React.JSX.Element | null => {
+  const info = useInstanceInfo();
+  if (info === undefined) return null;
+  if (
+    info.displayName === 'Purlay' &&
+    info.allowedEmailDomains.length === 0 &&
+    !info.requireAccountApproval &&
+    info.supportUrl === null
+  )
+    return null;
+  return (
+    <div className="flex flex-col items-center gap-2 text-center">
+      {info.displayName !== 'Purlay' && (
+        <p className="text-title text-ink break-words">{info.displayName}</p>
+      )}
+      <InstanceRules info={info} />
     </div>
   );
 };

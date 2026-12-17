@@ -502,24 +502,20 @@ describe('the sign-in screen', () => {
     expect(within(view.getByRole('main')).queryByRole('status')).toBeNull();
   });
 
-  test('the brand panel and sign-in form share a responsive layout with decorative marks', async () => {
+  test('the server’s side stands beside the steps, and again in their head for a narrow window, its marks decorative', async () => {
     const view = await visit('/sign-in', out());
     const main = view.getByRole('main');
     const title = within(main).getByRole('heading', { level: 1, name: 'Sign in to Purlay' });
-    const formPanel = title.closest('section');
-    const layout = formPanel?.parentElement;
-    expect(layout?.classList.contains('grid-cols-2')).toBe(true);
-    expect(layout?.classList.contains('max-phone:grid-cols-1')).toBe(true);
-    const brand = formPanel?.previousElementSibling;
-    const marks = brand?.querySelectorAll('img') ?? [];
-    expect(marks).toHaveLength(2);
-    for (const mark of marks) {
-      expect(mark.getAttribute('src')).toBe('/purlay-mark.svg');
-      expect(mark.getAttribute('alt')).toBe('');
+    const pane = title.closest('section');
+    expect(pane?.parentElement?.classList.contains('sign-in-card')).toBe(true);
+    const sides = [pane?.previousElementSibling, pane?.firstElementChild];
+    expect(sides.map((side) => side?.classList[0])).toEqual(['sign-in-brand', 'sign-in-compact']);
+    for (const side of sides) {
+      const mark = side?.querySelector('img');
+      expect(mark?.getAttribute('src')).toBe('/purlay-mark.svg');
+      expect(mark?.getAttribute('alt')).toBe('');
+      expect(side?.querySelector('[aria-hidden="true"]')?.textContent).toBe('Purlay');
     }
-    expect(brand?.querySelector('[aria-hidden="true"]')?.textContent).toBe('Purlay');
-    expect(marks[0]?.classList.contains('max-phone:block')).toBe(true);
-    expect(marks[1]?.classList.contains('max-phone:hidden')).toBe(true);
     expect(within(main).queryByRole('img')).toBeNull();
     expect(view.getByRole('link', { name: 'Continue with GitHub' }).className).toContain('w-full');
   });

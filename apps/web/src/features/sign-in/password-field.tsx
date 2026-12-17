@@ -70,7 +70,8 @@ export const PasswordField = ({
           type="button"
           aria-label={t('signIn.password.show')}
           aria-pressed={shown}
-          className="inline-flex size-8 items-center justify-center rounded-sm text-ink-subtle transition-colors duration-hover ease-standard hover:bg-surface-200 hover:text-ink aria-pressed:text-accent-text max-phone:size-touch"
+          data-door="reveal"
+          className="inline-flex size-8 items-center justify-center rounded-sm text-ink-subtle transition-colors duration-hover ease-standard hover:bg-surface-200 hover:text-ink aria-pressed:text-accent-text"
           onMouseDown={(event) => {
             // The press would take the focus, and the caret with it.
             event.preventDefault();

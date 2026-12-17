@@ -7,6 +7,7 @@ import { installDom } from '../testing/dom';
 import { describe, expect, mock, test } from 'bun:test';
 import { fireEvent } from '@testing-library/react';
 import { expectNoAxeViolations } from '../testing/axe';
+import { tabOrder } from '../testing/focus';
 import { person } from '../testing/user';
 import { renderApp } from '../testing/render';
 import { Button } from './button';
@@ -109,6 +110,33 @@ describe('SkipLink', () => {
 });
 
 describe('TextField', () => {
+  test('its slots are opt-in: the end of the label row follows the field for Tab, and a control sits inside the field', async () => {
+    const { getByLabelText, container } = await renderApp(
+      <>
+        <TextField
+          label="Password"
+          describedBy="said"
+          labelEnd={<a href="/forgot">Forgot?</a>}
+          trailing={<button type="button">Show</button>}
+        />
+        <p id="said">Wrong.</p>
+      </>,
+    );
+    const field = getByLabelText('Password');
+    expect(tabOrder(container).map((stop) => stop.textContent)).toEqual(['', 'Show', 'Forgot?']);
+    expect(field.getAttribute('aria-describedby')).toBe('said');
+    // Room for the control, so a long value never runs under it.
+    expect(field.className).toContain('pr-11');
+    await expectNoAxeViolations(container);
+  });
+
+  test('with no slot it is drawn exactly as it was', async () => {
+    const { container } = await renderApp(<TextField label="Name" />);
+    const box = container.firstElementChild;
+    expect(box?.className).toBe('flex flex-col gap-1');
+    expect([...(box?.children ?? [])].map((child) => child.tagName)).toEqual(['LABEL', 'INPUT']);
+  });
+
   test('the label names the input', async () => {
     const { getByLabelText } = await renderApp(<TextField label="Name" />);
     expect(getByLabelText('Name').tagName).toBe('INPUT');

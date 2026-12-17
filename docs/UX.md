@@ -1373,7 +1373,7 @@ missing specified behaviour and does not merge.
 | Thread | n/a — never rendered empty; a link to a root the channel does not hold says so in the panel | Skeleton under the root, in the panel | Retry in the panel, root intact; a root that could not be read back, Retry in its place |
 | No workspace (`/`) | "You are not in a workspace yet" + the form to make one, where this server would let the person; otherwise "Ask for an invitation" and no form — never a form that would be refused (D-155). A refusal anyway, the rule having changed under the form, says to ask for an invitation above its button | n/a — the session gate's skeleton | The form's failures above its button or under the field they name |
 | Invitation | n/a — a link always names a workspace or says it does not open | Skeleton card | "This invitation does not open" + the way home; any other failure, Retry |
-| Sign-in | **A server with neither way connected** (a fresh one, waiting for its setup): *This server is not set up yet* — *Neither GitHub nor an emailed link is connected yet, but you can still sign in with a password. If you run this server, you can finish setting it up in the browser.* — and one link, **Set up this server**, which opens `/setup`, above the password form, which is never absent (R30). Otherwise the screen offers what the server has connected: GitHub's button where an app is, the link action where it sends mail, the password form always, and nothing until the server has said (D-138, D-179) | A skeleton the height of the button, announced as loading, until the server says what it offers; the email form's button is busy while it asks | The methods cannot be read (after a few automatic tries): the GitHub button stays, as it was before the screen asked at all, the password form stays (it does not depend on the answer) without the link action, and one small line says *We could not check which sign‑in options this server offers.* with **Try again** — the server answers a button it should not have offered with a defined 404 (`API.md`), and a failed round trip is already said here. One sentence per reason a sign-in came back unfinished (`API.md` §2): what happened, then what to do, above the same button (D-121); `email-taken` has two, chosen by whether the email form is shown. The email form: the same sentence whatever the address once asked, a refused address under the field, "switched off" or the failure above its button |
+| Sign-in | **A server with neither way connected** (a fresh one, waiting for its setup): *This server is not set up yet* — *Neither GitHub nor an emailed link is connected yet, but you can still sign in with a password. If you run this server, you can finish setting it up in the browser.* — and one link, **Set up this server**, which opens `/setup`, under the password form, which is never absent (R30). Otherwise the screen offers what the server has connected: GitHub's button where an app is, the link action where it sends mail, the password form always, and no other way until the server has said (D-138, D-179) | The password form is there from the first frame; a skeleton the height of a button, announced as loading, stands for the other ways until the server says what it offers; the button is busy while it asks | The methods cannot be read (after a few automatic tries): the GitHub button stays, as it was before the screen asked at all, the password form stays (it does not depend on the answer) without the link action, and one small line says *Which ways of signing in this server offers could not be read.* with **Try again** — the server answers a button it should not have offered with a defined 404 (`API.md`), and a failed round trip is already said here. One sentence per reason a sign-in came back unfinished (`API.md` §2): what happened, then what to do, above the same button (D-121); `email-taken` has two, chosen by whether the email form is shown. The email form: the same sentence whatever the address once asked, a refused address under the field, "switched off" or the failure above its button |
 | Setup wizard (`/setup`) | n/a — a first step is always the code | Skeleton while the status is asked; each **Try the connection** busy while it calls out | A wrong code under its field; five wrong codes, said as a lock with the time it ends and that a restart ends it; setup not available — finished, or held by another browser, which the server does not tell apart (`API.md` §2) — said as one page naming both, with the fifteen minutes and the restart; too many tries from this browser, said with the wait; a failed try as its reason's three parts and nothing saved (§11); a finish refused, with the way back to a step that would allow it |
 | Sign-up | n/a — a form, always | The button busy while it asks | On an *invite-only* server without an invitation, one sentence that an invitation is needed, with what to do; an address refused under the field; "switched off" or the failure above the button (D-179) |
 | A workspace with nobody else | "Only you are here for now" + **Invite people** | n/a — the sidebar's skeleton | A send that fails says *not sent* and keeps the link to copy (D-179) |
@@ -1487,8 +1487,12 @@ and Turkish addresses the person as *siz*, with a control's command left as the 
     milestone.
   - **Reduced motion is honoured entirely.** Under `prefers-reduced-motion: reduce` every duration is 0ms, nothing slides,
     grows, springs or throws confetti, and a position changes at once (`ui/reduced-motion.ts`); a test asserts each moving
-    component draws no movement class under it. The one exception is the left menu's transitions (§2), which fade over
-    `duration-calm` (100 ms) on opacity alone, so a change of module is still seen (D-376).
+    component draws no movement class under it. Two exceptions fade over `duration-calm` (100 ms) on
+    opacity alone, so the change is still seen: the left menu's transitions (§2, D-376) and the sign-in card (§11, D-434).
+  - **The hand-off** (D-434). A sign-in made on the card becomes the workspace in one movement: the card's server side grows into
+    the rail and the sidebar in 250ms while the card leaves in 100ms and the workspace comes in over 200ms. In a narrow
+    window, whose navigation is a drawer, the two pages cross. It starts when the identity is known and delays nothing: where
+    it cannot run, the page changes.
 - **Dark first.** Screens are designed in the dark theme first and checked in all three — light, dark and midnight — with
   computed contrast and a visual snapshot each; the light theme is not the one that is right by default.
 - **Radius / elevation:** one ladder, 4, 8, 12, 16 and the pill (D-404): 8px for a control and a row, 12px for a card and a
@@ -1690,24 +1694,36 @@ mark settles; an error nudges its field once. Each lasts 0.2 second, from the mo
 tokens (`duration-step`, `duration-mark`, `duration-nudge`, within the token gate of §9), and none loops. Under `prefers-reduced-motion: reduce` **nothing animates**: the step simply
 changes. A test asserts it, since a rule left to taste is skipped.
 
-**Sign-in, as it changes.** Under the one card — *Sign in to Purlay*, *Continue to your workspace* — the
-GitHub button, *or*, the email field and **Send a sign-in link**, and at the foot *No account yet?
-**Create account***. Each way is offered only where the server connected it, so a GitHub-only server
-shows the one button and a mail-only server the field. A person who sent themselves a link is shown
-*Check your email*: the address, *the link is valid for fifteen minutes*, **Send again** and **Change
-address**. **The password is offered** (R30) unless the server's administrator turned password sign-in off
-(D-239), because the administrator the setup made has one on a server with mail and on one without: under the GitHub button the card has an email field, a password
-field and **Sign in**, and — only where the server sends mail — **Email me a sign-in link instead**, which
-asks for a link to the address typed. The fields are named for a password manager (`username`,
-`current-password`). A wrong address, a wrong password and an account with no password get the one
-sentence *Wrong email or password.*, so the screen never says which accounts exist. Ten wrong passwords
-for an address from this browser's network, or twenty for any addresses, in fifteen minutes, and the
-screen says *Too many attempts. Try again in N minutes.* from `Retry-After` — never that the account is
-locked, for it is not (D-179 §4); a server that did not answer is not blamed on the person. At the foot,
-where the policy is *open*, *No account yet? **Create an account*** (the sign-up screen); where it is
-*invite-only*, *Accounts are created by invitation.*, with no link. With password sign-in off the card has no
-password form — GitHub, single sign-on and, where mail is sent, the link — and a password tried from a page
-opened before it went off is told *This server no longer signs in with a password.*
+**Sign-in** (D-434). One card with two sides. The server's side, in the navigation's tone: the mark, the name its administrator gave
+the server, its host, and at its foot what Purlay is. The other: *Sign in to Purlay*, an email field, a password field, **Sign in**,
+and, under *or*, the other ways in. Under 900px the server's side is a row in the card's head, on a phone the card is the
+screen, and in a short window the other ways stand beside the password. The card's top never moves: each step sizes the card,
+and only its bottom edge follows. With a pointer the address has the focus on arrival (the password, where the address is
+known); on touch nothing has, so no keyboard opens unasked.
+
+Each way is offered only where the server connected it: GitHub, Google, single sign-on, the company's door, and **Email me a
+sign-in link instead**, which asks for a link to the address typed, only where the server sends mail. **The password is
+offered** (R30) unless the server's administrator turned password sign-in off (D-239); then the card asks the address for a link,
+where mail is sent, and a password tried from a page opened before is told *This server no longer signs in with a password.*
+The form does not wait for the server's word on the other ways. The fields are named for a password manager (`username`,
+`current-password`), the password can be shown and is a password again as the request leaves, and Caps Lock is said while it is
+on. At the foot, where the policy is *open*, *No account yet? **Create an account***; where it is *invite-only*, *Accounts are
+created by invitation.*; and what the server says of joining it.
+
+**What it answers.** One line is kept under the password for an answer, so the usual sentence moves nothing. A wrong address, a
+wrong password and an account with no password get the one sentence *Wrong email or password.*, so the screen never says
+which accounts exist; the password is marked, selected and focused. Ten wrong passwords for an address from this browser's
+network, or twenty for any addresses, in fifteen minutes, and it says *Too many attempts. Try again in N minutes.* from
+`Retry-After`: a wait, not a fault, in the warning tone, with the button held and the minutes counting down, let go by another
+address — never that the account is locked, for it is not (D-179 §4). A server that did not answer is not blamed on the
+person. Offline, a line at the top says so and nothing is sent. Each answer is read once: by the focus that moves to its field, or
+else by a live region.
+
+**Its steps.** A right password of an account with two-step verification leads to the code: its own title, whose sign-in it is,
+**Start over**, and a field that sends itself at the app's sixth digit (a backup code waits for **Verify**). A link asked for leads
+to *Check your email*, with the address and **Use another address**, which comes back to the field as typed. The step that leaves goes
+the way the person goes, out in 100ms, and the next comes in over 200ms. Signed in, the button says so once the identity is read,
+and the card becomes the workspace (§9).
 
 **A forgotten password** (D-363). Under the password field, where the server can send mail, **Forgot your
 password?** goes to `/sign-in/reset` carrying the typed address in memory only; where passwords sign in but
@@ -1727,11 +1743,12 @@ A change that worked is its own card — *Password changed*, every other session
 opens no session, keeps two-step verification on, and hands the address back to the sign-in card under a
 confirmation. A person signed in as that address is told before, that the change signs them out here too.
 
-**Motion on these cards.** A card that replaces another on the same screen — the sign-in's form, its second step
-and its *link sent*; the reset's *ask*, *sent*, *choose* and *done* — steps in from the right, and from the left
-when it goes back (`duration-step`, as the setup's steps do); a refusal rises into place (`animate-rise-in`);
-the mark of a moment that passed settles (`duration-mark`). The card a person arrives on does not move. Under
-`prefers-reduced-motion: reduce` none of it is drawn (`ui/motion.ts`); a test asserts it.
+**Motion on these cards.** A card that replaces another on the same screen — the reset's *ask*, *sent*, *choose* and
+*done* — steps in from the right, and from the left when it goes back (`duration-step`, as the setup's steps do); a
+refusal rises into place (`animate-rise-in`); the mark of a moment that passed settles (`duration-mark`). The card a
+person arrives on does not move. Under `prefers-reduced-motion: reduce` none of it is drawn (`ui/motion.ts`); a test
+asserts it. The sign-in card has its own (D-434): it rises once on arrival (250ms, its fields ready from the first frame), its
+steps cross as above, what is under a longer answer glides, and under reduced motion each is a fade over `duration-calm`.
 
 **Turning on two-step verification first** (D-239). Where the server requires it, a person signed in whose
 account has a password and whose second step is off sees, at any address of the application, only a card on

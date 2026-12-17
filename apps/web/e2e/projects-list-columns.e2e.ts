@@ -195,6 +195,54 @@ test.describe('the List’s columns (D-433)', () => {
     await expect(grid).toHaveAttribute('data-scrolled-x', '');
   });
 
+  test('a head the keys reach is scrolled whole into sight, clear of the pinned Item, both ways and to either end', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    await page.setViewportSize({ width: 720, height: 900 });
+    const { path, name } = await aProject({ signIn, api, tenant });
+    await page.goto(
+      `${path}?cols=status,assignee,start,due,priority,estimate,createdBy,editedBy,edited`,
+    );
+    await projectReady(page, name);
+    const grid = page.getByRole('main').getByRole('treegrid');
+    await expect(page.locator('[data-list-frame]')).toHaveAttribute('data-pinned', '');
+    /** How much of the focused head shows between the pinned Item's edge and the grid's right edge, as a share of its width. */
+    const shownShare = (): Promise<number> =>
+      grid.evaluate((element) => {
+        const head = document.activeElement;
+        if (!(head instanceof HTMLElement) || head.dataset['headCell'] === undefined) return -1;
+        const item = element.querySelector('[role="columnheader"][aria-colindex="2"]');
+        const box = head.getBoundingClientRect();
+        const frame = element.getBoundingClientRect();
+        // The box's head is its checkbox, inside the header that carries the place.
+        const place = (head.closest('[role="columnheader"]') ?? head).getAttribute('aria-colindex');
+        // Item and the box are pinned: a head past them is seen from Item's right edge on.
+        const left =
+          place === '1' || place === '2'
+            ? frame.left
+            : (item?.getBoundingClientRect().right ?? frame.left);
+        const seen = Math.min(box.right, frame.right) - Math.max(box.left, left);
+        return Math.max(0, seen) / box.width;
+      });
+    await grid.locator('[aria-rowindex="2"]').focus();
+    await page.keyboard.press('ArrowUp');
+    for (let step = 0; step < 10; step += 1) {
+      await page.keyboard.press('ArrowRight');
+      expect(await shownShare()).toBeGreaterThanOrEqual(0.99);
+    }
+    await page.keyboard.press('Home');
+    expect(await shownShare()).toBeGreaterThanOrEqual(0.99);
+    await page.keyboard.press('End');
+    expect(await shownShare()).toBeGreaterThanOrEqual(0.99);
+    for (let step = 0; step < 10; step += 1) {
+      await page.keyboard.press('ArrowLeft');
+      expect(await shownShare()).toBeGreaterThanOrEqual(0.99);
+    }
+  });
+
   test('at 1180 New item keeps the toolbar’s line, the density in Fields; a phone has no head and no Fields', async ({
     page,
     signIn,

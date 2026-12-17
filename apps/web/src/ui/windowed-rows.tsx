@@ -415,6 +415,16 @@ export const WindowedRows = <Row,>({
       ? []
       : [...headGroup.current.querySelectorAll<HTMLElement>('[data-head-cell]')];
 
+  /**
+   * Focuses a head and brings it whole into sight. Focus alone leaves a sticky head near the far edge mostly out of view, so the
+   * head is scrolled the least that shows it: sideways clear of the pinned columns (the scroller's left scroll padding), at once,
+   * as a step of the keys never animates.
+   */
+  const focusHead = (to: HTMLElement): void => {
+    to.focus({ preventScroll: true });
+    to.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  };
+
   /** A key on a head: the walk along the head, and the way back to the rows. */
   const onHeadKey = (event: React.KeyboardEvent<HTMLDivElement>, at: HTMLElement): void => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
@@ -432,8 +442,10 @@ export const WindowedRows = <Row,>({
     const cells = headCells();
     const next = nextHead(event.key, cells.indexOf(at), cells.length);
     if (next === null) return;
+    const to = cells[next];
+    if (to === undefined) return;
     event.preventDefault();
-    cells[next]?.focus();
+    focusHead(to);
   };
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
@@ -455,7 +467,7 @@ export const WindowedRows = <Row,>({
       const to = cells.find((each) => each.dataset['headCell'] === wanted) ?? cells[0];
       if (to === undefined) return;
       event.preventDefault();
-      to.focus();
+      focusHead(to);
       return;
     }
     // A page is the rows that show between the head and the foot.

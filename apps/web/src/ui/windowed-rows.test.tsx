@@ -3,7 +3,7 @@
  * a screen reader is told there are 5 000, the row with focus stays mounted and in sight as the arrows walk past the window,
  * a resize of the viewport redraws the window without losing the focused row, and a short list is drawn whole.
  */
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import { act, fireEvent, render, within } from '@testing-library/react';
 import { installDom } from '../testing/dom';
 import { expectFocusOn } from '../testing/focus';
@@ -534,6 +534,38 @@ describe('a head row of column heads inside the scroller (the List, D-429)', () 
     expectFocusOn(head(view, 'status'));
     press('Escape');
     expectFocusOn(view.getByText('Row 1'));
+  });
+
+  test('a head the keys reach is scrolled the least that shows it, at once, never by the focus itself', () => {
+    const view = aHeadedList(50, 320);
+    act(() => {
+      view.getByText('Row 1').focus();
+    });
+    const scrolled = spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(
+      () => undefined,
+    );
+    const focused = spyOn(HTMLElement.prototype, 'focus');
+    try {
+      press('ArrowUp');
+      press('ArrowRight');
+      press('End');
+      // Measured in a browser by projects-list-columns.e2e.ts: here, that each head asks the nearest scroll and no animation.
+      const nearest: ScrollIntoViewOptions = { block: 'nearest', inline: 'nearest' };
+      expect(scrolled.mock.contexts.map((each) => (each as HTMLElement).textContent)).toEqual([
+        'title',
+        'status',
+        'due',
+      ]);
+      expect(scrolled.mock.calls).toEqual([[nearest], [nearest], [nearest]]);
+      expect(focused.mock.calls).toEqual([
+        [{ preventScroll: true }],
+        [{ preventScroll: true }],
+        [{ preventScroll: true }],
+      ]);
+    } finally {
+      scrolled.mockRestore();
+      focused.mockRestore();
+    }
   });
 
   test('↓ from the head goes to the first row even when the tab stop was further down', () => {

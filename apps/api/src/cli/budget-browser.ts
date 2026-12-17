@@ -87,6 +87,11 @@ export const MEASURES = [
     at: ['status', 'toFrame', 'p50'],
   },
   {
+    name: 'projects sort of three keys at 4× CPU, to the frame, median',
+    file: 'projects-list-cpu4',
+    at: ['sort', 'toFrame', 'p50'],
+  },
+  {
     name: 'projects panel at 4× CPU, to the frame, median',
     file: 'projects-list-cpu4',
     at: ['panel', 'toFrame', 'p50'],

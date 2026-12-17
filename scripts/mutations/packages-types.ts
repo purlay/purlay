@@ -504,8 +504,8 @@ export const PACKAGES_TYPES: readonly Mutation[] = [
     id: 'saved-view-column-width-key-unchecked',
     why: 'a saved view keeps a width under a key no column can have (Title, due-day): a record keyed by a pattern does not refuse other keys by itself (D-431)',
     file: 'packages/types/src/projects-views.ts',
-    find: '        { additionalProperties: false, minProperties: 1 },',
-    replace: '        { minProperties: 1 },',
+    find: '          additionalProperties: false,\n          minProperties: 1,\n',
+    replace: '          minProperties: 1,\n',
     tests: ['packages/types/src/projects-views.test.ts'],
   },
   {

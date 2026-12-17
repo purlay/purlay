@@ -987,6 +987,14 @@ export const API_INGRESS_HTTP: readonly Mutation[] = [
     tests: CLIENT_TESTS,
   },
   {
+    id: 'union-refusal-says-the-schema',
+    why: 'a value that fits none of a field’s shapes (a saved view’s definition) is refused in the schema’s words, Expected union value, not the rule’s (D-431)',
+    file: 'apps/api/src/ingress/http/validate.ts',
+    find: "  if (issue.type === ValueErrorType.Union) return 'Is not any of the shapes this field may take.';\n",
+    replace: '',
+    tests: ['apps/api/src/ingress/http/validate.test.ts'],
+  },
+  {
     id: 'upload-exemption-widened',
     why: 'any route is let in as an upload: 25 MiB of anything reaches the parser of a JSON route',
     file: 'apps/api/src/ingress/http/edge.ts',

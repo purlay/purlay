@@ -17,7 +17,12 @@ const PORT = portFor(90);
 const EMAIL = 'ayse@example.test';
 const PASSWORD = 'a long and unusual phrase 7';
 
+/** The library takes three codes in ten seconds from one client and then has it wait (`twoFactor`'s own limit). */
+const CODE_WINDOW_MS = 11_000;
+
 let fresh: FreshServer | null = null;
+/** The key the first test turned it on with, for the one that signs in after it. */
+let authenticatorKey = '';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -109,6 +114,7 @@ test('the administrator turns it on, and then signs in with the password and a c
     .getAttribute('href');
   expect(link?.startsWith('otpauth://totp/Purlay%20(')).toBe(true);
   const shownKey = new URL(link ?? '').searchParams.get('secret') ?? '';
+  authenticatorKey = shownKey;
   await expect(card.getByText(shownKey.replace(/(.{4})(?=.)/g, '$1 '))).toBeVisible();
   await card.getByLabel('Code from the app').fill(codeFor(shownKey));
   await card.getByRole('button', { name: 'Turn on' }).click();
@@ -145,3 +151,40 @@ test('the administrator turns it on, and then signs in with the password and a c
   await spent.context().close();
   await context.close();
 });
+
+for (const viewport of [
+  { width: 1440, height: 900 },
+  { width: 390, height: 844 },
+]) {
+  test(`from the keyboard alone, the password and the code open the workspace in place, ${String(viewport.width)} wide`, async ({
+    browser,
+  }) => {
+    if (fresh === null || authenticatorKey === '') throw new Error('it was never turned on');
+    // The codes asked for just before are counted too: a person would not type five in ten seconds.
+    await new Promise((resolve) => setTimeout(resolve, CODE_WINDOW_MS));
+    const context = await browser.newContext({ baseURL: fresh.manifest.origin, viewport });
+    await skipReleaseNotes(context);
+    const page = await context.newPage();
+    let loads = 0;
+    page.on('load', () => {
+      loads++;
+    });
+    await page.goto('/sign-in');
+    // With a pointer the address has the focus already.
+    await expect(page.getByRole('textbox', { name: 'Email address' })).toBeFocused();
+    await page.keyboard.type(EMAIL);
+    await page.keyboard.press('Tab');
+    await page.keyboard.type(PASSWORD);
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('textbox', { name: 'Code' })).toBeFocused();
+    await page.keyboard.type(codeFor(authenticatorKey));
+    await expect(page).toHaveURL(/\/w\/acme-engineering/);
+    await expect(page.locator('[data-shell="frame"]')).toBeVisible();
+    // The page never loaded again, nothing of the motion is left on it, and the keyboard is in the workspace.
+    expect(loads).toBe(1);
+    await expect(page.locator('html[data-handoff]')).toHaveCount(0);
+    // Where opening a channel puts it, as from anywhere else.
+    await expect(page.getByRole('textbox', { name: /^Message/ })).toBeFocused();
+    await context.close();
+  });
+}

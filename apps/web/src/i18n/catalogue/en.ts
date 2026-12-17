@@ -735,6 +735,7 @@ export const en = {
   'signIn.offline': 'You are offline. You can sign in once you are connected.',
   // Read before the host, which is drawn without a label.
   'signIn.server': 'Server:',
+  'signIn.handoff': 'Signed in. Opening the workspace.',
   'signIn.password.wrong': 'Wrong email or password.',
   'signIn.password.tooMany': {
     one: 'Too many attempts. Try again in {count} minute.',

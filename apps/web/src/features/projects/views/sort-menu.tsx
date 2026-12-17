@@ -199,7 +199,7 @@ export const SortMenu = ({
                       }}
                       // The chosen side's mark is a fill, which forced colours drop: it keeps an outline (D-406's rule).
                       className={cn(
-                        segmentLook(link.dir === choice.dir),
+                        segmentLook(link.dir === choice.dir, 'icon'),
                         'calendar-pressed-forced',
                       )}
                     >

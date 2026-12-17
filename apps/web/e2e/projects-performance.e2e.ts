@@ -17,6 +17,7 @@
  *   document within 16 ms of the key and painted in the frame after; **the panel** opened again ≤ 100 ms to its first frame;
  *   **a view switch** with its chunk cached ≤ 150 ms; **a sort of three keys** from a column head, every row ordered again,
  *   ≤ 150 ms to its frame (D-432). **Layout shift** while the screen arrives, CLS ≤ 0.01, at both speeds.
+ * - At 1×, the List **scrolled sideways** with every column shown at its widest, Item pinned: frame p95 ≤ 16.7 ms (D-433).
  *
  * A frame's length is read from `requestAnimationFrame`, whose times are the display's vsync with a few tenths of a
  * millisecond of jitter: one 60 Hz frame reads 16.6 to 16.8 ms. A frame line is therefore held to within `JITTER_MS` of it,
@@ -88,6 +89,16 @@ const SWITCH_CACHED_MS = 150;
 /** A sort of three keys from a column head, the 5 000 rows ordered again, to its frame (D-432). */
 const SORT_MS = 150;
 const PANEL_MS = 100;
+/**
+ * The List with every column shown at its widest (D-433): about 2 560 px of columns, wider than any desk's frame, so the rows
+ * scroll sideways with the box and Item pinned. Flung across `SIDEWAYS_TURNS` times, each as far as the columns reach.
+ */
+const EVERY_COLUMN_WIDEST =
+  'cols=status,assignee,start,due,priority,estimate,createdBy,editedBy,edited' +
+  '&w=title.720,status.240,assignee.280,start.160,due.160,priority.180,estimate.140,createdBy.240,editedBy.240,edited.160';
+const SIDEWAYS_TURNS = 4;
+/** At least this much room to scroll sideways, or the measure would be of a few frames. */
+const SIDEWAYS_ROOM_PX = 1_000;
 const CLS_LINE = 0.01;
 /** Where the List keeps the branches a person left open (`project-work.ts`). */
 const EXPANDED_KEY = 'purlay.projects.expanded.';
@@ -647,6 +658,29 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
         sort.push(await taken(page));
         await page.waitForTimeout(250);
       }
+      // Sideways at 1× (D-433): every column shown at its widest, so the rows run past the frame, Item pinned at its left, and
+      // the rows in the middle of the List flung right and back, a fling as long as the columns reach, four times.
+      const sideways =
+        profile.cpu === 1
+          ? await (async (): Promise<{ frames: readonly number[]; long: readonly number[] }> => {
+              await page.goto(`/w/${slug}/projects/p/${projectId}?${EVERY_COLUMN_WIDEST}`);
+              await expect(grid.locator('[data-item-row]').first()).toBeVisible({
+                timeout: 30_000,
+              });
+              await expect(page.locator('[data-list-frame][data-pinned]')).toHaveCount(1);
+              await page.waitForTimeout(LOOK_BEFORE_ACTING_MS);
+              const room = await grid.evaluate((element) => {
+                element.scrollTop = element.scrollHeight / 2;
+                element.scrollLeft = 0;
+                return element.scrollWidth - element.clientWidth;
+              });
+              expect(room).toBeGreaterThan(SIDEWAYS_ROOM_PX);
+              return await framesWhile(page, async () => {
+                for (let turn = 0; turn < SIDEWAYS_TURNS; turn++)
+                  await flingAcross(page, '[role="treegrid"]', room / SCROLL_PX_PER_SECOND);
+              });
+            })()
+          : null;
       await slowed(cdp, 1);
 
       const again = panel.slice(1);
@@ -673,6 +707,7 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
           toDocument: summary(sort.map((one) => one.toDocument)),
           toFrame: summary(sort.map((one) => one.toFrame)),
         },
+        ...(sideways === null ? {} : { sideways: framesOf(sideways.frames, sideways.long) }),
         panel: {
           firstToFrame: tenth(panel[0]?.toFrame ?? Number.NaN),
           toDocument: summary(again.map((one) => one.toDocument)),
@@ -686,6 +721,8 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
       underTheLine(numbers.layoutShift, CLS_LINE, 'layout shift');
       if (profile.cpu === 1) {
         underTheLine(numbers.panel.firstToFrame, FIRST_OPEN_MS, 'the first panel');
+        if (numbers.sideways !== undefined)
+          framesUnderTheLine(numbers.sideways, profile, 'List sideways scroll, every column');
         return;
       }
       underTheLine(numbers.branch.toFrame.p95, BRANCH_MS, 'branch open/close: to the next frame');

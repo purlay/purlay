@@ -47,7 +47,7 @@ describe('what the browser tests measured', () => {
     });
   });
 
-  test("reads the projects' 5 000-item figures: the middle of each run at 4× CPU, the first openings at 1×", async () => {
+  test("reads the projects' 5 000-item figures: the middle of each run at 4× CPU, the first openings and the sideways scroll at 1×", async () => {
     const folder = folderWith({
       'projects-list-cpu4-chromium-light.json': {
         scroll: { frames: { p50: 16.7, mean: 16.7 } },
@@ -56,7 +56,10 @@ describe('what the browser tests measured', () => {
         sort: { toFrame: { p50: 70 } },
         panel: { toFrame: { p50: 60 } },
       },
-      'projects-list-cpu1-chromium-light.json': { panel: { firstToFrame: 148 } },
+      'projects-list-cpu1-chromium-light.json': {
+        panel: { firstToFrame: 148 },
+        sideways: { frames: { p50: 16.7, mean: 16.8 } },
+      },
       'projects-board-cpu4-chromium-light.json': {
         columnScroll: { frames: { p50: 16.7, mean: 16.7 } },
         drag: { frames: { p50: 16.7, mean: 16.7 } },
@@ -71,6 +74,8 @@ describe('what the browser tests measured', () => {
       'projects status change at 4× CPU, to the frame, median': 48,
       'projects sort of three keys at 4× CPU, to the frame, median': 70,
       'projects panel at 4× CPU, to the frame, median': 60,
+      'projects List sideways scroll at 1× CPU, frame mean': 16.8,
+      'projects List sideways scroll at 1× CPU, frame median': 16.7,
       'projects first panel at 1× CPU': 148,
       'projects Board column scroll at 4× CPU, frame mean': 16.7,
       'projects Board column scroll at 4× CPU, frame median': 16.7,

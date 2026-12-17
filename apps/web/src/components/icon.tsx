@@ -163,6 +163,28 @@ const GoogleMark = (props: React.SVGProps<SVGSVGElement>): React.JSX.Element => 
 );
 
 /**
+ * A submit button's two working faces (`ui/submit-button`), which the set has no drawing for: an open ring its button turns
+ * (`action-spin`), and a tick one unit long, so it can draw itself in (`action-tick`).
+ */
+const WorkingRing = (props: React.SVGProps<SVGSVGElement>): React.JSX.Element => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" {...props}>
+    <path d="M12 3a9 9 0 1 1-9 9" />
+  </svg>
+);
+const DrawnTick = (props: React.SVGProps<SVGSVGElement>): React.JSX.Element => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    {...props}
+  >
+    <path d="m6 12.5 4 4 8-9" pathLength={1} className="action-tick" />
+  </svg>
+);
+
+/**
  * What a work item's type is drawn as: one glyph for each the contract lets a type have (`WORK_ITEM_GLYPHS`), so a type
  * can never have none (D-364).
  */
@@ -303,6 +325,9 @@ const glyphs = {
   github: GitHubMark,
   /** Google itself, in its own colours: the sign-in button's mark. */
   google: GoogleMark,
+  /** A submit button while the server is asked, and once it said yes. */
+  working: WorkingRing,
+  done: DrawnTick,
 } as const;
 
 export type GlyphName = keyof typeof glyphs;

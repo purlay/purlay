@@ -79,7 +79,7 @@ const MenuKey = ({ children }: { readonly children: React.ReactNode }): React.JS
  */
 const useWords = (
   children: React.ReactNode,
-  description: string | undefined,
+  description: React.ReactNode,
 ): {
   readonly aria: { readonly 'aria-labelledby': string } | { readonly 'aria-describedby': string };
   readonly height: string;
@@ -309,8 +309,8 @@ export const WorkMenuChoice = ({
   readonly onSelect: () => void;
   readonly mark?: React.ReactNode;
   readonly shortcut?: string;
-  /** A second line under the words: what the choice does. */
-  readonly description?: string;
+  /** A second line under the words: what the choice does, or how it stands (a sort's direction, drawn with its arrow). */
+  readonly description?: React.ReactNode;
   readonly disabled?: boolean;
   readonly children: React.ReactNode;
 }): React.JSX.Element => {

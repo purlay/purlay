@@ -51,6 +51,14 @@ const quickAdd = async (): Promise<void> => {
 };
 tallViewports();
 
+/** What a screen reader says after an element's name: the words of the elements its `aria-describedby` points at. */
+const descriptionOf = (element: Element): string =>
+  (element.getAttribute('aria-describedby') ?? '')
+    .split(' ')
+    .map((id) => document.getElementById(id)?.textContent ?? '')
+    .join(' ')
+    .trim();
+
 /**
  * The fake clock run on by `ms`, then the turns of what React and the answers queued on it. Each turn is a millisecond: a
  * 0 ms timer runs a millisecond on, and Bun's fake clock moves a millisecond on an advance by 0 too.
@@ -1455,18 +1463,22 @@ describe('the toolbar', () => {
     await leave(world);
   });
 
-  test('a phone’s options name the keys kept after the one chosen, under it and read with it (D-432)', async () => {
-    const world = await open({ path: '?sort=priority,due,title' });
+  test('a phone’s options say the chosen key’s direction and the keys kept after it, each with its own, read with it (D-432)', async () => {
+    const world = await open({ path: '?sort=priority.asc,due,title' });
     await person().click(within(world.main()).getByRole('button', { name: 'Display options' }));
     const menu = await world.view.findByRole('menu', { name: 'Display options' });
     const priority = within(menu).getByRole('menuitemradio', { name: 'Priority' });
     expect(priority.getAttribute('aria-checked')).toBe('true');
-    expect(priority.textContent).toContain('Then Due, Item');
+    const line = 'Ascending, then Due ascending, Item ascending';
+    expect(priority.textContent).toContain(line);
+    expect(descriptionOf(priority)).toBe(line);
+    // Each direction is drawn as its arrow beside its word: up for ascending.
+    expect(priority.querySelectorAll('[data-sort-way="asc"]')).toHaveLength(3);
     await person().click(within(menu).getByRole('menuitemradio', { name: 'Start' }));
     await settle();
     // A new key first keeps the chain at three: the last goes.
     expect(new URLSearchParams(world.here().split('?')[1]).get('sort')).toBe(
-      'start.asc,priority.desc,due.asc',
+      'start.asc,priority.asc,due.asc',
     );
     await leave(world);
   });
@@ -1485,6 +1497,12 @@ describe('the toolbar', () => {
       expect(within(sorting).getAllByRole('menuitemradio', { name })).toHaveLength(1);
     }
     expect(within(menu).getByRole('group', { name: 'Show only' })).toBeDefined();
+    // Manual order chosen: no direction is said.
+    expect(
+      within(sorting)
+        .getByRole('menuitemradio', { name: 'Manual order' })
+        .getAttribute('aria-describedby'),
+    ).toBeNull();
     await person().click(within(menu).getByRole('menuitemradio', { name: 'Due' }));
     await settle();
     expect(world.here()).toContain('sort=due');

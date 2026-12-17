@@ -13,10 +13,12 @@ moves both together. The order is therefore by release, not by process:
 1. The release with D-431 widens what the API accepts and what the web reads. Its web writes none of the new clauses, so a
    rollback below it changes nothing a person sees.
 2. Only a **later** release, after the D-431 release is out, has the web write them: D-432 (sorts from the heads and
-   multi-column sort) writes `sorts` and the keys status, assignee, estimate, edited and createdBy; the column model and the
-   Fields popover will write `columns`.
-3. **Once such a release is out, never roll the image back below the D-431 release.** Going back to any image from the D-431
-   release on is safe for the clauses D-431 added. The floor repeats at every extension of the contract: labels add a grouping
+   multi-column sort) writes `sorts` and the keys status, assignee, estimate, edited and createdBy; D-433 (the column model
+   and the Fields popover) writes `columns`, a List view's order and changed widths.
+3. **Once such a release is out, never roll the image back below the D-431 release.** With D-433's release out, that floor is
+   no longer theoretical: List views saved from it on hold `columns`. Back to the D-431 or D-432 release is safe: their web
+   reads `columns` and opens such a view as the nearest view, with Save as new alone, so nothing stored is lost or
+   overwritten. Going back to any image from the D-431 release on is safe for the clauses D-431 added. The floor repeats at every extension of the contract: labels add a grouping
    (`label`) and a filter clause (`labels`), and once a web writes those, the floor is the release that let the API accept them.
 
 ## What a rollback below the D-431 release does, once views hold the new clauses

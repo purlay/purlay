@@ -1162,6 +1162,7 @@ field, a menu or a dialog (the item panel excepted) has the focus, never with a 
 | `J` `K` | The open panel | The next / previous item in the view's order |
 | `Space`, `Shift+Space`, `Shift+↑` `Shift+↓`, `Ctrl/⌘ A`, `Esc` | A List or My work row, a Board card | Choose it, choose the rows from the last one chosen, grow a range a row at a time (past headings; on the Board down the card's column), choose every row shown (in My work, of the focused section; on the Board, the card's column), let them go (D-416) |
 | `Enter`, `Space`; `Shift+Enter`, `Shift+Space` | A focused List column head (↑ from the first line) | Sort the List by that column alone, again to turn it, a third time back to Manual order; with Shift, add it to the sort (up to three keys) or turn it where it stands, as Shift+click does (D-432) |
+| `↑` `↓`; `Alt+↑` `Alt+↓` (`⌥` on macOS) | A column's box in the List's **Fields** | Walk the columns; move the focused column a place, the focus staying on it, said politely ("Status moved to place 3"); Item stays first (D-433) |
 | `Alt+↑` `Alt+↓` (`⌥` on macOS) | A focused List row, or a control in it | Move it up or down among its siblings in the manual order (design §6.28), the row keeping the focus; the row takes the chord, so chat's Previous / next unread channel is not run from there (the shortcuts sheet says each chord's scope). Also **Move up** / **Move down** in the item menu |
 
 **Order and filters of a project's List** (D-432): *Manual order* is the default sort (absent from the address); the List sorts
@@ -1321,9 +1322,13 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
 - **The segmented switches slide**: the density switch and the Overview's Dashboard | Table move one raised key to the
   chosen segment (transform only, from where it is drawn), put in place at once under reduced motion. A view tab's line
   slides as it did.
-- **Fields** (after Sort, the approved views design) shows or hides the List's columns: Status, Assignee, Due, Priority,
-  and Created by, Last edited by and Last edited, which are hidden until a view shows them. The choice is the view's state
-  (`fields=` in the address, `-` for every column shown), so Modified says it and a saved view keeps it. A grouped List's
+- **Fields** (after Sort; D-433) is a popover of the List's columns from one model: Item first and locked, then Status,
+  Assignee, Start, Due, Priority, Estimate, Created by, Last edited by and Last edited — Start and the last three hidden until a
+  view shows them. Each has a box, a grip to drag it and its width (↺ puts a changed one back); Alt+↑ and Alt+↓ move the focused
+  one. Show the default fields puts back the standard List; the **Rows** line holds the density, and below a desk's width the
+  toolbar's density switch moves there and the button is its glyph and count. The choice is the view's state (`cols=` and
+  `w=` in the address; an old `fields=` link still opens), so Modified says it and a saved view keeps its columns, their order
+  and widths. Start and Estimate are read-only: a day as Due writes it, and the estimate's words at the column's end edge. A grouped List's
   headings say beside their count how many items are late, their estimate and the share done (not under a status).
 - The List's tree and the Overview's table sit in one soft frame (`table-border`, a card's corners) on the page's ground.
 - **The List's head is a row of the grid** (D-429): its column names sit inside the scroller, sticky at its top, a shadow under
@@ -1332,8 +1337,10 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   reaches the head (Item, or the head left last), ← → Home End walk it, ↓ or Escape go back; the rows and heads keep one tab stop
   between them (a stage row's buttons and the focused row's status pill are still stops of their own). A row the keys reach stops
   8px clear of the head and of the chosen rows' bar; a row pressed with the pointer stays where it is, so the click lands. The List is a tree grid in every grouping (a group's head
-  level 1, expanded), a chosen row says selected and the row open in the panel current. No head on a phone, and no Priority
-  column below a laptop's width.
+  level 1, expanded), a chosen row says selected and the row open in the panel current. No head on a phone. Every column keeps
+  its width at any window (D-433): wider than the frame, the rows scroll sideways with the box and Item pinned at the left
+  (Item at most 40 % of the frame, nothing pinned past half of it), Item's edge firming once scrolled, and a stage or group
+  heading held in sight. A person's column 64 px wide or less shows faces alone.
 - Chat keeps its own buttons until its redesign.
 
 ---
@@ -1953,7 +1960,7 @@ in that column, the box in a card's key line (under the pointer, and on every ca
 on a phone a held card, then a tap. A chosen card is tinted, lined in the check's blue and ticked, and says "selected". The
 List's bulk bar acts on them, and a drag of a chosen card carries every chosen card to the column it is let go on, said
 once with one Undo.
-The Board's **Fields** are the List's control with a card's lines (assignee, due, priority, estimate, sub-items, dependencies,
+The Board's **Fields** are chosen in its **Card options**, a card's lines (assignee, due, priority, estimate, sub-items, dependencies,
 comments; every priority but none is a badge, as in the List, D-418), kept with the view under the same keys; its **Card options** colour a card's left edge by priority (by status only where
 columns are not statuses, so never on today's Board; the person's own on the device) and set the density (one setting for every table on the device). Choosing rows opens the **bulk bar** (status, assignee, due date, priority, move, delete), which says what it changed
 and what it refused, with one Undo. **An item's context menu** (D-417): a right click on a List row, a Board card or a Timeline row or bar

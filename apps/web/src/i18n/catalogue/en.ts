@@ -2677,7 +2677,7 @@ export const en = {
   'projects.work.sort.created': 'Created',
   'projects.work.sort.due': 'Due',
   'projects.work.sort.start': 'Start',
-  'projects.work.sort.title': 'Title',
+  'projects.work.sort.title': 'Item',
   'projects.work.sort.remaining': 'Remaining',
   'projects.work.sort.status': 'Status',
   'projects.work.sort.assignee': 'Assignee',

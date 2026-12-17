@@ -1461,7 +1461,7 @@ describe('the toolbar', () => {
     const menu = await world.view.findByRole('menu', { name: 'Display options' });
     const priority = within(menu).getByRole('menuitemradio', { name: 'Priority' });
     expect(priority.getAttribute('aria-checked')).toBe('true');
-    expect(priority.textContent).toContain('Then Due, Title');
+    expect(priority.textContent).toContain('Then Due, Item');
     await person().click(within(menu).getByRole('menuitemradio', { name: 'Start' }));
     await settle();
     // A new key first keeps the chain at three: the last goes.
@@ -1534,7 +1534,7 @@ describe('the toolbar', () => {
       'Due',
       'Priority',
       'Start',
-      'Title',
+      'Item',
       'Created',
       'Status',
       'Assignee',

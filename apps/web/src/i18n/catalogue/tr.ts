@@ -2634,7 +2634,7 @@ export const tr = {
   'projects.work.sort.created': 'Oluşturulma',
   'projects.work.sort.due': 'Son tarih',
   'projects.work.sort.start': 'Başlangıç',
-  'projects.work.sort.title': 'Başlık',
+  'projects.work.sort.title': 'İş',
   'projects.work.sort.remaining': 'Kalan',
   'projects.work.sort.status': 'Durum',
   'projects.work.sort.assignee': 'Atanan kişi',

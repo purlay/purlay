@@ -136,6 +136,7 @@ import { useViewBar } from './views/use-view-bar';
 import { ViewsEmptyHint } from './views/add-view-menu';
 import { boardGroupsByPerson } from './views/board-lanes';
 import { densityOf, hiddenOf } from './views/view-state';
+import { NO_WIDTHS, columnOrder as orderOfColumns } from './views/list-columns';
 import { useViewArrival, useViewMotion } from './views/view-motion';
 import { preloadable, usePreloadWhenIdle } from './parts/preloadable';
 import { WorkConfirmDialog } from './parts/work-dialog';
@@ -968,9 +969,22 @@ const WorkScreen = ({
     [hiddenKey],
   );
   const density = densityOf(views.state);
+  // The List's columns (D-433): the view's state is the same object while it says the same (`useViewBar`), so are these.
+  const savedOrder = views.state.order;
+  const columnOrder = useMemo(() => orderOfColumns(savedOrder), [savedOrder]);
+  const widths = views.state.widths ?? NO_WIDTHS;
   const shown: WorkView = useMemo(
-    () => ({ grouping, sort, openId, hidden, density, id: views.currentId }),
-    [grouping, sort, openId, hidden, density, views.currentId],
+    () => ({
+      grouping,
+      sort,
+      openId,
+      hidden,
+      order: columnOrder,
+      widths,
+      density,
+      id: views.currentId,
+    }),
+    [grouping, sort, openId, hidden, columnOrder, widths, density, views.currentId],
   );
   // What the views and the panel do, one object while the screen shows the project: each reads the screen's latest state.
   const latestActions = useRef({
@@ -1229,6 +1243,11 @@ const WorkScreen = ({
       onHidden: (next): void => {
         changeView({ ...viewState, hidden: next });
       },
+      order: columnOrder,
+      widths,
+      onColumns: (next): void => {
+        changeView({ ...viewState, ...next });
+      },
       density,
       onDensity: (next): void => {
         changeView({ ...viewState, density: next });
@@ -1266,6 +1285,8 @@ const WorkScreen = ({
       grouping,
       sort,
       hidden,
+      columnOrder,
+      widths,
       density,
       changeView,
       viewState,

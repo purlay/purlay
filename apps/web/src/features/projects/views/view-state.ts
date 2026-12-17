@@ -65,7 +65,7 @@ export interface ViewState {
 }
 
 /** A state's List column order past Item, the standard one where it says none. */
-export const orderOf = (state: ViewState): readonly string[] => columnOrder(state.order);
+const orderOf = (state: ViewState): readonly string[] => columnOrder(state.order);
 
 const sameList = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === b.length && a.every((key, at) => key === b[at]);

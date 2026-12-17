@@ -16,9 +16,10 @@ import { ApiError } from '../../../data/errors';
 import { settleHeldWrites } from '../../../data/held-writes';
 import { installDom } from '../../../testing/dom';
 import { expectFocusOn } from '../../../testing/focus';
-import { IDS } from '../../../testing/fixtures';
+import { IDS, NO_PROFILE, WHEN, aUser } from '../../../testing/fixtures';
 import { person } from '../../../testing/user';
 import {
+  MEMBERS,
   PROJECT_ID,
   clearToasts,
   id,
@@ -65,6 +66,8 @@ const DUE_SOON = view(1, {
   definition: { v: 1, sort: 'due', only: 'overdue' },
 });
 const MINE = view(2, { name: 'Benim işlerim', definition: { v: 1, only: 'mine' } });
+/** The default hidden set of a List view saved before Start and Estimate shipped: both kept out of it (D-433). */
+const OLD_LIST_HIDDEN = ['createdBy', 'edited', 'editedBy', 'estimate', 'start'];
 
 const answer = (
   views: readonly SavedViewReceived[],
@@ -201,7 +204,13 @@ describe('the views bar (G1.V)', () => {
     expect(world.here()).toContain('only=');
     await person().click(must(main.getAllByRole('button', { name: 'Save view' })[0]));
     await settle();
-    expect(saves).toEqual([{ definition: { v: 1 }, expectedUpdatedAt: MINE.updatedAt }]);
+    // Saved before Estimate shipped, the view keeps it out of sight, and Save writes that down (D-433).
+    expect(saves).toEqual([
+      {
+        definition: { v: 1, fields: { hidden: OLD_LIST_HIDDEN } },
+        expectedUpdatedAt: MINE.updatedAt,
+      },
+    ]);
     await leave(world);
   });
 
@@ -366,6 +375,81 @@ describe('the views bar (G1.V)', () => {
           { key: 'priority', dir: 'desc' },
           { key: 'due', dir: 'desc' },
         ],
+        fields: { hidden: OLD_LIST_HIDDEN },
+      },
+    ]);
+    await leave(world);
+  });
+
+  test('a List view keeping columns this build draws opens as itself, and a change to them is saved over it (D-433)', async () => {
+    const sized = view(6, {
+      name: 'Dar',
+      updatedAt: '2026-12-18T09:00:00.000Z',
+      definition: {
+        v: 1,
+        fields: { hidden: ['createdBy', 'edited', 'editedBy'] },
+        columns: {
+          order: [
+            'title',
+            'due',
+            'status',
+            'assignee',
+            'start',
+            'priority',
+            'estimate',
+            'createdBy',
+            'editedBy',
+            'edited',
+          ],
+          widths: { due: 120 },
+        },
+      },
+    });
+    const saves: UpdateSavedViewRequest[] = [];
+    const world = await open({
+      path: `?view=${sized.id}`,
+      over: {
+        projectViews: () => Promise.resolve(answer([sized])),
+        updateSavedView: (_w, _p, _v, input) => {
+          saves.push(input);
+          return Promise.resolve({ ...sized, definition: input.definition ?? sized.definition });
+        },
+      },
+    });
+    expect(currentOf(world)).toBe('Dar');
+    const main = within(world.main());
+    // Saved after Start shipped and showing it, the view draws it where it put it.
+    expect(
+      within(main.getByRole('treegrid'))
+        .getAllByRole('columnheader')
+        .map((head) => head.textContent),
+    ).toEqual(['', 'Item', 'Due', 'Status', 'Assignee', 'Start', 'Priority', 'Estimate']);
+    expect(world.here()).not.toContain('cols=');
+    await person().click(main.getByRole('button', { name: /^Fields/ }));
+    await person().click(await world.view.findByRole('checkbox', { name: 'Start' }));
+    await person().keyboard('{Escape}');
+    await settle();
+    expect(currentOf(world)).toBe('Dar, Modified');
+    await person().click(must(main.getAllByRole('button', { name: 'Save view' })[0]));
+    await settle();
+    expect(saves.map((save) => save.definition)).toEqual([
+      {
+        // Start hidden again is the default set, which a definition leaves unsaid; Item, always first, is no part of the order.
+        v: 1,
+        columns: {
+          order: [
+            'due',
+            'status',
+            'assignee',
+            'start',
+            'priority',
+            'estimate',
+            'createdBy',
+            'editedBy',
+            'edited',
+          ],
+          widths: { due: 120 },
+        },
       },
     ]);
     await leave(world);
@@ -466,6 +550,60 @@ describe('the views bar (G1.V)', () => {
     await person().type(within(form).getByRole('textbox', { name: /Name/ }), 'Pano');
     await person().click(within(form).getByRole('button', { name: 'Create view' }));
     expect(within(form).getByText('That is a standard view’s name')).toBeDefined();
+    await leave(world);
+  });
+
+  test('a view too big to keep is refused before it is sent, in words: made new or saved over (spec §9.1)', async () => {
+    // A workspace of 120 people, each of them asked in the filter: an address may ask them, a definition cannot keep them.
+    const people = Array.from(
+      { length: 120 },
+      (_, at) => `0199155c-8100-7b7f-8c11-${String(at).padStart(12, '0')}`,
+    );
+    const crowd = people.join(',');
+    const sent: string[] = [];
+    const world = await open({
+      path: `?view=${MINE.id}&assignee=${crowd}`,
+      over: {
+        projectViews: () => Promise.resolve(answer([MINE])),
+        members: () =>
+          Promise.resolve([
+            ...MEMBERS,
+            ...people.map((each, at) => ({
+              user: aUser(`kisi${String(at)}`, each),
+              role: 'member' as const,
+              joinedAt: WHEN,
+              profile: NO_PROFILE,
+            })),
+          ]),
+        createSavedView: () => {
+          sent.push('create');
+          return Promise.reject(new Error('never sent'));
+        },
+        updateSavedView: () => {
+          sent.push('update');
+          return Promise.reject(new Error('never sent'));
+        },
+      },
+    });
+    const main = within(world.main());
+    await person().click(must(main.getAllByRole('button', { name: 'Save view' })[0]));
+    await settle();
+    expect(
+      await world.view.findByText(
+        'This view holds too many people in its filter to keep its columns. Remove some people or columns',
+      ),
+    ).toBeDefined();
+    await openNewViewForm(world);
+    const form = await world.view.findByRole('dialog', { name: 'New view' });
+    await person().type(within(form).getByRole('textbox', { name: /Name/ }), 'Kalabalık');
+    await person().click(within(form).getByRole('button', { name: 'Create view' }));
+    await settle();
+    expect(
+      within(form).getByText(
+        'This view holds too many people in its filter to keep its columns. Remove some people or columns',
+      ),
+    ).toBeDefined();
+    expect(sent).toEqual([]);
     await leave(world);
   });
 

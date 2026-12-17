@@ -2715,7 +2715,7 @@ export const en = {
   'projects.toolbar.fields': 'Fields',
   'projects.toolbar.fieldsLabel': 'Fields shown in this view',
   'projects.toolbar.fieldsReset': 'Show the default fields',
-  'projects.toolbar.fieldsCount': 'Fields, {shown} of {total} shown',
+  'projects.toolbar.fieldsCount': '{shown} of {total} shown',
   'projects.toolbar.fieldsHint': 'Drag or Alt+↑ ↓',
   'projects.toolbar.fieldsRows': 'Rows',
   'projects.toolbar.fieldsLocked': 'Item is always shown, first',

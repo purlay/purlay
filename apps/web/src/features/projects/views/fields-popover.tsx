@@ -1,0 +1,317 @@
+/**
+ * The List's Fields popover (D-433, spec §4.2): "Fields shown in this view", every column in its order, Item locked first; each
+ * row a grip, a box that shows or hides the column, its name and its width, with a way back to the standard width where it was
+ * changed. A column moves by a drag or by Alt+↑/↓ on its box (↑/↓ alone walk the boxes); Rows sets the rows' density; Show the
+ * default fields gives back the standard List's columns. Every change applies at once and is the view's state, so Modified says
+ * it and a saved view keeps it; each is said in the popover's own polite region.
+ *
+ * Below a desk's width the button shows its glyph and the count alone ("5/9"), and the toolbar's density moves in here, so New
+ * item keeps its line (review visual S10). The density is still this device's (`parts/density.ts`) until the List reads the
+ * view's (plan PR 5c).
+ */
+import * as Popover from '@radix-ui/react-popover';
+import { useEffect, useRef, useState } from 'react';
+import { useI18n } from '../../../i18n/i18n-provider';
+import { cn } from '../../../ui/cn';
+import { VisuallyHidden } from '../../../ui/visually-hidden';
+import { DEFAULT_HIDDEN } from '../parts/view-fields';
+import { DensitySwitch } from '../parts/density-switch';
+import { WorkButton } from '../parts/work-button';
+import { WorkGlyph } from '../parts/work-glyph';
+import {
+  workMenuContentClasses,
+  workMenuLabelClasses,
+  workMenuSeparatorClasses,
+} from '../parts/work-menu';
+import {
+  ITEM_COLUMN,
+  LIST_COLUMNS,
+  STANDARD_ORDER,
+  columnOf,
+  movedColumn,
+  placedBefore,
+  shownOrder,
+  widthOf,
+  withWidth,
+  type ColumnWidths,
+} from './list-columns';
+import { chooseBoxClasses } from './tree-row';
+
+/** What the List's columns are: the fields hidden, the order past Item, the widths changed. */
+export interface ListColumnsState {
+  readonly hidden: readonly string[];
+  readonly order: readonly string[];
+  readonly widths: ColumnWidths;
+}
+
+/** A line of the popover: 36 px, its grip, box, name and width in one row. */
+const lineClasses =
+  'flex h-9 items-center gap-2 rounded-md pr-1 pl-2 text-control font-normal text-ink';
+const MOVE_HINT_ID = 'fields-move-hint';
+
+export const FieldsPopover = ({
+  hidden,
+  order,
+  widths,
+  onColumns,
+  className,
+}: ListColumnsState & {
+  readonly onColumns: (next: ListColumnsState) => void;
+  readonly className?: string;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const content = useRef<HTMLDivElement>(null);
+  const [said, setSaid] = useState('');
+  const [dragging, setDragging] = useState<string | null>(null);
+  const [dropOn, setDropOn] = useState<string | null>(null);
+  // The box to give the focus back to once a move is drawn: its row is moved in the list, which takes the focus off it.
+  const focusAfter = useRef<string | null>(null);
+  // Opened by a pointer, the popover takes the focus itself, so no box shows the keyboard's ring for a click (as Sort).
+  const byPointer = useRef(false);
+  const hiddenSet = new Set(hidden);
+  const shown = shownOrder(order, hiddenSet).length;
+  const nameOf = (key: string): string => {
+    const column = columnOf(key);
+    return column === undefined ? key : t(column.label);
+  };
+  const change = (next: Partial<ListColumnsState>, words: string, focus?: string): void => {
+    focusAfter.current = focus ?? null;
+    setSaid(words);
+    onColumns({ hidden, order, widths, ...next });
+  };
+  useEffect(() => {
+    const key = focusAfter.current;
+    if (key === null) return;
+    focusAfter.current = null;
+    content.current?.querySelector<HTMLElement>(`[data-field-box="${key}"]`)?.focus();
+  }, [order]);
+  const toggle = (key: string): void => {
+    const next = new Set(hidden);
+    const showing = next.has(key);
+    if (showing) next.delete(key);
+    else next.add(key);
+    change(
+      { hidden: [...next].toSorted() },
+      t(showing ? 'projects.toolbar.fieldsShown' : 'projects.toolbar.fieldsHidden', {
+        name: nameOf(key),
+      }),
+    );
+  };
+  const move = (key: string, next: readonly string[]): void => {
+    if (next === order) return;
+    // Its place among the columns drawn, Item first.
+    change(
+      { order: next },
+      t('projects.toolbar.fieldsMoved', { name: nameOf(key), place: next.indexOf(key) + 2 }),
+      key,
+    );
+  };
+  const onBoxKey = (key: string, event: React.KeyboardEvent<HTMLButtonElement>): void => {
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+    // Taken before the page's own Alt+↑/↓ (the next unread channel) hears it.
+    event.preventDefault();
+    event.stopPropagation();
+    const step = event.key === 'ArrowUp' ? -1 : 1;
+    if (event.altKey) {
+      move(key, movedColumn(order, key, step));
+      return;
+    }
+    const boxes = [...(content.current?.querySelectorAll<HTMLElement>('[data-field-box]') ?? [])];
+    boxes[boxes.indexOf(event.currentTarget) + step]?.focus();
+  };
+  const isDefault =
+    shownOrder(order, hiddenSet).join() ===
+      shownOrder(STANDARD_ORDER, new Set(DEFAULT_HIDDEN)).join() &&
+    order.join() === STANDARD_ORDER.join() &&
+    widths.length === 0;
+  const item = LIST_COLUMNS.get(ITEM_COLUMN);
+  const widthText = (key: string): React.JSX.Element => {
+    const column = columnOf(key);
+    const width = widthOf(widths, key);
+    if (column === undefined || width === column.width)
+      return (
+        <span className="ml-auto text-fine-loose text-ink-tertiary tabular-nums">
+          {t('projects.toolbar.fieldsWidth', { width })}
+        </span>
+      );
+    return (
+      <button
+        type="button"
+        aria-label={t('projects.toolbar.fieldsWidthReset', {
+          name: nameOf(key),
+          width,
+          standard: column.width,
+        })}
+        onClick={() => {
+          change(
+            { widths: withWidth(widths, key, null) },
+            t('projects.toolbar.fieldsWidth', { width: column.width }),
+          );
+        }}
+        className="press-icon ml-auto inline-flex h-6 items-center gap-1 rounded-md px-1-5 text-fine-loose text-ink-secondary tabular-nums transition-colors duration-hover ease-standard hover:bg-table-hover hover:text-ink focus-visible:-outline-offset-focus"
+      >
+        {t('projects.toolbar.fieldsWidth', { width })}
+        <WorkGlyph name="reset" size="xs" />
+      </button>
+    );
+  };
+  return (
+    <Popover.Root>
+      <Popover.Trigger asChild>
+        <WorkButton
+          glyph="columns"
+          onPointerDown={() => {
+            byPointer.current = true;
+          }}
+          onKeyDown={() => {
+            byPointer.current = false;
+          }}
+          {...(className === undefined ? {} : { className })}
+        >
+          {/* Its name is its words: "Fields" (out of sight narrower than a desk), then the count said in full (WCAG 2.5.3). */}
+          <span className="max-desk:sr-only">{t('projects.toolbar.fields')}</span>
+          <span aria-hidden="true" className="font-normal text-ink-tertiary tabular-nums">
+            {`${String(shown)}/${String(STANDARD_ORDER.length)}`}
+          </span>
+          <VisuallyHidden>
+            {' '}
+            {t('projects.toolbar.fieldsCount', { shown, total: STANDARD_ORDER.length })}
+          </VisuallyHidden>
+        </WorkButton>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content
+          ref={content}
+          align="start"
+          sideOffset={4}
+          collisionPadding={8}
+          tabIndex={-1}
+          onOpenAutoFocus={(event) => {
+            if (!byPointer.current) return;
+            event.preventDefault();
+            content.current?.focus();
+          }}
+          aria-label={t('projects.toolbar.fieldsLabel')}
+          className={cn(workMenuContentClasses, 'flex w-filter-panel flex-col outline-none')}
+        >
+          <p className={cn(workMenuLabelClasses, 'm-0')}>{t('projects.toolbar.fieldsLabel')}</p>
+          <VisuallyHidden id={MOVE_HINT_ID}>{t('projects.toolbar.fieldsMove')}</VisuallyHidden>
+          <ul role="list" className="m-0 flex list-none flex-col p-0">
+            {item === undefined ? null : (
+              <li className={cn(lineClasses, 'text-ink-tertiary')}>
+                <WorkGlyph name="lock" size="sm" className="shrink-0" />
+                <span aria-hidden="true" className={cn(chooseBoxClasses(true), 'opacity-60')}>
+                  <WorkGlyph name="check" size="xs" />
+                </span>
+                <span>{t(item.label)}</span>
+                <VisuallyHidden>{t('projects.toolbar.fieldsLocked')}</VisuallyHidden>
+                {widthText(ITEM_COLUMN)}
+              </li>
+            )}
+            {order.map((key) => {
+              const column = columnOf(key);
+              if (column === undefined) return null;
+              const on = !hiddenSet.has(key);
+              return (
+                <li
+                  key={key}
+                  draggable
+                  onDragStart={(event) => {
+                    event.dataTransfer.effectAllowed = 'move';
+                    event.dataTransfer.setData('text/plain', key);
+                    setDragging(key);
+                  }}
+                  onDragEnd={() => {
+                    setDragging(null);
+                    setDropOn(null);
+                  }}
+                  onDragOver={(event) => {
+                    if (dragging === null || dragging === key) return;
+                    event.preventDefault();
+                    setDropOn(key);
+                  }}
+                  onDragLeave={() => {
+                    setDropOn((was) => (was === key ? null : was));
+                  }}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    if (dragging !== null) move(dragging, placedBefore(order, dragging, key));
+                    setDragging(null);
+                    setDropOn(null);
+                  }}
+                  className={cn(
+                    lineClasses,
+                    'cursor-grab transition-colors duration-hover ease-standard hover:bg-table-hover',
+                    'relative',
+                    dragging === key && 'opacity-carried',
+                  )}
+                >
+                  {dropOn === key ? (
+                    // Where it lands: a 2 px line in the focus colour on the row's top edge, as a List row's drop.
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-1 top-0 h-0-5 -translate-y-1/2 rounded-pill bg-focus-ring"
+                    />
+                  ) : null}
+                  <WorkGlyph name="grip" size="sm" className="shrink-0 text-ink-faint" />
+                  <button
+                    type="button"
+                    role="checkbox"
+                    data-field-box={key}
+                    aria-checked={on}
+                    aria-label={t(column.label)}
+                    aria-describedby={MOVE_HINT_ID}
+                    onClick={() => {
+                      toggle(key);
+                    }}
+                    onKeyDown={(event) => {
+                      onBoxKey(key, event);
+                    }}
+                    className={chooseBoxClasses(on)}
+                  >
+                    {on ? <WorkGlyph name="check" size="xs" /> : null}
+                  </button>
+                  <span className="min-w-0 truncate">{t(column.label)}</span>
+                  {widthText(key)}
+                </li>
+              );
+            })}
+          </ul>
+          <div aria-hidden="true" className={workMenuSeparatorClasses} />
+          <div className={cn(lineClasses, 'justify-between')}>
+            <span className="text-ink-secondary">{t('projects.toolbar.fieldsRows')}</span>
+            <DensitySwitch />
+          </div>
+          <div className="mt-1 flex items-center justify-between gap-2 border-t-hairline border-table-divider px-2 pt-1">
+            <span className="text-fine-loose whitespace-nowrap text-ink-tertiary">
+              {t('projects.toolbar.fieldsHint')}
+            </span>
+            <button
+              type="button"
+              disabled={isDefault}
+              onClick={() => {
+                change(
+                  {
+                    hidden: [
+                      ...new Set([
+                        ...hidden.filter((key) => !LIST_COLUMNS.has(key)),
+                        ...DEFAULT_HIDDEN,
+                      ]),
+                    ].toSorted(),
+                    order: STANDARD_ORDER,
+                    widths: [],
+                  },
+                  t('projects.toolbar.fieldsDefault'),
+                );
+              }}
+              className="press-icon inline-flex h-7 items-center rounded-md px-2 text-control text-ink transition-colors duration-hover ease-standard whitespace-nowrap hover:bg-table-hover focus-visible:-outline-offset-focus disabled:cursor-default disabled:text-ink-faint disabled:hover:bg-transparent"
+            >
+              {t('projects.toolbar.fieldsReset')}
+            </button>
+          </div>
+          <VisuallyHidden role="status">{said}</VisuallyHidden>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+};

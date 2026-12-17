@@ -1,11 +1,12 @@
 /**
- * The List's Fields menu and its who-and-when columns (notion-gap #1, #2): the columns a view shows are its own, Created by,
- * Last edited by and Last edited hidden until someone shows them; a choice is the view's state in the address, Modified says
- * it, and the menu's reset gives the default back.
+ * The List's Fields popover (D-433, spec §4.2) and its columns: the columns a view shows and their order are its own, Start,
+ * Created by, Last edited by and Last edited hidden until someone shows them; a choice is the view's state in the address,
+ * Modified says it, and Show the default fields gives the standard List's back.
  */
 import { afterEach, describe, expect, test } from 'bun:test';
-import { within } from '@testing-library/react';
+import { act, fireEvent, within } from '@testing-library/react';
 import { installDom } from '../../../testing/dom';
+import { expectFocusOn } from '../../../testing/focus';
 import { person } from '../../../testing/user';
 import {
   PROJECT_ID,
@@ -29,38 +30,160 @@ const cellsOf = (row: HTMLElement): number =>
   row.querySelectorAll(':scope > div > [role="gridcell"]').length;
 
 describe('the List’s Fields', () => {
-  test('the who and when columns are hidden at first; Fields shows one, the address keeps it, and reset hides it again', async () => {
+  test('Start and the who and when columns are hidden at first; Fields shows one, the address keeps it, and the default comes back', async () => {
     const world = await open();
     const row = (): HTMLElement => rowOf(world, 'Raf montajı');
     const before = cellsOf(row());
     expect(within(row()).queryByText('Dogancan')).toBeNull();
 
-    await person().click(within(world.main()).getByRole('button', { name: /^Fields/ }));
-    const createdBy = await world.view.findByRole('menuitemcheckbox', { name: 'Created by' });
+    // The button says how many of the fields past Item are shown: the launch set's five of nine.
+    const button = within(world.main()).getByRole('button', { name: 'Fields 5 of 9 shown' });
+    expect(button.textContent).toContain('5/9');
+    await person().click(button);
+    const dialog = await world.view.findByRole('dialog', { name: 'Fields shown in this view' });
+    const createdBy = within(dialog).getByRole('checkbox', { name: 'Created by' });
     expect(createdBy.getAttribute('aria-checked')).toBe('false');
     expect(
-      world.view.getByRole('menuitemcheckbox', { name: 'Status' }).getAttribute('aria-checked'),
+      within(dialog).getByRole('checkbox', { name: 'Start' }).getAttribute('aria-checked'),
+    ).toBe('false');
+    expect(
+      within(dialog).getByRole('checkbox', { name: 'Estimate' }).getAttribute('aria-checked'),
     ).toBe('true');
     await person().click(createdBy);
     await settle();
-    // The menu stays open, so several are set in one visit; the row draws the column, the address names the choice.
+    // The popover stays open, so several are set in one visit; the row draws the column, the address names the shown ones.
     expect(
-      world.view.getByRole('menuitemcheckbox', { name: 'Created by' }).getAttribute('aria-checked'),
+      within(dialog).getByRole('checkbox', { name: 'Created by' }).getAttribute('aria-checked'),
     ).toBe('true');
     expect(cellsOf(row())).toBe(before + 1);
     expect(within(row()).getByText('Dogancan')).toBeDefined();
-    expect(world.here()).toContain('fields=edited%2CeditedBy');
+    expect(decodeURIComponent(world.here())).toContain(
+      'cols=status,assignee,due,priority,estimate,createdBy',
+    );
+    expect(within(dialog).getByRole('status').textContent).toBe('Created by shown');
 
     // Priority off too: one column fewer.
-    await person().click(world.view.getByRole('menuitemcheckbox', { name: 'Priority' }));
+    await person().click(within(dialog).getByRole('checkbox', { name: 'Priority' }));
     await settle();
     expect(cellsOf(row())).toBe(before);
+    expect(within(dialog).getByRole('status').textContent).toBe('Priority hidden');
 
-    await person().click(world.view.getByRole('menuitem', { name: 'Show the default fields' }));
+    await person().click(within(dialog).getByRole('button', { name: 'Show the default fields' }));
     await settle();
     expect(cellsOf(row())).toBe(before);
     expect(within(row()).queryByText('Dogancan')).toBeNull();
-    expect(world.here()).not.toContain('fields=');
+    expect(world.here()).not.toContain('cols=');
+    await leave(world);
+  });
+
+  test('Item is listed first and locked: it has no box to clear and no place to move to', async () => {
+    const world = await open();
+    await person().click(within(world.main()).getByRole('button', { name: /^Fields/ }));
+    const dialog = await world.view.findByRole('dialog', { name: 'Fields shown in this view' });
+    const items = within(dialog).getAllByRole('listitem');
+    const [first] = items;
+    if (first === undefined) throw new Error('Fields lists its columns');
+    expect(first.textContent).toContain('Item');
+    expect(within(first).queryByRole('checkbox')).toBeNull();
+    expect(
+      items.map(
+        (item) => item.querySelector('[role="checkbox"]')?.getAttribute('aria-label') ?? 'Item',
+      ),
+    ).toEqual([
+      'Item',
+      'Status',
+      'Assignee',
+      'Start',
+      'Due',
+      'Priority',
+      'Estimate',
+      'Created by',
+      'Last edited by',
+      'Last edited',
+    ]);
+    await leave(world);
+  });
+
+  test('Alt+↓ moves a column one place: the head follows, the address says the order, the focus stays, and it is said', async () => {
+    const world = await open();
+    await person().click(within(world.main()).getByRole('button', { name: /^Fields/ }));
+    const dialog = await world.view.findByRole('dialog', { name: 'Fields shown in this view' });
+    within(dialog).getByRole('checkbox', { name: 'Status' }).focus();
+    await person().keyboard('{Alt>}{ArrowDown}{/Alt}');
+    await settle();
+    const heads = [...world.main().querySelectorAll('[role="columnheader"]')].map(
+      (head) => head.textContent,
+    );
+    expect(heads.slice(1, 4)).toEqual(['Item', 'Assignee', 'Status']);
+    expect(decodeURIComponent(world.here())).toContain(
+      'cols=assignee,status,due,priority,estimate',
+    );
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Status');
+    expect(within(dialog).getByRole('status').textContent).toBe('Status moved to place 3');
+    // Up again, and back where it was: the standard order writes nothing.
+    await person().keyboard('{Alt>}{ArrowUp}{/Alt}');
+    await settle();
+    expect(world.here()).not.toContain('cols=');
+    // ↑ and ↓ alone walk the boxes.
+    await person().keyboard('{ArrowDown}');
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Assignee');
+    await leave(world);
+  });
+
+  test('a column dragged by its row lands before the one it is dropped on, a line showing where while it is carried', async () => {
+    const world = await open();
+    await person().click(within(world.main()).getByRole('button', { name: /^Fields/ }));
+    const dialog = await world.view.findByRole('dialog', { name: 'Fields shown in this view' });
+    const line = (name: string): HTMLElement => {
+      const found = within(dialog).getByRole('checkbox', { name }).closest('li');
+      if (found === null) throw new Error(`${name} has no row`);
+      return found;
+    };
+    const carried = { effectAllowed: '', setData: (): void => undefined };
+    fireEvent.dragStart(line('Priority'), { dataTransfer: carried });
+    // Over itself it offers no place; over Status the line shows, and leaves with the pointer.
+    fireEvent.dragOver(line('Priority'));
+    expect(line('Priority').querySelector('.bg-focus-ring')).toBeNull();
+    fireEvent.dragOver(line('Status'));
+    expect(line('Status').querySelector('.bg-focus-ring')).not.toBeNull();
+    fireEvent.dragLeave(line('Status'));
+    expect(line('Status').querySelector('.bg-focus-ring')).toBeNull();
+    fireEvent.dragOver(line('Status'));
+    fireEvent.drop(line('Status'));
+    await settle();
+    expect(world.here()).toContain('cols=priority%2Cstatus%2Cassignee%2Cdue%2Cestimate');
+    expect(world.view.getByText('Priority moved to place 2')).toBeDefined();
+    // A drag let go anywhere else moves nothing and leaves no line.
+    fireEvent.dragStart(line('Due'), { dataTransfer: carried });
+    fireEvent.dragOver(line('Assignee'));
+    fireEvent.dragEnd(line('Due'));
+    expect(dialog.querySelector('.bg-focus-ring')).toBeNull();
+    expect(world.here()).toContain('cols=priority%2Cstatus%2Cassignee%2Cdue%2Cestimate');
+    await leave(world);
+  });
+
+  test('opened from the keyboard, Fields gives the focus to its first box', async () => {
+    const world = await open();
+    const trigger = within(world.main()).getByRole('button', { name: /^Fields/ });
+    act(() => {
+      trigger.focus();
+    });
+    await person().keyboard('{Enter}');
+    const dialog = await world.view.findByRole('dialog', { name: 'Fields shown in this view' });
+    expectFocusOn(within(dialog).getByRole('checkbox', { name: 'Status' }));
+    await leave(world);
+  });
+
+  test('a changed width is shown with its way back to the standard one', async () => {
+    const world = await open({ path: '?w=due.120' });
+    await person().click(within(world.main()).getByRole('button', { name: /^Fields/ }));
+    const dialog = await world.view.findByRole('dialog', { name: 'Fields shown in this view' });
+    expect(within(dialog).getAllByText('96px').length).toBeGreaterThan(0);
+    await person().click(
+      within(dialog).getByRole('button', { name: 'Due is 120 pixels wide. Back to 96 pixels' }),
+    );
+    await settle();
+    expect(world.here()).not.toContain('w=');
     await leave(world);
   });
 
@@ -69,8 +192,38 @@ describe('the List’s Fields', () => {
     expect(
       within(rowOf(world, 'Raf montajı')).queryByRole('button', { name: /^Status of/ }),
     ).toBeNull();
-    // Every other column shows, the who and when ones too, as the link names only status hidden.
+    // The who and when columns show, as the link names only status hidden.
     expect(within(rowOf(world, 'Raf montajı')).getByText('Dogancan')).toBeDefined();
+    await leave(world);
+  });
+
+  test('Fields holds the rows’ density too, which the toolbar gives up to it narrower than a desk', async () => {
+    const world = await open();
+    const main = within(world.main());
+    const toolbarDensity = main.getByRole('group', { name: 'Row density' });
+    expect(toolbarDensity.className).toContain('max-desk:hidden');
+    const trigger = main.getByRole('button', { name: /^Fields/ });
+    // Narrower than a desk the button is its glyph and count, its name kept for a screen reader.
+    expect(within(trigger).getByText('Fields').className).toContain('max-desk:sr-only');
+    await person().click(trigger);
+    const dialog = await world.view.findByRole('dialog', { name: 'Fields shown in this view' });
+    expect(within(dialog).getByText('Rows')).toBeDefined();
+    await person().click(
+      within(within(dialog).getByRole('group', { name: 'Row density' })).getByRole('button', {
+        name: 'Compact rows',
+      }),
+    );
+    expect(
+      within(toolbarDensity)
+        .getByRole('button', { name: 'Compact rows' })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+    // Escape closes it and gives the focus back to the button that opened it.
+    await person().keyboard('{Escape}');
+    await settle();
+    expect(world.view.queryByRole('dialog')).toBeNull();
+    expectFocusOn(trigger);
+    await person().click(within(toolbarDensity).getByRole('button', { name: 'Comfortable rows' }));
     await leave(world);
   });
 
@@ -113,14 +266,14 @@ describe('the List’s Fields', () => {
       },
     });
     await person().click(within(world.main()).getByRole('button', { name: /^Fields/ }));
-    await person().click(await world.view.findByRole('menuitemcheckbox', { name: 'Created by' }));
+    await person().click(await world.view.findByRole('checkbox', { name: 'Created by' }));
     await world.view.findByText('Make a view of your own');
     await person().keyboard('{Escape}');
     await settle();
     expect(world.view.queryByText('Make a view of your own')).toBeNull();
     await person().keyboard('{Escape}');
     await settle();
-    expect(world.view.queryByRole('menu')).toBeNull();
+    expect(world.view.queryByRole('dialog', { name: 'Fields shown in this view' })).toBeNull();
     await leave(world);
   });
 });

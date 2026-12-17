@@ -34,10 +34,28 @@ export const useSortContext = (
   statuses: ProjectDetail['statuses'],
   members: readonly WorkspaceMember[],
 ): SortContext => {
+  const held = useRef<{
+    statuses: ProjectDetail['statuses'];
+    members: readonly WorkspaceMember[];
+    key: string;
+    collator: Intl.Collator;
+    context: SortContext;
+  } | null>(null);
+  const last = held.current;
+  // The same lists as last render: nothing to compare (the key costs ~10 µs a render for 200 people, measured).
+  if (last?.statuses === statuses && last.members === members && last.collator === collator)
+    return last.context;
   const key = keyOf(statuses, members);
   // A new project object with the same statuses and people keeps the context, and every tree built on it.
-  const held = useRef<{ key: string; collator: Intl.Collator; context: SortContext } | null>(null);
-  if (held.current?.key !== key || held.current.collator !== collator)
-    held.current = { key, collator, context: sortContextOf(collator.compare, statuses, members) };
+  held.current =
+    last?.key === key && last.collator === collator
+      ? { ...last, statuses, members }
+      : {
+          statuses,
+          members,
+          key,
+          collator,
+          context: sortContextOf(collator.compare, statuses, members),
+        };
   return held.current.context;
 };

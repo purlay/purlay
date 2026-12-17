@@ -458,6 +458,28 @@ export const WorkMenuLabel = ({
 );
 
 /**
+ * A labelled set of the menu's items (Group by, Sort): each item is said inside its group, so a word two groups share (Status, a
+ * grouping and a sort) is never two same-named choices side by side.
+ */
+export const WorkMenuGroup = ({
+  label,
+  children,
+}: {
+  readonly label: string;
+  readonly children: React.ReactNode;
+}): React.JSX.Element => {
+  const labelId = useId();
+  return (
+    <RadixMenu.Group aria-labelledby={labelId}>
+      <RadixMenu.Label id={labelId} className={workMenuLabelClasses}>
+        {label}
+      </RadixMenu.Label>
+      {children}
+    </RadixMenu.Group>
+  );
+};
+
+/**
  * A note under the items it is about, closer to them than to what follows: why they are off, or what is not there. Not an item:
  * the arrows pass it by.
  */

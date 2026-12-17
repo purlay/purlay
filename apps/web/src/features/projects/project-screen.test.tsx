@@ -1477,8 +1477,14 @@ describe('the toolbar', () => {
     await person().click(options);
     const menu = await world.view.findByRole('menu', { name: 'Display options' });
     expect(within(menu).getByRole('menuitemradio', { name: /Assigned to me/ })).toBeDefined();
-    // Status is a grouping and, since D-432, a sort.
-    expect(within(menu).getAllByRole('menuitemradio', { name: 'Status' })).toHaveLength(2);
+    // Status and Assignee are groupings and, since D-432, sorts: each is said inside its own named group.
+    const grouping = within(menu).getByRole('group', { name: 'Group by' });
+    const sorting = within(menu).getByRole('group', { name: 'Sort items in each group' });
+    for (const name of ['Status', 'Assignee']) {
+      expect(within(grouping).getAllByRole('menuitemradio', { name })).toHaveLength(1);
+      expect(within(sorting).getAllByRole('menuitemradio', { name })).toHaveLength(1);
+    }
+    expect(within(menu).getByRole('group', { name: 'Show only' })).toBeDefined();
     await person().click(within(menu).getByRole('menuitemradio', { name: 'Due' }));
     await settle();
     expect(world.here()).toContain('sort=due');

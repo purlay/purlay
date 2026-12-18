@@ -106,6 +106,34 @@ describe('the real token file', () => {
     expect(model.colors.some((color) => color.name.startsWith('primary-disabled'))).toBe(false);
   });
 
+  test('a secondary button’s hover is its own, lighter step in light, and the ghost hover and the press stay as they were (D-400)', () => {
+    const model = sound();
+    const value = (name: string, theme: 'dark' | 'light' | 'midnight'): string | undefined =>
+      model.colors.find((color) => color.name === name)?.resolved[theme];
+    expect(value('button-secondary-hover', 'light')).toBe('#eef1f7');
+    expect(value('button-secondary-hover', 'dark')).toBe(value('button-hover', 'dark'));
+    expect(value('button-secondary-hover', 'midnight')).toBe(value('button-hover', 'midnight'));
+    expect(value('button-hover', 'light')).toBe('#e4e7ee');
+    expect(value('button-press', 'light')).toBe('#dde1ea');
+    const rules = (background: string) =>
+      PAIRS.filter((pair) => pair.background === background || pair.foreground === background);
+    expect(
+      rules('button-secondary-hover').some(
+        (pair) => pair.foreground === 'button-secondary-hover' && pair.background === 'table-surface',
+      ),
+    ).toBe(true);
+    expect(
+      rules('button-secondary-hover').some(
+        (pair) => pair.foreground === 'ink' && pair.background === 'button-secondary-hover',
+      ),
+    ).toBe(true);
+    expect(
+      rules('button-secondary-hover').some(
+        (pair) => pair.foreground === 'button-edge-hover' && pair.background === 'button-secondary-hover',
+      ),
+    ).toBe(true);
+  });
+
   test('has every theme complete, and dark first: black, the light one, and Midnight (D-184)', () => {
     const model = sound();
     expect(model.themes.map((theme) => theme.id)).toEqual(['dark', 'light', 'midnight']);

@@ -249,6 +249,7 @@
   --skeleton: #222226;
   --skeleton-hi: #2c2c31;
   --button-hover: #222226;
+  --button-secondary-hover: #222226;
   --button-press: #2a2a2f;
   --accent-soft: #172036;
   --work-focus: #6f8fe8;
@@ -499,6 +500,7 @@
   --skeleton: #ececef;
   --skeleton-hi: #f7f7f8;
   --button-hover: #e4e7ee;
+  --button-secondary-hover: #eef1f7;
   --button-press: #dde1ea;
   --accent-soft: #eff5ff;
   --work-focus: #2563eb;
@@ -749,6 +751,7 @@
   --skeleton: #222226;
   --skeleton-hi: #2c2c31;
   --button-hover: #222226;
+  --button-secondary-hover: #222226;
   --button-press: #2a2a2f;
   --accent-soft: #172036;
   --work-focus: #6f8fe8;

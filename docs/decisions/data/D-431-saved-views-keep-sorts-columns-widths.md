@@ -4,6 +4,8 @@
 
 *Amended by D-433: the web writes `columns` for a List view and opens a view whose columns it draws as itself; only an unknown column key still opens as the nearest view with Save as new alone.*
 
+*Amended by D-439: `SAVED_VIEW_GROUPS` gains `label` (by each item's first label) and the filter gains `labels`; a build that draws neither keeps such a view and never saves over it.*
+
 **Decided (the owner, 2026-12-16: the List table design and its plan v2, issue #1858; this is its third pull request).** The List
 becomes a data table: sorting by up to three columns, columns that a person orders, sizes and hides, and grouping by priority and
 due. A saved view (D-377) must keep all of that, or a view would open as something other than what was saved. The definition held

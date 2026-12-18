@@ -146,7 +146,8 @@ const play = (container: HTMLElement, was: Snapshot, now: Snapshot): void => {
   const tint = container.querySelector<HTMLElement>(':scope > [data-door-tint]');
   const layer = container.querySelector(':scope > [data-rail-ghosts]');
   const groups = groupsOf(container);
-  const leaving = groupOf(container, was.open)?.querySelector<HTMLElement>('[data-rail-places]');
+  const leavingGroup = groupOf(container, was.open);
+  const leaving = leavingGroup?.querySelector<HTMLElement>('[data-rail-places]');
   const arriving = groupOf(container, now.open)?.querySelector<HTMLElement>('[data-rail-places]');
   // Where everything is drawn now, before what runs is stopped: an interrupted change starts from there.
   const live = new Map(
@@ -160,13 +161,31 @@ const play = (container: HTMLElement, was: Snapshot, now: Snapshot): void => {
   // 1. What leaves.
   if (layer !== null) {
     // The tray first, so the places paint over it.
+    // Each where it is drawn: its rest, and what a running motion adds to it (the places ride their group's).
     const copies = [
       ...(was.tray === null || tray === null
         ? []
-        : [ghostOf(tray, was.tray, liveOf(tray).opacity, layer)]),
+        : [
+            ghostOf(
+              tray,
+              { ...was.tray, top: was.tray.top + liveOf(tray).y },
+              liveOf(tray).opacity,
+              layer,
+            ),
+          ]),
       ...(was.places === null
         ? []
-        : [ghostOf(was.places.copy, was.places.box, liveOf(leaving ?? null).opacity, layer)]),
+        : [
+            ghostOf(
+              was.places.copy,
+              {
+                ...was.places.box,
+                top: was.places.box.top + liveOf(leavingGroup).y + liveOf(leaving ?? null).y,
+              },
+              liveOf(leaving ?? null).opacity,
+              layer,
+            ),
+          ]),
     ];
     for (const copy of copies)
       leave(

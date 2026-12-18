@@ -86,11 +86,11 @@ const submit = async (
 };
 
 /** What the card answered: the sentence the field is read with, since no alert says it a second time. */
-const answerAt = (field: HTMLElement): string =>
-  (field.getAttribute('aria-describedby') ?? '')
-    .split(' ')
-    .map((id) => document.getElementById(id)?.textContent ?? '')
-    .join('');
+/** The answer a field is read with: the last of what describes it, after any hint. */
+const answerAt = (field: HTMLElement): string => {
+  const last = (field.getAttribute('aria-describedby') ?? '').split(' ').at(-1) ?? '';
+  return document.getElementById(last)?.textContent ?? '';
+};
 
 describe('the password form on the sign-in card', () => {
   test('sends the address trimmed and the password as typed, then the person is let in', async () => {

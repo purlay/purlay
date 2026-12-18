@@ -96,6 +96,8 @@ export interface Ids extends Partial<CompanyCatalogueIds> {
   readonly commentId?: string;
   /** A view of the project shared with it: what changing, sharing, ordering and deleting one act on (D-377). */
   readonly viewId?: string;
+  /** A label of the project: what renaming, ordering and deleting one act on (D-439). */
+  readonly labelId?: string;
   /** An item in the project, which the work item is not yet linked to: what a link's make names (plan G2). */
   readonly placedItemId?: string;
   /** A link from the work item to another: what removing one acts on (plan G2). */
@@ -141,6 +143,8 @@ export const pathFor = (path: string, ids: Ids): string =>
     if (name === 'commentId') return ids.commentId ?? crypto.randomUUID();
     // A saved view of the project (D-377); a crossing made of ids that never existed names a fresh one.
     if (name === 'viewId') return ids.viewId ?? crypto.randomUUID();
+    // A label of the project (D-439); a crossing made of ids that never existed names a fresh one.
+    if (name === 'labelId') return ids.labelId ?? crypto.randomUUID();
     // A link between two items (plan G2); a crossing made of ids that never existed names a fresh one.
     if (name === 'linkId') return ids.linkId ?? crypto.randomUUID();
     if (name === 'outgoingWebhookId') return ids.outgoingWebhookId;
@@ -189,6 +193,7 @@ type Visibility =
  */
 export interface OwnerIds extends Partial<CompanyCatalogueIds> {
   readonly viewId?: string;
+  readonly labelId?: string;
   readonly placedItemId?: string;
   readonly itemId?: string;
   readonly projectTypeId?: string;
@@ -1124,6 +1129,38 @@ export const CROSS_TENANT: Readonly<Record<string, CrossTenantCase>> = {
     visibility: {
       kind: 'none',
       reason: 'the workspace’s own project’s saved views; no channel is named or listed',
+    },
+  },
+  // A project's labels (D-439): a stranger is refused before the project or the label is read.
+  'POST /api/workspaces/:workspaceId/projects/:projectId/labels': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    body: () => ({ id: crypto.randomUUID(), name: 'Crossing label' }),
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own project’s labels; no channel is named or listed',
+    },
+  },
+  'PATCH /api/workspaces/:workspaceId/projects/:projectId/labels/:labelId': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    body: () => ({ name: 'Crossed' }),
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own project’s labels; no channel is named or listed',
+    },
+  },
+  'DELETE /api/workspaces/:workspaceId/projects/:projectId/labels/:labelId': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own project’s labels; no channel is named or listed',
+    },
+  },
+  'PUT /api/workspaces/:workspaceId/projects/:projectId/labels/order': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    body: (_now, owner) => ({ ids: owner.labelId === undefined ? [] : [owner.labelId] }),
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own project’s labels; no channel is named or listed',
     },
   },
   // The viewer's today is held to a day of the server's: the day of `NOW` in `doubles.ts`, the clock every crossing runs on.

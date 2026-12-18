@@ -387,6 +387,16 @@ const aTenant = async (
   );
   expect(view.status).toBe(201);
   const { id: viewId } = (await view.json()) as { id: string };
+  // A label of the project (D-439), which renaming, ordering and deleting one act on.
+  const label = await call(
+    db,
+    'POST',
+    `/api/workspaces/${workspaceId}/projects/${projectId}/labels`,
+    cookie,
+    { id: messageId(new Date(NOW.getTime() + 1)), name: 'Crossing' },
+  );
+  expect(label.status).toBe(201);
+  const { id: labelId } = (await label.json()) as { id: string };
   // A due date for it, then moved, so the project's recorded week holds a line (D-375): a first date is set, not moved, and
   // writes none.
   for (const dueOn of ['2026-12-30', '2026-12-31']) {
@@ -528,6 +538,7 @@ const aTenant = async (
     projectDoneId: projectDone.id,
     commentId,
     viewId,
+    labelId,
     placedItemId,
     linkId,
     webhookId,

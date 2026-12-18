@@ -262,6 +262,11 @@ describe('on a narrow window', () => {
     // Chosen on the phone, a place carries its name under its glyph: the name is the link's own text.
     const mine = within(rail()).getByRole('link', { name: 'My work' });
     expect(mine.querySelector('.max-narrow\\:not-sr-only')?.textContent).toBe('My work');
+    // As the design draws it: centred under the glyph on one line, never broken left-aligned ("Genel bakış").
+    expect(mine.className.split(' ')).toContain('max-narrow:items-center');
+    expect(mine.querySelector('.max-narrow\\:not-sr-only')?.className.split(' ')).toEqual(
+      expect.arrayContaining(['max-narrow:whitespace-nowrap', 'max-narrow:text-center']),
+    );
     await person().click(mine);
     await settle();
     expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects/mine');

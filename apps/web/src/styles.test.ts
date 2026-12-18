@@ -57,6 +57,13 @@ describe('the stylesheet', () => {
     ).toEqual([DASHBOARD_STYLESHEET, 'index.css']);
   });
 
+  test('draws the hover of a bordered, white (secondary-looking) control with the secondary hover fill, and a ghost’s with the ghost one (D-400)', () => {
+    const dashboard = withoutComments(DASHBOARD_STYLESHEET);
+    expect(css).toMatch(/\[data-d~='opt'\]:hover \{[^}]*var\(--button-secondary-hover\)/);
+    expect(dashboard).toMatch(/\[data-d~='dchip'\]:hover \{[^}]*var\(--button-secondary-hover\)/);
+    expect(css).toMatch(/&:hover \{\s*background: var\(--button-hover\)/);
+  });
+
   test('imports Tailwind in pieces, never its default theme', () => {
     const imports = [...css.matchAll(/@import\s+'([^']+)'/g)].map((match) => match[1]);
     expect(imports).toEqual([

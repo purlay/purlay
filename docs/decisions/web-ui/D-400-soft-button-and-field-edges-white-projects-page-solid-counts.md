@@ -1,5 +1,7 @@
 # D-400. Soft button edges, one field edge for chat and Projects, a white Projects page and solid counts — amends D-390, D-247
 
+*Amended by D-435: a secondary button's hover fill is its own token, `button-secondary-hover`, lighter in light; the ghost's stays `button-hover`.*
+
 *Amended by D-418: a Board column head's count is inside its status pill, as the List's group count; the folded strip keeps the solid badge.*
 
 **Decided (the owner, 2026-12-12: "the black-bordered buttons annoy me", "the work area behind the List is too dark", "the

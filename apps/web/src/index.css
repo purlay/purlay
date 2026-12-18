@@ -1645,7 +1645,7 @@
   }
   & [data-d~='opt']:hover {
     border-color: var(--button-edge-hover);
-    background: var(--button-hover);
+    background: var(--button-secondary-hover);
   }
   & [data-d~='opt']:has(input:checked) {
     border-color: var(--accent);

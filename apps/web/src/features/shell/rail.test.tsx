@@ -4,7 +4,7 @@
  * says where you are, and carries only the signal it is owed.
  */
 import { describe, expect, spyOn, test } from 'bun:test';
-import { act, fireEvent, within } from '@testing-library/react';
+import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import type { MeResponse, Message } from '@purlay/types';
 import { Outlet } from '../../app/outlet';
 import { keys } from '../../data/keys';
@@ -235,9 +235,13 @@ describe('the rail', () => {
           await view.world.client.invalidateQueries({ queryKey: ['work-items'] });
         });
         await within(rail).findByRole('link', { name: /^My work ?, 5 open items$/ });
-        expect(lifted).toEqual([
-          [{ transform: 'translateY(-2px)' }, { transform: 'none', opacity: 1 }],
-        ]);
+        // The lift is the count's effect, run after the new number is drawn: in a later task when the machine is busy, so it
+        // is waited for rather than read the moment the number is in the page.
+        await waitFor(() => {
+          expect(lifted).toEqual([
+            [{ transform: 'translateY(-2px)' }, { transform: 'none', opacity: 1 }],
+          ]);
+        });
       } finally {
         animate.mockRestore();
         root.removeProperty('--space-0-5');

@@ -44,7 +44,7 @@ import { useWorkspace } from './workspace';
 import { useOverlayDoor } from './overlay';
 import { isMacPlatform, keyLabels } from '../shortcuts/platform';
 import { useNav } from './nav';
-import { arrive, freeze, navMotion, shiftY } from './nav-motion';
+import { useRailMotion } from './rail-motion';
 import { useRoving } from './roving';
 import { railOf, type RailGroup } from './rail-model';
 
@@ -355,47 +355,6 @@ const Places = ({
 };
 
 /**
- * The rail's one moving tint (left menu v1 §7): drawn behind the open module's door, it slides from the door it was on to the
- * next when the module changes, from where it is drawn if a slide is still running. Its place is measured from the door
- * (`offsetTop`, which a running transform does not move); there is none on a core screen.
- */
-const useDoorTint = (
-  doors: React.RefObject<HTMLDivElement | null>,
-  key: string,
-): { readonly top: number; readonly height: number } | null => {
-  const [box, setBox] = useState<{ readonly top: number; readonly height: number } | null>(null);
-  const tint = useRef<number | null>(null);
-  useLayoutEffect(() => {
-    const door = doors.current?.querySelector<HTMLElement>('[data-door-current]') ?? null;
-    const group = door?.closest<HTMLElement>('[data-rail-group]') ?? null;
-    const next =
-      door === null || group === null
-        ? null
-        : {
-            top: door.offsetTop,
-            height: door.offsetHeight,
-            from: group.offsetTop + door.offsetTop,
-          };
-    const was = tint.current;
-    tint.current = next?.from ?? null;
-    setBox(next === null ? null : { top: next.top, height: next.height });
-    const element = doors.current?.querySelector<HTMLElement>('[data-door-tint]') ?? null;
-    if (was === null || next === null || was === next.from || element === null) return;
-    const motion = navMotion();
-    freeze([element]);
-    arrive(
-      element,
-      { transform: shiftY(was - next.from), opacity: 1 },
-      {
-        duration: motion.module,
-        easing: motion.standard,
-      },
-    );
-  }, [doors, key]);
-  return box;
-};
-
-/**
  * Focus on a place whose group folds away (the module changed by a key or Back while it was there) goes to that module's door,
  * where the person can walk on from, never to the page's body.
  */
@@ -432,7 +391,7 @@ export const Rail = ({ overlay = false }: RailProps): React.JSX.Element => {
   const roving = useRoving<HTMLElement>();
   useFocusLeavesWithPlaces(openGroup?.module ?? null);
   const doorBox = useRef<HTMLDivElement | null>(null);
-  const tint = useDoorTint(doorBox, model.groups.find((group) => group.here)?.module ?? '');
+  useRailMotion(doorBox, openGroup?.module ?? null);
   return (
     <nav
       ref={roving.ref}
@@ -462,28 +421,30 @@ export const Rail = ({ overlay = false }: RailProps): React.JSX.Element => {
         ref={doorBox}
         className="relative flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-x-hidden overflow-y-auto py-0-5 scrollbar-none"
       >
+        {/* Behind the doors, in the order they paint: what leaves on a change of module, the tray that makes the open door
+            and its places read as one on the left menu's ground (D-437), and the tint on the current door. `rail-motion.ts`
+            places them on the open group and slides them with it. */}
+        <div aria-hidden="true" data-rail-ghosts className="contents" />
+        {openGroup === undefined ? null : (
+          <span
+            aria-hidden="true"
+            data-rail-tray
+            className="pointer-events-none absolute rounded-3 bg-nav-surface inset-ring inset-ring-nav-border"
+          />
+        )}
+        {model.groups.some((group) => group.here) ? (
+          <span
+            aria-hidden="true"
+            data-door-tint
+            className="pointer-events-none absolute rounded-row bg-nav-selected"
+          />
+        ) : null}
         {model.groups.map((group) => (
           <div
             key={group.module}
             data-rail-group={group.module}
             className="relative flex w-16 shrink-0 flex-col items-center gap-1 py-1"
           >
-            {group.open ? (
-              // The tray: the open door and its places read as one, on the left menu's ground (D-437).
-              <span
-                aria-hidden="true"
-                data-rail-tray
-                className="pointer-events-none absolute inset-0 rounded-3 bg-nav-surface inset-ring inset-ring-nav-border"
-              />
-            ) : null}
-            {group.here && tint !== null ? (
-              <span
-                aria-hidden="true"
-                data-door-tint
-                className="pointer-events-none absolute inset-x-1 rounded-row bg-nav-selected"
-                style={{ top: tint.top, height: tint.height }}
-              />
-            ) : null}
             <DoorLink group={group} entry={group.here && !model.current} />
             <Places group={group} counts={counts} />
           </div>

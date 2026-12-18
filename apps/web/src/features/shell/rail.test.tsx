@@ -371,13 +371,11 @@ describe('the rail', () => {
         });
         const rail = await railOf(view);
         const tint = (): HTMLElement | null => rail.querySelector<HTMLElement>('[data-door-tint]');
-        // Chat is the first door, at the top; Projects is the next one down. The tint is drawn in the open door's group.
-        const groupOf = (): string | undefined =>
-          tint()?.closest<HTMLElement>('[data-rail-group]')?.dataset['railGroup'];
-        expect(groupOf()).toBe('chat');
+        // Chat is the first door, at the top; Projects is the next one down. The tint is drawn on the current door.
+        expect(tint()?.style.top).toBe('0px');
         await person().click(within(rail).getByRole('link', { name: 'Projects' }));
         await settle();
-        expect(groupOf()).toBe('projects');
+        expect(tint()?.style.top).toBe('48px');
         expect(played.filter((each) => each.tint)).toEqual([
           {
             keyframes: [
@@ -393,6 +391,162 @@ describe('the rail', () => {
         if (offsetTop !== undefined)
           Object.defineProperty(HTMLElement.prototype, 'offsetTop', offsetTop);
       }
+    });
+
+    describe('a change of module, in 300 ms of token lengths (D-437)', () => {
+      const LENGTHS = {
+        '--duration-exit': '100ms',
+        '--duration-page-delay': '50ms',
+        '--duration-layout': '250ms',
+        '--duration-module': '250ms',
+        '--duration-arrive': '200ms',
+        '--duration-calm': '100ms',
+        '--space-2': '8px',
+      } as const;
+
+      interface Play {
+        readonly what: string;
+        readonly keyframes: Keyframe[];
+        readonly delay: number;
+        readonly duration: number;
+      }
+
+      /** Chat's places, then Projects chosen; what each part of the rail was asked to play. */
+      const switchModule = async (
+        reduce: boolean,
+      ): Promise<{ plays: Play[]; rail: HTMLElement }> => {
+        const plays: Play[] = [];
+        const animate = spyOn(HTMLElement.prototype, 'animate').mockImplementation(function (
+          this: HTMLElement,
+          keyframes,
+          options,
+        ) {
+          const timing = options as KeyframeAnimationOptions;
+          // The page has motion of its own on a change of module; what is asked here is the rail's.
+          if (this.closest('[data-shell="rail"]') === null)
+            return Object.assign(new EventTarget(), { cancel: (): void => undefined }) as Animation;
+          const what = this.hasAttribute('data-rail-ghost')
+            ? 'leaving'
+            : this.hasAttribute('data-door-tint')
+              ? 'tint'
+              : this.hasAttribute('data-rail-tray')
+                ? 'tray'
+                : this.hasAttribute('data-rail-places')
+                  ? 'arriving'
+                  : (this.getAttribute('data-rail-group') ?? this.tagName);
+          plays.push({
+            what,
+            keyframes: keyframes as Keyframe[],
+            delay: timing.delay ?? 0,
+            duration: Number(timing.duration),
+          });
+          return Object.assign(new EventTarget(), { cancel: (): void => undefined }) as Animation;
+        });
+        const offsetTop = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetTop');
+        // Folded, each group stands 48px under the one before it; open, chat's holds 96px more.
+        Object.defineProperty(HTMLElement.prototype, 'offsetTop', {
+          configurable: true,
+          get(this: HTMLElement): number {
+            if (!this.hasAttribute('data-rail-group')) return 0;
+            const chatOpen =
+              this.parentElement
+                ?.querySelector('[data-rail-group="chat"] [data-rail-places]')
+                ?.hasAttribute('hidden') === false;
+            return this.dataset['railGroup'] === 'projects' ? (chatOpen ? 144 : 48) : 0;
+          },
+        });
+        for (const [name, value] of Object.entries(LENGTHS))
+          document.documentElement.style.setProperty(name, value);
+        const matchMedia = Object.getOwnPropertyDescriptor(window, 'matchMedia');
+        Object.defineProperty(window, 'matchMedia', {
+          configurable: true,
+          value: (query: string): Pick<MediaQueryList, 'matches'> & Record<string, unknown> => ({
+            matches: reduce && query === '(prefers-reduced-motion: reduce)',
+            addEventListener: (): void => undefined,
+            removeEventListener: (): void => undefined,
+          }),
+        });
+        try {
+          const view = await renderApp(<Outlet />, {
+            path: '/w/acme/inbox',
+            api: serving(['chat', 'projects']),
+          });
+          const rail = await railOf(view);
+          plays.length = 0;
+          await person().click(within(rail).getByRole('link', { name: 'Projects' }));
+          await settle();
+          return { plays, rail };
+        } finally {
+          animate.mockRestore();
+          if (offsetTop !== undefined)
+            Object.defineProperty(HTMLElement.prototype, 'offsetTop', offsetTop);
+          for (const name of Object.keys(LENGTHS))
+            document.documentElement.style.removeProperty(name);
+          if (matchMedia === undefined) Reflect.deleteProperty(window, 'matchMedia');
+          else Object.defineProperty(window, 'matchMedia', matchMedia);
+        }
+      };
+
+      const end = (play: Play): number => play.delay + play.duration;
+
+      test('what leaves lifts out first; the doors and the tint move up next; what arrives drops in last', async () => {
+        const { plays, rail } = await switchModule(false);
+        const of = (what: string): Play | undefined => plays.find((play) => play.what === what);
+        // Chat's places leave as a copy that cannot be reached, upward, over the exit's 100 ms.
+        expect(of('leaving')).toEqual({
+          what: 'leaving',
+          keyframes: [{ opacity: 0, transform: 'translateY(-8px)' }],
+          delay: 0,
+          duration: 100,
+        });
+        // The old tray under the old places, which paint over it.
+        const [trayCopy, placesCopy] = [...rail.querySelectorAll('[data-rail-ghost]')];
+        expect(trayCopy?.hasAttribute('data-rail-tray')).toBe(true);
+        expect(placesCopy?.querySelectorAll('a').length).toBeGreaterThan(0);
+        const ghost = placesCopy;
+        expect(ghost?.hasAttribute('inert')).toBe(true);
+        expect(ghost?.getAttribute('aria-hidden')).toBe('true');
+        expect(ghost?.querySelector('[data-rove], [id]')).toBeNull();
+        // Projects' door rises 96px to its new place, and the tint comes with it from Chat's door, after the page's 50 ms.
+        expect(of('projects')).toMatchObject({
+          keyframes: [{ transform: 'translateY(96px)' }, { transform: 'none' }],
+          delay: 50,
+          duration: 250,
+        });
+        expect(of('tint')).toMatchObject({
+          keyframes: [{ transform: 'translateY(-48px)' }, { transform: 'none' }],
+          delay: 50,
+          duration: 250,
+        });
+        expect(of('tray')).toMatchObject({ delay: 50, duration: 250 });
+        // Projects' places drop in once the old ones are gone.
+        expect(of('arriving')).toEqual({
+          what: 'arriving',
+          keyframes: [
+            { opacity: 0, transform: 'translateY(-8px)' },
+            { transform: 'none', opacity: 1 },
+          ],
+          delay: 100,
+          duration: 200,
+        });
+        expect(Math.max(...plays.map(end))).toBe(300);
+      });
+
+      test('under reduced motion nothing slides: what leaves and what arrives fade over 100 ms, the doors and tint jump', async () => {
+        const { plays } = await switchModule(true);
+        // The old places and their tray fade out where they were, the new tray and places fade in at theirs.
+        expect(plays.map((play) => play.what).sort()).toEqual([
+          'arriving',
+          'leaving',
+          'leaving',
+          'tray',
+        ]);
+        for (const play of plays) {
+          expect(play.duration).toBe(100);
+          expect(play.delay).toBe(0);
+          for (const frame of play.keyframes) expect(frame['transform'] ?? 'none').toBe('none');
+        }
+      });
     });
 
     test('is not marked on another module’s page', async () => {

@@ -105,6 +105,23 @@ export const MEASURES = [
   },
   ...frameTimes('projects Board column scroll at 4× CPU', 'projects-board-cpu4', ['columnScroll']),
   ...frameTimes('projects card drag at 4× CPU', 'projects-board-cpu4', ['drag']),
+  // A Board column of over a hundred cards, every one drawn (the typical project): a card picked up and put back with Escape,
+  // and carried over the next column's cards, at 4× CPU (D-369).
+  {
+    name: 'projects card picked up from a full column at 4× CPU, to the frame, median',
+    file: 'projects-board-column-cpu4',
+    at: ['pickup', 'toFrame', 'p50'],
+  },
+  {
+    name: 'projects card put back with Escape on a full column at 4× CPU, to the frame, median',
+    file: 'projects-board-column-cpu4',
+    at: ['cancel', 'toFrame', 'p50'],
+  },
+  ...frameTimes(
+    'projects card carried over a full column at 4× CPU',
+    'projects-board-column-cpu4',
+    ['move'],
+  ),
   {
     name: 'projects cached view switch at 4× CPU, median',
     file: 'projects-board-cpu4',

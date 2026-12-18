@@ -42,6 +42,11 @@ import { chooseView, makeProject, populate, saveViews, snapshotOf } from './proj
 import { isNarrow, onEngine, type ApiClient } from './support';
 
 const ITEMS = 5_000;
+/**
+ * The worlds a test is seeded with (`PROJECT_WORLDS`): the large project, and the typical one of 300 items, whose To do column
+ * holds over a hundred cards, every one drawn (a column is windowed from `WINDOW_ALL_BELOW`, 200).
+ */
+const WORLD_ITEMS = { large: ITEMS, typical: 300 } as const;
 /** The blocks links the second run of the List and the Board is given, between leaf tasks: link chips on the rows and cards. */
 const LINKS = 2_000;
 
@@ -146,16 +151,17 @@ const seedLargeProject = (
   dated = false,
   spread = 1,
   inMonth = false,
+  shape: keyof typeof WORLD_ITEMS = 'large',
 ): string => {
   const script = `
     const { createDatabase, sql } = await import('./packages/db/src/index.ts');
     const { aProjectWorld, PROJECT_WORLDS } = await import('./apps/api/src/testing/projects-volume.ts');
-    const [workspaceId, ownerId, links, dated, spread, ...people] = process.argv.slice(1);
+    const [workspaceId, ownerId, links, dated, spread, shape, ...people] = process.argv.slice(1);
     const calendarItems = ${String(CALENDAR_ITEMS)};
     const database = createDatabase({ connectionString: process.env.DATABASE_URL, poolSize: 1 });
     try {
       const world = await database.transaction().execute(async (tx) => {
-        const made = await aProjectWorld(tx, PROJECT_WORLDS.large, { workspaceId, ownerId, people });
+        const made = await aProjectWorld(tx, PROJECT_WORLDS[shape], { workspaceId, ownerId, people });
         // A chain through the leaves: each blocks the next in the order they were numbered, so the rows carry both chips.
         if (Number(links) > 0)
           await sql\`
@@ -211,6 +217,7 @@ const seedLargeProject = (
       String(links),
       dated ? (inMonth ? 'month' : 'dated') : 'due-only',
       String(spread),
+      shape,
       personId,
     ],
     {
@@ -224,7 +231,7 @@ const seedLargeProject = (
     projectId: string;
     items: number;
   };
-  expect(made.items).toBe(ITEMS);
+  expect(made.items).toBe(WORLD_ITEMS[shape]);
   return made.projectId;
 };
 
@@ -272,22 +279,24 @@ interface Latency {
 }
 
 /**
- * Waits, in the page, for the element `selector` names to be there (and, with `attribute`, to hold `value`); notes the
- * moment, then the next frame. Armed before the input, so nothing the input does is missed.
+ * Waits, in the page, for the element `selector` names to be there (and, with `attribute`, to hold `value`), or with `gone` to
+ * be there no more; notes the moment, then the next frame. Armed before the input, so nothing the input does is missed.
  */
 const arm = (
   page: Page,
   selector: string,
   attribute: string | null = null,
   value = '',
+  gone = false,
 ): Promise<void> =>
   page.evaluate(
-    ({ selector: wanted, attribute: name, value: expected }) => {
+    ({ selector: wanted, attribute: name, value: expected, gone: absent }) => {
       const held = window as unknown as { __latency: unknown; __input: number };
       held.__latency = null;
       const met = (): boolean => {
         const element = document.querySelector(wanted);
-        if (element === null) return false;
+        if (element === null) return absent;
+        if (absent) return false;
         return name === null || element.getAttribute(name) === expected;
       };
       const watcher = new MutationObserver(() => {
@@ -303,7 +312,7 @@ const arm = (
       });
       watcher.observe(document.body, { subtree: true, childList: true, attributes: true });
     },
-    { selector, attribute, value },
+    { selector, attribute, value, gone },
   );
 
 const taken = async (page: Page): Promise<Latency> => {
@@ -447,6 +456,7 @@ const aLargeWorld = async (
   dated = false,
   spread = 1,
   inMonth = false,
+  shape: keyof typeof WORLD_ITEMS = 'large',
 ): Promise<{
   page: Page;
   slug: string;
@@ -467,6 +477,7 @@ const aLargeWorld = async (
     dated,
     spread,
     inMonth,
+    shape,
   );
   return {
     page: await person.page(),
@@ -1105,6 +1116,145 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
         'cached Calendar switch',
       );
       underTheLine(numbers.monthSwitch.p95, SWITCH_CACHED_MS, 'month switch');
+    });
+  }
+});
+
+/** How long after a pickup or a cancel its long tasks are still collected: the observer reports a task after it ends. */
+const LONG_TASK_REPORTED_MS = 200;
+/** How many cards a column of the typical project must draw for its drag to say anything: over a hundred, every one drawn. */
+const FULL_COLUMN_CARDS = 100;
+
+test.describe('a Board column of a typical project, every card drawn (D-369)', () => {
+  // The lift and the settle are motion: measured with it.
+  test.use({ reducedMotion: 'no-preference' });
+
+  test.beforeEach(({ page }, info) => {
+    test.skip(
+      onEngine(info, 'webkit', 'firefox'),
+      'the CPU is slowed through a CDP session, which only Chromium has',
+    );
+    test.skip(isNarrow(page), 'the budgets do not depend on the width; measured at the wide one');
+  });
+
+  // A column of thousands draws a window of cards; one of a hundred and more, under the window's threshold, draws them all, so
+  // what a pickup, a move and a cancel cost with every card of a column in the page is measured here.
+  for (const profile of PROFILES) {
+    test(`at ${String(profile.cpu)}× CPU: a card hovered, picked up, carried over the next column's cards and put back with Escape, three times`, async ({
+      newcomer,
+      world,
+    }, info) => {
+      test.setTimeout(180_000);
+      const { page, slug, projectId } = await aLargeWorld(
+        newcomer,
+        world.database,
+        0,
+        false,
+        1,
+        false,
+        'typical',
+      );
+      await watchInputs(page);
+      const cdp = await page.context().newCDPSession(page);
+      await slowed(cdp, profile.cpu);
+      await page.goto(`/w/${slug}/projects/p/${projectId}`);
+      const main = page.getByRole('main');
+      await expect(main.locator('[data-stage-row], [data-item-row]').first()).toBeVisible({
+        timeout: 30_000,
+      });
+      await chooseView(page, 'Board');
+      const column = main.locator('[data-board-column]').first();
+      const target = main.locator('[data-board-column]').nth(1);
+      await expect(column.locator('[data-board-card]').first()).toBeVisible();
+      await page.waitForTimeout(LOOK_BEFORE_ACTING_MS);
+      const cards = await column.locator('[data-board-card]').count();
+      expect(cards).toBeGreaterThan(FULL_COLUMN_CARDS);
+      const refresh = await refreshInterval(page);
+
+      const hoverLong: number[] = [];
+      const pickups: Latency[] = [];
+      const pickupLong: number[] = [];
+      const moveFrames: number[] = [];
+      const moveLong: number[] = [];
+      const cancels: Latency[] = [];
+      const cancelLong: number[] = [];
+      for (let turn = 0; turn < 3; turn++) {
+        const from = await column.locator('[data-board-card]').nth(turn).boundingBox();
+        const to = await target.boundingBox();
+        if (from === null || to === null) throw new Error('nothing to drag');
+        const x = from.x + from.width / 2;
+        const y = from.y + from.height / 2;
+        // The pointer comes onto the card from the board's edge: the card under it shows its quick buttons.
+        await page.mouse.move(x, to.y - 8);
+        const hovered = await framesWhile(page, async () => {
+          await page.mouse.move(x, y, { steps: 4 });
+          await page.waitForTimeout(LONG_TASK_REPORTED_MS);
+        });
+        hoverLong.push(...hovered.long);
+        await page.mouse.down();
+        // Picked up: the pointer goes past the slop and the card is lifted under it, timed from that move (one step, past the
+        // slop), not from the press.
+        await page.evaluate(() => {
+          document.addEventListener(
+            'pointermove',
+            (event) => {
+              (window as unknown as { __input: number }).__input = event.timeStamp;
+            },
+            { capture: true, once: true },
+          );
+        });
+        const picked = await framesWhile(page, async () => {
+          await arm(page, '[data-lifted-card]');
+          await page.mouse.move(x + 12, y + 12);
+          pickups.push(await taken(page));
+          await page.waitForTimeout(LONG_TASK_REPORTED_MS);
+        });
+        pickupLong.push(...picked.long);
+        // Carried over the next column's cards, the pointer moving as a hand does.
+        const moved = await framesWhile(page, async () => {
+          await page.mouse.move(to.x + to.width / 2, to.y + 400, { steps: 40 });
+        });
+        moveFrames.push(...moved.frames);
+        moveLong.push(...moved.long);
+        // Put back with Escape: the lifted card goes and every card is as it was.
+        const cancelled = await framesWhile(page, async () => {
+          await arm(page, '[data-lifted-card]', null, '', true);
+          await page.keyboard.press('Escape');
+          cancels.push(await taken(page));
+          await page.waitForTimeout(LONG_TASK_REPORTED_MS);
+        });
+        cancelLong.push(...cancelled.long);
+        await page.mouse.up();
+        await page.waitForTimeout(600);
+      }
+      await slowed(cdp, 1);
+
+      const longest = (long: readonly number[]): number =>
+        long.length === 0 ? 0 : tenth(Math.max(...long));
+      const numbers = {
+        items: WORLD_ITEMS.typical,
+        cpuSlowdown: profile.cpu,
+        refreshIntervalMs: refresh,
+        columnCards: cards,
+        hover: { longTasks: hoverLong.length, longestTask: longest(hoverLong) },
+        pickup: {
+          toFrame: summary(pickups.map((one) => one.toFrame)),
+          longTasks: pickupLong.length,
+          longestTask: longest(pickupLong),
+        },
+        move: framesOf(moveFrames, moveLong),
+        cancel: {
+          toFrame: summary(cancels.map((one) => one.toFrame)),
+          longTasks: cancelLong.length,
+          longestTask: longest(cancelLong),
+        },
+      };
+      say(`projects-board-column-cpu${String(profile.cpu)}`, info.project.name, numbers);
+
+      underTheLine(numbers.hover.longestTask, profile.longTask, 'hover: longest task');
+      underTheLine(numbers.pickup.longestTask, profile.longTask, 'pickup: longest task');
+      framesUnderTheLine(numbers.move, profile, 'card carried over a full column');
+      underTheLine(numbers.cancel.longestTask, profile.longTask, 'cancel: longest task');
     });
   }
 });

@@ -151,16 +151,16 @@ test.describe('the left menu on a wide window', () => {
       await page.goto(`/w/${tenant.slug}/projects`);
       await shellReady(page);
       const sidebar = sidebarOf(page);
-      // The rail, place by place, one Tab stop walked by ↓ (D-437): each a lone control, its ring on it (offset 0), whole.
+      // The rail, place by place: each a lone control, its ring on it (offset 0), whole.
       const places = page.getByRole('navigation', { name: 'Places' });
       await places.getByRole('link', { name: 'Chat' }).focus();
       const rail: string[] = [];
       for (let step = 0; step < 20; step++) {
         const stop = await ringOfFocused(page);
-        if (stop?.stop !== 'rail' || rail.includes(stop.name)) break;
+        if (stop?.stop !== 'rail') break;
         expectShellRing(stop, `at ${String(width)}, the rail`);
         rail.push(stop.name);
-        await page.keyboard.press('ArrowDown');
+        await page.keyboard.press('Tab');
       }
       expect(rail.length, `the rail's stops: ${rail.join(', ')}`).toBeGreaterThan(3);
 
@@ -375,6 +375,44 @@ test.describe('the left menu on a wide window', () => {
     await expect(sidebarOf(page).getByRole('navigation', { name: 'Channels' })).toHaveCount(0);
     await places.getByRole('link', { name: 'Chat' }).click();
     await expect(sidebarOf(page).getByRole('navigation', { name: 'Channels' })).toBeVisible();
+  });
+
+  test('chat’s rail is v0.14.0’s, and a Projects screen draws Projects’ places and none of chat’s (D-438)', async ({
+    page,
+    signIn,
+    tenant,
+  }) => {
+    await signIn();
+    await page.goto(`/w/${tenant.slug}`);
+    await shellReady(page);
+    const places = page.getByRole('navigation', { name: 'Places' });
+    const named = async (): Promise<string[]> =>
+      (
+        await places
+          .locator('a, button')
+          .evaluateAll((all) =>
+            all.map((each) => (each.getAttribute('aria-label') ?? each.textContent).trim()),
+          )
+      ).map((name) => name.replace(/\d+$/, '').replace(/^(Account):.*$/, '$1'));
+    await expect(places.getByRole('link', { name: /^Inbox/ })).toBeVisible();
+    expect(await named()).toEqual([
+      'Chat',
+      'Projects',
+      'Inbox',
+      'Search',
+      'Mentions',
+      'Saved',
+      'Account',
+    ]);
+    await places.getByRole('link', { name: 'Projects' }).click();
+    await expect(places.getByRole('link', { name: 'Overview' })).toBeVisible();
+    expect(await named()).toEqual(
+      expect.arrayContaining(['Chat', 'Projects', 'Overview', 'Search', 'Account']),
+    );
+    for (const name of [/^Inbox/, /^Mentions/, /^Saved/])
+      await expect(places.getByRole('link', { name })).toHaveCount(0);
+    await expect(places.locator(`a[href^="/w/${tenant.slug}/inbox"]`)).toHaveCount(0);
+    await expect(places.locator(`a[href="/w/${tenant.slug}/search"]`)).toHaveCount(0);
   });
 });
 

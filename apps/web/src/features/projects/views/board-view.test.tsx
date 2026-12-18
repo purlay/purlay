@@ -11,6 +11,7 @@ import type {
   SnapshotItem,
   UpdateWorkItemRequest,
 } from '@purlay/types';
+import { useEffect, useState } from 'react';
 import { installDom } from '../../../testing/dom';
 import { ALICE, IDS, aSignedInApi } from '../../../testing/fixtures';
 import { renderApp } from '../../../testing/render';
@@ -180,6 +181,8 @@ const draw = async (
   dismissed: string[];
   /** How each change ends, as the server will say: called by the test. */
   ends: ((end: ChangeEnd) => void)[];
+  /** Changes the screen's work from elsewhere while the board is drawn, as the server's push would. */
+  elsewhere: (change: (work: ProjectWork) => ProjectWork) => void;
 }> => {
   const changes: UpdateWorkItemRequest[] = [];
   const ends: ((end: ChangeEnd) => void)[] = [];
@@ -224,30 +227,56 @@ const draw = async (
     focusItem: { current: null },
     ...extra,
   };
+  // The screen's work, held as the screen holds it: a change from elsewhere (another person, the socket) draws the board anew.
+  const live: { set?: (next: (work: ProjectWork) => ProjectWork) => void } = {};
+  // Held once, as the screen holds it: a new view on every drawing would draw every card again and hide what a card misses.
+  const shown: ProjectViewProps['view'] = {
+    grouping: null,
+    sort,
+    openId: null,
+    ...(hidden === undefined ? {} : { hidden }),
+    ...(density === undefined ? {} : { density }),
+  };
+  const Screen = (): React.JSX.Element => {
+    const [now, setNow] = useState(work);
+    useEffect(() => {
+      live.set = setNow;
+    }, []);
+    return (
+      <BoardView
+        work={now}
+        view={shown}
+        actions={actions}
+        items={now.items}
+        label="Yeni şube açılışı"
+      />
+    );
+  };
   const view = await renderApp(
     <SessionGate>
       <WorkspaceScopeProvider slug="acme" notFound={<p>missing</p>}>
-        <BoardView
-          work={work}
-          view={{
-            grouping: null,
-            sort,
-            openId: null,
-            ...(hidden === undefined ? {} : { hidden }),
-            ...(density === undefined ? {} : { density }),
-          }}
-          actions={actions}
-          items={work.items}
-          label="Yeni şube açılışı"
-        />
+        <Screen />
         <WorkToaster />
       </WorkspaceScopeProvider>
     </SessionGate>,
     { api: aSignedInApi(api) },
   );
   await settle();
-  return { view, changes, opened, movedBack, dismissed, ends };
+  const elsewhere = (change: (work: ProjectWork) => ProjectWork): void => {
+    act(() => {
+      live.set?.(change);
+    });
+  };
+  return { view, changes, opened, movedBack, dismissed, ends, elsewhere };
 };
+
+/** An item given a new title from elsewhere. */
+const retitled =
+  (number: number, title: string) =>
+  (work: ProjectWork): ProjectWork => {
+    const items = work.items.map((item) => (item.number === number ? { ...item, title } : item));
+    return { ...work, items, allItems: items };
+  };
 
 const columns = (view: Awaited<ReturnType<typeof renderApp>>): HTMLElement[] => [
   ...view.container.querySelectorAll<HTMLElement>('section[data-board-column]'),
@@ -647,6 +676,103 @@ describe('a card carried by the pointer', () => {
     });
     expect(row.nextElementSibling).toBe(after);
     expect(view.container.querySelector('[data-lifted-card]')).toBeNull();
+  });
+
+  // A card is drawn again only when its own state or the board's inputs change (`CardSlot`): what changes elsewhere while a
+  // card is carried must still reach every card, the one carried too, and the cards must still act on the board as it is.
+  test('a change from elsewhere during a drag reaches the resting card and the carried one, and outlasts Escape', async () => {
+    const { view, opened, elsewhere } = await draw();
+    press(card(view, 'IZM-14'), 40, 20);
+    carry(60, 40);
+    expect(view.container.querySelector('[data-lifted-card]')).not.toBeNull();
+    // The card left behind in its column fades while it is carried and comes back when it is put back.
+    expect(card(view, 'IZM-14').style.opacity).not.toBe('');
+    elsewhere(retitled(19, 'Uzaktan değişti ğüşiöç İı'));
+    elsewhere(retitled(14, 'Taşınan değişti'));
+    expect(card(view, 'IZM-19').getAttribute('aria-label')).toContain('Uzaktan değişti ğüşiöç İı');
+    expect(card(view, 'IZM-19').textContent).toContain('Uzaktan değişti ğüşiöç İı');
+    expect(view.container.querySelector('[data-lifted-card]')?.textContent).toContain(
+      'Taşınan değişti',
+    );
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    });
+    expect(card(view, 'IZM-14').textContent).toContain('Taşınan değişti');
+    expect(card(view, 'IZM-14').style.opacity).toBe('');
+    expect(
+      within(card(view, 'IZM-19')).getByRole('toolbar', { name: 'Quick actions for IZM-19' }),
+    ).toBeDefined();
+    elsewhere(retitled(19, 'Sonra yine değişti'));
+    expect(card(view, 'IZM-19').textContent).toContain('Sonra yine değişti');
+    // The first click after a drag is the drag's own and opens nothing; the next opens the card it is on.
+    fireEvent.click(card(view, 'IZM-19'));
+    fireEvent.click(card(view, 'IZM-19'));
+    expect(opened).toEqual([id(19)]);
+  });
+
+  test('a note from elsewhere during a drag reaches a card that did not change itself', async () => {
+    const { view, elsewhere } = await draw();
+    press(card(view, 'IZM-14'), 40, 20);
+    carry(60, 40);
+    elsewhere((work) => ({
+      ...work,
+      notes: new Map([[id(19), { words: 'IZM-19 bekliyor: güncel iş açık.', refused: true }]]),
+    }));
+    expect(card(view, 'IZM-19').textContent).toContain('IZM-19 bekliyor: güncel iş açık.');
+  });
+
+  test('a change from elsewhere moves nothing between cards: the hovered card keeps its pickers, the others their strip', async () => {
+    const { view, elsewhere } = await draw();
+    await person().hover(card(view, 'IZM-19'));
+    expect(within(card(view, 'IZM-19')).getByRole('button', { name: /^Due date/ })).toBeDefined();
+    await person().hover(card(view, 'IZM-14'));
+    expect(within(card(view, 'IZM-19')).queryByRole('button', { name: /^Due date/ })).toBeNull();
+    elsewhere(retitled(19, 'Başka'));
+    const strip = within(card(view, 'IZM-19')).getByRole('toolbar');
+    expect(
+      within(strip)
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['More for IZM-19']);
+  });
+
+  test('the chosen cards stay chosen, and only they, across a change from elsewhere', async () => {
+    const { view, elsewhere } = await draw();
+    const choose = async (key: string): Promise<void> => {
+      await person().hover(card(view, key));
+      const box = within(card(view, key)).getAllByRole('checkbox')[0];
+      if (box === undefined) throw new Error(`no choose box on ${key}`);
+      await person().click(box);
+    };
+    await choose('IZM-19');
+    expect(card(view, 'IZM-19').getAttribute('aria-label')).toContain('selected');
+    expect(card(view, 'IZM-14').getAttribute('aria-label')).not.toContain('selected');
+    // The second is chosen while choosing is already on: only its own state changes.
+    await choose('IZM-14');
+    expect(card(view, 'IZM-14').getAttribute('aria-label')).toContain('selected');
+    elsewhere(retitled(14, 'Değişti'));
+    expect(card(view, 'IZM-19').getAttribute('aria-label')).toContain('selected');
+    expect(card(view, 'IZM-14').getAttribute('aria-label')).toContain('selected');
+  });
+
+  test('after a change from elsewhere the keys walk the cards as they are, and a number key moves the focused one', async () => {
+    const { view, changes, elsewhere } = await draw();
+    act(() => {
+      card(view, 'IZM-14').focus();
+    });
+    elsewhere(retitled(19, 'Yeni ad'));
+    fireEvent.keyDown(card(view, 'IZM-14'), { key: 'ArrowDown' });
+    expectFocusOn(card(view, 'IZM-19'));
+    expect(card(view, 'IZM-19').getAttribute('tabindex')).toBe('0');
+    expect(card(view, 'IZM-14').getAttribute('tabindex')).toBe('-1');
+    fireEvent.keyDown(card(view, 'IZM-19'), { key: '2' });
+    expect(changes).toHaveLength(1);
+    // Moved by its key, it settles into its new place; its menu, opened from the keys, marks it as the one the menu is for.
+    expect(card(view, 'IZM-19').className).toContain('animate-card-settle');
+    expect(card(view, 'IZM-19').hasAttribute('data-menu-for')).toBe(false);
+    await person().keyboard('{Shift>}{F10}{/Shift}');
+    expect(await view.findByRole('menu')).toBeDefined();
+    expect(card(view, 'IZM-19').hasAttribute('data-menu-for')).toBe(true);
   });
 
   test('the whole well under it is the drop target: its hue’s tint in place of the ground, inside the opaque focus ring (D-418)', async () => {

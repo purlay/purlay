@@ -452,6 +452,62 @@ describe('the Timeline’s dependencies', () => {
   });
 });
 
+/** Runs `run` with a grid that has room (a screen's width and height) in place of jsdom's none. */
+const withRoom = async (run: () => Promise<void>): Promise<void> => {
+  const width = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth');
+  const height = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientHeight');
+  Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+    configurable: true,
+    get: () => 1_000,
+  });
+  Object.defineProperty(HTMLElement.prototype, 'clientHeight', {
+    configurable: true,
+    get: () => 800,
+  });
+  try {
+    await run();
+  } finally {
+    if (width === undefined) Reflect.deleteProperty(HTMLElement.prototype, 'clientWidth');
+    else Object.defineProperty(HTMLElement.prototype, 'clientWidth', width);
+    if (height === undefined) Reflect.deleteProperty(HTMLElement.prototype, 'clientHeight');
+    else Object.defineProperty(HTMLElement.prototype, 'clientHeight', height);
+  }
+};
+
+describe('the Timeline’s words beside its bars and scale', () => {
+  test('the words after a bar, a milestone and a stage stay clear of the sticky outline', async () => {
+    await withRoom(async () => {
+      const drawn = await draw();
+      const notes = [...drawn.view.container.querySelectorAll('[data-timeline-note]')];
+      // Wireframes' bar, Design review's milestone and the Design stage's span each say something after them.
+      expect(notes.length).toBeGreaterThanOrEqual(3);
+      for (const note of notes) {
+        const inner = present(note.firstElementChild);
+        expect(inner.className).toContain('sticky');
+        expect((inner as HTMLElement).style.left).toContain('var(--timeline-outline)');
+      }
+      drawn.view.unmount();
+    });
+  });
+
+  test('a scale tick whose words would run into the Today flag is left unlabelled, its line kept', async () => {
+    await withRoom(async () => {
+      const drawn = await draw();
+      const grid = drawn.view.getByRole('treegrid', { name: 'Timeline of Website relaunch' });
+      const flag = present(grid.querySelector('[data-timeline-today-flag]'));
+      const ticks = [...(flag.parentElement?.querySelectorAll('span.top-6') ?? [])].filter(
+        (each) => each !== flag,
+      );
+      expect(ticks.length).toBeGreaterThan(0);
+      const labels = ticks.map((each) => each.textContent);
+      expect(labels).toContain('Dec 6');
+      expect(labels).not.toContain('Dec 13');
+      expect(labels).toContain('');
+      drawn.view.unmount();
+    });
+  });
+});
+
 describe('the Timeline', () => {
   test('draws the List’s rows: the stage with its work’s span and count, each item on its days', async () => {
     const drawn = await draw();

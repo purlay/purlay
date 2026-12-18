@@ -35,6 +35,7 @@ import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { windowOf } from '../../../ui/windowed-rows';
 import { WorkGlyph } from '../parts/work-glyph';
 import { BAR_LOOK } from './timeline-look';
+import { LaneNote } from './timeline-lane-note';
 import { TimelineArrows } from './timeline-arrows';
 import type { ItemMarks, TimelinePlan } from './timeline-plan';
 import { TimelineCard, type CardPerson, type TimelineCardProps } from './timeline-card';
@@ -43,6 +44,7 @@ import {
   anchoredScroll,
   daysLate,
   estimateDays,
+  labelsTouch,
   nearestZoom,
   perDayOf,
   scaleOf,
@@ -50,6 +52,7 @@ import {
   weekendsIn,
   zoomBy,
   type Rollup,
+  type Run,
   type Span,
   type TimelineRow,
   type ZoomId,
@@ -99,6 +102,11 @@ const GLYPH_FROM = 28;
  * wider script errs toward the words after the bar, and a title that does not quite fit is cut, never spilled.
  */
 const CHARACTER_WIDTH = 6.6;
+/** A scale tick's label starts this far in (its `px-1`), and the Today flag's words have this much padding in all (its `px-2`). */
+const TICK_PADDING = 4;
+const FLAG_PADDING = 16;
+/** The room kept between the Today flag and the scale's words beside it. */
+const FLAG_ROOM = 4;
 
 export interface TimelineGridHandle {
   /** Zooms to a preset, gliding unless reduced motion asks not to. */
@@ -415,13 +423,9 @@ const Summary = ({
         <span className="absolute inset-y-0 left-0 w-0-5 bg-timeline-summary" />
         <span className="absolute inset-y-0 right-0 w-0-5 bg-timeline-summary" />
       </span>
-      <span
-        aria-hidden="true"
-        style={{ left: `calc(${days(rollup.end + 1 - first)} + var(--space-2))` }}
-        className="pointer-events-none absolute inset-y-0 flex items-center whitespace-nowrap text-fine-loose text-ink-secondary tabular-nums"
-      >
+      <LaneNote left={days(rollup.end + 1 - first)} className="tabular-nums">
         {phone ? done : `${done} · ${spanWords(words, rollup.start, rollup.end)}`}
-      </span>
+      </LaneNote>
     </>
   );
 };
@@ -562,22 +566,19 @@ const Bar = ({
             />
           </svg>
         </span>
-        <span
-          aria-hidden="true"
-          style={{
-            left:
-              slack === null
-                ? `calc(${days(span.start - first)} + var(--day) / 2 + var(--space-3-5))`
-                : `calc(${days(slack.to + 1 - first)} + var(--space-2))`,
-          }}
-          className="pointer-events-none absolute inset-y-0 flex items-center gap-2 whitespace-nowrap text-fine-loose text-ink-secondary"
+        <LaneNote
+          left={
+            slack === null
+              ? `calc(${days(span.start - first)} + var(--day) / 2 + var(--space-3-5) - var(--space-2))`
+              : days(slack.to + 1 - first)
+          }
         >
           <span>
             {item.title} · {words.day(span.end)}
           </span>
           {lateWords}
           {linkWords}
-        </span>
+        </LaneNote>
       </>
     );
   }
@@ -701,16 +702,15 @@ const Bar = ({
           : null}
       </span>
       {after.length === 0 ? null : (
-        <span
-          aria-hidden="true"
-          style={{ left: `calc(${days((slack?.to ?? span.end) + 1 - first)} + var(--space-2))` }}
+        <LaneNote
+          left={days((slack?.to ?? span.end) + 1 - first)}
           // Under a held edge the bar would run over its words: the slip says its days instead.
-          className="pointer-events-none absolute inset-y-0 flex items-center gap-2 whitespace-nowrap text-fine-loose text-ink-secondary peer-data-resizing/bar:invisible"
+          className="peer-data-resizing/bar:invisible"
         >
           {after.flatMap((part, at) =>
             at === 0 ? [part] : [<span key={`dot-${String(at)}`}>·</span>, part],
           )}
-        </span>
+        </LaneNote>
       )}
     </>
   );
@@ -724,6 +724,7 @@ const Scale = memo(function Scale({
   perDay,
   weekStart,
   today,
+  flag,
   words,
 }: {
   readonly from: number;
@@ -732,6 +733,8 @@ const Scale = memo(function Scale({
   readonly perDay: number;
   readonly weekStart: number;
   readonly today: number;
+  /** What the Today flag covers of the lower line: a tick's words that would run into it are left out. */
+  readonly flag: Run;
   readonly words: TimelineWords;
 }): React.JSX.Element {
   const tier = tierOf(perDay);
@@ -749,18 +752,27 @@ const Scale = memo(function Scale({
           </span>
         </span>
       ))}
-      {scale.bottom.map((tick) => (
-        <span
-          key={`bottom-${String(tick.day)}`}
-          style={{ left: days(tick.day - first), width: days(tick.days) }}
-          className={cn(
-            'absolute top-6 flex h-6 items-center overflow-clip border-l-hairline border-table-divider px-1 text-fine-loose whitespace-nowrap tabular-nums',
-            tier === 'day' && tick.day === today ? 'font-semibold text-ink' : 'text-ink-tertiary',
-          )}
-        >
-          {tickLabel(words, 'bottom', tier, tick.day, tick.days, perDay)}
-        </span>
-      ))}
+      {scale.bottom.map((tick) => {
+        const label = tickLabel(words, 'bottom', tier, tick.day, tick.days, perDay);
+        const from = (tick.day - first) * perDay + TICK_PADDING;
+        const clear = !labelsTouch(
+          flag,
+          { from, to: from + label.length * CHARACTER_WIDTH },
+          FLAG_ROOM,
+        );
+        return (
+          <span
+            key={`bottom-${String(tick.day)}`}
+            style={{ left: days(tick.day - first), width: days(tick.days) }}
+            className={cn(
+              'absolute top-6 flex h-6 items-center overflow-clip border-l-hairline border-table-divider px-1 text-fine-loose whitespace-nowrap tabular-nums',
+              tier === 'day' && tick.day === today ? 'font-semibold text-ink' : 'text-ink-tertiary',
+            )}
+          >
+            {clear ? label : null}
+          </span>
+        );
+      })}
     </>
   );
 });
@@ -1042,6 +1054,11 @@ export const TimelineGrid = forwardRef<TimelineGridHandle, TimelineGridProps>(fu
     [reduced, say, t, zoomAt],
   );
 
+  const flagWords =
+    perDay >= TODAY_DATE_FROM
+      ? t('projects.timeline.todayFlag', { date: words.day(today) })
+      : t('projects.timeline.today');
+  const flagWidth = flagWords.length * CHARACTER_WIDTH + FLAG_PADDING;
   const showToday = useCallback((): void => {
     const element = scroller.current;
     if (element === null) return;
@@ -1446,6 +1463,10 @@ export const TimelineGrid = forwardRef<TimelineGridHandle, TimelineGridProps>(fu
                 perDay={perDay}
                 weekStart={weekStart}
                 today={today}
+                flag={{
+                  from: (today - range.first) * perDay + perDay / 2 - flagWidth / 2,
+                  to: (today - range.first) * perDay + perDay / 2 + flagWidth / 2,
+                }}
                 words={words}
               />
               <span
@@ -1454,9 +1475,7 @@ export const TimelineGrid = forwardRef<TimelineGridHandle, TimelineGridProps>(fu
                 className="absolute top-6 z-raised flex h-6 -translate-x-1/2 items-center"
               >
                 <span className="inline-flex h-5 items-center rounded-1 bg-timeline-today px-2 ring-2 ring-table-head text-fine-loose font-semibold whitespace-nowrap text-timeline-today-ink">
-                  {perDay >= TODAY_DATE_FROM
-                    ? t('projects.timeline.todayFlag', { date: words.day(today) })
-                    : t('projects.timeline.today')}
+                  {flagWords}
                 </span>
               </span>
             </div>

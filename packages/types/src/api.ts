@@ -1023,6 +1023,11 @@ export const AUDIT_ACTIONS = [
   'project.statuses_changed',
   'project.types_changed',
   /**
+   * A project's label made, renamed or deleted (D-439): `label` its id, `from` and `to` its name before and after, empty for none.
+   * A new tone or a new order is the labels' look and place, not their words, and is not recorded.
+   */
+  'project.labels_changed',
+  /**
    * A project's shared view made, saved again or renamed, shared or made personal (`to`: `true` or `false`), or deleted
    * (D-377): `view` its id and `name` its name, the project's words. A personal view is nobody else's and is never recorded.
    */
@@ -1160,6 +1165,7 @@ export const PROJECTS_AUDIT_ACTIONS = [
   'project.key_changed',
   'project.statuses_changed',
   'project.types_changed',
+  'project.labels_changed',
   'saved_view.created',
   'saved_view.updated',
   'saved_view.shared',

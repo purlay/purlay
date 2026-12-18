@@ -173,6 +173,14 @@ export const ErrorCode = Type.Union([
   Type.Literal('SAVED_VIEW_NAME_TAKEN'),
   /** A view changed against an older reading of it (`expectedUpdatedAt`), or an order that is not the part as it stands (D-377). */
   Type.Literal('SAVED_VIEW_CHANGED'),
+  /** A label that is not there, or not of this project (D-439). */
+  Type.Literal('LABEL_NOT_FOUND'),
+  /** A project already holds `LABELS_PER_PROJECT_MAX` labels (D-439). */
+  Type.Literal('LABELS_LIMIT'),
+  /** Another label of the project is already called that, compared by the one folding of a project's names (D-439). */
+  Type.Literal('LABEL_NAME_TAKEN'),
+  /** An order of the project's labels that is not every one of them as they stand: one was made or deleted since (D-439). */
+  Type.Literal('LABELS_CHANGED'),
   /** A link between items that is not there, or not in this workspace (plan G2). */
   Type.Literal('LINK_NOT_FOUND'),
   /** The two items are already linked, in either direction and of either kind; `details.link` is that link (plan G2). */
@@ -464,6 +472,10 @@ export const ERROR_STATUS: Record<ErrorCode, HttpStatus> = {
   SAVED_VIEWS_LIMIT: 409,
   SAVED_VIEW_NAME_TAKEN: 409,
   SAVED_VIEW_CHANGED: 409,
+  LABEL_NOT_FOUND: 404,
+  LABELS_LIMIT: 409,
+  LABEL_NAME_TAKEN: 409,
+  LABELS_CHANGED: 409,
   LINK_NOT_FOUND: 404,
   LINK_EXISTS: 409,
   LINK_CYCLE: 409,

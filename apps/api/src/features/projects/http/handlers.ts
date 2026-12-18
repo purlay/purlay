@@ -7,6 +7,7 @@ import {
   UpdateWorkItemRequest,
   WorkItemQuery,
   type ChangedWorkItem,
+  type LabelledWorkItem,
   type WorkItem,
   type WorkItemPage,
 } from '@purlay/types';
@@ -25,6 +26,7 @@ import {
   type WorkItemChange,
   type WorkItemWrite,
 } from '../work-items';
+import { labelIdsOf } from '../item-labels';
 import { workItemOf, workItemPage } from '../list';
 import { requireWriter } from '../item-row';
 import { RankRoomNeeded, renumberSiblings } from '../rank';
@@ -56,18 +58,19 @@ export const listWorkItems = async (
   );
 };
 
-/** `GET /api/workspaces/:workspaceId/work-items/:itemId` — the item as it is now. */
+/** `GET /api/workspaces/:workspaceId/work-items/:itemId` — the item as it is now, with the labels it wears (D-439). */
 export const getWorkItem = async (
   { auth, database }: ModuleRouteDependencies<ProjectsDb>,
   request: Request,
   workspaceId: string,
   itemId: string,
-): Promise<WorkItem> => {
+): Promise<LabelledWorkItem> => {
   const { userId } = await requireSession(auth, request);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
-  return await atomicallyOn(database)(
-    async (transaction) => await workItemOf(transaction, context, itemId),
-  );
+  return await atomicallyOn(database)(async (transaction) => {
+    const item = await workItemOf(transaction, context, itemId);
+    return { ...item, labelIds: [...(await labelIdsOf(transaction, item.id))] };
+  });
 };
 
 /** `POST /api/workspaces/:workspaceId/work-items` — `201` with the item, open. */
@@ -121,9 +124,13 @@ export const patchWorkItem = async (
         publishFact,
       );
     });
-  const { item, told, previousUpdatedBy } = await withRoomToPlace(database, context, change);
+  const { item, told, previousUpdatedBy, labelIds } = await withRoomToPlace(
+    database,
+    context,
+    change,
+  );
   await inbox.announce(told);
-  return { ...item, previousUpdatedBy };
+  return { ...item, labelIds: [...labelIds], previousUpdatedBy };
 };
 
 /** How many times a reorder that found no room is run again after its set is renumbered: once is the rule, twice a race. */

@@ -692,6 +692,19 @@ export interface ProjectEventsSince {
   recorded_since: Generated<Timestamp>;
 }
 
+export interface ProjectLabels {
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  id: string;
+  name: string;
+  name_key: string;
+  position: number;
+  project_id: string;
+  tone: string;
+  updated_at: Generated<Timestamp>;
+  workspace_id: string;
+}
+
 export interface Projects {
   archived_at: Timestamp | null;
   created_at: Generated<Timestamp>;
@@ -1134,6 +1147,14 @@ export interface WorkItemFollowers {
   created_at: Generated<Timestamp>;
   item_id: string;
   user_id: string;
+  workspace_id: string;
+}
+
+export interface WorkItemLabels {
+  label_id: string;
+  position: number;
+  project_id: string;
+  work_item_id: string;
   workspace_id: string;
 }
 
@@ -1752,6 +1773,7 @@ export interface DB {
   pinned_messages: PinnedMessages;
   project_events: ProjectEvents;
   project_events_since: ProjectEventsSince;
+  project_labels: ProjectLabels;
   project_saved_views: ProjectSavedViews;
   project_statuses: ProjectStatuses;
   project_templates: ProjectTemplates;
@@ -1786,6 +1808,7 @@ export interface DB {
   webhook_delivery_attempts: WebhookDeliveryAttempts;
   work_item_comments: WorkItemComments;
   work_item_followers: WorkItemFollowers;
+  work_item_labels: WorkItemLabels;
   work_item_links: WorkItemLinks;
   work_item_references: WorkItemReferences;
   work_items: WorkItems;

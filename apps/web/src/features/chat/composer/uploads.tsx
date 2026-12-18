@@ -346,6 +346,10 @@ const uploadRefusal = (
     case 'SAVED_VIEWS_LIMIT':
     case 'SAVED_VIEW_NAME_TAKEN':
     case 'SAVED_VIEW_CHANGED':
+    case 'LABEL_NOT_FOUND':
+    case 'LABELS_LIMIT':
+    case 'LABEL_NAME_TAKEN':
+    case 'LABELS_CHANGED':
     case 'LINK_NOT_FOUND':
     case 'LINK_EXISTS':
     case 'LINK_CYCLE':

@@ -14,6 +14,7 @@ import {
   WORK_ITEM_TITLE_MAX,
   type ChangedWorkItem,
   type InboxPage,
+  LabelledWorkItem,
   type ProjectDetail,
   type ProjectSnapshot,
   type ServerFrame,
@@ -333,15 +334,18 @@ describe('integration: work items over HTTP', () => {
       ).body as WorkItem;
       const read = await call('GET', `${w.path}/${made.id}`, bob);
       expect(read.status).toBe(200);
-      expect(Value.Check(WorkItem, read.body)).toBe(true);
-      expect(read.body).toEqual(made);
+      // A read and a change carry the labels it wears (D-439); the list, every item, does not.
+      expect(Value.Check(LabelledWorkItem, read.body)).toBe(true);
+      expect(read.body).toEqual({ ...made, labelIds: [] });
       // A change answers the item and who changed it before (`ChangedWorkItem`); a read answers the item alone.
       const { previousUpdatedBy, ...changed } = (
         await call('PATCH', `${w.path}/${made.id}`, bob, { state: 'done' })
       ).body as ChangedWorkItem;
       expect(previousUpdatedBy).toBe(ada.userId);
       expect((await call('GET', `${w.path}/${made.id}`, ada)).body).toEqual(changed);
-      expect(((await call('GET', w.path, ada)).body as WorkItemPage).data).toEqual([changed]);
+      const { labelIds, ...listed } = changed;
+      expect(labelIds).toEqual([]);
+      expect(((await call('GET', w.path, ada)).body as WorkItemPage).data).toEqual([listed]);
       expect((await call('DELETE', `${w.path}/${made.id}`, ada)).status).toBe(204);
       const gone = await call('GET', `${w.path}/${made.id}`, ada);
       expect([gone.status, code(gone)]).toEqual([404, 'WORK_ITEM_NOT_FOUND']);
@@ -883,7 +887,7 @@ describe('integration: how a title and a body are measured and refused', () => {
         expect({ change, status: answer.status, body: answer.body }).toEqual({
           change,
           status: 200,
-          body: { ...made, previousUpdatedBy: ada.userId },
+          body: { ...made, labelIds: [], previousUpdatedBy: ada.userId },
         });
       }
       expect(await trail()).toBe(before);

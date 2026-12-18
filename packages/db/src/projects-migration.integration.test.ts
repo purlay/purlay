@@ -2333,6 +2333,359 @@ describe('integration: a person’s own My work sections (projects/0026, D-386)'
   );
 });
 
+describe('integration: a project’s labels and the labels an item wears (projects/0029)', () => {
+  const WORKSPACE = '00000000-0000-7000-8000-00000000b291';
+  const OTHER_WORKSPACE = '00000000-0000-7000-8000-00000000b292';
+  const AYSE = '00000000-0000-7000-8000-00000000a291';
+  const PROJECT = '00000000-0000-7000-8000-00000000c291';
+  const SECOND_PROJECT = '00000000-0000-7000-8000-00000000c292';
+  const FOREIGN_PROJECT = '00000000-0000-7000-8000-00000000c293';
+  const A = '00000000-0000-7000-8000-00000000d291';
+  const B = '00000000-0000-7000-8000-00000000d292';
+  const C = '00000000-0000-7000-8000-00000000d293';
+  const FOREIGN = '00000000-0000-7000-8000-00000000d294';
+  const URGENT = '00000000-0000-7000-8000-00000000e291';
+  const WAITING = '00000000-0000-7000-8000-00000000e292';
+  const SECOND_URGENT = '00000000-0000-7000-8000-00000000e293';
+  const FOREIGN_LABEL = '00000000-0000-7000-8000-00000000e294';
+  const made: string[] = [];
+  afterAll(() => {
+    for (const directory of made.splice(0)) rmSync(directory, { recursive: true, force: true });
+  });
+
+  /** The projects set as the work-in-progress limits left it: its files up to `0028`, under the set's own id. */
+  const atWipLimits = (): MigrationSet => {
+    const directory = mkdtempSync(join(tmpdir(), 'projects-0028-'));
+    const source = join(import.meta.dir, '../migrations/projects');
+    for (const file of readdirSync(source).filter((name) => /^00(0\d|1\d|2[0-8])_/.test(name)))
+      copyFileSync(join(source, file), join(directory, file));
+    made.push(directory);
+    return { id: 'projects', directory };
+  };
+
+  const fileText = (): string =>
+    readFileSync(
+      join(import.meta.dir, '../migrations/projects', '0029_projects_labels.sql'),
+      'utf8',
+    );
+
+  /** The header's way back, as written in the file: the statements indented under its "Undone by" paragraph. */
+  const downOf = (text: string): string =>
+    text
+      .slice(text.indexOf('Undone by'))
+      .split('\n')
+      .filter((line) => /^-- {3}/.test(line))
+      .map((line) => line.replace(/^-- {3}/, ''))
+      .join('\n');
+
+  const refusal = async (attempt: Promise<unknown>): Promise<string> => {
+    try {
+      await attempt;
+      return 'none';
+    } catch (error) {
+      return (error as { code?: string }).code ?? 'unknown';
+    }
+  };
+
+  const label = (
+    db: Kysely<unknown>,
+    row: {
+      id: string;
+      project: string;
+      name: string;
+      key?: string;
+      position: number;
+      tone?: string;
+      workspace?: string;
+    },
+  ): Promise<unknown> =>
+    sql`insert into project_labels (id, workspace_id, project_id, name, name_key, tone, position, created_by)
+        values (${row.id}, ${row.workspace ?? WORKSPACE}, ${row.project}, ${row.name},
+                ${row.key ?? row.name.toLowerCase()}, ${row.tone ?? 'blue'}, ${row.position}, ${AYSE})`.execute(
+      db,
+    );
+
+  const wear = (
+    db: Kysely<unknown>,
+    row: { item: string; label: string; position: number; project?: string; workspace?: string },
+  ): Promise<unknown> =>
+    sql`insert into work_item_labels (workspace_id, project_id, work_item_id, label_id, position)
+        values (${row.workspace ?? WORKSPACE}, ${row.project ?? PROJECT}, ${row.item}, ${row.label},
+                ${row.position})`.execute(db);
+
+  const worn = async (db: Kysely<unknown>): Promise<readonly string[]> =>
+    (
+      await sql<{ line: string }>`
+        select right(work_item_id::text, 1) || ':' || position || ':' || right(label_id::text, 1) as line
+          from work_item_labels order by 1`.execute(db)
+    ).rows.map((row) => row.line);
+
+  const labels = async (db: Kysely<unknown>): Promise<readonly string[]> =>
+    (
+      await sql<{ line: string }>`
+        select right(project_id::text, 1) || ':' || name as line from project_labels order by 1`.execute(
+        db,
+      )
+    ).rows.map((row) => row.line);
+
+  const tables = async (db: Kysely<unknown>): Promise<readonly string[]> =>
+    (
+      await sql<{ name: string }>`
+        select table_name as name from information_schema.tables
+         where table_schema = current_schema() and table_name in ('project_labels', 'work_item_labels')
+         order by 1`.execute(db)
+    ).rows.map((row) => row.name);
+
+  const indexes = async (db: Kysely<unknown>): Promise<readonly string[]> =>
+    (
+      await sql<{ name: string }>`
+        select indexname as name from pg_indexes
+         where schemaname = current_schema()
+           and (tablename in ('project_labels', 'work_item_labels') or indexname = 'uq_projects_workspace_project')
+         order by 1`.execute(db)
+    ).rows.map((row) => row.name);
+
+  /** Two projects of the workspace and one of another, each with a type and a status; two items in the first, one in the second. */
+  const seed = async (db: Kysely<unknown>): Promise<void> => {
+    await sql`insert into users (id, email, username, display_name)
+        values (${AYSE}, 'ayse-0029@example.test', 'ayse0029', 'Ayşe Yılmaz')`.execute(db);
+    await sql`insert into workspaces (id, name, slug) values
+        (${WORKSPACE}, 'Acme', 'acme-0029'), (${OTHER_WORKSPACE}, 'Öteki', 'oteki-0029')`.execute(
+      db,
+    );
+    await sql`insert into projects (id, workspace_id, name, key, last_item_number) values
+        (${PROJECT}, ${WORKSPACE}, 'İzmir', 'IZM', 2), (${SECOND_PROJECT}, ${WORKSPACE}, 'Iğdır', 'IGD', 1),
+        (${FOREIGN_PROJECT}, ${OTHER_WORKSPACE}, 'Başka', 'BSK', 1)`.execute(db);
+    for (const [project, workspace] of [
+      [PROJECT, WORKSPACE],
+      [SECOND_PROJECT, WORKSPACE],
+      [FOREIGN_PROJECT, OTHER_WORKSPACE],
+    ] as const) {
+      const type = crypto.randomUUID();
+      const status = crypto.randomUUID();
+      await sql`insert into project_types (id, workspace_id, project_id, name, position, glyph)
+          values (${type}, ${workspace}, ${project}, 'Görev', 0, 'task')`.execute(db);
+      await sql`insert into project_statuses (id, workspace_id, project_id, name, position, category)
+          values (${status}, ${workspace}, ${project}, 'Yapılacak', 0, 'open')`.execute(db);
+      const items = project === PROJECT ? [A, B] : project === SECOND_PROJECT ? [C] : [FOREIGN];
+      for (const [index, id] of items.entries())
+        await sql`insert into work_items (id, workspace_id, title, project_id, type_id, status_id, number, rank)
+            values (${id}, ${workspace}, 'İş', ${project}, ${type}, ${status}, ${index + 1},
+                    ${index === 0 ? 'V' : 'W'})`.execute(db);
+    }
+  };
+
+  test(
+    'no project or item changes; the database holds a label’s name, tone and key to its project, an item’s labels to its own project and workspace, ten at most in a fixed order; they go with their item, label, project and workspace; a move out of the project is refused while labels stay; and the way back rehearses',
+    async () => {
+      const db = await scratch();
+      try {
+        await migrated(db, [...setsNamedBy('chat'), atWipLimits()]);
+        await seed(db);
+        const before = await sql<{ line: string }>`
+          select to_jsonb(w)::text as line from work_items w
+          union all select to_jsonb(p)::text from projects p order by 1`.execute(db);
+
+        await migrated(db, setsNamedBy('chat,projects'));
+        const after = await sql<{ line: string }>`
+          select to_jsonb(w)::text as line from work_items w
+          union all select to_jsonb(p)::text from projects p order by 1`.execute(db);
+        expect(after.rows).toEqual(before.rows);
+        expect(await tables(db)).toEqual(['project_labels', 'work_item_labels']);
+        expect(await indexes(db)).toEqual([
+          'idx_project_labels_created_by',
+          'idx_work_item_labels_label',
+          'idx_work_item_labels_workspace',
+          'project_labels_name_key',
+          'project_labels_pkey',
+          'project_labels_position',
+          'project_labels_project_label',
+          'project_labels_workspace_label',
+          'uq_projects_workspace_project',
+          'work_item_labels_pkey',
+          'work_item_labels_position',
+        ]);
+
+        expect(
+          await refusal(label(db, { id: URGENT, project: PROJECT, name: 'Acil', position: 0 })),
+        ).toBe('none');
+        expect(
+          await refusal(
+            label(db, {
+              id: WAITING,
+              project: PROJECT,
+              name: 'Bekliyor',
+              position: 1,
+              tone: 'pink',
+            }),
+          ),
+        ).toBe('none');
+        // One name a project, by its key; another project may hold it.
+        expect(
+          await refusal(
+            label(db, {
+              id: crypto.randomUUID(),
+              project: PROJECT,
+              name: 'ACİL',
+              key: 'acil',
+              position: 2,
+            }),
+          ),
+        ).toBe(UNIQUE_VIOLATION_CODE);
+        expect(
+          await refusal(
+            label(db, { id: SECOND_URGENT, project: SECOND_PROJECT, name: 'Acil', position: 0 }),
+          ),
+        ).toBe('none');
+        // A name of one to forty characters, a tone of the eight, a place that is not below zero, one label a place.
+        for (const wrong of [
+          { name: '', position: 3 },
+          { name: 'ş'.repeat(41), position: 3 },
+          { name: 'Turuncu', position: 3, tone: 'orange' },
+          { name: 'Eksi', position: -1 },
+        ])
+          expect(
+            await refusal(label(db, { id: crypto.randomUUID(), project: PROJECT, ...wrong })),
+          ).toBe(CHECK_VIOLATION_CODE);
+        expect(
+          await refusal(
+            label(db, { id: crypto.randomUUID(), project: PROJECT, name: 'Aynı yer', position: 1 }),
+          ),
+        ).toBe(UNIQUE_VIOLATION_CODE);
+        // A label of another workspace's project is never made under this one, nor this one's under another.
+        expect(
+          await refusal(
+            label(db, {
+              id: crypto.randomUUID(),
+              project: FOREIGN_PROJECT,
+              name: 'Sızma',
+              position: 0,
+            }),
+          ),
+        ).toBe(FOREIGN_KEY_VIOLATION_CODE);
+        expect(
+          await refusal(
+            label(db, {
+              id: crypto.randomUUID(),
+              project: PROJECT,
+              name: 'Sızma',
+              position: 5,
+              workspace: OTHER_WORKSPACE,
+            }),
+          ),
+        ).toBe(FOREIGN_KEY_VIOLATION_CODE);
+        expect(
+          await refusal(
+            label(db, {
+              id: FOREIGN_LABEL,
+              project: FOREIGN_PROJECT,
+              name: 'Başka',
+              position: 0,
+              workspace: OTHER_WORKSPACE,
+            }),
+          ),
+        ).toBe('none');
+
+        expect(await refusal(wear(db, { item: A, label: URGENT, position: 0 }))).toBe('none');
+        expect(await refusal(wear(db, { item: A, label: WAITING, position: 1 }))).toBe('none');
+        expect(await refusal(wear(db, { item: B, label: WAITING, position: 0 }))).toBe('none');
+        // One label once an item; one label a place; ten places, 0 to 9.
+        expect(await refusal(wear(db, { item: A, label: WAITING, position: 2 }))).toBe(
+          UNIQUE_VIOLATION_CODE,
+        );
+        expect(await refusal(wear(db, { item: B, label: URGENT, position: 0 }))).toBe(
+          UNIQUE_VIOLATION_CODE,
+        );
+        expect(await refusal(wear(db, { item: B, label: URGENT, position: 10 }))).toBe(
+          CHECK_VIOLATION_CODE,
+        );
+        // Every mix of another project's or workspace's item, label or project is unrepresentable.
+        for (const wrong of [
+          // Another project's label on this project's item, named under either project.
+          { item: A, label: SECOND_URGENT, position: 2 },
+          { item: A, label: SECOND_URGENT, position: 2, project: SECOND_PROJECT },
+          // This project's label on another project's item.
+          { item: C, label: URGENT, position: 0 },
+          // Another workspace's item or label, named under either workspace.
+          { item: FOREIGN, label: URGENT, position: 0 },
+          { item: A, label: FOREIGN_LABEL, position: 2, project: FOREIGN_PROJECT },
+          { item: B, label: URGENT, position: 2, workspace: OTHER_WORKSPACE },
+          { item: FOREIGN, label: FOREIGN_LABEL, position: 0, project: FOREIGN_PROJECT },
+        ])
+          expect(await refusal(wear(db, wrong))).toBe(FOREIGN_KEY_VIOLATION_CODE);
+        expect(
+          await refusal(
+            wear(db, {
+              item: FOREIGN,
+              label: FOREIGN_LABEL,
+              position: 0,
+              project: FOREIGN_PROJECT,
+              workspace: OTHER_WORKSPACE,
+            }),
+          ),
+        ).toBe('none');
+        expect(await worn(db)).toEqual(['1:0:1', '1:1:2', '2:0:2', '4:0:4']);
+        const unvalidated = await sql<{ name: string }>`
+          select conname as name from pg_constraint
+           where conrelid in ('project_labels'::regclass, 'work_item_labels'::regclass) and not convalidated`.execute(
+          db,
+        );
+        expect(unvalidated.rows).toEqual([]);
+
+        // An item does not leave its project wearing its labels: the move takes them off first.
+        const leave = sql`update work_items set project_id = null, type_id = null, status_id = null, number = null,
+                                 rank = null where id = ${A}`;
+        expect(await refusal(leave.execute(db))).toBe(FOREIGN_KEY_VIOLATION_CODE);
+        await sql`delete from work_item_labels where work_item_id = ${A}`.execute(db);
+        expect(await refusal(leave.execute(db))).toBe('none');
+
+        // A label's delete takes it off every item; an item's delete takes its labels; the maker's delete leaves nobody named.
+        await wear(db, { item: B, label: URGENT, position: 1 });
+        await sql`delete from project_labels where id = ${WAITING}`.execute(db);
+        expect(await worn(db)).toEqual(['2:1:1', '4:0:4']);
+        await sql`delete from work_items where id = ${B}`.execute(db);
+        expect(await worn(db)).toEqual(['4:0:4']);
+        await sql`delete from users where id = ${AYSE}`.execute(db);
+        const makers = await sql<{ created_by: string | null }>`
+          select distinct created_by from project_labels`.execute(db);
+        expect(makers.rows).toEqual([{ created_by: null }]);
+        // A project's delete takes its labels; the workspace's delete, the purge's last step, takes the rest.
+        await sql`delete from projects where id = ${SECOND_PROJECT}`.execute(db);
+        expect(await labels(db)).toEqual(['1:Acil', '3:Başka']);
+        await sql`delete from workspaces where id = ${OTHER_WORKSPACE}`.execute(db);
+        expect(await labels(db)).toEqual(['1:Acil']);
+        expect(await worn(db)).toEqual([]);
+
+        // Run again, nothing is pending and nothing changes.
+        await migrated(db, setsNamedBy('chat,projects'));
+        expect(await tables(db)).toEqual(['project_labels', 'work_item_labels']);
+
+        // The way back the header gives: both tables and the projects' key go, every label with them; every item stays.
+        await sql`insert into users (id, email, username, display_name)
+            values (${AYSE}, 'ayse-0029b@example.test', 'ayse0029b', 'Ayşe Yılmaz')`.execute(db);
+        for (const statement of splitStatements(downOf(fileText())))
+          await sql.raw(statement).execute(db);
+        expect(await tables(db)).toEqual([]);
+        expect(await indexes(db)).toEqual([]);
+        const items = await sql<{ id: string }>`select id from work_items order by id`.execute(db);
+        expect(items.rows).toEqual([{ id: A }]);
+        // And forward again, in a transaction as the migrator runs it.
+        await db.transaction().execute(async (transaction) => {
+          for (const statement of splitStatements(fileText()))
+            await sql.raw(statement).execute(transaction);
+        });
+        expect(await tables(db)).toEqual(['project_labels', 'work_item_labels']);
+        expect(
+          await refusal(label(db, { id: URGENT, project: PROJECT, name: 'Acil', position: 0 })),
+        ).toBe('none');
+      } finally {
+        await db.destroy();
+      }
+    },
+    MIGRATING_MS,
+  );
+});
+
 const CHECK_VIOLATION_CODE = '23514';
 const FOREIGN_KEY_VIOLATION_CODE = '23503';
 const UNIQUE_VIOLATION_CODE = '23505';

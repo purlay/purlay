@@ -212,6 +212,8 @@ describe('the tables a module names', () => {
       'project_view_prefs',
       'work_item_links',
       'work_item_references',
+      'project_labels',
+      'work_item_labels',
       'my_work_placements',
     ]);
     expect(ownTablesOf('chat')).toContain('messages');

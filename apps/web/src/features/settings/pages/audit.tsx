@@ -499,6 +499,14 @@ export const AuditPage = (): React.JSX.Element => {
           from: entry.metadata['from'] ?? '',
           to: entry.metadata['to'] ?? '',
         });
+      // A project's label made, renamed or deleted (D-439): its name before and after, empty for none.
+      case 'project.labels_changed': {
+        const from = entry.metadata['from'] ?? '';
+        const to = entry.metadata['to'] ?? '';
+        if (from === '') return t('audit.action.project.labelAdded', { actor, name: to });
+        if (to === '') return t('audit.action.project.labelDeleted', { actor, name: from });
+        return t('audit.action.project.labels_changed', { actor, from, to });
+      }
       // A project's shared view (D-377), named by the project's own words; a personal view is never recorded.
       case 'saved_view.created':
       case 'saved_view.deleted':

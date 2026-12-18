@@ -30,6 +30,12 @@
  * that named it). A person's own views and defaults, deleted by the erasure hook and by a departure, are deleted after the
  * projects and the items those take, by the statement that deletes them; no other writer holds a person's own rows.
  *
+ * A project's labels (`labels.ts`, D-439) are written under the project's row held for no key update, at level 2, then the
+ * label's row; a delete takes the label off every item by the database's key, after it, without locking the items, which a label
+ * hangs off as a row of level 4. An item's labels (`item-labels.ts`) are changed with the item, at level 4 after it: the labels
+ * named held for key share, so a label's delete waits for the change, or is done before it reads and the change is refused;
+ * then the item's rows, taken off before the item's own row moves to another project and put on after it.
+ *
  * A person's My work placements (`my-work.ts`, D-386) are written under the person's own My work lock first, a
  * transaction-level advisory lock of its own key that no other writer takes, so it never waits on anything a writer of the
  * levels above holds; then the items placed, for share, deepest first and by id (level 3), so a change that gives an item away

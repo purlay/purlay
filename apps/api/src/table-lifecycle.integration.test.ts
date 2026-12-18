@@ -1620,6 +1620,23 @@ const KEPT_PROBES: Readonly<Record<Table, Probe>> = {
       })
       .execute();
   }),
+  // A label ada made stays the project's, under the anonymised account (D-439, `projects/0029`).
+  project_labels: by('project_labels', 'created_by', adas, async (db, world) => {
+    const project = await aProject(db, world);
+    await db
+      .insertInto('project_labels')
+      .values({
+        id: anId(),
+        workspace_id: world.workspaceId,
+        project_id: project,
+        name: 'Ada’s label',
+        name_key: 'ada’s label',
+        tone: 'teal',
+        position: 0,
+        created_by: world.adaId,
+      })
+      .execute();
+  }),
   // A link ada made between two items stays the work's, under the anonymised account (plan G2, `projects/0024`).
   work_item_links: by('work_item_links', 'created_by', adas, async (db, world) => {
     const [blocker, blocked] = [anId(), anId()];

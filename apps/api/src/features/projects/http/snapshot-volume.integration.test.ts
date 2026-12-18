@@ -15,7 +15,11 @@ import {
   DROP_HOOK_MS,
   type ClonedDatabase,
 } from '@purlay/db';
-import { WORK_ITEMS_PER_PROJECT_MAX, type ProjectSnapshot } from '@purlay/types';
+import {
+  LABELS_PER_PROJECT_MAX,
+  WORK_ITEMS_PER_PROJECT_MAX,
+  type ProjectSnapshot,
+} from '@purlay/types';
 import { composition } from '../../../composition';
 import { createApp } from '../../../ingress/http/app';
 import { fixedClock } from '../../../platform/clock';
@@ -23,12 +27,19 @@ import { requireWorkspaceMembership } from '../../../platform/tenancy';
 import { snapshotOn } from '../../../platform/transactions';
 import { NOW, testDependencies } from '../../../testing/doubles';
 import { analyzed } from '../../../testing/planner-statistics';
-import { aLinkGraph, aProjectWorld, PROJECT_WORLDS } from '../../../testing/projects-volume';
+import {
+  aLabelSet,
+  aLinkGraph,
+  aProjectWorld,
+  PROJECT_WORLDS,
+} from '../../../testing/projects-volume';
 import { aSignedInUser } from '../../../testing/signed-in';
 import { projectSnapshot } from '../snapshot';
 
 /** Design §6.23 (plan G2.4): the large project's snapshot is held to its lines with this many links in it. */
 const VOLUME_LINKS = 2_000;
+/** Labels each item wears at volume (D-439): the plan's 5 000 × 3, from a full palette of the project's. */
+const LABELS_WORN = 3;
 /** Generous for a shared, loaded machine, as the dashboard's volume test; the measured times are printed beside it. */
 const SNAPSHOT_BUDGET_MS = 2_000;
 const ORIGIN = 'https://purlay.test';
@@ -53,7 +64,7 @@ const median = (values: readonly number[]): number =>
   values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0;
 
 describe('integration: a project’s snapshot at volume', () => {
-  test(`a project of ${String(WORK_ITEMS_PER_PROJECT_MAX)} items and ${String(VOLUME_LINKS)} links in one answer within the design’s bounds, and its 304`, async () => {
+  test(`a project of ${String(WORK_ITEMS_PER_PROJECT_MAX)} items wearing ${String(LABELS_WORN)} labels each and ${String(VOLUME_LINKS)} links in one answer within the design’s bounds, and its 304`, async () => {
     const world = await aProjectWorld(cloned.db, PROJECT_WORLDS.large);
     // Every link to another project's item, so each far end is named too: the heaviest snapshot those links make.
     const before = await aProjectWorld(cloned.db, PROJECT_WORLDS.large, {
@@ -61,12 +72,18 @@ describe('integration: a project’s snapshot at volume', () => {
       ownerId: world.ownerId,
     });
     await aLinkGraph(cloned.db, [before, world], VOLUME_LINKS);
+    await aLabelSet(cloned.db, world, LABELS_PER_PROJECT_MAX, LABELS_WORN);
     const owner = await aSignedInUser(cloned.db, fixedClock(NOW), 'owner');
     await cloned.db
       .insertInto('workspace_members')
       .values({ workspace_id: world.workspaceId, user_id: owner.userId, role: 'owner' })
       .execute();
-    await analyzed(cloned.db, ['work_items', 'work_item_links']);
+    await analyzed(cloned.db, [
+      'work_items',
+      'work_item_links',
+      'project_labels',
+      'work_item_labels',
+    ]);
     // One application, so a timing is the request's and not the application's making.
     const app = createApp(
       testDependencies({ database: cloned.db, clock: fixedClock(NOW), composition }),
@@ -100,6 +117,8 @@ describe('integration: a project’s snapshot at volume', () => {
     expect(snapshot.items).toHaveLength(WORK_ITEMS_PER_PROJECT_MAX);
     expect(snapshot.links).toHaveLength(VOLUME_LINKS);
     expect(snapshot.linkedItems?.length).toBeGreaterThan(0);
+    expect(snapshot.labels).toHaveLength(LABELS_PER_PROJECT_MAX);
+    expect(snapshot.items.every((item) => item.labelRefs?.length === LABELS_WORN)).toBe(true);
     const raw = Buffer.byteLength(answer.text);
     const gzipped = gzipSync(answer.text).length;
     expect(gzipped).toBeLessThan(600 * 1024);
@@ -111,7 +130,7 @@ describe('integration: a project’s snapshot at volume', () => {
       expect(same.status).toBe(304);
     }
     process.stdout.write(
-      `snapshot of ${String(WORK_ITEMS_PER_PROJECT_MAX)} items, ${String(VOLUME_LINKS)} links and ${String(snapshot.linkedItems?.length)} far items: ${(raw / 1024).toFixed(0)} KB raw, ${(gzipped / 1024).toFixed(0)} KB gzipped; ` +
+      `snapshot of ${String(WORK_ITEMS_PER_PROJECT_MAX)} items wearing ${String(LABELS_WORN)} labels each, ${String(VOLUME_LINKS)} links and ${String(snapshot.linkedItems?.length)} far items: ${(raw / 1024).toFixed(0)} KB raw, ${(gzipped / 1024).toFixed(0)} KB gzipped; ` +
         `200 median ${median(times).toFixed(0)} ms (max ${Math.max(...times).toFixed(0)}), 304 median ${median(unchanged).toFixed(1)} ms (max ${Math.max(...unchanged).toFixed(1)})\n`,
     );
     // Design §6.23's lines at 5 000 items (400 ms whole, 20 ms unchanged) are held by `budget:latency`'s reference run (D-49);

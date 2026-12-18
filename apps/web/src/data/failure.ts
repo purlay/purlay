@@ -159,6 +159,7 @@ export const failureKey = (code: FailureCode): FailureKey => {
     case 'COMMENT_NOT_FOUND':
     case 'SAVED_VIEW_NOT_FOUND':
     case 'LINK_NOT_FOUND':
+    case 'LABEL_NOT_FOUND':
     case 'PROJECT_NOT_FOUND':
     case 'TEMPLATE_NOT_FOUND':
     case 'USER_NOT_FOUND':
@@ -266,6 +267,10 @@ export const failureKey = (code: FailureCode): FailureKey => {
     case 'LINKS_LIMIT':
     case 'BLOCKED_BY_OPEN_ITEM':
     case 'BLOCKING_LEAD_REQUIRED':
+    // Labels (D-439): the picker that says them in words of their own is built with the labels' screens.
+    case 'LABELS_LIMIT':
+    case 'LABEL_NAME_TAKEN':
+    case 'LABELS_CHANGED':
       return 'failure.refused';
     case 'VALIDATION_FAILED':
     case 'INVALID_MESSAGE_ID':

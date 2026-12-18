@@ -160,6 +160,9 @@ const excluded = {
     'an index of the references in descriptions and comments, rebuilt from them: the work’s, not a person’s',
   work_item_links:
     'a link between two items is the work’s, in the workspace’s export, not a person’s',
+  project_labels: 'a project’s labels are its own words, in the workspace’s export, not a person’s',
+  work_item_labels:
+    'the labels an item wears are the work’s, in the workspace’s export, not a person’s',
 } as const satisfies Readonly<Record<string, string>>;
 
 export const projectsPersonalExport = {

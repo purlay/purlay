@@ -12,12 +12,18 @@
  * **Links** (plan G2, design §6.29): the snapshot carries every link with an end in the project and the items of other projects,
  * or of none, at the far ends, which the browser derives the Blocked chip from (`blockedIds`). Both are hashed into the validator
  * in the same database snapshot, so a blocker finished, renamed or archived in another project changes it.
+ *
+ * **Labels** (D-439): the project's labels once, in its order, and on each item that wears one its `labelRefs`, their places in
+ * that list, read in one statement for every item (never one an item). Both are hashed into the validator in the items' own
+ * statement, the labels by their name, tone and place, the items' by label and place: a label renamed, recoloured, reordered or
+ * deleted changes what an item's refs say without changing the item, and so changes the validator.
  */
 import { createHash } from 'node:crypto';
 import { Value } from '@sinclair/typebox/value';
 import {
   Uuid,
   type LinkedItem,
+  type ProjectLabel,
   type ProjectSnapshot,
   type SnapshotItem,
   type WorkItemLink,
@@ -25,6 +31,7 @@ import {
 import { AppError } from '../../platform/errors';
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { dayOf } from './dates';
+import { labelsOfProject } from './labels';
 import { linkedItemsOf } from './links';
 import { rowHash } from './row-hash';
 import type { ProjectsTx } from './schema';
@@ -111,12 +118,54 @@ export const projectSnapshot = async (
           ),
         )
         .as('sum'),
+      // The project's labels, by what the snapshot says of each: its name, its tone and its place in the order.
+      builder
+        .selectFrom('project_labels as label')
+        .select((inner) =>
+          inner.fn
+            .sum<string | null>(
+              inner.fn('hash_record_extended', [
+                inner.fn('row', [
+                  inner.ref('label.id'),
+                  inner.ref('label.name'),
+                  inner.ref('label.tone'),
+                  inner.ref('label.position'),
+                ]),
+                inner.lit(0),
+              ]),
+            )
+            .as('labels'),
+        )
+        .where('label.project_id', '=', projectId)
+        .as('labels'),
+      // The labels its items wear, each by item, label and place, read through the project's labels by their key.
+      builder
+        .selectFrom('project_labels as label')
+        .innerJoin('work_item_labels as worn', 'worn.label_id', 'label.id')
+        .select((inner) =>
+          inner.fn
+            .sum<string | null>(
+              inner.fn('hash_record_extended', [
+                inner.fn('row', [
+                  inner.ref('worn.work_item_id'),
+                  inner.ref('worn.label_id'),
+                  inner.ref('worn.position'),
+                ]),
+                inner.lit(0),
+              ]),
+            )
+            .as('worn'),
+        )
+        .where('label.project_id', '=', projectId)
+        .as('worn'),
     ])
     .where('project_id', '=', projectId)
     .executeTakeFirstOrThrow();
   const linked = await hashOfLinks(transaction, projectId);
   const validator = createHash('sha256')
-    .update(`${hashed.rows}:${hashed.sum ?? '0'}:${linked}`)
+    .update(
+      `${hashed.rows}:${hashed.sum ?? '0'}:${linked}:${hashed.labels ?? '0'}:${hashed.worn ?? '0'}`,
+    )
     .digest('hex')
     .slice(0, 32);
   if (held(validator)) return { unchanged: true, validator };
@@ -126,6 +175,8 @@ export const projectSnapshot = async (
     .where('project_id', '=', projectId)
     .orderBy('id')
     .execute();
+  const labels = await labelsOfProject(transaction, projectId);
+  const refsOf = await labelRefsOf(transaction, projectId, labels);
   const items = rows.map((row): SnapshotItem => ({
     id: row.id,
     // An item in a project has a number (`work_items_number_in_project`).
@@ -150,6 +201,7 @@ export const projectSnapshot = async (
     updatedBy: row.updated_by,
     createdBy: row.created_by,
     commentCount: row.comment_count,
+    ...refsOf(row.id),
   }));
   const links = await linksOf(transaction, projectId);
   const own = new Set(items.map((item) => item.id));
@@ -162,7 +214,53 @@ export const projectSnapshot = async (
   return {
     unchanged: false,
     validator,
-    snapshot: { projectId, items, links: [...links], linkedItems: [...linkedItems] },
+    snapshot: {
+      projectId,
+      items,
+      links: [...links],
+      linkedItems: [...linkedItems],
+      labels: [...labels],
+    },
+  };
+};
+
+/**
+ * The labels every item of the project wears, in one statement read through the project's labels by their key, each item's
+ * aggregated in its order; answered as each item's `labelRefs`, their places in `labels`, for an item that wears one.
+ */
+const labelRefsOf = async (
+  transaction: ProjectsTx,
+  projectId: string,
+  labels: readonly ProjectLabel[],
+): Promise<(itemId: string) => { readonly labelRefs?: number[] }> => {
+  if (labels.length === 0) return () => ({});
+  const places = new Map(labels.map((label, at) => [label.id, at] as const));
+  const rows = await transaction
+    .selectFrom('project_labels as label')
+    .innerJoin('work_item_labels as worn', 'worn.label_id', 'label.id')
+    .select((builder) => [
+      'worn.work_item_id',
+      builder.fn
+        .agg<string[]>('array_agg', ['worn.label_id'])
+        .orderBy('worn.position')
+        .as('label_ids'),
+    ])
+    .where('label.project_id', '=', projectId)
+    .groupBy('worn.work_item_id')
+    .execute();
+  const worn = new Map(
+    rows.map((row) => [
+      row.work_item_id,
+      // Every label an item of the project wears is the project's (`projects/0029`), so each has a place.
+      row.label_ids.flatMap((labelId) => {
+        const place = places.get(labelId);
+        return place === undefined ? [] : [place];
+      }),
+    ]),
+  );
+  return (itemId) => {
+    const refs = worn.get(itemId);
+    return refs === undefined ? {} : { labelRefs: refs };
   };
 };
 

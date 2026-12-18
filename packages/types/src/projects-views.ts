@@ -12,7 +12,12 @@
  */
 import { Type, type Static } from '@sinclair/typebox';
 import { FromClient, Timestamp, Uuid } from './models';
-import { STATUSES_PER_PROJECT_MAX, TYPES_PER_PROJECT_MAX, WorkItemPriority } from './projects';
+import {
+  LABELS_PER_PROJECT_MAX,
+  STATUSES_PER_PROJECT_MAX,
+  TYPES_PER_PROJECT_MAX,
+  WorkItemPriority,
+} from './projects';
 
 /** The shared views of one project: `409 SAVED_VIEWS_LIMIT` past it, as Asana's tabs are bounded. */
 export const SHARED_VIEWS_PER_PROJECT_MAX = 50;
@@ -62,7 +67,15 @@ export type SavedViewVisibility = Static<typeof SavedViewVisibility>;
  * (`TreeGrouping`): a view may keep a grouping the web draws only from a later build on, and the web maps what it cannot draw
  * yet to none (`saved-sort.ts`, D-431).
  */
-export const SAVED_VIEW_GROUPS = ['status', 'assignee', 'stage', 'priority', 'due'] as const;
+// `label` (D-439) groups an item under its first label; the web offers it from the labels' screens on.
+export const SAVED_VIEW_GROUPS = [
+  'status',
+  'assignee',
+  'stage',
+  'priority',
+  'due',
+  'label',
+] as const;
 export type SavedViewGroup = (typeof SAVED_VIEW_GROUPS)[number];
 /**
  * What a saved view sorts by, its own union like the groups (D-431). `remaining` sorts by nothing the product sets yet and is
@@ -132,6 +145,10 @@ const SavedFilter = /* @__PURE__ */ FromClient({
   hideFinished: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.Boolean()),
   /** Only the items that wait on open work (plan G2.6): additive, so a view saved before it reads as it did. */
   blocked: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.Boolean()),
+  /** The items that wear any of these labels of the project (D-439): additive, as `blocked`. */
+  labels: /* @__PURE__ */ Type.Optional(
+    /* @__PURE__ */ Type.Array(Uuid, { maxItems: LABELS_PER_PROJECT_MAX, uniqueItems: true }),
+  ),
 });
 
 /** A field a view hides, orders or sizes, by the key the web gives its column or card field. */

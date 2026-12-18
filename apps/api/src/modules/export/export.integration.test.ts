@@ -195,6 +195,31 @@ const fill = async (
       created_by: author.userId,
     })
     .execute();
+  // A label the author made in the project, which the first item wears (D-439).
+  const label = messageId(next());
+  await db
+    .insertInto('project_labels')
+    .values({
+      id: label,
+      ...inWorkspace,
+      project_id: project,
+      name: 'Acil',
+      name_key: 'acil',
+      tone: 'red',
+      position: 0,
+      created_by: author.userId,
+    })
+    .execute();
+  await db
+    .insertInto('work_item_labels')
+    .values({
+      ...inWorkspace,
+      project_id: project,
+      work_item_id: item,
+      label_id: label,
+      position: 0,
+    })
+    .execute();
   // A recorded change of the project, by the author (D-375).
   await db
     .insertInto('project_events')
@@ -970,6 +995,7 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       'outgoing_webhooks.ndjson',
       'pinned_messages.ndjson',
       'project_events.ndjson',
+      'project_labels.ndjson',
       'project_saved_views.ndjson',
       'project_statuses.ndjson',
       'project_templates.ndjson',
@@ -979,6 +1005,7 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       'users.ndjson',
       'work_item_comments.ndjson',
       'work_item_followers.ndjson',
+      'work_item_labels.ndjson',
       'work_item_links.ndjson',
       'work_items.ndjson',
       'workspace_invitations.ndjson',
@@ -1186,6 +1213,10 @@ const FROZEN_SHAPES: Record<string, unknown> = {
         rows: 1,
         columns: ['created_at', 'item_id', 'user_id', 'workspace_id'],
       },
+      work_item_labels: {
+        rows: 1,
+        columns: ['label_id', 'position', 'project_id', 'work_item_id', 'workspace_id'],
+      },
       work_item_links: {
         rows: 1,
         columns: [
@@ -1253,6 +1284,21 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       project_types: {
         rows: 1,
         columns: ['contains', 'glyph', 'id', 'name', 'position', 'project_id', 'workspace_id'],
+      },
+      project_labels: {
+        rows: 1,
+        columns: [
+          'created_at',
+          'created_by',
+          'id',
+          'name',
+          'name_key',
+          'position',
+          'project_id',
+          'tone',
+          'updated_at',
+          'workspace_id',
+        ],
       },
       project_saved_views: {
         rows: 1,
@@ -1405,6 +1451,7 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       'outgoing_webhooks.ndjson',
       'pinned_messages.ndjson',
       'project_events.ndjson',
+      'project_labels.ndjson',
       'project_saved_views.ndjson',
       'project_statuses.ndjson',
       'project_templates.ndjson',
@@ -1414,6 +1461,7 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       'users.ndjson',
       'work_item_comments.ndjson',
       'work_item_followers.ndjson',
+      'work_item_labels.ndjson',
       'work_item_links.ndjson',
       'work_items.ndjson',
       'workspace_invitations.ndjson',
@@ -1621,6 +1669,10 @@ const FROZEN_SHAPES: Record<string, unknown> = {
         rows: 1,
         columns: ['created_at', 'item_id', 'user_id', 'workspace_id'],
       },
+      work_item_labels: {
+        rows: 1,
+        columns: ['label_id', 'position', 'project_id', 'work_item_id', 'workspace_id'],
+      },
       work_item_links: {
         rows: 1,
         columns: [
@@ -1688,6 +1740,21 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       project_types: {
         rows: 1,
         columns: ['contains', 'glyph', 'id', 'name', 'position', 'project_id', 'workspace_id'],
+      },
+      project_labels: {
+        rows: 1,
+        columns: [
+          'created_at',
+          'created_by',
+          'id',
+          'name',
+          'name_key',
+          'position',
+          'project_id',
+          'tone',
+          'updated_at',
+          'workspace_id',
+        ],
       },
       project_saved_views: {
         rows: 1,

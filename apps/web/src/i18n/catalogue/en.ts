@@ -1279,6 +1279,9 @@ export const en = {
   'audit.action.project.key_changed': '{actor} changed a project’s key from {from} to {to}',
   'audit.action.project.statuses_changed':
     '{actor} changed a project’s statuses from {from} to {to}',
+  'audit.action.project.labels_changed': '{actor} renamed a project’s label from {from} to {to}',
+  'audit.action.project.labelAdded': '{actor} added the label {name} to a project',
+  'audit.action.project.labelDeleted': '{actor} deleted a project’s label {name}',
   'audit.action.project.types_changed': '{actor} changed a project’s types from {from} to {to}',
   'audit.action.project.lead_changed': '{actor} changed a project’s lead',
   'audit.action.saved_view.created': '{actor} shared a new view with a project: “{name}”',
@@ -1308,6 +1311,7 @@ export const en = {
   'audit.kind.project.renamed': 'Project renamed',
   'audit.kind.project.key_changed': 'Project key changed',
   'audit.kind.project.statuses_changed': 'Project statuses changed',
+  'audit.kind.project.labels_changed': 'Project labels changed',
   'audit.kind.project.types_changed': 'Project types changed',
   'audit.kind.project.lead_changed': 'Project lead changed',
   'audit.kind.saved_view.created': 'Shared view made',

@@ -142,6 +142,34 @@ const tables = [
     },
     inWorkspace,
   ),
+  // A project's labels and the labels its items wear (D-439): the work's, as its items are.
+  tableExport(
+    'project_labels',
+    {
+      id: 'export',
+      workspace_id: 'export',
+      project_id: 'export',
+      name: 'export',
+      name_key: 'export',
+      tone: 'export',
+      position: 'export',
+      created_by: 'export',
+      created_at: 'export',
+      updated_at: 'export',
+    },
+    inWorkspace,
+  ),
+  tableExport(
+    'work_item_labels',
+    {
+      workspace_id: 'export',
+      project_id: 'export',
+      work_item_id: 'export',
+      label_id: 'export',
+      position: 'export',
+    },
+    (scope) => ({ ...inWorkspace(scope), order: 'work_item_id, position' }),
+  ),
   tableExport(
     'project_events',
     {
@@ -211,9 +239,16 @@ const OWN_SET = [
 export const projectsExport = {
   id: 'projects',
   tables,
-  // The log (`projects/0019`), the saved views (`projects/0023`) and the links (`projects/0024`) are asked after too, so a
-  // database before them exports the rest and leaves them out.
-  ownSet: [...OWN_SET, 'project_events', 'project_saved_views', 'work_item_links'],
+  // The log (`projects/0019`), the saved views (`projects/0023`), the links (`projects/0024`) and the labels (`projects/0029`) are
+  // asked after too, so a database before them exports the rest and leaves them out.
+  ownSet: [
+    ...OWN_SET,
+    'project_events',
+    'project_saved_views',
+    'work_item_links',
+    'project_labels',
+    'work_item_labels',
+  ],
   people: (scope: Scope): RawBuilder<unknown>[] =>
     OWN_SET.some((table) => scope.absent?.includes(table) === true)
       ? []
@@ -241,6 +276,9 @@ export const projectsExport = {
           ...(scope.absent?.includes('work_item_links') === true
             ? []
             : [namedInWorkspace('work_item_links', 'created_by', scope)]),
+          ...(scope.absent?.includes('project_labels') === true
+            ? []
+            : [namedInWorkspace('project_labels', 'created_by', scope)]),
         ],
   excluded: {
     work_item_references:

@@ -12,6 +12,7 @@ import { Button } from '../../ui/button';
 import { useOnline } from '../../ui/online';
 import { DoorSteps } from './door-steps';
 import { PasswordStep, type Typed } from './password-step';
+import { pointsFinely } from './pointer';
 import { heldAddress, releaseAddress } from './reset-handoff';
 import { SecondStepForm } from './second-step-form';
 import { useFieldInView } from './use-field-in-view';
@@ -48,8 +49,7 @@ interface SignInStepsProps {
 
 /** With a pointer the address is where the person is wanted; on touch a keyboard nobody asked for would cover the card. */
 const focusOnArrival = (address: string): 'email' | 'password' | null => {
-  if (typeof window.matchMedia !== 'function') return null;
-  if (!window.matchMedia('(pointer: fine)').matches) return null;
+  if (!pointsFinely()) return null;
   return address === '' ? 'email' : 'password';
 };
 

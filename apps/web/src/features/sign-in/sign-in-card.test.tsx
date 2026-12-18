@@ -321,6 +321,43 @@ describe('a refusal', () => {
     },
   );
 
+  test('Enter in the address with no password: on touch it is Next, to the password; with a pointer it is said', async () => {
+    const real = window.matchMedia.bind(window);
+    try {
+      for (const fine of [false, true]) {
+        window.matchMedia = (query): MediaQueryList => {
+          const list = real(query);
+          if (query === '(pointer: fine)') Object.defineProperty(list, 'matches', { value: fine });
+          return list;
+        };
+        const sent: string[] = [];
+        const view = await visit({
+          signInWithPassword: (input): ReturnType<Api['signInWithPassword']> => {
+            sent.push(input.password);
+            return new Promise(() => undefined);
+          },
+        });
+        await person().type(email(view), 'ada@example.test{Enter}');
+        await settle();
+        expectFocusOn(password(view));
+        expect(sent).toEqual([]);
+        expect(password(view).hasAttribute('aria-invalid')).toBe(fine);
+        expect(describedBy(password(view))).toBe(fine ? 'Enter your password.' : '');
+        // Both filled, Enter in the address signs in as it always did.
+        await person().type(password(view), 'a secret');
+        act(() => {
+          email(view).focus();
+        });
+        await person().keyboard('{Enter}');
+        await settle();
+        expect(sent).toEqual(['a secret']);
+        view.unmount();
+      }
+    } finally {
+      window.matchMedia = real;
+    }
+  });
+
   test.each([
     [new LibraryFailure(0, 'NETWORK'), 'Purlay could not be reached.'],
     [new LibraryFailure(500, 'INTERNAL_SERVER_ERROR'), 'Signing in did not finish.'],

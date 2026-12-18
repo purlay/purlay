@@ -100,6 +100,10 @@ describe('a server that runs one module or none', () => {
     ]);
   });
 
+  test('projects alone on a core screen: its door and no place, as v0.14.0 drew it (D-438)', () => {
+    expect(read(railOf(running(['projects']), at('settings')))).toEqual(['projects.title', '—']);
+  });
+
   test('none: no door and no place', () => {
     expect(read(railOf(running([]), at('settings')))).toEqual(['—']);
   });

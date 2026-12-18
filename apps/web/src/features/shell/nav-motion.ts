@@ -34,10 +34,6 @@ export interface NavMotion {
   readonly rise: number;
   /** How far a page's count lifts when it changes (My work's counter, MW4). */
   readonly countLift: number;
-  /** How long the rail's places of the module opened take to drop in (D-438). */
-  readonly arrive: number;
-  /** How far the rail's places drop in from. */
-  readonly placeRise: number;
   readonly standard: string;
   readonly enter: string;
 }
@@ -50,8 +46,6 @@ export const navMotion = (): NavMotion => ({
   moduleShift: px('--space-3'),
   rise: px('--space-1'),
   countLift: px('--space-0-5'),
-  arrive: ms('--duration-arrive'),
-  placeRise: px('--space-2'),
   standard: css('--easing-standard') || 'ease',
   enter: css('--easing-enter') || 'ease-out',
 });
@@ -141,12 +135,9 @@ export const arrive = (
     return null;
   }
   const to: Keyframe = { transform: 'none', opacity: 1 };
-  // A calm fade starts from nothing, or from where an element part drawn is (a change turned back before it was done).
-  const opacity = from['opacity'];
-  const partDrawn = typeof opacity === 'number' && opacity > 0 && opacity < 1;
   const start: readonly Keyframe[] = frozen(element)
     ? []
-    : [played.calm ? { opacity: partDrawn ? opacity : 0, transform: 'none' } : from];
+    : [played.calm ? { opacity: 0, transform: 'none' } : from];
   const animation = element.animate([...start, to], {
     duration: played.duration,
     delay: played.delay,

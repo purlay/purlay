@@ -195,7 +195,9 @@ describe('whose sidebar the column draws', () => {
     // The tab says so too, not the place of a module this server does not run.
     expect(document.title).toBe('Nothing here · acme-eng · Purlay');
     expect(within(sidebarOf(view)).getByRole('region', { name: 'Projects' })).toBeDefined();
-    expect(within(railOf(view)).getByRole('link', { name: 'Overview' })).toBeDefined();
+    // Not found is a core screen: the rail holds Projects' door, and its places stand only on its own screens (D-438).
+    expect(within(railOf(view)).getByRole('link', { name: 'Projects' })).toBeDefined();
+    expect(within(railOf(view)).queryByRole('link', { name: 'Overview' })).toBeNull();
     expect(view.queryByRole('navigation', { name: 'People' })).toBeNull();
   });
 

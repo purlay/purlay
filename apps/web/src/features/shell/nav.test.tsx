@@ -170,28 +170,25 @@ describe('a narrow window', () => {
     expectFocusOn(toggle);
   });
 
-  test('a door chosen in it keeps the drawer up and focus on the door, one going back to the page its module was left on too', async () => {
+  test('a door chosen in it closes it, as v0.14.0 did, and puts focus on the page, as a channel does (D-438)', async () => {
     const api = aSignedInApi({
       me: () => Promise.resolve({ ...aSession(), modules: ['chat', 'projects'] }),
       workItems: () => Promise.resolve({ data: [], nextCursor: null }),
       projectOverview: () => Promise.resolve({ rows: [], myOpenCount: 0, noProjectCount: 0 }),
     });
     const { view } = await open('/w/acme/projects/mine', true, api);
-    // My work draws its header, and the toggle in it, once its work has loaded.
-    await person().click(await view.findByRole('button', { name: 'Open navigation' }));
-    await settle();
-    const drawer = view.getByRole('dialog');
-    const door = (name: string): HTMLElement =>
-      within(drawer).getByRole('link', { name: new RegExp(`^${name}$`) });
     for (const name of ['Chat', 'Projects']) {
-      const pressed = door(name);
-      await person().click(pressed);
+      // My work draws its header, and the toggle in it, once its work has loaded.
+      await person().click(await view.findByRole('button', { name: 'Open navigation' }));
       await settle();
-      expect(view.getByRole('dialog')).toBe(drawer);
-      // The very door pressed keeps focus: Projects' goes back to My work, where it was left, and stays one element.
-      expect(door(name) === pressed ? name : `${name}'s door drawn anew`).toBe(name);
-      expectFocusOn(pressed);
+      await person().click(
+        within(view.getByRole('dialog')).getByRole('link', { name: new RegExp(`^${name}$`) }),
+      );
+      await settle();
+      expect(view.queryByRole('dialog')).toBeNull();
+      expectFocusOn(view.getByRole('main'));
     }
+    // Projects' door goes back to My work, where it was left.
     expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects/mine');
   });
 

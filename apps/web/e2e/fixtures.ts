@@ -494,6 +494,7 @@ export const test = base.extend<Fixtures>({
         'wcag21aa',
       ]);
       if (scope !== undefined) builder = builder.include(await scope.evaluate(selectorOf));
+      await audited.evaluate(fadesOver, FADE_WAIT_MS);
       const { violations: found } = await builder.analyze();
       const violations = await withoutRowsOut(audited, found);
       const summary = violations.map(
@@ -541,6 +542,25 @@ const signInAs = async (context: BrowserContext, baseURL: string, token: string)
       secure: true,
       sameSite: 'Lax',
     },
+  ]);
+};
+
+/** The longest a fade is waited for before axe measures; every fade under less motion is `--duration-calm` (100 ms). */
+const FADE_WAIT_MS = 5_000;
+
+/**
+ * **axe measures a colour as it is painted**, so a block still fading in reads as its text blended toward the page — the
+ * sign-in card's arrival (`UX.md` §9) fails the contrast rule that way on a runner slower than its fade. The audit waits for every
+ * animation that ends (a turning ring never does) to end, or for `FADE_WAIT_MS`; one still running then is audited as it is.
+ */
+const fadesOver = (wait: number): Promise<unknown> => {
+  const ending = document
+    .getAnimations()
+    .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
+    .map((animation) => animation.finished);
+  return Promise.race([
+    Promise.allSettled(ending),
+    new Promise((resolve) => setTimeout(resolve, wait)),
   ]);
 };
 

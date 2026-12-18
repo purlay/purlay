@@ -10,7 +10,7 @@ import type { Message } from '@purlay/types';
 import { installDom } from '../../../testing/dom';
 import { mountChannel, page, settle, type ChannelView } from '../../../testing/channel-harness';
 import { BOB, IDS, ME, aMessage, messageIdAt } from '../../../testing/fixtures';
-import { CATCH_UP_MS } from './feed-motion';
+import { ARRIVAL_GAP_MS, CATCH_UP_MS } from './feed-motion';
 
 installDom();
 
@@ -116,6 +116,19 @@ describe('what moves in the feed', () => {
     await arrive(view, aMessage(4, { sender: BOB }));
     expect(rowOf(view, messageIdAt(3)).className).toContain(RISE);
     expect(rowOf(view, messageIdAt(4)).className).not.toContain(RISE);
+    view.unmountAll();
+  });
+
+  test('an arrival drawn a gap after the last one rises, however long its delivery was held up', async () => {
+    const view = await mountChannel({ messages: page(first) });
+    connectedAndSettled(view);
+    await arrive(view, aMessage(3, { sender: BOB }));
+    await arrive(view, aMessage(4, { sender: BOB }));
+    // The gap is read on the page's clock, from the last arrival drawn: a pause in delivery is a pause in the conversation.
+    view.feed.clock.now = new Date(view.feed.clock.now.getTime() + ARRIVAL_GAP_MS);
+    await arrive(view, aMessage(5, { sender: BOB }));
+    expect(rowOf(view, messageIdAt(4)).className).not.toContain(RISE);
+    expect(rowOf(view, messageIdAt(5)).className).toContain(RISE);
     view.unmountAll();
   });
 

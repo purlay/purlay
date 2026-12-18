@@ -8,6 +8,7 @@ import { onlineManager } from '@tanstack/react-query';
 import { act, fireEvent } from '@testing-library/react';
 import type { MeResponse } from '@purlay/types';
 import { Outlet } from '../../app/outlet';
+import { useMe } from '../../data/queries';
 import type { Api } from '../../data/api';
 import { ApiError, LibraryFailure } from '../../data/errors';
 import { expectNoAxeViolations } from '../../testing/axe';
@@ -965,6 +966,54 @@ describe('where a sign-in goes', () => {
       expect(view.world.history.stack.at(-1)).toStartWith(lands);
       expect(transitions.count()).toBe(0);
       expect(region(view, 'polite')).not.toBe('Signed in. Opening the workspace.');
+    } finally {
+      transitions.stop();
+    }
+  });
+
+  test('a person who left the card while it was asked is not carried off by its answer', async () => {
+    const transitions = countingTransitions();
+    let answer: () => void = () => undefined;
+    let signedIn = false;
+    /** Something of the app that keeps reading who is signed in, as its frame does. */
+    const Watching = (): null => {
+      useMe();
+      return null;
+    };
+    try {
+      const view = await renderApp(
+        <>
+          <Outlet />
+          <Announcer />
+          <Watching />
+        </>,
+        {
+          path: '/sign-in',
+          api: aSignedInApi({
+            authMethods: () => Promise.resolve(METHODS),
+            me: () => (signedIn ? Promise.resolve(aSession()) : Promise.reject(unauthenticated())),
+            signInWithPassword: () =>
+              new Promise((resolve) => {
+                answer = (): void => {
+                  signedIn = true;
+                  resolve('signed-in');
+                };
+              }),
+          }),
+        },
+      );
+      await settle();
+      await type(view);
+      await press(view);
+      await person().click(view.getByRole('link', { name: 'Forgot your password?' }));
+      await settle();
+      await act(async () => {
+        answer();
+        await Promise.resolve();
+      });
+      for (let turn = 0; turn < 4; turn++) await settle();
+      expect(view.world.history.stack.at(-1)).toBe('/sign-in/reset');
+      expect(transitions.count()).toBe(0);
     } finally {
       transitions.stop();
     }

@@ -156,6 +156,14 @@ export const SignInScreen = (): React.JSX.Element => {
   const client = useQueryClient();
   // Nothing of the card can be reached once it leaves.
   const [leaving, setLeaving] = useState(false);
+  // A sign-in answered after the person left the card does not carry them anywhere: the page they went to has its own rule.
+  const present = useRef(false);
+  useEffect(() => {
+    present.current = true;
+    return (): void => {
+      present.current = false;
+    };
+  }, []);
   const readIdentity = useReadIdentity();
   const identify = async (): Promise<boolean> => {
     madeHere.current = true;
@@ -179,6 +187,7 @@ export const SignInScreen = (): React.JSX.Element => {
    * `/` would draw nothing on the way. Everything else that waits for a person is the front door's to say (`front-door.ts`).
    */
   const goOn = (): void => {
+    if (!present.current) return;
     if (workspace !== '') {
       navigate(workspaceAccessHref(workspace), { replace: true });
       return;

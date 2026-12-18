@@ -641,6 +641,28 @@ describe('offline', () => {
     online(true);
     expect(view.queryByText(/You are offline/)).toBeNull();
   });
+
+  test('back online, focus goes from the sentence to the field the person was in', async () => {
+    const view = await visit();
+    online(false);
+    await type(view);
+    await person().keyboard('{Enter}');
+    await settle();
+    expectFocusOn(view.getByText(/You are offline/).closest('[tabindex="-1"]'));
+    online(true);
+    await settle();
+    expectFocusOn(password(view));
+  });
+
+  test('back online after a press, focus goes to the step’s first field, never the page', async () => {
+    const view = await visit();
+    await type(view);
+    online(false);
+    await press(view);
+    online(true);
+    await settle();
+    expectFocusOn(email(view));
+  });
 });
 
 describe('the second step', () => {
@@ -791,6 +813,16 @@ describe('the second step', () => {
     await settle();
     expect(view.getByRole('button', { name: 'Verify' }).hasAttribute('aria-disabled')).toBe(false);
     expect(region(view, 'assertive')).toContain('Signing in did not finish.');
+  });
+
+  test('back online, focus goes from the sentence to the code', async () => {
+    const view = await asked(() => new Promise(() => undefined));
+    online(false);
+    fireEvent.change(code(view), { target: { value: '123456' } });
+    await settle();
+    online(true);
+    await settle();
+    expectFocusOn(code(view));
   });
 
   test('once a code is answered, “Verifying” is no longer in the polite region', async () => {

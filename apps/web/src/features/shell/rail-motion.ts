@@ -126,9 +126,10 @@ const stop = (elements: readonly (HTMLElement | null)[]): void => {
   }
 };
 
-/** A copy of the old places or tray, out of reach, where they were drawn, to lift out. */
+/** A copy of a module's old places or tray, out of reach, where they were drawn, to lift out. */
 const ghostOf = (
   original: HTMLElement,
+  module: string,
   box: Partial<Box>,
   opacity: number,
   layer: Element,
@@ -138,7 +139,7 @@ const ghostOf = (
     for (const name of ['id', 'data-rove', 'data-rove-current', 'data-rail-places', 'hidden'])
       element.removeAttribute(name);
   }
-  ghost.setAttribute('data-rail-ghost', '');
+  ghost.setAttribute('data-rail-ghost', module);
   ghost.setAttribute('aria-hidden', 'true');
   ghost.inert = true;
   ghost.style.position = 'absolute';
@@ -188,6 +189,20 @@ const play = (container: HTMLElement, was: Snapshot, now: Snapshot): void => {
   );
   const liveOf = (element: HTMLElement | null): { readonly y: number; readonly opacity: number } =>
     live.get(element) ?? { y: 0, opacity: 1 };
+  // A change turned back before it is done: the module arriving is still leaving as a copy. Its places and tray take over
+  // from that copy where it is drawn, so nothing vanishes for a frame and comes back from nothing.
+  const stillLeaving = [
+    ...(layer?.querySelectorAll<HTMLElement>('[data-rail-ghost]') ?? []),
+  ].filter((copy) => now.open !== null && copy.dataset['railGhost'] === now.open);
+  const copyOf = (
+    tray: boolean,
+  ): { readonly top: number; readonly y: number; readonly opacity: number } | null => {
+    const copy = stillLeaving.find((each) => each.hasAttribute('data-rail-tray') === tray);
+    return copy === undefined
+      ? null
+      : { top: Number.parseFloat(copy.style.top) || 0, ...drawn(copy) };
+  };
+  const returning = { places: copyOf(false), tray: copyOf(true) };
   for (const ghost of layer?.querySelectorAll('[data-rail-ghost]') ?? []) ghost.remove();
   stop([...groups, tray, tint, leaving ?? null, arriving ?? null]);
 
@@ -201,6 +216,7 @@ const play = (container: HTMLElement, was: Snapshot, now: Snapshot): void => {
         : [
             ghostOf(
               tray,
+              was.open ?? '',
               { ...was.tray, top: was.tray.top + liveOf(tray).y },
               liveOf(tray).opacity,
               layer,
@@ -211,6 +227,7 @@ const play = (container: HTMLElement, was: Snapshot, now: Snapshot): void => {
         : [
             ghostOf(
               was.places.copy,
+              was.open ?? '',
               {
                 ...was.places.box,
                 top: was.places.box.top + liveOf(leavingGroup).y + liveOf(leaving ?? null).y,
@@ -253,9 +270,30 @@ const play = (container: HTMLElement, was: Snapshot, now: Snapshot): void => {
   }
   const openGroup = groupOf(container, now.open);
   if (tray !== null && openGroup !== null)
-    arrive(tray, { transform: shiftY(fromOf(openGroup)), opacity: 0 }, slide);
+    arrive(
+      tray,
+      { transform: shiftY(fromOf(openGroup)), opacity: returning.tray?.opacity ?? 0 },
+      slide,
+    );
 
-  // 3. What arrives.
+  // 3. What arrives: after what leaves, or at once from its copy when it was leaving itself.
+  if (
+    returning.places !== null &&
+    arriving !== undefined &&
+    arriving !== null &&
+    openGroup !== null
+  ) {
+    const rest = openGroup.offsetTop + arriving.offsetTop + fromOf(openGroup);
+    arrive(
+      arriving,
+      {
+        opacity: returning.places.opacity,
+        transform: shiftY(returning.places.top + returning.places.y - rest),
+      },
+      { duration: motion.arrive, easing: motion.enter },
+    );
+    return;
+  }
   arrive(
     arriving ?? null,
     { opacity: 0, transform: shiftY(-motion.placeRise) },

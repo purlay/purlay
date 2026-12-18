@@ -453,7 +453,7 @@ describe('the rail', () => {
       /** Chat's places, then Projects chosen; what each part of the rail was asked to play. */
       const switchModule = async (
         reduce: boolean,
-        then?: (rail: HTMLElement) => Promise<void>,
+        then?: (rail: HTMLElement, plays: Play[]) => Promise<void>,
       ): Promise<{ plays: Play[]; rail: HTMLElement }> => {
         const plays: Play[] = [];
         const animate = spyOn(HTMLElement.prototype, 'animate').mockImplementation(function (
@@ -515,7 +515,7 @@ describe('the rail', () => {
           plays.length = 0;
           await person().click(within(rail).getByRole('link', { name: 'Projects' }));
           await settle();
-          await then?.(rail);
+          await then?.(rail, plays);
           return { plays, rail };
         } finally {
           animate.mockRestore();
@@ -621,6 +621,38 @@ describe('the rail', () => {
         expect(trayCopy?.style.top).toBe('88px');
         expect(placesCopy?.style.top).toBe('84px');
         expect(placesCopy?.style.opacity).toBe('0.5');
+      });
+
+      test('a change turned back before it is done carries on from what is drawn: what was leaving comes back from there', async () => {
+        const { plays, rail } = await switchModule(false, async (inRail, asked) => {
+          // 50 ms in: Chat's copies are half gone, its places 3px up; then Chat is chosen again.
+          const [trayCopy, placesCopy] = [
+            ...inRail.querySelectorAll<HTMLElement>('[data-rail-ghost]'),
+          ];
+          trayCopy?.style.setProperty('opacity', '0.59');
+          placesCopy?.style.setProperty('opacity', '0.59');
+          placesCopy?.style.setProperty('transform', 'matrix(1, 0, 0, 1, 0, -3)');
+          asked.length = 0;
+          await person().click(within(inRail).getByRole('link', { name: 'Chat' }));
+          await settle();
+        });
+        // Chat's own places take over from their copy where it is drawn, at once: no frame where they are gone.
+        expect(plays.find((play) => play.what === 'arriving')).toEqual({
+          what: 'arriving',
+          keyframes: [
+            { opacity: 0.59, transform: 'translateY(-3px)' },
+            { transform: 'none', opacity: 1 },
+          ],
+          delay: 0,
+          duration: 200,
+        });
+        expect(plays.find((play) => play.what === 'tray')?.keyframes[0]).toMatchObject({
+          opacity: 0.59,
+        });
+        // Only Projects' copies leave; Chat's are gone, its places being drawn again.
+        const copies = [...rail.querySelectorAll<HTMLElement>('[data-rail-ghost]')];
+        expect(copies).toHaveLength(2);
+        expect(copies.every((copy) => copy.dataset['railGhost'] === 'projects')).toBe(true);
       });
 
       test('under reduced motion nothing slides: what leaves and what arrives fade over 100 ms, the doors and tint jump', async () => {

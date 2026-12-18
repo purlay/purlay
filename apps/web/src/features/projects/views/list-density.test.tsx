@@ -63,6 +63,15 @@ describe('the List’s density follows the view', () => {
     await leave(plain);
   });
 
+  test('a link with a density no view can keep shows Comfortable, and choosing writes a real one', async () => {
+    const world = await open({ path: '?density=huge' });
+    expect(pressed(keysOf(world))).toEqual(['Comfortable rows']);
+    await person().click(within(keysOf(world)).getByRole('button', { name: 'Compact rows' }));
+    expect(world.here()).toContain('density=compact');
+    expect(world.here()).not.toContain('density=huge');
+    await leave(world);
+  });
+
   test('Fields holds the same three keys and the same choice as the toolbar', async () => {
     const world = await open({ path: '?density=spacious' });
     await person().click(within(world.main()).getByRole('button', { name: /^Fields/ }));

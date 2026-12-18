@@ -242,7 +242,7 @@ describe('on a narrow window', () => {
     expect(side).not.toContain('work-nav');
   });
 
-  test('a door keeps the drawer open on its module’s places; a place chosen closes it and focus goes to the page (D-437)', async () => {
+  test('a door keeps the drawer open on its module’s places; a place chosen closes it and focus goes to the page (D-437, D-438)', async () => {
     const view = await open('/w/acme/projects', true);
     await pressSidebarKey();
     const rail = (): HTMLElement =>
@@ -254,26 +254,13 @@ describe('on a narrow window', () => {
     // Chat's door is the workspace's front door, which goes on to the channel you were last in.
     expect(view.world.history.stack.at(-1)).toMatch(/^\/w\/acme\/c\//);
     // Still open, now on chat's places.
-    expect(within(rail()).getByRole('link', { name: 'Chat' }).getAttribute('aria-expanded')).toBe(
-      'true',
-    );
+    expect(within(rail()).getByRole('link', { name: 'Saved' })).toBeDefined();
     await person().click(within(rail()).getByRole('link', { name: 'Projects' }));
     await settle();
-    // Chosen on the phone, a place carries its name under its glyph: the name is the link's own text.
+    // On a phone a place is a finger-wide square, its name heard and shown in its tip, as chat's are (D-438).
     const mine = within(rail()).getByRole('link', { name: 'My work' });
-    expect(mine.querySelector('.max-narrow\\:not-sr-only')?.textContent).toBe('My work');
-    // Centred under the glyph like a door's name, never broken left-aligned ("Genel bakış"), and never wider than the tray:
-    // a long name wraps, a long word ("Kaydedilenler") is hyphenated in the page's language rather than spilling out.
-    expect(mine.className.split(' ')).toContain('max-narrow:items-center');
-    const nameClasses = mine.querySelector('.max-narrow\\:not-sr-only')?.className.split(' ') ?? [];
-    for (const wanted of [
-      'max-narrow:text-center',
-      'max-narrow:max-w-full',
-      'max-narrow:hyphens-auto',
-      'max-narrow:wrap-break-word',
-    ])
-      expect(nameClasses).toContain(wanted);
-    expect(nameClasses).not.toContain('max-narrow:whitespace-nowrap');
+    expect(mine.className.split(' ')).toContain('max-narrow:w-touch');
+    expect(mine.querySelector('.max-narrow\\:not-sr-only')).toBeNull();
     await person().click(mine);
     await settle();
     expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects/mine');

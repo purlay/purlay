@@ -25,9 +25,9 @@ export const projects = defineModule({
   load: () => import('./no-project-screen'),
   waiting: 'plain',
   routes,
-  // The door, and its places under it while a Projects screen is open (D-437): the workspace's pages, and Search, which is the
-  // command palette ("Search ⌘K") and finds projects, work and messages. A place is added in the release that builds its page
-  // (the workspace's Workload, portfolio timeline, My time), never before.
+  // The door, and its places under the rail's hairline while a Projects screen is open, in place of chat's (D-437, D-438):
+  // the workspace's pages, and Search, which is the command palette ("Search ⌘K") and finds projects, work and messages. A
+  // place is added in the release that builds its page (the workspace's Workload, portfolio timeline, My time), never before.
   rail: [
     { route: 'projectsOverview', glyph: 'projects', label: 'projects.title', door: true },
     {

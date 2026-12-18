@@ -245,12 +245,10 @@ describe('without the preference', () => {
         moduleShift: 0,
         rise: 0,
         countLift: 0,
-        exit: 0,
         arrive: 0,
         placeRise: 0,
         standard: 'ease',
         enter: 'ease-out',
-        exitEasing: 'ease-in',
       });
     } finally {
       Object.defineProperty(globalThis, 'document', {

@@ -1,15 +1,12 @@
 /**
- * The rail: the places you go, down the window's left edge (D-110), each product's places under its own door (D-437).
+ * The rail: the places you go, down the window's left edge (D-110).
  *
  * The workspace's name heads the sidebar beside it, the one door to the workspace menu (D-206). Every entry is a route or a menu
- * that exists without the rail — it adds no destination. Drawn to the approved design (2026-11-30, D-437): the workspace's
- * mark at the top; each product's door with its places under it on a tray while one of its screens is open, one product open at
- * a time; a hairline, and at the foot the places every product shares (the inbox and its mentions, or the core's Updates where
- * chat does not run) and the person, whose menu opens Settings (D-146). Which door is open and which place is current is
- * `rail-model.ts`; nothing here names a module. Below the narrow breakpoint it is not in the layout: it opens with the
- * sidebar, in the same overlay, where a place carries its name under its glyph and a door keeps the drawer open.
- *
- * The rail is one Tab stop (D-437), as the sidebar's list is: ↑ ↓ walk it, Home and End jump to its ends.
+ * that exists without the rail — it adds no destination. Drawn to the approved design (2026-11-30): the workspace's mark at the
+ * top, the products' doors, a hairline, the open product's places (D-438: chat's four on a chat screen and on a core screen,
+ * Projects' own on a Projects screen, never another product's), and at the foot the person, whose menu opens Settings
+ * (D-146), as the palette also does. Which module is open and which place is current is `rail-model.ts`; nothing here names a
+ * module. Below the narrow breakpoint it is not in the layout: it opens with the sidebar, in the same overlay.
  */
 import {
   lazy,
@@ -44,9 +41,8 @@ import { useWorkspace } from './workspace';
 import { useOverlayDoor } from './overlay';
 import { isMacPlatform, keyLabels } from '../shortcuts/platform';
 import { useNav } from './nav';
-import { useRailMotion } from './rail-motion';
-import { useRoving } from './roving';
-import { railOf, type RailGroup } from './rail-model';
+import { arrive, freeze, navMotion, shiftY } from './nav-motion';
+import { railOf, type RailDoor } from './rail-model';
 
 /**
  * Where each product was last left, by workspace and module, for this page's life: its door opens it there again, as chat's
@@ -54,50 +50,27 @@ import { railOf, type RailGroup } from './rail-model';
  */
 const lastPlaces = new Map<string, string>();
 
-/** The id of a door's group of places, which the door says it controls. */
-const groupIdOf = (module: string): string => `rail-places-${module}`;
-
-/** What the roving stop and a screen reader read off an item: its stop's name, and whether it is the one Tab lands on. */
-const stopOf = (name: string, entry: boolean): Readonly<Record<string, string>> => ({
-  'data-rove': name,
-  ...(entry ? { 'data-rove-current': '' } : {}),
-});
-
 /**
  * A product's door (design §6.10): its glyph with its name under it, so the products read as a choice and not as places
- * among places. Marked while any screen of its module is open, as a section is, since the place under it or the screen's own
- * row is the page; it says whether its places are open under it, and opens the module where it was last left, else its route
- * (chat's is the core's front door). On a narrow window it keeps the drawer open: the next choice is among its places.
+ * among places. Marked while any screen of its module is open, as a section is, since the place under the hairline or the
+ * screen's own row is the page; it opens the module where it was last left, else its route (chat's is the core's front door).
+ * On a narrow window it keeps the drawer open: the next choice is among the places it brings.
  */
-const DoorLink = ({
-  group,
-  entry: tabEntry,
-}: {
-  readonly group: RailGroup;
-  readonly entry: boolean;
-}): React.JSX.Element => {
+const DoorLink = ({ door }: { readonly door: RailDoor }): React.JSX.Element => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
   const { pathname, search, navigate } = useRoute();
-  const { door, module, here, open } = group;
+  const { entry, module, here } = door;
   const place = `${workspace.id}:${module}`;
-  const remembers = door.route !== 'workspace';
+  const remembers = entry.route !== 'workspace';
   useEffect(() => {
     if (here && remembers) lastPlaces.set(place, `${pathname}${search}`);
   }, [here, remembers, place, pathname, search]);
   const address = (remembers ? lastPlaces.get(place) : undefined) ?? null;
   const nav = useNav();
-  const look = {
-    ...(here ? { 'aria-current': 'true' as const, 'data-door-current': '' } : {}),
-    'aria-expanded': open,
-    'aria-controls': groupIdOf(module),
-    'data-rail-door': '',
-    ...stopOf(`door:${module}`, tabEntry),
-    className: railDoorClasses(here),
-  };
   // The open module's door goes to its first page; another goes back where its module was left. One element either way, so
   // focus stays on the door a person pressed when it becomes the open one (in the drawer, which stays up, D-437).
-  const to = here || address === null ? spell(door.route, { slug: workspace.slug }) : address;
+  const to = here || address === null ? spell(entry.route, { slug: workspace.slug }) : address;
   const choose = (event: React.MouseEvent<HTMLAnchorElement>): void => {
     if (handledByBrowser(event)) return;
     event.preventDefault();
@@ -111,18 +84,23 @@ const DoorLink = ({
     navigate(to);
   };
   return (
-    <a href={to} {...look} onClick={choose}>
-      <RailMark glyph={door.glyph} />
+    <a
+      href={to}
+      {...(here ? { 'aria-current': 'true' as const, 'data-door-current': '' } : {})}
+      data-rail-door={module}
+      className={railDoorClasses(here)}
+      onClick={choose}
+    >
+      <RailMark glyph={entry.glyph} />
       {/* A name longer than the door wraps, hyphenated in the page's language, rather than run into the rail's edge. */}
-      <span className="max-w-full px-1 text-center break-words hyphens-auto">{t(door.label)}</span>
+      <span className="max-w-full px-1 text-center break-words hyphens-auto">{t(entry.label)}</span>
     </a>
   );
 };
 
 /**
  * The core's Updates (design §8.1), where the workspace has no chat to show them in its inbox and a module it runs writes
- * them: a link with a dot while one waits unread, said in words, and nothing in Deep Work, as the inbox's dot does. It takes
- * the inbox's place at the rail's foot.
+ * them: a link with a dot while one waits unread, said in words, and nothing in Deep Work, as the inbox's dot does.
  */
 const UpdatesLink = (): React.JSX.Element => {
   const { t } = useI18n();
@@ -137,7 +115,6 @@ const UpdatesLink = (): React.JSX.Element => {
         to="updates"
         params={{ slug: workspace.slug }}
         {...(current ? { 'aria-current': 'page' as const } : {})}
-        {...stopOf('updates', current)}
         className={railItemClasses(current)}
       >
         <RailItemContent
@@ -156,26 +133,18 @@ const UpdatesLink = (): React.JSX.Element => {
 const searchOf = (entry: RailPlaceEntry): string | undefined =>
   'search' in entry ? entry.search : undefined;
 
-/** The name of a place's roving stop: its module, its route and its query, unique on the rail. */
-const placeStop = (module: string, entry: RailPlaceEntry): string =>
-  `place:${module}.${entry.route}.${searchOf(entry) ?? ''}`;
-
 /**
  * A place that is a link and no more: the page it opens is the one it says it is on, with the count its module hands up for
  * it, said in words.
  */
 const PlaceLink = ({
-  module,
   entry,
   current,
-  ground,
   count,
 }: {
-  readonly module: string;
   readonly entry: RailPlaceEntry;
   readonly current: boolean;
-  readonly ground: 'rail' | 'tray';
-  readonly count?: number | undefined;
+  readonly count: number | undefined;
 }): React.JSX.Element => {
   const { t, format } = useI18n();
   const query = searchOf(entry);
@@ -188,13 +157,11 @@ const PlaceLink = ({
         params={{ slug: workspace.slug }}
         {...(query === undefined ? {} : { search: query })}
         {...(current ? { 'aria-current': 'page' as const } : {})}
-        {...stopOf(placeStop(module, entry), current)}
-        className={railItemClasses(current, ground)}
+        className={railItemClasses(current)}
       >
         <RailItemContent
           glyph={entry.glyph}
           label={t(entry.label)}
-          ground={ground}
           {...(count === undefined || count === 0 || spoken === undefined
             ? {}
             : {
@@ -211,7 +178,7 @@ const PlaceLink = ({
 };
 
 /**
- * The places that are more than a link — a count of their own — and so draw themselves, by the route they are on the rail
+ * The places that are more than a link — a dot, a count, a panel — and so draw themselves, by the route they are on the rail
  * for. Every other entry a manifest lists is a `PlaceLink`.
  */
 const OWN_ITEMS: Partial<Record<RouteName, () => React.JSX.Element>> = {
@@ -223,10 +190,8 @@ const OWN_ITEMS: Partial<Record<RouteName, () => React.JSX.Element>> = {
  * the palette too. Without a palette to open (a screen drawn alone) it is not drawn.
  */
 const PaletteButton = ({
-  module,
   entry,
 }: {
-  readonly module: string;
   readonly entry: RailPaletteEntry;
 }): React.JSX.Element | null => {
   const { t } = useI18n();
@@ -239,11 +204,10 @@ const PaletteButton = ({
         type="button"
         aria-haspopup="dialog"
         aria-keyshortcuts="Control+K Meta+K"
-        {...stopOf(`palette:${module}`, false)}
         onClick={open}
-        className={railItemClasses(false, 'tray')}
+        className={railItemClasses(false)}
       >
-        <RailItemContent glyph={entry.glyph} label={t(entry.label)} ground="tray" />
+        <RailItemContent glyph={entry.glyph} label={t(entry.label)} />
       </button>
     </Tooltip>
   );
@@ -264,7 +228,7 @@ const countSourceOf = (
 
 const NO_COUNTS: RailCounts = {};
 
-/** The counts of the open module's places, from its own source, mounted only while its places are open. */
+/** The counts of the open module's places, from its own source, mounted only while its places are drawn. */
 const useRailCounts = (
   module: ModuleManifestOf | undefined,
 ): { readonly counts: RailCounts; readonly source: React.ReactNode } => {
@@ -274,7 +238,7 @@ const useRailCounts = (
     setCounts(next);
   }, []);
   const id = module?.id ?? null;
-  // Another module's numbers are never drawn under this one's door, even for the moment before its source answers.
+  // Another module's numbers are never drawn on this one's places, even for the moment before its source answers.
   const [countsOf, setCountsOf] = useState(id);
   if (countsOf !== id) {
     setCountsOf(id);
@@ -291,62 +255,86 @@ const useRailCounts = (
   };
 };
 
-/** The places under a door, open on its tray or folded away. */
-const Places = ({
-  group,
-  counts,
-}: {
-  readonly group: RailGroup;
-  readonly counts: RailCounts;
-}): React.JSX.Element => {
-  const { t } = useI18n();
-  return (
-    <div
-      id={groupIdOf(group.module)}
-      role="group"
-      aria-label={t(group.door.label)}
-      data-rail-places
-      hidden={!group.open}
-      className="flex flex-col items-center gap-1"
-    >
-      {group.items.map((item, index) =>
-        item.kind === 'palette' ? (
-          <PaletteButton
-            key={`palette.${String(index)}`}
-            module={group.module}
-            entry={item.entry}
-          />
-        ) : (
-          <PlaceLink
-            key={placeStop(group.module, item.entry)}
-            module={group.module}
-            entry={item.entry}
-            current={item.current}
-            ground="tray"
-            count={'counter' in item.entry ? counts[item.entry.counter] : undefined}
-          />
-        ),
-      )}
-    </div>
-  );
+/**
+ * The rail's one moving tint (left menu v1 §7): drawn behind the open module's door, it slides to the next door when the module
+ * changes, from where it is drawn if a slide is still running. Its place is measured from the door; there is none on a core
+ * screen.
+ */
+const useDoorTint = (
+  doors: React.RefObject<HTMLDivElement | null>,
+  key: string,
+): { readonly top: number; readonly height: number } | null => {
+  const [box, setBox] = useState<{ readonly top: number; readonly height: number } | null>(null);
+  const tint = useRef<{ top: number; height: number } | null>(null);
+  useLayoutEffect(() => {
+    const door = doors.current?.querySelector<HTMLElement>('[data-door-current]') ?? null;
+    const next = door === null ? null : { top: door.offsetTop, height: door.offsetHeight };
+    const was = tint.current;
+    tint.current = next;
+    setBox(next);
+    const element = doors.current?.querySelector<HTMLElement>('[data-door-tint]') ?? null;
+    if (was === null || next === null || was.top === next.top || element === null) return;
+    const motion = navMotion();
+    freeze([element]);
+    arrive(
+      element,
+      { transform: shiftY(was.top - next.top), opacity: 1 },
+      {
+        duration: motion.module,
+        easing: motion.standard,
+      },
+    );
+  }, [doors, key]);
+  return box;
 };
 
 /**
- * Focus on a place whose group folds away (the module changed by a key or Back while it was there) goes to that module's door,
- * where the person can walk on from, never to the page's body.
+ * When the open module changes, its places drop in under the hairline as the sidebar's column arrives (from where they are
+ * drawn, if a change is still running; a fade under reduced motion). Focus on a place that left with the module it belonged
+ * to goes to that module's door, where the person can walk on from, never to the page's body.
  */
-const useFocusLeavesWithPlaces = (open: string | null): void => {
+const usePlacesChange = (
+  rail: React.RefObject<HTMLElement | null>,
+  places: React.RefObject<HTMLDivElement | null>,
+  open: string | null,
+): {
+  readonly onFocus: (event: React.FocusEvent) => void;
+  readonly onBlur: (event: React.FocusEvent) => void;
+} => {
   const was = useRef(open);
+  // The place that holds focus, kept while it is removed with its module (a removed element may say nothing as it goes).
+  const focused = useRef<Element | null>(null);
   useLayoutEffect(() => {
     const leaving = was.current;
     was.current = open;
-    if (leaving === null || leaving === open) return;
-    const places = document.getElementById(groupIdOf(leaving));
-    if (!places?.contains(document.activeElement)) return;
-    places.parentElement
-      ?.querySelector<HTMLElement>(`[aria-controls="${groupIdOf(leaving)}"]`)
+    if (leaving === open) return;
+    const motion = navMotion();
+    freeze([places.current]);
+    arrive(
+      places.current,
+      { transform: shiftY(-motion.placeRise), opacity: 0 },
+      { duration: motion.arrive, easing: motion.enter },
+    );
+    const left = focused.current;
+    focused.current = null;
+    const lost = document.activeElement === null || document.activeElement === document.body;
+    if (left === null || left.isConnected || !lost || leaving === null) return;
+    rail.current
+      ?.querySelector<HTMLElement>(`[data-rail-door="${leaving}"]`)
       ?.focus({ preventScroll: true });
-  }, [open]);
+  }, [rail, places, open]);
+  return {
+    onFocus: (event): void => {
+      focused.current = event.target;
+    },
+    onBlur: (event): void => {
+      const { target } = event;
+      // Focus that moved on, or left a place still drawn, is no longer the rail's to bring back.
+      queueMicrotask(() => {
+        if (focused.current === target && target.isConnected) focused.current = null;
+      });
+    },
+  };
 };
 
 interface RailProps {
@@ -363,25 +351,23 @@ export const Rail = ({ overlay = false }: RailProps): React.JSX.Element => {
   const core = !modules.includes('chat') && Object.keys(noticesOf(modules)).length > 0;
   const run = running(modules);
   const model = railOf(run, { route: match.name, search });
-  const openGroup = model.groups.find((group) => group.open);
-  const { counts, source } = useRailCounts(run.find((module) => module.id === openGroup?.module));
-  const roving = useRoving<HTMLElement>();
-  useFocusLeavesWithPlaces(openGroup?.module ?? null);
+  const { counts, source } = useRailCounts(run.find((module) => module.id === model.open));
+  const railBox = useRef<HTMLElement | null>(null);
   const doorBox = useRef<HTMLDivElement | null>(null);
-  useRailMotion(doorBox, openGroup?.module ?? null);
+  const placesBox = useRef<HTMLDivElement | null>(null);
+  const here = model.doors.find((door) => door.here)?.module ?? match.name;
+  const tint = useDoorTint(doorBox, here);
+  const focus = usePlacesChange(railBox, placesBox, model.open);
   return (
     <nav
-      ref={roving.ref}
+      ref={railBox}
       aria-label={t('rail.label')}
       data-shell="rail"
       data-ring-on
-      // The capture phase: an arrow on the person's button walks the rail rather than opening its menu.
-      onKeyDownCapture={roving.onKeyDown}
-      onFocus={roving.onFocus}
       className={
         overlay
-          ? 'work-type flex h-full w-rail shrink-0 flex-col items-center bg-nav-rail py-3'
-          : 'work-type flex w-rail shrink-0 flex-col items-center border-r-hairline border-nav-border bg-nav-rail py-3'
+          ? 'work-type flex h-full w-rail shrink-0 flex-col items-center gap-1 bg-nav-rail py-3'
+          : 'work-type flex w-rail shrink-0 flex-col items-center gap-1 border-r-hairline border-nav-border bg-nav-rail py-3'
       }
     >
       {source}
@@ -393,67 +379,59 @@ export const Rail = ({ overlay = false }: RailProps): React.JSX.Element => {
       >
         {Array.from(initialsOf(workspace.name))[0]}
       </span>
-      {/* The doors, each with its places under it; in a short window this part scrolls and the mark and the foot stay. Its
-          2px inside keep a door's focus ring from being cut by the scroll; it starts 2px into the mark's space so the first
-          door stands where the design puts it. */}
-      <div
-        ref={doorBox}
-        className="relative -mt-0-5 flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-x-hidden overflow-y-auto py-0-5 scrollbar-none"
-      >
-        {/* Behind the doors, in the order they paint: what leaves on a change of module, the tray that makes the open door
-            and its places read as one on the left menu's ground (D-437), and the tint on the current door. `rail-motion.ts`
-            places them on the open group and slides them with it. */}
-        <div aria-hidden="true" data-rail-ghosts className="contents" />
-        {openGroup === undefined ? null : (
-          <span
-            aria-hidden="true"
-            data-rail-tray
-            className="pointer-events-none absolute rounded-3 bg-nav-surface inset-ring inset-ring-nav-border"
-          />
-        )}
-        {model.groups.some((group) => group.here) ? (
+      {/* The products first, a hairline under them, then the open product's places, one column of squares a step apart; at the
+          foot the person, whose menu holds Settings, the theme and signing out. */}
+      <div ref={doorBox} className="relative flex shrink-0 flex-col items-center gap-1">
+        {tint === null ? null : (
           <span
             aria-hidden="true"
             data-door-tint
-            className="pointer-events-none absolute rounded-row bg-nav-selected"
+            className="pointer-events-none absolute inset-x-0 rounded-row bg-nav-selected"
+            style={{ top: tint.top, height: tint.height }}
           />
-        ) : null}
-        {model.groups.map((group) => (
-          <div
-            key={group.module}
-            data-rail-group={group.module}
-            className="relative flex w-16 shrink-0 flex-col items-center gap-1 py-1"
-          >
-            <DoorLink group={group} entry={group.here && !model.current} />
-            <Places group={group} counts={counts} />
-          </div>
+        )}
+        {model.doors.map((door) => (
+          <DoorLink key={door.module} door={door} />
         ))}
       </div>
-      <div className="flex shrink-0 flex-col items-center gap-1 pt-3">
-        {model.shared.length > 0 || core ? (
-          <>
-            <div role="separator" className="mb-2 h-hair w-8 shrink-0 bg-nav-border" />
-            {model.shared.map(({ module, entry, current }) => {
-              const Own = searchOf(entry) === undefined ? OWN_ITEMS[entry.route] : undefined;
+      {model.places.length > 0 || core ? (
+        <>
+          <div role="separator" className="my-2 h-hair w-8 shrink-0 bg-nav-border" />
+          <div
+            ref={placesBox}
+            data-rail-places={model.open ?? undefined}
+            className="flex shrink-0 flex-col items-center gap-1"
+            onFocus={focus.onFocus}
+            onBlur={focus.onBlur}
+          >
+            {model.places.map((item, index) => {
+              if (item.kind === 'palette')
+                return (
+                  <PaletteButton
+                    key={`${model.open ?? ''}.palette.${String(index)}`}
+                    entry={item.entry}
+                  />
+                );
+              const key = `${model.open ?? ''}.${item.entry.route}.${searchOf(item.entry) ?? ''}`;
+              const Own =
+                searchOf(item.entry) === undefined ? OWN_ITEMS[item.entry.route] : undefined;
               return Own === undefined ? (
                 <PlaceLink
-                  key={placeStop(module, entry)}
-                  module={module}
-                  entry={entry}
-                  current={current}
-                  ground="rail"
+                  key={key}
+                  entry={item.entry}
+                  current={item.current}
+                  count={'counter' in item.entry ? counts[item.entry.counter] : undefined}
                 />
               ) : (
-                <Own key={placeStop(module, entry)} />
+                <Own key={key} />
               );
             })}
             {core && <UpdatesLink />}
-          </>
-        ) : null}
-        {/* The person a step apart from the places above them, as the design draws it. */}
-        <div className="mt-1 flex">
-          <AccountMenu />
-        </div>
+          </div>
+        </>
+      ) : null}
+      <div className="mt-auto flex flex-col items-center gap-1">
+        <AccountMenu />
       </div>
     </nav>
   );

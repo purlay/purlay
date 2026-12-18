@@ -31,18 +31,16 @@ export const chat = defineModule({
   rail: [
     // Chat's door: the workspace's front door, which opens the channel you were last in.
     { route: 'workspace', glyph: 'channels', label: 'rail.chat', door: true },
-    // At the rail's foot whichever module is open (D-437): the inbox and its mentions carry what every module told the person.
-    { route: 'inbox', glyph: 'inbox', label: 'inbox.title', shared: true },
+    // Under the hairline while chat is open, the approved design's four places in v0.14.0's order (D-438): the inbox,
+    // search, the inbox's mentions and saved. Open questions, Shared and Drafts are rows at the top of chat's sidebar.
+    { route: 'inbox', glyph: 'inbox', label: 'inbox.title' },
+    { route: 'search', glyph: 'search', label: 'search.title' },
     {
       route: 'inbox',
       glyph: 'mention',
       label: 'inbox.category.mentions',
       search: 'category=mentions',
-      shared: true,
     },
-    // Under chat's door while a chat screen is open: the messages' search and saved. Open questions, Shared and Drafts are
-    // rows at the top of chat's sidebar.
-    { route: 'search', glyph: 'search', label: 'search.title' },
     { route: 'saved', glyph: 'saved', label: 'saved.title' },
   ],
   palette: [

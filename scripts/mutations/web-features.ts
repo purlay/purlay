@@ -1694,8 +1694,8 @@ export const WEB_FEATURES: readonly Mutation[] = [
     id: 'projects-rail-link-never-current',
     why: 'a product’s door never says the person is inside it, so a screen reader is not told which product they are in (D-250, design §6.10)',
     file: 'apps/web/src/features/shell/rail.tsx',
-    find: "    ...(here ? { 'aria-current': 'true' as const, 'data-door-current': '' } : {}),\n",
-    replace: "    ...(here ? { 'data-door-current': '' } : {}),\n",
+    find: "      {...(here ? { 'aria-current': 'true' as const, 'data-door-current': '' } : {})}\n",
+    replace: "      {...(here ? { 'data-door-current': '' } : {})}\n",
     tests: ['apps/web/src/features/shell/rail.test.tsx'],
   },
   {

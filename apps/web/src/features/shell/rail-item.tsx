@@ -41,26 +41,13 @@ export const RailMark = ({
   );
 };
 
-/**
- * What a place stands on (D-437): the rail itself (a shared place at the foot), whose hover is a step under the rail, or the
- * open door's tray, whose hover is the left menu's. A place on the tray carries its name under its glyph on a narrow window,
- * where no tip opens under a finger.
- */
-export type RailGround = 'rail' | 'tray';
-
-/** The classes of a rail place (40px square, radius 10), at rest or as the current page, on its ground. */
-export const railItemClasses = (current: boolean, ground: RailGround = 'rail'): string =>
+/** The classes of a rail place (40px square, radius 10), at rest or as the current page. */
+export const railItemClasses = (current: boolean): string =>
   cn(
-    'relative inline-grid size-rail-item shrink-0 place-items-center rounded-row transition-colors duration-hover ease-standard',
-    ground === 'rail'
-      ? 'max-narrow:h-touch max-narrow:w-touch'
-      : 'max-narrow:flex max-narrow:h-auto max-narrow:min-h-touch max-narrow:w-door max-narrow:flex-col max-narrow:items-center max-narrow:gap-0-75 max-narrow:pt-1 max-narrow:pb-1-25',
+    'relative inline-grid size-rail-item shrink-0 place-items-center rounded-row transition-colors duration-hover ease-standard max-narrow:h-touch max-narrow:w-touch',
     current
       ? 'bg-nav-selected text-accent-text'
-      : cn(
-          'text-nav-ink-muted hover:text-nav-ink',
-          ground === 'rail' ? 'hover:bg-nav-rail-hover' : 'hover:bg-nav-hover',
-        ),
+      : 'text-nav-ink-muted hover:bg-nav-hover hover:text-nav-ink',
   );
 
 /**
@@ -70,18 +57,16 @@ export const railItemClasses = (current: boolean, ground: RailGround = 'rail'): 
 export const railDoorClasses = (current: boolean): string =>
   cn(
     'relative flex w-door flex-col items-center gap-0-75 rounded-row pt-1 pb-1-25 text-door transition-colors duration-hover ease-standard max-narrow:min-h-touch',
-    current ? 'text-accent-text' : 'text-nav-ink-muted hover:bg-nav-rail-hover hover:text-nav-ink',
+    current ? 'text-accent-text' : 'text-nav-ink-muted hover:bg-nav-hover hover:text-nav-ink',
   );
 
 interface RailItemContentProps {
   readonly glyph: GlyphName | RailGlyphName;
   readonly label: string;
-  /** On the open door's tray: the name is drawn under the glyph on a narrow window, and heard everywhere. */
-  readonly ground?: RailGround;
   /**
    * What the place is owed at its corner: a count or a dot of what waits for the person (the danger fill, ringed in the rail's
    * colour, as the design draws the inbox's count), or a neutral count of what the page holds (My work's open items, D-437),
-   * a tone off the tray and said in words. Never two.
+   * a tone off the rail and said in words. Never two.
    */
   readonly signal?:
     | { readonly kind: 'count'; readonly text: string }
@@ -92,23 +77,13 @@ interface RailItemContentProps {
 export const RailItemContent = ({
   glyph,
   label,
-  ground = 'rail',
   signal,
 }: RailItemContentProps): React.JSX.Element => (
   <>
     <RailMark glyph={glyph} />
-    {ground === 'tray' ? (
-      // One name, heard everywhere and seen on a narrow window: two would be a name a screen reader hears twice. Seen, it is
-      // centred under the glyph like a door's, and kept inside the tray: a long name wraps and a long word is hyphenated in
-      // the page's language ("Kaydedilenler"), where one line would spill past the tray's edge.
-      <span className="sr-only max-narrow:not-sr-only max-narrow:max-w-full max-narrow:text-center max-narrow:text-door max-narrow:font-normal max-narrow:hyphens-auto max-narrow:wrap-break-word">
-        {label}
-      </span>
-    ) : (
-      <VisuallyHidden>{label}</VisuallyHidden>
-    )}
+    <VisuallyHidden>{label}</VisuallyHidden>
     {signal?.kind === 'count' ? (
-      <span className="absolute top-0-75 right-hair inline-flex h-4 min-w-4 items-center justify-center rounded-pill bg-danger-fill ring-2 ring-nav-rail px-0-75 text-badge-count text-on-accent tabular-nums">
+      <span className="absolute top-0-75 right-hair inline-flex h-4 min-w-4 items-center justify-center rounded-pill border-marker border-nav-rail bg-danger-fill px-0-75 text-badge-count text-on-accent tabular-nums">
         {signal.text}
       </span>
     ) : null}
@@ -153,7 +128,7 @@ const Tally = ({
       <span
         aria-hidden="true"
         data-rail-tally
-        className="absolute top-0-75 right-hair inline-flex h-4 min-w-4 items-center justify-center rounded-pill bg-work-nav-count ring-2 ring-nav-surface px-0-75 text-badge-count text-nav-ink tabular-nums max-narrow:right-1"
+        className="absolute top-0-75 right-hair inline-flex h-4 min-w-4 items-center justify-center rounded-pill border-marker border-nav-rail bg-work-nav-count px-0-75 text-badge-count text-nav-ink tabular-nums"
       >
         <span ref={shown} className="inline-block">
           {text}

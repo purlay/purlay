@@ -40,8 +40,8 @@ interface ModuleLink {
 }
 
 /**
- * A place on the rail (D-437): the module's door, a place under it, or a place every module shares at the rail's foot. Each is a
- * route that exists without the rail (D-110): the rail adds no destination.
+ * A place on the rail (D-437, D-438): the module's door, or a place drawn under the hairline while the module is open. Each is
+ * a route that exists without the rail (D-110): the rail adds no destination.
  */
 interface RailPlace {
   readonly route: string;
@@ -53,15 +53,10 @@ interface RailPlace {
   /** Other routes the place stands for (Overview while New project is open): it is current on them too. */
   readonly alsoOn?: readonly string[];
   /**
-   * The module's product door (design §6.10): drawn first among its places, with its name under its glyph, marked while any
-   * screen of the module is open, its places open under it then and folded away otherwise. At most one per module.
+   * The module's product door (design §6.10): drawn among the doors at the rail's head, with its name under its glyph, and
+   * marked while any screen of the module is open, its places then under the hairline. At most one per module.
    */
   readonly door?: true;
-  /**
-   * Drawn at the rail's foot whichever module is open, never under a door (D-437): the inbox and its mentions carry what every
-   * module told the person, so they never move when the module changes.
-   */
-  readonly shared?: true;
   /** The id of a count the module's `counts` hands up, drawn at the place's corner; a count of 0 or none is left off. */
   readonly counter?: string;
   /** What a screen reader hears for the count after the name ("4 open items"): the number alone would not say what it counts. */

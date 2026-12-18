@@ -213,12 +213,19 @@ describe('projects’ sidebar', () => {
       '/w/acme/projects',
       serving(['chat', 'projects'], { projectOverview: () => answer() }),
     );
-    // The count stands at the corner of My work's place on the rail (D-437), said as what it counts (MW4).
+    // The count stands at the corner of My work's place on the rail (D-437, D-438), said as what it counts (MW4).
     const mine = (): HTMLElement => within(railOf(view)).getByRole('link', { name: /^My work/ });
     expect(mine().textContent).toBe('My work4, 4 open items');
-    // A small neutral chip, a tone off the tray's ground, cut out of it by a ring of that ground: no accent, no white chip.
+    // A small neutral chip, a tone off the rail, ringed in the rail's colour as the inbox's count is (D-438): no accent, no
+    // white chip.
     const badge = within(mine()).getByText('4').closest<HTMLElement>('[data-rail-tally]');
-    for (const wanted of ['h-4', 'min-w-4', 'bg-work-nav-count', 'ring-2', 'ring-nav-surface']) {
+    for (const wanted of [
+      'h-4',
+      'min-w-4',
+      'bg-work-nav-count',
+      'border-marker',
+      'border-nav-rail',
+    ]) {
       expect(badge?.className.split(' ')).toContain(wanted);
     }
     for (const gone of ['bg-accent', 'bg-table-surface']) {

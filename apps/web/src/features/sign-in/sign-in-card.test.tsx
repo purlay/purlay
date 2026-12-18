@@ -705,7 +705,7 @@ describe('the second step', () => {
     const view = await asked(() => Promise.reject(new LibraryFailure(401, 'INVALID_CODE')));
     await person().click(view.getByRole('button', { name: 'Verify' }));
     await settle();
-    expect(describedBy(code(view))).toBe('Enter the code.');
+    expect(describedBy(code(view))).toContain('Enter the code.');
     expectFocusOn(code(view));
     fireEvent.change(code(view), { target: { value: '111111' } });
     await settle();
@@ -743,16 +743,16 @@ describe('the second step', () => {
     expect(email(view).value).toBe('ada@example.test');
   });
 
-  test('a code the network did not carry is kept to send again; only a wrong one is emptied', async () => {
-    const view = await asked(() => Promise.reject(new LibraryFailure(0, 'NETWORK')));
+  test('the field is read with what to enter and whose sign-in it is', async () => {
+    const view = await asked(() => Promise.resolve());
+    expect(describedBy(code(view))).toContain(
+      'Enter the 6-digit code from your authenticator app.',
+    );
+    expect(describedBy(code(view))).toContain('You are signing in as ada@example.test.');
     await person().click(view.getByRole('button', { name: 'Use a backup code instead' }));
-    const backup = view.getByLabelText('Backup code') as HTMLInputElement;
-    fireEvent.change(backup, { target: { value: 'abcde-fghij' } });
-    await person().click(view.getByRole('button', { name: 'Verify' }));
-    await settle();
-    expect(describedBy(backup)).toContain('could not be reached');
-    expect(backup.value).toBe('abcde-fghij');
-    expect(backup.hasAttribute('aria-invalid')).toBe(false);
+    const backup = view.getByLabelText('Backup code');
+    expect(describedBy(backup)).toContain('Enter one of the backup codes you saved.');
+    expect(describedBy(backup)).toContain('You are signing in as ada@example.test.');
   });
 
   test('while a code is checked, Start over and the other kind of code read unavailable and do nothing', async () => {
@@ -768,6 +768,18 @@ describe('the second step', () => {
     await settle();
     expect(code(view).value).toBe('123456');
     expect(view.getByRole('heading', { level: 1, name: 'Two-step verification' })).toBeDefined();
+  });
+
+  test('a code the network did not carry is kept to send again; only a wrong one is emptied', async () => {
+    const view = await asked(() => Promise.reject(new LibraryFailure(0, 'NETWORK')));
+    await person().click(view.getByRole('button', { name: 'Use a backup code instead' }));
+    const backup = view.getByLabelText('Backup code') as HTMLInputElement;
+    fireEvent.change(backup, { target: { value: 'abcde-fghij' } });
+    await person().click(view.getByRole('button', { name: 'Verify' }));
+    await settle();
+    expect(describedBy(backup)).toContain('could not be reached');
+    expect(backup.value).toBe('abcde-fghij');
+    expect(backup.hasAttribute('aria-invalid')).toBe(false);
   });
 
   test('a right code whose identity cannot be read says so and lets go of the button', async () => {

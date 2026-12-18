@@ -62,6 +62,8 @@ export const SecondStepForm = ({
   const { t } = useI18n();
   const api = useApi();
   const answerId = useId();
+  const hintId = useId();
+  const whoseId = useId();
   const field = useRef<HTMLInputElement>(null);
   const restart = useRef<HTMLButtonElement>(null);
   const [kind, setKind] = useState<'app' | 'backup'>('app');
@@ -183,12 +185,12 @@ export const SecondStepForm = ({
         {t('signIn.code.restart')}
       </button>
       <h1 className="sign-in-title">{t('signIn.code.form')}</h1>
-      <p className="my-1 text-pretty text-body text-ink-muted">
+      <p id={hintId} className="my-1 text-pretty text-body text-ink-muted">
         {kind === 'app'
           ? t('signIn.code.appHint', { digits: TWO_FACTOR_CODE_DIGITS })
           : t('signIn.code.backupHint')}
       </p>
-      <p className="mb-5 break-words text-label font-normal text-ink-muted">
+      <p id={whoseId} className="mb-5 break-words text-label font-normal text-ink-muted">
         {before}
         <b className="font-medium text-ink">{email}</b>
         {after}
@@ -211,7 +213,7 @@ export const SecondStepForm = ({
           readOnly={held}
           aria-disabled={held || undefined}
           invalid={refusal?.wrong === true}
-          describedBy={answerId}
+          describedBy={`${hintId} ${whoseId} ${answerId}`}
           onChange={(event) => {
             const entered = event.target.value;
             setCode(entered);

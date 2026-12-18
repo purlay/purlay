@@ -796,6 +796,16 @@ describe('the generated CSS', () => {
     expect(css).not.toMatch(/^\s*--(?:radius|shadow|font)-(?:md|float|mono|sans|sm):/m);
   });
 
+  test("gives My work's key and project columns room: a key past the List's 52px, a project name past the Overview's 184px", () => {
+    const css = files['theme.css'];
+    const tokens = files['tokens.css'];
+    expect(tokens).toContain('--size-key: 52px;');
+    expect(tokens).toContain('--size-key-wide: 88px;');
+    expect(tokens).toContain('--size-col-project: 224px;');
+    expect(css).toContain('--container-key-wide: var(--size-key-wide);');
+    expect(css).toContain('--container-col-project: var(--size-col-project);');
+  });
+
   test('writes the viewport width as a literal, because a media query cannot read a variable', () => {
     expect(files['theme.css']).toContain('--breakpoint-narrow: 900px;');
   });

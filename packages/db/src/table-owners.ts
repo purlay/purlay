@@ -169,6 +169,9 @@ export const TABLE_OWNERS = {
   work_item_links: 'projects',
   // References between items, from a description or a comment (D-391, `projects/0027`).
   work_item_references: 'projects',
+  // A project's labels and the labels its items wear (D-439, `projects/0029`).
+  project_labels: 'projects',
+  work_item_labels: 'projects',
   // Each person's own My work sections (D-386, `projects/0026`).
   my_work_placements: 'projects',
 } as const satisfies Readonly<Record<keyof DB, TableOwner>>;

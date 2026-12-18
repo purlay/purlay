@@ -313,6 +313,14 @@ export const TABLE_LIFECYCLE: Readonly<Record<keyof DB, TableLifecycle>> = {
   // A reference from an item's description or comment to another item (D-391, `projects/0027`): derived from the body, the
   // work's; it stays under an erased writer, naming the anonymised account, and goes with its source or its target.
   work_item_references: decided('anonymised', 'with-parent'),
+  // A project's labels are its own words, not their maker's: they stay under an erased maker, naming the anonymised account, until
+  // the project's lead or an admin deletes them, or the project goes (D-439, `projects/0029`).
+  project_labels: decided('anonymised', 'until-removed'),
+  // Which labels an item wears: no column names a person; they go with the item, the label, or the item's move out of the project.
+  work_item_labels: decided(
+    { nobody: 'an item’s labels, by the item’s and the label’s ids; no column names a person' },
+    'with-parent',
+  ),
   // A person's own section of My work for an item assigned to them: theirs, so it goes with them, and with the item; given to
   // somebody else, or left by its person, the item's placement goes too (D-386, `projects/0026`).
   my_work_placements: decided('deleted', 'with-parent'),

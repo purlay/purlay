@@ -32,6 +32,17 @@ import {
   PROJECTS_FACTS,
   PROJECTS_ITEM_STATUS_CHANGED,
   WorkItem,
+  ChangedWorkItem,
+  CreateProjectLabelRequest,
+  LabelledWorkItem,
+  LABEL_NAME_KEY_MAX,
+  LABEL_NAME_MAX,
+  LABELS_PER_ITEM_MAX,
+  LABELS_PER_PROJECT_MAX,
+  ProjectSnapshot,
+  ReorderProjectLabelsRequest,
+  SnapshotItem,
+  UpdateProjectLabelRequest,
   WorkItemPage,
   WorkItemQuery,
   STATUS_GLYPHS,
@@ -781,5 +792,129 @@ describe('the overview on the wire', () => {
       };
       expect(Value.Check(OverviewRow, row)).toBe(true);
     }
+  });
+});
+
+describe('a project’s labels (D-439)', () => {
+  const name = (length: number): string => 'ş'.repeat(length);
+
+  test('a project holds a hundred, an item wears ten, a name is one to forty characters', () => {
+    expect(LABELS_PER_PROJECT_MAX).toBe(100);
+    expect(LABELS_PER_ITEM_MAX).toBe(10);
+    expect(LABEL_NAME_MAX).toBe(40);
+  });
+
+  test('the database holds a label to the same tones, name and key lengths, and an item to the same ten places', () => {
+    const migration = readFileSync(
+      'packages/db/migrations/projects/0029_projects_labels.sql',
+      'utf8',
+    );
+    const tones = /CHECK \(tone IN \(([^)]*)\)\)/.exec(migration)?.[1] ?? '';
+    expect([...tones.matchAll(/'([a-z_]+)'/g)].map((match) => match[1])).toEqual([...STATUS_TONES]);
+    expect(migration).toContain(
+      `CHECK (char_length(name) BETWEEN 1 AND ${String(LABEL_NAME_MAX)})`,
+    );
+    expect(migration).toContain(
+      `CHECK (char_length(name_key) BETWEEN 1 AND ${String(LABEL_NAME_KEY_MAX)})`,
+    );
+    expect(migration).toContain(
+      `CHECK (position BETWEEN 0 AND ${String(LABELS_PER_ITEM_MAX - 1)})`,
+    );
+  });
+
+  test('a label is made with an id, a name of one line and maybe a tone, and changed by a name or a tone', () => {
+    expect(Value.Check(CreateProjectLabelRequest, { id: ID, name: 'Acil' })).toBe(true);
+    expect(Value.Check(CreateProjectLabelRequest, { id: ID, name: name(40), tone: 'pink' })).toBe(
+      true,
+    );
+    for (const wrong of [
+      { id: ID, name: '' },
+      { id: ID, name: name(41) },
+      { id: ID, name: 'İki\nsatır' },
+      { id: ID, name: 'Turuncu', tone: 'orange' },
+      { id: 'not-an-id', name: 'Acil' },
+      { name: 'Acil' },
+      { id: ID, name: 'Acil', position: 1 },
+    ])
+      expect({ wrong, valid: Value.Check(CreateProjectLabelRequest, wrong) }).toEqual({
+        wrong,
+        valid: false,
+      });
+    expect(Value.Check(UpdateProjectLabelRequest, { name: 'Bekliyor' })).toBe(true);
+    expect(Value.Check(UpdateProjectLabelRequest, { tone: 'teal' })).toBe(true);
+    expect(Value.Check(UpdateProjectLabelRequest, {})).toBe(false);
+    expect(Value.Check(ReorderProjectLabelsRequest, { ids: [ID] })).toBe(true);
+    expect(Value.Check(ReorderProjectLabelsRequest, { ids: [ID, ID] })).toBe(false);
+  });
+
+  test('an item’s labels are given whole, in order, each once, ten at most; none clears them', () => {
+    const ids = (count: number): string[] =>
+      Array.from(
+        { length: count },
+        (_, at) => `0199155c-6200-7b7f-8c11-2a4d3f9e1b${String(at).padStart(2, '0')}`,
+      );
+    expect(Value.Check(UpdateWorkItemRequest, { labelIds: [] })).toBe(true);
+    expect(Value.Check(UpdateWorkItemRequest, { labelIds: ids(10) })).toBe(true);
+    expect(Value.Check(UpdateWorkItemRequest, { labelIds: ids(11) })).toBe(false);
+    expect(Value.Check(UpdateWorkItemRequest, { labelIds: [ID, ID] })).toBe(false);
+    expect(Value.Check(UpdateWorkItemRequest, { labelIds: ['acil'] })).toBe(false);
+    expect(Value.Check(UpdateWorkItemRequest, { labelIds: null })).toBe(false);
+  });
+
+  test('a snapshot names a project’s labels once, and an item its own by their places in that list', () => {
+    const item = {
+      id: ID,
+      number: 1,
+      parentId: null,
+      depth: 1,
+      rank: 'V',
+      typeId: ID,
+      title: 'İş',
+      state: 'open',
+      priority: 'none',
+      statusId: ID,
+      assigneeId: null,
+      startsOn: null,
+      dueOn: null,
+      estimateMinutes: null,
+      remainingMinutes: null,
+      completedAt: null,
+      updatedAt: '2026-12-18T09:00:00.000Z',
+      updatedBy: null,
+      createdBy: null,
+      commentCount: 0,
+    };
+    expect(Value.Check(SnapshotItem, item)).toBe(true);
+    expect(Value.Check(SnapshotItem, { ...item, labelRefs: [2, 0] })).toBe(true);
+    expect(Value.Check(SnapshotItem, { ...item, labelRefs: [-1] })).toBe(false);
+    expect(Value.Check(SnapshotItem, { ...item, labelRefs: [0.5] })).toBe(false);
+    expect(
+      Value.Check(ProjectSnapshot, {
+        projectId: ID,
+        items: [{ ...item, labelRefs: [0] }],
+        labels: [{ id: ID, name: 'Acil', tone: 'red' }],
+      }),
+    ).toBe(true);
+    expect(
+      Value.Check(ChangedWorkItem, {
+        ...item,
+        body: '',
+        bodyFormat: 'plain',
+        createdAt: '2026-12-18T09:00:00.000Z',
+        projectId: ID,
+        labelIds: [ID],
+        previousUpdatedBy: null,
+      }),
+    ).toBe(true);
+    expect(
+      Value.Check(LabelledWorkItem, {
+        ...item,
+        body: '',
+        bodyFormat: 'plain',
+        createdAt: '2026-12-18T09:00:00.000Z',
+        projectId: ID,
+        labelIds: [],
+      }),
+    ).toBe(true);
   });
 });

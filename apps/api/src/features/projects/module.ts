@@ -113,6 +113,7 @@ const projectsWorkspacePurge: WorkspacePurge = {
   tables: [
     'my_work_placements',
     'work_item_references',
+    'work_item_labels',
     'work_item_links',
     'work_item_followers',
     'work_item_comments',
@@ -120,6 +121,7 @@ const projectsWorkspacePurge: WorkspacePurge = {
     'project_events',
     'project_view_prefs',
     'project_saved_views',
+    'project_labels',
     'project_statuses',
     'project_types',
     'projects',

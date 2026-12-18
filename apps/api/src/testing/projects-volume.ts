@@ -257,3 +257,31 @@ export const aLinkGraph = async (
     select gen_random_uuid(), ${first.workspaceId}, 'blocks', source_id, target_id, ${first.ownerId}
     from edges order by j, at, layer limit ${sql.lit(links)}`.execute(executor);
 };
+
+/**
+ * A project's labels at volume (D-439): `labels` of them, every item wearing `perItem` in turn, so the snapshot names a full
+ * palette and every item's refs. Two statements, whatever the world's size.
+ */
+export const aLabelSet = async (
+  executor: Executor,
+  world: ProjectWorld,
+  labels: number,
+  perItem: number,
+): Promise<void> => {
+  await sql`
+    insert into project_labels (id, workspace_id, project_id, name, name_key, tone, position, created_by)
+    select gen_random_uuid(), ${world.workspaceId}, ${world.projectId}, 'Etiket ' || n, 'etiket ' || n,
+           (array['neutral', 'blue', 'violet', 'teal', 'green', 'amber', 'red', 'pink'])[n % 8 + 1], n, ${world.ownerId}
+    from generate_series(0, ${sql.lit(labels - 1)}) as n`.execute(executor);
+  await sql`
+    with placed as (
+      select id, row_number() over (order by number) - 1 as at from work_items where project_id = ${world.projectId}
+    ), palette as (
+      select id, position from project_labels where project_id = ${world.projectId}
+    )
+    insert into work_item_labels (workspace_id, project_id, work_item_id, label_id, position)
+    select ${world.workspaceId}, ${world.projectId}, placed.id, palette.id, j
+    from placed
+    cross join generate_series(0, ${sql.lit(perItem - 1)}) as j
+    join palette on palette.position = (placed.at + j * 7) % ${sql.lit(labels)}`.execute(executor);
+};

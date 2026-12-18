@@ -1,7 +1,7 @@
 /**
  * The routes of projects (D-364, D-280): the plugin `createApp` uses for this module, at the paths its manifest lists. The
- * statuses are the handlers' own, set here as the application sets any: `201` for a made item, project, view or link (`200` for a view the
- * same id made before), `204` for a deleted one.
+ * statuses are the handlers' own, set here as the application sets any: `201` for a made item, project, view, link or label (`200` for a
+ * view or a label the same id made before), `204` for a deleted one.
  */
 import { Elysia, type AnyElysia } from 'elysia';
 import { strictJsonBody } from '../../../ingress/http/validate';
@@ -34,6 +34,7 @@ import {
   putMyWorkPlacements,
   removeMyWorkPlacement,
 } from './my-work';
+import { patchLabel, postLabel, putLabelOrder, removeLabel } from './labels';
 import { getWorkItemLinks, postWorkItemLink, removeWorkItemLink } from './links';
 import { getItemMentions, getReferenceCandidates, getReferencedItems } from './references';
 import { getProjectOverview, OVERVIEW_CACHE_CONTROL } from './overview';
@@ -307,6 +308,44 @@ export const projectsRoutes = (context: ModuleRouteDependencies<ProjectsDb>): An
           params.viewId,
           false,
         ),
+    )
+    .post(
+      '/api/workspaces/:workspaceId/projects/:projectId/labels',
+      async ({ request, params, body, set }) => {
+        const { label, made } = await postLabel(
+          context,
+          request,
+          params.workspaceId,
+          params.projectId,
+          body,
+        );
+        set.status = made ? 201 : 200;
+        return label;
+      },
+    )
+    .put(
+      '/api/workspaces/:workspaceId/projects/:projectId/labels/order',
+      async ({ request, params, body }) =>
+        await putLabelOrder(context, request, params.workspaceId, params.projectId, body),
+    )
+    .patch(
+      '/api/workspaces/:workspaceId/projects/:projectId/labels/:labelId',
+      async ({ request, params, body }) =>
+        await patchLabel(
+          context,
+          request,
+          params.workspaceId,
+          params.projectId,
+          params.labelId,
+          body,
+        ),
+    )
+    .delete(
+      '/api/workspaces/:workspaceId/projects/:projectId/labels/:labelId',
+      async ({ request, params, set }) => {
+        await removeLabel(context, request, params.workspaceId, params.projectId, params.labelId);
+        set.status = 204;
+      },
     )
     .patch(
       '/api/workspaces/:workspaceId/projects/:projectId',

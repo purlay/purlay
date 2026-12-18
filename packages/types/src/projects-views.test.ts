@@ -134,6 +134,7 @@ describe('a saved view’s definition (version 1)', () => {
           due: { kind: 'between', from: '2026-12-01', to: '2026-12-31' },
           hideFinished: true,
           blocked: true,
+          labels: [ID],
         },
         group: 'stage',
         sort: 'manual',
@@ -148,7 +149,9 @@ describe('a saved view’s definition (version 1)', () => {
       { v: 2 },
       { v: 1, extra: true },
       { v: 1, sort: 'remaining' },
-      { v: 1, group: 'label' },
+      { v: 1, group: 'labels' },
+      { v: 1, filter: { labels: [ID, ID] } },
+      { v: 1, filter: { labels: [null] } },
       { v: 1, filter: { statuses: [ID, ID] } },
       { v: 1, filter: { due: { kind: 'before' } } },
       { v: 1, filter: { blocked: 'yes' } },
@@ -178,7 +181,11 @@ describe('a saved view’s definition (version 1)', () => {
     expect(
       Value.Check(SavedViewDefinition, { v: 1, group: 'due', columns: { widths: { a: 720 } } }),
     ).toBe(true);
-    expect(SAVED_VIEW_GROUPS).toEqual(['status', 'assignee', 'stage', 'priority', 'due']);
+    expect(SAVED_VIEW_GROUPS).toEqual(['status', 'assignee', 'stage', 'priority', 'due', 'label']);
+    // A view groups by an item's first label, and filters by labels, from the labels' release on (D-439).
+    expect(
+      Value.Check(SavedViewDefinition, { v: 1, group: 'label', filter: { labels: [ID] } }),
+    ).toBe(true);
     expect(SAVED_VIEW_SORTS).toEqual([
       'manual',
       'due',

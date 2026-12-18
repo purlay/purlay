@@ -72,6 +72,7 @@ import {
   tellUnblocked,
 } from './blocking';
 import { requireNoCycle } from './links';
+import { labelIdsOf, putLabelsOn, requireLabelsOf, sameLabels, takeLabelsOff } from './item-labels';
 import {
   holdProjects,
   lockItems,
@@ -93,9 +94,13 @@ export interface WorkItemWrite {
   readonly told: readonly WrittenNotice[];
 }
 
-/** A change's write: also who had last changed the item before it, which only the locked row knew (design §6.25). */
+/**
+ * A change's write: also who had last changed the item before it, which only the locked row knew (design §6.25), and the labels
+ * it wears after the change, in its order (D-439).
+ */
 export interface WorkItemChange extends WorkItemWrite {
   readonly previousUpdatedBy: string | null;
+  readonly labelIds: readonly string[];
 }
 
 /** The kind of notice an assignment writes: a `type` of the manifest's `notifications` (`PROJECTS_NOTIFICATION_KINDS`). */
@@ -577,13 +582,26 @@ export const updateWorkItem = async (
   );
   await passDependants(transaction, context, permissions, held, before, place, before.id);
   const rank = await rankFor(transaction, before, place, input.after);
+  // The labels it wears, and those it will (D-439): those given, held for key share; else none once it leaves its project, whose
+  // labels its row may then no longer name (`projects/0029`); else its own.
+  const wearing = await labelIdsOf(transaction, before.id);
+  if (input.labelIds !== undefined)
+    await requireLabelsOf(transaction, place.project_id, input.labelIds);
+  const labelIds =
+    input.labelIds ?? (place.project_id === before.project_id ? wearing : ([] as const));
+  const relabels = !sameLabels(labelIds, wearing);
   // Last before the write: the status's row, when its hard limit is to be counted (`lock-order.ts`).
   await requireWipRoom(transaction, before, place);
   // A save of what is already there is answered with the item as it is: its time and author of change stay, and the trail has
   // nothing.
-  if (changesNothing(before, changes, place)) {
+  if (!relabels && changesNothing(before, changes, place)) {
     if (rank === before.rank)
-      return { item: toWorkItem(before), told: [], previousUpdatedBy: before.updated_by };
+      return {
+        item: toWorkItem(before),
+        told: [],
+        previousUpdatedBy: before.updated_by,
+        labelIds: wearing,
+      };
     // A reorder alone is the item's place, not its content: its time and author of change, the trail and notices stay.
     const reordered = await transaction
       .updateTable('work_items')
@@ -591,7 +609,12 @@ export const updateWorkItem = async (
       .where('id', '=', itemId)
       .returning(ITEM_COLUMNS)
       .executeTakeFirstOrThrow();
-    return { item: toWorkItem(reordered), told: [], previousUpdatedBy: before.updated_by };
+    return {
+      item: toWorkItem(reordered),
+      told: [],
+      previousUpdatedBy: before.updated_by,
+      labelIds: wearing,
+    };
   }
   // What the change may move of a project's health, read before it: the project it leaves and the one it lands in.
   const healthMoves =
@@ -610,6 +633,8 @@ export const updateWorkItem = async (
       : place.project_id === null
         ? null
         : await nextItemNumber(transaction, place.project_id);
+  // Off before the row leaves its project: a label of it names the item by the project it is in.
+  if (relabels) await takeLabelsOff(transaction, before.id);
   const row = await transaction
     .updateTable('work_items')
     .set({
@@ -629,6 +654,7 @@ export const updateWorkItem = async (
     .returning(ITEM_COLUMNS)
     .executeTakeFirst();
   if (row === undefined) throw itemNotFound();
+  if (relabels) await putLabelsOn(transaction, context, row, labelIds);
   if (references !== undefined)
     await replaceReferences(transaction, source, references, context.userId, now);
   await moveBranchBelow(transaction, itemId, branch, row.depth - before.depth);
@@ -707,6 +733,7 @@ export const updateWorkItem = async (
     item: toWorkItem(row),
     told: [...assigned, ...categoryTold, ...unblocked],
     previousUpdatedBy: before.updated_by,
+    labelIds,
   };
 };
 

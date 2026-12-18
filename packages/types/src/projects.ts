@@ -133,6 +133,92 @@ const Rank = /* @__PURE__ */ Type.String({ pattern: RANK_PATTERN.source });
 export const PROJECT_SHAPE_NAME_MAX = 40;
 
 /**
+ * What a status looks like (design §6.26): a tone of a small fixed palette, the pill's and the column heading's colour, and a
+ * glyph, how far along the item is: a dashed ring not started, a half under way, three quarters nearly there, a check
+ * finished. A project's own, as the status's name is; the database holds a status to both lists (`projects/0014`, teal and pink
+ * since `projects/0028`).
+ */
+export const STATUS_TONES = [
+  'neutral',
+  'blue',
+  'violet',
+  'teal',
+  'green',
+  'amber',
+  'red',
+  'pink',
+] as const;
+export const StatusTone = /* @__PURE__ */ Type.Union(
+  STATUS_TONES.map((tone) => /* @__PURE__ */ Type.Literal(tone)),
+);
+export type StatusTone = Static<typeof StatusTone>;
+
+/** The most labels a project holds (D-439): `409 LABELS_LIMIT` past it, counted under the project's row. */
+export const LABELS_PER_PROJECT_MAX = 100;
+/** The most labels an item wears (D-439): the database holds an item's labels to ten places (`projects/0029`). */
+export const LABELS_PER_ITEM_MAX = 10;
+/** The longest label name, in characters: a chip's words, not a sentence. */
+export const LABEL_NAME_MAX = 40;
+/**
+ * The longest name key the table holds: NFKC spells some characters out, so a name of `LABEL_NAME_MAX` characters may fold to
+ * more (`savedViewNameKey`, the one folding of a project's names); such a name is refused `400` on `name`.
+ */
+export const LABEL_NAME_KEY_MAX = 160;
+
+/** A label's name: one line a person reads, as an item's title is. */
+const LabelName = /* @__PURE__ */ Type.String({
+  minLength: 1,
+  maxLength: LABEL_NAME_MAX,
+  format: 'name',
+});
+
+/**
+ * One of a project's labels (D-439): its own words for its items, in a tone of the eight a status has. A project's labels come in
+ * the project's order, which its lead or an admin sets; an item wears up to `LABELS_PER_ITEM_MAX` of them in its own order, and
+ * a List grouped by label puts it under its first.
+ */
+export const ProjectLabel = /* @__PURE__ */ Type.Object({
+  id: Uuid,
+  name: /* @__PURE__ */ Type.String(),
+  tone: StatusTone,
+});
+export type ProjectLabel = Static<typeof ProjectLabel>;
+
+/**
+ * `POST /api/workspaces/:workspaceId/projects/:projectId/labels` — a label, last in the project's order: `id` a UUIDv7 the client
+ * made, so a repeated make answers the label it made; `tone` `neutral` when not given. `201` with the `ProjectLabel`.
+ */
+export const CreateProjectLabelRequest = /* @__PURE__ */ FromClient({
+  id: Uuid,
+  name: LabelName,
+  tone: /* @__PURE__ */ Type.Optional(StatusTone),
+});
+export type CreateProjectLabelRequest = Static<typeof CreateProjectLabelRequest>;
+
+/** `PATCH …/projects/:projectId/labels/:labelId` — a rename, a new tone, or both. */
+export const UpdateProjectLabelRequest = /* @__PURE__ */ FromClient(
+  {
+    name: /* @__PURE__ */ Type.Optional(LabelName),
+    tone: /* @__PURE__ */ Type.Optional(StatusTone),
+  },
+  { minProperties: 1 },
+);
+export type UpdateProjectLabelRequest = Static<typeof UpdateProjectLabelRequest>;
+
+/** `PUT …/projects/:projectId/labels/order` — every label of the project, each once, in its new order. */
+export const ReorderProjectLabelsRequest = /* @__PURE__ */ FromClient({
+  ids: /* @__PURE__ */ Type.Array(Uuid, { maxItems: LABELS_PER_PROJECT_MAX, uniqueItems: true }),
+});
+export type ReorderProjectLabelsRequest = Static<typeof ReorderProjectLabelsRequest>;
+
+/** A project's labels in its order: what a reorder answers. */
+export const ProjectLabels = /* @__PURE__ */ Type.Object({
+  projectId: Uuid,
+  labels: /* @__PURE__ */ Type.Array(ProjectLabel),
+});
+export type ProjectLabels = Static<typeof ProjectLabels>;
+
+/**
  * A work item. `assigneeId`, `createdBy` and `updatedBy` are people's ids — the workspace's members come from `/members` — and
  * are `null` for nobody. An erased account is taken off what was assigned to it; `createdBy` and `updatedBy` stay, naming the
  * anonymised account (D-256). An item in a project has a type, a status (whose category is its `state`) and maybe a parent; an item in
@@ -201,9 +287,26 @@ export type WorkItem = Static<typeof WorkItem>;
  */
 export const ChangedWorkItem = /* @__PURE__ */ Type.Object({
   ...WorkItem.properties,
+  /**
+   * As `LabelledWorkItem`'s: the item's labels, in its order, after the change (D-439). Always sent by the server; optional so an
+   * answer a client puts together of its own needs none, and its absence says nothing of the labels, never "none".
+   */
+  labelIds: /* @__PURE__ */ Type.Optional(
+    /* @__PURE__ */ Type.Array(Uuid, { maxItems: LABELS_PER_ITEM_MAX }),
+  ),
   previousUpdatedBy: /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
 });
 export type ChangedWorkItem = Static<typeof ChangedWorkItem>;
+
+/**
+ * `GET /api/workspaces/:workspaceId/work-items/:itemId` — the item with the labels it wears (D-439), its project's, in its order;
+ * none in no project. Kept off `WorkItem`, which every list carries, as its links and its following are.
+ */
+export const LabelledWorkItem = /* @__PURE__ */ Type.Object({
+  ...WorkItem.properties,
+  labelIds: /* @__PURE__ */ Type.Array(Uuid, { maxItems: LABELS_PER_ITEM_MAX }),
+});
+export type LabelledWorkItem = Static<typeof LabelledWorkItem>;
 
 /**
  * Where a page in due order ended: the last item's due day, or `none` when it had none, then its id. A list in due order sorts
@@ -250,6 +353,16 @@ export const SnapshotItem = /* @__PURE__ */ Type.Object({
   createdBy: /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
   /** As `WorkItem`'s: its comments, its finishing reasons not counted. */
   commentCount: /* @__PURE__ */ Type.Integer({ minimum: 0 }),
+  /**
+   * The labels it wears, in its order, each by its place in the snapshot's `labels` (D-439): a small number rather than an id, so
+   * a project of `WORK_ITEMS_PER_PROJECT_MAX` items wearing three labels each is not half a megabyte of ids. Sent only for an
+   * item that wears one; none is no labels.
+   */
+  labelRefs: /* @__PURE__ */ Type.Optional(
+    /* @__PURE__ */ Type.Array(/* @__PURE__ */ Type.Integer({ minimum: 0 }), {
+      maxItems: LABELS_PER_ITEM_MAX,
+    }),
+  ),
 });
 export type SnapshotItem = Static<typeof SnapshotItem>;
 
@@ -358,6 +471,11 @@ export const ProjectSnapshot = /* @__PURE__ */ Type.Object({
   links: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.Array(WorkItemLink)),
   /** The items of other projects, or of none, at the far end of those links, by id. Sent and optional as `links`. */
   linkedItems: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.Array(LinkedItem)),
+  /**
+   * The project's labels in its order (D-439), which an item's `labelRefs` count into. Sent by the server, empty for a project
+   * with none; optional as `links`.
+   */
+  labels: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.Array(ProjectLabel)),
 });
 export type ProjectSnapshot = Static<typeof ProjectSnapshot>;
 
@@ -526,6 +644,14 @@ export const UpdateWorkItemRequest = /* @__PURE__ */ FromClient(
       ]),
     ),
     /**
+     * The labels the item wears, whole and in order, replacing those it had; `[]` takes them all off (D-439). Each a label of the
+     * item's project, the one it is moved to when given with `projectId`, else `400` on `labelIds`; an item in no project wears
+     * none. A change of them is a change of the item: it moves `updatedAt` and `updatedBy` as any other does.
+     */
+    labelIds: /* @__PURE__ */ Type.Optional(
+      /* @__PURE__ */ Type.Array(Uuid, { maxItems: LABELS_PER_ITEM_MAX, uniqueItems: true }),
+    ),
+    /**
      * The item's `updatedAt` as the caller read it: when it was changed since, the change is `409 WORK_ITEM_CHANGED` and lands
      * nowhere, and the caller reads the item again (design §6.25). Without it the last write wins.
      */
@@ -659,26 +785,6 @@ export const ProjectType = /* @__PURE__ */ Type.Object({
 });
 export type ProjectType = Static<typeof ProjectType>;
 
-/**
- * What a status looks like (design §6.26): a tone of a small fixed palette, the pill's and the column heading's colour, and a
- * glyph, how far along the item is: a dashed ring not started, a half under way, three quarters nearly there, a check
- * finished. A project's own, as the status's name is; the database holds a status to both lists (`projects/0014`, teal and pink
- * since `projects/0028`).
- */
-export const STATUS_TONES = [
-  'neutral',
-  'blue',
-  'violet',
-  'teal',
-  'green',
-  'amber',
-  'red',
-  'pink',
-] as const;
-export const StatusTone = /* @__PURE__ */ Type.Union(
-  STATUS_TONES.map((tone) => /* @__PURE__ */ Type.Literal(tone)),
-);
-export type StatusTone = Static<typeof StatusTone>;
 export const STATUS_GLYPHS = ['dashed', 'half', 'three_quarters', 'check'] as const;
 export const StatusGlyph = /* @__PURE__ */ Type.Union(
   STATUS_GLYPHS.map((glyph) => /* @__PURE__ */ Type.Literal(glyph)),

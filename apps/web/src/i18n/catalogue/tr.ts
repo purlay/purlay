@@ -1285,6 +1285,10 @@ export const tr = {
   'audit.action.project.key_changed': '{actor} bir projenin anahtarını {from} yerine {to} yaptı',
   'audit.action.project.statuses_changed':
     '{actor} bir projenin durumlarını değiştirdi: {from} yerine {to}',
+  'audit.action.project.labels_changed':
+    '{actor} bir projenin etiketinin adını {from} yerine {to} yaptı',
+  'audit.action.project.labelAdded': '{actor} bir projeye {name} etiketini ekledi',
+  'audit.action.project.labelDeleted': '{actor} bir projenin {name} etiketini sildi',
   'audit.action.project.types_changed':
     '{actor} bir projenin türlerini değiştirdi: {from} yerine {to}',
   'audit.action.project.lead_changed': '{actor} bir projenin sorumlusunu değiştirdi',
@@ -1317,6 +1321,7 @@ export const tr = {
   'audit.kind.project.renamed': 'Projenin adı değişti',
   'audit.kind.project.key_changed': 'Projenin anahtarı değişti',
   'audit.kind.project.statuses_changed': 'Projenin durumları değişti',
+  'audit.kind.project.labels_changed': 'Projenin etiketleri değişti',
   'audit.kind.project.types_changed': 'Projenin türleri değişti',
   'audit.kind.project.lead_changed': 'Projenin sorumlusu değişti',
   'audit.kind.saved_view.created': 'Paylaşılan görünüm oluşturuldu',

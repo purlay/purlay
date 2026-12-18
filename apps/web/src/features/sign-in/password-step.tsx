@@ -27,6 +27,7 @@ import { TextField } from '../../ui/text-field';
 import { AnswerLine } from './answer-line';
 import { looksLikeAddress } from './email-sign-in-form';
 import { PasswordField } from './password-field';
+import { pointsFinely } from './pointer';
 import { holdAddress } from './reset-handoff';
 import { useLinkRequest } from './use-link-request';
 import { useWait } from './use-wait';
@@ -269,6 +270,13 @@ export const PasswordStep = ({
           spellCheck={false}
           enterKeyHint={withPassword ? 'next' : 'go'}
           invalid={emailRefused}
+          onKeyDown={(event) => {
+            // On touch the key says Next: with the password still to type it goes there, and nothing is refused yet.
+            if (event.key !== 'Enter' || !withPassword || pointsFinely()) return;
+            if (password.current?.value !== '') return;
+            event.preventDefault();
+            password.current.focus();
+          }}
           {...(emailReadWith === '' ? {} : { describedBy: emailReadWith })}
           onChange={() => {
             if (emailRefused) setRefusal(null);

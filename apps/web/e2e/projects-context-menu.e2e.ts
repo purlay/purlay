@@ -250,12 +250,17 @@ test.describe('an item’s context menu', () => {
     const second = await addItem(owner, tenant.workspaceId, made.detail.id, 'Halı ölçüsü', {
       parentId: plan.id,
     });
+    // Enough rows below that the page scrolls under a 120px wheel at any row height: the scroll step needs something to scroll.
+    for (let at = 1; at <= 16; at++)
+      await addItem(owner, tenant.workspaceId, made.detail.id, `Dolgu ${String(at)}`, {
+        parentId: plan.id,
+      });
     await signIn();
     await page.goto(made.path);
     await projectReady(page, name);
     const row = itemRow(page, 'Boya rengi seç');
     await row.scrollIntoViewIfNeeded();
-    const rowBox = await boxOf(row);
+    let rowBox = await boxOf(row);
     const menu = page.getByRole('menu', { name: `More for ${keyOf(made.detail, first)}` });
 
     // A press in the search field closes the menu and leaves the focus there: the item does not take it back.
@@ -280,7 +285,11 @@ test.describe('an item’s context menu', () => {
     await page.mouse.move(rowBox.x + 120, rowBox.y + rowBox.height / 2);
     await page.mouse.wheel(0, 120);
     await expect(menu).toBeHidden();
-    await row.scrollIntoViewIfNeeded();
+    // The page moved under the wheel: the row is brought to the middle, clear of the sticky head, and read where it is now.
+    await row.evaluate((element) => {
+      element.scrollIntoView({ block: 'center' });
+    });
+    rowBox = await boxOf(row);
 
     // A press on another row closes the menu and opens that row's item.
     await page.mouse.click(rowBox.x + 240, rowBox.y + rowBox.height / 2, { button: 'right' });

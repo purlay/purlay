@@ -564,6 +564,13 @@
       transform: scale(0.98);
     }
   }
+  /* A contrast theme paints every button alike: one that refuses a press reads as unavailable there, as `disabled` would. */
+  @media (forced-colors: active) {
+    &[aria-disabled='true'] {
+      border-color: GrayText;
+      color: GrayText;
+    }
+  }
 }
 @utility press-icon {
   transition-property: background-color, color, transform;

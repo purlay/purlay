@@ -713,11 +713,22 @@ describe('More filters: every field of an item, pure (design §6.34)', () => {
       due: { kind: 'between', from: '2026-12-05', to: '2026-12-20' },
       hideFinished: true,
     };
-    const started = performance.now();
-    const shown = many.filter((one) => matchesFilter(one, filter));
-    const took = performance.now() - started;
-    expect(shown.length).toBeGreaterThan(0);
-    expect(took).toBeLessThan(8);
+    // Judged as `criticalPath`'s size test is: one pass to warm the code, then the best of five. A single cold pass timed
+    // the first call's compilation and whatever else the machine was doing: with twenty busy loops on ten cores one pass
+    // took up to 61 ms while the best of five stayed under 0.5 ms (0.1 ms quiet), so the line still catches a slower filter.
+    many.filter((one) => matchesFilter(one, filter));
+    const runs: number[] = [];
+    for (let run = 0; run < 5; run += 1) {
+      const started = performance.now();
+      const shown = many.filter((one) => matchesFilter(one, filter));
+      runs.push(performance.now() - started);
+      expect(shown.length).toBeGreaterThan(0);
+    }
+    const best = Math.min(...runs);
+    console.log(
+      `matchesFilter 5000 items: best ${best.toFixed(1)} ms, runs ${runs.map((run) => run.toFixed(1)).join(' ')}`,
+    );
+    expect(best).toBeLessThan(8);
   });
 });
 

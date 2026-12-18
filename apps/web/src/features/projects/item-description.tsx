@@ -10,7 +10,7 @@ import { DescriptionEditor, type DescriptionText } from './description-editor';
 import { useWorkToast, requestDetail } from './parts/work-toast';
 import { useWorkspace } from '../shell/workspace';
 import { WorkButton } from './parts/work-button';
-import { patchSnapshot, snapshotItemOf } from './project-store';
+import { answeredRowOf, patchSnapshot, projectSnapshotKey } from './project-store';
 import { useDescribeWorkFailure, useProjectsApi } from './projects-api';
 import { bodyProblem, characters } from './work-item-text';
 
@@ -131,9 +131,20 @@ export const Description = ({
           against.current = answer.updatedAt;
           base.current = written.text;
           // The row's time follows, so the panel's next change is not taken for somebody else's.
-          const answered = snapshotItemOf(answer);
-          if (answered !== null && answer.projectId !== null)
-            patchSnapshot(client, workspace.id, answer.projectId, answered);
+          if (answer.projectId !== null) {
+            const { row, unknownLabels } = answeredRowOf(
+              client,
+              workspace.id,
+              answer.projectId,
+              answer,
+            );
+            if (row !== null) patchSnapshot(client, workspace.id, answer.projectId, row);
+            // A label made since the snapshot was read is learnt by reading it again.
+            if (unknownLabels)
+              void client.invalidateQueries({
+                queryKey: projectSnapshotKey(workspace.id, answer.projectId),
+              });
+          }
           await reread();
           return;
         } catch (failure) {

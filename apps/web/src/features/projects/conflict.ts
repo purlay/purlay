@@ -6,6 +6,7 @@
  * person's value again against the item as it now is.
  */
 import type { SnapshotItem, UpdateWorkItemRequest } from '@purlay/types';
+import { sameValue } from './same-value';
 
 /** The fields of an item a person sees in the panel and another person's write can change. */
 const FIELDS = [
@@ -17,11 +18,12 @@ const FIELDS = [
   'dueOn',
   'estimateMinutes',
   'priority',
+  'labelRefs',
 ] as const satisfies readonly (keyof SnapshotItem)[];
 
 export type ConflictField = (typeof FIELDS)[number];
 
-/** The request's name for each field, where it differs: a status is sent as `status`. */
+/** The request's name for each field, where it differs: a status is sent as `status`, the labels worn as their ids. */
 const ASKED_AS: Readonly<Record<ConflictField, keyof UpdateWorkItemRequest>> = {
   title: 'title',
   statusId: 'status',
@@ -31,13 +33,14 @@ const ASKED_AS: Readonly<Record<ConflictField, keyof UpdateWorkItemRequest>> = {
   dueOn: 'dueOn',
   estimateMinutes: 'estimateMinutes',
   priority: 'priority',
+  labelRefs: 'labelIds',
 };
 
 /** The fields whose value differs between what was shown and what the item is now, in the panel's order. */
 export const fieldsChanged = (
   shown: SnapshotItem,
   current: SnapshotItem,
-): readonly ConflictField[] => FIELDS.filter((field) => shown[field] !== current[field]);
+): readonly ConflictField[] => FIELDS.filter((field) => !sameValue(shown[field], current[field]));
 
 /** The fields a request sets, by the field they show in. */
 export const fieldsAsked = (request: UpdateWorkItemRequest): readonly ConflictField[] =>

@@ -189,6 +189,7 @@ const FIELD_WORDS: Readonly<Record<string, PlainKey>> = {
   estimateMinutes: 'projects.work.field.estimate',
   remainingMinutes: 'projects.work.field.remaining',
   priority: 'projects.work.field.priority',
+  labelRefs: 'projects.work.field.labels',
 };
 
 /** The project screen's address with what changed in it: the view, grouping, sort and open item. */

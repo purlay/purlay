@@ -16,13 +16,14 @@ import { isApiError, isUnconfirmedMutation } from '../../data/errors';
 import { useReducedMotion } from '../../ui/reduced-motion';
 import { useWorkspace } from '../shell/workspace';
 import {
+  answeredRowOf,
   patchSnapshot,
   projectSnapshotKey,
   removeFromSnapshot,
   snapshotRowOf,
-  snapshotItemOf,
 } from './project-store';
 import { useProjectsApi } from './projects-api';
+import { sameValue } from './same-value';
 
 /** The fields of a row a person changes; the rest (its depth, its times) follow from them on the server. */
 const CHANGED_FIELDS = [
@@ -36,6 +37,7 @@ const CHANGED_FIELDS = [
   'estimateMinutes',
   'remainingMinutes',
   'priority',
+  'labelRefs',
 ] as const satisfies readonly (keyof SnapshotItem)[];
 
 /**
@@ -104,8 +106,8 @@ export const optimisticChanges = ({
   readonly workspaceId: string;
   readonly projectId: string;
   readonly send: (itemId: string, request: UpdateWorkItemRequest) => Promise<ChangedWorkItem>;
-  /** The item as the server has it now: read after a guarded change was refused as stale. */
-  readonly read: (itemId: string) => Promise<WorkItem>;
+  /** The item as the server has it now, with the labels it wears: read after a guarded change was refused as stale. */
+  readonly read: (itemId: string) => Promise<WorkItem & { readonly labelIds?: readonly string[] }>;
   readonly onMoveBack: (itemId: string) => void;
 }): OptimisticChanges => {
   const queues = new Map<string, Promise<unknown>>();
@@ -131,6 +133,10 @@ export const optimisticChanges = ({
       (row, pending) => ({ ...row, ...pending.fields }),
       base,
     );
+  /** Reads the snapshot again: an answer wore a label made since it was read, which its `labels` do not hold yet. */
+  const relearn = (): void => {
+    void client.invalidateQueries({ queryKey: projectSnapshotKey(workspaceId, projectId) });
+  };
   const settle = (itemId: string, pending: Pending): void => {
     const left = (inFlight.get(itemId) ?? []).filter((each) => each !== pending);
     if (left.length === 0) inFlight.delete(itemId);
@@ -160,27 +166,39 @@ export const optimisticChanges = ({
           writes.set(against, item.updatedAt);
           ownWrites.set(itemId, writes);
         }
-        const answered = snapshotItemOf(item);
+        const { row: answered, unknownLabels } = answeredRowOf(
+          client,
+          workspaceId,
+          projectId,
+          item,
+          before,
+        );
         if (answered === null || item.projectId !== projectId) {
           removeFromSnapshot(client, workspaceId, projectId, itemId);
         } else {
           patchSnapshot(client, workspaceId, projectId, withPending(answered, itemId));
+          if (unknownLabels) relearn();
         }
         const expected: Partial<SnapshotItem> = { ...before, ...optimistic };
         const changedElsewhere =
           answered === null || before === undefined
             ? []
             : CHANGED_FIELDS.filter(
-                (field) => !(field in optimistic) && answered[field] !== expected[field],
+                (field) => !(field in optimistic) && !sameValue(answered[field], expected[field]),
               );
         const changedBy = changedElsewhere.length === 0 ? null : item.previousUpdatedBy;
         return { kind: 'settled', item, changedElsewhere, changedBy };
       } catch (failure) {
         settle(itemId, pending);
         if (before !== undefined && isApiError(failure) && failure.code === 'WORK_ITEM_CHANGED') {
-          const fresh = await read(itemId).then(snapshotItemOf, () => null);
+          const reread = await read(itemId).then(
+            (item) => answeredRowOf(client, workspaceId, projectId, item, before),
+            () => null,
+          );
+          const fresh = reread?.row ?? null;
           if (fresh !== null) {
             patchSnapshot(client, workspaceId, projectId, withPending(fresh, itemId));
+            if (reread?.unknownLabels === true) relearn();
             return { kind: 'conflict', shown: before, current: fresh };
           }
         }

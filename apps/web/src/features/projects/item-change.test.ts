@@ -347,3 +347,87 @@ describe('a refused change of a row the snapshot does not hold', () => {
     expect(outcome).toMatchObject({ kind: 'refused', restored: row(ITEM) });
   });
 });
+
+describe('the labels a row wears (D-439)', () => {
+  const URGENT = '0199155c-9400-7b7f-8c11-2a4d3f9e1b70';
+  const LATER = '0199155c-9401-7b7f-8c11-2a4d3f9e1b70';
+  const MADE_SINCE = '0199155c-9402-7b7f-8c11-2a4d3f9e1b70';
+  /** A world whose snapshot holds two labels, the item wearing the first. */
+  const labelledWorld = (): ReturnType<typeof aWorld> => {
+    const world = aWorld();
+    world.client.setQueryData<ProjectSnapshot>(projectSnapshotKey(WORKSPACE, PROJECT), {
+      projectId: PROJECT,
+      items: [row(ITEM, { labelRefs: [0] }), row(OTHER, { title: 'İş 2' })],
+      labels: [
+        { id: URGENT, name: 'Acil', tone: 'red' },
+        { id: LATER, name: 'Sonra', tone: 'neutral' },
+      ],
+    });
+    return world;
+  };
+
+  test('a labels save with no change of anybody else’s names nothing, and the row wears the answer’s labels', async () => {
+    const { server, changes, rowOf } = labelledWorld();
+    const settled = changes.change(
+      ITEM,
+      { labelRefs: [1, 0] },
+      { labelIds: [LATER, URGENT] },
+      true,
+    );
+    expect(rowOf(ITEM)?.labelRefs).toEqual([1, 0]);
+    server.answer(answerOf(row(ITEM), { labelIds: [LATER, URGENT] }));
+    const outcome = await settled;
+    expect(outcome.kind === 'settled' ? outcome.changedElsewhere : null).toEqual([]);
+    expect(rowOf(ITEM)?.labelRefs).toEqual([1, 0]);
+  });
+
+  test('a title saved on a labelled row keeps its labels and names nothing', async () => {
+    const { server, changes, rowOf } = labelledWorld();
+    const settled = changes.change(ITEM, { title: 'Yeni' }, { title: 'Yeni' });
+    server.answer(answerOf(row(ITEM, { title: 'Yeni' }), { labelIds: [URGENT] }));
+    const outcome = await settled;
+    expect(outcome.kind === 'settled' ? outcome.changedElsewhere : null).toEqual([]);
+    expect(rowOf(ITEM)?.labelRefs).toEqual([0]);
+  });
+
+  test('labels somebody else changed between are named, and the row wears theirs', async () => {
+    const { server, changes, rowOf } = labelledWorld();
+    const settled = changes.change(ITEM, { title: 'Yeni' }, { title: 'Yeni' });
+    server.answer(
+      answerOf(row(ITEM, { title: 'Yeni' }), { labelIds: [LATER], previousUpdatedBy: AYSE }),
+    );
+    const outcome = await settled;
+    expect(outcome).toMatchObject({
+      kind: 'settled',
+      changedElsewhere: ['labelRefs'],
+      changedBy: AYSE,
+    });
+    expect(rowOf(ITEM)?.labelRefs).toEqual([1]);
+  });
+
+  test('labels taken off leave the row wearing none, sent as no list at all', async () => {
+    const { server, changes, rowOf } = labelledWorld();
+    const settled = changes.change(ITEM, { labelRefs: [] }, { labelIds: [] });
+    server.answer(answerOf(row(ITEM), { labelIds: [] }));
+    expect((await settled).kind).toBe('settled');
+    expect(rowOf(ITEM)).not.toHaveProperty('labelRefs');
+  });
+
+  test('an answer that does not say its labels leaves the row’s as they were', async () => {
+    const { server, changes, rowOf } = labelledWorld();
+    const settled = changes.change(ITEM, { title: 'Yeni' }, { title: 'Yeni' });
+    server.answer(answerOf(row(ITEM, { title: 'Yeni' })));
+    const outcome = await settled;
+    expect(outcome.kind === 'settled' ? outcome.changedElsewhere : null).toEqual([]);
+    expect(rowOf(ITEM)?.labelRefs).toEqual([0]);
+  });
+
+  test('an answer wearing a label made since the snapshot was read keeps the row and reads the snapshot again', async () => {
+    const { client, server, changes, rowOf } = labelledWorld();
+    const settled = changes.change(ITEM, { title: 'Yeni' }, { title: 'Yeni' });
+    server.answer(answerOf(row(ITEM, { title: 'Yeni' }), { labelIds: [MADE_SINCE] }));
+    expect((await settled).kind).toBe('settled');
+    expect(rowOf(ITEM)?.labelRefs).toEqual([0]);
+    expect(client.getQueryState(projectSnapshotKey(WORKSPACE, PROJECT))?.isInvalidated).toBe(true);
+  });
+});

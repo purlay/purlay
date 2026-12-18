@@ -3212,6 +3212,7 @@ export const en = {
   'projects.panel.hoursMinutes': '{hours}h {minutes}m',
   'projects.panel.minutes': '{minutes}m',
   'projects.work.field.priority': 'priority',
+  'projects.work.field.labels': 'labels',
   'projects.work.field.description': 'description',
   'projects.panel.estimate.unreadable': 'Write it in hours and minutes, like 6h or 1h 30m.',
   'projects.panel.estimate.tooLong': 'An estimate can be at most 999 hours.',

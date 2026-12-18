@@ -3152,6 +3152,7 @@ export const tr = {
   'projects.panel.hoursMinutes': '{hours} sa {minutes} dk',
   'projects.panel.minutes': '{minutes} dk',
   'projects.work.field.priority': 'öncelik',
+  'projects.work.field.labels': 'etiketler',
   'projects.work.field.description': 'açıklama',
   'projects.panel.estimate.unreadable':
     'Saat ve dakika olarak yazın, örneğin 6 sa ya da 1 sa 30 dk.',

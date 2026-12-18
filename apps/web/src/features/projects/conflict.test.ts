@@ -90,3 +90,23 @@ describe('a conflict', () => {
     });
   });
 });
+
+describe('the labels an item wears (D-439)', () => {
+  test('are changed when they differ in what they hold or in their order, not when only the list is another', () => {
+    expect(fieldsChanged({ ...seen, labelRefs: [0, 1] }, { ...seen, labelRefs: [1, 0] })).toEqual([
+      'labelRefs',
+    ]);
+    expect(fieldsChanged({ ...seen, labelRefs: [0, 1] }, { ...seen, labelRefs: [0, 1] })).toEqual(
+      [],
+    );
+    expect(fieldsChanged(seen, { ...seen, labelRefs: [] })).toEqual([]);
+    expect(fieldsChanged(seen, { ...seen, labelRefs: [2] })).toEqual(['labelRefs']);
+  });
+
+  test('are what a change of `labelIds` asks for, and both the person’s and theirs when both changed them', () => {
+    expect(fieldsAsked({ labelIds: [] })).toEqual(['labelRefs']);
+    expect(
+      conflictOf({ ...seen, labelRefs: [0] }, { ...seen, labelRefs: [1] }, { labelIds: [] }),
+    ).toEqual({ theirs: ['labelRefs'], both: ['labelRefs'] });
+  });
+});

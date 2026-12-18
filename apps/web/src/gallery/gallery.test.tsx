@@ -51,6 +51,15 @@ describe('the gallery', () => {
     for (const name of glyphNames) expect(frame.getAllByText(name).length).toBeGreaterThan(0);
   });
 
+  // A glyph that draws itself only when its control is on (the submit button's tick, `action-tick` in `index.css`) is shown on,
+  // so the catalogue never shows an empty cell where a glyph is.
+  test('shows a glyph drawn only when its control is on as drawn', async () => {
+    const { container } = await renderApp(<Gallery />);
+    const ticks = [...container.querySelectorAll('.action-tick')];
+    expect(ticks.length).toBeGreaterThan(0);
+    for (const tick of ticks) expect(tick.closest('[data-on]')).not.toBeNull();
+  });
+
   test('passes the accessibility audit, every theme', async () => {
     const { container } = await renderApp(<Gallery />);
     await expectNoAxeViolations(container);

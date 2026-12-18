@@ -272,7 +272,8 @@ const Specimen = (): React.JSX.Element => (
     </Section>
 
     <Section title="Icons">
-      <div className="grid grid-cols-3 gap-3 text-ink">
+      {/* Shown on: a glyph that draws itself only when its control is on (the submit button's tick) is drawn here. */}
+      <div data-on="" className="grid grid-cols-3 gap-3 text-ink">
         {glyphNames.map((name) => (
           <div key={name} className="flex items-center gap-2">
             <Icon name={name} size="sm" />

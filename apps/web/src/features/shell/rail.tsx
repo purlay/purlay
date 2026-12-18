@@ -32,7 +32,7 @@ import {
 import type { RailCounts, RailCountSource } from '../../modules/manifest';
 import { useUpdatesUnread } from '../../data/queries';
 import { useDeepWork } from './deep-work';
-import { Link, useRoute } from '../../router/router-provider';
+import { Link, handledByBrowser, useRoute } from '../../router/router-provider';
 import { spell, type RouteName } from '../../router/routes';
 import { Tooltip } from '../../ui/tooltip';
 import { InboxLink } from '../chat/inbox/inbox-link';
@@ -95,49 +95,26 @@ const DoorLink = ({
     ...stopOf(`door:${module}`, tabEntry),
     className: railDoorClasses(here),
   };
-  const choose = (event: React.MouseEvent<HTMLAnchorElement>, to: string): boolean => {
+  // The open module's door goes to its first page; another goes back where its module was left. One element either way, so
+  // focus stays on the door a person pressed when it becomes the open one (in the drawer, which stays up, D-437).
+  const to = here || address === null ? spell(door.route, { slug: workspace.slug }) : address;
+  const choose = (event: React.MouseEvent<HTMLAnchorElement>): void => {
+    if (handledByBrowser(event)) return;
+    event.preventDefault();
     // The open module's door brings a hidden sidebar back (left menu v1, decision 7).
     if (here && nav?.hidden === true) {
-      event.preventDefault();
       nav.setHidden(false);
-      return false;
+      return;
     }
     // In the drawer a door opens its module and leaves the drawer up, its places and its sidebar to choose from (D-437).
     if (nav?.open === true && to !== `${pathname}${search}`) nav.keepOpen.current = true;
-    return true;
+    navigate(to);
   };
-  const inside = (
-    <>
+  return (
+    <a href={to} {...look} onClick={choose}>
       <RailMark glyph={door.glyph} />
       {/* A name longer than the door wraps, hyphenated in the page's language, rather than run into the rail's edge. */}
       <span className="max-w-full px-1 text-center break-words hyphens-auto">{t(door.label)}</span>
-    </>
-  );
-  if (address === null || here)
-    return (
-      <Link
-        to={door.route}
-        params={{ slug: workspace.slug }}
-        {...look}
-        onClick={(event) => {
-          choose(event, spell(door.route, { slug: workspace.slug }));
-        }}
-      >
-        {inside}
-      </Link>
-    );
-  return (
-    <a
-      href={address}
-      {...look}
-      onClick={(event) => {
-        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
-          return;
-        event.preventDefault();
-        if (choose(event, address)) navigate(address);
-      }}
-    >
-      {inside}
     </a>
   );
 };

@@ -661,6 +661,8 @@ describe('the second step', () => {
   test('is a step of its own: only the code, its own title, and whose sign-in it is', async () => {
     const view = await asked(() => Promise.resolve());
     expectFocusOn(code(view));
+    // "Signing in" was the password's; the code's step does not start with it still said.
+    expect(region(view, 'polite')).toBe('');
     expect(view.getAllByRole('heading', { level: 1 }).map((one) => one.textContent)).toEqual([
       'Two-step verification',
     ]);
@@ -789,6 +791,14 @@ describe('the second step', () => {
     await settle();
     expect(view.getByRole('button', { name: 'Verify' }).hasAttribute('aria-disabled')).toBe(false);
     expect(region(view, 'assertive')).toContain('Signing in did not finish.');
+  });
+
+  test('once a code is answered, “Verifying” is no longer in the polite region', async () => {
+    const view = await asked(() => Promise.reject(new LibraryFailure(401, 'INVALID_CODE')));
+    fireEvent.change(code(view), { target: { value: '111111' } });
+    await settle();
+    expect(region(view, 'assertive')).toBe('That code is not right. Try again.');
+    expect(region(view, 'polite')).toBe('');
   });
 
   test('offline, the code is not sent and focus goes to the sentence', async () => {
@@ -1014,6 +1024,49 @@ describe('where a sign-in goes', () => {
       for (let turn = 0; turn < 4; turn++) await settle();
       expect(view.world.history.stack.at(-1)).toBe('/sign-in/reset');
       expect(transitions.count()).toBe(0);
+    } finally {
+      transitions.stop();
+    }
+  });
+
+  test('what the card said goes with it: nothing of it is left for the next page', async () => {
+    const view = await visit({
+      signInWithPassword: refusing(new LibraryFailure(401, 'INVALID_EMAIL_OR_PASSWORD')),
+    });
+    await type(view);
+    await person().keyboard('{Enter}');
+    await settle();
+    expect(region(view, 'assertive')).toBe('Wrong email or password.');
+    await person().click(view.getByRole('link', { name: 'Forgot your password?' }));
+    await settle();
+    expect(region(view, 'assertive')).toBe('');
+    expect(region(view, 'polite')).toBe('');
+  });
+
+  test('the hand-off’s sentence is withdrawn once it has been heard', async () => {
+    const transitions = countingTransitions();
+    try {
+      const view = await visit(signingIn());
+      await type(view);
+      jest.useFakeTimers({ now: systemClock.now() });
+      try {
+        fireEvent.submit(view.getByRole('form', { name: 'Sign in with a password' }));
+        for (let turn = 0; turn < 30; turn++) {
+          await act(async () => {
+            jest.advanceTimersByTime(16);
+            await Promise.resolve();
+          });
+        }
+        expect(view.world.history.stack.at(-1)).toStartWith('/w/acme');
+        expect(region(view, 'polite')).toBe('Signed in. Opening the workspace.');
+        await act(async () => {
+          jest.advanceTimersByTime(10_000);
+          await Promise.resolve();
+        });
+        expect(region(view, 'polite')).toBe('');
+      } finally {
+        jest.useRealTimers();
+      }
     } finally {
       transitions.stop();
     }

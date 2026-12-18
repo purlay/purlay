@@ -9,6 +9,7 @@ import type { ItemTree, SnapshotItem } from '@purlay/types';
 import { cn } from '../../../ui/cn';
 import { WindowedRows } from '../../../ui/windowed-rows';
 import { StatusGlyph, type StatusShape } from '../../../ui/status-glyph';
+import { Tooltip } from '../../../ui/tooltip';
 import { WorkIconButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
 import type { ItemMarks } from './timeline-plan';
@@ -83,34 +84,36 @@ export const TimelineTray = memo(function TimelineTray({
             const estimate = estimateDays(item.estimateMinutes);
             return (
               <li key={item.id}>
-                <button
-                  type="button"
-                  data-tray-item=""
-                  onClick={() => {
-                    open(item.id);
-                  }}
-                  onPointerDown={(event) => {
-                    if (event.button === 0) onDragStart?.(item, event);
-                  }}
-                  onKeyDown={(event) => {
-                    if (onSchedule === undefined || event.key !== 'Enter' || !event.shiftKey)
-                      return;
-                    event.preventDefault();
-                    onSchedule(item);
-                  }}
-                  className="flex min-h-timeline-tray-row w-full items-center gap-2 rounded-2 px-2 py-2 text-left text-row text-ink hover:bg-table-hover"
-                >
-                  <StatusGlyph shape={status.shape} className={BAR_LOOK[status.hue].glyph} />
-                  <span className="shrink-0 text-fine-loose text-ink-tertiary tabular-nums">
-                    {keyOf(item)}
-                  </span>
-                  <span className="min-w-0 flex-1 truncate">{item.title}</span>
-                  {estimate === null ? null : (
+                <Tooltip look="slip" side="bottom" content={item.title} onlyWhenClipped>
+                  <button
+                    type="button"
+                    data-tray-item=""
+                    onClick={() => {
+                      open(item.id);
+                    }}
+                    onPointerDown={(event) => {
+                      if (event.button === 0) onDragStart?.(item, event);
+                    }}
+                    onKeyDown={(event) => {
+                      if (onSchedule === undefined || event.key !== 'Enter' || !event.shiftKey)
+                        return;
+                      event.preventDefault();
+                      onSchedule(item);
+                    }}
+                    className="flex min-h-timeline-tray-row w-full items-center gap-2 rounded-2 px-2 py-2 text-left text-row text-ink hover:bg-table-hover"
+                  >
+                    <StatusGlyph shape={status.shape} className={BAR_LOOK[status.hue].glyph} />
                     <span className="shrink-0 text-fine-loose text-ink-tertiary tabular-nums">
-                      {t('projects.timeline.estimateDays', { count: estimate })}
+                      {keyOf(item)}
                     </span>
-                  )}
-                </button>
+                    <span className="min-w-0 flex-1 truncate">{item.title}</span>
+                    {estimate === null ? null : (
+                      <span className="shrink-0 text-fine-loose text-ink-tertiary tabular-nums">
+                        {t('projects.timeline.estimateDays', { count: estimate })}
+                      </span>
+                    )}
+                  </button>
+                </Tooltip>
               </li>
             );
           })}

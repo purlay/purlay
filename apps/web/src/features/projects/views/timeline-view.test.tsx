@@ -866,6 +866,34 @@ describe('the Timeline', () => {
     drawn.view.unmount();
   });
 
+  test('a tray row whose title is cut off says the whole title in a tip, and one that fits says nothing', async () => {
+    const drawn = await draw({}, 'saved-view-1');
+    fireEvent.click(drawn.view.getByRole('button', { name: /^No dates/ }));
+    await settle();
+    const tray = drawn.view.getByRole('complementary', { name: /No dates/ });
+    const row = present(tray.querySelector<HTMLElement>('[data-tray-item]'));
+    const words = present(row.querySelector<HTMLElement>('.truncate'));
+    const title = words.textContent;
+    // No stylesheet in the test's DOM: the ellipsis and the widths are what the browser would say.
+    words.style.textOverflow = 'ellipsis';
+    Object.defineProperty(words, 'scrollWidth', { configurable: true, value: 100 });
+    Object.defineProperty(words, 'clientWidth', { configurable: true, value: 100 });
+    act(() => {
+      row.focus();
+    });
+    await wait(600);
+    expect(drawn.view.queryByRole('tooltip')).toBeNull();
+    act(() => {
+      row.blur();
+    });
+    Object.defineProperty(words, 'scrollWidth', { configurable: true, value: 180 });
+    act(() => {
+      row.focus();
+    });
+    expect((await drawn.view.findByRole('tooltip')).textContent).toBe(title);
+    drawn.view.unmount();
+  });
+
   test('a tray of everything dated says so, and one of more than it lists says how many more', async () => {
     localStorage.setItem(
       timelinePrefsKey(IDS.me, PROJECT.id, 'timeline'),

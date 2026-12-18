@@ -755,6 +755,21 @@ describe('the second step', () => {
     expect(backup.hasAttribute('aria-invalid')).toBe(false);
   });
 
+  test('while a code is checked, Start over and the other kind of code read unavailable and do nothing', async () => {
+    const view = await asked(() => new Promise(() => undefined));
+    fireEvent.change(code(view), { target: { value: '123456' } });
+    await settle();
+    const restart = view.getByRole('button', { name: 'Start over' });
+    const other = view.getByRole('button', { name: 'Use a backup code instead' });
+    expect(restart.getAttribute('aria-disabled')).toBe('true');
+    expect(other.getAttribute('aria-disabled')).toBe('true');
+    await person().click(restart);
+    await person().click(other);
+    await settle();
+    expect(code(view).value).toBe('123456');
+    expect(view.getByRole('heading', { level: 1, name: 'Two-step verification' })).toBeDefined();
+  });
+
   test('a right code whose identity cannot be read says so and lets go of the button', async () => {
     const view = await asked(() => Promise.resolve());
     fireEvent.change(code(view), { target: { value: '123456' } });

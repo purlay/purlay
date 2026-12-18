@@ -304,6 +304,32 @@ describe('integration: a project’s labels (D-439)', () => {
     });
   });
 
+  test('an id another workspace made is answered as an id another project made: the same refusal, naming nothing of the label', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const theirs = await made(world, 'Gizli', world.mel, world.labels);
+      const elsewhere = labelsOf(world, world.elsewhere.project, world.elsewhere.workspace);
+      const sameWorkspace = await world.call('POST', labelsOf(world, world.second), world.mel, {
+        id: theirs.id,
+        name: 'Gizli',
+      });
+      const otherWorkspace = await world.call('POST', elsewhere, world.stranger, {
+        id: theirs.id,
+        name: 'Gizli',
+      });
+      expect(outcome(otherWorkspace)).toEqual({ status: 400, code: 'VALIDATION_FAILED' });
+      expect(otherWorkspace.body).toEqual(sameWorkspace.body);
+      // Nothing of the label is in the answer, and the stranger's project holds none.
+      expect(JSON.stringify(otherWorkspace.body)).not.toContain('Gizli');
+      const theirSnapshot = await world.call(
+        'GET',
+        `/api/workspaces/${world.elsewhere.workspace}/projects/${world.elsewhere.project.id}/items`,
+        world.stranger,
+      );
+      expect((theirSnapshot.body as ProjectSnapshot).labels ?? []).toEqual([]);
+    });
+  });
+
   test('a name is one a project, whatever its case, its Turkish dotted or dotless i, or its spaces; another project may hold it', async () => {
     await withRollback(async (db) => {
       const world = await aWorld(db);

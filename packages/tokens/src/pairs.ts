@@ -77,11 +77,6 @@ const SURFACES = ['surface-000', 'surface-050', 'surface-100', 'surface-200'] as
  * inks of the theme it is in, so each pair is computed in both themes like any other.
  */
 const NAV = ['nav-rail', 'nav-surface', 'nav-hover', 'nav-selected'] as const;
-/**
- * The rail's door and shared place under the pointer (D-437): a step under the rail in light, where `nav-hover` is lighter than
- * the rail. The places under a door hover with `nav-hover`, on their tray. Not in `NAV`: only the door's words and glyph, a
- * place's glyph and the focus ring are ever drawn on it.
- */
 const inNav = (pairs: readonly Pair[]): readonly Pair[] => pairs;
 const AVATARS = ['avatar-1', 'avatar-2', 'avatar-3', 'avatar-4', 'avatar-5', 'avatar-6'] as const;
 const READING = [...SURFACES, 'accent-subtle', 'code-bg'] as const;

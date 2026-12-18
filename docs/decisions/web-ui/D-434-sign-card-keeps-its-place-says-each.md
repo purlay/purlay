@@ -39,9 +39,10 @@ navigation column at all times, which would have moved it on every later change 
 
 **Limits.** The drawing turned to one column under 960 px; the build does at 900 px, the product's own line for a narrow window,
 so the card is two-sided exactly where the workspace has a column. Under it the navigation is a drawer, so there is no column to grow into and the hand-off is the crossfade.
-After it, focus is where the product puts it on any change of page (`UX.md` §7), not on a heading of its own. The viewport now
-asks for `interactive-widget=resizes-content`, which is every page's: the on-screen keyboard of Chromium on Android shortens
-the page rather than covering it.
+After it, focus is where the product puts it on any change of page (`UX.md` §7), not on a heading of its own. The viewport is the
+product's as it was: `interactive-widget=resizes-content` was tried and left out, since it is every page's and on a short phone on
+its side with the keyboard up it put the chat composer's send button out of reach. The card instead brings a field the
+keyboard would cover to the middle of what is left, where the browser says the keyboard took room from the visual viewport.
 
 **Cost of reversing.** The hand-off is one module, one mark and one block of `index.css`: without them the card goes on as a plain
 change of page. The rest is the card's own files; nothing is stored and no contract changed.

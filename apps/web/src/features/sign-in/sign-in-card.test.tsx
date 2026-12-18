@@ -470,6 +470,7 @@ describe('too many attempts', () => {
       password(view).focus();
     });
     await person().keyboard('{Enter}');
+    fireEvent.submit(view.getByRole('form', { name: 'Sign in with a password' }));
     await settle();
     expect(server.asked()).toBe(1);
     await expectNoAxeViolations(view.container);
@@ -532,6 +533,33 @@ describe('too many attempts', () => {
       await minutes(60);
       expect(describedBy(password(view))).toBe('');
       expect(signInButton(view).hasAttribute('aria-disabled')).toBe(false);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  test('a refusal that names no wait holds for a minute', async () => {
+    const view = await visit({
+      signInWithPassword: refusing(new LibraryFailure(429, 'RATE_LIMITED', null, null)),
+    });
+    await type(view);
+    jest.useFakeTimers({ now: systemClock.now() });
+    try {
+      fireEvent.submit(view.getByRole('form', { name: 'Sign in with a password' }));
+      for (let turn = 0; turn < 20; turn++) await act(() => Promise.resolve());
+      expect(region(view, 'polite')).toBe('Too many attempts. Try again in 1 minute.');
+      for (const [seconds, held] of [
+        [58, true],
+        [3, false],
+      ] as const) {
+        for (let second = 0; second < seconds; second++) {
+          await act(async () => {
+            jest.advanceTimersByTime(1000);
+            await Promise.resolve();
+          });
+        }
+        expect(signInButton(view).hasAttribute('aria-disabled')).toBe(held);
+      }
     } finally {
       jest.useRealTimers();
     }
@@ -768,6 +796,41 @@ describe('the second step', () => {
     expect(email(view).value).toBe('ada@example.test');
   });
 
+  test('the password is not kept while the code is asked: Start over finds it empty, the address kept', async () => {
+    const view = await asked(() => Promise.resolve());
+    await person().click(view.getByRole('button', { name: 'Start over' }));
+    await settle();
+    expect(password(view).value).toBe('');
+    expect(email(view).value).toBe('ada@example.test');
+  });
+
+  test('a wait the library names holds the step for that long, and no longer', async () => {
+    const view = await asked(() =>
+      Promise.reject(new LibraryFailure(429, 'RATE_LIMITED', null, 10)),
+    );
+    jest.useFakeTimers({ now: systemClock.now() });
+    try {
+      fireEvent.change(code(view), { target: { value: '111111' } });
+      for (let turn = 0; turn < 20; turn++) await act(() => Promise.resolve());
+      const verify = (): HTMLElement => view.getByRole('button', { name: 'Verify' });
+      expect(verify().getAttribute('aria-disabled')).toBe('true');
+      for (const [seconds, held] of [
+        [8, true],
+        [3, false],
+      ] as const) {
+        for (let second = 0; second < seconds; second++) {
+          await act(async () => {
+            jest.advanceTimersByTime(1000);
+            await Promise.resolve();
+          });
+        }
+        expect(verify().hasAttribute('aria-disabled')).toBe(held);
+      }
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   test('the field is read with what to enter and whose sign-in it is', async () => {
     const view = await asked(() => Promise.resolve());
     expect(describedBy(code(view))).toContain(
@@ -850,7 +913,7 @@ describe('the second step', () => {
 describe('the link by email', () => {
   test('is a step with its own title; another address comes back to the field, as typed', async () => {
     const view = await visit({ requestEmailSignIn: () => Promise.resolve() });
-    await person().type(email(view), 'ada@example.test');
+    await type(view);
     await person().click(view.getByRole('button', { name: 'Email me a sign-in link instead' }));
     await settle();
     expect(view.getByRole('heading', { level: 1, name: 'Check your email' })).toBeDefined();
@@ -861,6 +924,8 @@ describe('the link by email', () => {
     await settle();
     expectFocusOn(email(view));
     expect(email(view).value).toBe('ada@example.test');
+    // The password was not what was used: it is not kept while the link is on its way.
+    expect(password(view).value).toBe('');
   });
 });
 
@@ -1010,6 +1075,32 @@ describe('where a sign-in goes', () => {
       expect(region(view, 'polite')).not.toBe('Signed in. Opening the workspace.');
     } finally {
       transitions.stop();
+    }
+  });
+
+  test('a sign-in made here goes on once, and is not also sent on as somebody already signed in', async () => {
+    // As a browser does, the change is made a moment after the transition is asked for, once the old page is taken.
+    const viewing = document as unknown as { startViewTransition?: unknown };
+    viewing.startViewTransition = (update: () => Promise<void>): unknown => {
+      const drawn = new Promise<void>((resolve) => {
+        setTimeout(() => {
+          void update().then(resolve);
+        }, 20);
+      });
+      return { ready: drawn, finished: drawn, skipTransition: (): void => undefined };
+    };
+    try {
+      const view = await visit(signingIn());
+      const replaced = jest.spyOn(view.world.history, 'replace');
+      await type(view);
+      await press(view);
+      for (let turn = 0; turn < 4; turn++) await settle();
+      const went = replaced.mock.calls.map(([url]) => url);
+      // Straight to the workspace, which then opens its first conversation: never by the front door.
+      expect(went[0]).toBe('/w/acme');
+      expect(went).not.toContain('/');
+    } finally {
+      delete viewing.startViewTransition;
     }
   });
 

@@ -186,8 +186,6 @@ const ProjectsNavSource: NavSource = ({ open, onData }) => {
     }
 
     return {
-      // My work's and No project's counts are the rail's (`rail-counts.tsx`, D-437).
-      counters: {},
       rows: { projects, archived },
       actions: { projects: canEdit },
       prefetch,

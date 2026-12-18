@@ -452,13 +452,13 @@ chunk comes (`waiting`: the shell's bar with a skeleton, or the skeleton alone).
   palette (`opens: 'palette'`); which door is open and which place is current is `rail-model.ts` (D-437). An entry
   that is more than a link (the inbox's dot and panel, the open-questions count) draws itself, by route, in `rail.tsx`.
   What chat's palette lists from its data (channels, people, mark all read) stays in `use-palette-items.ts`, gated on chat.
-- **Sidebar (D-376, D-379).** A module declares its sidebar in its manifest (`sidebar: { levels, source, head? }`, the types
-  in `modules/navigation.ts`, the navigation registry): one root level, a list of sections of pages or of rows. `source` is a
-  component of the module's chunk that hands up counts, rows and, optionally, `prefetch`, which the shell calls when a row is
-  hovered or focused, so its page opens on its data; the shell draws it the same way for every module
-  (`features/shell/module-nav.tsx`): folds, one Tab stop, the focus rule and the motion. A page is current on its route, a
-  row while the address is on its route with all its params (a project's row on that project's screen, whatever the query).
-  A page that is not built is not declared. Chat declares none and keeps its lists in the shell's first frame (§11) until it
+- **Sidebar (D-376, D-379, D-437).** A module declares its sidebar in its manifest (`sidebar: { levels, source, head? }`, the
+  types in `modules/navigation.ts`, the navigation registry): one root level, a list of sections of rows; its pages are the
+  rail's places under its door, not rows here. `source` is a component of the module's chunk that hands up rows, the
+  viewer's actions and, optionally, `prefetch`, which the shell calls when a row is hovered or focused, so its page opens on
+  its data; the shell draws it the same way for every module (`features/shell/module-nav.tsx`): folds, one Tab stop, the
+  focus rule and the motion. A row is current while the address is on its route with all its params (a project's row on that
+  project's screen, whatever the query). Chat declares none and keeps its lists in the shell's first frame (§11) until it
   moves onto the renderer.
 - **Module settings.** Each settings entry supplies its own `load` function. The settings screen checks the workspace role and enabled module before loading that page behind `Suspense`; core pages remain an exhaustive static map. Module settings therefore reuse their own UI without a core-to-module import (D-305).
 - **The shell holds no module code.** A manifest imports types only, so the registry the shell carries holds no screen,

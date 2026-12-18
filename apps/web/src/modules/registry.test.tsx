@@ -18,7 +18,6 @@ import type { ModuleManifest, ModuleNotice, ModuleSettingsPage, ModuleShortcut }
 import { AUDIT_ACTIONS, CORE_AUDIT_ACTIONS, PROJECTS_NOTIFICATION_KINDS } from '@purlay/types';
 import { MODULES, auditActionsOf, noticesOf, running, sidebarModule } from './registry';
 import { NAV_GLYPHS } from '../components/drawn-glyphs';
-import { pagesOf } from './navigation';
 
 installDom();
 
@@ -223,14 +222,12 @@ describe('every module’s sidebar declaration (D-376)', () => {
     for (const module of declared) {
       const { root } = module.levels;
       const routes = [
-        ...pagesOf(root).flatMap((page) => [page.route, ...(page.alsoOn ?? [])]),
         ...root.sections.flatMap((section) =>
           section.action === undefined ? [] : [section.action.route],
         ),
       ];
       for (const route of routes) expect(Object.keys(module.routes)).toContain(route);
       const words = [
-        ...pagesOf(root).map((page) => page.label),
         ...root.sections.flatMap((section) => [section.label, section.action?.label]),
       ].filter((key) => key !== undefined);
       for (const key of words) {
@@ -238,7 +235,6 @@ describe('every module’s sidebar declaration (D-376)', () => {
         expect(tr[key]).toBeDefined();
       }
       const glyphs = [
-        ...pagesOf(root).map((page) => page.glyph),
         ...root.sections.flatMap((section) =>
           section.action === undefined ? [] : [section.action.glyph],
         ),
@@ -251,12 +247,6 @@ describe('every module’s sidebar declaration (D-376)', () => {
     for (const module of declared) {
       const ids = module.levels.root.sections.map((section) => section.id);
       expect(new Set(ids).size).toBe(ids.length);
-    }
-  });
-
-  test('a page is declared once it is built: no page is a placeholder', () => {
-    for (const module of declared) {
-      for (const page of pagesOf(module.levels.root)) expect(page.label).not.toMatch(/soon/i);
     }
   });
 });

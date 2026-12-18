@@ -34,8 +34,8 @@ on 4px, radius, sizes, strokes and durations. A value is a step of it, or it is 
   `cssVar('opacity-carried')`, never a number of its own.
 
 A token that **chat and Projects both read** is changed for both or neither. When only Projects should move, give
-Projects a token of its own (`work-nav-selected`, `work-nav-border`, `shadow-work-card`, `stroke-work-icon`) and leave
-chat's as it is (`docs/UX.md` §7, Projects' finish).
+Projects a token of its own (`shadow-work-card`, `stroke-work-icon`) and leave chat's as it is (`docs/UX.md` §7,
+Projects' finish). Navigation is one family for both (`nav-*`, D-437): the rail and the left menu read the same grounds.
 
 A new **colour** needs a decision about contrast: add it to a pair in `pairs.ts`, or to `EXEMPT` with a
 reason. A new **size** needs a binding in `src/emit.ts` (which Tailwind utilities it creates is a design

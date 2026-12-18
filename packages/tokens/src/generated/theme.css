@@ -33,13 +33,10 @@
   --color-nav-rail: var(--nav-rail);
   --color-nav-surface: var(--nav-surface);
   --color-nav-hover: var(--nav-hover);
+  --color-nav-rail-hover: var(--nav-rail-hover);
   --color-nav-selected: var(--nav-selected);
-  --color-work-nav-selected: var(--work-nav-selected);
   --color-work-nav-count: var(--work-nav-count);
-  --color-work-nav-surface: var(--work-nav-surface);
-  --color-work-nav-hover: var(--work-nav-hover);
   --color-nav-border: var(--nav-border);
-  --color-work-nav-border: var(--work-nav-border);
   --color-nav-ink: var(--nav-ink);
   --color-nav-ink-muted: var(--nav-ink-muted);
   --background-color-accent: var(--accent);

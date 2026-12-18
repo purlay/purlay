@@ -61,10 +61,11 @@ test.describe('the inbox’s Updates', () => {
     await expect(page.locator('[data-item-panel]')).toContainText('Ship the bus');
     // Read on the server, not only on this screen.
     await expect.poll(unread).toBe(0);
-    // The inbox is chat's place on the rail (D-438): back through Chat's door, with no reload, its count is gone. On a phone
-    // the drawer stays open on chat's places, the door's choice (D-437).
+    // The inbox is chat's place on the rail, and only there (D-438): back through Chat's door, with no reload, its count is
+    // gone. On a phone the door closes the drawer, as any choice does, so it is opened again to read the inbox.
     await (await railLink(page, 'Chat')).click();
-    await expect(page).not.toHaveURL(/\/projects\//);
+    await expect(page).toHaveURL(new RegExp(`/w/${workspace.slug}(/c/[0-9a-f-]{36})?$`));
+    if (isNarrow(page)) await openNav(page);
     await expect(inbox()).toBeVisible();
     await expect(inbox()).not.toContainText('1');
 

@@ -11,7 +11,7 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { openNav, shellReady, uniqueName } from './support';
+import { isNarrow, openNav, shellReady, uniqueName } from './support';
 
 /** The route templates chat's manifest claims, as the server reads one: `:name` is a segment, a trailing `**` the rest. */
 const CHAT_ROUTES: readonly RegExp[] = (
@@ -91,7 +91,7 @@ test.describe('a server with projects alone', () => {
     for (const name of ['Chat', 'Inbox', 'Saved', 'Drafts and sent', 'Search', 'Open questions']) {
       await expect(rail.getByRole('link', { name, exact: true })).toHaveCount(0);
     }
-    // Projects' places under its door (D-437), and its own sidebar: its projects, and no channel.
+    // Projects' places under the hairline (D-437, D-438), and its own sidebar: its projects, and no channel.
     await expect(rail.getByRole('link', { name: 'Overview' })).toBeVisible();
     await expect(rail.getByRole('link', { name: /^No project/ })).toBeVisible();
     await expect(sidebar.getByRole('navigation', { name: 'Projects' })).toBeVisible();
@@ -101,6 +101,11 @@ test.describe('a server with projects alone', () => {
     await rail.getByRole('link', { name: /^Updates/ }).click();
     const main = page.getByRole('main');
     await expect(main.getByRole('heading', { level: 1, name: 'Updates' })).toBeVisible();
+    // A core screen draws no product's places above Updates, as v0.14.0 did (D-438).
+    if (!isNarrow(page)) {
+      await expect(rail.getByRole('link', { name: /^Updates/ })).toBeVisible();
+      await expect(rail.getByRole('link', { name: 'Overview' })).toHaveCount(0);
+    }
     const row = main.getByRole('button', { name: title }).first();
     await expect(row).toBeVisible();
     await expect(row).toContainText('assigned you');

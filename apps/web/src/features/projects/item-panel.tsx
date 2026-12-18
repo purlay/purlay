@@ -114,6 +114,7 @@ const FIELD_WORDS: Readonly<Record<ConflictField, PlainKey>> = {
   dueOn: 'projects.work.field.due',
   estimateMinutes: 'projects.work.field.estimate',
   priority: 'projects.work.field.priority',
+  labelRefs: 'projects.work.field.labels',
 };
 
 /** Where focus goes when the item's own row is not on screen to take it: the view's tab stop, a row or a card. */

@@ -151,6 +151,38 @@ export const snapshotItemOf = (item: WorkItem): SnapshotItem | null =>
       };
 
 /**
+ * An item's answer as its row of the project's held snapshot, wearing its labels (D-439): its `labelIds` counted into the
+ * snapshot's `labels`, as the snapshot sends them (`labelRefs`, left out when it wears none). An answer that does not say its
+ * labels leaves those of `kept` (the row as it was, by default the held one). One wearing a label the held snapshot does not
+ * know, made since it was read, keeps `kept`'s too, and says `unknownLabels`: the snapshot is to be read again once the row is
+ * patched (a patch would otherwise take back the mark that it is stale).
+ */
+export const answeredRowOf = (
+  client: QueryClient,
+  workspaceId: string,
+  projectId: string,
+  item: WorkItem & { readonly labelIds?: readonly string[] },
+  kept?: SnapshotItem,
+): { readonly row: SnapshotItem | null; readonly unknownLabels: boolean } => {
+  const row = snapshotItemOf(item);
+  if (row === null) return { row: null, unknownLabels: false };
+  const held = client.getQueryData<ProjectSnapshot>(projectSnapshotKey(workspaceId, projectId));
+  const keptRefs = (kept ?? (held === undefined ? undefined : snapshotRowOf(held.items, item.id)))
+    ?.labelRefs;
+  const wearing = (refs: readonly number[] | undefined): SnapshotItem =>
+    refs === undefined || refs.length === 0 ? row : { ...row, labelRefs: [...refs] };
+  if (item.labelIds === undefined) return { row: wearing(keptRefs), unknownLabels: false };
+  const places = new Map((held?.labels ?? []).map((label, at) => [label.id, at] as const));
+  const refs = item.labelIds.flatMap((labelId) => {
+    const place = places.get(labelId);
+    return place === undefined ? [] : [place];
+  });
+  return refs.length === item.labelIds.length
+    ? { row: wearing(refs), unknownLabels: false }
+    : { row: wearing(keptRefs), unknownLabels: true };
+};
+
+/**
  * Changes the held snapshot of one project, if it was read; leaves every row it does not touch the same object. Answers the items
  * the cache holds after it, which a snapshot read without this module's sharing (`useNoProjectSnapshot`) holds as a copy.
  */

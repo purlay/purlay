@@ -324,12 +324,13 @@ export const PAIRS: readonly Pair[] = [
     TEXT,
     'an urgent priority’s words on its solid badge',
   ),
+  // Held in light alone (D-437): in dark the menu and the page are parted by the menu's hairline, as chat's always were.
   ...cross(
     ['work-nav-surface'],
     ['table-page'],
     MENU_FROM_PAGE,
-    'the projects product’s left menu a tone apart from its page; a surface’s ratio, not a text’s (D-390)',
-  ).map(surface),
+    'the projects product’s left menu a tone apart from its white page in light; a surface’s ratio, not a text’s (D-390)',
+  ).map((pair): Pair => ({ ...surface(pair), theme: 'light' })),
   ...cross(
     ['work-nav-hover'],
     ['work-nav-selected'],

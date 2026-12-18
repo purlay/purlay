@@ -1698,7 +1698,8 @@ changes. A test asserts it, since a rule left to taste is skipped.
 the server, its host, and at its foot what Purlay is. The other: *Sign in to Purlay*, an email field, a password field, **Sign in**,
 and, under *or*, the other ways in. Under 900px the server's side is a row in the card's head, on a phone the card is the
 screen, and in a short window the other ways stand beside the password. The card's top never moves: each step sizes the card,
-and only its bottom edge follows. With a pointer the address has the focus on arrival (the password, where the address is
+and only its bottom edge follows. A field the on-screen keyboard would cover is scrolled to the middle of what is left, where the browser says the keyboard
+took room (the visual viewport). With a pointer the address has the focus on arrival (the password, where the address is
 known); on touch nothing has, so no keyboard opens unasked.
 
 Each way is offered only where the server connected it: GitHub, Google, single sign-on, the company's door, and **Email me a

@@ -171,8 +171,9 @@ export const SecondStepForm = ({
       <button
         ref={restart}
         type="button"
+        aria-disabled={phase !== 'idle' || undefined}
         data-door="back"
-        className="-mt-1-5 mb-3 -ml-2 inline-flex min-h-8 w-fit cursor-pointer items-center gap-1-5 rounded-sm px-2 text-label text-ink-muted transition-colors duration-hover ease-standard hover:bg-surface-200 hover:text-ink"
+        className="-mt-1-5 mb-3 -ml-2 inline-flex min-h-8 w-fit cursor-pointer items-center gap-1-5 rounded-sm px-2 text-label text-ink-muted transition-colors duration-hover ease-standard hover:bg-surface-200 hover:text-ink aria-disabled:cursor-progress"
         onClick={() => {
           if (working.current) return;
           onRestart(null);
@@ -238,9 +239,10 @@ export const SecondStepForm = ({
       </div>
       <Button
         variant="ghost"
+        aria-disabled={phase !== 'idle' || undefined}
         data-glides=""
         data-door="control"
-        className="mt-2 w-full"
+        className="mt-2 w-full aria-disabled:cursor-progress"
         onClick={() => {
           if (working.current) return;
           setKind(kind === 'app' ? 'backup' : 'app');

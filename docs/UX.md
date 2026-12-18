@@ -1889,8 +1889,9 @@ Purlay Projects is the second product beside chat (D-364). This section is its m
 behaves, in the order a person meets them. Where a rule is shared with the rest of the product it is written once
 elsewhere and named here: the rail and the module's sidebar and views bar (§2), the single keys and the focus (§7), the
 required states (§8), motion, buttons and finish (§9). What is **not in this release** is not drawn, never as "soon": time
-tracking, the Timeline, Calendar and Workload views, the Chat link and
-templates, settings, backup and import.
+tracking, the Workload view, the Chat link and
+templates, settings, backup and import. The Timeline and the Calendar are in
+this release, in every project (below).
 
 **Doors.** The rail's **Projects** door (each where the server runs the module) opens the Overview. The module's sidebar
 lists Overview, My work with the person's open items (grey, none at 0, D-386), No project with its count, the projects in use
@@ -1917,8 +1918,8 @@ opens the bar the List has, in the same frame: Mark done, Due date (saying first
 projects) and Move to (saying first only the person sees it); a guest has Move to alone. Only rows drawn are acted on. Done and
 due go item by item at the server's pace, a move is one bulk placement a hundred items at a time; one toast says it with one
 Undo (a move put back to the sections it left, at their end), and what could not be changed is said as how many of how many,
-named, and stays chosen with Retry. The tabs are fixed: List, and Calendar drawn as not yet; no saved
-views, no Board. The client reads every page of the open work, up to 1 000 items, and says so when there are more.
+named, and stays chosen with Retry. It is one view, the List's rows, so it has no tab row: no
+saved views, no Board, no Timeline or Calendar of its own. The client reads every page of the open work, up to 1 000 items, and says so when there are more.
 **Done lately** (G4.4, D-413) sits under Do later: what the person finished in the last seven days by the workspace's day
 (the dashboard's week), newest first, ten rows at most and the rest said as a count; a record, not a section, so a row has no
 box, drag or move and opens its item. It folds, the search narrows it, and its loading, failure (with Retry) and emptiness are

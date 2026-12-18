@@ -1,5 +1,7 @@
 # D-379. Projects' views move to a bar above the tasks; the sidebar's project level is dropped — amends D-376
 
+*Amended by D-437: Overview, My work and No project are places under Projects' door on the rail; the sidebar at the workspace's level holds the projects in use and the archived ones.*
+
 **Decided (the owner, 2026-12-04).** D-376 gave a selected project a sidebar level of its own ("‹ Projects", the project's
 header with its switcher, then List and Board), and the project's head showed a compact List | Board switch only where the
 sidebar's pages were not drawn. The views design (views-v1, the 1701 set in the design archive, spec §1 V5 and V16) moves a

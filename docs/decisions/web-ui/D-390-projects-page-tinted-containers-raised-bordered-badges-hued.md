@@ -2,6 +2,8 @@
 
 *Amended by D-400: the light page is white again, its containers parted by their hairline; a button's edge is soft (1.3 to 1.8:1) and a field's soft sides are one edge with chat's (1.6 to 2.4:1) over a 3:1 bottom, `control-edge` retired; a Board count is a solid badge in its hue.*
 
+*Amended by D-437: the left menu takes chat's navigation family in Projects too; `work-nav-surface`, `work-nav-selected`, `work-nav-hover` and `work-nav-border` are retired and the rail's hover is `nav-rail-hover`.*
+
 **Decided (the owner, 2026-12-11, choosing direction A; drawn and proposed 2026-12-10).** The owner judged the
 Projects screens in light and called them too white: there was no contrast between areas, containers had no edge you could
 see, and the badges did not read as colour. Measured on the tokens: the page and a raised surface were both white (1.00:1),

@@ -6,17 +6,17 @@
  * it and a saved view keeps it; each is said in the popover's own polite region.
  *
  * Below a desk's width the button shows its glyph and the count alone ("5/9"), and the toolbar's density moves in here, so New
- * item keeps its line (review visual S10). The density is still this device's (`parts/density.ts`) until the List reads the
- * view's (plan PR 5c).
+ * item keeps its line (review visual S10). The density is the view's, as the toolbar's is (plan PR 5c).
  */
 import { cssVar } from '@purlay/tokens';
+import type { SavedViewDensity } from '@purlay/types';
 import * as Popover from '@radix-ui/react-popover';
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { DEFAULT_HIDDEN } from '../parts/view-fields';
-import { DensitySwitch } from '../parts/density-switch';
+import { ListDensitySwitch } from '../parts/density-switch';
 import { WorkButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
 import {
@@ -60,9 +60,14 @@ export const FieldsPopover = ({
   order,
   widths,
   onColumns,
+  density,
+  onDensity,
   className,
 }: ListColumnsState & {
   readonly onColumns: (next: ListColumnsState) => void;
+  /** The view's row density, which the Rows line sets. */
+  readonly density: SavedViewDensity;
+  readonly onDensity: (density: SavedViewDensity) => void;
   readonly className?: string;
 }): React.JSX.Element => {
   const { t } = useI18n();
@@ -312,7 +317,7 @@ export const FieldsPopover = ({
           <div aria-hidden="true" className={workMenuSeparatorClasses} />
           <div className={cn(lineClasses, 'justify-between')}>
             <span className="text-ink-secondary">{t('projects.toolbar.fieldsRows')}</span>
-            <DensitySwitch target="control" />
+            <ListDensitySwitch density={density} onChoose={onDensity} target="control" />
           </div>
           <div className="mt-1 flex items-center justify-between gap-2 border-t-hairline border-table-divider px-2 pt-1">
             <span className="text-fine-loose whitespace-nowrap text-ink-tertiary">

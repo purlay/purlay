@@ -136,7 +136,7 @@ export interface WorkView {
   /** The List's columns past Item in their order, and the widths a view changed (D-433); left out, the standard List's. */
   readonly order?: readonly string[];
   readonly widths?: ColumnWidths;
-  /** How much air a Board gives its cards (D-394); left out, comfortable. */
+  /** How much air a List gives its rows and a Board its cards (D-394, D-434); left out, comfortable. */
   readonly density?: SavedViewDensity;
   /**
    * Which tab is shown: a standard view's kind or a saved view's id. A Timeline keeps its zoom and tray per view under it

@@ -4,7 +4,6 @@ import type { SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { daysFrom, shortDay } from '../health-words';
-import { useDensity } from '../parts/density';
 import { pillLook, type Hue } from '../parts/pill';
 import { WorkButton, WorkIconButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
@@ -40,10 +39,13 @@ export const StageCell = memo(function StageCell({
   actions,
   inner,
   first = false,
+  airy,
 }: {
   readonly line: Line & { kind: 'stage' };
   /** The List's first line: 12 above it, not a heading's 28 or 32, under the table's head row. */
   readonly first?: boolean;
+  /** 32 above a heading, 24 when the view's rows are compact (G1.density, spec v1.7 §8): the List's window reads the same heights. */
+  readonly airy: boolean;
   readonly total: number;
   readonly done: number;
   readonly share: number;
@@ -66,8 +68,6 @@ export const StageCell = memo(function StageCell({
   const closed = item.state === 'done';
   const late = !closed && item.dueOn !== null && item.dueOn < today;
   const hue: Hue = closed ? 'green' : late ? 'red' : 'neutral';
-  // 32 above a heading when comfortable, 24 when compact (G1.density, spec v1.7 §8): the List's window reads the same heights.
-  const comfortable = useDensity() === 'comfortable';
   return (
     <div
       ref={(element) => {
@@ -79,7 +79,7 @@ export const StageCell = memo(function StageCell({
       style={span === undefined ? undefined : SPANNING}
       className={cn(
         'flex h-full items-center gap-3 border-b-hairline border-table-divider pb-2 pl-2 max-phone:flex-wrap max-phone:gap-y-1 max-phone:pt-5',
-        first ? 'pt-3' : comfortable ? 'pt-8' : 'pt-7',
+        first ? 'pt-3' : airy ? 'pt-8' : 'pt-7',
       )}
     >
       <button

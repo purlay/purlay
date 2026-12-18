@@ -46,7 +46,6 @@ import {
 } from '../../../ui/windowed-rows';
 import { useSession } from '../../session/session';
 import { useWorkspace } from '../../shell/workspace';
-import { useDensity } from '../parts/density';
 import { useRowChoice } from '../parts/row-choice';
 import { pillLook } from '../parts/pill';
 import { StatusGlyph } from '../../../ui/status-glyph';
@@ -79,6 +78,7 @@ import { ListContextMenu } from './list-context-menu';
 import { useProjectViewActions } from '../palette-places';
 import { SHEET_HEIGHT } from '../parts/selection-bar';
 import { StageCell, type StageActions } from './stage-cell';
+import { DEFAULT_DENSITY } from './view-state';
 import { TABLE_FRAME, TABLE_HEAD } from '../parts/table-frame';
 import { timeWords } from '../estimate';
 import { DEFAULT_HIDDEN_SET } from '../parts/view-fields';
@@ -172,7 +172,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   const { show } = useWorkToast();
   const copyLink = useCopyItemLink(work.project.id);
   const reduced = useReducedMotion();
-  const density = useDensity();
+  const density = view.density ?? DEFAULT_DENSITY;
   const phone = usePhone();
   // Whether the List shows its manual order: what a drag, Move up and Move down, and Alt+↑/↓ all ask (addendum A4, G9.6 W2).
   const order = listDrag({
@@ -333,6 +333,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   const sizes = useMemo(
     () => ({
       row: tokenPixels('--size-row-comfortable'),
+      medium: tokenPixels('--size-row-medium'),
       // The head row of column heads (`h-9`), sticky over the rows inside the scroller.
       head: tokenPixels('--space-9'),
       compact: tokenPixels('--size-row-compact'),
@@ -368,7 +369,11 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     }),
     [],
   );
-  const rowHeight = phone ? sizes.phoneRow : density === 'compact' ? sizes.compact : sizes.row;
+  // A row's height is the view's density's: 32, 40 or 48 (spec §3.3); a phone's is its own at every density.
+  const deskRow = { compact: sizes.compact, comfortable: sizes.medium, spacious: sizes.row }[
+    density
+  ];
+  const rowHeight = phone ? sizes.phoneRow : deskRow;
   // The stages whose add line is open, and how tall the reason under each open line is, by its key (G0a B2).
   const [addingTo, setAddingTo] = useState<ReadonlySet<string>>(new Set());
   const [addReason, setAddReason] = useState<ReadonlyMap<string, number>>(new Map());
@@ -426,13 +431,10 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
               (line.blocked === undefined ? sizes.phoneRefusalMore : sizes.phoneBlockedMore)
           : sizes.refusal;
       if (line.kind === 'add' || line.kind === 'add-stage')
-        return (
-          (density === 'compact' ? sizes.compact : sizes.row) +
-          (line.kind === 'add' ? (addReason.get(line.key) ?? 0) : 0)
-        );
+        return deskRow + (line.kind === 'add' ? (addReason.get(line.key) ?? 0) : 0);
       return rowHeight;
     },
-    [rowHeight, density, phone, sizes, addingTo, addReason, firstKey],
+    [rowHeight, deskRow, density, phone, sizes, addingTo, addReason, firstKey],
   );
 
   // Selection: the chosen items, by id, kept only while they are still shown.
@@ -1617,6 +1619,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                     span={columns?.length}
                     actions={stageActions}
                     first={!phone && keyOfLine(line) === firstKey}
+                    airy={density !== 'compact'}
                   />
                   {dropLine}
                 </div>

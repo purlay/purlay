@@ -1,18 +1,34 @@
 /**
- * The rows' density as a two-way segmented control (approved design, 2026-11-30): its track the well, the chosen half a raised
- * key with a crisp contact shadow and an edge (polish v5.2); each half a glyph whose name is its tip.
+ * The rows' density as a segmented control (approved design, 2026-11-30): its track the well, the chosen part a raised key with a
+ * crisp contact shadow and an edge (polish v5.2); each part a glyph whose name is its tip. The Overview's is two-way and this
+ * device's; a project's List's is three-way and the view's (D-394 as amended, plan PR 5c).
  */
+import type { SavedViewDensity } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { Tooltip } from '../../../ui/tooltip';
 import { setDensity, useDensity, type Density } from './density';
 import { SegmentTrack } from './segment-track';
-import { WorkGlyph } from './work-glyph';
+import { WorkGlyph, type WorkGlyphName } from './work-glyph';
 
-const CHOICES = [
+interface Choice<Value extends string> {
+  readonly value: Value;
+  readonly glyph: WorkGlyphName;
+  readonly label:
+    'projects.density.comfortable' | 'projects.density.compact' | 'projects.density.spacious';
+}
+
+const DEVICE_CHOICES: readonly Choice<Density>[] = [
   { value: 'comfortable', glyph: 'density', label: 'projects.density.comfortable' },
   { value: 'compact', glyph: 'list', label: 'projects.density.compact' },
-] as const;
+];
+
+/** The List's, as the design draws them: the fewer the lines, the more air between rows. */
+const LIST_CHOICES: readonly Choice<SavedViewDensity>[] = [
+  { value: 'compact', glyph: 'density', label: 'projects.density.compact' },
+  { value: 'comfortable', glyph: 'density-medium', label: 'projects.density.comfortable' },
+  { value: 'spacious', glyph: 'density-spacious', label: 'projects.density.spacious' },
+];
 
 /** A segment of a `SegmentTrack`: its raised key is the track's, sliding under the chosen one, so a segment is only its words. */
 export const segmentLook = (chosen: boolean, words: 'pill' | 'control' | 'icon' = 'pill'): string =>
@@ -24,36 +40,40 @@ export const segmentLook = (chosen: boolean, words: 'pill' | 'control' | 'icon' 
     chosen ? 'text-ink' : 'text-ink-secondary hover:text-ink',
   );
 
-export const DensitySwitch = ({
-  className,
-  target = 'pill',
-}: {
+interface KeysProps<Value extends string> {
+  readonly choices: readonly Choice<Value>[];
+  readonly chosen: Value;
+  readonly onChoose: (value: Value) => void;
   readonly className?: string;
   /** `control`: each key the 32px square a control holds to (in Fields, spec §11); the toolbar's are a pill's height. */
   readonly target?: 'pill' | 'control';
-}): React.JSX.Element => {
+}
+
+const Keys = <Value extends string>({
+  choices,
+  chosen,
+  onChoose,
+  className,
+  target = 'pill',
+}: KeysProps<Value>): React.JSX.Element => {
   const { t } = useI18n();
-  const density = useDensity();
   return (
     <SegmentTrack
-      chosen={density}
+      chosen={chosen}
       role="group"
       aria-label={t('projects.density.label')}
       {...(className === undefined ? {} : { className })}
     >
-      {CHOICES.map((choice) => (
+      {choices.map((choice) => (
         <Tooltip key={choice.value} look="slip" side="bottom" content={t(choice.label)}>
           <button
             type="button"
-            aria-pressed={density === choice.value}
+            aria-pressed={chosen === choice.value}
             aria-label={t(choice.label)}
             onClick={() => {
-              setDensity(choice.value satisfies Density);
+              onChoose(choice.value);
             }}
-            className={segmentLook(
-              density === choice.value,
-              target === 'control' ? 'icon' : 'pill',
-            )}
+            className={segmentLook(chosen === choice.value, target === 'control' ? 'icon' : 'pill')}
           >
             <WorkGlyph name={choice.glyph} size="sm" />
           </button>
@@ -62,3 +82,22 @@ export const DensitySwitch = ({
     </SegmentTrack>
   );
 };
+
+type KeysLook = Pick<KeysProps<string>, 'className' | 'target'>;
+
+/** The Overview's: this device's density. */
+export const DensitySwitch = (look: KeysLook): React.JSX.Element => (
+  <Keys choices={DEVICE_CHOICES} chosen={useDensity()} onChoose={setDensity} {...look} />
+);
+
+/** A project's List's: the view's density, which `onChoose` writes to the view. */
+export const ListDensitySwitch = ({
+  density,
+  onChoose,
+  ...look
+}: KeysLook & {
+  readonly density: SavedViewDensity;
+  readonly onChoose: (density: SavedViewDensity) => void;
+}): React.JSX.Element => (
+  <Keys choices={LIST_CHOICES} chosen={density} onChoose={onChoose} {...look} />
+);

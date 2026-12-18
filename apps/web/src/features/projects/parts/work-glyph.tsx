@@ -43,6 +43,9 @@ const GLYPHS = {
     </>
   ),
   density: <path d="M4 6h16M4 10h16M4 14h16M4 18h16" />,
+  // The List's two airier densities (spec §3.3): three lines for Comfortable, two for Spacious.
+  'density-medium': <path d="M4 6h16M4 12h16M4 18h16" />,
+  'density-spacious': <path d="M4 7h16M4 17h16" />,
   // A table's frame and its column rules: the List's Fields (D-433).
   columns: (
     <>

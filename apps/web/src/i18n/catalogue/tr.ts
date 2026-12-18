@@ -2158,6 +2158,7 @@ export const tr = {
   'projects.density.label': 'Satır yoğunluğu',
   'projects.density.comfortable': 'Rahat satırlar',
   'projects.density.compact': 'Sıkı satırlar',
+  'projects.density.spacious': 'Geniş satırlar',
   'projects.health.late': 'Gecikmiş',
   'projects.health.atRisk': 'Riskte',
   'projects.health.onTrack': 'Yolunda',

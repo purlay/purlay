@@ -2,6 +2,8 @@
 
 *Amended by D-418: a card shows every priority but none as its badge (Medium and Low too), and its estimate in its foot under a new `estimate` field.*
 
+*Amended by D-436: the List reads the view's density too, with comfortable 40 px as the default; the device setting stays for the Overview alone.*
+
 **Decided (the owner, 2026-12-10, approving the Board design v1, variant A, its card anatomy, densities and quick actions; the
 names of the densities, the contract field and the rest are the builder's choices within it).** The Board's card was one
 height with a 16px inside, its density the device's (`purlay.projects.density`, shared with the List and the Overview), its

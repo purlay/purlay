@@ -1319,7 +1319,14 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   lift (a tap, which opens the item) or a press on the row's own control does not. While any row is chosen, a tap chooses
   another or lets it go, the boxes are drawn in the task glyph's room, and the bar is the sheet along the foot, its Clear
   ending it. At rest the boxes stay out of sight but a screen reader still reaches them.
-- **The segmented switches slide**: the density switch and the Overview's Dashboard | Table move one raised key to the
+- **The List's rows follow the view's density** (D-436, amends D-394): compact 32, **comfortable 40, the default**, spacious
+  48 (a phone's are 64 at every density); three keys in the toolbar and in Fields' Rows line, drawn as four, three and two
+  lines. It is the view's state (`density=` in the address, comfortable left out), so Modified says it, a saved view keeps it
+  and a view saved before it opens at 40; the Board's cards read the same field (D-394). The device's setting is the
+  Overview's alone; the first standard List shown after the release takes it once (a device Comfortable, the old 48, becomes
+  Spacious, a Compact stays) and the List never reads it again. A stage's or group's heading has 24 above it when compact, 32
+  otherwise.
+- **The segmented switches slide**: the density switches and the Overview's Dashboard | Table move one raised key to the
   chosen segment (transform only, from where it is drawn), put in place at once under reduced motion. A view tab's line
   slides as it did.
 - **Fields** (after Sort; D-433) is a popover of the List's columns from one model: Item first and locked, then Status,
@@ -1962,7 +1969,7 @@ List's bulk bar acts on them, and a drag of a chosen card carries every chosen c
 once with one Undo.
 The Board's **Fields** are chosen in its **Card options**, a card's lines (assignee, due, priority, estimate, sub-items, dependencies,
 comments; every priority but none is a badge, as in the List, D-418), kept with the view under the same keys; its **Card options** colour a card's left edge by priority (by status only where
-columns are not statuses, so never on today's Board; the person's own on the device) and set the density (one setting for every table on the device). Choosing rows opens the **bulk bar** (status, assignee, due date, priority, move, delete), which says what it changed
+columns are not statuses, so never on today's Board; the person's own on the device) and set the density (the view's, the List's too, D-436). Choosing rows opens the **bulk bar** (status, assignee, due date, priority, move, delete), which says what it changed
 and what it refused, with one Undo. **An item's context menu** (D-417): a right click on a List row, a Board card or a Timeline row or bar
 opens the item's menu at the pointer, and Shift+F10 or the menu key under the focused one — the ⋯'s entries (Open, Assign to me,
 Change due date, **Copy ID**, Copy link, Add sub-item, Move to stage…, Move up, Move down, Delete; a card's statuses; the

@@ -1,6 +1,6 @@
 /**
  * What a view shows the items as (plan G1.V, views spec §2, D-377): the quick filter, More filters, the grouping, the sort, the
- * fields it hides, the List's column order and widths (D-433) and the density of a List's rows and a Board's cards (D-394, D-434).
+ * fields it hides, the List's column order and widths (D-433) and the density of a List's rows and a Board's cards (D-394, D-436).
  * One codec writes it to the address and to a saved view's definition, so a saved view opens the same address and a link with
  * parameters reproduces a changed view exactly.
  *

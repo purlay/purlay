@@ -414,6 +414,7 @@ describe('the rail', () => {
       /** Chat's places, then Projects chosen; what each part of the rail was asked to play. */
       const switchModule = async (
         reduce: boolean,
+        then?: (rail: HTMLElement) => Promise<void>,
       ): Promise<{ plays: Play[]; rail: HTMLElement }> => {
         const plays: Play[] = [];
         const animate = spyOn(HTMLElement.prototype, 'animate').mockImplementation(function (
@@ -475,6 +476,7 @@ describe('the rail', () => {
           plays.length = 0;
           await person().click(within(rail).getByRole('link', { name: 'Projects' }));
           await settle();
+          await then?.(rail);
           return { plays, rail };
         } finally {
           animate.mockRestore();
@@ -530,6 +532,29 @@ describe('the rail', () => {
           duration: 200,
         });
         expect(Math.max(...plays.map(end))).toBe(300);
+      });
+
+      test('a change that interrupts another starts from where things are drawn, not from where they would rest', async () => {
+        const { rail } = await switchModule(false, async (inRail) => {
+          // Projects' change is still running: its door 40px under its place, its places 4px over theirs and half in.
+          const projects = inRail.querySelector<HTMLElement>('[data-rail-group="projects"]');
+          const places = projects?.querySelector<HTMLElement>('[data-rail-places]');
+          const tray = inRail.querySelector<HTMLElement>('[data-rail-tray]:not([data-rail-ghost])');
+          projects?.style.setProperty('transform', 'matrix(1, 0, 0, 1, 0, 40)');
+          tray?.style.setProperty('transform', 'matrix(1, 0, 0, 1, 0, 40)');
+          places?.style.setProperty('transform', 'matrix(1, 0, 0, 1, 0, -4)');
+          places?.style.setProperty('opacity', '0.5');
+          await person().click(within(inRail).getByRole('link', { name: 'Chat' }));
+          await settle();
+        });
+        // What leaves now is Projects', copied where it is drawn: its places at 48 + 40 − 4, its tray at 48 + 40.
+        const [trayCopy, placesCopy, ...more] = [
+          ...rail.querySelectorAll<HTMLElement>('[data-rail-ghost]'),
+        ];
+        expect(more).toEqual([]);
+        expect(trayCopy?.style.top).toBe('88px');
+        expect(placesCopy?.style.top).toBe('84px');
+        expect(placesCopy?.style.opacity).toBe('0.5');
       });
 
       test('under reduced motion nothing slides: what leaves and what arrives fade over 100 ms, the doors and tint jump', async () => {

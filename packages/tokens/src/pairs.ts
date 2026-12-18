@@ -82,7 +82,6 @@ const NAV = ['nav-rail', 'nav-surface', 'nav-hover', 'nav-selected'] as const;
  * the rail. The places under a door hover with `nav-hover`, on their tray. Not in `NAV`: only the door's words and glyph, a
  * place's glyph and the focus ring are ever drawn on it.
  */
-const NAV_RAIL_HOVER = 'nav-rail-hover';
 const inNav = (pairs: readonly Pair[]): readonly Pair[] => pairs;
 const AVATARS = ['avatar-1', 'avatar-2', 'avatar-3', 'avatar-4', 'avatar-5', 'avatar-6'] as const;
 const READING = [...SURFACES, 'accent-subtle', 'code-bg'] as const;
@@ -556,21 +555,15 @@ export const PAIRS: readonly Pair[] = [
   ...cross(['work-focus'], WORK, BOUNDARY, 'the keyboard focus ring in the projects product'),
   ...cross(
     ['work-focus'],
-    [...NAV, NAV_RAIL_HOVER],
+    [...NAV],
     BOUNDARY,
-    'the keyboard focus ring on the rail and in a module’s left menu, the current row and a hovered door too (D-437)',
+    'the keyboard focus ring on the rail and in a module’s left menu, the current row too (D-437)',
   ),
   ...cross(
     ['focus-on-inverse'],
     ['toast-bg'],
     BOUNDARY,
     'the keyboard focus line on a toast’s action, on the dark toast in both themes',
-  ),
-  ...cross(
-    ['nav-ink', 'nav-ink-muted'],
-    [NAV_RAIL_HOVER],
-    TEXT,
-    'a door’s name and glyph, and a shared place’s glyph, under the pointer on the rail (D-437)',
   ),
   ...cross(['focus-ring'], TABLE_ROWS, BOUNDARY, 'the keyboard focus ring on a table row'),
   ...cross(
@@ -753,7 +746,6 @@ export const EXEMPT: Readonly<Record<string, string>> = {
   'nav-hover': 'a background; it is the `background` of the pairs above',
   'nav-selected': 'a background; it is the `background` of the pairs above',
   'nav-border': 'decorative: a divider inside navigation that carries no meaning',
-  'nav-rail-hover': 'a background; it is the `background` of the pairs above',
   'switch-track':
     'the track of a switch that is off, under its white knob: the switch also has its words beside it and its knob’s place, and it looks as it did before the control edge turned opaque (D-390)',
   ...Object.fromEntries(

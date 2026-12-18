@@ -174,7 +174,6 @@
   --nav-rail: #08080a;
   --nav-surface: #0d0d10;
   --nav-hover: #1a1a1f;
-  --nav-rail-hover: #1a1a1f;
   --nav-selected: #232b47;
   --work-nav-count: #2a2a31;
   --nav-border: rgba(255, 255, 255, 0.06);
@@ -422,7 +421,6 @@
   --nav-rail: #e5e9f4;
   --nav-surface: #f3f5fa;
   --nav-hover: #e7ebf6;
-  --nav-rail-hover: #dbe1f2;
   --nav-selected: #d9e3fb;
   --work-nav-count: #d5dcee;
   --nav-border: rgba(40, 56, 120, 0.1);
@@ -670,7 +668,6 @@
   --nav-rail: #16162b;
   --nav-surface: #22223f;
   --nav-hover: #272745;
-  --nav-rail-hover: #272745;
   --nav-selected: #282e56;
   --work-nav-count: #30305a;
   --nav-border: #34345a;

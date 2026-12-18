@@ -36,7 +36,6 @@ export const colorTokens = [
   'nav-rail',
   'nav-surface',
   'nav-hover',
-  'nav-rail-hover',
   'nav-selected',
   'work-nav-count',
   'nav-border',

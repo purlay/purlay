@@ -146,9 +146,12 @@ export const arrive = (
     return null;
   }
   const to: Keyframe = { transform: 'none', opacity: 1 };
+  // A calm fade starts from nothing, or from where an element part drawn is (a change turned back before it was done).
+  const opacity = from['opacity'];
+  const partDrawn = typeof opacity === 'number' && opacity > 0 && opacity < 1;
   const start: readonly Keyframe[] = frozen(element)
     ? []
-    : [played.calm ? { opacity: 0, transform: 'none' } : from];
+    : [played.calm ? { opacity: partDrawn ? opacity : 0, transform: 'none' } : from];
   const animation = element.animate([...start, to], {
     duration: played.duration,
     delay: played.delay,

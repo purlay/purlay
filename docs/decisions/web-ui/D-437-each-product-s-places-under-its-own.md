@@ -1,6 +1,6 @@
 # D-437. Each product's places under its own door on the rail, one navigation family — amends D-376, D-379, D-390, D-400
 
-*Amended by D-438: the rail is v0.14.0's layout again — the doors, a hairline, then the open module's places alone: chat's Inbox, Search, Mentions and Saved on a chat or core screen, Projects' Overview, My work, No project and Search on a Projects screen; no tray, no shared foot, no names under places on a phone, each place its own Tab stop, the rail's hover `nav-hover`.*
+*Amended by D-438: the rail is v0.14.0's layout again — the doors, a hairline, then the open module's places alone: chat's Inbox, Search, Mentions and Saved on a chat or core screen, Projects' Overview, My work, No project and Search on a Projects screen; no tray, no shared foot, no names under places on a phone, each place its own Tab stop, the rail's hover `nav-hover` and `nav-rail-hover` retired.*
 
 **Decided (the owner, 2026-12-18: the rail sub-navigation design, its ten choices K1–K10 taken as recommended).** The rail
 drew the products' doors and then chat's places (Inbox, Search, Mentions, Saved) whichever product was open, and Projects'

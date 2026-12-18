@@ -12,9 +12,11 @@ changed too: the order of its places, their ground, its hover, the inbox count's
    slides between them, a hairline, then **the open module's places** in its manifest's order, the core's Updates where chat
    does not run, and the person at the foot. No tray, no places under a door, no shared foot (`shared` is gone).
 2. **Chat is v0.14.0's, place for place.** On a chat screen, and on a core screen (Settings, Updates) where the first door is
-   chat's: **Inbox** (with its count), **Search**, **Mentions**, **Saved**, on the rail's ground. The hover is `nav-hover`,
-   the inbox count's ring is the `border-marker` in the rail's colour, each place is its own Tab stop, and a place on a phone
-   is a finger-wide square with no name under it, all as before D-437.
+   chat's: **Inbox** (with its count), **Search**, **Mentions**, **Saved**, on the rail's ground. The hover is `nav-hover`
+   (D-437's `nav-rail-hover` is retired with its pairs), the inbox count's ring is the `border-marker` in the rail's colour,
+   each place is its own Tab stop, and a place on a phone is a finger-wide square with no name under it, all as before D-437.
+   In a workspace without chat a core screen draws Projects' places above Updates, by the same rule: they were the rows of
+   Projects' column there before D-437, and the rail is where they are now.
 3. **Projects shows Projects' places and nothing of chat's.** On a Projects screen: **Overview**, **My work** and
    **No project** with their counts (D-437's neutral chip, ringed in the rail's colour as the inbox count is) and **Search**,
    which opens the command palette. No Inbox, Mentions, Saved or chat's Search. The Chat door stays: it is the way back.

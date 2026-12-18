@@ -25,7 +25,8 @@ tinted, which D-400 then took back. The rail's hover in light was 1.02:1 on the 
    the column a short step under the workspace's band. On a Projects screen exactly one place is `aria-current="page"`: the
    rail's. My work's and No project's counts are a small neutral chip at the place's corner (`work-nav-count` with `nav-ink`,
    ringed by the tray's ground) and are said as what they count (*4 open items*, *12 items*); none at 0, none while loading
-   or after a failed read, never a stale number (MW4).
+   or after a failed read, never a stale number; a count that changes lifts by a hair and settles, as it did in the sidebar
+   (MW4).
 4. **One navigation family in both modules (K1).** The rail and the sidebar are chat's `nav-*` tokens in chat and in
    Projects: `work-nav-surface`, `work-nav-selected`, `work-nav-hover` and `work-nav-border` are retired. One value is new,
    `nav-rail-hover` (light `#dbe1f2`, the retired `work-nav-hover`'s own; dark `#1a1a1f`; midnight `#272745`), the rail's hover

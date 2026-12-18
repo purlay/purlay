@@ -338,8 +338,9 @@ const Sections = ({
             className={cn(
               'flex shrink-0 flex-col',
               // A section's head a step apart from what is above it: a band of its own between sections, and a short one under
-              // the workspace's band when it heads the column (Projects, whose places are the rail's, D-437).
-              section.label !== undefined && (index > 0 ? 'mt-5' : 'mt-2'),
+              // the workspace's band when it heads the column (Projects, whose places are the rail's, D-437): 8px with the list's
+              // own 4px, which keep a row's focus ring whole.
+              section.label !== undefined && (index > 0 ? 'mt-5' : 'mt-1'),
             )}
           >
             {section.label === undefined ? null : (

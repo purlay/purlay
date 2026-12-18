@@ -15,22 +15,29 @@ changed too: the order of its places, their ground, its hover, the inbox count's
    chat's: **Inbox** (with its count), **Search**, **Mentions**, **Saved**, on the rail's ground. The hover is `nav-hover`
    (D-437's `nav-rail-hover` is retired with its pairs), the inbox count's ring is the `border-marker` in the rail's colour,
    each place is its own Tab stop, and a place on a phone is a finger-wide square with no name under it, all as before D-437.
-   In a workspace without chat a core screen draws Projects' places above Updates, by the same rule: they were the rows of
-   Projects' column there before D-437, and the rail is where they are now.
+   In a workspace without chat a core screen draws no product's places: its doors, the hairline and Updates, as v0.14.0
+   drew it (the owner, 2026-12-18). The rule names no module: a core screen opens the places of the module whose door is
+   the core's front door (chat's), and none where no running module's is.
 3. **Projects shows Projects' places and nothing of chat's.** On a Projects screen: **Overview**, **My work** and
    **No project** with their counts (D-437's neutral chip, ringed in the rail's colour as the inbox count is) and **Search**,
    which opens the command palette. No Inbox, Mentions, Saved or chat's Search. The Chat door stays: it is the way back.
 4. **Kept from D-437:** the one navigation family (the four `work-nav-*` tones stay retired), Projects' sidebar of projects
-   alone, the manifest's `door`, `alsoOn`, `counter`, `railCounts` and `opens: 'palette'`, and, in the phone's drawer, a
-   door that keeps the drawer open with focus on itself.
-5. **Motion.** The tint slides between doors as before; the open module's places drop in under the hairline over
-   `duration-arrive` from `space-2` above (a fade over `duration-calm` under reduced motion). D-437's 300 ms of ghosts, tray
-   and sliding doors is gone with the tray. Focus on a place that leaves with its module goes to that module's door.
+   alone, and the manifest's `door`, `alsoOn`, `counter`, `railCounts` and `opens: 'palette'`. Not kept: D-437's drawer
+   that a door left open. On a phone a door closes the drawer, Chat's included, and focus goes to the page, as v0.14.0 did
+   (the owner, 2026-12-18).
+5. **Motion, as v0.14.0.** The tint slides between doors as before, and the places change with no motion of their own (the
+   owner, 2026-12-18). D-437's 300 ms of ghosts, tray and sliding doors is gone, and so is its fix for a slide turned back
+   part way: with no slide, nothing can be part drawn. Focus on a place that leaves with its module goes to that module's
+   door.
+6. **No inbox count in Projects.** The inbox's count is drawn only on chat's Inbox place. A Projects screen shows it nowhere,
+   and a new assignment is seen back in chat (the owner, 2026-12-18).
 
 **Rejected.**
 - **D-437's tray kept for Projects alone**: two layouts for one rail, and the left menu would still not be as it was.
 - **Chat's places on every screen, as in v0.14.0**: that is the link to chat's inbox in Projects that the owner rejected.
 - **Inbox and Mentions kept at the foot**: the same.
+- **The places dropping in on a module change, a door keeping the phone's drawer open, Projects' places on a chatless core
+  screen**: built and then turned down by the owner (2026-12-18), as changes to the rail as it was.
 
 **Cost of reversing.** Going back to D-437 is `git revert` of this change: the manifest's `shared`, the tray, its motion
 and the rail as one Tab stop come back, with their tests and the phone's name exception. Half a day.

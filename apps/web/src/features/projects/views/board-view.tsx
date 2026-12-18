@@ -1623,6 +1623,9 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
       />
     );
   };
+  // `CardSlot` draws a card again only when a prop differs by shallow compare, and its `draw` ref never does: any state
+  // `drawCard` reads must reach it as a prop, in `cardInputs` or as a per-card flag below, or a card keeps showing it stale.
+  // The "from elsewhere" tests in board-view.test.tsx fail when a flag or `work` is left out.
   const latestDrawCard = useRef(drawCard);
   latestDrawCard.current = drawCard;
   // What every card's drawing reads beyond its own state: a change of any of these draws every card again; a pickup, a move,

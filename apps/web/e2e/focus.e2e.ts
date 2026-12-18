@@ -312,8 +312,7 @@ test.describe('focus', () => {
     await page.goto(made.path);
     await shellReady(page);
     const sidebar = await openNav(page);
-    // The rail is shell chrome Chat shares with Projects (owner, 2026-12-04): every place a lone control, offset 0, whole. It
-    // is one Tab stop, walked by ↓ (D-437).
+    // The rail is shell chrome Chat shares with Projects (owner, 2026-12-04): every place a lone control, offset 0, whole.
     await page
       .getByRole('navigation', { name: 'Places' })
       .getByRole('link', { name: 'Chat' })
@@ -321,11 +320,11 @@ test.describe('focus', () => {
     const rail: string[] = [];
     for (let step = 0; step < 20; step++) {
       const ring = await shellRingOfFocused(page);
-      if (ring?.stop !== 'rail' || rail.includes(ring.name)) break;
+      if (ring?.stop !== 'rail') break;
       expect(ring.offset, `the rail's “${ring.name}”`).toBe(RING_OFFSET_OF.rail);
       expect(ring.cut, `the rail's “${ring.name}”: nothing cuts it`).toEqual([]);
       rail.push(ring.name);
-      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('Tab');
     }
     expect(rail.length, `the rail's stops: ${rail.join(', ')}`).toBeGreaterThan(3);
     // The head band: the workspace's name, Hide sidebar (or Close navigation in the drawer), Sidebar options.

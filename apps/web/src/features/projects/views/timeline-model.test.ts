@@ -13,6 +13,7 @@ import {
   dayNumber,
   daysLate,
   isWeekend,
+  labelsTouch,
   nearestZoom,
   rangeOf,
   rollupsOf,
@@ -291,5 +292,16 @@ describe('the scale', () => {
     ]);
     // A window that opens on a Sunday still shades it, from the Saturday before.
     expect(weekendsIn(at('2026-12-13'), at('2026-12-14')).map(dayName)).toEqual(['2026-12-12']);
+  });
+});
+
+describe('the Today flag and the scale', () => {
+  test('a label touches the flag when their words would run into each other, with a gap kept', () => {
+    // The flag's words run from 764 to 858 (a measured Week zoom); "21 Ara" starts at 851.
+    expect(labelsTouch({ from: 764, to: 858 }, { from: 851, to: 881 }, 4)).toBe(true);
+    expect(labelsTouch({ from: 764, to: 858 }, { from: 861, to: 900 }, 4)).toBe(true);
+    expect(labelsTouch({ from: 764, to: 858 }, { from: 863, to: 900 }, 4)).toBe(false);
+    expect(labelsTouch({ from: 764, to: 858 }, { from: 700, to: 757 }, 4)).toBe(false);
+    expect(labelsTouch({ from: 764, to: 858 }, { from: 700, to: 761 }, 4)).toBe(true);
   });
 });

@@ -362,6 +362,16 @@ export const scaleOf = (
   }
 };
 
+/** The stretch of a line a label's words cover, in px. */
+export interface Run {
+  readonly from: number;
+  readonly to: number;
+}
+
+/** Whether two labels' words, with `gap` px kept between them, would run into each other. */
+export const labelsTouch = (a: Run, b: Run, gap: number): boolean =>
+  a.from < b.to + gap && b.from < a.to + gap;
+
 /** Each Saturday whose weekend touches the days `from` to `to`: the grid shades it and the Sunday after. */
 export const weekendsIn = (from: number, to: number): readonly number[] => {
   const saturdays: number[] = [];

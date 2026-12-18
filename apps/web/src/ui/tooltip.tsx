@@ -16,7 +16,7 @@ import { cn } from './cn';
 import { Kbd } from './kbd';
 
 /** Long enough that moving across a toolbar does not light every tip; short enough to feel answered. */
-const OPEN_DELAY_MS = 400;
+export const OPEN_DELAY_MS = 400;
 /** Once one tip is open, the next one right beside it opens at once. */
 const SKIP_DELAY_MS = 300;
 
@@ -57,20 +57,8 @@ const quietFocus = (trigger: HTMLElement): boolean =>
   !trigger.matches(':focus-visible') &&
   !trigger.matches(':hover');
 
-/** Whether the trigger, or something inside it, shows words cut off by an ellipsis: only then is a full form worth saying. */
-const clipsWords = (trigger: HTMLElement): boolean =>
-  [trigger, ...Array.from(trigger.querySelectorAll<HTMLElement>('*'))].some(
-    (element) =>
-      element.scrollWidth > element.clientWidth &&
-      getComputedStyle(element).textOverflow === 'ellipsis',
-  );
-
-const mayOpen = (trigger: HTMLElement | null, onlyWhenClipped: boolean): boolean =>
-  trigger !== null &&
-  !opensAMenu(trigger) &&
-  !behindADialog(trigger) &&
-  !quietFocus(trigger) &&
-  (!onlyWhenClipped || clipsWords(trigger));
+const mayOpen = (trigger: HTMLElement | null): boolean =>
+  trigger !== null && !opensAMenu(trigger) && !behindADialog(trigger) && !quietFocus(trigger);
 
 interface TooltipProps {
   readonly content: string;
@@ -90,14 +78,9 @@ interface TooltipProps {
    * control inside such a dialog would otherwise open under it, unseen.
    */
   readonly layer?: 'page' | 'dialog';
-  /**
-   * For a trigger whose own words are the content, a title the row cuts with an ellipsis: the tip opens only while some of
-   * them are cut, so a title that fits is not said twice.
-   */
-  readonly onlyWhenClipped?: boolean;
 }
 
-const slipClasses =
+export const slipClasses =
   'work-type z-popover flex max-w-tip items-center gap-1 rounded-chip bg-toast-bg px-2 py-1 text-fine text-toast-ink animate-pop-in data-[state=closed]:animate-pop-out';
 
 export const Tooltip = ({
@@ -107,7 +90,6 @@ export const Tooltip = ({
   side = 'top',
   look = 'card',
   layer = 'page',
-  onlyWhenClipped = false,
 }: TooltipProps): React.JSX.Element => {
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -115,7 +97,7 @@ export const Tooltip = ({
     <RadixTooltip.Root
       open={open}
       onOpenChange={(next) => {
-        setOpen(next && mayOpen(trigger.current, onlyWhenClipped));
+        setOpen(next && mayOpen(trigger.current));
       }}
     >
       <RadixTooltip.Trigger

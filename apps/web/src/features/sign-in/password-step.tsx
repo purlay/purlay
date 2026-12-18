@@ -19,6 +19,7 @@ import { useApi } from '../../data/api-provider';
 import { isLibraryFailure } from '../../data/errors';
 import { keys } from '../../data/keys';
 import { useI18n } from '../../i18n/i18n-provider';
+import { Icon } from '../../components/icon';
 import { Link } from '../../router/router-provider';
 import { announce } from '../../ui/announcer';
 import { isOnline } from '../../ui/online';
@@ -219,6 +220,7 @@ export const PasswordStep = ({
     }
     working.current = true;
     setAsking(true);
+    announce('polite', t('signIn.email.busy'));
     const answer = await requestLink(address);
     working.current = false;
     setAsking(false);
@@ -229,14 +231,18 @@ export const PasswordStep = ({
     }
   };
 
+  // A refusal while a wait holds the step is said before it, and the wait stays in view, since Sign in is still held.
   const words =
-    wait.minutes === null
-      ? (refusal?.words ?? null)
-      : t('signIn.password.tooMany', { count: wait.minutes });
+    [
+      refusal?.words,
+      wait.minutes === null ? undefined : t('signIn.password.tooMany', { count: wait.minutes }),
+    ]
+      .filter((sentence) => sentence !== undefined)
+      .join(' ') || null;
   const answer = (
     <AnswerLine
       id={answerId}
-      tone={wait.minutes === null ? 'refused' : 'wait'}
+      tone={refusal === null && wait.minutes !== null ? 'wait' : 'refused'}
       words={words}
       capsLock={capsLock ? t('signIn.capsLock') : null}
     />
@@ -320,7 +326,7 @@ export const PasswordStep = ({
           <div data-glides="">
             <SubmitButton
               phase={phase}
-              held={wait.minutes !== null}
+              held={wait.minutes !== null || asking}
               busyLabel={t('signIn.password.busy')}
               doneLabel={t('signIn.password.done')}
             >
@@ -337,7 +343,15 @@ export const PasswordStep = ({
                   void askForLink();
                 }}
               >
-                {t('signIn.email.linkInstead')}
+                {/* Its own row, so the ring keeps its place beside the words where a finger makes the link a block. */}
+                <span className="flex items-center gap-1-5">
+                  {asking && (
+                    <span aria-hidden="true" className="action-spin inline-flex">
+                      <Icon name="working" />
+                    </span>
+                  )}
+                  {t(asking ? 'signIn.email.busy' : 'signIn.email.linkInstead')}
+                </span>
               </button>
             </div>
           )}
@@ -351,7 +365,7 @@ export const PasswordStep = ({
         <div data-glides="">
           <SubmitButton
             phase={asking ? 'busy' : 'idle'}
-            busyLabel={t('signIn.email.submit')}
+            busyLabel={t('signIn.email.busy')}
             doneLabel={t('signIn.email.submit')}
           >
             {t('signIn.email.submit')}

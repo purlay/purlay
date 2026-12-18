@@ -709,6 +709,7 @@ export const tr = {
   'signIn.email.sent':
     '{email} e-postayla oturum açabiliyorsa bağlantı yolda. Bir kez ve {minutes} dakika boyunca çalışır.',
   'signIn.email.another': 'Başka bir adres kullan',
+  'signIn.email.busy': 'Bağlantı gönderiliyor',
   'signIn.email.missing': 'E-posta adresinizi girin.',
   'signIn.email.invalid': 'Bu bir e-posta adresi değil.',
   'signIn.email.unavailable': 'Bu sunucuda e-postayla oturum açılamıyor.',

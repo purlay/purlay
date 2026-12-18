@@ -22,6 +22,8 @@ import { renderApp } from '../../testing/render';
 import { person } from '../../testing/user';
 import { healthIn } from './overview-filter';
 import { shortDay } from './health-words';
+import { ITEM_VIEWS } from './views/item-views';
+import { preloadView } from './views/view-chunks';
 
 installDom();
 
@@ -190,6 +192,13 @@ const visit = async (
   view: 'table' | 'dashboard' = 'table',
 ): Promise<Awaited<ReturnType<typeof renderApp>>> => {
   localStorage.setItem(VIEW_KEY, JSON.stringify(view));
+  // What the Overview opens are chunks of their own: read before the render, so a cold run (CI's, every file a fresh
+  // transpile) does not find the opened item or project still loading when the test looks (as #1810, #1707).
+  await Promise.all([
+    import('./opened-item'),
+    import('./opened-project'),
+    preloadView(ITEM_VIEWS[0]),
+  ]);
   const rendered = await renderApp(<Outlet />, {
     path,
     api,

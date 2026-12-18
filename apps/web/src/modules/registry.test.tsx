@@ -14,7 +14,13 @@ import { sectionsFor } from '../features/settings/sections';
 import { installDom } from '../testing/dom';
 import { renderApp } from '../testing/render';
 import { ShortcutList } from '../features/shortcuts/shortcuts-dialog';
-import type { ModuleManifest, ModuleNotice, ModuleSettingsPage, ModuleShortcut } from './manifest';
+import type {
+  ModuleManifest,
+  ModuleNotice,
+  ModuleRail,
+  ModuleSettingsPage,
+  ModuleShortcut,
+} from './manifest';
 import { AUDIT_ACTIONS, CORE_AUDIT_ACTIONS, PROJECTS_NOTIFICATION_KINDS } from '@purlay/types';
 import { MODULES, auditActionsOf, noticesOf, running, sidebarModule } from './registry';
 import { NAV_GLYPHS } from '../components/drawn-glyphs';
@@ -105,6 +111,33 @@ describe('every module’s product door (design §6.10)', () => {
     expect(doorProblems({ id: 'projects', rail: [{ route: 'inbox', door: true }] })).toEqual([
       "projects's door opens inbox, a route of chat",
     ]);
+  });
+});
+
+describe('a module’s rail (design §6.10)', () => {
+  // The rule is the type's (`ModuleRail`): a rail with places and no door draws nothing, which only an end-to-end test saw once.
+  test('is empty, or starts with its one door: the compiler refuses the rest', () => {
+    const door = {
+      route: 'projectsOverview',
+      glyph: 'projects',
+      label: 'projects.title',
+      door: true,
+    } as const;
+    const place = { route: 'projectsMine', glyph: 'person', label: 'projects.mine.title' } as const;
+    const none: ModuleRail = [];
+    const doorOnly: ModuleRail = [door];
+    const doorThenPlaces: ModuleRail = [
+      door,
+      place,
+      { opens: 'palette', glyph: 'search', label: 'search.title' },
+    ];
+    // @ts-expect-error places and no door: the rail would draw nothing
+    const noDoor: ModuleRail = [place];
+    // @ts-expect-error a second door
+    const twoDoors: ModuleRail = [door, door];
+    // @ts-expect-error a door that is not first
+    const lateDoor: ModuleRail = [place, door];
+    expect([none, doorOnly, doorThenPlaces, noDoor, twoDoors, lateDoor]).toHaveLength(6);
   });
 });
 

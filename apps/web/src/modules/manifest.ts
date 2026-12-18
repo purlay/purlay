@@ -78,6 +78,18 @@ interface RailPalette {
   readonly label: PlainKey;
 }
 
+/** The module's door: the one place that stands for the module on the rail. */
+type RailDoor = RailPlace & { readonly door: true };
+
+/** An entry under the door, shared at the foot, or the palette's: never a second door. */
+type RailBeyondDoor = (RailPlace & { readonly door?: never }) | RailPalette;
+
+/**
+ * Nothing on the rail, or the module's one door first and then its entries. The rail draws a module only through its door
+ * (`railOf`), so entries without one would draw nothing, silently: the type refuses that, and a second door, at compile time.
+ */
+export type ModuleRail = readonly [] | readonly [RailDoor, ...RailBeyondDoor[]];
+
 /** The counts a module hands up for its rail places, by the ids its entries name (`counter`), as they change. */
 export type RailCounts = Readonly<Record<string, number | undefined>>;
 
@@ -165,7 +177,7 @@ export interface ModuleManifest {
   /** What stands in for a screen while its chunk loads: the shell's bar with a skeleton, or the skeleton alone. */
   readonly waiting: 'bar' | 'plain';
   readonly routes: Readonly<Record<string, ModuleRoutePath>>;
-  readonly rail: readonly (RailPlace | RailPalette)[];
+  readonly rail: ModuleRail;
   /** What only the module's data knows for its rail places (My work's open items): loaded once its places are open. */
   readonly railCounts?: () => Promise<{ readonly default: RailCountSource }>;
   /**

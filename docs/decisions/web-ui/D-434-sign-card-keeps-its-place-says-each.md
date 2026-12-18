@@ -16,8 +16,10 @@ said which server the password was typed into, and the workspace arrived as a bl
 3. **An answer is said once** (`ui/announcer.tsx`). A field is described by its answer, so moving focus there reads it; the two live
    regions say only what focus does not. A wrong pair marks the password, selects it and focuses it. The words never say
    whether an account exists, and never "locked".
-4. **Too many attempts is a wait.** The button is held for the time the server named, the minutes count down silently, and
-   another address lets go of it, since the count is per address. The server refuses as before: the hold is a courtesy.
+4. **Too many attempts is a wait.** The button is held for the time the server named — `Retry-After` from the password's
+   throttle, `X-Retry-After` from the sign-in library's own limit on the second step, a minute where it named none — and told in
+   whole minutes, so ten seconds reads as one minute. The minutes count down silently, and another address lets go of it,
+   since the count is per address. The server refuses as before: the hold is a courtesy.
 5. **The button has three faces** (`ui/submit-button.tsx`) and keeps focus while it works. *Signed in* is said only once the
    identity has been read (`use-identity.ts`, at most 15 s): a `200` whose cookie did not stay is *Signing in could not be
    completed*, with the button back.

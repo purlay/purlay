@@ -4,7 +4,7 @@
  * is one the accessibility audit objects to. The server's answers are told here; a real password and a real code are
  * `two-factor.e2e.ts`'s.
  */
-import type { Page, Route } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { STILL } from '../screenshot-tolerance';
 
@@ -189,6 +189,15 @@ test.describe('the sign-in card', () => {
         expect(await small()).toEqual([]);
       });
     }
+  });
+
+  test('the other ways in are read at the size of Sign in', async ({ page }) => {
+    await arrive(page);
+    const size = (target: Locator): Promise<string> =>
+      target.evaluate((element) => getComputedStyle(element).fontSize);
+    const signIn = await size(page.getByRole('button', { name: 'Sign in', exact: true }));
+    for (const name of ['Continue with Acme SSO', 'Continue with GitHub', 'Continue with Google'])
+      expect(await size(page.getByRole('link', { name }))).toBe(signIn);
   });
 
   /** How tall a band a press finds a target in: the rows along its middle, from well above it to well below, that reach it. */

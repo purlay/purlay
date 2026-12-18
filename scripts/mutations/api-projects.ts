@@ -1384,6 +1384,18 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/references.integration.test.ts'],
   },
   {
+    id: 'row-hash-unseeded',
+    why: 'two rows that trade a value sum alike, and the snapshot, the dashboard and the Overview answer 304 over the change',
+    file: 'apps/api/src/features/projects/row-hash.ts',
+    find: "    builder.fn('uuid_hash_extended', [id, builder.lit(0)]),\n",
+    replace: '    builder.lit(0),\n',
+    tests: [
+      'apps/api/src/features/projects/http/snapshot.integration.test.ts',
+      'apps/api/src/features/projects/http/dashboard.integration.test.ts',
+      'apps/api/src/features/projects/http/overview.integration.test.ts',
+    ],
+  },
+  {
     id: 'snapshot-validator-forgets-a-far-start',
     why: "a far item's start moved alone answers 304 over a snapshot whose arrows have moved (D-397)",
     file: 'apps/api/src/features/projects/snapshot.ts',

@@ -376,8 +376,8 @@ test.describe('at a phone width', () => {
       await expect(panel.getByRole('navigation', { name: 'Places' })).toBeVisible();
       await expect(panel.locator('aside')).toBeVisible();
       // Radix hides the page behind the panel from the accessibility tree, the toggle included, so
-      // it is found by its attribute and not by its role.
-      await expect(page.locator('button[aria-haspopup="dialog"]')).toHaveAttribute(
+      // it is found by its attributes and not by its role (the rail's Search opens a dialog too, and says no state).
+      await expect(page.locator('button[aria-haspopup="dialog"][aria-expanded]')).toHaveAttribute(
         'aria-expanded',
         'true',
       );

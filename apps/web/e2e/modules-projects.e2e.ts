@@ -91,10 +91,10 @@ test.describe('a server with projects alone', () => {
     for (const name of ['Chat', 'Inbox', 'Saved', 'Drafts and sent', 'Search', 'Open questions']) {
       await expect(rail.getByRole('link', { name, exact: true })).toHaveCount(0);
     }
-    // Projects' own sidebar: its places, and no channel.
-    const projects = sidebar.getByRole('navigation', { name: 'Projects' });
-    await expect(projects.getByRole('link', { name: 'Overview' })).toBeVisible();
-    await expect(projects.getByRole('link', { name: /^No project/ })).toBeVisible();
+    // Projects' places under its door (D-437), and its own sidebar: its projects, and no channel.
+    await expect(rail.getByRole('link', { name: 'Overview' })).toBeVisible();
+    await expect(rail.getByRole('link', { name: /^No project/ })).toBeVisible();
+    await expect(sidebar.getByRole('navigation', { name: 'Projects' })).toBeVisible();
     await expect(sidebar.getByRole('navigation', { name: 'Channels' })).toHaveCount(0);
 
     // Updates from the core, in the person's words, opening the item's place.

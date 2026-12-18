@@ -28,12 +28,8 @@ const RAISED: Readonly<Record<Theme, string>> = {
   light: 'rgb(255, 255, 255)',
   dark: 'rgb(27, 27, 30)',
 };
-/** The projects' left menu, a step apart from its page (D-390), and chat's sidebar, which keeps its own ground. */
-const WORK_MENU: Readonly<Record<Theme, string>> = {
-  light: 'rgb(228, 233, 245)',
-  dark: 'rgb(25, 25, 29)',
-};
-const CHAT_MENU: Readonly<Record<Theme, string>> = {
+/** The left menu's ground, one navigation family in chat and in Projects (D-437). */
+const MENU: Readonly<Record<Theme, string>> = {
   light: 'rgb(243, 245, 250)',
   dark: 'rgb(13, 13, 16)',
 };
@@ -423,7 +419,7 @@ test.describe('the projects’ screens hold the approved design’s colours', ()
     }
   });
 
-  test('the menu, the table’s frame and its head band each stand on their own ground, and chat’s sidebar keeps its own (D-390)', async ({
+  test('the menu, the table’s frame and its head band each stand on their own ground, the menu on chat’s (D-390, D-437)', async ({
     page,
     signIn,
     api,
@@ -442,7 +438,7 @@ test.describe('the projects’ screens hold the approved design’s colours', ()
       await projectReady(page, name);
       await setTheme(page, theme);
       expect(await backgroundOf(page, '[data-shell="sidebar"]'), say('the projects’ menu')).toBe(
-        WORK_MENU[theme],
+        MENU[theme],
       );
       const frame = await page
         .locator('[data-item-row]')
@@ -460,7 +456,7 @@ test.describe('the projects’ screens hold the approved design’s colours', ()
       await shellReady(page);
       await setTheme(page, theme);
       expect(await backgroundOf(page, '[data-shell="sidebar"]'), say('chat’s sidebar')).toBe(
-        CHAT_MENU[theme],
+        MENU[theme],
       );
     }
   });

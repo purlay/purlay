@@ -229,7 +229,8 @@ export const PasswordStep = ({
     working.current = false;
     setAsking(false);
     announce('polite', '');
-    if (answer === 'sent') onLinkSent({ ...now, email: address });
+    // The password was not what was used: it is not kept while the link is on its way.
+    if (answer === 'sent') onLinkSent({ email: address, password: '' });
     else if (answer !== 'stopped') {
       if (answer.field === 'email') refuse('email', answer.message);
       else say(answer.message);

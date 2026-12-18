@@ -348,6 +348,7 @@
   --height-picker-row: var(--size-picker-row);
   --container-door: var(--size-door);
   --container-key: var(--size-key);
+  --container-key-wide: var(--size-key-wide);
   --container-props-label: var(--size-props-label);
   --container-props-label-narrow: var(--size-props-label-narrow);
   --container-progress: var(--size-progress);
@@ -355,6 +356,7 @@
   --height-template: var(--size-template);
   --height-board-min: var(--size-board-min);
   --container-col-health: var(--size-col-health);
+  --container-col-project: var(--size-col-project);
   --container-col-due: var(--size-col-due);
   --container-col-lead: var(--size-col-lead);
   --container-col-lead-narrow: var(--size-col-lead-narrow);

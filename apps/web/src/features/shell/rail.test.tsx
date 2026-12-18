@@ -197,9 +197,48 @@ describe('the rail', () => {
         '/w/acme/inbox?category=mentions',
       );
       // A count is a neutral chip, never the inbox's red: red is for what waits for you.
-      const chip = within(group).getByText('4');
-      expect(chip.className).toContain('bg-work-nav-count');
-      expect(chip.className).not.toContain('bg-danger-fill');
+      const chip = within(group).getByText('4').closest<HTMLElement>('[data-rail-tally]');
+      expect(chip?.className).toContain('bg-work-nav-count');
+      expect(chip?.className).not.toContain('bg-danger-fill');
+    });
+
+    test('a count that changes lifts by a hair and settles, so the change is seen; the first one does not (MW4)', async () => {
+      let mine = 4;
+      const api = aSignedInApi({
+        me: () => Promise.resolve({ ...aSession(), modules: ['chat', 'projects'] }),
+        workItems: () => Promise.resolve({ data: [], nextCursor: null }),
+        projectOverview: () => Promise.resolve({ rows: [], myOpenCount: mine, noProjectCount: 0 }),
+        inbox: () => Promise.resolve({ data: [], nextCursor: null, unreadCount: 0 }),
+      });
+      const lifted: unknown[] = [];
+      const animate = spyOn(HTMLElement.prototype, 'animate').mockImplementation(function (
+        this: HTMLElement,
+        keyframes,
+      ) {
+        if (this.closest('[data-rail-tally]') !== null) lifted.push(keyframes);
+        return Object.assign(new EventTarget(), { cancel: (): void => undefined }) as Animation;
+      });
+      const root = document.documentElement.style;
+      root.setProperty('--space-0-5', '2px');
+      root.setProperty('--duration-step', '200ms');
+      try {
+        const view = await renderApp(<Outlet />, { path: '/w/acme/projects', api });
+        const rail = await railOf(view);
+        await within(rail).findByRole('link', { name: /^My work ?, 4 open items$/ });
+        expect(lifted).toEqual([]);
+        mine = 5;
+        await act(async () => {
+          await view.world.client.invalidateQueries({ queryKey: ['work-items'] });
+        });
+        await within(rail).findByRole('link', { name: /^My work ?, 5 open items$/ });
+        expect(lifted).toEqual([
+          [{ transform: 'translateY(-2px)' }, { transform: 'none', opacity: 1 }],
+        ]);
+      } finally {
+        animate.mockRestore();
+        root.removeProperty('--space-0-5');
+        root.removeProperty('--duration-step');
+      }
     });
 
     test('Overview is current on New project too, the page it stands for', async () => {

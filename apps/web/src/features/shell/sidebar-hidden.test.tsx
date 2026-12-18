@@ -262,11 +262,18 @@ describe('on a narrow window', () => {
     // Chosen on the phone, a place carries its name under its glyph: the name is the link's own text.
     const mine = within(rail()).getByRole('link', { name: 'My work' });
     expect(mine.querySelector('.max-narrow\\:not-sr-only')?.textContent).toBe('My work');
-    // As the design draws it: centred under the glyph on one line, never broken left-aligned ("Genel bakış").
+    // Centred under the glyph like a door's name, never broken left-aligned ("Genel bakış"), and never wider than the tray:
+    // a long name wraps, a long word ("Kaydedilenler") is hyphenated in the page's language rather than spilling out.
     expect(mine.className.split(' ')).toContain('max-narrow:items-center');
     const nameClasses = mine.querySelector('.max-narrow\\:not-sr-only')?.className.split(' ') ?? [];
-    for (const wanted of ['max-narrow:whitespace-nowrap', 'max-narrow:text-center'])
+    for (const wanted of [
+      'max-narrow:text-center',
+      'max-narrow:max-w-full',
+      'max-narrow:hyphens-auto',
+      'max-narrow:wrap-break-word',
+    ])
       expect(nameClasses).toContain(wanted);
+    expect(nameClasses).not.toContain('max-narrow:whitespace-nowrap');
     await person().click(mine);
     await settle();
     expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects/mine');

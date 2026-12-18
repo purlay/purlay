@@ -99,8 +99,9 @@ export const RailItemContent = ({
     <RailMark glyph={glyph} />
     {ground === 'tray' ? (
       // One name, heard everywhere and seen on a narrow window: two would be a name a screen reader hears twice. Seen, it is
-      // centred under the glyph on one line, as the design draws it, rather than broken with its lines to the left.
-      <span className="sr-only max-narrow:not-sr-only max-narrow:text-center max-narrow:text-door max-narrow:font-normal max-narrow:whitespace-nowrap">
+      // centred under the glyph like a door's, and kept inside the tray: a long name wraps and a long word is hyphenated in
+      // the page's language ("Kaydedilenler"), where one line would spill past the tray's edge.
+      <span className="sr-only max-narrow:not-sr-only max-narrow:max-w-full max-narrow:text-center max-narrow:text-door max-narrow:font-normal max-narrow:hyphens-auto max-narrow:wrap-break-word">
         {label}
       </span>
     ) : (

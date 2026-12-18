@@ -314,6 +314,7 @@ export const PasswordStep = ({
               forgot === 'reset' ? (
                 <Link
                   to="signInReset"
+                  data-door="forgot"
                   className="sign-in-link text-caption"
                   onClick={() => {
                     holdAddress(read().email);

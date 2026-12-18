@@ -1935,6 +1935,17 @@
       inset 0 0 0 var(--stroke-hairline) var(--focus-ring),
       inset 0 0 0 var(--space-12) var(--surface-100);
   }
+  /* "Forgot your password?" stands between the two fields: its target grows up into the gap above, never down over the
+   * password field, which would take the presses at its foot. The growth is an invisible layer, so the focus ring stays
+   * around the words. */
+  & [data-door='forgot'] {
+    position: relative;
+    &::before {
+      content: '';
+      position: absolute;
+      inset: calc(var(--space-2-5) * -1) 0 calc(var(--space-1-5) * -1);
+    }
+  }
   @media (width < 900px) {
     grid-template-columns: minmax(0, 1fr);
     width: min(var(--size-dialog), 100%);
@@ -1983,6 +1994,17 @@
       display: inline-block;
       padding-block: var(--space-3-5);
       margin-block: calc(var(--space-3-5) * -1);
+    }
+    /* A finger's height for "Forgot your password?" fits between the fields only with a little more room between them. */
+    & .sign-in-fields {
+      gap: var(--space-5);
+    }
+    & [data-door='forgot'] {
+      padding-block: 0;
+      margin-block: 0;
+      &::before {
+        inset-block-start: calc(var(--space-5-5) * -1);
+      }
     }
   }
 }

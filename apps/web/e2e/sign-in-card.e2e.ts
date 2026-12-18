@@ -163,19 +163,65 @@ test.describe('the sign-in card', () => {
       }) => {
         await page.setViewportSize(viewport);
         await arrive(page);
+        // A target is as tall as the band of its middle a press finds it in: what a finger meets, padding or a layer included.
         const small = (): Promise<string[]> =>
           page.locator('.sign-in-card :is(a, button, input, summary)').evaluateAll((targets) =>
             targets
               .filter((target) => target.checkVisibility() && target.closest('[inert]') === null)
-              .map((target) => ({ target, box: target.getBoundingClientRect() }))
-              .filter(({ box }) => box.width < 44 || box.height < 44)
-              .map(({ target, box }) => `${target.outerHTML.slice(0, 80)} ${String(box.height)}`),
+              .map((target) => {
+                // A press reaches only what is on the screen: each is looked at where a scroll brings it.
+                target.scrollIntoView({ block: 'center' });
+                const box = target.getBoundingClientRect();
+                let rows = 0;
+                for (let y = Math.floor(box.top) - 40; y < box.bottom + 40; y++) {
+                  const found = document.elementFromPoint(box.left + box.width / 2, y + 0.5);
+                  if (found !== null && target.contains(found)) rows++;
+                }
+                return { target, width: box.width, rows };
+              })
+              .filter(({ width, rows }) => width < 44 || rows < 44)
+              .map(({ target, rows }) => `${target.outerHTML.slice(0, 80)} ${String(rows)}`),
           );
         expect(await small()).toEqual([]);
         await send(page);
         await expect(page.getByRole('textbox', { name: 'Code' })).toBeVisible();
         await expect(page.locator('[data-step]')).toHaveCount(1);
         expect(await small()).toEqual([]);
+      });
+    }
+  });
+
+  /** How tall a band a press finds a target in: the rows along its middle, from well above it to well below, that reach it. */
+  const pressable = (page: Page, name: string): Promise<number> =>
+    page.getByRole('link', { name }).evaluate((target) => {
+      const box = target.getBoundingClientRect();
+      let rows = 0;
+      for (let y = Math.floor(box.top) - 40; y < box.bottom + 40; y++) {
+        const found = document.elementFromPoint(box.left + box.width / 2, y + 0.5);
+        if (found !== null && target.contains(found)) rows++;
+      }
+      return rows;
+    });
+
+  test('Forgot your password? is found over its whole height, never under the password field', async ({
+    page,
+  }) => {
+    await arrive(page);
+    expect(await pressable(page, 'Forgot your password?')).toBeGreaterThanOrEqual(32);
+  });
+
+  test.describe('Forgot your password? under a finger', () => {
+    test.use({ hasTouch: true, isMobile: true });
+    for (const viewport of [
+      { width: 390, height: 844 },
+      { width: 844, height: 390 },
+    ]) {
+      test(`is a finger's height, ${String(viewport.width)}x${String(viewport.height)}`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(viewport);
+        await arrive(page);
+        expect(await pressable(page, 'Forgot your password?')).toBeGreaterThanOrEqual(44);
       });
     }
   });

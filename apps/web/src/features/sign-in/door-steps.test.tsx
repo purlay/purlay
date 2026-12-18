@@ -24,12 +24,16 @@ interface Played {
   readonly frames: readonly Record<string, string>[];
   readonly timing: KeyframeAnimationOptions;
   readonly finish: () => void;
+  readonly cancelled: () => boolean;
 }
 
 let played: Played[] = [];
 const realMatchMedia = window.matchMedia.bind(window);
 
-/** The browser's animations, which the test DOM has none of: what was asked for is kept, and the test ends each. */
+/**
+ * The browser's animations, which the test DOM has none of: what was asked for is kept, and the test ends each. A cancel does
+ * what a browser's does: an animation not yet over rejects its `finished`.
+ */
 const withAnimations = (reduced: boolean): void => {
   for (const [name, value] of Object.entries(TOKENS)) {
     document.documentElement.style.setProperty(name, value);
@@ -37,7 +41,8 @@ const withAnimations = (reduced: boolean): void => {
   Object.defineProperty(window.HTMLElement.prototype, 'animate', {
     configurable: true,
     value(this: HTMLElement, frames: Record<string, string>[], timing: KeyframeAnimationOptions) {
-      const { promise, resolve } = Promise.withResolvers<undefined>();
+      const { promise, resolve, reject } = Promise.withResolvers<undefined>();
+      let cancelled = false;
       played.push({
         step: this.textContent,
         frames,
@@ -45,8 +50,15 @@ const withAnimations = (reduced: boolean): void => {
         finish: () => {
           resolve(undefined);
         },
+        cancelled: () => cancelled,
       });
-      return { finished: promise, cancel: (): void => undefined };
+      return {
+        finished: promise,
+        cancel: (): void => {
+          cancelled = true;
+          reject(new DOMException('The animation was cancelled.', 'AbortError'));
+        },
+      };
     },
   });
   window.matchMedia = (query): MediaQueryList => {
@@ -126,6 +138,23 @@ describe('the steps of the sign-in card', () => {
     }
     await finishAll();
     expect(stepOf(view.container, 'first')).toBeNull();
+  });
+
+  test('going back while a step is still coming: it leaves from where it is, and only the step gone back to stays', async () => {
+    withAnimations(false);
+    const again: DoorStep = { key: 3, content: <p>first again</p> };
+    const view = render(<DoorSteps step={first} back={false} />);
+    view.rerender(<DoorSteps step={second} back={false} />);
+    const coming = played.find((one) => one.step === 'second');
+    view.rerender(<DoorSteps step={again} back={true} />);
+    // Its arrival is let go once its leaving has started from where it is drawn, and nothing waits on it.
+    expect(coming?.cancelled()).toBe(true);
+    expect(stepOf(view.container, 'second')?.hasAttribute('inert')).toBe(true);
+    expect(stepOf(view.container, 'first again')?.hasAttribute('inert')).toBe(false);
+    await finishAll();
+    expect(
+      [...view.container.querySelectorAll('[data-step]')].map((step) => step.textContent),
+    ).toEqual(['first again']);
   });
 
   test('a browser that cannot animate changes the step at once', () => {

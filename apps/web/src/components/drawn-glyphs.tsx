@@ -33,7 +33,7 @@ export const RAIL_GLYPHS = {
     </>
   ),
   saved: <path d="M6.5 4h11a1 1 0 0 1 1 1v15l-6.5-4-6.5 4V5a1 1 0 0 1 1-1Z" />,
-  // Projects' places under its door (D-437), which its sidebar's pages drew before.
+  // Projects' places on the rail (D-437, D-438), which its sidebar's pages drew before.
   overview: (
     <>
       <path d="M5 3.5h4a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1 -1.5 1.5h-4a1.5 1.5 0 0 1 -1.5 -1.5v-4a1.5 1.5 0 0 1 1.5 -1.5Z" />

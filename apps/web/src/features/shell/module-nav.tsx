@@ -4,7 +4,7 @@
  * sections, the folds, one Tab stop with the arrows, the focus rule and the motion. Nothing here names a module.
  *
  * - **One level**: a row the module hands up (a project) links to its route and is the current place while the address is there,
- *   whatever the query (`isCurrentRow`). A module's pages are the rail's places under its door (D-437), not rows here.
+ *   whatever the query (`isCurrentRow`). A module's pages are the rail's places (D-437, D-438), not rows here.
  * - **Focus follows the person**: a row chosen keeps focus on it on a wide window (`keepFocusFor`); in the drawer focus
  *   goes to the page as the drawer closes.
  */

@@ -371,7 +371,7 @@ export const PAIRS: readonly Pair[] = [
     ['button-hover', 'button-secondary-hover'],
     ['table-surface'],
     BUTTON_HOVER_STEP,
-    'a button under the pointer, its fill a step off the container it sits in; its edge firms with it (D-400)',
+    'a button under the pointer, its fill a step off the container it sits in; its edge firms with it (D-400, D-435)',
   ),
   ...cross(
     ['field-edge'],

@@ -56,8 +56,9 @@ const TIER: Readonly<Record<Tier, string>> = {
     PRIMARY_FILL,
     'not-focus-visible:hover:bg-primary-hover not-focus-visible:active:bg-primary-press',
   ),
+  // Its hover is its own, lighter fill in light; the ghost's stays `button-hover` (D-435).
   secondary: cn(
-    'border-button-edge bg-table-surface text-ink shadow-control hover:border-button-edge-hover hover:bg-button-hover active:border-button-edge-hover active:bg-button-press disabled:bg-disabled-bg disabled:text-disabled-ink',
+    'border-button-edge bg-table-surface text-ink shadow-control hover:border-button-edge-hover hover:bg-button-secondary-hover active:border-button-edge-hover active:bg-button-press disabled:bg-disabled-bg disabled:text-disabled-ink',
     OPEN_LOOK,
     'aria-expanded:border-button-edge-hover',
   ),

@@ -86,6 +86,17 @@ describe('a Projects button', () => {
     expect(workButtonClasses('secondary')).not.toContain('work-on-fill');
   });
 
+  test('a secondary hovers to its own lighter fill, a ghost to the ghost fill, and both press to the same one (D-400)', () => {
+    const secondary = workButtonClasses('secondary').split(' ');
+    const ghost = workButtonClasses('ghost').split(' ');
+    expect(secondary).toContain('hover:bg-button-secondary-hover');
+    expect(secondary).not.toContain('hover:bg-button-hover');
+    expect(secondary).toContain('active:bg-button-press');
+    expect(ghost).toContain('hover:bg-button-hover');
+    expect(ghost).not.toContain('hover:bg-button-secondary-hover');
+    expect(ghost).toContain('active:bg-button-press');
+  });
+
   test('every tier lets the keyboard’s outline sit on it, a filled one too: no gap (owner, 2026-12-03)', () => {
     for (const tier of TIERS) {
       // No tier sets an offset of its own: each takes the screens' one rule, the outline on it (`index.css`).

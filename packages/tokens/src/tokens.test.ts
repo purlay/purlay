@@ -115,11 +115,12 @@ describe('the real token file', () => {
     expect(value('button-secondary-hover', 'midnight')).toBe(value('button-hover', 'midnight'));
     expect(value('button-hover', 'light')).toBe('#e4e7ee');
     expect(value('button-press', 'light')).toBe('#dde1ea');
-    const rules = (background: string) =>
+    const rules = (background: string): typeof PAIRS =>
       PAIRS.filter((pair) => pair.background === background || pair.foreground === background);
     expect(
       rules('button-secondary-hover').some(
-        (pair) => pair.foreground === 'button-secondary-hover' && pair.background === 'table-surface',
+        (pair) =>
+          pair.foreground === 'button-secondary-hover' && pair.background === 'table-surface',
       ),
     ).toBe(true);
     expect(
@@ -129,7 +130,8 @@ describe('the real token file', () => {
     ).toBe(true);
     expect(
       rules('button-secondary-hover').some(
-        (pair) => pair.foreground === 'button-edge-hover' && pair.background === 'button-secondary-hover',
+        (pair) =>
+          pair.foreground === 'button-edge-hover' && pair.background === 'button-secondary-hover',
       ),
     ).toBe(true);
   });

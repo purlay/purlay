@@ -2015,7 +2015,7 @@ project** changes the name, key, lead, dates and the list's types and statuses. 
 offered yet. An archived project is read, never changed, until restored.
 
 **Buttons and states.** A primary action that takes more than a moment shows its wait after 200 ms, turns green with what it
-made for a moment and offers *Try again* on a refusal (D-380); a disabled primary is grey. Loading shows a skeleton of the
+made for a moment and offers *Try again* on a refusal (D-380); a disabled primary is grey; a secondary (white) button under the pointer takes `button-secondary-hover`, a lighter step than the ghost's `button-hover` in light (D-435). Loading shows a skeleton of the
 screen's own shape (a tree's indentation, a board's columns, the dashboard's cards); nothing shifts when data arrives. An
 error says what failed with **Retry**, and a failed request names its *Request ID*. Empty is said once with its one action.
 

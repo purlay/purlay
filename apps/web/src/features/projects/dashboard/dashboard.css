@@ -2100,7 +2100,7 @@
       border-color var(--duration-hover) var(--easing-standard);
   }
   & [data-d~='dchip']:hover {
-    background: var(--button-hover);
+    background: var(--button-secondary-hover);
     border-color: var(--button-edge-hover);
   }
   & [data-d~='dchip'][aria-pressed='true'] {

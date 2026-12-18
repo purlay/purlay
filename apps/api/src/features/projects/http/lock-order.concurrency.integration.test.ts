@@ -426,8 +426,28 @@ const aBranch = async (people: People): Promise<Branch> =>
     return { projectId: made.id, stageId, taskId, subId, otherStageId };
   });
 
+/**
+ * Starts `second` once `first` holds what it takes (it calls `holding`), or once it has ended. A head start in time is lost on
+ * a busy machine: under load the second writer took its rows first, and a race that names its winner failed with no deadlock
+ * in it (the sub-task's write, or the move, told its item was gone).
+ */
+const inTurn = async (
+  first: (holding: () => void) => Promise<string>,
+  second: () => Promise<string>,
+): Promise<[string, string]> => {
+  const held = Promise.withResolvers<undefined>();
+  const holding = (): void => {
+    held.resolve(undefined);
+  };
+  return await Promise.all([first(holding).finally(holding), held.promise.then(second)]);
+};
+
 /** The sub-task reopened as its own write does: its row held first, a moment, then the change that asks for its parent. */
-const reopenTheSubItem = async (people: People, branch: Branch): Promise<string> =>
+const reopenTheSubItem = async (
+  people: People,
+  branch: Branch,
+  holding?: () => void,
+): Promise<string> =>
   await asOwner(people, 'written', async (transaction, context) => {
     await transaction
       .selectFrom('work_items')
@@ -435,6 +455,7 @@ const reopenTheSubItem = async (people: People, branch: Branch): Promise<string>
       .where('id', '=', branch.subId)
       .forUpdate()
       .execute();
+    holding?.();
     await pause(BRANCH_HOLD_MS);
     await updateWorkItem(
       transaction,
@@ -448,7 +469,7 @@ const reopenTheSubItem = async (people: People, branch: Branch): Promise<string>
     );
   });
 
-const moveTheTask = async (people: People, branch: Branch): Promise<string> =>
+const moveTheTask = async (people: People, branch: Branch, holding?: () => void): Promise<string> =>
   await asOwner(people, 'moved', async (transaction, context) => {
     await updateWorkItem(
       transaction,
@@ -460,6 +481,7 @@ const moveTheTask = async (people: People, branch: Branch): Promise<string> =>
       noInbox,
       () => Promise.resolve(),
     );
+    holding?.();
     await pause(BRANCH_HOLD_MS);
   });
 
@@ -480,10 +502,10 @@ describe('integration: three levels, written, moved and deleted at once (D-366, 
     const people = await somePeople();
     for (let round = 0; round < BRANCH_ROUNDS; round += 1) {
       const branch = await aBranch(people);
-      const [written, deleted] = await Promise.all([
-        reopenTheSubItem(people, branch),
-        pause(BRANCH_HOLD_MS / 4).then(() => stageDeleteOf(people, branch.stageId)),
-      ]);
+      const [written, deleted] = await inTurn(
+        (holding) => reopenTheSubItem(people, branch, holding),
+        () => stageDeleteOf(people, branch.stageId),
+      );
       expect({ round, written, deleted }).toEqual({
         round,
         written: 'written',
@@ -502,18 +524,19 @@ describe('integration: three levels, written, moved and deleted at once (D-366, 
     const people = await somePeople();
     for (let round = 0; round < BRANCH_ROUNDS; round += 1) {
       const branch = await aBranch(people);
-      const remove = async (): Promise<string> =>
+      const remove = async (holding?: () => void): Promise<string> =>
         await asOwner(people, 'deleted', async (transaction, context) => {
           await deleteProject(transaction, clock, context, permissions, branch.projectId);
+          holding?.();
           await pause(BRANCH_HOLD_MS);
         });
       const outcomes =
         round % 2 === 0
-          ? await Promise.all([moveTheTask(people, branch), pause(BRANCH_HOLD_MS / 4).then(remove)])
-          : await Promise.all([
-              remove(),
-              pause(BRANCH_HOLD_MS / 4).then(() => moveTheTask(people, branch)),
-            ]);
+          ? await inTurn(
+              (holding) => moveTheTask(people, branch, holding),
+              () => remove(),
+            )
+          : await inTurn(remove, () => moveTheTask(people, branch));
       // A move that comes second finds its item gone: told, never failed.
       expect({ round, outcomes: outcomes.sort() }).toEqual({
         round,

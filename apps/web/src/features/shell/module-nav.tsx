@@ -337,7 +337,9 @@ const Sections = ({
             {...(section.label === undefined ? {} : { 'aria-labelledby': `${bodyId}-label` })}
             className={cn(
               'flex shrink-0 flex-col',
-              index > 0 && section.label !== undefined && 'mt-5',
+              // A section's head a step apart from what is above it: a band of its own between sections, and a short one under
+              // the workspace's band when it heads the column (Projects, whose places are the rail's, D-437).
+              section.label !== undefined && (index > 0 ? 'mt-5' : 'mt-2'),
             )}
           >
             {section.label === undefined ? null : (

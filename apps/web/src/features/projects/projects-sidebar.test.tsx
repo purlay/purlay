@@ -111,6 +111,10 @@ const visit = async (
 const sidebarOf = (view: Awaited<ReturnType<typeof renderApp>>): HTMLElement =>
   view.getByRole('navigation', { name: /^(Projects|Projeler)$/ });
 
+/** The rail, where Projects' places stand under its door (D-437). */
+const railOf = (view: Awaited<ReturnType<typeof renderApp>>): HTMLElement =>
+  view.getByRole('navigation', { name: /^(Places|Yerler)$/ });
+
 const projectNames = (view: Awaited<ReturnType<typeof renderApp>>): string[] =>
   within(within(sidebarOf(view)).getByRole('region', { name: /^(Projects|Projeler)$/ }))
     .getAllByRole('listitem')
@@ -121,10 +125,15 @@ describe('whose sidebar the column draws', () => {
   test('on a screen of projects, projects’ own, and no channel list', async () => {
     const view = await visit('/w/acme/projects');
     const sidebar = sidebarOf(view);
+    // Overview, My work and No project are the rail's places under the door, not the sidebar's rows (D-437).
     expect(
-      within(sidebar).getByRole('link', { name: 'Overview' }).getAttribute('aria-current'),
+      within(railOf(view)).getByRole('link', { name: 'Overview' }).getAttribute('aria-current'),
     ).toBe('page');
-    expect(within(sidebar).getByRole('link', { name: 'No project 7' })).toBeDefined();
+    expect(
+      within(railOf(view)).getByRole('link', { name: /^No project ?, 7 items$/ }),
+    ).toBeDefined();
+    for (const moved of ['Overview', 'My work', 'No project'])
+      expect(within(sidebar).queryByRole('link', { name: new RegExp(`^${moved}`) })).toBeNull();
     expect(view.queryByRole('navigation', { name: 'Channels' })).toBeNull();
     // The workspace's band and the account row are still the shell's.
     expect(view.getAllByRole('button', { name: /Switch workspace/ })).toHaveLength(1);
@@ -158,7 +167,7 @@ describe('whose sidebar the column draws', () => {
       }),
     );
     const sidebar = sidebarOf(guest);
-    expect(within(sidebar).getByRole('link', { name: 'Overview' })).toBeDefined();
+    expect(within(sidebar).getByRole('region', { name: 'Projects' })).toBeDefined();
     expect(within(sidebar).queryByRole('link', { name: 'New project' })).toBeNull();
   });
 
@@ -185,7 +194,8 @@ describe('whose sidebar the column draws', () => {
     expect(view.container.textContent).not.toMatch(/channel/i);
     // The tab says so too, not the place of a module this server does not run.
     expect(document.title).toBe('Nothing here · acme-eng · Purlay');
-    expect(within(sidebarOf(view)).getByRole('link', { name: 'Overview' })).toBeDefined();
+    expect(within(sidebarOf(view)).getByRole('region', { name: 'Projects' })).toBeDefined();
+    expect(within(railOf(view)).getByRole('link', { name: 'Overview' })).toBeDefined();
     expect(view.queryByRole('navigation', { name: 'People' })).toBeNull();
   });
 
@@ -203,15 +213,16 @@ describe('projects’ sidebar', () => {
       '/w/acme/projects',
       serving(['chat', 'projects'], { projectOverview: () => answer() }),
     );
-    const mine = (): HTMLElement => within(sidebarOf(view)).getByRole('link', { name: /^My work/ });
+    // The count stands at the corner of My work's place on the rail (D-437), said as what it counts (MW4).
+    const mine = (): HTMLElement => within(railOf(view)).getByRole('link', { name: /^My work/ });
     expect(mine().textContent).toBe('My work4, 4 open items');
-    // The count is a small badge, 16 high, a tone off the menu's ground: no white chip, no hairline (D-400).
-    const badge = within(mine()).getByText('4').parentElement;
-    for (const wanted of ['h-count-s', 'min-w-count-s', 'bg-work-nav-count']) {
-      expect(badge?.className.split(' ')).toContain(wanted);
+    // A small neutral chip, a tone off the tray's ground, cut out of it by a ring of that ground: no accent, no white chip.
+    const badge = within(mine()).getByText('4');
+    for (const wanted of ['h-4', 'min-w-4', 'bg-work-nav-count', 'border-nav-surface']) {
+      expect(badge.className.split(' ')).toContain(wanted);
     }
-    for (const gone of ['bg-table-surface', 'inset-ring-nav-border']) {
-      expect(badge?.className.split(' ')).not.toContain(gone);
+    for (const gone of ['bg-accent', 'bg-table-surface']) {
+      expect(badge.className.split(' ')).not.toContain(gone);
     }
     answer = (): Promise<ProjectOverview> => Promise.resolve({ ...OVERVIEW, myOpenCount: 5 });
     await act(async () => {
@@ -226,6 +237,16 @@ describe('projects’ sidebar', () => {
     await settle();
     expect(mine().textContent).toBe('My work');
     view.unmount();
+  });
+
+  test('with its places on the rail, the Projects section heads the column, a step under the workspace’s band (D-437)', async () => {
+    const view = await visit('/w/acme/projects');
+    const sections = [...sidebarOf(view).querySelectorAll('[data-nav-section]')];
+    expect(sections[0]?.getAttribute('aria-labelledby')).not.toBeNull();
+    expect(
+      within(sections[0] as HTMLElement).getByRole('heading', { name: 'Projects' }),
+    ).toBeDefined();
+    expect(sections[0]?.className.split(' ')).toContain('mt-2');
   });
 
   test('lists the projects in use by health, late first as the Overview groups them, each health said in words', async () => {
@@ -243,8 +264,6 @@ describe('projects’ sidebar', () => {
         .map((link) => link.textContent)
         .filter((words) => words.includes(', ')),
     ).toEqual([
-      // My work's count is said as what it counts (MW4).
-      'My work4, 4 open items',
       'ışık bakımı, Late',
       'İzmir ofisi, At risk',
       'Çağrı merkezi, On track',
@@ -348,8 +367,9 @@ describe('projects’ sidebar', () => {
       'İzmir ofisi',
       'Zeytin hasadı',
     ]);
-    expect(within(sidebarOf(turkish)).getByRole('link', { name: 'Genel bakış' })).toBeDefined();
-    expect(within(sidebarOf(turkish)).getByRole('link', { name: 'Projesiz 7' })).toBeDefined();
+    // The rail's places in the person's language, a count said as what it counts.
+    expect(within(railOf(turkish)).getByRole('link', { name: 'Genel bakış' })).toBeDefined();
+    expect(within(railOf(turkish)).getByRole('link', { name: /^Projesiz ?, 7 iş$/ })).toBeDefined();
   });
 
   test('a project with no items yet is drawn and said as empty, not as on track', async () => {
@@ -387,7 +407,7 @@ describe('projects’ sidebar', () => {
       }),
     );
     expect(within(sidebarOf(view)).getByText('No projects yet')).toBeDefined();
-    expect(within(sidebarOf(view)).getByRole('link', { name: 'No project' })).toBeDefined();
+    expect(within(railOf(view)).getByRole('link', { name: 'No project' })).toBeDefined();
   });
 
   test('while the projects load, the places are there and the list waits quietly', async () => {
@@ -395,11 +415,10 @@ describe('projects’ sidebar', () => {
       '/w/acme/projects/none',
       serving(['chat', 'projects'], { projectOverview: () => new Promise(() => undefined) }),
     );
-    const sidebar = sidebarOf(view);
-    expect(within(sidebar).getByRole('link', { name: 'Overview' })).toBeDefined();
+    expect(within(railOf(view)).getByRole('link', { name: 'Overview' })).toBeDefined();
     // No count is guessed while it is not known.
-    expect(within(sidebar).getByRole('link', { name: 'No project' })).toBeDefined();
-    expect(within(sidebar).getByRole('status')).toBeDefined();
+    expect(within(railOf(view)).getByRole('link', { name: 'No project' })).toBeDefined();
+    expect(within(sidebarOf(view)).getByRole('status')).toBeDefined();
   });
 
   test('a list that cannot load says so with Retry where it stands, and the screen beside it stays', async () => {

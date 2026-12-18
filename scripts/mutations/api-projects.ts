@@ -177,9 +177,9 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'projects-assignment-not-announced',
     why: 'an assignee is written a notice and their open tabs never read the inbox again (D-286)',
     file: 'apps/api/src/features/projects/http/handlers.ts',
-    find: '  const { item, told, previousUpdatedBy } = await withRoomToPlace(database, context, change);\n  await inbox.announce(told);\n',
+    find: '  const { item, told, previousUpdatedBy, labelIds } = await withRoomToPlace(\n    database,\n    context,\n    change,\n  );\n  await inbox.announce(told);\n',
     replace:
-      '  const { item, told, previousUpdatedBy } = await withRoomToPlace(database, context, change);\n  void told;\n',
+      '  const { item, told, previousUpdatedBy, labelIds } = await withRoomToPlace(\n    database,\n    context,\n    change,\n  );\n  void told;\n',
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
   },
   {
@@ -523,7 +523,7 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'projects-export-reads-a-missing-table',
     why: 'a workspace’s export fails on a database that never had projects’ set (D-254)',
     file: 'apps/api/src/features/projects/export.ts',
-    find: "  ownSet: [...OWN_SET, 'project_events', 'project_saved_views', 'work_item_links'],\n",
+    find: "  ownSet: [\n    ...OWN_SET,\n    'project_events',\n    'project_saved_views',\n    'work_item_links',\n    'project_labels',\n    'work_item_labels',\n  ],\n",
     replace: '',
     tests: ['apps/api/src/module-lifecycle.integration.test.ts'],
   },
@@ -1322,8 +1322,9 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'projects-update-rewrites-what-it-was-given',
     why: 'a save of what is already there moves the item’s time of change, so a list ordered by it, and a person reading it, see a change nobody made',
     file: 'apps/api/src/features/projects/work-items.ts',
-    find: '  if (changesNothing(before, changes, place)) {\n',
-    replace: '  if (changesNothing(before, changes, place) && before.rank === null) {\n',
+    find: '  if (!relabels && changesNothing(before, changes, place)) {\n',
+    replace:
+      '  if (!relabels && changesNothing(before, changes, place) && before.rank === null) {\n',
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
   },
   {
@@ -1347,7 +1348,7 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'purge-forgets-a-modules-table',
     why: 'a module owns a table with a workspace_id and forgets to list it in its workspacePurge.tables: the workspace keeps its tombstone row, no key cascades, and the module’s rows stay for ever (#901)',
     file: 'apps/api/src/features/projects/module.ts',
-    find: "  tables: [\n    'my_work_placements',\n    'work_item_references',\n    'work_item_links',\n    'work_item_followers',\n    'work_item_comments',\n    'work_items',\n    'project_events',\n    'project_view_prefs',\n    'project_saved_views',\n    'project_statuses',\n    'project_types',\n    'projects',\n    'project_templates',\n  ],\n};",
+    find: "  tables: [\n    'my_work_placements',\n    'work_item_references',\n    'work_item_labels',\n    'work_item_links',\n    'work_item_followers',\n    'work_item_comments',\n    'work_items',\n    'project_events',\n    'project_view_prefs',\n    'project_saved_views',\n    'project_labels',\n    'project_statuses',\n    'project_types',\n    'projects',\n    'project_templates',\n  ],\n};",
     replace: '  tables: [],\n};',
     tests: ['apps/api/src/ingress/http/workspace-purge.integration.test.ts'],
   },

@@ -438,6 +438,7 @@ describe("where each module's code is", () => {
       'features/projects/projects-sidebar.tsx',
       'features/projects/rail-counts.tsx',
       'features/projects/reveal.ts',
+      'features/projects/same-value.ts',
       'features/projects/screen-keys.ts',
       'features/projects/status-moves.ts',
       'features/projects/testing/project-world.tsx',

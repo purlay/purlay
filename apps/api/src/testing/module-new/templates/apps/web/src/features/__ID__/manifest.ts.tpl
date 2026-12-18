@@ -1,5 +1,5 @@
 /**
- * What __ID__ tells the shell (D-250, `docs/MODULES.md` §6): one route and one place on the rail and in the palette. Data
+ * What __ID__ tells the shell (D-250, `docs/MODULES.md` §6): one route, its door on the rail and its place in the palette. Data
  * only — the screen is `__ID__-screen.tsx`, behind `load`, and nothing else imports it.
  */
 import { defineModule, type ModuleScreens } from '../../modules/manifest';
@@ -14,7 +14,7 @@ export const __CAMEL__ = defineModule({
   load: () => import('./__ID__-screen'),
   waiting: 'plain',
   routes,
-  rail: [{ route: '__CAMEL__', glyph: 'bullet-list', label: '__ID__.title' }],
+  rail: [{ route: '__CAMEL__', glyph: 'bullet-list', label: '__ID__.title', door: true }],
   palette: [{ route: '__CAMEL__', glyph: 'bullet-list', label: '__ID__.title' }],
   shortcuts: [],
   settings: [],

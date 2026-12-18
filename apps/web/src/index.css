@@ -2205,8 +2205,11 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  /* The other ways in are read at the size of Sign in, as equals of it. */
   & > a {
     gap: var(--space-2);
+    font-size: var(--text-body-size);
+    line-height: var(--text-body-leading);
   }
 }
 

@@ -38,6 +38,19 @@ export const MINE_COL = {
 } as const;
 const cellClasses = 'flex h-full min-w-0 items-center px-2 max-phone:hidden';
 
+/**
+ * The key's column in front of a row's title. Rows of many projects share this list, so a row with no key (an item in no project)
+ * keeps the column empty: the title starts at one place down the whole list instead of moving from row to row (audit F10).
+ */
+export const RowKey = ({ value }: { readonly value: string }): React.JSX.Element =>
+  value === '' ? (
+    <span aria-hidden="true" className="min-w-key shrink-0 max-phone:hidden" />
+  ) : (
+    <span className="min-w-key shrink-0 text-fine-loose text-ink-tertiary tabular-nums max-phone:hidden">
+      {value}
+    </span>
+  );
+
 /** The item's key, or its title in quotes where it has none (an item in no project): how toasts and the live region name it. */
 export const itemName = (
   item: WorkItem,
@@ -181,11 +194,7 @@ export const MyWorkRow = memo(function MyWorkRow({
         <span className="flex min-w-0 flex-1 flex-col gap-0-5">
           <span className="flex min-w-0 items-center gap-2">
             <WorkGlyph name="task" className="text-ink-tertiary max-phone:hidden" />
-            {key === '' ? null : (
-              <span className="min-w-key shrink-0 text-fine-loose text-ink-tertiary tabular-nums max-phone:hidden">
-                {key}
-              </span>
-            )}
+            <RowKey value={key} />
             <span
               className={cn(
                 'min-w-0 truncate max-phone:line-clamp-2 max-phone:whitespace-normal',

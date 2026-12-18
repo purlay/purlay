@@ -2035,6 +2035,7 @@ export const en = {
     'Choose Remind me… on any message, and it comes back to you here and in your inbox.',
   'projects.title': 'Projects',
   'projects.none.title': 'No project',
+  'projects.none.navCount': { one: '{count} item', other: '{count} items' },
   'projects.none.type': 'Task',
   'projects.none.status.open': 'To do',
   'projects.none.status.done': 'Done',

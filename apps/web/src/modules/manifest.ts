@@ -8,10 +8,11 @@
  * manifest that imported a component which imports the router would be a cycle that fails at start-up.
  */
 import type { AuditAction } from '@purlay/types';
+import type { RailGlyphName } from '../components/drawn-glyphs';
 import type { GlyphName } from '../components/icon';
 import type { PaletteItem } from '../features/palette/rank';
 import type { KeyLabels } from '../features/shortcuts/platform';
-import type { NamedKey, PlainKey, TitledKey } from '../i18n/types';
+import type { CountKey, NamedKey, PlainKey, TitledKey } from '../i18n/types';
 import type { NavDeclaration, NavSource } from './navigation';
 
 /** A route of a module is inside a workspace, so the shell around it is `Shell` and its params carry the slug. */
@@ -31,24 +32,59 @@ export type ModuleScreens<Routes extends Readonly<Record<string, string>>> = {
   }) => React.ReactNode;
 };
 
-/** A place the rail or the palette lists: a route of the module (or of the core), a glyph and a name. */
+/** A place the palette lists: a route of the module (or of the core), a glyph and a name. */
 interface ModuleLink {
   readonly route: string;
   readonly glyph: GlyphName;
   readonly label: PlainKey;
+}
+
+/**
+ * A place on the rail (D-437): the module's door, a place under it, or a place every module shares at the rail's foot. Each is a
+ * route that exists without the rail (D-110): the rail adds no destination.
+ */
+interface RailPlace {
+  readonly route: string;
+  /** The design's own drawing where it has one (`RAIL_GLYPHS`), else the icon set's glyph at the rail's size. */
+  readonly glyph: GlyphName | RailGlyphName;
+  readonly label: PlainKey;
   /** The query the place opens its route with (`category=mentions`): a view of a page, a place of its own on the rail. */
   readonly search?: string;
+  /** Other routes the place stands for (Overview while New project is open): it is current on them too. */
+  readonly alsoOn?: readonly string[];
   /**
-   * The module's product door (design §6.10): drawn first on the rail, with its name under its glyph, and marked while any
-   * screen of the module is open. At most one entry of a module's rail is its door.
+   * The module's product door (design §6.10): drawn first among its places, with its name under its glyph, marked while any
+   * screen of the module is open, its places open under it then and folded away otherwise. At most one per module.
    */
   readonly door?: true;
   /**
-   * On another module's screens the place opens the command palette, not its page (design §6.34): the rail's Search is the
-   * palette ("Search ⌘K") there, which finds every module's things, where chat's search page finds messages alone.
+   * Drawn at the rail's foot whichever module is open, never under a door (D-437): the inbox and its mentions carry what every
+   * module told the person, so they never move when the module changes.
    */
-  readonly paletteElsewhere?: true;
+  readonly shared?: true;
+  /** The id of a count the module's `counts` hands up, drawn at the place's corner; a count of 0 or none is left off. */
+  readonly counter?: string;
+  /** What a screen reader hears for the count after the name ("4 open items"): the number alone would not say what it counts. */
+  readonly counterSpoken?: CountKey;
 }
+
+/**
+ * The rail's place that opens the command palette rather than a page (design §6.34, D-437): Projects' Search, whose palette
+ * finds projects, work and messages. It has no route of its own; its tip names the chord that opens the palette too.
+ */
+interface RailPalette {
+  readonly opens: 'palette';
+  readonly glyph: GlyphName | RailGlyphName;
+  readonly label: PlainKey;
+}
+
+/** The counts a module hands up for its rail places, by the ids its entries name (`counter`), as they change. */
+export type RailCounts = Readonly<Record<string, number | undefined>>;
+
+/** The module's count source: a component of its own chunk, mounted only while its places are open, that hands them up. */
+export type RailCountSource = React.ComponentType<{
+  readonly onCounts: (counts: RailCounts) => void;
+}>;
 
 /**
  * A module's palette rows, handed up whenever they change (the palette's own `PaletteItem` rows), with what had the focus when
@@ -129,7 +165,9 @@ export interface ModuleManifest {
   /** What stands in for a screen while its chunk loads: the shell's bar with a skeleton, or the skeleton alone. */
   readonly waiting: 'bar' | 'plain';
   readonly routes: Readonly<Record<string, ModuleRoutePath>>;
-  readonly rail: readonly ModuleLink[];
+  readonly rail: readonly (RailPlace | RailPalette)[];
+  /** What only the module's data knows for its rail places (My work's open items): loaded once its places are open. */
+  readonly railCounts?: () => Promise<{ readonly default: RailCountSource }>;
   /**
    * The module's own sidebar (design §6.10, left menu v1, D-376), drawn by the shell between the workspace's band and the
    * account row while a screen of the module is open, and on a core screen where the workspace has no chat. Declared, not

@@ -46,7 +46,7 @@ export const sidebarModule = (
   // An address of a module that is not run here is not found, and is drawn beside what the server does run.
   const owned = run.find((module) => module.id === owner);
   if (owned !== undefined) return withSidebar(owned);
-  return withSidebar(run.find((module) => module.rail.some((entry) => entry.door === true)));
+  return withSidebar(run.find((module) => module.rail.some((entry) => 'door' in entry)));
 };
 
 /** What the modules a server runs say of the notices they write to the core's inbox, by kind (D-286). */
@@ -64,6 +64,10 @@ export const mentionKindsOf = (modules: readonly string[]): readonly string[] =>
 
 /** A place a manifest puts on the rail, its route as the literal the manifest spells, so the rail's links are checked against the route table. */
 export type RailEntry = ModuleManifestOf['rail'][number];
+/** A rail entry that is a route: a door or a place. */
+export type RailPlaceEntry = Extract<RailEntry, { readonly route: string }>;
+/** A rail entry that opens the command palette. */
+export type RailPaletteEntry = Extract<RailEntry, { readonly opens: 'palette' }>;
 
 /**
  * The audit actions a reader of the trail may filter by: the core's and those of the modules the server runs, in the

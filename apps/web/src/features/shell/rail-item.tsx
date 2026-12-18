@@ -7,7 +7,7 @@
  * one rail without the rail knowing what an inbox counts.
  */
 import { Icon, type GlyphName } from '../../components/icon';
-import { RailGlyph, type RailGlyphName } from '../../components/drawn-glyphs';
+import { RAIL_GLYPHS, RailGlyph, type RailGlyphName } from '../../components/drawn-glyphs';
 import { cn } from '../../ui/cn';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 
@@ -23,19 +23,42 @@ const DRAWN: Partial<Record<GlyphName, RailGlyphName>> = {
   saved: 'saved',
 };
 
+const isDrawn = (glyph: GlyphName | RailGlyphName): glyph is RailGlyphName => glyph in RAIL_GLYPHS;
+
 /** A glyph on the rail: the design's own drawing where it has one. */
-export const RailMark = ({ glyph }: { readonly glyph: GlyphName }): React.JSX.Element => {
-  const drawn = DRAWN[glyph];
-  return drawn === undefined ? <Icon name={glyph} size="lg" /> : <RailGlyph name={drawn} />;
+export const RailMark = ({
+  glyph,
+}: {
+  readonly glyph: GlyphName | RailGlyphName;
+}): React.JSX.Element => {
+  const drawn = isDrawn(glyph) ? glyph : DRAWN[glyph];
+  return drawn === undefined ? (
+    <Icon name={glyph as GlyphName} size="lg" />
+  ) : (
+    <RailGlyph name={drawn} />
+  );
 };
 
-/** The classes of a rail place (40px square, radius 10), at rest or as the current page. */
-export const railItemClasses = (current: boolean): string =>
+/**
+ * What a place stands on (D-437): the rail itself (a shared place at the foot), whose hover is a step under the rail, or the
+ * open door's tray, whose hover is the left menu's. A place on the tray carries its name under its glyph on a narrow window,
+ * where no tip opens under a finger.
+ */
+export type RailGround = 'rail' | 'tray';
+
+/** The classes of a rail place (40px square, radius 10), at rest or as the current page, on its ground. */
+export const railItemClasses = (current: boolean, ground: RailGround = 'rail'): string =>
   cn(
-    'relative inline-grid size-rail-item shrink-0 place-items-center rounded-row transition-colors duration-hover ease-standard max-narrow:h-touch max-narrow:w-touch',
+    'relative inline-grid size-rail-item shrink-0 place-items-center rounded-row transition-colors duration-hover ease-standard',
+    ground === 'rail'
+      ? 'max-narrow:h-touch max-narrow:w-touch'
+      : 'max-narrow:flex max-narrow:h-auto max-narrow:min-h-touch max-narrow:w-door max-narrow:flex-col max-narrow:gap-0-75 max-narrow:pt-1 max-narrow:pb-1-25',
     current
       ? 'bg-nav-selected text-accent-text'
-      : 'text-nav-ink-muted hover:bg-nav-hover hover:text-nav-ink',
+      : cn(
+          'text-nav-ink-muted hover:text-nav-ink',
+          ground === 'rail' ? 'hover:bg-nav-rail-hover' : 'hover:bg-nav-hover',
+        ),
   );
 
 /**
@@ -45,33 +68,56 @@ export const railItemClasses = (current: boolean): string =>
 export const railDoorClasses = (current: boolean): string =>
   cn(
     'relative flex w-door flex-col items-center gap-0-75 rounded-row pt-1 pb-1-25 text-door transition-colors duration-hover ease-standard max-narrow:min-h-touch',
-    current ? 'text-accent-text' : 'text-nav-ink-muted hover:bg-nav-hover hover:text-nav-ink',
+    current ? 'text-accent-text' : 'text-nav-ink-muted hover:bg-nav-rail-hover hover:text-nav-ink',
   );
 
 interface RailItemContentProps {
-  readonly glyph: GlyphName;
+  readonly glyph: GlyphName | RailGlyphName;
   readonly label: string;
+  /** On the open door's tray: the name is drawn under the glyph on a narrow window, and heard everywhere. */
+  readonly ground?: RailGround;
   /**
-   * A count at the corner, or a dot that says it in words; never both. Both are the danger fill, ringed in the rail's
-   * colour, as the design draws the inbox's count.
+   * What the place is owed at its corner: a count or a dot of what waits for the person (the danger fill, ringed in the rail's
+   * colour, as the design draws the inbox's count), or a neutral count of what the page holds (My work's open items, D-437),
+   * a tone off the tray and said in words. Never two.
    */
   readonly signal?:
     | { readonly kind: 'count'; readonly text: string }
-    | { readonly kind: 'dot'; readonly words: string };
+    | { readonly kind: 'dot'; readonly words: string }
+    | { readonly kind: 'tally'; readonly text: string; readonly words: string };
 }
 
 export const RailItemContent = ({
   glyph,
   label,
+  ground = 'rail',
   signal,
 }: RailItemContentProps): React.JSX.Element => (
   <>
     <RailMark glyph={glyph} />
-    <VisuallyHidden>{label}</VisuallyHidden>
+    {ground === 'tray' ? (
+      // One name, heard everywhere and seen on a narrow window: two would be a name a screen reader hears twice.
+      <span className="sr-only max-narrow:not-sr-only max-narrow:text-door max-narrow:font-normal">
+        {label}
+      </span>
+    ) : (
+      <VisuallyHidden>{label}</VisuallyHidden>
+    )}
     {signal?.kind === 'count' ? (
       <span className="absolute top-0-75 right-hair inline-flex h-4 min-w-4 items-center justify-center rounded-pill border-marker border-nav-rail bg-danger-fill px-0-75 text-badge-count text-on-accent tabular-nums">
         {signal.text}
       </span>
+    ) : null}
+    {signal?.kind === 'tally' ? (
+      <>
+        <span
+          aria-hidden="true"
+          className="absolute top-0-75 right-hair inline-flex h-4 min-w-4 items-center justify-center rounded-pill border-marker border-nav-surface bg-work-nav-count px-0-75 text-badge-count text-nav-ink tabular-nums max-narrow:right-1"
+        >
+          {signal.text}
+        </span>
+        <VisuallyHidden>{`, ${signal.words}`}</VisuallyHidden>
+      </>
     ) : null}
     {signal?.kind === 'dot' ? (
       <>

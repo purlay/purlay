@@ -405,6 +405,12 @@ export const PAIRS: readonly Pair[] = [
     TEXT,
     'a count in the projects product’s left menu, on its tinted badge (D-400)',
   ),
+  ...cross(
+    ['nav-ink'],
+    ['work-nav-count'],
+    TEXT,
+    'a place’s neutral count at its corner on the rail, My work’s open items (D-437)',
+  ),
   ...cross(['face-ink'], FACES, TEXT, 'the initials in a person’s face'),
   ...cross(
     ['on-accent'],

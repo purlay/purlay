@@ -33,12 +33,7 @@ export const RAIL_GLYPHS = {
     </>
   ),
   saved: <path d="M6.5 4h11a1 1 0 0 1 1 1v15l-6.5-4-6.5 4V5a1 1 0 0 1 1-1Z" />,
-} as const;
-
-export type RailGlyphName = keyof typeof RAIL_GLYPHS;
-
-/** The glyphs of the sidebar (left menu v1): what a module's declaration may name, and the shell's own frame. */
-export const NAV_GLYPHS = {
+  // Projects' places under its door (D-437), which its sidebar's pages drew before.
   overview: (
     <>
       <path d="M5 3.5h4a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1 -1.5 1.5h-4a1.5 1.5 0 0 1 -1.5 -1.5v-4a1.5 1.5 0 0 1 1.5 -1.5Z" />
@@ -56,6 +51,15 @@ export const NAV_GLYPHS = {
   tray: (
     <path d="M4 8h16M4 8v10.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V8M4 8l2-4h12l2 4" />
   ),
+} as const;
+
+export type RailGlyphName = keyof typeof RAIL_GLYPHS;
+
+/** The glyphs of the sidebar (left menu v1): what a module's declaration may name, and the shell's own frame. */
+export const NAV_GLYPHS = {
+  overview: RAIL_GLYPHS.overview,
+  person: RAIL_GLYPHS.person,
+  tray: RAIL_GLYPHS.tray,
   list: (
     <>
       <path d="M9 6h11M9 12h11M9 18h11" />

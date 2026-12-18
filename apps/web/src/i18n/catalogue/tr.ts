@@ -2046,6 +2046,7 @@ export const tr = {
     'Herhangi bir mesajda Bana hatırlat…’ı seçin; zamanı gelince burada ve gelen kutunuzda karşınıza çıkar.',
   'projects.title': 'Projeler',
   'projects.none.title': 'Projesiz',
+  'projects.none.navCount': { other: '{count} iş' },
   'projects.none.type': 'Görev',
   'projects.none.status.open': 'Yapılacak',
   'projects.none.status.done': 'Bitti',

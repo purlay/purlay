@@ -1013,13 +1013,19 @@ describe('integration: the limits of a saved view (spec §4)', () => {
         });
       };
       const sort = (key: string, dir = 'asc'): { key: string; dir: string } => ({ key, dir });
+      // Grouped by label and filtered by labels (D-439): kept as sent.
+      const byLabel = { v: 1, group: 'label', filter: { labels: [view.id] } };
+      const labelled = await make(byLabel);
+      expect(outcome(labelled)).toEqual({ status: 201, code: undefined });
+      expect((labelled.body as SavedView).definition).toEqual(byLabel);
       for (const wrong of [
         { v: 1, sort: 'due', sorts: [sort('due')] },
         { v: 1, sorts: [sort('due'), sort('title'), sort('start'), sort('created')] },
         { v: 1, sorts: [sort('remaining')] },
         { v: 1, sorts: [sort('labels')] },
         { v: 1, sorts: [sort('due', 'sideways')] },
-        { v: 1, group: 'label' },
+        // A grouping by label is one since D-439; a plural is not.
+        { v: 1, group: 'labels' },
         { v: 1, columns: { order: ['title', 'title'] } },
         { v: 1, columns: { order: ['Title'] } },
         { v: 1, columns: { widths: { title: 30 } } },

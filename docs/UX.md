@@ -69,9 +69,9 @@ for no benefit at this size; what the person arranges about the sidebar is what 
   neutral chip at the place's corner, ringed in the rail's colour, said as what it counts, none at 0 or while unknown) and
   **Search**, which opens the command palette (⌘K), which finds work too; nothing of chat's, whose door is the way back
   (D-437, D-438). The door of the module whose screen is open carries the tint, which slides to the next door when the module
-  changes, and the new places drop in under the hairline (`duration-arrive`; a 100 ms fade under reduced motion). Every
+  changes; the places themselves change with no motion, as in v0.14.0. Every
   entry is a route or a menu that exists without the rail; it adds no destination. Where chat does not run, the core's
-  **Updates** follows the places. Each place is its own Tab stop. At its foot the person's face opens the
+  **Updates** follows the places, and a core screen draws no product's places above it, as v0.14.0 did. Each place is its own Tab stop. At its foot the person's face opens the
   account menu, which holds **Settings** (D-146) with its shortcut, the theme and signing out; the rail has no gear of its
   own. Its first place sits in the same top band as the sidebar's workspace row and the screen's header (D-317).
 - **Sidebar (264px)** — a band as tall as the header, ending on the same line (D-317), holds the workspace's row (D-209): one line, a control tall, of its mark, its name and a chevron, your role and how many
@@ -297,8 +297,7 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
 sidebar's first stop, the workspace's name (a screen that sends focus somewhere in it sends it there), with no tip open over
 it; a screen reader hears what the column holds — chat's lists, or a module's own column (Projects') and the core's places.
 Every control in it is a finger wide (the touch minimum): the account's smaller face sits in the middle of that button. Choosing a page, a
-place or a project closes it at once (D-379); a door keeps it open, with focus on it, the places it brings under the hairline
-to choose from (D-437, D-438). An
+place, a project or a door closes it at once (D-379, D-438). An
 open thread, or the files, covers the channel — header and composer included — and its close control is the way
 back; what it covers is hidden from a screen reader and from Tab until it closes.
 Purlay is not a mobile product in Phase 1 (`PRD.md` §4), but it must not be broken on a narrow

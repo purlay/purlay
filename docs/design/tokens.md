@@ -209,7 +209,7 @@ moves toward the scale. A use of one is reported by `bun run design:report`, not
 
 ## Named exceptions
 
-47 exceptions in `packages/tokens/exceptions.json`, the only way past a hard design gate (D-401): a raw
+46 exceptions in `packages/tokens/exceptions.json`, the only way past a hard design gate (D-401): a raw
 value, a place the scanner cannot read, a contrast under its floor. Each names its sites by content, its value, why, and the
 record that allows it and names it.
 
@@ -261,7 +261,6 @@ record that allows it and names it.
 | `calendar-week-columns` | calc-factor | one seventh of a week's width | A Calendar week has seven days (D-406): the divisor is a count of columns, not a length. A chip placed across the week counts its days in this width, so its place follows the week's width without a measurement. | D-406 | 1 |
 | `list-column-bounds` | constant | each column's least and most width in px; Item's 40 % of the frame | The List table spec's resize bounds per column (its defaults are the size-list-* tokens) and the pinned Item's cap: limits a width is clamped to, not drawn lengths. | D-433 | 2 |
 | `fields-word-below-desk` | raw-value | the word Fields out of sight below a desk | Below 1360 px the Fields button draws its glyph and count alone; its word stays its accessible name's start (WCAG 2.5.3), so it is clipped, not removed. | D-433 | 1 |
-| `rail-place-name-on-a-phone` | raw-value | a rail place's name out of sight above the narrow line | A place under a door draws its glyph alone beside a pointer, where its tip names it, and its name under the glyph below 900 px, where no tip opens under a finger. One name, clipped or drawn, so a screen reader hears it once (D-437). | D-437 | 1 |
 
 ### `dashboard-dark-ramps`
 
@@ -596,7 +595,3 @@ record that allows it and names it.
 ### `fields-word-below-desk`
 
 - `raw-value max-desk:sr-only in FieldsPopover`
-
-### `rail-place-name-on-a-phone`
-
-- `raw-value sr-only in RailItemContent`

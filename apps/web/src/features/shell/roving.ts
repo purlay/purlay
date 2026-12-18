@@ -37,8 +37,8 @@ const foldsBy = (item: HTMLElement, key: string): boolean => {
   );
 };
 
-export interface Roving<E extends HTMLElement> {
-  readonly ref: React.RefObject<E | null>;
+export interface Roving {
+  readonly ref: React.RefObject<HTMLDivElement | null>;
   readonly onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => void;
   readonly onFocus: (event: React.FocusEvent<HTMLElement>) => void;
 }
@@ -47,8 +47,8 @@ export interface Roving<E extends HTMLElement> {
  * The list's roving tabindex. The stop is put right after every draw, so a row that arrives, leaves or becomes current never
  * leaves the list with no stop or with two.
  */
-export const useRoving = <E extends HTMLElement = HTMLDivElement>(): Roving<E> => {
-  const ref = useRef<E | null>(null);
+export const useRoving = (): Roving => {
+  const ref = useRef<HTMLDivElement | null>(null);
   const last = useRef<string | null>(null);
 
   useLayoutEffect(() => {

@@ -1,6 +1,7 @@
 /**
- * The rail's rule (D-437), apart from drawing: which doors there are, whose places are open under which door, which place is
- * the current page, and what sits at the foot, for every set of modules a server may run.
+ * The rail's rule (D-438), apart from drawing: which doors there are and which is here, and whose places stand under the
+ * hairline, which place is the current page, for every set of modules a server may run. Chat's places are v0.14.0's, in its
+ * order; a Projects screen draws Projects' places and nothing of chat's.
  */
 import { describe, expect, test } from 'bun:test';
 import { running } from '../../modules/registry';
@@ -11,100 +12,95 @@ const at = (route: string, search = ''): { readonly route: string; readonly sear
   search,
 });
 
-/** What a person sees, in words: each door with its places when open, then the foot. */
+/** What a person sees, in words: the doors, the hairline, then the open module's places. */
 const read = (rail: RailModel): string[] => [
-  ...rail.groups.flatMap((group) => [
-    `${group.door.label}${group.here ? ' (here)' : ''}${group.open ? ' open' : ''}`,
-    ...(group.open
-      ? group.items.map(
-          (item) => `  ${item.entry.label}${'current' in item && item.current ? ' (current)' : ''}`,
-        )
-      : []),
-  ]),
-  ...rail.shared.map((place) => `foot ${place.entry.label}${place.current ? ' (current)' : ''}`),
+  ...rail.doors.map((door) => `${door.entry.label}${door.here ? ' (here)' : ''}`),
+  '—',
+  ...rail.places.map(
+    (item) => `${item.entry.label}${'current' in item && item.current ? ' (current)' : ''}`,
+  ),
 ];
 
 describe('the rail with chat and projects', () => {
   const both = running(['chat', 'projects']);
 
-  test('on a channel, Chat is open with its two places; Projects folded; Inbox and Mentions at the foot', () => {
+  test('on a channel, chat’s four places of v0.14.0 in their order: Inbox, Search, Mentions, Saved', () => {
     expect(read(railOf(both, at('channel')))).toEqual([
-      'rail.chat (here) open',
-      '  search.title',
-      '  saved.title',
+      'rail.chat (here)',
       'projects.title',
-      'foot inbox.title',
-      'foot inbox.category.mentions',
+      '—',
+      'inbox.title',
+      'search.title',
+      'inbox.category.mentions',
+      'saved.title',
     ]);
   });
 
-  test('on My work, Projects is open with its four places, My work the current page', () => {
+  test('on My work, Projects’ four places and nothing of chat’s, My work the current page', () => {
     expect(read(railOf(both, at('projectsMine')))).toEqual([
       'rail.chat',
-      'projects.title (here) open',
-      '  projects.overview.title',
-      '  projects.mine.title (current)',
-      '  projects.none.title',
-      '  search.title',
-      'foot inbox.title',
-      'foot inbox.category.mentions',
+      'projects.title (here)',
+      '—',
+      'projects.overview.title',
+      'projects.mine.title (current)',
+      'projects.none.title',
+      'search.title',
     ]);
   });
 
   test('Overview stands for New project too', () => {
-    const rail = railOf(both, at('projectsNew'));
-    expect(read(rail)).toContain('  projects.overview.title (current)');
-    expect(rail.current).toBe(true);
+    expect(read(railOf(both, at('projectsNew')))).toContain('projects.overview.title (current)');
   });
 
   test('the inbox is current on its page, Mentions on its own view of it, never both', () => {
-    expect(read(railOf(both, at('inbox')))).toContain('foot inbox.title (current)');
+    expect(read(railOf(both, at('inbox')))).toContain('inbox.title (current)');
     const mentions = read(railOf(both, at('inbox', '?category=mentions')));
-    expect(mentions).toContain('foot inbox.category.mentions (current)');
-    expect(mentions).toContain('foot inbox.title');
-    // The inbox is chat's page: its door is open there.
-    expect(mentions[0]).toBe('rail.chat (here) open');
+    expect(mentions).toContain('inbox.category.mentions (current)');
+    expect(mentions).toContain('inbox.title');
+    expect(mentions[0]).toBe('rail.chat (here)');
   });
 
-  test('on a core screen the first door is open and none is here; no place is current', () => {
-    const rail = railOf(both, at('settings'));
-    expect(read(rail).slice(0, 4)).toEqual([
-      'rail.chat open',
-      '  search.title',
-      '  saved.title',
+  test('on a core screen chat’s places stand, as in v0.14.0, and no door is here; no place is current', () => {
+    expect(read(railOf(both, at('settings')))).toEqual([
+      'rail.chat',
       'projects.title',
+      '—',
+      'inbox.title',
+      'search.title',
+      'inbox.category.mentions',
+      'saved.title',
     ]);
-    expect(rail.current).toBe(false);
   });
 
   test('the workspace’s front door is Chat’s door: Chat is here on it', () => {
-    expect(read(railOf(both, at('workspace')))[0]).toBe('rail.chat (here) open');
+    expect(read(railOf(both, at('workspace')))[0]).toBe('rail.chat (here)');
   });
 });
 
 describe('a server that runs one module or none', () => {
-  test('projects alone: its door and places, nothing of chat at the foot', () => {
-    const rail = railOf(running(['projects']), at('projectsNone'));
-    expect(read(rail)).toEqual([
-      'projects.title (here) open',
-      '  projects.overview.title',
-      '  projects.mine.title',
-      '  projects.none.title (current)',
-      '  search.title',
+  test('projects alone: its door and places, nothing of chat', () => {
+    expect(read(railOf(running(['projects']), at('projectsNone')))).toEqual([
+      'projects.title (here)',
+      '—',
+      'projects.overview.title',
+      'projects.mine.title',
+      'projects.none.title (current)',
+      'search.title',
     ]);
   });
 
-  test('chat alone: one door, its places and the foot', () => {
+  test('chat alone: one door and its four places', () => {
     expect(read(railOf(running(['chat']), at('saved')))).toEqual([
-      'rail.chat (here) open',
-      '  search.title',
-      '  saved.title (current)',
-      'foot inbox.title',
-      'foot inbox.category.mentions',
+      'rail.chat (here)',
+      '—',
+      'inbox.title',
+      'search.title',
+      'inbox.category.mentions',
+      'saved.title (current)',
     ]);
   });
 
   test('none: no door and no place', () => {
-    expect(read(railOf(running([]), at('settings')))).toEqual([]);
+    expect(read(railOf(running([]), at('settings')))).toEqual(['—']);
   });
 });

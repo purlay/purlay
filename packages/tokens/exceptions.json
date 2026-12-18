@@ -587,14 +587,6 @@
       "value": "the word Fields out of sight below a desk",
       "reason": "Below 1360 px the Fields button draws its glyph and count alone; its word stays its accessible name's start (WCAG 2.5.3), so it is clipped, not removed.",
       "decision": "D-433"
-    },
-    {
-      "id": "rail-place-name-on-a-phone",
-      "gate": "raw-value",
-      "sites": ["raw-value sr-only in RailItemContent"],
-      "value": "a rail place's name out of sight above the narrow line",
-      "reason": "A place under a door draws its glyph alone beside a pointer, where its tip names it, and its name under the glyph below 900 px, where no tip opens under a finger. One name, clipped or drawn, so a screen reader hears it once (D-437).",
-      "decision": "D-437"
     }
   ]
 }

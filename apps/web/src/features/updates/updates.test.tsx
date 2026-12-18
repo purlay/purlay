@@ -4,7 +4,7 @@
  * and the states every list has.
  */
 import { describe, expect, test } from 'bun:test';
-import { within } from '@testing-library/react';
+import { act, within } from '@testing-library/react';
 import type { InboxEntry, InboxPage, MarkInboxReadRequest, MeResponse } from '@purlay/types';
 import { Outlet } from '../../app/outlet';
 import type { Api } from '../../data/api';
@@ -157,6 +157,11 @@ describe('the Updates section', () => {
     await settle();
     expect(reads).toEqual([{ ids: [id(1)] }]);
     expect(view.world.history.stack.at(-1)).toBe(`/w/acme/projects/none?item=${id(101)}`);
+    // The inbox is chat's place on the rail (D-438): back in chat, its count is gone.
+    act(() => {
+      view.world.history.back();
+    });
+    await settle();
     expect(inboxButton(view).textContent.trim()).toBe('Inbox');
     view.unmount();
   });
@@ -271,8 +276,13 @@ describe('the Updates section', () => {
     const before = asked;
     await person().click(await within(panel).findByRole('button', { name: /Alice assigned you/ }));
     await settle();
-    expect(asked).toBeGreaterThan(before);
     expect(view.getByText(/Not marked read\./)).toBeDefined();
+    // The item opened in Projects, where the inbox is not drawn (D-438); back in chat the list is read again from the server.
+    act(() => {
+      view.world.history.back();
+    });
+    await settle();
+    expect(asked).toBeGreaterThan(before);
     view.unmount();
   });
 });

@@ -34,15 +34,12 @@ export interface NavMotion {
   readonly rise: number;
   /** How far a page's count lifts when it changes (My work's counter, MW4). */
   readonly countLift: number;
-  /** What leaves goes first and faster: the rail's places of the module left (D-437). */
-  readonly exit: number;
-  /** What arrives after it: the rail's places of the module opened. */
+  /** How long the rail's places of the module opened take to drop in (D-438). */
   readonly arrive: number;
-  /** How far the rail's places lift out and drop in. */
+  /** How far the rail's places drop in from. */
   readonly placeRise: number;
   readonly standard: string;
   readonly enter: string;
-  readonly exitEasing: string;
 }
 
 export const navMotion = (): NavMotion => ({
@@ -53,12 +50,10 @@ export const navMotion = (): NavMotion => ({
   moduleShift: px('--space-3'),
   rise: px('--space-1'),
   countLift: px('--space-0-5'),
-  exit: ms('--duration-exit'),
   arrive: ms('--duration-arrive'),
   placeRise: px('--space-2'),
   standard: css('--easing-standard') || 'ease',
   enter: css('--easing-enter') || 'ease-out',
-  exitEasing: css('--easing-exit') || 'ease-in',
 });
 
 const animates = (element: Element): element is HTMLElement =>

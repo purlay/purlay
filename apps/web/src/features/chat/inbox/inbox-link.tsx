@@ -64,9 +64,6 @@ export const InboxLink = (): React.JSX.Element => {
         to="inbox"
         params={{ slug: workspace.slug }}
         aria-current={current ? 'page' : undefined}
-        // The rail's one Tab stop lands here while the inbox is the page (D-437).
-        data-rove="inbox"
-        {...(current ? { 'data-rove-current': '' } : {})}
         className={railItemClasses(current)}
       >
         {content}

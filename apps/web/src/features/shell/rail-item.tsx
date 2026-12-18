@@ -8,8 +8,10 @@
  */
 import { Icon, type GlyphName } from '../../components/icon';
 import { RAIL_GLYPHS, RailGlyph, type RailGlyphName } from '../../components/drawn-glyphs';
+import { useEffect, useRef } from 'react';
 import { cn } from '../../ui/cn';
 import { VisuallyHidden } from '../../ui/visually-hidden';
+import { arrive, navMotion, shiftY } from './nav-motion';
 
 /**
  * The places the approved design draws with its own lines (2026-11-30); any other place keeps the icon set's glyph at the
@@ -108,17 +110,7 @@ export const RailItemContent = ({
         {signal.text}
       </span>
     ) : null}
-    {signal?.kind === 'tally' ? (
-      <>
-        <span
-          aria-hidden="true"
-          className="absolute top-0-75 right-hair inline-flex h-4 min-w-4 items-center justify-center rounded-pill border-marker border-nav-surface bg-work-nav-count px-0-75 text-badge-count text-nav-ink tabular-nums max-narrow:right-1"
-        >
-          {signal.text}
-        </span>
-        <VisuallyHidden>{`, ${signal.words}`}</VisuallyHidden>
-      </>
-    ) : null}
+    {signal?.kind === 'tally' ? <Tally text={signal.text} words={signal.words} /> : null}
     {signal?.kind === 'dot' ? (
       <>
         <span
@@ -130,3 +122,42 @@ export const RailItemContent = ({
     ) : null}
   </>
 );
+
+/**
+ * A place's neutral count at its corner, said in words after its name. A count that changes lifts by a hair and settles (the
+ * step's length; nothing under reduced motion), so a number that moved is seen to (MW4); the first one is drawn still.
+ */
+const Tally = ({
+  text,
+  words,
+}: {
+  readonly text: string;
+  readonly words: string;
+}): React.JSX.Element => {
+  const shown = useRef<HTMLSpanElement>(null);
+  const was = useRef(text);
+  useEffect(() => {
+    if (was.current === text) return;
+    was.current = text;
+    const motion = navMotion();
+    arrive(
+      shown.current,
+      { transform: shiftY(-motion.countLift) },
+      { duration: motion.pageIn, easing: motion.enter, calm: 'still' },
+    );
+  }, [text]);
+  return (
+    <>
+      <span
+        aria-hidden="true"
+        data-rail-tally
+        className="absolute top-0-75 right-hair inline-flex h-4 min-w-4 items-center justify-center rounded-pill border-marker border-nav-surface bg-work-nav-count px-0-75 text-badge-count text-nav-ink tabular-nums max-narrow:right-1"
+      >
+        <span ref={shown} className="inline-block">
+          {text}
+        </span>
+      </span>
+      <VisuallyHidden>{`, ${words}`}</VisuallyHidden>
+    </>
+  );
+};

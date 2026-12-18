@@ -782,6 +782,53 @@ describe('the link by email', () => {
   });
 });
 
+describe('the link while it is asked for', () => {
+  test('its button says so, once and politely; Sign in reads unavailable until the answer', async () => {
+    let answer: () => void = () => undefined;
+    let asked = 0;
+    const view = await visit({
+      requestEmailSignIn: () => {
+        asked += 1;
+        return new Promise<void>((resolve) => {
+          answer = resolve;
+        });
+      },
+    });
+    await person().type(email(view), 'ada@example.test');
+    await person().click(view.getByRole('button', { name: 'Email me a sign-in link instead' }));
+    await settle();
+    const link = view.getByRole('button', { name: 'Sending the link' });
+    expect(link.getAttribute('aria-disabled')).toBe('true');
+    expectFocusOn(link);
+    expect(region(view, 'polite')).toBe('Sending the link');
+    expect(signInButton(view).getAttribute('aria-disabled')).toBe('true');
+    await person().click(link);
+    await settle();
+    expect(asked).toBe(1);
+    await act(async () => {
+      answer();
+      await Promise.resolve();
+    });
+    await settle();
+    expect(view.getByRole('heading', { level: 1, name: 'Check your email' })).toBeDefined();
+  });
+
+  test('a refusal during a wait is on the card beside the wait, which still holds Sign in', async () => {
+    const view = await visit({
+      signInWithPassword: refusing(new LibraryFailure(429, 'RATE_LIMITED', null, 120)),
+      requestEmailSignIn: () => Promise.reject(new ApiError(0, 'NETWORK', 'down')),
+    });
+    await type(view);
+    await press(view);
+    await person().click(view.getByRole('button', { name: 'Email me a sign-in link instead' }));
+    await settle();
+    const line = view.getByText(/could not be reached/, { selector: 'p, p *' });
+    expect(line.textContent).toContain('Too many attempts. Try again in 2 minutes.');
+    expect(region(view, 'assertive')).toContain('could not be reached');
+    expect(signInButton(view).getAttribute('aria-disabled')).toBe('true');
+  });
+});
+
 describe('a server with passwords off', () => {
   const linkOnly = { ...METHODS, password: false } as const;
 

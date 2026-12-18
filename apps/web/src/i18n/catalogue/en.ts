@@ -693,6 +693,7 @@ export const en = {
   'signIn.email.sent':
     'If {email} can sign in by email, a link is on its way. It works once, for {minutes} minutes.',
   'signIn.email.another': 'Use another address',
+  'signIn.email.busy': 'Sending the link',
   'signIn.email.missing': 'Enter your email address.',
   'signIn.email.invalid': 'That is not an email address.',
   'signIn.email.unavailable': 'This server does not sign in by email.',

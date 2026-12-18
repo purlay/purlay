@@ -118,7 +118,9 @@ export const projectSnapshot = async (
           ),
         )
         .as('sum'),
-      // The project's labels, by what the snapshot says of each: its name, its tone and its place in the order.
+      // The project's labels, by what the snapshot says of each: its name, its tone and its place in the order. A row's hash is
+      // seeded by its own id: a plain record hash is linear in its fields (modulo 2^64), so a sum of them misses two labels that
+      // swap places or names about half the time; seeded per row, it does not.
       builder
         .selectFrom('project_labels as label')
         .select((inner) =>
@@ -126,32 +128,31 @@ export const projectSnapshot = async (
             .sum<string | null>(
               inner.fn('hash_record_extended', [
                 inner.fn('row', [
-                  inner.ref('label.id'),
                   inner.ref('label.name'),
                   inner.ref('label.tone'),
                   inner.ref('label.position'),
                 ]),
-                inner.lit(0),
+                inner.fn('uuid_hash_extended', [inner.ref('label.id'), inner.lit(0)]),
               ]),
             )
             .as('labels'),
         )
         .where('label.project_id', '=', projectId)
         .as('labels'),
-      // The labels its items wear, each by item, label and place, read through the project's labels by their key.
+      // The labels its items wear, each by item, label and place, read through the project's labels by their key: the label's
+      // hash seeded by its item and place, so labels swapped within an item or between two items change the sum.
       builder
         .selectFrom('project_labels as label')
         .innerJoin('work_item_labels as worn', 'worn.label_id', 'label.id')
         .select((inner) =>
           inner.fn
             .sum<string | null>(
-              inner.fn('hash_record_extended', [
-                inner.fn('row', [
+              inner.fn('uuid_hash_extended', [
+                inner.ref('worn.label_id'),
+                inner.fn('uuid_hash_extended', [
                   inner.ref('worn.work_item_id'),
-                  inner.ref('worn.label_id'),
                   inner.ref('worn.position'),
                 ]),
-                inner.lit(0),
               ]),
             )
             .as('worn'),

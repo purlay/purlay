@@ -264,9 +264,9 @@ describe('on a narrow window', () => {
     expect(mine.querySelector('.max-narrow\\:not-sr-only')?.textContent).toBe('My work');
     // As the design draws it: centred under the glyph on one line, never broken left-aligned ("Genel bakış").
     expect(mine.className.split(' ')).toContain('max-narrow:items-center');
-    expect(mine.querySelector('.max-narrow\\:not-sr-only')?.className.split(' ')).toEqual(
-      expect.arrayContaining(['max-narrow:whitespace-nowrap', 'max-narrow:text-center']),
-    );
+    const nameClasses = mine.querySelector('.max-narrow\\:not-sr-only')?.className.split(' ') ?? [];
+    for (const wanted of ['max-narrow:whitespace-nowrap', 'max-narrow:text-center'])
+      expect(nameClasses).toContain(wanted);
     await person().click(mine);
     await settle();
     expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects/mine');

@@ -200,6 +200,24 @@ test.describe('the sign-in card', () => {
       expect(await size(page.getByRole('link', { name }))).toBe(signIn);
   });
 
+  test('in a contrast theme, Sign in reads as unavailable while it is asked', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    // Never answered: the button stays busy, and refuses a press, for as long as it is looked at.
+    await arrive(page, () => new Promise<void>(() => undefined));
+    await send(page);
+    const button = page.getByRole('button', { name: 'Signing in' });
+    await expect(button).toHaveAttribute('aria-disabled', 'true');
+    const unavailable = await page.evaluate(() => {
+      const probe = document.createElement('span');
+      probe.style.color = 'GrayText';
+      document.body.append(probe);
+      const colour = getComputedStyle(probe).color;
+      probe.remove();
+      return colour;
+    });
+    await expect(button).toHaveCSS('color', unavailable);
+  });
+
   /** How tall a band a press finds a target in: the rows along its middle, from well above it to well below, that reach it. */
   const pressable = (page: Page, name: string): Promise<number> =>
     page.getByRole('link', { name }).evaluate((target) => {

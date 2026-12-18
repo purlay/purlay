@@ -85,12 +85,8 @@ export const EmailSignInForm = ({
   }
 
   const askForLink = async (): Promise<void> => {
+    // The field is `type="email"` and `required`: the browser stops an empty or malformed address before it gets here.
     const address = email.trim();
-    if (!looksLikeAddress(address)) {
-      setFailure({ field: 'email', message: t('signIn.email.invalid') });
-      field.current?.focus();
-      return;
-    }
     setBusy(true);
     setFailure(null);
     const answer = await requestLink(address, beforeLink);

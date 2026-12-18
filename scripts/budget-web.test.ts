@@ -503,6 +503,7 @@ describe("where each module's code is", () => {
       'features/projects/views/timeline-drag.ts',
       'features/projects/views/timeline-grid.tsx',
       'features/projects/views/timeline-keys.ts',
+      'features/projects/views/timeline-lane-note.tsx',
       'features/projects/views/timeline-links.ts',
       'features/projects/views/timeline-look.ts',
       'features/projects/views/timeline-model.ts',

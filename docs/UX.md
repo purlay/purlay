@@ -51,17 +51,12 @@ for no benefit at this size; what the person arranges about the sidebar is what 
 
 - **Rail (72px)** — not the workspace's door, which heads the sidebar beside it (D-206); the workspace's mark heads it
   as a picture, and the page painted before JavaScript already holds its square (D-427). As the approved Projects design draws it
-  (`docs/specs/2026-11-30-projects-approved-design.md`; the owner, 2026-12-01), and the same whichever product is open: the
-  product doors, **Chat** and **Projects** (each where the server runs it), **each holding its own places under it, one module
-  open at a time** (D-437): under the open module's door its places stand on a tray of the left menu's ground (`nav-surface`
-  with its hairline), the door's tint on the door, and the other doors are folded. Chat holds **Search** and **Saved**;
-  Projects holds **Overview**, **My work** and **No project** with their counts (a small neutral chip at the place's corner,
-  said as what it counts, none at 0 or while unknown) and **Search**, which opens the command palette (⌘K), which finds work
-  too. The open module is the one whose screen is open; on a core screen the first door's places are open and no door is
-  marked. A place draws its glyph and its tip names it; below 900px its name stands under the glyph. Then a hairline and the
-  places shared by every module, at the rail's foot: the **inbox**, with how many wait — the channels' unread mentions added up, the same fact as their badges (D-106), and the updates a
-  module wrote (D-286) waiting unread, 99+ past that; in Deep Work it draws no count, as the badges draw none (D-15).
-  And **Mentions**, the inbox on its mentions (`?category=mentions`), current only there. Chat's **Saved** holds the
+  (`docs/specs/2026-11-30-projects-approved-design.md`; the owner, 2026-12-01): the product doors, **Chat** and **Projects**
+  (each where the server runs it); a hairline; then **the open product's places, and no other's** (D-438). On a chat screen,
+  and on a core screen (Settings, Updates), chat's four, as v0.14.0 drew them: the **inbox**, with how many wait — the
+  channels' unread mentions added up, the same fact as their badges (D-106), and the updates a module wrote (D-286) waiting
+  unread, 99+ past that; in Deep Work it draws no count, as the badges draw none (D-15). **Search**. **Mentions**, the inbox
+  on its mentions (`?category=mentions`), current only there. And **saved** — the
   messages you kept to come back to, in three tabs, In progress, Archived and Completed — chosen above the list as the
   inbox's All and Unread are (D-158) — each moved or let go from its row (D-128), and a fourth, **Reminders**, with its
   count, where the server reminds (D-315). Chat's other pages are rows at the top of chat's sidebar, in the shape of All
@@ -69,14 +64,14 @@ for no benefit at this size; what the person arranges about the sidebar is what 
   **Shared**, and **Drafts and sent** (D-215): what the person started and has not sent, on this device, each opening its
   composer, deleted with Undo, what they sent, newest first, and what is **scheduled** to be sent later (D-316). A tab
   carries a count only when it lists what is *waiting for a moment* — Reminders and Scheduled — and not for what is kept or
-  done (Drafts, Sent, Saved's In progress, Archived and Completed): a count there would be a number to keep at zero. Every
+  done (Drafts, Sent, Saved's In progress, Archived and Completed): a count there would be a number to keep at zero. On a
+  Projects screen, Projects' own in their place: **Overview**, **My work** and **No project** with their counts (a small
+  neutral chip at the place's corner, ringed in the rail's colour, said as what it counts, none at 0 or while unknown) and
+  **Search**, which opens the command palette (⌘K), which finds work too; nothing of chat's, whose door is the way back
+  (D-437, D-438). The door of the module whose screen is open carries the tint, which slides to the next door when the module
+  changes, and the new places drop in under the hairline (`duration-arrive`; a 100 ms fade under reduced motion). Every
   entry is a route or a menu that exists without the rail; it adds no destination. Where chat does not run, the core's
-  **Updates** takes the inbox's place at the foot. The rail is **one Tab stop**: Tab enters on the current place (or the open
-  door), ↑ ↓ walk the doors, the places, the foot and the person's menu, Home and End jump; a door says whether its places are
-  open (`aria-expanded`), and they are a group named for it. When the open module changes, what leaves lifts out first and
-  faster (`duration-exit`), the doors and the tint slide to their places after the page's wait (`duration-layout`,
-  `duration-module`), and the new places drop in (`duration-arrive`): 300 ms in all, on `transform` and `opacity`,
-  interruptible; under reduced motion the places fade over 100 ms and nothing slides. At its foot the person's face opens the
+  **Updates** follows the places. Each place is its own Tab stop. At its foot the person's face opens the
   account menu, which holds **Settings** (D-146) with its shortcut, the theme and signing out; the rail has no gear of its
   own. Its first place sits in the same top band as the sidebar's workspace row and the screen's header (D-317).
 - **Sidebar (264px)** — a band as tall as the header, ending on the same line (D-317), holds the workspace's row (D-209): one line, a control tall, of its mark, its name and a chevron, your role and how many
@@ -112,7 +107,7 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
   never a team gone offline.
 - **A module's sidebar** (left menu v1, D-376, D-379) — a module that declares its sidebar (Projects) is drawn by the shell
   at one level, the workspace's: the projects in use (a fold, `+` New project) and the archived ones (folded, with their
-  count). Its pages, Overview, My work and No project, are places under its door on the rail (D-437), so exactly one place is
+  count). Its pages, Overview, My work and No project, are the rail's places on a Projects screen (D-437, D-438), so exactly one place is
   the current page. A project's row is a link to its screen; while that project is open (its List
   or Board, with or without an item open in the panel) its row is the **current place**, as a page is on its own screen. A
   project's views are the screen's own: the bar above its tasks (the views-v1 spec), not the sidebar's; a page appears in
@@ -302,8 +297,8 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
 sidebar's first stop, the workspace's name (a screen that sends focus somewhere in it sends it there), with no tip open over
 it; a screen reader hears what the column holds — chat's lists, or a module's own column (Projects') and the core's places.
 Every control in it is a finger wide (the touch minimum): the account's smaller face sits in the middle of that button. Choosing a page, a
-place under a door or a project closes it at once (D-379); a door keeps it open, its places then shown under it with their
-names (D-437). An
+place or a project closes it at once (D-379); a door keeps it open, with focus on it, the places it brings under the hairline
+to choose from (D-437, D-438). An
 open thread, or the files, covers the channel — header and composer included — and its close control is the way
 back; what it covers is hidden from a screen reader and from Tab until it closes.
 Purlay is not a mobile product in Phase 1 (`PRD.md` §4), but it must not be broken on a narrow
@@ -1933,9 +1928,9 @@ tracking, the Workload view, the Chat link and
 templates, settings, backup and import. The Timeline and the Calendar are in
 this release, in every project (below).
 
-**Doors.** The rail's **Projects** door (each where the server runs the module) opens the Overview. Under the door, while a Projects screen is open,
+**Doors.** The rail's **Projects** door (each where the server runs the module) opens the Overview. Under the rail's hairline, while a Projects screen is open,
 stand Overview, My work with the person's open items (a neutral chip, none at 0, D-386), No project with its count and Search
-(the palette); the module's sidebar lists the projects in use (a fold, `+` New project) and the archived ones (D-437). The addresses are `/w/:slug/projects` (Overview), `projects/mine` (My work),
+(the palette), in place of chat's places (D-438); the module's sidebar lists the projects in use (a fold, `+` New project) and the archived ones (D-437). The addresses are `/w/:slug/projects` (Overview), `projects/mine` (My work),
 `projects/none`, `projects/new`, `projects/p/:projectId` (a project) and
 `projects/i/:itemId` (an item opened in its panel). The old `/w/:slug/issues` address redirects to No project, where every
 issue of an earlier release now is an item.

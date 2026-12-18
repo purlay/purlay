@@ -4,24 +4,37 @@
  * region that arrives together with its words is read by some screen readers and not by others. They stand in the frame, not
  * on a card, so what a card says as it leaves is still said.
  *
- * A sentence is cleared and then set on the next frame, so the same one twice is read twice. What a field's own description
- * already says is not said here as well.
+ * A sentence is cleared and then set on the next frame, so the same one twice is read twice; a later one in the same frame
+ * replaces it. What a field's own description already says is not said here as well.
  */
 import { VisuallyHidden } from './visually-hidden';
 
 type Tone = 'polite' | 'assertive';
 
 const regions: Record<Tone, HTMLElement | null> = { polite: null, assertive: null };
+/** What each region says, or is about to say on the next frame. */
+const saying: Record<Tone, string> = { polite: '', assertive: '' };
+const pending: Record<Tone, number | null> = { polite: null, assertive: null };
 
-/** Says `words` once; an empty string only clears what was said before. */
+/** Says `words` once; an empty string only clears what was said before, and what was about to be. */
 export const announce = (tone: Tone, words: string): void => {
   const region = regions[tone];
   if (region === null) return;
+  const waiting = pending[tone];
+  if (waiting !== null) cancelAnimationFrame(waiting);
+  pending[tone] = null;
   region.textContent = '';
+  saying[tone] = words;
   if (words === '') return;
-  requestAnimationFrame(() => {
+  pending[tone] = requestAnimationFrame(() => {
+    pending[tone] = null;
     region.textContent = words;
   });
+};
+
+/** Takes `words` out of the region once they are heard, unless something else has been said since. */
+export const withdraw = (tone: Tone, words: string): void => {
+  if (saying[tone] === words) announce(tone, '');
 };
 
 const Region = ({ tone }: { readonly tone: Tone }): React.JSX.Element => (

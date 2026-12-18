@@ -148,11 +148,14 @@ export const SecondStepForm = ({
         return;
       }
       setPhase('idle');
+      announce('polite', '');
       refuse(t('signIn.password.failed'), false);
     } catch (caught) {
       flushSync(() => {
         setPhase('idle');
       });
+      // "Verifying" is over: the answer is what is said now.
+      announce('polite', '');
       refused(caught);
     }
     working.current = false;

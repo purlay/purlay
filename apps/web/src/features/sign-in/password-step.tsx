@@ -188,6 +188,7 @@ export const PasswordStep = ({
         (await api.signInWithPassword({ email: address, password: sent.password })) ===
         'second-step'
       ) {
+        announce('polite', '');
         onSecondStep({ email: address, password: '' });
         return;
       }
@@ -197,11 +198,14 @@ export const PasswordStep = ({
         return;
       }
       setPhase('idle');
+      announce('polite', '');
       say(t('signIn.password.failed'));
     } catch (caught) {
       flushSync(() => {
         setPhase('idle');
       });
+      // "Signing in" is over: the answer is what is said now.
+      announce('polite', '');
       passwordRefused(caught, address);
     }
     working.current = false;
@@ -224,6 +228,7 @@ export const PasswordStep = ({
     const answer = await requestLink(address);
     working.current = false;
     setAsking(false);
+    announce('polite', '');
     if (answer === 'sent') onLinkSent({ ...now, email: address });
     else if (answer !== 'stopped') {
       if (answer.field === 'email') refuse('email', answer.message);

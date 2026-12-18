@@ -36,7 +36,8 @@ import { Disclosure } from '../../ui/disclosure';
 import { cn } from '../../ui/cn';
 import { LoadingStatus, Skeleton } from '../../ui/skeleton';
 import { browserNativePorts, nativeAppName, pendingNativeHandoff } from '../native/pending';
-import { announce } from '../../ui/announcer';
+import { browserSchedule } from '../../lib/schedule';
+import { announce, withdraw } from '../../ui/announcer';
 import { Main } from '../../ui/main';
 import { frontDoorTarget, waitingInThisTab } from '../shell/front-door';
 import { GitHubButton } from './github-button';
@@ -104,6 +105,9 @@ const sentenceFor = (failure: SignInFailure, mail: boolean): SentenceKey => {
 /** Whether the card has been drawn since the page was loaded. */
 let arrived = false;
 
+/** How long the hand-off's sentence stands in the page: a screen reader has taken it long before. */
+const HANDOFF_HEARD_MS = 5000;
+
 const Or = (): React.JSX.Element => {
   const { t } = useI18n();
   return (
@@ -158,10 +162,14 @@ export const SignInScreen = (): React.JSX.Element => {
   const [leaving, setLeaving] = useState(false);
   // A sign-in answered after the person left the card does not carry them anywhere: the page they went to has its own rule.
   const present = useRef(false);
+  const handingOff = useRef(false);
   useEffect(() => {
     present.current = true;
     return (): void => {
       present.current = false;
+      // What the card said goes with it, except the hand-off's sentence, which is still being read as the workspace comes.
+      announce('assertive', '');
+      if (!handingOff.current) announce('polite', '');
     };
   }, []);
   const readIdentity = useReadIdentity();
@@ -201,7 +209,12 @@ export const SignInScreen = (): React.JSX.Element => {
       navigate(href('home'), { replace: true });
       return;
     }
-    announce('polite', t('signIn.handoff'));
+    const said = t('signIn.handoff');
+    handingOff.current = true;
+    announce('polite', said);
+    browserSchedule(() => {
+      withdraw('polite', said);
+    }, HANDOFF_HEARD_MS);
     flushSync(() => {
       setLeaving(true);
     });

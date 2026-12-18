@@ -387,6 +387,24 @@ describe('My work', () => {
     view.unmount();
   });
 
+  test('the title starts at the same place on a row with a key and one of no project: the key has its column either way', async () => {
+    const { view } = await visit();
+    const titleOf = (row: HTMLElement): HTMLElement =>
+      must(row.querySelector<HTMLElement>('[title]'));
+    const beforeTitle = (row: HTMLElement): HTMLElement =>
+      must(titleOf(row).previousElementSibling as HTMLElement | null);
+    // The key's column: a key sits in it, and a row with none keeps it empty, hidden from a screen reader.
+    const keyed = beforeTitle(rowOf(view, 'Sözleşme'));
+    const keyless = beforeTitle(rowOf(view, 'Kişisel not'));
+    expect(keyed.textContent).toBe('IZM-1');
+    expect(keyed.className).toContain('min-w-key');
+    expect(keyless.textContent).toBe('');
+    expect(keyless.className).toContain('min-w-key');
+    expect(keyless.className).toContain('max-phone:hidden');
+    expect(keyless.getAttribute('aria-hidden')).toBe('true');
+    view.unmount();
+  });
+
   test('M opens Move to on the row, saying who sees it; a move is sent, said with Undo, and Undo puts it back', async () => {
     const { view, sent } = await visit();
     const row = rowOf(view, 'Sözleşme');

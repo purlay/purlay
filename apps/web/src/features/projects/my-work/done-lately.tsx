@@ -24,7 +24,7 @@ import { WorkGlyph } from '../parts/work-glyph';
 import { healthShapeOf } from '../projects-sidebar';
 import { useWorkspaceDays } from '../workspace-days';
 import { useDoneLately, useMyWorkProjects, type RowProject } from './my-work-data';
-import { MINE_COL } from './my-work-row';
+import { MINE_COL, RowKey } from './my-work-row';
 import { DONE_LATELY_SHOWN } from './model';
 
 /** What Done lately says on a line of its own instead of rows. */
@@ -241,11 +241,7 @@ export const DoneRowCells = ({
         <span className="flex min-w-0 flex-1 flex-col gap-0-5">
           <span className="flex min-w-0 items-center gap-2">
             <WorkGlyph name="task" className="text-ink-tertiary max-phone:hidden" />
-            {key === '' ? null : (
-              <span className="min-w-key shrink-0 text-fine-loose text-ink-tertiary tabular-nums max-phone:hidden">
-                {key}
-              </span>
-            )}
+            <RowKey value={key} />
             <span
               className="min-w-0 truncate text-ink-secondary max-phone:line-clamp-2 max-phone:whitespace-normal"
               title={item.title}

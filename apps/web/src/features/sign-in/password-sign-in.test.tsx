@@ -264,11 +264,14 @@ describe('the second step, for an account with two-step verification on (D-236)'
       'Signing in did not finish. Try again in a moment.',
     ],
     [new Error('anything else'), 'Signing in did not finish. Try again in a moment.'],
-  ])('%s is said on the field, which is emptied, and nobody is let in', async (failure, words) => {
+  ])('%s is said on the field, and nobody is let in', async (failure, words) => {
     const view = await asked(() => Promise.reject(failure));
     await enter(view, 'Code', '654321');
     expect(answerAt(view.getByLabelText('Code'))).toBe(words);
-    expect((view.getByLabelText('Code') as HTMLInputElement).value).toBe('');
+    // Only a wrong code is emptied for the next; any other is kept, to be sent again.
+    expect((view.getByLabelText('Code') as HTMLInputElement).value).toBe(
+      failure instanceof LibraryFailure && failure.code === 'INVALID_CODE' ? '' : '654321',
+    );
     expect(view.world.history.stack.at(-1)).toBe('/sign-in');
   });
 

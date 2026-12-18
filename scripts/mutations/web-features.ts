@@ -557,10 +557,13 @@ export const WEB_FEATURES: readonly Mutation[] = [
   {
     id: 'invitation-lost-after-sign-in',
     why: 'a newcomer who signs in to accept an invitation lands in an empty app, the invitation forgotten',
-    file: 'apps/web/src/features/shell/home.tsx',
-    find: "    if (invited) navigate(href('invite'), { replace: true });\n",
-    replace: "    if (invited && first === 'never') navigate(href('invite'), { replace: true });\n",
-    tests: ['apps/web/src/features/invitations/invite-screen.test.tsx'],
+    file: 'apps/web/src/features/shell/front-door.ts',
+    find: "  if (invited) return { to: 'waiting', href: href('invite') };",
+    replace: "  if (invited && asked) return { to: 'waiting', href: href('invite') };",
+    tests: [
+      'apps/web/src/features/invitations/invite-screen.test.tsx',
+      'apps/web/src/features/shell/front-door.test.ts',
+    ],
   },
   {
     id: 'invitation-token-left-in-the-address',
@@ -573,9 +576,9 @@ export const WEB_FEATURES: readonly Mutation[] = [
   {
     id: 'invite-asks-for-a-link-without-the-passport',
     why: 'the invitation page asks for the link whether or not the passport was given: a link for an address the server will not make an account for',
-    file: 'apps/web/src/features/sign-in/email-sign-in-form.tsx',
-    find: 'if (beforeLink !== undefined && !(await beforeLink(address))) {',
-    replace: 'if (beforeLink !== undefined && (await beforeLink(address)) && false) {',
+    file: 'apps/web/src/features/sign-in/use-link-request.ts',
+    find: "if (before !== undefined && !(await before(address))) return 'stopped';",
+    replace: "if (before !== undefined && (await before(address)) && false) return 'stopped';",
     tests: ['apps/web/src/features/invitations/invite-screen.test.tsx'],
   },
   {
@@ -1006,9 +1009,9 @@ export const WEB_FEATURES: readonly Mutation[] = [
   {
     id: 'password-error-tells-shapes-apart',
     why: 'the password form words an address the library would not read differently from a wrong password: the answer begins to tell what the server knows',
-    file: 'apps/web/src/features/sign-in/email-sign-in-form.tsx',
-    find: "if (caught.status === 401 || caught.status === 400) return t('signIn.password.wrong');",
-    replace: "if (caught.status === 401) return t('signIn.password.wrong');",
+    file: 'apps/web/src/features/sign-in/password-step.tsx',
+    find: 'if (caught.status === 401 || caught.status === 400) {',
+    replace: 'if (caught.status === 401) {',
     tests: ['apps/web/src/features/sign-in/password-sign-in.test.tsx'],
   },
   {
@@ -1897,8 +1900,8 @@ export const WEB_FEATURES: readonly Mutation[] = [
     id: 'second-step-keeps-a-spent-challenge',
     why: 'a challenge that is over leaves the person typing codes nothing will take, never back to the password (D-236)',
     file: 'apps/web/src/features/sign-in/second-step-form.tsx',
-    find: 'if (isLibraryFailure(caught) && CHALLENGE_OVER.has(caught.code)) {',
-    replace: 'if (isLibraryFailure(caught) && CHALLENGE_OVER.has(caught.code) && false) {',
+    find: '      if (CHALLENGE_OVER.has(caught.code)) {',
+    replace: '      if (CHALLENGE_OVER.has(caught.code) && false) {',
     tests: ['apps/web/src/features/sign-in/password-sign-in.test.tsx'],
   },
   {

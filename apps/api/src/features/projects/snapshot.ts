@@ -26,6 +26,7 @@ import { AppError } from '../../platform/errors';
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { dayOf } from './dates';
 import { linkedItemsOf } from './links';
+import { rowHash } from './row-hash';
 import type { ProjectsTx } from './schema';
 
 /** The columns a snapshot sends, in one list, which the validator hashes too: a column added here is in both. */
@@ -93,20 +94,21 @@ export const projectSnapshot = async (
     .executeTakeFirst();
   if (project === undefined) throw projectNotFound();
   // Each row's own hash, summed with the count: no row is sorted or turned into text, so the read the `304` waits on stays a
-  // few milliseconds at the cap (design §6.23); two different contents meeting on one sum is a chance of one in 2^64.
+  // few milliseconds at the cap (design §6.23); two different contents meeting on one sum is a chance of one in 2^64. Each hash
+  // is seeded by its row's id (`rowHash`): unseeded, two items that trade a rank, a title or an assignee sum alike.
   const hashed = await transaction
     .selectFrom('work_items')
     .select((builder) => [
       builder.fn.countAll<string>().as('rows'),
       builder.fn
         .sum<string | null>(
-          builder.fn('hash_record_extended', [
-            builder.fn(
-              'row',
-              SNAPSHOT_COLUMNS.map((column) => builder.ref(column)),
+          rowHash(
+            builder,
+            builder.ref('id'),
+            SNAPSHOT_COLUMNS.filter((column) => column !== 'id').map((column) =>
+              builder.ref(column),
             ),
-            builder.lit(0),
-          ]),
+          ),
         )
         .as('sum'),
     ])
@@ -228,14 +230,10 @@ const hashOfLinks = async (transaction: ProjectsTx, projectId: string): Promise<
         .select((inner) =>
           inner.fn
             .sum<string | null>(
-              inner.fn('hash_record_extended', [
-                inner.fn('row', [
-                  inner.ref('touching.id'),
-                  inner.ref('touching.kind'),
-                  inner.ref('touching.source_id'),
-                  inner.ref('touching.target_id'),
-                ]),
-                inner.lit(0),
+              rowHash(inner, inner.ref('touching.id'), [
+                inner.ref('touching.kind'),
+                inner.ref('touching.source_id'),
+                inner.ref('touching.target_id'),
               ]),
             )
             .as('sum'),
@@ -247,20 +245,16 @@ const hashOfLinks = async (transaction: ProjectsTx, projectId: string): Promise<
         .select((inner) =>
           inner.fn
             .sum<string | null>(
-              inner.fn('hash_record_extended', [
-                inner.fn('row', [
-                  inner.ref('far.id'),
-                  inner.ref('far.number'),
-                  inner.ref('far.title'),
-                  inner.ref('far.state'),
-                  inner.ref('far.starts_on'),
-                  inner.ref('far.due_on'),
-                  inner.ref('far.project_id'),
-                  inner.ref('projects.key'),
-                  inner.ref('projects.name'),
-                  inner.ref('projects.archived_at'),
-                ]),
-                inner.lit(0),
+              rowHash(inner, inner.ref('far.id'), [
+                inner.ref('far.number'),
+                inner.ref('far.title'),
+                inner.ref('far.state'),
+                inner.ref('far.starts_on'),
+                inner.ref('far.due_on'),
+                inner.ref('far.project_id'),
+                inner.ref('projects.key'),
+                inner.ref('projects.name'),
+                inner.ref('projects.archived_at'),
               ]),
             )
             .as('far'),

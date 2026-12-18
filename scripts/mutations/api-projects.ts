@@ -1387,7 +1387,7 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'snapshot-validator-forgets-a-far-start',
     why: "a far item's start moved alone answers 304 over a snapshot whose arrows have moved (D-397)",
     file: 'apps/api/src/features/projects/snapshot.ts',
-    find: "                  inner.ref('far.starts_on'),\n",
+    find: "                inner.ref('far.starts_on'),\n",
     replace: '',
     tests: ['apps/api/src/features/projects/http/blocked-reads.integration.test.ts'],
   },

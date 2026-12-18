@@ -22,6 +22,7 @@ import type { WorkspaceContext } from '../../platform/tenancy';
 import { dayOf } from './dates';
 import { blockerChainsOf, NOT_WIDENED, unestimatedOf, widenedFactsOf } from './overview-why';
 import { languageOf } from './projects';
+import { rowHash } from './row-hash';
 import type { ProjectsDb } from './schema';
 
 const GROUP_ORDER: Readonly<Record<Health, number>> = { late: 0, at_risk: 1, on_track: 2, done: 3 };
@@ -440,18 +441,21 @@ export const overviewVersion = async (
   const workspaceId = context.workspaceId;
   const read = await executor
     .selectNoFrom((eb) => {
-      const hashOf = (columns: readonly Expression<unknown>[]): AliasableExpression<string> =>
+      // Each row's hash is seeded by its id (`rowHash`), so rows that trade a value are not a sum that stays the same.
+      const hashOf = (
+        id: Expression<string>,
+        columns: readonly Expression<unknown>[],
+      ): AliasableExpression<string> =>
         eb.fn<string>('concat', [
           eb.fn.countAll(),
           eb.cast(eb.val(':'), 'text'),
-          eb.fn.sum(eb.fn('hash_record_extended', [eb.fn('row', [...columns]), eb.lit(0)])),
+          eb.fn.sum(rowHash(eb, id, columns)),
         ]);
       return [
         eb
           .selectFrom('projects')
           .select((inner) =>
-            hashOf([
-              inner.ref('id'),
+            hashOf(inner.ref('id'), [
               inner.ref('name'),
               inner.ref('key'),
               inner.ref('lead_id'),
@@ -463,14 +467,13 @@ export const overviewVersion = async (
           .as('projects'),
         eb
           .selectFrom('project_types')
-          .select((inner) => hashOf([inner.ref('id'), inner.ref('contains')]).as('hash'))
+          .select((inner) => hashOf(inner.ref('id'), [inner.ref('contains')]).as('hash'))
           .where('workspace_id', '=', workspaceId)
           .as('types'),
         eb
           .selectFrom('work_items')
           .select((inner) =>
-            hashOf([
-              inner.ref('id'),
+            hashOf(inner.ref('id'), [
               inner.ref('project_id'),
               inner.ref('type_id'),
               inner.ref('parent_id'),
@@ -490,8 +493,7 @@ export const overviewVersion = async (
         eb
           .selectFrom('work_item_links')
           .select((inner) =>
-            hashOf([
-              inner.ref('id'),
+            hashOf(inner.ref('id'), [
               inner.ref('kind'),
               inner.ref('source_id'),
               inner.ref('target_id'),
@@ -503,8 +505,7 @@ export const overviewVersion = async (
           .selectFrom('workspace_members')
           .innerJoin('users', 'users.id', 'workspace_members.user_id')
           .select((inner) =>
-            hashOf([
-              inner.ref('users.id'),
+            hashOf(inner.ref('users.id'), [
               inner.ref('users.username'),
               inner.ref('users.display_name'),
               inner.ref('users.avatar_url'),

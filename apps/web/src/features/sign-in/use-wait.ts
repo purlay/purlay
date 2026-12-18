@@ -3,12 +3,10 @@
  * ticks counted: a tab in the background runs its timers late, and it must not hold a person longer than the server does.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { waitMinutes } from '../../lib/wait-minutes';
+import { UNSAID_WAIT_SECONDS, waitMinutes } from '../../lib/wait-minutes';
 import { systemClock } from '../../system-clock';
 
 const SECOND_MS = 1000;
-/** What a refusal that carried no wait holds for, as `waitMinutes` tells it. */
-const UNSAID_WAIT_SECONDS = 60;
 
 const now = (): number => systemClock.now().getTime();
 

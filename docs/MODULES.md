@@ -446,7 +446,10 @@ chunk comes (`waiting`: the shell's bar with a skeleton, or the skeleton alone).
   screen behind `Suspense` (the stand-in the manifest names). `Outlet` draws the one `Shell` round it and round the
   core's screens of a workspace, so a change from one to the other keeps the shell standing. The core's routes are the `switch`'s cases, and one
   without a case does not compile.
-- **Rail, palette, shortcuts, settings, audit filter.** Each draws, for the modules the session lists, what the manifests say. An entry
+- **Rail, palette, shortcuts, settings, audit filter.** Each draws, for the modules the session lists, what the manifests say. A
+  rail entry is the module's door (`door`), a place under it (`alsoOn` for the routes it stands for, `counter` and
+  `counterSpoken` for a count the module's `railCounts` source hands up), a place shared at the rail's foot (`shared`) or the
+  palette (`opens: 'palette'`); which door is open and which place is current is `rail-model.ts` (D-437). An entry
   that is more than a link (the inbox's dot and panel, the open-questions count) draws itself, by route, in `rail.tsx`.
   What chat's palette lists from its data (channels, people, mark all read) stays in `use-palette-items.ts`, gated on chat.
 - **Sidebar (D-376, D-379).** A module declares its sidebar in its manifest (`sidebar: { levels, source, head? }`, the types

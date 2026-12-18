@@ -4,6 +4,8 @@
 
 *Amended by D-418: a Board column head's count is inside its status pill, as the List's group count; the folded strip keeps the solid badge.*
 
+*Amended by D-437: My work's count is a chip at the corner of its place on the rail, `work-nav-count` with `nav-ink`, ringed by the tray's ground.*
+
 **Decided (the owner, 2026-12-12: "the black-bordered buttons annoy me", "the work area behind the List is too dark", "the
 badges in My work and in projects are white and look strange", "the borders look bad in the dark theme too", with a reference
 he likes: a white work canvas in a light frame, soft-edged buttons, solid coloured counts; the values are the builder's,

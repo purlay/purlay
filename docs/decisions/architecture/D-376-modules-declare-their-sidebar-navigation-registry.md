@@ -2,6 +2,8 @@
 
 *Amended by D-379: a project's views move to a bar above its tasks and the sidebar's project level is dropped; the context levels, back row, header, switcher, peek and level motion are gone, a project's row is current on its own address, and the head's compact List and Board switch (point 6) is drawn at every width.*
 
+*Amended by D-437: a module's places stand under its door on the rail, not at the top of its sidebar, and the current row is chat's `nav-selected` in semibold; Projects' sidebar is its Projects and Archived sections.*
+
 **Decided (the owner, 2026-12-04).** The approved left menu (left menu v1, 2026-12-03, all twelve recommendations) gives a
 selected project a sidebar level of its own: "‹ Projects", the project's header, which switches project, then the project's
 pages. Until now each module drew its own sidebar: the manifest's `sidebar.load` was a component of the module's chunk, and the

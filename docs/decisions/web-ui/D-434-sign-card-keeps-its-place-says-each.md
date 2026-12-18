@@ -21,15 +21,15 @@ said which server the password was typed into, and the workspace arrived as a bl
    whole minutes, so ten seconds reads as one minute. The minutes count down silently, and another address lets go of it,
    since the count is per address. The server refuses as before: the hold is a courtesy.
 5. **The button has three faces** (`ui/submit-button.tsx`) and keeps focus while it works. *Signed in* is said only once the
-   identity has been read (`use-identity.ts`, at most 15 s): a `200` whose cookie did not stay is *Signing in could not be
-   completed*, with the button back.
+   identity has been read (`use-identity.ts`, at most 15 s): a `200` whose cookie did not stay is *Signing in did not finish. Try again in a moment.*, with the button back.
 6. **The app's sixth digit sends the code**, once for each code entered; a backup code waits for its button.
 7. **The hand-off** (`hand-off.ts`). A sign-in made on the card goes straight to the first workspace in a view transition: the
    server's side grows into the rail and the sidebar, and the rest crosses. The order of where a person is going —
    an invitation, the native application, the first workspace — has one home (`shell/front-door.ts`), read by `/` and the
    card. Everyone else (an address with `?workspace=`, the native question, an invitation, a second step still to set up, no
    workspace, somebody already signed in) goes on plainly, as does a browser without view transitions or a frame not drawn
-   within 400 ms. It runs under its own mark, `data-handoff`, never beside the work views' `data-morph`.
+   within 400 ms. A sign-in made on `?independent=1` (the card without the company's door) now goes on to the workspace too,
+   where before it stayed on the card. A person who left the card while it asked is not carried anywhere by its answer. It runs under its own mark, `data-handoff`, never beside the work views' `data-morph`.
 8. **Less motion is a crossfade.** Under `prefers-reduced-motion: reduce` the card, its steps, its answers and the hand-off fade over
    `duration-calm` (100 ms) on opacity alone, as the left menu does (D-376): the change of step is still seen. This is the second
    exception to D-366's "every duration is 0".

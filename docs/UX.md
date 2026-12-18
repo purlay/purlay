@@ -1700,10 +1700,14 @@ and, under *or*, the other ways in. Under 900px the server's side is a row in th
 screen, and in a short window the other ways stand beside the password. The card's top never moves: each step sizes the card,
 and only its bottom edge follows. A field the on-screen keyboard would cover is scrolled to the middle of what is left, where the browser says the keyboard
 took room (the visual viewport). With a pointer the address has the focus on arrival (the password, where the address is
-known); on touch nothing has, so no keyboard opens unasked.
+known); on touch nothing has, so no keyboard opens unasked, and the address's **Next** goes to an empty password rather than
+refusing it. **Forgot your password?** takes a finger's height on touch (32px with a pointer) between the two fields, which
+stand a little further apart there, and never under the password field.
 
-Each way is offered only where the server connected it: GitHub, Google, single sign-on, the company's door, and **Email me a
-sign-in link instead**, which asks for a link to the address typed, only where the server sends mail. **The password is
+Each way is offered only where the server connected it: GitHub, Google, single sign-on (at the size of **Sign in**), the
+company's door, and **Email me a sign-in link instead**, which asks for a link to the address typed, only where the server sends
+mail; while it is asked the link says *Sending the link* with the turning ring, once to a screen reader, and **Sign in** reads
+unavailable. **The password is
 offered** (R30) unless the server's administrator turned password sign-in off (D-239); then the card asks the address for a link,
 where mail is sent, and a password tried from a page opened before is told *This server no longer signs in with a password.*
 The form does not wait for the server's word on the other ways. The fields are named for a password manager (`username`,
@@ -1716,13 +1720,18 @@ wrong password and an account with no password get the one sentence *Wrong email
 which accounts exist; the password is marked, selected and focused. Ten wrong passwords for an address from this browser's
 network, or twenty for any addresses, in fifteen minutes, and it says *Too many attempts. Try again in N minutes.* from
 `Retry-After`: a wait, not a fault, in the warning tone, with the button held and the minutes counting down, let go by another
-address — never that the account is locked, for it is not (D-179 §4). A server that did not answer is not blamed on the
-person. Offline, a line at the top says so and nothing is sent. Each answer is read once: by the focus that moves to its field, or
-else by a live region.
+address — never that the account is locked, for it is not (D-179 §4); an answer to an address changed while it was asked holds
+nothing. A link refused during the wait is said in the same line, before the wait. A server that did not answer is not blamed on
+the person. Offline, a line at the top says so and nothing is sent; when the connection is back, focus that was on that line goes
+to the field the person was in, or the step's first. Each answer is read once: by the focus that moves to its field, or else by a
+live region, which the card empties as it leaves (the hand-off's sentence a few seconds after).
 
 **Its steps.** A right password of an account with two-step verification leads to the code: its own title, whose sign-in it is,
-**Start over**, and a field that sends itself at the app's sixth digit (a backup code waits for **Verify**). A link asked for leads
-to *Check your email*, with the address and **Use another address**, which comes back to the field as typed. The step that leaves goes
+**Start over**, and a field that sends itself at the app's sixth digit (a backup code waits for **Verify**); the field is read with
+what to enter and whose sign-in it is, only a wrong code empties it, and while a code is checked **Start over** and the other kind
+of code read unavailable. The password is not kept while the code or a link is asked. A link asked for leads to *Check your
+email*, with the address and **Use another address**, which comes back to the address as typed. A person who left the card while
+it asked is not carried anywhere by its answer. The step that leaves goes
 the way the person goes, out in 100ms, and the next comes in over 200ms. Signed in, the button says so once the identity is read,
 and the card becomes the workspace (§9).
 

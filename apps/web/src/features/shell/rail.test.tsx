@@ -200,6 +200,10 @@ describe('the rail', () => {
       const chip = within(group).getByText('4').closest<HTMLElement>('[data-rail-tally]');
       expect(chip?.className).toContain('bg-work-nav-count');
       expect(chip?.className).not.toContain('bg-danger-fill');
+      // The ring around it is drawn outside (a border would eat the fill down to 12 tall), so the fill is the design's 16.
+      expect(chip?.className).toContain('ring-2');
+      expect(chip?.className).toContain('ring-nav-surface');
+      expect(chip?.className).not.toContain('border-marker');
     });
 
     test('a count that changes lifts by a hair and settles, so the change is seen; the first one does not (MW4)', async () => {

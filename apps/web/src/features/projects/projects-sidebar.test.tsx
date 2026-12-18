@@ -218,7 +218,7 @@ describe('projects’ sidebar', () => {
     expect(mine().textContent).toBe('My work4, 4 open items');
     // A small neutral chip, a tone off the tray's ground, cut out of it by a ring of that ground: no accent, no white chip.
     const badge = within(mine()).getByText('4').closest<HTMLElement>('[data-rail-tally]');
-    for (const wanted of ['h-4', 'min-w-4', 'bg-work-nav-count', 'border-nav-surface']) {
+    for (const wanted of ['h-4', 'min-w-4', 'bg-work-nav-count', 'ring-2', 'ring-nav-surface']) {
       expect(badge?.className.split(' ')).toContain(wanted);
     }
     for (const gone of ['bg-accent', 'bg-table-surface']) {

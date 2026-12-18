@@ -107,7 +107,7 @@ export const RailItemContent = ({
       <VisuallyHidden>{label}</VisuallyHidden>
     )}
     {signal?.kind === 'count' ? (
-      <span className="absolute top-0-75 right-hair inline-flex h-4 min-w-4 items-center justify-center rounded-pill border-marker border-nav-rail bg-danger-fill px-0-75 text-badge-count text-on-accent tabular-nums">
+      <span className="absolute top-0-75 right-hair inline-flex h-4 min-w-4 items-center justify-center rounded-pill bg-danger-fill ring-2 ring-nav-rail px-0-75 text-badge-count text-on-accent tabular-nums">
         {signal.text}
       </span>
     ) : null}
@@ -152,7 +152,7 @@ const Tally = ({
       <span
         aria-hidden="true"
         data-rail-tally
-        className="absolute top-0-75 right-hair inline-flex h-4 min-w-4 items-center justify-center rounded-pill border-marker border-nav-surface bg-work-nav-count px-0-75 text-badge-count text-nav-ink tabular-nums max-narrow:right-1"
+        className="absolute top-0-75 right-hair inline-flex h-4 min-w-4 items-center justify-center rounded-pill bg-work-nav-count ring-2 ring-nav-surface px-0-75 text-badge-count text-nav-ink tabular-nums max-narrow:right-1"
       >
         <span ref={shown} className="inline-block">
           {text}

@@ -4,6 +4,10 @@
  * within the budget (p95 ≤ 16.7 ms, no long task over 50 ms), the first arrival rises into place, the burst after it is drawn
  * still, and the reader is at the bottom when it is over. A reader scrolled up is not moved and sees nothing move.
  *
+ * "Still" is the feed's rule, not a count: an arrival drawn alone `ARRIVAL_GAP_MS` or more after the one before rises, whatever
+ * held it up (a slow runner can pause delivery that long). So a burst row may rise only as the first of the burst or after such
+ * a pause, and each row's arrival in the page is written down with the figures, so a failure says which row rose and why.
+ *
  * The history is written straight into the scratch database in one statement (ten thousand messages through the API would
  * take minutes of its write budget); the arrivals go through the API, as a person's do. Every figure is written to
  * `test-results/performance/`, as `performance.e2e.ts` writes its own (D-49).
@@ -21,6 +25,8 @@ const BURST_MS = 1_000;
 const FRAME_BUDGET_MS = 16.7;
 const LONG_TASK_MS = 50;
 const CPU_SLOWDOWN = 4;
+/** `ARRIVAL_GAP_MS` of `src/features/chat/channel/feed-motion.ts`: an arrival this long after the last one drawn rises. */
+const ARRIVAL_GAP_MS = 400;
 
 const percentile = (values: readonly number[], p: number): number => {
   const sorted = [...values].sort((a, b) => a - b);
@@ -86,10 +92,16 @@ const writeHistory = (database: string, tenant: Tenant, channelId: string): void
   if (ran.status !== 0) throw new Error(`writing the history failed: ${ran.stdout}\n${ran.stderr}`);
 };
 
+interface Sent {
+  readonly id: string;
+  /** When the server wrote it: a gap here is the senders' or the server's, not the page's. */
+  readonly createdAt: string;
+}
+
 /** Thirty messages in one second, from three people (each person's write budget is ten a second). */
-const burst = async (tenant: Tenant, channelId: string, label: string): Promise<string[]> => {
+const burst = async (tenant: Tenant, channelId: string, label: string): Promise<Sent[]> => {
   const people: readonly Persona[] = ['bob', 'carol', 'dogancan'];
-  const sent: Promise<string>[] = [];
+  const sent: Promise<Sent>[] = [];
   const started = wallClock().getTime();
   for (let index = 0; index < BURST; index++) {
     const due = started + (index * BURST_MS) / BURST;
@@ -100,7 +112,7 @@ const burst = async (tenant: Tenant, channelId: string, label: string): Promise<
         .say(channelId, `${label} ${String(index + 1).padStart(2, '0')}`, {
           id: messageId(wallClock()),
         })
-        .then((message) => message.id),
+        .then(({ id, createdAt }) => ({ id, createdAt })),
     );
   }
   return await Promise.all(sent);
@@ -145,20 +157,28 @@ test.describe('the chat feed moves, and a burst is drawn still (UX §9, D-366)',
         frames: [] as number[],
         long: [] as number[],
         risen: [] as string[],
+        added: [] as { id: string; at: number; rose: boolean }[],
         running: true,
       };
       (window as unknown as { __feed: typeof probe }).__feed = probe;
       new PerformanceObserver((list) => {
         for (const entry of list.getEntries()) probe.long.push(entry.duration);
       }).observe({ type: 'longtask' });
-      // Which rows were drawn rising: read as each is added, before its movement ends and the class goes.
+      // Each row as it is added, on the page's clock, and whether it was drawn rising: read then, before its movement ends
+      // and the class goes.
       const feed = document.querySelector('[role="feed"]');
       if (feed === null) throw new Error('no feed');
       new MutationObserver((changes) => {
+        const at = performance.now();
         for (const change of changes)
-          for (const node of change.addedNodes)
-            if (node instanceof HTMLElement && node.classList.contains('animate-feed-rise'))
-              probe.risen.push(node.dataset['messageId'] ?? '');
+          for (const node of change.addedNodes) {
+            if (!(node instanceof HTMLElement)) continue;
+            const id = node.dataset['messageId'];
+            if (id === undefined) continue;
+            const rose = node.classList.contains('animate-feed-rise');
+            probe.added.push({ id, at, rose });
+            if (rose) probe.risen.push(id);
+          }
       }).observe(feed, { childList: true });
       let last = performance.now();
       const tick = (now: number): void => {
@@ -169,13 +189,20 @@ test.describe('the chat feed moves, and a burst is drawn still (UX §9, D-366)',
       requestAnimationFrame(tick);
     });
 
-    const ids = await burst(tenant, channel.id, 'burst');
+    const sent = await burst(tenant, channel.id, 'burst');
+    const ids = sent.map((message) => message.id);
     await expect(rows.last()).toContainText(`burst ${String(BURST)}`);
     await page.waitForTimeout(500);
     const probe = await page.evaluate(() => {
       const held = (
         window as unknown as {
-          __feed: { frames: number[]; long: number[]; risen: string[]; running: boolean };
+          __feed: {
+            frames: number[];
+            long: number[];
+            risen: string[];
+            added: { id: string; at: number; rose: boolean }[];
+            running: boolean;
+          };
         }
       ).__feed;
       held.running = false;
@@ -184,6 +211,7 @@ test.describe('the chat feed moves, and a burst is drawn still (UX §9, D-366)',
         frames: held.frames.slice(1),
         long: held.long,
         risen: held.risen,
+        added: held.added,
         fromBottom:
           scroller === null || scroller === undefined
             ? Number.NaN
@@ -205,11 +233,30 @@ test.describe('the chat feed moves, and a burst is drawn still (UX §9, D-366)',
       risen: probe.risen.length,
       fromBottom: probe.fromBottom,
     };
-    record('chat-feed-burst', info.project.name, numbers);
+    // The burst as the page drew it, in order: each row once, with the pause before it and when the server wrote it.
+    const arrivals = probe.added
+      .filter(
+        (row, position) =>
+          ids.includes(row.id) &&
+          probe.added.findIndex((other) => other.id === row.id) === position,
+      )
+      .map((row, position, rows) => ({
+        index: ids.indexOf(row.id) + 1,
+        id: row.id,
+        at: row.at,
+        pause: position === 0 ? null : row.at - (rows[position - 1]?.at ?? row.at),
+        rose: row.rose,
+        createdAt: sent.find((message) => message.id === row.id)?.createdAt ?? null,
+      }));
+    record('chat-feed-burst', info.project.name, { ...numbers, arrivals });
     test.info().annotations.push({ type: 'numbers', description: JSON.stringify(numbers) });
 
-    // A burst is drawn still: the first arrival may rise, the rest of the burst does not.
-    expect(probe.risen.filter((id) => ids.includes(id)).length).toBeLessThanOrEqual(1);
+    // A burst is drawn still: a burst row rises only as the first of it, or alone after a pause the feed reads as the
+    // conversation's pace.
+    const unexplained = arrivals.filter(
+      (row) => row.rose && row.pause !== null && row.pause < ARRIVAL_GAP_MS,
+    );
+    expect(unexplained, 'burst rows that rose without a pause before them').toEqual([]);
     // The reader who followed the bottom is at it when the burst is over.
     expect(probe.fromBottom).toBeLessThanOrEqual(80);
     underTheLine(numbers.frameP95, FRAME_BUDGET_MS);

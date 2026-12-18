@@ -80,7 +80,7 @@ describe('a project’s address', () => {
       const row = projectRow(PROJECT.name);
       expect(row.getAttribute('aria-current')).toBe('page');
       expect(row.getAttribute('href')).toBe(`/w/acme/projects/p/${PROJECT_ID}`);
-      expect(row.className).toContain('bg-work-nav-selected');
+      expect(row.className.split(' ')).toContain('bg-nav-selected');
       expect(row.className).toContain('font-semibold');
       expect(nav.querySelectorAll('[aria-current]')).toHaveLength(1);
       expect(projectRow(/^Işık bakımı/).getAttribute('aria-current')).toBeNull();

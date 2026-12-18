@@ -210,7 +210,7 @@ describe('projects’ sidebar', () => {
     for (const wanted of ['h-count-s', 'min-w-count-s', 'bg-work-nav-count']) {
       expect(badge?.className.split(' ')).toContain(wanted);
     }
-    for (const gone of ['bg-table-surface', 'inset-ring-work-nav-border']) {
+    for (const gone of ['bg-table-surface', 'inset-ring-nav-border']) {
       expect(badge?.className.split(' ')).not.toContain(gone);
     }
     answer = (): Promise<ProjectOverview> => Promise.resolve({ ...OVERVIEW, myOpenCount: 5 });

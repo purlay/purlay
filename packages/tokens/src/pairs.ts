@@ -78,10 +78,11 @@ const SURFACES = ['surface-000', 'surface-050', 'surface-100', 'surface-200'] as
  */
 const NAV = ['nav-rail', 'nav-surface', 'nav-hover', 'nav-selected'] as const;
 /**
- * The projects product's left menu: its own ground, a row under the pointer and its current row (polish v5.2). Its ground is
- * its own since the page took a tint (D-390): chat's sidebar keeps `nav-surface` and `nav-hover`.
+ * The rail's door and shared place under the pointer (D-437): a step under the rail in light, where `nav-hover` is lighter than
+ * the rail. The places under a door hover with `nav-hover`, on their tray. Not in `NAV`: only the door's words and glyph, a
+ * place's glyph and the focus ring are ever drawn on it.
  */
-const WORK_NAV = ['work-nav-surface', 'work-nav-hover', 'work-nav-selected'] as const;
+const NAV_RAIL_HOVER = 'nav-rail-hover';
 const inNav = (pairs: readonly Pair[]): readonly Pair[] => pairs;
 const AVATARS = ['avatar-1', 'avatar-2', 'avatar-3', 'avatar-4', 'avatar-5', 'avatar-6'] as const;
 const READING = [...SURFACES, 'accent-subtle', 'code-bg'] as const;
@@ -326,14 +327,14 @@ export const PAIRS: readonly Pair[] = [
   ),
   // Held in light alone (D-437): in dark the menu and the page are parted by the menu's hairline, as chat's always were.
   ...cross(
-    ['work-nav-surface'],
+    ['nav-surface'],
     ['table-page'],
     MENU_FROM_PAGE,
     'the projects product’s left menu a tone apart from its white page in light; a surface’s ratio, not a text’s (D-390)',
   ).map((pair): Pair => ({ ...surface(pair), theme: 'light' })),
   ...cross(
-    ['work-nav-hover'],
-    ['work-nav-selected'],
+    ['nav-hover'],
+    ['nav-selected'],
     STEP,
     'a menu row under the pointer told apart from the current one (D-390)',
   ).map(surface),
@@ -549,9 +550,9 @@ export const PAIRS: readonly Pair[] = [
   ...cross(['work-focus'], WORK, BOUNDARY, 'the keyboard focus ring in the projects product'),
   ...cross(
     ['work-focus'],
-    WORK_NAV,
+    [...NAV, NAV_RAIL_HOVER],
     BOUNDARY,
-    'the keyboard focus ring in the projects product’s left menu, the current row too',
+    'the keyboard focus ring on the rail and in a module’s left menu, the current row and a hovered door too (D-437)',
   ),
   ...cross(
     ['focus-on-inverse'],
@@ -560,10 +561,10 @@ export const PAIRS: readonly Pair[] = [
     'the keyboard focus line on a toast’s action, on the dark toast in both themes',
   ),
   ...cross(
-    ['nav-ink', 'nav-ink-muted', 'accent-text'],
-    WORK_NAV,
+    ['nav-ink', 'nav-ink-muted'],
+    [NAV_RAIL_HOVER],
     TEXT,
-    'the projects product’s left menu: a place’s name, its count and its glyph, at rest, under the pointer and current',
+    'a door’s name and glyph, and a shared place’s glyph, under the pointer on the rail (D-437)',
   ),
   ...cross(['focus-ring'], TABLE_ROWS, BOUNDARY, 'the keyboard focus ring on a table row'),
   ...cross(
@@ -746,11 +747,7 @@ export const EXEMPT: Readonly<Record<string, string>> = {
   'nav-hover': 'a background; it is the `background` of the pairs above',
   'nav-selected': 'a background; it is the `background` of the pairs above',
   'nav-border': 'decorative: a divider inside navigation that carries no meaning',
-  'work-nav-border':
-    'decorative: the projects product’s divider inside navigation, a step firmer than chat’s, carrying no meaning',
-  'work-nav-selected': 'a background; it is the `background` of the pairs above',
-  'work-nav-surface': 'a background; it is the `background` of the pairs above',
-  'work-nav-hover': 'a background; it is the `background` of the pairs above',
+  'nav-rail-hover': 'a background; it is the `background` of the pairs above',
   'switch-track':
     'the track of a switch that is off, under its white knob: the switch also has its words beside it and its knob’s place, and it looks as it did before the control edge turned opaque (D-390)',
   ...Object.fromEntries(

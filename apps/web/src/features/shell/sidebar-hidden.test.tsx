@@ -229,13 +229,16 @@ describe('on a narrow window', () => {
     expect(localStorage.getItem(HIDDEN_KEY)).toBeNull();
   });
 
-  test('in Projects the drawer’s rail keeps the hairline that parts it from the menu, which shares its tone in light (D-390)', async () => {
+  test('in Projects the drawer’s rail and menu are chat’s: one navigation family, no hairline between them (D-437)', async () => {
     const view = await open('/w/acme/projects', true);
     await pressSidebarKey();
     const panel = view.getByRole('dialog', { name: 'Workspace' });
     const rail = within(panel).getByRole('navigation', { name: 'Places' }).className.split(' ');
-    expect(rail).toContain('border-r-hairline');
-    expect(rail).toContain('border-work-nav-border');
+    expect(rail).toContain('bg-nav-rail');
+    expect(rail).not.toContain('border-r-hairline');
+    const side = within(panel).getByRole('complementary', { name: 'Workspace' }).className;
+    expect(side.split(' ')).toContain('bg-nav-surface');
+    expect(side).not.toContain('work-nav');
   });
 
   test('the band offers Close navigation in place of Hide, and it closes the overlay', async () => {

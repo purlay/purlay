@@ -505,6 +505,19 @@ describe('a route of the sign-in library', () => {
     expect((await refused(wait('soon'))).retryAfter).toBeNull();
   });
 
+  test('the library’s own limit says its wait as X-Retry-After, and it is read the same', async () => {
+    const wait = (headers: Record<string, string>): Response =>
+      new Response(JSON.stringify({ code: 'RATE_LIMITED', message: 'slow' }), {
+        status: 429,
+        headers,
+      });
+    expect((await refused(wait({ 'x-retry-after': '10' }))).retryAfter).toBe(10);
+    expect((await refused(wait({ 'retry-after': '30', 'x-retry-after': '10' }))).retryAfter).toBe(
+      30,
+    );
+    expect((await refused(wait({}))).retryAfter).toBeNull();
+  });
+
   test('an answer that is not the library’s is MALFORMED, a proxy’s is NETWORK', async () => {
     expect((await refused(answer(500, '<html>'))).code).toBe('MALFORMED');
     expect((await refused(answer(502, '<html>'))).code).toBe('NETWORK');

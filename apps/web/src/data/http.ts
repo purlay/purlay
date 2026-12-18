@@ -124,7 +124,7 @@ const unanswered = (status: number): ApiError =>
 const waitOf = (retryAfter: string | null): number | null =>
   retryAfter !== null && /^\d{1,7}$/.test(retryAfter) ? Number(retryAfter) : null;
 
-/** A refusal of one of the library's routes: `{ code, message, reason? }`, and `Retry-After` on a 429. */
+/** A refusal of one of the library's routes: `{ code, message, reason? }`, and its wait on a 429. */
 const libraryFailureOf = (
   status: number,
   text: string,
@@ -315,7 +315,12 @@ export const createHttp = (
     }, WRITE_DEADLINE_MS);
     try {
       return await exchange('POST', path, { body }, deadline.signal, (status, text, response) =>
-        libraryFailureOf(status, text, response.headers.get('retry-after')),
+        libraryFailureOf(
+          status,
+          text,
+          // The library's own limit (the second step's) says its wait as `X-Retry-After`; ours as `Retry-After`.
+          response.headers.get('retry-after') ?? response.headers.get('x-retry-after'),
+        ),
       );
     } catch (error) {
       // No answer at all is the network's, in the library's vocabulary too.

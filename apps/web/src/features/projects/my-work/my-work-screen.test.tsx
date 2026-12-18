@@ -375,10 +375,13 @@ describe('My work', () => {
     expect(main(view).textContent).toContain('1 overdue');
     expect(main(view).textContent).toContain('1 due today');
     expect(main(view).textContent).toContain('Workspace day:');
-    // The sidebar's page, its count said as what it counts.
-    const nav = must(document.querySelector<HTMLElement>('[data-rove="page:mine"]'));
-    expect(nav.textContent).toContain('My work');
-    expect(nav.textContent).toContain('4, 4 open');
+    // Its place on the rail (D-437), its count said as what it counts.
+    const place = await within(view.getByRole('navigation', { name: 'Places' })).findByRole(
+      'link',
+      { name: /^My work/ },
+    );
+    expect(place.textContent).toContain('My work');
+    expect(place.textContent).toContain('4, 4 open items');
     // One view, List: nothing promises a Calendar that is not built (D-389), and one view is no tab list.
     expect(within(main(view)).queryByRole('tablist')).toBeNull();
     expect(main(view).textContent).not.toContain('Calendar');

@@ -55,38 +55,12 @@ export const projects = defineModule({
   // My work's and No project's counts, from the Overview's read, in a chunk of their own.
   railCounts: () => import('./rail-counts'),
   // Declared, drawn by the shell (D-376): the workspace's level, where each project is a row that is current on its own address.
-  // A project's views are the screen's own bar, not the sidebar's (D-379).
+  // Overview, My work and No project are places under the door on the rail, not rows here (D-437). A project's views are the
+  // screen's own bar, not the sidebar's (D-379).
   sidebar: {
     levels: {
       root: {
         sections: [
-          {
-            id: 'places',
-            pages: [
-              {
-                id: 'overview',
-                glyph: 'overview',
-                label: 'projects.overview.title',
-                route: 'projectsOverview',
-                alsoOn: ['projectsNew'],
-              },
-              {
-                id: 'mine',
-                glyph: 'person',
-                label: 'projects.mine.title',
-                route: 'projectsMine',
-                counter: 'myWork',
-                counterSpoken: 'projects.mine.navCount',
-              },
-              {
-                id: 'none',
-                glyph: 'tray',
-                label: 'projects.none.title',
-                route: 'projectsNone',
-                counter: 'noProject',
-              },
-            ],
-          },
           {
             id: 'projects',
             label: 'projects.title',

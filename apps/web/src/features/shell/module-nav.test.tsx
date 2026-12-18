@@ -71,7 +71,8 @@ describe('a project’s address', () => {
     test(`${what}: the sidebar stays at the workspace’s level, and the project’s row is the one current place`, async () => {
       const world = await open({ path, over: twoProjects });
       const nav = sidebar();
-      expect(within(nav).getByRole('link', { name: 'Overview' })).toBeDefined();
+      // The workspace's pages are the rail's places under the door, not rows here (D-437).
+      expect(within(nav).queryByRole('link', { name: 'Overview' })).toBeNull();
       expect(within(nav).getByRole('button', { name: 'Projects' })).toBeDefined();
       // No level of its own: no back row, no header that switches, no pages of the project.
       expect(within(nav).queryByRole('button', { name: /Back|Switch project/ })).toBeNull();
@@ -142,15 +143,15 @@ describe('a project’s address', () => {
     });
     asked.length = 0;
     const other = projectRow(/^Işık bakımı/);
-    const overview = within(sidebar()).getByRole('link', { name: 'Overview' });
+    const elsewhere = within(sidebar()).getByRole('button', { name: 'Projects' });
     // Passing over a row on the way to another asks for nothing; resting on it does, and once while the answer is fresh.
     await person().hover(other);
-    await person().hover(overview);
+    await person().hover(elsewhere);
     await rest();
     expect(asked).toEqual([]);
     await person().hover(other);
     await rest();
-    await person().hover(overview);
+    await person().hover(elsewhere);
     await person().hover(other);
     await rest();
     expect(asked).toEqual([OTHER_ID]);

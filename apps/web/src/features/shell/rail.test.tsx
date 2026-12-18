@@ -549,6 +549,27 @@ describe('the rail', () => {
       });
     });
 
+    test('exactly one place on the screen is the current page: the rail’s, the sidebar no longer lists it (D-437)', async () => {
+      const view = await renderApp(<Outlet />, {
+        path: '/w/acme/projects/mine',
+        api: serving(['chat', 'projects']),
+      });
+      const rail = await railOf(view);
+      await view.findByRole('navigation', { name: 'Projects' });
+      const pages = [...document.querySelectorAll('[aria-current="page"]')];
+      expect(pages).toHaveLength(1);
+      expect(rail.contains(pages[0] ?? null)).toBe(true);
+      expect(pages[0]?.textContent).toMatch(/^My work/);
+      // The door is the section the page is in.
+      expect(
+        within(rail).getByRole('link', { name: 'Projects' }).getAttribute('aria-current'),
+      ).toBe('true');
+      const sidebar = view.getByRole('navigation', { name: 'Projects' });
+      expect(
+        within(sidebar).queryByRole('link', { name: /^(Overview|My work|No project)/ }),
+      ).toBeNull();
+    });
+
     test('is not marked on another module’s page', async () => {
       const view = await renderApp(<Outlet />, {
         path: '/w/acme/search',

@@ -186,11 +186,8 @@ const ProjectsNavSource: NavSource = ({ open, onData }) => {
     }
 
     return {
-      // My work's count is the person's open work (MW4): none while it loads or when the read failed, never a stale number.
-      counters: {
-        noProject: overview.data?.noProjectCount,
-        myWork: overview.isError ? undefined : overview.data?.myOpenCount,
-      },
+      // My work's and No project's counts are the rail's (`rail-counts.tsx`, D-437).
+      counters: {},
       rows: { projects, archived },
       actions: { projects: canEdit },
       prefetch,

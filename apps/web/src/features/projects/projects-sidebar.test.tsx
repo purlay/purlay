@@ -246,7 +246,9 @@ describe('projects’ sidebar', () => {
     expect(
       within(sections[0] as HTMLElement).getByRole('heading', { name: 'Projects' }),
     ).toBeDefined();
-    expect(sections[0]?.className.split(' ')).toContain('mt-2');
+    // 8px under the band as the design draws it: the list's own 4px, which keep a row's focus ring whole, and the section's 4px.
+    expect(sections[0]?.className.split(' ')).toContain('mt-1');
+    expect(sections[0]?.parentElement?.className.split(' ')).toContain('pt-1');
   });
 
   test('lists the projects in use by health, late first as the Overview groups them, each health said in words', async () => {

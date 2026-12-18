@@ -4,8 +4,8 @@
  * sections, the folds, one Tab stop with the arrows, the focus rule and the motion. Nothing here names a module.
  *
  * - **One level**: a row the module hands up (a project) links to its route and is the current place while the address is there,
- *   whatever the query (`isCurrentRow`); a page is current on its route (`currentPageOf`). Exactly one place is current.
- * - **Focus follows the person**: a page or a row chosen keeps focus on it on a wide window (`keepFocusFor`); in the drawer focus
+ *   whatever the query (`isCurrentRow`). A module's pages are the rail's places under its door (D-437), not rows here.
+ * - **Focus follows the person**: a row chosen keeps focus on it on a wide window (`keepFocusFor`); in the drawer focus
  *   goes to the page as the drawer closes.
  */
 import {
@@ -23,20 +23,16 @@ import { NavGlyph } from '../../components/drawn-glyphs';
 import { useI18n } from '../../i18n/i18n-provider';
 import type { ModuleManifest } from '../../modules/manifest';
 import {
-  currentPageOf,
   foldsOf,
   isCurrentRow,
   NO_NAV_DATA,
-  pagesOf,
   type NavAddress,
   type NavData,
-  type NavPage,
   type NavRow,
   type NavRows,
   type NavSection,
   type NavSource,
 } from '../../modules/navigation';
-import type { CountKey } from '../../i18n/types';
 import { spell, type RouteName } from '../../router/routes';
 import { handledByBrowser, useRoute } from '../../router/router-provider';
 import { captureBoxes, playFlip } from '../../ui/flip';
@@ -65,7 +61,7 @@ const rowClasses =
   'flex h-control w-full min-w-0 shrink-0 items-center gap-2 rounded-md pr-2 pl-2 text-left text-control text-nav-ink transition-colors duration-hover ease-standard hover:bg-nav-hover max-narrow:h-touch';
 /** Where you are reads at a glance (polish v5.2): the navigation's selected fill (D-437), semibold words, the glyph in the accent. */
 const hereClasses = 'bg-nav-selected font-semibold hover:bg-nav-selected [&>svg]:text-accent-text';
-/** What the current place carries for the roving stop and for a screen reader, a page or a row alike. */
+/** What the current row carries for the roving stop and for a screen reader. */
 const HERE = { 'data-rove-current': '', 'aria-current': 'page' } as const;
 /** A quarter turn back, written once: a folded section's chevron (the design's `rotate(-90deg)`). */
 const TURNED = { rotate: '-90deg' } as const;
@@ -118,80 +114,6 @@ interface Go {
   /** Opens an address as a link does: the browser keeps a click with a modifier. */
   readonly onClick: (event: React.MouseEvent<HTMLAnchorElement>, address: string) => void;
 }
-
-/** A page of the sidebar: a link with its glyph, marked while it is the current place, with its count where it has one. */
-const PageRow = ({
-  page,
-  slug,
-  current,
-  count,
-  go,
-}: {
-  readonly page: NavPage;
-  readonly slug: string;
-  readonly current: boolean;
-  readonly count: number | undefined;
-  readonly go: Go;
-}): React.JSX.Element => {
-  const { t } = useI18n();
-  const address = addressOf(page.route, { slug });
-  return (
-    <a
-      href={address}
-      data-rove={`page:${page.id}`}
-      {...(current ? HERE : {})}
-      className={cn(rowClasses, current && hereClasses)}
-      onClick={(event) => {
-        go.onClick(event, address);
-      }}
-    >
-      <NavGlyph name={page.glyph} className="text-nav-ink-muted" />
-      <span className="min-w-0 truncate">{t(page.label)}</span>
-      {count === undefined || count === 0 ? null : (
-        <PageCount count={count} spoken={page.counterSpoken} />
-      )}
-    </a>
-  );
-};
-
-/**
- * A page's count after its name, a small white badge 16 high in the menu's hairline (D-390), on the current row too. A count that changes lifts by a hair and settles (the
- * step's length; nothing under reduced motion), so a number that moved is seen to; one that says only a number to a screen reader
- * is said in its words where the page gives them ("My work, 12 open").
- */
-const PageCount = ({
-  count,
-  spoken,
-}: {
-  readonly count: number;
-  readonly spoken: CountKey | undefined;
-}): React.JSX.Element => {
-  const { t, format } = useI18n();
-  const shown = useRef<HTMLSpanElement>(null);
-  const was = useRef(count);
-  useEffect(() => {
-    if (was.current === count) return;
-    was.current = count;
-    const motion = navMotion();
-    arrive(
-      shown.current,
-      { transform: shiftY(-motion.countLift) },
-      { duration: motion.pageIn, easing: motion.enter, calm: 'still' },
-    );
-  }, [count]);
-  return (
-    <span className="ml-auto inline-flex h-count-s min-w-count-s items-center justify-center rounded-pill bg-work-nav-count px-1 text-pill-small text-nav-ink-muted tabular-nums">
-      <span
-        ref={shown}
-        className="inline-block"
-        {...(spoken === undefined ? {} : { 'aria-hidden': true })}
-      >
-        {format.number(count)}
-      </span>
-      {spoken === undefined ? null : <VisuallyHidden>{`, ${t(spoken, { count })}`}</VisuallyHidden>}
-    </span>
-  );
-};
 
 /** A row the module handed up: a link with its mark, marked while its address is open. */
 const DataRow = ({
@@ -298,7 +220,7 @@ const RowsBody = ({
   );
 };
 
-/** The declaration's sections in order: pages, a folded or open section of rows, each head with its action. */
+/** The declaration's sections in order: each a folded or open section of rows, its head with its action. */
 const Sections = ({
   module,
   sections,
@@ -319,7 +241,6 @@ const Sections = ({
   readonly go: Go;
 }): React.JSX.Element => {
   const { t, format } = useI18n();
-  const current = currentPageOf(pagesOf({ sections }), address);
   return (
     <>
       {sections.map((section, index) => {
@@ -399,16 +320,6 @@ const Sections = ({
             <div id={bodyId} data-nav-body className="flex flex-col" hidden={folded}>
               {folded ? null : (
                 <>
-                  {(section.pages ?? []).map((page) => (
-                    <PageRow
-                      key={page.id}
-                      page={page}
-                      slug={slug}
-                      current={current === page.id}
-                      count={page.counter === undefined ? undefined : data.counters[page.counter]}
-                      go={go}
-                    />
-                  ))}
                   {section.rows === true ? (
                     <RowsBody rows={rows} slug={slug} address={address} go={go} />
                   ) : null}

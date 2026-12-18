@@ -1,32 +1,19 @@
 /**
  * The navigation registry (D-376, D-379, left menu v1 §4): what a module declares about its sidebar, and the pure rules the shell
- * reads the declaration by. A module draws none of its sidebar. It names its sections and pages, and ships one data source in its
+ * reads the declaration by. A module draws none of its sidebar. It names its sections, and ships one data source in its
  * own chunk; the shell renders every module's declaration the same way: the folds, the keyboard, the focus rule and the motion.
  * Nothing in the shell asks which module it is.
  *
  * - **One level**: the sidebar stays at the module's root. A thing the module lists (a project) is a row that links to its
  *   route, and the row is the current place while the address is there (D-379: a project's views are the screen's, not the
  *   sidebar's).
- * - **The menu grows by declaration**: a page that is not built is not declared, so no row ever says "soon".
+ * - **Places are the rail's**: a module's pages (Projects' Overview, My work) stand under its door on the rail (D-437), so a
+ *   section here holds the rows the module hands up.
  *
  * Types and pure functions only: a manifest imports this, and a manifest imports no component.
  */
 import type { NavGlyphName } from '../components/drawn-glyphs';
-import type { PlainKey, CountKey } from '../i18n/types';
-
-/** A page the sidebar lists: a route of the module, current on that route whatever the query. */
-export interface NavPage {
-  readonly id: string;
-  readonly glyph: NavGlyphName;
-  readonly label: PlainKey;
-  readonly route: string;
-  /** Other routes the page stands for (Overview while New project is open): it is current on them too. */
-  readonly alsoOn?: readonly string[];
-  /** The id of a count the module's source hands up, drawn after the name; a count of 0 or none is left off. */
-  readonly counter?: string;
-  /** What a screen reader hears for the count after the name ("12 open"), where the number alone would not say what it counts. */
-  readonly counterSpoken?: CountKey;
-}
+import type { PlainKey } from '../i18n/types';
 
 /** The one action a section may carry in its head (Projects: New project, the `+`). */
 interface NavAction {
@@ -37,19 +24,17 @@ interface NavAction {
 
 export interface NavSection {
   readonly id: string;
-  /** Its name over its rows; a section without one is the sidebar's first block of pages. */
+  /** Its name over its rows. */
   readonly label?: PlainKey;
   /** Whether the person may fold it, and how it starts; a fold is remembered per person and workspace. */
   readonly fold?: 'open' | 'folded';
   /** Shown only when the module's source allows it for the viewer (a guest makes no project). */
   readonly action?: NavAction;
-  /** Pages declared here, static. */
-  readonly pages?: readonly NavPage[];
   /** Rows the module's source hands up for this section's id (the projects in use, the archived ones). */
   readonly rows?: true;
 }
 
-export interface NavLevel {
+interface NavLevel {
   readonly sections: readonly NavSection[];
 }
 
@@ -90,7 +75,6 @@ export type NavRows =
 
 /** Everything the shell draws from the module's data, handed up by its source as it changes. */
 export interface NavData {
-  readonly counters: Readonly<Record<string, number | undefined>>;
   readonly rows: Readonly<Record<string, NavRows>>;
   /** Which sections' actions the viewer may take, by section id. */
   readonly actions: Readonly<Record<string, boolean>>;
@@ -103,7 +87,6 @@ export interface NavData {
 }
 
 export const NO_NAV_DATA: NavData = {
-  counters: {},
   rows: {},
   actions: {},
 };
@@ -122,13 +105,6 @@ export interface NavAddress {
   readonly search: string;
 }
 
-const onRouteOf = (page: NavPage, route: string): boolean =>
-  page.route === route || (page.alsoOn?.includes(route) ?? false);
-
-/** The id of the page that is current among the sidebar's pages, or null: the first whose route the address is on. */
-export const currentPageOf = (pages: readonly NavPage[], address: NavAddress): string | null =>
-  pages.find((page) => onRouteOf(page, address.route))?.id ?? null;
-
 /**
  * Whether a row is the current place: the address is on its route and has every one of its params, whatever the query (a
  * project's row stays current with a view chosen or an item open under it).
@@ -136,10 +112,6 @@ export const currentPageOf = (pages: readonly NavPage[], address: NavAddress): s
 export const isCurrentRow = (row: Pick<NavRow, 'route' | 'params'>, address: NavAddress): boolean =>
   row.route === address.route &&
   Object.entries(row.params).every(([name, value]) => address.params[name] === value);
-
-/** Every page the sidebar declares, in reading order. */
-export const pagesOf = (level: NavLevel): readonly NavPage[] =>
-  level.sections.flatMap((section) => section.pages ?? []);
 
 /** The sections that start folded or open, as the declaration says, before the person chose. */
 export const foldsOf = (declaration: NavDeclaration): ReadonlyMap<string, boolean> =>

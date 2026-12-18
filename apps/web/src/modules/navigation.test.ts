@@ -1,51 +1,18 @@
 /**
- * The navigation registry's rules (D-376, D-379), as pure functions: exactly one place is current, a page or a row the module
- * handed up, and the arrows stop at the ends.
+ * The navigation registry's rules (D-376, D-379), as pure functions: a row the module handed up is current on its own
+ * address, and the arrows stop at the ends.
  */
 import { describe, expect, test } from 'bun:test';
-import {
-  currentPageOf,
-  foldsOf,
-  isCurrentRow,
-  walk,
-  type NavDeclaration,
-  type NavPage,
-} from './navigation';
-
-const PAGES: readonly NavPage[] = [
-  {
-    id: 'overview',
-    glyph: 'overview',
-    label: 'projects.overview.title',
-    route: 'projectsOverview',
-    alsoOn: ['projectsNew'],
-  },
-  { id: 'none', glyph: 'tray', label: 'projects.none.title', route: 'projectsNone' },
-];
+import { foldsOf, isCurrentRow, walk, type NavDeclaration } from './navigation';
 
 const DECLARATION: NavDeclaration = {
   root: {
     sections: [
-      { id: 'places', pages: PAGES },
       { id: 'projects', label: 'projects.title', fold: 'open', rows: true },
       { id: 'archived', label: 'projects.sidebar.archived', fold: 'folded', rows: true },
     ],
   },
 };
-
-describe('exactly one current page', () => {
-  test('a page is current on its route, whatever the query', () => {
-    expect(currentPageOf(PAGES, { route: 'projectsNone', params: {}, search: '' })).toBe('none');
-    expect(currentPageOf(PAGES, { route: 'projectsNone', params: {}, search: 'item=x' })).toBe(
-      'none',
-    );
-  });
-
-  test('a page stands for the routes it names (Overview while New project is open), and none is current elsewhere', () => {
-    expect(currentPageOf(PAGES, { route: 'projectsNew', params: {}, search: '' })).toBe('overview');
-    expect(currentPageOf(PAGES, { route: 'project', params: {}, search: '' })).toBeNull();
-  });
-});
 
 describe('a row the module hands up is the current place on its own address', () => {
   const row = { route: 'project', params: { projectId: 'p1' } };

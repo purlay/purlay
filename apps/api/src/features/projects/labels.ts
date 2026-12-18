@@ -204,9 +204,14 @@ export interface MadeLabel {
   readonly made: boolean;
 }
 
-/** The label a make's id made before in this project (a repeated request), or null when the id is free. */
+/**
+ * The label a make's id made before in this project (a repeated request), or null when the id is free to this workspace. An id
+ * another workspace made is read as no label, never as one: its row is not this workspace's to read, and the write below meets
+ * it on the key and answers it as it answers any other taken id.
+ */
 const madeBefore = async (
   transaction: ProjectsTx,
+  context: WorkspaceContext,
   projectId: string,
   id: string,
 ): Promise<MadeLabel | null> => {
@@ -214,6 +219,7 @@ const madeBefore = async (
     .selectFrom('project_labels')
     .select(LABEL_COLUMNS)
     .where('id', '=', id)
+    .where('workspace_id', '=', context.workspaceId)
     .executeTakeFirst();
   if (existing === undefined) return null;
   if (existing.project_id !== projectId)
@@ -230,7 +236,7 @@ export const createLabel = async (
   input: CreateProjectLabelRequest,
 ): Promise<MadeLabel> => {
   await holdProject(transaction, context, projectId);
-  const before = await madeBefore(transaction, projectId, input.id);
+  const before = await madeBefore(transaction, context, projectId, input.id);
   if (before !== null) return before;
   const { name, key } = nameOf(input.name);
   await requireNameFree(transaction, projectId, key);
@@ -255,7 +261,7 @@ export const createLabel = async (
     .returning(LABEL_COLUMNS)
     .executeTakeFirst();
   if (row === undefined) {
-    const raced = await madeBefore(transaction, projectId, input.id);
+    const raced = await madeBefore(transaction, context, projectId, input.id);
     if (raced === null)
       throw invalid('id', 'This id names another label: make the label under a new id.');
     return raced;

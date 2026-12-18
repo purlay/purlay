@@ -1329,8 +1329,8 @@ export const WEB_FEATURES: readonly Mutation[] = [
     id: 'projects-board-context-menu-chosen-ignored',
     why: 'a right click on a Board card among several chosen acts on that card alone, not on the cards chosen (D-417)',
     file: 'apps/web/src/features/projects/views/board-view.tsx',
-    find: '          menu.contextMenu(event, chosenSubject(card.id, choice.selected));',
-    replace: '          menu.contextMenu(event, chosenSubject(card.id, new Set()));',
+    find: '      menu.contextMenu(event, chosenSubject(card.id, choice.selected));',
+    replace: '      menu.contextMenu(event, chosenSubject(card.id, new Set()));',
     tests: ['apps/web/src/features/projects/views/board-choose.test.tsx'],
   },
   {
@@ -1345,8 +1345,8 @@ export const WEB_FEATURES: readonly Mutation[] = [
     id: 'projects-board-double-click-renames-while-choosing',
     why: "two quick ⌘-clicks open the card's title for renaming instead of choosing and letting go (D-416)",
     file: 'apps/web/src/features/projects/views/board-view.tsx',
-    find: '          if (event.metaKey || event.ctrlKey || event.shiftKey || (phone && choice.choosing))',
-    replace: '          if (false)',
+    find: '      if (event.metaKey || event.ctrlKey || event.shiftKey || (phone && choice.choosing)) return;',
+    replace: '      if (false) return;',
     tests: ['apps/web/src/features/projects/views/board-choose.test.tsx'],
   },
   {

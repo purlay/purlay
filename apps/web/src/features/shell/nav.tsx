@@ -48,11 +48,6 @@ interface Nav {
   readonly arrived: React.RefObject<boolean>;
   /** The id of what takes focus when the overlay next opens, in place of its first control: a screen sending focus into it. */
   readonly focusOnOpen: React.RefObject<string | null>;
-  /**
-   * A door was the last thing chosen in the drawer (D-437): the addresses it leads to leave the drawer up, its places and its
-   * sidebar to choose from, until anything else in the drawer is chosen or the drawer closes.
-   */
-  readonly keepOpen: React.RefObject<boolean>;
   /** The sidebar is hidden on a wide window (never on a narrow one, where it is the overlay, nor on a core screen). */
   readonly hidden: boolean;
   /** Whether it may be hidden here: a module's screen, whose door brings it back. */
@@ -102,7 +97,6 @@ export const NavProvider = ({
   const toggle = useRef<HTMLButtonElement | null>(null);
   const arrived = useRef(false);
   const focusOnOpen = useRef<string | null>(null);
-  const keepOpen = useRef(false);
   const [hidden, setHiddenNow] = useState(readHidden);
   const { pathname, search, match } = useRoute();
   // Any new address is a place chosen, one that changes only the query as much as a new path.
@@ -112,8 +106,7 @@ export const NavProvider = ({
   useEffect(() => {
     if (lastPlace.current === place) return;
     lastPlace.current = place;
-    // A door's address, and the address its module's front door then goes on to, leave the drawer up (D-437).
-    if (!open || keepOpen.current) return;
+    if (!open) return;
     arrived.current = true;
     setOpen(false);
   }, [place, open]);
@@ -151,10 +144,6 @@ export const NavProvider = ({
     if (!narrow && open) setOpen(false);
   }, [narrow, open]);
 
-  useEffect(() => {
-    if (!open) keepOpen.current = false;
-  }, [open]);
-
   const value = useMemo<Nav>(
     () => ({
       narrow,
@@ -164,7 +153,6 @@ export const NavProvider = ({
       toggle,
       arrived,
       focusOnOpen,
-      keepOpen,
       hidden: !narrow && hidden && moduleScreen,
       hideable: !narrow && moduleScreen,
       setHidden,

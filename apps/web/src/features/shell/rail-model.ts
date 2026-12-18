@@ -4,8 +4,9 @@
  * the manifests say which entry is a door and which opens the palette.
  *
  * - **Which module is open**: the module whose screen the address is; on the core's front door, the module whose door it is;
- *   on any other core screen (Settings, Updates), the first module with a door, the same rule by which the sidebar chooses
- *   its column there. Only a module's own screen marks its door.
+ *   on any other core screen (Settings, Updates), the module whose door is the core's front door (chat's), as v0.14.0 drew
+ *   it, and none where no module's is: there the rail holds its doors and the core's Updates alone. Only a module's own
+ *   screen marks its door.
  * - **Which place is current**: the one on the address's route whose query the address has (Mentions, a view of the inbox),
  *   else the one on that route with no query of its own; a place stands for the routes it names too (`alsoOn`).
  */
@@ -30,7 +31,7 @@ export interface RailDoor {
 
 export interface RailModel {
   readonly doors: readonly RailDoor[];
-  /** The module whose places stand under the hairline, or null where no module has a door. */
+  /** The module whose places stand under the hairline, or null where none does (a core screen with no front-door module). */
   readonly open: string | null;
   /** The open module's places, in its manifest's order. */
   readonly places: readonly RailItem[];
@@ -41,6 +42,9 @@ export interface RailAddress {
   readonly route: string;
   readonly search: string;
 }
+
+/** The core's front door: the module whose door it is (chat's) holds the rail's places on a core screen too. */
+const FRONT_DOOR = 'workspace';
 
 const isPlace = (entry: RailEntry): entry is RailPlaceEntry => 'route' in entry;
 const isDoor = (entry: RailEntry): entry is RailPlaceEntry => isPlace(entry) && 'door' in entry;
@@ -78,7 +82,9 @@ export const railOf = (modules: readonly ModuleManifestOf[], address: RailAddres
     ownerOf(modules, address.route) ??
     doors.find(({ door }) => door.route === address.route)?.module.id ??
     null;
-  const open = doors.find(({ module }) => module.id === here) ?? doors[0];
+  const open =
+    doors.find(({ module }) => module.id === here) ??
+    doors.find(({ door }) => door.route === FRONT_DOOR);
   const entries = open === undefined ? [] : (open.module.rail as readonly RailEntry[]);
   const under = entries.filter((entry) => !isDoor(entry));
   const current = currentOf(under.filter(isPlace), address);

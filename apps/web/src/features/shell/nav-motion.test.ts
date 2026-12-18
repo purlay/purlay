@@ -69,16 +69,6 @@ describe('under reduced motion', () => {
     ]);
   });
 
-  test('what arrives part drawn (a change turned back) fades in from there, not from nothing', () => {
-    preferring(true);
-    const { element, played } = anElement();
-    arrive(element, { opacity: 0.6, transform: 'translateY(-3px)' }, ASKED);
-    expect(played[0]?.keyframes[0]).toEqual({ opacity: 0.6, transform: 'none' });
-    // Asked to start fully drawn, a fade still starts from nothing: such a start is a slide's, not a part-drawn element's.
-    arrive(element, { opacity: 1, transform: 'translateX(16px)' }, ASKED);
-    expect(played[1]?.keyframes[0]).toEqual({ opacity: 0, transform: 'none' });
-  });
-
   test('what leaves fades out where it is, and is put away once it has', () => {
     preferring(true);
     const { element, played } = anElement();
@@ -245,8 +235,6 @@ describe('without the preference', () => {
         moduleShift: 0,
         rise: 0,
         countLift: 0,
-        arrive: 0,
-        placeRise: 0,
         standard: 'ease',
         enter: 'ease-out',
       });

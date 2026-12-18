@@ -54,7 +54,7 @@ const lastPlaces = new Map<string, string>();
  * A product's door (design §6.10): its glyph with its name under it, so the products read as a choice and not as places
  * among places. Marked while any screen of its module is open, as a section is, since the place under the hairline or the
  * screen's own row is the page; it opens the module where it was last left, else its route (chat's is the core's front door).
- * On a narrow window it keeps the drawer open: the next choice is among the places it brings.
+ * In the phone's drawer it closes the drawer as any choice does (D-438).
  */
 const DoorLink = ({ door }: { readonly door: RailDoor }): React.JSX.Element => {
   const { t } = useI18n();
@@ -68,8 +68,7 @@ const DoorLink = ({ door }: { readonly door: RailDoor }): React.JSX.Element => {
   }, [here, remembers, place, pathname, search]);
   const address = (remembers ? lastPlaces.get(place) : undefined) ?? null;
   const nav = useNav();
-  // The open module's door goes to its first page; another goes back where its module was left. One element either way, so
-  // focus stays on the door a person pressed when it becomes the open one (in the drawer, which stays up, D-437).
+  // The open module's door goes to its first page; another goes back where its module was left.
   const to = here || address === null ? spell(entry.route, { slug: workspace.slug }) : address;
   const choose = (event: React.MouseEvent<HTMLAnchorElement>): void => {
     if (handledByBrowser(event)) return;
@@ -79,8 +78,6 @@ const DoorLink = ({ door }: { readonly door: RailDoor }): React.JSX.Element => {
       nav.setHidden(false);
       return;
     }
-    // In the drawer a door opens its module and leaves the drawer up, its places and its sidebar to choose from (D-437).
-    if (nav?.open === true && to !== `${pathname}${search}`) nav.keepOpen.current = true;
     navigate(to);
   };
   return (
@@ -289,13 +286,12 @@ const useDoorTint = (
 };
 
 /**
- * When the open module changes, its places drop in under the hairline as the sidebar's column arrives (from where they are
- * drawn, if a change is still running; a fade under reduced motion). Focus on a place that left with the module it belonged
- * to goes to that module's door, where the person can walk on from, never to the page's body.
+ * When the open module changes, its places take the old ones' room at once, with no motion of their own (D-438). Focus on a
+ * place that left with the module it belonged to goes to that module's door, where the person can walk on from, never to the
+ * page's body.
  */
 const usePlacesChange = (
   rail: React.RefObject<HTMLElement | null>,
-  places: React.RefObject<HTMLDivElement | null>,
   open: string | null,
 ): {
   readonly onFocus: (event: React.FocusEvent) => void;
@@ -308,13 +304,6 @@ const usePlacesChange = (
     const leaving = was.current;
     was.current = open;
     if (leaving === open) return;
-    const motion = navMotion();
-    freeze([places.current]);
-    arrive(
-      places.current,
-      { transform: shiftY(-motion.placeRise), opacity: 0 },
-      { duration: motion.arrive, easing: motion.enter },
-    );
     const left = focused.current;
     focused.current = null;
     const lost = document.activeElement === null || document.activeElement === document.body;
@@ -322,7 +311,7 @@ const usePlacesChange = (
     rail.current
       ?.querySelector<HTMLElement>(`[data-rail-door="${leaving}"]`)
       ?.focus({ preventScroll: true });
-  }, [rail, places, open]);
+  }, [rail, open]);
   return {
     onFocus: (event): void => {
       focused.current = event.target;
@@ -354,10 +343,9 @@ export const Rail = ({ overlay = false }: RailProps): React.JSX.Element => {
   const { counts, source } = useRailCounts(run.find((module) => module.id === model.open));
   const railBox = useRef<HTMLElement | null>(null);
   const doorBox = useRef<HTMLDivElement | null>(null);
-  const placesBox = useRef<HTMLDivElement | null>(null);
   const here = model.doors.find((door) => door.here)?.module ?? match.name;
   const tint = useDoorTint(doorBox, here);
-  const focus = usePlacesChange(railBox, placesBox, model.open);
+  const focus = usePlacesChange(railBox, model.open);
   return (
     <nav
       ref={railBox}
@@ -398,7 +386,6 @@ export const Rail = ({ overlay = false }: RailProps): React.JSX.Element => {
         <>
           <div role="separator" className="my-2 h-hair w-8 shrink-0 bg-nav-border" />
           <div
-            ref={placesBox}
             data-rail-places={model.open ?? undefined}
             className="flex shrink-0 flex-col items-center gap-1"
             onFocus={focus.onFocus}

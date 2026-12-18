@@ -172,14 +172,6 @@ export const SidebarSlot = (): React.JSX.Element => {
             event.preventDefault();
             first.focus();
           }}
-          onClickCapture={(event) => {
-            // Anything chosen in the drawer but a door closes it as it opens its page (D-437); a door sets it again.
-            if (
-              !(event.target instanceof Element) ||
-              event.target.closest('[data-rail-door]') === null
-            )
-              nav.keepOpen.current = false;
-          }}
           onCloseAutoFocus={(event) => {
             // The dialog is controlled and its opener is not a Radix trigger: focus is ours to place.
             event.preventDefault();

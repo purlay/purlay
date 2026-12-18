@@ -289,6 +289,16 @@ describe('the rail', () => {
       expect(within(rail).getByRole('separator')).toBeDefined();
     });
 
+    test('with projects alone, on a core screen its door and the core’s Updates, none of its places, as in v0.14.0 (D-438)', async () => {
+      const view = await renderApp(<Outlet />, {
+        path: '/w/acme/settings/profile',
+        api: serving(['projects']),
+      });
+      const rail = await railOf(view);
+      await within(rail).findByRole('link', { name: 'Updates' });
+      expect(linksOf(rail)).toEqual(['Projects', 'Updates']);
+    });
+
     test('with chat alone, one door', async () => {
       const view = await renderApp(<Outlet />, { path: '/w/acme/inbox', api: serving(['chat']) });
       const rail = await railOf(view);
@@ -423,40 +433,35 @@ describe('the rail', () => {
       }
     });
 
-    test('a change of module brings its places in under the hairline: they drop in, the first draw does not (D-438)', async () => {
-      const dropped: Keyframe[][] = [];
+    test('a change of module swaps its places with no motion of their own, as v0.14.0 did; only the door’s tint slides (D-438)', async () => {
+      const moved: string[] = [];
       const animate = spyOn(HTMLElement.prototype, 'animate').mockImplementation(function (
         this: HTMLElement,
-        keyframes,
       ) {
-        if (this.hasAttribute('data-rail-places')) dropped.push(keyframes as Keyframe[]);
+        if (this.closest('[data-shell="rail"]') !== null && !this.hasAttribute('data-door-tint'))
+          moved.push(this.outerHTML.slice(0, 80));
         return Object.assign(new EventTarget(), { cancel: (): void => undefined }) as Animation;
       });
-      const root = document.documentElement.style;
-      root.setProperty('--space-2', '8px');
-      root.setProperty('--duration-arrive', '200ms');
+      // The lengths the stylesheet gives, so a motion that is there plays and is caught.
+      const style = document.documentElement.style;
+      for (const [name, value] of [
+        ['--space-2', '8px'],
+        ['--duration-arrive', '200ms'],
+      ] as const)
+        style.setProperty(name, value);
       try {
         const view = await renderApp(<Outlet />, {
           path: '/w/acme/inbox',
           api: serving(['chat', 'projects']),
         });
         const rail = await railOf(view);
-        expect(dropped).toEqual([]);
         await person().click(within(rail).getByRole('link', { name: 'Projects' }));
         await settle();
-        expect(rail.querySelector('[data-rail-places]')?.getAttribute('data-rail-places')).toBe(
-          'projects',
-        );
-        expect(dropped).toEqual([
-          [
-            { transform: 'translateY(-8px)', opacity: 0 },
-            { transform: 'none', opacity: 1 },
-          ],
-        ]);
+        await within(rail).findByRole('link', { name: /^My work/ });
+        expect(moved).toEqual([]);
       } finally {
         animate.mockRestore();
-        root.removeProperty('--space-2');
-        root.removeProperty('--duration-arrive');
+        for (const name of ['--space-2', '--duration-arrive']) style.removeProperty(name);
       }
     });
 
@@ -583,6 +588,25 @@ describe('the inbox', () => {
     expect(within(places(view)).getByRole('link', { name: /Inbox/ }).textContent.trim()).toBe(
       'Inbox2',
     );
+  });
+
+  test('on a Projects screen there is no inbox and no count of it anywhere: it is chat’s place, back through its door (D-438)', async () => {
+    const [first, ...rest] = someChannels();
+    if (first === undefined) throw new Error('no channels');
+    const waiting = { lastReadMessageId: null, unreadCount: 2, unreadMentionCount: 2 };
+    const view = await open(
+      aSignedInApi({
+        me: () => Promise.resolve({ ...aSession(), modules: ['chat', 'projects'] }),
+        channels: () => Promise.resolve([{ ...first, state: waiting }, ...rest]),
+        workItems: () => Promise.resolve({ data: [], nextCursor: null }),
+        projectOverview: () => Promise.resolve({ rows: [], myOpenCount: 0, noProjectCount: 0 }),
+      }),
+      '/w/acme/projects/mine',
+    );
+    await within(places(view)).findByRole('link', { name: /^My work/ });
+    expect(within(places(view)).queryByRole('link', { name: /Inbox/ })).toBeNull();
+    expect(document.querySelector('a[href^="/w/acme/inbox"]')).toBeNull();
+    expect(places(view).textContent).not.toContain('2');
   });
 
   test('in Deep Work it carries nothing, as the badges draw nothing (D-15)', async () => {

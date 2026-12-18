@@ -242,21 +242,24 @@ describe('on a narrow window', () => {
     expect(side).not.toContain('work-nav');
   });
 
-  test('a door keeps the drawer open on its module’s places; a place chosen closes it and focus goes to the page (D-437, D-438)', async () => {
+  test('a door closes the drawer, as v0.14.0 did; opened again it holds that module’s places, and a place closes it too (D-438)', async () => {
     const view = await open('/w/acme/projects', true);
-    await pressSidebarKey();
     const rail = (): HTMLElement =>
       within(view.getByRole('dialog', { name: 'Workspace' })).getByRole('navigation', {
         name: 'Places',
       });
+    await pressSidebarKey();
     await person().click(within(rail()).getByRole('link', { name: 'Chat' }));
     await settle();
     // Chat's door is the workspace's front door, which goes on to the channel you were last in.
     expect(view.world.history.stack.at(-1)).toMatch(/^\/w\/acme\/c\//);
-    // Still open, now on chat's places.
+    expect(view.queryByRole('dialog')).toBeNull();
+    await pressSidebarKey();
     expect(within(rail()).getByRole('link', { name: 'Saved' })).toBeDefined();
     await person().click(within(rail()).getByRole('link', { name: 'Projects' }));
     await settle();
+    expect(view.queryByRole('dialog')).toBeNull();
+    await pressSidebarKey();
     // On a phone a place is a finger-wide square, its name heard and shown in its tip, as chat's are (D-438).
     const mine = within(rail()).getByRole('link', { name: 'My work' });
     expect(mine.className.split(' ')).toContain('max-narrow:w-touch');

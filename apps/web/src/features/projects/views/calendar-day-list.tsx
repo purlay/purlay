@@ -8,6 +8,7 @@ import { lengthPx } from '@purlay/tokens';
 import { useEffect, useRef } from 'react';
 import { cn } from '../../../ui/cn';
 import { StatusGlyph, type StatusShape } from '../../../ui/status-glyph';
+import { Tooltip } from '../../../ui/tooltip';
 import { WorkIconButton } from '../parts/work-button';
 import { type CalendarEntry } from './calendar-model';
 import { BAR_LOOK, type BarHue } from './timeline-look';
@@ -158,34 +159,36 @@ export const DayList = ({
             const status = statusOf(entry.item.statusId);
             return (
               <li key={entry.item.id}>
-                <button
-                  type="button"
-                  data-day-list-item=""
-                  data-item-id={entry.item.id}
-                  onClick={() => {
-                    onOpen(entry.item.id);
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key !== 'Enter') return;
-                    event.preventDefault();
-                    onOpen(entry.item.id);
-                  }}
-                  className={cn(
-                    'flex min-h-control w-full items-center gap-2 rounded-2 px-2 text-left text-row text-ink hover:bg-table-hover max-phone:min-h-touch',
-                    'focus-visible:-outline-offset-focus',
-                  )}
-                >
-                  <StatusGlyph shape={status.shape} className={BAR_LOOK[status.hue].glyph} />
-                  <span className="shrink-0 text-fine-loose text-ink-tertiary tabular-nums">
-                    {keyOf(entry.item)}
-                  </span>
-                  <span className="min-w-0 flex-1 truncate">{entry.item.title}</span>
-                  <span className="shrink-0 text-fine-loose text-ink-tertiary tabular-nums">
-                    {entry.span.kind === 'bar'
-                      ? spanWords(words, entry.span.start, entry.span.end)
-                      : whenWords(words, entry.span)}
-                  </span>
-                </button>
+                <Tooltip look="slip" side="bottom" content={entry.item.title} onlyWhenClipped>
+                  <button
+                    type="button"
+                    data-day-list-item=""
+                    data-item-id={entry.item.id}
+                    onClick={() => {
+                      onOpen(entry.item.id);
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key !== 'Enter') return;
+                      event.preventDefault();
+                      onOpen(entry.item.id);
+                    }}
+                    className={cn(
+                      'flex min-h-control w-full items-center gap-2 rounded-2 px-2 text-left text-row text-ink hover:bg-table-hover max-phone:min-h-touch',
+                      'focus-visible:-outline-offset-focus',
+                    )}
+                  >
+                    <StatusGlyph shape={status.shape} className={BAR_LOOK[status.hue].glyph} />
+                    <span className="shrink-0 text-fine-loose text-ink-tertiary tabular-nums">
+                      {keyOf(entry.item)}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate">{entry.item.title}</span>
+                    <span className="shrink-0 text-fine-loose text-ink-tertiary tabular-nums">
+                      {entry.span.kind === 'bar'
+                        ? spanWords(words, entry.span.start, entry.span.end)
+                        : whenWords(words, entry.span)}
+                    </span>
+                  </button>
+                </Tooltip>
               </li>
             );
           })

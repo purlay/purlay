@@ -75,6 +75,39 @@ describe('Tooltip', () => {
     expect((await findByRole('tooltip')).textContent).toBe('Search');
   });
 
+  test('with onlyWhenClipped it opens only while some words inside it are cut off by an ellipsis', async () => {
+    const { getByRole, findByRole, queryByRole } = await renderApp(
+      <Tooltip content="A long title" onlyWhenClipped>
+        <button type="button">
+          <span data-words="" style={{ textOverflow: 'ellipsis' }}>
+            A long ti
+          </span>
+        </button>
+      </Tooltip>,
+    );
+    const button = getByRole('button');
+    const words = button.firstElementChild;
+    if (!(words instanceof HTMLElement)) throw new Error('the trigger has its words');
+    const cut = (scroll: number, client: number): void => {
+      Object.defineProperty(words, 'scrollWidth', { configurable: true, value: scroll });
+      Object.defineProperty(words, 'clientWidth', { configurable: true, value: client });
+    };
+    cut(60, 60);
+    act(() => {
+      button.focus();
+    });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(queryByRole('tooltip')).toBeNull();
+    act(() => {
+      button.blur();
+    });
+    cut(120, 60);
+    act(() => {
+      button.focus();
+    });
+    expect((await findByRole('tooltip')).textContent).toBe('A long title');
+  });
+
   test('Escape closes it', async () => {
     const { getByRole, findByRole, queryByRole } = await renderApp(
       <Tooltip content="Search">

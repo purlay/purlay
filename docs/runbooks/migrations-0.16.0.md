@@ -35,7 +35,7 @@ transaction, rolled back.
 | The whole file | 27 ms |
 | Locks held until the commit | `projects`: `ShareLock`, `ShareRowExclusiveLock`; `work_items`, `users`: `ShareRowExclusiveLock` (and `AccessShareLock` on each) |
 
-Not rehearsed: the stacks' server, a database of production size, and a long transaction holding a write lock on
+Not rehearsed: this apply step as written, the stacks' server, a database of production size, and a long transaction holding a write lock on
 `projects` while it runs (expected, as for v0.10.3: the start waits 10 s, fails on its lock timeout, records nothing, and the
 next start applies it).
 
@@ -53,6 +53,25 @@ next start applies it).
    ```
 
    None is normal. Let one finish, or end it with `select pg_terminate_backend(<pid>);`.
+
+## Applying the migration first
+
+With the dump taken and no long transaction, run v0.16.0's migrator once, against the running database, while v0.15.0
+still serves (the image's entrypoint is `bun`, and it carries the migrator):
+
+```bash
+docker run --rm --network <stack>_default --env-file production.env \
+  …-api:v0.16.0 packages/db/src/cli/migrate.ts
+# … applied projects/0029_projects_labels
+```
+
+The image is the release's (`…-api:v0.16.0`, as `PURLAY_IMAGE` names it), the `--network` the stack's (`docker network
+ls`), and `production.env` holds the `DATABASE_URL` the API uses. v0.15.0
+keeps serving while it runs: it reads neither new table, and its writes to `projects`, `work_items` and `users` wait the
+milliseconds the file takes. **Once 0029 is recorded, a v0.15.0 container that restarts does not start** (`previously
+applied migration projects/0029_projects_labels is missing`, below): move to the v0.16.0 image now, by changing
+`PURLAY_IMAGE` and `up -d --wait`, which finds nothing to apply. Without this step, `MIGRATE_ON_START=true` applies the
+file as the v0.16.0 API starts, which is the same SQL under the same lock timeout.
 
 ## After the update
 

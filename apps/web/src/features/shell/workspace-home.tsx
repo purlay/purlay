@@ -7,7 +7,7 @@ import { useEffect, useMemo } from 'react';
 import { useChannels } from '../../data/queries';
 import { useI18n } from '../../i18n/i18n-provider';
 import { href, spell } from '../../router/routes';
-import type { RailEntry } from '../../modules/registry';
+import type { RailEntry, RailPlaceEntry } from '../../modules/registry';
 import { Link, useRoute } from '../../router/router-provider';
 import { buttonStyle } from '../../ui/button';
 import { running } from '../../modules/registry';
@@ -88,13 +88,13 @@ const CoreWorkspaceHome = (): React.JSX.Element => {
 };
 
 /** The first product door of the modules the workspace has, but one that opens this very address. */
-const useFirstDoor = (): RailEntry | undefined =>
+const useFirstDoor = (): RailPlaceEntry | undefined =>
   running(useModules())
     .flatMap((module): readonly RailEntry[] => module.rail)
-    .find((entry) => 'door' in entry && entry.route !== 'workspace');
+    .find((entry): entry is RailPlaceEntry => 'door' in entry && entry.route !== 'workspace');
 
 /** Goes through the first product's door, replacing the bare address so Back does not return to it. */
-const DoorWorkspaceHome = ({ door }: { readonly door: RailEntry }): React.JSX.Element => {
+const DoorWorkspaceHome = ({ door }: { readonly door: RailPlaceEntry }): React.JSX.Element => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
   const { navigate } = useRoute();

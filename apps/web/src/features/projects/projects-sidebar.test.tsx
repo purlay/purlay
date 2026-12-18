@@ -204,7 +204,7 @@ describe('projects’ sidebar', () => {
       serving(['chat', 'projects'], { projectOverview: () => answer() }),
     );
     const mine = (): HTMLElement => within(sidebarOf(view)).getByRole('link', { name: /^My work/ });
-    expect(mine().textContent).toBe('My work4, 4 open');
+    expect(mine().textContent).toBe('My work4, 4 open items');
     // The count is a small badge, 16 high, a tone off the menu's ground: no white chip, no hairline (D-400).
     const badge = within(mine()).getByText('4').parentElement;
     for (const wanted of ['h-count-s', 'min-w-count-s', 'bg-work-nav-count']) {
@@ -218,7 +218,7 @@ describe('projects’ sidebar', () => {
       await view.world.client.invalidateQueries({ queryKey: ['work-items'] });
     });
     await settle();
-    expect(mine().textContent).toBe('My work5, 5 open');
+    expect(mine().textContent).toBe('My work5, 5 open items');
     answer = (): Promise<ProjectOverview> => Promise.reject(new ApiError(0, 'NETWORK', 'offline'));
     await act(async () => {
       await view.world.client.invalidateQueries({ queryKey: ['work-items'] });
@@ -244,7 +244,7 @@ describe('projects’ sidebar', () => {
         .filter((words) => words.includes(', ')),
     ).toEqual([
       // My work's count is said as what it counts (MW4).
-      'My work4, 4 open',
+      'My work4, 4 open items',
       'ışık bakımı, Late',
       'İzmir ofisi, At risk',
       'Çağrı merkezi, On track',

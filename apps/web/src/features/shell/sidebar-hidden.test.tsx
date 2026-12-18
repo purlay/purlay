@@ -15,6 +15,7 @@ import { expectFocusOn } from '../../testing/focus';
 import { renderApp } from '../../testing/render';
 import { person } from '../../testing/user';
 import { NarrowPortContext, type NarrowPort } from './narrow';
+import { MAIN_ID } from '../../ui/main';
 
 installDom();
 
@@ -239,6 +240,33 @@ describe('on a narrow window', () => {
     const side = within(panel).getByRole('complementary', { name: 'Workspace' }).className;
     expect(side.split(' ')).toContain('bg-nav-surface');
     expect(side).not.toContain('work-nav');
+  });
+
+  test('a door keeps the drawer open on its module’s places; a place chosen closes it and focus goes to the page (D-437)', async () => {
+    const view = await open('/w/acme/projects', true);
+    await pressSidebarKey();
+    const rail = (): HTMLElement =>
+      within(view.getByRole('dialog', { name: 'Workspace' })).getByRole('navigation', {
+        name: 'Places',
+      });
+    await person().click(within(rail()).getByRole('link', { name: 'Chat' }));
+    await settle();
+    // Chat's door is the workspace's front door, which goes on to the channel you were last in.
+    expect(view.world.history.stack.at(-1)).toMatch(/^\/w\/acme\/c\//);
+    // Still open, now on chat's places.
+    expect(within(rail()).getByRole('link', { name: 'Chat' }).getAttribute('aria-expanded')).toBe(
+      'true',
+    );
+    await person().click(within(rail()).getByRole('link', { name: 'Projects' }));
+    await settle();
+    // Chosen on the phone, a place carries its name under its glyph: the name is the link's own text.
+    const mine = within(rail()).getByRole('link', { name: 'My work' });
+    expect(mine.querySelector('.max-narrow\\:not-sr-only')?.textContent).toBe('My work');
+    await person().click(mine);
+    await settle();
+    expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects/mine');
+    expect(view.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement?.id).toBe(MAIN_ID);
   });
 
   test('the band offers Close navigation in place of Hide, and it closes the overlay', async () => {

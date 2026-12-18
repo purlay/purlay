@@ -9,6 +9,7 @@ import type { MeResponse, Message } from '@purlay/types';
 import { Outlet } from '../../app/outlet';
 import { keys } from '../../data/keys';
 import { expectNoAxeViolations } from '../../testing/axe';
+import { expectFocusOn } from '../../testing/focus';
 import { installDom } from '../../testing/dom';
 import {
   IDS,
@@ -50,14 +51,15 @@ const root = (n: number): Message =>
   });
 
 describe('the rail', () => {
-  test('holds chat’s door, then the design’s four places, each named, and the person at its foot (approved design) — not the workspace’s menu (D-206)', async () => {
+  test('holds chat’s door with its places under it, Inbox and Mentions at its foot, and the person last (D-437) — not the workspace’s menu (D-206)', async () => {
     const view = await open();
     const rail = within(places(view));
     // The workspace is drawn once, at the head of the sidebar; the rail is the places.
     expect(rail.queryByRole('button', { name: /Switch workspace/ })).toBeNull();
     expect(
       rail.getAllByRole('link').map((link) => link.textContent.trim().replace(/\d+$/, '')),
-    ).toEqual(['Chat', 'Inbox', 'Search', 'Mentions', 'Saved']);
+    ).toEqual(['Chat', 'Search', 'Saved', 'Inbox', 'Mentions']);
+    expect(rail.getByRole('group', { name: 'Chat' })).toBeDefined();
     // The inbox is the link to its page on every width (D-208, amended): the one button on the rail is the person's menu.
     expect(rail.getAllByRole('button').map((button) => button.textContent)).toEqual([
       expect.stringMatching(/^Account: Dogancan @dogancan/) as unknown as string,
@@ -118,11 +120,17 @@ describe('the rail', () => {
   );
 
   describe('the product doors (design §6.10)', () => {
-    const serving = (modules: MeResponse['modules']): Api =>
+    const serving = (
+      modules: MeResponse['modules'],
+      counts: { readonly myOpenCount: number; readonly noProjectCount: number } = {
+        myOpenCount: 0,
+        noProjectCount: 0,
+      },
+    ): Api =>
       aSignedInApi({
         me: () => Promise.resolve({ ...aSession(), modules: [...modules] }),
         workItems: () => Promise.resolve({ data: [], nextCursor: null }),
-        projectOverview: () => Promise.resolve({ rows: [], noProjectCount: 0, myOpenCount: 0 }),
+        projectOverview: () => Promise.resolve({ rows: [], ...counts }),
         inbox: () => Promise.resolve({ data: [], nextCursor: null, unreadCount: 0 }),
       });
     const railOf = async (view: View): Promise<HTMLElement> =>
@@ -132,35 +140,80 @@ describe('the rail', () => {
         .getAllByRole('link')
         .map((link) => link.textContent.trim().replace(/\d+$/, ''));
 
-    test('with chat and projects, Chat and Projects come first, a hairline after them, then chat’s places', async () => {
+    test('with chat and projects, each door holds its own places under it, one open at a time, and the shared two at the foot (D-437)', async () => {
       const view = await renderApp(<Outlet />, {
         path: '/w/acme/inbox',
         api: serving(['chat', 'projects']),
       });
       const rail = await railOf(view);
-      expect(linksOf(rail).slice(0, 3)).toEqual(['Chat', 'Projects', 'Inbox']);
-      const separator = within(rail).getByRole('separator');
+      // Chat's screen: its places are open under its door; Projects' are folded away under its own.
+      expect(linksOf(rail)).toEqual(['Chat', 'Search', 'Saved', 'Projects', 'Inbox', 'Mentions']);
+      const chat = within(rail).getByRole('link', { name: 'Chat' });
       const projects = within(rail).getByRole('link', { name: 'Projects' });
+      expect(chat.getAttribute('aria-expanded')).toBe('true');
+      expect(projects.getAttribute('aria-expanded')).toBe('false');
+      const chatPlaces = within(rail).getByRole('group', { name: 'Chat' });
+      expect(chat.getAttribute('aria-controls')).toBe(chatPlaces.id);
+      const projectsPlaces = document.getElementById(projects.getAttribute('aria-controls') ?? '');
+      expect(projectsPlaces?.hidden).toBe(true);
+      // The hairline parts the doors from the places every module shares, which never move.
+      const separator = within(rail).getByRole('separator');
+      const inbox = within(rail).getByRole('link', { name: 'Inbox' });
       expect(projects.compareDocumentPosition(separator) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+      expect(separator.compareDocumentPosition(inbox) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
         Node.DOCUMENT_POSITION_FOLLOWING,
       );
       // The name is seen under the glyph, not only heard.
       expect(projects.textContent.trim()).toBe('Projects');
     });
 
-    test('on a Projects screen the design’s same four places are under the hairline, Mentions opening the inbox on them', async () => {
+    test('on a Projects screen its door opens on Overview, My work, No project and Search; chat’s fold away and the foot stays', async () => {
       const view = await renderApp(<Outlet />, {
         path: '/w/acme/projects',
-        api: serving(['chat', 'projects']),
+        api: serving(['chat', 'projects'], { myOpenCount: 4, noProjectCount: 12 }),
       });
       const rail = await railOf(view);
-      expect(linksOf(rail)).toEqual(['Chat', 'Projects', 'Inbox', 'Mentions', 'Saved']);
+      const group = within(rail).getByRole('group', { name: 'Projects' });
+      // The count is heard in words after the name; the chip itself is not read.
+      await within(group).findByRole('link', { name: /^My work ?, 4 open items$/ });
+      expect(
+        [...group.querySelectorAll('a, button')].map((each) => each.textContent.trim()),
+      ).toEqual(['Overview', 'My work4, 4 open items', 'No project12, 12 items', 'Search']);
+      expect(linksOf(rail)).toEqual([
+        'Chat',
+        'Projects',
+        'Overview',
+        'My work4, 4 open items',
+        'No project12, 12 items',
+        'Inbox',
+        'Mentions',
+      ]);
+      expect(within(rail).getByRole('link', { name: 'Chat' }).getAttribute('aria-expanded')).toBe(
+        'false',
+      );
       expect(within(rail).getByRole('link', { name: 'Mentions' }).getAttribute('href')).toBe(
         '/w/acme/inbox?category=mentions',
       );
+      // A count is a neutral chip, never the inbox's red: red is for what waits for you.
+      const chip = within(group).getByText('4');
+      expect(chip.className).toContain('bg-work-nav-count');
+      expect(chip.className).not.toContain('bg-danger-fill');
     });
 
-    test('on a Projects screen Search opens the palette, which finds work too, and leaves the screen where it is (design §6.34, G0a B5)', async () => {
+    test('Overview is current on New project too, the page it stands for', async () => {
+      const view = await renderApp(<Outlet />, {
+        path: '/w/acme/projects/new',
+        api: serving(['chat', 'projects']),
+      });
+      const rail = await railOf(view);
+      expect(
+        within(rail).getByRole('link', { name: 'Overview' }).getAttribute('aria-current'),
+      ).toBe('page');
+    });
+
+    test('Projects’ Search opens the palette, which finds work too, and leaves the screen where it is (design §6.34, G0a B5)', async () => {
       const view = await renderApp(<Outlet />, {
         path: '/w/acme/projects',
         api: serving(['chat', 'projects']),
@@ -168,11 +221,12 @@ describe('the rail', () => {
       const rail = await railOf(view);
       const search = within(rail).getByRole('button', { name: 'Search' });
       expect(search.getAttribute('aria-keyshortcuts')).toBe('Control+K Meta+K');
+      expect(search.getAttribute('aria-haspopup')).toBe('dialog');
       await person().click(search);
       await settle();
       expect(view.getByRole('combobox')).toBeDefined();
       expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects');
-      // In chat it is the messages' search page, as it was.
+      // Chat's Search is the messages' search page, as it was.
       const chat = await renderApp(<Outlet />, {
         path: '/w/acme/inbox',
         api: serving(['chat', 'projects']),
@@ -180,13 +234,26 @@ describe('the rail', () => {
       expect(within(await railOf(chat)).getByRole('link', { name: 'Search' })).toBeDefined();
     });
 
-    test('with projects alone, one door, no place of chat, and the core’s Updates under the hairline', async () => {
+    test('on a core screen the first door’s places are open, and no door is marked', async () => {
+      const view = await renderApp(<Outlet />, {
+        path: '/w/acme/settings/profile',
+        api: serving(['chat', 'projects']),
+      });
+      const rail = await railOf(view);
+      expect(within(rail).getByRole('link', { name: 'Chat' }).getAttribute('aria-expanded')).toBe(
+        'true',
+      );
+      expect(rail.querySelector('[aria-current]')).toBeNull();
+      expect(rail.querySelector('[data-door-tint]')).toBeNull();
+    });
+
+    test('with projects alone, one door with its places, and the core’s Updates at the foot', async () => {
       const view = await renderApp(<Outlet />, {
         path: '/w/acme/projects/none',
         api: serving(['projects']),
       });
       const rail = await railOf(view);
-      expect(linksOf(rail)).toEqual(['Projects', 'Updates']);
+      expect(linksOf(rail)).toEqual(['Projects', 'Overview', 'My work', 'No project', 'Updates']);
       expect(within(rail).getByRole('separator')).toBeDefined();
     });
 
@@ -197,19 +264,22 @@ describe('the rail', () => {
       expect(within(rail).queryByRole('link', { name: 'Projects' })).toBeNull();
     });
 
-    test('the door of the module whose screen is open is marked, and only it', async () => {
+    test('the door of the module whose screen is open is marked, and only it, with its current place', async () => {
       const view = await renderApp(<Outlet />, {
         path: '/w/acme/projects/none',
         api: serving(['chat', 'projects']),
       });
       const rail = await railOf(view);
-      // A section while another of its screens is open; the page itself when the door's own screen is.
+      // The door is the section; the place under it is the page.
       expect(
-        within(rail).getByRole('link', { name: 'Projects' }).getAttribute('aria-current'),
-      ).not.toBeNull();
-      expect(
-        [...rail.querySelectorAll('[aria-current]')].map((link) => link.textContent.trim()),
-      ).toEqual(['Projects']);
+        [...rail.querySelectorAll('[aria-current]')].map((link) => [
+          link.textContent.trim(),
+          link.getAttribute('aria-current'),
+        ]),
+      ).toEqual([
+        ['Projects', 'true'],
+        ['No project', 'page'],
+      ]);
     });
 
     test('is still marked at an address the router reads the same, with a trailing slash', async () => {
@@ -266,7 +336,7 @@ describe('the rail', () => {
     });
 
     test('the current door’s tint slides from the door it was on to the one chosen', async () => {
-      // happy-dom lays nothing out: each door stands 48px under the one before it, as the rail draws them.
+      // happy-dom lays nothing out: each door's group stands 48px under the one before it, as the rail draws them folded.
       const offsetTop = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetTop');
       Object.defineProperty(HTMLElement.prototype, 'offsetTop', {
         configurable: true,
@@ -274,7 +344,10 @@ describe('the rail', () => {
           const parent = this.parentElement;
           if (parent === null) return 0;
           const stacked = [...parent.children].filter(
-            (each) => !each.hasAttribute('data-door-tint'),
+            (each) =>
+              !each.hasAttribute('data-door-tint') &&
+              !each.hasAttribute('data-rail-tray') &&
+              !each.hasAttribute('data-rail-ghosts'),
           );
           return Math.max(0, stacked.indexOf(this)) * 48;
         },
@@ -298,12 +371,13 @@ describe('the rail', () => {
         });
         const rail = await railOf(view);
         const tint = (): HTMLElement | null => rail.querySelector<HTMLElement>('[data-door-tint]');
-        // Chat is the first door, at the top; Projects is the next one down.
-        const before = tint()?.style.top;
+        // Chat is the first door, at the top; Projects is the next one down. The tint is drawn in the open door's group.
+        const groupOf = (): string | undefined =>
+          tint()?.closest<HTMLElement>('[data-rail-group]')?.dataset['railGroup'];
+        expect(groupOf()).toBe('chat');
         await person().click(within(rail).getByRole('link', { name: 'Projects' }));
         await settle();
-        const after = tint()?.style.top;
-        expect([before, after]).toEqual(['0px', '48px']);
+        expect(groupOf()).toBe('projects');
         expect(played.filter((each) => each.tint)).toEqual([
           {
             keyframes: [
@@ -526,25 +600,83 @@ describe('the open questions', () => {
 });
 
 describe('the keyboard', () => {
-  test('Tab runs chat’s door, its four places and the person, then the sidebar from the workspace’s name', async () => {
+  const nameOf = (element: Element | null): string =>
+    element?.getAttribute('aria-label') ?? element?.textContent.trim().replace(/\d+$/, '') ?? '';
+
+  test('the rail is one Tab stop: it enters on the current place, ↑ ↓ Home End walk it, Tab leaves it (D-437)', async () => {
+    const view = await open(aSignedInApi(), '/w/acme/saved');
+    const rail = places(view);
+    // Exactly one of the rail's controls is in the Tab order: the current place.
+    const stops = [...rail.querySelectorAll<HTMLElement>('a, button')].filter(
+      (each) => each.tabIndex === 0,
+    );
+    expect(stops.map(nameOf)).toEqual(['Saved']);
+    act(() => {
+      stops[0]?.focus();
+    });
+    const walked: string[] = [];
+    for (const key of [
+      '{ArrowDown}',
+      '{ArrowDown}',
+      '{ArrowDown}',
+      '{ArrowDown}',
+      '{Home}',
+      '{ArrowUp}',
+    ]) {
+      await person().keyboard(key);
+      walked.push(nameOf(document.activeElement));
+    }
+    expect(walked).toEqual([
+      'Inbox',
+      'Mentions',
+      expect.stringMatching(/^Account: Dogancan @dogancan/) as unknown as string,
+      // The end stops the walk; the person's menu does not open on the arrow.
+      expect.stringMatching(/^Account: Dogancan @dogancan/) as unknown as string,
+      'Chat',
+      'Chat',
+    ]);
+    expect(view.queryByRole('menu')).toBeNull();
+    await person().keyboard('{End}');
+    expect(nameOf(document.activeElement)).toMatch(/^Account: Dogancan/);
+  });
+
+  test('a module changed under focus on its places moves focus to its door, not to the page’s body', async () => {
+    const view = await renderApp(<Outlet />, {
+      path: '/w/acme/search',
+      api: aSignedInApi({
+        me: () => Promise.resolve({ ...aSession(), modules: ['chat', 'projects'] }),
+        workItems: () => Promise.resolve({ data: [], nextCursor: null }),
+        projectOverview: () => Promise.resolve({ rows: [], noProjectCount: 0, myOpenCount: 0 }),
+      }),
+    });
+    await settle();
+    const rail = places(view);
+    await person().click(within(rail).getByRole('link', { name: 'Projects' }));
+    await settle();
+    act(() => {
+      within(rail).getByRole('link', { name: 'Overview' }).focus();
+    });
+    act(() => {
+      view.world.history.back();
+    });
+    await settle();
+    expectFocusOn(within(rail).getByRole('link', { name: 'Projects' }));
+    expect(within(rail).getByRole('link', { name: 'Projects' }).getAttribute('aria-expanded')).toBe(
+      'false',
+    );
+  });
+
+  test('Tab runs from the rail’s one stop to the sidebar from the workspace’s name', async () => {
     const view = await open();
     act(() => {
       within(places(view)).getByRole('link', { name: 'Chat' }).focus();
     });
     const names: string[] = [];
-    for (let step = 0; step < 9; step++) {
+    for (let step = 0; step < 4; step++) {
       await person().tab();
-      const active = document.activeElement;
-      names.push(
-        active?.getAttribute('aria-label') ?? active?.textContent.trim().replace(/\d+$/, '') ?? '',
-      );
+      names.push(nameOf(document.activeElement));
     }
     expect(names).toEqual([
-      'Inbox',
-      'Search',
-      'Mentions',
-      'Saved',
-      expect.stringMatching(/^Account: Dogancan @dogancan/) as unknown as string,
       // The name, then what the button does; the workspace's mark is the rail's picture, not part of it.
       expect.stringMatching(/^acme-eng.* Switch workspace$/) as unknown as string,
       // The shell's own control in every module's band (left menu v1, decision 7).
@@ -555,8 +687,19 @@ describe('the keyboard', () => {
     ]);
   });
 
-  test('the rail passes the accessibility audit', async () => {
+  test('the rail passes the accessibility audit, in chat and with Projects’ places open', async () => {
     const view = await open();
     await expectNoAxeViolations(places(view));
+    view.unmount();
+    const projects = await open(
+      aSignedInApi({
+        me: () => Promise.resolve({ ...aSession(), modules: ['chat', 'projects'] }),
+        workItems: () => Promise.resolve({ data: [], nextCursor: null }),
+        projectOverview: () => Promise.resolve({ rows: [], noProjectCount: 3, myOpenCount: 2 }),
+      }),
+      '/w/acme/projects/mine',
+    );
+    await within(places(projects)).findByText('2');
+    await expectNoAxeViolations(places(projects));
   });
 });

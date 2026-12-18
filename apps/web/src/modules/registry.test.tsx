@@ -55,6 +55,8 @@ describe('every module’s rail entries', () => {
   test('are for a route the module owns or the core does, never another module’s', () => {
     for (const module of MODULES) {
       for (const entry of module.rail) {
+        // Search, where it opens the palette, has no route of its own (D-437).
+        if (!('route' in entry)) continue;
         const route = entry.route as string;
         expect(matchRoute(addressOf(route)).name as string).toBe(route);
         expect([null, module.id as string | null]).toContain(moduleOf(route as RouteName));
@@ -66,9 +68,11 @@ describe('every module’s rail entries', () => {
 /** What makes a manifest's doors wrong: more than one, or one that opens another module's route. */
 const doorProblems = (module: {
   readonly id: string;
-  readonly rail: readonly { readonly route: string; readonly door?: true }[];
+  readonly rail: readonly ({ readonly route: string; readonly door?: true } | object)[];
 }): string[] => {
-  const doors = module.rail.filter((entry) => entry.door === true);
+  const doors = module.rail.filter(
+    (entry): entry is { readonly route: string; readonly door: true } => 'door' in entry,
+  );
   const problems = doors.length > 1 ? [`${module.id} has ${String(doors.length)} doors`] : [];
   for (const door of doors) {
     const owner = moduleOf(door.route as RouteName);

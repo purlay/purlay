@@ -601,7 +601,7 @@ export const ModuleNav = ({ module }: { readonly module: NavModule }): React.JSX
 
   return (
     <nav
-      aria-label={t(module.rail.find((entry) => entry.door === true)?.label ?? 'sidebar.label')}
+      aria-label={t(module.rail.find((entry) => 'door' in entry)?.label ?? 'sidebar.label')}
       className="work-type work-surface relative flex min-h-0 flex-1 flex-col overflow-hidden"
     >
       <Suspense fallback={null}>

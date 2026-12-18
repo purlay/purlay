@@ -209,6 +209,8 @@ export const AccountMenu = (): React.JSX.Element => {
         // the button is the face.
         <button
           type="button"
+          // The last stop of the rail's walk (D-437).
+          data-rove="account"
           className="inline-grid size-face-lg shrink-0 place-items-center rounded-pill max-narrow:size-touch"
         >
           <VisuallyHidden>{`${t('user.menuFor')} ${user.displayName} @${user.username}`}</VisuallyHidden>

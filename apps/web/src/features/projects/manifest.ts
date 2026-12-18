@@ -25,10 +25,37 @@ export const projects = defineModule({
   load: () => import('./no-project-screen'),
   waiting: 'plain',
   routes,
-  rail: [{ route: 'projectsOverview', glyph: 'projects', label: 'projects.title', door: true }],
-  // Declared, drawn by the shell (D-376): the workspace's level, where each project is a row that is current on its own address.
-  // A project's views are the screen's own bar, not the sidebar's (D-379). A page is added here in the release that builds it
+  // The door, and its places under it while a Projects screen is open (D-437): the workspace's pages, and Search, which is the
+  // command palette ("Search ⌘K") and finds projects, work and messages. A place is added in the release that builds its page
   // (the workspace's Workload, portfolio timeline, My time), never before.
+  rail: [
+    { route: 'projectsOverview', glyph: 'projects', label: 'projects.title', door: true },
+    {
+      route: 'projectsOverview',
+      glyph: 'overview',
+      label: 'projects.overview.title',
+      alsoOn: ['projectsNew'],
+    },
+    {
+      route: 'projectsMine',
+      glyph: 'person',
+      label: 'projects.mine.title',
+      counter: 'myWork',
+      counterSpoken: 'projects.mine.navCount',
+    },
+    {
+      route: 'projectsNone',
+      glyph: 'tray',
+      label: 'projects.none.title',
+      counter: 'noProject',
+      counterSpoken: 'projects.none.navCount',
+    },
+    { opens: 'palette', glyph: 'search', label: 'search.title' },
+  ],
+  // My work's and No project's counts, from the Overview's read, in a chunk of their own.
+  railCounts: () => import('./rail-counts'),
+  // Declared, drawn by the shell (D-376): the workspace's level, where each project is a row that is current on its own address.
+  // A project's views are the screen's own bar, not the sidebar's (D-379).
   sidebar: {
     levels: {
       root: {

@@ -13,7 +13,7 @@ type Words = {
 export const myWorkTr: Words = {
   'projects.mine.title': 'İşlerim',
   'shortcuts.projects.moveTo': 'Odaktaki işi İşlerim’deki başka bir bölüme taşı',
-  'projects.mine.navCount': { other: '{count} açık' },
+  'projects.mine.navCount': { other: '{count} açık iş' },
   'projects.mine.lede.open': 'açık',
   'projects.mine.lede.overdue': 'gecikmiş',
   'projects.mine.lede.dueToday': 'bugün bitmeli',

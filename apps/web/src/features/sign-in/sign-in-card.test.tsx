@@ -743,6 +743,18 @@ describe('the second step', () => {
     expect(email(view).value).toBe('ada@example.test');
   });
 
+  test('a code the network did not carry is kept to send again; only a wrong one is emptied', async () => {
+    const view = await asked(() => Promise.reject(new LibraryFailure(0, 'NETWORK')));
+    await person().click(view.getByRole('button', { name: 'Use a backup code instead' }));
+    const backup = view.getByLabelText('Backup code') as HTMLInputElement;
+    fireEvent.change(backup, { target: { value: 'abcde-fghij' } });
+    await person().click(view.getByRole('button', { name: 'Verify' }));
+    await settle();
+    expect(describedBy(backup)).toContain('could not be reached');
+    expect(backup.value).toBe('abcde-fghij');
+    expect(backup.hasAttribute('aria-invalid')).toBe(false);
+  });
+
   test('a right code whose identity cannot be read says so and lets go of the button', async () => {
     const view = await asked(() => Promise.resolve());
     fireEvent.change(code(view), { target: { value: '123456' } });

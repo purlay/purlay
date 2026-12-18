@@ -109,6 +109,8 @@ export const SecondStepForm = ({
         return;
       }
       if (caught.code === 'INVALID_CODE' || caught.code === 'INVALID_BACKUP_CODE') {
+        // A wrong code is emptied for the next; any other answer keeps it, to be sent again.
+        setCode('');
         refuse(t('signIn.code.wrong'), true);
         return;
       }
@@ -148,7 +150,6 @@ export const SecondStepForm = ({
     } catch (caught) {
       flushSync(() => {
         setPhase('idle');
-        setCode('');
       });
       refused(caught);
     }

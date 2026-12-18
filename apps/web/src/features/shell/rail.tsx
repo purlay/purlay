@@ -416,10 +416,12 @@ export const Rail = ({ overlay = false }: RailProps): React.JSX.Element => {
       >
         {Array.from(initialsOf(workspace.name))[0]}
       </span>
-      {/* The doors, each with its places under it; in a short window this part scrolls and the mark and the foot stay. */}
+      {/* The doors, each with its places under it; in a short window this part scrolls and the mark and the foot stay. Its
+          2px inside keep a door's focus ring from being cut by the scroll; it starts 2px into the mark's space so the first
+          door stands where the design puts it. */}
       <div
         ref={doorBox}
-        className="relative flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-x-hidden overflow-y-auto py-0-5 scrollbar-none"
+        className="relative -mt-0-5 flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-x-hidden overflow-y-auto py-0-5 scrollbar-none"
       >
         {/* Behind the doors, in the order they paint: what leaves on a change of module, the tray that makes the open door
             and its places read as one on the left menu's ground (D-437), and the tint on the current door. `rail-motion.ts`

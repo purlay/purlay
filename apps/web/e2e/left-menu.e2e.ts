@@ -100,7 +100,7 @@ test.describe('the left menu on a wide window', () => {
     expect(new URL(page.url()).pathname).toBe(first.path);
 
     // The workspace's level stays: its projects, the open one current; no level of the project's own. Its pages are the
-    // rail's places under the door (D-437).
+    // rail's places under the hairline (D-437, D-438).
     await expect(rowOf(sidebar, first.name)).toHaveAttribute('aria-current', 'page');
     await expect(rowOf(sidebar, second.name)).not.toHaveAttribute('aria-current');
     await expect(sidebar.locator('[aria-current]')).toHaveCount(1);

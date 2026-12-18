@@ -2,7 +2,7 @@
  * Two rows that trade the value of a column, and what a validator must answer to it.
  *
  * A validator that sums a hash of each row cannot tell two rows that trade a value from two that did not, unless each row's hash
- * is its own: the sum is the same set of values either way (a record hash is linear in its fields), about half the time. So a
+ * is its own: the sum is the same set of values either way (a record hash is linear in its fields), modulo 2^64 every time. So a
  * test of a validator makes each kind of trade over several different pairs of values, and each must answer 200, not 304: the
  * same trade made again and again is only two states, and each might be missed.
  */

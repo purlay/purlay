@@ -8,6 +8,7 @@
  */
 import {
   Fragment,
+  memo,
   useCallback,
   useContext,
   useEffect,
@@ -36,7 +37,7 @@ import { useAssignMe } from '../assign-me';
 import { knownPeople } from '../projects-api';
 import { useDueChange, useRename } from './card-changes';
 import { DEFAULT_DENSITY } from './view-state';
-import { accentHue, shownAccent, useCardOptions } from '../parts/card-options';
+import { accentHue, shownAccent, useCardOptions, type CardAccent } from '../parts/card-options';
 import { DEFAULT_HIDDEN_SET } from '../parts/view-fields';
 import { DOT_TEXT, pillLook, type Hue } from '../parts/pill';
 import { StatusGlyph } from '../../../ui/status-glyph';
@@ -362,6 +363,10 @@ const CardToolbar = ({
         // On a phone only the menu stands, a finger's 44 in the card's corner, over its key line, no strip over its title.
         'max-phone:top-0 max-phone:right-0 max-phone:bg-transparent max-phone:p-0 max-phone:shadow-none',
         'opacity-0 transition-opacity duration-hover ease-standard group-hover:opacity-100 group-focus-within:opacity-100 has-aria-expanded:opacity-100 touch-only:opacity-100',
+        // Not there while the board carries a card, over the card picked up and the cards it passes alike. Hidden by the board's
+        // one attribute, not taken away: a strip drawn anew for every card at each pickup and drop held the page for half a
+        // second on a column of a hundred cards (D-369).
+        'in-data-board-dragging:invisible',
       )}
     >
       {live && edit && !mine ? (
@@ -486,6 +491,46 @@ const AddCard = ({
     </div>
   );
 };
+
+/** What every card's drawing reads beyond its own state: the board's data, its view, and how it is drawn. */
+interface CardInputs {
+  readonly work: ProjectWork;
+  readonly view: ProjectViewProps['view'];
+  readonly actions: WorkActions;
+  readonly density: SavedViewDensity;
+  readonly reduced: boolean;
+  readonly choosing: boolean;
+  readonly me: string;
+  readonly accent: CardAccent;
+  readonly t: ReturnType<typeof useI18n>['t'];
+}
+
+/**
+ * One card, drawn again only when its own state or the board's inputs change (D-369). A pickup, a move of the pointer, a hover
+ * or a drop changes a few cards' state; drawn whole, every card of a column of a hundred held the page for each of them.
+ * The props are what the drawing reads: the card is drawn by the board's latest `draw`, so whatever else it reads is current.
+ */
+const CardSlot = memo(
+  ({
+    card,
+    fixed,
+    draw,
+  }: {
+    readonly card: SnapshotItem;
+    readonly fixed: boolean;
+    /** The board's drawing of a card, as its latest render has it. */
+    readonly draw: React.RefObject<(card: SnapshotItem, fixed: boolean) => React.ReactNode>;
+    /** What every card reads beyond its own state: a change of any draws every card again. */
+    readonly inputs: CardInputs;
+    readonly live: boolean;
+    readonly picked: boolean;
+    readonly carried: boolean;
+    readonly stop: boolean;
+    readonly menuFor: boolean;
+    readonly renaming: boolean;
+    readonly settles: boolean;
+  }): React.ReactNode => draw.current(card, fixed),
+);
 
 interface ColumnProps {
   readonly work: ProjectWork;
@@ -1353,7 +1398,99 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     />
   );
 
-  const renderCard = (card: SnapshotItem, fixed: boolean): React.ReactNode => {
+  /**
+   * What a card does, as the board is now. A card is drawn again only when its own state changes (`CardSlot`), so its handlers
+   * call through here: one not drawn again since still acts on the board as it is, not as it was when last drawn.
+   */
+  const cardEvents = {
+    pointerDown: (card: SnapshotItem, event: React.PointerEvent<HTMLElement>): void => {
+      choice.hold.pointerDown(event, card.id);
+      menu.pointerDown(event);
+      // Touch scrolls the board; on touch the card's menu moves it. A press on a control inside is the control's, and so is
+      // one in the card's menu, which is drawn elsewhere in the page but bubbles here.
+      if (event.button !== 0 || event.pointerType === 'touch' || !work.rights.edit) return;
+      if (!event.currentTarget.contains(event.target as Node)) return;
+      if (
+        event.target instanceof Element &&
+        event.target.closest('button, textarea, [data-card-toolbar]') !== null
+      )
+        return;
+      dragged.current = false;
+      press.current = {
+        itemId: card.id,
+        x: event.clientX,
+        y: event.clientY,
+        box: event.currentTarget.getBoundingClientRect(),
+      };
+    },
+    click: (card: SnapshotItem, event: React.MouseEvent<HTMLElement>): void => {
+      // A choice in the card's menu bubbles here too: it is not a click on the card.
+      if (!event.currentTarget.contains(event.target as Node)) return;
+      if (dragged.current) {
+        dragged.current = false;
+        return;
+      }
+      // A control on the card (its due day, its face, its quick actions) or its title's field is its own: not the card.
+      if (
+        event.target instanceof Element &&
+        event.target.closest('button, textarea, [data-card-toolbar]') !== null
+      )
+        return;
+      if (renaming === card.id) return;
+      // ⌘ or Ctrl, Shift, a phone's tap while cards are chosen, and the click that ends a hold choose: they do not open it.
+      if (choice.click(event, card.id)) return;
+      actions.open(card.id);
+    },
+    doubleClick: (card: SnapshotItem, event: React.MouseEvent<HTMLElement>): void => {
+      // A double click changes the title in place, for whoever may: not one on a control inside, nor in the card's menu, nor
+      // two quick clicks that choose cards.
+      if (!work.rights.edit || !event.currentTarget.contains(event.target as Node)) return;
+      if (event.metaKey || event.ctrlKey || event.shiftKey || (phone && choice.choosing)) return;
+      if (event.target instanceof Element && event.target.closest('button, textarea') !== null)
+        return;
+      setRenaming(card.id);
+    },
+    keyDown: (card: SnapshotItem, event: React.KeyboardEvent<HTMLElement>): void => {
+      if (event.target === event.currentTarget && choice.key(event, card.id, focusCard)) return;
+      onKey(event, card);
+    },
+    focus: (card: SnapshotItem, event: React.FocusEvent<HTMLElement>): void => {
+      setFocused(card.id);
+      if (boardRef.current !== null) revealFocused(boardRef.current, event.currentTarget);
+    },
+    contextMenu: (card: SnapshotItem, event: React.MouseEvent<HTMLElement>): void => {
+      choice.hold.contextMenu(event);
+      menu.contextMenu(event, chosenSubject(card.id, choice.selected));
+    },
+    pointerMove: (event: React.PointerEvent<HTMLElement>): void => {
+      choice.hold.pointerMove(event);
+    },
+    letGo: (): void => {
+      choice.hold.letGo();
+    },
+    animationEnd: (card: SnapshotItem): void => {
+      if (work.movingBack.has(card.id)) actions.movedBack(card.id);
+      if (settling === card.id) setSettling(null);
+    },
+    renamed: (card: SnapshotItem, title: string | null, byKeys: boolean): void => {
+      setRenaming(null);
+      if (title !== null) rename(card, title);
+      // Ended by the keys, the focus goes back to the card, so they carry on from it; a blur leaves it where it went.
+      if (byKeys)
+        requestAnimationFrame(() => {
+          cards.current.get(card.id)?.focus({ preventScroll: true });
+        });
+    },
+    choose: (card: SnapshotItem, range: boolean): void => {
+      choice.choose(card.id, range);
+    },
+  };
+  const latestCardEvents = useRef(cardEvents);
+  latestCardEvents.current = cardEvents;
+
+  /** A card as this drawing has it: called by `CardSlot` when the card's own state, or the board's, has changed. */
+  const drawCard = (card: SnapshotItem, fixed: boolean): React.ReactNode => {
+    const on = latestCardEvents;
     const cardFacts = facts(card);
     const refusal = work.notes.get(card.id)?.blocked;
     const movingBack = work.movingBack.has(card.id);
@@ -1363,7 +1500,6 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     const carried = drag !== null && (carriedIds?.has(card.id) ?? drag.itemId === card.id);
     return (
       <BoardCard
-        key={card.id}
         ref={(element) => {
           if (element === null) cards.current.delete(card.id);
           else cards.current.set(card.id, element);
@@ -1387,13 +1523,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
         rename={
           renaming === card.id
             ? (title: string | null, byKeys: boolean): void => {
-                setRenaming(null);
-                if (title !== null) rename(card, title);
-                // Ended by the keys, the focus goes back to the card, so they carry on from it; a blur leaves it where it went.
-                if (byKeys)
-                  requestAnimationFrame(() => {
-                    cards.current.get(card.id)?.focus({ preventScroll: true });
-                  });
+                on.current.renamed(card, title, byKeys);
               }
             : undefined
         }
@@ -1408,7 +1538,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
                   choosing={choice.choosing}
                   reduced={reduced}
                   onChoose={(range) => {
-                    choice.choose(card.id, range);
+                    on.current.choose(card, range);
                   }}
                 />
               ),
@@ -1439,71 +1569,34 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
           setPressed(card.id);
         }}
         onFocus={(event) => {
-          setFocused(card.id);
-          if (boardRef.current !== null) revealFocused(boardRef.current, event.currentTarget);
+          on.current.focus(card, event);
         }}
         onKeyDown={(event) => {
-          if (event.target === event.currentTarget && choice.key(event, card.id, focusCard)) return;
-          onKey(event, card);
+          on.current.keyDown(card, event);
         }}
-        onPointerMove={choice.hold.pointerMove}
-        onPointerUp={choice.hold.letGo}
-        onPointerCancel={choice.hold.letGo}
+        onPointerMove={(event) => {
+          on.current.pointerMove(event);
+        }}
+        onPointerUp={() => {
+          on.current.letGo();
+        }}
+        onPointerCancel={() => {
+          on.current.letGo();
+        }}
         onContextMenu={(event) => {
-          choice.hold.contextMenu(event);
-          menu.contextMenu(event, chosenSubject(card.id, choice.selected));
+          on.current.contextMenu(card, event);
         }}
         onPointerDown={(event) => {
-          choice.hold.pointerDown(event, card.id);
-          menu.pointerDown(event);
-          // Touch scrolls the board; on touch the card's menu moves it. A press on a control inside is the control's, and so is
-          // one in the card's menu, which is drawn elsewhere in the page but bubbles here.
-          if (event.button !== 0 || event.pointerType === 'touch' || !work.rights.edit) return;
-          if (!event.currentTarget.contains(event.target as Node)) return;
-          if (
-            event.target instanceof Element &&
-            event.target.closest('button, textarea, [data-card-toolbar]') !== null
-          )
-            return;
-          dragged.current = false;
-          press.current = {
-            itemId: card.id,
-            x: event.clientX,
-            y: event.clientY,
-            box: event.currentTarget.getBoundingClientRect(),
-          };
+          on.current.pointerDown(card, event);
         }}
         onClick={(event) => {
-          // A choice in the card's menu bubbles here too: it is not a click on the card.
-          if (!event.currentTarget.contains(event.target as Node)) return;
-          if (dragged.current) {
-            dragged.current = false;
-            return;
-          }
-          // A control on the card (its due day, its face, its quick actions) or its title's field is its own: not the card.
-          if (
-            event.target instanceof Element &&
-            event.target.closest('button, textarea, [data-card-toolbar]') !== null
-          )
-            return;
-          if (renaming === card.id) return;
-          // ⌘ or Ctrl, Shift, a phone's tap while cards are chosen, and the click that ends a hold choose: they do not open it.
-          if (choice.click(event, card.id)) return;
-          actions.open(card.id);
+          on.current.click(card, event);
         }}
         onDoubleClick={(event) => {
-          // A double click changes the title in place, for whoever may: not one on a control inside, nor in the card's menu, nor
-          // two quick clicks that choose cards.
-          if (!edit || !event.currentTarget.contains(event.target as Node)) return;
-          if (event.metaKey || event.ctrlKey || event.shiftKey || (phone && choice.choosing))
-            return;
-          if (event.target instanceof Element && event.target.closest('button, textarea') !== null)
-            return;
-          setRenaming(card.id);
+          on.current.doubleClick(card, event);
         }}
         onAnimationEnd={() => {
-          if (movingBack) actions.movedBack(card.id);
-          if (settling === card.id) setSettling(null);
+          on.current.animationEnd(card);
         }}
         className={cn(
           movingBack
@@ -1511,27 +1604,60 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
             : settling === card.id && drag === null && movementClass('card-settle', reduced),
         )}
         toolbar={
-          drag !== null ? null : (
-            <CardToolbar
-              label={t('projects.board.quickActions', { key: cardFacts.key })}
-              live={live}
-              edit={edit}
-              mine={card.assigneeId === user.id}
-              onAssignMe={() => {
-                followIfMoved(card, user.id);
-                assignMe(card);
-              }}
-              pickDue={pickDueOf(card)}
-              onOpen={() => {
-                actions.open(card.id);
-              }}
-              menu={cardMenuOf(card, cardFacts)}
-            />
-          )
+          <CardToolbar
+            label={t('projects.board.quickActions', { key: cardFacts.key })}
+            live={live}
+            edit={edit}
+            mine={card.assigneeId === user.id}
+            onAssignMe={() => {
+              followIfMoved(card, user.id);
+              assignMe(card);
+            }}
+            pickDue={pickDueOf(card)}
+            onOpen={() => {
+              actions.open(card.id);
+            }}
+            menu={cardMenuOf(card, cardFacts)}
+          />
         }
       />
     );
   };
+  const latestDrawCard = useRef(drawCard);
+  latestDrawCard.current = drawCard;
+  // What every card's drawing reads beyond its own state: a change of any of these draws every card again; a pickup, a move,
+  // a hover or a drop draws only the cards whose own state it changes (D-369).
+  const cardInputs = useMemo(
+    (): CardInputs => ({
+      work,
+      view,
+      actions,
+      density,
+      reduced,
+      choosing: choice.choosing,
+      me: user.id,
+      accent: cardOptions.accent,
+      t,
+    }),
+    [work, view, actions, density, reduced, choice.choosing, user.id, cardOptions.accent, t],
+  );
+
+  const renderCard = (card: SnapshotItem, fixed: boolean): React.ReactNode => (
+    <CardSlot
+      key={card.id}
+      card={card}
+      fixed={fixed}
+      draw={latestDrawCard}
+      inputs={cardInputs}
+      live={card.id === hovered || card.id === pressed || card.id === focused}
+      picked={choice.selected.has(card.id)}
+      carried={drag !== null && (carriedIds?.has(card.id) ?? drag.itemId === card.id)}
+      stop={card.id === tabStop}
+      menuFor={menu.target?.open === true && menu.target.subject.itemId === card.id}
+      renaming={renaming === card.id}
+      settles={settling === card.id && drag === null}
+    />
+  );
 
   const lifted = drag === null ? undefined : work.items.find((item) => item.id === drag.itemId);
   // The card the context menu is open for, as the board holds it now; one gone meanwhile has nothing left to act on.
@@ -1562,6 +1688,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
         ref={boardRef}
         role="region"
         aria-label={label}
+        data-board-dragging={drag === null ? undefined : ''}
         // On a phone the bar is a sheet over the page's foot: the board ends above it while it is up.
         style={phone && choice.choosing ? { marginBottom: SHEET_HEIGHT } : undefined}
         className={cn(
@@ -1646,32 +1773,37 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
             />
           ))}
         </div>
-        {drag !== null && lifted !== undefined ? (
-          <div
-            aria-hidden="true"
-            data-lifted-card=""
-            className="pointer-events-none fixed top-0 left-0 z-popover"
-            style={{
-              width: drag.width,
-              transform: `translate(${String(drag.x - drag.dx)}px, ${String(drag.y - drag.dy)}px)`,
-            }}
-          >
-            <div ref={liftIn} style={reduced ? undefined : { transform: LIFT }}>
-              {drag.carried === null ? null : <CarriedStack count={drag.carried.length} />}
-              <BoardCard
-                item={lifted}
-                facts={facts(lifted)}
-                today={work.today}
-                density={density}
-                toolbar={null}
-                {...blockedProps(work, lifted.id)}
-                {...cardLook(lifted)}
-                lifted
-                className="cursor-grabbing border-edge-strong"
-              />
+        {/* The carried card's layer, there whether or not a card is carried, so a pickup or a drop adds nothing beside the row of
+            columns: the row stopping and starting to be the board's last child had the style of every card on the board worked
+            out again (D-369). It draws no box of its own. */}
+        <div data-lift-layer="" className="contents">
+          {drag !== null && lifted !== undefined ? (
+            <div
+              aria-hidden="true"
+              data-lifted-card=""
+              className="pointer-events-none fixed top-0 left-0 z-popover"
+              style={{
+                width: drag.width,
+                transform: `translate(${String(drag.x - drag.dx)}px, ${String(drag.y - drag.dy)}px)`,
+              }}
+            >
+              <div ref={liftIn} style={reduced ? undefined : { transform: LIFT }}>
+                {drag.carried === null ? null : <CarriedStack count={drag.carried.length} />}
+                <BoardCard
+                  item={lifted}
+                  facts={facts(lifted)}
+                  today={work.today}
+                  density={density}
+                  toolbar={null}
+                  {...blockedProps(work, lifted.id)}
+                  {...cardLook(lifted)}
+                  lifted
+                  className="cursor-grabbing border-edge-strong"
+                />
+              </div>
             </div>
-          </div>
-        ) : null}
+          ) : null}
+        </div>
         <WorkConfirmDialog
           open={deleting !== null}
           onOpenChange={(open) => {

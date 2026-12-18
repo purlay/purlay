@@ -111,7 +111,7 @@ const visit = async (
 const sidebarOf = (view: Awaited<ReturnType<typeof renderApp>>): HTMLElement =>
   view.getByRole('navigation', { name: /^(Projects|Projeler)$/ });
 
-/** The rail, where Projects' places stand under its door (D-437). */
+/** The rail, where Projects' places stand on a Projects screen (D-437, D-438). */
 const railOf = (view: Awaited<ReturnType<typeof renderApp>>): HTMLElement =>
   view.getByRole('navigation', { name: /^(Places|Yerler)$/ });
 
@@ -125,7 +125,7 @@ describe('whose sidebar the column draws', () => {
   test('on a screen of projects, projects’ own, and no channel list', async () => {
     const view = await visit('/w/acme/projects');
     const sidebar = sidebarOf(view);
-    // Overview, My work and No project are the rail's places under the door, not the sidebar's rows (D-437).
+    // Overview, My work and No project are the rail's places, not the sidebar's rows (D-437, D-438).
     expect(
       within(railOf(view)).getByRole('link', { name: 'Overview' }).getAttribute('aria-current'),
     ).toBe('page');

@@ -71,7 +71,7 @@ describe('a project’s address', () => {
     test(`${what}: the sidebar stays at the workspace’s level, and the project’s row is the one current place`, async () => {
       const world = await open({ path, over: twoProjects });
       const nav = sidebar();
-      // The workspace's pages are the rail's places under the door, not rows here (D-437).
+      // The workspace's pages are the rail's places, not rows here (D-437, D-438).
       expect(within(nav).queryByRole('link', { name: 'Overview' })).toBeNull();
       expect(within(nav).getByRole('button', { name: 'Projects' })).toBeDefined();
       // No level of its own: no back row, no header that switches, no pages of the project.

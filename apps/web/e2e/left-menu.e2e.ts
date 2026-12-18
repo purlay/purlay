@@ -99,11 +99,15 @@ test.describe('the left menu on a wide window', () => {
     await projectReady(page, first.name);
     expect(new URL(page.url()).pathname).toBe(first.path);
 
-    // The workspace's level stays: its places and its projects, the open one current; no level of the project's own.
+    // The workspace's level stays: its projects, the open one current; no level of the project's own. Its pages are the
+    // rail's places under the door (D-437).
     await expect(rowOf(sidebar, first.name)).toHaveAttribute('aria-current', 'page');
     await expect(rowOf(sidebar, second.name)).not.toHaveAttribute('aria-current');
     await expect(sidebar.locator('[aria-current]')).toHaveCount(1);
-    await expect(sidebar.getByRole('link', { name: 'Overview' })).toBeVisible();
+    await expect(sidebar.getByRole('link', { name: 'Overview' })).toHaveCount(0);
+    await expect(
+      page.getByRole('navigation', { name: 'Places' }).getByRole('link', { name: 'Overview' }),
+    ).toBeVisible();
     await expect(
       sidebar.getByRole('button', { name: /Back to all projects|Switch project/ }),
     ).toHaveCount(0);
@@ -147,16 +151,16 @@ test.describe('the left menu on a wide window', () => {
       await page.goto(`/w/${tenant.slug}/projects`);
       await shellReady(page);
       const sidebar = sidebarOf(page);
-      // The rail, place by place: each a lone control, its ring on it (offset 0), whole.
+      // The rail, place by place, one Tab stop walked by ↓ (D-437): each a lone control, its ring on it (offset 0), whole.
       const places = page.getByRole('navigation', { name: 'Places' });
       await places.getByRole('link', { name: 'Chat' }).focus();
       const rail: string[] = [];
       for (let step = 0; step < 20; step++) {
         const stop = await ringOfFocused(page);
-        if (stop?.stop !== 'rail') break;
+        if (stop?.stop !== 'rail' || rail.includes(stop.name)) break;
         expectShellRing(stop, `at ${String(width)}, the rail`);
         rail.push(stop.name);
-        await page.keyboard.press('Tab');
+        await page.keyboard.press('ArrowDown');
       }
       expect(rail.length, `the rail's stops: ${rail.join(', ')}`).toBeGreaterThan(3);
 
@@ -178,11 +182,12 @@ test.describe('the left menu on a wide window', () => {
           }),
         );
       }
-      expect(names.slice(0, 3)).toEqual(['Hide sidebar', 'New item', 'Overview']);
+      expect(names.slice(0, 3)).toEqual(['Hide sidebar', 'New item', 'Projects']);
       expect(names[3]).toBe('outside');
 
       // Every stop of the list by ↓: its rows draw the ring 2px inward, its icons and lone buttons on themselves; none is cut.
-      await sidebar.getByRole('link', { name: 'Overview' }).focus();
+      const fold = sidebar.getByRole('button', { name: 'Projects', exact: true });
+      await fold.focus();
       const kinds = new Set<string>();
       let previous = '';
       for (let step = 0; step < 40; step++) {
@@ -196,9 +201,8 @@ test.describe('the left menu on a wide window', () => {
       expect([...kinds].sort()).toEqual(['control', 'row']);
 
       // Inside the list: ↓ walks, End and Home jump, the ring is drawn inside the row and stands whole.
-      await sidebar.getByRole('link', { name: 'Overview' }).focus();
-      await page.keyboard.press('ArrowDown');
-      await expect(sidebar.getByRole('link', { name: /^My work/ })).toBeFocused();
+      await rowOf(sidebar, first.name).focus();
+      await expect(rowOf(sidebar, first.name)).toBeFocused();
       const ring = await ringOfFocused(page);
       expect(ring?.stop).toBe('row');
       expectShellRing(ring, `at ${String(width)}, a row`);
@@ -207,7 +211,7 @@ test.describe('the left menu on a wide window', () => {
       const last = await ringOfFocused(page);
       expect(last?.inside).toBe(true);
       await page.keyboard.press('Home');
-      await expect(sidebar.getByRole('link', { name: 'Overview' })).toBeFocused();
+      await expect(fold).toBeFocused();
 
       // On a project's screen, Tab into the list lands on that project's row, the current place: a row, drawn inward.
       await page.goto(first.path);

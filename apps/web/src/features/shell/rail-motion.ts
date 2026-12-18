@@ -72,16 +72,49 @@ const placeAt = (element: HTMLElement | null, box: Partial<Box>): void => {
     element.style.setProperty(side, `${String(value)}px`);
 };
 
+/** The vertical offset a transform as CSS writes it draws (`none`, a matrix or `translateY(-4px)`); 0 when it cannot be read. */
+const offsetOf = (transform: unknown): number => {
+  if (typeof transform !== 'string' || transform === '' || transform === 'none') return 0;
+  try {
+    const y = new DOMMatrixReadOnly(transform).m42;
+    return Number.isFinite(y) ? y : 0;
+  } catch {
+    // A transform in a unit this cannot read is drawn where it rests: no offset is better than a wrong one.
+    return 0;
+  }
+};
+
+/**
+ * Where this module's running motion draws an element that has no box (its places, folded away a moment ago, which a browser
+ * reads as `none`): between its first and last frame, at the motion's progress.
+ */
+const offsetOfMotion = (element: Element): number => {
+  const effect = element
+    .getAnimations()
+    .find((animation) => !('animationName' in animation))?.effect;
+  if (effect === null || effect === undefined || !('getKeyframes' in effect)) return 0;
+  const frames = (effect as KeyframeEffect).getKeyframes();
+  const progress = effect.getComputedTiming().progress ?? 0;
+  // A motion started from where another left it has one frame: it starts from the value written on the element.
+  const from =
+    frames.length > 1
+      ? offsetOf(frames[0]?.['transform'])
+      : offsetOf((element as HTMLElement).style.transform);
+  const to = offsetOf(frames.at(-1)?.['transform']);
+  return from + (to - from) * progress;
+};
+
 /** What a running motion adds to an element's place now, and how opaque it is drawn. */
 const drawn = (element: Element | null): { readonly y: number; readonly opacity: number } => {
   if (element === null) return { y: 0, opacity: 1 };
   const style = getComputedStyle(element);
-  const matrix = /matrix(?:3d)?\(([^)]+)\)/.exec(style.transform);
-  const values = matrix?.[1]?.split(',').map(Number) ?? [];
-  // `matrix(a, b, c, d, tx, ty)`, or the 3d form, whose ty is the fourteenth value.
-  const y = values.length === 16 ? (values[13] ?? 0) : (values[5] ?? 0);
   const opacity = Number.parseFloat(style.opacity);
-  return { y: Number.isFinite(y) ? y : 0, opacity: Number.isFinite(opacity) ? opacity : 1 };
+  const y =
+    (style.transform === '' || style.transform === 'none') &&
+    typeof element.getAnimations === 'function'
+      ? offsetOfMotion(element)
+      : offsetOf(style.transform);
+  return { y, opacity: Number.isFinite(opacity) ? opacity : 1 };
 };
 
 /** Stops what this module runs on the elements, and takes off what it wrote: the next motion is given its start. */

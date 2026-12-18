@@ -18,6 +18,9 @@
  *   **a view switch** with its chunk cached ≤ 150 ms; **a sort of three keys** from a column head, every row ordered again,
  *   ≤ 150 ms to its frame (D-432). **Layout shift** while the screen arrives, CLS ≤ 0.01, at both speeds.
  * - At 1×, the List **scrolled sideways** with every column shown at its widest, Item pinned: frame p95 ≤ 16.7 ms (D-433).
+ * - On the typical project of 300 items, whose To do column of over a hundred cards is drawn whole (not windowed), **a card
+ *   hovered, picked up, carried over the next column and put back with Escape**: no long task over the line of each speed, and
+ *   the carry's frames under it.
  *
  * A frame's length is read from `requestAnimationFrame`, whose times are the display's vsync with a few tenths of a
  * millisecond of jitter: one 60 Hz frame reads 16.6 to 16.8 ms. A frame line is therefore held to within `JITTER_MS` of it,

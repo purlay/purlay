@@ -611,6 +611,44 @@ describe('a card carried by the pointer', () => {
     expect(view.container.querySelector('[data-lifted-card]')).toBeNull();
   });
 
+  test('picked up and put back with Escape, the other cards keep their quick actions’ strip, hidden while it is carried', async () => {
+    const { view } = await draw();
+    const strip = card(view, 'IZM-19').querySelector('[data-card-toolbar]');
+    if (strip === null) throw new Error('no quick actions');
+    const board = view.getByRole('region', { name: 'Yeni şube açılışı' });
+    press(card(view, 'IZM-14'), 40, 20);
+    carry(60, 40);
+    // Not drawn anew for every card at the pickup, which on a column of a hundred cards held the page for half a second: the
+    // same strip, out of sight while the board carries a card, as it was taken away before.
+    expect(card(view, 'IZM-19').querySelector('[data-card-toolbar]')).toBe(strip);
+    expect(board.hasAttribute('data-board-dragging')).toBe(true);
+    expect(strip.className).toContain('in-data-board-dragging:invisible');
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    });
+    expect(card(view, 'IZM-19').querySelector('[data-card-toolbar]')).toBe(strip);
+    expect(board.hasAttribute('data-board-dragging')).toBe(false);
+  });
+
+  test('the carried card is drawn in a layer that is always there: the columns’ row keeps its place among its siblings', async () => {
+    const { view } = await draw();
+    const row = view.container.querySelector('[data-board-row]');
+    if (row === null) throw new Error('no row of columns');
+    const after = row.nextElementSibling;
+    // Picked up and put back, nothing is added beside the row or taken from beside it: a row that stopped being its board's
+    // last child had every card's style worked out again, on a column of a hundred cards at each pickup and drop (D-369).
+    expect(after).not.toBeNull();
+    press(card(view, 'IZM-14'), 40, 20);
+    carry(60, 40);
+    expect(row.nextElementSibling).toBe(after);
+    expect(after?.querySelector('[data-lifted-card]')).not.toBeNull();
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    });
+    expect(row.nextElementSibling).toBe(after);
+    expect(view.container.querySelector('[data-lifted-card]')).toBeNull();
+  });
+
   test('the whole well under it is the drop target: its hue’s tint in place of the ground, inside the opaque focus ring (D-418)', async () => {
     const { view } = await draw();
     const wells = [...view.container.querySelectorAll<HTMLElement>('section[data-board-column]')];

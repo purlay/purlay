@@ -76,7 +76,7 @@ interface RailPalette {
 /** The module's door: the one place that stands for the module on the rail. */
 type RailDoor = RailPlace & { readonly door: true };
 
-/** An entry under the door, shared at the foot, or the palette's: never a second door. */
+/** A place drawn under the rail's hairline while the module is open, or the palette's: never a second door. */
 type RailBeyondDoor = (RailPlace & { readonly door?: never }) | RailPalette;
 
 /**

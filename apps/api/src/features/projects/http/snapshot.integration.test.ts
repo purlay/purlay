@@ -8,11 +8,23 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { Value } from '@sinclair/typebox/value';
 import { closeIntegrationDatabase, sql, withRollback, type Executor } from '@purlay/db';
-import { ProjectSnapshot, type ProjectDetail, type UserRole, type WorkItem } from '@purlay/types';
+import {
+  messageId,
+  ProjectSnapshot,
+  type ProjectDetail,
+  type UserRole,
+  type WorkItem,
+} from '@purlay/types';
 import { composition } from '../../../composition';
 import { fixedClock } from '../../../platform/clock';
 import { NOW, testDependencies } from '../../../testing/doubles';
 import { aSignedInUser, type SignedInUser } from '../../../testing/signed-in';
+import {
+  expectEachTradeSeen,
+  setColumn,
+  swapColumn,
+  type Trade,
+} from '../../../testing/swap-column';
 import { aUniqueSlug } from '../../../testing/users';
 import { createApp } from '../../../ingress/http/app';
 
@@ -189,6 +201,106 @@ describe('integration: a project’s snapshot', () => {
       expect(read.etag).toMatch(/^W\/"[0-9a-f]{32}"$/);
       // The browser may keep it, but asks every time before it uses it; no shared cache keeps it.
       expect(read.cacheControl).toBe('private, no-cache');
+    });
+  });
+
+  test('two rows that trade a value are a change the validator sees, each time: ranks, titles, estimates, the ends of two links, a far item’s title', async () => {
+    await withRollback(async (db) => {
+      const { call, w, ada, project, path, items } = await aWorld(db);
+      // Items of its own, which the template's links leave alone.
+      const pool: string[] = [];
+      for (let at = 0; at < 6; at += 1) {
+        const made = await call('POST', items, ada, {
+          body: { title: `Kalem ${String(at)}`, projectId: project.id },
+        });
+        pool.push((made.body as WorkItem).id);
+      }
+      const [one, two, ...targets] = pool;
+      if (one === undefined || two === undefined || targets.length < 4) throw new Error('items');
+      const other = (
+        await call('POST', `/api/workspaces/${w.id}/projects`, ada, {
+          body: { templateId: 'staged-delivery', name: 'Tedarik', startsOn: '2026-11-29' },
+        })
+      ).body as ProjectDetail;
+      const [far, farther] = (
+        await db
+          .selectFrom('work_items')
+          .select('id')
+          .where('project_id', '=', other.id)
+          .orderBy('id')
+          .limit(2)
+          .execute()
+      ).map((row) => row.id);
+      if (far === undefined || farther === undefined) throw new Error('two far items');
+      const link = async (source: string, target: string): Promise<string> =>
+        (
+          await db
+            .insertInto('work_item_links')
+            .values({
+              id: messageId(nextClock().now()),
+              workspace_id: w.id,
+              kind: 'blocks',
+              source_id: source,
+              target_id: target,
+            })
+            .returning('id')
+            .executeTakeFirstOrThrow()
+        ).id;
+      let linkA = '';
+      let linkB = '';
+      const trades: readonly Trade[] = [
+        {
+          what: 'ranks',
+          prepare: async (round): Promise<void> => {
+            await setColumn(db, 'work_items', 'rank', one, `m${String(round)}`);
+            await setColumn(db, 'work_items', 'rank', two, `n${String(round * 3)}`);
+          },
+          swap: () => swapColumn(db, 'work_items', 'rank', one, two),
+        },
+        {
+          what: 'titles',
+          prepare: async (round): Promise<void> => {
+            await setColumn(db, 'work_items', 'title', one, `Işık ${String(round)}`);
+            await setColumn(db, 'work_items', 'title', two, `Çağrı ${String(round * 7)}`);
+          },
+          swap: () => swapColumn(db, 'work_items', 'title', one, two),
+        },
+        {
+          what: 'estimates',
+          prepare: async (round): Promise<void> => {
+            await setColumn(db, 'work_items', 'estimate_minutes', one, 60 + round);
+            await setColumn(db, 'work_items', 'estimate_minutes', two, 600 + round * 13);
+          },
+          swap: () => swapColumn(db, 'work_items', 'estimate_minutes', one, two),
+        },
+        {
+          what: 'the ends of two links',
+          prepare: async (round): Promise<void> => {
+            await db.deleteFrom('work_item_links').where('id', 'in', [linkA, linkB]).execute();
+            linkA = await link(one, targets[round % targets.length] ?? one);
+            linkB = await link(two, targets[(round + 2) % targets.length] ?? two);
+          },
+          swap: () => swapColumn(db, 'work_item_links', 'target_id', linkA, linkB),
+        },
+        {
+          what: 'a far item’s title',
+          prepare: async (round): Promise<void> => {
+            await setColumn(db, 'work_items', 'title', far, `Uzak ${String(round)}`);
+            await setColumn(db, 'work_items', 'title', farther, `Öte ${String(round * 5)}`);
+          },
+          swap: () => swapColumn(db, 'work_items', 'title', far, farther),
+        },
+      ];
+      linkA = await link(one, targets[0] ?? one);
+      linkB = await link(two, targets[1] ?? two);
+      // The far items, linked from the project's own for the whole test.
+      await link(targets[2] ?? one, far);
+      await link(targets[3] ?? two, farther);
+      await expectEachTradeSeen(
+        trades,
+        async () => (await call('GET', path, ada)).etag ?? '',
+        async (held) => (await call('GET', path, ada, { ifNoneMatch: held })).status,
+      );
     });
   });
 

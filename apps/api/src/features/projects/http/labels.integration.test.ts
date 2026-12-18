@@ -674,40 +674,82 @@ describe('integration: the labels an item wears (D-439)', () => {
       const item = await anItem(world, 'İş');
       const bare = await anItem(world, 'Çıplak');
       let etag = (await read()).etag;
-      const steps: readonly (readonly [string, () => Promise<unknown>])[] = [
+      const steps: readonly (readonly [string, () => Promise<Answer>])[] = [
         [
           'wear',
-          (): Promise<unknown> =>
+          (): Promise<Answer> =>
             world.call('PATCH', itemPath(world, item.id), world.mel, { labelIds: [b.id, a.id] }),
         ],
         [
           'rename',
-          (): Promise<unknown> =>
+          (): Promise<Answer> =>
             world.call('PATCH', `${world.labels}/${a.id}`, world.lea, { name: 'Ä' }),
         ],
         [
           'recolour',
-          (): Promise<unknown> =>
+          (): Promise<Answer> =>
             world.call('PATCH', `${world.labels}/${a.id}`, world.lea, { tone: 'red' }),
         ],
         [
           'reorder',
-          (): Promise<unknown> =>
+          (): Promise<Answer> =>
             world.call('PUT', `${world.labels}/order`, world.lea, { ids: [b.id, a.id] }),
         ],
-        ['make', (): Promise<unknown> => made(world, 'C')],
+        [
+          'make',
+          (): Promise<Answer> =>
+            world.call('POST', world.labels, world.mel, { id: anId(), name: 'C' }),
+        ],
         [
           'delete',
-          (): Promise<unknown> => world.call('DELETE', `${world.labels}/${a.id}`, world.lea),
+          (): Promise<Answer> => world.call('DELETE', `${world.labels}/${a.id}`, world.lea),
         ],
       ];
       for (const [step, change] of steps) {
         expect({ step, status: (await read(etag)).status }).toEqual({ step, status: 304 });
-        await change();
+        const done = await change();
+        expect({ step, done: done.status < 300, code: outcome(done).code }).toEqual({
+          step,
+          done: true,
+          code: undefined,
+        });
         const answer = await read(etag);
         expect({ step, status: answer.status }).toEqual({ step, status: 200 });
         etag = answer.etag;
       }
+      // A swap moves only places, which a sum of row hashes is blind to unless each row's hash is its own (a plain record hash
+      // is linear, so two swapped places sum alike about half the time): each round must answer 200.
+      const left = (await read()).body as ProjectSnapshot;
+      const [first, second] = (left.labels ?? []).map((label) => label.id);
+      if (first === undefined || second === undefined) throw new Error('two labels left');
+      for (let round = 0; round < 8; round += 1) {
+        const order = round % 2 === 0 ? [second, first] : [first, second];
+        const wearing = round % 2 === 0 ? [first, second] : [second, first];
+        for (const [step, change] of [
+          [
+            'swap the labels',
+            { method: 'PUT', path: `${world.labels}/order`, body: { ids: order } },
+          ],
+          [
+            'swap what it wears',
+            { method: 'PATCH', path: itemPath(world, item.id), body: { labelIds: wearing } },
+          ],
+        ] as const) {
+          expect({
+            step,
+            ...outcome(await world.call(change.method, change.path, world.lea, change.body)),
+          }).toEqual({
+            step,
+            status: 200,
+            code: undefined,
+          });
+          const answer = await read(etag);
+          expect({ step, round, status: answer.status }).toEqual({ step, round, status: 200 });
+          etag = answer.etag;
+        }
+      }
+      await world.call('PUT', `${world.labels}/order`, world.lea, { ids: [first, second] });
+      await world.call('PATCH', itemPath(world, item.id), world.lea, { labelIds: [first] });
       const snapshot = (await read()).body as ProjectSnapshot;
       expect(names(snapshot)).toEqual(['B', 'C']);
       expect(worn(snapshot, item.id)).toEqual(['B']);

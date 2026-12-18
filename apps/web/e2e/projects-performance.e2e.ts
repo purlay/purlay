@@ -19,8 +19,8 @@
  *   ≤ 150 ms to its frame (D-432). **Layout shift** while the screen arrives, CLS ≤ 0.01, at both speeds.
  * - At 1×, the List **scrolled sideways** with every column shown at its widest, Item pinned: frame p95 ≤ 16.7 ms (D-433).
  * - On the typical project of 300 items, whose To do column of over a hundred cards is drawn whole (not windowed), **a card
- *   hovered, picked up, carried over the next column and put back with Escape**: no long task over the line of each speed, and
- *   the carry's frames under it.
+ *   hovered, pressed, picked up, carried over the next column and put back with Escape**: no long task over the line of
+ *   each speed, and the carry's frames under it.
  *
  * A frame's length is read from `requestAnimationFrame`, whose times are the display's vsync with a few tenths of a
  * millisecond of jitter: one 60 Hz frame reads 16.6 to 16.8 ms. A frame line is therefore held to within `JITTER_MS` of it,
@@ -1143,7 +1143,7 @@ test.describe('a Board column of a typical project, every card drawn (D-369)', (
   // A column of thousands draws a window of cards; one of a hundred and more, under the window's threshold, draws them all, so
   // what a pickup, a move and a cancel cost with every card of a column in the page is measured here.
   for (const profile of PROFILES) {
-    test(`at ${String(profile.cpu)}× CPU: a card hovered, picked up, carried over the next column's cards and put back with Escape, three times`, async ({
+    test(`at ${String(profile.cpu)}× CPU: a card hovered, pressed, picked up, carried over the next column's cards and put back with Escape, three times`, async ({
       newcomer,
       world,
     }, info) => {
@@ -1175,6 +1175,7 @@ test.describe('a Board column of a typical project, every card drawn (D-369)', (
       const refresh = await refreshInterval(page);
 
       const hoverLong: number[] = [];
+      const pressLong: number[] = [];
       const pickups: Latency[] = [];
       const pickupLong: number[] = [];
       const moveFrames: number[] = [];
@@ -1194,7 +1195,12 @@ test.describe('a Board column of a typical project, every card drawn (D-369)', (
           await page.waitForTimeout(LONG_TASK_REPORTED_MS);
         });
         hoverLong.push(...hovered.long);
-        await page.mouse.down();
+        // Pressed: the card under the pointer becomes the pressed and focused one.
+        const pressed = await framesWhile(page, async () => {
+          await page.mouse.down();
+          await page.waitForTimeout(LONG_TASK_REPORTED_MS);
+        });
+        pressLong.push(...pressed.long);
         // Picked up: the pointer goes past the slop and the card is lifted under it, timed from that move (one step, past the
         // slop), not from the press.
         await page.evaluate(() => {
@@ -1240,6 +1246,7 @@ test.describe('a Board column of a typical project, every card drawn (D-369)', (
         refreshIntervalMs: refresh,
         columnCards: cards,
         hover: { longTasks: hoverLong.length, longestTask: longest(hoverLong) },
+        press: { longTasks: pressLong.length, longestTask: longest(pressLong) },
         pickup: {
           toFrame: summary(pickups.map((one) => one.toFrame)),
           longTasks: pickupLong.length,
@@ -1255,6 +1262,7 @@ test.describe('a Board column of a typical project, every card drawn (D-369)', (
       say(`projects-board-column-cpu${String(profile.cpu)}`, info.project.name, numbers);
 
       underTheLine(numbers.hover.longestTask, profile.longTask, 'hover: longest task');
+      underTheLine(numbers.press.longestTask, profile.longTask, 'press: longest task');
       underTheLine(numbers.pickup.longestTask, profile.longTask, 'pickup: longest task');
       framesUnderTheLine(numbers.move, profile, 'card carried over a full column');
       underTheLine(numbers.cancel.longestTask, profile.longTask, 'cancel: longest task');

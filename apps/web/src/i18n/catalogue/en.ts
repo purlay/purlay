@@ -2199,6 +2199,7 @@ export const en = {
   'projects.density.label': 'Row density',
   'projects.density.comfortable': 'Comfortable rows',
   'projects.density.compact': 'Compact rows',
+  'projects.density.spacious': 'Spacious rows',
   'projects.health.late': 'Late',
   'projects.health.atRisk': 'At risk',
   'projects.health.onTrack': 'On track',

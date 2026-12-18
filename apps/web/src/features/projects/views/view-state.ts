@@ -1,6 +1,6 @@
 /**
  * What a view shows the items as (plan G1.V, views spec §2, D-377): the quick filter, More filters, the grouping, the sort, the
- * fields it hides, the List's column order and widths (D-433) and a Board's density (D-394).
+ * fields it hides, the List's column order and widths (D-433) and the density of a List's rows and a Board's cards (D-394, D-434).
  * One codec writes it to the address and to a saved view's definition, so a saved view opens the same address and a link with
  * parameters reproduces a changed view exactly.
  *
@@ -60,7 +60,7 @@ export interface ViewState {
   readonly order?: readonly string[];
   /** The List's widths a person changed (`list-columns.ts`), only where any are. */
   readonly widths?: ColumnWidths;
-  /** How much air a Board gives its cards; left out, comfortable. Read through `densityOf`. */
+  /** How much air a List gives its rows and a Board its cards; left out, comfortable. Read through `densityOf`. */
   readonly density?: SavedViewDensity;
 }
 
@@ -82,10 +82,10 @@ const widthsPart = (widths: ColumnWidths): { readonly widths?: ColumnWidths } =>
 const hiddenPart = (hidden: readonly string[]): { readonly hidden?: readonly string[] } =>
   sameHidden(hidden, DEFAULT_HIDDEN) ? {} : { hidden: canonicalHidden(hidden) };
 
-/** The density a view's cards stand in when nothing else is asked; a Board's own when a view says none. */
+/** The density a view's rows and cards stand in when it says none. */
 export const DEFAULT_DENSITY: SavedViewDensity = 'comfortable';
 
-/** A state's Board density, comfortable where it says nothing. */
+/** A state's density, comfortable where it says nothing. */
 export const densityOf = (state: ViewState): SavedViewDensity => state.density ?? DEFAULT_DENSITY;
 
 /** The density an address names, left out for the default or a word a definition cannot keep. */

@@ -1,13 +1,15 @@
 /**
- * Air in a project's List and Board (G1.density, dashboard spec v1.7 §8): comfortable, the default, gives a List row 48 px and
- * 32 px above a stage's heading; a Board's columns 12 px apart, its cards 12 px inside and 8 px apart, the view's own density
+ * Air in a project's List and Board (G1.density, dashboard spec v1.7 §8; the List's density is the view's, plan PR 5c, D-394 as
+ * amended): comfortable, the default, gives a List row 40 px, spacious 48, compact 32, and 32 px above a stage's heading unless
+ * compact; a Board's columns 12 px apart, its cards 12 px inside and 8 px apart, the view's own density
  * (Board design v1, D-394; `projects-board-window.e2e.ts` measures the Board's three). Compact keeps the v1.6
  * values (32 px rows since D-387 step 5, the polished 28 px above a heading, 8 px inside a card since step 6, 8 px between cards). Measured in the browser, both themes.
  */
 import type { Page } from '@playwright/test';
+import { messageId, type SavedView } from '@purlay/types';
 import { expect, test } from './fixtures';
 import { addItem, itemRow, makeProject, projectReady, stageRow } from './projects-world';
-import { isNarrow, uniqueName } from './support';
+import { isNarrow, uniqueName, wallClock } from './support';
 
 /** The summary strip's measures (dashboard spec v1.7 §8), the same in both densities and on the List and the Board. */
 const strip = async (
@@ -71,7 +73,12 @@ const box = async (page: Page, selector: string, nth = 0): Promise<DOMRect> =>
 test.describe('the density of a project’s List and Board', () => {
   test.skip(({ page }) => isNarrow(page), 'measured at a desk width; a phone has rows of its own');
 
-  test('comfortable by default, compact on choice', async ({ page, signIn, api, tenant }) => {
+  test('comfortable by default, the view’s density on choice, never the device’s', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
     const owner = api('dogancan');
     const name = uniqueName('Hava');
     const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
@@ -97,7 +104,7 @@ test.describe('the density of a project’s List and Board', () => {
           .first()
           .evaluate((element) => getComputedStyle(element).paddingTop),
       );
-    expect(await rowHeight()).toBe(48);
+    expect(await rowHeight()).toBe(40);
     expect(await aboveHeading()).toBe(32);
     // Four tasks, none done, none dated; the stages are Plan, Prepare and on, the first the current one.
     await expect(page.locator('[data-work-summary]')).toHaveText(
@@ -131,16 +138,114 @@ test.describe('the density of a project’s List and Board', () => {
       await scroller.evaluate((element) => element.clientWidth),
     );
 
+    // The device's choice is the Overview's: the List does not read it (carried over once, spent here before the visit).
     await page.evaluate(() => {
+      localStorage.setItem('purlay.projects.density.carried', 'done');
       localStorage.setItem('purlay.projects.density', 'compact');
     });
     await page.goto(made.path);
     await projectReady(page, name);
+    expect(await rowHeight()).toBe(40);
+
+    await page.goto(`${made.path}?density=spacious`);
+    await projectReady(page, name);
+    expect(await rowHeight()).toBe(48);
+    expect(await aboveHeading()).toBe(32);
+    // The strip is the same in every density (what stands above it is the view bar, which says Modified here).
+    expect(await strip(page)).toEqual({ ...comfortable, above: expect.any(Number) });
+
+    // The toolbar's key writes it to the address, and a reload keeps it.
+    await page.goto(made.path);
+    await projectReady(page, name);
+    await page
+      .getByRole('main')
+      .getByRole('group', { name: 'Row density' })
+      .getByRole('button', { name: 'Compact rows' })
+      .click();
+    await expect(page).toHaveURL(/density=compact/);
+    await page.reload();
+    await projectReady(page, name);
     expect(await rowHeight()).toBe(32);
     // Compact keeps the product's polished 28 (v5.2), not the comfortable 32.
     expect(await aboveHeading()).toBe(28);
-    // The strip is the same in compact.
-    expect(await strip(page)).toEqual(comfortable);
+    expect(await strip(page)).toEqual({ ...comfortable, above: expect.any(Number) });
+  });
+
+  test('a saved view keeps its density, and one saved before density opens at the default', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    const owner = api('dogancan');
+    const name = uniqueName('Kayıt');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
+    const [plan] = made.stages;
+    if (plan === undefined) throw new Error('Staged delivery made no stages');
+    await addItem(owner, tenant.workspaceId, made.detail.id, 'Birinci iş', { parentId: plan.id });
+    const keep = async (viewName: string, density?: 'compact' | 'spacious'): Promise<SavedView> =>
+      await owner.post<SavedView>(
+        `/api/workspaces/${tenant.workspaceId}/projects/${made.detail.id}/views`,
+        {
+          id: messageId(wallClock()),
+          name: viewName,
+          kind: 'list',
+          visibility: 'shared',
+          definition: { v: 1, ...(density === undefined ? {} : { density }) },
+        },
+      );
+    const spacious = await keep('Geniş', 'spacious');
+    const compact = await keep('Sıkı', 'compact');
+    const plain = await keep('Eski');
+    await signIn();
+    const rowHeight = async (): Promise<number> =>
+      (await itemRow(page, 'Birinci iş').boundingBox())?.height ?? 0;
+    for (const [view, height] of [
+      [spacious, 48],
+      [compact, 32],
+      [plain, 40],
+    ] as const) {
+      await page.goto(`${made.path}?view=${view.id}`);
+      await projectReady(page, name);
+      expect(await rowHeight(), view.name).toBe(height);
+      await expect(page.getByRole('main').getByText('Modified')).toHaveCount(0);
+    }
+  });
+
+  test('a device that had chosen Comfortable, the List’s 48 until now, starts the standard List at Spacious, once', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    const owner = api('dogancan');
+    const name = uniqueName('Devir');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
+    const [plan] = made.stages;
+    if (plan === undefined) throw new Error('Staged delivery made no stages');
+    await addItem(owner, tenant.workspaceId, made.detail.id, 'Birinci iş', { parentId: plan.id });
+    // Before the page's own scripts, as a device from before the release is: its choice stored, the carry-over not yet taken.
+    await page.addInitScript(() => {
+      if (localStorage.getItem('purlay.projects.density.carried') === null)
+        localStorage.setItem('purlay.projects.density', 'comfortable');
+    });
+    await signIn();
+    await page.goto(made.path);
+    await projectReady(page, name);
+    await expect(page).toHaveURL(/density=spacious/);
+    const rowHeight = async (): Promise<number> =>
+      (await itemRow(page, 'Birinci iş').boundingBox())?.height ?? 0;
+    expect(await rowHeight()).toBe(48);
+    // Chosen away from, it is the view's choice from now on: the device's value is not offered again.
+    await page
+      .getByRole('main')
+      .getByRole('group', { name: 'Row density' })
+      .getByRole('button', { name: 'Comfortable rows' })
+      .click();
+    await page.goto(made.path);
+    await projectReady(page, name);
+    await expect(page).not.toHaveURL(/density=/);
+    expect(await rowHeight()).toBe(40);
   });
 
   test('the strip’s bar parts stand 2 px apart, furthest along first, and its numbers follow a status change', async ({

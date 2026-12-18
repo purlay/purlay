@@ -1,8 +1,9 @@
 /**
- * How tall the Projects tables' rows are (approved design, 2026-11-30; v1.7 §8): comfortable (List 48, Overview 68) or compact (34,
- * 46). A person's own choice on this device, kept across visits; one value for every table, so the Overview and a project's
- * List always agree.
+ * How tall the Overview's rows are (approved design, 2026-11-30; v1.7 §8): comfortable (68) or compact (48). A person's own choice
+ * on this device, kept across visits. A project's List no longer reads it: its density is the view's (`views/view-state.ts`,
+ * D-394 as amended), and this value reaches it once, as `takeCarriedListDensity` says.
  */
+import type { SavedViewDensity } from '@purlay/types';
 import { useSyncExternalStore } from 'react';
 
 export type Density = 'comfortable' | 'compact';
@@ -39,3 +40,27 @@ const subscribe = (listener: () => void): (() => void) => {
 };
 
 export const useDensity = (): Density => useSyncExternalStore(subscribe, read, () => 'comfortable');
+
+/** Set once this device's value has been offered to the List: never read for the List again. */
+export const LIST_DENSITY_CARRIED_KEY = 'purlay.projects.density.carried';
+
+/**
+ * What a device's stored density makes of the standard List's: the List's 48 rows were this device's Comfortable, and are the
+ * List's Spacious now; a Compact stays Compact. Nothing stored, or a word this build does not know, leaves the List's default.
+ */
+export const listDensityFromDevice = (stored: string | null): SavedViewDensity | null =>
+  stored === 'comfortable' ? 'spacious' : stored === 'compact' ? 'compact' : null;
+
+/**
+ * The density the standard List starts at on this device, once: the first call after the release reads the device's value and
+ * records that it did, so every later call, in any project, says nothing. A browser that keeps nothing carries nothing.
+ */
+export const takeCarriedListDensity = (): SavedViewDensity | null => {
+  try {
+    if (localStorage.getItem(LIST_DENSITY_CARRIED_KEY) !== null) return null;
+    localStorage.setItem(LIST_DENSITY_CARRIED_KEY, 'done');
+    return listDensityFromDevice(localStorage.getItem(KEY));
+  } catch {
+    return null;
+  }
+};

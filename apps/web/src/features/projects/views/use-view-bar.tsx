@@ -24,6 +24,7 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { systemClock } from '../../../system-clock';
 import { useSession } from '../../session/session';
 import { useDescribeWorkFailure } from '../projects-api';
+import { takeCarriedListDensity } from '../parts/density';
 import { useWorkCopier, useWorkToast } from '../parts/work-toast';
 import { WorkGlyph } from '../parts/work-glyph';
 import { WorkMenuChoice, WorkMenuItem, WorkMenuSeparator } from '../parts/work-menu';
@@ -266,6 +267,18 @@ export const useViewBar = ({
   useEffect(() => {
     if (unknown) go({ [VIEW_PARAM]: null }, true);
   }, [unknown, go]);
+
+  // This device's old density becomes the standard List's, once (plan PR 5c, review N5): the first standard List shown after the
+  // release carries it in its address, which is where that List keeps its density. A saved view, a Board and a link that names
+  // a density are not it; nor is an address still being put right by the effects above, which would write over this one.
+  const standardList = currentId === standardView('list').id;
+  const namesDensity = new URLSearchParams(search).has('density');
+  const addressSettled = !pending && !unavailable && !unknown && !shownKnown.dropped;
+  useEffect(() => {
+    if (!addressSettled || !standardList || namesDensity) return;
+    const carried = takeCarriedListDensity();
+    if (carried !== null) go({ density: carried }, true);
+  }, [addressSettled, standardList, namesDensity, go]);
 
   // A tab's link is the view alone, so the item opened or closed in the panel draws no tab again (D-369); choosing a view
   // keeps the panel open on the item it shows.

@@ -23,7 +23,7 @@ import { useWorkCopier } from './parts/work-toast';
 import { shortDay } from './health-words';
 import { useProjectOverview } from './overview-query';
 import { CardOptionsMenu } from './parts/card-options-menu';
-import { DensitySwitch } from './parts/density-switch';
+import { ListDensitySwitch } from './parts/density-switch';
 import { Face } from './parts/face';
 import { HealthPill } from './parts/health-pill';
 import { SplitActionButton, type SplitOption } from './parts/split-action-button';
@@ -419,7 +419,7 @@ export interface Toolbar {
   readonly order: readonly string[];
   readonly widths: ColumnWidths;
   readonly onColumns: (next: ListColumnsState) => void;
-  /** A Board's density (D-394), kept with the view, and how Card options changes it. */
+  /** The view's row and card density (D-394), kept with it, and how the List's keys and the Board's Card options change it. */
   readonly density: SavedViewDensity;
   readonly onDensity: (density: SavedViewDensity) => void;
   /** Whether a List row can be dragged, and if not why (`listDrag`): the Sort menu says it (addendum A4). */
@@ -806,10 +806,16 @@ export const ViewRow = memo(function ViewRow({
             order={toolbar.order}
             widths={toolbar.widths}
             onColumns={toolbar.onColumns}
+            density={toolbar.density}
+            onDensity={toolbar.onDensity}
             className="max-phone:hidden"
           />
           {/* Below a desk's width the density is in Fields, so New item keeps the toolbar's line (review visual S10). */}
-          <DensitySwitch className="max-desk:hidden" />
+          <ListDensitySwitch
+            density={toolbar.density}
+            onChoose={toolbar.onDensity}
+            className="max-desk:hidden"
+          />
         </>
       ) : (
         // The Board's own (UI-C, views gap V2): Group (its columns by status or by person) and Sort, then its Fields, the List's

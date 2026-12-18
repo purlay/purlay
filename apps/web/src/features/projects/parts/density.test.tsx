@@ -11,7 +11,13 @@ import { installDom } from '../../../testing/dom';
 import { memoryStorage } from '../../../testing/fakes';
 import { TooltipProvider } from '../../../ui/tooltip';
 import { DensitySwitch } from './density-switch';
-import { setDensity, useDensity } from './density';
+import {
+  LIST_DENSITY_CARRIED_KEY,
+  listDensityFromDevice,
+  setDensity,
+  takeCarriedListDensity,
+  useDensity,
+} from './density';
 
 installDom();
 
@@ -20,6 +26,7 @@ const KEY = 'purlay.projects.density';
 afterEach(() => {
   setDensity('comfortable');
   localStorage.removeItem(KEY);
+  localStorage.removeItem(LIST_DENSITY_CARRIED_KEY);
 });
 
 const Shown = ({ name }: { readonly name: string }): React.JSX.Element => (
@@ -85,5 +92,38 @@ describe('the rows’ density', () => {
   test('drawn ahead of the browser (the prerendered shell), it is comfortable, as no device has chosen yet', () => {
     setDensity('compact');
     expect(renderToString(<Shown name="List" />)).toContain('List: comfortable');
+  });
+});
+
+describe('the device’s density as the List’s one-time start (plan PR 5c)', () => {
+  test('what the device chose for the List’s 48 becomes Spacious, a Compact stays, nothing stays nothing', () => {
+    expect(listDensityFromDevice('comfortable')).toBe('spacious');
+    expect(listDensityFromDevice('compact')).toBe('compact');
+    expect(listDensityFromDevice(null)).toBeNull();
+    expect(listDensityFromDevice('wide')).toBeNull();
+  });
+
+  test('is taken once: the second time, and a browser that keeps nothing, say nothing', () => {
+    localStorage.removeItem(LIST_DENSITY_CARRIED_KEY);
+    localStorage.setItem(KEY, 'comfortable');
+    expect(takeCarriedListDensity()).toBe('spacious');
+    expect(takeCarriedListDensity()).toBeNull();
+    localStorage.removeItem(LIST_DENSITY_CARRIED_KEY);
+    localStorage.removeItem(KEY);
+    expect(takeCarriedListDensity()).toBeNull();
+    expect(localStorage.getItem(LIST_DENSITY_CARRIED_KEY)).not.toBeNull();
+
+    const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get: (): never => {
+        throw new Error('blocked');
+      },
+    });
+    try {
+      expect(takeCarriedListDensity()).toBeNull();
+    } finally {
+      if (original !== undefined) Object.defineProperty(globalThis, 'localStorage', original);
+    }
   });
 });

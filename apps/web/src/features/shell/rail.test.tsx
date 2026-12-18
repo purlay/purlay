@@ -581,7 +581,34 @@ describe('the rail', () => {
           const tray = inRail.querySelector<HTMLElement>('[data-rail-tray]:not([data-rail-ghost])');
           projects?.style.setProperty('transform', 'matrix(1, 0, 0, 1, 0, 40)');
           tray?.style.setProperty('transform', 'matrix(1, 0, 0, 1, 0, 40)');
-          places?.style.setProperty('transform', 'matrix(1, 0, 0, 1, 0, -4)');
+          // Folded away the places have no box, and a browser reads their transform as none: where their motion draws them
+          // is read from the motion itself, halfway from 8px over their place.
+          if (places)
+            places.getAnimations = (): Animation[] => [
+              {
+                effect: {
+                  getKeyframes: (): ComputedKeyframe[] => [
+                    {
+                      transform: 'translateY(-8px)',
+                      offset: 0,
+                      computedOffset: 0,
+                      composite: 'auto',
+                      easing: 'linear',
+                    },
+                    {
+                      transform: 'none',
+                      offset: 1,
+                      computedOffset: 1,
+                      composite: 'auto',
+                      easing: 'linear',
+                    },
+                  ],
+                  getComputedTiming: (): ComputedEffectTiming => ({ progress: 0.5 }),
+                },
+                commitStyles: (): void => undefined,
+                cancel: (): void => undefined,
+              } as unknown as Animation,
+            ];
           places?.style.setProperty('opacity', '0.5');
           await person().click(within(inRail).getByRole('link', { name: 'Chat' }));
           await settle();

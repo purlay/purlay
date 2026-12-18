@@ -54,7 +54,7 @@ export const railItemClasses = (current: boolean, ground: RailGround = 'rail'): 
     'relative inline-grid size-rail-item shrink-0 place-items-center rounded-row transition-colors duration-hover ease-standard',
     ground === 'rail'
       ? 'max-narrow:h-touch max-narrow:w-touch'
-      : 'max-narrow:flex max-narrow:h-auto max-narrow:min-h-touch max-narrow:w-door max-narrow:flex-col max-narrow:gap-0-75 max-narrow:pt-1 max-narrow:pb-1-25',
+      : 'max-narrow:flex max-narrow:h-auto max-narrow:min-h-touch max-narrow:w-door max-narrow:flex-col max-narrow:items-center max-narrow:gap-0-75 max-narrow:pt-1 max-narrow:pb-1-25',
     current
       ? 'bg-nav-selected text-accent-text'
       : cn(
@@ -98,8 +98,9 @@ export const RailItemContent = ({
   <>
     <RailMark glyph={glyph} />
     {ground === 'tray' ? (
-      // One name, heard everywhere and seen on a narrow window: two would be a name a screen reader hears twice.
-      <span className="sr-only max-narrow:not-sr-only max-narrow:text-door max-narrow:font-normal">
+      // One name, heard everywhere and seen on a narrow window: two would be a name a screen reader hears twice. Seen, it is
+      // centred under the glyph on one line, as the design draws it, rather than broken with its lines to the left.
+      <span className="sr-only max-narrow:not-sr-only max-narrow:text-center max-narrow:text-door max-narrow:font-normal max-narrow:whitespace-nowrap">
         {label}
       </span>
     ) : (

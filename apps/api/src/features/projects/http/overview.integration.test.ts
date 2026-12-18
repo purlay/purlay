@@ -43,6 +43,10 @@ import { aUniqueSlug } from '../../../testing/users';
 import { createApp } from '../../../ingress/http/app';
 import { overviewOf } from '../overview';
 
+// Eight rounds of each kind of trade, each a write and a read with the previous validator: about two seconds on a quiet
+// machine and in CI, past the default five under a loaded one, so the round count, not the machine, sets the bound.
+const SWAP_ROUNDS_TIMEOUT_MS = 30_000;
+
 afterAll(async () => {
   await closeIntegrationDatabase();
 });
@@ -1211,99 +1215,109 @@ describe('integration: health says why (plan G5, design §6.15)', () => {
     });
   });
 
-  test('two rows that trade a value are a change the validator sees, each time: projects, items, links and people', async () => {
-    await withRollback(async (db) => {
-      const w = await aWorkspace(db, { ada: 'owner', ben: 'member' });
-      const ada = person(w, 'ada');
-      const ben = person(w, 'ben');
-      const ask = conditional(db);
-      const left = await aProject(db, w, 'Left', { dueOn: '2026-12-01' });
-      const right = await aProject(db, w, 'Right', { dueOn: '2026-12-02' });
-      const items = [
-        await anItem(db, w, left, { title: 'One' }),
-        await anItem(db, w, left, { title: 'Two' }),
-        await anItem(db, w, right, { title: 'Three' }),
-        await anItem(db, w, right, { title: 'Four' }),
-        await anItem(db, w, right, { title: 'Five' }),
-        await anItem(db, w, right, { title: 'Six' }),
-      ] as const;
-      const link = async (source: string, target: string): Promise<string> => {
-        const id = messageId(nextClock().now());
-        await db
-          .insertInto('work_item_links')
-          .values({ id, workspace_id: w.id, kind: 'blocks', source_id: source, target_id: target })
-          .execute();
-        return id;
-      };
-      let linkA = '';
-      let linkB = '';
-      const trades: readonly Trade[] = [
-        {
-          what: 'project names',
-          prepare: async (round): Promise<void> => {
-            await setColumn(db, 'projects', 'name', left.projectId, `Sol ${String(round)}`);
-            await setColumn(db, 'projects', 'name', right.projectId, `Sağ ${String(round * 3)}`);
+  test(
+    'two rows that trade a value are a change the validator sees, each time: projects, items, links and people',
+    async () => {
+      await withRollback(async (db) => {
+        const w = await aWorkspace(db, { ada: 'owner', ben: 'member' });
+        const ada = person(w, 'ada');
+        const ben = person(w, 'ben');
+        const ask = conditional(db);
+        const left = await aProject(db, w, 'Left', { dueOn: '2026-12-01' });
+        const right = await aProject(db, w, 'Right', { dueOn: '2026-12-02' });
+        const items = [
+          await anItem(db, w, left, { title: 'One' }),
+          await anItem(db, w, left, { title: 'Two' }),
+          await anItem(db, w, right, { title: 'Three' }),
+          await anItem(db, w, right, { title: 'Four' }),
+          await anItem(db, w, right, { title: 'Five' }),
+          await anItem(db, w, right, { title: 'Six' }),
+        ] as const;
+        const link = async (source: string, target: string): Promise<string> => {
+          const id = messageId(nextClock().now());
+          await db
+            .insertInto('work_item_links')
+            .values({
+              id,
+              workspace_id: w.id,
+              kind: 'blocks',
+              source_id: source,
+              target_id: target,
+            })
+            .execute();
+          return id;
+        };
+        let linkA = '';
+        let linkB = '';
+        const trades: readonly Trade[] = [
+          {
+            what: 'project names',
+            prepare: async (round): Promise<void> => {
+              await setColumn(db, 'projects', 'name', left.projectId, `Sol ${String(round)}`);
+              await setColumn(db, 'projects', 'name', right.projectId, `Sağ ${String(round * 3)}`);
+            },
+            swap: () => swapColumn(db, 'projects', 'name', left.projectId, right.projectId),
           },
-          swap: () => swapColumn(db, 'projects', 'name', left.projectId, right.projectId),
-        },
-        {
-          what: 'project leads',
-          prepare: async (round): Promise<void> => {
-            await setColumn(
-              db,
-              'projects',
-              'lead_id',
-              left.projectId,
-              round % 2 === 0 ? ada.userId : null,
-            );
-            await setColumn(
-              db,
-              'projects',
-              'lead_id',
-              right.projectId,
-              round % 2 === 0 ? ben.userId : ada.userId,
-            );
+          {
+            what: 'project leads',
+            prepare: async (round): Promise<void> => {
+              await setColumn(
+                db,
+                'projects',
+                'lead_id',
+                left.projectId,
+                round % 2 === 0 ? ada.userId : null,
+              );
+              await setColumn(
+                db,
+                'projects',
+                'lead_id',
+                right.projectId,
+                round % 2 === 0 ? ben.userId : ada.userId,
+              );
+            },
+            swap: () => swapColumn(db, 'projects', 'lead_id', left.projectId, right.projectId),
           },
-          swap: () => swapColumn(db, 'projects', 'lead_id', left.projectId, right.projectId),
-        },
-        {
-          what: 'item titles',
-          prepare: async (round): Promise<void> => {
-            await setColumn(db, 'work_items', 'title', items[0], `Işık ${String(round)}`);
-            await setColumn(db, 'work_items', 'title', items[1], `Çağrı ${String(round * 7)}`);
+          {
+            what: 'item titles',
+            prepare: async (round): Promise<void> => {
+              await setColumn(db, 'work_items', 'title', items[0], `Işık ${String(round)}`);
+              await setColumn(db, 'work_items', 'title', items[1], `Çağrı ${String(round * 7)}`);
+            },
+            swap: () => swapColumn(db, 'work_items', 'title', items[0], items[1]),
           },
-          swap: () => swapColumn(db, 'work_items', 'title', items[0], items[1]),
-        },
-        {
-          what: 'the ends of two links',
-          prepare: async (round): Promise<void> => {
-            await db.deleteFrom('work_item_links').where('id', 'in', [linkA, linkB]).execute();
-            linkA = await link(items[0], items[2 + (round % 4)] ?? items[2]);
-            linkB = await link(
-              items[1],
-              items[2 + ((round + (round < 4 ? 1 : 2)) % 4)] ?? items[3],
-            );
+          {
+            what: 'the ends of two links',
+            prepare: async (round): Promise<void> => {
+              await db.deleteFrom('work_item_links').where('id', 'in', [linkA, linkB]).execute();
+              linkA = await link(items[0], items[2 + (round % 4)] ?? items[2]);
+              linkB = await link(
+                items[1],
+                items[2 + ((round + (round < 4 ? 1 : 2)) % 4)] ?? items[3],
+              );
+            },
+            swap: () => swapColumn(db, 'work_item_links', 'target_id', linkA, linkB),
           },
-          swap: () => swapColumn(db, 'work_item_links', 'target_id', linkA, linkB),
-        },
-        {
-          what: 'people’s names',
-          prepare: async (round): Promise<void> => {
-            await setColumn(db, 'users', 'display_name', ada.userId, `Ada ${String(round)}`);
-            await setColumn(db, 'users', 'display_name', ben.userId, `Ben ${String(round * 5)}`);
+          {
+            what: 'people’s names',
+            prepare: async (round): Promise<void> => {
+              await setColumn(db, 'users', 'display_name', ada.userId, `Ada ${String(round)}`);
+              await setColumn(db, 'users', 'display_name', ben.userId, `Ben ${String(round * 5)}`);
+            },
+            swap: () => swapColumn(db, 'users', 'display_name', ada.userId, ben.userId),
           },
-          swap: () => swapColumn(db, 'users', 'display_name', ada.userId, ben.userId),
-        },
-      ];
-      linkA = await link(items[0], items[2]);
-      linkB = await link(items[1], items[3]);
-      await expectEachTradeSeen(
-        trades,
-        async () => (await ask(overviewPath(w), ada)).etag ?? '',
-        async (held) => (await ask(overviewPath(w), ada, held)).status,
-      );
-    });
-  });
+        ];
+        linkA = await link(items[0], items[2]);
+        linkB = await link(items[1], items[3]);
+        await expectEachTradeSeen(
+          trades,
+          async () => (await ask(overviewPath(w), ada)).etag ?? '',
+          async (held) => (await ask(overviewPath(w), ada, held)).status,
+        );
+      });
+    },
+    SWAP_ROUNDS_TIMEOUT_MS,
+  );
 
   test('who reads a blocker’s name: a guest let into projects reads what a member does; a guest kept out, a stranger and nobody are refused before anything is read', async () => {
     await withRollback(async (db) => {

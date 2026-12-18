@@ -338,25 +338,37 @@ test.describe('the Projects buttons (buttons v1, option A)', () => {
     await expect(dialog).toBeVisible();
     const name = uniqueName('Duyulan proje');
     await dialog.getByLabel('Name').fill(name);
+    // Read in the page on every change while the dialog is open: the dialog goes 600 ms after Created (`closeHoldMs`), and a
+    // look taken once the toast is found can come after that on a busy machine, when there is no dialog left to ask about.
+    const heard = await page.evaluateHandle((message) => {
+      const record = { toastHidden: null as boolean | null, createdSaid: false };
+      const look = (): void => {
+        if (document.querySelector('[role="dialog"]') === null) return;
+        const lines = [...document.querySelectorAll('[role="status"], [aria-live]')];
+        if (lines.some((line) => line.textContent.trim() === 'Created')) record.createdSaid = true;
+        if (record.toastHidden !== null) return;
+        const toast = [...document.querySelectorAll('[data-work-toasts] *')]
+          .filter((element) => element.textContent.includes(message))
+          .at(-1);
+        if (toast !== undefined)
+          record.toastHidden = toast.closest('[aria-hidden="true"], [inert]') !== null;
+      };
+      new MutationObserver(look).observe(document.body, {
+        subtree: true,
+        childList: true,
+        characterData: true,
+        attributes: true,
+      });
+      return record;
+    }, `Created ${name}`);
     await dialog.getByRole('button', { name: 'Create project' }).click();
-    const toast = page.locator('[data-work-toasts]').getByText(`Created ${name}`);
-    await expect(toast).toBeVisible();
-    // While the dialog still holds Created, the toast is outside everything the dialog hides from a screen reader.
-    const seen = await toast.evaluate((element) => ({
-      dialogOpen: document.querySelector('[role="dialog"]') !== null,
-      hidden: element.closest('[aria-hidden="true"], [inert]') !== null,
-    }));
+    await expect(page.locator('[data-work-toasts]').getByText(`Created ${name}`)).toBeVisible();
+    // While the dialog still holds Created, the toast is outside everything the dialog hides from a screen reader, and no
+    // polite line repeats the button's Created.
     expect(
-      seen,
-      'the toast, with the dialog still open, is not hidden from a screen reader',
-    ).toEqual({
-      dialogOpen: true,
-      hidden: false,
-    });
-    const said = await page
-      .locator('[role="status"], [aria-live]')
-      .evaluateAll((regions) => regions.map((region) => region.textContent.trim()));
-    expect(said.filter((each) => each === 'Created')).toEqual([]);
+      await heard.jsonValue(),
+      'the toast, while the dialog is open, is not hidden from a screen reader',
+    ).toEqual({ toastHidden: false, createdSaid: false });
   });
 
   test('axe finds nothing on the toolbar with its split, nor on the split’s open menu', async ({

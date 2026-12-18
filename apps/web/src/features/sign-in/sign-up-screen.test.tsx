@@ -14,6 +14,7 @@ import { aSession } from '../../testing/fixtures';
 import { anApi } from '../../testing/fake-api';
 import { renderApp } from '../../testing/render';
 import { person } from '../../testing/user';
+import { expectFocusOn } from '../../testing/focus';
 import type { Locale } from '../../i18n/types';
 
 installDom();
@@ -30,6 +31,7 @@ const visit = async (
   methods: AuthMethods,
   locale: Locale = 'en',
   asked: EmailSignInRequest[] = [],
+  answer: () => Promise<void> = () => Promise.resolve(),
 ): Promise<Awaited<ReturnType<typeof renderApp>>> => {
   const view = await renderApp(<Outlet />, {
     path: '/sign-up',
@@ -39,7 +41,7 @@ const visit = async (
       authMethods: () => Promise.resolve(methods),
       requestEmailSignIn: (input) => {
         asked.push(input);
-        return Promise.resolve();
+        return answer();
       },
     }),
   });
@@ -228,6 +230,49 @@ describe('the sign-up screen', () => {
       await expectNoAxeViolations(view.container);
     });
   }
+});
+
+describe('the email form on the sign-up screen', () => {
+  const OPEN: AuthMethods = {
+    github: false,
+    email: true,
+    oidc: null,
+    google: false,
+    signUp: 'open',
+    password: true,
+  };
+  const field = (view: Awaited<ReturnType<typeof renderApp>>): HTMLElement =>
+    view.getByRole('textbox', { name: 'Email address' });
+  const ask = async (view: Awaited<ReturnType<typeof renderApp>>, email: string): Promise<void> => {
+    const user = person();
+    await user.type(field(view), email);
+    await user.click(view.getByRole('button', { name: 'Email me a sign-in link' }));
+    await settle();
+  };
+
+  test('says a link is on its way, and Use another address brings the field back with focus', async () => {
+    const view = await visit(OPEN);
+    await ask(view, 'new@example.test');
+    expectFocusOn(view.getByRole('status'));
+    expect(view.queryByRole('textbox')).toBeNull();
+    await person().click(view.getByRole('button', { name: 'Use another address' }));
+    await settle();
+    expectFocusOn(field(view));
+  });
+
+  test('a link the server cannot send is said above the button, and the form stays to try again', async () => {
+    const asked: EmailSignInRequest[] = [];
+    const view = await visit(OPEN, 'en', asked, () =>
+      Promise.reject(new ApiError(0, 'NETWORK', 'offline')),
+    );
+    await ask(view, 'new@example.test');
+    expect(view.getByRole('alert').textContent).toContain('Purlay could not be reached.');
+    expect(field(view).getAttribute('aria-invalid')).toBeNull();
+    expect(view.queryByRole('status')).toBeNull();
+    await person().click(view.getByRole('button', { name: 'Email me a sign-in link' }));
+    await settle();
+    expect(asked).toHaveLength(2);
+  });
 });
 
 describe('the sign-up screen, before the server has said what it offers', () => {

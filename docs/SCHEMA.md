@@ -3316,6 +3316,7 @@ CREATE INDEX idx_projects_created_by ON projects (created_by) WHERE created_by I
 CREATE INDEX idx_projects_search_name_bare ON projects USING gin (workspace_id, purlay_fold_bare(name) gin_trgm_ops);
 -- projects/0011, built CONCURRENTLY: one key in a workspace
 CREATE UNIQUE INDEX idx_projects_workspace_key ON projects (workspace_id, key);
+CREATE UNIQUE INDEX uq_projects_workspace_project ON projects (workspace_id, id);  -- projects/0029: a label's composite key
 
 CREATE TABLE project_types (
     id           UUID PRIMARY KEY,
@@ -3562,6 +3563,50 @@ CREATE INDEX idx_work_item_references_comment
     ON work_item_references (source_comment_id) WHERE source_comment_id IS NOT NULL;
 CREATE INDEX idx_work_item_references_referenced_by
     ON work_item_references (referenced_by) WHERE referenced_by IS NOT NULL;
+
+-- projects/0029 (D-439): a project's labels and the labels its items wear. A label is the project's, at most 100 (the API's,
+-- counted under the project's row), named once by the folded key of `savedViewNameKey` (Turkish İ, I and ı one letter); an
+-- item wears at most 10 in its order, the first being the one a grouping by label files it under. Every key carries the
+-- workspace or the project, so a label of another workspace or project cannot be worn; an item's rows name the project it is in,
+-- so a move to another project must take them off first (the API does, in the move's transaction).
+CREATE TABLE project_labels (
+    id           UUID PRIMARY KEY,                      -- UUIDv7 made by the client: a repeated make answers the label
+    workspace_id UUID NOT NULL,
+    project_id   UUID NOT NULL,
+    name         TEXT NOT NULL CHECK (char_length(name) BETWEEN 1 AND 40),
+    name_key     TEXT NOT NULL CHECK (char_length(name_key) BETWEEN 1 AND 160),
+    tone         TEXT NOT NULL
+                 CHECK (tone IN ('neutral', 'blue', 'violet', 'teal', 'green', 'amber', 'red', 'pink')),
+    position     INTEGER NOT NULL CHECK (position >= 0),
+    created_by   UUID REFERENCES users(id) ON DELETE SET NULL,   -- an erased account stays, anonymised
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT project_labels_project_fkey
+        FOREIGN KEY (workspace_id, project_id) REFERENCES projects(workspace_id, id) ON DELETE CASCADE,
+    CONSTRAINT project_labels_name_key       UNIQUE (project_id, name_key),     -- one name a project; the snapshot's read
+    CONSTRAINT project_labels_project_label  UNIQUE (project_id, id),           -- what an item's row names
+    CONSTRAINT project_labels_workspace_label UNIQUE (workspace_id, id),
+    CONSTRAINT project_labels_position       UNIQUE (project_id, position) DEFERRABLE INITIALLY DEFERRED -- a reorder swaps
+);
+CREATE INDEX idx_project_labels_created_by ON project_labels (created_by) WHERE created_by IS NOT NULL;
+
+CREATE TABLE work_item_labels (
+    workspace_id UUID NOT NULL,
+    project_id   UUID NOT NULL,
+    work_item_id UUID NOT NULL,
+    label_id     UUID NOT NULL,
+    position     SMALLINT NOT NULL CHECK (position BETWEEN 0 AND 9),
+    PRIMARY KEY (work_item_id, label_id),                                       -- an item's labels, each once
+    CONSTRAINT work_item_labels_position UNIQUE (work_item_id, position),       -- a deterministic first label
+    CONSTRAINT work_item_labels_item_fkey
+        FOREIGN KEY (workspace_id, work_item_id) REFERENCES work_items(workspace_id, id) ON DELETE CASCADE,
+    CONSTRAINT work_item_labels_item_project_fkey
+        FOREIGN KEY (work_item_id, project_id) REFERENCES work_items(id, project_id) ON DELETE CASCADE,  -- led by the PK's column
+    CONSTRAINT work_item_labels_label_fkey
+        FOREIGN KEY (label_id, project_id) REFERENCES project_labels(id, project_id) ON DELETE CASCADE   -- led by label_id's index
+);
+CREATE INDEX idx_work_item_labels_label     ON work_item_labels (label_id);       -- the snapshot's read, a label's delete
+CREATE INDEX idx_work_item_labels_workspace ON work_item_labels (workspace_id);   -- the export, the purge
 ```
 
 ## 8. GitHub Integration
@@ -5157,6 +5202,7 @@ projects/0025_projects_body_format.sql     work_items: body_format, plain or mar
 projects/0026_projects_my_work_placements.sql my_work_placements, its keys and indexes; a new table, no backfill, no rewrite; the way back in its header  (D-386)
 projects/0027_projects_item_references.sql work_item_references, its keys and indexes; a new table, no backfill; the way back in its header  (D-391)
 projects/0028_projects_status_wip.sql      project_statuses' wip_limit and wip_mode, and teal and pink tones; expand only, no backfill; the way back in its header and docs/runbooks/migrations-0.10.3.md  (D-396)
+projects/0029_projects_labels.sql          project_labels and work_item_labels, their keys and indexes, and projects' unique (workspace_id, id); new tables, no backfill; the way back (which deletes every label) in its header and docs/runbooks/migrations-0.16.0.md  (D-439)
 ```
 
 Unapplied numbers have moved several times: up by one when the administration migration was inserted,

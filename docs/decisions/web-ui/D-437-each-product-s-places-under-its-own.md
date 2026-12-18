@@ -40,7 +40,8 @@ tinted, which D-400 then took back. The rail's hover in light was 1.02:1 on the 
 6. **The rail is one Tab stop (K9).** Tab enters on the current place (or the open door); ↑ ↓ walk the doors, the places, the
    foot and the person's menu, Home and End jump, and an arrow on the person's button walks on rather than opening its menu.
    A door says `aria-expanded` and `aria-controls`; its places are a group named for it. Focus on a place whose group folds
-   away goes to its door.
+   away goes to its door. In the phone's drawer a door pressed keeps the drawer up and focus on that door, whether it opens
+   its module's first page or the page the module was left on: the door is one element either way.
 7. **Motion, 300 ms in the token lengths (K2).** When the open module changes, a copy of the old places and their tray, out
    of reach (`inert`, `aria-hidden`), lifts out over `duration-exit`; after `duration-page-delay` the doors slide to their new
    places (`duration-layout`), the tint from the door it was on (`duration-module`) and the new tray fades in on its door;

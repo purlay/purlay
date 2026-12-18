@@ -6,7 +6,7 @@
  * reader hears nothing new.
  */
 import { lengthPx } from '@purlay/tokens';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from './cn';
 import { OPEN_DELAY_MS, slipClasses } from './tooltip';
@@ -19,11 +19,35 @@ const clipsWords = (row: HTMLElement): boolean =>
       getComputedStyle(element).textOverflow === 'ellipsis',
   );
 
+/** The row the tip belongs to, as the page's box saw it, and the words. */
 interface Tip {
   readonly text: string;
-  readonly left: number;
-  readonly top: number;
+  readonly row: { readonly left: number; readonly top: number; readonly bottom: number };
 }
+
+/** The room kept from the window's edge and from the row, the collision padding Radix's tips had. */
+const ROOM = lengthPx['space-2'];
+
+/** The tip, put under its row where it fits: kept inside the window's width, and above the row when there is no room below. */
+const TipView = ({ tip }: { readonly tip: Tip }): React.JSX.Element => {
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const element = box.current;
+    if (element === null) return;
+    const { offsetWidth: width, offsetHeight: height } = element;
+    const left = Math.max(ROOM, Math.min(tip.row.left, window.innerWidth - width - ROOM));
+    const below = tip.row.bottom + ROOM;
+    const top = below + height > window.innerHeight - ROOM ? tip.row.top - ROOM - height : below;
+    element.style.left = `${String(left)}px`;
+    element.style.top = `${String(Math.max(ROOM, top))}px`;
+  }, [tip]);
+  // No `aria-describedby` on the row: its name already is the whole title, so it would be read twice.
+  return (
+    <div ref={box} role="tooltip" className={cn(slipClasses, 'pointer-events-none fixed')}>
+      {tip.text}
+    </div>
+  );
+};
 
 export interface ClippedTitleRow {
   readonly onPointerEnter: (event: React.PointerEvent<HTMLElement>) => void;
@@ -51,8 +75,7 @@ export const useClippedTitleTip = (): {
       timer.current = null;
       if (!row.isConnected || !clipsWords(row)) return;
       const box = row.getBoundingClientRect();
-      const room = lengthPx['space-2'];
-      setOpen({ text, left: Math.max(room, box.left), top: box.bottom + room });
+      setOpen({ text, row: { left: box.left, top: box.top, bottom: box.bottom } });
     };
     if (delay === 0) show();
     else timer.current = setTimeout(show, delay);
@@ -61,15 +84,20 @@ export const useClippedTitleTip = (): {
   // A key, a press or a scroll takes the tip away, as Radix's would.
   useEffect(() => {
     if (open === null) return;
-    const away = (event: Event): void => {
-      if (event instanceof KeyboardEvent && event.key !== 'Escape') return;
+    const away = (): void => {
       close();
     };
-    document.addEventListener('keydown', away);
+    // Escape closes the tip alone: caught before the layer under it (a day's list) hears it, so a second one closes that.
+    const escape = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape') return;
+      event.stopPropagation();
+      close();
+    };
+    document.addEventListener('keydown', escape, true);
     document.addEventListener('pointerdown', away);
     document.addEventListener('scroll', away, true);
     return (): void => {
-      document.removeEventListener('keydown', away);
+      document.removeEventListener('keydown', escape, true);
       document.removeEventListener('pointerdown', away);
       document.removeEventListener('scroll', away, true);
     };
@@ -88,18 +116,6 @@ export const useClippedTitleTip = (): {
     }),
     [arm, close],
   );
-  const tip =
-    open === null
-      ? null
-      : createPortal(
-          <div
-            role="tooltip"
-            style={{ left: open.left, top: open.top }}
-            className={cn(slipClasses, 'pointer-events-none fixed')}
-          >
-            {open.text}
-          </div>,
-          document.body,
-        );
+  const tip = open === null ? null : createPortal(<TipView tip={open} />, document.body);
   return { rowEvents, tip };
 };

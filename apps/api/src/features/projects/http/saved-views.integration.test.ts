@@ -1014,7 +1014,7 @@ describe('integration: the limits of a saved view (spec §4)', () => {
       };
       const sort = (key: string, dir = 'asc'): { key: string; dir: string } => ({ key, dir });
       // Grouped by label and filtered by labels (D-439): kept as sent.
-      const byLabel = { v: 1, group: 'label', filter: { labels: [view.id] } };
+      const byLabel: SavedViewDefinition = { v: 1, group: 'label', filter: { labels: [view.id] } };
       const labelled = await make(byLabel);
       expect(outcome(labelled)).toEqual({ status: 201, code: undefined });
       expect((labelled.body as SavedView).definition).toEqual(byLabel);

@@ -61,20 +61,17 @@ test.describe('the inbox’s Updates', () => {
     await expect(page.locator('[data-item-panel]')).toContainText('Ship the bus');
     // Read on the server, not only on this screen.
     await expect.poll(unread).toBe(0);
-    if (!isNarrow(page)) {
-      await expect(inbox()).not.toContainText('1');
-    }
+    // The inbox is chat's place on the rail (D-438): back through Chat's door, with no reload, its count is gone. On a phone
+    // the drawer stays open on chat's places, the door's choice (D-437).
+    await (await railLink(page, 'Chat')).click();
+    await expect(page).not.toHaveURL(/\/projects\//);
+    await expect(inbox()).toBeVisible();
+    await expect(inbox()).not.toContainText('1');
 
     // A second assignment, to the open page: told live, the count is back with no reload.
     await owner.api.post(workItems, { title: 'Ship the second', assigneeId: reader.userId });
     await expect.poll(unread).toBe(1);
-    if (!isNarrow(page)) {
-      await expect(inbox()).toContainText('1');
-    } else {
-      await openNav(page);
-      await expect(
-        page.getByRole('navigation', { name: 'Places' }).getByRole('link', { name: /^Inbox/ }),
-      ).toContainText('1');
-    }
+    if (isNarrow(page)) await openNav(page);
+    await expect(inbox()).toContainText('1');
   });
 });

@@ -86,7 +86,8 @@ const Step = ({
 }: {
   readonly state: 'still' | 'coming' | 'leaving';
   readonly back: boolean;
-  readonly onGone: () => void;
+  /** Only a step that leaves is ever gone. */
+  readonly onGone?: () => void;
   readonly children: React.ReactNode;
 }): React.JSX.Element => {
   const element = useRef<HTMLDivElement>(null);
@@ -106,7 +107,7 @@ const Step = ({
     running.current = motion;
     const over = (): void => {
       if (!current) return;
-      if (state === 'leaving') gone.current();
+      if (state === 'leaving') gone.current?.();
       // Nothing is left on a step once its motion is over.
       else motion?.cancel();
     };
@@ -155,12 +156,7 @@ export const DoorSteps = ({
           {leaving.content}
         </Step>
       )}
-      <Step
-        key={step.key}
-        state={changed ? 'coming' : 'still'}
-        back={back}
-        onGone={() => undefined}
-      >
+      <Step key={step.key} state={changed ? 'coming' : 'still'} back={back}>
         {step.content}
       </Step>
     </div>

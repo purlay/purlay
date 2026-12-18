@@ -2,7 +2,7 @@
  * Signing in with a link by email and nothing else (D-138): the form of the sign-up screen and of an invitation. It is
  * offered only where the server can send mail. The answer is the same whatever the address (§1), so the screen says the same
  * thing too: a link is on its way if the address can use one. The invitation page's `beforeLink` asks for its passport first.
- * The sign-in card's own form, with a password, is `sign-in-form.tsx`.
+ * The sign-in card's own form, with a password, is `password-step.tsx`.
  */
 import { EMAIL_MAX, SIGN_IN_LINK_TTL_MINUTES } from '@purlay/types';
 import { useEffect, useRef, useState } from 'react';

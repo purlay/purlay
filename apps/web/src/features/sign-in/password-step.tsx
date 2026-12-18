@@ -130,9 +130,11 @@ export const PasswordStep = ({
     return null;
   };
 
-  const passwordRefused = (caught: unknown): void => {
+  const passwordRefused = (caught: unknown, address: string): void => {
     if (isLibraryFailure(caught)) {
       if (caught.status === 429) {
+        // The allowance is the address's: one typed while this was asked is not held by it.
+        if (read().email !== address) return;
         announce('polite', t('signIn.password.tooMany', { count: wait.start(caught.retryAfter) }));
         return;
       }
@@ -199,7 +201,7 @@ export const PasswordStep = ({
       flushSync(() => {
         setPhase('idle');
       });
-      passwordRefused(caught);
+      passwordRefused(caught, address);
     }
     working.current = false;
   };

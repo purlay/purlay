@@ -486,6 +486,27 @@ describe('too many attempts', () => {
     expect(server.asked()).toBe(2);
   });
 
+  test('an answer for one address does not hold another typed while it was asked', async () => {
+    let answer: (failure: Error) => void = () => undefined;
+    const view = await visit({
+      signInWithPassword: () =>
+        new Promise((_resolve, reject) => {
+          answer = reject;
+        }),
+    });
+    await type(view);
+    await press(view);
+    await person().clear(email(view));
+    await person().type(email(view), 'grace@example.test');
+    await act(async () => {
+      answer(new LibraryFailure(429, 'RATE_LIMITED', null, 120));
+      await Promise.resolve();
+    });
+    await settle();
+    expect(view.queryByText(/Too many attempts/, { selector: 'p, p *' })).toBeNull();
+    expect(signInButton(view).hasAttribute('aria-disabled')).toBe(false);
+  });
+
   test('counts its minutes down without saying them again, and clears itself', async () => {
     const view = await visit(tooMany().api);
     await type(view);

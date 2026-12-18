@@ -12,4 +12,5 @@ const subscribe = (notify: () => void): (() => void) => {
 
 export const isOnline = (): boolean => window.navigator.onLine;
 
-export const useOnline = (): boolean => useSyncExternalStore(subscribe, isOnline, () => true);
+/** Read in the browser only: the card is never drawn on the server, so it has no server's answer to give. */
+export const useOnline = (): boolean => useSyncExternalStore(subscribe, isOnline);

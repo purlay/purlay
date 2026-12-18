@@ -13,7 +13,7 @@ const IDENTITY_WAIT_MS = 15_000;
 export const useReadIdentity = (): (() => Promise<boolean>) => {
   const client = useQueryClient();
   return async () => {
-    let stop: () => void = () => undefined;
+    let stop: (() => void) | undefined;
     const tooLong = new Promise<boolean>((resolve) => {
       stop = browserSchedule(() => {
         resolve(false);
@@ -25,7 +25,7 @@ export const useReadIdentity = (): (() => Promise<boolean>) => {
     try {
       return await Promise.race([read, tooLong]);
     } finally {
-      stop();
+      stop?.();
     }
   };
 };

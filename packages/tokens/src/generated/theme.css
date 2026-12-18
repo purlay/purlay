@@ -110,6 +110,7 @@
   --color-skeleton: var(--skeleton);
   --color-skeleton-hi: var(--skeleton-hi);
   --color-button-hover: var(--button-hover);
+  --color-button-secondary-hover: var(--button-secondary-hover);
   --color-button-press: var(--button-press);
   --color-accent-soft: var(--accent-soft);
   --color-work-focus: var(--work-focus);

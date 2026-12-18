@@ -111,6 +111,7 @@ export const colorTokens = [
   'skeleton',
   'skeleton-hi',
   'button-hover',
+  'button-secondary-hover',
   'button-press',
   'accent-soft',
   'work-focus',

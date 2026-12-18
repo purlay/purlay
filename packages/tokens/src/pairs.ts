@@ -110,6 +110,7 @@ const WORK = [
   'surface-raised-2',
   'accent-soft',
   'button-hover',
+  'button-secondary-hover',
 ] as const;
 /**
  * How far a raised surface of the projects product (a panel, a dialog, a menu, a card) stands from its page by tone alone
@@ -362,12 +363,12 @@ export const PAIRS: readonly Pair[] = [
   ).map((pair): Pair => ({ ...pair, maximum: BUTTON_EDGE.maximum })),
   ...cross(
     ['button-edge-hover'],
-    [...CONTROL_GROUNDS, 'button-hover', 'button-press'],
+    [...CONTROL_GROUNDS, 'button-hover', 'button-secondary-hover', 'button-press'],
     BUTTON_EDGE_HOVER.minimum,
     'the same edge under the pointer, pressed or open, a step firmer and still a soft grey (D-400)',
   ).map((pair): Pair => ({ ...pair, maximum: BUTTON_EDGE_HOVER.maximum })),
   ...cross(
-    ['button-hover'],
+    ['button-hover', 'button-secondary-hover'],
     ['table-surface'],
     BUTTON_HOVER_STEP,
     'a button under the pointer, its fill a step off the container it sits in; its edge firms with it (D-400)',

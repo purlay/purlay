@@ -132,6 +132,10 @@ const DECISIONS: Readonly<Record<string, Decision>> = {
   'apps/api/src/features/chat/channels/read-state.ts#markRead': {
     none: 'moves a read position and its counters; nobody gains or loses sight of a channel (#25)',
   },
+  // "Mark every channel read" (D-238) moves the positions of several channels in one statement, as markRead does one.
+  'apps/api/src/features/chat/channels/read-state.ts#readTargets': {
+    none: 'moves read positions and recounts several channels at once; nobody gains or loses sight of a channel (#25)',
+  },
   // "Mark unread from here" moves the same position back and recounts (D-212): what the person has read,
   // not what they may see.
   'apps/api/src/features/chat/channels/read-state.ts#markUnread': {

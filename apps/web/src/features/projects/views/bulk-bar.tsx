@@ -62,12 +62,15 @@ export const BulkBar = ({
   selected,
   onClear,
   onDelete,
+  above,
 }: {
   readonly work: ProjectWork;
   readonly actions: WorkActions;
   readonly selected: ReadonlySet<string>;
   readonly onClear: () => void;
   readonly onDelete: () => void;
+  /** Over the List's totals, by their height (`SelectionBar`). */
+  readonly above?: number | undefined;
 }): React.JSX.Element => {
   const { t, locale } = useI18n();
   const { user } = useSession();
@@ -197,7 +200,12 @@ export const BulkBar = ({
     });
   };
   return (
-    <SelectionBar count={selected.size} label={t('projects.list.bulk')} onClear={onClear}>
+    <SelectionBar
+      count={selected.size}
+      label={t('projects.list.bulk')}
+      onClear={onClear}
+      above={above}
+    >
       <WorkMenu
         side="top"
         open={statusOpen}

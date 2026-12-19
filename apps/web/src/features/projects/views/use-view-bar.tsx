@@ -882,8 +882,7 @@ export const useViewBar = ({
   // While the saved views are read it stands already, as it will for most projects, so the toolbar and the view under it do
   // not drop by its line when they land (D-441); a project with views of its own then takes it away. Who may make one decides
   // it, and until the project is read that is a member (`hintFor`).
-  const emptyHint =
-    hintFor && (saved === 'loading' || (saved === 'ready' && views.length === 0));
+  const emptyHint = hintFor && (saved === 'loading' || (saved === 'ready' && views.length === 0));
   const firstUse =
     mayAdd &&
     modified &&

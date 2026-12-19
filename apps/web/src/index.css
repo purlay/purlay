@@ -1355,8 +1355,15 @@
 .work-type input::-webkit-calendar-picker-indicator {
   outline: none;
 }
+/* Its focus named as the focus rule above names it, so it outweighs it: that rule's `[contenteditable]:not(…)` makes it the heavier. */
 .work-type :is(input, textarea, select).border-hairline[aria-invalid='true'],
-.work-type :is(input, textarea, select).border-hairline[aria-invalid='true']:focus {
+.work-type
+  :is(
+    input:not([type='checkbox'], [type='radio']),
+    textarea,
+    select,
+    [contenteditable]:not([contenteditable='false'])
+  ).border-hairline[aria-invalid='true']:is(:focus, :focus-within) {
   border-color: var(--pill-red-dot);
 }
 .work-type :is(input, textarea, select).border-hairline[aria-invalid='true']:focus {

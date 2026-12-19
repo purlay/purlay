@@ -123,6 +123,20 @@ test.describe('the List’s cells edited in place (D-448)', () => {
     await same.locator('[data-cell="estimate"]').click();
     expect(await fieldOfFocus(page)).toBe(`Estimate of ${key}`);
     await expectNoAxe(page.getByRole('main'));
+    // Words it cannot read: said, and the focused field's edge is the error's red, as its inset is, never the focus blue.
+    await page.keyboard.type('2d');
+    await page.keyboard.press('Enter');
+    const estimateField = page.getByRole('textbox', { name: `Estimate of ${key}` });
+    await expect(estimateField).toHaveAttribute('aria-invalid', 'true');
+    await expect
+      .poll(() =>
+        estimateField.evaluate((input) => {
+          const style = getComputedStyle(input);
+          return style.boxShadow.startsWith(style.borderTopColor);
+        }),
+      )
+      .toBe(true);
+    await page.keyboard.press('ControlOrMeta+a');
     await page.keyboard.type('1:30');
     await page.keyboard.press('Enter');
     await expect(same.locator('[data-cell="estimate"]')).toHaveText('1h 30m');

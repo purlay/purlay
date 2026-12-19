@@ -330,7 +330,7 @@ describe('the hint under the bar while a project has only its standard views (vi
   });
 
   test('stands while the project and its views are read, for a member, so the toolbar does not drop when they land; never for a guest (D-441)', async () => {
-    const waiting = { project: () => new Promise<never>(() => undefined) };
+    const waiting = { project: (): Promise<never> => new Promise<never>(() => undefined) };
     const member = await open({ over: waiting });
     expect(within(member.main()).getByText(HINT)).toBeDefined();
     await leave(member);

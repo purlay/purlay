@@ -790,6 +790,7 @@ describe('the Overview', () => {
     const guestMain = within(guest.getByRole('main'));
     expect(guestMain.queryByRole('link', { name: 'New project' })).toBeNull();
     expect(tierOf(guestMain.getByRole('button', { name: 'Retry' }))).toBe('primary');
+    guest.unmount();
   });
 
   test('a refused day is said as the device’s clock, and a withdrawn module as gone, never as a server that did not answer', async () => {

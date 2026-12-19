@@ -53,20 +53,29 @@ const useTopAboveFoot = (bar: React.RefObject<HTMLDivElement | null>): number =>
   const [top, setTop] = useState(0);
   useLayoutEffect(() => {
     const element = bar.current;
-    // The box the bar is placed in: the list's frame at a desk, none for a phone's sheet (fixed) or where nothing is laid out.
-    const holder = element?.offsetParent;
-    if (element === null || holder === null || holder === undefined) return;
+    if (element === null) return;
+    // The list the bar floats in changes its height (rows chosen, added, folded), or the window its size.
+    const observer =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(() => {
+            read();
+          });
     const read = (): void => {
-      // Read again each time: a window narrowed to a phone's makes the bar a sheet, which has no box.
+      // The box the bar is placed in: the list's box at a desk, none for a phone's sheet (fixed). Read each time, as a
+      // window made narrower or wider turns the bar into a sheet or back; a box already observed is not observed twice.
+      // Where nothing is laid out (a test's document) there is no box either.
       const box = element.offsetParent;
+      if (!(box instanceof Element)) {
+        setTop(0);
+        return;
+      }
+      observer?.observe(box);
       // By its place in its box, not its drawn box: it rises in from a little lower as it shows.
-      const top = box === null ? null : box.getBoundingClientRect().top + element.offsetTop;
-      setTop(top === null ? 0 : Math.max(0, Math.round(window.innerHeight - top)));
+      const top = box.getBoundingClientRect().top + element.offsetTop;
+      setTop(Math.max(0, Math.round(window.innerHeight - top)));
     };
     read();
-    // The list the bar floats in changes its height (rows chosen, added, folded), or the window its size.
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(read);
-    observer?.observe(holder);
     window.addEventListener('resize', read);
     return (): void => {
       observer?.disconnect();

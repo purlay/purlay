@@ -3,10 +3,10 @@
  * shown — its project's screen with the item open in the panel, or the items with no project with it opened above them — the
  * address replaced, so Back does not return here. An item that cannot be read is not found, with the way to the overview.
  *
- * While it is read it draws a project's head and rows with the panel waiting beside them (D-441): the panel stands where the
- * project's screen keeps it until its item lands. The views bar and the toolbar are the project's, not known until the item
- * says which project it is in; they come with that screen's own waiting shape. A failure is the error every Projects screen
- * draws, in the page's own frame.
+ * While it is read it draws the panel waiting, where the project's screen keeps it until its item lands, beside a project's
+ * head (D-441). Nothing under the head: the views bar, the toolbar and the rows are the screen it is sent to, a project's or the
+ * items with no project, not known until the item is read; they appear in that screen's waiting shape, under a head that stays,
+ * rather than rows that would move. A failure is the error every Projects screen draws, in the page's own frame.
  *
  * A chunk of its own, loaded only by such an address.
  */
@@ -22,7 +22,7 @@ import { useWorkspace } from '../shell/workspace';
 import { PanelWaiting } from './parts/panel-waiting';
 import { workButtonClasses } from './parts/work-button';
 import { WorkPage, pageTitleClasses } from './parts/work-page';
-import { SkeletonRows, WorkError } from './parts/work-states';
+import { WorkError } from './parts/work-states';
 import { ProjectHeadWaiting } from './project-head';
 import { useProjectsApi } from './projects-api';
 
@@ -86,9 +86,8 @@ const ItemRoute = ({
   }
   return (
     <WorkPage title={t('projects.title')} fill overlays={<PanelWaiting />}>
+      {/* The head every screen it may open on starts with; what stands under it is that screen's, drawn when it is known. */}
       <ProjectHeadWaiting />
-      {/* The panel says the item is loading; the rows, the screen it opens on. */}
-      <SkeletonRows label={t('projects.work.loading')} rows={8} className="mt-6" />
     </WorkPage>
   );
 };

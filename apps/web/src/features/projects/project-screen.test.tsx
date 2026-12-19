@@ -2122,6 +2122,34 @@ describe('waiting and failing', () => {
     await leave(world);
   });
 
+  test('the project read before the overview: the health pill’s place waits as a bar, so the meta line does not grow when it lands (D-441)', async () => {
+    let land: () => void = () => undefined;
+    const world = await open({
+      over: {
+        projectOverview: () =>
+          new Promise((resolve) => {
+            land = (): void => {
+              resolve({
+                rows: [{ ...ROW, name: PROJECT.name }],
+                noProjectCount: 0,
+                myOpenCount: 1,
+              });
+            };
+          }),
+      },
+    });
+    const main = within(world.main());
+    expect(main.getByRole('heading', { level: 1, name: PROJECT.name })).toBeDefined();
+    expect(world.main().querySelector('h1 + div .skeleton-shimmer.h-pill')).not.toBeNull();
+    await act(async () => {
+      land();
+      await Promise.resolve();
+    });
+    await settle();
+    expect(world.main().querySelector('h1 + div .skeleton-shimmer')).toBeNull();
+    await leave(world);
+  });
+
   test('arriving with an item open, its panel waits in its shape beside the screen until the item lands', async () => {
     const world = await open({
       path: `?item=${encodeURIComponent('item-x')}`,
@@ -2130,7 +2158,42 @@ describe('waiting and failing', () => {
     const waiting = must(world.main().querySelector<HTMLElement>('[data-item-panel-waiting]'));
     expect(within(waiting).getByRole('status').textContent).toContain('Loading the item');
     expect(within(waiting).getByRole('region', { name: 'Description' })).toBeDefined();
+    // Beside the page on a desk it is no dialog, and the keyboard stays where it was.
+    expect(waiting.getAttribute('role')).toBeNull();
+    expect(document.activeElement === waiting).toBe(false);
     await leave(world);
+  });
+
+  test('on a phone, the waiting panel covers the page as the panel does: a dialog that holds the keyboard, said as the item loading (WCAG 2.4.11)', async () => {
+    const real = window.matchMedia.bind(window);
+    document.documentElement.style.setProperty('--size-phone', '720px');
+    window.matchMedia = (query: string): MediaQueryList =>
+      query === '(width < 720px)'
+        ? ({
+            media: query,
+            matches: true,
+            addEventListener: (): void => undefined,
+            removeEventListener: (): void => undefined,
+          } as unknown as MediaQueryList)
+        : real(query);
+    try {
+      const world = await open({
+        path: `?item=${encodeURIComponent('item-x')}`,
+        over: { projectSnapshot: () => new Promise(() => undefined) },
+      });
+      const waiting = must(world.main().querySelector<HTMLElement>('[data-item-panel-waiting]'));
+      expect(waiting.getAttribute('role')).toBe('dialog');
+      expect(waiting.getAttribute('aria-modal')).toBe('true');
+      expect(waiting.getAttribute('aria-label')).toBe('Loading the item');
+      expectFocusOn(waiting);
+      // Nothing in it to stop on yet, and nothing under it to reach: Tab stays.
+      await person().keyboard('{Tab}');
+      expectFocusOn(waiting);
+      await leave(world);
+    } finally {
+      window.matchMedia = real;
+      document.documentElement.style.removeProperty('--size-phone');
+    }
   });
 
   test('a Board column renamed or recoloured shows its change at once, and goes back with a toast when the server refuses it (D-392)', async () => {

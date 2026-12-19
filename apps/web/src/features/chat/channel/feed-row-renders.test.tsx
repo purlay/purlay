@@ -12,6 +12,7 @@ import { keys } from '../../../data/keys';
 import { installDom } from '../../../testing/dom';
 import { mountChannel, page, settle, type ChannelView } from '../../../testing/channel-harness';
 import { BOB, IDS, ME, aChannel, aMessage, someChannels } from '../../../testing/fixtures';
+import { pressOnBar } from '../../../testing/row-bar';
 import { person } from '../../../testing/user';
 import * as Content from '../../content/render-content';
 import * as Forward from '../messages/forward-dialog';
@@ -113,7 +114,7 @@ describe('a page of fifty rows', () => {
 
     const row = view.container.querySelector<HTMLElement>(`[data-message-id="${aMessage(2).id}"]`);
     if (row === null) throw new Error('no row for message 2');
-    await person().click(within(row).getByRole('button', { name: 'More' }));
+    await pressOnBar(within(row).getByRole('button', { name: 'More' }), person());
     await person().click(view.getByRole('menuitem', { name: 'Forward…' }));
     expect(view.getByRole('dialog', { name: 'Forward message' })).toBeDefined();
 

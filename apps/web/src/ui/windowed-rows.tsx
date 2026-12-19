@@ -641,7 +641,10 @@ export const WindowedRows = <Row,>({
         >
           {stuckAt === null ? null : (
             // Clipped at the head's foot, so a copy pushed up goes under the head rather than over it.
-            <div className="absolute inset-x-0 top-0 overflow-hidden" style={{ height: stuck.height }}>
+            <div
+              className="absolute inset-x-0 top-0 overflow-hidden"
+              style={{ height: stuck.height }}
+            >
               <div ref={stuckCopy} className="h-full">
                 {stuck.render(stuckAt)}
               </div>

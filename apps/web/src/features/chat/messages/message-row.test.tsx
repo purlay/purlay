@@ -896,6 +896,38 @@ describe('the bar of actions (D-150)', () => {
     }
   });
 
+  test('a menu whose item opens a dialog finishes closing after its bar has hidden', async () => {
+    // The closing motion, as the stylesheet gives it (`animate-pop-out`): Radix keeps the menu drawn until it ends.
+    const motion = document.createElement('style');
+    motion.textContent = '[role="menu"][data-state="closed"] { animation-name: pop-out; }';
+    document.head.append(motion);
+    try {
+      const view = await mount(props({ message: aMessage(1, { sender: ME }) }));
+      const row = view.getByRole('article');
+      const user = person();
+      await pressOnBar(within(row).getByRole('button', { name: 'More' }), user);
+      const page = within(document.body);
+      await user.click(page.getByRole('menuitem', { name: /Delete/ }));
+      // The question took focus and the pointer is off the row: its bar hides at once, while the menu closes.
+      // (A browser says `focusin` as focus lands; this test DOM does not, so it is said here.)
+      expect(page.getByRole('dialog')).toBeDefined();
+      act(() => {
+        document.activeElement?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      });
+      expect(barOf(row).className).toContain('opacity-0');
+      const menu = document.querySelector<HTMLElement>('[role="menu"]');
+      expect(menu?.getAttribute('data-state')).toBe('closed');
+      act(() => {
+        menu?.dispatchEvent(
+          Object.assign(new Event('animationend', { bubbles: true }), { animationName: 'pop-out' }),
+        );
+      });
+      expect(document.querySelector('[role="menu"]')).toBeNull();
+    } finally {
+      motion.remove();
+    }
+  });
+
   test('a menu button that holds focus keeps it when the pointer takes another row', async () => {
     await mount(props({ message: aMessage(1, { sender: BOB }) }));
     await renderApp(<MessageRow {...props({ message: aMessage(2) })} />);

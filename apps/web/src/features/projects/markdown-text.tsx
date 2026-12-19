@@ -26,7 +26,7 @@ const asTyped = (text: string): string => {
 };
 
 /** A blank line between two runs of words: where Markdown starts a new paragraph. */
-const PARAGRAPH_BREAK = /\n[ \t]*\n\s*/;
+const PARAGRAPH_BREAK = /\r?\n[ \t]*\r?\n\s*/;
 
 /**
  * Until the renderer has come, each paragraph as the renderer stands it (a block, the next one a small gap under it, no empty
@@ -35,10 +35,11 @@ const PARAGRAPH_BREAK = /\n[ \t]*\n\s*/;
 export const MarkdownAsTyped = ({ text }: { readonly text: string }): React.JSX.Element => (
   <div className="flex min-w-0 flex-col gap-1">
     {asTyped(text)
+      .trim()
       .split(PARAGRAPH_BREAK)
       .map((paragraph, at) => (
         // The paragraphs are the text's own, in its order: a changed text draws them all again.
-        <p key={at} className="m-0 whitespace-pre-wrap break-words">
+        <p key={String(at)} className="m-0 whitespace-pre-wrap break-words">
           {paragraph}
         </p>
       ))}

@@ -2736,6 +2736,7 @@ export const tr = {
     'Bu projede engellenmiş iş yok. Açık bir işi bekleyen işler burada görünür.',
   'projects.filter.showAll': 'Tüm işleri göster',
   'projects.links.title': 'Bağımlılıklar',
+  'projects.links.loading': 'Bağımlılıklar yükleniyor',
   'projects.links.add': 'Bağlantı ekle',
   'projects.links.blockedBy': 'Engelleyenler',
   'projects.links.blocks': 'Engelledikleri',

@@ -2785,6 +2785,7 @@ export const en = {
     'Nothing in this project is blocked. Items that wait on open work show here.',
   'projects.filter.showAll': 'Show all items',
   'projects.links.title': 'Dependencies',
+  'projects.links.loading': 'Loading the dependencies',
   'projects.links.add': 'Add link',
   'projects.links.blockedBy': 'Blocked by',
   'projects.links.blocks': 'Blocks',

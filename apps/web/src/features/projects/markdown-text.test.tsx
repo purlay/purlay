@@ -17,7 +17,7 @@ describe('a description before its renderer has come', () => {
   test('stands its paragraphs as the renderer will, one block each and no empty line between, so nothing moves when it comes (D-441)', () => {
     // The words as they stand until the renderer comes; once it has come (the test before asked for it) it draws them itself.
     const view = render(
-      <MarkdownAsTyped text={'First paragraph.\n\n\nSecond one,\nwith a break.'} />,
+      <MarkdownAsTyped text={'\nFirst paragraph.\r\n\r\n\nSecond one,\nwith a break.\n\n'} />,
     );
     const blocks = [...view.container.querySelectorAll('p')];
     expect(blocks.map((block) => block.textContent)).toEqual([

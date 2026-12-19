@@ -2267,6 +2267,27 @@ describe('somebody else’s write', () => {
 });
 
 describe('the item panel over the List', () => {
+  test('arriving with the item open, the panel that lands takes its waiting shape’s place without sliding in; opened from a row, it slides in (D-441)', async () => {
+    const world = await open({ path: `?item=${id(6)}` });
+    const panelOf = (): HTMLElement =>
+      must(world.view.container.querySelector<HTMLElement>('[data-item-panel]'));
+    expect(panelOf().className).not.toContain('animate-work-panel-in');
+    await person().click(within(panelOf()).getByRole('button', { name: 'Close' }));
+    fireEvent.animationEnd(panelOf());
+    await waitFor(() => {
+      expect(world.here()).not.toContain('item=');
+    });
+    // The keyboard is back on the row; Enter opens it again, from the List.
+    await waitFor(() => {
+      expect(document.activeElement?.textContent).toContain('Raf montajı');
+    });
+    await person().keyboard('{Enter}');
+    await waitFor(() => {
+      expect(panelOf().className).toContain('animate-work-panel-in');
+    });
+    await leave(world);
+  });
+
   test('closing the panel gives the keyboard back to the row', async () => {
     const world = await open({ path: `?item=${id(6)}` });
     const panel = world.view.container.querySelector<HTMLElement>('[data-item-panel]');

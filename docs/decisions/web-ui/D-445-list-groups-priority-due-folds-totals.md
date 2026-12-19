@@ -1,5 +1,7 @@
 # D-445. The List groups by priority and due, its group heads fold, and a row of totals ends it — amends D-429, D-431, D-440
 
+*Amended by D-446: the row of totals is a stop of the keys, ↓ from the last line, and → on an open item branch enters its cells rather than its first child (a heading's → is unchanged).*
+
 **Decided (the owner, 2026-12-17: the List table design and its plan v2, issue #1858; this is its pull request 6; the number
 is provisional and may be renumbered at merge).**
 The List grouped by stage, status and assignee only; a saved view grouped by priority or due opened as the stage tree (D-431's

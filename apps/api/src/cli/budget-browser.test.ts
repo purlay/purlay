@@ -60,6 +60,8 @@ describe('what the browser tests measured', () => {
         fold: { toFrame: { p50: 40 } },
         groupedScroll: { frames: { p50: 16.7, mean: 16.9 } },
         panel: { toFrame: { p50: 60 } },
+        rowStep: { toFrame: { p50: 14 } },
+        cellStep: { toFrame: { p50: 18 } },
       },
       'projects-list-cpu1-chromium-light.json': {
         panel: { firstToFrame: 148 },
@@ -84,6 +86,8 @@ describe('what the browser tests measured', () => {
       'projects grouping change at 4× CPU, to the frame, median': 90,
       'projects group fold at 4× CPU, to the frame, median': 40,
       'projects panel at 4× CPU, to the frame, median': 60,
+      'projects row step at 4× CPU, to the frame, median': 14,
+      'projects cell step at 4× CPU, to the frame, median': 18,
       'projects List sideways scroll at 1× CPU, frame mean': 16.8,
       'projects List sideways scroll at 1× CPU, frame median': 16.7,
       'projects List column resize at 1× CPU, frame mean': 16.9,
@@ -732,6 +736,8 @@ describe('the measurements in shards (#1713)', () => {
       grouping: { toFrame: { p50: 90 } },
       fold: { toFrame: { p50: 40 } },
       panel: { toFrame: { p50: 60 } },
+      rowStep: { toFrame: { p50: 14 } },
+      cellStep: { toFrame: { p50: 18 } },
     },
     'projects-board-cpu1-chromium-light.json': { viewSwitch: { firstToFrame: 44 } },
   };
@@ -764,6 +770,8 @@ describe('the measurements in shards (#1713)', () => {
       'projects List scroll grouped at 4× CPU, frame median',
       'projects branch at 4× CPU, to the frame, median',
       'projects status change at 4× CPU, to the frame, median',
+      'projects row step at 4× CPU, to the frame, median',
+      'projects cell step at 4× CPU, to the frame, median',
       'projects sort of three keys at 4× CPU, to the frame, median',
       'projects grouping change at 4× CPU, to the frame, median',
       'projects group fold at 4× CPU, to the frame, median',
@@ -780,7 +788,7 @@ describe('the measurements in shards (#1713)', () => {
       'projects Timeline zoom at 4× CPU, frame mean',
       'projects Timeline zoom at 4× CPU, frame median',
     ]);
-    expect(Object.keys(await measured(folder, 'chromium-light'))).toHaveLength(23);
+    expect(Object.keys(await measured(folder, 'chromium-light'))).toHaveLength(25);
   });
 
   test('every measure belongs to exactly one shard, by the file it is read from', () => {
@@ -828,6 +836,8 @@ describe('the measurements in shards (#1713)', () => {
         fold: { toFrame: { p50: 40 } },
         groupedScroll: { frames: { p50: 16.7, mean: 16.9 } },
         panel: { toFrame: { p50: 60 } },
+        rowStep: { toFrame: { p50: 14 } },
+        cellStep: { toFrame: { p50: 18 } },
       },
     });
     const asked: (1 | 2 | 3 | undefined)[] = [];
@@ -856,6 +866,8 @@ describe('the measurements in shards (#1713)', () => {
             fold: { toFrame: { p50: 40 } },
             groupedScroll: { frames: { p50: 16.7, mean: 16.9 } },
             panel: { toFrame: { p50: 60 } },
+            rowStep: { toFrame: { p50: 14 } },
+            cellStep: { toFrame: { p50: 18 } },
           }),
         );
         return Promise.resolve(0);

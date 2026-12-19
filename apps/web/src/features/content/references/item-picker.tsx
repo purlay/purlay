@@ -39,7 +39,7 @@ import { lookOf, statusWords } from './reference-look';
 import type { ReferenceTrigger } from './reference-trigger';
 
 /** How long the picker waits after the last key before it asks. */
-const PICKER_DEBOUNCE_MS = 120;
+export const PICKER_DEBOUNCE_MS = 120;
 
 /** The keys a field hands the picker first, as its keydown has them. */
 interface PickerKey {

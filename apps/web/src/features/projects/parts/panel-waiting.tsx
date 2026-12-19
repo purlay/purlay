@@ -128,7 +128,7 @@ export const PanelWaiting = (): React.JSX.Element => {
             'aria-modal': true,
             'aria-label': t('projects.opened.loading'),
             tabIndex: -1,
-            onKeyDown: (event: React.KeyboardEvent) => {
+            onKeyDown: (event: React.KeyboardEvent): void => {
               // Nothing in it to stop on yet, and nothing under it to reach.
               if (event.key === 'Tab') event.preventDefault();
             },

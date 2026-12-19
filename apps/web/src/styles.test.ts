@@ -131,3 +131,22 @@ describe('a field’s boundary (D-400)', () => {
     ).toEqual([]);
   });
 });
+
+describe('a structural selector', () => {
+  // `x:last-child > *` makes the browser keep an invalidation set for every element whose last child can change: a menu
+  // or a toast put into the body then restyles the whole page (~2,000 elements, 14 ms at 4× CPU, measured on the List).
+  // Naming the subject (`:is(td,th)`) keeps the restyle to the elements it names.
+  const universalAfterStructural = /(?:child|of-type)(?:\([^)]*\))?(?:>|\s+|_)\*/;
+
+  test('never ends on a universal subject, in a class string or the stylesheets', () => {
+    const classes = application.filter((path) =>
+      [...readFileSync(path, 'utf8').matchAll(/\[&[^\]\s'"`]*\]/g)].some((found) =>
+        universalAfterStructural.test(found[0]),
+      ),
+    );
+    const sheets = files(/\.css$/).filter((path) =>
+      universalAfterStructural.test(readFileSync(path, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')),
+    );
+    expect([...classes, ...sheets].map((path) => relative(root, path))).toEqual([]);
+  });
+});

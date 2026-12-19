@@ -261,6 +261,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/item-panel.test.tsx'],
   },
   {
+    id: 'editing-redraws-every-row',
+    why: 'a row reads the whole editing fact, not whether it is the one edited, so starting or stopping an edit draws all fifty rows of the page',
+    file: 'apps/web/src/features/chat/messages/editing.tsx',
+    find: '  return useSyncExternalStore(store.subscribe, () => store.read().editingId === messageId);',
+    replace: '  return useSyncExternalStore(store.subscribe, store.read).editingId === messageId;',
+    tests: ['apps/web/src/features/chat/channel/feed-row-renders.test.tsx'],
+  },
+  {
     id: 'editor-ignores-ime-composition',
     why: 'an IME’s confirming Enter saves a half-composed edit of a sent message',
     file: 'apps/web/src/features/chat/messages/editing.tsx',

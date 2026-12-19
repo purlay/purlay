@@ -108,7 +108,7 @@ export const StageCell = memo(function StageCell({
         // shown (D-445).
         onMouseDown={
           held
-            ? (event) => {
+            ? (event): void => {
                 event.preventDefault();
               }
             : undefined

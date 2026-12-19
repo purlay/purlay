@@ -139,8 +139,11 @@ const keyOfLine = (line: Line): string => {
   }
 };
 
-/** The lede's three figures while the list is read, each about as wide as its number and its words. */
-const WAITING_FIGURES = ['w-20', 'w-28', 'w-28'] as const;
+/**
+ * The lede's three figures while the list is read, each about as wide as its number and its words: between the Turkish and the
+ * English lengths, so the workspace's day beside them moves a little either way rather than far one way.
+ */
+const WAITING_FIGURES = ['w-16', 'w-24', 'w-24'] as const;
 
 /** The lede's figures: open, overdue and due today by the workspace's day, each a word after its number. */
 const Lede = ({
@@ -195,8 +198,8 @@ const Lede = ({
 };
 
 /**
- * The list while it is read: the toolbar's place, a search box's bar, and the rows in the list's frame where they will stand,
- * so the list does not drop by the toolbar's height when it lands (UX §9, D-441).
+ * The list while it is read: the toolbar's place, a search box's bar, and in the list's frame its column names' band, the first
+ * group's heading and the rows, where they will stand, so the list does not drop when it lands (UX §9, D-441).
  */
 const MineWaiting = (): React.JSX.Element => {
   const { t } = useI18n();
@@ -205,7 +208,20 @@ const MineWaiting = (): React.JSX.Element => {
       <div aria-hidden="true" className="mt-6 flex items-center">
         <SkeletonBar className="h-control w-search rounded-md max-phone:h-touch max-phone:w-full" />
       </div>
-      <div className={cn(TABLE_FRAME, 'mt-4')}>
+      <div
+        className={cn(
+          TABLE_FRAME,
+          'mt-4 max-phone:-mx-4 max-phone:rounded-none max-phone:border-none',
+        )}
+      >
+        {/* The column names' band (none on a phone) and the first group's heading, at their heights, empty. */}
+        <div aria-hidden="true" className={cn('h-9 max-phone:hidden', TABLE_HEAD)} />
+        <div
+          aria-hidden="true"
+          className="flex h-row-comfortable items-center px-3 max-phone:h-touch"
+        >
+          <SkeletonBar className="w-24" />
+        </div>
         <SkeletonRows label={t('projects.mine.loading')} />
       </div>
     </>

@@ -25,6 +25,12 @@
  * is not offered where Enter has stopped sending; `composer-ports.test.tsx` holds the two to one query.
  */
 @custom-variant touch-only (@media (pointer: coarse) and (hover: none));
+/*
+ * A pointer that cannot aim finely or cannot hover — a finger, a tablet with a mouse too: what is
+ * shown on hover is shown always and a grip is wider (the List's column heads, D-440). Wider than
+ * `touch-only`, which is a device with nothing but touch.
+ */
+@custom-variant coarse (@media (hover: none), (pointer: coarse));
 
 @layer components {
   .purlay-rich-editor {
@@ -491,6 +497,18 @@
 @utility drop-line-forced {
   @media (forced-colors: active) {
     background-color: Highlight;
+  }
+}
+/* A List column's grip in forced colours (D-440): its line in the text's colour, the highlight while held or in Width…. */
+@utility grip-forced {
+  @media (forced-colors: active) {
+    &::after {
+      background-color: CanvasText;
+    }
+    &[data-resizing]::after,
+    [data-width-mode] &::after {
+      background-color: Highlight;
+    }
   }
 }
 @utility calendar-pressed-forced {

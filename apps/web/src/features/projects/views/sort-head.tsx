@@ -35,6 +35,8 @@ export interface SortHeadProps extends Omit<React.ComponentPropsWithoutRef<'div'
   readonly labelClassName?: string;
   /** The sort zone's own classes: its padding and where its words sit. */
   readonly zoneClassName?: string;
+  /** What stands beside the sort zone inside the head: its menu's chevron and its resize grip (D-440). */
+  readonly children?: React.ReactNode;
 }
 
 export const SortHead = ({
@@ -47,6 +49,7 @@ export const SortHead = ({
   zoneClassName,
   className,
   onKeyDown,
+  children,
   ...rest
 }: SortHeadProps): React.JSX.Element => {
   const { t } = useI18n();
@@ -70,6 +73,8 @@ export const SortHead = ({
       }}
       onKeyDown={(event) => {
         onKeyDown?.(event);
+        // A key the head's owner took (Enter keeping a width in Width…, D-440) is no sort.
+        if (event.defaultPrevented) return;
         if (event.key !== 'Enter' && event.key !== ' ') return;
         if (event.altKey || event.ctrlKey || event.metaKey) return;
         event.preventDefault();
@@ -90,6 +95,7 @@ export const SortHead = ({
           </span>
         )}
       </div>
+      {children}
     </div>
   );
 };

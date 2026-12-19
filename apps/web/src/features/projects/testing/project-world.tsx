@@ -5,6 +5,7 @@
  */
 import { afterAll, beforeAll } from 'bun:test';
 import { act, fireEvent } from '@testing-library/react';
+import { Profiler, type ProfilerOnRenderCallback } from 'react';
 import type {
   BlockedByOpenItemDetails,
   LinkedItem,
@@ -316,6 +317,7 @@ export const open = async ({
   refuse = (): boolean => false,
   links = [],
   linkedItems = [],
+  onCommit,
 }: {
   readonly path?: string;
   readonly project?: ProjectDetail;
@@ -328,6 +330,8 @@ export const open = async ({
   /** The snapshot's links and the items of other projects at their far ends (plan G2.4). */
   readonly links?: readonly WorkItemLink[];
   readonly linkedItems?: readonly LinkedItem[];
+  /** Hears every commit of the screen (a React `Profiler`): what a test that counts drawing reads (D-440). */
+  readonly onCommit?: ProfilerOnRenderCallback;
 } = {}): Promise<World> => {
   await clearToasts();
   // The module's screens, the views and the sidebar (its rows and its head's New item, the manifest's `sidebar` chunk) are
@@ -356,98 +360,107 @@ export const open = async ({
     })),
   };
   let snapshot = items;
-  const view = await renderApp(<Outlet />, {
-    path: `/w/acme/projects/p/${PROJECT_ID}${path}`,
-    api: aSignedInApi({
-      me: () => Promise.resolve(me),
-      members: () => Promise.resolve([...MEMBERS]),
-      project: () => Promise.resolve(project),
-      projectSnapshot: () =>
-        Promise.resolve({
-          projectId: PROJECT_ID,
-          items: [...snapshot],
-          links: [...links],
-          linkedItems: [...linkedItems],
-        }),
-      // No saved view and no default unless a test says: the project opens on List.
-      projectViews: () => Promise.resolve({ views: [], defaults: { project: null, mine: null } }),
-      projectOverview: () =>
-        Promise.resolve({
-          rows: [{ ...ROW, name: project.name }],
-          noProjectCount: 0,
-          myOpenCount: 1,
-        }),
-      projects: () => Promise.resolve({ data: [], nextCursor: null }),
-      createWorkItem: (_workspace, input) => {
-        created.push(input);
-        const made = item(40 + created.length, {
-          title: input.title,
-          typeId: input.typeId ?? TASK,
-          parentId: input.parentId ?? null,
-          depth: input.parentId === undefined ? 1 : 2,
-        });
-        snapshot = [...snapshot, made];
-        return Promise.resolve(recordOf(made));
-      },
-      updateWorkItem: (_workspace, itemId, request) => {
-        updated.push({ itemId, request });
-        if (refuse(itemId, request))
-          return Promise.reject(new ApiError(400, 'VALIDATION_FAILED', 'Refused.'));
-        const was = snapshot.find((each) => each.id === itemId) ?? item(99);
-        // As the server does (`rank.ts`): a place after an item that is not under the parent it lands in is refused.
-        const lands = request.parentId === undefined ? was.parentId : request.parentId;
-        if (
-          request.after !== undefined &&
-          request.after !== null &&
-          snapshot.find((each) => each.id === request.after)?.parentId !== lands
-        )
-          return Promise.reject(
-            new ApiError(400, 'VALIDATION_FAILED', 'Choose an item under the same parent.'),
-          );
-        const status = project.statuses.find((each) => each.id === request.status);
-        const now: SnapshotItem = {
-          ...was,
-          ...(status === undefined ? {} : { statusId: status.id, state: status.category }),
-          ...(request.assigneeId === undefined ? {} : { assigneeId: request.assigneeId }),
-          ...(request.parentId === undefined ? {} : { parentId: request.parentId }),
-          ...(request.after === undefined
-            ? {}
-            : {
-                // Among the siblings where it lands: a move with a place names its new parent too.
-                rank: rankAfterSibling(
-                  snapshot,
-                  request.parentId === undefined ? was : { ...was, parentId: request.parentId },
-                  request.after,
-                ),
-              }),
-          // A reorder alone is no change of the item's content: its time stays, as the server keeps it (design §6.28).
-          updatedAt:
-            request.after !== undefined && Object.keys(request).length === 1
-              ? was.updatedAt
-              : '2026-12-01T09:00:00.000Z',
-        };
-        snapshot = snapshot.map((each) => (each.id === itemId ? now : each));
-        return Promise.resolve({ ...recordOf(now), previousUpdatedBy: null } as ChangedWorkItem);
-      },
-      deleteWorkItem: (_workspace, itemId) => {
-        deleted.push(itemId);
-        snapshot = snapshot.filter((each) => each.id !== itemId);
-        return Promise.resolve();
-      },
-      updateProject: (_workspace, _project, request) => {
-        projectChanges.push(request);
-        return Promise.resolve(project);
-      },
-      deleteProject: () => Promise.resolve(),
-      workItem: (_workspace, itemId) =>
-        Promise.resolve(recordOf(snapshot.find((each) => each.id === itemId) ?? item(99))),
-      itemComments: () => Promise.resolve({ data: [], nextCursor: null }),
-      itemMentions: () => Promise.resolve({ data: [], nextCursor: null }),
-      recordMentions: () => Promise.resolve({ data: [], nextCursor: null }),
-      itemFollow: () => Promise.resolve({ following: false }),
-      ...over,
-    }),
-  });
+  const view = await renderApp(
+    onCommit === undefined ? (
+      <Outlet />
+    ) : (
+      <Profiler id="screen" onRender={onCommit}>
+        <Outlet />
+      </Profiler>
+    ),
+    {
+      path: `/w/acme/projects/p/${PROJECT_ID}${path}`,
+      api: aSignedInApi({
+        me: () => Promise.resolve(me),
+        members: () => Promise.resolve([...MEMBERS]),
+        project: () => Promise.resolve(project),
+        projectSnapshot: () =>
+          Promise.resolve({
+            projectId: PROJECT_ID,
+            items: [...snapshot],
+            links: [...links],
+            linkedItems: [...linkedItems],
+          }),
+        // No saved view and no default unless a test says: the project opens on List.
+        projectViews: () => Promise.resolve({ views: [], defaults: { project: null, mine: null } }),
+        projectOverview: () =>
+          Promise.resolve({
+            rows: [{ ...ROW, name: project.name }],
+            noProjectCount: 0,
+            myOpenCount: 1,
+          }),
+        projects: () => Promise.resolve({ data: [], nextCursor: null }),
+        createWorkItem: (_workspace, input) => {
+          created.push(input);
+          const made = item(40 + created.length, {
+            title: input.title,
+            typeId: input.typeId ?? TASK,
+            parentId: input.parentId ?? null,
+            depth: input.parentId === undefined ? 1 : 2,
+          });
+          snapshot = [...snapshot, made];
+          return Promise.resolve(recordOf(made));
+        },
+        updateWorkItem: (_workspace, itemId, request) => {
+          updated.push({ itemId, request });
+          if (refuse(itemId, request))
+            return Promise.reject(new ApiError(400, 'VALIDATION_FAILED', 'Refused.'));
+          const was = snapshot.find((each) => each.id === itemId) ?? item(99);
+          // As the server does (`rank.ts`): a place after an item that is not under the parent it lands in is refused.
+          const lands = request.parentId === undefined ? was.parentId : request.parentId;
+          if (
+            request.after !== undefined &&
+            request.after !== null &&
+            snapshot.find((each) => each.id === request.after)?.parentId !== lands
+          )
+            return Promise.reject(
+              new ApiError(400, 'VALIDATION_FAILED', 'Choose an item under the same parent.'),
+            );
+          const status = project.statuses.find((each) => each.id === request.status);
+          const now: SnapshotItem = {
+            ...was,
+            ...(status === undefined ? {} : { statusId: status.id, state: status.category }),
+            ...(request.assigneeId === undefined ? {} : { assigneeId: request.assigneeId }),
+            ...(request.parentId === undefined ? {} : { parentId: request.parentId }),
+            ...(request.after === undefined
+              ? {}
+              : {
+                  // Among the siblings where it lands: a move with a place names its new parent too.
+                  rank: rankAfterSibling(
+                    snapshot,
+                    request.parentId === undefined ? was : { ...was, parentId: request.parentId },
+                    request.after,
+                  ),
+                }),
+            // A reorder alone is no change of the item's content: its time stays, as the server keeps it (design §6.28).
+            updatedAt:
+              request.after !== undefined && Object.keys(request).length === 1
+                ? was.updatedAt
+                : '2026-12-01T09:00:00.000Z',
+          };
+          snapshot = snapshot.map((each) => (each.id === itemId ? now : each));
+          return Promise.resolve({ ...recordOf(now), previousUpdatedBy: null } as ChangedWorkItem);
+        },
+        deleteWorkItem: (_workspace, itemId) => {
+          deleted.push(itemId);
+          snapshot = snapshot.filter((each) => each.id !== itemId);
+          return Promise.resolve();
+        },
+        updateProject: (_workspace, _project, request) => {
+          projectChanges.push(request);
+          return Promise.resolve(project);
+        },
+        deleteProject: () => Promise.resolve(),
+        workItem: (_workspace, itemId) =>
+          Promise.resolve(recordOf(snapshot.find((each) => each.id === itemId) ?? item(99))),
+        itemComments: () => Promise.resolve({ data: [], nextCursor: null }),
+        itemMentions: () => Promise.resolve({ data: [], nextCursor: null }),
+        recordMentions: () => Promise.resolve({ data: [], nextCursor: null }),
+        itemFollow: () => Promise.resolve({ following: false }),
+        ...over,
+      }),
+    },
+  );
   await settle();
   const main = (): HTMLElement => view.getByRole('main');
   return {

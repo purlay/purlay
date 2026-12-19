@@ -1062,6 +1062,12 @@ const WorkScreen = ({
         const words = sortSentence(latest.t, next);
         setSaid((was) => (was === words ? `${words}\u00a0` : words));
       },
+      columnsBy: (next, words): void => {
+        const latest = latestActions.current;
+        latest.views.change({ ...latest.views.state, ...next });
+        // A column moved, hidden or resized from its head is said politely, as Fields says its own (D-440).
+        setSaid((was) => (was === words ? `${words}\u00a0` : words));
+      },
       revealItem,
       stepItem,
       showItem,

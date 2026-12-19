@@ -19,7 +19,7 @@ import { gapsAmong, inManualOrder, nearestGap, type Gap } from './manual-order';
 import { blockOf, linesWithout, type Block, type Line } from './tree-lines';
 
 /** How far the pointer must travel before a press becomes a drag: a click that wobbles stays a click (as the Board's). */
-const DRAG_SLOP = 6;
+export const DRAG_SLOP = 6;
 /** How near the List's top or bottom edge the pointer scrolls it, and how far a frame scrolls at the edge itself. */
 const EDGE = 48;
 const EDGE_SPEED = 14;

@@ -50,7 +50,8 @@ import { SortChainLine } from './views/sort-chain-line';
 import { sortKeyWord, sortValue } from './views/sort-words';
 import type { ListDrag } from './views/manual-order';
 import { MoreFiltersPanel, type FilterChoices } from './views/more-filters-panel';
-import { FieldsPopover, type ListColumnsState } from './views/fields-popover';
+import { FieldsPopover } from './views/fields-popover';
+import type { ListColumnsState } from './views/list-columns';
 import { BOARD_FIELDS } from './parts/view-fields';
 import type { ColumnWidths } from './views/list-columns';
 

@@ -241,6 +241,8 @@ interface WorkMenuItemProps {
   readonly description?: string;
   readonly danger?: boolean;
   readonly disabled?: boolean;
+  /** Chosen, the menu stays open: a step that may be taken again, as a column's Narrower and Wider (D-440). */
+  readonly keepsOpen?: boolean;
   readonly children: React.ReactNode;
 }
 
@@ -252,6 +254,7 @@ export const WorkMenuItem = ({
   description,
   danger = false,
   disabled = false,
+  keepsOpen = false,
   children,
 }: WorkMenuItemProps): React.JSX.Element => {
   const { aria, height, words } = useWords(children, description);
@@ -275,7 +278,17 @@ export const WorkMenuItem = ({
               event.preventDefault();
             },
           }
-        : { ...(onSelect === undefined ? {} : { onSelect }), disabled })}
+        : {
+            ...(onSelect === undefined
+              ? {}
+              : {
+                  onSelect: (event: Event): void => {
+                    if (keepsOpen) event.preventDefault();
+                    onSelect();
+                  },
+                }),
+            disabled,
+          })}
     >
       {mark ??
         (glyph === undefined ? null : (

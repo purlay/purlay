@@ -2257,6 +2257,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/modules/registry.test.tsx'],
   },
   {
+    id: 'web-message-forward-dialog-drawn-before-asked',
+    why: 'every message row draws its closed Forward dialog, which reads the channel list, so each new message in any channel redraws it in every row',
+    file: 'apps/web/src/features/chat/messages/message-actions.tsx',
+    find: '{member && deferred !== null && forwardDrawn && (',
+    replace: '{member && deferred !== null && (',
+    tests: ['apps/web/src/features/chat/channel/feed-row-renders.test.tsx'],
+  },
+  {
     id: 'web-methods-error-drops-the-button',
     why: 'a hiccup in asking what the server offers leaves a GitHub-only server with no way in until a retry works',
     file: 'apps/web/src/features/sign-in/sign-in-screen.tsx',

@@ -148,6 +148,17 @@ const useQuoteReply = (): ((message: Message, selected: string | null) => boolea
   };
 };
 
+/**
+ * Whether an overlay is to be drawn: from the first time it is asked to be open, and from then on
+ * open or closed, so its closing motion and its own state stay (as `app/deferred-door.ts` keeps the
+ * overlays it opens). Set while drawing, so the first open is drawn open at once.
+ */
+const useDrawnOnceOpened = (open: boolean): boolean => {
+  const [drawn, setDrawn] = useState(open);
+  if (open && !drawn) setDrawn(true);
+  return drawn || open;
+};
+
 const MoreMenu = ({
   message,
   mine,
@@ -181,6 +192,11 @@ const MoreMenu = ({
   const [forwarding, setForwarding] = useState(false);
   const [reminding, setReminding] = useState(false);
   const deferred = useDeferred([forwarding, setForwarding], [reminding, setReminding]);
+  // A dialog that was never asked for is not drawn: every row carries three, and a closed one draws
+  // nothing but still re-renders with its row (Forward reads the channel list on every message).
+  const forwardDrawn = useDrawnOnceOpened(forwarding);
+  const reminderDrawn = useDrawnOnceOpened(reminding);
+  const confirmDrawn = useDrawnOnceOpened(asking);
 
   const confirm = (): void => {
     setAsking(false);
@@ -317,21 +333,23 @@ const MoreMenu = ({
           </MenuItem>
         )}
       </Menu>
-      {member && deferred !== null && (
+      {member && deferred !== null && forwardDrawn && (
         <deferred.ForwardDialog message={message} open={forwarding} onOpenChange={setForwarding} />
       )}
-      {deferred !== null && (
+      {deferred !== null && reminderDrawn && (
         <deferred.ReminderDialog message={message} open={reminding} onOpenChange={setReminding} />
       )}
-      <ConfirmDialog
-        open={asking}
-        onOpenChange={setAsking}
-        title={t('message.deleteTitle')}
-        description={t(moderating ? 'message.deleteBodyModerated' : 'message.deleteBody')}
-        confirmLabel={t('message.delete')}
-        confirmGlyph="delete"
-        onConfirm={confirm}
-      />
+      {confirmDrawn && (
+        <ConfirmDialog
+          open={asking}
+          onOpenChange={setAsking}
+          title={t('message.deleteTitle')}
+          description={t(moderating ? 'message.deleteBodyModerated' : 'message.deleteBody')}
+          confirmLabel={t('message.delete')}
+          confirmGlyph="delete"
+          onConfirm={confirm}
+        />
+      )}
     </>
   );
 };

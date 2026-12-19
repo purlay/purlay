@@ -120,6 +120,17 @@ export const projects = defineModule({
       [k.shift, k.enter],
       [k.shift, 'Space'],
     ]),
+    // A focused List column head's menu, and Width… from it (D-440).
+    shortcut('shortcuts.group.projects', 'shortcuts.projects.columnMenu', (k) => [
+      [k.shift, 'F10'],
+      [k.alt, '↓'],
+    ]),
+    shortcut('shortcuts.group.projects', 'shortcuts.projects.columnWidth', (k) => [
+      ['←'],
+      ['→'],
+      [k.shift, '←'],
+      [k.shift, '→'],
+    ]),
     // My work's Move to (D-386): a row's section, the person's own.
     shortcut('shortcuts.group.projects', 'shortcuts.projects.moveTo', () => [['M']]),
     shortcut('shortcuts.group.projects', 'shortcuts.projects.close', (k) => [[k.escape]]),

@@ -209,7 +209,7 @@ moves toward the scale. A use of one is reported by `bun run design:report`, not
 
 ## Named exceptions
 
-46 exceptions in `packages/tokens/exceptions.json`, the only way past a hard design gate (D-401): a raw
+47 exceptions in `packages/tokens/exceptions.json`, the only way past a hard design gate (D-401): a raw
 value, a place the scanner cannot read, a contrast under its floor. Each names its sites by content, its value, why, and the
 record that allows it and names it.
 
@@ -260,6 +260,7 @@ record that allows it and names it.
 | `composer-focus-edge` | contrast | 1.65–2.77:1 | The focused composer’s edge is a neutral grey a step firmer than at rest; the caret is the other focus cue. It was held to 1.6 in pairs.ts; under the 3:1 floor it is a named exception until the composer’s focus is reviewed. | D-401 | 12 |
 | `calendar-week-columns` | calc-factor | one seventh of a week's width | A Calendar week has seven days (D-406): the divisor is a count of columns, not a length. A chip placed across the week counts its days in this width, so its place follows the week's width without a measurement. | D-406 | 1 |
 | `list-column-bounds` | constant | each column's least and most width in px; Item's 40 % of the frame | The List table spec's resize bounds per column (its defaults are the size-list-* tokens) and the pinned Item's cap: limits a width is clamped to, not drawn lengths. | D-433 | 2 |
+| `list-column-width-step-large` | constant | 32 px, a bigger step of a column's width | Shift+← → in Width… and the column menu's Narrower and Wider change a width by eight of the 4 px steps a width snaps to: an amount a width is changed by, not a drawn length. | D-440 | 1 |
 | `fields-word-below-desk` | raw-value | the word Fields out of sight below a desk | Below 1360 px the Fields button draws its glyph and count alone; its word stays its accessible name's start (WCAG 2.5.3), so it is clipped, not removed. | D-433 | 1 |
 
 ### `dashboard-dark-ramps`
@@ -591,6 +592,10 @@ record that allows it and names it.
 
 - `COLUMNS holds 44 64 80 96 140 160 180 240 280 720 in columnTemplate`
 - `ITEM_PINNED_SHARE = 0.4 in columnTemplate`
+
+### `list-column-width-step-large`
+
+- `WIDTH_STEP_LARGE = 32 in ColumnHeads`
 
 ### `fields-word-below-desk`
 

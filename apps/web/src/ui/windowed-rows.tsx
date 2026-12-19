@@ -146,7 +146,7 @@ interface RowAttributes {
 }
 
 /** What a column head that takes the focus carries: its share of the roving tab stop. */
-interface HeadCellAttributes {
+export interface HeadCellAttributes {
   readonly tabIndex: 0 | -1;
   readonly 'data-head-cell': string;
   readonly onFocus: () => void;

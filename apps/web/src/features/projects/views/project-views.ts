@@ -26,7 +26,7 @@ import type {
   WorkspaceMember,
 } from '@purlay/types';
 import type { ItemView } from './item-views';
-import type { ColumnWidths } from './list-columns';
+import type { ColumnWidths, ListColumnsState } from './list-columns';
 import type { BlockedEntry } from '../blocking';
 
 /** How a change ended for the view that asked: taken by the server, or not (refused, or another person's write kept). */
@@ -172,6 +172,11 @@ export interface WorkActions {
    * where the view's sort cannot be changed from inside it.
    */
   readonly sortBy?: (sort: TreeSort) => void;
+  /**
+   * Changes the List's columns from its heads (D-440), as Fields does (D-433): the address changes, and `words` are said politely.
+   * Absent where the view's columns cannot be changed from inside it.
+   */
+  readonly columnsBy?: (columns: ListColumnsState, words: string) => void;
   /** Says a line politely, on the screen's own live line: an item that left the view under an open menu (`kept-place.ts`). */
   readonly say?: (words: string) => void;
   /** Opens the view down to an item that moved, without taking the focus (the List unfolds its stage); set by the view. */

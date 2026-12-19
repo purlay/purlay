@@ -6,7 +6,10 @@ import {
   columnOf,
   columnOrder,
   columnTemplate,
+  draggedWidth,
   drawnColumns,
+  gripOf,
+  placedAtShown,
   LEGACY_ADDED,
   PERSON_COLUMNS,
   hiddenInLegacy,
@@ -277,6 +280,109 @@ describe('the frame', () => {
     expect(columnTemplate(launch, widthsOf({ due: 120, title: 440 }), 2000).template).toBe(
       '36px minmax(440px, 1fr) 128px 148px 120px 100px 80px',
     );
+  });
+});
+
+describe('a head carried among the others (D-440)', () => {
+  const hidden = new Set(['start', 'createdBy', 'editedBy', 'edited']);
+
+  test('lands at a place among the shown columns, counted without it; the hidden keep theirs', () => {
+    expect(shownOrder(placedAtShown(STANDARD_ORDER, hidden, 'priority', 0), hidden)).toEqual([
+      'priority',
+      'status',
+      'assignee',
+      'due',
+      'estimate',
+    ]);
+    expect(shownOrder(placedAtShown(STANDARD_ORDER, hidden, 'status', 4), hidden)).toEqual([
+      'assignee',
+      'due',
+      'priority',
+      'estimate',
+      'status',
+    ]);
+    // Past either end is the end.
+    expect(shownOrder(placedAtShown(STANDARD_ORDER, hidden, 'status', 99), hidden).at(-1)).toBe(
+      'status',
+    );
+    expect(placedAtShown(STANDARD_ORDER, hidden, 'due', 2)).toBe(STANDARD_ORDER);
+    expect(placedAtShown(STANDARD_ORDER, hidden, 'start', 0)).toBe(STANDARD_ORDER);
+    expect(placedAtShown(STANDARD_ORDER, hidden, 'title', 0)).toBe(STANDARD_ORDER);
+    expect(placedAtShown(STANDARD_ORDER, hidden, 'constructor', 0)).toBe(STANDARD_ORDER);
+  });
+});
+
+describe('a grip (D-440)', () => {
+  const drawn = drawnColumns(STANDARD_ORDER, new Set(['start', 'createdBy', 'editedBy', 'edited']));
+  // The launch set: 36 + 360 + 128 + 148 + 96 + 100 + 80 = 948 px.
+
+  test('with room to spare, Item takes it: each column’s grip is on its start edge, growing it only by the room', () => {
+    expect(gripOf(drawn, [], 1038, 'due')).toEqual({
+      edge: 'start',
+      from: 96,
+      least: 80,
+      most: 160,
+    });
+    // 90 px to spare: Status grows to 128 + 88 on the step, short of its 240.
+    expect(gripOf(drawn, [], 1038, 'status')).toEqual({
+      edge: 'start',
+      from: 128,
+      least: 96,
+      most: 216,
+    });
+    expect(gripOf(drawn, [], 1038, ITEM_COLUMN)).toBeNull();
+    expect(gripOf(drawn, [], 1038, 'check')).toBeNull();
+    expect(gripOf(drawn, [], 1038, 'start')).toBeNull();
+  });
+
+  test('with no room, every grip is on the end edge, Item’s too, narrowing only until the columns fit', () => {
+    // 948 in 900: 48 over.
+    expect(gripOf(drawn, [], 900, 'status')).toEqual({
+      edge: 'end',
+      from: 128,
+      least: 96,
+      most: 240,
+    });
+    expect(gripOf(drawn, [], 940, 'status')).toEqual({
+      edge: 'end',
+      from: 128,
+      least: 120,
+      most: 240,
+    });
+    // Pinned there (360 is 40 % of 900): no wider than that while it is.
+    expect(gripOf(drawn, [], 900, ITEM_COLUMN)).toEqual({
+      edge: 'end',
+      from: 360,
+      least: 312,
+      most: 360,
+    });
+    // Not pinned (in a frame of 300 the pinned columns would take more than half), it widens to its own most.
+    expect(columnTemplate(drawn, [], 300).pinned).toBe(false);
+    expect(gripOf(drawn, [], 300, ITEM_COLUMN)?.most).toBe(720);
+  });
+
+  test('a pinned Item is dragged from its pinned width, up to its cap of 40 % of the frame', () => {
+    // A 700 px frame pins Item at 280.
+    expect(columnTemplate(drawn, [], 700).pinned).toBe(true);
+    expect(gripOf(drawn, [], 700, ITEM_COLUMN)).toEqual({
+      edge: 'end',
+      from: 280,
+      least: 240,
+      most: 280,
+    });
+  });
+
+  test('a drag follows the pointer on the edge, on the 4 px step, within the bounds', () => {
+    const end = { edge: 'end', from: 128, least: 96, most: 240 } as const;
+    expect(draggedWidth(end, 13)).toBe(140);
+    expect(draggedWidth(end, -500)).toBe(96);
+    expect(draggedWidth(end, 500)).toBe(240);
+    const start = { edge: 'start', from: 128, least: 96, most: 216 } as const;
+    // The start edge moves left to grow.
+    expect(draggedWidth(start, -40)).toBe(168);
+    expect(draggedWidth(start, -400)).toBe(216);
+    expect(draggedWidth(start, 30)).toBe(100);
+    expect(draggedWidth(start, 40)).toBe(96);
   });
 });
 

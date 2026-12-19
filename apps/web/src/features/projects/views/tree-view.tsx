@@ -83,13 +83,13 @@ import { TABLE_FRAME, TABLE_HEAD } from '../parts/table-frame';
 import { timeWords } from '../estimate';
 import { DEFAULT_HIDDEN_SET } from '../parts/view-fields';
 import {
-  columnOf,
   columnOrder,
   columnTemplate,
   drawnColumns,
   widthOf,
   NO_WIDTHS,
   PERSON_COLUMNS,
+  type ListColumnsState,
 } from './list-columns';
 import { useWorkspaceDays } from '../workspace-days';
 import { AddItem } from './tree-add-item';
@@ -113,8 +113,8 @@ import {
   stepRefusal,
 } from './manual-order';
 import { useListDrag, type ListDragState } from './list-drag';
-import { SortHead } from './sort-head';
-import { SORT_KEY_OF_COLUMN, chainAddress, headSort } from './sort-chain';
+import { ColumnHeads } from './column-head';
+import { chainAddress, headSort } from './sort-chain';
 import { useSortContext } from './sort-context';
 import { useRowHold } from './row-hold';
 import { useRevealed } from './revealed';
@@ -123,7 +123,6 @@ import {
   NO_ITEMS,
   RowBody,
   PINNED_BOX,
-  PINNED_ITEM,
   ROW_GRID,
   SPANNING,
   chooseBoxClasses,
@@ -146,8 +145,6 @@ const NEW_ROW_TINT_MS = 1_200;
 /** The carried copy, as drawn: a little see-through, turned a little. */
 const LIFTED_OPACITY = 0.96;
 const LIFTED_TURN = 'rotate(-0.6deg)';
-/** A column head that takes the focus: the ring drawn inside it, as a row's is. */
-const HEAD_CELL = 'flex h-full items-center focus-visible:-outline-offset-focus';
 
 /**
  * The cues that the columns go on past an edge (D-433): a soft shadow cast in from the right edge while any column lies past it
@@ -194,6 +191,15 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     [phone, hidden, view.order],
   );
   const widths = view.widths ?? NO_WIDTHS;
+  // The columns as the heads change them (D-440): the same object while the view says the same.
+  const headColumns = useMemo(
+    (): ListColumnsState => ({
+      hidden: [...hidden].toSorted(),
+      order: columnOrder(view.order),
+      widths,
+    }),
+    [hidden, view.order, widths],
+  );
   // A person's column narrowed to 64 px or less shows faces alone (spec §3.2): known from the view's widths, not measured.
   const facesOnly = useMemo(
     (): ReadonlySet<string> =>
@@ -1169,79 +1175,52 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
         )}
       >
         {shown.map((column, at) => {
-          const place = { role: 'columnheader', 'aria-colindex': at + 1 } as const;
-          const sortKey = SORT_KEY_OF_COLUMN.get(column);
-          if (column === 'check')
-            return (
-              <div
-                key={column}
-                {...place}
-                className={cn('flex h-full items-center bg-table-head px-2', PINNED_BOX)}
-              >
-                {/* Every row shown chosen, or let go: empty, mixed while some are, checked (addendum Q2). */}
-                {!boxDrawn ? null : (
-                  <button
-                    type="button"
-                    role="checkbox"
-                    {...cell(column)}
-                    aria-checked={allChosen ? true : selected.size > 0 ? 'mixed' : false}
-                    aria-label={t('projects.list.selectAll')}
-                    onClick={() => {
-                      if (allChosen) clearChosen();
-                      else chooseAll();
-                    }}
-                    className={chooseBoxClasses(selected.size > 0)}
-                  >
-                    {allChosen ? (
-                      <WorkGlyph name="check" size="xs" />
-                    ) : selected.size > 0 ? (
-                      <span
-                        aria-hidden="true"
-                        className="block h-0-5 w-2 rounded-pill bg-current"
-                      />
-                    ) : null}
-                  </button>
-                )}
-              </div>
-            );
-          const field = columnOf(column);
-          if (field === undefined) return null;
-          const label = t(field.label);
-          const faces = facesOnly.has(column);
-          // The head itself (pinned for Item), and where its words sit: Item's over the title, a number's at the end edge.
-          const pin = column === 'title' ? cn('bg-table-head', PINNED_ITEM) : undefined;
-          const words =
-            column === 'title'
-              ? 'pl-14 pr-2'
-              : cn('px-2', field.end === true && 'justify-end pr-4');
-          if (sortKey !== undefined && sortBy !== undefined)
-            return (
-              <SortHead
-                key={column}
-                {...cell(column)}
-                label={label}
-                sortKey={sortKey}
-                chain={view.sort}
-                colIndex={at + 1}
-                onSort={sortFromHead}
-                // A person's column narrowed to its faces leaves its word out: the head keeps its name.
-                {...(faces ? { labelClassName: 'hidden' } : {})}
-                {...(pin === undefined ? {} : { className: pin })}
-                zoneClassName={words}
-              />
-            );
+          if (column !== 'check') return null;
           return (
             <div
               key={column}
-              {...place}
-              {...cell(column)}
-              {...(faces ? { 'aria-label': label } : {})}
-              className={cn(HEAD_CELL, 'min-w-0', pin, words)}
+              role="columnheader"
+              aria-colindex={at + 1}
+              className={cn('flex h-full items-center bg-table-head px-2', PINNED_BOX)}
             >
-              <span className={cn('truncate', faces && 'hidden')}>{label}</span>
+              {/* Every row shown chosen, or let go: empty, mixed while some are, checked (addendum Q2). */}
+              {!boxDrawn ? null : (
+                <button
+                  type="button"
+                  role="checkbox"
+                  {...cell(column)}
+                  aria-checked={allChosen ? true : selected.size > 0 ? 'mixed' : false}
+                  aria-label={t('projects.list.selectAll')}
+                  onClick={() => {
+                    if (allChosen) clearChosen();
+                    else chooseAll();
+                  }}
+                  className={chooseBoxClasses(selected.size > 0)}
+                >
+                  {allChosen ? (
+                    <WorkGlyph name="check" size="xs" />
+                  ) : selected.size > 0 ? (
+                    <span aria-hidden="true" className="block h-0-5 w-2 rounded-pill bg-current" />
+                  ) : null}
+                </button>
+              )}
             </div>
           );
         })}
+        {/* Item and the columns after it: each sorts, resizes, moves and opens its menu (D-432, D-440). */}
+        <ColumnHeads
+          drawn={shown}
+          columns={headColumns}
+          frame={frame}
+          frameElement={listBox}
+          cell={cell}
+          facesOnly={facesOnly}
+          chain={view.sort}
+          onSortHead={sortBy === undefined ? undefined : sortFromHead}
+          sortBy={sortBy}
+          columnsBy={actions.columnsBy}
+          say={actions.say}
+        />
       </div>
     ),
   });

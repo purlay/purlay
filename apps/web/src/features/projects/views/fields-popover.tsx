@@ -34,16 +34,9 @@ import {
   shownOrder,
   widthOf,
   withWidth,
-  type ColumnWidths,
+  type ListColumnsState,
 } from './list-columns';
 import { chooseBoxClasses } from './tree-row';
-
-/** What the List's columns are: the fields hidden, the order past Item, the widths changed. */
-export interface ListColumnsState {
-  readonly hidden: readonly string[];
-  readonly order: readonly string[];
-  readonly widths: ColumnWidths;
-}
 
 /** A line of the popover: 36 px, its grip, box, name and width in one row. */
 const lineClasses =

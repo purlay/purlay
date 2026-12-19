@@ -581,6 +581,14 @@
       "decision": "D-433"
     },
     {
+      "id": "list-column-width-step-large",
+      "gate": "constant",
+      "sites": ["WIDTH_STEP_LARGE = 32 in ColumnHeads"],
+      "value": "32 px, a bigger step of a column's width",
+      "reason": "Shift+← → in Width… and the column menu's Narrower and Wider change a width by eight of the 4 px steps a width snaps to: an amount a width is changed by, not a drawn length.",
+      "decision": "D-440"
+    },
+    {
       "id": "fields-word-below-desk",
       "gate": "raw-value",
       "sites": ["raw-value max-desk:sr-only in FieldsPopover"],

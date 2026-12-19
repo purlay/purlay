@@ -230,6 +230,24 @@ export const placedAmongShown = (
   return withShownOrder(order, shown);
 };
 
+/**
+ * A shown column carried to a place among the shown columns past Item (`0` first), counted without it: where a head dropped among
+ * the heads lands (D-440). The same order for a hidden column, a key no column has, or a place it already holds.
+ */
+export const placedAtShown = (
+  order: readonly string[],
+  hidden: ReadonlySet<string>,
+  key: string,
+  place: number,
+): readonly string[] => {
+  const shown = shownOrder(order, hidden);
+  if (!shown.includes(key)) return order;
+  const rest = shown.filter((each) => each !== key);
+  const at = Math.max(0, Math.min(Math.trunc(place), rest.length));
+  const next = [...rest.slice(0, at), key, ...rest.slice(at)];
+  return next.every((each, index) => each === shown[index]) ? order : withShownOrder(order, next);
+};
+
 /** The columns drawn: the box, Item, then the shown ones in order (D-429's `aria-colindex` places). */
 export const drawnColumns = (
   order: readonly string[],
@@ -238,6 +256,13 @@ export const drawnColumns = (
 
 /** The widths a view changed: `[key, px]` pairs sorted by key, none at its column's default. */
 export type ColumnWidths = readonly (readonly [string, number])[];
+
+/** What the List's columns are: the fields hidden, the order past Item, the widths changed. */
+export interface ListColumnsState {
+  readonly hidden: readonly string[];
+  readonly order: readonly string[];
+  readonly widths: ColumnWidths;
+}
 
 /** No width changed: one list, so a view that names none draws no row again for a new empty one. */
 export const NO_WIDTHS: ColumnWidths = [];
@@ -314,6 +339,10 @@ export const widthsIn = (written: string): ColumnWidths =>
 const ITEM_PINNED_SHARE = 0.4;
 const PINNED_MAX_SHARE = 0.5;
 
+/** The widest a pinned Item is drawn in a frame: 40 % of it, on the step. */
+const pinnedItemCap = (frame: number): number =>
+  Math.floor((frame * ITEM_PINNED_SHARE) / STEP) * STEP;
+
 /**
  * The grid's columns as one CSS value (`--cols`) and whether the box and Item are pinned: only when the columns are wider than the
  * frame, Item then at most 40 % of it, and never when the pinned columns would take more than half of it.
@@ -334,7 +363,7 @@ export const columnTemplate = (
     (sum, key) => sum + (key === BOX_COLUMN ? BOX_WIDTH : widthOf(widths, key)),
     0,
   );
-  const capped = Math.min(item, Math.floor((frame * ITEM_PINNED_SHARE) / STEP) * STEP);
+  const capped = Math.min(item, pinnedItemCap(frame));
   const pinned = frame > 0 && total > frame && BOX_WIDTH + capped <= frame * PINNED_MAX_SHARE;
   const template = drawn
     .map((key) =>
@@ -352,6 +381,72 @@ export const columnTemplate = (
     pinnedWidth: pinned ? BOX_WIDTH + capped : 0,
   };
 };
+
+/**
+ * Where a column's resize grip stands and how far a drag of it goes (D-440, spec §4.1): always on the edge that moves when the
+ * column's width changes, so the edge stays under the pointer.
+ *
+ * - **Room to spare** (the columns narrower than the frame): Item takes the slack, so every column after it is held against the
+ *   frame's right edge and its *start* edge moves. Its grip is there, and a drag grows it only by the slack: past that Item would
+ *   be at its own width and the columns would run on past the frame, the edge no longer under the pointer. Item has no grip then:
+ *   it is as wide as the room left, whatever its width says. Width… still sets it.
+ * - **No room** (the columns as wide as the frame or wider, Item at its width or pinned): the columns stand from the left, so the
+ *   grip is on the *end* edge, Item's too, and a drag narrows a column only until the columns fit; a pinned Item widens only to
+ *   its pinned cap (40 % of the frame).
+ *
+ * Every bound is on the 4 px step and within the column's own. None for the box or a key no column has.
+ */
+export interface ColumnGrip {
+  readonly edge: 'start' | 'end';
+  /** The width a drag starts from: as the column is drawn. */
+  readonly from: number;
+  readonly least: number;
+  readonly most: number;
+}
+
+const stepDown = (px: number): number => Math.floor(px / STEP) * STEP;
+const stepUp = (px: number): number => Math.ceil(px / STEP) * STEP;
+
+export const gripOf = (
+  drawn: readonly string[],
+  widths: ColumnWidths,
+  frame: number,
+  key: string,
+): ColumnGrip | null => {
+  const column = columnOf(key);
+  if (column === undefined || !drawn.includes(key)) return null;
+  const { width: total, pinned } = columnTemplate(drawn, widths, frame);
+  const set = widthOf(widths, key);
+  if (frame > total) {
+    if (key === ITEM_COLUMN) return null;
+    return {
+      edge: 'start',
+      from: set,
+      least: column.min,
+      most: Math.max(set, Math.min(column.max, stepDown(set + frame - total))),
+    };
+  }
+  const cap = pinnedItemCap(frame);
+  const from = key === ITEM_COLUMN && pinned ? Math.min(set, cap) : set;
+  const most =
+    key === ITEM_COLUMN && pinned ? Math.max(from, Math.min(column.max, cap)) : column.max;
+  return {
+    edge: 'end',
+    from,
+    least: Math.min(from, Math.max(column.min, stepUp(from - (total - frame)))),
+    most,
+  };
+};
+
+/** The width a grip dragged `dx` px to the right asks: on the step, within the grip's bounds. */
+export const draggedWidth = (grip: ColumnGrip, dx: number): number => {
+  const asked = grip.edge === 'end' ? grip.from + dx : grip.from - dx;
+  return Math.min(Math.max(snap(asked), grip.least), grip.most);
+};
+
+/** One step of Width… from the keyboard (D-440): 4 px, or 32 with Shift, within the column's bounds. */
+export const WIDTH_STEP = STEP;
+export const WIDTH_STEP_LARGE = 32;
 
 /**
  * Hidden fields written before this model (a List view without `columns`, a List link with `fields=`) as the List reads them, sorted:

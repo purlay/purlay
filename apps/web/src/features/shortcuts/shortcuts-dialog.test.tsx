@@ -183,6 +183,8 @@ describe('the platform', () => {
       [en['shortcuts.projects.reorder'], ['Alt', '↑', 'Alt', '↓']],
       [en['shortcuts.projects.sort'], ['Enter', 'Space']],
       [en['shortcuts.projects.sortAdd'], ['Shift', 'Enter', 'Shift', 'Space']],
+      [en['shortcuts.projects.columnMenu'], ['Shift', 'F10', 'Alt', '↓']],
+      [en['shortcuts.projects.columnWidth'], ['←', '→', 'Shift', '←', 'Shift', '→']],
       [en['shortcuts.projects.moveTo'], ['M']],
       [en['shortcuts.projects.close'], ['Esc']],
     ]);

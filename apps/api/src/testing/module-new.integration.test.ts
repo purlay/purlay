@@ -79,6 +79,36 @@ const run = (args: string[], env: Record<string, string> = {}): Ran => {
   return { code: done.exitCode, output: `${done.stdout.toString()}${done.stderr.toString()}` };
 };
 
+/** What is kept of a failed test's error: its first lines (the message) and its last (the frames that name the test's line). */
+const ERROR_HEAD_LINES = 20;
+const ERROR_TAIL_LINES = 10;
+/** A line longer than this is cut: on CI an error is also one annotation line, `%0A` for each break, a rendered page and all. */
+const ERROR_LINE_CHARACTERS = 1_000;
+
+/**
+ * Each failed test of a suite run on the copy, named first, then its error shortened around the middle, which is where a
+ * rendered page goes. The whole output is megabytes and an expectation prints only its start, so a red here used to show
+ * none of what failed in the copy, and the minutes the walk had taken beside it read as a timeout (#1759).
+ */
+const failuresOf = (output: string): string[] => {
+  const lines = output.split('\n');
+  const boundary = /^(\(pass\)|\(fail\)|\(skip\)|::(end)?group::)/;
+  return lines.flatMap((line, at) => {
+    if (!line.startsWith('(fail) ')) return [];
+    const before = lines.slice(0, at).findLastIndex((earlier) => boundary.test(earlier));
+    const error = lines
+      .slice(before + 1, at)
+      .map((text) =>
+        text.length <= ERROR_LINE_CHARACTERS ? text : `${text.slice(0, ERROR_LINE_CHARACTERS)}…`,
+      );
+    const shortened =
+      error.length <= ERROR_HEAD_LINES + ERROR_TAIL_LINES
+        ? error
+        : [...error.slice(0, ERROR_HEAD_LINES), '…', ...error.slice(-ERROR_TAIL_LINES)];
+    return [[line, ...shortened].join('\n')];
+  });
+};
+
 /** The files git would carry, copied; `node_modules` shared, and each package's own links copied as links so they resolve to the copy. */
 const copyRepository = (): void => {
   const files = Bun.spawnSync(['git', 'ls-files', '-co', '--exclude-standard', '-z'], { cwd: ROOT })
@@ -290,6 +320,7 @@ describe('integration: the paved road of a new module', () => {
         '--timeout=120000',
         ...WEB_SUITES,
       ]);
+      expect(failuresOf(web.output)).toEqual([]);
       expect(web.output).toContain(' 0 fail');
       expect(web.code).toBe(0);
 
@@ -301,6 +332,7 @@ describe('integration: the paved road of a new module', () => {
         '--timeout=120000',
         ...CHEAP_GUARDS,
       ]);
+      expect(failuresOf(guards.output)).toEqual([]);
       expect(guards.output).toContain(' 0 fail');
       expect(guards.code).toBe(0);
 
@@ -312,6 +344,7 @@ describe('integration: the paved road of a new module', () => {
         '--timeout=120000',
         ...LISTING_SUITES,
       ]);
+      expect(failuresOf(listings.output)).toEqual([]);
       expect(listings.output).toContain(' 0 fail');
       expect(listings.code).toBe(0);
 

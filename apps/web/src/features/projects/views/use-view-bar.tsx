@@ -84,6 +84,11 @@ export interface ViewBarInputs {
   /** The items in no project: standard views alone, and no saved views asked for. */
   readonly noProject: boolean;
   readonly write: boolean;
+  /**
+   * Whether the line that says how a view is made is for this person: who may write the project, or, until the project is read,
+   * a member (D-441). Nothing else is offered on it: what may be done waits for the project.
+   */
+  readonly hintFor: boolean;
   readonly leads: boolean;
   readonly search: string;
   readonly pathname: string;
@@ -146,6 +151,7 @@ export const useViewBar = ({
   projectId,
   noProject,
   write,
+  hintFor,
   leads,
   search,
   pathname,
@@ -873,7 +879,11 @@ export const useViewBar = ({
   // so it never stands over the controls of somebody only reading the project.
   // While the project has only its standard views, the line under the bar says how a view of one's own is made (D-389), and
   // stays while a view is changed, so the controls never move under the pointer; the first-use note is then not needed.
-  const emptyHint = mayAdd && views.length === 0;
+  // While the saved views are read it stands already, as it will for most projects, so the toolbar and the view under it do
+  // not drop by its line when they land (D-441); a project with views of its own then takes it away. Who may make one decides
+  // it, and until the project is read that is a member (`hintFor`).
+  const emptyHint =
+    hintFor && (saved === 'loading' || (saved === 'ready' && views.length === 0));
   const firstUse =
     mayAdd &&
     modified &&

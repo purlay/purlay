@@ -8,6 +8,7 @@ import type { ProjectDetail, ProjectStatus, SnapshotItem, StatusTone } from '@pu
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { RAISED_CONTAINER } from './table-frame';
+import { SkeletonBar } from './work-states';
 import { useWorkSummary } from './work-summary';
 
 interface SummaryStripProps {
@@ -74,6 +75,14 @@ const Figure = ({
   </span>
 );
 
+/** The strip's frame, the same whether it holds the counts or waits for them. */
+const stripClasses = (board: boolean): string =>
+  cn(
+    'mt-5 flex min-h-12 shrink-0 flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2 text-meta text-ink-tertiary max-phone:py-3',
+    RAISED_CONTAINER,
+    board && 'mb-1',
+  );
+
 const SummaryStripView = ({
   project,
   items,
@@ -94,11 +103,7 @@ const SummaryStripView = ({
       role="group"
       aria-label={t('projects.summary.label')}
       data-work-summary
-      className={cn(
-        'mt-5 flex min-h-12 shrink-0 flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2 text-meta text-ink-tertiary max-phone:py-3',
-        RAISED_CONTAINER,
-        board && 'mb-1',
-      )}
+      className={stripClasses(board)}
     >
       <Figure value={format.number(total - done)} label={t('projects.summary.open')} />
       {hiddenFinished === 0 ? null : (
@@ -169,3 +174,26 @@ const SummaryStripView = ({
 
 /** A patch gives it new items, so it runs on every change; its counts are weighed from the told rows alone (`useWorkSummary`). */
 export const SummaryStrip = memo(SummaryStripView);
+
+/** The bars a figure's place holds while the project loads, as wide as its words tend to be. */
+const WAITING_FIGURES = ['w-14', 'w-20', 'w-28', 'w-20'] as const;
+
+/**
+ * The strip while the project's items are read: its frame and a line of the figures' height, so the view under it stands where
+ * it will (D-369). A project with no items has no strip: its empty state then takes the place, not moving anything under it.
+ */
+export const SummaryStripWaiting = ({ board }: { readonly board: boolean }): React.JSX.Element => (
+  <div aria-hidden="true" data-work-summary-waiting="" className={stripClasses(board)}>
+    {WAITING_FIGURES.map((width, at) => (
+      <span key={String(at)} className="flex items-center text-summary-figure">
+        <SkeletonBar className={width} />
+        {'\u00a0'}
+      </span>
+    ))}
+    <span className="flex h-2 min-w-summary-bar-min flex-1 basis-summary-bar rounded-sm bg-dash-viz-track" />
+    <span className="flex items-center text-summary-figure">
+      <SkeletonBar className="w-24" />
+      {'\u00a0'}
+    </span>
+  </div>
+);

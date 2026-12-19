@@ -2097,10 +2097,39 @@ describe('waiting and failing', () => {
     await leave(gone);
   });
 
-  test('while the project comes, the screen is its skeleton', async () => {
+  test('while the project comes, the screen stands in its own shape: crumbs, head lines, views’ bar, toolbar, summary, the view’s skeleton (D-441)', async () => {
     const world = await open({ over: { project: () => new Promise(() => undefined) } });
-    expect(world.main().querySelector('[data-screen="project"]')).not.toBeNull();
-    expect(within(world.main()).queryByRole('heading', { level: 1 })).toBeNull();
+    const screen = must(world.main().querySelector<HTMLElement>('[data-screen="project"]'));
+    const main = within(world.main());
+    expect(main.queryByRole('heading', { level: 1 })).toBeNull();
+    // The way back is there from the first frame, and so are the views and the toolbar the project will have.
+    expect(main.getByRole('link', { name: 'Projects' })).toBeDefined();
+    expect(main.getByRole('link', { name: 'List' })).toBeDefined();
+    expect(main.getByRole('searchbox')).toBeDefined();
+    // In the order the project draws them, so none of them moves when it lands.
+    const order = [
+      '[data-head-place]',
+      '[data-view-bar]',
+      'input[type="search"]',
+      '[data-work-summary-waiting]',
+      '[data-skeleton-row]',
+    ].map((selector) => must(screen.querySelector(selector)));
+    for (const [at, part] of order.entries()) {
+      const next = order[at + 1];
+      if (next === undefined) continue;
+      expect(part.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+    await leave(world);
+  });
+
+  test('arriving with an item open, its panel waits in its shape beside the screen until the item lands', async () => {
+    const world = await open({
+      path: `?item=${encodeURIComponent('item-x')}`,
+      over: { projectSnapshot: () => new Promise(() => undefined) },
+    });
+    const waiting = must(world.main().querySelector<HTMLElement>('[data-item-panel-waiting]'));
+    expect(within(waiting).getByRole('status').textContent).toContain('Loading the item');
+    expect(within(waiting).getByRole('region', { name: 'Description' })).toBeDefined();
     await leave(world);
   });
 

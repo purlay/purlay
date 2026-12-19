@@ -69,6 +69,7 @@ import { WorkButton, workButtonClasses } from './parts/work-button';
 import {
   ProjectCrumbs,
   ProjectHead,
+  ProjectHeadWaiting,
   ViewRow,
   useAssigneeIds,
   useProgress,
@@ -141,7 +142,8 @@ import { useViewArrival, useViewMotion } from './views/view-motion';
 import { preloadable, usePreloadWhenIdle } from './parts/preloadable';
 import { WorkConfirmDialog } from './parts/work-dialog';
 import { FinishAnywayDialog } from './finish-anyway-dialog';
-import { SummaryStrip } from './parts/summary-strip';
+import { SummaryStrip, SummaryStripWaiting } from './parts/summary-strip';
+import { PanelWaiting } from './parts/panel-waiting';
 import { sortSentence } from './views/sort-words';
 
 const { Component: ItemPanel, preload: preloadItemPanel } = preloadable(
@@ -588,6 +590,11 @@ const WorkScreen = ({
   usePreloadWhenIdle(NEXT_CHUNKS);
   const members = useMembers(workspace.id).data;
   const openId = new URLSearchParams(search).get(ITEM_PARAM);
+  // The item the screen arrived with (`?item=`), until the person opens another or closes it: its panel stands from the start,
+  // waiting in its shape, and does not slide in over itself when the item lands (D-441).
+  const [arrivedWith, setArrivedWith] = useState(openId);
+  if (arrivedWith !== null && openId !== arrivedWith) setArrivedWith(null);
+  const panelArrived = openId !== null && openId === arrivedWith;
   const [query, setQuery] = useState('');
   // The type the add row makes, while it is open: a task from New item, a stage from Add stage.
   const [adding, setAdding] = useState<string | null>(null);
@@ -685,6 +692,7 @@ const WorkScreen = ({
   const { user } = useSession();
   const unlink = useUnlinkRights();
   const rights = useWorkRights(shape);
+  const member = useCanEditProjects();
   const leads = useLeadsProject(shape);
   // What the project holds now, which a view's filter is read against (design §6.34).
   const known = useMemo(
@@ -711,6 +719,9 @@ const WorkScreen = ({
     projectId,
     noProject,
     write: rights.edit,
+    // Until the project is read, the line under the views' bar stands for a member, as it will for most projects, not one line
+    // short until the project lands (D-441); an archived project then takes it back.
+    hintFor: shape === undefined ? member : rights.edit,
     leads,
     search,
     pathname,
@@ -1352,11 +1363,38 @@ const WorkScreen = ({
         : view.id === 'calendar'
           ? { calendar: true }
           : {};
+  // The views' bar, the toolbar and a view's unsaved changes: drawn while the project loads as once it has, in the same places.
+  const viewsTop = (
+    <>
+      <ViewBar {...views.bar} />
+      {views.emptyHint ? <ViewsEmptyHint /> : null}
+      <ViewRow toolbar={toolbar} />
+      {views.changes === null ? null : (
+        // On a phone Modified · Reset · Save view have a line of their own under the controls (views spec §2).
+        <ChangedCluster
+          changes={views.changes}
+          tight={false}
+          className="mt-2 mb-0 ml-0 self-start phone:hidden"
+        />
+      )}
+    </>
+  );
+  // While it loads the screen is drawn in its own shape (UX §9): the head's lines, the views' bar and the toolbar as they will
+  // be, the summary's frame and the view's skeleton under them, so nothing moves when the project lands (D-369).
   if (shape === undefined || (work === null && !snapshot.isError)) {
     return (
-      <WorkPage title={shape?.name ?? t('projects.title')}>
-        <div data-screen="project">
-          <ProjectSkeleton {...boardSkeleton} />
+      <WorkPage
+        title={shape?.name ?? t('projects.title')}
+        fill
+        overlays={panelArrived ? <PanelWaiting /> : null}
+      >
+        <div data-screen="project" className="flex min-h-0 flex-1 flex-col">
+          <ProjectHeadWaiting health={!noProject} />
+          {viewsTop}
+          {noProject ? null : <SummaryStripWaiting board={view.id === 'board'} />}
+          <div className="relative mt-4 flex min-h-0 flex-1 flex-col">
+            <ProjectSkeleton {...boardSkeleton} />
+          </div>
         </div>
       </WorkPage>
     );
@@ -1390,10 +1428,11 @@ const WorkScreen = ({
       overlays={
         <>
           {openId !== null && work !== null && !absent && (
-            <Suspense fallback={null}>
+            <Suspense fallback={panelArrived ? <PanelWaiting /> : null}>
               <ItemPanel
                 key={openId}
                 itemId={openId}
+                slideIn={!panelArrived}
                 work={work}
                 actions={actions}
                 onClose={closePanel}
@@ -1457,17 +1496,7 @@ const WorkScreen = ({
             itemsNow={itemsNow}
           />
         )}
-        <ViewBar {...views.bar} />
-        {views.emptyHint ? <ViewsEmptyHint /> : null}
-        <ViewRow toolbar={toolbar} />
-        {views.changes === null ? null : (
-          // On a phone Modified · Reset · Save view have a line of their own under the controls (views spec §2).
-          <ChangedCluster
-            changes={views.changes}
-            tight={false}
-            className="mt-2 mb-0 ml-0 self-start phone:hidden"
-          />
-        )}
+        {viewsTop}
         {noProject || work === null || allItems === undefined || allItems.length === 0 ? null : (
           <SummaryStrip
             project={shape}

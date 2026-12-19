@@ -3,7 +3,9 @@
  * reads, never UTC's. The zone is an argument so a test names one (`i18n/format.ts`).
  */
 import { describe, expect, test } from 'bun:test';
+import { SCHEDULE_AHEAD_MAX_DAYS, SCHEDULE_AHEAD_MIN_MS } from '@purlay/types';
 import { createFormatters } from '../../../i18n/format';
+import { DAY_MS } from '../../../lib/time';
 import { reminderBounds, reminderPresets, validateReminder } from './presets';
 
 const istanbul = createFormatters('en', 'Europe/Istanbul');
@@ -125,6 +127,17 @@ describe('the date and time a person types', () => {
     ['2028-01-01T10:00', 'far'],
   ] as const)('%p is refused as %s', (typed, reason) => {
     expect(validateReminder(typed, now, utc)).toEqual({ ok: false, reason });
+  });
+
+  test('every time the field accepts lies inside the API’s window', () => {
+    const { min, max } = reminderBounds(now, utc);
+    for (const bound of [min, max]) {
+      const checked = validateReminder(bound, now, utc);
+      if (!checked.ok) throw new Error(`${bound} was refused: ${checked.reason}`);
+      const ahead = new Date(checked.at).getTime() - now.getTime();
+      expect(ahead).toBeGreaterThanOrEqual(SCHEDULE_AHEAD_MIN_MS);
+      expect(ahead).toBeLessThanOrEqual(SCHEDULE_AHEAD_MAX_DAYS * DAY_MS);
+    }
   });
 
   test('the first minute that is far enough ahead is accepted', () => {

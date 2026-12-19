@@ -12,7 +12,11 @@ export type Zone = Pick<Formatters, 'isoDay' | 'inputValue' | 'instantOf'>;
 const MORNING = '09:00';
 const MONDAY = 1;
 
-/** How far ahead a reminder may be asked for (`API.md`: the scheduled messages' bounds). */
+/**
+ * How far ahead a typed reminder may be: the API's window (`SCHEDULE_AHEAD_MIN_MS` to
+ * `SCHEDULE_AHEAD_MAX_DAYS`) narrowed by a minute at each end, so a time the field accepts is
+ * still inside the window when the request arrives. The floor is a whole minute because the field has no seconds.
+ */
 const AHEAD_MIN_MS = MINUTE_MS;
 const AHEAD_MAX_MS = SCHEDULE_AHEAD_MAX_DAYS * DAY_MS - MINUTE_MS;
 

@@ -3,7 +3,6 @@ import { sql } from '@purlay/db';
 import type { ChatDb, ChatTx } from '../schema';
 import {
   MESSAGE_REMINDERS_MAX,
-  SCHEDULE_AHEAD_MAX_DAYS,
   type MessageReminder,
   type MessageReminderList,
 } from '@purlay/types';
@@ -13,7 +12,8 @@ import {
   visibleChannelIds,
   withinMessageHistory,
 } from '../channels/guard';
-import { DAY_MS, type Clock } from '../../../platform/clock';
+import type { Clock } from '../../../platform/clock';
+import { requireWithinScheduleWindow } from '../schedule-window';
 import { AppError } from '../../../platform/errors';
 import type { WorkspaceContext } from '../../../platform/tenancy';
 import { buildMessages, MESSAGE_COLUMNS, readBuilt } from '../messages/reader';
@@ -28,14 +28,7 @@ export const setReminder = async (
 ): Promise<MessageReminder> => {
   const { context } = await requireMessageById(tx, userId, messageId);
   const date = new Date(remindAt);
-  const ahead = date.getTime() - clock.now().getTime();
-  if (!Number.isFinite(ahead) || ahead < 5_000 || ahead > SCHEDULE_AHEAD_MAX_DAYS * DAY_MS) {
-    throw new AppError({
-      code: 'VALIDATION_FAILED',
-      message: 'Choose a future time within the next year.',
-      details: { fields: { remindAt: 'between five seconds and one year from now' } },
-    });
-  }
+  requireWithinScheduleWindow(date, clock.now(), 'remindAt');
   await tx
     .selectFrom('workspace_members')
     .select('user_id')

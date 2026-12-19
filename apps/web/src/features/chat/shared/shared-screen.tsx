@@ -1,7 +1,7 @@
 /** Workspace files and rendered web links, with source authorization on every page. */
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import type { SharedFilters } from '@purlay/types';
+import { SHARED_SEARCH_MAX, type SharedFilters } from '@purlay/types';
 import { Icon } from '../../../components/icon';
 import { useAccessRevision } from '../../../data/access-revision';
 import { useDescribeFailure } from '../../../data/failure';
@@ -177,7 +177,7 @@ const SharedView = ({
           <TextField
             label={t('shared.search')}
             type="search"
-            maxLength={256}
+            maxLength={SHARED_SEARCH_MAX}
             autoComplete="off"
             value={draft}
             hint={t(filters.view === 'files' ? 'shared.search.files' : 'shared.search.links')}

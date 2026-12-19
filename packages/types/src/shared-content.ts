@@ -52,9 +52,11 @@ export type SharedLinkItem = Static<typeof SharedLinkItem>;
 export const SharedItem = Type.Union([SharedFileItem, SharedLinkItem]);
 export type SharedItem = Static<typeof SharedItem>;
 
+/** The longest search text the files and links lists take; the web's search field stops typing at it. */
+export const SHARED_SEARCH_MAX = 256;
 export const SharedQuery = FromClient({
   view: Type.Union([Type.Literal('files'), Type.Literal('links')]),
-  q: Type.Optional(Type.String({ maxLength: 256, format: 'plain-text' })),
+  q: Type.Optional(Type.String({ maxLength: SHARED_SEARCH_MAX, format: 'plain-text' })),
   channelId: Type.Optional(Uuid),
   senderId: Type.Optional(Uuid),
   type: Type.Optional(SharedFileType),

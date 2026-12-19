@@ -823,8 +823,10 @@ export type NotificationPage = Static<typeof NotificationPage>;
  * D-23): printable characters, no spaces. Sealed at rest, never logged, never returned.
  */
 export const GITHUB_TOKEN_MAX = 255;
+/** The shape of a token: printable ASCII, no spaces. The request schema and the web's field both build from it. */
+export const GITHUB_TOKEN_PATTERN = '^[\\x21-\\x7e]+$';
 export const SetGitHubTokenRequest = FromClient({
-  token: Type.String({ minLength: 1, maxLength: GITHUB_TOKEN_MAX, pattern: '^[\\x21-\\x7e]+$' }),
+  token: Type.String({ minLength: 1, maxLength: GITHUB_TOKEN_MAX, pattern: GITHUB_TOKEN_PATTERN }),
 });
 export type SetGitHubTokenRequest = Static<typeof SetGitHubTokenRequest>;
 
@@ -1625,6 +1627,8 @@ export type MessageReminderList = Static<typeof MessageReminderList>;
 
 export const SCHEDULED_MESSAGES_MAX = 100;
 export const SCHEDULE_AHEAD_MAX_DAYS = 365;
+/** The nearest a scheduled message or a reminder may be set: the API refuses anything sooner. */
+export const SCHEDULE_AHEAD_MIN_MS = 5_000;
 export const ScheduledMessageState = Type.Union([
   Type.Literal('pending'),
   Type.Literal('sent'),

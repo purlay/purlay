@@ -4,13 +4,13 @@ import { Value } from '@sinclair/typebox/value';
 import {
   Uuid,
   SCHEDULED_MESSAGES_MAX,
-  SCHEDULE_AHEAD_MAX_DAYS,
   type ScheduleMessageRequest,
   type ScheduledMessage,
   type ScheduledMessageList,
 } from '@purlay/types';
 import { AppError } from '../../../platform/errors';
-import { DAY_MS, type Clock } from '../../../platform/clock';
+import type { Clock } from '../../../platform/clock';
+import { requireWithinScheduleWindow } from '../schedule-window';
 import {
   requireChannelById,
   requireChannelMember,
@@ -112,14 +112,7 @@ export const scheduleMessage = async (
   if (existing?.state === 'sent') throw alreadySent();
   const now = clock.now();
   const sendAt = new Date(input.sendAt);
-  const ahead = sendAt.getTime() - now.getTime();
-  if (!Number.isFinite(ahead) || ahead < 5_000 || ahead > SCHEDULE_AHEAD_MAX_DAYS * DAY_MS) {
-    throw new AppError({
-      code: 'VALIDATION_FAILED',
-      message: 'Choose a future time within the next year.',
-      details: { fields: { sendAt: 'between five seconds and one year from now' } },
-    });
-  }
+  requireWithinScheduleWindow(sendAt, now, 'sendAt');
   const attachmentIds = input.attachmentIds ?? [];
   if (input.content.trim() === '' && attachmentIds.length === 0) {
     throw new AppError({

@@ -26,7 +26,7 @@ import type { Logger } from '../../../platform/logging';
 import { atomicallyOn } from '../../../platform/transactions';
 import { recordAudit } from '../../../modules/audit/audit';
 import type { GitHubAppSettings } from '../../../modules/setup/settings';
-import { signedBy } from './webhook';
+import { DELIVERY_ID, EVENT_NAME, signedBy } from './webhook';
 import { finishOperation } from './github-issues';
 import { applyItemEvent, tell, type ItemEvent, type ThreadNotice } from './github-work-events';
 import type { EventBus } from '../../../platform/events';
@@ -48,9 +48,6 @@ export interface AppDelivery {
   readonly deliveryId: string | null;
   readonly body: Uint8Array;
 }
-
-const DELIVERY_ID = /^[0-9A-Za-z-]{1,64}$/;
-const EVENT_NAME = /^[a-z_]{1,64}$/;
 
 const InstallationEvent = Type.Object({
   action: Type.String({ maxLength: 64 }),

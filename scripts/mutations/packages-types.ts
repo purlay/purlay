@@ -486,6 +486,22 @@ export const PACKAGES_TYPES: readonly Mutation[] = [
     tests: ['packages/types/src/projects-tree.test.ts'],
   },
   {
+    id: 'projects-tree-due-finished-work-is-overdue',
+    why: 'finished work whose due day has passed is grouped as Overdue, so the List calls done work late (MW3, D-445)',
+    file: 'packages/types/src/projects-tree.ts',
+    find: "  if (due < today) return isOverdue(item, today) ? 'overdue' : 'earlier';",
+    replace: "  if (due < today) return 'overdue';",
+    tests: ['packages/types/src/projects-tree.test.ts'],
+  },
+  {
+    id: 'projects-tree-due-week-ends-on-saturday',
+    why: 'the week of the due groups ends on Saturday, so work due on Sunday is put in Next week (D-445)',
+    file: 'packages/types/src/projects-tree.ts',
+    find: '  const sunday = addDays(mondayOf(today), 6);',
+    replace: '  const sunday = addDays(mondayOf(today), 5);',
+    tests: ['packages/types/src/projects-tree.test.ts'],
+  },
+  {
     id: 'projects-tree-update-ignores-a-later-key',
     why: 'a change to the second key of a chain keeps the tree as it was, so the item stays out of place until the page is opened again (D-432)',
     file: 'packages/types/src/projects-tree.ts',

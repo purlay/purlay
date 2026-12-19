@@ -1650,6 +1650,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/views/view-state.test.ts'],
   },
   {
+    id: 'projects-list-totals-count-stages',
+    why: "the List's totals count its stages as items, so the row says more work than the List holds and its share done is off (D-445)",
+    file: 'apps/web/src/features/projects/views/tree-lines.ts',
+    find: '    if (!isWork(work.project, item)) continue;\n    items += 1;',
+    replace: '    items += 1;',
+    tests: ['apps/web/src/features/projects/views/tree-lines.test.ts'],
+  },
+  {
     id: 'projects-my-work-context-menu-chosen-ignored',
     why: 'a right click on a My work row among several chosen acts on that row alone, not on the rows chosen (D-417)',
     file: 'apps/web/src/features/projects/my-work/my-work-context-menu.tsx',

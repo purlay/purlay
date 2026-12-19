@@ -1,5 +1,7 @@
 # D-433. The List's columns are one model, shown, ordered and sized per view — amends D-429, D-431
 
+*Amended by D-440: the heads themselves resize (a grip on the edge that moves, the width on the frame alone until let go), move (dragged among the others) and open a column menu (its sorts, Move left / right, Hide, Reset width, Width… from the keyboard).*
+
 **Decided (the owner, 2026-12-17: the List table design and its plan v2, issue #1858; this is its fifth pull request, 5a).** The
 List drew a fixed set of columns from a list of fields and a set of width classes, narrowed them at 1360 px and dropped Priority
 below 1180 px. Fields could only show or hide them, as a menu. A saved view could keep `columns` since D-431, but this build wrote

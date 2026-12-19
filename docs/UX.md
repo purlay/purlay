@@ -1170,6 +1170,8 @@ field, a menu or a dialog (the item panel excepted) has the focus, never with a 
 | `J` `K` | The open panel | The next / previous item in the view's order |
 | `Space`, `Shift+Space`, `Shift+↑` `Shift+↓`, `Ctrl/⌘ A`, `Esc` | A List or My work row, a Board card | Choose it, choose the rows from the last one chosen, grow a range a row at a time (past headings; on the Board down the card's column), choose every row shown (in My work, of the focused section; on the Board, the card's column), let them go (D-416) |
 | `Enter`, `Space`; `Shift+Enter`, `Shift+Space` | A focused List column head (↑ from the first line) | Sort the List by that column alone, again to turn it, a third time back to Manual order; with Shift, add it to the sort (up to three keys) or turn it where it stands, as Shift+click does (D-432) |
+| `Shift+F10` · `ContextMenu` · `Alt+↓` (`⌥` on macOS) | A focused List column head | The column's menu, under the head: Sort ascending / descending, Add to or Flip in the sort, Remove from the sort, Move left / right, Hide column, Narrower / Wider (32px a press, the menu staying open), Reset width, Width…; Escape gives the focus back to the head. Alt+↓ there is the menu's, never chat's next unread channel (D-440) |
+| `←` `→`, `Shift+←` `Shift+→`; `Enter`, `Esc` | A List column head after **Width…** | Narrow or widen the column 4px a step, 32px with Shift, within its bounds, its width shown beside its name and said; Enter keeps it (the focus leaving keeps it too), Escape puts it back (D-440) |
 | `↑` `↓`; `Alt+↑` `Alt+↓` (`⌥` on macOS) | A column's box in the List's **Fields** | Walk the columns; move the focused column a place, the focus staying on it, said politely ("Status moved to place 3"); Item stays first (D-433) |
 | `Alt+↑` `Alt+↓` (`⌥` on macOS) | A focused List row, or a control in it | Move it up or down among its siblings in the manual order (design §6.28), the row keeping the focus; the row takes the chord, so chat's Previous / next unread channel is not run from there (the shortcuts sheet says each chord's scope). Also **Move up** / **Move down** in the item menu |
 
@@ -1355,6 +1357,18 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   its width at any window (D-433): wider than the frame, the rows scroll sideways with the box and Item pinned at the left
   (Item at most 40 % of the frame, nothing pinned past half of it), Item's edge firming once scrolled, and a stage or group
   heading held in sight. A person's column 64 px wide or less shows faces alone.
+- **A List column head resizes, moves and has a menu** (D-440). Its grip, 8px across the edge that moves (24px for a coarse
+  pointer), shows as a thin line on the head's hover and in the focus colour while held: where the columns leave room in the
+  frame, Item takes it, so every column after Item moves its start edge and the grip is there (Item then has none); where they
+  fill or overflow the frame, the grip is on each column's end edge, Item's too. A drag follows the pointer in 4px steps within
+  the column's bounds, stops where the edge would leave the pointer (Item at its own width, or the columns just fitting), is
+  said once let go, and Escape puts it back; a double click gives the standard width back. A head dragged among the others
+  (not Item, not the box) leaves itself faint and shows a 2px line in the focus colour where it would land; Escape puts it
+  back. The chevron (on hover and focus; always for a coarse pointer; out of the head's name and the tab order), a right click,
+  or Shift+F10, the menu key or Alt+↓ on the focused head open the column's menu (keys above); Narrower and Wider there change a width a press at a time, with no drag or key. Item's has its sorts and its
+  width alone. Width… resizes from the keyboard, its width beside the head's name while it does. Every change is the view's
+  (`cols=`, `w=`, `sort=`), said politely, and a resize draws no row again until it is let go. Group by from the menu waits for
+  grouping by priority and due.
 - Chat keeps its own buttons until its redesign.
 
 ---

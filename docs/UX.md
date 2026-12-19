@@ -1382,7 +1382,8 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   under it (Enter saves · Esc cancels · Tab saves and moves on); trimmed, 1–200 characters, its reason said beside it as it is typed, and
   Enter keeps it open on a reason. The estimate's field is a 200px card under its cell ("Like 2h, 90m or 1:30. Up to 999h";
   empty clears it). Enter saves, Tab saves and moves on, Escape cancels; a title left by a click elsewhere saves (an invalid
-  one is put back with "Title of OM-12 not saved"), a press outside the estimate's card cancels it, as a menu's does. A save
+  one is put back with "Title of OM-12 not saved"), a press outside the estimate's card cancels it, as a menu's does, while the focus taken by what a page chord opens (⌘K) saves
+  it and the palette's Escape gives the focus back to the cell. A save
   is painted at once and said in a toast with Undo ("Title of OM-12 set to “…”"); one the network never carried puts the cell
   back and says so once, in a toast with **Try again**.
 - The List's tree and the Overview's table sit in one soft frame (`table-border`, a card's corners) on the page's ground.

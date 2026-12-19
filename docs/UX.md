@@ -1346,6 +1346,19 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   `w=` in the address; an old `fields=` link still opens), so Modified says it and a saved view keeps its columns, their order
   and widths. A List view saved before Start and Estimate existed opens as it always did, without them, until someone shows them. Start and Estimate are read-only: a day as Due writes it, and the estimate's words at the column's end edge. A grouped List's
   headings say beside their count how many items are late, their estimate and the share done (not under a status).
+- **Grouping, folds and totals** (D-445). Group: Stage (the plan), Status, Assignee, Priority (Urgent, High, Medium, Low, No
+  priority) and Due date (Overdue, Today, This week, Next week, Later, Earlier, No due date — by the workspace's day, a week
+  Monday to Sunday; finished work whose day has passed is Earlier, never Overdue). At a desk every stage and group heading is a
+  40 px band (`table-group`) holding a chevron and the group's pill (28 px, its hue, its count inside), with a 1 px
+  `edge-strong` rule over it where rows end above; then the late count in red, the estimate, and a 48 px bar of the share done
+  (64 px under a stage; full is green) — none of the share under Status, only the pill under Due. A click on a heading, Enter, or
+  ← → fold and open it (→ on an open one goes to its first item, ← on an item at its top goes back up); the folds are this
+  device's, per person, project and grouping, and **Fold every group / Open every group** in the Group menu fold them all (the
+  plan's stages and its loose items too). Grouping is said politely with its count of groups; a fold too. While a group's rows
+  scroll under the column heads, a copy of its heading is held there (hidden from a screen reader, out of the tab order, its
+  chevron folding by pointer); the real heading row stays in its place for the keys. Under the rows, sticky at the frame's foot,
+  a row of **totals** of the work shown, folded or not: items shown, the share done, people, late, the estimate; the chosen
+  rows' bar stands above it. A phone keeps its headings as they were and draws no totals.
 - The List's tree and the Overview's table sit in one soft frame (`table-border`, a card's corners) on the page's ground.
 - **The List's head is a row of the grid** (D-429): its column names sit inside the scroller, sticky at its top, a shadow under
   them once rows run beneath; each is a column header, and the one the sort follows says it (`aria-sort`); a click, Shift+click, Enter or
@@ -1353,7 +1366,7 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   reaches the head (Item, or the head left last), ← → Home End walk it, ↓ or Escape go back; the rows and heads keep one tab stop
   between them (a stage row's buttons and the focused row's status pill are still stops of their own). A row the keys reach stops
   8px clear of the head and of the chosen rows' bar; a row pressed with the pointer stays where it is, so the click lands. The List is a tree grid in every grouping (a group's head
-  level 1, expanded), a chosen row says selected and the row open in the panel current. No head on a phone. Every column keeps
+  level 1, expanded or folded), a chosen row says selected and the row open in the panel current. No head on a phone. Every column keeps
   its width at any window (D-433): wider than the frame, the rows scroll sideways with the box and Item pinned at the left
   (Item at most 40 % of the frame, nothing pinned past half of it), Item's edge firming once scrolled, and a stage or group
   heading held in sight. A person's column 64 px wide or less shows faces alone.
@@ -1367,8 +1380,8 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   back. The chevron (on hover and focus; always for a coarse pointer; out of the head's name and the tab order), a right click,
   or Shift+F10, the menu key or Alt+↓ on the focused head open the column's menu (keys above); Narrower and Wider there change a width a press at a time, with no drag or key. Item's has its sorts and its
   width alone. Width… resizes from the keyboard, its width beside the head's name while it does. Every change is the view's
-  (`cols=`, `w=`, `sort=`), said politely, and a resize draws no row again until it is let go. Group by from the menu waits for
-  grouping by priority and due.
+  (`cols=`, `w=`, `sort=`), said politely, and a resize draws no row again until it is let go. Status, Assignee, Priority and
+  Due's menus group by their column (D-445); the column the List is grouped by already says so, off.
 - Chat keeps its own buttons until its redesign.
 
 ---

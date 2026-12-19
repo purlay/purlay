@@ -2,6 +2,8 @@
 
 *Amended by D-432: the web writes `sorts` (and `sort` for one key in its natural direction) and draws every stored sort key and whole chains; only columns, a grouping the List lacks, or a chain holding `manual` still open as the nearest view with Save as new alone.*
 
+*Amended by D-445: the List groups by priority and due, so a view grouped by either is drawn as it is; only a grouping by label still maps to the stage tree.*
+
 *Amended by D-433: the web writes `columns` for a List view and opens a view whose columns it draws as itself; only an unknown column key still opens as the nearest view with Save as new alone.*
 
 *Amended by D-439: `SAVED_VIEW_GROUPS` gains `label` (by each item's first label) and the filter gains `labels`; a build that draws neither keeps such a view and never saves over it.*

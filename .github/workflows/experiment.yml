@@ -71,7 +71,8 @@ jobs:
       # main on the same runner, is taken on every leg and its verdict on identical code can be read.
       - name: a history every number regresses against
         if: matrix.variant == 'identical-forced'
-        run: bun -e "import { MEASURES } from './apps/api/src/cli/budget-browser'; const run = Object.fromEntries(MEASURES.filter((m) => m.context !== true).map((m) => [m.name, 1])); await Bun.write('.budget/browser-chromium-dark.json', JSON.stringify({ history: [run, run, run] }));"
+        run: |
+          bun -e "import { MEASURES } from './apps/api/src/cli/budget-browser'; const run = Object.fromEntries(MEASURES.filter((m) => m.context !== true).map((m) => [m.name, 1])); await Bun.write('.budget/browser-chromium-dark.json', JSON.stringify({ history: [run, run, run] }));"
       - name: the browser measurements, alone
         run: bun run test:e2e -- --workers=1
         env:

@@ -38,6 +38,14 @@ export const API_CLI: readonly Mutation[] = [
     tests: ['apps/api/src/cli/budget-browser.test.ts'],
   },
   {
+    id: 'browser-main-ask-lost-without-an-output',
+    why: 'with nowhere to write that main must be measured, the step that asks passes and the regression is never judged (D-443)',
+    file: 'apps/api/src/cli/budget-browser.ts',
+    find: "  if (file === undefined || file === '')\n",
+    replace: '  if (false)\n',
+    tests: ['apps/api/src/cli/budget-browser.test.ts'],
+  },
+  {
     id: 'browser-main-asked-to-clear-a-measure-that-stopped',
     why: 'a browser number that stopped being measured sends the pipeline to measure main, which can only clear numbers, and the step asking for it passes (D-443)',
     file: 'apps/api/src/cli/budget-browser.ts',

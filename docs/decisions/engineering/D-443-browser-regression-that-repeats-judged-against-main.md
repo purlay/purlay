@@ -34,8 +34,9 @@ same minute on another runner, measured 53.5 ms; #1934 (the chat feed's motion) 
   own value there, by the steady rule (1.5×, 10 ms, the 20 ms floor). A slow machine slows main as much; a slower change
   is slower than main wherever it runs. The numbers that held are printed beside main's and not judged.
 - A missing number still fails at once: main cannot explain a measurement that stopped. Main measured nothing on the
-  runner, or its measuring step failed, is a failure, never a pass. A pull request that changes the Playwright version
-  cannot measure main against the browser server its own version started; if its numbers also regress twice, it fails.
+  runner, or its measuring step failed, is a failure, never a pass, and so is an ask for main with no `GITHUB_OUTPUT` to
+  write it to. A leg the third look failed keeps main's numbers as an artifact of their own. A pull request that
+  changes the Playwright version cannot measure main against the browser server its own version started; if its numbers also regress twice, it fails.
 - Main is the commit `api-measurements` measures as main (`ci:latency-reference`, D-49 as amended 2026-12-12): a pull
   request's base, a queue entry's group base, the weekly run the commit before main's head, and a push the last commit
   whose push passed these measurements, kept a leg each (`budget-browser-passed-s<shard>-<project>-`). A regression that

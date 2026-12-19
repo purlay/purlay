@@ -740,6 +740,16 @@ jobs:
             apps/web/playwright-report
             apps/web/test-results
           retention-days: 7
+      # Main's numbers on this runner, beside the report, when the third look failed the leg (D-443). An artifact of its
+      # own: a path outside `apps/web` in the report would move every report's files under `apps/web/`.
+      - name: keep main's measurements on this runner
+        if: failure() && matrix.part == 'measurements' && steps.budget.outputs.main == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: main-measurements-${{ matrix.project }}-${{ matrix.shard }}
+          path: .budget/main-source/apps/web/test-results/performance
+          include-hidden-files: true
+          retention-days: 7
 
       - name: stop the browser server
         if: always() && env.CI_BROWSER_CONTAINER_ID != ''

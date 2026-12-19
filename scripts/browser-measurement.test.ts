@@ -277,6 +277,13 @@ describe('the browser job', () => {
     // Measured exactly as the change was: its shard's files, alone, on one worker.
     expect(steps[measuring]?.run).toBe(steps[alone]?.run);
     expect(steps[measuring]?.env).toEqual(steps[alone]?.env);
+    // A leg the third look failed keeps main's numbers, apart from the report, whose layout stays `apps/web`'s.
+    const mainKept = steps.find((step) => step.name === "keep main's measurements on this runner");
+    expect(mainKept?.if).toBe(`failure() && ${asked}`);
+    expect(mainKept?.with?.['path']).toBe('.budget/main-source/apps/web/test-results/performance');
+    expect(mainKept?.with?.['name']).toBe(
+      'main-measurements-${{ matrix.project }}-${{ matrix.shard }}',
+    );
     // Judged by the change's own command, against the same history, with main's numbers beside it.
     expect(steps[verdict]?.run).toBe(
       steps[budget]?.run?.replace(

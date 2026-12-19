@@ -126,21 +126,80 @@ export interface ListTotals {
   readonly estimateMinutes: number;
 }
 
-export const listTotals = (work: Pick<ProjectWork, 'project' | 'items' | 'today'>): ListTotals => {
-  let items = 0;
-  let done = 0;
-  let overdue = 0;
-  let estimateMinutes = 0;
-  const people = new Set<string>();
-  for (const item of work.items) {
-    if (!isWork(work.project, item)) continue;
-    items += 1;
-    if (item.state === 'done') done += 1;
-    if (isOverdue(item, work.today)) overdue += 1;
-    estimateMinutes += item.estimateMinutes ?? 0;
-    if (item.assigneeId !== null) people.add(item.assigneeId);
+/** The List's totals with what they were counted from, so the next count can start from them. */
+export interface CountedTotals {
+  readonly project: ProjectWork['project'];
+  readonly items: ProjectWork['items'];
+  readonly today: string;
+  readonly totals: ListTotals;
+  readonly done: number;
+  /** How many of the work's items each person is given, so one taken off can tell whether they still have any. */
+  readonly people: ReadonlyMap<string, number>;
+}
+
+/**
+ * The List's totals after a change (#1966), as the overdue count is made (`overdueCountOf`, D-369): counted on every change of
+ * a 5 000-item List, so from the last count when the items are the same ones in the same places, only the rows that are new
+ * objects weighed again; else counted whole.
+ */
+export const listTotalsOf = (
+  was: CountedTotals | null,
+  work: Pick<ProjectWork, 'project' | 'items' | 'today'>,
+): CountedTotals => {
+  const { project, items, today } = work;
+  if (was !== null && was.items === items && was.project === project && was.today === today)
+    return was;
+  const alike =
+    was !== null &&
+    was.project === project &&
+    was.today === today &&
+    was.items.length === items.length;
+  const tally = alike
+    ? {
+        items: was.totals.items,
+        done: was.done,
+        overdue: was.totals.overdue,
+        estimateMinutes: was.totals.estimateMinutes,
+        people: new Map(was.people),
+      }
+    : { items: 0, done: 0, overdue: 0, estimateMinutes: 0, people: new Map<string, number>() };
+  const weigh = (item: SnapshotItem, sign: 1 | -1): void => {
+    if (!isWork(project, item)) return;
+    tally.items += sign;
+    if (item.state === 'done') tally.done += sign;
+    if (isOverdue(item, today)) tally.overdue += sign;
+    tally.estimateMinutes += sign * (item.estimateMinutes ?? 0);
+    if (item.assigneeId === null) return;
+    const given = (tally.people.get(item.assigneeId) ?? 0) + sign;
+    if (given === 0) tally.people.delete(item.assigneeId);
+    else tally.people.set(item.assigneeId, given);
+  };
+  if (alike) {
+    for (let at = 0; at < items.length; at++) {
+      const before = was.items[at];
+      const now = items[at];
+      if (before === now) continue;
+      if (now === undefined || before?.id !== now.id) return listTotalsOf(null, work);
+      weigh(before, -1);
+      weigh(now, 1);
+    }
+  } else {
+    for (const item of items) weigh(item, 1);
   }
-  return { items, doneShare: shareOf(done, items), people: people.size, overdue, estimateMinutes };
+  return {
+    project,
+    items,
+    today,
+    done: tally.done,
+    people: tally.people,
+    totals: {
+      items: tally.items,
+      doneShare: shareOf(tally.done, tally.items),
+      people: tally.people.size,
+      overdue: tally.overdue,
+      estimateMinutes: tally.estimateMinutes,
+    },
+  };
 };
 
 /** The words a group's heading is titled with, in the screen's language. */

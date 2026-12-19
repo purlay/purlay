@@ -100,10 +100,11 @@ import {
   inPlanOrder,
   keyOfLine,
   linesOf,
-  listTotals,
+  listTotalsOf,
   patchedLines,
   stageCount,
   withAddUnder,
+  type CountedTotals,
   type Drawn,
   type GroupLine,
   type GroupWords,
@@ -327,11 +328,17 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       user.id,
     ],
   );
-  // What the List's foot says of the work shown (D-445): counted from the items whenever they change, the one-item path too.
-  const totals = useMemo(
-    () => listTotals({ project: work.project, items: work.items, today: work.today }),
-    [work.project, work.items, work.today],
-  );
+  // What the List's foot says of the work shown (D-445): counted from the last count on a change, where only the changed rows
+  // are weighed again (#1966).
+  const totalsKept = useRef<CountedTotals | null>(null);
+  const totals = useMemo(() => {
+    totalsKept.current = listTotalsOf(totalsKept.current, {
+      project: work.project,
+      items: work.items,
+      today: work.today,
+    });
+    return totalsKept.current.totals;
+  }, [work.project, work.items, work.today]);
   // The rows, drawn again only from what they are drawn from: an item opened in the panel or a note beside another row leaves
   // them as they were, and a change of a few items that moves nothing swaps those rows in (`patchedLines`) — 5 000 rows are not
   // walked again for one status (D-369).

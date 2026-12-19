@@ -17,6 +17,7 @@ import {
   movedAmongShown,
   placedAmongShown,
   shownOrder,
+  shownPlace,
   snapWidth,
   widthOf,
   widthsAddress,
@@ -173,6 +174,15 @@ describe('order', () => {
       'due',
       'status',
     ]);
+  });
+
+  test('a shown column’s place counts from 1 with Item first; the box is not one, a hidden column has none', () => {
+    const hidden = new Set(['assignee']);
+    const order = ['due', 'assignee', 'status'];
+    expect(shownPlace(order, hidden, ITEM_COLUMN)).toBe(1);
+    expect(shownPlace(order, hidden, 'due')).toBe(2);
+    expect(shownPlace(order, hidden, 'status')).toBe(3);
+    expect(shownPlace(order, hidden, 'assignee')).toBe(0);
   });
 
   test('the shown columns as an address lists them, Item left out', () => {

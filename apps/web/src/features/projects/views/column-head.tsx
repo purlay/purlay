@@ -37,6 +37,7 @@ import {
   movedAmongShown,
   placedAtShown,
   shownOrder,
+  shownPlace,
   snapWidth,
   widthOf,
   withWidth,
@@ -358,7 +359,7 @@ export const ColumnHeads = ({
         { order: next },
         t('projects.toolbar.fieldsMoved', {
           name: nameOf(key),
-          place: shownOrder(next, hiddenSet).indexOf(key) + 2,
+          place: shownPlace(next, hiddenSet, key),
         }),
       );
     };
@@ -591,7 +592,7 @@ export const ColumnHeads = ({
                 { order: next },
                 t('projects.toolbar.fieldsMoved', {
                   name: nameOf(key),
-                  place: shownOrder(next, hiddenSet).indexOf(key) + 2,
+                  place: shownPlace(next, hiddenSet, key),
                 }),
               );
             }}

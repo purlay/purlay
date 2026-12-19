@@ -248,6 +248,16 @@ export const placedAtShown = (
   return next.every((each, index) => each === shown[index]) ? order : withShownOrder(order, next);
 };
 
+/**
+ * A shown column's place as a person counts the List's columns, from 1 with Item first and the box not one: the place a moved
+ * column's announcement names (D-433, D-440). 0 for a column not shown.
+ */
+export const shownPlace = (
+  order: readonly string[],
+  hidden: ReadonlySet<string>,
+  key: string,
+): number => [ITEM_COLUMN, ...shownOrder(order, hidden)].indexOf(key) + 1;
+
 /** The columns drawn: the box, Item, then the shown ones in order (D-429's `aria-colindex` places). */
 export const drawnColumns = (
   order: readonly string[],

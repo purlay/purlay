@@ -202,10 +202,10 @@ interface ReadTarget {
  * reads and the numbers it counts are a read's, and a reply whose notification still waits stays
  * unread (D-147).
  *
- * **Set-based:** the statements are the same four for one channel or fifty — lock the memberships
- * together with each channel's newest message, read their scopes, then read the notifications, save
- * the scopes and recount the counters of all the channels that move, one statement each. Which
- * channels move and to where is decided in memory, by the rules of `markRead`.
+ * **Set-based:** the statements are the same for one channel or fifty — lock the memberships, then
+ * read each channel's newest message and their scopes (after the locks, as `markRead` does), then read
+ * the notifications, save the scopes and recount the counters of all the channels that move, one
+ * statement each. Which channels move and to where is decided in memory, by the rules of `markRead`.
  *
  * **The memberships are locked first, in one order** — by channel, as the inbox's read takes them —
  * so two of these at once, or one beside a read of one channel, take turns instead of each holding a
@@ -230,14 +230,9 @@ export const markAllRead = async (
       unread_count: number;
       unread_mention_count: number;
       state_version: number;
-      newest_id: string | null;
     }>`
       select member.channel_id, member.last_read_message_id, member.unread_count,
-        member.unread_mention_count, member.state_version,
-        (select newest.id from messages newest
-          where newest.channel_id = member.channel_id
-            and ${withinMessageHistory(executor, context, 'newest')}
-          order by newest.id desc limit 1) as newest_id
+        member.unread_mention_count, member.state_version
       from channel_members member
       where member.user_id = ${context.userId} and member.channel_id = any(${visibleIds}::uuid[])
         and member.unread_count > 0
@@ -247,27 +242,39 @@ export const markAllRead = async (
   ).rows;
   if (waiting.length === 0) return [];
 
-  // Read after the locks are held, so a read of one of these channels that just committed is seen.
+  // Both read after the locks are held: a send or a read of one of these channels that waited for a
+  // lock has committed by now, and its message and its scope are seen.
+  const waitingIds = waiting.map((member) => member.channel_id);
+  const newestIds = new Map(
+    (
+      await sql<{ channel_id: string; newest_id: string }>`
+        select channels.channel_id, newest.id as newest_id
+        from unnest(${waitingIds}::uuid[]) as channels(channel_id)
+        cross join lateral (
+          select message.id from messages message
+          where message.channel_id = channels.channel_id
+            and ${withinMessageHistory(executor, context, 'message')}
+          order by message.id desc limit 1
+        ) as newest
+      `.execute(executor)
+    ).rows.map((row) => [row.channel_id, row.newest_id]),
+  );
   const scopes = new Map(
     (
       await executor
         .selectFrom('channel_read_scopes')
         .select(['channel_id', 'unread_since', 'thread_read_baseline_id'])
         .where('user_id', '=', context.userId)
-        .where(
-          'channel_id',
-          'in',
-          waiting.map((member) => member.channel_id),
-        )
+        .where('channel_id', 'in', waitingIds)
         .execute()
     ).map((scope) => [scope.channel_id, scope]),
   );
 
   const targets = new Map<string, ReadTarget>();
   for (const member of waiting) {
-    const newest = member.newest_id;
+    const newest = newestIds.get(member.channel_id);
     // A count with no message left to read past has no position to move to: answered as it is.
-    if (newest === null) continue;
+    if (newest === undefined) continue;
     const scope = scopes.get(member.channel_id);
     const current = member.last_read_message_id;
     const previousThreadBaseline =

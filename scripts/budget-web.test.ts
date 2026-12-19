@@ -471,6 +471,7 @@ describe("where each module's code is", () => {
       'features/projects/views/close-stage-dialog.tsx',
       'features/projects/views/collapsed-columns.ts',
       'features/projects/views/column-change.ts',
+      'features/projects/views/column-head.tsx',
       'features/projects/views/column-hues.ts',
       'features/projects/views/column-summary.ts',
       'features/projects/views/fields-popover.tsx',

@@ -55,7 +55,7 @@ export interface MovementQuery {
   readonly following: boolean;
   /** The connection is open and past its catch-up, and the feed reaches the present (not a window around a link). */
   readonly live: boolean;
-  /** Milliseconds since the last message from somebody else was appended. */
+  /** Milliseconds since the last message from somebody else arrived (`arrivedFromOthers`). */
   readonly sinceLastArrival: number;
 }
 
@@ -69,6 +69,26 @@ const appendedTo = (previous: DrawnFeed, items: readonly FeedItem[]): FeedItem[]
       !previous.keys.has(item.key) &&
       (previous.last === null || item.key > previous.last),
   );
+
+/**
+ * Whether a message from somebody else arrived in this change: one new below the oldest message drawn, whether appended or
+ * delivered late and drawn above the newest — a burst's messages can land out of order, and each is part of the burst. A
+ * page of history read in above is not an arrival.
+ */
+const arrivedFromOthers = (
+  previous: DrawnFeed,
+  items: readonly FeedItem[],
+  meId: string,
+): boolean => {
+  const oldest = items.find((item) => item.kind === 'message' && previous.keys.has(item.key));
+  return items.some(
+    (item) =>
+      item.kind === 'message' &&
+      !previous.keys.has(item.key) &&
+      (oldest === undefined || item.key > oldest.key) &&
+      !isMine(item.message, meId),
+  );
+};
 
 /** The rows that move in this change, by key; none for anything that came in bulk or while the reader was elsewhere. */
 export const feedMovements = ({
@@ -199,12 +219,7 @@ export const useFeedMotion = ({
       drawn.current = null;
       return;
     }
-    if (
-      previous !== null &&
-      appendedTo(previous, items).some(
-        (item) => item.kind === 'message' && !isMine(item.message, meId),
-      )
-    )
+    if (previous !== null && arrivedFromOthers(previous, items, meId))
       lastArrival.current = ports.clock.now().getTime();
     // Played once per decision: the feed drawn again with the same rows plays nothing again.
     if (current.size > 0 && played.current !== current) {

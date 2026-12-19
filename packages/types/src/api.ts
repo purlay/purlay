@@ -823,6 +823,7 @@ export type NotificationPage = Static<typeof NotificationPage>;
  * D-23): printable characters, no spaces. Sealed at rest, never logged, never returned.
  */
 export const GITHUB_TOKEN_MAX = 255;
+/** The shape of a token: printable ASCII, no spaces. The request schema and the web's field both build from it. */
 export const GITHUB_TOKEN_PATTERN = '^[\\x21-\\x7e]+$';
 export const SetGitHubTokenRequest = FromClient({
   token: Type.String({ minLength: 1, maxLength: GITHUB_TOKEN_MAX, pattern: GITHUB_TOKEN_PATTERN }),

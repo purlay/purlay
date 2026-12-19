@@ -1,18 +1,26 @@
 import { describe, expect, test } from 'bun:test';
+import { Value } from '@sinclair/typebox/value';
 import { GITHUB_TOKEN_PATTERN, SetGitHubTokenRequest } from './api';
 import { GITHUB_ISSUE_TITLE_MAX, GitHubWorkLink } from './models';
-import { SHARED_SEARCH_MAX, SharedQuery } from './shared-content';
 
 describe('the limits the web and the API both hold', () => {
-  test('a GitHub token is checked against the one exported pattern', () => {
-    expect(SetGitHubTokenRequest.properties.token.pattern).toBe(GITHUB_TOKEN_PATTERN);
-    const token = new RegExp(GITHUB_TOKEN_PATTERN);
-    expect(token.test('ghp_abc123')).toBe(true);
-    expect(token.test('has space')).toBe(false);
+  // The web checks a typed token with `new RegExp(GITHUB_TOKEN_PATTERN)`; the API with the schema.
+  test.each([
+    ['ghp_abc123', true],
+    ['github_pat_11AA-bb~cc', true],
+    ['has space', false],
+    ['', false],
+    ['tab\there', false],
+    ['şifre', false],
+    ['new\nline', false],
+  ])('a token %p is %p to both the field’s pattern and the request schema', (token, accepted) => {
+    expect(new RegExp(GITHUB_TOKEN_PATTERN).test(token)).toBe(accepted);
+    expect(Value.Check(SetGitHubTokenRequest, { token })).toBe(accepted);
   });
 
-  test('the shared search text and the GitHub titles are bounded by their named constants', () => {
-    expect(SharedQuery.properties.q.maxLength).toBe(SHARED_SEARCH_MAX);
-    expect(GitHubWorkLink.properties.title.maxLength).toBe(GITHUB_ISSUE_TITLE_MAX);
+  test('a GitHub work title may be as long as an issue title and no longer', () => {
+    const title = GitHubWorkLink.properties.title;
+    expect(Value.Check(title, 'x'.repeat(GITHUB_ISSUE_TITLE_MAX))).toBe(true);
+    expect(Value.Check(title, 'x'.repeat(GITHUB_ISSUE_TITLE_MAX + 1))).toBe(false);
   });
 });

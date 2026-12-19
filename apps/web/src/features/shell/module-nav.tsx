@@ -241,9 +241,19 @@ const Sections = ({
   readonly go: Go;
 }): React.JSX.Element => {
   const { t, format } = useI18n();
+  // An open section whose rows are still coming holds a skeleton of two lines, and its rows will be however many they are: a
+  // section under it would be pushed down when they land (a layout shift, D-369), so it waits with it and appears once they
+  // have. A folded section's height does not depend on its rows, and a failed list says so at its own height.
+  const waiting = sections.findIndex((section) => {
+    const folded = section.fold !== undefined && !open.has(section.id);
+    if (section.rows !== true || folded) return false;
+    const rows = data.rows[section.id];
+    return rows === undefined || rows.kind === 'loading';
+  });
+  const shown = waiting === -1 ? sections : sections.slice(0, waiting + 1);
   return (
     <>
-      {sections.map((section, index) => {
+      {shown.map((section, index) => {
         const folded = section.fold !== undefined && !open.has(section.id);
         const rows = section.rows === true ? data.rows[section.id] : undefined;
         const count = rows?.kind === 'ready' ? rows.count : undefined;

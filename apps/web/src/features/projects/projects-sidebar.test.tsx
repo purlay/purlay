@@ -432,6 +432,39 @@ describe('projects’ sidebar', () => {
     expect(within(sidebarOf(view)).getByRole('status')).toBeDefined();
   });
 
+  test('a section under a list that waits waits with it, so the rows arriving push nothing down (D-369)', async () => {
+    let answer: (overview: ProjectOverview) => void = () => undefined;
+    const view = await visit(
+      '/w/acme/projects/none',
+      serving(['chat', 'projects'], {
+        projectOverview: () =>
+          new Promise((resolve) => {
+            answer = resolve;
+          }),
+        projects: () => Promise.resolve({ data: [anArchived(1, 'Yaz kampanyası')], nextCursor: null }),
+      }),
+    );
+    const sidebar = sidebarOf(view);
+    expect(within(sidebar).getByRole('status')).toBeDefined();
+    expect(within(sidebar).queryByRole('button', { name: /^Archived/ })).toBeNull();
+    answer(OVERVIEW);
+    await settle();
+    expect(projectNames(view)).toHaveLength(5);
+    expect(within(sidebar).getByRole('button', { name: /^Archived/ })).toBeDefined();
+  });
+
+  test('a list that failed is said where it stands, and the sections under it are drawn', async () => {
+    const view = await visit(
+      '/w/acme/projects/none',
+      serving(['chat', 'projects'], {
+        projectOverview: () => Promise.reject(new ApiError(503, 'DATABASE_UNAVAILABLE', 'down')),
+      }),
+    );
+    const sidebar = sidebarOf(view);
+    expect(within(sidebar).getByRole('alert')).toBeDefined();
+    expect(within(sidebar).getByRole('button', { name: /^Archived/ })).toBeDefined();
+  });
+
   test('a list that cannot load says so with Retry where it stands, and the screen beside it stays', async () => {
     let fail = true;
     const view = await visit(

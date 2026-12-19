@@ -1653,8 +1653,16 @@ export const WEB_FEATURES: readonly Mutation[] = [
     id: 'projects-list-totals-count-stages',
     why: "the List's totals count its stages as items, so the row says more work than the List holds and its share done is off (D-445)",
     file: 'apps/web/src/features/projects/views/tree-lines.ts',
-    find: '    if (!isWork(work.project, item)) continue;\n    items += 1;',
-    replace: '    items += 1;',
+    find: '    if (!isWork(project, item)) return;\n    tally.items += sign;',
+    replace: '    tally.items += sign;',
+    tests: ['apps/web/src/features/projects/views/tree-lines.test.ts'],
+  },
+  {
+    id: 'projects-list-totals-kept-person-stays',
+    why: "the List's totals, counted on after a change, keep a person no item is given to any more among its people (#1966)",
+    file: 'apps/web/src/features/projects/views/tree-lines.ts',
+    find: '    if (given === 0) tally.people.delete(item.assigneeId);\n    else tally.people.set(item.assigneeId, given);',
+    replace: '    tally.people.set(item.assigneeId, given);',
     tests: ['apps/web/src/features/projects/views/tree-lines.test.ts'],
   },
   {

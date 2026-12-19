@@ -10,10 +10,11 @@
  * - **Escape** lets the chosen rows go from anywhere on the bar but an open menu or picker, which keeps its own.
  * - **What could not be changed** stays chosen: the bar says how many, and Retry sends the same change for them again.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
+import { tokenPixels } from '../views/row-parts';
 import { WorkButton, WorkIconButton } from './work-button';
 import { useToastsAboveBar } from './work-toast';
 
@@ -29,11 +30,51 @@ export const BAR_ACTION = 'max-phone:flex-1';
  */
 export const SHEET_HEIGHT = 'calc(2 * var(--size-touch) + 3 * var(--space-2))';
 
+/**
+ * The room a list keeps under its rows at a desk while the bar is up, in px: the bar's 48 (a 32 control, 8 above and below),
+ * lifted 24 off the list's foot and 24 clear of its last row, so in a list that fits its rows the bar floats in a room of its own
+ * and in a longer one the last rows scroll out from under it (D-449).
+ */
+export const barRoomPixels = (): number =>
+  2 * tokenPixels('--space-6') + 2 * tokenPixels('--space-2') + tokenPixels('--size-control');
+
 /** What the last change left undone: how many, and the same change again for them. */
 export interface BarFailure {
   readonly count: number;
   readonly onRetry: () => void;
 }
+
+/**
+ * How far a desk's bar's top stands above the page's foot, in px, measured: it floats at the foot of the list it belongs to,
+ * which ends above the page's foot when the list is short (D-449), and moves as that list grows or the window changes. 0 for a
+ * phone's sheet, under which the toasts do not stand.
+ */
+const useTopAboveFoot = (bar: React.RefObject<HTMLDivElement | null>): number => {
+  const [top, setTop] = useState(0);
+  useLayoutEffect(() => {
+    const element = bar.current;
+    // The box the bar is placed in: the list's frame at a desk, none for a phone's sheet (fixed) or where nothing is laid out.
+    const holder = element?.offsetParent;
+    if (element === null || holder === null || holder === undefined) return;
+    const read = (): void => {
+      // Read again each time: a window narrowed to a phone's makes the bar a sheet, which has no box.
+      const box = element.offsetParent;
+      // By its place in its box, not its drawn box: it rises in from a little lower as it shows.
+      const top = box === null ? null : box.getBoundingClientRect().top + element.offsetTop;
+      setTop(top === null ? 0 : Math.max(0, Math.round(window.innerHeight - top)));
+    };
+    read();
+    // The list the bar floats in changes its height (rows chosen, added, folded), or the window its size.
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(read);
+    observer?.observe(holder);
+    window.addEventListener('resize', read);
+    return (): void => {
+      observer?.disconnect();
+      window.removeEventListener('resize', read);
+    };
+  }, [bar]);
+  return top;
+};
 
 export const SelectionBar = ({
   count,
@@ -53,7 +94,8 @@ export const SelectionBar = ({
   readonly children: React.ReactNode;
 }): React.JSX.Element => {
   const { t } = useI18n();
-  useToastsAboveBar(above);
+  const bar = useRef<HTMLDivElement>(null);
+  useToastsAboveBar(useTopAboveFoot(bar));
   const counted = t('projects.list.selected', { count });
   // The status region is drawn empty and filled after: a region that arrives with its words is often not read out.
   const [spoken, setSpoken] = useState('');
@@ -63,6 +105,7 @@ export const SelectionBar = ({
   const failed = failure !== undefined && failure !== null && failure.count > 0 ? failure : null;
   return (
     <div
+      ref={bar}
       role="toolbar"
       aria-label={label}
       data-selection-bar=""

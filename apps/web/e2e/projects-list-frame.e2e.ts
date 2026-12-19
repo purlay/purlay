@@ -113,6 +113,9 @@ test.describe('the table’s frame follows its content (D-449)', () => {
     await expect(page.getByRole('main').getByRole('heading', { level: 1, name })).toBeVisible();
     await expect(listGrid(page).getByRole('row', { name: 'Totals' })).toBeVisible();
     expectFitted(await measure(listGrid(page)));
+    // A phone's List has no head and no totals: with no line, no bare edge of a frame is drawn.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(listGrid(page)).toBeHidden();
   });
 
   test('a chosen row’s bar opens its own room in a short List and lies over none of its rows', async ({
@@ -163,14 +166,17 @@ test.describe('the table’s frame follows its content (D-449)', () => {
     expectFitted(await measure(listGrid(page)));
   });
 
-  test('My work’s frame ends under its sections when they fit', async ({ newcomer }) => {
+  test('My work’s frame ends under its sections when they fit, and a chosen row’s bar lies over none of them', async ({
+    newcomer,
+  }) => {
     const person = await newcomer('my-work-frame');
     const workspace = await person.api.post<{ id: string; slug: string }>('/api/workspaces', {
       name: 'My work frame',
       slug: `my-work-frame-${crypto.randomUUID().slice(0, 8)}`,
     });
+    const title = uniqueName('Sözleşme taslağı');
     await person.api.post(`/api/workspaces/${workspace.id}/work-items`, {
-      title: uniqueName('Sözleşme taslağı'),
+      title,
       assigneeId: person.userId,
     });
     const page = await person.page();
@@ -181,5 +187,17 @@ test.describe('the table’s frame follows its content (D-449)', () => {
     const grid = page.getByRole('main').getByRole('grid', { name: 'My work' });
     await expect(grid.locator('[data-item-row]').first()).toBeVisible();
     expectFitted(await measure(grid));
+    // Chosen, the list keeps the bar a room under its last line rather than the bar lying over it.
+    await grid.locator('[data-item-row]', { hasText: title }).getByRole('checkbox').click();
+    const bar = page.getByRole('main').getByRole('toolbar', { name: 'Selected items' });
+    await expect(bar).toBeVisible();
+    const barBox = await bar.boundingBox();
+    const lastLine = await grid.getByRole('row').last().boundingBox();
+    if (barBox === null || lastLine === null) throw new Error('the bar or the rows are not drawn');
+    expect(barBox.y).toBeGreaterThanOrEqual(lastLine.y + lastLine.height);
+    // The frame grows by that room, the bar 24 off its foot, and still has no scroll.
+    const chosen = await measure(grid);
+    expect(chosen.scrolls).toBe(false);
+    expect(chosen.frameBottom - (barBox.y + barBox.height)).toBeLessThanOrEqual(26);
   });
 });

@@ -41,7 +41,7 @@ import { asksNewItem, useNewItem, useNewItemKey, withoutNewItem } from '../new-i
 import { useProjectOverview } from '../overview-query';
 import { useCanEditProjects } from '../projects-api';
 import { chosenShown, useRowChoice } from '../parts/row-choice';
-import { SHEET_HEIGHT } from '../parts/selection-bar';
+import { SHEET_HEIGHT, barRoomPixels } from '../parts/selection-bar';
 import { useToday } from '../today';
 import { useWorkspaceDays } from '../workspace-days';
 import { pillLook } from '../parts/pill';
@@ -637,6 +637,7 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
       head: tokenPixels(phone ? '--size-touch' : '--size-row-comfortable'),
       gap: tokenPixels('--space-8'),
       line: tokenPixels('--size-touch'),
+      bar: barRoomPixels(),
     }),
     [phone],
   );
@@ -820,6 +821,8 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
             heightOf={heightOf}
             flowWhenShort={phone}
             fit
+            // The chosen rows' bar floats at the list's foot at a desk: the list keeps it a room under its rows.
+            insetBottom={chosen.size > 0 && !phone ? sizes.bar : 0}
             handle={handle}
             rowKey={keyOfLine}
             moveFrom={(key, at) => {

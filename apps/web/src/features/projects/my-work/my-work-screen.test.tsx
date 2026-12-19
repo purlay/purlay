@@ -1004,6 +1004,8 @@ describe('My work', () => {
     expect(said).toContain('Something went wrong on our side.');
     expect(said).not.toContain('connection');
     expect(said).toContain('7f3a21c9');
+    // A failed read is not still coming: nothing of the waiting shape stays beside the failure.
+    expect(main(ours.view).querySelector('.skeleton-shimmer')).toBeNull();
     ours.view.unmount();
     const offline = await visit({
       over: { myWork: () => Promise.reject(new ApiError(0, 'NETWORK', 'Down.')) },
@@ -1011,6 +1013,13 @@ describe('My work', () => {
     await settle();
     expect(failureOf(offline.view)).toContain('Check your connection');
     offline.view.unmount();
+  });
+
+  test('once the list has landed, nothing of its waiting shape stays (D-441)', async () => {
+    const landed = await visit();
+    await settle();
+    expect(main(landed.view).querySelector('.skeleton-shimmer')).toBeNull();
+    landed.view.unmount();
   });
 
   test('New item opens the dialog over the screen, the person’s own; closed, the address is the screen’s again', async () => {

@@ -20,6 +20,7 @@
 import { lazy, Suspense, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { itemKeyOf, type WorkItem } from '@purlay/types';
 import { cssVar } from '@purlay/tokens';
+import { useDescribeFailure } from '../../../data/failure';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { Link, useRoute } from '../../../router/router-provider';
 import { NO_PROJECT_ID, projectItemHref } from '../../../router/project-addresses';
@@ -39,7 +40,6 @@ import { blockerWords, type BlockedEntry } from '../blocking';
 import { asksNewItem, useNewItem, useNewItemKey, withoutNewItem } from '../new-item';
 import { useProjectOverview } from '../overview-query';
 import { useCanEditProjects } from '../projects-api';
-import { useDescribeFailure } from '../../../data/failure';
 import { chosenShown, useRowChoice } from '../parts/row-choice';
 import { SHEET_HEIGHT } from '../parts/selection-bar';
 import { useToday } from '../today';
@@ -140,14 +140,17 @@ const keyOfLine = (line: Line): string => {
 };
 
 /** The lede's three figures while the list is read, each about as wide as its number and its words. */
-const WAITING_FIGURES = ['w-16', 'w-24', 'w-24'] as const;
+const WAITING_FIGURES = ['w-20', 'w-28', 'w-28'] as const;
 
 /** The lede's figures: open, overdue and due today by the workspace's day, each a word after its number. */
 const Lede = ({
   items,
+  waiting,
   today,
 }: {
   readonly items: readonly WorkItem[] | undefined;
+  /** While the list is read, the figures' places stand; once it failed, the line is the workspace's day alone. */
+  readonly waiting: boolean;
   readonly today: string;
 }): React.JSX.Element => {
   const { t, locale, format } = useI18n();
@@ -161,15 +164,15 @@ const Lede = ({
   );
   return (
     <p className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-control font-normal text-ink-secondary">
-      {items === undefined ? (
+      {waiting ? (
         // The figures' places while the list is read, so the workspace's day beside them does not move when they land.
-        WAITING_FIGURES.map((bar) => (
-          <span key={bar} aria-hidden="true" className="flex items-center">
+        WAITING_FIGURES.map((bar, at) => (
+          <span key={String(at)} aria-hidden="true" className="flex items-center">
             <SkeletonBar className={bar} />
             {'\u00a0'}
           </span>
         ))
-      ) : items.length === 0 ? null : (
+      ) : items === undefined || items.length === 0 ? null : (
         <>
           {figure(items.length, t('projects.mine.lede.open'))}
           {overdue === 0
@@ -229,7 +232,7 @@ const MyWorkScreen = (): React.JSX.Element => {
         <h1 tabIndex={-1} className={pageTitleClasses}>
           {t('projects.mine.title')}
         </h1>
-        <Lede items={data?.items} today={today} />
+        <Lede items={data?.items} waiting={read.isPending} today={today} />
       </div>
       {canEdit && data !== undefined && data.items.length > 0 ? (
         <WorkButton tier="primary" height="primary" glyph="plus" onClick={newItem}>

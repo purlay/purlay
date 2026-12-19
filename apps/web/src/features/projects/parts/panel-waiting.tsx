@@ -1,0 +1,114 @@
+/**
+ * The item panel's shape while what it shows is read (UX §9, D-441): its frame, its head's line, the title, the property rows
+ * and the description, each at the height it will have, bars where the words will be. Light on purpose (no editor, no menus):
+ * the project's screen and the item's own address draw it before the panel's chunk or the item has come.
+ */
+import { useId } from 'react';
+import { useI18n } from '../../../i18n/i18n-provider';
+import { cn } from '../../../ui/cn';
+import { LoadingStatus } from '../../../ui/skeleton';
+import { SkeletonBar } from './work-states';
+
+/** The panel's frame: beside the page on a desk, over it on a phone. */
+export const PANEL_FRAME =
+  'work-type absolute inset-y-0 right-0 z-overlay flex w-item-panel max-w-full flex-col border-edge-container bg-table-surface text-ink shadow-work-panel work-surface max-phone:w-full phone:border-l-hairline';
+
+/** The panel's head: the item's trail and key on the left, its buttons on the right. */
+export const PANEL_HEAD =
+  'flex h-13 shrink-0 items-center gap-1 border-b-hairline border-table-divider pr-3 pl-6';
+
+/** The panel's body, which scrolls under the head. */
+export const PANEL_BODY =
+  'min-h-0 flex-1 overflow-y-auto px-6 pt-5 pb-8 max-phone:px-4 max-phone:pt-4';
+
+/** One line of a text style's own height (the space holds it), a bar on it where the words begin. */
+const Line = ({
+  bar,
+  className,
+}: {
+  readonly bar: string;
+  readonly className?: string;
+}): React.JSX.Element => (
+  <span aria-hidden="true" className={cn('flex items-center', className)}>
+    <SkeletonBar className={bar} />
+    {'\u00a0'}
+  </span>
+);
+
+/**
+ * The description while the item's whole record is read: its heading, and the room its field takes when empty (the stand-in's
+ * padding and its finger's height), so the sections under it stand where they will be (D-369). Read-only, the room of its one
+ * line. A description longer than that still grows when it lands: its length is not known before.
+ */
+export const DescriptionWaiting = ({
+  readOnly,
+}: {
+  readonly readOnly: boolean;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const id = useId();
+  return (
+    <section aria-labelledby={id} aria-busy="true" className="mt-8">
+      <div className="mb-3 flex min-h-control items-center gap-2">
+        <h3 id={id} className="m-0 text-row font-semibold text-ink">
+          {t('projects.panel.description')}
+        </h3>
+      </div>
+      <div data-description-waiting="" className={cn('text-prose', !readOnly && 'py-2')}>
+        <div className={cn(!readOnly && 'min-h-touch')}>
+          <Line bar="w-1/2" />
+        </div>
+      </div>
+    </section>
+  );
+};
+
+/** The property rows' values while they load, as wide as their words tend to be: status, assignee, dates, estimate, priority, stage. */
+const PROP_BARS = [
+  'h-pill w-24 rounded-pill',
+  'w-28',
+  'w-16',
+  'w-16',
+  'w-12',
+  'w-12',
+  'w-20',
+] as const;
+
+/** The panel's body while its item is read: the title's line, the property rows, the description. */
+export const PanelBodyWaiting = ({
+  readOnly = false,
+}: {
+  readonly readOnly?: boolean;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  return (
+    <LoadingStatus label={t('projects.opened.loading')}>
+      <Line bar="h-4 w-3/5" className={cn('text-panel-title', !readOnly && 'py-0-5')} />
+      <div aria-hidden="true" className="mt-4 flex flex-col gap-0-5 text-control">
+        {PROP_BARS.map((bar, at) => (
+          <div key={String(at)} className="flex">
+            <span className="flex h-8 w-props-label shrink-0 items-center max-phone:w-props-label-narrow">
+              <SkeletonBar className="w-20" />
+            </span>
+            <span className="flex min-h-8 flex-1 items-center">
+              <SkeletonBar className={bar} />
+            </span>
+          </div>
+        ))}
+      </div>
+      <DescriptionWaiting readOnly={readOnly} />
+    </LoadingStatus>
+  );
+};
+
+/** The whole panel while it waits: where the item's own address and a project arriving with `?item=` show it from the start. */
+export const PanelWaiting = (): React.JSX.Element => (
+  <div aria-busy="true" data-item-panel-waiting="" className={PANEL_FRAME}>
+    <div className={PANEL_HEAD}>
+      <SkeletonBar className="w-16" />
+    </div>
+    <div className={PANEL_BODY}>
+      <PanelBodyWaiting />
+    </div>
+  </div>
+);

@@ -570,6 +570,31 @@ describe('the description', () => {
   });
 });
 
+describe('while its reads are on their way', () => {
+  test('each section stands in its own shape, headed, so nothing under it moves when they land (D-369)', async () => {
+    const never = (): Promise<never> => new Promise(() => undefined);
+    const { view } = await draw({
+      update: settles(ROW),
+      api: { workItem: never, itemLinks: never, itemMentions: never, recordMentions: never },
+    });
+    const panel = within(panelOf(view));
+    // The description's heading and the room of its empty field, as the field draws them.
+    const description = panel.getByRole('region', { name: 'Description' });
+    expect(description.querySelector('[data-description-waiting]')).not.toBeNull();
+    // The dependencies' three groups by name, each with the room of its one line.
+    const links = panel.getByRole('region', { name: 'Dependencies' });
+    expect(
+      within(links)
+        .getAllByRole('heading', { level: 4 })
+        .map((group) => group.textContent),
+    ).toEqual(['Blocked by', 'Blocks', 'Related']);
+    // Mentions wait in the frame they most often end in: the empty note's.
+    const mentions = panel.getByRole('region', { name: 'Mentioned in' });
+    expect(within(mentions).getByRole('status')).toBeDefined();
+    expect(mentions.querySelector('[data-mentions-waiting]')).not.toBeNull();
+  });
+});
+
 describe('the start and the estimate', () => {
   test('empty, their dash is in the tertiary ink, as an empty priority’s and stage’s are (one look for no value)', async () => {
     const { view } = await draw({ update: settles(ROW) });

@@ -28,7 +28,7 @@ import type { PlainKey } from '../../i18n/types';
 import { Link } from '../../router/router-provider';
 import { cn } from '../../ui/cn';
 import { useReducedMotion } from '../../ui/reduced-motion';
-import { LoadingStatus, Skeleton } from '../../ui/skeleton';
+import { Skeleton } from '../../ui/skeleton';
 import { useWorkToast, requestDetail } from './parts/work-toast';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { useSession } from '../session/session';
@@ -89,6 +89,13 @@ import { useMoveUnder } from './item-moves';
 import { usePanelActions } from './palette-places';
 import { useStatusMove } from './status-moves';
 import { CONFLICT_TOAST_MS, Description } from './item-description';
+import {
+  DescriptionWaiting,
+  PANEL_BODY,
+  PANEL_FRAME,
+  PANEL_HEAD,
+  PanelBodyWaiting,
+} from './parts/panel-waiting';
 import {
   ChangedChip,
   DayField,
@@ -195,6 +202,7 @@ const ItemPanel = ({
   onClose,
   order,
   ask = null,
+  slideIn = true,
 }: {
   readonly itemId: string;
   readonly work: ProjectWork;
@@ -204,6 +212,8 @@ const ItemPanel = ({
   readonly order: ListDrag;
   /** What the panel was asked to open on (the item menu's Change due date, Add sub-item), and when: each ask opens it once. */
   readonly ask?: { readonly what: PanelAsk; readonly at: number } | null;
+  /** Slides in as it opens; `false` for one that came with the address, its waiting shape already in its place. */
+  readonly slideIn?: boolean;
 }): React.JSX.Element => {
   const { t, locale } = useI18n();
   const { workspace } = useWorkspace();
@@ -453,11 +463,7 @@ const ItemPanel = ({
           {t('projects.opened.gone')}
         </p>
       ) : (
-        <LoadingStatus label={t('projects.opened.loading')} className="flex flex-col gap-3">
-          <Skeleton />
-          <Skeleton />
-          <Skeleton />
-        </LoadingStatus>
+        <PanelBodyWaiting readOnly={!canEdit} />
       );
   } else {
     const branch = branchOf(work.items, row.id).size - 1;
@@ -776,9 +782,7 @@ const ItemPanel = ({
         ) : full.isError && !gone ? (
           <p className="mt-8 text-meta text-pill-red-ink">{describe(full.error)}</p>
         ) : (
-          <div className="mt-8">
-            <Skeleton />
-          </div>
+          <DescriptionWaiting readOnly={!canEdit} />
         )}
         <SubItems
           work={work}
@@ -944,11 +948,12 @@ const ItemPanel = ({
         if (leaving && event.target === event.currentTarget) finish();
       }}
       className={cn(
-        'work-type absolute inset-y-0 right-0 z-overlay flex w-item-panel max-w-full flex-col border-edge-container bg-table-surface text-ink shadow-work-panel work-surface max-phone:w-full phone:border-l-hairline',
-        !reduced && (leaving ? 'animate-work-panel-out' : 'animate-work-panel-in'),
+        PANEL_FRAME,
+        // It slides in when a person opens it; one that came with the address stands where its waiting shape stood (D-441).
+        !reduced && (leaving ? 'animate-work-panel-out' : slideIn && 'animate-work-panel-in'),
       )}
     >
-      <div className="flex h-13 shrink-0 items-center gap-1 border-b-hairline border-table-divider pr-3 pl-6">
+      <div className={PANEL_HEAD}>
         <div
           ref={heading}
           id={`panel-${itemId}`}
@@ -1085,9 +1090,7 @@ const ItemPanel = ({
           onClick={close}
         />
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-5 pb-8 max-phone:px-4 max-phone:pt-4">
-        {body}
-      </div>
+      <div className={PANEL_BODY}>{body}</div>
     </aside>
   );
 };

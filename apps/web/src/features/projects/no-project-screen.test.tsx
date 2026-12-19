@@ -640,14 +640,33 @@ describe('the module’s other addresses and the opened item’s ends', () => {
         workItem: () => {
           asked += 1;
           return asked === 1
-            ? Promise.reject(new ApiError(500, 'INTERNAL', 'down'))
+            ? Promise.reject(
+                new ApiError(
+                  500,
+                  'INTERNAL',
+                  'down',
+                  {},
+                  undefined,
+                  [],
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  '7f3a21c9-5d1e-4b8a-9c2f-0a1b2c3d4e5f',
+                ),
+              )
             : Promise.resolve(placed);
         },
       },
       { path: `/w/acme/projects/i/${placed.id}` },
     );
     await settle();
-    expect(failed.getByText('The item could not be loaded')).toBeDefined();
+    // The Projects error state, as every other Projects screen says one (D-441): ours, Retry the primary, its Request ID.
+    expect(failed.getByRole('heading', { name: 'The item could not be loaded' })).toBeDefined();
+    expect(failed.getByText(/Something went wrong on our side\./)).toBeDefined();
+    expect(failed.getByRole('button', { name: 'Retry' }).className).toContain('bg-primary');
+    expect(failed.getByRole('button', { name: /^Request ID 7f3a21c9/ })).toBeDefined();
     await person().click(failed.getByRole('button', { name: 'Retry' }));
     await settle();
     expect(asked).toBe(2);
@@ -738,6 +757,15 @@ describe('the module’s other addresses and the opened item’s ends', () => {
     await settle();
     const section = retried.getByRole('region', { name: /Opened item/ });
     expect(section.textContent).toContain('The item could not be loaded');
+    // Said in its section as every Projects failure is (D-441): ours, not a card within the section; Retry beside New project
+    // is the secondary.
+    expect(section.textContent).toContain('Something went wrong on our side.');
+    expect(within(section).getByRole('heading', { level: 3 }).textContent).toBe(
+      'The item could not be loaded',
+    );
+    expect(within(section).getByRole('button', { name: 'Retry' }).className).not.toContain(
+      'bg-primary',
+    );
     await person().click(within(section).getByRole('button', { name: 'Retry' }));
     await settle();
     expect(asked).toBe(2);

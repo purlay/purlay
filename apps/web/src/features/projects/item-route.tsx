@@ -3,6 +3,10 @@
  * shown — its project's screen with the item open in the panel, or the items with no project with it opened above them — the
  * address replaced, so Back does not return here. An item that cannot be read is not found, with the way to the overview.
  *
+ * While it is read it draws the screen it is sent on to, in its shape (D-441): a project's head and rows, and the panel waiting
+ * beside them, which the project's screen keeps standing until its item lands. A failure is the error every Projects screen
+ * draws, in the page's own frame.
+ *
  * A chunk of its own, loaded only by such an address.
  */
 import { useEffect } from 'react';
@@ -13,11 +17,12 @@ import { useI18n } from '../../i18n/i18n-provider';
 import { itemHref } from '../../router/project-addresses';
 import { href } from '../../router/routes';
 import { Link, useRoute } from '../../router/router-provider';
-import { ListHeader } from '../../ui/list-column';
-import { LoadingStatus, Skeleton } from '../../ui/skeleton';
-import { ErrorState } from '../../ui/states';
-import { NavToggle } from '../shell/nav';
 import { useWorkspace } from '../shell/workspace';
+import { PanelWaiting } from './parts/panel-waiting';
+import { workButtonClasses } from './parts/work-button';
+import { WorkPage, pageTitleClasses } from './parts/work-page';
+import { SkeletonRows, WorkError } from './parts/work-states';
+import { ProjectHeadWaiting } from './project-head';
 import { useProjectsApi } from './projects-api';
 
 const ItemRoute = ({
@@ -48,47 +53,42 @@ const ItemRoute = ({
   if (item.isError) {
     const gone = failureKey(codeOf(item.error)) === 'failure.gone';
     return (
-      <div className="flex min-h-0 flex-1 flex-col">
-        <ListHeader>
-          <NavToggle />
-          <h1 className="text-page-title max-phone:text-page-title-narrow text-ink">
-            {t('projects.opened.title')}
-          </h1>
-        </ListHeader>
-        <div className="flex flex-col items-start gap-3 px-6 py-6">
-          {gone ? (
-            <>
-              <p role="status" className="text-body text-ink-muted">
-                {t('projects.opened.gone')}
-              </p>
-              <Link
-                to="projectsOverview"
-                params={{ slug: workspace.slug }}
-                className="text-label text-accent-text hover:underline"
-              >
-                {t('projects.work.backToOverview')}
-              </Link>
-            </>
-          ) : (
-            <ErrorState
-              framed
-              title={t('projects.opened.error')}
-              body={describe(item.error)}
-              retryLabel={t('common.retry')}
-              onRetry={() => {
-                void item.refetch();
-              }}
-            />
-          )}
-        </div>
-      </div>
+      <WorkPage title={t('projects.opened.title')}>
+        <h1 className={pageTitleClasses}>{t('projects.opened.title')}</h1>
+        {gone ? (
+          <div className="mt-6 flex flex-col items-start gap-3">
+            <p role="status" className="m-0 text-row text-ink-secondary">
+              {t('projects.opened.gone')}
+            </p>
+            <Link
+              to="projectsOverview"
+              params={{ slug: workspace.slug }}
+              className={workButtonClasses('secondary')}
+            >
+              {t('projects.work.backToOverview')}
+            </Link>
+          </div>
+        ) : (
+          <WorkError
+            className="mt-6"
+            title={t('projects.opened.error')}
+            body={describe(item.error)}
+            failure={item.error}
+            retryLabel={t('common.retry')}
+            onRetry={() => {
+              void item.refetch();
+            }}
+          />
+        )}
+      </WorkPage>
     );
   }
   return (
-    <LoadingStatus label={t('projects.opened.loading')} className="flex flex-col gap-3 p-6">
-      <Skeleton />
-      <Skeleton />
-    </LoadingStatus>
+    <WorkPage title={t('projects.title')} fill overlays={<PanelWaiting />}>
+      <ProjectHeadWaiting />
+      {/* The panel says the item is loading; the rows, the screen it opens on. */}
+      <SkeletonRows label={t('projects.work.loading')} rows={8} className="mt-6" />
+    </WorkPage>
   );
 };
 

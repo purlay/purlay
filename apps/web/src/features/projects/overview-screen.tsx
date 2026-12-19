@@ -212,6 +212,7 @@ export const OverviewScreen = (): React.JSX.Element => {
           members={members}
           canDelete={canDelete}
           heading={heading}
+          retryTier={canEdit ? 'secondary' : 'primary'}
           onClose={() => {
             navigate(href('projectsOverview', { slug: workspace.slug }));
             heading.current?.focus();
@@ -349,6 +350,8 @@ export const OverviewScreen = (): React.JSX.Element => {
         title={t('projects.overview.error.title')}
         body={failure(overview.error)}
         failure={overview.error}
+        // New project is the head's primary for whoever may make one: Retry beside it is the secondary (D-441).
+        retryTier={canEdit ? 'secondary' : 'primary'}
         retryLabel={t('common.retry')}
         onRetry={() => {
           void overview.refetch();

@@ -441,7 +441,8 @@ describe('projects’ sidebar', () => {
           new Promise((resolve) => {
             answer = resolve;
           }),
-        projects: () => Promise.resolve({ data: [anArchived(1, 'Yaz kampanyası')], nextCursor: null }),
+        projects: () =>
+          Promise.resolve({ data: [anArchived(1, 'Yaz kampanyası')], nextCursor: null }),
       }),
     );
     const sidebar = sidebarOf(view);
@@ -732,6 +733,63 @@ describe('the Overview', () => {
     const view = await visit(`/w/acme/projects?project=${id(77)}`);
     const card = within(view.getByRole('main')).getByRole('region', { name: 'Opened project' });
     expect(card.textContent).toContain('This project is not in use');
+  });
+
+  test('that failed on the server: ours, with its Request ID; Retry is the secondary beside New project, the primary for a guest who has none (D-441)', async () => {
+    const down = (): Promise<never> =>
+      Promise.reject(
+        new ApiError(
+          500,
+          'INTERNAL',
+          'down',
+          {},
+          undefined,
+          [],
+          null,
+          null,
+          null,
+          null,
+          null,
+          '7f3a21c9-0b4e-4d2a-9c11-5e6f7a8b9c0d',
+        ),
+      );
+    const tierOf = (element: HTMLElement): string =>
+      element.className.split(' ').includes('bg-primary') ? 'primary' : 'other';
+    const member = await visit(
+      '/w/acme/projects',
+      serving(['chat', 'projects'], { projectOverview: down }),
+    );
+    const main = within(member.getByRole('main'));
+    expect(main.getByRole('alert').textContent).toContain('Something went wrong on our side.');
+    expect(main.getByRole('button', { name: /^Request ID 7f3a21c9/ })).toBeDefined();
+    expect(tierOf(main.getByRole('link', { name: 'New project' }))).toBe('primary');
+    expect(tierOf(main.getByRole('button', { name: 'Retry' }))).toBe('other');
+    member.unmount();
+
+    const session = aSession();
+    const guest = await visit(
+      '/w/acme/projects',
+      serving(['chat', 'projects'], {
+        projectOverview: down,
+        me: () =>
+          Promise.resolve({
+            ...session,
+            modules: ['chat', 'projects'],
+            memberships: session.memberships.map((membership) => ({
+              ...membership,
+              role: 'member' as const,
+              access: {
+                kind: 'guest' as const,
+                historySince: '2026-11-01T08:00:00.000Z',
+                expiresAt: null,
+              },
+            })),
+          }),
+      }),
+    );
+    const guestMain = within(guest.getByRole('main'));
+    expect(guestMain.queryByRole('link', { name: 'New project' })).toBeNull();
+    expect(tierOf(guestMain.getByRole('button', { name: 'Retry' }))).toBe('primary');
   });
 
   test('a refused day is said as the device’s clock, and a withdrawn module as gone, never as a server that did not answer', async () => {

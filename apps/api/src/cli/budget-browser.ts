@@ -4,7 +4,7 @@
  * to `test-results/performance/<measure>-<project>.json`), and the projects' 5 000-item project
  * (`apps/web/e2e/projects-performance.e2e.ts`, D-369).
  *
- *   bun run budget:browser -- --project <name> [--shard <1|2>] [--from <folder>] [--keep <file>] [--remeasure]
+ *   bun run budget:browser -- --project <name> [--shard <1|2|3>] [--from <folder>] [--keep <file>] [--remeasure]
  *
  * **It blocks on a regression, never on the line**, by the same rule as `budget:latency`: on a hosted
  * runner the channel switch measured 120–170 ms where a laptop measures 33 ms, and moves by tens of
@@ -23,15 +23,25 @@ import { join } from 'node:path';
 import { jumped, optionOf, REGRESSION_FACTOR } from './budget-latency';
 
 /**
- * The measuring files run on two runners a project (#1713): one pass of them all took 10 to 11.6 minutes, and a
+ * The measuring files run on up to three runners a project (#1713): one pass of them all took 10 to 11.6 minutes, and a
  * regression measured again made it twice that against a 20-minute job. The second shard is the projects' 5 000-item
- * world (`projects-performance.e2e.ts`, 6.3 of those minutes); the first is every other file that writes a measurement.
- * The split is by file, not by Playwright's `--shard`, which counts tests: adding one must not move a measurement to
- * another runner unseen. `apps/web/playwright.config.ts` holds the same two sets of files (`MEASURING_SHARDS`), and
- * a test lists both.
+ * world's List, saved views and Board (`projects-performance.e2e.ts`), the third its Timeline, Calendar, full Board column
+ * and New item split (`projects-performance-plan.e2e.ts`: the world's one file was the longest leg, so it is two); the
+ * first is every other file that writes a measurement. The split is by file, not by Playwright's `--shard`, which counts
+ * tests: adding one must not move a measurement to another runner unseen. `apps/web/playwright.config.ts` holds the same
+ * three sets of files (`MEASURING_SHARDS`), and a test lists both.
  */
-export type Shard = 1 | 2;
-const SHARDS: readonly Shard[] = [1, 2];
+export type Shard = 1 | 2 | 3;
+const SHARDS: readonly Shard[] = [1, 2, 3];
+
+/**
+ * The shard a measure's file belongs to. A name is checked against the third shard's views first: `projects-board-column-`
+ * also begins `projects-board-`, which is the second's.
+ */
+const shardOf = (file: string): Shard => {
+  if (/^projects-(timeline|calendar|board-column|buttons)-/.test(file)) return 3;
+  return file.startsWith('projects-') ? 2 : 1;
+};
 
 /**
  * Each number: its name in the report, the file it is in, and where in that file. The middle of
@@ -156,7 +166,7 @@ export const MEASURES = [
   },
 ].map((measure) => ({
   ...measure,
-  shard: measure.file.startsWith('projects-') ? 2 : 1,
+  shard: shardOf(measure.file),
 })) as readonly {
   readonly name: string;
   readonly file: string;

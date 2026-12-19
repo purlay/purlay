@@ -489,8 +489,10 @@ jobs:
     # workers, and the job was cancelled at 20 with nothing failing. Two runners keep two workers each, so a
     # test competes for a runner exactly as before. The measurements are two shards too, by file and not by test
     # (`MEASURING_SHARDS`, `playwright.config.ts`): one pass of them took 10 to 11.6 minutes, and a regression measured
-    # again a second pass, which cancelled the job at 20. The second shard is the projects' 5 000-item world, which the
-    # narrow projects do not measure, so they keep one leg, as `exclude` says.
+    # again a second pass, which cancelled the job at 20. The second and third shards are the projects' 5 000-item world,
+    # in two files because its one file was the longest leg of the run (7.7 minutes of measuring against 4.5 for the
+    # first shard); the narrow projects do not measure it, so they keep one leg, as `exclude` says. The suite has two
+    # shards (`matrix.shard`), the third is a measuring leg only and so is `include`d, not listed.
     strategy:
       fail-fast: false
       matrix:
@@ -504,6 +506,13 @@ jobs:
           - project: chromium-light-narrow
             part: measurements
             shard: 2
+        include:
+          - project: chromium-dark
+            part: measurements
+            shard: 3
+          - project: chromium-light
+            part: measurements
+            shard: 3
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -574,7 +583,7 @@ jobs:
         # The suite is not run again for content a pull request already ran it on; the measurements are,
         # on every commit of main, as the baselines are made there (D-332).
         if: matrix.part == 'suite' && needs.scope.outputs.reuse != 'true' && steps.proof.outputs.reused != 'true'
-        # The total is the length of `matrix.shard`; with the measurements excluded, `strategy.job-total` is not it.
+        # The total is the suite's two shards; with the measurements excluded and included, `strategy.job-total` is not it.
         run: bun run test:e2e -- --shard=${{ matrix.shard }}/2
         env:
           PURLAY_E2E_PROJECT: ${{ matrix.project }}
@@ -607,13 +616,16 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .budget/browser-${{ matrix.project }}.json
-          # A key a shard each: the two save one path, and under one key the second save would be dropped. The history
+          # A key a shard each: the shards save one path, and under one key the others' saves would be dropped. The history
           # kept before the shards (`budget-browser-<project>-`) is the second chance, so the first runs are judged
-          # against it; `-s1-` is not a project's name, so that prefix cannot match a shard's own.
+          # against it; `-s1-` is not a project's name, so that prefix cannot match a shard's own. The second shard's is
+          # the third chance: the third shard measures what it measured before the split, so until its own history
+          # exists its first runs are judged against that (the names a shard does not own are not read from it).
           key: budget-browser-s${{ matrix.shard }}-${{ matrix.project }}-${{ github.sha }}
           restore-keys: |
             budget-browser-s${{ matrix.shard }}-${{ matrix.project }}-
             budget-browser-${{ matrix.project }}-
+            budget-browser-s2-${{ matrix.project }}-
       # A kept measurement of exactly these inputs is the same code: measuring again could only find noise (D-399).
       - name: whether this change can move what is measured
         id: unchanged

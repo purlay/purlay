@@ -22,11 +22,12 @@ import {
   LOOSE_FOLD,
   linesOf,
   linesWithout,
-  listTotals,
+  listTotalsOf,
   patchedLines,
   stageCount,
   type GroupWords,
   type Line,
+  type ListTotals,
 } from './tree-lines';
 
 const STAGE = 'type-stage';
@@ -441,6 +442,9 @@ describe('the List grouped by priority and by due, and folded (D-445)', () => {
 });
 
 describe('the List’s totals (D-445)', () => {
+  /** A count made whole, from nothing counted before. */
+  const listTotals = (work: ProjectWork): ListTotals => listTotalsOf(null, work).totals;
+
   test('equal a count made apart: work only, done share, people, late, estimate; folds and stages count nothing', () => {
     const shown = [
       item('stage-a', null, 1, { estimateMinutes: 600, assigneeId: 'stage-lead' }),
@@ -486,6 +490,46 @@ describe('the List’s totals (D-445)', () => {
       overdue: 0,
       estimateMinutes: 0,
     });
+  });
+
+  test('counted on from the last count after each change, they equal a count made whole (#1966)', () => {
+    const at = (rows: readonly SnapshotItem[]): ProjectWork => workOf(rows);
+    const first = [
+      item('stage-a', null, 1, { assigneeId: 'stage-lead' }),
+      item('t1', 'stage-a', 2, { assigneeId: 'ada', estimateMinutes: 90, dueOn: '2026-12-01' }),
+      item('t2', 'stage-a', 3, { assigneeId: 'cem', estimateMinutes: 30 }),
+      item('t3', null, 4, { assigneeId: 'ada' }),
+    ];
+    // Each step a new array, as the snapshot gives one: rows replaced in place, then other rows, then fewer of them.
+    const done = first.map((one) =>
+      one.id === 't1' ? { ...one, state: 'done' as const, statusId: 'done' } : one,
+    );
+    const nobodyCem = done.map((one) => (one.id === 't2' ? { ...one, assigneeId: null } : one));
+    const lateMore = nobodyCem.map((one) =>
+      one.id === 't3' ? { ...one, dueOn: '2026-11-20', estimateMinutes: 15 } : one,
+    );
+    const reordered = [lateMore[0], lateMore[3], lateMore[1], lateMore[2]].filter(
+      (one) => one !== undefined,
+    );
+    const fewer = reordered.slice(0, 2);
+    let kept = listTotalsOf(null, at(first));
+    for (const rows of [done, nobodyCem, lateMore, reordered, fewer]) {
+      kept = listTotalsOf(kept, at(rows));
+      expect(kept.totals, rows.map((one) => one.id).join()).toEqual(listTotals(at(rows)));
+    }
+    // An item made a stage stops counting; another day counts the same items whole, late by that day.
+    const staged = first.map((one) => (one.id === 't2' ? { ...one, typeId: STAGE } : one));
+    kept = listTotalsOf(listTotalsOf(null, at(first)), at(staged));
+    expect(kept.totals).toEqual(listTotals(at(staged)));
+    const later = workOf(staged, { today: '2027-01-10' });
+    expect(listTotalsOf(kept, later).totals).toEqual(listTotals(later));
+    expect(listTotalsOf(kept, later).totals.overdue).toBe(1);
+    // A person no item is given to any more leaves the count.
+    expect(listTotalsOf(listTotalsOf(null, at(done)), at(nobodyCem)).totals.people).toBe(1);
+    // The same items are the same count, not counted again.
+    const same = at(first);
+    const once = listTotalsOf(null, same);
+    expect(listTotalsOf(once, same)).toBe(once);
   });
 });
 

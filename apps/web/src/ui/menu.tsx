@@ -15,7 +15,7 @@
  */
 import { lengthPx } from '@purlay/tokens';
 import * as RadixMenu from '@radix-ui/react-dropdown-menu';
-import { useRef, useState } from 'react';
+import { cloneElement, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon, type GlyphName } from '../components/icon';
 import { cn } from './cn';
@@ -50,7 +50,23 @@ interface MenuProps {
   readonly onOpenChange?: (open: boolean) => void;
   /** What it must stay inside besides the window: a feed, so it never covers the composer below. */
   readonly boundary?: Element | null;
+  /**
+   * Out of reach for now (a message's bar that is not the shown one, which is inert): only its trigger is drawn,
+   * as a closed one looks, and no menu is mounted until it is reachable again. Every mounted Radix menu listens
+   * to every key pressed on the page, and re-adds two pointer listeners on each, so two menus on each of 2000
+   * rows made a key in the composer take a quarter of a second (#1978). One that is open, or still closing,
+   * stays mounted until it has closed, and one whose button holds focus keeps it: an inert button keeps focus,
+   * and a button drawn anew would have dropped it.
+   */
+  readonly dormant?: boolean;
 }
+
+/** What Radix's trigger says of a closed menu, so a dormant trigger is the same button. */
+const closedTrigger = {
+  'aria-haspopup': 'menu',
+  'aria-expanded': false,
+  'data-state': 'closed',
+} as const;
 
 export const Menu = ({
   trigger,
@@ -60,26 +76,49 @@ export const Menu = ({
   returnFocus,
   onOpenChange,
   boundary,
-}: MenuProps): React.JSX.Element => (
-  <RadixMenu.Root {...(onOpenChange === undefined ? {} : { onOpenChange })}>
-    <RadixMenu.Trigger asChild>{trigger}</RadixMenu.Trigger>
-    <RadixMenu.Portal>
-      <RadixMenu.Content
-        className={contentClasses}
-        align={align}
-        side={side}
-        sideOffset={4}
-        collisionPadding={8}
-        {...(boundary == null ? {} : { collisionBoundary: boundary })}
-        onCloseAutoFocus={(event) => {
-          if (returnFocus?.() === false) event.preventDefault();
+  dormant = false,
+}: MenuProps): React.JSX.Element => {
+  // From opening until it has closed, closing motion and all: Radix gives focus back after the content is gone.
+  const [live, setLive] = useState(false);
+  const [focused, setFocused] = useState(false);
+  if (dormant && !live && !focused) return cloneElement(trigger, closedTrigger);
+  return (
+    <RadixMenu.Root
+      onOpenChange={(open) => {
+        if (open) setLive(true);
+        onOpenChange?.(open);
+      }}
+    >
+      <RadixMenu.Trigger
+        asChild
+        onFocus={() => {
+          setFocused(true);
+        }}
+        onBlur={() => {
+          setFocused(false);
         }}
       >
-        {children}
-      </RadixMenu.Content>
-    </RadixMenu.Portal>
-  </RadixMenu.Root>
-);
+        {trigger}
+      </RadixMenu.Trigger>
+      <RadixMenu.Portal>
+        <RadixMenu.Content
+          className={contentClasses}
+          align={align}
+          side={side}
+          sideOffset={4}
+          collisionPadding={8}
+          {...(boundary == null ? {} : { collisionBoundary: boundary })}
+          onCloseAutoFocus={(event) => {
+            setLive(false);
+            if (returnFocus?.() === false) event.preventDefault();
+          }}
+        >
+          {children}
+        </RadixMenu.Content>
+      </RadixMenu.Portal>
+    </RadixMenu.Root>
+  );
+};
 
 /** The box an anchored menu opens from, in the window's coordinates: a point has no size. */
 /** Shift+F10 and the ContextMenu key: what a keyboard says for "the menu of what I am on". */

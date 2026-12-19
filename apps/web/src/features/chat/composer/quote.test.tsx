@@ -9,6 +9,7 @@ import { installDom } from '../../../testing/dom';
 import { BOB, aMessage } from '../../../testing/fixtures';
 import { mountChannel, page, type ChannelView } from '../../../testing/channel-harness';
 import { expectFocusOn } from '../../../testing/focus';
+import { pressOnBar } from '../../../testing/row-bar';
 import { person } from '../../../testing/user';
 import { composerKey, quoteMarkdown, sendToComposer } from './quote';
 
@@ -48,7 +49,7 @@ const theirs: Message = aMessage(1, {
 const quoteFrom = async (view: ChannelView): Promise<void> => {
   const row = view.container.querySelector<HTMLElement>(`[data-message-id="${theirs.id}"]`);
   if (row === null) throw new Error('no row');
-  await person().click(within(row).getByRole('button', { name: 'More' }));
+  await pressOnBar(within(row).getByRole('button', { name: 'More' }), person());
   await person().click(view.getByRole('menuitem', { name: 'Quote reply' }));
 };
 

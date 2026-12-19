@@ -13,6 +13,7 @@ import { anApi } from '../../../testing/fake-api';
 import { ALICE, BOB, ME, aMessage } from '../../../testing/fixtures';
 import { renderApp } from '../../../testing/render';
 import { expectFocusOn } from '../../../testing/focus';
+import { pressOnBar } from '../../../testing/row-bar';
 import { person } from '../../../testing/user';
 import { IconButton } from '../../../ui/icon-button';
 import { Toaster } from '../../../ui/toast';
@@ -451,7 +452,7 @@ describe("a row of one's own outside a channel screen", () => {
   test('offers its menu, and choosing Edit there opens nothing: no screen holds an editor', async () => {
     const view = await mount(props({ message: aMessage(1, { sender: ME, content: 'mine' }) }));
     const user = person();
-    await user.click(view.getByRole('button', { name: 'More' }));
+    await pressOnBar(view.getByRole('button', { name: 'More' }), user);
     await user.click(view.getByRole('menuitem', { name: /Edit/ }));
     expect(view.queryByRole('textbox', { name: 'Edit your message' })).toBeNull();
     expect(view.getByText('mine')).toBeDefined();
@@ -566,7 +567,7 @@ describe('reactions', () => {
       }),
     });
     const user = person();
-    await user.click(view.getByRole('button', { name: 'Add reaction' }));
+    await pressOnBar(view.getByRole('button', { name: 'Add reaction' }), user);
     // One row of tiles, each named in words and none chosen yet.
     const menu = view.getByRole('menu', { name: 'Add reaction' });
     const items = within(menu).getAllByRole('menuitemcheckbox');
@@ -582,7 +583,7 @@ describe('reactions', () => {
   test('the arrows along the row of tiles move along it, round at either end', async () => {
     const view = await mount(props());
     const user = person();
-    await user.click(view.getByRole('button', { name: 'Add reaction' }));
+    await pressOnBar(view.getByRole('button', { name: 'Add reaction' }), user);
     const menu = view.getByRole('menu', { name: 'Add reaction' });
     const tiles = within(menu).getAllByRole('menuitemcheckbox');
     const first = tiles[0];
@@ -612,7 +613,7 @@ describe('reactions', () => {
       }),
     });
     const user = person();
-    await user.click(view.getByRole('button', { name: 'Add reaction' }));
+    await pressOnBar(view.getByRole('button', { name: 'Add reaction' }), user);
     // Yours already, it is marked as chosen, and not only by its tint.
     expect(
       view.getByRole('menuitemcheckbox', { name: /Thumbs up/ }).getAttribute('aria-checked'),
@@ -748,13 +749,15 @@ describe('the bar of actions (D-150)', () => {
       fireEvent.keyDown(document.body, { key: 'ArrowDown' });
       view.getByRole('article').focus();
     });
+    // The bar is shown now, and its menus mounted: React and More are drawn anew.
+    const reached = within(bar).getAllByRole('button');
     act(() => {
-      buttons[1]?.focus();
+      reached[1]?.focus();
     });
     const tip = await view.findByRole('tooltip');
     expect(tip.textContent).toBe('ReplyR');
     act(() => {
-      buttons[0]?.focus();
+      reached[0]?.focus();
     });
     expect((await view.findByRole('tooltip')).textContent).toBe('Add reaction');
   });
@@ -841,6 +844,79 @@ describe('the bar of actions (D-150)', () => {
       (document.activeElement as HTMLElement | null)?.blur();
     });
     expect(barOf(row).className).toContain('opacity-0');
+  });
+
+  test("mounts its menus only while it is the shown one: a hidden bar's menus do not listen to every key on the page", async () => {
+    // A Radix menu listens to the document's keys from the moment it is mounted, and each key re-adds two
+    // pointer listeners per menu: on two thousand rows a key in the composer took a quarter of a second.
+    const added = spyOn(document, 'addEventListener');
+    const removed = spyOn(document, 'removeEventListener');
+    const menuKeys = (spy: typeof added | typeof removed): number =>
+      spy.mock.calls.filter(
+        ([type, , options]) =>
+          type === 'keydown' && typeof options === 'object' && options.capture === true,
+      ).length;
+    try {
+      const view = await mount(props({ message: aMessage(1, { sender: BOB }) }));
+      const row = view.getByRole('article');
+      const triggers = (): Record<string, string>[] =>
+        within(barOf(row))
+          .getAllByRole('button')
+          .filter((button) => button.getAttribute('aria-haspopup') === 'menu')
+          .map((button) =>
+            Object.fromEntries(
+              Array.from(button.attributes)
+                // Radix names its trigger; nothing reads the name of a closed one.
+                .filter((attribute) => attribute.name !== 'id')
+                .map((attribute) => [attribute.name, attribute.value]),
+            ),
+          );
+      const hidden = triggers();
+      expect(hidden.map((trigger) => trigger['aria-label'])).toEqual(['Add reaction', 'More']);
+      expect(menuKeys(added)).toBe(0);
+      act(() => {
+        fireEvent.pointerOver(row);
+      });
+      // Shown: both menus are mounted, and their buttons are the ones a hidden bar drew — out of the Tab
+      // order too, once the row's stops have taken them out (`row-stops.ts`): the pointer does not focus a row.
+      expect(menuKeys(added)).toBe(2);
+      await waitFor(() => {
+        expect(triggers()).toEqual(hidden);
+      });
+      act(() => {
+        fireEvent.pointerLeave(row);
+      });
+      expect(menuKeys(removed)).toBe(2);
+      await waitFor(() => {
+        expect(triggers()).toEqual(hidden);
+      });
+    } finally {
+      added.mockRestore();
+      removed.mockRestore();
+    }
+  });
+
+  test('a menu button that holds focus keeps it when the pointer takes another row', async () => {
+    await mount(props({ message: aMessage(1, { sender: BOB }) }));
+    await renderApp(<MessageRow {...props({ message: aMessage(2) })} />);
+    const [first, second] = [aMessage(1).id, aMessage(2).id].map((id) =>
+      document.querySelector<HTMLElement>(`[data-message-id="${id}"]`),
+    );
+    if (first == null || second == null) throw new Error('two rows were not drawn');
+    act(() => {
+      fireEvent.pointerOver(first);
+    });
+    const more = within(barOf(first)).getByRole('button', { name: 'More' });
+    act(() => {
+      more.focus();
+    });
+    act(() => {
+      fireEvent.pointerOver(second);
+    });
+    // Its bar is hidden, and inert, which keeps focus where it was: the button is not drawn anew under it.
+    expect(barOf(first).className).toContain('opacity-0');
+    expectFocusOn(more);
+    expect(more.isConnected).toBe(true);
   });
 
   test('a page drawn before it reaches the browser shows no row as the one with its bar', () => {

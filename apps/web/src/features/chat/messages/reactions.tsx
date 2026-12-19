@@ -200,12 +200,15 @@ export const ReactMenu = ({
   meId,
   boundary,
   onOpenChange,
+  dormant,
 }: {
   readonly message: Message;
   readonly meId: string;
   /** The list the row is in: the picker stays inside it, so it never covers the composer. */
   readonly boundary: Element | null;
   readonly onOpenChange: (open: boolean) => void;
+  /** Its bar is not the shown one: the button only (`Menu`'s `dormant`). */
+  readonly dormant: boolean;
 }): React.JSX.Element => {
   const { t } = useI18n();
   const toggle = useToggle(message, meId);
@@ -215,6 +218,7 @@ export const ReactMenu = ({
       align="start"
       side="top"
       boundary={boundary}
+      dormant={dormant}
       onOpenChange={(open) => {
         if (!open) setReached(null);
         onOpenChange(open);

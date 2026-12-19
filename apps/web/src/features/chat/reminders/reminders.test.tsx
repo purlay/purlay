@@ -17,6 +17,7 @@ import { renderApp } from '../../../testing/render';
 import { SessionGate } from '../../session/session';
 import { WorkspaceScopeProvider } from '../../shell/workspace';
 import { useReminderActions, useRemindersAvailable } from './use-reminders';
+import { pressOnBar } from '../../../testing/row-bar';
 import { person } from '../../../testing/user';
 
 installDom();
@@ -82,7 +83,7 @@ const rowOf = (view: View, text: string): HTMLElement => {
 
 /** Opens a message's More menu and its reminder entry, the way a pointer does. */
 const openReminder = async (view: View, text: string, name: string | RegExp): Promise<void> => {
-  await person().click(within(rowOf(view, text)).getByRole('button', { name: 'More' }));
+  await pressOnBar(within(rowOf(view, text)).getByRole('button', { name: 'More' }), person());
   await person().click(view.getByRole('menuitem', { name }));
 };
 
@@ -408,8 +409,9 @@ describe('in Turkish', () => {
     try {
       await settle();
       expect(markOf(view, 'remember this one')?.textContent).toMatch(/^Hatırlatma: /);
-      await person().click(
+      await pressOnBar(
         within(rowOf(view, 'and not this one')).getByRole('button', { name: 'Daha fazla' }),
+        person(),
       );
       await person().click(view.getByRole('menuitem', { name: 'Bana hatırlat…' }));
       expect(view.getByRole('menuitem', { name: /^20 dakika sonra \(\d\d:\d\d\)$/ })).toBeDefined();

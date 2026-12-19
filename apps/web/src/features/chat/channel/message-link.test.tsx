@@ -11,6 +11,7 @@ import { mountChannel, page, settle } from '../../../testing/channel-harness';
 import { installDom } from '../../../testing/dom';
 import { BOB, IDS, ME, aMessage, messageIdAt } from '../../../testing/fixtures';
 import { expectFocusOn } from '../../../testing/focus';
+import { pressOnBar } from '../../../testing/row-bar';
 import { person } from '../../../testing/user';
 import { LANDED_MS, messageUrl } from '../messages/message-link';
 
@@ -206,7 +207,7 @@ describe('copying a link to a message', () => {
     });
     const row = rowOf(1);
     if (row === null) throw new Error('no row');
-    await person().click(within(row).getByRole('button', { name: 'More' }));
+    await pressOnBar(within(row).getByRole('button', { name: 'More' }), person());
     await person().click(view.getByRole('menuitem', { name: 'Copy link' }));
     await settle();
     expect(copied).toEqual([new URL(linkTo(1), window.location.origin).href]);
@@ -221,7 +222,7 @@ describe('copying a link to a message', () => {
     });
     const row = rowOf(1);
     if (row === null) throw new Error('no row');
-    await person().click(within(row).getByRole('button', { name: 'More' }));
+    await pressOnBar(within(row).getByRole('button', { name: 'More' }), person());
     await person().click(view.getByRole('menuitem', { name: 'Copy link' }));
     await settle();
     expect(view.getByText('Couldn’t copy. Select the text and copy it yourself.')).toBeDefined();

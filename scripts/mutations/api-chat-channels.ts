@@ -1486,6 +1486,14 @@ export const API_CHAT_CHANNELS: readonly Mutation[] = [
     tests: ['apps/api/src/features/chat/channels/read-state.integration.test.ts'],
   },
   {
+    id: 'read-all-members-not-locked',
+    why: 'marking every channel read finds the newest message without the memberships held, so a send that commits meanwhile is left unread (D-238)',
+    file: 'apps/api/src/features/chat/channels/read-state.ts',
+    find: '      for update of member\n',
+    replace: '',
+    tests: ['apps/api/src/features/chat/channels/read-state.concurrency.integration.test.ts'],
+  },
+  {
     id: 'read-all-reads-what-was-read',
     why: 'marking every channel read moves and tells every channel, though nothing in it was unread (D-238)',
     file: 'apps/api/src/features/chat/channels/read-state.ts',

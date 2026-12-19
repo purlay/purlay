@@ -1345,13 +1345,13 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   toolbar's density switch moves there and the button is its glyph and count. The choice is the view's state (`cols=` and
   `w=` in the address; an old `fields=` link still opens), so Modified says it and a saved view keeps its columns, their order
   and widths. A List view saved before Start and Estimate existed opens as it always did, without them, until someone shows them. Start and Estimate are read-only: a day as Due writes it, and the estimate's words at the column's end edge. A grouped List's
-  headings say beside their count how many items are late, their estimate and the share done (not under a status).
+  headings say beside their count the share done (not under a status), how many items are late and their estimate.
 - **Grouping, folds and totals** (D-445). Group: Stage (the plan), Status, Assignee, Priority (Urgent, High, Medium, Low, No
   priority) and Due date (Overdue, Today, This week, Next week, Later, Earlier, No due date — by the workspace's day, a week
   Monday to Sunday; finished work whose day has passed is Earlier, never Overdue). At a desk every stage and group heading is a
   40 px band (`table-group`) holding a chevron and the group's pill (28 px, its hue, its count inside), with a 1 px
-  `edge-strong` rule over it where rows end above; then the late count in red, the estimate, and a 48 px bar of the share done
-  (64 px under a stage; full is green) — none of the share under Status, only the pill under Due. A click on a heading, Enter, or
+  `edge-strong` rule over it where rows end above; then, in a stage heading's order, a 48 px bar of the share done (64 px under a
+  stage; full is green), the late count in red and the estimate — none of the share under Status, only the pill under Due. A click on a heading, Enter, or
   ← → fold and open it (→ on an open one goes to its first item, ← on an item at its top goes back up); the folds are this
   device's, per person, project and grouping, and **Fold every group / Open every group** in the Group menu fold them all (the
   plan's stages and its loose items too). Grouping is said politely with its count of groups; a fold too. While a group's rows

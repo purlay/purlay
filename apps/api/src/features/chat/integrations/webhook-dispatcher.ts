@@ -18,11 +18,10 @@ import {
   systemResolver,
   type FetchOptions,
 } from '../../../modules/images/fetch-external';
-import { webhookTarget } from './outgoing-webhooks';
+import { DELIVERY_LIFETIME_MS, webhookTarget } from './outgoing-webhooks';
 
-const LIFETIME = 86_400_000;
 const LEASE = 60_000;
-const RETENTION = 7 * LIFETIME;
+const RETENTION = 7 * DELIVERY_LIFETIME_MS;
 const BATCH = 20;
 
 interface WebhookReply {
@@ -72,12 +71,12 @@ export const nextWebhookAttempt = (
     retryAfter === undefined
       ? 0
       : Number.isFinite(seconds) && seconds >= 0
-        ? now.getTime() + Math.min(seconds, LIFETIME / 1000) * 1000
+        ? now.getTime() + Math.min(seconds, DELIVERY_LIFETIME_MS / 1000) * 1000
         : Date.parse(retryAfter);
   return new Date(
     Math.max(
       now.getTime() + delay,
-      Number.isFinite(fromHeader) ? Math.min(fromHeader, now.getTime() + LIFETIME) : 0,
+      Number.isFinite(fromHeader) ? Math.min(fromHeader, now.getTime() + DELIVERY_LIFETIME_MS) : 0,
     ),
   );
 };

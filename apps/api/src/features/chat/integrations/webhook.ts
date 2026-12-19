@@ -57,8 +57,9 @@ export interface Delivery {
 export type Outcome = WebhookAnswer['outcome'];
 
 const SIGNATURE = /^sha256=([0-9a-f]{64})$/;
-const DELIVERY_ID = /^[0-9A-Za-z-]{1,64}$/;
-const EVENT_NAME = /^[a-z_]{1,64}$/;
+/** The shapes GitHub's `X-GitHub-Delivery` and `X-GitHub-Event` headers must have, on either webhook. */
+export const DELIVERY_ID = /^[0-9A-Za-z-]{1,64}$/;
+export const EVENT_NAME = /^[a-z_]{1,64}$/;
 
 const notFound = (): AppError =>
   new AppError({ code: 'GITHUB_FEED_NOT_FOUND', message: 'Feed not found.' });

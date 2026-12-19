@@ -94,6 +94,8 @@ export const MEASURES = [
   // The projects' 5 000-item project (`projects-performance.e2e.ts`, D-369): the middle of each run at 4× CPU, and the
   // first openings at 1×, which happen once a page and have no middle.
   ...frameTimes('projects List scroll at 4× CPU', 'projects-list-cpu4', ['scroll']),
+  // The same List grouped by status, every group open, flung as the plan was (D-445).
+  ...frameTimes('projects List scroll grouped at 4× CPU', 'projects-list-cpu4', ['groupedScroll']),
   // Every column shown at its widest, scrolled sideways with Item pinned, at 1× (D-433).
   ...frameTimes('projects List sideways scroll at 1× CPU', 'projects-list-cpu1', ['sideways']),
   // On that List, a column's grip carried narrower and back at 1× (D-440).
@@ -112,6 +114,16 @@ export const MEASURES = [
     name: 'projects sort of three keys at 4× CPU, to the frame, median',
     file: 'projects-list-cpu4',
     at: ['sort', 'toFrame', 'p50'],
+  },
+  {
+    name: 'projects grouping change at 4× CPU, to the frame, median',
+    file: 'projects-list-cpu4',
+    at: ['grouping', 'toFrame', 'p50'],
+  },
+  {
+    name: 'projects group fold at 4× CPU, to the frame, median',
+    file: 'projects-list-cpu4',
+    at: ['fold', 'toFrame', 'p50'],
   },
   {
     name: 'projects panel at 4× CPU, to the frame, median',

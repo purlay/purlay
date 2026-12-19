@@ -96,16 +96,17 @@ test.describe('the density of a project’s List and Board', () => {
 
     const rowHeight = async (): Promise<number> =>
       (await itemRow(page, 'Birinci iş').boundingBox())?.height ?? 0;
-    // The space above a heading: its cell's top padding, as the design's measure reads its group's (`rows.mjs`).
-    const aboveHeading = async (): Promise<number> =>
-      Number.parseFloat(
-        await stageRow(page, 'Prepare')
-          .locator('[role="gridcell"]')
-          .first()
-          .evaluate((element) => getComputedStyle(element).paddingTop),
-      );
+    // A stage's heading: a band as tall as a comfortable row, in every density, with no space above it (D-445).
+    const heading = async (): Promise<{ height: number; above: number }> =>
+      await stageRow(page, 'Prepare').evaluate((row) => ({
+        height: Math.round(row.getBoundingClientRect().height),
+        above: Number.parseFloat(
+          getComputedStyle(row.querySelector('[role="gridcell"]') ?? row).paddingTop,
+        ),
+      }));
+    const band = { height: 40, above: 0 };
     expect(await rowHeight()).toBe(40);
-    expect(await aboveHeading()).toBe(32);
+    expect(await heading()).toEqual(band);
     // Four tasks, none done, none dated; the stages are Plan, Prepare and on, the first the current one.
     await expect(page.locator('[data-work-summary]')).toHaveText(
       /^4 open\s*0 overdue\s*0 due this week\s*1 of \d+ stages\s*0 of 4 items done$/,
@@ -150,7 +151,7 @@ test.describe('the density of a project’s List and Board', () => {
     await page.goto(`${made.path}?density=spacious`);
     await projectReady(page, name);
     expect(await rowHeight()).toBe(48);
-    expect(await aboveHeading()).toBe(32);
+    expect(await heading()).toEqual(band);
     // The strip is the same in every density (what stands above it is the view bar, which says Modified here).
     expect(await strip(page)).toEqual({ ...comfortable, above: expect.any(Number) });
 
@@ -166,8 +167,7 @@ test.describe('the density of a project’s List and Board', () => {
     await page.reload();
     await projectReady(page, name);
     expect(await rowHeight()).toBe(32);
-    // Compact keeps the product's polished 28 (v5.2), not the comfortable 32.
-    expect(await aboveHeading()).toBe(28);
+    expect(await heading()).toEqual(band);
     expect(await strip(page)).toEqual({ ...comfortable, above: expect.any(Number) });
   });
 

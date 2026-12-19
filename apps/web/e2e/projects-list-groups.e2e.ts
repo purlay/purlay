@@ -1,0 +1,238 @@
+/**
+ * The List grouped by priority and by due, its folds and its totals (D-445), end to end against the real API:
+ *
+ * - grouped by due, the late item heads the List under Overdue; folded, Overdue keeps its heading and hides its rows, and a
+ *   reload brings it back folded (the folds are this device's, per person, project and grouping);
+ * - the row of totals says what the server holds: as many items as the project's work, its late ones and its people;
+ * - a column's menu groups by its column, and Fold every group / Open every group fold them all;
+ * - axe finds nothing in any grouping, nor with a heading held under the column heads.
+ */
+import type { Locator, Page } from '@playwright/test';
+import type { SnapshotItem } from '@purlay/types';
+import { expect, test } from './fixtures';
+import { uniqueName, type ApiClient, type Tenant } from './support';
+import {
+  addItem,
+  makeProject,
+  populate,
+  projectReady,
+  snapshotOf,
+  type MadeProject,
+} from './projects-world';
+
+const groupOf = (page: Page): string | null => new URL(page.url()).searchParams.get('group');
+/** A group's heading row, by the title its pill says (after Urgent's mark, `!`). */
+const groupRow = (page: Page, title: string): Locator =>
+  page.getByRole('main').locator('[data-group-row]', {
+    has: page.locator('[data-group-pill]', { hasText: new RegExp(`(^|!)${title}\\s*\\d+$`) }),
+  });
+const totals = (page: Page): Locator => page.getByRole('main').locator('[data-list-totals]');
+/** The project's work in the snapshot the List reads: its items, never its stages (`isWork`). */
+const workOf = async (
+  client: ApiClient,
+  workspaceId: string,
+  made: MadeProject,
+): Promise<readonly SnapshotItem[]> => {
+  const containers = new Set(
+    made.detail.types.filter((type) => type.contains).map((type) => type.id),
+  );
+  const items = await snapshotOf(client, workspaceId, made.detail.id);
+  return items.filter((item) => !containers.has(item.typeId));
+};
+
+test.describe('the List’s groups and totals (D-445)', () => {
+  const aProject = async (
+    {
+      signIn,
+      api,
+      tenant,
+    }: {
+      signIn: () => Promise<void>;
+      api: (persona: 'dogancan') => ApiClient;
+      tenant: Tenant;
+    },
+    lateMore = 0,
+  ): Promise<{ readonly made: MadeProject; readonly name: string; readonly owner: ApiClient }> => {
+    const owner = api('dogancan');
+    const name = uniqueName('Gruplu depo');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name, {
+      leadId: tenant.userIds.dogancan,
+    });
+    await populate(owner, tenant.workspaceId, made, tenant.userIds.dogancan);
+    const [plan] = made.stages;
+    // More late work, for a List taller than its frame: one at a time, as a person adds them.
+    for (let at = 1; at <= lateMore; at += 1)
+      await addItem(owner, tenant.workspaceId, made.detail.id, `Sayım ${String(at)}`, {
+        parentId: plan?.id,
+        dueOn: '2020-02-03',
+      });
+    await signIn();
+    return { made, name, owner };
+  };
+
+  test('grouped by due, Overdue folds, and a reload keeps it folded', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const { made, name } = await aProject({ signIn, api, tenant });
+    await page.goto(`${made.path}?group=due`);
+    await projectReady(page, name);
+    const overdue = groupRow(page, 'Overdue');
+    await expect(overdue).toHaveAttribute('aria-expanded', 'true');
+    await expect(
+      page.getByRole('main').locator('[data-item-row]', { hasText: 'Yangın tüpü denetimi' }),
+    ).toBeVisible();
+
+    await overdue.locator('[data-group-pill]').click();
+    await expect(overdue).toHaveAttribute('aria-expanded', 'false');
+    await expect(
+      page.getByRole('main').locator('[data-item-row]', { hasText: 'Yangın tüpü denetimi' }),
+    ).toHaveCount(0);
+    await expect(page.getByRole('status').filter({ hasText: /^Overdue folded$/ })).toHaveCount(1);
+    // A folded group keeps its count.
+    await expect(overdue.locator('[data-group-pill]')).toHaveText(/Overdue\s*1/);
+
+    await page.reload();
+    await projectReady(page, name);
+    await expect(groupRow(page, 'Overdue')).toHaveAttribute('aria-expanded', 'false');
+    // The fold is the due grouping's: grouped by status, nothing is folded.
+    await page.goto(`${made.path}?group=status`);
+    await projectReady(page, name);
+    await expect(
+      page.getByRole('main').locator('[data-group-row][aria-expanded="false"]'),
+    ).toHaveCount(0);
+  });
+
+  test('the row of totals says what the server holds', async ({ page, signIn, api, tenant }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const { made, name, owner } = await aProject({ signIn, api, tenant });
+    const work = await workOf(owner, tenant.workspaceId, made);
+    await page.goto(made.path);
+    await projectReady(page, name);
+    const row = totals(page);
+    await expect(row.locator('[data-total="title"]')).toHaveText(
+      `${String(work.length)} items shown`,
+    );
+    const done = work.filter((item) => item.state === 'done').length;
+    await expect(row.locator('[data-total="status"]')).toHaveText(
+      `${String(Math.round((done / work.length) * 100))}% done`,
+    );
+    const late = work.filter(
+      (item) => item.state === 'open' && item.dueOn !== null && item.dueOn < '2026-01-01',
+    );
+    await expect(row.locator('[data-total="due"]')).toHaveText(`${String(late.length)} late`);
+    const people = new Set(
+      work.flatMap((item) => (item.assigneeId === null ? [] : [item.assigneeId])),
+    );
+    await expect(row.locator('[data-total="assignee"]')).toHaveText(
+      `${String(people.size)} ${people.size === 1 ? 'person' : 'people'}`,
+    );
+    // Folded, every item still counts.
+    await page.goto(`${made.path}?group=priority`);
+    await projectReady(page, name);
+    await page
+      .getByRole('main')
+      .getByRole('button', { name: /^Group\b/ })
+      .click();
+    await page.getByRole('menuitem', { name: 'Fold every group' }).click();
+    await expect(page.getByRole('main').locator('[data-item-row]')).toHaveCount(0);
+    await expect(row.locator('[data-total="title"]')).toHaveText(
+      `${String(work.length)} items shown`,
+    );
+    await page
+      .getByRole('main')
+      .getByRole('button', { name: /^Group\b/ })
+      .click();
+    await page.getByRole('menuitem', { name: 'Open every group' }).click();
+    await expect(page.getByRole('main').locator('[data-item-row]').first()).toBeVisible();
+  });
+
+  test('a column’s menu groups by its column; one it is grouped by already is off, with why', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const { made, name } = await aProject({ signIn, api, tenant });
+    await page.goto(made.path);
+    await projectReady(page, name);
+    const priority = page
+      .getByRole('main')
+      .getByRole('treegrid')
+      .getByRole('columnheader', { name: 'Priority' });
+    await priority.click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Group by priority' }).click();
+    await expect.poll(() => groupOf(page)).toBe('priority');
+    await expect(groupRow(page, 'Urgent')).toBeVisible();
+    await expect(
+      page.getByRole('status').filter({ hasText: /^Grouped by Priority\. \d+ groups?$/ }),
+    ).toHaveCount(1);
+    await priority.click({ button: 'right' });
+    await expect(page.getByRole('menuitem', { name: 'Group by priority' })).toBeDisabled();
+    await page.keyboard.press('Escape');
+  });
+
+  test('the keys fold and open a group, and go between its heading and its items', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const { made, name } = await aProject({ signIn, api, tenant });
+    await page.goto(`${made.path}?group=priority`);
+    await projectReady(page, name);
+    const urgent = groupRow(page, 'Urgent');
+    await urgent.focus();
+    await page.keyboard.press('ArrowLeft');
+    await expect(urgent).toHaveAttribute('aria-expanded', 'false');
+    await page.keyboard.press('ArrowRight');
+    await expect(urgent).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('ArrowRight');
+    const first = page
+      .getByRole('main')
+      .locator('[data-item-row]', { hasText: 'Raf sistemi kurulumu' });
+    await expect(first).toBeFocused();
+    await page.keyboard.press('ArrowLeft');
+    await expect(urgent).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(urgent).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  test('axe finds nothing in any grouping, nor with a heading held under the heads', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+    expectNoAxe,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 700 });
+    const { made, name } = await aProject({ signIn, api, tenant }, 14);
+    for (const group of ['', 'status', 'assignee', 'priority', 'due']) {
+      await page.goto(group === '' ? made.path : `${made.path}?group=${group}`);
+      await projectReady(page, name);
+      await expectNoAxe(page.getByRole('main'));
+    }
+    // Scrolled past Overdue's heading: its copy is held under the column heads, hidden from a screen reader.
+    const scroller = page
+      .getByRole('main')
+      .locator('.contain-strict:has([role="treegrid"]), [role="treegrid"].contain-strict')
+      .first();
+    await scroller.evaluate((element) => {
+      element.scrollTop = 240;
+    });
+    const held = page.getByRole('main').locator('[data-stuck-heading]');
+    await expect(held).toContainText('Overdue');
+    await expect(held).toHaveAttribute('aria-hidden', 'true');
+    await expect(held.locator('button')).toHaveAttribute('tabindex', '-1');
+    await expectNoAxe(page.getByRole('main'));
+    // Its chevron folds the group by pointer, and the real heading comes back into sight, folded.
+    await held.locator('button').click();
+    await expect(groupRow(page, 'Overdue')).toHaveAttribute('aria-expanded', 'false');
+    await expect(groupRow(page, 'Overdue')).toBeInViewport();
+  });
+});

@@ -56,6 +56,9 @@ describe('what the browser tests measured', () => {
         branch: { toFrame: { p50: 55 } },
         status: { toFrame: { p50: 48 } },
         sort: { toFrame: { p50: 70 } },
+        grouping: { toFrame: { p50: 90 } },
+        fold: { toFrame: { p50: 40 } },
+        groupedScroll: { frames: { p50: 16.7, mean: 16.9 } },
         panel: { toFrame: { p50: 60 } },
       },
       'projects-list-cpu1-chromium-light.json': {
@@ -73,9 +76,13 @@ describe('what the browser tests measured', () => {
     expect(await measured(folder, 'chromium-light')).toEqual({
       'projects List scroll at 4× CPU, frame mean': 16.7,
       'projects List scroll at 4× CPU, frame median': 16.7,
+      'projects List scroll grouped at 4× CPU, frame mean': 16.9,
+      'projects List scroll grouped at 4× CPU, frame median': 16.7,
       'projects branch at 4× CPU, to the frame, median': 55,
       'projects status change at 4× CPU, to the frame, median': 48,
       'projects sort of three keys at 4× CPU, to the frame, median': 70,
+      'projects grouping change at 4× CPU, to the frame, median': 90,
+      'projects group fold at 4× CPU, to the frame, median': 40,
       'projects panel at 4× CPU, to the frame, median': 60,
       'projects List sideways scroll at 1× CPU, frame mean': 16.8,
       'projects List sideways scroll at 1× CPU, frame median': 16.7,
@@ -694,9 +701,12 @@ describe('the measurements in shards (#1713)', () => {
   const projectsFiles = {
     'projects-list-cpu4-chromium-light.json': {
       scroll: { frames: { p50: 16.7, mean: 16.7 } },
+      groupedScroll: { frames: { p50: 16.7, mean: 16.9 } },
       branch: { toFrame: { p50: 55 } },
       status: { toFrame: { p50: 48 } },
       sort: { toFrame: { p50: 70 } },
+      grouping: { toFrame: { p50: 90 } },
+      fold: { toFrame: { p50: 40 } },
       panel: { toFrame: { p50: 60 } },
     },
     'projects-board-cpu1-chromium-light.json': { viewSwitch: { firstToFrame: 44 } },
@@ -726,9 +736,13 @@ describe('the measurements in shards (#1713)', () => {
     expect(Object.keys(await measured(folder, 'chromium-light', 2))).toEqual([
       'projects List scroll at 4× CPU, frame mean',
       'projects List scroll at 4× CPU, frame median',
+      'projects List scroll grouped at 4× CPU, frame mean',
+      'projects List scroll grouped at 4× CPU, frame median',
       'projects branch at 4× CPU, to the frame, median',
       'projects status change at 4× CPU, to the frame, median',
       'projects sort of three keys at 4× CPU, to the frame, median',
+      'projects grouping change at 4× CPU, to the frame, median',
+      'projects group fold at 4× CPU, to the frame, median',
       'projects panel at 4× CPU, to the frame, median',
       'projects first Board at 1× CPU',
     ]);
@@ -742,7 +756,7 @@ describe('the measurements in shards (#1713)', () => {
       'projects Timeline zoom at 4× CPU, frame mean',
       'projects Timeline zoom at 4× CPU, frame median',
     ]);
-    expect(Object.keys(await measured(folder, 'chromium-light'))).toHaveLength(19);
+    expect(Object.keys(await measured(folder, 'chromium-light'))).toHaveLength(23);
   });
 
   test('every measure belongs to exactly one shard, by the file it is read from', () => {
@@ -786,6 +800,9 @@ describe('the measurements in shards (#1713)', () => {
         branch: { toFrame: { p50: 55 } },
         status: { toFrame: { p50: 48 } },
         sort: { toFrame: { p50: 70 } },
+        grouping: { toFrame: { p50: 90 } },
+        fold: { toFrame: { p50: 40 } },
+        groupedScroll: { frames: { p50: 16.7, mean: 16.9 } },
         panel: { toFrame: { p50: 60 } },
       },
     });
@@ -811,6 +828,9 @@ describe('the measurements in shards (#1713)', () => {
             branch: { toFrame: { p50: 55 } },
             status: { toFrame: { p50: 48 } },
             sort: { toFrame: { p50: 70 } },
+            grouping: { toFrame: { p50: 90 } },
+            fold: { toFrame: { p50: 40 } },
+            groupedScroll: { frames: { p50: 16.7, mean: 16.9 } },
             panel: { toFrame: { p50: 60 } },
           }),
         );

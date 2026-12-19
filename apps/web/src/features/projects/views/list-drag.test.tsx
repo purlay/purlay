@@ -62,12 +62,21 @@ const scrollerOf = (world: World): HTMLElement => {
   throw new Error('no scroller');
 };
 
-/** Presses a row's title and carries it to a height, as a mouse does. */
-const carry = (world: World, title: string, toY: number): void => {
-  const row = rowOf(world, title);
-  const from = rowTop(world, title) + ROW / 2;
-  const target = within(row).getByText(title);
-  fireEvent.pointerDown(target, { button: 0, pointerType: 'mouse', clientX: 300, clientY: from });
+/** A row's grip: the item's glyph, which a row is carried from alone (D-448). */
+const gripOf = (world: World, title: string): Element => {
+  const grip = rowOf(world, title).querySelector('[data-drag-handle]');
+  if (grip === null) throw new Error(`no grip on ${title}`);
+  return grip;
+};
+
+/** Presses a row's grip and carries it to a height, as a mouse does. */
+const carry = (world: World, title: string, toY: number, from = gripOf(world, title)): void => {
+  const at = rowTop(world, title) + ROW / 2;
+  fireEvent.pointerDown(from, { button: 0, pointerType: 'mouse', clientX: 300, clientY: at });
+  carryOn(at, toY);
+};
+
+const carryOn = (from: number, toY: number): void => {
   fireEvent.pointerMove(window, { pointerType: 'mouse', clientX: 300, clientY: from + 10 });
   fireEvent.pointerMove(window, { pointerType: 'mouse', clientX: 300, clientY: toY });
 };
@@ -93,6 +102,22 @@ describe('dragging a List row (addendum A4)', () => {
     await waitFor(() => {
       expect(world.updated.at(-1)).toEqual({ itemId: id(3), request: { after: null } });
     });
+    await leave(world);
+  });
+
+  test('a row is carried from its grip alone: pressed on its title or a cell, it stays, and the press is a click', async () => {
+    const world = await open();
+    const below = rowTop(world, 'Tadilat firması seçimi') + ROW + 4;
+    const row = rowOf(world, 'Kira sözleşmesi');
+    carry(world, 'Kira sözleşmesi', below, within(row).getByText('Kira sözleşmesi'));
+    await settle();
+    expect(rowOf(world, 'Kira sözleşmesi').style.opacity).toBe('');
+    fireEvent.pointerUp(window, { pointerType: 'mouse', clientX: 300, clientY: below });
+    await settle();
+    expect(world.updated).toEqual([]);
+    // The grip says what it is under the pointer; the row's own cursor is the plain one.
+    expect(gripOf(world, 'Kira sözleşmesi').className).toContain('cursor-grab');
+    expect(row.className).not.toContain('cursor-grab');
     await leave(world);
   });
 
@@ -155,7 +180,15 @@ describe('dragging a List row (addendum A4)', () => {
 
   test('under another sort nothing is carried, and the Sort menu says to sort by Manual order', async () => {
     const world = await open({ path: '?sort=due' });
-    carry(world, 'Kira sözleşmesi', rowTop(world, 'Tadilat firması seçimi') + ROW + 4);
+    // No grip is drawn where nothing is carried: the item's glyph is a glyph.
+    expect(rowOf(world, 'Kira sözleşmesi').querySelector('[data-drag-handle]')).toBeNull();
+    const row = rowOf(world, 'Kira sözleşmesi');
+    carry(
+      world,
+      'Kira sözleşmesi',
+      rowTop(world, 'Tadilat firması seçimi') + ROW + 4,
+      within(row).getByText('Kira sözleşmesi'),
+    );
     fireEvent.pointerUp(window, { pointerType: 'mouse' });
     await settle();
     expect(world.updated).toEqual([]);
@@ -193,9 +226,8 @@ describe('dragging a List row (addendum A4)', () => {
   test('a row carried to the List’s lower edge scrolls it down, and to its upper edge back up, until it is let go', async () => {
     const world = await open();
     const scroller = scrollerOf(world);
-    const row = rowOf(world, 'Kira sözleşmesi');
     const from = rowTop(world, 'Kira sözleşmesi') + ROW / 2;
-    fireEvent.pointerDown(within(row).getByText('Kira sözleşmesi'), {
+    fireEvent.pointerDown(gripOf(world, 'Kira sözleşmesi'), {
       button: 0,
       pointerType: 'mouse',
       clientX: 300,

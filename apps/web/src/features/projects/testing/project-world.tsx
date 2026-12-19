@@ -325,8 +325,8 @@ export const open = async ({
   readonly guest?: boolean;
   readonly role?: 'owner' | 'member';
   readonly over?: Partial<Api>;
-  /** A change the server refuses, after it is recorded in `updated`. */
-  readonly refuse?: (itemId: string, request: UpdateWorkItemRequest) => boolean;
+  /** A change the server refuses, after it is recorded in `updated`: with its own failure, or a validation one when `true`. */
+  readonly refuse?: (itemId: string, request: UpdateWorkItemRequest) => boolean | ApiError;
   /** The snapshot's links and the items of other projects at their far ends (plan G2.4). */
   readonly links?: readonly WorkItemLink[];
   readonly linkedItems?: readonly LinkedItem[];
@@ -403,8 +403,9 @@ export const open = async ({
         },
         updateWorkItem: (_workspace, itemId, request) => {
           updated.push({ itemId, request });
-          if (refuse(itemId, request))
-            return Promise.reject(new ApiError(400, 'VALIDATION_FAILED', 'Refused.'));
+          const refused = refuse(itemId, request);
+          if (refused instanceof ApiError) return Promise.reject(refused);
+          if (refused) return Promise.reject(new ApiError(400, 'VALIDATION_FAILED', 'Refused.'));
           const was = snapshot.find((each) => each.id === itemId) ?? item(99);
           // As the server does (`rank.ts`): a place after an item that is not under the parent it lands in is refused.
           const lands = request.parentId === undefined ? was.parentId : request.parentId;
@@ -422,6 +423,10 @@ export const open = async ({
             ...(status === undefined ? {} : { statusId: status.id, state: status.category }),
             ...(request.assigneeId === undefined ? {} : { assigneeId: request.assigneeId }),
             ...(request.parentId === undefined ? {} : { parentId: request.parentId }),
+            ...(request.title === undefined ? {} : { title: request.title }),
+            ...(request.estimateMinutes === undefined
+              ? {}
+              : { estimateMinutes: request.estimateMinutes }),
             ...(request.after === undefined
               ? {}
               : {

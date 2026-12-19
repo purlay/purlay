@@ -1,0 +1,273 @@
+/**
+ * The List's cells edited in place (D-448) on the project's screen: F2, Enter or a double click edits a title, a click the
+ * estimate; Enter and Tab save, Escape puts it back, the focus comes back to the cell; Tab walks the cells this person edits
+ * across rows; an edit that never reached the server comes back with Try again; and a person who may not change items edits none.
+ */
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { act, fireEvent, waitFor, within } from '@testing-library/react';
+import { ApiError } from '../../../data/errors';
+import { installDom } from '../../../testing/dom';
+import { person } from '../../../testing/user';
+import {
+  PROJECT_ID,
+  clearToasts,
+  id,
+  leave,
+  must,
+  open,
+  rowOf,
+  settle,
+  tallViewports,
+} from '../testing/project-world';
+
+installDom();
+tallViewports();
+
+beforeEach(() => {
+  localStorage.removeItem(`purlay.projects.expanded.${PROJECT_ID}`);
+});
+
+afterEach(async () => {
+  await clearToasts();
+});
+
+const WITH_ESTIMATE = '?cols=status,assignee,due,priority,estimate';
+
+const cellOf = (row: HTMLElement, column: string): HTMLElement =>
+  must(row.querySelector<HTMLElement>(`[data-cell="${column}"]`));
+const focused = (): HTMLElement | null =>
+  document.activeElement instanceof HTMLElement ? document.activeElement : null;
+const focusOn = (element: HTMLElement): void => {
+  act(() => {
+    element.focus();
+  });
+};
+const press = async (keys: string): Promise<void> => {
+  await person().keyboard(keys);
+  await settle();
+};
+/** Into a leaf row's Item cell by the keys, as a person comes to it: the row, then → (D-446). */
+const ontoTitle = async (row: HTMLElement): Promise<void> => {
+  focusOn(row);
+  await press('{ArrowRight}');
+  expect(focused()?.getAttribute('data-cell')).toBe('title');
+};
+const field = (name: string): HTMLInputElement => {
+  const input = focused();
+  if (!(input instanceof HTMLInputElement)) throw new Error('no field has the focus');
+  expect(input.getAttribute('aria-label') ?? input.labels?.[0]?.textContent).toBe(name);
+  return input;
+};
+/** Types into the field that has the focus, its words chosen first, as the editor opens them. */
+const typeOver = async (words: string): Promise<void> => {
+  await person().keyboard(words);
+  await settle();
+};
+
+describe('a title edited in place', () => {
+  test('F2 on Item opens it, its words chosen; Enter saves, says it with Undo, and gives the cell its focus back', async () => {
+    const world = await open();
+    await ontoTitle(rowOf(world, 'Raf montajı'));
+    await press('{F2}');
+    const input = field('Title of IZM-6');
+    expect([input.selectionStart, input.selectionEnd]).toEqual([0, 'Raf montajı'.length]);
+    expect(world.here()).not.toContain('item=');
+    await typeOver('Raf montajı — İzmir');
+    await press('{Enter}');
+    expect(world.updated.at(-1)).toMatchObject({
+      itemId: id(6),
+      request: { title: 'Raf montajı — İzmir' },
+    });
+    expect(focused()).toBe(cellOf(rowOf(world, 'Raf montajı — İzmir'), 'title'));
+    const said = await world.view.findByText('Title of IZM-6 set to “Raf montajı — İzmir”');
+    await person().click(
+      within(said.parentElement?.parentElement ?? document.body).getByRole('button', {
+        name: 'Undo',
+      }),
+    );
+    await waitFor(() => {
+      expect(world.updated.at(-1)).toMatchObject({
+        itemId: id(6),
+        request: { title: 'Raf montajı' },
+      });
+    });
+    await leave(world);
+  });
+
+  test('Enter on the row opens the item; a double click on the title edits it', async () => {
+    const world = await open();
+    const row = rowOf(world, 'Raf montajı');
+    fireEvent.doubleClick(within(row).getByText('Raf montajı'));
+    await settle();
+    field('Title of IZM-6');
+    await press('{Escape}');
+    focusOn(rowOf(world, 'Raf montajı'));
+    await press('{Enter}');
+    expect(world.here()).toContain(`item=${id(6)}`);
+    await leave(world);
+  });
+
+  test('Escape and Shift+Escape put the title back and send nothing', async () => {
+    const world = await open();
+    await ontoTitle(rowOf(world, 'Raf montajı'));
+    await press('{F2}');
+    await typeOver('Başka');
+    await press('{Escape}');
+    expect(world.updated).toEqual([]);
+    expect(focused()).toBe(cellOf(rowOf(world, 'Raf montajı'), 'title'));
+    await press('{F2}');
+    await typeOver('Başka');
+    await press('{Shift>}{Escape}{/Shift}');
+    expect(world.updated).toEqual([]);
+    expect(rowOf(world, 'Raf montajı')).toBeDefined();
+    expect(document.querySelector('[data-cell-editor]')).toBeNull();
+    await leave(world);
+  });
+
+  test('emptied, Enter keeps it open and says why; leaving it then puts the title back and says it was not saved', async () => {
+    const world = await open();
+    await ontoTitle(rowOf(world, 'Raf montajı'));
+    await press('{F2}');
+    await press('{Backspace}');
+    await press('{Enter}');
+    const input = field('Title of IZM-6');
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(await world.view.findByRole('alert')).toBeDefined();
+    act(() => {
+      input.blur();
+    });
+    await settle();
+    expect(world.updated).toEqual([]);
+    expect(rowOf(world, 'Raf montajı')).toBeDefined();
+    expect(await world.view.findByText('Title of IZM-6 not saved')).toBeDefined();
+    await leave(world);
+  });
+
+  test('a key typed in it is its own: Space does not choose the row; Alt+↓ is the page’s, never a move of the row', async () => {
+    const world = await open();
+    // Its words are in the field while it is edited: the row is found before.
+    const row = rowOf(world, 'Kira sözleşmesi');
+    await ontoTitle(row);
+    await press('{F2}');
+    await press(' ');
+    expect(row.getAttribute('aria-selected')).not.toBe('true');
+    await press('{Escape}');
+    await press('{F2}');
+    await press('{Alt>}{ArrowDown}{/Alt}');
+    expect(world.updated.some((each) => each.request.after !== undefined)).toBe(false);
+    await leave(world);
+  });
+
+  test('taken away with an edit, it is saved', async () => {
+    const world = await open();
+    await ontoTitle(rowOf(world, 'Raf montajı'));
+    await press('{F2}');
+    await typeOver('Raf montajı bitti');
+    world.view.unmount();
+    expect(world.updated.at(-1)).toMatchObject({
+      itemId: id(6),
+      request: { title: 'Raf montajı bitti' },
+    });
+    await clearToasts();
+  });
+});
+
+describe('an estimate edited in place', () => {
+  test('a click opens it under the cell; words it cannot read are said on Enter; h:mm is saved in minutes', async () => {
+    const world = await open({ path: WITH_ESTIMATE });
+    await person().click(cellOf(rowOf(world, 'Raf montajı'), 'estimate'));
+    await settle();
+    field('Estimate of IZM-6');
+    expect(world.here()).not.toContain('item=');
+    await typeOver('2d');
+    await press('{Enter}');
+    expect(document.querySelector('[data-cell-editor] [role="alert"]')?.textContent).toBeTruthy();
+    expect(world.updated).toEqual([]);
+    const input = field('Estimate of IZM-6');
+    act(() => {
+      input.select();
+    });
+    await typeOver('1:30');
+    await press('{Enter}');
+    expect(world.updated.at(-1)).toMatchObject({ itemId: id(6), request: { estimateMinutes: 90 } });
+    expect(focused()).toBe(cellOf(rowOf(world, 'Raf montajı'), 'estimate'));
+    expect(await world.view.findByText('Estimate of IZM-6 set to 1h 30m')).toBeDefined();
+    await leave(world);
+  });
+
+  test('a click away puts it back', async () => {
+    const world = await open({ path: WITH_ESTIMATE });
+    await person().click(cellOf(rowOf(world, 'Raf montajı'), 'estimate'));
+    await settle();
+    await typeOver('4h');
+    await person().click(world.main());
+    await settle();
+    expect(world.updated).toEqual([]);
+    expect(document.querySelector('[data-cell-editor]')).toBeNull();
+    await leave(world);
+  });
+});
+
+describe('Tab from an editor', () => {
+  test('saves and opens the next cell edited in place, on the next item’s row past the row’s end; Shift+Tab comes back', async () => {
+    const world = await open({ path: WITH_ESTIMATE });
+    await ontoTitle(rowOf(world, 'Kira sözleşmesi'));
+    await press('{F2}');
+    await typeOver('Kira');
+    await press('{Tab}');
+    expect(world.updated.at(-1)).toMatchObject({ itemId: id(3), request: { title: 'Kira' } });
+    field('Estimate of IZM-3');
+    await press('{Tab}');
+    field('Title of IZM-4');
+    await press('{Shift>}{Tab}{/Shift}');
+    field('Estimate of IZM-3');
+    await press('{Escape}');
+    expect(focused()).toBe(cellOf(rowOf(world, 'Kira'), 'estimate'));
+    await leave(world);
+  });
+});
+
+describe('an edit that never reached the server', () => {
+  test('puts the cell back and says so with Try again, which sends it again', async () => {
+    let reachable = false;
+    const world = await open({
+      path: WITH_ESTIMATE,
+      refuse: () => (reachable ? false : new ApiError(0, 'NETWORK', 'offline')),
+    });
+    await ontoTitle(rowOf(world, 'Raf montajı'));
+    await press('{F2}');
+    await typeOver('Raf montajı yeni');
+    await press('{Enter}');
+    const said = await world.view.findByText(
+      'Couldn’t save the title of IZM-6. Check your connection.',
+    );
+    expect(rowOf(world, 'Raf montajı')).toBeDefined();
+    // Said once, in the toast: not again beside the row.
+    expect(within(rowOf(world, 'Raf montajı')).queryByText(/connection/)).toBeNull();
+    reachable = true;
+    await person().click(
+      within(said.parentElement?.parentElement ?? document.body).getByRole('button', {
+        name: 'Try again',
+      }),
+    );
+    await settle();
+    expect(world.updated).toHaveLength(2);
+    expect(await world.view.findByText('Raf montajı yeni')).toBeDefined();
+    await leave(world);
+  });
+});
+
+describe('a person who may not change items', () => {
+  test('edits no cell: they say they are read-only, F2 opens the item, a click on the estimate too', async () => {
+    const world = await open({ path: WITH_ESTIMATE, guest: true });
+    const row = rowOf(world, 'Raf montajı');
+    expect(cellOf(row, 'title').getAttribute('aria-readonly')).toBe('true');
+    expect(cellOf(row, 'estimate').hasAttribute('data-edits')).toBe(false);
+    expect(row.querySelector('[data-drag-handle]')).toBeNull();
+    await ontoTitle(row);
+    await press('{F2}');
+    expect(document.querySelector('[data-cell-editor]')).toBeNull();
+    expect(world.here()).toContain(`item=${id(6)}`);
+    await leave(world);
+  });
+});

@@ -1130,8 +1130,10 @@ const OverviewTable = ({
             <table
               ref={table}
               aria-labelledby="projects-overview-table"
-              // In its frame, the last row's line is the frame's own edge.
-              className="w-full table-fixed border-collapse text-left text-row [&>tbody:last-child>tr:last-child>*]:border-b-transparent"
+              // In its frame, the last row's line is the frame's own edge. Its cells named, not `*`: a universal subject after
+              // `:last-child` has the browser restyle the whole page whenever any element's last child changes (a menu or a
+              // toast put into the body), where named cells restyle the table's cells alone.
+              className="w-full table-fixed border-collapse text-left text-row [&>tbody:last-child>tr:last-child>:is(td,th)]:border-b-transparent"
               onKeyDown={(event) => {
                 const step = KEY_STEP[event.key];
                 if (step === undefined) return;

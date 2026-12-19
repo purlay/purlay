@@ -2,9 +2,10 @@
  * Editing and deleting one's own message in the channel screen (D-103, `UX.md` §5 and §7): the menu,
  * the editor in the row, `E` and `↑`, the question before a delete, and what a failure leaves.
  */
-import { describe, expect, spyOn, test } from 'bun:test';
+import { beforeAll, describe, expect, spyOn, test } from 'bun:test';
 import { act, fireEvent, within } from '@testing-library/react';
 import type { Message } from '@purlay/types';
+import { loadDeferred } from '../../../app/deferred-door';
 import { ApiError } from '../../../data/errors';
 import { expectNoAxeViolations } from '../../../testing/axe';
 import { mountChannel, page, settle, type ChannelView } from '../../../testing/channel-harness';
@@ -558,6 +559,12 @@ describe('deleting', () => {
 });
 
 describe('forwarding (D-217)', () => {
+  // The dialog is in the deferred chunk, which the shell asks for two seconds after the first paint;
+  // these tests look for it as soon as Forward is chosen, so it has arrived before they start.
+  beforeAll(async () => {
+    await loadDeferred();
+  });
+
   test('sends the link on to the channel chosen, after the note, and says so', async () => {
     const view = await mountChannel({ messages: page([theirs]), api: asMember });
     open(view);

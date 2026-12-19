@@ -10,7 +10,7 @@
  * GitHub stopped accepting one (revoked, expired) and when a classic token is broader than cards need
  * (D-23, amended; #884): both are shown here, to whoever can configure it.
  */
-import { GITHUB_TOKEN_MAX, type GitHubIntegration } from '@purlay/types';
+import { GITHUB_TOKEN_MAX, GITHUB_TOKEN_PATTERN, type GitHubIntegration } from '@purlay/types';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { useApi } from '../../../data/api-provider';
@@ -33,7 +33,7 @@ import { GitHubInstallationCard } from '../../settings/pages/github-issues';
 import { WorkspaceWebhooks } from '../channel/workspace-webhooks';
 
 /** `SetGitHubTokenRequest`'s rule: printable ASCII, no spaces. */
-const TOKEN = /^[\x21-\x7e]+$/;
+const TOKEN = new RegExp(GITHUB_TOKEN_PATTERN);
 
 interface Problem {
   readonly field: 'token' | 'form';

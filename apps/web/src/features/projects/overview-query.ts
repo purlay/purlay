@@ -6,17 +6,41 @@
 import {
   useInfiniteQuery,
   useQuery,
+  useQueryClient,
   type InfiniteData,
   type UseInfiniteQueryResult,
   type UseQueryResult,
 } from '@tanstack/react-query';
-import type { ProjectOverview, ProjectPage } from '@purlay/types';
+import type { OverviewRow, ProjectOverview, ProjectPage } from '@purlay/types';
+import { useState } from 'react';
 import { useProjectsApi } from './projects-api';
 import { codeOf, useDescribeFailure } from '../../data/failure';
 import { useI18n } from '../../i18n/i18n-provider';
 import { keys } from '../../data/keys';
 import { useWorkspace } from '../shell/workspace';
 import { keepAcrossDayTurn, useToday } from './today';
+
+/**
+ * A project's overview row as it is already read, at either depth (the sidebar reads `health`, the Overview screen `cause`), as
+ * this draw finds it: never asked for, and not followed after. `undefined` when neither holds it.
+ */
+export const useReadOverviewRow = (projectId: string | undefined): OverviewRow | undefined => {
+  const client = useQueryClient();
+  const { workspace } = useWorkspace();
+  const today = useToday();
+  const [row] = useState(() => {
+    if (projectId === undefined) return undefined;
+    for (const depth of ['health', 'cause'] as const) {
+      const read = client.getQueryData<ProjectOverview>(
+        keys.projectOverview(workspace.id, today, depth),
+      );
+      const found = read?.rows.find((each) => each.projectId === projectId);
+      if (found !== undefined) return found;
+    }
+    return undefined;
+  });
+  return row;
+};
 
 /**
  * The overview at one of its two depths (design §6.15): `health`, what the sidebar's marks, a project's head and the other readers

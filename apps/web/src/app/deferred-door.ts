@@ -9,7 +9,9 @@
  *
  * **Before it arrives an overlay is not mounted, and after it arrives it stays mounted**, open or
  * closed, exactly as it was when it was in the first chunk: a closed Radix dialog draws nothing, and
- * one that stays mounted keeps its closing animation and its own state.
+ * one that stays mounted keeps its closing animation and its own state. An overlay that every row
+ * of a list carries (a message's Forward and Remind) is mounted from the first time it is asked to
+ * open instead, and stays mounted from then on.
  *
  * A chunk that does not arrive says so in a toast and the overlay stays closed; the next request
  * asks for it again rather than remembering the failure.

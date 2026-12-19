@@ -17,10 +17,13 @@ import { channelNotFound, requireChannelById, type ChannelContext } from '../cha
 import { requireWorkspaceMembership } from '../../../platform/tenancy';
 import { AppError } from '../../../platform/errors';
 import type { CredentialCipher } from '../../../platform/crypto';
-import type { Clock } from '../../../platform/clock';
+import { DAY_MS, type Clock } from '../../../platform/clock';
 import { randomToken } from '../../../platform/tokens';
 import { recordAudit } from '../../../modules/audit/audit';
 import { isPublicAddress } from '../../../modules/images/addresses';
+
+/** How long a queued delivery keeps being retried before it expires; the dispatcher honours the same bound. */
+export const DELIVERY_LIFETIME_MS = DAY_MS;
 
 const missing = (): AppError =>
   new AppError({ code: 'OUTGOING_WEBHOOK_NOT_FOUND', message: 'Webhook not found.' });
@@ -281,7 +284,7 @@ const queue = async (
         payload: JSON.stringify(payload),
         created_at: now,
         next_attempt_at: now,
-        expires_at: new Date(now.getTime() + 86_400_000),
+        expires_at: new Date(now.getTime() + DELIVERY_LIFETIME_MS),
       })),
     )
     .onConflict((conflict) => conflict.columns(['webhook_id', 'event_id']).doNothing())
@@ -440,7 +443,7 @@ export const retryOutgoingDelivery = async (
     .set({
       state: 'pending',
       next_attempt_at: now,
-      expires_at: new Date(now.getTime() + 86_400_000),
+      expires_at: new Date(now.getTime() + DELIVERY_LIFETIME_MS),
       completed_at: null,
       lease_token: null,
       lease_until: null,

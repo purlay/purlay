@@ -4,10 +4,10 @@
  */
 import { afterAll, describe, expect, test } from 'bun:test';
 import { closeIntegrationDatabase, withRollback, type Executor } from '@purlay/db';
-import { messageId } from '@purlay/types';
+import { MESSAGE_WINDOW_SIDE, messageId } from '@purlay/types';
 import { fixedClock } from '../../../platform/clock';
 import { aRoom, type Room } from '../../../testing/rooms';
-import { messageHistory, missedIn, sendMessage } from './messages';
+import { messageHistory, messageWindow, missedIn, sendMessage } from './messages';
 import { readBuilt } from './reader';
 
 afterAll(async () => {
@@ -194,6 +194,64 @@ describe('integration: building a page of messages', () => {
       // GitHub work (D-246) and private deletions: eight, always.
       expect(five.queries).toBe(8);
       expect(fifty.queries).toBe(five.queries);
+    });
+  });
+
+  test('the window around a message is built once: the same fixed number of queries however long its sides, and the feed pages it is made of', async () => {
+    await withRollback(async (db) => {
+      const room = await aRoom(db, ['alice', 'bob']);
+      const bob = room.members['bob'];
+      const context = room.members['alice']?.context;
+      if (bob === undefined || context === undefined) throw new Error('no members');
+      const ids: string[] = [];
+      for (let n = 0; n < 12; n += 1) {
+        const id = await post(db, room, 'alice', `message ${String(n)} @${bob.username}`, n);
+        ids.push(id);
+        await db
+          .insertInto('reactions')
+          .values({ message_id: id, user_id: bob.userId, emoji: '🎉' })
+          .execute();
+      }
+      const rootId = ids[6];
+      if (rootId === undefined) throw new Error('no root');
+      const replyId = await post(db, room, 'bob', 'an answer', 20, rootId);
+      const window = async (
+        messageId: string,
+        parentId: string | null,
+      ): Promise<{ result: Awaited<ReturnType<typeof messageWindow>>; queries: number }> =>
+        await counting(
+          db,
+          async (counted) => await messageWindow(counted, { context, messageId, parentId }),
+        );
+
+      const ofRoot = await window(rootId, null);
+      const ofReply = await window(replyId, rootId);
+      // The three row reads, then what the rows need: reactions, mentions, attachments, knowledge, GitHub work and
+      // private deletions (nobody here resolved a thread, so no people read). Once for the whole window, not once
+      // per read: it was 21.
+      expect(ofRoot.queries).toBe(9);
+      expect(ofReply.queries).toBe(ofRoot.queries);
+
+      const older = await messageHistory(db, context, {
+        before: rootId,
+        limit: MESSAGE_WINDOW_SIDE,
+      });
+      const newer = await messageHistory(db, context, {
+        after: rootId,
+        limit: MESSAGE_WINDOW_SIDE,
+      });
+      expect(ofRoot.result.data.map((m) => m.id)).toEqual([
+        ...[...newer.data].reverse().map((m) => m.id),
+        rootId,
+        ...older.data.map((m) => m.id),
+      ]);
+      expect(ofRoot.result.data.find((m) => m.id === rootId)?.thread?.replyCount).toBe(1);
+      expect(ofRoot.result.olderCursor).toBe(older.nextCursor);
+      expect(ofRoot.result.newerCursor).toBe(newer.nextCursor);
+      expect(ofRoot.result.data.slice(0, newer.data.length)).toEqual([...newer.data].reverse());
+      expect(ofRoot.result.data.slice(newer.data.length + 1)).toEqual(older.data);
+      expect(ofReply.result.target.id).toBe(replyId);
+      expect(ofReply.result.data.map((m) => m.id)).toEqual(ofRoot.result.data.map((m) => m.id));
     });
   });
 

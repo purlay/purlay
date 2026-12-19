@@ -45,7 +45,7 @@ import {
   type ChannelContext,
   type VisibleMessage,
 } from '../channels/guard';
-import { buildHistoryMessages } from './history-reader';
+import { buildHistoryMessages, type HistoryMessageRow } from './history-reader';
 import {
   channelTopic,
   inboxPublications,
@@ -549,6 +549,16 @@ export const messageHistory = async (
   context: ChannelContext,
   query: HistoryQuery = {},
 ): Promise<MessagePage> => {
+  const { page, nextCursor } = await historyPageRows(executor, context, query);
+  return { data: await buildHistoryMessages(executor, page, context.userId), nextCursor };
+};
+
+/** The rows of one feed page, not yet built, and the cursor that continues it. */
+const historyPageRows = async (
+  executor: ChatDb,
+  context: ChannelContext,
+  query: HistoryQuery,
+): Promise<{ page: HistoryMessageRow[]; nextCursor: string | null }> => {
   if (query.before !== undefined && query.after !== undefined) {
     // Two directions at once has no meaning, and picking one silently is how a
     // client ends up reading a page it did not ask for and cannot tell.
@@ -588,7 +598,7 @@ export const messageHistory = async (
   const rows = await statement.execute();
   const page = rows.slice(0, limit);
   return {
-    data: await buildHistoryMessages(executor, page, context.userId),
+    page,
     // The cursor to pass back **in the direction you were travelling**: the last
     // id of this page, whichever end of the channel that is.
     nextCursor: rows.length > limit ? (page.at(-1)?.id ?? null) : null,
@@ -602,7 +612,8 @@ export const messageHistory = async (
  * lives under and the roots newer than it are two keyset pages (`before` and `after`, D-8), so the
  * window's cursors are the ones the client continues it with and nothing new orders a channel. A
  * reply's window is around its root, which keeps its place while it has replies even when deleted
- * (D-103 §7). A fixed number of queries, however many messages the window holds.
+ * (D-103 §7). A fixed number of queries, however many messages the window holds: the three row reads, then one
+ * build of all their rows together.
  */
 export const messageWindow = async (
   executor: ChatDb,
@@ -610,8 +621,8 @@ export const messageWindow = async (
 ): Promise<MessageWindow> => {
   const rootId = visible.parentId ?? visible.messageId;
   const [older, newer, rows] = await Promise.all([
-    messageHistory(executor, visible.context, { before: rootId, limit: MESSAGE_WINDOW_SIDE }),
-    messageHistory(executor, visible.context, { after: rootId, limit: MESSAGE_WINDOW_SIDE }),
+    historyPageRows(executor, visible.context, { before: rootId, limit: MESSAGE_WINDOW_SIDE }),
+    historyPageRows(executor, visible.context, { after: rootId, limit: MESSAGE_WINDOW_SIDE }),
     executor
       .selectFrom('messages')
       .leftJoin('users', 'users.id', 'messages.sender_id')
@@ -621,14 +632,24 @@ export const messageWindow = async (
       .where(withinThreadHistory(executor, visible.context))
       .execute(),
   ]);
-  const built = await buildHistoryMessages(executor, rows, visible.context.userId);
-  const target = built.find((m) => m.id === visible.messageId);
-  const root = built.find((m) => m.id === rootId);
+  const built = new Map(
+    (
+      await buildHistoryMessages(
+        executor,
+        [...newer.page, ...rows, ...older.page],
+        visible.context.userId,
+      )
+    ).map((message) => [message.id, message]),
+  );
+  const target = built.get(visible.messageId);
+  const root = built.get(rootId);
   // `requireMessageById` found both a moment ago; a row gone between is said, never drawn as a gap.
   if (target === undefined || root === undefined) throw messageNotFound();
+  const builtOf = (page: readonly HistoryMessageRow[]): Message[] =>
+    page.flatMap((row) => built.get(row.id) ?? []);
   return {
     target,
-    data: [...[...newer.data].reverse(), root, ...older.data],
+    data: [...builtOf(newer.page).reverse(), root, ...builtOf(older.page)],
     olderCursor: older.nextCursor,
     newerCursor: newer.nextCursor,
   };

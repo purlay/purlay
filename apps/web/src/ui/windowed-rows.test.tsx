@@ -820,3 +820,83 @@ describe('a head row of column heads inside the scroller (the List, D-429)', () 
     expect(group?.hasAttribute('data-scrolled')).toBe(false);
   });
 });
+
+describe('a heading held under the head, and a foot (the List, D-445)', () => {
+  /** Every tenth row heads the nine after it. */
+  const headOf = (index: number): number => Math.floor(index / 10) * 10;
+  const aGrouped = (): ReturnType<typeof render> => {
+    observeResizes();
+    const view = render(
+      <WindowedRows
+        label="Items"
+        rows={rowsOf(5000)}
+        rowHeight={ROW}
+        rowKey={(row) => row}
+        renderRow={(row, attributes) => (
+          <div {...attributes} role="row">
+            {row}
+          </div>
+        )}
+        stuck={{
+          height: ROW,
+          headOf,
+          render: (index) => <span>{`Held ${String(index + 1)}`}</span>,
+        }}
+        foot={{
+          height: ROW,
+          render: (rowIndex) => (
+            <div role="row" aria-rowindex={rowIndex}>
+              Totals
+            </div>
+          ),
+        }}
+      />,
+    );
+    const grid = view.getByRole('grid');
+    Object.defineProperty(grid, 'clientHeight', { configurable: true, value: 320 });
+    act(() => {
+      resized?.();
+    });
+    return view;
+  };
+  const held = (view: ReturnType<typeof render>): HTMLElement | null =>
+    view.container.querySelector<HTMLElement>('[data-stuck-heading]');
+  const scrollTo = (view: ReturnType<typeof render>, top: number): void => {
+    const grid = view.getByRole('grid');
+    grid.scrollTop = top;
+    fireEvent.scroll(grid);
+  };
+
+  test('holds the heading whose rows run under the head, hidden from a screen reader; none at the top', () => {
+    const view = aGrouped();
+    expect(held(view)?.getAttribute('aria-hidden')).toBe('true');
+    expect(held(view)?.textContent).toBe('');
+    scrollTo(view, ROW * 3);
+    expect(held(view)?.textContent).toBe('Held 1');
+    scrollTo(view, ROW * 12);
+    expect(held(view)?.textContent).toBe('Held 11');
+    // Back at the top, the heading is in its own row again.
+    scrollTo(view, 0);
+    expect(held(view)?.textContent).toBe('');
+  });
+
+  test('the next heading coming up under it pushes it up by as much as it overlaps', () => {
+    const view = aGrouped();
+    scrollTo(view, ROW * 9 + ROW / 2);
+    expect(held(view)?.textContent).toBe('Held 1');
+    const copy = held(view)?.querySelector<HTMLElement>('.h-full');
+    expect(copy?.style.transform).toBe(`translateY(${String(-ROW / 2)}px)`);
+    // At the head, the next heading's own row is in sight: nothing is held over it.
+    scrollTo(view, ROW * 10);
+    expect(held(view)?.textContent).toBe('');
+    scrollTo(view, ROW * 10 + 1);
+    expect(held(view)?.textContent).toBe('Held 11');
+  });
+
+  test('a foot is the grid’s last row, counted in it', () => {
+    const view = aGrouped();
+    const grid = view.getByRole('grid');
+    expect(grid.getAttribute('aria-rowcount')).toBe('5001');
+    expect(view.getByText('Totals').getAttribute('aria-rowindex')).toBe('5001');
+  });
+});

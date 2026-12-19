@@ -735,6 +735,14 @@ export const WEB_CORE: readonly Mutation[] = [
     tests: ['apps/web/src/features/chat/messages/message-row.test.tsx'],
   },
   {
+    id: 'menu-dormant-cuts-closing',
+    why: 'a menu whose bar hides as it closes, its item having opened a dialog, vanishes mid-motion instead of finishing (#1978)',
+    file: 'apps/web/src/ui/menu.tsx',
+    find: 'if (dormant && !live && !focused) return',
+    replace: 'if (dormant && !focused) return',
+    tests: ['apps/web/src/features/chat/messages/message-row.test.tsx'],
+  },
+  {
     id: 'menu-dormant-still-mounts',
     why: 'every hidden message bar mounts its two menus again, each listening to every key on the page: a key in the composer of a long channel takes a quarter of a second (#1978)',
     file: 'apps/web/src/ui/menu.tsx',

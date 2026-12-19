@@ -66,6 +66,8 @@ interface WorkStateProps {
   readonly actions?: React.ReactNode;
   /** An error's drawing is red and the state is said at once. */
   readonly failed?: boolean;
+  /** The title's level in the page's outline: `h3` inside a section that has its own `h2`. */
+  readonly as?: 'h2' | 'h3';
   readonly className?: string;
 }
 
@@ -76,6 +78,7 @@ export const WorkState = ({
   body,
   actions,
   failed = false,
+  as: Title = 'h2',
   className,
 }: WorkStateProps): React.JSX.Element => (
   <div
@@ -91,7 +94,7 @@ export const WorkState = ({
     >
       <WorkGlyph name={glyph} size="xl" />
     </span>
-    <h2 className="m-0 text-empty-title text-ink">{title}</h2>
+    <Title className="m-0 text-empty-title text-ink">{title}</Title>
     <div className="m-0 text-lede text-ink-secondary">{body}</div>
     {actions === undefined ? null : <div className="mt-1 flex items-center gap-2">{actions}</div>}
   </div>
@@ -127,13 +130,20 @@ const RequestId = ({ id }: { readonly id: string }): React.JSX.Element => {
   );
 };
 
-/** A view that could not load: what failed, why, Retry, and the request it names where the server answered with one. */
+/**
+ * A view that could not load, the one way every Projects surface says it (UX §13, D-441): what failed, why in the words of
+ * whose failure it was (ours, the connection's), Retry, and the request it names where the server answered with one. Retry is
+ * the surface's primary, unless the surface already has one (the Overview's New project, My work's New item): one primary per
+ * surface, and Retry is then the secondary.
+ */
 export const WorkError = ({
   title,
   body,
   retryLabel,
   onRetry,
   failure,
+  retryTier = 'primary',
+  as,
   className,
 }: {
   readonly title: string;
@@ -142,6 +152,9 @@ export const WorkError = ({
   readonly onRetry: () => void;
   /** What failed: its request id is shown beside Retry. */
   readonly failure?: unknown;
+  /** `secondary` where the surface already shows its primary. */
+  readonly retryTier?: 'primary' | 'secondary';
+  readonly as?: 'h2' | 'h3';
   readonly className?: string;
 }): React.JSX.Element => {
   const id = requestIdOf(failure);
@@ -151,10 +164,11 @@ export const WorkError = ({
       glyph="alert"
       title={title}
       body={body}
+      {...(as === undefined ? {} : { as })}
       {...(className === undefined ? {} : { className })}
       actions={
         <>
-          <WorkButton tier="primary" glyph="refresh" onClick={onRetry}>
+          <WorkButton tier={retryTier} glyph="refresh" onClick={onRetry}>
             {retryLabel}
           </WorkButton>
           {id === null ? null : <RequestId id={id} />}

@@ -17,9 +17,9 @@ import { keys } from '../../data/keys';
 import { useI18n } from '../../i18n/i18n-provider';
 import { Button } from '../../ui/button';
 import { ListSkeleton } from '../../ui/list-column';
-import { ErrorState } from '../../ui/states';
 import { useWorkspace } from '../shell/workspace';
 import { useProjectOverview } from './overview-query';
+import { WorkError } from './parts/work-states';
 import type { ItemView } from './views/item-views';
 import { componentOf } from './views/view-chunks';
 
@@ -65,6 +65,7 @@ const OpenedItem = ({
   heading,
   onClose,
   onInProject,
+  retryTier,
 }: {
   readonly itemId: string;
   readonly view: ItemView;
@@ -75,6 +76,8 @@ const OpenedItem = ({
   readonly onClose: () => void;
   /** Told the item's project once it is read, when it is in one: where the screen marks it, or sends it on. */
   readonly onInProject?: (projectId: string) => void;
+  /** Retry's tier where the item cannot be read: `secondary` where the page around it already shows its primary (D-441). */
+  readonly retryTier: 'primary' | 'secondary';
 }): React.JSX.Element => {
   const { t } = useI18n();
   const api = useProjectsApi();
@@ -124,10 +127,13 @@ const OpenedItem = ({
         {close}
       </div>
     ) : (
-      <ErrorState
-        framed
+      // In the marked section itself, not a card within it: the error every Projects view draws (D-441).
+      <WorkError
+        as="h3"
         title={t('projects.opened.error')}
         body={describe(item.error)}
+        failure={item.error}
+        retryTier={retryTier}
         retryLabel={t('common.retry')}
         onRetry={() => {
           void item.refetch();

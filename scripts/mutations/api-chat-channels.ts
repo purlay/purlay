@@ -1494,6 +1494,14 @@ export const API_CHAT_CHANNELS: readonly Mutation[] = [
     tests: ['apps/api/src/features/chat/channels/read-state.concurrency.integration.test.ts'],
   },
   {
+    id: 'read-all-reads-before-guest-history',
+    why: "marking every channel read moves a guest's position to a message from before their admission, which they may not read (D-238)",
+    file: 'apps/api/src/features/chat/channels/read-state.ts',
+    find: "            and ${withinMessageHistory(executor, context, 'message')}\n",
+    replace: '',
+    tests: ['apps/api/src/features/chat/channels/read-state.integration.test.ts'],
+  },
+  {
     id: 'read-all-reads-what-was-read',
     why: 'marking every channel read moves and tells every channel, though nothing in it was unread (D-238)',
     file: 'apps/api/src/features/chat/channels/read-state.ts',

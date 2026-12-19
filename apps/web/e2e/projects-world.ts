@@ -178,6 +178,15 @@ export const keyOf = (project: ProjectDetail, item: { readonly number: number | 
 export const itemRow = (page: Page, title: string): Locator =>
   page.getByRole('main').locator('[data-item-row]', { hasText: title });
 
+/** Where a List row's grip stands across the page, its row hovered so the grip shows: a row is carried from it alone (D-448). */
+export const gripX = async (page: Page, title: string): Promise<number> => {
+  const row = itemRow(page, title);
+  await row.hover();
+  const grip = await row.locator('[data-drag-handle]').boundingBox();
+  if (grip === null) throw new Error(`${title} has no grip`);
+  return grip.x + grip.width / 2;
+};
+
 /** The List's heading row of a stage, by its title. */
 export const stageRow = (page: Page, title: string): Locator =>
   page

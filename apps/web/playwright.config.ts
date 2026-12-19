@@ -58,14 +58,17 @@ if (only !== '' && !isEngine(only) && !projects.some((definition) => definition.
 const chosen = projects.filter((definition) => only === '' || definition.name === only);
 
 /**
- * The measuring files run on two runners a project, the measurements being one pass of 10 to 11.6 minutes and a regression
- * measured again a second (#1713): `PURLAY_E2E_MEASURING_SHARD=2` is the projects' 5 000-item world, `1` the rest. By
- * file, not by `--shard`, which counts tests: a test added must not move a measurement to another runner unseen.
- * `apps/api/src/cli/budget-browser.ts` judges the same two sets (`--shard`).
+ * The measuring files run on up to three runners a project, the measurements being one pass of 10 to 11.6 minutes and a
+ * regression measured again a second (#1713): `PURLAY_E2E_MEASURING_SHARD=2` is the projects' 5 000-item world's List,
+ * saved views and Board, `3` its Timeline, Calendar, full Board column and New item split (the one file of the world took
+ * 7.7 of the job's 9 minutes, the longest leg, so it is two), `1` the rest. By file, not by `--shard`, which counts tests: a
+ * test added must not move a measurement to another runner unseen.
+ * `apps/api/src/cli/budget-browser.ts` judges the same three sets (`--shard`).
  */
 const MEASURING_SHARDS = {
   '1': ['**/performance.e2e.ts', '**/feed-scale.e2e.ts', '**/chat-feed-motion.e2e.ts'],
   '2': ['**/projects-performance.e2e.ts'],
+  '3': ['**/projects-performance-plan.e2e.ts'],
 } as const;
 
 /**

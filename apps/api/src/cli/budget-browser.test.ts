@@ -482,10 +482,22 @@ describe('the measurements in shards (#1713)', () => {
     },
     'projects-board-cpu1-chromium-light.json': { viewSwitch: { firstToFrame: 44 } },
   };
+  // The third shard's files (`projects-performance-plan.e2e.ts`): `projects-board-column-` begins as the Board's does.
+  const planFiles = {
+    'projects-board-column-cpu4-chromium-light.json': {
+      pickup: { toFrame: { p50: 30 } },
+      cancel: { toFrame: { p50: 20 } },
+      move: { frames: { mean: 30, p50: 16.7 } },
+    },
+    'projects-timeline-cpu4-chromium-light.json': {
+      scroll: { frames: { mean: 20, p50: 16.7 } },
+      zoom: { frames: { mean: 22, p50: 16.7 } },
+    },
+  };
   const chatFiles = wide('chromium-light');
 
-  test('a shard reads only the files it owns: the projects’ 5 000-item world is the second, the rest the first', async () => {
-    const folder = folderWith({ ...chatFiles, ...projectsFiles });
+  test('a shard reads only the files it owns: the projects’ List and Board are the second, their Timeline, Calendar and full Board column the third, the rest the first', async () => {
+    const folder = folderWith({ ...chatFiles, ...projectsFiles, ...planFiles });
     expect(Object.keys(await measured(folder, 'chromium-light', 1))).toEqual([
       'cold load, median of five',
       'keystroke to the document, median',
@@ -501,12 +513,34 @@ describe('the measurements in shards (#1713)', () => {
       'projects panel at 4× CPU, to the frame, median',
       'projects first Board at 1× CPU',
     ]);
-    expect(Object.keys(await measured(folder, 'chromium-light'))).toHaveLength(11);
+    expect(Object.keys(await measured(folder, 'chromium-light', 3))).toEqual([
+      'projects card picked up from a full column at 4× CPU, to the frame, median',
+      'projects card put back with Escape on a full column at 4× CPU, to the frame, median',
+      'projects card carried over a full column at 4× CPU, frame mean',
+      'projects card carried over a full column at 4× CPU, frame median',
+      'projects Timeline scroll at 4× CPU, frame mean',
+      'projects Timeline scroll at 4× CPU, frame median',
+      'projects Timeline zoom at 4× CPU, frame mean',
+      'projects Timeline zoom at 4× CPU, frame median',
+    ]);
+    expect(Object.keys(await measured(folder, 'chromium-light'))).toHaveLength(19);
   });
 
-  test('every measure belongs to exactly one shard', () => {
+  test('every measure belongs to exactly one shard, by the file it is read from', () => {
+    const shardOfFile = (file: string): number =>
+      SHARDED_MEASURES.find((measure) => measure.file === file)?.shard ?? 0;
+    expect(shardOfFile('cold-load')).toBe(1);
+    for (const file of ['projects-list-cpu4', 'projects-board-cpu4', 'projects-board-cpu1'])
+      expect(shardOfFile(file), file).toBe(2);
+    for (const file of [
+      'projects-board-column-cpu4',
+      'projects-timeline-cpu4',
+      'projects-timeline-links-cpu4',
+      'projects-calendar-cpu4',
+    ])
+      expect(shardOfFile(file), file).toBe(3);
     for (const measure of SHARDED_MEASURES)
-      expect(measure.shard, measure.file).toBe(measure.file.startsWith('projects-') ? 2 : 1);
+      expect([1, 2, 3], measure.name).toContain(measure.shard);
   });
 
   test('a shard does not call the other shard’s numbers missing, and still calls its own', () => {
@@ -536,7 +570,7 @@ describe('the measurements in shards (#1713)', () => {
         panel: { toFrame: { p50: 60 } },
       },
     });
-    const asked: (1 | 2 | undefined)[] = [];
+    const asked: (1 | 2 | 3 | undefined)[] = [];
     const result = await main(
       [
         '--project',
@@ -571,8 +605,8 @@ describe('the measurements in shards (#1713)', () => {
   });
 
   test('refuses a shard that does not exist, rather than judging nothing', async () => {
-    const result = await main(['--project', 'chromium-light', '--shard', '3']);
+    const result = await main(['--project', 'chromium-light', '--shard', '4']);
     expect(result.code).toBe(1);
-    expect(result.lines.join('\n')).toContain('--shard takes 1 or 2');
+    expect(result.lines.join('\n')).toContain('--shard takes 1 or 2 or 3');
   });
 });

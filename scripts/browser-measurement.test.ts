@@ -38,6 +38,7 @@ const MEASURING = [
   'chat-feed-motion.e2e.ts',
   'feed-scale.e2e.ts',
   'performance.e2e.ts',
+  'projects-performance-plan.e2e.ts',
   'projects-performance.e2e.ts',
 ];
 // Listing starts Playwright and reads every spec; a second and a half here, more on a busy runner.
@@ -53,25 +54,30 @@ describe('PURLAY_E2E_PERFORMANCE', () => {
   );
 
   // The files of each shard are `MEASURING_SHARDS` in the config, and which shard owns which measure is `budget-browser.ts`'s:
-  // the one test over both is `budget-browser.test.ts` (every `projects-` measure is the second shard's).
+  // the one test over both is `budget-browser.test.ts` (the Timeline, Calendar, full Board column and New item split are the
+  // third shard's, every other `projects-` measure the second's).
   test(
-    'only, in a shard, runs that shard’s files: the projects’ 5 000-item world apart from the rest, and together all of them',
+    'only, in a shard, runs that shard’s files: the projects’ 5 000-item world in two, apart from the rest, and together all of them',
     () => {
       const first = listed('only', '1').files;
       const second = listed('only', '2').files;
+      const third = listed('only', '3').files;
       expect(second).toEqual(['projects-performance.e2e.ts']);
-      expect(first).toEqual(MEASURING.filter((file) => !second.includes(file)));
-      expect([...first, ...second].sort()).toEqual(MEASURING);
+      expect(third).toEqual(['projects-performance-plan.e2e.ts']);
+      expect(first).toEqual(
+        MEASURING.filter((file) => !second.includes(file) && !third.includes(file)),
+      );
+      expect([...first, ...second, ...third].sort()).toEqual(MEASURING);
     },
     LISTING_MS,
   );
 
   test(
-    'refuses a shard it does not take, rather than running every measurement on a leg meant for half',
+    'refuses a shard it does not take, rather than running every measurement on a leg meant for a third',
     () => {
-      const { files, output } = listed('only', '3');
+      const { files, output } = listed('only', '4');
       expect(files).toEqual([]);
-      expect(output).toContain('PURLAY_E2E_MEASURING_SHARD is 3');
+      expect(output).toContain('PURLAY_E2E_MEASURING_SHARD is 4');
       expect(listed('skip', '1').output).toContain('PURLAY_E2E_MEASURING_SHARD');
     },
     LISTING_MS,
@@ -118,6 +124,7 @@ interface Matrix {
   readonly part?: readonly string[];
   readonly shard?: readonly number[];
   readonly exclude?: readonly Partial<Leg>[];
+  readonly include?: readonly Leg[];
 }
 const workflow = Bun.YAML.parse(readFileSync('.github/workflows/ci.yml', 'utf8')) as {
   jobs: Record<
@@ -126,18 +133,24 @@ const workflow = Bun.YAML.parse(readFileSync('.github/workflows/ci.yml', 'utf8')
   >;
 };
 
-/** Every leg the matrix starts: the product of its lists, less what it excludes. */
+/**
+ * Every leg the matrix starts: the product of its lists, less what it excludes, and what it includes. An `include` is read as
+ * GitHub reads one that names a value the lists do not hold (here, a shard): a leg of its own.
+ */
 const legsOf = (matrix: Matrix): Leg[] => {
   const legs: Leg[] = [];
   for (const project of matrix.project ?? [])
     for (const part of matrix.part ?? [])
       for (const shard of matrix.shard ?? []) legs.push({ project, part, shard });
-  return legs.filter(
-    (leg) =>
-      !(matrix.exclude ?? []).some((rule) =>
-        (Object.keys(rule) as (keyof Leg)[]).every((key) => leg[key] === rule[key]),
-      ),
-  );
+  return [
+    ...legs.filter(
+      (leg) =>
+        !(matrix.exclude ?? []).some((rule) =>
+          (Object.keys(rule) as (keyof Leg)[]).every((key) => leg[key] === rule[key]),
+        ),
+    ),
+    ...(matrix.include ?? []),
+  ];
 };
 
 describe('the browser job', () => {
@@ -162,7 +175,7 @@ describe('the browser job', () => {
 
   // #1713: one project's suite on one runner took 16 to 18.7 of its 20 minutes and was cancelled with nothing failing; its
   // measurements, 10 to 11.6 minutes a pass and a second pass when one regressed, were cancelled the same way.
-  test('runs each project’s suite as two shards, and its measurements as two where there is a 5 000-item world to measure, every leg inside 20 minutes', () => {
+  test('runs each project’s suite as two shards, and its measurements as three where there is a 5 000-item world to measure, every leg inside 20 minutes', () => {
     const matrix = job?.strategy?.matrix ?? {};
     const legs = legsOf(matrix);
     const shards = matrix.shard ?? [];
@@ -171,9 +184,10 @@ describe('the browser job', () => {
       const of = (part: string): Leg[] =>
         legs.filter((leg) => leg.project === project && leg.part === part);
       expect(of('suite').map((leg) => leg.shard)).toEqual([...shards]);
-      // The projects' specs measure at the wide width only (`isNarrow`): a narrow project has nothing in the second shard.
+      // The projects' specs measure at the wide width only (`isNarrow`): a narrow project has nothing in the second and third
+      // shards. The third is a measuring leg only: the suite is two shards.
       expect(of('measurements').map((leg) => leg.shard)).toEqual(
-        project.endsWith('-narrow') ? [1] : [...shards],
+        project.endsWith('-narrow') ? [1] : [...shards, 3],
       );
     }
     expect(steps[suite]?.run).toBe(
@@ -232,16 +246,18 @@ describe('the browser job', () => {
   });
 
   // Two shards of one project save one file's path: under one key the second save is dropped and main's baseline holds half the measures.
-  test('keeps each shard’s baseline under a key of its own, and still reads the history kept before the shards', () => {
+  test('keeps each shard’s baseline under a key of its own, and still reads the history kept before the shards and the second shard’s for the third', () => {
     const restore = steps.find((step) => step.name === 'the last browser measurement on main');
     const save = steps.find((step) => step.name === "keep this measurement as main's baseline");
     const key = 'budget-browser-s${{ matrix.shard }}-${{ matrix.project }}-';
     expect(restore?.with?.['key']).toBe(`${key}\${{ github.sha }}`);
     expect(save?.with?.['key']).toBe(`${key}\${{ github.sha }}`);
     // The old prefix is a second chance, after this shard's own, and cannot match another shard's key (`-s1-` is not a project).
+    // The second shard's is the third's third: it measured the third's files before they were a shard of their own.
     expect(String(restore?.with?.['restore-keys']).split('\n').filter(Boolean)).toEqual([
       key,
       'budget-browser-${{ matrix.project }}-',
+      'budget-browser-s2-${{ matrix.project }}-',
     ]);
     expect(restore?.with?.['path']).toBe(save?.with?.['path']);
     expect(restore?.with?.['path']).toBe('.budget/browser-${{ matrix.project }}.json');

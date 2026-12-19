@@ -26,6 +26,7 @@ import { createHash } from 'node:crypto';
 import type { ChatDb } from '../schema';
 import {
   githubIssueMarker,
+  GITHUB_ISSUE_TITLE_MAX,
   GITHUB_REPOSITORIES_MAX,
   GITHUB_WORK_PER_THREAD_MAX,
   GitHubLink,
@@ -340,7 +341,7 @@ export const finishOperation = async (
         repository_full_name: operation.repository_full_name,
         kind: 'issue',
         number: issue.number,
-        title: issue.title.slice(0, 256),
+        title: issue.title.slice(0, GITHUB_ISSUE_TITLE_MAX),
         state: issue.state,
         state_at: issue.updatedAt,
         origin: 'created',
@@ -351,7 +352,7 @@ export const finishOperation = async (
       // issue first — links once.
       .onConflict((conflict) =>
         conflict.columns(['root_id', 'repository_id', 'kind', 'number']).doUpdateSet({
-          title: issue.title.slice(0, 256),
+          title: issue.title.slice(0, GITHUB_ISSUE_TITLE_MAX),
         }),
       )
       .returning(['id', 'repository_full_name', 'kind', 'number', 'title', 'state', 'origin'])
@@ -651,7 +652,7 @@ export const linkWork = async (
         repository_full_name: repository.fullName,
         kind: work.kind,
         number: work.number,
-        title: work.title.slice(0, 256),
+        title: work.title.slice(0, GITHUB_ISSUE_TITLE_MAX),
         state: work.state,
         state_at: work.updatedAt,
         origin: 'linked',

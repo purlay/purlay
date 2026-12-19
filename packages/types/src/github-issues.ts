@@ -8,9 +8,8 @@
  * reason. Nothing here resolves the question.
  */
 import { Type, type Static } from '@sinclair/typebox';
-import { FromClient, GitHubLink, GitHubWorkLink, Uuid } from './models';
+import { FromClient, GITHUB_ISSUE_TITLE_MAX, GitHubLink, GitHubWorkLink, Uuid } from './models';
 
-export const GITHUB_ISSUE_TITLE_MAX = 256;
 /** GitHub takes 65,536 characters; the marker and room for what GitHub counts differently are left. */
 export const GITHUB_ISSUE_BODY_MAX = 60_000;
 

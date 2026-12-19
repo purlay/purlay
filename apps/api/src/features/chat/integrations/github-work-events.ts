@@ -15,7 +15,7 @@
  */
 import { sql } from '@purlay/db';
 import type { ChatDb } from '../schema';
-import type { ThreadSummary } from '@purlay/types';
+import { GITHUB_ISSUE_TITLE_MAX, type ThreadSummary } from '@purlay/types';
 import type { Clock } from '../../../platform/clock';
 import {
   publication,
@@ -104,7 +104,7 @@ export const applyItemEvent = async (
     .forUpdate()
     .execute();
   const notices: ThreadNotice[] = [];
-  const title = event.title.slice(0, 256);
+  const title = event.title.slice(0, GITHUB_ISSUE_TITLE_MAX);
   for (const row of rows) {
     // Older than what is shown, or the same instant again: GitHub said it before.
     if (new Date(row.state_at).getTime() >= event.updatedAt.getTime()) continue;

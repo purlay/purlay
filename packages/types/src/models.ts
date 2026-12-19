@@ -572,12 +572,14 @@ export type ThreadKnowledge = Static<typeof ThreadKnowledge>;
  * built from its parts, never taken from GitHub's words.
  */
 export const GITHUB_WORK_PER_THREAD_MAX = 20;
+/** The longest title kept for a GitHub issue or pull request, whether the thread's issue form or GitHub's words give it. */
+export const GITHUB_ISSUE_TITLE_MAX = 256;
 export const GitHubWorkLink = Type.Object({
   id: Uuid,
   repository: Type.String({ minLength: 3, maxLength: 140 }),
   kind: Type.Union([Type.Literal('issue'), Type.Literal('pull')]),
   number: Type.Integer({ minimum: 1 }),
-  title: Type.String({ maxLength: 256 }),
+  title: Type.String({ maxLength: GITHUB_ISSUE_TITLE_MAX }),
   state: Type.Union([Type.Literal('open'), Type.Literal('closed'), Type.Literal('merged')]),
   origin: Type.Union([Type.Literal('created'), Type.Literal('linked')]),
   url: Type.String({ pattern: '^https://[^\\s]+$', maxLength: 300 }),

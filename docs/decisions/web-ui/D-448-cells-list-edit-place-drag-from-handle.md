@@ -25,8 +25,9 @@ carried from a grip.
    in `global-keys.tsx`, so Shift+Escape marks no channel read and Space chooses no row; Alt+↑/↓ never moves the row. Only the
    page's own chords go on: Alt+↑/↓ (next unread), ⌘/Ctrl K, ⌘/Ctrl /, ⌘/Ctrl ,.
 4. **Leaving.** A title left by blur saves what the server would take; an invalid one is put back with a toast "Title of
-   {key} not saved". A press outside the estimate's card cancels it, as a menu's does (spec §7.9). An editor taken away
-   unsettled (Alt+↓ to a conversation, its row scrolled away) saves its words if valid, else says they were not saved.
+   {key} not saved". A press outside the estimate's card cancels it, as a menu's does (spec §7.9); the focus taken from it
+   without a press (the palette a page chord opens) saves it, as the title's blur does, and the palette gives the focus back
+   to the cell edited. An untouched editor sends nothing on Enter. An editor taken away unsettled (Alt+↓ to a conversation, its row scrolled away) saves its words if valid, else says they were not saved.
 5. **Rules.** A title is trimmed and 1–200 characters, its reason said beside the field as it is typed (`role="alert"`), and
    Enter keeps the field open on it. An estimate reads "2h", "90m", "1:30", "1,5", "6 sa" up to `ESTIMATE_MAX_MINUTES`
    (999h), empty clears it; its reasons are the panel's.

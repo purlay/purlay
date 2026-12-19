@@ -1519,6 +1519,22 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/views/view-state.test.ts'],
   },
   {
+    id: 'projects-list-column-change-from-old-columns',
+    why: 'a grip let go writes the widths of the render it was pressed in, so the width Width… kept as the press began is written back (D-440)',
+    file: 'apps/web/src/features/projects/views/column-head.tsx',
+    find: '      { widths: withWidth(widthsNow(), key, width) },',
+    replace: '      { widths: withWidth(widths, key, width) },',
+    tests: ['apps/web/src/features/projects/views/column-head.test.tsx'],
+  },
+  {
+    id: 'projects-list-column-grip-leaves-pointer',
+    why: 'with room in the frame a grip widens its column past the room Item gives up, so the start edge stops under the pointer and the columns run past the frame mid-drag (D-440)',
+    file: 'apps/web/src/features/projects/views/list-columns.ts',
+    find: '      most: Math.max(set, Math.min(column.max, stepDown(set + frame - total))),',
+    replace: '      most: column.max,',
+    tests: ['apps/web/src/features/projects/views/list-columns.test.ts'],
+  },
+  {
     id: 'projects-list-column-moves-onto-hidden',
     why: 'Alt+↑ in Fields swaps a shown column with a hidden neighbour, which the address cannot keep: it says the column moved and nothing moves (D-433)',
     file: 'apps/web/src/features/projects/views/list-columns.ts',
@@ -1533,6 +1549,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     find: '  const pinned = frame > 0 && total > frame && BOX_WIDTH + capped <= frame * PINNED_MAX_SHARE;',
     replace: '  const pinned = frame > 0 && total > frame;',
     tests: ['apps/web/src/features/projects/views/list-columns.test.ts'],
+  },
+  {
+    id: 'projects-list-column-resize-draws-rows',
+    why: 'a grip held gives every step to the view, so each pointer move draws the List’s rows again and writes the address (D-440)',
+    file: 'apps/web/src/features/projects/views/column-head.tsx',
+    find: '      width = next;\n      drawWidths(withWidth(widths, key, next));',
+    replace: '      width = next;\n      keepWidth(key, grip.from, next);',
+    tests: ['apps/web/src/features/projects/views/column-head.test.tsx'],
   },
   {
     id: 'projects-list-legacy-view-shows-new-columns',

@@ -2071,7 +2071,7 @@ project** changes the name, key, lead, dates and the list's types and statuses. 
 offered yet. An archived project is read, never changed, until restored.
 
 **Buttons and states.** A primary action that takes more than a moment shows its wait after 200 ms, turns green with what it
-made for a moment and offers *Try again* on a refusal (D-380); a disabled primary is grey; a secondary (white) button under the pointer takes `button-secondary-hover`, a lighter step than the ghost's `button-hover` in light (D-435). Loading shows a skeleton of the
+made for a moment and offers *Try again* on a refusal (D-380); a disabled primary is grey; a secondary (white) button under the pointer takes `button-secondary-hover`, a lighter step than the ghost's `button-hover` in light (D-435). A control is pressed over at least 32 at a desk and a finger's 44 on a phone (WCAG 2.5.8): one drawn smaller (a small button's 28, a segment, a link in a line of words) keeps its look and its press area is grown round it, never onto a neighbour. A word in a sentence and rows stacked with no room between them keep their own (2.5.8's inline and spacing cases); a small button drawn as it is is named with why (`press-areas.test.ts`). Loading shows a skeleton of the
 screen's own shape (a tree's indentation, a board's columns, the dashboard's cards); nothing shifts when data arrives. A
 project's screen waits as its head's lines, the views bar and toolbar, the summary's frame and the view's skeleton, and an item
 arriving open waits as the panel's shape; each panel section waits at the height of its emptiest form (D-441). An error says
@@ -2083,5 +2083,5 @@ request names its *Request ID*. Empty is said once with its one action.
 §7's. Every pointer action has a key; drag has Alt+arrows and the item menu's Move up and Move down.
 
 **Narrow.** On a phone the sidebar is a drawer, the views bar a strip that scrolls sideways, the panel covers the page and
-its Back returns to it, the bulk bar is a sheet along the foot with the touch height (the List's hides Due date and Move) and the toasts come down from the top while it is up, controls take the touch height and the Overview shows its
+its Back returns to it, the bulk bar is a sheet along the foot with the touch height (the List's hides Due date and Move) and the toasts come down from the top while it is up, controls are pressed over the touch height (a panel's field row is drawn at it) and the Overview shows its
 short labels (*Review*, *Last 7 days*). Nothing needs a hover.

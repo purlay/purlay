@@ -557,7 +557,15 @@ describe('integration: marking every channel read is set-based', () => {
       for (const kind of kinds) {
         const channelId = await aChannelWith(db, workspaceId, kind, bySet, byEach, writer);
         channels.push({ kind, channelId });
-        if (kind === 'empty') continue;
+        if (kind === 'empty') {
+          // A count with no message left to read past: answered as it is, and nothing is written.
+          await db
+            .updateTable('channel_members')
+            .set({ unread_count: 2, unread_mention_count: 1 })
+            .where('channel_id', '=', channelId)
+            .execute();
+          continue;
+        }
         const root = await aMessageIn(db, { workspaceId, channelId }, writer);
         const second = await aMessageIn(db, { workspaceId, channelId }, writer);
         const reply = await aMessageIn(db, { workspaceId, channelId }, writer, { parentId: root });
@@ -569,8 +577,10 @@ describe('integration: marking every channel read is set-based', () => {
           'caught-up': newest,
           replied: second,
           empty: null,
+          // Read to the newest, with a thread baseline recorded beyond it: still nothing to move.
           ahead: newest,
         };
+        const beyond = Bun.randomUUIDv7();
         for (const user of [bySet, byEach]) {
           await db
             .updateTable('channel_members')
@@ -602,6 +612,18 @@ describe('integration: marking every channel read is set-based', () => {
               type: 'thread_reply',
             })
             .execute();
+          if (kind === 'ahead') {
+            await db
+              .insertInto('channel_read_scopes')
+              .values({
+                channel_id: channelId,
+                user_id: user.userId,
+                unread_since: new Date('2026-01-01T00:00:00.000Z'),
+                unread_history_from: null,
+                thread_read_baseline_id: beyond,
+              })
+              .execute();
+          }
           if (kind === 'scoped') {
             await db
               .insertInto('channel_read_scopes')
@@ -636,7 +658,29 @@ describe('integration: marking every channel read is set-based', () => {
           .orderBy('id', 'desc')
           .limit(1)
           .executeTakeFirst();
-        if (newest === undefined) continue;
+        if (newest === undefined) {
+          const member = await db
+            .selectFrom('channel_members')
+            .select([
+              'last_read_message_id',
+              'unread_count',
+              'unread_mention_count',
+              'state_version',
+            ])
+            .where('channel_id', '=', channelId)
+            .where('user_id', '=', byEach.userId)
+            .executeTakeFirstOrThrow();
+          reference.set(channelId, {
+            moved: false,
+            version: member.state_version,
+            state: {
+              lastReadMessageId: member.last_read_message_id,
+              unreadCount: member.unread_count,
+              unreadMentionCount: member.unread_mention_count,
+            },
+          });
+          continue;
+        }
         reference.set(
           channelId,
           await markRead(
@@ -649,18 +693,22 @@ describe('integration: marking every channel read is set-based', () => {
         );
       }
 
-      // The empty channel has nothing unread, so neither is answered for it.
+      // Every channel with a count is answered, the empty one as it is; the quiet one is not.
       expect(outcomes.map((outcome) => outcome.channelId)).toEqual(
-        channels
-          .filter((channel) => channel.kind !== 'empty')
-          .map((channel) => channel.channelId)
-          .sort(),
+        channels.map((channel) => channel.channelId).sort(),
       );
       for (const outcome of outcomes) {
         const expected = reference.get(outcome.channelId);
         if (expected === undefined) throw new Error(`no reference for ${outcome.channelId}`);
         expect({ moved: outcome.moved, version: outcome.version, state: outcome.state }).toEqual(
           expected,
+        );
+      }
+      // Both branches are exercised, not just agreed on: these stay where they were, the rest move.
+      const stayed = new Set(['caught-up', 'empty', 'ahead']);
+      for (const { kind, channelId } of channels) {
+        expect(outcomes.find((outcome) => outcome.channelId === channelId)?.moved).toBe(
+          !stayed.has(kind),
         );
       }
       const leftFor = async (user: TestUser): Promise<unknown> => ({

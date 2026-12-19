@@ -13,7 +13,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [identical-forced, identical-hog, slowed, slowed-hog]
+        # The first run's hog (a busy loop on every CPU) slowed a pass past the job's 30 minutes; half the CPUs now.
+        variant: [identical-hog, slowed-hog]
         rep: [1, 2, 3]
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -54,7 +55,7 @@ jobs:
       - name: start the CPU hog
         if: endsWith(matrix.variant, '-hog')
         run: |
-          for cpu in $(seq "$(nproc)"); do
+          for cpu in $(seq "$(( $(nproc) / 2 ))"); do
             nohup timeout 1700 sh -c 'while :; do :; done' > /dev/null 2>&1 &
           done
           sleep 1

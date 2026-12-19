@@ -1,5 +1,7 @@
 # D-440. The List's column heads resize, move and open a menu — amends D-433
 
+*Amended by D-445: the column menu of Status, Assignee, Priority and Due holds Group by that column, off with its reason where the List is grouped by it already.*
+
 **Decided (the owner, 2026-12-17: the List table design and its plan v2, issue #1858; this is its pull request 5b, #1909; the
 number is provisional and may be renumbered at merge).**
 D-433 gave the List one column model whose widths are one CSS value on the frame, and Fields to show, hide, order and reset

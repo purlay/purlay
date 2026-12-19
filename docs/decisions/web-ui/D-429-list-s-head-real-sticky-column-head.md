@@ -4,6 +4,8 @@
 
 *Amended by D-433: the head and rows draw the columns of one model in the view's order, a grid on one `--cols` value; no column is narrowed at 1360 px or dropped below 1180 px — wider than the frame the rows scroll sideways with the box and Item pinned.*
 
+*Amended by D-445: a group heading folds — `aria-expanded` says whether its items are shown, a click, Enter or ← → fold and open it, and the folds are kept on the device.*
+
 **Decided (2026-12-16: the owner approved the List table design and its plan; this is its first pull request, issue #1858).**
 On main the List's column names were `aria-hidden` boxes drawn above the grid, outside its scroller: a screen reader heard no
 column, the current sort was said nowhere, and the head could never move sideways with the rows. The rows said `aria-selected` for

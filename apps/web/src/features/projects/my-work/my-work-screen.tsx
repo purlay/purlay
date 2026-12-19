@@ -756,7 +756,8 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
       <div
         className={cn(
           TABLE_FRAME,
-          'relative mt-4 flex min-h-0 flex-1 flex-col max-phone:-mx-4 max-phone:rounded-none max-phone:border-none',
+          // As tall as its rows, never taller than the room left: a long list scrolls inside it, as the List's (D-449).
+          'relative mt-4 flex min-h-0 flex-col max-phone:-mx-4 max-phone:rounded-none max-phone:border-none',
         )}
         // On a phone the bar is a sheet over the page's foot: the list ends above it while it is up.
         style={phone && chosen.size > 0 ? { marginBottom: SHEET_HEIGHT } : undefined}
@@ -806,7 +807,7 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
         <div
           ref={listBox}
           className={cn(
-            'relative min-h-0 flex-1',
+            'relative flex min-h-0 flex-col',
             drag.state !== null &&
               'cursor-grabbing select-none [&_[data-line]]:pointer-events-none',
           )}
@@ -818,6 +819,7 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
             rowHeight={sizes.row}
             heightOf={heightOf}
             flowWhenShort={phone}
+            fit
             handle={handle}
             rowKey={keyOfLine}
             moveFrom={(key, at) => {

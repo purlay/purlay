@@ -104,8 +104,8 @@ describe('choosing List rows on a phone', () => {
       expect(box(world, KIRA).getAttribute('aria-checked')).toBe('true');
       const list = rowsBox(world);
       expect(list.hasAttribute('data-choosing')).toBe(true);
-      // The list ends above the sheet while it is up.
-      expect(list.style.marginBottom).toContain('var(--size-touch)');
+      // The List's frame ends above the sheet while it is up.
+      expect(list.parentElement?.style.marginBottom).toContain('var(--size-touch)');
 
       fireEvent.click(rowOf(world, RAF));
       await settle();
@@ -363,7 +363,7 @@ describe('choosing List rows on a phone', () => {
     await settle();
     expect(chosenCount(world)).toBe('1 selected');
     expect(world.here()).not.toBe(before);
-    expect(rowsBox(world).style.marginBottom).toBe('');
+    expect(rowsBox(world).parentElement?.style.marginBottom).toBe('');
     await leave(world);
   });
 });

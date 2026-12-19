@@ -466,9 +466,10 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
         tokenPixels('--size-control') +
         tokenPixels('--size-group-pill') -
         tokenPixels('--space-1'),
-      // The chosen rows' bar over the List's foot: its control between 8 above and below, lifted 24 off the foot.
+      // The chosen rows' bar over the List's foot: its control between 8 above and below, lifted 24 off the foot, and 24 clear
+      // of the last row once the rows are scrolled to their end, or in a List short enough to fit its rows.
       bulkBar:
-        tokenPixels('--space-6') + 2 * tokenPixels('--space-2') + tokenPixels('--size-control'),
+        2 * tokenPixels('--space-6') + 2 * tokenPixels('--space-2') + tokenPixels('--size-control'),
       refusal: tokenPixels('--size-refusal'),
       // One more line of the refusal's note (`text-note`): its second sentence wraps once at a phone's width.
       phoneRefusalMore: textLinePixels('note'),
@@ -1469,26 +1470,28 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   });
 
   return (
-    <div className={cn(TABLE_FRAME, 'relative flex min-h-0 flex-1 flex-col')}>
+    // As tall as the List and never taller than the room under the toolbar (D-449): a short List ends under its totals, a long
+    // one scrolls inside it. A phone's bar is a sheet over the page's foot, so a long List ends above it while it is up.
+    <div
+      className={cn(TABLE_FRAME, 'relative flex min-h-0 flex-col')}
+      style={phone && choosing ? { marginBottom: SHEET_HEIGHT } : undefined}
+    >
       <div
         ref={listBox}
         data-list-frame=""
         data-choosing={choosing ? '' : undefined}
         // The columns as one CSS value and the frame's width (D-433): a width changed is drawn by CSS, no row drawn again.
         data-pinned={layout?.pinned === true ? '' : undefined}
-        // A phone has no columns; its bar is a sheet over the page's foot, so the list ends above it while it is up.
         style={
           layout === null
-            ? phone && choosing
-              ? { marginBottom: SHEET_HEIGHT }
-              : undefined
+            ? undefined
             : {
                 ['--cols' as string]: layout.template,
                 ['--list-frame' as string]: `${String(frame)}px`,
               }
         }
         className={cn(
-          'relative min-h-0 flex-1',
+          'relative flex min-h-0 flex-col',
           // While a row is carried the rows under it do not answer the pointer: no hover, no quick actions under the copy.
           drag.state !== null && 'cursor-grabbing select-none *:pointer-events-none',
         )}
@@ -1519,6 +1522,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
           rowHeight={rowHeight}
           heightOf={heightOf}
           flowWhenShort={phone}
+          fit
           handle={handle}
           rowKey={keyOfLine}
           // An item's row has cells to walk at a desk; a heading, an add line and a carried row's place have none.

@@ -2854,6 +2854,8 @@ export const tr = {
   'projects.list.grouped': { other: 'Gruplama: {grouping}. {count} grup' },
   'projects.list.groupFolded': '{title} katlandı',
   'projects.list.groupOpened': '{title} açıldı',
+  'projects.list.groupsFolded': { other: '{count} grup katlandı' },
+  'projects.list.groupsOpened': { other: '{count} grup açıldı' },
   'projects.list.stageDue': 'Son tarih {date}',
   'projects.list.stageLate': { other: '{count} gün gecikti' },
   'projects.summary.label': 'Sayılarla proje',

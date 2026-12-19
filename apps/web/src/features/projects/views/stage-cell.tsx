@@ -88,6 +88,7 @@ export const StageCell = memo(function StageCell({
       }}
       role={held ? undefined : 'gridcell'}
       aria-colspan={held ? undefined : span}
+      data-head-band={band && !held ? '' : undefined}
       style={span === undefined ? undefined : SPANNING}
       className={cn(
         'flex h-full items-center gap-3 pl-2',
@@ -122,7 +123,7 @@ export const StageCell = memo(function StageCell({
         </span>
       </button>
       <span className="flex items-center gap-3 text-fine-loose text-ink-tertiary tabular-nums max-phone:basis-full">
-        <DoneBar share={share} wide />
+        <DoneBar share={share} wide accent={!band} />
         <span>
           {t('projects.list.stageDone', {
             done: format.number(done),

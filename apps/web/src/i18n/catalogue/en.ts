@@ -2904,6 +2904,8 @@ export const en = {
   },
   'projects.list.groupFolded': '{title} folded',
   'projects.list.groupOpened': '{title} opened',
+  'projects.list.groupsFolded': { one: '{count} group folded', other: '{count} groups folded' },
+  'projects.list.groupsOpened': { one: '{count} group opened', other: '{count} groups opened' },
   'projects.list.stageDue': 'Due {date}',
   'projects.list.stageLate': { one: '{count} day late', other: '{count} days late' },
   'projects.summary.label': 'Project in numbers',

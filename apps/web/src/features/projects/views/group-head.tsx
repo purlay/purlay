@@ -27,9 +27,12 @@ export const HEAD_BAND_AFTER_ROWS = 'border-t-hairline border-t-edge-strong';
 export const DoneBar = ({
   share,
   wide = false,
+  accent = false,
 }: {
   readonly share: number;
   readonly wide?: boolean;
+  /** A phone's stage heading keeps its accent bar, as it was before the desk's band (D-445). */
+  readonly accent?: boolean;
 }): React.JSX.Element => (
   <span
     aria-hidden="true"
@@ -42,7 +45,13 @@ export const DoneBar = ({
       data-meter=""
       className={cn(
         'block h-full rounded-pill',
-        share === 100 ? 'bg-pill-green-ink' : 'bg-ink-tertiary',
+        accent
+          ? share === 100
+            ? 'bg-pill-green-dot'
+            : 'bg-accent'
+          : share === 100
+            ? 'bg-pill-green-ink'
+            : 'bg-ink-tertiary',
       )}
       style={{ width: `${String(share)}%` }}
     />
@@ -138,6 +147,7 @@ export const GroupCell = memo(function GroupCell({
       ref={boxRef}
       role={held ? undefined : 'gridcell'}
       aria-colspan={held ? undefined : span}
+      data-head-band={band && !held ? '' : undefined}
       style={span === undefined ? undefined : SPANNING}
       className={cn(
         'flex h-full gap-3 pl-2',
@@ -152,7 +162,11 @@ export const GroupCell = memo(function GroupCell({
       <button
         type="button"
         tabIndex={-1}
-        aria-expanded={held ? undefined : line.expanded}
+        // The pointer's target, not a stop of its own: a press leaves the focus where it was (the row says it is folded, and
+        // the keys fold it), so the held copy's chevron never takes it into what a screen reader is not shown.
+        onMouseDown={(event) => {
+          event.preventDefault();
+        }}
         onClick={(event) => {
           // The row folds on a click of its own; the button is its pointer's target, not a second toggle.
           event.stopPropagation();
@@ -173,13 +187,20 @@ export const GroupCell = memo(function GroupCell({
         </span>
       </button>
       {summary === undefined ? null : (
-        // What the group's work comes to, beside its count (notion-gap #3): late, estimate, share done.
+        // What the group's work comes to, beside its count (notion-gap #3), in a stage heading's order: share done, late,
+        // estimate.
         <span
           className={cn(
             'flex min-w-0 items-center gap-3 text-fine-loose whitespace-nowrap text-ink-tertiary tabular-nums',
             !band && 'mb-1',
           )}
         >
+          {summary.doneShare === null ? null : (
+            <span className="flex items-center gap-1-5 max-phone:hidden">
+              <DoneBar share={summary.doneShare} />
+              {t('projects.list.groupDone', { share: format.percent(summary.doneShare) })}
+            </span>
+          )}
           {summary.overdue === 0 ? null : (
             <span className="font-medium text-pill-red-ink">
               {t('projects.list.groupLate', { count: summary.overdue })}
@@ -190,12 +211,6 @@ export const GroupCell = memo(function GroupCell({
               {t('projects.list.groupEstimate', {
                 time: timeWords(t, summary.estimateMinutes),
               })}
-            </span>
-          )}
-          {summary.doneShare === null ? null : (
-            <span className="flex items-center gap-1-5 max-phone:hidden">
-              <DoneBar share={summary.doneShare} />
-              {t('projects.list.groupDone', { share: format.percent(summary.doneShare) })}
             </span>
           )}
         </span>

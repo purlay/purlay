@@ -14,6 +14,7 @@ import { uniqueName, type ApiClient, type Tenant } from './support';
 import {
   addItem,
   makeProject,
+  pinToday,
   populate,
   projectReady,
   snapshotOf,
@@ -110,6 +111,8 @@ test.describe('the List’s groups and totals (D-445)', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const { made, name, owner } = await aProject({ signIn, api, tenant });
     const work = await workOf(owner, tenant.workspaceId, made);
+    // The page's day, held, so what is late is read against the same day the List reads it on.
+    const today = await pinToday(page);
     await page.goto(made.path);
     await projectReady(page, name);
     const row = totals(page);
@@ -121,7 +124,7 @@ test.describe('the List’s groups and totals (D-445)', () => {
       `${String(Math.round((done / work.length) * 100))}% done`,
     );
     const late = work.filter(
-      (item) => item.state === 'open' && item.dueOn !== null && item.dueOn < '2026-01-01',
+      (item) => item.state === 'open' && item.dueOn !== null && item.dueOn < today,
     );
     await expect(row.locator('[data-total="due"]')).toHaveText(`${String(late.length)} late`);
     const people = new Set(
@@ -139,6 +142,10 @@ test.describe('the List’s groups and totals (D-445)', () => {
       .click();
     await page.getByRole('menuitem', { name: 'Fold every group' }).click();
     await expect(page.getByRole('main').locator('[data-item-row]')).toHaveCount(0);
+    // A screen reader is told what the menu did, as it is told of one fold.
+    await expect(
+      page.locator('[aria-live], [role="status"]').filter({ hasText: /^\d+ groups folded$/ }),
+    ).toHaveCount(1);
     await expect(row.locator('[data-total="title"]')).toHaveText(
       `${String(work.length)} items shown`,
     );
@@ -199,6 +206,8 @@ test.describe('the List’s groups and totals (D-445)', () => {
     await expect(first).toBeFocused();
     await page.keyboard.press('ArrowLeft');
     await expect(urgent).toBeFocused();
+    // The heading's band is opaque over its row: the ring the keys show is drawn on the band, so it is seen.
+    await expect(urgent.locator(':scope > [data-head-band]')).toHaveCSS('outline-style', 'solid');
     await page.keyboard.press('Enter');
     await expect(urgent).toHaveAttribute('aria-expanded', 'false');
   });
@@ -230,9 +239,12 @@ test.describe('the List’s groups and totals (D-445)', () => {
     await expect(held).toHaveAttribute('aria-hidden', 'true');
     await expect(held.locator('button')).toHaveAttribute('tabindex', '-1');
     await expectNoAxe(page.getByRole('main'));
-    // Its chevron folds the group by pointer, and the real heading comes back into sight, folded.
+    // Its chevron folds the group by pointer, and the real heading comes back into sight, folded. The focus, on a row the fold
+    // takes away, goes to that heading rather than into the hidden copy or out of the List.
+    await page.getByRole('main').locator('[data-item-row]').nth(8).focus();
     await held.locator('button').click();
     await expect(groupRow(page, 'Overdue')).toHaveAttribute('aria-expanded', 'false');
     await expect(groupRow(page, 'Overdue')).toBeInViewport();
+    await expect(groupRow(page, 'Overdue')).toBeFocused();
   });
 });

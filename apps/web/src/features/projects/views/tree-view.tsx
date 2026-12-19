@@ -697,16 +697,23 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       // Fold every group, or open every one (spec §4.4): the groups of a grouped List; the plan's stages and its loose items.
       actions.foldGroups.current = (shut): void => {
         measure();
+        const count =
+          groups?.length ??
+          lines.filter((line) => line.kind === 'stage' || line.kind === 'group').length;
         if (groups !== null) {
           fold(
             groups.map((group) => group.line.fold),
             shut,
           );
-          return;
+        } else {
+          for (const root of tree.roots)
+            if (isContainer(work.project, root) && tree.children.has(root.id))
+              toggle(root.id, !shut);
+          fold([LOOSE_FOLD], shut);
         }
-        for (const root of tree.roots)
-          if (isContainer(work.project, root) && tree.children.has(root.id)) toggle(root.id, !shut);
-        fold([LOOSE_FOLD], shut);
+        actions.say?.(
+          t(shut ? 'projects.list.groupsFolded' : 'projects.list.groupsOpened', { count }),
+        );
       };
     }
     if (actions.stepItem !== undefined) {
@@ -1281,59 +1288,70 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     [columns, sizes.head, totals],
   );
   // The held heading's chevron folds its group or stage, and brings its heading back into sight, where the fold leaves it.
-  const showHeading = (key: string): void => {
+  const showHeading = useCallback((key: string): void => {
     const at = indexOf.current.get(key);
     if (at !== undefined) handle.current?.showRow(at);
-  };
-  /** The copy of the heading at `index` held under the column heads while its rows scroll (`sticky-group.tsx`). */
-  const heldHeading = (index: number): React.ReactNode => {
-    const line = shown[index];
-    if (line?.kind === 'group')
+  }, []);
+  /**
+   * The copy of the heading at `index` held under the column heads while its rows scroll (`sticky-group.tsx`). The same
+   * function while the lines stay, so the grid draws the copy again only when the heading it holds changes.
+   */
+  const heldHeading = useCallback(
+    (index: number): React.ReactNode => {
+      const line = shown[index];
+      if (line?.kind === 'group')
+        return (
+          <GroupCell
+            held
+            line={line}
+            work={work}
+            span={columns?.length}
+            band
+            first={false}
+            airy
+            onToggle={(group, to) => {
+              // Focus in the List may sit in a row the fold takes away: it goes to the heading's own row instead.
+              const focusInList =
+                (document.activeElement?.closest('[role="treegrid"]') ?? null) !== null;
+              toggleGroup(group, to);
+              if (to) return;
+              if (focusInList) handle.current?.focusRow(index);
+              else handle.current?.showRow(index);
+            }}
+          />
+        );
+      if (line?.kind !== 'stage') return null;
+      const count = filteredProgress?.get(line.item.id) ?? stageCount(tree, line.item.id);
       return (
-        <GroupCell
+        <StageCell
           held
           line={line}
-          work={work}
-          span={columns?.length}
+          total={count.total}
+          done={count.done}
+          share={count.share}
+          estimateMinutes={count.estimateMinutes}
           band
-          first={false}
-          airy
-          onToggle={(group, to) => {
-            toggleGroup(group, to);
-            if (!to) handle.current?.showRow(index);
+          today={work.today}
+          edit={false}
+          containers={false}
+          canClose={false}
+          canReopen={false}
+          noun={null}
+          stop={-1}
+          span={columns?.length}
+          actions={{
+            ...stageActions,
+            toggle: (stage, to) => {
+              stageActions.toggle(stage, to);
+              if (!to) showHeading(stage.item.id);
+            },
           }}
+          airy
         />
       );
-    if (line?.kind !== 'stage') return null;
-    const count = filteredProgress?.get(line.item.id) ?? stageCount(tree, line.item.id);
-    return (
-      <StageCell
-        held
-        line={line}
-        total={count.total}
-        done={count.done}
-        share={count.share}
-        estimateMinutes={count.estimateMinutes}
-        band
-        today={work.today}
-        edit={false}
-        containers={false}
-        canClose={false}
-        canReopen={false}
-        noun={null}
-        stop={-1}
-        span={columns?.length}
-        actions={{
-          ...stageActions,
-          toggle: (stage, to) => {
-            stageActions.toggle(stage, to);
-            if (!to) showHeading(stage.item.id);
-          },
-        }}
-        airy
-      />
-    );
-  };
+    },
+    [shown, work, columns, filteredProgress, tree, toggleGroup, stageActions, showHeading],
+  );
   // The box's head is drawn only where rows can be chosen and there is an item to choose.
   const boxDrawn = work.rights.edit && lines.some((line) => line.kind === 'item');
   const listHead = (shown: readonly string[]): WindowedHead => ({
@@ -1538,6 +1556,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                   data-group-row={line.fold}
                   onClick={() => {
                     toggleGroup(line, !line.expanded);
+                    // A click anywhere on the heading leaves the focus on it, so the arrows go on from there.
+                    handle.current?.focusRow(index);
                   }}
                   onKeyDown={(event) => {
                     // Enter folds and opens a group's heading, as ← and → do (spec §5).
@@ -1549,7 +1569,6 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                     attributes.className,
                     'cursor-default focus-visible:-outline-offset-focus',
                   )}
-                  {...placed}
                 >
                   <GroupCell
                     line={line}

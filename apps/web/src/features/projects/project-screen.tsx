@@ -614,6 +614,7 @@ const WorkScreen = ({
   const [said, setSaid] = useState('');
   const focusItem = useRef<((itemId: string) => void) | null>(null);
   const revealItem = useRef<((itemId: string) => void) | null>(null);
+  const foldGroups = useRef<((fold: boolean) => void) | null>(null);
   const stepItem = useRef<((itemId: string, by: 1 | -1) => string | null) | null>(null);
   const showItem = useRef<((itemId: string, parentId: string | null) => void) | null>(null);
   const [createdItem, setCreatedItem] = useState<WorkItem | null>(null);
@@ -1068,7 +1069,12 @@ const WorkScreen = ({
         // A column moved, hidden or resized from its head is said politely, as Fields says its own (D-440).
         setSaid((was) => (was === words ? `${words}\u00a0` : words));
       },
+      groupBy: (next): void => {
+        const latest = latestActions.current;
+        latest.views.change({ ...latest.views.state, grouping: next });
+      },
       revealItem,
+      foldGroups,
       stepItem,
       showItem,
     }),
@@ -1251,6 +1257,9 @@ const WorkScreen = ({
       grouping,
       onGrouping: (next): void => {
         changeView({ ...viewState, grouping: next });
+      },
+      onFoldAll: (fold): void => {
+        foldGroups.current?.(fold);
       },
       sort,
       drag: order,

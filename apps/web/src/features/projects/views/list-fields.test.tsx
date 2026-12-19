@@ -304,7 +304,9 @@ describe('the List’s Fields', () => {
 
   test('grouped by status, a heading says no share done: every item in it is one or the other', async () => {
     const world = await open({ path: '?group=status' });
-    expect(world.main().textContent).not.toMatch(/\d+% done/);
+    const headings = [...world.main().querySelectorAll('[role="row"][aria-level="1"]')];
+    expect(headings.length).toBeGreaterThan(0);
+    expect(headings.map((row) => row.textContent).join(' ')).not.toMatch(/\d+% done/);
     await leave(world);
   });
 

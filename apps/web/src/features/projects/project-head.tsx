@@ -525,6 +525,8 @@ export interface Toolbar {
   readonly totalCount: number;
   readonly grouping: TreeGrouping | null;
   readonly onGrouping: (grouping: TreeGrouping | null) => void;
+  /** Folds or opens every group of the List on this device (D-445): its stages in the plan, its groups otherwise. */
+  readonly onFoldAll: (fold: boolean) => void;
   readonly sort: TreeSort;
   readonly onSort: (sort: TreeSort) => void;
   /** The fields the view hides, and how the Fields menu changes them (notion-gap #1). */
@@ -562,6 +564,14 @@ export interface Toolbar {
 /** Which button's menu asked for More filters: the Filter button, or a phone's one options button. */
 type MoreAt = 'filter' | 'options';
 
+/** Each grouping's mark in the group menu. */
+const GROUP_GLYPH: Readonly<Record<Exclude<TreeGrouping, 'stage'>, WorkGlyphName>> = {
+  status: 'task',
+  assignee: 'user',
+  priority: 'signal',
+  due: 'calendar',
+};
+
 /** The group menu's choices: the stages' tree (no grouping) first, then the product's groupings across levels. */
 const GROUP_CHOICES: readonly {
   readonly value: TreeGrouping | null;
@@ -571,7 +581,7 @@ const GROUP_CHOICES: readonly {
   { value: null, glyph: 'flag', label: 'projects.toolbar.groupStage' },
   ...GROUPINGS.filter((grouping) => grouping !== 'stage').map((grouping) => ({
     value: grouping,
-    glyph: grouping === 'status' ? ('task' as const) : ('user' as const),
+    glyph: GROUP_GLYPH[grouping],
     label: `projects.work.group.${grouping}` as const,
   })),
 ];
@@ -760,6 +770,28 @@ export const ViewRow = memo(function ViewRow({
       ))}
     </WorkMenuGroup>
   );
+  // Every group folded or opened at once (spec §4.4), on this device as each fold is.
+  const foldChoices = (
+    <>
+      <WorkMenuSeparator />
+      <WorkMenuItem
+        glyph="chevron-up"
+        onSelect={() => {
+          toolbar.onFoldAll(true);
+        }}
+      >
+        {t('projects.toolbar.foldAll')}
+      </WorkMenuItem>
+      <WorkMenuItem
+        glyph="chevron"
+        onSelect={() => {
+          toolbar.onFoldAll(false);
+        }}
+      >
+        {t('projects.toolbar.openAll')}
+      </WorkMenuItem>
+    </>
+  );
   const boardGroupChoices = (
     <WorkMenuGroup label={t('projects.toolbar.groupLabel')}>
       {BOARD_GROUP_CHOICES.map((choice) => (
@@ -914,6 +946,7 @@ export const ViewRow = memo(function ViewRow({
             }
           >
             {groupChoices}
+            {foldChoices}
           </WorkMenu>
           {sortMenu}
           <FieldsPopover

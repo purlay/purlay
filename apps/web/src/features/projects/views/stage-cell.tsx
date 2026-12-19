@@ -3,10 +3,12 @@ import { memo } from 'react';
 import type { SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
+import { timeWords } from '../estimate';
 import { daysFrom, shortDay } from '../health-words';
 import { pillLook, type Hue } from '../parts/pill';
 import { WorkButton, WorkIconButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
+import { DoneBar, HEAD_BAND, HEAD_BAND_AFTER_ROWS } from './group-head';
 import type { Line } from './tree-lines';
 import { SPANNING } from './tree-row';
 
@@ -19,15 +21,17 @@ export interface StageActions {
 }
 
 /**
- * A stage's heading (memoised): its chevron, its pill with the count, its progress, due date and lateness, and Close, Reopen and
- * Add on hover. Given its own values and stable functions, so a status change elsewhere does not draw it, its tips and its
- * buttons again (D-369).
+ * A stage's heading (memoised): its chevron, its pill with the count, its progress, due date, lateness and estimate, and Close,
+ * Reopen and Add on hover; at a desk on the group band, as every heading of the List is (D-445). Given its own values and stable
+ * functions, so a status change elsewhere does not draw it, its tips and its buttons again (D-369). `held` draws the copy held
+ * under the column heads (`sticky-group.tsx`): no cell of the grid, no actions, the chevron for the pointer alone.
  */
 export const StageCell = memo(function StageCell({
   line,
   total,
   done,
   share,
+  estimateMinutes,
   today,
   edit,
   containers,
@@ -40,15 +44,22 @@ export const StageCell = memo(function StageCell({
   inner,
   first = false,
   airy,
+  band,
+  held = false,
 }: {
   readonly line: Line & { kind: 'stage' };
   /** The List's first line: 12 above it, not a heading's 28 or 32, under the table's head row. */
   readonly first?: boolean;
   /** 32 above a heading, 24 when the view's rows are compact (G1.density, spec v1.7 §8): the List's window reads the same heights. */
   readonly airy: boolean;
+  /** At a desk, on the group band (spec §6); a phone keeps its headings on the page, as before (plan PR 10). */
+  readonly band: boolean;
+  readonly held?: boolean;
   readonly total: number;
   readonly done: number;
   readonly share: number;
+  /** The estimate of every item below it, in minutes. */
+  readonly estimateMinutes: number;
   readonly today: string;
   readonly edit: boolean;
   readonly containers: boolean;
@@ -61,7 +72,7 @@ export const StageCell = memo(function StageCell({
   readonly span?: number | undefined;
   readonly actions: StageActions;
   /** The List's inner boxes by item, for its FLIP: a heading moves with the rows when they part or settle. */
-  readonly inner: { readonly current: Map<string, HTMLElement> };
+  readonly inner?: { readonly current: Map<string, HTMLElement> };
 }): React.JSX.Element {
   const { t, locale, format } = useI18n();
   const { item } = line;
@@ -71,21 +82,27 @@ export const StageCell = memo(function StageCell({
   return (
     <div
       ref={(element) => {
+        if (inner === undefined) return;
         if (element === null) inner.current.delete(item.id);
         else inner.current.set(item.id, element);
       }}
-      role="gridcell"
-      aria-colspan={span}
+      role={held ? undefined : 'gridcell'}
+      aria-colspan={held ? undefined : span}
       style={span === undefined ? undefined : SPANNING}
       className={cn(
-        'flex h-full items-center gap-3 border-b-hairline border-table-divider pb-2 pl-2 max-phone:flex-wrap max-phone:gap-y-1 max-phone:pt-5',
-        first ? 'pt-3' : airy ? 'pt-8' : 'pt-7',
+        'flex h-full items-center gap-3 pl-2',
+        band
+          ? cn(HEAD_BAND, !first && !held && HEAD_BAND_AFTER_ROWS)
+          : cn(
+              'border-b-hairline border-table-divider pb-2 max-phone:flex-wrap max-phone:gap-y-1 max-phone:pt-5',
+              first ? 'pt-3' : airy ? 'pt-8' : 'pt-7',
+            ),
       )}
     >
       <button
         type="button"
         tabIndex={-1}
-        aria-expanded={line.expanded}
+        aria-expanded={held ? undefined : line.expanded}
         onClick={() => {
           actions.toggle(line, !line.expanded);
         }}
@@ -105,18 +122,7 @@ export const StageCell = memo(function StageCell({
         </span>
       </button>
       <span className="flex items-center gap-3 text-fine-loose text-ink-tertiary tabular-nums max-phone:basis-full">
-        <span
-          aria-hidden="true"
-          className="relative h-1 w-progress-sm overflow-hidden rounded-pill bg-progress-track"
-        >
-          <span
-            className={cn(
-              'absolute inset-y-0 left-0 rounded-pill',
-              share === 100 ? 'bg-pill-green-dot' : 'bg-accent',
-            )}
-            style={{ width: `${String(share)}%` }}
-          />
-        </span>
+        <DoneBar share={share} wide />
         <span>
           {t('projects.list.stageDone', {
             done: format.number(done),
@@ -133,8 +139,13 @@ export const StageCell = memo(function StageCell({
             })}
           </span>
         )}
+        {estimateMinutes === 0 ? null : (
+          <span className="max-phone:hidden">
+            {t('projects.list.groupEstimate', { time: timeWords(t, estimateMinutes) })}
+          </span>
+        )}
       </span>
-      {!edit ? null : (
+      {!edit || held ? null : (
         <span className="ml-auto flex gap-0-5 pr-2 pb-hair opacity-0 transition-opacity duration-hover ease-standard group-hover:opacity-100 group-focus-within:opacity-100 max-phone:hidden">
           {!containers ? null : closed ? (
             !canReopen ? null : (

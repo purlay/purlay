@@ -16,7 +16,7 @@
  * go or Enter keeps it. Escape writes back what the view says.
  */
 import { cssVar } from '@purlay/tokens';
-import type { SortKey, TreeSort } from '@purlay/types';
+import type { SortKey, TreeGrouping, TreeSort } from '@purlay/types';
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
@@ -119,7 +119,18 @@ export interface ColumnHeadsProps {
   readonly columnsBy?: ((columns: ListColumnsState, words: string) => void) | undefined;
   /** Says a line politely: Width…'s steps. */
   readonly say?: ((words: string) => void) | undefined;
+  /** How the List is grouped, and how a column's menu groups it (D-445); none where the grouping cannot change here. */
+  readonly grouping?: TreeGrouping | null;
+  readonly groupBy?: ((grouping: TreeGrouping) => void) | undefined;
 }
+
+/** The columns the List can be grouped by, and the grouping each makes (spec §4.1: Group by *column*). */
+const GROUPING_OF_COLUMN: ReadonlyMap<string, Exclude<TreeGrouping, 'stage'>> = new Map([
+  ['status', 'status'],
+  ['assignee', 'assignee'],
+  ['priority', 'priority'],
+  ['due', 'due'],
+]);
 
 export const ColumnHeads = ({
   drawn,
@@ -133,6 +144,8 @@ export const ColumnHeads = ({
   sortBy,
   columnsBy,
   say,
+  grouping = null,
+  groupBy,
 }: ColumnHeadsProps): React.JSX.Element => {
   const { t } = useI18n();
   const { order, hidden, widths } = columns;
@@ -552,6 +565,8 @@ export const ColumnHeads = ({
             widths={widths}
             sortBy={sortBy}
             columnsBy={columnsBy}
+            grouping={grouping}
+            groupBy={groupBy}
             onOpenChange={(open) => {
               if (!open) menu.close(target.n);
             }}
@@ -620,6 +635,8 @@ interface ColumnMenuProps {
   readonly widths: ColumnWidths;
   readonly sortBy: ((chain: TreeSort) => void) | undefined;
   readonly columnsBy: ((columns: ListColumnsState, words: string) => void) | undefined;
+  readonly grouping: TreeGrouping | null;
+  readonly groupBy: ((grouping: TreeGrouping) => void) | undefined;
   readonly onOpenChange: (open: boolean) => void;
   readonly onCloseAutoFocus: (event: Event) => void;
   readonly onSort: (chain: TreeSort) => void;
@@ -643,6 +660,8 @@ const ColumnMenu = ({
   widths,
   sortBy,
   columnsBy,
+  grouping,
+  groupBy,
   onOpenChange,
   onCloseAutoFocus,
   onSort,
@@ -693,6 +712,21 @@ const ColumnMenu = ({
           </WorkMenuItem>
         )}
       </>
+    );
+  // Group by this column (D-445): off with its reason where the List is grouped by it already.
+  const groupingOf = groupBy === undefined ? undefined : GROUPING_OF_COLUMN.get(column);
+  const groups =
+    groupingOf === undefined ? null : (
+      <WorkMenuItem
+        glyph="group"
+        disabled={grouping === groupingOf}
+        {...(grouping === groupingOf ? { description: t('projects.list.headMenuGrouped') } : {})}
+        onSelect={() => {
+          groupBy?.(groupingOf);
+        }}
+      >
+        {t(`projects.list.headMenuGroupBy.${groupingOf}`)}
+      </WorkMenuItem>
     );
   const width = widthOf(widths, column);
   const standard = width === field.width;
@@ -777,7 +811,8 @@ const ColumnMenu = ({
       onCloseAutoFocus={onCloseAutoFocus}
     >
       {sorts}
-      {sorts !== null && layout !== null ? <WorkMenuSeparator /> : null}
+      {groups}
+      {(sorts !== null || groups !== null) && layout !== null ? <WorkMenuSeparator /> : null}
       {layout}
     </WorkMenu>
   );

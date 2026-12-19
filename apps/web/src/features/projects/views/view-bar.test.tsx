@@ -303,7 +303,7 @@ describe('the views bar (G1.V)', () => {
       name: 'Triage',
       definition: {
         v: 1,
-        group: 'priority',
+        group: 'label',
         sorts: [
           { key: 'due', dir: 'desc' },
           { key: 'title', dir: 'asc' },

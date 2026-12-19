@@ -25,6 +25,7 @@ import {
   statusOfKey,
   typesToAdd,
   useExpanded,
+  useFolds,
 } from './project-work';
 import { installDom } from '../../testing/dom';
 
@@ -656,8 +657,13 @@ describe('what counts as work (tasks and sub-tasks, never a container)', () => {
 
   test('a stage’s progress counts every task and sub-task under it, whatever the List shows', () => {
     const progress = stageProgress(project, izmir);
-    expect(progress.get('stage-a')).toEqual({ total: 3, done: 1, share: 33 });
-    expect(progress.get('stage-b')).toEqual({ total: 0, done: 0, share: 0 });
+    expect(progress.get('stage-a')).toEqual({
+      total: 3,
+      done: 1,
+      share: 33,
+      estimateMinutes: 0,
+    });
+    expect(progress.get('stage-b')).toEqual({ total: 0, done: 0, share: 0, estimateMinutes: 0 });
     expect(progress.has('loose')).toBe(false);
   });
 });
@@ -740,6 +746,68 @@ describe('the branches a person left open', () => {
         refused.result.current.toggle('task-1', true);
       });
       expect([...refused.result.current.expanded]).toEqual(['stage-1', 'task-1']);
+    } finally {
+      if (original !== undefined) Object.defineProperty(globalThis, 'localStorage', original);
+    }
+  });
+});
+
+describe('the groups a person folded (D-445)', () => {
+  const KEY = 'purlay.projects.folds.me.p-1.due';
+  afterEach(() => {
+    localStorage.clear();
+  });
+
+  test('are kept per person, project and grouping on this device; the last one opened leaves nothing kept', () => {
+    const first = renderHook(({ grouping }) => useFolds('me', 'p-1', grouping), {
+      initialProps: { grouping: 'due' },
+    });
+    expect(first.result.current.folded.size).toBe(0);
+    act(() => {
+      first.result.current.fold(['overdue', 'today'], true);
+    });
+    expect([...first.result.current.folded]).toEqual(['overdue', 'today']);
+    expect(JSON.parse(localStorage.getItem(KEY) ?? 'null')).toEqual(['overdue', 'today']);
+    // Folding what is folded changes nothing, not even the set.
+    const before = first.result.current.folded;
+    act(() => {
+      first.result.current.fold(['overdue'], true);
+    });
+    expect(first.result.current.folded).toBe(before);
+    // Another grouping reads its own, drawn at once without the last one's.
+    first.rerender({ grouping: 'priority' });
+    expect(first.result.current.folded.size).toBe(0);
+    first.rerender({ grouping: 'due' });
+    expect([...first.result.current.folded]).toEqual(['overdue', 'today']);
+    // Another person's and another project's are their own.
+    expect(renderHook(() => useFolds('you', 'p-1', 'due')).result.current.folded.size).toBe(0);
+    expect(renderHook(() => useFolds('me', 'p-2', 'due')).result.current.folded.size).toBe(0);
+    act(() => {
+      first.result.current.fold(['overdue', 'today'], false);
+    });
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
+  test('a kept value that is not a list of keys reads as nothing folded, and a store that refuses still folds', () => {
+    localStorage.setItem(KEY, '{"not":"a list"}');
+    expect(renderHook(() => useFolds('me', 'p-1', 'due')).result.current.folded.size).toBe(0);
+    localStorage.setItem(KEY, '["later", 7]');
+    expect([...renderHook(() => useFolds('me', 'p-1', 'due')).result.current.folded]).toEqual([
+      'later',
+    ]);
+    const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get: (): never => {
+        throw new Error('blocked');
+      },
+    });
+    try {
+      const refused = renderHook(() => useFolds('me', 'p-1', 'due'));
+      act(() => {
+        refused.result.current.fold(['overdue'], true);
+      });
+      expect([...refused.result.current.folded]).toEqual(['overdue']);
     } finally {
       if (original !== undefined) Object.defineProperty(globalThis, 'localStorage', original);
     }

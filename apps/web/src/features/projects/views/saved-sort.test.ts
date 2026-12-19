@@ -42,8 +42,8 @@ describe('a saved view’s sort and grouping as this build draws them (D-431, D-
       status: 'status',
       assignee: 'assignee',
       stage: 'stage',
-      priority: null,
-      due: null,
+      priority: 'priority',
+      due: 'due',
       label: null,
     });
     expect(treeGroupingOf({ v: 1 })).toBeNull();
@@ -81,7 +81,9 @@ describe('a saved view’s sort and grouping as this build draws them (D-431, D-
     expect(keepsMoreThanDrawn({ v: 1, columns: { order: ['due', 'status'] } })).toBe(false);
     expect(keepsMoreThanDrawn({ v: 1, columns: { order: ['labels', 'due'] } })).toBe(true);
     expect(keepsMoreThanDrawn({ v: 1, columns: { widths: { constructor: 200 } } })).toBe(true);
-    expect(keepsMoreThanDrawn({ v: 1, group: 'priority' })).toBe(true);
+    // Priority and due are grouped by since D-445.
+    expect(keepsMoreThanDrawn({ v: 1, group: 'priority' })).toBe(false);
+    expect(keepsMoreThanDrawn({ v: 1, group: 'due' })).toBe(false);
     // Labels arrive with D-439 and the List draws none yet: grouping or filtering by them is a later build's.
     expect(keepsMoreThanDrawn({ v: 1, group: 'label' })).toBe(true);
     expect(

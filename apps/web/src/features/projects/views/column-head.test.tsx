@@ -74,6 +74,7 @@ describe('the column menu', () => {
     expect(items(menu)).toEqual([
       'Sort ascending',
       'Sort descending',
+      'Group by due date',
       'Move left',
       'Move right',
       'Hide column',

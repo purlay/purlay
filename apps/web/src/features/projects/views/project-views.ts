@@ -177,6 +177,13 @@ export interface WorkActions {
    * Absent where the view's columns cannot be changed from inside it.
    */
   readonly columnsBy?: (columns: ListColumnsState, words: string) => void;
+  /**
+   * Groups the view (D-445), as the Group menu does: the address changes, and the view says the new grouping politely. Absent
+   * where the view's grouping cannot be changed from inside it.
+   */
+  readonly groupBy?: (grouping: TreeGrouping | null) => void;
+  /** Folds (`true`) or opens every group the List draws, on this device: the Group menu's Fold every group. Set by the view. */
+  readonly foldGroups?: { current: ((fold: boolean) => void) | null };
   /** Says a line politely, on the screen's own live line: an item that left the view under an open menu (`kept-place.ts`). */
   readonly say?: (words: string) => void;
   /** Opens the view down to an item that moved, without taking the focus (the List unfolds its stage); set by the view. */
@@ -252,7 +259,13 @@ export const UPCOMING_VIEWS: readonly UpcomingView[] = [];
 export const standardView = (kind: ShippedViewKind): StandardView =>
   PROJECT_VIEWS.find((view) => view.id === kind) ?? PROJECT_VIEWS[0];
 
-export const GROUPINGS: readonly TreeGrouping[] = ['status', 'assignee', 'stage'];
+export const GROUPINGS: readonly TreeGrouping[] = [
+  'status',
+  'assignee',
+  'stage',
+  'priority',
+  'due',
+];
 /** The grouping an address names (`?group=`), none for anything else. */
 export const groupingIn = (search: string): TreeGrouping | null => {
   const named = new URLSearchParams(search).get('group');

@@ -1,0 +1,205 @@
+/**
+ * A group's heading in the List (D-445): the product's group pill with its count, then what its work comes to — how many are
+ * late, its estimate, the share done — on the group band. The same heading is drawn in its row and, held under the column heads
+ * while its rows scroll, in the List's held copy (`sticky-group.tsx`).
+ */
+import { memo } from 'react';
+import { useI18n } from '../../../i18n/i18n-provider';
+import type { Translate } from '../../../i18n/types';
+import { cn } from '../../../ui/cn';
+import { StatusGlyph } from '../../../ui/status-glyph';
+import { timeWords } from '../estimate';
+import { PriorityGlyph, pillLook, priorityGroupLook } from '../parts/pill';
+import { WorkGlyph } from '../parts/work-glyph';
+import { lookOf } from './row-parts';
+import type { ProjectWork } from './project-views';
+import type { GroupLine } from './tree-lines';
+import { SPANNING } from './tree-row';
+
+/** The band every group and stage heading sits on at a desk, with a firmer rule above it where it follows rows (spec §6). */
+export const HEAD_BAND = 'border-b-hairline border-table-divider bg-table-group';
+export const HEAD_BAND_AFTER_ROWS = 'border-t-hairline border-t-edge-strong';
+
+/**
+ * A share done as the product's small bar in tables and cards (spec §6, `board-card.tsx`): grey while partly done, green once
+ * all is done. 48 px beside a group's pill, 64 beside a stage's.
+ */
+export const DoneBar = ({
+  share,
+  wide = false,
+}: {
+  readonly share: number;
+  readonly wide?: boolean;
+}): React.JSX.Element => (
+  <span
+    aria-hidden="true"
+    className={cn(
+      'h-1 shrink-0 overflow-hidden rounded-pill bg-progress-track',
+      wide ? 'w-progress-sm' : 'w-12',
+    )}
+  >
+    <span
+      data-meter=""
+      className={cn(
+        'block h-full rounded-pill',
+        share === 100 ? 'bg-pill-green-ink' : 'bg-ink-tertiary',
+      )}
+      style={{ width: `${String(share)}%` }}
+    />
+  </span>
+);
+
+/** A group heading as a screen reader reads its row: "To do, 20 items, 2 late, 29h estimated, 17% done". */
+export const groupSpoken = (
+  line: GroupLine,
+  t: Translate,
+  percent: (share: number) => string,
+): string =>
+  [
+    line.title,
+    t('projects.work.items', { count: line.count }),
+    ...(line.summary === undefined
+      ? []
+      : [
+          line.summary.overdue === 0
+            ? null
+            : t('projects.list.groupLate', { count: line.summary.overdue }),
+          line.summary.estimateMinutes === 0
+            ? null
+            : t('projects.list.groupEstimate', {
+                time: timeWords(t, line.summary.estimateMinutes),
+              }),
+          line.summary.doneShare === null
+            ? null
+            : t('projects.list.groupDone', { share: percent(line.summary.doneShare) }),
+        ]),
+  ]
+    .filter((part) => part !== null)
+    .join(', ');
+
+/** What a group's pill draws before its words. */
+const Mark = ({
+  line,
+  work,
+}: {
+  readonly line: GroupLine;
+  readonly work: Pick<ProjectWork, 'project'>;
+}): React.JSX.Element | null => {
+  const { mark } = line;
+  if (mark === null) return null;
+  if (mark.kind === 'status') return <StatusGlyph shape={lookOf(work, mark.statusId).shape} />;
+  if (mark.kind === 'glyph') return <WorkGlyph name={mark.glyph} size="xs" />;
+  if (mark.priority === 'urgent') return <span aria-hidden="true">!</span>;
+  return mark.priority === 'none' ? null : (
+    <PriorityGlyph priority={mark.priority} hue={line.hue} />
+  );
+};
+
+/** The pill's look: the group's hue, an urgent priority's solid red. */
+const pillOf = (line: GroupLine): string =>
+  line.mark?.kind === 'priority' && line.mark.priority !== 'none'
+    ? priorityGroupLook(line.mark.priority)
+    : pillLook(line.hue, 'group');
+
+/**
+ * A group's heading cell (memoised): its chevron and pill, which fold the group, then its numbers. `held` draws the copy held
+ * under the column heads: no cell of the grid, the chevron for the pointer alone.
+ */
+export const GroupCell = memo(function GroupCell({
+  line,
+  work,
+  span,
+  band,
+  first,
+  airy,
+  held = false,
+  onToggle,
+  boxRef,
+}: {
+  readonly line: GroupLine;
+  readonly work: Pick<ProjectWork, 'project'>;
+  /** How many of the List's columns its one cell spans; none on a phone, whose List has no columns. */
+  readonly span?: number | undefined;
+  /** At a desk, on the group band (spec §6); a phone keeps its headings on the page, as before (plan PR 10). */
+  readonly band: boolean;
+  /** The List's first line: no rule above it under the column heads. */
+  readonly first: boolean;
+  /** On a phone, 32 above a heading and 28 when the view's rows are compact, as the window reads the heights. */
+  readonly airy: boolean;
+  readonly held?: boolean;
+  readonly onToggle: (line: GroupLine, open: boolean) => void;
+  /** The List's inner boxes, for its FLIP: a heading moves with the rows as they part or settle. */
+  readonly boxRef?: ((element: HTMLElement | null) => void) | undefined;
+}): React.JSX.Element {
+  const { t, format } = useI18n();
+  const { summary } = line;
+  return (
+    <div
+      ref={boxRef}
+      role={held ? undefined : 'gridcell'}
+      aria-colspan={held ? undefined : span}
+      style={span === undefined ? undefined : SPANNING}
+      className={cn(
+        'flex h-full gap-3 pl-2',
+        band
+          ? cn('items-center', HEAD_BAND, !first && !held && HEAD_BAND_AFTER_ROWS)
+          : cn(
+              'items-end border-b-hairline border-table-divider pb-2',
+              first ? 'pt-3' : airy ? 'pt-8' : 'pt-7',
+            ),
+      )}
+    >
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-expanded={held ? undefined : line.expanded}
+        onClick={(event) => {
+          // The row folds on a click of its own; the button is its pointer's target, not a second toggle.
+          event.stopPropagation();
+          onToggle(line, !line.expanded);
+        }}
+        className="inline-flex min-w-0 items-center gap-2 rounded-pill"
+      >
+        <WorkGlyph
+          name="chevron"
+          size="sm"
+          turned={!line.expanded}
+          className="shrink-0 text-ink-tertiary transition-transform duration-opening ease-standard"
+        />
+        <span data-group-pill="" className={cn(pillOf(line), 'min-w-0 gap-1-75')}>
+          <Mark line={line} work={work} />
+          <span className="truncate">{line.title}</span>
+          <span className="tabular-nums">{format.number(line.count)}</span>
+        </span>
+      </button>
+      {summary === undefined ? null : (
+        // What the group's work comes to, beside its count (notion-gap #3): late, estimate, share done.
+        <span
+          className={cn(
+            'flex min-w-0 items-center gap-3 text-fine-loose whitespace-nowrap text-ink-tertiary tabular-nums',
+            !band && 'mb-1',
+          )}
+        >
+          {summary.overdue === 0 ? null : (
+            <span className="font-medium text-pill-red-ink">
+              {t('projects.list.groupLate', { count: summary.overdue })}
+            </span>
+          )}
+          {summary.estimateMinutes === 0 ? null : (
+            <span className="max-phone:hidden">
+              {t('projects.list.groupEstimate', {
+                time: timeWords(t, summary.estimateMinutes),
+              })}
+            </span>
+          )}
+          {summary.doneShare === null ? null : (
+            <span className="flex items-center gap-1-5 max-phone:hidden">
+              <DoneBar share={summary.doneShare} />
+              {t('projects.list.groupDone', { share: format.percent(summary.doneShare) })}
+            </span>
+          )}
+        </span>
+      )}
+    </div>
+  );
+});

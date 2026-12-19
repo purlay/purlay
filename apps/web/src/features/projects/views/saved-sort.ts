@@ -1,6 +1,6 @@
 /**
- * A saved view's sort and grouping as this build's List draws them (D-431, D-432, D-433). The definition may keep more than the List
- * groups by yet (a grouping by priority or due), so a view a later build saved opens here rather than reading as unreadable: a
+ * A saved view's sort and grouping as this build's List draws them (D-431, D-432, D-433, D-445). The definition may keep more than
+ * the List groups by yet (a grouping by label), so a view a later build saved opens here rather than reading as unreadable: a
  * grouping it cannot draw is the stage tree. The List sorts by every key a view keeps; only a chain the web never writes (one
  * holding `manual`) is drawn up to that link. The List's groupings widen in later builds, and this mapping shrinks with them.
  */

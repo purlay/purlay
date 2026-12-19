@@ -47,8 +47,6 @@ import {
 import { useSession } from '../../session/session';
 import { useWorkspace } from '../../shell/workspace';
 import { useRowChoice } from '../parts/row-choice';
-import { pillLook } from '../parts/pill';
-import { StatusGlyph } from '../../../ui/status-glyph';
 import { WorkIconButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
 import {
@@ -58,6 +56,7 @@ import {
   stageProgress,
   stageType,
   useExpanded,
+  useFolds,
 } from '../project-work';
 import { rowChangesBetween } from '../project-store';
 import { blockedProps } from '../blocking';
@@ -65,7 +64,6 @@ import { BlockedTip } from '../parts/blocked-chip';
 import type { ItemChange, ProjectViewProps, ProjectWork } from './project-views';
 import {
   RefusalActions,
-  lookOf,
   refusalToastAction,
   textLinePixels,
   tokenPixels,
@@ -78,9 +76,11 @@ import { ListContextMenu } from './list-context-menu';
 import { useProjectViewActions } from '../palette-places';
 import { SHEET_HEIGHT } from '../parts/selection-bar';
 import { StageCell, type StageActions } from './stage-cell';
+import { GroupCell, groupSpoken } from './group-head';
+import { ListTotalsRow } from './list-totals';
+import { headingAt, headingsOf } from './sticky-group';
 import { DEFAULT_DENSITY } from './view-state';
 import { TABLE_FRAME, TABLE_HEAD } from '../parts/table-frame';
-import { timeWords } from '../estimate';
 import { DEFAULT_HIDDEN_SET } from '../parts/view-fields';
 import {
   columnOrder,
@@ -94,14 +94,20 @@ import {
 import { useWorkspaceDays } from '../workspace-days';
 import { AddItem } from './tree-add-item';
 import {
+  LOOSE_FOLD,
   carriedLines,
+  groupedLines,
+  groupsOf,
   inPlanOrder,
   keyOfLine,
   linesOf,
+  listTotals,
   patchedLines,
   stageCount,
   withAddUnder,
   type Drawn,
+  type GroupLine,
+  type GroupWords,
   type Line,
 } from './tree-lines';
 import {
@@ -261,6 +267,70 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     tree,
     work.finding === true && work.allItems !== undefined && work.items !== work.allItems,
   );
+  // The groups folded on this device, per person, project and grouping (D-445); the plan's are its heading of loose items.
+  const { folded, fold } = useFolds(user.id, work.project.id, view.grouping ?? 'plan');
+  // What a group's heading is titled with, in the screen's language: made once a language.
+  const groupWords = useMemo(
+    (): GroupWords => ({
+      nobody: t('projects.items.nobody'),
+      noStage: noContainerWords(t, locale, stageType(work.project)),
+      noPriority: t('projects.priority.none'),
+      noDue: t('projects.list.due.none'),
+      priority: {
+        urgent: t('projects.priority.urgent'),
+        high: t('projects.priority.high'),
+        medium: t('projects.priority.medium'),
+        low: t('projects.priority.low'),
+      },
+      due: {
+        overdue: t('projects.list.due.overdue'),
+        today: t('projects.list.due.today'),
+        this_week: t('projects.list.due.thisWeek'),
+        next_week: t('projects.list.due.nextWeek'),
+        later: t('projects.list.due.later'),
+        earlier: t('projects.list.due.earlier'),
+      },
+    }),
+    [t, locale, work.project],
+  );
+  // A grouped List's groups before any is folded: grouped and sorted again only when the items, the grouping or the sort
+  // change, so a fold at 5 000 items draws the lines again from them and sorts nothing (D-445).
+  const groups = useMemo(
+    () =>
+      view.grouping === null
+        ? null
+        : groupsOf(
+            {
+              project: work.project,
+              items: work.items,
+              members: work.members,
+              today: work.today,
+            },
+            view.grouping,
+            view.sort,
+            tree,
+            sortContext,
+            groupWords,
+            user.id,
+          ),
+    [
+      view.grouping,
+      view.sort,
+      work.project,
+      work.items,
+      work.members,
+      work.today,
+      tree,
+      sortContext,
+      groupWords,
+      user.id,
+    ],
+  );
+  // What the List's foot says of the work shown (D-445): counted from the items whenever they change, the one-item path too.
+  const totals = useMemo(
+    () => listTotals({ project: work.project, items: work.items, today: work.today }),
+    [work.project, work.items, work.today],
+  );
   // The rows, drawn again only from what they are drawn from: an item opened in the panel or a note beside another row leaves
   // them as they were, and a change of a few items that moves nothing swaps those rows in (`patchedLines`) — 5 000 rows are not
   // walked again for one status (D-369).
@@ -278,6 +348,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       sortContext,
       t,
       user.id,
+      folded,
+      groups,
     ];
     const was = drawn.current;
     const sameShape =
@@ -291,19 +363,23 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       : null;
     const next =
       patched ??
-      linesOf(
-        work,
-        { grouping: view.grouping, sort: view.sort, addStage: actions.addContainer !== undefined },
-        tree,
-        expanded,
-        sortContext,
-        {
-          nobody: t('projects.items.nobody'),
-          noStage: noContainerWords(t, locale, stageType(work.project)),
-        },
-        work.rights.edit,
-        user.id,
-      );
+      (groups === null
+        ? linesOf(
+            work,
+            {
+              grouping: view.grouping,
+              sort: view.sort,
+              addStage: actions.addContainer !== undefined,
+            },
+            tree,
+            expanded,
+            sortContext,
+            groupWords,
+            work.rights.edit,
+            user.id,
+            folded,
+          )
+        : groupedLines(groups, folded, work));
     const index =
       patched !== null && was !== null
         ? was.index
@@ -314,7 +390,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
           );
     drawn.current = { tree, items: work.items, expanded, shape, lines: next, index };
     return drawn.current;
-  }, [work, view, actions, tree, expanded, sortContext, t, locale, user.id]);
+  }, [work, view, actions, tree, expanded, sortContext, t, user.id, folded, groups, groupWords]);
   // The items a row's quick add opened an add line under (owner, after v0.10.0), each drawn after its branch. `from` is the row
   // whose quick add opened it, where Escape gives the focus back. A line closes itself (D-383): opening another never takes
   // away one whose title is still on its way, so a refused title always has its line to come back to.
@@ -332,6 +408,36 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       }),
     [treeLines, treeIndex, addingUnder],
   );
+  // A new grouping is said politely with how many groups it makes (spec §11), from the Group menu and a column's menu alike. Said
+  // on the next frame: a line said while the grouping is drawn would draw the whole screen twice before it is seen (D-445).
+  const headingCount =
+    groups?.length ??
+    treeLines.reduce(
+      (count, line) => (line.kind === 'stage' || line.kind === 'group' ? count + 1 : count),
+      0,
+    );
+  const grouped = useRef({ count: headingCount, say: actions.say, t });
+  grouped.current = { count: headingCount, say: actions.say, t };
+  const groupedAs = useRef(view.grouping);
+  useEffect(() => {
+    if (groupedAs.current === view.grouping) return;
+    groupedAs.current = view.grouping;
+    const grouping = view.grouping;
+    const frame = requestAnimationFrame(() => {
+      const { count, say, t: words } = grouped.current;
+      say?.(
+        words('projects.list.grouped', {
+          grouping: words(
+            grouping === null ? 'projects.toolbar.groupStage' : `projects.work.group.${grouping}`,
+          ),
+          count,
+        }),
+      );
+    });
+    return (): void => {
+      cancelAnimationFrame(frame);
+    };
+  }, [view.grouping]);
   // The List's first line, by key: its heading sits closer to the head row (a string, so the window's heights are not reworked on
   // every change of the lines).
   const firstKey = lines[0] === undefined ? null : keyOfLine(lines[0]);
@@ -345,24 +451,15 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       compact: tokenPixels('--size-row-compact'),
       // Two lines of title at most, then its date and face (G0c UX-H2): a longer title is cut, never drawn over the next row.
       phoneRow: tokenPixels('--size-row-phone'),
-      // Every heading has 24 above it, the first too: the design's `.tgroup:first-of-type` never matches, the head row being
-      // an earlier div of the same list (QC m3e minor 1).
-      stage: tokenPixels('--size-stage-head'),
-      stageComfortable: tokenPixels('--size-stage-head-comfortable'),
+      // At a desk every heading is a band as tall as a comfortable row, at every density (spec §6, D-445).
+      heading: tokenPixels('--size-row-medium'),
       // On a phone a heading's progress and date wrap under its pill (G0c UX-H2): a windowed List gives it that line.
       stagePhone: tokenPixels('--size-stage-head-phone'),
-      group:
-        tokenPixels('--size-stage-head') -
-        tokenPixels('--size-control') +
-        tokenPixels('--size-group-pill'),
       groupPhone:
         tokenPixels('--size-stage-head') -
         tokenPixels('--size-control') +
         tokenPixels('--size-group-pill') -
         tokenPixels('--space-1'),
-      // The first line's heading has 12 above it, under the table's head row, not the 28 that parts groups: the heading's own height
-      // less that difference, so it follows the heading's tokens (the approved design's first heading).
-      firstLess: tokenPixels('--space-7') - tokenPixels('--space-3'),
       // The chosen rows' bar over the List's foot: its control between 8 above and below, lifted 24 off the foot.
       bulkBar:
         tokenPixels('--space-6') + 2 * tokenPixels('--space-2') + tokenPixels('--size-control'),
@@ -415,21 +512,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     (drawn: Line): number => {
       // A carried row's place is as tall as the row it stands for.
       const line = drawn.kind === 'place' ? drawn.line : drawn;
-      // A heading has 4 more above it when comfortable (G1.density, spec v1.7 §8).
-      const airier = density === 'compact' ? 0 : sizes.stageComfortable - sizes.stage;
-      const first = !phone && keyOfLine(line) === firstKey;
-      if (line.kind === 'stage')
-        return phone
-          ? sizes.stagePhone
-          : first
-            ? sizes.stage - sizes.firstLess
-            : sizes.stage + airier;
-      if (line.kind === 'group')
-        return phone
-          ? sizes.groupPhone
-          : first
-            ? sizes.group - sizes.firstLess
-            : sizes.group + airier;
+      if (line.kind === 'stage') return phone ? sizes.stagePhone : sizes.heading;
+      if (line.kind === 'group') return phone ? sizes.groupPhone : sizes.heading;
       // A refusal is two lines; on a phone its second wraps once more.
       if (line.kind === 'refusal')
         return phone
@@ -440,7 +524,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
         return deskRow + (line.kind === 'add' ? (addReason.get(line.key) ?? 0) : 0);
       return rowHeight;
     },
-    [rowHeight, deskRow, density, phone, sizes, addingTo, addReason, firstKey],
+    [rowHeight, deskRow, phone, sizes, addingTo, addReason],
   );
 
   // Selection: the chosen items, by id, kept only while they are still shown.
@@ -616,6 +700,22 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       const at = indexOf.current.get(itemId);
       if (at !== undefined) handle.current?.focusRow(at);
     };
+    if (actions.foldGroups !== undefined) {
+      // Fold every group, or open every one (spec §4.4): the groups of a grouped List; the plan's stages and its loose items.
+      actions.foldGroups.current = (shut): void => {
+        measure();
+        if (groups !== null) {
+          fold(
+            groups.map((group) => group.line.fold),
+            shut,
+          );
+          return;
+        }
+        for (const root of tree.roots)
+          if (isContainer(work.project, root) && tree.children.has(root.id)) toggle(root.id, !shut);
+        fold([LOOSE_FOLD], shut);
+      };
+    }
     if (actions.stepItem !== undefined) {
       // J and K in the panel: the next or the previous row drawn, a stage's heading among them.
       actions.stepItem.current = (itemId, by): string | null => {
@@ -670,6 +770,20 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     measure();
     toggle(line.item.id, to);
   };
+  /** A group folded or opened (D-445): kept on this device, its rows moving as a branch's do, and said politely. */
+  const groupLatest = useRef({ fold, measure, say: actions.say, t });
+  groupLatest.current = { fold, measure, say: actions.say, t };
+  const toggleGroup = useCallback((line: GroupLine, to: boolean): void => {
+    if (line.expanded === to) return;
+    const latest = groupLatest.current;
+    latest.measure();
+    latest.fold([line.fold], !to);
+    latest.say?.(
+      latest.t(to ? 'projects.list.groupOpened' : 'projects.list.groupFolded', {
+        title: line.title,
+      }),
+    );
+  }, []);
   const doneStatus = work.project.statuses.find((status) => status.category === 'done');
   // A stage reopened starts again at the first open status, as a new item does.
   const reopenStatus = work.project.statuses.find((status) => status.category === 'open');
@@ -1081,6 +1195,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     () => (carrying === null ? lines : carriedLines(lines, carrying.block, carrying.gap)),
     [lines, carrying],
   );
+  // The heading each line sits under: ← from an item under a group goes to it, and the held heading is read from it.
+  const headings = useMemo(() => headingsOf(shown), [shown]);
   const settled = useRef<ListDragState | null>(null);
   if (drag.state !== null && carrying === null && settled.current !== drag.state) {
     settled.current = drag.state;
@@ -1158,6 +1274,73 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     }
     sortBy(asked.chain);
   };
+  // The row of totals under the rows, at a desk (D-445): the grid's last row, sticky at its foot.
+  const foot = useMemo(
+    () =>
+      columns === null
+        ? undefined
+        : {
+            height: sizes.head,
+            render: (rowIndex: number): React.ReactNode => (
+              <ListTotalsRow totals={totals} columns={columns} rowIndex={rowIndex} />
+            ),
+          },
+    [columns, sizes.head, totals],
+  );
+  // The held heading's chevron folds its group or stage, and brings its heading back into sight, where the fold leaves it.
+  const showHeading = (key: string): void => {
+    const at = indexOf.current.get(key);
+    if (at !== undefined) handle.current?.showRow(at);
+  };
+  /** The copy of the heading at `index` held under the column heads while its rows scroll (`sticky-group.tsx`). */
+  const heldHeading = (index: number): React.ReactNode => {
+    const line = shown[index];
+    if (line?.kind === 'group')
+      return (
+        <GroupCell
+          held
+          line={line}
+          work={work}
+          span={columns?.length}
+          band
+          first={false}
+          airy
+          onToggle={(group, to) => {
+            toggleGroup(group, to);
+            if (!to) handle.current?.showRow(index);
+          }}
+        />
+      );
+    if (line?.kind !== 'stage') return null;
+    const count = filteredProgress?.get(line.item.id) ?? stageCount(tree, line.item.id);
+    return (
+      <StageCell
+        held
+        line={line}
+        total={count.total}
+        done={count.done}
+        share={count.share}
+        estimateMinutes={count.estimateMinutes}
+        band
+        today={work.today}
+        edit={false}
+        containers={false}
+        canClose={false}
+        canReopen={false}
+        noun={null}
+        stop={-1}
+        span={columns?.length}
+        actions={{
+          ...stageActions,
+          toggle: (stage, to) => {
+            stageActions.toggle(stage, to);
+            if (!to) showHeading(stage.item.id);
+          },
+        }}
+        airy
+      />
+    );
+  };
   // The box's head is drawn only where rows can be chosen and there is an item to choose.
   const boxDrawn = work.rights.edit && lines.some((line) => line.kind === 'item');
   const listHead = (shown: readonly string[]): WindowedHead => ({
@@ -1220,6 +1403,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
           sortBy={sortBy}
           columnsBy={actions.columnsBy}
           say={actions.say}
+          grouping={view.grouping}
+          groupBy={actions.groupBy}
         />
       </div>
     ),
@@ -1262,6 +1447,16 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
           {...(columns === null ? {} : { head: listHead(columns) })}
           // Over the rows' foot, the bar of the chosen rows: a row the keys reach stays clear of it.
           insetBottom={choosing && !phone ? sizes.bulkBar : 0}
+          foot={foot}
+          stuck={
+            columns === null
+              ? undefined
+              : {
+                  height: sizes.heading,
+                  headOf: (index) => headingAt(headings, index),
+                  render: heldHeading,
+                }
+          }
           rows={shown}
           rowHeight={rowHeight}
           heightOf={heightOf}
@@ -1270,8 +1465,34 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
           rowKey={keyOfLine}
           moveFrom={(key, at) => {
             const line = shown[at];
-            if ((line?.kind !== 'item' && line?.kind !== 'stage') || view.grouping !== null)
+            // A group's heading folds on ←, opens on →, and → on an open one goes to its first item (spec §5, D-445).
+            if (line?.kind === 'group') {
+              if (key === 'ArrowRight') {
+                if (!line.expanded) {
+                  toggleGroup(line, true);
+                  return at;
+                }
+                return shown[at + 1]?.kind === 'item' ? at + 1 : null;
+              }
+              if (key === 'ArrowLeft' && line.expanded) {
+                toggleGroup(line, false);
+                return at;
+              }
               return null;
+            }
+            if (line?.kind !== 'item' && line?.kind !== 'stage') return null;
+            // ← on an item at a group's top level, its own branch closed, goes up to the group's heading.
+            const heading = headingAt(headings, at);
+            if (
+              key === 'ArrowLeft' &&
+              line.kind === 'item' &&
+              line.level === 1 &&
+              !line.expanded &&
+              heading !== null &&
+              shown[heading]?.kind === 'group'
+            )
+              return heading;
+            if (view.grouping !== null) return null;
             if (key === 'ArrowRight') {
               if (!line.hasChildren) return null;
               if (!line.expanded) {
@@ -1318,65 +1539,35 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                   {...attributes}
                   role="row"
                   aria-level={1}
-                  // Its items are a level under it, shown: a group does not fold yet.
-                  aria-expanded
-                  className={cn(attributes.className, 'focus-visible:-outline-offset-focus')}
+                  // Its items are a level under it, shown or folded (D-445).
+                  aria-expanded={line.expanded}
+                  aria-label={groupSpoken(line, t, format.percent)}
+                  data-group-row={line.fold}
+                  onClick={() => {
+                    toggleGroup(line, !line.expanded);
+                  }}
+                  onKeyDown={(event) => {
+                    // Enter folds and opens a group's heading, as ← and → do (spec §5).
+                    if (event.target !== event.currentTarget || event.key !== 'Enter') return;
+                    event.preventDefault();
+                    toggleGroup(line, !line.expanded);
+                  }}
+                  className={cn(
+                    attributes.className,
+                    'cursor-default focus-visible:-outline-offset-focus',
+                  )}
+                  {...placed}
                 >
-                  <div
-                    ref={innerBox(line.key)}
-                    role="gridcell"
-                    aria-colspan={columns?.length}
-                    style={columns === null ? undefined : SPANNING}
-                    className={cn(
-                      'flex h-full items-end gap-3 border-b-hairline border-table-divider pb-2 pl-2',
-                      !phone && keyOfLine(line) === firstKey
-                        ? 'pt-3'
-                        : density === 'compact'
-                          ? 'pt-7'
-                          : 'pt-8',
-                    )}
-                  >
-                    {line.statusId === null && line.glyph === null ? (
-                      // The heading of items in no stage lines its pill up with the stages' pills, which follow a chevron.
-                      <span aria-hidden="true" className="w-3 shrink-0" />
-                    ) : null}
-                    <span
-                      data-group-pill=""
-                      className={cn(pillLook(line.hue, 'group'), 'gap-1-75')}
-                    >
-                      {line.statusId !== null ? (
-                        <StatusGlyph shape={lookOf(work, line.statusId).shape} />
-                      ) : line.glyph === null ? null : (
-                        <WorkGlyph name={line.glyph} size="xs" />
-                      )}
-                      <span className="truncate">{line.title}</span>
-                      <span className="tabular-nums">{format.number(line.count)}</span>
-                    </span>
-                    {line.summary === undefined ? null : (
-                      // What the group's work comes to, beside its count (notion-gap #3): late, estimate, share done.
-                      <span className="mb-1 flex min-w-0 items-center gap-3 text-fine-loose whitespace-nowrap text-ink-tertiary tabular-nums">
-                        {line.summary.overdue === 0 ? null : (
-                          <span className="font-medium text-pill-red-ink">
-                            {t('projects.list.groupLate', { count: line.summary.overdue })}
-                          </span>
-                        )}
-                        {line.summary.estimateMinutes === 0 ? null : (
-                          <span className="max-phone:hidden">
-                            {t('projects.list.groupEstimate', {
-                              time: timeWords(t, line.summary.estimateMinutes),
-                            })}
-                          </span>
-                        )}
-                        {line.summary.doneShare === null ? null : (
-                          <span className="max-phone:hidden">
-                            {t('projects.list.groupDone', {
-                              share: format.percent(line.summary.doneShare),
-                            })}
-                          </span>
-                        )}
-                      </span>
-                    )}
-                  </div>
+                  <GroupCell
+                    line={line}
+                    work={work}
+                    span={columns?.length}
+                    band={!phone}
+                    first={!phone && keyOfLine(line) === firstKey}
+                    airy={density !== 'compact'}
+                    onToggle={toggleGroup}
+                    boxRef={innerBox(line.key)}
+                  />
                 </div>
               );
             }
@@ -1588,6 +1779,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                     total={count.total}
                     done={count.done}
                     share={count.share}
+                    estimateMinutes={count.estimateMinutes}
+                    band={!phone}
                     today={work.today}
                     edit={work.rights.edit}
                     containers={work.rights.containers}
@@ -1782,6 +1975,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
           work={work}
           actions={actions}
           selected={selected}
+          above={foot?.height}
           onClear={() => {
             // The bar goes with the choice: the focus goes back to the chosen row it was last on, else to the first row.
             const back =

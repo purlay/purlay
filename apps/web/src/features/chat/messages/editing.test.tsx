@@ -19,6 +19,7 @@ import {
   aSession,
   someChannels,
 } from '../../../testing/fixtures';
+import { pressOnBar } from '../../../testing/row-bar';
 import { person } from '../../../testing/user';
 import { expectFocusOn } from '../../../testing/focus';
 
@@ -34,7 +35,7 @@ const rowOf = (view: ChannelView, message: Message): HTMLElement => {
 };
 
 const openMenu = async (view: ChannelView, message: Message): Promise<void> => {
-  await person().click(within(rowOf(view, message)).getByRole('button', { name: 'More' }));
+  await pressOnBar(within(rowOf(view, message)).getByRole('button', { name: 'More' }), person());
 };
 
 const open = (view: ChannelView): void => {
@@ -550,7 +551,10 @@ describe('deleting', () => {
   test('is asked in Turkish when the interface is', async () => {
     const view = await mountChannel({ messages: page([mine]), locale: 'tr' });
     open(view);
-    await person().click(within(rowOf(view, mine)).getByRole('button', { name: 'Daha fazla' }));
+    await pressOnBar(
+      within(rowOf(view, mine)).getByRole('button', { name: 'Daha fazla' }),
+      person(),
+    );
     await person().click(view.getByRole('menuitem', { name: /Sil/ }));
     expect(view.getByRole('dialog', { name: 'Bu mesaj silinsin mi?' })).toBeDefined();
     view.unmountAll();
@@ -563,7 +567,7 @@ describe('forwarding (D-217)', () => {
     open(view);
     await openMenu(view, theirs);
     await person().click(view.getByRole('menuitem', { name: 'Forward…' }));
-    const dialog = within(view.getByRole('dialog', { name: 'Forward message' }));
+    const dialog = within(await view.findByRole('dialog', { name: 'Forward message' }));
     const send = dialog.getByRole('button', { name: 'Forward' });
     expect(send.hasAttribute('disabled')).toBe(true);
     await person().type(

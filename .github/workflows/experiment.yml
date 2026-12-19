@@ -1,0 +1,124 @@
+# EXPERIMENT ONLY (#1933), never merged: D-443's three looks on the projects' second measuring shard, on identical and
+# deliberately slowed code, on ordinary runners and on runners slowed by a CPU hog for the whole job.
+name: experiment-runner-noise
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [identical-forced, identical-hog, slowed, slowed-hog]
+        rep: [1, 2, 3]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+      packages: read
+    env:
+      DATABASE_URL: postgres://purlay:purlay@localhost:5432/purlay
+      PROJECT: chromium-dark
+      SHARD: 2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - name: the runner
+        run: |
+          lscpu | grep -E 'Model name|^CPU\(s\)'
+          nproc
+      - run: bun install --frozen-lockfile
+      - name: pull the database images
+        timeout-minutes: 6
+        env:
+          REGISTRY_TOKEN: ${{ github.token }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          CI_DB_MIRROR: ${{ vars.CI_DB_MIRROR }}
+        run: bun run ci:images -- pull postgres
+      - name: start the database
+        run: bun run db:up:postgres
+      - name: start the pinned browser server
+        timeout-minutes: 10
+        uses: ./.github/actions/browsers
+      # A slow host for the whole job: one busy loop a CPU, bounded by a timeout and killed at the end.
+      - name: start the CPU hog
+        if: endsWith(matrix.variant, '-hog')
+        run: |
+          for cpu in $(seq "$(nproc)"); do
+            nohup timeout 1700 sh -c 'while :; do :; done' > /dev/null 2>&1 &
+          done
+          sleep 1
+          pgrep -c -f 'while :; do :; done'
+      - name: the last browser measurement on main
+        if: matrix.variant != 'identical-forced'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .budget/browser-chromium-dark.json
+          key: budget-browser-s2-chromium-dark-${{ github.sha }}
+          restore-keys: |
+            budget-browser-s2-chromium-dark-
+      # Identical code on an ordinary runner rarely regresses: a history of 1 ms forces both looks to, so the third look,
+      # main on the same runner, is taken on every leg and its verdict on identical code can be read.
+      - name: a history every number regresses against
+        if: matrix.variant == 'identical-forced'
+        run: bun -e "import { MEASURES } from './apps/api/src/cli/budget-browser'; const run = Object.fromEntries(MEASURES.filter((m) => m.context !== true).map((m) => [m.name, 1])); await Bun.write('.budget/browser-chromium-dark.json', JSON.stringify({ history: [run, run, run] }));"
+      - name: the browser measurements, alone
+        run: bun run test:e2e -- --workers=1
+        env:
+          PURLAY_E2E_PROJECT: chromium-dark
+          PURLAY_E2E_PERFORMANCE: only
+          PURLAY_E2E_MEASURING_SHARD: 2
+          VITE_EXPERIMENT_SLOW_SCROLL: ${{ startsWith(matrix.variant, 'slowed') && '15000000' || '0' }}
+      - name: the browser budgets hold against main's last measurement
+        id: budget
+        run: bun run budget:browser -- --project chromium-dark --shard 2 --keep .budget/browser-chromium-dark.json --remeasure --needs-main
+        env:
+          VITE_EXPERIMENT_SLOW_SCROLL: ${{ startsWith(matrix.variant, 'slowed') && '15000000' || '0' }}
+      - name: which commit is main for the browser comparison
+        id: reference
+        if: steps.budget.outputs.main == 'true'
+        env:
+          EVENT: ${{ github.event_name }}
+          PULL_REQUEST_BASE: ${{ github.event.pull_request.base.sha }}
+          PASSED_FILE: .budget/browser-passed
+        run: bun run ci:latency-reference
+      - name: check out main's browser comparison source
+        if: steps.budget.outputs.main == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.reference.outputs.commit }}
+          path: .budget/main-source
+          persist-credentials: false
+      - name: install main's pinned browser dependencies
+        if: steps.budget.outputs.main == 'true'
+        working-directory: .budget/main-source
+        run: bun install --frozen-lockfile
+      - name: main's browser measurements, alone on this runner
+        if: steps.budget.outputs.main == 'true'
+        working-directory: .budget/main-source
+        run: bun run test:e2e -- --workers=1
+        env:
+          PURLAY_E2E_PROJECT: chromium-dark
+          PURLAY_E2E_PERFORMANCE: only
+          PURLAY_E2E_MEASURING_SHARD: 2
+      - name: the browser budgets hold against main measured on this runner
+        if: steps.budget.outputs.main == 'true'
+        run: bun run budget:browser -- --project chromium-dark --shard 2 --keep .budget/browser-chromium-dark.json --main .budget/main-source/apps/web/test-results/performance
+      - name: stop the CPU hog
+        if: always() && endsWith(matrix.variant, '-hog')
+        run: pkill -f 'while :; do :; done' || true
+      - name: stop the browser server
+        if: always() && env.CI_BROWSER_CONTAINER_ID != ''
+        uses: ./.github/actions/browsers
+        with:
+          cleanup: 'true'

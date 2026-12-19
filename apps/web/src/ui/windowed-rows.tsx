@@ -540,6 +540,11 @@ export const WindowedRows = <Row,>({
           pressing.current = false;
       }}
       onScroll={(event) => {
+        // EXPERIMENT ONLY (#1933): a fixed amount of CPU work on every scroll event, so the 4x CPU throttle scales it.
+        const spins = Number(import.meta.env['VITE_EXPERIMENT_SLOW_SCROLL'] ?? 0);
+        let sink = 0;
+        for (let turn = 0; turn < spins; turn += 1) sink = (sink + turn) & 0xffff;
+        if (sink < 0) console.log(sink);
         // Drawn again only when the scroll changes which rows are in the window: most scroll events of a fling stay
         // inside it, and drawing the window's rows on each of them was the List's whole cost of scrolling.
         const top = event.currentTarget.scrollTop;

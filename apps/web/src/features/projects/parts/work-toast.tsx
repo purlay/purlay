@@ -147,23 +147,23 @@ const LEAVE_MS = 150;
 const HOVER_HOLD_MS = 10_000;
 
 /**
- * The bars standing at the foot of the page now (the List's bar for chosen items), each by how far above its usual place it
- * stands (over the List's totals, D-445): while one does, the toasts stand above the highest, so a toast never covers the bar's
- * controls (r3 M2).
+ * The bars standing over the page now (the List's bar for chosen items), each by how far its top stands above the page's foot,
+ * in px, or 0 before it is measured: while one does, the toasts stand above the highest, so a toast never covers the bar's
+ * controls (r3 M2). A bar is not always at the foot: over a long List's totals (D-445), higher in a short List (D-449).
  */
 const barsAtFoot = createStore<readonly number[]>()(() => []);
 
-/** Lifts the toasts above a bar at the page's foot while the calling component is shown; `above` px more where it stands higher. */
-export const useToastsAboveBar = (above = 0): void => {
+/** Lifts the toasts above a bar while the calling component is shown; `top` is how far the bar's top is above the page's foot. */
+export const useToastsAboveBar = (top = 0): void => {
   useEffect(() => {
-    barsAtFoot.setState((bars) => [...bars, above], true);
+    barsAtFoot.setState((bars) => [...bars, top], true);
     return (): void => {
       barsAtFoot.setState((bars) => {
-        const at = bars.indexOf(above);
+        const at = bars.indexOf(top);
         return at < 0 ? bars : bars.toSpliced(at, 1);
       }, true);
     };
-  }, [above]);
+  }, [top]);
 };
 
 const stackClasses =
@@ -181,7 +181,7 @@ export const WorkToaster = ({
   const live = useStore(workStore, (state) => state.toasts);
   const bars = useStore(barsAtFoot);
   const aboveBar = bars.length > 0;
-  const lift = Math.max(0, ...bars);
+  const barTop = Math.max(0, ...bars);
   const { dismiss, pause, resume } = workStore.getState();
   // Per toast, what ends the hold of a pointer resting on it.
   const holds = useRef(new Map<number, () => void>());
@@ -230,13 +230,14 @@ export const WorkToaster = ({
     <div
       aria-live="polite"
       data-work-toasts=""
-      // Above a bar: the bar's foot (`bottom-6`), its 48 (a 32 control, 8 above and below) and 8 between, 80. On a phone the
-      // bar is a sheet of two lines along the foot, so the toasts come down from the top while it is shown.
+      // Above a bar: 8 over its top, where it was measured; until then over a bar at the foot, its own foot (`bottom-6`), its 48
+      // (a 32 control, 8 above and below) and 8 between, 80. On a phone the bar is a sheet of two lines along the foot, so the
+      // toasts come down from the top while it is shown.
       className={cn(
         stackClasses,
         aboveBar ? 'bottom-20 max-phone:top-4 max-phone:bottom-auto' : 'bottom-6',
       )}
-      style={lift === 0 ? undefined : { bottom: `calc(var(--space-20) + ${String(lift)}px)` }}
+      style={barTop === 0 ? undefined : { bottom: `calc(var(--space-2) + ${String(barTop)}px)` }}
       onKeyDown={(event) => {
         // While the item panel covers a phone's page, Tab goes from a toast back into it, round (`phone-cycle.ts`).
         const panel = document.querySelector(MODAL_PANEL);

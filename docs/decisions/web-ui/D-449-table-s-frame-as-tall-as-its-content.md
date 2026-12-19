@@ -21,7 +21,12 @@ the rows parted them from their totals by an empty band.
    phone's frame, not the list inside it, ends above the chosen rows' sheet.
 3. **The chosen rows' bar opens its own room in a short List**: the room kept under the rows (D-429) is inside the fitted height,
    so the bar floats between the last row and the totals, clear of both by 24 px (the room is 24 above the bar, its own 48 and
-   the 24 it is lifted off the totals); in a long List the rows scroll out from under it, as before.
+   the 24 it is lifted off the totals); in a long List the rows scroll out from under it, as before. My work keeps the same
+   room under its lines while rows are chosen at a desk, so in a short My work the bar lies over none of them.
+4. **The toasts stand over the bar where it is**, not where a bar at the page's foot would be (r3 M2): the bar measures how far
+   its top is above the page's foot, as its list grows or the window changes, and the toasts stand 8 above that.
+5. **A phone's List with no line to show draws no frame**: it has no head and no totals there, so the fitted frame would be a
+   bare edge under the toolbar.
 
 **Rejected.** *A `max-height: 100%` cap on the scroller*: a percentage of a box sized by its content may not resolve, and the
 frame's clip would then cut the rows with no scroll. *Dropping `contain: strict` and letting the content size the viewport*: the
@@ -29,5 +34,5 @@ scroller's layout would no longer be its own (D-366), and a flowing list's fract
 the frame above the bar while rows are chosen*: it changes a long List's approved look (D-445, the bar over the rows above the
 totals) beyond what was asked.
 
-**Cost of reversing.** One pull request: `fit` dropped from the two lists and the frames given `flex-1` back. Nothing is stored,
-no address or API changed.
+**Cost of reversing.** One pull request: `fit` dropped from the two lists, the frames given `flex-1` back and the bar's measure
+for the toasts dropped. Nothing is stored, no address or API changed.

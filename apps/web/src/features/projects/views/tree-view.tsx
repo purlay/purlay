@@ -71,7 +71,7 @@ import { BulkDeleteDialog, useBulkDelete } from './bulk-delete';
 import { chosenSubject, type ChosenSubject } from './chosen-menu';
 import { ListContextMenu } from './list-context-menu';
 import { useProjectViewActions } from '../palette-places';
-import { SHEET_HEIGHT } from '../parts/selection-bar';
+import { SHEET_HEIGHT, barRoomPixels } from '../parts/selection-bar';
 import { StageCell, type StageActions } from './stage-cell';
 import { GroupCell, groupSpoken } from './group-head';
 import { ListTotalsRow } from './list-totals';
@@ -466,10 +466,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
         tokenPixels('--size-control') +
         tokenPixels('--size-group-pill') -
         tokenPixels('--space-1'),
-      // The chosen rows' bar over the List's foot: its control between 8 above and below, lifted 24 off the foot, and 24 clear
-      // of the last row once the rows are scrolled to their end, or in a List short enough to fit its rows.
-      bulkBar:
-        2 * tokenPixels('--space-6') + 2 * tokenPixels('--space-2') + tokenPixels('--size-control'),
+      // The chosen rows' bar over the List's foot.
+      bulkBar: barRoomPixels(),
       refusal: tokenPixels('--size-refusal'),
       // One more line of the refusal's note (`text-note`): its second sentence wraps once at a phone's width.
       phoneRefusalMore: textLinePixels('note'),
@@ -1471,9 +1469,14 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
 
   return (
     // As tall as the List and never taller than the room under the toolbar (D-449): a short List ends under its totals, a long
-    // one scrolls inside it. A phone's bar is a sheet over the page's foot, so a long List ends above it while it is up.
+    // one scrolls inside it. A phone's bar is a sheet over the page's foot, so a long List ends above it while it is up. A
+    // phone's List has no head and no totals, so with no line to show its frame would be a bare edge: it is not drawn.
     <div
-      className={cn(TABLE_FRAME, 'relative flex min-h-0 flex-col')}
+      className={cn(
+        TABLE_FRAME,
+        'relative flex min-h-0 flex-col',
+        phone && shown.length === 0 && 'hidden',
+      )}
       style={phone && choosing ? { marginBottom: SHEET_HEIGHT } : undefined}
     >
       <div

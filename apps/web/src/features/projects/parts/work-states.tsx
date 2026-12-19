@@ -115,7 +115,7 @@ const RequestId = ({ id }: { readonly id: string }): React.JSX.Element => {
       onClick={() => {
         copy(id, t('projects.requestId.copied'));
       }}
-      className="group inline-flex items-center gap-1 rounded-check text-fine text-ink-tertiary tabular-nums hover:text-ink-secondary hover:underline"
+      className="group inline-flex min-h-control items-center gap-1 rounded-check text-fine text-ink-tertiary tabular-nums hover:text-ink-secondary hover:underline max-phone:min-h-touch"
     >
       {t('projects.requestId', { id: shortRequestId(id) })}
       {/* What a press does, shown on hover and keyboard focus (addendum Q12); its place is kept, so nothing moves. */}

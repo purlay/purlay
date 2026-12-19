@@ -89,7 +89,21 @@ describe('integration: the database client and the migrations', () => {
     const mark = `pool-busy-${crypto.randomUUID()}`;
     const holding = sql`pg_stat_activity where query like ${`%${mark}%`} and pid <> pg_backend_pid()`;
     const observer = integrationDatabase();
+    const deadline = performance.now() + 10_000;
     try {
+      // The 300 ms bound is for waiting on a busy pool, and in pg it bounds making a connection too: under the suite's
+      // load a holder that had to connect failed before the pool was ever busy (#1986). So both connections are opened
+      // first, two at once so that they are two, and the holders take them open and idle.
+      for (let open = false; !open;) {
+        if (performance.now() > deadline)
+          throw new Error('the pool never opened its two connections');
+        open = await Promise.all(
+          [1, 2].map(() => sql`select pg_sleep(0.05)`.execute(database)),
+        ).then(
+          () => true,
+          () => false,
+        );
+      }
       const held = [1, 2].map((n) =>
         sql.raw(`select pg_sleep(60) /* ${mark} ${String(n)} */`).execute(database),
       );
@@ -102,7 +116,6 @@ describe('integration: the database client and the migrations', () => {
       void startFailed.then((reason) => {
         failed.reason = reason;
       });
-      const deadline = performance.now() + 10_000;
       for (let seen = 0; seen < 2;) {
         if (failed.reason !== null) throw new Error(failed.reason);
         if (performance.now() > deadline)

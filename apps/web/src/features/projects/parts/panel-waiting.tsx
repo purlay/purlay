@@ -3,10 +3,11 @@
  * and the description, each at the height it will have, bars where the words will be. Light on purpose (no editor, no menus):
  * the project's screen and the item's own address draw it before the panel's chunk or the item has come.
  */
-import { useId } from 'react';
+import { useContext, useEffect, useId, useRef } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { LoadingStatus } from '../../../ui/skeleton';
+import { NarrowPortContext, usePhone } from '../../shell/narrow';
 import { SkeletonBar } from './work-states';
 
 /** The panel's frame: beside the page on a desk, over it on a phone. */
@@ -82,33 +83,65 @@ export const PanelBodyWaiting = ({
 }): React.JSX.Element => {
   const { t } = useI18n();
   return (
-    <LoadingStatus label={t('projects.opened.loading')}>
-      <Line bar="h-4 w-3/5" className={cn('text-panel-title', !readOnly && 'py-0-5')} />
-      <div aria-hidden="true" className="mt-4 flex flex-col gap-0-5 text-control">
-        {PROP_BARS.map((bar, at) => (
-          <div key={String(at)} className="flex">
-            <span className="flex h-8 w-props-label shrink-0 items-center max-phone:w-props-label-narrow">
-              <SkeletonBar className="w-20" />
-            </span>
-            <span className="flex min-h-8 flex-1 items-center">
-              <SkeletonBar className={bar} />
-            </span>
-          </div>
-        ))}
-      </div>
+    <>
+      <LoadingStatus label={t('projects.opened.loading')}>
+        <Line bar="h-4 w-3/5" className={cn('text-panel-title', !readOnly && 'py-0-5')} />
+        <div aria-hidden="true" className="mt-4 flex flex-col gap-0-5 text-control">
+          {PROP_BARS.map((bar, at) => (
+            <div key={String(at)} className="flex">
+              <span className="flex h-8 w-props-label shrink-0 items-center max-phone:w-props-label-narrow">
+                <SkeletonBar className="w-20" />
+              </span>
+              <span className="flex min-h-8 flex-1 items-center">
+                <SkeletonBar className={bar} />
+              </span>
+            </div>
+          ))}
+        </div>
+      </LoadingStatus>
+      {/* Beside the status, not in it: its heading is the section's own, not words the status says. */}
       <DescriptionWaiting readOnly={readOnly} />
-    </LoadingStatus>
+    </>
   );
 };
 
-/** The whole panel while it waits: where the item's own address and a project arriving with `?item=` show it from the start. */
-export const PanelWaiting = (): React.JSX.Element => (
-  <div aria-busy="true" data-item-panel-waiting="" className={PANEL_FRAME}>
-    <div className={PANEL_HEAD}>
-      <SkeletonBar className="w-16" />
+/**
+ * The whole panel while it waits: where the item's own address and a project arriving with `?item=` show it from the start. On
+ * a phone it covers the page, as the panel does: a dialog that holds the keyboard, so nothing it covers takes the focus
+ * (WCAG 2.4.11) until the panel lands and takes it in its turn.
+ */
+export const PanelWaiting = (): React.JSX.Element => {
+  const { t } = useI18n();
+  const phone = usePhone(useContext(NarrowPortContext));
+  const frame = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (phone) frame.current?.focus();
+  }, [phone]);
+  return (
+    <div
+      ref={frame}
+      aria-busy="true"
+      data-item-panel-waiting=""
+      {...(phone
+        ? {
+            role: 'dialog',
+            'aria-modal': true,
+            'aria-label': t('projects.opened.loading'),
+            tabIndex: -1,
+            onKeyDown: (event: React.KeyboardEvent) => {
+              // Nothing in it to stop on yet, and nothing under it to reach.
+              if (event.key === 'Tab') event.preventDefault();
+            },
+          }
+        : {})}
+      className={cn(PANEL_FRAME, 'outline-none')}
+    >
+      <div className={PANEL_HEAD}>
+        <SkeletonBar className="w-16" />
+      </div>
+      <div className={PANEL_BODY}>
+        <PanelBodyWaiting />
+      </div>
     </div>
-    <div className={PANEL_BODY}>
-      <PanelBodyWaiting />
-    </div>
-  </div>
-);
+  );
+};

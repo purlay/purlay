@@ -581,12 +581,11 @@ describe('while its reads are on their way', () => {
     // The description's heading and the room of its empty field, as the field draws them.
     const description = panel.getByRole('region', { name: 'Description' });
     expect(description.querySelector('[data-description-waiting]')).not.toBeNull();
-    // The dependencies' three groups by name, each with the room of its one line.
+    // The dependencies' three groups by name, each with the room of its one line, said as loading once (the names are shape).
     const links = panel.getByRole('region', { name: 'Dependencies' });
+    expect(within(links).getByRole('status').textContent).toContain('Loading the dependencies');
     expect(
-      within(links)
-        .getAllByRole('heading', { level: 4 })
-        .map((group) => group.textContent),
+      [...links.querySelectorAll('[aria-hidden="true"] h4')].map((group) => group.textContent),
     ).toEqual(['Blocked by', 'Blocks', 'Related']);
     // Mentions wait in the frame they most often end in: the empty note's.
     const mentions = panel.getByRole('region', { name: 'Mentioned in' });

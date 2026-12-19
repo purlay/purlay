@@ -27,6 +27,7 @@ import { keys } from '../../data/keys';
 import { useI18n } from '../../i18n/i18n-provider';
 import type { Translate } from '../../i18n/types';
 import { cn } from '../../ui/cn';
+import { LoadingStatus } from '../../ui/skeleton';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { useWorkspace } from '../shell/workspace';
 import { useDescribeFailure } from '../../data/failure';
@@ -264,20 +265,21 @@ export const ItemLinks = ({
           </WorkButton>
         </p>
       ) : data === undefined ? (
-        // The groups as an item with no link draws them, the most an item has: each named, a bar on its one line's room.
-        <div aria-busy="true" className="flex flex-col gap-4">
+        // The groups as an item with no link draws them, the most an item has: each named, a bar on its one line's room. Said
+        // as loading once; the names are the shape's, read when the groups land.
+        <LoadingStatus label={t('projects.links.loading')} className="flex flex-col gap-4">
           {GROUPS.map((group) => (
-            <div key={group}>
+            <div key={group} aria-hidden="true">
               <h4 className="m-0 mb-1 flex items-center gap-1 text-fine-loose font-medium text-ink-secondary">
                 {t(`projects.links.${group}`)}
               </h4>
-              <p aria-hidden="true" className="m-0 flex items-center text-meta">
+              <p className="m-0 flex items-center text-meta">
                 <SkeletonBar className="w-1/3" />
                 {'\u00a0'}
               </p>
             </div>
           ))}
-        </div>
+        </LoadingStatus>
       ) : (
         <div className="flex flex-col gap-4">
           {GROUPS.map((group) => {

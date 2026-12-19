@@ -7,24 +7,20 @@
  *   request the overview screen makes, so the two never disagree.
  * - **Each list owns its states**: a list that cannot load says so with Retry where it stands; the pages above it and the screen
  *   beside it stay.
- * - **A project reached for is read ahead** (`prefetch`): its detail and snapshot, the project screen's own reads.
+ * - **A project reached for is read ahead** (`useProjectReadAhead`): its detail, snapshot and views, the project screen's own reads.
  */
-import { useCallback, useEffect, useMemo } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useMemo } from 'react';
 import type { HealthReason } from '@purlay/types';
 import { useI18n } from '../../i18n/i18n-provider';
 import type { NavData, NavRow, NavRows, NavSource } from '../../modules/navigation';
 import { HEALTHS, HEALTH_WORD, type Health } from './health';
 import { useArchivedProjects, useOverviewFailure, useProjectOverview } from './overview-query';
 import { HealthGlyph, type HealthShape } from './parts/pill';
-import { useCanEditProjects, useDescribeWorkFailure, useProjectsApi } from './projects-api';
-import { projectSnapshotQuery } from './project-store';
-import { projectViewsQuery } from './views/saved-views-query';
-import { projectQuery } from './project-work';
+import { useCanEditProjects, useDescribeWorkFailure } from './projects-api';
+import { useProjectReadAhead } from './project-read-ahead';
 import { useNewItem } from './new-item';
 import { WorkGlyph } from './parts/work-glyph';
 import { WorkIconButton } from './parts/work-button';
-import { useWorkspace } from '../shell/workspace';
 
 /**
  * New item at the column's head, beside the workspace's name (design §6.34; tooltip "New item  C"): on a project's screen it opens
@@ -91,21 +87,8 @@ const ProjectsNavSource: NavSource = ({ open, onData }) => {
   const overviewWhy = overview.error === null ? '' : failure(overview.error);
   const archiveWhy = archive.error === null ? '' : describe(archive.error);
 
-  // A project the person reaches for in the sidebar: its detail and snapshot are asked for ahead, so its page
-  // opens on them. A fresh answer in the cache is not asked for again.
-  const client = useQueryClient();
-  const api = useProjectsApi();
-  const { workspace } = useWorkspace();
-  const prefetch = useCallback(
-    (id: string): void => {
-      // A read ahead that fails is the screen's to say, when it is opened and asks again.
-      client.query(projectQuery(api, workspace.id, id)).catch(() => undefined);
-      client.query(projectSnapshotQuery(api, workspace.id, id)).catch(() => undefined);
-      // Its views too: a project opened with no view asked for waits on them for its default.
-      client.query(projectViewsQuery(client, api, workspace.id, id)).catch(() => undefined);
-    },
-    [client, api, workspace.id],
-  );
+  // A project the person reaches for in the sidebar: its page's reads are asked for ahead, so its page opens on them.
+  const prefetch = useProjectReadAhead();
 
   const data = useMemo((): NavData => {
     const rows = [...(overview.data?.rows ?? [])].sort(

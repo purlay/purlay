@@ -7,7 +7,7 @@
  * This file is the module's chunk (`manifest.ts`): nothing the shell loads first imports it, and `budget:web` looks for
  * `PROJECTS_SCREEN` in the initial chunks.
  */
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { useI18n } from '../../i18n/i18n-provider';
 import { href } from '../../router/routes';
 import { useRoute } from '../../router/router-provider';
@@ -15,6 +15,7 @@ import { useWorkspace } from '../shell/workspace';
 import { IssuesRedirect } from './issues-redirect';
 import { OverviewScreen } from './overview-screen';
 import type { ProjectsScreens } from './manifest';
+import { useProjectReadAhead } from './project-read-ahead';
 import { SkeletonRows } from './parts/work-states';
 import { WorkPage } from './parts/work-page';
 
@@ -66,6 +67,27 @@ const Waiting = (): React.JSX.Element => {
   );
 };
 
+/**
+ * A project's screen, its reads asked for as the route is matched, while the screen's code is still on its way: it then draws
+ * what the project is rather than a waiting shape that guesses it (D-447).
+ */
+const ProjectRoute = ({
+  params,
+}: {
+  readonly params: { readonly slug: string; readonly projectId: string };
+}): React.JSX.Element => {
+  const readAhead = useProjectReadAhead();
+  useEffect(() => {
+    readAhead(params.projectId);
+  }, [readAhead, params.projectId]);
+  return (
+    <Suspense fallback={<Waiting />}>
+      {/* Keyed by the project, so another project's screen starts afresh; its item, view and sort change in place. */}
+      <ProjectScreen key={params.projectId} params={params} />
+    </Suspense>
+  );
+};
+
 /** What the manifest's `load` reads: the screen of each of the module's routes. */
 export const screens: ProjectsScreens = {
   projectsOverview: OverviewScreen,
@@ -78,12 +100,7 @@ export const screens: ProjectsScreens = {
     </div>
   ),
   projectsNew: NewProjectScreen,
-  project: ({ params }) => (
-    <Suspense fallback={<Waiting />}>
-      {/* Keyed by the project, so another project's screen starts afresh; its item, view and sort change in place. */}
-      <ProjectScreen key={params.projectId} params={params} />
-    </Suspense>
-  ),
+  project: ProjectRoute,
   workItem: ({ params }) => (
     <Suspense fallback={<Waiting />}>
       <ItemRoute params={params} />

@@ -1404,7 +1404,7 @@ const WorkScreen = ({
         overlays={panelArrived ? <PanelWaiting onClose={closePanel} /> : null}
       >
         <div data-screen="project" className="flex min-h-0 flex-1 flex-col">
-          <ProjectHeadWaiting health={!noProject} />
+          <ProjectHeadWaiting health={!noProject} projectId={projectId} />
           {viewsTop}
           {noProject ? null : <SummaryStripWaiting board={view.id === 'board'} />}
           <div className="relative mt-4 flex min-h-0 flex-1 flex-col">

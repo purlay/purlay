@@ -21,7 +21,7 @@ import { VisuallyHidden } from '../../ui/visually-hidden';
 import { useWorkspace } from '../shell/workspace';
 import { useWorkCopier } from './parts/work-toast';
 import { shortDay } from './health-words';
-import { useProjectOverview } from './overview-query';
+import { useProjectOverview, useReadOverviewRow } from './overview-query';
 import { CardOptionsMenu } from './parts/card-options-menu';
 import { ListDensitySwitch } from './parts/density-switch';
 import { Face } from './parts/face';
@@ -415,16 +415,23 @@ const WaitingPlace = ({
  * The head while the project is read (UX §9, D-441): the crumbs, the title's line, the meta line with its places (health, lead,
  * due date, stage, progress), and Share and the menu beside the title, each at the height and about the width it will have, so
  * the views' bar and the view under it stand where they will when the project lands. The places' names are the words they will
- * be, in the reader's language, so the line wraps on a phone where it will; bars stand for what the project says. A project with
- * fewer places, or longer words, still draws its line a little shorter or longer: they are not known before.
+ * be, in the reader's language, so the line wraps on a phone where it will; bars stand for what the project says. Which
+ * places the project has (a due day, a stage, any work to show progress of) the overview's row says when it is already read as
+ * the head is first drawn, as it is when the project is opened from the Overview or the sidebar (D-447). It is not read again
+ * while the head waits: a row landing then would move everything under the head, as the project landing would. Without it every
+ * place is drawn, and a project with fewer, or with longer words, draws its line a little shorter or longer.
  */
 export const ProjectHeadWaiting = ({
   health = true,
+  projectId,
 }: {
   /** A project's head: its health, lead, due day, stage and progress. Off, the items with no project: two counts and words. */
   readonly health?: boolean;
+  /** The project read, when it is known: its overview row says which places its head has. */
+  readonly projectId?: string;
 }): React.JSX.Element => {
   const { t } = useI18n();
+  const row = useReadOverviewRow(projectId);
   return (
     <div data-head-place="">
       <ProjectCrumbs />
@@ -445,21 +452,27 @@ export const ProjectHeadWaiting = ({
                   <SkeletonBar className="h-5 w-5 rounded-pill" />
                   <SkeletonBar className="w-20" />
                 </WaitingPlace>
-                <WaitingPlace>
-                  <span className={metaLabel}>{t('projects.head.due')}</span>
-                  <SkeletonBar className="w-10" />
-                </WaitingPlace>
-                <WaitingPlace desk>
-                  <SkeletonBar className="w-12" />
-                  <SkeletonBar className="w-16" />
-                </WaitingPlace>
-                <WaitingPlace>
-                  <span className={metaLabel}>{t('projects.head.progress')}</span>
-                  {/* The progress bar's own empty track, as it is drawn before any work is done. */}
-                  <span className="block h-2 w-progress rounded-pill bg-progress-track" />
-                  <SkeletonBar className="w-6" />
-                  <SkeletonBar className="w-20 max-phone:hidden" />
-                </WaitingPlace>
+                {row?.dueOn === null ? null : (
+                  <WaitingPlace>
+                    <span className={metaLabel}>{t('projects.head.due')}</span>
+                    <SkeletonBar className="w-10" />
+                  </WaitingPlace>
+                )}
+                {row?.stage === null ? null : (
+                  <WaitingPlace desk>
+                    <SkeletonBar className="w-12" />
+                    <SkeletonBar className="w-16" />
+                  </WaitingPlace>
+                )}
+                {row?.totalItems === 0 ? null : (
+                  <WaitingPlace>
+                    <span className={metaLabel}>{t('projects.head.progress')}</span>
+                    {/* The progress bar's own empty track, as it is drawn before any work is done. */}
+                    <span className="block h-2 w-progress rounded-pill bg-progress-track" />
+                    <SkeletonBar className="w-6" />
+                    <SkeletonBar className="w-20 max-phone:hidden" />
+                  </WaitingPlace>
+                )}
               </>
             ) : (
               // The items with no project: their two counts, and on a desk the words that say what they are.

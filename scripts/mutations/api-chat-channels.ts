@@ -466,7 +466,7 @@ export const API_CHAT_CHANNELS: readonly Mutation[] = [
     id: 'erasure-names-chat-set-tables-unasked',
     why: "the account's erasure deletes from tables chat's own set makes without asking whether the database has them, so a fresh MODULES=none install cannot erase anybody (D-250)",
     file: 'apps/api/src/features/chat/channels/user-hooks.ts',
-    find: '    if (await tableExists(transaction, table)) {',
+    find: '    if (!absent.has(table)) {',
     replace: '    if (true) {',
     tests: ['apps/api/src/module-lifecycle.integration.test.ts'],
   },

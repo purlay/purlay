@@ -68,8 +68,9 @@ const Waiting = (): React.JSX.Element => {
 };
 
 /**
- * A project's screen, its reads asked for as the route is matched, while the screen's code is still on its way: it then draws
- * what the project is rather than a waiting shape that guesses it (D-447).
+ * A project's screen, its reads asked for as soon as its route is drawn, while the screen's code is still on its way: it then
+ * draws what the project is rather than a waiting shape that guesses it (D-447). A read that fails is asked again by the screen,
+ * which says the failure, as after the sidebar's read ahead.
  */
 const ProjectRoute = ({
   params,

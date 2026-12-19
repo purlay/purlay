@@ -13,7 +13,8 @@ import { renderApp } from '../../testing/render';
 
 installDom();
 
-// The screen's chunk lands only when a test lets it: until then the route draws its Suspense fallback.
+// The screen's chunk lands only when a test lets it: until then the route draws its Suspense fallback. The first test runs
+// before it has landed; every later one finds it landed (`afterEach`). The mock is this file's alone under `--isolate`.
 let landScreen: () => void = () => undefined;
 const real = { ...(await import('./project-screen')) };
 Reflect.deleteProperty(require.cache, require.resolve('./project-screen'));

@@ -28,18 +28,22 @@ export const Prop = ({
   readonly children: React.ReactNode;
 }): React.JSX.Element => (
   <div className="flex">
-    <dt className="flex h-8 w-props-label shrink-0 items-center gap-2 text-control font-normal text-ink-secondary max-phone:w-props-label-narrow">
+    {/* A phone's row is a finger's 44, so its value is pressed over the touch height its neighbours do not share (UX §13); a value
+        that wraps keeps its first line in the label's 44, 6px under the row's top as a 32 control is (review, 2026-12-19). */}
+    <dt className="flex h-8 w-props-label shrink-0 items-center gap-2 text-control font-normal text-ink-secondary max-phone:h-touch max-phone:w-props-label-narrow">
       <WorkGlyph name={glyph} size="sm" />
       {label}
     </dt>
-    <dd className="m-0 flex min-h-8 min-w-0 flex-1 flex-wrap items-center gap-2">{children}</dd>
+    <dd className="m-0 flex min-h-8 min-w-0 flex-1 flex-wrap items-center gap-2 max-phone:min-h-touch max-phone:py-1-5">
+      {children}
+    </dd>
   </div>
 );
 
 /** A property's value that opens its choices: the design's quiet button, its fill only under the pointer. */
-// On a phone each takes a finger's 40, over the row's own height (polish v5.2).
+// On a phone each is pressed over a finger's 44, the whole of its row's height (UX §13 Narrow).
 export const propButtonClasses =
-  'max-phone:relative max-phone:after:absolute max-phone:after:inset-x-0 max-phone:after:top-1/2 max-phone:after:h-input max-phone:after:-translate-y-1/2 -ml-2 inline-flex min-h-control min-w-24 items-center gap-2 rounded-segment px-2 py-0-5 text-left text-control font-normal text-ink transition-colors duration-hover ease-standard hover:bg-table-hover data-[state=open]:bg-table-hover';
+  'max-phone:relative max-phone:after:absolute max-phone:after:inset-x-0 max-phone:after:top-1/2 max-phone:after:h-touch max-phone:after:-translate-y-1/2 -ml-2 inline-flex min-h-control min-w-24 items-center gap-2 rounded-segment px-2 py-0-5 text-left text-control font-normal text-ink transition-colors duration-hover ease-standard hover:bg-table-hover data-[state=open]:bg-table-hover';
 
 /** The amber note beside a field another person changed. */
 export const ChangedChip = ({

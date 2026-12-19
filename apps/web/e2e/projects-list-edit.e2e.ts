@@ -88,6 +88,8 @@ test.describe('the List’s cells edited in place (D-448)', () => {
     await page.keyboard.press('F2');
     expect(await fieldOfFocus(page)).toBe(`Title of ${key}`);
     await expectNoAxe(page.getByRole('main'));
+    // Its keys' hint is put outside main: audited on its own.
+    await expectNoAxe(page.locator('[data-radix-popper-content-wrapper]'));
     await page.keyboard.type('Bir şey');
     await page.keyboard.press('Shift+Escape');
     await expect(page.locator('[data-cell-editor]')).toHaveCount(0);
@@ -123,6 +125,8 @@ test.describe('the List’s cells edited in place (D-448)', () => {
     await same.locator('[data-cell="estimate"]').click();
     expect(await fieldOfFocus(page)).toBe(`Estimate of ${key}`);
     await expectNoAxe(page.getByRole('main'));
+    // The card is put outside main, beside the page's other layers: audited on its own.
+    await expectNoAxe(page.locator('[data-cell-editor]'));
     // Words it cannot read: said, and the focused field's edge is the error's red, as its inset is, never the focus blue.
     await page.keyboard.type('2d');
     await page.keyboard.press('Enter');

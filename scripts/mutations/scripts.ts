@@ -339,6 +339,14 @@ export const SCRIPTS: readonly Mutation[] = [
     tests: ['scripts/ci-proof.test.ts'],
   },
   {
+    id: 'ci-proof-leaves-out-what-the-latency-job-loads',
+    why: 'a file the measured API loads is left out of its fingerprint, and a change to it is judged the same code and not measured (D-442)',
+    file: 'scripts/ci-proof.ts',
+    find: "glob: 'apps/api/src/cli/budget-browser.ts',",
+    replace: "glob: 'apps/api/src/cli/budget-*.ts',",
+    tests: ['scripts/ci-proof.test.ts'],
+  },
+  {
     id: 'ci-proof-skips-a-measurement-of-changed-code',
     why: 'a change to the API is not measured, because the base it is compared with is taken as the same code (D-399)',
     file: 'scripts/ci-proof.ts',

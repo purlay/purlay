@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { render } from '@testing-library/react';
 import { installDom } from '../../../testing/dom';
-import { Pill, PriorityMark, type Hue } from './pill';
+import { Pill, PriorityMark, pillLook, priorityGroupLook, priorityHue, type Hue } from './pill';
 
 installDom();
 
@@ -64,5 +64,26 @@ describe('a priority mark', () => {
       expect(badge?.textContent).toBe(priority);
       expect(badge?.querySelectorAll('[aria-hidden="true"] i')).toHaveLength(3);
     }
+  });
+});
+
+describe('a priority\u2019s group pill (D-445)', () => {
+  test('a group reads as the badge on its rows: high amber, medium blue, low grey, urgent red', () => {
+    expect(
+      (['urgent', 'high', 'medium', 'low'] as const).map((priority) => priorityHue(priority)),
+    ).toEqual(['red', 'amber', 'blue', 'neutral']);
+  });
+
+  test('high, medium and low take the List\u2019s group pill in their hue; urgent is solid red, as its badge is', () => {
+    for (const [priority, hue] of [
+      ['high', 'amber'],
+      ['medium', 'blue'],
+      ['low', 'neutral'],
+    ] as const)
+      expect(priorityGroupLook(priority)).toBe(pillLook(hue, 'group'));
+    const urgent = priorityGroupLook('urgent').split(' ');
+    expect(urgent).toContain('bg-solid-red-bg');
+    expect(urgent).toContain('text-solid-red-ink');
+    expect(urgent).not.toContain('bg-pill-red-bg');
   });
 });

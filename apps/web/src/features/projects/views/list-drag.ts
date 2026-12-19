@@ -136,7 +136,7 @@ export const useListDrag = ({
         lifted.current.style.transform = `translate(${String(x - moving.dx)}px, ${String(y - moving.dy)}px)`;
       // The copy's top among the rows, measured from where they start (below the head row, D-429): the place nearest it is
       // the one drawn under it.
-      const rows = scroll.lastElementChild;
+      const rows = scroll.querySelector(':scope > [data-rows]');
       const rowsStart = rows instanceof HTMLElement ? rows.offsetTop : 0;
       const top = y - moving.dy - scroll.getBoundingClientRect().top + scroll.scrollTop - rowsStart;
       const found = nearestGap(moving.gaps, moving.tops, top);

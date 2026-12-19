@@ -11,7 +11,7 @@ export const fieldLabelClasses = 'mt-5 mb-2 block text-control font-medium text-
 
 /** How a field looks at any size: its fill, its edge and how they answer the pointer, the focus and a wrong value. */
 const FIELD_LOOK =
-  'w-full border-hairline border-field-edge border-b-field-edge-bottom bg-field text-row text-ink transition duration-hover ease-standard placeholder:text-ink-tertiary hover:border-field-edge-hover hover:border-b-field-edge-bottom focus:border-accent focus:bg-table-surface focus:shadow-input-focus focus:outline-none focus-within:bg-table-surface aria-[invalid=true]:border-pill-red-dot';
+  'w-full border-hairline border-field-edge border-b-field-edge-bottom bg-field text-row text-ink transition duration-hover ease-standard placeholder:text-ink-tertiary hover:border-field-edge-hover hover:border-b-field-edge-bottom focus:border-accent focus:bg-table-surface focus:shadow-input-focus focus:outline-none focus-within:bg-table-surface aria-[invalid=true]:border-pill-red-dot aria-[invalid=true]:focus:border-pill-red-dot';
 
 export const fieldClasses = cn('h-input rounded-row px-3', FIELD_LOOK);
 

@@ -35,7 +35,9 @@ beside New project; My work said "check your connection" for a server's failure.
   one-line failures inside a surface (the sidebar's list, the views bar's saved views, the panel's sections) keep their compact
   form with Retry; telling whose failure each was, with its Request ID, is left to its own change.
 - **The waiting panel holds the keyboard on a phone**, where it covers the page as the panel does: a dialog, said as the item
-  loading, with nothing under it reachable until the panel lands and takes the focus.
+  loading, with nothing under it reachable until the panel lands and takes the focus. Escape leaves it as the panel's Close
+  would (to the project, or from an item's own address to the Overview), so a read that hangs holds no one; if the read fails,
+  the page's title takes the focus.
 
 **Measured** (`layout-shift`, 3 runs each, the preview world): before, at 1440 in English, every page shifted 0.0045–0.0144.
 After, at 1440, every page and the panel shift at most 0.0065 in English and 0.0034 in Turkish, and at 390 at most 0.0024,

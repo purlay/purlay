@@ -10,7 +10,7 @@
  *
  * A chunk of its own, loaded only by such an address.
  */
-import { useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { codeOf, failureKey, useDescribeFailure } from '../../data/failure';
 import { keys } from '../../data/keys';
@@ -18,6 +18,7 @@ import { useI18n } from '../../i18n/i18n-provider';
 import { itemHref } from '../../router/project-addresses';
 import { href } from '../../router/routes';
 import { Link, useRoute } from '../../router/router-provider';
+import { cn } from '../../ui/cn';
 import { useWorkspace } from '../shell/workspace';
 import { PanelWaiting } from './parts/panel-waiting';
 import { workButtonClasses } from './parts/work-button';
@@ -50,12 +51,22 @@ const ItemRoute = ({
       { replace: true },
     );
   }, [found, navigate, workspace.slug]);
+  // A failure takes the focus the waiting panel held on a phone, so the keyboard starts on the page that says it (WCAG 2.4.3).
+  const failedTitle = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (item.isError) failedTitle.current?.focus();
+  }, [item.isError]);
+  const leave = useCallback((): void => {
+    navigate(href('projectsOverview', { slug: workspace.slug }), { replace: true });
+  }, [navigate, workspace.slug]);
 
   if (item.isError) {
     const gone = failureKey(codeOf(item.error)) === 'failure.gone';
     return (
       <WorkPage title={t('projects.opened.title')}>
-        <h1 className={pageTitleClasses}>{t('projects.opened.title')}</h1>
+        <h1 ref={failedTitle} tabIndex={-1} className={cn(pageTitleClasses, 'outline-none')}>
+          {t('projects.opened.title')}
+        </h1>
         {gone ? (
           <div className="mt-6 flex flex-col items-start gap-3">
             <p role="status" className="m-0 text-row text-ink-secondary">
@@ -85,7 +96,7 @@ const ItemRoute = ({
     );
   }
   return (
-    <WorkPage title={t('projects.title')} fill overlays={<PanelWaiting />}>
+    <WorkPage title={t('projects.title')} fill overlays={<PanelWaiting onClose={leave} />}>
       {/* The head every screen it may open on starts with; what stands under it is that screen's, drawn when it is known. */}
       <ProjectHeadWaiting />
     </WorkPage>

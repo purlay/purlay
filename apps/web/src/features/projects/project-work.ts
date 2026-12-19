@@ -3,7 +3,7 @@
  * words a refused change is said in, which places an item may move to, and which branches of the tree a person left open.
  * Rules only, and the hooks that read them; nothing here draws.
  */
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import {
   WORK_ITEM_DEPTH_MAX,
@@ -262,6 +262,8 @@ export interface StageProgress {
   readonly total: number;
   readonly done: number;
   readonly share: number;
+  /** The estimate of its work, in minutes (D-445). */
+  readonly estimateMinutes: number;
 }
 
 /**
@@ -273,8 +275,9 @@ export const stageProgress = (
   items: readonly SnapshotItem[],
 ): ReadonlyMap<string, StageProgress> => {
   const byId = new Map(items.map((item) => [item.id, item]));
-  const tally = new Map<string, { total: number; done: number }>();
-  for (const item of items) if (!isWork(project, item)) tally.set(item.id, { total: 0, done: 0 });
+  const tally = new Map<string, { total: number; done: number; estimateMinutes: number }>();
+  for (const item of items)
+    if (!isWork(project, item)) tally.set(item.id, { total: 0, done: 0, estimateMinutes: 0 });
   for (const item of items) {
     if (!isWork(project, item)) continue;
     let at = item.parentId === null ? undefined : byId.get(item.parentId);
@@ -283,12 +286,13 @@ export const stageProgress = (
     const counted = at === undefined ? undefined : tally.get(at.id);
     if (counted === undefined) continue;
     counted.total += 1;
+    counted.estimateMinutes += item.estimateMinutes ?? 0;
     if (item.state === 'done') counted.done += 1;
   }
   return new Map(
-    [...tally].map(([id, { total, done }]) => [
+    [...tally].map(([id, { total, done, estimateMinutes }]) => [
       id,
-      { total, done, share: total === 0 ? 0 : Math.round((done / total) * 100) },
+      { total, done, share: total === 0 ? 0 : Math.round((done / total) * 100), estimateMinutes },
     ]),
   );
 };
@@ -718,6 +722,70 @@ export const useExpanded = (
     [projectId],
   );
   return useMemo(() => ({ expanded, toggle }), [expanded, toggle]);
+};
+
+const FOLDS_KEY = 'purlay.projects.folds.';
+
+/** The groups a person folded under one grouping of a project, read from this device; none when the store cannot be read. */
+const readFolds = (scope: string): ReadonlySet<string> => {
+  try {
+    const kept = localStorage.getItem(FOLDS_KEY + scope);
+    if (kept === null) return new Set();
+    const parsed: unknown = JSON.parse(kept);
+    return new Set(Array.isArray(parsed) ? parsed.filter((key) => typeof key === 'string') : []);
+  } catch {
+    return new Set();
+  }
+};
+
+const writeFolds = (scope: string, keys: ReadonlySet<string>): void => {
+  try {
+    if (keys.size === 0) localStorage.removeItem(FOLDS_KEY + scope);
+    else localStorage.setItem(FOLDS_KEY + scope, JSON.stringify([...keys]));
+  } catch {
+    // A private window or a full store: the groups still fold, they are only not kept.
+  }
+};
+
+/**
+ * Which groups of the List are folded (D-445), kept per person, project and grouping on this device, never in the view: a new
+ * group starts open, so the folded ones are what is kept. A grouping read for the first time here has none folded.
+ */
+export const useFolds = (
+  personId: string,
+  projectId: string,
+  grouping: string,
+): {
+  readonly folded: ReadonlySet<string>;
+  readonly fold: (keys: readonly string[], folded: boolean) => void;
+} => {
+  const scope = `${personId}.${projectId}.${grouping}`;
+  // Read once a scope: another grouping or project is drawn with its own folds at once, never the last one's.
+  const kept = useMemo(() => readFolds(scope), [scope]);
+  const [held, setHeld] = useState<{
+    readonly scope: string;
+    readonly folded: ReadonlySet<string>;
+  } | null>(null);
+  const folded = held?.scope === scope ? held.folded : kept;
+  // The folds as last drawn, for a fold asked for before the next render (Fold every group, then a key).
+  const latest = useRef(folded);
+  latest.current = folded;
+  const fold = useCallback(
+    (keys: readonly string[], shut: boolean) => {
+      const base = latest.current;
+      if (keys.every((key) => base.has(key) === shut)) return;
+      const next = new Set(base);
+      for (const key of keys) {
+        if (shut) next.add(key);
+        else next.delete(key);
+      }
+      latest.current = next;
+      writeFolds(scope, next);
+      setHeld({ scope, folded: next });
+    },
+    [scope],
+  );
+  return useMemo(() => ({ folded, fold }), [folded, fold]);
 };
 
 /** What the List and the Board are asked to show: everything, or the items assigned to the viewer, or those past their date. */

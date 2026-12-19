@@ -12,3 +12,6 @@ export const TABLE_FRAME = `overflow-clip ${RAISED_CONTAINER}`;
 
 /** The band a table's column names sit on, over the firmer rule that closes it. */
 export const TABLE_HEAD = 'border-b-hairline border-edge-strong bg-table-head';
+
+/** The same band closing a table at its foot, over the firmer rule that opens it: the List's totals (D-445). */
+export const TABLE_HEAD_ABOVE = 'border-t-hairline border-edge-strong bg-table-head';

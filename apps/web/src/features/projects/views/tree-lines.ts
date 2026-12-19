@@ -1,15 +1,20 @@
 /** The List's rows (`tree-view.tsx`): what a tree or its groups draw, in order, derived from the project's work. */
 import {
+  DUE_BUCKETS,
+  PRIORITY_GROUPS,
   flattenTree,
   groupItems,
   overdueBelow,
   placedAlike,
+  type DueBucket,
   type SortContext,
   type ItemTree,
   type SnapshotItem,
+  type TreeGrouping,
   type TreeRow,
+  type WorkItemPriority,
 } from '@purlay/types';
-import type { Hue } from '../parts/pill';
+import { priorityHue, type Hue } from '../parts/pill';
 import { isContainer, isOverdue, isWork, type StageProgress } from '../project-work';
 import type { BlockedRefusal, ProjectWork, WorkView } from './project-views';
 import { lookOf } from './row-parts';
@@ -26,18 +31,7 @@ export type Line =
    * the List's rows part around it.
    */
   | { readonly kind: 'place'; readonly line: ItemLine }
-  | {
-      readonly kind: 'group';
-      readonly key: string;
-      readonly title: string;
-      readonly count: number;
-      readonly hue: Hue;
-      readonly statusId: string | null;
-      /** A person's group draws a person; the heading of items in no stage draws nothing beside its words. */
-      readonly glyph: 'user' | null;
-      /** What a grouped List's heading says of its work (notion-gap #3); none on the heading of items in no stage. */
-      readonly summary?: GroupSummary;
-    }
+  | GroupLine
   /**
    * An add line: a stage's own (no depth), or the one a row's quick add opens under an item (`withAddUnder`), drawn at the
    * depth its new item will have. `stage` is what the new item goes under, whichever it is.
@@ -60,6 +54,32 @@ export type Line =
     };
 
 /**
+ * What a group's pill draws before its words: its status's glyph, a person or a stage's flag, a priority's mark; none for a
+ * due group and the heading of items in no stage.
+ */
+type GroupMark =
+  | { readonly kind: 'status'; readonly statusId: string }
+  | { readonly kind: 'glyph'; readonly glyph: 'user' | 'flag' }
+  | { readonly kind: 'priority'; readonly priority: WorkItemPriority }
+  | null;
+
+/** A group's heading (D-445): its pill, what its work comes to, and whether its items are shown. */
+export interface GroupLine {
+  readonly kind: 'group';
+  readonly key: string;
+  /** What its fold is kept under on this device, within its grouping (`useFolds`). */
+  readonly fold: string;
+  readonly title: string;
+  readonly count: number;
+  readonly hue: Hue;
+  readonly mark: GroupMark;
+  /** Whether its items are drawn under it: a folded group's are not. */
+  readonly expanded: boolean;
+  /** What a grouped List's heading says of its work (notion-gap #3); none on a due group's and the plan's loose heading. */
+  readonly summary?: GroupSummary;
+}
+
+/**
  * A group heading's summary, four facts at most beside its count (notion-gap #3): how many of its items are late, their estimate
  * in minutes, and the share done — `null` under a status, where every item is one or the other.
  */
@@ -68,6 +88,10 @@ interface GroupSummary {
   readonly estimateMinutes: number;
   readonly doneShare: number | null;
 }
+
+/** The share of `done` in `total`, a whole percent; none done of none is 0. */
+const shareOf = (done: number, total: number): number =>
+  total === 0 ? 0 : Math.round((done / total) * 100);
 
 const summaryOf = (
   items: readonly SnapshotItem[],
@@ -85,9 +109,55 @@ const summaryOf = (
   return {
     overdue,
     estimateMinutes,
-    doneShare: byStatus ? null : items.length === 0 ? 0 : Math.round((done / items.length) * 100),
+    doneShare: byStatus ? null : shareOf(done, items.length),
   };
 };
+
+/**
+ * What the List's foot says of the work it shows (D-445): how many items (work, never a stage), the share done, how many
+ * people they are given to, how many are late, and their estimate in minutes. Counted from the items the filters leave,
+ * folded or not: a fold hides rows, never work.
+ */
+export interface ListTotals {
+  readonly items: number;
+  readonly doneShare: number;
+  readonly people: number;
+  readonly overdue: number;
+  readonly estimateMinutes: number;
+}
+
+export const listTotals = (work: Pick<ProjectWork, 'project' | 'items' | 'today'>): ListTotals => {
+  let items = 0;
+  let done = 0;
+  let overdue = 0;
+  let estimateMinutes = 0;
+  const people = new Set<string>();
+  for (const item of work.items) {
+    if (!isWork(work.project, item)) continue;
+    items += 1;
+    if (item.state === 'done') done += 1;
+    if (isOverdue(item, work.today)) overdue += 1;
+    estimateMinutes += item.estimateMinutes ?? 0;
+    if (item.assigneeId !== null) people.add(item.assigneeId);
+  }
+  return { items, doneShare: shareOf(done, items), people: people.size, overdue, estimateMinutes };
+};
+
+/** The words a group's heading is titled with, in the screen's language. */
+export interface GroupWords {
+  readonly nobody: string;
+  readonly noStage: string;
+  readonly noPriority: string;
+  readonly noDue: string;
+  readonly priority: Readonly<Record<Exclude<WorkItemPriority, 'none'>, string>>;
+  readonly due: Readonly<Record<DueBucket, string>>;
+}
+
+/** The fold of the plan's heading of items in no stage (one for every run of them). */
+export const LOOSE_FOLD = 'loose';
+
+/** No group folded. */
+const NO_FOLDS: ReadonlySet<string> = new Set();
 
 /** A line's key in the window: an item's own id, which its place keeps, so the place becomes its row again on a drop. */
 export const keyOfLine = (line: Line): string =>
@@ -181,7 +251,11 @@ const itemsBelow = (tree: ItemTree, id: string): number => {
 };
 
 /** The line under an item whose finish was refused over open blockers, while its note stands (G2 design §3.1). */
-const pushBlockedRefusal = (lines: Line[], work: ProjectWork, item: SnapshotItem): void => {
+const pushBlockedRefusal = (
+  lines: Line[],
+  work: Pick<ProjectWork, 'notes'>,
+  item: SnapshotItem,
+): void => {
   const refused = work.notes.get(item.id);
   if (refused?.blocked === undefined) return;
   lines.push({
@@ -194,6 +268,236 @@ const pushBlockedRefusal = (lines: Line[], work: ProjectWork, item: SnapshotItem
   });
 };
 
+/** The rows the tree shows, in order: a stage's heading, its items, its add line; the items in no stage under a heading. */
+const planLines = (
+  work: ProjectWork,
+  addStage: boolean,
+  tree: ItemTree,
+  expanded: ReadonlySet<string>,
+  noStage: string,
+  adding: boolean,
+  folded: ReadonlySet<string>,
+): Line[] => {
+  const rows = flattenTree(tree, expanded, work.today);
+  const lines: Line[] = [];
+  let stage: SnapshotItem | null = null;
+  // Where the project has stages, the items in none sit under a heading of their own, so they are never read as the last
+  // stage's (G0c UX-H4): one heading for each run of them, counting the run. Folded, the run is not drawn (D-445).
+  const staged = tree.roots.some((root) => isContainer(work.project, root));
+  const looseOpen = !folded.has(LOOSE_FOLD);
+  let loose: number | null = null;
+  const closeStage = (): void => {
+    // A closed stage takes nothing new: its add line is drawn only while it is open (G0 M1).
+    if (stage !== null && adding && stage.state === 'open' && expanded.has(stage.id)) {
+      lines.push({ kind: 'add', key: `add:${stage.id}`, stage });
+    }
+    stage = null;
+  };
+  rows.forEach((row, at) => {
+    const container = row.level === 1 && isContainer(work.project, row.item);
+    if (row.level === 1) closeStage();
+    if (row.level === 1 && (container || !staged)) loose = null;
+    const inLoose = staged && !container && (row.level > 1 ? loose !== null : true);
+    if (row.level === 1 && !container && staged) {
+      if (loose === null) {
+        loose = lines.length;
+        lines.push({
+          kind: 'group',
+          key: `group:loose:${row.item.id}`,
+          fold: LOOSE_FOLD,
+          title: noStage,
+          count: 0,
+          hue: 'neutral',
+          mark: null,
+          expanded: looseOpen,
+        });
+      }
+      // Its work, the sub-tasks under it too, whether its branch is open or folded: what a count says is never what is drawn.
+      const heading = lines[loose];
+      if (heading?.kind === 'group')
+        lines[loose] = { ...heading, count: heading.count + 1 + itemsBelow(tree, row.item.id) };
+    }
+    if (inLoose && !looseOpen) return;
+    if (container) {
+      lines.push({ kind: 'stage', ...row });
+      stage = row.item;
+      const refused = work.notes.get(row.item.id);
+      if (refused?.refused === true) {
+        lines.push({
+          kind: 'refusal',
+          key: `refusal:${row.item.id}`,
+          stage: row.item,
+          words: refused.words,
+          more: refused.more,
+          blocked: refused.blocked,
+        });
+      }
+      return;
+    }
+    const depth = stage === null ? row.level : row.level - 1;
+    const next = rows[at + 1];
+    lines.push({
+      kind: 'item',
+      depth,
+      last: next === undefined || next.level < row.level,
+      ...row,
+    });
+    pushBlockedRefusal(lines, work, row.item);
+  });
+  closeStage();
+  // The design's Add stage, after the last stage, for one who may add one.
+  if (addStage) lines.push({ kind: 'add-stage', key: 'add-stage' });
+  return lines;
+};
+
+/** A group as a grouped List draws it: its heading, folded or not, and its items in the sort's order. */
+export interface DrawnGroup {
+  readonly line: Omit<GroupLine, 'expanded'>;
+  readonly items: readonly SnapshotItem[];
+}
+
+/**
+ * The groups of a grouped List, before any is folded (D-445): the items grouped across levels, each group's heading with its
+ * title, hue, mark and what its work comes to. Made again only when the items, the grouping or the sort change, so folding a
+ * group of a List of 5 000 sorts nothing again.
+ */
+export const groupsOf = (
+  work: Pick<ProjectWork, 'project' | 'items' | 'members' | 'today'>,
+  grouping: TreeGrouping,
+  sort: WorkView['sort'],
+  tree: ItemTree,
+  /** What the sort reads besides the items (`sort-context.ts`): names, the statuses' order. */
+  context: SortContext,
+  words: GroupWords,
+  me: string,
+): DrawnGroup[] => {
+  // The people as a person looks for them: themself first, then everyone by name in the screen's language; nobody last.
+  const people = (): string[] =>
+    work.members
+      .map((member) => member.user)
+      .toSorted((a, b) =>
+        a.id === me ? -1 : b.id === me ? 1 : context.compareTitles(a.displayName, b.displayName),
+      )
+      .map((person) => person.id);
+  const order: readonly string[] =
+    grouping === 'status'
+      ? work.project.statuses.map((status) => status.id)
+      : grouping === 'assignee'
+        ? people()
+        : grouping === 'priority'
+          ? PRIORITY_GROUPS
+          : grouping === 'due'
+            ? DUE_BUCKETS
+            : tree.roots.map((root) => root.id);
+  // Grouped across levels, a group holds work only: a stage is never a row, nor counted, under a status or a person (G0 M2).
+  // (Grouped by stage, a stage heads its group and is no row there either; its items are found under it through the stages.)
+  const workItems =
+    grouping === 'stage' ? work.items : work.items.filter((item) => isWork(work.project, item));
+  const groups = groupItems(workItems, grouping, {
+    ...context,
+    sort,
+    order,
+    isStage: (item) => isContainer(work.project, item),
+    today: work.today,
+  });
+  return groups.map((group) => ({
+    line: {
+      kind: 'group',
+      key: `group:${group.key ?? 'none'}`,
+      fold: group.key ?? 'none',
+      count: group.items.length,
+      ...headingOf(work, grouping, group.key, tree, words),
+      // A due group says only its count: its name already says when (spec §6).
+      ...(grouping === 'due'
+        ? {}
+        : { summary: summaryOf(group.items, work.today, grouping === 'status') }),
+    },
+    items: group.items,
+  }));
+};
+
+/** A group heading's title, hue and mark, by its grouping and key (`null`: the group of none). */
+const headingOf = (
+  work: Pick<ProjectWork, 'project' | 'members'>,
+  grouping: TreeGrouping,
+  key: string | null,
+  tree: ItemTree,
+  words: GroupWords,
+): Pick<GroupLine, 'title' | 'hue' | 'mark'> => {
+  switch (grouping) {
+    case 'status':
+      return key === null
+        ? { title: '', hue: 'neutral', mark: null }
+        : {
+            title: work.project.statuses.find((status) => status.id === key)?.name ?? '',
+            hue: lookOf(work, key).hue,
+            mark: { kind: 'status', statusId: key },
+          };
+    case 'assignee':
+      return {
+        title:
+          key === null
+            ? words.nobody
+            : (work.members.find((member) => member.user.id === key)?.user.displayName ??
+              words.nobody),
+        hue: 'neutral',
+        mark: { kind: 'glyph', glyph: 'user' },
+      };
+    case 'priority': {
+      const priority = PRIORITY_GROUPS.find((each) => each === key);
+      return priority === undefined
+        ? { title: words.noPriority, hue: 'neutral', mark: { kind: 'priority', priority: 'none' } }
+        : {
+            title: words.priority[priority],
+            hue: priorityHue(priority),
+            mark: { kind: 'priority', priority },
+          };
+    }
+    case 'due': {
+      const bucket = DUE_BUCKETS.find((each) => each === key);
+      return {
+        title: bucket === undefined ? words.noDue : words.due[bucket],
+        hue: bucket === 'overdue' ? 'red' : bucket === 'today' ? 'amber' : 'neutral',
+        mark: null,
+      };
+    }
+    case 'stage':
+      return {
+        title: key === null ? words.noStage : (tree.byId.get(key)?.title ?? words.noStage),
+        hue: 'neutral',
+        mark: key === null ? null : { kind: 'glyph', glyph: 'flag' },
+      };
+  }
+};
+
+/** A grouped List's rows: each group's heading, and its items under it unless it is folded (D-445). */
+export const groupedLines = (
+  groups: readonly DrawnGroup[],
+  folded: ReadonlySet<string>,
+  work: Pick<ProjectWork, 'notes'>,
+): Line[] => {
+  const lines: Line[] = [];
+  for (const group of groups) {
+    const open = !folded.has(group.line.fold);
+    lines.push({ ...group.line, expanded: open });
+    if (!open) continue;
+    group.items.forEach((item, index) => {
+      lines.push({
+        kind: 'item',
+        item,
+        level: 1,
+        depth: 1,
+        last: index === group.items.length - 1,
+        hasChildren: false,
+        expanded: false,
+        overdueBelow: 0,
+      });
+      pushBlockedRefusal(lines, work, item);
+    });
+  }
+  return lines;
+};
+
 /** The rows the tree or the groups show, in order: a stage's heading, its items, its add line. */
 export const linesOf = (
   work: ProjectWork,
@@ -203,139 +507,19 @@ export const linesOf = (
   expanded: ReadonlySet<string>,
   /** What the sort reads besides the items (`sort-context.ts`): names, the statuses' order. */
   context: SortContext,
-  words: { readonly nobody: string; readonly noStage: string },
+  words: GroupWords,
   adding: boolean,
   me: string,
-): Line[] => {
-  if (view.grouping === null) {
-    const rows = flattenTree(tree, expanded, work.today);
-    const lines: Line[] = [];
-    let stage: SnapshotItem | null = null;
-    // Where the project has stages, the items in none sit under a heading of their own, so they are never read as the last
-    // stage's (G0c UX-H4): one heading for each run of them, counting the run.
-    const staged = tree.roots.some((root) => isContainer(work.project, root));
-    let loose: number | null = null;
-    const closeStage = (): void => {
-      // A closed stage takes nothing new: its add line is drawn only while it is open (G0 M1).
-      if (stage !== null && adding && stage.state === 'open' && expanded.has(stage.id)) {
-        lines.push({ kind: 'add', key: `add:${stage.id}`, stage });
-      }
-      stage = null;
-    };
-    rows.forEach((row, at) => {
-      const container = row.level === 1 && isContainer(work.project, row.item);
-      if (row.level === 1) closeStage();
-      if (row.level === 1 && (container || !staged)) loose = null;
-      if (row.level === 1 && !container && staged) {
-        if (loose === null) {
-          loose = lines.length;
-          lines.push({
-            kind: 'group',
-            key: `group:loose:${row.item.id}`,
-            title: words.noStage,
-            count: 0,
-            hue: 'neutral',
-            statusId: null,
-            glyph: null,
-          });
-        }
-        // Its work, the sub-tasks under it too, whether its branch is open or folded: what a count says is never what is drawn.
-        const heading = lines[loose];
-        if (heading?.kind === 'group')
-          lines[loose] = { ...heading, count: heading.count + 1 + itemsBelow(tree, row.item.id) };
-      }
-      if (container) {
-        lines.push({ kind: 'stage', ...row });
-        stage = row.item;
-        const refused = work.notes.get(row.item.id);
-        if (refused?.refused === true) {
-          lines.push({
-            kind: 'refusal',
-            key: `refusal:${row.item.id}`,
-            stage: row.item,
-            words: refused.words,
-            more: refused.more,
-            blocked: refused.blocked,
-          });
-        }
-        return;
-      }
-      const depth = stage === null ? row.level : row.level - 1;
-      const next = rows[at + 1];
-      lines.push({
-        kind: 'item',
-        depth,
-        last: next === undefined || next.level < row.level,
-        ...row,
-      });
-      pushBlockedRefusal(lines, work, row.item);
-    });
-    closeStage();
-    // The design's Add stage, after the last stage, for one who may add one.
-    if (view.addStage) lines.push({ kind: 'add-stage', key: 'add-stage' });
-    return lines;
-  }
-  const grouping = view.grouping;
-  // The people as a person looks for them: themself first, then everyone by name in the screen's language; nobody last.
-  const people = work.members
-    .map((member) => member.user)
-    .toSorted((a, b) =>
-      a.id === me ? -1 : b.id === me ? 1 : context.compareTitles(a.displayName, b.displayName),
-    );
-  const order =
-    grouping === 'status'
-      ? work.project.statuses.map((status) => status.id)
-      : grouping === 'assignee'
-        ? people.map((person) => person.id)
-        : tree.roots.map((root) => root.id);
-  // Grouped across levels, a group holds work only: a stage is never a row, nor counted, under a status or a person (G0 M2).
-  // (Grouped by stage, a stage heads its group and is no row there either; its items are found under it through the stages.)
-  const workItems =
-    grouping === 'stage' ? work.items : work.items.filter((item) => isWork(work.project, item));
-  const groups = groupItems(workItems, grouping, {
-    ...context,
-    sort: view.sort,
-    order,
-    isStage: (item) => isContainer(work.project, item),
-  });
-  const titleOf = (key: string | null): string => {
-    if (grouping === 'status')
-      return work.project.statuses.find((status) => status.id === key)?.name ?? '';
-    if (grouping === 'assignee')
-      return key === null
-        ? words.nobody
-        : (work.members.find((member) => member.user.id === key)?.user.displayName ?? words.nobody);
-    return key === null ? words.noStage : (tree.byId.get(key)?.title ?? words.noStage);
-  };
-  return groups.flatMap((group): Line[] => [
-    {
-      kind: 'group',
-      key: `group:${group.key ?? 'none'}`,
-      title: titleOf(group.key),
-      count: group.items.length,
-      hue: grouping === 'status' && group.key !== null ? lookOf(work, group.key).hue : 'neutral',
-      statusId: grouping === 'status' ? group.key : null,
-      glyph: grouping === 'status' ? null : 'user',
-      summary: summaryOf(group.items, work.today, grouping === 'status'),
-    },
-    ...group.items.flatMap((item, index): Line[] => {
-      const lines: Line[] = [
-        {
-          kind: 'item',
-          item,
-          level: 1,
-          depth: 1,
-          last: index === group.items.length - 1,
-          hasChildren: false,
-          expanded: false,
-          overdueBelow: 0,
-        },
-      ];
-      pushBlockedRefusal(lines, work, item);
-      return lines;
-    }),
-  ]);
-};
+  /** The groups folded on this device (`useFolds`), the plan's loose heading among them. */
+  folded: ReadonlySet<string> = NO_FOLDS,
+): Line[] =>
+  view.grouping === null
+    ? planLines(work, view.addStage, tree, expanded, words.noStage, adding, folded)
+    : groupedLines(
+        groupsOf(work, view.grouping, view.sort, tree, context, words, me),
+        folded,
+        work,
+      );
 
 /** What the List's rows were drawn from, kept so the next draw can tell what changed (`useLines`). */
 export interface Drawn {
@@ -404,19 +588,21 @@ export const patchedLines = (
   return lines;
 };
 
-/** A stage's numbers from the tree the List draws: every item below it, how many are done, its share done. */
+/** A stage's numbers from the tree the List draws: every item below it, how many are done, its share done, its estimate. */
 export const stageCount = (tree: ItemTree, stageId: string): StageProgress => {
   let total = 0;
   let done = 0;
+  let estimateMinutes = 0;
   const walk = (id: string): void => {
     for (const child of tree.children.get(id) ?? []) {
       total += 1;
+      estimateMinutes += child.estimateMinutes ?? 0;
       if (child.state === 'done') done += 1;
       walk(child.id);
     }
   };
   walk(stageId);
-  return { total, done, share: total === 0 ? 0 : Math.round((done / total) * 100) };
+  return { total, done, share: shareOf(done, total), estimateMinutes };
 };
 
 /**

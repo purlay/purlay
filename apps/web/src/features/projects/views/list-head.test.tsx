@@ -74,9 +74,11 @@ describe('the head row', () => {
       }),
     ).toBeDefined();
     expect(table.getAttribute('aria-colcount')).toBe('7');
-    // Six lines of the plan (two stages, four items under them) and the two add lines, under the head.
-    const lines = table.querySelectorAll('[role="rowgroup"]:last-child > [role="row"]').length;
-    expect(table.getAttribute('aria-rowcount')).toBe(String(lines + 1));
+    // Six lines of the plan (two stages, four items under them) and the two add lines, under the head, and the totals under them.
+    const groups = table.querySelectorAll('[role="rowgroup"]');
+    const lines = groups[1]?.querySelectorAll(':scope > [role="row"]').length ?? 0;
+    expect(groups[2]?.querySelector('[data-list-totals]')).not.toBeNull();
+    expect(table.getAttribute('aria-rowcount')).toBe(String(lines + 2));
     expect(stageOf(world, 'Plan').getAttribute('aria-rowindex')).toBe('2');
   });
 

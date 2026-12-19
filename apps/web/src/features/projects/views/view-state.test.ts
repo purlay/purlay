@@ -219,7 +219,7 @@ describe('the saved definition (D-377, version 1)', () => {
   test('a view with the List table’s columns and a grouping this build lacks opens as the nearest state with its columns; its chain of sorts is drawn whole (D-431, D-432, D-433)', () => {
     const table = {
       v: 1,
-      group: 'priority',
+      group: 'label',
       sorts: [
         { key: 'due', dir: 'desc' },
         { key: 'title', dir: 'asc' },

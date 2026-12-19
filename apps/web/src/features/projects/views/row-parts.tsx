@@ -38,7 +38,7 @@ export const useRowHeight = (wide: string, narrowToken: string): number => {
 
 /** A status's look: its tone as a pill's hue, its glyph's shape. */
 export const lookOf = (
-  work: ProjectWork,
+  work: Pick<ProjectWork, 'project'>,
   statusId: string,
 ): { readonly hue: Hue; readonly shape: StatusShape; readonly name: string } => {
   const status = work.project.statuses.find((each) => each.id === statusId);

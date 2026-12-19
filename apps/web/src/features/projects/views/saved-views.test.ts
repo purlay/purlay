@@ -56,7 +56,7 @@ describe('the saved views as the bar reads them', () => {
         received(1, { definition: { v: 1, sort: 'due', group: 'status' } }),
         received(2, { definition: { v: 1, sorts: [{ key: 'due', dir: 'asc' }] } }),
         received(3, { definition: { v: 1, columns: { order: ['labels'] } } }),
-        received(4, { definition: { v: 1, group: 'due' } }),
+        received(4, { definition: { v: 1, group: 'label' } }),
         received(5, { definition: { v: 1, sort: 'estimate' } }),
         received(7, { definition: { v: 1, columns: { order: ['due'], widths: { title: 440 } } } }),
         received(6, {

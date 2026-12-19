@@ -19,10 +19,13 @@ import {
   carriedLines,
   inPlanOrder,
   keyOfLine,
+  LOOSE_FOLD,
   linesOf,
   linesWithout,
+  listTotals,
   patchedLines,
   stageCount,
+  type GroupWords,
   type Line,
 } from './tree-lines';
 
@@ -73,7 +76,21 @@ const item = (
 
 const compare: SortContext = { compareTitles: new Intl.Collator('tr').compare };
 const BY_CREATED: TreeSort = [{ key: 'created', dir: 'asc' }];
-const words = { nobody: 'Kimse', noStage: 'Aşamasız' };
+const words: GroupWords = {
+  nobody: 'Kimse',
+  noStage: 'Aşamasız',
+  noPriority: 'Öncelik yok',
+  noDue: 'Son tarihi yok',
+  priority: { urgent: 'Acil', high: 'Yüksek', medium: 'Orta', low: 'Düşük' },
+  due: {
+    overdue: 'Gecikmiş',
+    today: 'Bugün',
+    this_week: 'Bu hafta',
+    next_week: 'Gelecek hafta',
+    later: 'Daha sonra',
+    earlier: 'Daha önce',
+  },
+};
 
 const workOf = (items: readonly SnapshotItem[], over: Partial<ProjectWork> = {}): ProjectWork =>
   ({
@@ -303,6 +320,175 @@ describe('the List grouped by status', () => {
   });
 });
 
+describe('the List grouped by priority and by due, and folded (D-445)', () => {
+  // Thursday 3 December 2026 is the workspace's day (`workOf`): this week runs to Sunday the 6th.
+  const work = [
+    item('stage-a', null, 1),
+    item('urgent-late', 'stage-a', 2, { priority: 'urgent', dueOn: '2026-12-01' }),
+    item('high-today', 'stage-a', 3, { priority: 'high', dueOn: '2026-12-03' }),
+    item('none-done', 'stage-a', 4, {
+      dueOn: '2026-11-20',
+      state: 'done',
+      statusId: 'done',
+    }),
+    item('low-next', null, 5, { priority: 'low', dueOn: '2026-12-08' }),
+    item('urgent-undated', null, 6, { priority: 'urgent' }),
+  ];
+  const workTree = buildTree(work, BY_CREATED, compare);
+  const grouped = (grouping: 'priority' | 'due', folded: ReadonlySet<string> = new Set()): Line[] =>
+    linesOf(
+      workOf(work),
+      { ...ungrouped, grouping },
+      workTree,
+      new Set(),
+      compare,
+      words,
+      true,
+      'me',
+      folded,
+    );
+
+  test('by priority: the most urgent first, no priority last; the stage is no row', () => {
+    expect(shapeOf(grouped('priority'))).toEqual([
+      'group:Acil:2',
+      'item:urgent-late:1',
+      'item:urgent-undated:1:last',
+      'group:Yüksek:1',
+      'item:high-today:1:last',
+      'group:Düşük:1',
+      'item:low-next:1:last',
+      'group:Öncelik yok:1',
+      'item:none-done:1:last',
+    ]);
+  });
+
+  test('by due: late, today, next week, finished work whose day passed, undated last; a due group says only its count', () => {
+    const lines = grouped('due');
+    expect(shapeOf(lines)).toEqual([
+      'group:Gecikmiş:1',
+      'item:urgent-late:1:last',
+      'group:Bugün:1',
+      'item:high-today:1:last',
+      'group:Gelecek hafta:1',
+      'item:low-next:1:last',
+      'group:Daha önce:1',
+      'item:none-done:1:last',
+      'group:Son tarihi yok:1',
+      'item:urgent-undated:1:last',
+    ]);
+    expect(lines.flatMap((line) => (line.kind === 'group' ? [line.summary] : []))).toEqual(
+      Array.from({ length: 5 }, () => undefined),
+    );
+  });
+
+  test('a folded group keeps its heading, its count and its numbers, and draws none of its items', () => {
+    const lines = grouped('priority', new Set(['urgent', 'none']));
+    expect(shapeOf(lines)).toEqual([
+      'group:Acil:2',
+      'group:Yüksek:1',
+      'item:high-today:1:last',
+      'group:Düşük:1',
+      'item:low-next:1:last',
+      'group:Öncelik yok:1',
+    ]);
+    const urgent = lines[0];
+    expect(
+      urgent?.kind === 'group' ? [urgent.expanded, urgent.fold, urgent.summary] : null,
+    ).toEqual([false, 'urgent', { overdue: 1, estimateMinutes: 0, doneShare: 0 }]);
+  });
+
+  test('a priority group wears its priority, a due group its urgency: red late, amber today', () => {
+    const marks = (lines: readonly Line[]): unknown[] =>
+      lines.flatMap((line) => (line.kind === 'group' ? [[line.fold, line.hue, line.mark]] : []));
+    expect(marks(grouped('priority'))).toEqual([
+      ['urgent', 'red', { kind: 'priority', priority: 'urgent' }],
+      ['high', 'amber', { kind: 'priority', priority: 'high' }],
+      ['low', 'neutral', { kind: 'priority', priority: 'low' }],
+      ['none', 'neutral', { kind: 'priority', priority: 'none' }],
+    ]);
+    expect(marks(grouped('due')).map((mark) => (mark as unknown[]).slice(0, 2))).toEqual([
+      ['overdue', 'red'],
+      ['today', 'amber'],
+      ['next_week', 'neutral'],
+      ['earlier', 'neutral'],
+      ['none', 'neutral'],
+    ]);
+  });
+
+  test('in the plan, folding the heading of items in no stage hides that run, its sub-tasks too, and keeps its count', () => {
+    const lines = linesOf(
+      workOf(items),
+      ungrouped,
+      tree,
+      everyBranch,
+      compare,
+      words,
+      true,
+      'me',
+      new Set([LOOSE_FOLD]),
+    );
+    expect(shapeOf(lines)).toEqual([
+      'stage:stage-a',
+      'item:task-1:1',
+      'item:sub-1:2:last',
+      'item:task-2:1:last',
+      'add:stage-a',
+      'stage:stage-b',
+      'item:task-3:1:last',
+      'group:Aşamasız:2',
+    ]);
+  });
+});
+
+describe('the List’s totals (D-445)', () => {
+  test('equal a count made apart: work only, done share, people, late, estimate; folds and stages count nothing', () => {
+    const shown = [
+      item('stage-a', null, 1, { estimateMinutes: 600, assigneeId: 'stage-lead' }),
+      item('t1', 'stage-a', 2, { assigneeId: 'ada', estimateMinutes: 90, dueOn: '2026-12-01' }),
+      item('t2', 'stage-a', 3, {
+        assigneeId: 'ada',
+        state: 'done',
+        statusId: 'done',
+        dueOn: '2026-11-01',
+        estimateMinutes: 30,
+      }),
+      item('t3', 't1', 4, { depth: 3, assigneeId: 'cem' }),
+      item('t4', null, 5, { dueOn: '2026-12-02' }),
+    ];
+    const work = workOf(shown);
+    const counted = shown.filter((one) => one.typeId !== STAGE);
+    expect(listTotals(work)).toEqual({
+      items: counted.length,
+      doneShare: Math.round(
+        (counted.filter((one) => one.state === 'done').length / counted.length) * 100,
+      ),
+      people: new Set(counted.flatMap((one) => (one.assigneeId === null ? [] : [one.assigneeId])))
+        .size,
+      overdue: counted.filter(
+        (one) => one.state === 'open' && one.dueOn !== null && one.dueOn < work.today,
+      ).length,
+      estimateMinutes: counted.reduce((sum, one) => sum + (one.estimateMinutes ?? 0), 0),
+    });
+    expect(listTotals(work)).toEqual({
+      items: 4,
+      doneShare: 25,
+      people: 2,
+      overdue: 2,
+      estimateMinutes: 120,
+    });
+  });
+
+  test('nothing shown is nothing done, nobody, none late', () => {
+    expect(listTotals(workOf([]))).toEqual({
+      items: 0,
+      doneShare: 0,
+      people: 0,
+      overdue: 0,
+      estimateMinutes: 0,
+    });
+  });
+});
+
 describe('a group heading’s summary (notion-gap #3)', () => {
   const people = [
     item('stage-a', null, 1),
@@ -359,9 +545,39 @@ describe('a group heading’s summary (notion-gap #3)', () => {
 
 describe("a stage's count", () => {
   test('every item under it at any depth, and how many are done', () => {
-    expect(stageCount(tree, 'stage-a')).toEqual({ total: 3, done: 1, share: 33 });
-    expect(stageCount(tree, 'stage-b')).toEqual({ total: 1, done: 1, share: 100 });
-    expect(stageCount(tree, 'loose-1')).toEqual({ total: 0, done: 0, share: 0 });
+    expect(stageCount(tree, 'stage-a')).toEqual({
+      total: 3,
+      done: 1,
+      share: 33,
+      estimateMinutes: 0,
+    });
+    expect(stageCount(tree, 'stage-b')).toEqual({
+      total: 1,
+      done: 1,
+      share: 100,
+      estimateMinutes: 0,
+    });
+    expect(stageCount(tree, 'loose-1')).toEqual({
+      total: 0,
+      done: 0,
+      share: 0,
+      estimateMinutes: 0,
+    });
+  });
+
+  test('its estimate is every item’s under it, at any depth; an item without one adds nothing', () => {
+    const estimated = buildTree(
+      items.map((one) =>
+        one.id === 'task-1'
+          ? { ...one, estimateMinutes: 90 }
+          : one.id === 'sub-1'
+            ? { ...one, estimateMinutes: 30 }
+            : one,
+      ),
+      BY_CREATED,
+      compare,
+    );
+    expect(stageCount(estimated, 'stage-a').estimateMinutes).toBe(120);
   });
 });
 

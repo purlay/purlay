@@ -278,6 +278,22 @@ const PRIORITY_HUE: Readonly<Record<Exclude<WorkItemPriority, 'none' | 'urgent'>
   low: 'neutral',
 };
 
+/** A priority's hue: its badge's, and red for urgent, whose badge is solid. */
+export const priorityHue = (priority: Exclude<WorkItemPriority, 'none'>): Hue =>
+  priority === 'urgent' ? 'red' : PRIORITY_HUE[priority];
+
+/**
+ * A priority's group pill (D-445): the List's group pill in the priority's hue, urgent solid red as its badge is, so a group
+ * reads as the badge on its rows.
+ */
+export const priorityGroupLook = (priority: Exclude<WorkItemPriority, 'none'>): string =>
+  priority === 'urgent'
+    ? cn(
+        'inline-flex shrink-0 items-center whitespace-nowrap rounded-pill bg-solid-red-bg text-solid-red-ink',
+        PILL_SIZE.group,
+      )
+    : pillLook(PRIORITY_HUE[priority], 'group');
+
 /**
  * A priority as the List, the Board and the panel draw it (D-390): a small badge in its hue with its bars and its words;
  * urgent a solid red badge with "!" kept from a screen reader, the word saying it; none a dash alone.

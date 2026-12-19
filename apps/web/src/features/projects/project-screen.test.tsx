@@ -1467,7 +1467,9 @@ describe('the toolbar', () => {
     const world = await open({ path: '?sort=priority.asc,due.desc,title' });
     await person().click(within(world.main()).getByRole('button', { name: 'Display options' }));
     const menu = await world.view.findByRole('menu', { name: 'Display options' });
-    const priority = within(menu).getByRole('menuitemradio', { name: 'Priority' });
+    // Priority is a grouping too since D-445: the sort's is in its own named group.
+    const sorting = within(menu).getByRole('group', { name: 'Sort items in each group' });
+    const priority = within(sorting).getByRole('menuitemradio', { name: 'Priority' });
     expect(priority.getAttribute('aria-checked')).toBe('true');
     const line = 'Ascending, then Due descending, Item ascending';
     expect(priority.textContent).toContain(line);
@@ -1493,7 +1495,7 @@ describe('the toolbar', () => {
     // Status and Assignee are groupings and, since D-432, sorts: each is said inside its own named group.
     const grouping = within(menu).getByRole('group', { name: 'Group by' });
     const sorting = within(menu).getByRole('group', { name: 'Sort items in each group' });
-    for (const name of ['Status', 'Assignee']) {
+    for (const name of ['Status', 'Assignee', 'Priority']) {
       expect(within(grouping).getAllByRole('menuitemradio', { name })).toHaveLength(1);
       expect(within(sorting).getAllByRole('menuitemradio', { name })).toHaveLength(1);
     }

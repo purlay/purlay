@@ -14,12 +14,12 @@ beside New project; My work said "check your connection" for a server's failure.
   lines at their heights (crumbs, the title's line, the meta line), the real views bar and toolbar, the summary strip's frame,
   then the view's skeleton where the view will be. The head's lines are drawn as the head's places are (health, lead, due date,
   stage, progress), and the line under the views bar that says how a view is made stands while the saved views are read, for
-  whoever may make one, as it will for a project with none. The item route (`/projects/i/:id`) draws a project's head and rows
-  with the panel's shape beside it until it knows the item's project and sends it there; the views bar and toolbar are that
-  project's and come with its screen's waiting shape. A project opened with `?item=` draws the panel's shape too, and the panel
+  whoever may make one, as it will for a project with none. The item route (`/projects/i/:id`) draws the panel's shape beside a
+  project's head and nothing under it until it knows the item's project and sends it there: the views bar, the toolbar and the
+  rows are that screen's and appear in its waiting shape, rather than rows that would drop under them. A project opened with `?item=` draws the panel's shape too, and the panel
   that lands then does not slide in a second time.
-- **My work loads in its shape:** the lede's figures as bars beside the workspace's day, the toolbar's search box, the rows in
-  the list's frame.
+- **My work loads in its shape:** the lede's figures as bars beside the workspace's day, the toolbar's search box, and in the
+  list's frame its column names' band, the first group's heading and the rows.
 - **A Markdown description waits for its renderer as the renderer draws it**, each paragraph a block with the renderer's gap,
   not an empty line between, so it does not lose a line's height when the renderer comes.
 - **The item panel's sections wait in their shapes.** The description its heading and the room of an empty field; the
@@ -37,13 +37,18 @@ beside New project; My work said "check your connection" for a server's failure.
 - **The waiting panel holds the keyboard on a phone**, where it covers the page as the panel does: a dialog, said as the item
   loading, with nothing under it reachable until the panel lands and takes the focus.
 
-**Measured** (`layout-shift`, 3 runs at 1440, the preview world, English and Turkish): before, 0.0045–0.0144 on every page.
-After, in Turkish every page and the panel shift at most 0.0034; in English at most 0.0065, but for a project with views of its
-own whose meta line fits on one line (0.0045, one run of three 0.0132). What remains is what is not known before the data: a
-meta line that fits on one line where the waiting one wraps (English, 0.0033), an empty project with no meta line or summary
-(0.0032), a description or a dependency longer than the emptiest form (0.0034–0.0065), and a project with views of its own,
-which loses the line under the views bar when they land (0.0011–0.0045): the line stands while they are read because most
-projects have none.
+**Measured** (`layout-shift`, 3 runs each, the preview world): before, at 1440 in English, every page shifted 0.0045–0.0144.
+After, at 1440, every page and the panel shift at most 0.0065 in English and 0.0034 in Turkish, and at 390 at most 0.0024,
+but for what is not known before the data:
+
+- an empty project, which has no due day or progress, draws a shorter meta line: 0.0032 at 1440, 0.007–0.016 on a phone;
+- a description longer than the emptiest form: up to 0.0065 at 1440, 0.026 on a phone, where the panel covers the page;
+- a project with views of its own loses the hint under the views bar when they land: 0.0011–0.0111 at 1440, and up to 0.08 on a
+  phone in one run of three. The hint stands while they are read because most projects have none, and would otherwise appear
+  under every one of those instead.
+
+The waiting meta line names its places in the reader's language, as the line will, so it wraps on a phone where the project's
+does; the health pill and the stage wait as bars when the overview lands after the project.
 
 **Rejected.** Changing the shared `ErrorState` (`ui/states.tsx`) instead: about thirty chat, settings and administration screens
 draw it, and the audit was of Projects; those screens are left as they are. Reserving the sidebar's projects list a fixed

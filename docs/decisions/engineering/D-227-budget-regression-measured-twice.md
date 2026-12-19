@@ -2,6 +2,8 @@
 
 *Amended by D-267: The latency budget judges the lowest of its trials, with the spread of the floor allowed for.*
 
+*Amended by D-443: a browser regression that repeats on the same runner is judged once more, against main measured on that runner, and fails only if it is past main's limit there too.*
+
 **Decided (the owner, 2026-10-31).** Since D-226 the browser jobs are part of the required verdict, so a noisy
 budget now blocks a merge, and both noisy budgets were failing on noise. On main, identical code measured the
 browser's cold load anywhere from 86 to 178 ms across runs, and a re-run of a failed job on the same commit gave

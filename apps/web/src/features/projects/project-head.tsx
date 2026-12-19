@@ -292,7 +292,16 @@ export const ProjectHead = ({
             {titleWords(project.name)}
           </h1>
           <div className="mt-3 flex flex-wrap items-center gap-5 text-control font-normal text-ink-secondary max-phone:gap-x-4 max-phone:gap-y-3">
-            {row === undefined ? null : <HealthPill row={row} />}
+            {/* The overview's read says the health and the stage, and may land after the project: their places wait as bars
+                so the line does not grow, or wrap on a phone, when it lands (D-441). */}
+            {row !== undefined ? (
+              <HealthPill row={row} />
+            ) : overview.isPending ? (
+              <span aria-hidden="true" className="inline-flex items-center">
+                <SkeletonBar className="h-pill w-28 rounded-pill" />
+                {'\u00a0'}
+              </span>
+            ) : null}
             <span className="inline-flex items-center gap-2">
               <span className={metaLabel}>{t('projects.work.lead')}</span>
               {lead === undefined ? (
@@ -310,12 +319,18 @@ export const ProjectHead = ({
                 <span className="tabular-nums">{shortDay(locale, project.dueOn)}</span>
               </span>
             )}
-            {row?.stage == null ? null : (
+            {row?.stage != null ? (
               <span className="inline-flex min-w-0 items-center gap-2 max-phone:hidden">
                 <span className={metaLabel}>{containerLabel(t, project)}</span>
                 <span className="truncate">{row.stage}</span>
               </span>
-            )}
+            ) : row === undefined && overview.isPending ? (
+              <span aria-hidden="true" className="inline-flex items-center gap-2 max-phone:hidden">
+                <span className={metaLabel}>{containerLabel(t, project)}</span>
+                <SkeletonBar className="w-16" />
+                {'\u00a0'}
+              </span>
+            ) : null}
             {counts.total === 0 ? null : (
               <span className="inline-flex items-center gap-2">
                 <span className={metaLabel}>{t('projects.head.progress')}</span>
@@ -394,61 +409,80 @@ const WaitingPlace = ({
 
 /**
  * The head while the project is read (UX §9, D-441): the crumbs, the title's line, the meta line with its places (health, lead,
- * due date, stage, progress), and Share and the menu beside the title, each at the height and about the width it will have,
- * bars where the words will be, so the views' bar and the view under it stand where they will when the project lands. A project
- * with fewer places, or longer words, still draws its line a little shorter or longer: they are not known before.
+ * due date, stage, progress), and Share and the menu beside the title, each at the height and about the width it will have, so
+ * the views' bar and the view under it stand where they will when the project lands. The places' names are the words they will
+ * be, in the reader's language, so the line wraps on a phone where it will; bars stand for what the project says. A project with
+ * fewer places, or longer words, still draws its line a little shorter or longer: they are not known before.
  */
 export const ProjectHeadWaiting = ({
   health = true,
 }: {
-  /** A project's head leads with its health pill; the items with no project have none, their line is words alone. */
+  /** A project's head: its health, lead, due day, stage and progress. Off, the items with no project: two counts and words. */
   readonly health?: boolean;
-}): React.JSX.Element => (
-  <div data-head-place="">
-    <ProjectCrumbs />
-    <div aria-hidden="true" className="flex items-start gap-4">
-      <div className="min-w-0 flex-1">
-        <div className={cn(pageTitleClasses, 'flex items-center')}>
-          <SkeletonBar className="h-5 w-2/5" />
-          {'\u00a0'}
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  return (
+    <div data-head-place="">
+      <ProjectCrumbs />
+      <div aria-hidden="true" className="flex items-start gap-4">
+        <div className="min-w-0 flex-1">
+          <div className={cn(pageTitleClasses, 'flex items-center')}>
+            <SkeletonBar className="h-5 w-2/5" />
+            {'\u00a0'}
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-5 text-control max-phone:gap-x-4 max-phone:gap-y-3">
+            {health ? (
+              <>
+                <WaitingPlace>
+                  <SkeletonBar className="h-pill w-28 rounded-pill" />
+                </WaitingPlace>
+                <WaitingPlace>
+                  <span className={metaLabel}>{t('projects.work.lead')}</span>
+                  <SkeletonBar className="h-5 w-5 rounded-pill" />
+                  <SkeletonBar className="w-20" />
+                </WaitingPlace>
+                <WaitingPlace>
+                  <span className={metaLabel}>{t('projects.head.due')}</span>
+                  <SkeletonBar className="w-10" />
+                </WaitingPlace>
+                <WaitingPlace desk>
+                  <SkeletonBar className="w-12" />
+                  <SkeletonBar className="w-16" />
+                </WaitingPlace>
+                <WaitingPlace>
+                  <span className={metaLabel}>{t('projects.head.progress')}</span>
+                  {/* The progress bar's own empty track, as it is drawn before any work is done. */}
+                  <span className="block h-2 w-progress rounded-pill bg-progress-track" />
+                  <SkeletonBar className="w-6" />
+                  <SkeletonBar className="w-20 max-phone:hidden" />
+                </WaitingPlace>
+              </>
+            ) : (
+              // The items with no project: their two counts, and on a desk the words that say what they are.
+              <>
+                <WaitingPlace>
+                  <SkeletonBar className="w-12" />
+                </WaitingPlace>
+                <WaitingPlace>
+                  <SkeletonBar className="w-12" />
+                </WaitingPlace>
+                <WaitingPlace desk>
+                  <SkeletonBar className="w-28" />
+                </WaitingPlace>
+              </>
+            )}
+          </div>
         </div>
-        <div className="mt-3 flex flex-wrap items-center gap-5 text-control max-phone:gap-x-4 max-phone:gap-y-3">
-          {health ? (
-            <WaitingPlace>
-              <SkeletonBar className="h-pill w-28 rounded-pill" />
-            </WaitingPlace>
-          ) : null}
-          <WaitingPlace>
-            <SkeletonBar className="w-24" />
-            <SkeletonBar className="h-5 w-5 rounded-pill" />
-            <SkeletonBar className="w-20" />
-          </WaitingPlace>
-          <WaitingPlace>
-            <SkeletonBar className="w-16" />
-            <SkeletonBar className="w-14" />
-          </WaitingPlace>
-          <WaitingPlace desk>
-            <SkeletonBar className="w-12" />
-            <SkeletonBar className="w-16" />
-          </WaitingPlace>
-          <WaitingPlace>
-            <SkeletonBar className="w-14" />
-            {/* The progress bar's own empty track, as it is drawn before any work is done. */}
-            <span className="block h-2 w-progress rounded-pill bg-progress-track" />
-            <SkeletonBar className="w-8" />
-            <SkeletonBar className="w-20" />
-          </WaitingPlace>
-        </div>
+        {health ? (
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+            <SkeletonBar className="h-control w-24 rounded-md max-phone:hidden" />
+            <SkeletonBar className="h-control w-8 rounded-md" />
+          </div>
+        ) : null}
       </div>
-      {health ? (
-        <div className="ml-auto flex shrink-0 items-center gap-2">
-          <SkeletonBar className="h-control w-24 rounded-md max-phone:hidden" />
-          <SkeletonBar className="h-control w-8 rounded-md" />
-        </div>
-      ) : null}
     </div>
-  </div>
-);
+  );
+};
 
 /** New item's kinds, when it is a split: the options, the remembered default, and what running and choosing one do. */
 interface NewItemKinds {

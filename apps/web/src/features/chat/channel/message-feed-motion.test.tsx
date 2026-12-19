@@ -132,6 +132,25 @@ describe('what moves in the feed', () => {
     view.unmountAll();
   });
 
+  test('a message that lands late, above the newest, is an arrival: the next one on its heels is drawn still', async () => {
+    const view = await mountChannel({ messages: page(first) });
+    connectedAndSettled(view);
+    const wait = (milliseconds: number): void => {
+      view.feed.clock.now = new Date(view.feed.clock.now.getTime() + milliseconds);
+    };
+    await arrive(view, aMessage(3, { sender: BOB }));
+    wait(ARRIVAL_GAP_MS);
+    await arrive(view, aMessage(5, { sender: BOB }));
+    // Delivered out of order in a burst: drawn above the newest, still.
+    wait(ARRIVAL_GAP_MS / 2);
+    await arrive(view, aMessage(4, { sender: BOB }));
+    wait(ARRIVAL_GAP_MS / 2);
+    await arrive(view, aMessage(6, { sender: BOB }));
+    expect(rowOf(view, messageIdAt(4)).className).not.toContain(RISE);
+    expect(rowOf(view, messageIdAt(6)).className).not.toContain(RISE);
+    view.unmountAll();
+  });
+
   test('a page of older messages read in above is drawn still', async () => {
     const newer = [aMessage(5), aMessage(6, { sender: BOB })];
     const older = [aMessage(3), aMessage(4, { sender: BOB })];

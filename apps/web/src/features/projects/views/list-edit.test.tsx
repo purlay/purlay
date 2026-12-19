@@ -159,6 +159,24 @@ describe('a title edited in place', () => {
     await leave(world);
   });
 
+  test('a press in its field is the field’s: a click, a double click or a right click opens nothing and ends nothing', async () => {
+    const world = await open();
+    await ontoTitle(rowOf(world, 'Raf montajı'));
+    await press('{F2}');
+    const input = field('Title of IZM-6');
+    await person().pointer({ keys: '[MouseLeft]', target: input });
+    fireEvent.click(input);
+    fireEvent.doubleClick(input);
+    fireEvent.contextMenu(input);
+    await settle();
+    expect(world.here()).not.toContain('item=');
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+    expect(focused()).toBe(input);
+    expect(world.updated).toEqual([]);
+    await press('{Escape}');
+    await leave(world);
+  });
+
   test('in a List sorted by title, a renamed row that moves keeps the focus on its own cell', async () => {
     const world = await open({ path: '?sort=title' });
     const row = rowOf(world, 'Kira sözleşmesi');

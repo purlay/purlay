@@ -1,0 +1,98 @@
+# Throwaway experiment for #1439, never merged: identical API code measured main, candidate, candidate, main
+# (M1 C1 C2 M2) on one runner, to tell a position effect from a side effect, and once with a link write slowed
+# by 60 ms on the candidate side, to show what a real regression looks like in both orders.
+name: latency-order-experiment
+
+on:
+  pull_request:
+    paths: ['.github/workflows/latency-order-experiment.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: read
+    strategy:
+      fail-fast: false
+      matrix:
+        leg: [identical, slow-link]
+        rep: [1, 2, 3, 4, 5, 6]
+        exclude:
+          - leg: slow-link
+            rep: 4
+          - leg: slow-link
+            rep: 5
+          - leg: slow-link
+            rep: 6
+    env:
+      DATABASE_URL: postgres://purlay:purlay@localhost:5432/purlay
+      REDIS_URL: redis://localhost:6379
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - name: pull the database images
+        timeout-minutes: 6
+        env:
+          REGISTRY_TOKEN: ${{ github.token }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          CI_DB_MIRROR: ${{ vars.CI_DB_MIRROR }}
+        run: bun run ci:images -- pull postgres redis
+      - name: start the database and redis
+        run: bun run db:up:tests
+      - name: the API's idle memory (as api-measurements runs it first)
+        run: bun run budget:api
+      - name: check out main's comparison source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: .budget/main-source
+          persist-credentials: false
+      - name: install main's pinned dependencies
+        working-directory: .budget/main-source
+        run: bun install --frozen-lockfile
+      - name: create main's isolated measurement database
+        run: docker compose exec -T postgres createdb --username=purlay --owner=purlay purlay_main_control
+      - name: slow the candidate's link write by 60 ms
+        if: matrix.leg == 'slow-link'
+        run: git apply .github/latency-experiment/slow-link.patch
+      - name: M1 main
+        continue-on-error: true
+        working-directory: .budget/main-source
+        env:
+          DATABASE_URL: postgres://purlay:purlay@localhost:5432/purlay_main_control
+        run: bun run budget:latency -- --record "$GITHUB_WORKSPACE/.budget/m1.json"
+      - name: C1 candidate
+        continue-on-error: true
+        run: bun run budget:latency -- --record .budget/c1.json
+      - name: C2 candidate
+        continue-on-error: true
+        run: bun run budget:latency -- --record .budget/c2.json
+      - name: M2 main
+        continue-on-error: true
+        working-directory: .budget/main-source
+        env:
+          DATABASE_URL: postgres://purlay:purlay@localhost:5432/purlay_main_control
+        run: bun run budget:latency -- --record "$GITHUB_WORKSPACE/.budget/m2.json"
+      - name: keep the four measurements
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: latency-order-${{ matrix.leg }}-${{ matrix.rep }}
+          path: |
+            .budget/m1.json
+            .budget/c1.json
+            .budget/c2.json
+            .budget/m2.json
+          include-hidden-files: true
+          retention-days: 14

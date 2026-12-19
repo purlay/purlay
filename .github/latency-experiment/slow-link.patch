@@ -1,0 +1,12 @@
+diff --git a/apps/api/src/features/projects/links.ts b/apps/api/src/features/projects/links.ts
+index 582e95d4c..e52f8848e 100644
+--- a/apps/api/src/features/projects/links.ts
++++ b/apps/api/src/features/projects/links.ts
+@@ -364,6 +364,7 @@ export const createLink = async (
+   requireItemId(itemId);
+   requireWriter(context);
+   if (input.otherId === itemId) throw invalid('otherId', 'An item cannot be linked to itself.');
++  await Bun.sleep(60);
+   await lockWorkspace(transaction, context);
+   // Under the workspace's row no item moves between projects (a move takes it first), so the projects read here are theirs.
+   const seen = await endsOf(transaction, context, [itemId, input.otherId], false);

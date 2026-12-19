@@ -457,3 +457,241 @@ describe('integration: marking every channel read (D-238)', () => {
     });
   });
 });
+
+describe('integration: marking every channel read is set-based', () => {
+  const unreadSeed = async (
+    db: Executor,
+    workspaceId: string,
+    channelId: string,
+    user: TestUser,
+    writer: TestUser,
+  ): Promise<void> => {
+    const root = await aMessageIn(db, { workspaceId, channelId }, writer);
+    await aMessageIn(db, { workspaceId, channelId }, writer);
+    await aMessageIn(db, { workspaceId, channelId }, writer, { parentId: root });
+    await db
+      .insertInto('notifications')
+      .values({
+        user_id: user.userId,
+        workspace_id: workspaceId,
+        channel_id: channelId,
+        message_id: root,
+        type: 'mention',
+      })
+      .execute();
+    await db
+      .updateTable('channel_members')
+      .set({ unread_count: 3, unread_mention_count: 1 })
+      .where('channel_id', '=', channelId)
+      .where('user_id', '=', user.userId)
+      .execute();
+  };
+
+  /** The statements one call sends, counted at the executor. */
+  const countStatements = async <T>(
+    db: Transaction,
+    body: (counted: Transaction) => Promise<T>,
+  ): Promise<number> => {
+    let statements = 0;
+    await body(
+      db.withPlugin({
+        // Building a nested expression also transforms its AST; only a completed result is a call.
+        transformQuery: (args) => args.node,
+        transformResult: (args) => {
+          statements += 1;
+          return Promise.resolve(args.result);
+        },
+      }),
+    );
+    return statements;
+  };
+
+  test('the statements sent do not grow with the number of channels read', async () => {
+    const statementsFor = async (channels: number): Promise<number> => {
+      let sent = 0;
+      await withRollback(async (db) => {
+        const { workspaceId, users } = await aConversation(db, 'sb-reader', 'sb-writer');
+        const [reader, writer] = users as [TestUser, TestUser];
+        for (let index = 0; index < channels; index += 1) {
+          const channelId = await aChannelWith(
+            db,
+            workspaceId,
+            `c${String(index)}`,
+            reader,
+            writer,
+          );
+          await unreadSeed(db, workspaceId, channelId, reader, writer);
+        }
+        const context = await requireWorkspaceMembership(db, reader.userId, workspaceId);
+        let answered = 0;
+        const statements = await countStatements(db, async (counted) => {
+          answered = (await markAllRead(counted, clock, context)).length;
+        });
+        expect(answered).toBe(channels);
+        sent = statements;
+      });
+      return sent;
+    };
+
+    const one = await statementsFor(1);
+    const many = await statementsFor(12);
+
+    expect(many).toBe(one);
+    expect(many).toBeLessThanOrEqual(6);
+  });
+
+  test('leaves exactly what reading each channel by itself leaves, scopes, notifications and versions included', async () => {
+    await withRollback(async (db) => {
+      const { workspaceId, users } = await aConversation(db, 'eq-set', 'eq-each', 'eq-writer');
+      const [bySet, byEach, writer] = users as [TestUser, TestUser, TestUser];
+      const kinds = [
+        'fresh',
+        'behind',
+        'scoped',
+        'caught-up',
+        'replied',
+        'empty',
+        'ahead',
+      ] as const;
+      const channels: { kind: (typeof kinds)[number]; channelId: string }[] = [];
+      for (const kind of kinds) {
+        const channelId = await aChannelWith(db, workspaceId, kind, bySet, byEach, writer);
+        channels.push({ kind, channelId });
+        if (kind === 'empty') continue;
+        const root = await aMessageIn(db, { workspaceId, channelId }, writer);
+        const second = await aMessageIn(db, { workspaceId, channelId }, writer);
+        const reply = await aMessageIn(db, { workspaceId, channelId }, writer, { parentId: root });
+        const newest = await aMessageIn(db, { workspaceId, channelId }, writer);
+        const placements: Record<(typeof kinds)[number], string | null> = {
+          fresh: null,
+          behind: root,
+          scoped: root,
+          'caught-up': newest,
+          replied: second,
+          empty: null,
+          ahead: newest,
+        };
+        for (const user of [bySet, byEach]) {
+          await db
+            .updateTable('channel_members')
+            .set({
+              last_read_message_id: placements[kind],
+              unread_count: 2,
+              unread_mention_count: kind === 'replied' ? 2 : 1,
+            })
+            .where('channel_id', '=', channelId)
+            .where('user_id', '=', user.userId)
+            .execute();
+          await db
+            .insertInto('notifications')
+            .values({
+              user_id: user.userId,
+              workspace_id: workspaceId,
+              channel_id: channelId,
+              message_id: root,
+              type: 'mention',
+            })
+            .execute();
+          await db
+            .insertInto('notifications')
+            .values({
+              user_id: user.userId,
+              workspace_id: workspaceId,
+              channel_id: channelId,
+              message_id: reply,
+              type: 'thread_reply',
+            })
+            .execute();
+          if (kind === 'scoped') {
+            await db
+              .insertInto('channel_read_scopes')
+              .values({
+                channel_id: channelId,
+                user_id: user.userId,
+                unread_since: new Date('2026-01-01T00:00:00.000Z'),
+                unread_history_from: root,
+                thread_read_baseline_id: second,
+              })
+              .execute();
+          }
+        }
+      }
+      // One channel with nothing unread must stay out of both.
+      const quiet = await aChannelWith(db, workspaceId, 'quiet', bySet, byEach, writer);
+      await aMessageIn(db, { workspaceId, channelId: quiet }, writer);
+
+      const outcomes = await markAllRead(
+        db,
+        clock,
+        await requireWorkspaceMembership(db, bySet.userId, workspaceId),
+      );
+      const reference = new Map<string, Awaited<ReturnType<typeof markRead>>>();
+      for (const { channelId } of [...channels].sort((a, b) =>
+        a.channelId.localeCompare(b.channelId),
+      )) {
+        const newest = await db
+          .selectFrom('messages')
+          .select('id')
+          .where('channel_id', '=', channelId)
+          .orderBy('id', 'desc')
+          .limit(1)
+          .executeTakeFirst();
+        if (newest === undefined) continue;
+        reference.set(
+          channelId,
+          await markRead(
+            db,
+            clock,
+            await requireChannelById(db, byEach.userId, channelId),
+            newest.id,
+            { includeUnnotifiedReplies: true },
+          ),
+        );
+      }
+
+      // The empty channel has nothing unread, so neither is answered for it.
+      expect(outcomes.map((outcome) => outcome.channelId)).toEqual(
+        channels
+          .filter((channel) => channel.kind !== 'empty')
+          .map((channel) => channel.channelId)
+          .sort(),
+      );
+      for (const outcome of outcomes) {
+        const expected = reference.get(outcome.channelId);
+        if (expected === undefined) throw new Error(`no reference for ${outcome.channelId}`);
+        expect({ moved: outcome.moved, version: outcome.version, state: outcome.state }).toEqual(
+          expected,
+        );
+      }
+      const leftFor = async (user: TestUser): Promise<unknown> => ({
+        members: await db
+          .selectFrom('channel_members')
+          .select([
+            'channel_id',
+            'last_read_message_id',
+            'unread_count',
+            'unread_mention_count',
+            'state_version',
+          ])
+          .where('user_id', '=', user.userId)
+          .orderBy('channel_id')
+          .execute(),
+        scopes: await db
+          .selectFrom('channel_read_scopes')
+          .select(['channel_id', 'unread_since', 'unread_history_from', 'thread_read_baseline_id'])
+          .where('user_id', '=', user.userId)
+          .orderBy('channel_id')
+          .execute(),
+        notifications: (
+          await db
+            .selectFrom('notifications')
+            .select(['channel_id', 'message_id', 'read_at'])
+            .where('user_id', '=', user.userId)
+            .orderBy('message_id')
+            .execute()
+        ).map((row) => ({ ...row, read: row.read_at !== null })),
+      });
+      expect(await leftFor(bySet)).toEqual(await leftFor(byEach));
+    });
+  });
+});

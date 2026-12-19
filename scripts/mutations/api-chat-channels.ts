@@ -1489,7 +1489,7 @@ export const API_CHAT_CHANNELS: readonly Mutation[] = [
     id: 'read-all-reads-what-was-read',
     why: 'marking every channel read moves and tells every channel, though nothing in it was unread (D-238)',
     file: 'apps/api/src/features/chat/channels/read-state.ts',
-    find: "    .where('unread_count', '>', 0)\n",
+    find: '        and member.unread_count > 0\n',
     replace: '',
     tests: [
       'apps/api/src/features/chat/channels/read-state.integration.test.ts',

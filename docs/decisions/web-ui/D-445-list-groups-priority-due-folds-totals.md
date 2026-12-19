@@ -25,9 +25,11 @@ review S18) asks for both groupings, one look for every head, folds a person kee
 2. **One head for groups and stages** at a desk: a 40 px band (`table-group`, `size-row-medium`) with a hairline under it and a
    1 px `edge-strong` rule over it where rows end above; a chevron, then the group's pill (`pillLook(hue, 'group')`, 28 px, 13/600,
    its count inside, tabular). Status pills keep their status look, priority pills their priority's hue (Urgent solid red),
-   Overdue red and Today amber. Then the stats: late in red 500, "{time} estimated", and a 48 px bar of the share done
-   (`ink-tertiary`, `pill-green-ink` at 100 %) — 64 px under a stage, none under Status. A phone keeps its headings as they were
-   (its pass is plan PR 10) and draws no totals.
+   Overdue red and Today amber. Then the stats, in a stage heading's order: a 48 px bar of the share done (`ink-tertiary`,
+   `pill-green-ink` at 100 %) — 64 px under a stage, none under Status — then late in red 500, then "{time} estimated". The
+   band is opaque, so it draws its row's keyboard ring itself. Rows keep the List's sort inside a group: grouped by due, a
+   person who wants the dates in order sorts by due as well. A phone keeps its headings as they were, accent bar included
+   (its pass is plan PR 10), and draws no totals.
 3. **A group folds.** Its row says `aria-expanded`; a click on it, Enter, ← and → fold and open it, → on an open one goes to its
    first item and ← on an item at its top goes back to it. The folds are kept on the device as the keys folded, per person,
    project and grouping (`purlay.projects.folds.<person>.<project>.<grouping|plan>`), the plan's loose-items heading as `loose`;

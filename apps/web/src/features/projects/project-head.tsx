@@ -770,28 +770,30 @@ export const ViewRow = memo(function ViewRow({
       ))}
     </WorkMenuGroup>
   );
-  // Every group folded or opened at once (spec §4.4), on this device as each fold is.
-  const foldChoices = (
-    <>
-      <WorkMenuSeparator />
-      <WorkMenuItem
-        glyph="chevron-up"
-        onSelect={() => {
-          toolbar.onFoldAll(true);
-        }}
-      >
-        {t('projects.toolbar.foldAll')}
-      </WorkMenuItem>
-      <WorkMenuItem
-        glyph="chevron"
-        onSelect={() => {
-          toolbar.onFoldAll(false);
-        }}
-      >
-        {t('projects.toolbar.openAll')}
-      </WorkMenuItem>
-    </>
-  );
+  // Every group folded or opened at once (spec §4.4), on this device as each fold is; the chevrons point as a heading's do.
+  // A plan without stages has no heading to fold.
+  const foldChoices =
+    toolbar.grouping === null && !toolbar.staged ? null : (
+      <>
+        <WorkMenuSeparator />
+        <WorkMenuItem
+          glyph="chevron-right"
+          onSelect={() => {
+            toolbar.onFoldAll(true);
+          }}
+        >
+          {t('projects.toolbar.foldAll')}
+        </WorkMenuItem>
+        <WorkMenuItem
+          glyph="chevron"
+          onSelect={() => {
+            toolbar.onFoldAll(false);
+          }}
+        >
+          {t('projects.toolbar.openAll')}
+        </WorkMenuItem>
+      </>
+    );
   const boardGroupChoices = (
     <WorkMenuGroup label={t('projects.toolbar.groupLabel')}>
       {BOARD_GROUP_CHOICES.map((choice) => (

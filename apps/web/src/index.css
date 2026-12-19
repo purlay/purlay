@@ -541,6 +541,18 @@
   outline-style: none;
 }
 
+/*
+ * A heading of the List is one opaque, sticky band across its row (D-445), which paints over the row's inward ring: the band
+ * draws the ring itself, 2px inward, as the Timeline's row does.
+ */
+.work-type [role='row']:focus-visible > [data-head-band] {
+  outline: var(--stroke-focus) solid var(--work-focus);
+  outline-offset: calc(var(--stroke-focus) * -1);
+}
+:root[data-pointer] .work-type [role='row']:focus-visible > [data-head-band] {
+  outline-style: none;
+}
+
 /* A mark that is not there yet: shrunk and clear, so it springs in when its choice is made (a template's tick). */
 @utility mark-hidden {
   opacity: 0;

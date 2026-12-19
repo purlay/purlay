@@ -324,12 +324,8 @@
     {
       "id": "scroll-thresholds",
       "gate": "constant",
-      "sites": [
-        "STICK_TO_BOTTOM_PX = 80 in scroll.ts",
-        "MARKER_MARGIN_PX = 48 in scroll.ts",
-        "NEAR_END_PX = 80 in thread.tsx"
-      ],
-      "value": "80, 48, 80 px",
+      "sites": ["STICK_TO_BOTTOM_PX = 80 in scroll.ts", "MARKER_MARGIN_PX = 48 in scroll.ts"],
+      "value": "80, 48 px",
       "reason": "Scroll distances: how near the end a feed counts as at the end. Thresholds, not drawn lengths.",
       "decision": "D-401"
     },

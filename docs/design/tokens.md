@@ -242,7 +242,7 @@ record that allows it and names it.
 | `runtime-class-choices` | not-understood | a class chosen when the component mounts, or from a template’s art | The step’s movement is chosen once on mount from `movementClass`, whose table is judged; a template card’s art heights come from its data. | D-401 | 2 |
 | `table-frame-join` | not-understood | `overflow-clip ${RAISED_CONTAINER}` | Two class lists joined with ${}; `overflow-clip` is not read where it is written. `cn()` fixes it in a follow-up; found by the scanner’s new reach. | D-401 | 1 |
 | `timeline-skeleton-widths` | unknown-class | w-32 … w-72, ml-40 … ml-96 | Fifteen of the Timeline skeleton’s bar widths and offsets name no token: the Tailwind compiler emits no rule for them, so those bars do not get the length or the place the table gives them. Found by the scanner’s new reach; the fix changes pixels, so it follows in the Timeline polish, not here. | D-401 | 15 |
-| `scroll-thresholds` | constant | 80, 48, 80 px | Scroll distances: how near the end a feed counts as at the end. Thresholds, not drawn lengths. | D-401 | 3 |
+| `scroll-thresholds` | constant | 80, 48 px | Scroll distances: how near the end a feed counts as at the end. Thresholds, not drawn lengths. | D-401 | 2 |
 | `drag-thresholds` | constant | 2, 4 px | How far a pointer moves before a drag starts, and the edge it reads: thresholds, not drawn lengths. | D-401 | 2 |
 | `svg-user-units` | constant | 56, 48, 2.5, 4, 4, 4 | Geometry in an SVG’s own user units (its viewBox): the hero ring, the chart’s dots, the QR code’s quiet zone in modules. | D-401 | 6 |
 | `overscan-rows` | constant | 4, 6 rows | How many rows a window draws past its edge: a count, which places rows at their token heights. | D-401 | 7 |
@@ -435,7 +435,6 @@ record that allows it and names it.
 
 - `STICK_TO_BOTTOM_PX = 80 in scroll.ts`
 - `MARKER_MARGIN_PX = 48 in scroll.ts`
-- `NEAR_END_PX = 80 in thread.tsx`
 
 ### `drag-thresholds`
 

@@ -7,6 +7,7 @@ import { closeIntegrationDatabase, withRollback, type Executor } from '@purlay/d
 import { MESSAGE_WINDOW_SIDE, messageId } from '@purlay/types';
 import { fixedClock } from '../../../platform/clock';
 import { aRoom, type Room } from '../../../testing/rooms';
+import { countStatements } from '../../../testing/statement-counter';
 import { messageHistory, messageWindow, missedIn, sendMessage } from './messages';
 import { readBuilt } from './reader';
 
@@ -40,17 +41,9 @@ const counting = async <T>(
   db: Executor,
   body: (counted: Executor) => Promise<T>,
 ): Promise<{ result: T; queries: number }> => {
-  let queries = 0;
-  const counted = db.withPlugin({
-    // Building a nested expression also transforms its AST; only a completed result is a SQL call.
-    transformQuery: (args) => args.node,
-    transformResult: (args) => {
-      queries += 1;
-      return Promise.resolve(args.result);
-    },
-  });
-  const result = await body(counted);
-  return { result, queries };
+  const meter = countStatements(db);
+  const result = await body(meter.db);
+  return { result, queries: meter.count() };
 };
 
 describe('integration: building a page of messages', () => {

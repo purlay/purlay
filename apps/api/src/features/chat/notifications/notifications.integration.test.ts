@@ -22,6 +22,7 @@ import { AppError } from '../../../platform/errors';
 import { visibleChannelIds } from '../channels/guard';
 import { requireWorkspaceMembership } from '../../../platform/tenancy';
 import { aRoom, counters, type Room } from '../../../testing/rooms';
+import { countStatements } from '../../../testing/statement-counter';
 import { sendMessage, type Sent } from '../messages/messages';
 import { inboxOf, readNotifications } from './notifications';
 
@@ -190,22 +191,6 @@ describe('integration: the inbox', () => {
   });
 });
 
-/**
- * The same executor, counting the statements it is asked to run: Kysely calls a plugin once per
- * executed query, so the count is exact.
- */
-const counting = (db: Executor): { readonly db: Executor; readonly count: () => number } => {
-  let statements = 0;
-  const counted = db.withPlugin({
-    transformQuery: (args) => args.node,
-    transformResult: (args) => {
-      statements += 1;
-      return Promise.resolve(args.result);
-    },
-  });
-  return { db: counted, count: () => statements };
-};
-
 const reply = async (
   db: Executor,
   room: Room,
@@ -309,7 +294,7 @@ describe('integration: a reply’s thread, in brief (D-162)', () => {
       const context = await requireWorkspaceMembership(db, bob, room.workspaceId);
       const visible = await visibleChannelIds(db, context);
       const cost = async (): Promise<{ statements: number; rows: number }> => {
-        const meter = counting(db);
+        const meter = countStatements(db);
         const page = await inboxOf(meter.db, context, visible, { workspaceId: room.workspaceId });
         return { statements: meter.count(), rows: page.data.length };
       };
@@ -663,13 +648,13 @@ describe('integration: notification type filtering before pagination', () => {
       await typedHistory(db, room, ['thread_reply']);
       const context = await requireWorkspaceMembership(db, bob, room.workspaceId);
       const visible = await visibleChannelIds(db, context);
-      const small = counting(db);
+      const small = countStatements(db);
       await inboxOf(small.db, context, visible, {
         workspaceId: room.workspaceId,
         types: 'thread_reply',
       });
       await typedHistory(db, room, ['mention', 'thread_reply', 'thread_resolved', 'thread_reply']);
-      const larger = counting(db);
+      const larger = countStatements(db);
       await inboxOf(larger.db, context, visible, {
         workspaceId: room.workspaceId,
         types: 'thread_reply,thread_resolved',

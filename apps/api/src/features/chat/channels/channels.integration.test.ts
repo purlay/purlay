@@ -3,11 +3,12 @@
  * and, for a direct message, the other person (D-98, D-99).
  */
 import { afterAll, describe, expect, test } from 'bun:test';
-import { closeIntegrationDatabase, withRollback, type Executor } from '@purlay/db';
+import { closeIntegrationDatabase, withRollback } from '@purlay/db';
 import { fixedClock } from '../../../platform/clock';
 import { requireChannelById } from './guard';
 import { requireWorkspaceMembership } from '../../../platform/tenancy';
 import { aChannelWith, aConversation, aMessageIn } from '../../../testing/conversations';
+import { countStatements } from '../../../testing/statement-counter';
 import { channelFor, channelIn, channelsVisibleIn, createChannel, joinChannel } from './channels';
 import { openDirectMessage } from './direct-messages';
 
@@ -16,23 +17,6 @@ afterAll(async () => {
 });
 
 const clock = fixedClock(new Date('2026-09-09T12:00:00.000Z'));
-
-/**
- * The same executor, counting the statements it is asked to run. Kysely calls a
- * plugin once per executed query, so this is exact and needs no access to the
- * driver.
- */
-const counting = (db: Executor): { readonly db: Executor; readonly count: () => number } => {
-  let statements = 0;
-  const counted = db.withPlugin({
-    transformQuery: (args) => args.node,
-    transformResult: (args) => {
-      statements += 1;
-      return Promise.resolve(args.result);
-    },
-  });
-  return { db: counted, count: () => statements };
-};
 
 describe('integration: what a channel says about the person asking', () => {
   test('a member is told their position and counters; a person who only sees it is told none', async () => {
@@ -261,7 +245,7 @@ describe('integration: what a channel says about the person asking', () => {
       const context = await requireWorkspaceMembership(db, me.userId, workspaceId);
 
       const cost = async (): Promise<number> => {
-        const meter = counting(db);
+        const meter = countStatements(db);
         await channelsVisibleIn(meter.db, context, clock.now());
         return meter.count();
       };

@@ -6,6 +6,7 @@ import { FollowedThreadsPage, messageId, type FollowedThreadsQuery } from '@purl
 import { fixedClock } from '../../../platform/clock';
 import { requireWorkspaceMembership } from '../../../platform/tenancy';
 import { aRoom, type Room } from '../../../testing/rooms';
+import { countStatements } from '../../../testing/statement-counter';
 import { requireMessageById } from '../channels/guard';
 import { setFollowing } from './follow';
 import { followedThreads } from './followed';
@@ -333,23 +334,15 @@ describe('integration: followed conversations', () => {
       const room = await aRoom(db, ['alice']);
       for (let index = 0; index < 100; index += 1) await say(db, room, 'alice');
       const context = await requireWorkspaceMembership(db, who(room, 'alice'), room.workspaceId);
-      let reads = 0;
-      const counted = db.withPlugin({
-        transformQuery: (args) => {
-          reads += 1;
-          return args.node;
-        },
-        transformResult: (args) => Promise.resolve(args.result),
-      });
+      const { db: counted, count: reads } = countStatements(db);
       const one = await followedThreads(counted, context, { limit: 1 });
-      const oneReads = reads;
-      reads = 0;
+      const oneReads = reads();
       const maximum = await followedThreads(counted, context, { limit: 100 });
       expect(one.data).toHaveLength(1);
       expect(maximum.data).toHaveLength(100);
       expect(maximum.nextCursor).toBeNull();
       expect(oneReads).toBeGreaterThan(0);
-      expect(reads).toBe(oneReads);
+      expect(reads() - oneReads).toBe(oneReads);
     });
   });
 

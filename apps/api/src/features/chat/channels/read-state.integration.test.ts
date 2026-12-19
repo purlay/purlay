@@ -13,6 +13,7 @@ import { fixedClock } from '../../../platform/clock';
 import { requireChannelById, type ChannelContext } from './guard';
 import { requireWorkspaceMembership } from '../../../platform/tenancy';
 import { aChannelWith, aConversation, aMessageIn } from '../../../testing/conversations';
+import { countStatements } from '../../../testing/statement-counter';
 import type { TestUser } from '../../../testing/users';
 import { markAllRead, markRead } from './read-state';
 
@@ -488,22 +489,13 @@ describe('integration: marking every channel read is set-based', () => {
   };
 
   /** The statements one call sends, counted at the executor. */
-  const countStatements = async <T>(
+  const statementsOf = async <T>(
     db: Transaction,
     body: (counted: Transaction) => Promise<T>,
   ): Promise<number> => {
-    let statements = 0;
-    await body(
-      db.withPlugin({
-        // Building a nested expression also transforms its AST; only a completed result is a call.
-        transformQuery: (args) => args.node,
-        transformResult: (args) => {
-          statements += 1;
-          return Promise.resolve(args.result);
-        },
-      }),
-    );
-    return statements;
+    const meter = countStatements(db);
+    await body(meter.db);
+    return meter.count();
   };
 
   test('the statements sent do not grow with the number of channels read', async () => {
@@ -524,7 +516,7 @@ describe('integration: marking every channel read is set-based', () => {
         }
         const context = await requireWorkspaceMembership(db, reader.userId, workspaceId);
         let answered = 0;
-        const statements = await countStatements(db, async (counted) => {
+        const statements = await statementsOf(db, async (counted) => {
           answered = (await markAllRead(counted, clock, context)).length;
         });
         expect(answered).toBe(channels);

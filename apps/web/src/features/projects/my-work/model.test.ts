@@ -7,6 +7,7 @@ import {
   blockedEntryOf,
   dropMove,
   dueMarkOf,
+  keyShapesOf,
   matchesSearch,
   menuMove,
   newestDone,
@@ -366,6 +367,15 @@ describe('search', () => {
     expect(matchesSearch(turkish, '', 'IGDIR')).toBe(true);
     expect(matchesSearch(turkish, '', 'izmir')).toBe(true);
     expect(matchesSearch(turkish, '', 'ACILIS')).toBe(true);
+  });
+});
+
+describe("the key column's shapes", () => {
+  test('one of each shape, the figures as zeros, an item with no key leaving none', () => {
+    expect(
+      keyShapesOf(['OBP-122', 'OBP-907', 'OBP-14', '', 'PLATFORMKY-123456789', 'IZM-1']),
+    ).toEqual(['IZM-0', 'OBP-00', 'OBP-000', 'PLATFORMKY-000000000']);
+    expect(keyShapesOf(['', ''])).toEqual([]);
   });
 });
 

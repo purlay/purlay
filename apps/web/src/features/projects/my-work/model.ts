@@ -238,6 +238,16 @@ export const matchesSearch = (item: WorkItem, key: string, typed: string): boole
   return asked === '' || searchFold(`${item.title} ${key}`).includes(asked);
 };
 
+/**
+ * The keys a list must find room for, one of each shape: the key's figures are tabular, every digit as wide as `0`, so
+ * `OBP-122` and `OBP-907` take the same room and `OBP-000` stands for both. The widest of them sizes the list's key column
+ * (audit F10), however many items there are; an item with no key (`''`) needs none.
+ */
+export const keyShapesOf = (keys: Iterable<string>): readonly string[] =>
+  [
+    ...new Set([...keys].filter((key) => key !== '').map((key) => key.replace(/[0-9]/g, '0'))),
+  ].sort();
+
 /** A zone's place as people say it: `Europe/Istanbul` is Istanbul, `America/New_York` New York; UTC is UTC. */
 export const zoneCity = (zone: string): string =>
   (zone.split('/').at(-1) ?? zone).replaceAll('_', ' ');

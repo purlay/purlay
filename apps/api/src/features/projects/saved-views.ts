@@ -379,7 +379,9 @@ interface NewView {
 
 /**
  * The view a make's id made before, when the caller sees it in this project (a repeated request), or null when the id is
- * free; an id of anybody else's is refused on `id`, never answered.
+ * free; an id of anybody else's is refused on `id`, never answered. An id another workspace made is read as no view, as
+ * labels read theirs (#1902): its row is not this workspace's to read, and the write meets it on the key and answers it as
+ * it answers any other taken id.
  */
 const madeBefore = async (
   transaction: ProjectsTx,
@@ -391,6 +393,7 @@ const madeBefore = async (
     .selectFrom('project_saved_views')
     .select(VIEW_COLUMNS)
     .where('id', '=', id)
+    .where('workspace_id', '=', context.workspaceId)
     .executeTakeFirst();
   if (existing === undefined) return null;
   if (

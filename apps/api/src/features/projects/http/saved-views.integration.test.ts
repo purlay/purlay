@@ -770,6 +770,27 @@ describe('integration: who may do what with a saved view (spec §4, D-371)', () 
           }),
         ),
       ).toEqual({ status: 404, code: 'SAVED_VIEW_NOT_FOUND' });
+      // An id this workspace made, named as a copy's id in the other: that row is not the other workspace's to read, so the
+      // copy is judged as under a free id, and a source that is not there is the answer, not this workspace's taken id.
+      expect(
+        outcome(
+          await world.call('POST', `${stranger}/${anId()}/duplicate`, world.stranger, {
+            id: shared.id,
+            name: 'Sızma',
+          }),
+        ),
+      ).toEqual({ status: 404, code: 'SAVED_VIEW_NOT_FOUND' });
+      // A make under that id goes as far as the write, which meets the id on its key: refused on `id`, as any taken id
+      // is, never a 500, and nothing of this workspace's view is sent.
+      const taken = await world.call('POST', stranger, world.stranger, {
+        id: shared.id,
+        name: 'Sızma',
+        kind: 'list',
+        visibility: 'shared',
+        definition: { v: 1 },
+      });
+      expect(outcome(taken)).toEqual({ status: 400, code: 'VALIDATION_FAILED' });
+      expect(JSON.stringify(taken.body)).not.toContain('Ekip');
       // Ids that are no ids are a 404 of what they name, never a 500.
       expect(
         outcome(

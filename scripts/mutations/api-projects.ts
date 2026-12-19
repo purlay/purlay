@@ -1156,6 +1156,14 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/saved-views.integration.test.ts'],
   },
   {
+    id: 'projects-saved-view-foreign-id-read',
+    why: 'a make or a duplicate reads the view another workspace made under the id it was sent, a row that is not its workspace’s, and answers on it (#1902)',
+    file: 'apps/api/src/features/projects/saved-views.ts',
+    find: "    .where('id', '=', id)\n    .where('workspace_id', '=', context.workspaceId)\n    .executeTakeFirst();",
+    replace: "    .where('id', '=', id)\n    .executeTakeFirst();",
+    tests: ['apps/api/src/features/projects/http/saved-views.integration.test.ts'],
+  },
+  {
     id: 'projects-saved-view-guest-keeps-own',
     why: 'a guest, a member made a guest too, is sent views of their own, which a guest keeps none of (D-377)',
     file: 'apps/api/src/features/projects/saved-views.ts',

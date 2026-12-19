@@ -30,6 +30,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { cn } from './cn';
 import { cellColumnOf, cellStep, gridKeyOf, jumpOf, ownRowOf, rowStep } from './grid-focus';
 
 /** Below this many rows every row is drawn: windowing a short list buys nothing and costs the browser's own find. */
@@ -234,6 +235,13 @@ export interface WindowedRowsProps<Row> {
    * as its words: a phone's List, whose titles wrap. A longer one is still windowed at its heights.
    */
   readonly flowWhenShort?: boolean;
+  /**
+   * The viewport is as tall as what it holds (its head, its rows, the room under them and its foot) and never taller, where
+   * without it it fills its box: a box with less room shrinks it and the rows scroll (the List, My work). Its box must be a
+   * flex column for it to shrink. Its height is set, so it keeps `contain: strict`: arithmetic where its rows are windowed, as
+   * their places are, and measured where they flow at the height of their words.
+   */
+  readonly fit?: boolean;
   readonly rowKey: (row: Row) => string;
   /**
    * Draws a row; it spreads the attributes on its outer element, which takes the row's own role. `stopCell` is the column whose
@@ -297,6 +305,7 @@ export const WindowedRows = <Row,>({
   rowHeight,
   heightOf,
   flowWhenShort = false,
+  fit = false,
   rowKey,
   renderRow,
   cellsOf,
@@ -385,13 +394,23 @@ export const WindowedRows = <Row,>({
   // A row the keys moved to, focused once it is drawn.
   const [toFocus, setToFocus] = useState<number | null>(null);
 
+  // How tall a sideways scrollbar is (none where scrollbars overlay the content): a list that fits keeps room for it, so the
+  // bar never takes the last row's place and makes the list scroll.
+  const [barHeight, setBarHeight] = useState(0);
+
   useEffect(() => {
     const element = viewport.current;
     if (element === null) return;
+    const readBar = (): void => {
+      setBarHeight(Math.max(0, element.offsetHeight - element.clientHeight));
+    };
     setHeight(element.clientHeight);
+    readBar();
     if (typeof ResizeObserver === 'undefined') return;
+    // A scrollbar coming or going changes the content box, so it is read here too.
     const observer = new ResizeObserver(() => {
       setHeight(element.clientHeight);
+      readBar();
       // The kept offset may trail the real one by less than a row (scrolls inside the window are not kept).
       setScrollTop(element.scrollTop);
       measureX(element);
@@ -476,6 +495,24 @@ export const WindowedRows = <Row,>({
   );
   const heightAt = useCallback((index: number): number => topOf(index + 1) - topOf(index), [topOf]);
   const flowing = flowWhenShort && count < WINDOW_ALL_BELOW;
+  // Fitted, flowing rows are measured, whole pixels up: a fraction left over would scroll the list by a pixel.
+  const rowsBox = useRef<HTMLDivElement>(null);
+  const [flowedHeight, setFlowedHeight] = useState(0);
+  const measureFlow = fit && flowing;
+  useLayoutEffect(() => {
+    const element = rowsBox.current;
+    if (!measureFlow || element === null) return;
+    const read = (): void => {
+      setFlowedHeight(Math.ceil(element.getBoundingClientRect().height));
+    };
+    read();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(read);
+    observer.observe(element);
+    return (): void => {
+      observer.disconnect();
+    };
+  }, [measureFlow]);
   // The rows start below the head: the window is found from where the scroll is among them.
   const windowAt = (top: number): { readonly start: number; readonly end: number } => {
     const among = Math.max(0, top - headHeight);
@@ -492,6 +529,10 @@ export const WindowedRows = <Row,>({
   // nothing at a bare edge. A held heading may show anywhere the rows are scrolled to, so its room is always kept.
   const coverTop = headHeight === 0 ? 0 : headHeight + (stuck?.height ?? 0) + RING_ROOM;
   const coverBottom = insetBottom === 0 ? 0 : insetBottom + RING_ROOM;
+  // Fitted, the viewport is as tall as everything in it, a sideways scrollbar included; a box with less room shrinks it.
+  const fittedHeight = fit
+    ? headHeight + (flowing ? flowedHeight : topOf(count)) + insetBottom + barHeight
+    : undefined;
   /** Scrolls `next` into sight, the least that shows it whole and clear of the head and the foot. */
   const show = useCallback(
     (next: number): void => {
@@ -792,8 +833,9 @@ export const WindowedRows = <Row,>({
       }}
       data-scrolled-x={scrolledX ? '' : undefined}
       data-more-x={moreX ? '' : undefined}
-      style={pinnedWidth === undefined ? undefined : { scrollPaddingLeft: pinnedWidth }}
-      className="relative h-full overflow-auto contain-strict"
+      // A property left undefined is not set.
+      style={{ scrollPaddingLeft: pinnedWidth, height: fittedHeight }}
+      className={cn('relative overflow-auto contain-strict', fit ? 'min-h-0' : 'h-full')}
     >
       {head === undefined ? null : (
         <div
@@ -830,8 +872,10 @@ export const WindowedRows = <Row,>({
         </div>
       )}
       <div
+        ref={rowsBox}
         role={head === undefined ? undefined : 'rowgroup'}
-        className="relative"
+        // Fitted rows that flow keep what hangs past them (a phone's controls' wider press areas) from making the list scroll.
+        className={cn('relative', measureFlow && 'overflow-y-clip')}
         // The rows' own box, between the head and the foot: where a drag measures its rows from.
         data-rows=""
         // A row can tell it is windowed, at a fixed height, from flowing at the height of its words.

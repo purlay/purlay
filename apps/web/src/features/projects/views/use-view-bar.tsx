@@ -1010,14 +1010,30 @@ const nameOf = (
     ? t(standardView(id).label)
     : (views.find((view) => view.id === id)?.name ?? t(standardView('list').label));
 
-/** The same object while its value is the same: what the screen memoises its toolbar on. */
-const useStable = <T,>(value: T): T => {
+/**
+ * The same object while its value is the same: what the screen memoises its toolbar on. A new value keeps each part that did
+ * not change, so a new grouping leaves the sort, the columns and the filter the same objects, and the List sorts nothing again
+ * for it (D-445).
+ */
+const useStable = <T extends object>(value: T): T => {
   const held = useRef(value);
   const key = JSON.stringify(value);
   const heldKey = useRef(key);
   if (heldKey.current !== key) {
     heldKey.current = key;
-    held.current = value;
+    held.current = sharingParts(held.current, value);
   }
   return held.current;
+};
+
+/** `now`, with every part of it that says what the same part of `was` says taken from `was`. */
+const sharingParts = <T extends object>(was: T, now: T): T => {
+  const before = new Map<string, unknown>(Object.entries(was));
+  const kept = Object.fromEntries(
+    Object.entries(now).map(([part, value]: [string, unknown]) => {
+      const same = before.get(part);
+      return [part, JSON.stringify(same) === JSON.stringify(value) ? same : value];
+    }),
+  );
+  return { ...now, ...kept };
 };

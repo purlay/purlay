@@ -1,0 +1,49 @@
+# D-441. Projects loading and error states keep the screen's shape and say one thing
+
+**Decided (the owner, 2026-12-19: fix group C of the Projects UI audit of 2026-12-18, F6–F8).** The audit measured three gaps
+against UX §9 and §13. A project's screen loaded as eight table rows at the top of the page, with no head, views bar, toolbar or
+summary, so the rows moved down about 420 px under a head that appeared from nothing (CLS could not see it: the skeleton was
+replaced, not moved). Every Projects page shifted 0.0044 as the sidebar's Archived section was pushed down by the projects
+arriving, and the item panel shifted a further 0.004–0.008 as its description, dependencies and mentions replaced one-bar
+skeletons, two of three runs over D-369's CLS ≤ 0.01. The error states disagreed: the item route and the item opened on the
+Overview drew a framed card with a secondary Retry, no Request ID and a 24 px gutter; the Overview's Retry was a second primary
+beside New project; My work said "check your connection" for a server's failure.
+
+**What changed.**
+- **A screen loads in its own shape.** A project's screen (and the items with no project) draws, while it is read, its head as
+  lines at their heights (crumbs, the title's line, the meta line), the real views bar and toolbar, the summary strip's frame,
+  then the view's skeleton where the view will be. The head's lines are drawn as the head's places are (health, lead, due date,
+  stage, progress), and the line under the views bar that says how a view is made stands while the saved views are read, for
+  whoever may make one, as it will for a project with none. The item route (`/projects/i/:id`) draws the same screen with the
+  panel's shape beside it, as it is sent on to its project with the item open; a project opened with `?item=` does too, and the
+  panel that lands then does not slide in a second time.
+- **My work loads in its shape:** the lede's figures as bars beside the workspace's day, the toolbar's search box, the rows in
+  the list's frame.
+- **A Markdown description waits for its renderer as the renderer draws it**, each paragraph a block with the renderer's gap,
+  not an empty line between, so it does not lose a line's height when the renderer comes.
+- **The item panel's sections wait in their shapes.** The description its heading and the room of an empty field; the
+  dependencies their three groups by name, each a line; the mentions the empty note's frame, its words unseen holding its height.
+  A description or a list longer than that still grows when it lands: its length is not known before.
+- **A sidebar section under a list that waits waits with it** (`module-nav.tsx`, every module), and appears once the list has
+  landed or failed; a folded section is drawn, its height does not depend on its rows.
+- **One error state in Projects**, `WorkError`: what failed, why in the words of whose failure it was (the server's "Something
+  went wrong on our side", the connection's only for a request that did not reach the server), Retry, and the Request ID where
+  the server answered with one. Retry is the surface's primary unless the surface already shows one (the Overview's New project
+  for a person who may make one, My work's New item), and then it is the secondary. The item route draws it in the page's own
+  frame and gutter; the item opened on the Overview draws it in its marked section, not in a card within the section.
+
+**Measured** (`layout-shift`, 3 runs at 1440, the preview world): every Projects page and the panel now shift at most 0.0077,
+from 0.0045–0.0144 before. What remains is what is not known before the data: a meta line that fits on one line where the
+waiting one wraps (0.0033), an empty project with no meta line or summary (0.0032), and a description or a dependency longer
+than the emptiest form (0.0065–0.0077). A project with views of its own loses the line under the views bar when they land
+(0.0045): the line stands while they are read because most projects have none.
+
+**Rejected.** Changing the shared `ErrorState` (`ui/states.tsx`) instead: about thirty chat, settings and administration screens
+draw it, and the audit was of Projects; those screens are left as they are. Reserving the sidebar's projects list a fixed
+height: the number of projects is not known before they are read, so any height is wrong for most workspaces. Hiding the panel's
+lower sections until the item's whole record has come: the sub-items are already known from the project, and holding them back
+would show less sooner for the sake of a shift the shaped waits already remove.
+
+**Cost of reversing.** Each part is local to its component (`project-screen.tsx`, `project-head.tsx`, `summary-strip.tsx`,
+`item-route.tsx`, `opened-item.tsx`, the panel's sections, `markdown-text.tsx`, `my-work-screen.tsx`, `use-view-bar.tsx`,
+`module-nav.tsx`, `work-states.tsx`); no data, contract or token is touched.

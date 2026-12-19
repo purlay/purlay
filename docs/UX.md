@@ -2058,8 +2058,12 @@ offered yet. An archived project is read, never changed, until restored.
 
 **Buttons and states.** A primary action that takes more than a moment shows its wait after 200 ms, turns green with what it
 made for a moment and offers *Try again* on a refusal (D-380); a disabled primary is grey; a secondary (white) button under the pointer takes `button-secondary-hover`, a lighter step than the ghost's `button-hover` in light (D-435). Loading shows a skeleton of the
-screen's own shape (a tree's indentation, a board's columns, the dashboard's cards); nothing shifts when data arrives. An
-error says what failed with **Retry**, and a failed request names its *Request ID*. Empty is said once with its one action.
+screen's own shape (a tree's indentation, a board's columns, the dashboard's cards); nothing shifts when data arrives. A
+project's screen waits as its head's lines, the views bar and toolbar, the summary's frame and the view's skeleton, and an item
+arriving open waits as the panel's shape; each panel section waits at the height of its emptiest form (D-441). An error says
+what failed, in the words of whose failure it was (the server's *on our side*, the connection's only when the request did not
+reach the server), with **Retry**: the primary unless the surface already shows one, then the secondary (D-441); a failed
+request names its *Request ID*. Empty is said once with its one action.
 
 **Keyboard.** One Tab stop for each list (the rail, the sidebar, the views bar, the List, the Board's columns); the single keys are
 §7's. Every pointer action has a key; drag has Alt+arrows and the item menu's Move up and Move down.

@@ -1,0 +1,334 @@
+/**
+ * The List's cells edited in place (D-448) end to end, with real keys against the real API:
+ *
+ * - a title renamed in place is the server's row, and still the row's title after a reload; Shift+Escape puts it back, sending
+ *   nothing and reading no channel; an estimate is typed in its own words and saved in minutes; a real double-click on the
+ *   title opens the panel and edits the title, the focus in the field;
+ * - Alt+↓ while a title is edited goes to the next unread place, and the words typed are saved on the way;
+ * - a change that never reaches the server puts the cell back, says so with Try again, which sends it when it can;
+ * - a row is carried from its grip alone: a press on its title is a click;
+ * - a guest's change sent straight to the API is refused, whatever a page draws;
+ * - axe finds nothing with an editor open.
+ */
+import type { Locator, Page } from '@playwright/test';
+import type { WorkItem } from '@purlay/types';
+import { expect, test, workspaceFor } from './fixtures';
+import { admitGuest } from './guest-fixture';
+import { gripX, itemRow, makeProject, populate, projectReady, snapshotOf } from './projects-world';
+import { isNarrow, skipReleaseNotes, uniqueName } from './support';
+
+const WITH_ESTIMATE = '?cols=status,assignee,due,priority,estimate';
+
+/** Into a leaf row's Item cell by the keys, as a person comes to it: the row, then → (D-446). */
+const ontoTitle = async (page: Page, row: Locator): Promise<void> => {
+  await row.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(row.locator('[data-cell="title"]')).toBeFocused();
+};
+
+/** The aria-label of the field that has the focus. */
+const fieldOfFocus = (page: Page): Promise<string | null> =>
+  page.evaluate(() =>
+    document.activeElement instanceof HTMLInputElement
+      ? (document.activeElement.getAttribute('aria-label') ??
+        document.activeElement.labels?.[0]?.textContent ??
+        null)
+      : null,
+  );
+
+test.describe('the List’s cells edited in place (D-448)', () => {
+  test.beforeEach(({ page }) => {
+    // A phone's rows have no cells: its items are edited in the panel.
+    test.skip(isNarrow(page), 'edited at a desk');
+  });
+
+  test('a title renamed in place is the server’s, after a reload too; Shift+Escape sends nothing and reads nothing; an estimate is saved in minutes; axe finds nothing open', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+    room,
+    expectNoAxe,
+  }) => {
+    const owner = api('dogancan');
+    const name = uniqueName('Yerinde depo');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name, {
+      leadId: tenant.userIds.dogancan,
+    });
+    await populate(owner, tenant.workspaceId, made, tenant.userIds.dogancan);
+    // A channel left unread: Shift+Escape in the field is the field's, never "mark all read" (D-238).
+    const unread = await room({
+      members: ['dogancan', 'alice'],
+      messages: [{ by: 'alice', text: 'Sayım tutanağı hazır mı?' }],
+    });
+    const unreadCount = async (): Promise<number | undefined> => {
+      const channels = await owner.get<{ id: string; state: { unreadCount: number } | null }[]>(
+        `/api/workspaces/${tenant.workspaceId}/channels`,
+      );
+      return channels.find((channel) => channel.id === unread.id)?.state?.unreadCount;
+    };
+    expect(await unreadCount()).toBe(1);
+    await signIn();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`${made.path}${WITH_ESTIMATE}`);
+    await projectReady(page, name);
+    const row = itemRow(page, 'Kira sözleşmesi');
+    const itemId = await row.getAttribute('data-item-id');
+    if (itemId === null) throw new Error('no item row');
+    const same = page.locator(`[data-item-id="${itemId}"]`);
+    const key = (await row.locator('[data-cell="title"]').innerText()).split('\n')[0] ?? '';
+
+    // Shift+Escape: the edit is put back and nothing is sent.
+    const patches: string[] = [];
+    page.on('request', (request) => {
+      if (request.method() === 'PATCH' && request.url().includes('/work-items/'))
+        patches.push(request.url());
+    });
+    await ontoTitle(page, same);
+    await page.keyboard.press('F2');
+    expect(await fieldOfFocus(page)).toBe(`Title of ${key}`);
+    await expectNoAxe(page.getByRole('main'));
+    await page.keyboard.type('Bir şey');
+    await page.keyboard.press('Shift+Escape');
+    await expect(page.locator('[data-cell-editor]')).toHaveCount(0);
+    await expect(same.locator('[data-cell="title"]')).toBeFocused();
+    expect(patches).toEqual([]);
+    await expect(page.getByText('All channels are marked read.')).toHaveCount(0);
+    expect(await unreadCount()).toBe(1);
+
+    // F2 on the cell, the words typed over, Enter: the server's row, and the cell has the focus back.
+    await page.keyboard.press('F2');
+    await page.keyboard.type('Kira sözleşmesi — İmzalı');
+    await page.keyboard.press('Enter');
+    await expect(same.locator('[data-cell="title"]')).toBeFocused();
+    await expect(page.getByText(`Title of ${key} set to “Kira sözleşmesi — İmzalı”`)).toBeVisible();
+    await expect
+      .poll(async () => {
+        const items = await snapshotOf(owner, tenant.workspaceId, made.detail.id);
+        return items.find((each) => each.id === itemId)?.title;
+      })
+      .toBe('Kira sözleşmesi — İmzalı');
+
+    // The estimate: a click opens it, h:mm is read, the server holds minutes.
+    await same.locator('[data-cell="estimate"]').click();
+    expect(await fieldOfFocus(page)).toBe(`Estimate of ${key}`);
+    await expectNoAxe(page.getByRole('main'));
+    await page.keyboard.type('1:30');
+    await page.keyboard.press('Enter');
+    await expect(same.locator('[data-cell="estimate"]')).toHaveText('1h 30m');
+    await expect
+      .poll(async () => {
+        const item = await owner.get<WorkItem>(
+          `/api/workspaces/${tenant.workspaceId}/work-items/${itemId}`,
+        );
+        return item.estimateMinutes;
+      })
+      .toBe(90);
+
+    await page.reload();
+    await projectReady(page, name);
+    await expect(same.locator('[data-cell="title"]')).toContainText('Kira sözleşmesi — İmzalı');
+    await expect(same.locator('[data-cell="estimate"]')).toHaveText('1h 30m');
+
+    // A real double-click on the title, as the prototype has it: its first click opens the item's panel, the second
+    // edits the title in place, with the focus in the field and not in the panel; the panel stays open beside it.
+    await same.getByText('Kira sözleşmesi — İmzalı').dblclick();
+    await expect(page).toHaveURL(/[?&]item=/);
+    const field = page.getByRole('textbox', { name: `Title of ${key}` });
+    await expect(field).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type('Kira sözleşmesi — Arşivde');
+    await page.keyboard.press('Enter');
+    await expect(same.locator('[data-cell="title"]')).toContainText('Kira sözleşmesi — Arşivde');
+    await expect(page).toHaveURL(/[?&]item=/);
+    await expect
+      .poll(async () => {
+        const items = await snapshotOf(owner, tenant.workspaceId, made.detail.id);
+        return items.find((each) => each.id === itemId)?.title;
+      })
+      .toBe('Kira sözleşmesi — Arşivde');
+    // Nothing on the way read the channel left unread.
+    expect(await unreadCount()).toBe(1);
+  });
+
+  test('Alt+↓ while a title is edited goes to the next unread place, and the words typed are saved on the way', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+    room,
+  }) => {
+    const owner = api('dogancan');
+    const name = uniqueName('Okunmamış depo');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name, {
+      leadId: tenant.userIds.dogancan,
+    });
+    await populate(owner, tenant.workspaceId, made, tenant.userIds.dogancan);
+    await room({
+      members: ['dogancan', 'alice'],
+      messages: [{ by: 'alice', text: 'Raflar geldi mi?' }],
+    });
+    await signIn();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(made.path);
+    await projectReady(page, name);
+    const row = itemRow(page, 'Forklift kiralama');
+    const itemId = await row.getAttribute('data-item-id');
+    if (itemId === null) throw new Error('no item row');
+    await ontoTitle(page, row);
+    await page.keyboard.press('F2');
+    const field = page.getByRole('textbox', { name: /^Title of / });
+    await expect(field).toBeFocused();
+    await page.keyboard.type('Forklift kiralama — iki gün');
+    await expect(field).toHaveValue('Forklift kiralama — iki gün');
+    await page.keyboard.press('Alt+ArrowDown');
+    await expect(page).toHaveURL(/\/c\/[0-9a-f-]{36}/);
+    await expect
+      .poll(async () => {
+        const item = await owner.get<WorkItem>(
+          `/api/workspaces/${tenant.workspaceId}/work-items/${itemId}`,
+        );
+        return item.title;
+      })
+      .toBe('Forklift kiralama — iki gün');
+  });
+
+  test('a change that never reaches the server puts the cell back and says so; Try again sends it', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    const owner = api('dogancan');
+    const name = uniqueName('Kopuk depo');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name, {
+      leadId: tenant.userIds.dogancan,
+    });
+    await populate(owner, tenant.workspaceId, made, tenant.userIds.dogancan);
+    await signIn();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`${made.path}${WITH_ESTIMATE}`);
+    await projectReady(page, name);
+    const row = itemRow(page, 'Yangın tüpü denetimi');
+    const itemId = await row.getAttribute('data-item-id');
+    if (itemId === null) throw new Error('no item row');
+    const same = page.locator(`[data-item-id="${itemId}"]`);
+    const was = await same.locator('[data-cell="estimate"]').innerText();
+    const cut = `**/work-items/${itemId}`;
+    await page.route(cut, (route) =>
+      route.request().method() === 'PATCH' ? route.abort('internetdisconnected') : route.continue(),
+    );
+    await same.locator('[data-cell="estimate"]').click();
+    await page.keyboard.type('3h');
+    await page.keyboard.press('Enter');
+    const said = page.getByText(/^Couldn’t save the estimate of .+\. Check your connection\.$/);
+    await expect(said).toBeVisible();
+    await expect(same.locator('[data-cell="estimate"]')).toHaveText(was);
+    // Said once: in the toast, not again beside the row.
+    await expect(same.getByText(/connection/)).toHaveCount(0);
+    await page.unroute(cut);
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(same.locator('[data-cell="estimate"]')).toHaveText('3h');
+    await expect
+      .poll(async () => {
+        const item = await owner.get<WorkItem>(
+          `/api/workspaces/${tenant.workspaceId}/work-items/${itemId}`,
+        );
+        return item.estimateMinutes;
+      })
+      .toBe(180);
+  });
+
+  test('a row is carried from its grip alone: pressed on its title it stays, and the grip lifts it', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    const owner = api('dogancan');
+    const name = uniqueName('Tutamaç depo');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name, {
+      leadId: tenant.userIds.dogancan,
+    });
+    await populate(owner, tenant.workspaceId, made, tenant.userIds.dogancan);
+    await signIn();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(made.path);
+    await projectReady(page, name);
+    const row = itemRow(page, 'Kira sözleşmesi');
+    // A carried row leaves its place in the gap, hidden from a screen reader.
+    const place = page.locator('[data-item-row][aria-hidden="true"]');
+    const title = await row.getByText('Kira sözleşmesi').boundingBox();
+    if (title === null) throw new Error('no title');
+    await page.mouse.move(title.x + 20, title.y + title.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(title.x + 20, title.y + title.height / 2 + 12, { steps: 3 });
+    await page.mouse.move(title.x + 20, title.y + 80, { steps: 6 });
+    await expect(place).toHaveCount(0);
+    await page.mouse.up();
+    // That press was a click: the item's panel opened. Closed, the List is as it was.
+    await page.keyboard.press('Escape');
+
+    const x = await gripX(page, 'Kira sözleşmesi');
+    await expect(row.locator('[data-drag-handle]')).toHaveCSS('cursor', 'grab');
+    await page.mouse.move(x, title.y + title.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x, title.y + title.height / 2 + 12, { steps: 3 });
+    await page.mouse.move(x, title.y + 80, { steps: 6 });
+    await expect(place).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+    await expect(place).toHaveCount(0);
+  });
+});
+
+test('a guest’s change of an item sent straight to the API is refused', async ({
+  newcomer,
+  world,
+}) => {
+  test.setTimeout(120_000);
+  const owner = await newcomer('edit-owner');
+  const guest = await newcomer('edit-guest');
+  const workspace = await workspaceFor(owner);
+  const made = await makeProject(owner.api, workspace, uniqueName('Misafir depo'));
+  const stage = made.stages[0];
+  if (stage === undefined) throw new Error('the project has no stages');
+  const item = await owner.api.post<WorkItem>(`/api/workspaces/${workspace.id}/work-items`, {
+    title: 'Raf sistemi kurulumu',
+    projectId: made.detail.id,
+    parentId: stage.id,
+  });
+  const channel = await owner.api.post<{ id: string }>(`/api/workspaces/${workspace.id}/channels`, {
+    name: uniqueName('misafir'),
+  });
+  await admitGuest(
+    world.database,
+    workspace.id,
+    owner.userId,
+    guest.userId,
+    [channel.id],
+    ['projects'],
+  );
+  // The page draws nothing to edit: the cells say they are read-only, F2 opens no editor.
+  const page = await guest.page();
+  await skipReleaseNotes(page.context());
+  await page.goto(made.path);
+  await projectReady(page, made.detail.name);
+  const row = itemRow(page, 'Raf sistemi kurulumu');
+  await expect(row.locator('[data-cell="title"]')).toHaveAttribute('aria-readonly', 'true');
+  await expect(row.locator('[data-drag-handle]')).toHaveCount(0);
+  await ontoTitle(page, row);
+  await page.keyboard.press('F2');
+  await expect(page.locator('[data-cell-editor]')).toHaveCount(0);
+  // Sent straight to the API, the change is refused.
+  await expect(
+    guest.api.patch(`/api/workspaces/${workspace.id}/work-items/${item.id}`, {
+      title: 'Misafirin adı',
+      expectedUpdatedAt: item.updatedAt,
+    }),
+  ).rejects.toThrow(/answered 403/);
+  const after = await owner.api.get<WorkItem>(
+    `/api/workspaces/${workspace.id}/work-items/${item.id}`,
+  );
+  expect(after.title).toBe('Raf sistemi kurulumu');
+});

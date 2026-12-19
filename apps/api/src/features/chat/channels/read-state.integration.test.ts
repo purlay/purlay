@@ -10,7 +10,7 @@ import {
   type Transaction,
 } from '@purlay/db';
 import { fixedClock } from '../../../platform/clock';
-import { requireChannelById, type ChannelContext } from './guard';
+import { requireChannelById, withinMessageHistory, type ChannelContext } from './guard';
 import { requireWorkspaceMembership } from '../../../platform/tenancy';
 import { aChannelWith, aConversation, aMessageIn } from '../../../testing/conversations';
 import type { TestUser } from '../../../testing/users';
@@ -540,11 +540,283 @@ describe('integration: marking every channel read is set-based', () => {
     expect(many).toBeLessThanOrEqual(7);
   });
 
+  type Kind =
+    | 'fresh'
+    | 'behind'
+    | 'scoped'
+    | 'caught-up'
+    | 'replied'
+    | 'empty'
+    | 'ahead'
+    | 'conversation'
+    | 'before-history';
+
+  /** Older than a guest's history floor: their admission and their joining both come later. */
+  const BEFORE_HISTORY = new Date('2025-06-01T00:00:00.000Z');
+
+  /**
+   * Two readers alike — members, or guests whose history starts at their admission — in a channel of
+   * each kind. One marks every channel read; the other reads each channel by itself to the newest
+   * message they can see. What each leaves must be the same.
+   */
+  const expectTheSetToMatchEach = async (
+    db: Transaction,
+    readers: 'members' | 'guests',
+    kinds: readonly Kind[],
+  ): Promise<void> => {
+    // The writer owns the workspace, so either reader can be made a guest.
+    const { workspaceId, users } = await aConversation(db, 'eq-writer', 'eq-set', 'eq-each');
+    const [writer, bySet, byEach] = users as [TestUser, TestUser, TestUser];
+    if (readers === 'guests') {
+      await db
+        .updateTable('workspace_members')
+        .set({
+          access_kind: 'guest',
+          guest_since: new Date('2026-01-01T00:00:00.000Z'),
+          guest_modules: ['chat'],
+        })
+        .where('workspace_id', '=', workspaceId)
+        .where('user_id', 'in', [bySet.userId, byEach.userId])
+        .execute();
+    }
+    const backdated = async (messageId: string): Promise<string> => {
+      await db
+        .updateTable('messages')
+        .set({ created_at: BEFORE_HISTORY })
+        .where('id', '=', messageId)
+        .execute();
+      return messageId;
+    };
+    // A conversation of three: the readers can share it, as they share a channel.
+    const aGroupConversation = async (): Promise<string> => {
+      const channel = await db
+        .insertInto('channels')
+        .values({
+          workspace_id: workspaceId,
+          type: 'direct_message',
+          dm_key: [bySet.userId, byEach.userId, writer.userId].sort().join(':'),
+          created_by: writer.userId,
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      await db
+        .insertInto('channel_members')
+        .values(
+          [bySet, byEach, writer].map((user) => ({
+            channel_id: channel.id,
+            user_id: user.userId,
+          })),
+        )
+        .execute();
+      return channel.id;
+    };
+    const channels: { kind: Kind; channelId: string }[] = [];
+    for (const kind of kinds) {
+      const channelId =
+        kind === 'conversation'
+          ? await aGroupConversation()
+          : await aChannelWith(db, workspaceId, kind, bySet, byEach, writer);
+      channels.push({ kind, channelId });
+      if (kind === 'empty') {
+        // A count with no message left to read past: answered as it is, and nothing is written.
+        await db
+          .updateTable('channel_members')
+          .set({ unread_count: 2, unread_mention_count: 1 })
+          .where('channel_id', '=', channelId)
+          .execute();
+        continue;
+      }
+      // A guest's channel starts with a message from before their history: never theirs to read.
+      if (readers === 'guests')
+        await backdated(await aMessageIn(db, { workspaceId, channelId }, writer));
+      // Every message of this one is from before it, so a guest has none to read past.
+      const seeded = async (parentId?: string): Promise<string> => {
+        const id = await aMessageIn(
+          db,
+          { workspaceId, channelId },
+          writer,
+          parentId === undefined ? {} : { parentId },
+        );
+        return kind === 'before-history' ? await backdated(id) : id;
+      };
+      const root = await seeded();
+      const second = await seeded();
+      const reply = await seeded(root);
+      const newest = await seeded();
+      const placements: Record<Kind, string | null> = {
+        fresh: null,
+        behind: root,
+        scoped: root,
+        'caught-up': newest,
+        replied: second,
+        empty: null,
+        // Read to the newest, with a thread baseline recorded beyond it: still nothing to move.
+        ahead: newest,
+        conversation: root,
+        'before-history': null,
+      };
+      const beyond = Bun.randomUUIDv7();
+      for (const user of [bySet, byEach]) {
+        await db
+          .updateTable('channel_members')
+          .set({
+            last_read_message_id: placements[kind],
+            unread_count: 2,
+            unread_mention_count: kind === 'replied' ? 2 : 1,
+          })
+          .where('channel_id', '=', channelId)
+          .where('user_id', '=', user.userId)
+          .execute();
+        await db
+          .insertInto('notifications')
+          .values({
+            user_id: user.userId,
+            workspace_id: workspaceId,
+            channel_id: channelId,
+            message_id: root,
+            type: kind === 'conversation' ? 'direct_message' : 'mention',
+          })
+          .execute();
+        await db
+          .insertInto('notifications')
+          .values({
+            user_id: user.userId,
+            workspace_id: workspaceId,
+            channel_id: channelId,
+            message_id: reply,
+            type: 'thread_reply',
+          })
+          .execute();
+        if (kind === 'ahead') {
+          await db
+            .insertInto('channel_read_scopes')
+            .values({
+              channel_id: channelId,
+              user_id: user.userId,
+              unread_since: new Date('2026-01-01T00:00:00.000Z'),
+              unread_history_from: null,
+              thread_read_baseline_id: beyond,
+            })
+            .execute();
+        }
+        if (kind === 'scoped') {
+          await db
+            .insertInto('channel_read_scopes')
+            .values({
+              channel_id: channelId,
+              user_id: user.userId,
+              unread_since: new Date('2026-01-01T00:00:00.000Z'),
+              unread_history_from: root,
+              thread_read_baseline_id: second,
+            })
+            .execute();
+        }
+      }
+    }
+    // One channel with nothing unread must stay out of both.
+    const quiet = await aChannelWith(db, workspaceId, 'quiet', bySet, byEach, writer);
+    await aMessageIn(db, { workspaceId, channelId: quiet }, writer);
+
+    const outcomes = await markAllRead(
+      db,
+      clock,
+      await requireWorkspaceMembership(db, bySet.userId, workspaceId),
+    );
+    const reference = new Map<string, Awaited<ReturnType<typeof markRead>>>();
+    for (const { channelId } of [...channels].sort((a, b) =>
+      a.channelId.localeCompare(b.channelId),
+    )) {
+      // The newest message this reader can see: a guest's history starts at their admission.
+      const newest = await db
+        .selectFrom('messages')
+        .select('id')
+        .where('channel_id', '=', channelId)
+        .where(withinMessageHistory(db, await requireChannelById(db, byEach.userId, channelId)))
+        .orderBy('id', 'desc')
+        .limit(1)
+        .executeTakeFirst();
+      if (newest === undefined) {
+        const member = await db
+          .selectFrom('channel_members')
+          .select(['last_read_message_id', 'unread_count', 'unread_mention_count', 'state_version'])
+          .where('channel_id', '=', channelId)
+          .where('user_id', '=', byEach.userId)
+          .executeTakeFirstOrThrow();
+        reference.set(channelId, {
+          moved: false,
+          version: member.state_version,
+          state: {
+            lastReadMessageId: member.last_read_message_id,
+            unreadCount: member.unread_count,
+            unreadMentionCount: member.unread_mention_count,
+          },
+        });
+        continue;
+      }
+      reference.set(
+        channelId,
+        await markRead(
+          db,
+          clock,
+          await requireChannelById(db, byEach.userId, channelId),
+          newest.id,
+          { includeUnnotifiedReplies: true },
+        ),
+      );
+    }
+
+    // Every channel with a count is answered, the empty one as it is; the quiet one is not.
+    expect(outcomes.map((outcome) => outcome.channelId)).toEqual(
+      channels.map((channel) => channel.channelId).sort(),
+    );
+    for (const outcome of outcomes) {
+      const expected = reference.get(outcome.channelId);
+      if (expected === undefined) throw new Error(`no reference for ${outcome.channelId}`);
+      expect({ moved: outcome.moved, version: outcome.version, state: outcome.state }).toEqual(
+        expected,
+      );
+    }
+    // Both branches are exercised, not just agreed on: these stay where they were, the rest move.
+    const stayed = new Set<Kind>(['caught-up', 'empty', 'ahead', 'before-history']);
+    for (const { kind, channelId } of channels) {
+      expect(outcomes.find((outcome) => outcome.channelId === channelId)?.moved).toBe(
+        !stayed.has(kind),
+      );
+    }
+    const leftFor = async (user: TestUser): Promise<unknown> => ({
+      members: await db
+        .selectFrom('channel_members')
+        .select([
+          'channel_id',
+          'last_read_message_id',
+          'unread_count',
+          'unread_mention_count',
+          'state_version',
+        ])
+        .where('user_id', '=', user.userId)
+        .orderBy('channel_id')
+        .execute(),
+      scopes: await db
+        .selectFrom('channel_read_scopes')
+        .select(['channel_id', 'unread_since', 'unread_history_from', 'thread_read_baseline_id'])
+        .where('user_id', '=', user.userId)
+        .orderBy('channel_id')
+        .execute(),
+      notifications: (
+        await db
+          .selectFrom('notifications')
+          .select(['channel_id', 'message_id', 'read_at'])
+          .where('user_id', '=', user.userId)
+          .orderBy('message_id')
+          .execute()
+      ).map((row) => ({ ...row, read: row.read_at !== null })),
+    });
+    expect(await leftFor(bySet)).toEqual(await leftFor(byEach));
+  };
+
   test('leaves exactly what reading each channel by itself leaves, scopes, notifications and versions included', async () => {
     await withRollback(async (db) => {
-      const { workspaceId, users } = await aConversation(db, 'eq-set', 'eq-each', 'eq-writer');
-      const [bySet, byEach, writer] = users as [TestUser, TestUser, TestUser];
-      const kinds = [
+      await expectTheSetToMatchEach(db, 'members', [
         'fresh',
         'behind',
         'scoped',
@@ -552,194 +824,23 @@ describe('integration: marking every channel read is set-based', () => {
         'replied',
         'empty',
         'ahead',
-      ] as const;
-      const channels: { kind: (typeof kinds)[number]; channelId: string }[] = [];
-      for (const kind of kinds) {
-        const channelId = await aChannelWith(db, workspaceId, kind, bySet, byEach, writer);
-        channels.push({ kind, channelId });
-        if (kind === 'empty') {
-          // A count with no message left to read past: answered as it is, and nothing is written.
-          await db
-            .updateTable('channel_members')
-            .set({ unread_count: 2, unread_mention_count: 1 })
-            .where('channel_id', '=', channelId)
-            .execute();
-          continue;
-        }
-        const root = await aMessageIn(db, { workspaceId, channelId }, writer);
-        const second = await aMessageIn(db, { workspaceId, channelId }, writer);
-        const reply = await aMessageIn(db, { workspaceId, channelId }, writer, { parentId: root });
-        const newest = await aMessageIn(db, { workspaceId, channelId }, writer);
-        const placements: Record<(typeof kinds)[number], string | null> = {
-          fresh: null,
-          behind: root,
-          scoped: root,
-          'caught-up': newest,
-          replied: second,
-          empty: null,
-          // Read to the newest, with a thread baseline recorded beyond it: still nothing to move.
-          ahead: newest,
-        };
-        const beyond = Bun.randomUUIDv7();
-        for (const user of [bySet, byEach]) {
-          await db
-            .updateTable('channel_members')
-            .set({
-              last_read_message_id: placements[kind],
-              unread_count: 2,
-              unread_mention_count: kind === 'replied' ? 2 : 1,
-            })
-            .where('channel_id', '=', channelId)
-            .where('user_id', '=', user.userId)
-            .execute();
-          await db
-            .insertInto('notifications')
-            .values({
-              user_id: user.userId,
-              workspace_id: workspaceId,
-              channel_id: channelId,
-              message_id: root,
-              type: 'mention',
-            })
-            .execute();
-          await db
-            .insertInto('notifications')
-            .values({
-              user_id: user.userId,
-              workspace_id: workspaceId,
-              channel_id: channelId,
-              message_id: reply,
-              type: 'thread_reply',
-            })
-            .execute();
-          if (kind === 'ahead') {
-            await db
-              .insertInto('channel_read_scopes')
-              .values({
-                channel_id: channelId,
-                user_id: user.userId,
-                unread_since: new Date('2026-01-01T00:00:00.000Z'),
-                unread_history_from: null,
-                thread_read_baseline_id: beyond,
-              })
-              .execute();
-          }
-          if (kind === 'scoped') {
-            await db
-              .insertInto('channel_read_scopes')
-              .values({
-                channel_id: channelId,
-                user_id: user.userId,
-                unread_since: new Date('2026-01-01T00:00:00.000Z'),
-                unread_history_from: root,
-                thread_read_baseline_id: second,
-              })
-              .execute();
-          }
-        }
-      }
-      // One channel with nothing unread must stay out of both.
-      const quiet = await aChannelWith(db, workspaceId, 'quiet', bySet, byEach, writer);
-      await aMessageIn(db, { workspaceId, channelId: quiet }, writer);
+        'conversation',
+      ]);
+    });
+  });
 
-      const outcomes = await markAllRead(
-        db,
-        clock,
-        await requireWorkspaceMembership(db, bySet.userId, workspaceId),
-      );
-      const reference = new Map<string, Awaited<ReturnType<typeof markRead>>>();
-      for (const { channelId } of [...channels].sort((a, b) =>
-        a.channelId.localeCompare(b.channelId),
-      )) {
-        const newest = await db
-          .selectFrom('messages')
-          .select('id')
-          .where('channel_id', '=', channelId)
-          .orderBy('id', 'desc')
-          .limit(1)
-          .executeTakeFirst();
-        if (newest === undefined) {
-          const member = await db
-            .selectFrom('channel_members')
-            .select([
-              'last_read_message_id',
-              'unread_count',
-              'unread_mention_count',
-              'state_version',
-            ])
-            .where('channel_id', '=', channelId)
-            .where('user_id', '=', byEach.userId)
-            .executeTakeFirstOrThrow();
-          reference.set(channelId, {
-            moved: false,
-            version: member.state_version,
-            state: {
-              lastReadMessageId: member.last_read_message_id,
-              unreadCount: member.unread_count,
-              unreadMentionCount: member.unread_mention_count,
-            },
-          });
-          continue;
-        }
-        reference.set(
-          channelId,
-          await markRead(
-            db,
-            clock,
-            await requireChannelById(db, byEach.userId, channelId),
-            newest.id,
-            { includeUnnotifiedReplies: true },
-          ),
-        );
-      }
-
-      // Every channel with a count is answered, the empty one as it is; the quiet one is not.
-      expect(outcomes.map((outcome) => outcome.channelId)).toEqual(
-        channels.map((channel) => channel.channelId).sort(),
-      );
-      for (const outcome of outcomes) {
-        const expected = reference.get(outcome.channelId);
-        if (expected === undefined) throw new Error(`no reference for ${outcome.channelId}`);
-        expect({ moved: outcome.moved, version: outcome.version, state: outcome.state }).toEqual(
-          expected,
-        );
-      }
-      // Both branches are exercised, not just agreed on: these stay where they were, the rest move.
-      const stayed = new Set(['caught-up', 'empty', 'ahead']);
-      for (const { kind, channelId } of channels) {
-        expect(outcomes.find((outcome) => outcome.channelId === channelId)?.moved).toBe(
-          !stayed.has(kind),
-        );
-      }
-      const leftFor = async (user: TestUser): Promise<unknown> => ({
-        members: await db
-          .selectFrom('channel_members')
-          .select([
-            'channel_id',
-            'last_read_message_id',
-            'unread_count',
-            'unread_mention_count',
-            'state_version',
-          ])
-          .where('user_id', '=', user.userId)
-          .orderBy('channel_id')
-          .execute(),
-        scopes: await db
-          .selectFrom('channel_read_scopes')
-          .select(['channel_id', 'unread_since', 'unread_history_from', 'thread_read_baseline_id'])
-          .where('user_id', '=', user.userId)
-          .orderBy('channel_id')
-          .execute(),
-        notifications: (
-          await db
-            .selectFrom('notifications')
-            .select(['channel_id', 'message_id', 'read_at'])
-            .where('user_id', '=', user.userId)
-            .orderBy('message_id')
-            .execute()
-        ).map((row) => ({ ...row, read: row.read_at !== null })),
-      });
-      expect(await leftFor(bySet)).toEqual(await leftFor(byEach));
+  test("a guest's: read to the newest message of their history, never one from before it", async () => {
+    await withRollback(async (db) => {
+      await expectTheSetToMatchEach(db, 'guests', [
+        'fresh',
+        'behind',
+        'scoped',
+        'caught-up',
+        'replied',
+        'empty',
+        'ahead',
+        'before-history',
+      ]);
     });
   });
 });

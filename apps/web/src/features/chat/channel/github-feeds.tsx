@@ -11,6 +11,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   GITHUB_FEED_EVENTS,
+  GITHUB_REPOSITORY_PATTERN,
   type Channel,
   type CreatedGitHubFeed,
   type GitHubFeed,
@@ -28,7 +29,7 @@ import { useCopier } from '../../content/content-ports';
 import { Checkbox } from '../../../ui/checkbox';
 
 /** `CreateGitHubFeedRequest`'s rule, so the common slip is answered before a round trip. */
-const REPOSITORY = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/(?!\.\.?$)[A-Za-z0-9._-]{1,100}$/;
+const REPOSITORY = new RegExp(GITHUB_REPOSITORY_PATTERN);
 
 const sectionTitle = 'text-label font-semibold text-ink';
 

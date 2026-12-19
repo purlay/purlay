@@ -16,9 +16,9 @@ import { externalImageAddress, type ExternalFetch } from '../../../modules/image
 import { messageNotFound, type VisibleMessage } from '../channels/guard';
 import { notHiddenBy } from '../messages/hidden';
 import type { ChatDb } from '../schema';
+import { CARD_TTL_MS } from './unfurl';
 import { previewHtml, WEB_PREVIEW_BYTES_MAX } from './web-preview-html';
 
-const CARD_TTL_MS = 5 * 60 * 1000;
 const NONE_TTL_MS = 60 * 1000;
 const HELD_MAX = 12;
 const Cached = Type.Union([

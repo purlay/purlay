@@ -48,4 +48,29 @@ describe('integration: tables that may not be there', () => {
       ).toEqual(['message_reminders', 'work_items']);
     }, own.db);
   });
+
+  test('asks about a whole list in one statement, however long it is', async () => {
+    await withRollback(async (db) => {
+      let statements = 0;
+      const counted = db.withPlugin({
+        // Building a nested expression also transforms its AST; only a completed result is a SQL call.
+        transformQuery: (args) => args.node,
+        transformResult: (args) => {
+          statements += 1;
+          return Promise.resolve(args.result);
+        },
+      });
+      await sql`drop table message_reminders`.execute(db);
+      const absent = await absentTables(counted, [
+        'users',
+        'message_reminders',
+        'workspaces',
+        'work_items',
+        'channels',
+        'messages',
+      ]);
+      expect(absent).toEqual(['message_reminders']);
+      expect(statements).toBe(1);
+    }, own.db);
+  });
 });

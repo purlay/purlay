@@ -5,7 +5,7 @@
  * where the application is put together; the account code names none of these tables, and runs the hooks inside
  * the erasure's own transaction, at the place these deletes always ran.
  */
-import { tableExists } from '@purlay/db';
+import { absentTables } from '@purlay/db';
 import { hookList, type HookList } from '../../../platform/hooks';
 import type { UserErased } from '../../../modules/users/erasure';
 import { revokeErasedAuthorization } from '../integrations/github-app';
@@ -16,7 +16,7 @@ export const forgetWhatChatKeeps = async (
 ): Promise<void> => {
   // Made by chat's own migration set, so absent from a database migrated without it, where there is nothing to forget.
   // `channel_departures` is how they left a channel, which names them (D-264).
-  for (const table of [
+  const keptByUser = [
     'channel_member_capabilities',
     'channel_access_member_grants',
     'channel_access_controls',
@@ -29,12 +29,14 @@ export const forgetWhatChatKeeps = async (
     'channel_group_channels',
     'channel_level_timers',
     'channel_groups',
-  ] as const) {
-    if (await tableExists(transaction, table)) {
+  ] as const;
+  const absent = new Set(await absentTables(transaction, [...keptByUser, 'webhook_deliveries']));
+  for (const table of keptByUser) {
+    if (!absent.has(table)) {
       await transaction.deleteFrom(table).where('user_id', '=', userId).execute();
     }
   }
-  if (await tableExists(transaction, 'webhook_deliveries')) {
+  if (!absent.has('webhook_deliveries')) {
     await transaction.deleteFrom('webhook_deliveries').where('actor_id', '=', userId).execute();
   }
   await transaction.deleteFrom('saved_searches').where('user_id', '=', userId).execute();

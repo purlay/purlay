@@ -1,5 +1,6 @@
 /**
- * The commit `api-measurements` measures as main, on the runner that measures the change (#1439, D-49).
+ * The commit `api-measurements` measures as main, on the runner that measures the change (#1439, D-49), and that a browser
+ * measuring leg measures as main when the change's numbers regressed twice (D-443), each with its own kept file.
  * A shared runner's floor moves between hosts by more than the latency limit allows, so a number kept from
  * another runner is never the baseline: a pull request measures its base, a queue entry its group's base, and
  * a push to main the last commit whose push passed (kept in the Actions cache), so a regression that reached

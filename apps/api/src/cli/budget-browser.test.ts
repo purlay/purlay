@@ -4,6 +4,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  againstMain,
   HISTORY_LENGTH,
   historyOf,
   judge,
@@ -364,6 +365,203 @@ describe('a regression, measured again alone (D-227)', () => {
     );
     expect(result.code).toBe(0);
     expect(measuredAgain).toBe(false);
+  });
+});
+
+describe('a regression measured twice, judged against main on the same runner (D-443)', () => {
+  const channelSwitch = 'channel switch, median';
+  const keptWith = async (value: number): Promise<string> => {
+    const keep = join(mkdtempSync(join(tmpdir(), 'purlay-budget-keep-')), 'browser.json');
+    const run = {
+      'cold load, median of five': 400,
+      'keystroke to the document, median': 6,
+      'keystroke to the next frame, median': 18,
+      [channelSwitch]: value,
+    };
+    await Bun.write(keep, JSON.stringify({ history: [run, run, run] }));
+    return keep;
+  };
+  const slowerBy = (p50: number, coldLoad = 400): Record<string, unknown> => ({
+    ...wide('chromium-dark'),
+    'cold-load-chromium-dark.json': { elapsed: coldLoad },
+    'channel-switch-chromium-dark.json': { p50 },
+  });
+  const judged = (folder: string, keep: string, ...more: string[]): ReturnType<typeof main> =>
+    main(['--project', 'chromium-dark', '--from', folder, '--keep', keep, ...more]);
+
+  // #1933: a slow runner measured the change slower twice, and main's code as slowly.
+  test('passes numbers that main measured on the same runner as slowly, and keeps nothing', async () => {
+    const keep = await keptWith(140);
+    const before = await Bun.file(keep).text();
+    const result = await judged(
+      folderWith(slowerBy(300)),
+      keep,
+      '--main',
+      folderWith(slowerBy(260, 390)),
+    );
+    expect(result.code).toBe(0);
+    expect(result.lines).toEqual([
+      'cold load, median of five: 400.0 ms, was 400.0 ms',
+      'keystroke to the document, median: 6.0 ms, was 6.0 ms',
+      'keystroke to the next frame, median: 18.0 ms, was 18.0 ms',
+      'channel switch, median: 300.0 ms, was 140.0 ms — REGRESSED',
+      'the numbers regressed; against main measured on this runner:',
+      'cold load, median of five: 400.0 ms, main 390.0 ms (held, not judged)',
+      'keystroke to the document, median: 6.0 ms, main 6.0 ms (held, not judged)',
+      'keystroke to the next frame, median: 18.0 ms, main 18.0 ms (held, not judged)',
+      'channel switch, median: 300.0 ms, main 260.0 ms',
+    ]);
+    // A slow runner's numbers are not adopted: the history stays what normal runners measured.
+    expect(await Bun.file(keep).text()).toBe(before);
+  });
+
+  test('fails numbers past the limit of main on the same runner too, and keeps nothing', async () => {
+    const keep = await keptWith(140);
+    const before = await Bun.file(keep).text();
+    const result = await judged(
+      folderWith(slowerBy(300)),
+      keep,
+      '--main',
+      folderWith(slowerBy(150)),
+    );
+    expect(result.code).toBe(1);
+    expect(result.lines.at(-1)).toBe('channel switch, median: 300.0 ms, main 150.0 ms — REGRESSED');
+    expect(await Bun.file(keep).text()).toBe(before);
+  });
+
+  test('judges against main by the steady factor and the floor of a jump', () => {
+    const verdict = (value: number, mainValue: number): boolean =>
+      againstMain({ [channelSwitch]: value }, { [channelSwitch]: mainValue }, [channelSwitch], 1)
+        .regressed;
+    expect(verdict(150, 100)).toBe(false);
+    expect(verdict(151, 100)).toBe(true);
+    // Under the floor a jump is noise, however many times main's number it is.
+    expect(verdict(20, 5)).toBe(false);
+    expect(verdict(26, 15)).toBe(true);
+  });
+
+  test('does not clear a number that main did not measure on the runner', () => {
+    const result = againstMain(
+      { [channelSwitch]: 300 },
+      { 'cold load, median of five': 400 },
+      [channelSwitch],
+      1,
+    );
+    expect(result.regressed).toBe(true);
+    expect(result.lines.at(-1)).toBe(
+      'channel switch, median: 300.0 ms, main did not measure it here — REGRESSED',
+    );
+  });
+
+  test('does not judge a number that held, however it compares with main', () => {
+    const result = againstMain(
+      { 'cold load, median of five': 400, [channelSwitch]: 150 },
+      { 'cold load, median of five': 100, [channelSwitch]: 140 },
+      [channelSwitch],
+      1,
+    );
+    expect(result.regressed).toBe(false);
+  });
+
+  test('fails when main measured nothing on the runner, rather than passing on a look it did not take', async () => {
+    const keep = await keptWith(140);
+    const result = await judged(folderWith(slowerBy(300)), keep, '--main', folderWith({}));
+    expect(result.code).toBe(1);
+    expect(result.lines.at(-1)).toContain('main was not measured on this runner');
+  });
+
+  test('fails a number this run did not measure: main on the runner cannot explain a measurement that stopped', async () => {
+    const keep = await keptWith(140);
+    const withoutTheSwitch = Object.fromEntries(
+      Object.entries(slowerBy(150)).filter(([name]) => !name.startsWith('channel-switch')),
+    );
+    const result = await judged(
+      folderWith(withoutTheSwitch),
+      keep,
+      '--main',
+      folderWith(slowerBy(150)),
+    );
+    expect(result.code).toBe(1);
+    expect(result.lines.at(-1)).toBe(
+      'channel switch, median: not measured, was 140.0 ms — MISSING',
+    );
+  });
+
+  test('--needs-main asks for main when the numbers regressed on both looks, passes, and keeps nothing', async () => {
+    const keep = await keptWith(140);
+    const before = await Bun.file(keep).text();
+    const folder = folderWith(slowerBy(300));
+    const result = await main(
+      [
+        '--project',
+        'chromium-dark',
+        '--from',
+        folder,
+        '--keep',
+        keep,
+        '--remeasure',
+        '--needs-main',
+      ],
+      () => {
+        // The second look's numbers, written into the folder read, regress too.
+        for (const [name, content] of Object.entries(slowerBy(290)))
+          writeFileSync(join(folder, name), JSON.stringify(content));
+        return Promise.resolve(0);
+      },
+    );
+    expect(result.lines.at(-2)).toBe('channel switch, median: 290.0 ms, was 140.0 ms — REGRESSED');
+    expect(result.code).toBe(0);
+    expect(result.outputs).toEqual({ main: 'true' });
+    expect(await Bun.file(keep).text()).toBe(before);
+  });
+
+  test('--needs-main does not ask for main when the second look held, and keeps that one', async () => {
+    const keep = await keptWith(140);
+    const folder = folderWith(slowerBy(300));
+    const result = await main(
+      [
+        '--project',
+        'chromium-dark',
+        '--from',
+        folder,
+        '--keep',
+        keep,
+        '--remeasure',
+        '--needs-main',
+      ],
+      () => {
+        writeFileSync(
+          join(folder, 'channel-switch-chromium-dark.json'),
+          JSON.stringify({ p50: 150 }),
+        );
+        writeFileSync(
+          join(folder, 'cold-load-chromium-dark.json'),
+          JSON.stringify({ elapsed: 400 }),
+        );
+        writeFileSync(
+          join(folder, 'keystroke-to-paint-chromium-dark.json'),
+          JSON.stringify({ toDocument: { p50: 6 }, toNextFrame: { p50: 18 } }),
+        );
+        return Promise.resolve(0);
+      },
+    );
+    expect(result.code).toBe(0);
+    expect(result.outputs).toBeUndefined();
+    const history = (
+      JSON.parse(await Bun.file(keep).text()) as { history: Record<string, number>[] }
+    ).history;
+    expect(history).toHaveLength(4);
+    expect(history.at(-1)).toMatchObject({ [channelSwitch]: 150 });
+  });
+
+  test('--needs-main still fails a number that stopped: there is nothing for main to clear', async () => {
+    const keep = await keptWith(140);
+    const withoutTheSwitch = Object.fromEntries(
+      Object.entries(slowerBy(150)).filter(([name]) => !name.startsWith('channel-switch')),
+    );
+    const result = await judged(folderWith(withoutTheSwitch), keep, '--needs-main');
+    expect(result.code).toBe(1);
+    expect(result.outputs).toBeUndefined();
   });
 });
 

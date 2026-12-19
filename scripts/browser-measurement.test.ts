@@ -107,12 +107,14 @@ describe('PURLAY_E2E_PERFORMANCE', () => {
 });
 
 interface Step {
+  readonly id?: string;
   readonly name?: string;
   readonly if?: string;
+  readonly 'working-directory'?: string;
   readonly run?: string;
   readonly uses?: string;
   readonly env?: Record<string, string>;
-  readonly with?: Record<string, string>;
+  readonly with?: Record<string, string | boolean>;
 }
 interface Leg {
   readonly project: string;
@@ -174,8 +176,9 @@ describe('the browser job', () => {
   });
 
   // #1713: one project's suite on one runner took 16 to 18.7 of its 20 minutes and was cancelled with nothing failing; its
-  // measurements, 10 to 11.6 minutes a pass and a second pass when one regressed, were cancelled the same way.
-  test('runs each project’s suite as two shards, and its measurements as three where there is a 5 000-item world to measure, every leg inside 20 minutes', () => {
+  // measurements, 10 to 11.6 minutes a pass and a second pass when one regressed, were cancelled the same way. A measuring
+  // leg that regressed twice measures main as a third pass (D-443), so it has 25.
+  test('runs each project’s suite as two shards, and its measurements as three where there is a 5 000-item world to measure, the suite inside 20 minutes and the measurements 25', () => {
     const matrix = job?.strategy?.matrix ?? {};
     const legs = legsOf(matrix);
     const shards = matrix.shard ?? [];
@@ -193,7 +196,7 @@ describe('the browser job', () => {
     expect(steps[suite]?.run).toBe(
       `bun run test:e2e -- --shard=\${{ matrix.shard }}/${String(shards.length)}`,
     );
-    expect(job?.['timeout-minutes']).toBe(20);
+    expect(job?.['timeout-minutes']).toBe("${{ matrix.part == 'measurements' && 25 || 20 }}");
   });
 
   test('boots the app with fewer modules once a project, in its first shard', () => {
@@ -243,6 +246,74 @@ describe('the browser job', () => {
     expect(steps[budget]?.run).toContain('--shard ${{ matrix.shard }}');
     expect(budgetSteps.length).toBe(3);
     for (const step of budgetSteps) expect(step.if).toStartWith("matrix.part == 'measurements'");
+  });
+
+  // #1933: a slow runner measured an unchanged List at three times main's kept numbers, on both looks.
+  test('judges what regressed on both looks against main measured alone on the same runner, and measures main only then', () => {
+    const named = (name: string): number => at((step) => step.name === name);
+    const asked = "matrix.part == 'measurements' && steps.budget.outputs.main == 'true'";
+    const reference = named('which commit is main for the browser comparison');
+    const checkout = named("check out main's browser comparison source");
+    const install = named("install main's pinned browser dependencies");
+    const measuring = named("main's browser measurements, alone on this runner");
+    const verdict = named('the browser budgets hold against main measured on this runner');
+    const kept = named("keep this measurement as main's baseline");
+    expect(steps[budget]?.id).toBe('budget');
+    expect(steps[budget]?.run).toEndWith('--remeasure --needs-main');
+    // In this order, after the two looks and before anything is kept.
+    expect([budget, reference, checkout, install, measuring, verdict, kept]).toEqual(
+      [budget, reference, checkout, install, measuring, verdict, kept].toSorted((a, b) => a - b),
+    );
+    expect(reference).toBeGreaterThan(budget);
+    for (const at of [reference, checkout, install, measuring, verdict])
+      expect(steps[at]?.if, steps[at]?.name).toBe(asked);
+    // Main is the commit `api-measurements` measures as main, checked out apart, its own dependencies installed.
+    expect(steps[reference]?.run).toBe('bun run ci:latency-reference');
+    expect(steps[checkout]?.with?.['ref']).toBe('${{ steps.reference.outputs.commit }}');
+    expect(steps[checkout]?.with?.['path']).toBe('.budget/main-source');
+    expect(steps[checkout]?.with?.['persist-credentials']).toBe(false);
+    for (const at of [install, measuring])
+      expect(steps[at]?.['working-directory']).toBe('.budget/main-source');
+    // Measured exactly as the change was: its shard's files, alone, on one worker.
+    expect(steps[measuring]?.run).toBe(steps[alone]?.run);
+    expect(steps[measuring]?.env).toEqual(steps[alone]?.env);
+    // Judged by the change's own command, against the same history, with main's numbers beside it.
+    expect(steps[verdict]?.run).toBe(
+      steps[budget]?.run?.replace(
+        '--remeasure --needs-main',
+        '--main .budget/main-source/apps/web/test-results/performance',
+      ),
+    );
+  });
+
+  test('keeps, on a push that passed, the commit a later push measures as main, under a key a leg each', () => {
+    const restore = steps.find(
+      (step) => step.name === 'the last commit whose push passed these measurements',
+    );
+    const write = steps.find(
+      (step) => step.name === 'write this commit as the last whose push passed these measurements',
+    );
+    const save = steps.find(
+      (step) => step.name === 'keep this commit as the last whose push passed these measurements',
+    );
+    const reference = steps.find(
+      (step) => step.name === 'which commit is main for the browser comparison',
+    );
+    const key = 'budget-browser-passed-s${{ matrix.shard }}-${{ matrix.project }}-';
+    expect(restore?.with?.['key']).toBe(`${key}\${{ github.sha }}`);
+    expect(restore?.with?.['restore-keys']).toBe(key);
+    expect(save?.with?.['key']).toBe(`${key}\${{ github.sha }}`);
+    expect(restore?.if).toBe(
+      "matrix.part == 'measurements' && steps.budget.outputs.main == 'true' && github.event_name == 'push'",
+    );
+    for (const step of [write, save])
+      expect(step?.if).toBe(
+        "matrix.part == 'measurements' && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.unchanged.outputs.unchanged != 'true'",
+      );
+    expect(write?.run).toBe('bun run ci:latency-reference -- --passed');
+    for (const path of [restore?.with?.['path'], save?.with?.['path']])
+      expect(path).toBe(reference?.env?.['PASSED_FILE']);
+    expect(write?.env?.['PASSED_FILE']).toBe(reference?.env?.['PASSED_FILE']);
   });
 
   // Two shards of one project save one file's path: under one key the second save is dropped and main's baseline holds half the measures.

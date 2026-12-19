@@ -605,6 +605,30 @@ test('malformed JSON and missing nested measurements are refused', async () => {
   expect(malformed).toBeInstanceOf(SyntaxError);
 });
 
+test("main's files, from a build before a statistic was added to them, lack it without refusal; a wrong value still is", async () => {
+  // Main's List file has the scroll but not the grouped scroll this change adds to the same file (D-445).
+  const folder = folderWith({
+    'projects-list-cpu4-chromium-light.json': { scroll: { frames: { mean: 74 } } },
+  });
+  const onRunner = await measured(folder, 'chromium-light', undefined, true);
+  expect(onRunner['projects List scroll at 4× CPU, frame mean']).toBe(74);
+  expect(onRunner['projects List scroll grouped at 4× CPU, frame mean']).toBeUndefined();
+  const refused = await measured(folder, 'chromium-light').then(
+    () => null,
+    (error: unknown) => error,
+  );
+  expect(refused).toBeInstanceOf(Error);
+  writeFileSync(
+    join(folder, 'projects-list-cpu4-chromium-light.json'),
+    JSON.stringify({ scroll: { frames: { mean: 'slow' } } }),
+  );
+  const wrong = await measured(folder, 'chromium-light', undefined, true).then(
+    () => null,
+    (error: unknown) => error,
+  );
+  expect(wrong).toBeInstanceOf(Error);
+});
+
 describe('measuring again alone (D-227)', () => {
   test('runs only the measuring tests of that project, on one worker, and answers their exit code', async () => {
     const asked: { command: string[]; env: Record<string, string | undefined> }[] = [];

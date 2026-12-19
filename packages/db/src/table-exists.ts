@@ -18,15 +18,17 @@ export const tableExists = async (executor: Executor, table: keyof DB): Promise<
 /**
  * Which of these tables the database does not have, in the order given: the same question as `tableExists`, for a
  * place that decides about a list of them at once (the exports' catalogues, the workspace purge). Each is asked at the
- * moment, as above.
+ * moment, as above, and in one statement however long the list is.
  */
 export const absentTables = async <Table extends keyof DB>(
   executor: Executor,
   tables: readonly Table[],
 ): Promise<Table[]> => {
-  const absent: Table[] = [];
-  for (const table of tables) {
-    if (!(await tableExists(executor, table))) absent.push(table);
-  }
-  return absent;
+  if (tables.length === 0) return [];
+  const { rows } = await sql<{ name: Table }>`
+    select asked.name
+    from unnest(${sql.val([...tables])}::text[]) with ordinality as asked(name, position)
+    where to_regclass(asked.name) is null
+    order by asked.position`.execute(executor);
+  return rows.map((row) => row.name);
 };

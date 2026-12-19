@@ -290,4 +290,59 @@ test.describe('the List’s groups and totals (D-445)', () => {
     await expect(groupRow(page, 'Overdue')).toBeInViewport();
     await expect(groupRow(page, 'Overdue')).toBeFocused();
   });
+
+  test('a held heading stays pinned at the frame’s left, and spans it, while the rows scroll sideways (#1964)', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.skip(
+      (page.viewportSize()?.width ?? 0) < 768,
+      'a phone’s List has no columns to scroll sideways',
+    );
+    await page.setViewportSize({ width: 1024, height: 700 });
+    const { made, name } = await aProject({ signIn, api, tenant }, 14);
+    await page.goto(`${made.path}?group=due`);
+    await projectReady(page, name);
+    const scroller = page
+      .getByRole('main')
+      .locator('.contain-strict:has([role="treegrid"]), [role="treegrid"].contain-strict')
+      .first();
+    const room = await scroller.evaluate((element) => element.scrollWidth - element.clientWidth);
+    expect(room, 'the List is wider than its frame').toBeGreaterThan(100);
+    await scroller.evaluate((element) => {
+      element.scrollTop = 240;
+      element.scrollLeft = 300;
+    });
+    const held = page.getByRole('main').locator('[data-stuck-heading]');
+    await expect(held).toContainText('Overdue');
+    const real = groupRow(page, 'Overdue');
+    // The real band, scrolled back into sight at the same sideways scroll, is where the held copy must be.
+    const boxes = await scroller.evaluate((element) => {
+      const frame = element.getBoundingClientRect();
+      const band = element
+        .querySelector('[data-stuck-heading] > div > div > *')
+        ?.getBoundingClientRect();
+      const chevron = element.querySelector('[data-stuck-heading] button')?.getBoundingClientRect();
+      return {
+        frameLeft: frame.left,
+        frameRight: frame.left + element.clientWidth,
+        bandLeft: band?.left ?? Number.NaN,
+        bandRight: band?.right ?? Number.NaN,
+        chevronLeft: chevron?.left ?? Number.NaN,
+      };
+    });
+    expect(boxes.bandLeft).toBeCloseTo(boxes.frameLeft, 0);
+    expect(boxes.bandRight).toBeCloseTo(boxes.frameRight, 0);
+    expect(boxes.chevronLeft).toBeGreaterThanOrEqual(boxes.frameLeft);
+    await expect(held.locator('[data-group-pill]')).toBeInViewport();
+    await scroller.evaluate((element) => {
+      element.scrollTop = 0;
+    });
+    const realLeft = await real
+      .locator('button')
+      .evaluate((button) => button.getBoundingClientRect().left);
+    expect(realLeft).toBeCloseTo(boxes.chevronLeft, 0);
+  });
 });

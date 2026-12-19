@@ -405,21 +405,19 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   );
   // A new grouping is said politely with how many groups it makes (spec §11), from the Group menu and a column's menu alike. Said
   // on the next frame: a line said while the grouping is drawn would draw the whole screen twice before it is seen (D-445).
-  const headingCount =
-    groups?.length ??
-    treeLines.reduce(
-      (count, line) => (line.kind === 'stage' || line.kind === 'group' ? count + 1 : count),
-      0,
-    );
-  const grouped = useRef({ count: headingCount, say: actions.say, t });
-  grouped.current = { count: headingCount, say: actions.say, t };
+  // Read when it is said, not counted on every render.
+  const grouped = useRef({ groups, lines: treeLines, say: actions.say, t });
+  grouped.current = { groups, lines: treeLines, say: actions.say, t };
   const groupedAs = useRef(view.grouping);
   useEffect(() => {
     if (groupedAs.current === view.grouping) return;
     groupedAs.current = view.grouping;
     const grouping = view.grouping;
     const frame = requestAnimationFrame(() => {
-      const { count, say, t: words } = grouped.current;
+      const { groups: made, lines: drawn, say, t: words } = grouped.current;
+      const count =
+        made?.length ??
+        drawn.filter((line) => line.kind === 'stage' || line.kind === 'group').length;
       say?.(
         words('projects.list.grouped', {
           grouping: words(

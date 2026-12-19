@@ -1,5 +1,7 @@
 # D-446. Cells in the List take focus (APG treegrid) — amends D-366, D-429, D-445
 
+*Amended by D-448: Enter and F2 on the Title and Estimate cells edit them in place (for whoever may edit); on the other cells they still open the item in the panel.*
+
 **Decided (the owner, 2026-12-17: the List table design and its plan v2, issue #1858; this is its pull request 7, issue
 #1957; the number is provisional and may be renumbered at merge).**
 The List was a tree grid whose rows alone took the focus: → on an open branch went to its first child, a column could not be

@@ -976,6 +976,43 @@ describe('My work', () => {
     view.unmount();
   });
 
+  test('a read that failed says whose the failure was: ours with its Request ID, the connection only when it was the connection', async () => {
+    const serverDown = new ApiError(
+      500,
+      'INTERNAL',
+      'down',
+      {},
+      undefined,
+      [],
+      null,
+      null,
+      null,
+      null,
+      null,
+      '7f3a21c9-0b4e-4d2a-9c11-5e6f7a8b9c0d',
+    );
+    const ours = await visit({ over: { myWork: () => Promise.reject(serverDown) } });
+    await settle();
+    // The toasts of the tests before stay in the page: the failure is read from its own alert.
+    const failureOf = (view: typeof ours.view): string =>
+      within(main(view))
+        .getAllByRole('alert')
+        .map((alert) => alert.textContent)
+        .find((words) => words.startsWith('Your items couldn’t load')) ?? '';
+    const said = failureOf(ours.view);
+    expect(said).toContain('Your items couldn’t load');
+    expect(said).toContain('Something went wrong on our side.');
+    expect(said).not.toContain('connection');
+    expect(said).toContain('7f3a21c9');
+    ours.view.unmount();
+    const offline = await visit({
+      over: { myWork: () => Promise.reject(new ApiError(0, 'NETWORK', 'Down.')) },
+    });
+    await settle();
+    expect(failureOf(offline.view)).toContain('Check your connection');
+    offline.view.unmount();
+  });
+
   test('New item opens the dialog over the screen, the person’s own; closed, the address is the screen’s again', async () => {
     const { view } = await visit({ over: { members: () => Promise.resolve([]) } });
     fireEvent.click(within(main(view)).getByRole('button', { name: 'New item' }));

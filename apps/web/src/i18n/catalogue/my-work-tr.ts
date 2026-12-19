@@ -69,7 +69,6 @@ export const myWorkTr: Words = {
   'projects.mine.allDone.title': 'Açık iş yok',
   'projects.mine.allDone.body': 'Size atanan her iş bitti. Yeni atanan işler Planlanacak’a düşer.',
   'projects.mine.error.title': 'İşleriniz yüklenemedi',
-  'projects.mine.error.body': 'Bağlantınızı denetleyip yeniden deneyin.',
   'projects.mine.loading': 'İşleriniz yükleniyor',
   'projects.mine.ceiling': 'Açık işlerinizin ilk {count} tanesi, bitiş tarihine göre gösteriliyor',
   'projects.mine.list': 'İşlerim',

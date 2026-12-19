@@ -2,7 +2,7 @@
  * A project's screen does not draw a guess that its reads then move (D-447): its route asks for them before the screen's code
  * has come, and the head that waits for the project draws the places the overview's row already says it has.
  */
-import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, mock, test } from 'bun:test';
 import { act, within } from '@testing-library/react';
 import type { MeResponse, ProjectOverview } from '@purlay/types';
 import { Outlet } from '../../app/outlet';
@@ -14,15 +14,24 @@ import { renderApp } from '../../testing/render';
 installDom();
 
 // The screen's chunk lands only when a test lets it: until then the route draws its Suspense fallback. The first test runs
-// before it has landed; every later one finds it landed (`afterEach`). The mock is this file's alone under `--isolate`.
+// before it has landed; every later one finds it landed (`afterEach`). The gate is shut only while this file's tests run, so
+// a run that loads this file and runs none of them (another file's, a name filter, no `--isolate`) never waits on it.
 let landScreen: () => void = () => undefined;
+let screenGate: Promise<void> = Promise.resolve();
 const real = { ...(await import('./project-screen')) };
 Reflect.deleteProperty(require.cache, require.resolve('./project-screen'));
 await mock.module('./project-screen', async () => {
-  await new Promise<void>((resolve) => {
+  await screenGate;
+  return real;
+});
+
+beforeAll(() => {
+  screenGate = new Promise<void>((resolve) => {
     landScreen = resolve;
   });
-  return real;
+});
+afterAll(() => {
+  landScreen();
 });
 
 beforeEach(() => {

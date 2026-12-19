@@ -464,11 +464,30 @@ export const main = async (
   };
 };
 
+/**
+ * Writes what the command answers the pipeline (`GITHUB_OUTPUT`) and says the exit code. A run that passed only because
+ * main is measured next fails when there is nowhere to say so: the step that measures main would never run, and the
+ * regression would pass unjudged.
+ */
+export const handOver = (
+  outputs: Readonly<Record<string, string>> | undefined,
+  code: number,
+  file: string | undefined,
+  write: (file: string, text: string) => void = appendFileSync,
+): { readonly code: number; readonly lines: readonly string[] } => {
+  if (outputs === undefined) return { code, lines: [] };
+  if (file === undefined || file === '')
+    return {
+      code: 1,
+      lines: ['GITHUB_OUTPUT is unset: nowhere to ask for main, so the regression fails here'],
+    };
+  for (const [key, value] of Object.entries(outputs)) write(file, `${key}=${value}\n`);
+  return { code, lines: [] };
+};
+
 if (import.meta.main) {
   const { lines, code, outputs } = await main(process.argv.slice(2));
-  for (const line of lines) console.log(line);
-  const file = process.env['GITHUB_OUTPUT'];
-  if (file !== undefined && outputs !== undefined)
-    for (const [key, value] of Object.entries(outputs)) appendFileSync(file, `${key}=${value}\n`);
-  process.exit(code);
+  const handed = handOver(outputs, code, process.env['GITHUB_OUTPUT']);
+  for (const line of [...lines, ...handed.lines]) console.log(line);
+  process.exit(handed.code);
 }

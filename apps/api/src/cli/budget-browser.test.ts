@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   againstMain,
+  handOver,
   HISTORY_LENGTH,
   historyOf,
   judge,
@@ -562,6 +563,23 @@ describe('a regression measured twice, judged against main on the same runner (D
     const result = await judged(folderWith(withoutTheSwitch), keep, '--needs-main');
     expect(result.code).toBe(1);
     expect(result.outputs).toBeUndefined();
+  });
+
+  test('hands the ask for main to the pipeline, and fails rather than pass a regression nobody will judge', () => {
+    const written: string[] = [];
+    const write = (file: string, text: string): void => {
+      written.push(`${file}: ${text}`);
+    };
+    expect(handOver({ main: 'true' }, 0, '/out', write)).toEqual({ code: 0, lines: [] });
+    expect(written).toEqual(['/out: main=true\n']);
+    for (const file of [undefined, '']) {
+      const lost = handOver({ main: 'true' }, 0, file, write);
+      expect(lost.code).toBe(1);
+      expect(lost.lines.join('\n')).toContain('GITHUB_OUTPUT is unset');
+    }
+    // Nothing to hand over: the command's own code, and nothing written.
+    expect(handOver(undefined, 1, undefined, write)).toEqual({ code: 1, lines: [] });
+    expect(written).toHaveLength(1);
   });
 });
 

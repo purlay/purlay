@@ -6,6 +6,7 @@ import { cn } from '../../ui/cn';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { readEstimate, timeWords } from './estimate';
 import { Face } from './parts/face';
+import { PROP_LABEL_HEIGHT, PROP_VALUE_HEIGHT } from './parts/panel-waiting';
 import { DayPicker } from './parts/day-picker';
 import { WorkGlyph, type WorkGlyphName } from './parts/work-glyph';
 import { shortDay } from './health-words';
@@ -30,11 +31,21 @@ export const Prop = ({
   <div className="flex">
     {/* A phone's row is a finger's 44, so its value is pressed over the touch height its neighbours do not share (UX §13); a value
         that wraps keeps its first line in the label's 44, 6px under the row's top as a 32 control is (review, 2026-12-19). */}
-    <dt className="flex h-8 w-props-label shrink-0 items-center gap-2 text-control font-normal text-ink-secondary max-phone:h-touch max-phone:w-props-label-narrow">
+    <dt
+      className={cn(
+        'flex w-props-label shrink-0 items-center gap-2 text-control font-normal text-ink-secondary max-phone:w-props-label-narrow',
+        PROP_LABEL_HEIGHT,
+      )}
+    >
       <WorkGlyph name={glyph} size="sm" />
       {label}
     </dt>
-    <dd className="m-0 flex min-h-8 min-w-0 flex-1 flex-wrap items-center gap-2 max-phone:min-h-touch max-phone:py-1-5">
+    <dd
+      className={cn(
+        'm-0 flex min-w-0 flex-1 flex-wrap items-center gap-2 max-phone:py-1-5',
+        PROP_VALUE_HEIGHT,
+      )}
+    >
       {children}
     </dd>
   </div>

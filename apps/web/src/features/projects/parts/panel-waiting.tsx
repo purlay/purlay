@@ -22,6 +22,12 @@ export const PANEL_HEAD =
 export const PANEL_BODY =
   'min-h-0 flex-1 overflow-y-auto px-6 pt-5 pb-8 max-phone:px-4 max-phone:pt-4';
 
+/** A property row's label: a control's 32 at a desk, a finger's 44 on a phone (UX §13), waiting or read. */
+export const PROP_LABEL_HEIGHT = 'h-8 max-phone:h-touch';
+
+/** A property row's value, at least its label's height; a value that wraps grows the row. */
+export const PROP_VALUE_HEIGHT = 'min-h-8 max-phone:min-h-touch';
+
 /** One line of a text style's own height (the space holds it), a bar on it where the words begin. */
 const Line = ({
   bar,
@@ -89,10 +95,15 @@ export const PanelBodyWaiting = ({
         <div aria-hidden="true" className="mt-4 flex flex-col gap-0-5 text-control">
           {PROP_BARS.map((bar, at) => (
             <div key={String(at)} className="flex">
-              <span className="flex h-8 w-props-label shrink-0 items-center max-phone:w-props-label-narrow">
+              <span
+                className={cn(
+                  'flex w-props-label shrink-0 items-center max-phone:w-props-label-narrow',
+                  PROP_LABEL_HEIGHT,
+                )}
+              >
                 <SkeletonBar className="w-20" />
               </span>
-              <span className="flex min-h-8 flex-1 items-center">
+              <span className={cn('flex flex-1 items-center', PROP_VALUE_HEIGHT)}>
                 <SkeletonBar className={bar} />
               </span>
             </div>

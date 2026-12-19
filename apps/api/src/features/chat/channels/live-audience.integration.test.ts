@@ -9,6 +9,7 @@ import {
 } from '@purlay/db';
 import { messageId, type ServerFrame } from '@purlay/types';
 import { aRoom } from '../../../testing/rooms';
+import { countStatements } from '../../../testing/statement-counter';
 import { liveChannelScope } from './live-history';
 import { liveAudienceReader } from './live-audience';
 import { readBuilt } from '../messages/reader';
@@ -403,14 +404,7 @@ describe('integration: current live guest audience', () => {
   test('zero recipients do not query and an oversized direct batch is refused', async () => {
     await withRollback(async (db) => {
       const context = await fixture(db);
-      let reads = 0;
-      const counted = db.withPlugin({
-        transformQuery: (args) => args.node,
-        transformResult: (args) => {
-          reads++;
-          return Promise.resolve(args.result);
-        },
-      });
+      const { db: counted, count: reads } = countStatements(db);
       expect(await readLiveChannelAudience(counted, context, [], undefined)).toEqual([]);
       expect(
         await failureOf(
@@ -422,7 +416,7 @@ describe('integration: current live guest audience', () => {
           ),
         ),
       ).toBeInstanceOf(RangeError);
-      expect(reads).toBe(0);
+      expect(reads()).toBe(0);
     });
   });
 
@@ -444,14 +438,7 @@ describe('integration: current live guest audience', () => {
         .execute();
       const second = await requireChannelById(db, first.userId, channel.id);
       expect(first.guest?.historySince === second.guest?.historySince).toBe(false);
-      let reads = 0;
-      const counted = db.withPlugin({
-        transformQuery: (args) => args.node,
-        transformResult: (args) => {
-          reads++;
-          return Promise.resolve(args.result);
-        },
-      });
+      const { db: counted, count: reads } = countStatements(db);
       const project = liveChannelScope();
       expect(
         await Promise.all(
@@ -460,7 +447,7 @@ describe('integration: current live guest audience', () => {
           ),
         ),
       ).toEqual([true, true]);
-      expect(reads).toBe(2);
+      expect(reads()).toBe(2);
     });
   });
 
@@ -516,14 +503,7 @@ describe('integration: current live guest audience', () => {
         .where('channel_id', '=', refused.channelId)
         .where('user_id', '=', refused.userId)
         .execute();
-      let reads = 0;
-      const counted = db.withPlugin({
-        transformQuery: (args) => args.node,
-        transformResult: (args) => {
-          reads++;
-          return Promise.resolve(args.result);
-        },
-      });
+      const { db: counted, count: reads } = countStatements(db);
       const read = liveAudienceReader();
       const frame = publication(context);
       const projector = liveChannelScope();
@@ -531,13 +511,13 @@ describe('integration: current live guest audience', () => {
       expect(contexts.some((recipient) => recipient.guest === undefined)).toBe(true);
       expect(contexts.some((recipient) => recipient.guest !== undefined)).toBe(true);
       for (const size of [1, 10, 100, 500, 501, 1_001]) {
-        reads = 0;
+        let before = reads();
         const rows = await Promise.all(
           contexts
             .slice(0, size)
             .map(async (recipient) => await read(counted, recipient, frame, undefined, signal())),
         );
-        expect(reads).toBe(Math.ceil(size / LIVE_AUDIENCE_BATCH_MAX));
+        expect(reads() - before).toBe(Math.ceil(size / LIVE_AUDIENCE_BATCH_MAX));
         expect(rows.map((row) => row?.userId)).toEqual(
           contexts
             .slice(0, size)
@@ -545,23 +525,23 @@ describe('integration: current live guest audience', () => {
               recipient.userId === refused.userId ? undefined : recipient.userId,
             ),
         );
-        reads = 0;
+        before = reads();
         const accepted = await Promise.all(
           scopes.slice(0, size).map((scope) => scope.accepts(frame, signal())),
         );
-        expect(reads).toBe(Math.ceil(size / LIVE_AUDIENCE_BATCH_MAX));
+        expect(reads() - before).toBe(Math.ceil(size / LIVE_AUDIENCE_BATCH_MAX));
         expect(accepted).toEqual(
           contexts
             .slice(0, size)
             .map((recipient) => (recipient.userId === refused.userId ? 'revoked' : true)),
         );
-        reads = 0;
+        before = reads();
         const counters = await Promise.all(
           scopes
             .slice(0, size)
             .map((scope) => scope.accepts(counterPublication(context), signal())),
         );
-        expect(reads).toBe(Math.ceil(size / LIVE_AUDIENCE_BATCH_MAX));
+        expect(reads() - before).toBe(Math.ceil(size / LIVE_AUDIENCE_BATCH_MAX));
         expect(counters).toEqual(accepted);
       }
     });
@@ -572,14 +552,7 @@ describe('integration: current live guest audience', () => {
     async (kind) => {
       await withRollback(async (db) => {
         const context = await fixture(db);
-        let reads = 0;
-        const counted = db.withPlugin({
-          transformQuery: (args) => args.node,
-          transformResult: (args) => {
-            reads++;
-            return Promise.resolve(args.result);
-          },
-        });
+        const { db: counted, count: reads } = countStatements(db);
         const failure = new Error('Controlled unavailable authority');
         const unavailable = db.withPlugin({
           transformQuery: (args) => args.node,
@@ -592,14 +565,14 @@ describe('integration: current live guest audience', () => {
         expect(await failureOf(read(counted, context, frame, undefined, aborted.signal))).toBe(
           failure,
         );
-        expect(reads).toBe(0);
+        expect(reads()).toBe(0);
         const results = await Promise.all([
           read(counted, context, frame, undefined, signal()),
           read(unavailable, context, frame, undefined, signal()).catch((error: unknown) => error),
         ]);
         expect(results[0]).toMatchObject({ userId: context.userId });
         expect(results[1]).toBe(failure);
-        expect(reads).toBe(1);
+        expect(reads()).toBe(1);
         const cancelled = new AbortController();
         const afterRead = db.withPlugin({
           transformQuery: (args) => args.node,

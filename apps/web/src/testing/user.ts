@@ -10,7 +10,15 @@
  * **`document` is passed explicitly**: `user-event` otherwise reads it from the
  * module scope, where this test DOM does not exist yet (`testing/dom.ts`). Called
  * per test, so it is the document of the file that is running.
+ *
+ * A test that runs the page's time itself (`jest.useFakeTimers`) passes `advanceTimers`,
+ * so the pause between keys is advanced instead of waited for.
  */
 import userEvent from '@testing-library/user-event';
 
-export const person = (): ReturnType<typeof userEvent.setup> => userEvent.setup({ document });
+interface PersonOptions {
+  readonly advanceTimers?: (milliseconds: number) => void;
+}
+
+export const person = (options: PersonOptions = {}): ReturnType<typeof userEvent.setup> =>
+  userEvent.setup({ document, ...options });

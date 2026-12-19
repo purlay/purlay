@@ -3,7 +3,7 @@
  * found again — against the real provider tree, a socket the test drives and storage and
  * time it holds.
  */
-import { describe, expect, spyOn, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, jest, spyOn, test } from 'bun:test';
 import { act, fireEvent, within } from '@testing-library/react';
 import { notifyManager } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -16,6 +16,7 @@ import {
   type MeResponse,
   type ReferencedItem,
 } from '@purlay/types';
+import { PICKER_DEBOUNCE_MS } from '../../content/references/item-picker';
 import { ApiError } from '../../../data/errors';
 import { keys } from '../../../data/keys';
 import { watchAccessChanges } from '../../../data/access-revision';
@@ -95,8 +96,22 @@ const memory = (): DraftStorage & { readonly items: Map<string, string> } => {
   };
 };
 
+/** True while a describe runs the page's own time (`jest.useFakeTimers`): a turn is then advanced, never waited for. */
+let pageTimeIsFake = false;
+
+const advancePageTime = async (ms: number): Promise<void> => {
+  await act(async () => {
+    jest.advanceTimersByTime(ms);
+    await Promise.resolve();
+  });
+};
+
 const settle = async (): Promise<void> => {
   for (let turn = 0; turn < 3; turn++) {
+    if (pageTimeIsFake) {
+      await advancePageTime(0);
+      continue;
+    }
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
@@ -215,7 +230,7 @@ const mount = async (options: Options = {}): Promise<Mounted> => {
     storage,
     box,
     sent,
-    user: person(),
+    user: person(pageTimeIsFake ? { advanceTimers: jest.advanceTimersByTime } : {}),
     /** Re-renders the same tree with other props, as a channel switch does. */
     rerender: (
       next: Partial<ComposerProps>,
@@ -576,9 +591,7 @@ describe('keys that are not a send', () => {
     expect(sent()).toEqual([]);
     expect(box().value).toBe('こん');
     // A turn later it is a person pressing Enter again.
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 5));
-    });
+    await settle();
     await press(user, '{Enter}');
     expect(sent()).toEqual([{ channelId: IDS.api, content: 'こん' }]);
   });
@@ -3833,10 +3846,19 @@ describe('the item picker (D-393)', () => {
       }),
     };
   };
+  beforeEach(() => {
+    jest.useFakeTimers();
+    pageTimeIsFake = true;
+  });
+  afterEach(() => {
+    pageTimeIsFake = false;
+    jest.useRealTimers();
+  });
+  /** The picker's pause, advanced to the last tick before it asks and then past it. */
   const pause = async (): Promise<void> => {
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 150));
-    });
+    await advancePageTime(PICKER_DEBOUNCE_MS - 1);
+    await settle();
+    await advancePageTime(1);
     await settle();
   };
   /** What user-event types as it is: its `[` and `{` start key names. */
@@ -3877,7 +3899,12 @@ describe('the item picker (D-393)', () => {
     await pause();
     expect(view.getByText('En yeni işler')).toBeDefined();
     await user.type(box(), 'Ödeme');
-    await pause();
+    // Words typed are not asked before the pause is out, and are asked once it is.
+    await advancePageTime(PICKER_DEBOUNCE_MS / 2);
+    await settle();
+    expect(asked.at(-1)).toBe('');
+    await advancePageTime(PICKER_DEBOUNCE_MS / 2);
+    await settle();
     expect(asked.at(-1)).toBe('Ödeme');
     expect(view.getByText('“Ödeme” geçen anahtarlar ve başlıklar')).toBeDefined();
     await user.keyboard('{Backspace>5/}');
@@ -4087,6 +4114,9 @@ describe('the item picker (D-393)', () => {
     const { view, box, user } = await mount({ api: aSearch().api });
     await user.type(box(), '#che');
     await pause();
+    // The audit runs on the real clock of its own: the list is already drawn.
+    jest.useRealTimers();
+    pageTimeIsFake = false;
     await expectNoAxeViolations(view.container);
   });
 });

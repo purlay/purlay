@@ -32,6 +32,7 @@ import {
   movedAmongShown,
   placedAmongShown,
   shownOrder,
+  shownPlace,
   widthOf,
   withWidth,
   type ListColumnsState,
@@ -105,12 +106,11 @@ export const FieldsPopover = ({
   };
   const move = (key: string, next: readonly string[]): void => {
     if (next === order) return;
-    // Its place among the columns drawn, Item first.
     change(
       { order: next },
       t('projects.toolbar.fieldsMoved', {
         name: nameOf(key),
-        place: shownOrder(next, hiddenSet).indexOf(key) + 2,
+        place: shownPlace(next, hiddenSet, key),
       }),
       key,
     );

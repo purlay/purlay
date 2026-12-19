@@ -105,11 +105,24 @@ export const MessageActions = ({
         !shown && 'pointer-events-none opacity-0',
       )}
     >
-      <ReactMenu message={message} meId={meId} boundary={boundary} onOpenChange={opened} />
+      {/* Menus mount only on the shown bar: each Radix menu listens to every key on the page (`Menu`'s `dormant`). */}
+      <ReactMenu
+        message={message}
+        meId={meId}
+        boundary={boundary}
+        onOpenChange={opened}
+        dormant={!shown}
+      />
       {actions}
       <SaveToggle message={message} />
       <PinToggle message={message} />
-      <MoreMenu message={message} mine={mine} boundary={boundary} onOpenChange={opened} />
+      <MoreMenu
+        message={message}
+        mine={mine}
+        boundary={boundary}
+        onOpenChange={opened}
+        dormant={!shown}
+      />
     </div>
   );
 };
@@ -140,11 +153,13 @@ const MoreMenu = ({
   mine,
   boundary,
   onOpenChange,
+  dormant,
 }: {
   readonly message: Message;
   readonly mine: boolean;
   readonly boundary: Element | null;
   readonly onOpenChange: (open: boolean) => void;
+  readonly dormant: boolean;
 }): React.JSX.Element => {
   const { t } = useI18n();
   const actions = useActions();
@@ -180,6 +195,7 @@ const MoreMenu = ({
         align="end"
         side="top"
         boundary={boundary}
+        dormant={dormant}
         onOpenChange={(open) => {
           if (open) {
             focusMoved.current = false;

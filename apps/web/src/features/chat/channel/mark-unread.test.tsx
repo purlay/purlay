@@ -11,6 +11,7 @@ import { keys } from '../../../data/keys';
 import { installDom } from '../../../testing/dom';
 import { BOB, IDS, aChannel, aMessage, messageIdAt, someChannels } from '../../../testing/fixtures';
 import { mountChannel, page, type ChannelView } from '../../../testing/channel-harness';
+import { pressOnBar } from '../../../testing/row-bar';
 import { person } from '../../../testing/user';
 import { READ_DEBOUNCE_MS } from './use-mark-read';
 
@@ -38,7 +39,7 @@ const atBottom = (view: ChannelView): void => {
 const markUnread = async (view: ChannelView, message: Message): Promise<void> => {
   const row = view.container.querySelector<HTMLElement>(`[data-message-id="${message.id}"]`);
   if (row === null) throw new Error('no row');
-  await person().click(within(row).getByRole('button', { name: 'More' }));
+  await pressOnBar(within(row).getByRole('button', { name: 'More' }), person());
   await person().click(view.getByRole('menuitem', { name: 'Mark unread from here' }));
 };
 
@@ -139,7 +140,7 @@ describe('mark unread from here (D-212)', () => {
     });
     const row = view.container.querySelector<HTMLElement>(`[data-message-id="${second.id}"]`);
     if (row === null) throw new Error('no row');
-    await person().click(within(row).getByRole('button', { name: 'More' }));
+    await pressOnBar(within(row).getByRole('button', { name: 'More' }), person());
     expect(view.queryByRole('menuitem', { name: 'Mark unread from here' })).toBeNull();
     view.unmountAll();
   });

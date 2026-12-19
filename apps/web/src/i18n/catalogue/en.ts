@@ -3651,6 +3651,7 @@ export const en = {
   'mentions.places': 'In Projects',
   'mentions.moreMessages': 'Show more messages',
   'mentions.morePlaces': 'Show more in Projects',
+  'mentions.loading': 'Loading where this item is mentioned',
   'mentions.loadingMessages': 'Loading messages',
   'mentions.loadingPlaces': 'Loading places in Projects',
   'mentions.messagesFailed': 'Messages did not load.',

@@ -3589,6 +3589,7 @@ export const tr = {
   'mentions.places': 'Projeler’de',
   'mentions.moreMessages': 'Daha fazla mesaj göster',
   'mentions.morePlaces': 'Projeler’de daha fazlasını göster',
+  'mentions.loading': 'Bu işin anıldığı yerler yükleniyor',
   'mentions.loadingMessages': 'Mesajlar yükleniyor',
   'mentions.loadingPlaces': 'Projeler’deki yerler yükleniyor',
   'mentions.messagesFailed': 'Mesajlar yüklenemedi.',

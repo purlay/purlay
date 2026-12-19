@@ -38,6 +38,7 @@ import { StatusGlyph } from '../../ui/status-glyph';
 import { WorkButton, WorkIconButton } from './parts/work-button';
 import { workMenuContentClasses } from './parts/work-menu';
 import { useWorkToast } from './parts/work-toast';
+import { SkeletonBar } from './parts/work-states';
 import type { ProjectWork, WorkActions } from './views/project-views';
 
 type Group = 'blockedBy' | 'blocks' | 'related';
@@ -222,7 +223,13 @@ export const ItemLinks = ({
     data === undefined ? 0 : data.blockedBy.length + data.blocks.length + data.related.length;
   return (
     <section aria-labelledby={headingId} className="mt-8">
-      <div className="mb-3 flex items-center gap-2">
+      {/* Add link comes with the links: its height is the row's from the start, so the groups under it do not move (D-369). */}
+      <div
+        className={cn(
+          'mb-3 flex items-center gap-2',
+          canEdit && 'min-h-small max-phone:min-h-touch',
+        )}
+      >
         <h3 id={headingId} className="m-0 text-row font-semibold text-ink">
           {t('projects.links.title')}
         </h3>
@@ -257,9 +264,18 @@ export const ItemLinks = ({
           </WorkButton>
         </p>
       ) : data === undefined ? (
-        <div aria-hidden="true" className="flex flex-col gap-2">
-          {[0, 1, 2].map((at) => (
-            <span key={at} className="h-row-compact skeleton-shimmer rounded-md" />
+        // The groups as an item with no link draws them, the most an item has: each named, a bar on its one line's room.
+        <div aria-busy="true" className="flex flex-col gap-4">
+          {GROUPS.map((group) => (
+            <div key={group}>
+              <h4 className="m-0 mb-1 flex items-center gap-1 text-fine-loose font-medium text-ink-secondary">
+                {t(`projects.links.${group}`)}
+              </h4>
+              <p aria-hidden="true" className="m-0 flex items-center text-meta">
+                <SkeletonBar className="w-1/3" />
+                {'\u00a0'}
+              </p>
+            </div>
           ))}
         </div>
       ) : (

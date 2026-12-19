@@ -39,6 +39,11 @@ import { useWorkspace } from '../shell/workspace';
 import { Face } from './parts/face';
 import { WorkButton } from './parts/work-button';
 import { WorkGlyph } from './parts/work-glyph';
+import { SkeletonBar } from './parts/work-states';
+
+/** The note an item nobody mentions shows, and the frame its mentions wait in. */
+const emptyNoteClasses =
+  'grid gap-1 rounded-md border-hairline border-dashed border-table-border p-4 text-meta text-ink-secondary';
 
 /** A group's first page is short, and each Show more reads a longer one. */
 const FIRST_PAGE = 5;
@@ -360,7 +365,17 @@ export const ItemMentions = ({
     !places.isError &&
     messageRows.length === 0 &&
     placeRows.length === 0;
+  // Nothing come yet: wait in the frame most items end in, the empty note's, so what is under it does not move (D-369).
+  const waiting =
+    !settled &&
+    !messages.isError &&
+    !places.isError &&
+    messageRows.length === 0 &&
+    placeRows.length === 0;
   const how = t('mentions.how', { key: itemKey ?? '' });
+  const emptyHint = t(runsChat ? 'mentions.emptyHint' : 'mentions.emptyHintNoChat', {
+    how: itemKey === null ? '#' : how,
+  });
   return (
     <section aria-labelledby={headingId} aria-busy={settled ? undefined : true} className="mt-8">
       <div className="mb-3 flex items-center gap-2">
@@ -368,14 +383,32 @@ export const ItemMentions = ({
           {t('mentions.title')}
         </h3>
       </div>
-      {empty ? (
-        <div className="grid gap-1 rounded-md border-hairline border-dashed border-table-border p-4 text-meta text-ink-secondary">
-          <b className="font-medium text-ink">{t('mentions.empty')}</b>
-          <span>
-            {t(runsChat ? 'mentions.emptyHint' : 'mentions.emptyHintNoChat', {
-              how: itemKey === null ? '#' : how,
-            })}
+      {waiting ? (
+        <LoadingStatus
+          // What is still on its way, by name, as the groups' own placeholders say it.
+          label={t(
+            !places.isPending
+              ? 'mentions.loadingMessages'
+              : runsChat && messages.isPending
+                ? 'mentions.loading'
+                : 'mentions.loadingPlaces',
+          )}
+          className={cn(emptyNoteClasses, 'relative')}
+        >
+          {/* The note's words, unseen, hold its height at any width and in either language; the bars stand on them. */}
+          <span data-mentions-waiting="" aria-hidden="true" className="invisible contents">
+            <b className="font-medium">{t('mentions.empty')}</b>
+            <span>{emptyHint}</span>
           </span>
+          <span aria-hidden="true" className="absolute inset-4 flex flex-col gap-2 pt-1">
+            <SkeletonBar className="w-1/3" />
+            <SkeletonBar className="w-3/4" />
+          </span>
+        </LoadingStatus>
+      ) : empty ? (
+        <div className={emptyNoteClasses}>
+          <b className="font-medium text-ink">{t('mentions.empty')}</b>
+          <span>{emptyHint}</span>
         </div>
       ) : (
         <>

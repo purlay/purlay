@@ -1625,6 +1625,8 @@ export type MessageReminderList = Static<typeof MessageReminderList>;
 
 export const SCHEDULED_MESSAGES_MAX = 100;
 export const SCHEDULE_AHEAD_MAX_DAYS = 365;
+/** The nearest a scheduled message or a reminder may be set: the API refuses anything sooner. */
+export const SCHEDULE_AHEAD_MIN_MS = 5_000;
 export const ScheduledMessageState = Type.Union([
   Type.Literal('pending'),
   Type.Literal('sent'),

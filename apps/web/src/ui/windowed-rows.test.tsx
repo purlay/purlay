@@ -900,3 +900,25 @@ describe('a heading held under the head, and a foot (the List, D-445)', () => {
     expect(view.getByText('Totals').getAttribute('aria-rowindex')).toBe('5001');
   });
 });
+
+describe('what covers the foot of the rows', () => {
+  test('leaves room after the last row as tall as it is, so the last rows scroll out from under it', () => {
+    observeResizes();
+    const view = render(
+      <WindowedRows
+        label="Items"
+        rows={rowsOf(7)}
+        rowHeight={ROW}
+        rowKey={(row) => row}
+        insetBottom={56}
+        renderRow={(row, attributes) => (
+          <div {...attributes} role="row">
+            {row}
+          </div>
+        )}
+      />,
+    );
+    const rows = view.container.querySelector<HTMLElement>('[data-rows]');
+    expect(rows?.style.marginBottom).toBe('56px');
+  });
+});

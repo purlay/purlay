@@ -727,19 +727,19 @@ export const WEB_CORE: readonly Mutation[] = [
     tests: ['apps/web/src/i18n/i18n-provider.test.tsx'],
   },
   {
-    id: 'menu-dormant-drops-focused-button',
-    why: 'a menu button that holds focus is drawn anew as its bar hides, and focus falls to the page (#1978)',
-    file: 'apps/web/src/ui/menu.tsx',
-    find: 'if (dormant && !live && !focused) return',
-    replace: 'if (dormant && !live) return',
-    tests: ['apps/web/src/features/chat/messages/message-row.test.tsx'],
-  },
-  {
     id: 'menu-dormant-cuts-closing',
     why: 'a menu whose bar hides as it closes, its item having opened a dialog, vanishes mid-motion instead of finishing (#1978)',
     file: 'apps/web/src/ui/menu.tsx',
     find: 'if (dormant && !live && !focused) return',
     replace: 'if (dormant && !focused) return',
+    tests: ['apps/web/src/features/chat/messages/message-row.test.tsx'],
+  },
+  {
+    id: 'menu-dormant-drops-focused-button',
+    why: 'a menu button that holds focus is drawn anew as its bar hides, and focus falls to the page (#1978)',
+    file: 'apps/web/src/ui/menu.tsx',
+    find: 'if (dormant && !live && !focused) return',
+    replace: 'if (dormant && !live) return',
     tests: ['apps/web/src/features/chat/messages/message-row.test.tsx'],
   },
   {

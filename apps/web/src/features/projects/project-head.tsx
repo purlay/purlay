@@ -39,6 +39,7 @@ import {
   WorkMenuSeparator,
 } from './parts/work-menu';
 import { pageTitleClasses } from './parts/work-page';
+import { SkeletonBar } from './parts/work-states';
 import { rowChangesBetween } from './project-store';
 import { containerLabel } from './project-work';
 import type { ItemFilter, SavedViewDensity, TreeGrouping, TreeSort } from '@purlay/types';
@@ -372,6 +373,82 @@ export const ProjectHead = ({
     </>
   );
 };
+
+/**
+ * One place of the meta line while the project is read, drawn as the place is (`ProjectHead`): its label and its value, a bar
+ * each, so the line is about as long as it will be and wraps where it will (D-441).
+ */
+const WaitingPlace = ({
+  desk = false,
+  children,
+}: {
+  /** Hidden on a phone, as the place itself is. */
+  readonly desk?: boolean;
+  readonly children: React.ReactNode;
+}): React.JSX.Element => (
+  <span className={cn('inline-flex items-center gap-2', desk && 'max-phone:hidden')}>
+    {children}
+    {'\u00a0'}
+  </span>
+);
+
+/**
+ * The head while the project is read (UX §9, D-441): the crumbs, the title's line, the meta line with its places (health, lead,
+ * due date, stage, progress), and Share and the menu beside the title, each at the height and about the width it will have,
+ * bars where the words will be, so the views' bar and the view under it stand where they will when the project lands. A project
+ * with fewer places, or longer words, still draws its line a little shorter or longer: they are not known before.
+ */
+export const ProjectHeadWaiting = ({
+  health = true,
+}: {
+  /** A project's head leads with its health pill; the items with no project have none, their line is words alone. */
+  readonly health?: boolean;
+}): React.JSX.Element => (
+  <div data-head-place="">
+    <ProjectCrumbs />
+    <div aria-hidden="true" className="flex items-start gap-4">
+      <div className="min-w-0 flex-1">
+        <div className={cn(pageTitleClasses, 'flex items-center')}>
+          <SkeletonBar className="h-5 w-2/5" />
+          {'\u00a0'}
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-5 text-control max-phone:gap-x-4 max-phone:gap-y-3">
+          {health ? (
+            <WaitingPlace>
+              <SkeletonBar className="h-pill w-28 rounded-pill" />
+            </WaitingPlace>
+          ) : null}
+          <WaitingPlace>
+            <SkeletonBar className="w-24" />
+            <SkeletonBar className="h-5 w-5 rounded-pill" />
+            <SkeletonBar className="w-20" />
+          </WaitingPlace>
+          <WaitingPlace>
+            <SkeletonBar className="w-16" />
+            <SkeletonBar className="w-14" />
+          </WaitingPlace>
+          <WaitingPlace desk>
+            <SkeletonBar className="w-12" />
+            <SkeletonBar className="w-16" />
+          </WaitingPlace>
+          <WaitingPlace>
+            <SkeletonBar className="w-14" />
+            {/* The progress bar's own empty track, as it is drawn before any work is done. */}
+            <span className="block h-2 w-progress rounded-pill bg-progress-track" />
+            <SkeletonBar className="w-8" />
+            <SkeletonBar className="w-20" />
+          </WaitingPlace>
+        </div>
+      </div>
+      {health ? (
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          <SkeletonBar className="h-control w-24 rounded-md max-phone:hidden" />
+          <SkeletonBar className="h-control w-8 rounded-md" />
+        </div>
+      ) : null}
+    </div>
+  </div>
+);
 
 /** New item's kinds, when it is a split: the options, the remembered default, and what running and choosing one do. */
 interface NewItemKinds {

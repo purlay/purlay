@@ -329,6 +329,29 @@ describe('the hint under the bar while a project has only its standard views (vi
     await leave(guest);
   });
 
+  test('stands while the project and its views are read, for a member, so the toolbar does not drop when they land; never for a guest (D-441)', async () => {
+    const waiting = { project: () => new Promise<never>(() => undefined) };
+    const member = await open({ over: waiting });
+    expect(within(member.main()).getByText(HINT)).toBeDefined();
+    await leave(member);
+    const guest = await open({ guest: true, over: waiting });
+    expect(within(guest.main()).queryByText(HINT)).toBeNull();
+    await leave(guest);
+    // Its views read but not the project: a project with a view of its own takes the line away once they land.
+    let land: (views: ReturnType<typeof answer>) => void = () => undefined;
+    const saved = await open({
+      over: { projectViews: () => new Promise((resolve) => (land = resolve)) },
+    });
+    expect(within(saved.main()).getByText(HINT)).toBeDefined();
+    await act(async () => {
+      land(answer([view(1)]));
+      await Promise.resolve();
+    });
+    await settle();
+    expect(within(saved.main()).queryByText(HINT)).toBeNull();
+    await leave(saved);
+  });
+
   test('stays while a view is changed, so the controls do not move, and the first-use note is not shown beside it', async () => {
     window.localStorage.removeItem('purlay.projects.viewsHintSeen');
     const world = await open({ path: '?sort=due' });

@@ -222,6 +222,52 @@ test.describe('the List’s cells and keyboard grid (D-446)', () => {
     expect(await page.evaluate(() => document.activeElement?.getAttribute('role'))).toBe('row');
   });
 
+  test('a focused cell stays focused, and keeps the stop, when someone’s rename sorts its row elsewhere', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    const owner = api('dogancan');
+    const name = uniqueName('Sıralı depo');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name, {
+      leadId: tenant.userIds.dogancan,
+    });
+    await populate(owner, tenant.workspaceId, made, tenant.userIds.dogancan);
+    await signIn();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`${made.path}?sort=title`);
+    await projectReady(page, name);
+    const grid = page.getByRole('main').getByRole('treegrid');
+    // The first of a stage's items in the order of their titles: a rename to "Zz…" sorts it after its siblings.
+    const row = grid.locator('[data-item-row][aria-level="2"]').first();
+    const itemId = await row.getAttribute('data-item-id');
+    if (itemId === null) throw new Error('no item row');
+    const before = Number(await row.getAttribute('aria-rowindex'));
+    const moved = grid.locator(`[data-item-id="${itemId}"]`);
+    await row.focus();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    const cell = moved.locator('[data-cell][tabindex="0"]');
+    await expect(cell).toBeFocused();
+    const column = await cell.getAttribute('data-cell');
+    await owner.patch(`/api/workspaces/${tenant.workspaceId}/work-items/${itemId}`, {
+      title: 'Zz son sırada',
+    });
+    // The screen reads its project again as when the window takes the focus back.
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect
+      .poll(async () => Number(await moved.getAttribute('aria-rowindex')))
+      .toBeGreaterThan(before);
+    await expect(moved.locator(`[data-cell="${column ?? ''}"]`)).toBeFocused();
+    await expect(moved.locator(`[data-cell="${column ?? ''}"]`)).toHaveAttribute('tabindex', '0');
+    await expect(
+      grid.locator(
+        '[role="row"][tabindex="0"], [data-cell][tabindex="0"], [data-head-cell][tabindex="0"], [data-foot-cell][tabindex="0"]',
+      ),
+    ).toHaveCount(1);
+  });
+
   test('Tab and Shift+Tab leave the grid from a cell and come back to it; the cell is the one stop', async ({
     page,
     signIn,

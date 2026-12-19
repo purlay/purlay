@@ -192,6 +192,18 @@ describe('the platform', () => {
     ]);
   });
 
+  test('on a Mac the jumps to a List’s ends list ⌘↑ ⌘↓ beside ⌘Home ⌘End (D-446)', async () => {
+    const { getByRole } = await renderApp(
+      <ShortcutsDialog open mac modules={['projects']} onOpenChange={() => undefined} />,
+    );
+    const group = getByRole('region', { name: en['shortcuts.group.projects'] });
+    const jump = [...group.querySelectorAll('li')].find(
+      (row) =>
+        row.querySelector('[data-shortcut-label]')?.textContent === en['shortcuts.projects.jump'],
+    );
+    expect(capsIn(jump)).toEqual(['⌘', 'Home', '⌘', 'End', '⌘', '↑', '⌘', '↓']);
+  });
+
   test('Alt+↑ / Alt+↓ say where each does what, a List row’s and chat’s (addendum A5)', async () => {
     const { getByText } = await renderApp(
       <ShortcutsDialog

@@ -1125,8 +1125,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       actions.say?.(words);
     },
     onGone: menu.dismiss,
-    // A row the person's own change took out of what the filters show (D-446): said, its Undo in the change's own toast. A
-    // row folded away, or an item gone from the project, is not.
+    // The focused row a change took out of what the filters show (D-446), the person's or someone else's: said as the focus
+    // moves on. A row folded away, or an item gone from the project, is not.
     leftWords: (itemIds) => {
       const all = new Map((work.allItems ?? work.items).map((item) => [item.id, item]));
       const filtered = itemIds.filter((id) => !tree.byId.has(id) && all.has(id));

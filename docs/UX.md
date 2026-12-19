@@ -1174,7 +1174,7 @@ field, a menu or a dialog (the item panel excepted) has the focus, never with a 
 | `←` `→`, `Shift+←` `Shift+→`; `Enter`, `Esc` | A List column head after **Width…** | Narrow or widen the column 4px a step, 32px with Shift, within its bounds, its width shown beside its name and said; Enter keeps it (the focus leaving keeps it too), Escape puts it back (D-440) |
 | `→`, `←` `→` `Home` `End`, `←` · `Esc` | A List item's row at a desk | Enter its cells at Item (→ on a leaf or an open branch; on a closed one → opens it first); walk them; give the focus back to the row (← on Item; Esc after the chosen rows are let go). ↑ ↓ and the page keys keep the column, a heading or an add line taking the focus itself on the way; the cell is the grid's one Tab stop, and the row's keys (I, D, 1…9, Space, Shift+↓, ⌘/Ctrl A, Shift+F10) work from it as from the row (D-446) |
 | `Enter` · `F2` | A List item's cell | Open the item in the panel; on Due, with its due date's field open (D-446) |
-| `Ctrl/⌘ Home` `Ctrl/⌘ End`, `⌘↑` `⌘↓` | A List, Board column or My work row | The first or the last row, keeping a List cell's column (D-446) |
+| `Ctrl/⌘ Home` `Ctrl/⌘ End`, `⌘↑` `⌘↓` | A List, Board column or My work row; the List's head or totals | The first or the last row, keeping a List cell's column (D-446) |
 | `↓` · `↑` `Esc` | The List's last line · its totals | Into the row of totals, at the column walked (else Item); ← → Home End walk it; back to the last line, Esc letting the column go (D-446) |
 | `↑` `↓`; `Alt+↑` `Alt+↓` (`⌥` on macOS) | A column's box in the List's **Fields** | Walk the columns; move the focused column a place, the focus staying on it, said politely ("Status moved to place 3"); Item stays first (D-433) |
 | `Alt+↑` `Alt+↓` (`⌥` on macOS) | A focused List row, or a control in it | Move it up or down among its siblings in the manual order (design §6.28), the row keeping the focus; the row takes the chord, so chat's Previous / next unread channel is not run from there (the shortcuts sheet says each chord's scope). Also **Move up** / **Move down** in the item menu |
@@ -1363,8 +1363,8 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   scroll under the column heads, a copy of its heading is held there (hidden from a screen reader, out of the tab order, its
   chevron folding by pointer); the real heading row stays in its place for the keys. Under the rows, sticky at the frame's foot,
   a row of **totals** of the work shown, folded or not: items shown, the share done, people, late, the estimate; the chosen
-  rows' bar stands above it. ↓ from the last line reaches the totals as ↑ from the first reaches the head (D-446); Home and End
-  stay among the rows. A phone keeps its headings as they were and draws no totals.
+  rows' bar stands above it. ↓ from the last line reaches the totals as ↑ from the first reaches the head (D-446); Home, End
+  and the jumps stay among the rows. A phone keeps its headings as they were and draws no totals.
 - **An item's cells take the focus** (D-446, the APG tree grid). At a desk → on a leaf or an open branch enters its Item cell
   (on a closed branch it opens it first, as before), ← → Home End walk the row's cells (not the box: Space chooses from any
   cell), ← on Item and Escape give the focus back to the row. ↑ ↓ and the page keys keep the column; a heading or an add line on

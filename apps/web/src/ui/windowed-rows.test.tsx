@@ -561,6 +561,79 @@ describe('a head row of column heads inside the scroller (the List, D-429)', () 
     expectFocusOn(view.getByText('Row 1'));
   });
 
+  test('a row the handle focuses while the head holds the stop gets its walked cell with the stop: a cell without it is not focusable (D-446)', () => {
+    observeResizes();
+    const handle: { current: WindowedRowsHandle | null } = { current: null };
+    const CELLS = ['title', 'status', 'due'] as const;
+    const view = render(
+      <WindowedRows
+        label="Items"
+        rows={rowsOf(50)}
+        rowHeight={ROW}
+        rowKey={(row) => row}
+        colCount={COLUMNS.length}
+        handle={handle}
+        cellsOf={() => CELLS}
+        head={{
+          height: HEAD,
+          landing: 'title',
+          columns: CELLS,
+          render: (cell) => (
+            <div role="row" aria-rowindex={1}>
+              {CELLS.map((column, at) => (
+                <div key={column} role="columnheader" aria-colindex={at + 1} {...cell(column)}>
+                  {column}
+                </div>
+              ))}
+            </div>
+          ),
+        }}
+        renderRow={(row, attributes, _index, stopCell) => (
+          <div {...attributes} role="row">
+            {CELLS.map((column) => (
+              <div
+                key={column}
+                role="gridcell"
+                data-cell={column}
+                {...(stopCell === column ? { tabIndex: 0 } : {})}
+              >
+                {`${row} ${column}`}
+              </div>
+            ))}
+          </div>
+        )}
+      />,
+    );
+    const grid = view.getByRole('grid');
+    Object.defineProperty(grid, 'clientHeight', { configurable: true, value: 320 });
+    act(() => {
+      resized?.();
+    });
+    act(() => {
+      view.getByText('Row 1 title').closest<HTMLElement>('[role="row"]')?.focus();
+    });
+    press('ArrowRight');
+    press('ArrowRight');
+    expectFocusOn(view.getByText('Row 1 status'));
+    // Into the head, the column kept; then a row focused from outside the keys (a palette's jump, a panel closed).
+    press('ArrowUp');
+    expectFocusOn(head(view, 'status'));
+    // A browser focuses no div without a tab index; this DOM does, so what the cell held when it was focused is read.
+    const focusedWith: (string | null)[] = [];
+    const focus = spyOn(HTMLElement.prototype, 'focus').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      focusedWith.push(this.getAttribute('tabindex'));
+    });
+    act(() => {
+      handle.current?.focusRow(3);
+    });
+    focus.mockRestore();
+    expect(focusedWith).toEqual(['0']);
+    expect(view.getByText('Row 4 status').getAttribute('tabindex')).toBe('0');
+    expect(stops(view)).toEqual(['Row 4 status']);
+  });
+
   test('says there is more to the right until the rows reach their end, as they scroll and as the frame changes', () => {
     const view = aHeadedList(50, 320, { minWidth: 1000 });
     const grid = view.getByRole('grid');

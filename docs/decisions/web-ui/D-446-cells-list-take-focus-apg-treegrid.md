@@ -27,14 +27,16 @@ grid's cells, a row that leaves the view handing its place on, and a ring that i
 5. **Jumps.** Ctrl or ⌘ with Home or End, and ⌘↑ ⌘↓, go to the first or the last row in every `WindowedRows` (List, Board
    column, My work), keeping a List cell's column. Home and End alone stay as they were.
 6. **The totals are a stop like the head** (#1951). ↓ on the last line enters the row of totals at the walked column (else
-   Item); ← → Home End walk it; ↑ goes back to the last line in that column, Escape to the row itself. Home, End and the jumps
-   stay among the rows: the totals are not a row of work. The stop leaves an edge (head or foot) when the key is pressed, not
-   when a row takes the focus, since a cell is focusable only while it holds the stop.
+   Item); ← → Home End walk it; ↑ goes back to the last line in that column, Escape to the row itself. The jumps go to the
+   first and the last row from the head and the totals too, and never land on them: the totals are not a row of work. The
+   stop leaves an edge (head or foot) when the key is pressed, not when a row takes the focus, since a cell is focusable only
+   while it holds the stop.
 7. **The focus is kept by key.** The active row is its index and its key: rows sorted anew around it (someone renames a
    sibling) leave the focus and the stop on it; a row gone hands the stop to the line now at its index.
-8. **A row that leaves the view** (a filter, Hide finished) hands the focus to the nearest item through the one rescue
-   (`useKeptPlace`), in the same column, and says politely "{key} no longer matches the filters" when the item still exists
-   but is filtered out; a folded or deleted row says what it said before.
+8. **A row that leaves the view** (a filter, Hide finished; the person's change or someone else's) with the focus on it hands
+   the focus to the nearest item through the one rescue (`useKeptPlace`), in the same column, and says politely "{key} no
+   longer matches the filters" when the item still exists but is filtered out; a folded or deleted row says what it said
+   before, and a row that leaves while the focus is elsewhere says nothing.
 9. **Enter and F2** on a cell open the item in the panel; on Due, with its due field open. The other fields' editors in the
    cell come with plan PRs 8 and 9.
 10. **The quick actions** show on the row's hover and its own focus, and on their own focus, never on a cell's: a cell's ring

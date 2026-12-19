@@ -109,8 +109,8 @@ interface KeptPlaceInput {
   /** The items waited on are gone: what the view still holds for them (its context menu's subject) is let go. */
   readonly onGone: () => void;
   /**
-   * What is said politely when the items the focus was on left the view after the person's own change (a status the filter
-   * hides, a bulk change): the view's words for why, or none to say nothing (D-446).
+   * What is said politely when the row the focus was on left the view and the focus is moved for it — the person's change (a
+   * status the filter hides, a bulk change) or someone else's: the view's words for why, or none to say nothing (D-446).
    */
   readonly leftWords?: (itemIds: readonly string[]) => string | null;
 }
@@ -241,12 +241,14 @@ export const useKeptPlace = ({
     onGone();
     const first = was.flat().find((itemId) => waiting.includes(itemId));
     const near = first === undefined ? null : nearestLeft(was, now, first);
+    const lost = focusLost();
     if (said) say(t('projects.menu.itemGone', { count: waiting.length }));
-    else {
+    else if (lost) {
+      // Said only where the focus is moved for it: a row left while the focus was elsewhere moves nothing.
       const words = leftWords?.(waiting) ?? null;
       if (words !== null) say(words);
     }
-    if (focusLost()) rescue(near);
+    if (lost) rescue(near);
     else if (document.activeElement?.closest(LAYER) !== null) pending.current = near;
   }, [drawn]);
 

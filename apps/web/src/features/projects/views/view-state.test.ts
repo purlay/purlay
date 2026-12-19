@@ -8,6 +8,7 @@ import {
   hiddenOf,
   isModified,
   readDefinition,
+  sharingParts,
   stateIn,
   stateOfDefinition,
   type ViewState,
@@ -561,5 +562,24 @@ describe('the bound a definition is held to (D-377, spec §9.1)', () => {
     expect(definitionFits({ v: 1, filter: { assignees: people(10) } })).toBe(true);
     const order = [...STANDARD_ORDER];
     expect(definitionFits({ v: 1, columns: { order } })).toBe(true);
+  });
+});
+
+describe('a new view state beside the last one (D-445)', () => {
+  test('keeps each part that says the same as the same object, and takes each changed part', () => {
+    const sort: TreeSort = [{ key: 'due', dir: 'asc' }];
+    const was = { grouping: 'status', sort, filter: { mine: true }, order: ['due'] };
+    const now = {
+      grouping: 'priority',
+      sort: [{ key: 'due', dir: 'asc' }] as TreeSort,
+      filter: { mine: true },
+      order: ['status'],
+    };
+    const shared = sharingParts(was, now);
+    expect(shared).toEqual(now);
+    expect(shared.sort).toBe(was.sort);
+    expect(shared.filter).toBe(was.filter);
+    expect(shared.order).toBe(now.order);
+    expect(shared.grouping).toBe('priority');
   });
 });

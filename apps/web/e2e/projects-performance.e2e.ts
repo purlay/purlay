@@ -90,6 +90,8 @@ const PANEL_MS = 100;
 const GROUPING_MS = 150;
 /** A group folded and opened from its heading, its rows drawn again from the groups already made, to its frame (D-445). */
 const FOLD_MS = 100;
+/** A cell's editor opened by F2, its field drawn and focused, to its frame (D-448, spec §8). */
+const EDITOR_MS = 100;
 /**
  * The List with every column shown at its widest (D-433): about 2 560 px of columns, wider than any desk's frame, so the rows
  * scroll sideways with the box and Item pinned. Flung across `SIDEWAYS_TURNS` times, each as far as the columns reach.
@@ -264,6 +266,29 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
         cellStep.push(await taken(page));
         await page.waitForTimeout(100);
       }
+      // A title edited in place (D-448), ten times along the column: F2 opens its editor (to its frame), Enter saves what is
+      // typed (in the document at once, before the server answers: the optimistic paint), ↓ goes on to the next row's title.
+      const editorOpen: Latency[] = [];
+      const cellSaved: Latency[] = [];
+      await page.keyboard.press('Escape');
+      await walked.focus();
+      await page.keyboard.press('ArrowRight');
+      for (let turn = 0; turn < 10; turn++) {
+        const index = String(firstIndex + 10 + turn);
+        const row = `[role="row"][aria-rowindex="${index}"]`;
+        await expect(page.locator(`${row} [data-cell="title"]`)).toBeFocused();
+        await arm(page, `${row} [data-cell-editor] input`);
+        await page.keyboard.press('F2');
+        editorOpen.push(await taken(page));
+        const renamed = `Yerinde ${index}`;
+        await page.keyboard.type(renamed);
+        await arm(page, `${row} span[title="${renamed}"]`);
+        await page.keyboard.press('Enter');
+        cellSaved.push(await taken(page));
+        await page.waitForTimeout(150);
+        await page.keyboard.press('ArrowDown');
+        await page.waitForTimeout(100);
+      }
       // The focus back on the first row, as the drags below found it: the focused row stays drawn wherever the List scrolls,
       // so it would come first among the rows they pick in the page's order, and carry a row from deeper in the List.
       await page.keyboard.press('Escape');
@@ -291,12 +316,16 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
         const source = grid.locator(`[data-item-id="${id}"]`);
         await source.scrollIntoViewIfNeeded();
         const from = await source.boundingBox();
-        if (!from) throw new Error('drag source is not visible');
-        await page.mouse.move(from.x + 300, from.y + from.height / 2);
+        // Carried from its grip alone (D-448), which shows under the pointer.
+        await source.hover();
+        const grip = await source.locator('[data-drag-handle]').boundingBox();
+        if (!from || !grip) throw new Error('drag source is not visible');
+        const x = grip.x + grip.width / 2;
+        await page.mouse.move(x, from.y + from.height / 2);
         await page.mouse.down();
         const moved = await framesWhile(page, async () => {
-          await page.mouse.move(from.x + 300, from.y + from.height / 2 + 12, { steps: 3 });
-          await page.mouse.move(from.x + 300, from.y + from.height / 2 + rows * from.height, {
+          await page.mouse.move(x, from.y + from.height / 2 + 12, { steps: 3 });
+          await page.mouse.move(x, from.y + from.height / 2 + rows * from.height, {
             steps: 40,
           });
         });
@@ -452,6 +481,14 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
           toDocument: summary(cellStep.map((one) => one.toDocument)),
           toFrame: summary(cellStep.map((one) => one.toFrame)),
         },
+        editorOpen: {
+          toDocument: summary(editorOpen.map((one) => one.toDocument)),
+          toFrame: summary(editorOpen.map((one) => one.toFrame)),
+        },
+        cellSaved: {
+          toDocument: summary(cellSaved.map((one) => one.toDocument)),
+          toFrame: summary(cellSaved.map((one) => one.toFrame)),
+        },
         drag: framesOf(dragFrames, dragLong),
         sort: {
           toDocument: summary(sort.map((one) => one.toDocument)),
@@ -503,6 +540,12 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
       underTheLine(numbers.sort.toFrame.p95, SORT_MS, 'a sort of three keys: to its frame');
       underTheLine(numbers.grouping.toFrame.p95, GROUPING_MS, 'a grouping change: to its frame');
       underTheLine(numbers.fold.toFrame.p95, FOLD_MS, 'a group folded or opened: to its frame');
+      underTheLine(numbers.editorOpen.toFrame.p95, EDITOR_MS, 'a cell’s editor: to its frame');
+      underTheLine(
+        numbers.cellSaved.toDocument.p95,
+        NEXT_FRAME_WORK_MS,
+        'a cell saved: in the document',
+      );
     });
 
     // The saved views are measured on their own project, once at each speed.

@@ -449,6 +449,7 @@ describe('a head row of column heads inside the scroller (the List, D-429)', () 
       readonly insetBottom?: number;
       readonly columns?: readonly string[];
       readonly minWidth?: number;
+      readonly fit?: boolean;
     } = {},
   ): ReturnType<typeof render> & { readonly drawWith: (columns: readonly string[]) => void } => {
     observeResizes();
@@ -513,6 +514,29 @@ describe('a head row of column heads inside the scroller (the List, D-429)', () 
     [...view.getByRole('grid').querySelectorAll('[tabindex="0"]')].map(
       (element) => element.textContent,
     );
+
+  test('fitted, the viewport is as tall as its head, its rows and the room under them; else it fills its box', () => {
+    const fitted = aHeadedList(3, 900, { fit: true, insetBottom: 56 });
+    const grid = fitted.getByRole('grid');
+    expect(grid.style.height).toBe(`${String(HEAD + 3 * ROW + 56)}px`);
+    expect(grid.className).toContain('min-h-0');
+    expect(grid.className).not.toContain('h-full');
+    fitted.unmount();
+
+    const filling = aHeadedList(3, 900);
+    expect(filling.getByRole('grid').style.height).toBe('');
+    expect(filling.getByRole('grid').className).toContain('h-full');
+  });
+
+  test('fitted, it keeps room for a sideways scrollbar, so the bar never makes it scroll', () => {
+    const view = aHeadedList(3, 900, { fit: true });
+    const grid = view.getByRole('grid');
+    Object.defineProperty(grid, 'offsetHeight', { configurable: true, value: 915 });
+    act(() => {
+      resized?.();
+    });
+    expect(grid.style.height).toBe(`${String(HEAD + 3 * ROW + 15)}px`);
+  });
 
   test('the head is row 1 in a rowgroup of its own, the body rows follow from 2, and the count says both', () => {
     const view = aHeadedList(5000, 320);

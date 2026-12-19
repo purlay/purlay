@@ -356,6 +356,11 @@ export const WindowedRows = <Row,>({
   const [stuckAt, setStuckAt] = useState<number | null>(null);
   // The held copy's own box: moved up, without a render, as the next heading comes up under it.
   const stuckCopy = useRef<HTMLDivElement>(null);
+  const renderStuck = stuck?.render;
+  const heldCopy = useMemo(
+    () => (stuckAt === null || renderStuck === undefined ? null : renderStuck(stuckAt)),
+    [renderStuck, stuckAt],
+  );
   // A row the keys moved to, focused once it is drawn.
   const [toFocus, setToFocus] = useState<number | null>(null);
 
@@ -646,7 +651,7 @@ export const WindowedRows = <Row,>({
               style={{ height: stuck.height }}
             >
               <div ref={stuckCopy} className="h-full">
-                {stuck.render(stuckAt)}
+                {heldCopy}
               </div>
             </div>
           )}
@@ -659,7 +664,12 @@ export const WindowedRows = <Row,>({
         data-rows=""
         // A row can tell it is windowed, at a fixed height, from flowing at the height of its words.
         data-windowed={flowing ? undefined : ''}
-        style={flowing ? wide : { height: topOf(count), ...wide }}
+        // Room after the last row as tall as what covers the rows' foot over the foot itself (the chosen rows' bar), so the
+        // last rows scroll out from under it.
+        style={{
+          ...(flowing ? wide : { height: topOf(count), ...wide }),
+          ...(insetBelow === 0 ? {} : { marginBottom: insetBelow }),
+        }}
       >
         {drawn.map((index) => {
           const row = rows[index];

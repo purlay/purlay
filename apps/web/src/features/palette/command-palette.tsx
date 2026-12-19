@@ -147,6 +147,17 @@ const sectionsOf = (
  */
 const QUOTED_QUERY_LENGTH = 32;
 
+/**
+ * Where the focus goes back when the palette closes: what had it, or, for a List cell's editor (which the palette's focus
+ * closes, its words saved), the cell it edited, which stays (D-448).
+ */
+const focusHomeOf = (active: Element | null): HTMLElement | null => {
+  if (!(active instanceof HTMLElement)) return null;
+  if (active.closest('[data-cell-editor]') === null) return active;
+  const cell = document.querySelector('[data-editing]');
+  return cell instanceof HTMLElement ? cell : active;
+};
+
 /** The query as the empty message quotes it: whole when short, else its start and an ellipsis. */
 const quoted = (query: string): string => {
   const characters = Array.from(query);
@@ -787,8 +798,7 @@ export const CommandPalette = ({ open, onOpenChange }: CommandPaletteProps): Rea
           className="fixed inset-x-4 top-1/6 z-palette mx-auto flex max-w-palette animate-overlay-in flex-col overflow-hidden rounded-overlay border-hairline border-border-subtle bg-surface-100 text-ink shadow-float"
           onOpenAutoFocus={() => {
             // Before Radix moves focus in, the active element is still the opener.
-            returnTo.current =
-              document.activeElement instanceof HTMLElement ? document.activeElement : null;
+            returnTo.current = focusHomeOf(document.activeElement);
           }}
           onEscapeKeyDown={(event) => {
             // On a second list Escape steps back to the first; on the first it closes.

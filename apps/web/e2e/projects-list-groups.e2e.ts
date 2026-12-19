@@ -219,6 +219,8 @@ test.describe('the List’s groups and totals (D-445)', () => {
     tenant,
     expectNoAxe,
   }) => {
+    // Six axe passes over five groupings: past the default 30 s on a loaded runner, as a11y.e2e.ts's sweeps are.
+    test.setTimeout(90_000);
     await page.setViewportSize({ width: 1440, height: 700 });
     const { made, name } = await aProject({ signIn, api, tenant }, 14);
     for (const group of ['', 'status', 'assignee', 'priority', 'due']) {

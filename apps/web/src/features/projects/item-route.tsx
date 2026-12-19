@@ -3,8 +3,9 @@
  * shown — its project's screen with the item open in the panel, or the items with no project with it opened above them — the
  * address replaced, so Back does not return here. An item that cannot be read is not found, with the way to the overview.
  *
- * While it is read it draws the screen it is sent on to, in its shape (D-441): a project's head and rows, and the panel waiting
- * beside them, which the project's screen keeps standing until its item lands. A failure is the error every Projects screen
+ * While it is read it draws a project's head and rows with the panel waiting beside them (D-441): the panel stands where the
+ * project's screen keeps it until its item lands. The views bar and the toolbar are the project's, not known until the item
+ * says which project it is in; they come with that screen's own waiting shape. A failure is the error every Projects screen
  * draws, in the page's own frame.
  *
  * A chunk of its own, loaded only by such an address.

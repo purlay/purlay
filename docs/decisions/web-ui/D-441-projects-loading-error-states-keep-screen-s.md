@@ -14,9 +14,10 @@ beside New project; My work said "check your connection" for a server's failure.
   lines at their heights (crumbs, the title's line, the meta line), the real views bar and toolbar, the summary strip's frame,
   then the view's skeleton where the view will be. The head's lines are drawn as the head's places are (health, lead, due date,
   stage, progress), and the line under the views bar that says how a view is made stands while the saved views are read, for
-  whoever may make one, as it will for a project with none. The item route (`/projects/i/:id`) draws the same screen with the
-  panel's shape beside it, as it is sent on to its project with the item open; a project opened with `?item=` does too, and the
-  panel that lands then does not slide in a second time.
+  whoever may make one, as it will for a project with none. The item route (`/projects/i/:id`) draws a project's head and rows
+  with the panel's shape beside it until it knows the item's project and sends it there; the views bar and toolbar are that
+  project's and come with its screen's waiting shape. A project opened with `?item=` draws the panel's shape too, and the panel
+  that lands then does not slide in a second time.
 - **My work loads in its shape:** the lede's figures as bars beside the workspace's day, the toolbar's search box, the rows in
   the list's frame.
 - **A Markdown description waits for its renderer as the renderer draws it**, each paragraph a block with the renderer's gap,
@@ -26,17 +27,23 @@ beside New project; My work said "check your connection" for a server's failure.
   A description or a list longer than that still grows when it lands: its length is not known before.
 - **A sidebar section under a list that waits waits with it** (`module-nav.tsx`, every module), and appears once the list has
   landed or failed; a folded section is drawn, its height does not depend on its rows.
-- **One error state in Projects**, `WorkError`: what failed, why in the words of whose failure it was (the server's "Something
+- **One error state for a Projects screen's failure**, `WorkError`: what failed, why in the words of whose failure it was (the server's "Something
   went wrong on our side", the connection's only for a request that did not reach the server), Retry, and the Request ID where
   the server answered with one. Retry is the surface's primary unless the surface already shows one (the Overview's New project
   for a person who may make one, My work's New item), and then it is the secondary. The item route draws it in the page's own
-  frame and gutter; the item opened on the Overview draws it in its marked section, not in a card within the section.
+  frame and gutter; the item opened on the Overview draws it in its marked section, not in a card within the section. The
+  one-line failures inside a surface (the sidebar's list, the views bar's saved views, the panel's sections) keep their compact
+  form with Retry; telling whose failure each was, with its Request ID, is left to its own change.
+- **The waiting panel holds the keyboard on a phone**, where it covers the page as the panel does: a dialog, said as the item
+  loading, with nothing under it reachable until the panel lands and takes the focus.
 
-**Measured** (`layout-shift`, 3 runs at 1440, the preview world): every Projects page and the panel now shift at most 0.0077,
-from 0.0045–0.0144 before. What remains is what is not known before the data: a meta line that fits on one line where the
-waiting one wraps (0.0033), an empty project with no meta line or summary (0.0032), and a description or a dependency longer
-than the emptiest form (0.0065–0.0077). A project with views of its own loses the line under the views bar when they land
-(0.0045): the line stands while they are read because most projects have none.
+**Measured** (`layout-shift`, 3 runs at 1440, the preview world, English and Turkish): before, 0.0045–0.0144 on every page.
+After, in Turkish every page and the panel shift at most 0.0034; in English at most 0.0065, but for a project with views of its
+own whose meta line fits on one line (0.0045, one run of three 0.0132). What remains is what is not known before the data: a
+meta line that fits on one line where the waiting one wraps (English, 0.0033), an empty project with no meta line or summary
+(0.0032), a description or a dependency longer than the emptiest form (0.0034–0.0065), and a project with views of its own,
+which loses the line under the views bar when they land (0.0011–0.0045): the line stands while they are read because most
+projects have none.
 
 **Rejected.** Changing the shared `ErrorState` (`ui/states.tsx`) instead: about thirty chat, settings and administration screens
 draw it, and the audit was of Projects; those screens are left as they are. Reserving the sidebar's projects list a fixed

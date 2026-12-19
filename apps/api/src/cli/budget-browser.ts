@@ -224,11 +224,16 @@ const readJson = async (file: string): Promise<unknown> => {
   }
 };
 
-/** What one project measured, by name; a measure it did not take is absent, not zero. */
+/**
+ * What one project measured, by name; a measure it did not take is absent, not zero. A file without a number it should hold is
+ * refused, unless the files are main's (`olderBuild`): main's build predates a statistic a change adds to a file it already
+ * writes (the List's grouped scroll, D-445), so main's number for it is absent, and judged as main not measuring it.
+ */
 export const measured = async (
   folder: string,
   project: string,
   shard?: Shard,
+  olderBuild = false,
 ): Promise<Measured> => {
   const found: Record<string, number> = {};
   for (const measure of ownedBy(shard)) {
@@ -236,6 +241,7 @@ export const measured = async (
     const content = await readJson(join(folder, file));
     if (content === undefined) continue;
     const value = dig(content, measure.at);
+    if (value === undefined && olderBuild) continue;
     if (typeof value !== 'number') throw new Error(`${file} has no ${measure.at.join('.')}`);
     found[measure.name] = value;
   }
@@ -460,7 +466,7 @@ export const main = async (
   }
   const mainFolder = optionOf(args, '--main');
   if (mainFolder === undefined) return { lines, code: 1 };
-  const onRunner = await measured(mainFolder, project, shard);
+  const onRunner = await measured(mainFolder, project, shard, true);
   if (Object.keys(onRunner).length === 0) {
     const none = `main was not measured on this runner: nothing in ${mainFolder}`;
     return { lines: [...lines, none], code: 1 };

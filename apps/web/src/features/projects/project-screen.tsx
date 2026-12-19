@@ -1386,7 +1386,7 @@ const WorkScreen = ({
       <WorkPage
         title={shape?.name ?? t('projects.title')}
         fill
-        overlays={panelArrived ? <PanelWaiting /> : null}
+        overlays={panelArrived ? <PanelWaiting onClose={closePanel} /> : null}
       >
         <div data-screen="project" className="flex min-h-0 flex-1 flex-col">
           <ProjectHeadWaiting health={!noProject} />
@@ -1428,7 +1428,7 @@ const WorkScreen = ({
       overlays={
         <>
           {openId !== null && work !== null && !absent && (
-            <Suspense fallback={panelArrived ? <PanelWaiting /> : null}>
+            <Suspense fallback={panelArrived ? <PanelWaiting onClose={closePanel} /> : null}>
               <ItemPanel
                 key={openId}
                 itemId={openId}

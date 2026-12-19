@@ -108,9 +108,15 @@ export const PanelBodyWaiting = ({
 /**
  * The whole panel while it waits: where the item's own address and a project arriving with `?item=` show it from the start. On
  * a phone it covers the page, as the panel does: a dialog that holds the keyboard, so nothing it covers takes the focus
- * (WCAG 2.4.11) until the panel lands and takes it in its turn.
+ * (WCAG 2.4.11) until the panel lands and takes it in its turn. Escape leaves it as the panel's Close would, so a read that
+ * hangs never holds the keyboard (2.1.2).
  */
-export const PanelWaiting = (): React.JSX.Element => {
+export const PanelWaiting = ({
+  onClose,
+}: {
+  /** What the panel's Close does where it waits: back to the project, or out of an item route. */
+  readonly onClose: () => void;
+}): React.JSX.Element => {
   const { t } = useI18n();
   const phone = usePhone(useContext(NarrowPortContext));
   const frame = useRef<HTMLDivElement>(null);
@@ -131,6 +137,10 @@ export const PanelWaiting = (): React.JSX.Element => {
             onKeyDown: (event: React.KeyboardEvent): void => {
               // Nothing in it to stop on yet, and nothing under it to reach.
               if (event.key === 'Tab') event.preventDefault();
+              if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                onClose();
+              }
             },
           }
         : {})}

@@ -667,6 +667,8 @@ describe('the module’s other addresses and the opened item’s ends', () => {
     expect(failed.getByText(/Something went wrong on our side\./)).toBeDefined();
     expect(failed.getByRole('button', { name: 'Retry' }).className).toContain('bg-primary');
     expect(failed.getByRole('button', { name: /^Request ID 7f3a21c9/ })).toBeDefined();
+    // The failure takes the focus the waiting panel may have held, so the keyboard starts on the page that says it.
+    expectFocusOn(failed.getByRole('heading', { level: 1, name: 'Opened item' }));
     await person().click(failed.getByRole('button', { name: 'Retry' }));
     await settle();
     expect(asked).toBe(2);
@@ -674,6 +676,36 @@ describe('the module’s other addresses and the opened item’s ends', () => {
       `/w/acme/projects/p/${PROJECT}?item=${placed.id}`,
     );
     failed.unmount();
+  });
+
+  test('on a phone, an item’s own address waits in a dialog that Escape leaves for the Overview, so a read that hangs holds no keyboard (WCAG 2.1.2)', async () => {
+    const real = window.matchMedia.bind(window);
+    document.documentElement.style.setProperty('--size-phone', '720px');
+    window.matchMedia = (query: string): MediaQueryList =>
+      query === '(width < 720px)'
+        ? ({
+            media: query,
+            matches: true,
+            addEventListener: (): void => undefined,
+            removeEventListener: (): void => undefined,
+          } as unknown as MediaQueryList)
+        : real(query);
+    try {
+      const hanging = await visit(
+        { workItem: () => new Promise<never>(() => undefined) },
+        { path: `/w/acme/projects/i/${anItem(5).id}` },
+      );
+      await settle();
+      const waiting = hanging.getByRole('dialog', { name: 'Loading the item' });
+      expectFocusOn(waiting);
+      await person().keyboard('{Escape}');
+      await settle();
+      expect(hanging.world.history.stack.at(-1)).toBe('/w/acme/projects');
+      hanging.unmount();
+    } finally {
+      window.matchMedia = real;
+      document.documentElement.style.removeProperty('--size-phone');
+    }
   });
 
   test('New project’s address opens its dialog over the Overview, and closing it leaves the Overview, the address replaced', async () => {

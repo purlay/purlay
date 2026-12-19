@@ -61,6 +61,7 @@ import {
   definitionOf,
   isModified,
   stateIn,
+  sharingParts,
   stateOfDefinition,
   type ViewState,
 } from './view-state';
@@ -1024,16 +1025,4 @@ const useStable = <T extends object>(value: T): T => {
     held.current = sharingParts(held.current, value);
   }
   return held.current;
-};
-
-/** `now`, with every part of it that says what the same part of `was` says taken from `was`. */
-const sharingParts = <T extends object>(was: T, now: T): T => {
-  const before = new Map<string, unknown>(Object.entries(was));
-  const kept = Object.fromEntries(
-    Object.entries(now).map(([part, value]: [string, unknown]) => {
-      const same = before.get(part);
-      return [part, JSON.stringify(same) === JSON.stringify(value) ? same : value];
-    }),
-  );
-  return { ...now, ...kept };
 };

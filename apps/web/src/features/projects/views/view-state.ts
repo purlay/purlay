@@ -354,3 +354,18 @@ export const definitionFits = (definition: SavedViewDefinition): boolean =>
 /** A definition this build reads, or `null` for one it cannot: a later version, or one that is not a definition. */
 export const readDefinition = (received: unknown): SavedViewDefinition | null =>
   Value.Check(SavedViewDefinition, received) ? received : null;
+
+/**
+ * `now`, with every part of it that says what the same part of `was` says taken from `was`: a new view state keeps the sort,
+ * the columns and the filter it did not change as the same objects, so what is memoised on them is not made again (D-445).
+ */
+export const sharingParts = <T extends object>(was: T, now: T): T => {
+  const before = new Map<string, unknown>(Object.entries(was));
+  const kept = Object.fromEntries(
+    Object.entries(now).map(([part, value]: [string, unknown]) => {
+      const same = before.get(part);
+      return [part, JSON.stringify(same) === JSON.stringify(value) ? same : value];
+    }),
+  );
+  return { ...now, ...kept };
+};

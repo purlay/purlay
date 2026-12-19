@@ -4,6 +4,9 @@ import {
   blockedIds,
   buildTree,
   compareBy,
+  DUE_BUCKETS,
+  dueBucketOf,
+  PRIORITY_GROUPS,
   filterClauses,
   flattenTree,
   matchesFilter,
@@ -19,6 +22,7 @@ import {
   type SortKey,
   type TreeSort,
 } from './projects-tree';
+import { dayInZone } from './time-zone';
 
 const turkishTitles = new Intl.Collator('tr').compare;
 const turkish: SortContext = { compareTitles: turkishTitles };
@@ -209,6 +213,7 @@ describe('manual order and priority (design §6.28, §6.34)', () => {
       compareTitles: turkishTitles,
       order: [],
       isStage,
+      today: TODAY,
     });
     expect(none?.items.map((one) => one.id)).toEqual([
       id(5),
@@ -246,6 +251,7 @@ describe('manual order and priority (design §6.28, §6.34)', () => {
       compareTitles: turkishTitles,
       order: [],
       isStage,
+      today: TODAY,
     });
     expect(group?.items.map((one) => one.number)).toEqual([3, 2, 1]);
   });
@@ -400,6 +406,7 @@ describe('a chain of sorts (D-432)', () => {
       sort: [asc('due'), desc('priority')],
       order: [],
       isStage,
+      today: TODAY,
     });
     expect(group?.items.map((one) => one.number)).toEqual([3, 1, 2]);
     const [byDue] = groupItems(items, 'status', {
@@ -407,6 +414,7 @@ describe('a chain of sorts (D-432)', () => {
       sort: [asc('due')],
       order: [],
       isStage,
+      today: TODAY,
     });
     expect(byDue?.items.map((one) => one.number)).toEqual([1, 2, 3]);
   });
@@ -457,6 +465,7 @@ describe('groups across the levels', () => {
     sort: by('created'),
     compareTitles: turkishTitles,
     isStage,
+    today: TODAY,
     order: [] as readonly string[],
   };
 
@@ -507,6 +516,93 @@ describe('groups across the levels', () => {
       [id(1), ['İş 1', 'ışık testi', 'İş 2']],
       [null, ['Iğdır kurulumu', 'Alt iş']],
     ]);
+  });
+
+  test('by priority, the most urgent first, no priority last', () => {
+    const items = [
+      item(1, { priority: 'low' }),
+      item(2, { priority: 'none' }),
+      item(3, { priority: 'urgent', parentId: id(1), depth: 2 }),
+      item(4, { priority: 'medium' }),
+      item(5, { priority: 'urgent' }),
+    ];
+    expect(
+      groupItems(items, 'priority', { ...options, order: PRIORITY_GROUPS }).map((group) => [
+        group.key,
+        group.items.map((one) => one.number),
+      ]),
+    ).toEqual([
+      ['urgent', [3, 5]],
+      ['medium', [4]],
+      ['low', [1]],
+      [null, [2]],
+    ]);
+  });
+
+  test('by due, in the buckets’ order, read on the day given; no due date last', () => {
+    // Wednesday 2 December 2026: this week runs to Sunday the 6th, next week from the 7th to the 13th.
+    const items = [
+      item(1, { dueOn: '2026-12-14' }),
+      item(2, { dueOn: '2026-12-01' }),
+      item(3, { dueOn: '2026-12-01', state: 'done' }),
+      item(4, { dueOn: '2026-12-06' }),
+      item(5, { dueOn: '2026-12-02' }),
+      item(6, { dueOn: '2026-12-07' }),
+      item(7),
+      item(8, { dueOn: '2026-12-13' }),
+    ];
+    expect(
+      groupItems(items, 'due', { ...options, order: DUE_BUCKETS, today: '2026-12-02' }).map(
+        (group) => [group.key, group.items.map((one) => one.number)],
+      ),
+    ).toEqual([
+      ['overdue', [2]],
+      ['today', [5]],
+      ['this_week', [4]],
+      ['next_week', [6, 8]],
+      ['later', [1]],
+      ['earlier', [3]],
+      [null, [7]],
+    ]);
+  });
+});
+
+describe('when an item is due, as the List groups it (D-445)', () => {
+  const open = (dueOn: string | null): { state: 'open'; dueOn: string | null } => ({
+    state: 'open',
+    dueOn,
+  });
+
+  test('finished work whose day has passed is Earlier, never Overdue; open work is Overdue', () => {
+    expect(dueBucketOf({ state: 'done', dueOn: '2026-11-01' }, '2026-12-02')).toBe('earlier');
+    expect(dueBucketOf(open('2026-12-01'), '2026-12-02')).toBe('overdue');
+    expect(dueBucketOf({ state: 'done', dueOn: '2026-12-02' }, '2026-12-02')).toBe('today');
+    expect(dueBucketOf(open(null), '2026-12-02')).toBeNull();
+  });
+
+  test('the weeks run Monday to Sunday: on a Sunday this week is today alone, on a Monday it is the whole week', () => {
+    // Sunday 6 December 2026.
+    expect(dueBucketOf(open('2026-12-07'), '2026-12-06')).toBe('next_week');
+    expect(dueBucketOf(open('2026-12-13'), '2026-12-06')).toBe('next_week');
+    expect(dueBucketOf(open('2026-12-14'), '2026-12-06')).toBe('later');
+    // Monday 7 December 2026.
+    expect(dueBucketOf(open('2026-12-13'), '2026-12-07')).toBe('this_week');
+    expect(dueBucketOf(open('2026-12-14'), '2026-12-07')).toBe('next_week');
+    // Across a year's end: Thursday 31 December 2026, next week from Monday 4 January.
+    expect(dueBucketOf(open('2027-01-03'), '2026-12-31')).toBe('this_week');
+    expect(dueBucketOf(open('2027-01-10'), '2026-12-31')).toBe('next_week');
+  });
+
+  test('the day is the workspace’s: at 00:30 in Istanbul an item due the day before is late there, due today in UTC', () => {
+    // 21:30 UTC on 2 December is 00:30 on 3 December in Istanbul (UTC+3); a device in UTC still reads the 2nd.
+    const instant = '2026-12-02T21:30:00.000Z';
+    const item = open('2026-12-02');
+    expect(dueBucketOf(item, dayInZone('Europe/Istanbul', instant))).toBe('overdue');
+    expect(dueBucketOf(item, dayInZone('UTC', instant))).toBe('today');
+    // One minute before Istanbul's midnight, it is today there too.
+    expect(dueBucketOf(item, dayInZone('Europe/Istanbul', '2026-12-02T20:59:00.000Z'))).toBe(
+      'today',
+    );
   });
 });
 

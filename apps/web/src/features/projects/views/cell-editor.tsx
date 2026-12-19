@@ -2,7 +2,8 @@
  * The List's cells edited in place (D-448, spec §7): the title in a field over the title — from where the title starts, its
  * glyph and key left in sight — with its keys under it as keycaps, and the estimate in a 200px popover under its cell, the
  * Priority beside it left whole. Enter saves, Tab saves and moves on, Escape cancels; leaving the title saves what may be saved
- * and puts back what may not, and a click outside the estimate's popover cancels it, as a menu's does.
+ * and puts back what may not, and a press outside the estimate's popover cancels it, as a menu's does (the focus taken from
+ * it otherwise saves it, as the title's does).
  *
  * Every key typed in an editor is the editor's: none reaches the row (which would move it on Alt+↑/↓) or the List's grid. Only
  * the page's own chords go on — the next unread conversation (Alt+↑/↓), the palette (⌘/Ctrl K), the shortcuts (⌘/Ctrl /) and
@@ -190,9 +191,12 @@ export const TitleEditor = ({
           {...{ [CELL_EDITOR]: '' }}
           {...keepPress}
           className={cn(
-            // Over the title, from where it starts: a borderless field's 2px inset edge (UX §2), on the editing fill.
-            '-ml-1-5 flex h-small min-w-0 flex-1 items-center rounded-sm bg-accent-soft px-1-5 cell-editor-forced',
-            reason === null ? 'shadow-title-focus-inset' : 'shadow-title-error-inset',
+            // Over the title, from where it starts: a borderless field's 2px inset edge (UX §2), on the editing fill; a reason
+            // takes the fill away, so the red edge is the one signal.
+            '-ml-1-5 flex h-small min-w-0 flex-1 items-center rounded-sm px-1-5 cell-editor-forced',
+            reason === null
+              ? 'bg-accent-soft shadow-title-focus-inset'
+              : 'bg-table-surface shadow-title-error-inset',
           )}
         >
           <input
@@ -266,6 +270,7 @@ export const EstimateEditor = ({
 }: CellEditorProps): React.JSX.Element => {
   const { t } = useI18n();
   const fieldId = useId();
+  const labelId = useId();
   const hintId = useId();
   const input = useRef<HTMLInputElement>(null);
   const [original] = useState(() =>
@@ -293,6 +298,12 @@ export const EstimateEditor = ({
       onEnd(how);
       return;
     }
+    // Untouched, nothing is read back: "0m" shown is not the empty field that clears.
+    if (typed === original) {
+      settled.current = true;
+      onEnd(how);
+      return;
+    }
     if (read.kind === 'invalid') {
       setTried(true);
       return;
@@ -302,12 +313,15 @@ export const EstimateEditor = ({
     onEnd(how);
   };
 
-  useExitOnUnmount((): void => {
+  /** Left without a key (the focus taken by the palette or another screen): saved where it may be, else said. */
+  const leave = (): void => {
     if (settled.current || typed === original) return;
     settled.current = true;
     if (read.kind === 'invalid') onDropped();
     else if (read.minutes !== item.estimateMinutes) onSave(read.minutes);
-  });
+  };
+
+  useExitOnUnmount(leave);
 
   return (
     <Popover.Root open>
@@ -317,7 +331,7 @@ export const EstimateEditor = ({
         <Popover.Content
           {...{ [CELL_EDITOR]: '' }}
           {...keepPress}
-          aria-label={label}
+          aria-labelledby={labelId}
           side="bottom"
           align="end"
           sideOffset={CARD_GAP_PX}
@@ -330,12 +344,19 @@ export const EstimateEditor = ({
           onCloseAutoFocus={(event) => {
             event.preventDefault();
           }}
-          // Escape is the field's key below; a press outside cancels, as a menu's does (spec §7.9).
+          // Escape is the field's key below; a press outside cancels, as a menu's does (spec §7.9); the focus taken by what a
+          // page chord opened (⌘K) keeps the words, as the title's field does.
           onEscapeKeyDown={(event) => {
             event.preventDefault();
           }}
-          onInteractOutside={() => {
+          onPointerDownOutside={() => {
             finish('away');
+          }}
+          onFocusOutside={() => {
+            if (settled.current) return;
+            leave();
+            settled.current = true;
+            onEnd('away');
           }}
           onKeyDown={(event) => {
             const end = endOf(event);
@@ -349,7 +370,7 @@ export const EstimateEditor = ({
           }}
           className={cn(workMenuContentClasses, 'flex w-menu flex-col gap-1-5 p-2')}
         >
-          <label htmlFor={fieldId} className="px-0-5 text-meta text-ink-tertiary">
+          <label id={labelId} htmlFor={fieldId} className="px-0-5 text-meta text-ink-tertiary">
             {label}
           </label>
           <input
@@ -368,7 +389,7 @@ export const EstimateEditor = ({
             className={cn(popoverFieldClasses, 'text-right tabular-nums')}
           />
           {reason === null ? (
-            <span id={hintId} className="px-0-5 text-meta text-ink-tertiary">
+            <span id={hintId} className="px-0-5 text-balance text-meta text-ink-tertiary">
               {t('projects.list.edit.estimateHint')}
             </span>
           ) : (

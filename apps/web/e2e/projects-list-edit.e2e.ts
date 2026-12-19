@@ -96,6 +96,16 @@ test.describe('the List’s cells edited in place (D-448)', () => {
     await expect(page.getByText('All channels are marked read.')).toHaveCount(0);
     expect(await unreadCount()).toBe(1);
 
+    // ⌘/Ctrl K from the field is the page's: the palette takes the focus, the title is put back (nothing typed), and its
+    // Escape gives the focus to the cell edited, not to the page.
+    await page.keyboard.press('F2');
+    await page.keyboard.press('ControlOrMeta+k');
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(page.locator('[data-cell-editor]')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(same.locator('[data-cell="title"]')).toBeFocused();
+    expect(patches).toEqual([]);
+
     // F2 on the cell, the words typed over, Enter: the server's row, and the cell has the focus back.
     await page.keyboard.press('F2');
     await page.keyboard.type('Kira sözleşmesi — İmzalı');
@@ -258,15 +268,21 @@ test.describe('the List’s cells edited in place (D-448)', () => {
     const row = itemRow(page, 'Kira sözleşmesi');
     // A carried row leaves its place in the gap, hidden from a screen reader.
     const place = page.locator('[data-item-row][aria-hidden="true"]');
+    const order = (): Promise<(string | null)[]> =>
+      page
+        .locator('[data-item-row][data-item-id]')
+        .evaluateAll((rows) => rows.map((each) => each.getAttribute('data-item-id')));
+    const before = await order();
     const title = await row.getByText('Kira sözleşmesi').boundingBox();
     if (title === null) throw new Error('no title');
     await page.mouse.move(title.x + 20, title.y + title.height / 2);
     await page.mouse.down();
     await page.mouse.move(title.x + 20, title.y + title.height / 2 + 12, { steps: 3 });
     await page.mouse.move(title.x + 20, title.y + 80, { steps: 6 });
-    await expect(place).toHaveCount(0);
     await page.mouse.up();
-    // That press was a click: the item's panel opened. Closed, the List is as it was.
+    // Let go 80px lower, a row carried from its title would have been dropped there: the rows are in their order still.
+    await expect(place).toHaveCount(0);
+    expect(await order()).toEqual(before);
     await page.keyboard.press('Escape');
 
     const x = await gripX(page, 'Kira sözleşmesi');

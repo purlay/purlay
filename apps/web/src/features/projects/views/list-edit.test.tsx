@@ -9,6 +9,7 @@ import { ApiError } from '../../../data/errors';
 import { installDom } from '../../../testing/dom';
 import { person } from '../../../testing/user';
 import {
+  ITEMS,
   PROJECT_ID,
   clearToasts,
   id,
@@ -158,6 +159,24 @@ describe('a title edited in place', () => {
     await leave(world);
   });
 
+  test('in a List sorted by title, a renamed row that moves keeps the focus on its own cell', async () => {
+    const world = await open({ path: '?sort=title' });
+    const row = rowOf(world, 'Kira sözleşmesi');
+    const itemId = row.getAttribute('data-item-id');
+    await ontoTitle(row);
+    await press('{F2}');
+    await typeOver('Zeytinlik kirası');
+    await press('{Enter}');
+    expect(world.updated.at(-1)).toMatchObject({
+      itemId: id(3),
+      request: { title: 'Zeytinlik kirası' },
+    });
+    const moved = rowOf(world, 'Zeytinlik kirası');
+    expect(moved.getAttribute('data-item-id')).toBe(itemId);
+    expect(focused()).toBe(cellOf(moved, 'title'));
+    await leave(world);
+  });
+
   test('taken away with an edit, it is saved', async () => {
     const world = await open();
     await ontoTitle(rowOf(world, 'Raf montajı'));
@@ -202,6 +221,33 @@ describe('an estimate edited in place', () => {
     await typeOver('4h');
     await person().click(world.main());
     await settle();
+    expect(world.updated).toEqual([]);
+    expect(document.querySelector('[data-cell-editor]')).toBeNull();
+    await leave(world);
+  });
+
+  test('the focus taken from it without a press (what a page chord opens) saves it, as the title does', async () => {
+    const world = await open({ path: WITH_ESTIMATE });
+    await person().click(cellOf(rowOf(world, 'Raf montajı'), 'estimate'));
+    await settle();
+    await typeOver('4h');
+    focusOn(rowOf(world, 'Kira sözleşmesi'));
+    await settle();
+    expect(world.updated.at(-1)).toMatchObject({
+      itemId: id(6),
+      request: { estimateMinutes: 240 },
+    });
+    expect(document.querySelector('[data-cell-editor]')).toBeNull();
+    await leave(world);
+  });
+
+  test('untouched, Enter sends nothing: a zero shown is not the empty field that clears', async () => {
+    const items = ITEMS.map((each) => (each.id === id(6) ? { ...each, estimateMinutes: 0 } : each));
+    const world = await open({ path: WITH_ESTIMATE, items });
+    await person().click(cellOf(rowOf(world, 'Raf montajı'), 'estimate'));
+    await settle();
+    field('Estimate of IZM-6');
+    await press('{Enter}');
     expect(world.updated).toEqual([]);
     expect(document.querySelector('[data-cell-editor]')).toBeNull();
     await leave(world);

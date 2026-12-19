@@ -615,16 +615,21 @@ test.describe('work inside a project', () => {
 
     /**
      * Scrolls the List a pixel at a time until a row's `target` (its box or its title) has its middle `from`..`to` px past an
-     * edge (`head`: below the head's band; `bar`: above the bar's top) while the row itself runs under that edge. Returns the
+     * edge (`head`: below the head's band, or the heading held under it; `bar`: above the bar's top) while the row itself runs under that edge. Returns the
      * row's title and where the List stands.
      */
     const partlyCovered = (edge: 'head' | 'bar'): Promise<{ title: string; scrollTop: number }> =>
-      grid.evaluate((scroller, which) => {
+      grid.evaluate(async (scroller, which) => {
         const line = (): number => {
           if (which === 'head') {
             const band = scroller.querySelector('[role="rowgroup"]');
             if (band === null) throw new Error('no head');
-            return band.getBoundingClientRect().bottom;
+            // Under the head, the stage's heading held in sight while its rows scroll (D-445) covers them too.
+            const held = scroller.querySelector('[data-stuck-heading] > *');
+            return Math.max(
+              band.getBoundingClientRect().bottom,
+              held === null ? 0 : held.getBoundingClientRect().bottom,
+            );
           }
           const bar = document.querySelector('[role="toolbar"][aria-label="Selected items"]');
           if (bar === null) throw new Error('no bar');
@@ -651,6 +656,10 @@ test.describe('work inside a project', () => {
               return { title: row.textContent, scrollTop: scroller.scrollTop };
           }
           scroller.scrollTop += 1;
+          // The List answers a scroll in its own turn (the heading it holds, D-445): measured once it has.
+          await new Promise((settled) => {
+            requestAnimationFrame(() => requestAnimationFrame(settled));
+          });
         }
         throw new Error(`no row runs under the ${which}`);
       }, edge);

@@ -86,6 +86,10 @@ const NEXT_FRAME_MS = 16 + 17;
 /** A sort of three keys from a column head, the 5 000 rows ordered again, to its frame (D-432). */
 const SORT_MS = 150;
 const PANEL_MS = 100;
+/** The List grouped again, by priority and back by status, its 5 000 rows sorted into groups anew, to its frame (D-445). */
+const GROUPING_MS = 150;
+/** A group folded and opened from its heading, its rows drawn again from the groups already made, to its frame (D-445). */
+const FOLD_MS = 100;
 /**
  * The List with every column shown at its widest (D-433): about 2 560 px of columns, wider than any desk's frame, so the rows
  * scroll sideways with the box and Item pinned. Flung across `SIDEWAYS_TURNS` times, each as far as the columns reach.
@@ -286,6 +290,41 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
         sort.push(await taken(page));
         await page.waitForTimeout(250);
       }
+      // Grouped (D-445): by priority and back by status from the Group menu, ten times, the chain of sorts still on; the
+      // grouping drawn is the one whose first heading the change took away.
+      const grouping: Latency[] = [];
+      const groupButton = page.getByRole('main').getByRole('button', { name: /^Group\b/ });
+      await groupButton.click();
+      await page.getByRole('menuitemradio', { name: 'Status' }).click();
+      await expect(grid.locator('[data-group-row]').first()).toBeVisible();
+      for (let turn = 0; turn < 10; turn++) {
+        const was = await grid.locator('[data-group-row]').first().getAttribute('data-group-row');
+        await groupButton.click();
+        const choice = page.getByRole('menuitemradio', {
+          name: turn % 2 === 0 ? 'Priority' : 'Status',
+        });
+        await expect(choice).toBeVisible();
+        await arm(page, `[data-group-row="${String(was)}"]`, null, '', true);
+        await choice.click();
+        grouping.push(await taken(page));
+        await expect(page.getByRole('menu')).toBeHidden();
+        await page.waitForTimeout(250);
+      }
+      // Grouped by status: the first group folded from its heading and opened again, ten times.
+      const fold: Latency[] = [];
+      const firstGroup = grid.locator('[data-group-row]').first();
+      const foldKey = await firstGroup.getAttribute('data-group-row');
+      for (let turn = 0; turn < 10; turn++) {
+        const opening = turn % 2 === 1;
+        await arm(page, `[data-group-row="${String(foldKey)}"]`, 'aria-expanded', String(opening));
+        await firstGroup.locator('[data-group-pill]').click();
+        fold.push(await taken(page));
+        await page.waitForTimeout(150);
+      }
+      // Every group open, the grouped List flung as the plan's was, its heading held under the column heads as it goes.
+      const groupedScroll = await framesWhile(page, async () => {
+        await fling(page, '[role="treegrid"]');
+      });
       // Sideways at 1× (D-433): every column shown at its widest, so the rows run past the frame, Item pinned at its left, and
       // the rows in the middle of the List flung right and back, a fling as long as the columns reach, four times.
       const sideways =
@@ -360,6 +399,15 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
           toDocument: summary(sort.map((one) => one.toDocument)),
           toFrame: summary(sort.map((one) => one.toFrame)),
         },
+        grouping: {
+          toDocument: summary(grouping.map((one) => one.toDocument)),
+          toFrame: summary(grouping.map((one) => one.toFrame)),
+        },
+        fold: {
+          toDocument: summary(fold.map((one) => one.toDocument)),
+          toFrame: summary(fold.map((one) => one.toFrame)),
+        },
+        groupedScroll: framesOf(groupedScroll.frames, groupedScroll.long),
         ...(sideways === null ? {} : { sideways: framesOf(sideways.frames, sideways.long) }),
         ...(resize === null ? {} : { resize: framesOf(resize.frames, resize.long) }),
         panel: {
@@ -371,6 +419,7 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
       say(runName('list', links, profile), info.project.name, numbers);
 
       framesUnderTheLine(numbers.scroll, profile, 'List scroll');
+      framesUnderTheLine(numbers.groupedScroll, profile, 'List scroll, grouped');
       framesUnderTheLine(numbers.drag, profile, 'List row drag');
       underTheLine(numbers.layoutShift, CLS_LINE, 'layout shift');
       if (profile.cpu === 1) {
@@ -394,6 +443,8 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
       );
       underTheLine(numbers.panel.toFrame.p95, PANEL_MS, 'the panel again: its first frame');
       underTheLine(numbers.sort.toFrame.p95, SORT_MS, 'a sort of three keys: to its frame');
+      underTheLine(numbers.grouping.toFrame.p95, GROUPING_MS, 'a grouping change: to its frame');
+      underTheLine(numbers.fold.toFrame.p95, FOLD_MS, 'a group folded or opened: to its frame');
     });
 
     // The saved views are measured on their own project, once at each speed.

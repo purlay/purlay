@@ -43,6 +43,7 @@ import { Kbd } from '../../../ui/kbd';
 import { LoadingStatus, Skeleton } from '../../../ui/skeleton';
 import { useFeedPorts } from '../channel/feed-ports';
 import { useNowMinute } from '../channel/now-minute';
+import { STICK_TO_BOTTOM_PX } from '../channel/scroll';
 import { Composer } from '../composer/composer';
 import { useEditing } from '../messages/editing';
 import { MessageRow } from '../messages/message-row';
@@ -56,9 +57,6 @@ import { useOpenThread, useThreads } from './thread-context';
 import { THREAD_PANEL_ID, ThreadStatus } from './thread-summary';
 import { buildReplies } from './thread-model';
 import { useReadThread } from './use-read-thread';
-
-/** A reply arriving this near the end of a thread, or less, keeps the end in view (`UX.md` §6). */
-const NEAR_END_PX = 80;
 
 export interface ThreadPanelProps {
   readonly channelId: string;
@@ -207,7 +205,7 @@ const ThreadPanelView = ({
     const before = lastHeight.current;
     if (before !== null && el.scrollHeight > before) {
       const fromEnd = before - (el.scrollTop + el.clientHeight);
-      if (fromEnd <= NEAR_END_PX) el.scrollTop = el.scrollHeight - el.clientHeight;
+      if (fromEnd <= STICK_TO_BOTTOM_PX) el.scrollTop = el.scrollHeight - el.clientHeight;
     }
     lastHeight.current = el.scrollHeight;
   }, [items.length]);

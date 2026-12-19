@@ -31,7 +31,8 @@ import { AppError } from '../../../platform/errors';
 import type { WorkspaceContext } from '../../../platform/tenancy';
 import { githubTokenOf } from './github';
 
-const CARD_TTL_MS = 5 * 60 * 1000;
+/** How long a card in `link_previews` is served before it is fetched again: GitHub's and a public page's alike. */
+export const CARD_TTL_MS = 5 * 60 * 1000;
 export const NEGATIVE_TTL_MS = 60 * 60 * 1000;
 export const UNAVAILABLE_TTL_MS = 60 * 1000;
 /** How long GitHub has to answer before it is taken as not answering. */

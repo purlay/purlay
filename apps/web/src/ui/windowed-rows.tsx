@@ -509,11 +509,16 @@ export const WindowedRows = <Row,>({
     },
     [topOf, heightAt, flowing, headHeight, coverTop, coverBottom],
   );
-  /** Scrolls `next` into sight, makes it the tab stop and focuses it once it is drawn. */
+  /**
+   * Scrolls `next` into sight, makes it the tab stop and focuses it once it is drawn. The stop leaves the head or the foot now,
+   * not when the row takes the focus: the walked cell is focusable only while it holds the stop (D-446).
+   */
   const goTo = useCallback(
     (next: number): void => {
       show(next);
       setActive(next);
+      setHeadStop(null);
+      setFootStop(null);
       setToFocus(next);
     },
     [show, setActive],
@@ -569,7 +574,8 @@ export const WindowedRows = <Row,>({
   /**
    * A key on a head or on a foot's cell: the walk along it, and the way back to the rows — `toward` the rows (↓ from the head,
    * ↑ from the foot) to the row beside it, in this cell's column if the keys were walking a column, and Escape to the row itself.
-   * Nothing lies `away` from the rows, and a cell that is not a control has no use for Space: neither scrolls the list.
+   * A jump goes to the first or the last row as it does from a row. Nothing lies `away` from the rows, and a cell that is not a
+   * control has no use for Space: neither scrolls the list.
    */
   const onEdgeKey = (
     event: React.KeyboardEvent<HTMLDivElement>,
@@ -578,17 +584,16 @@ export const WindowedRows = <Row,>({
     column: string | null,
     edge: { readonly row: number; readonly toward: string; readonly away: string },
   ): void => {
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
-    if (event.key === edge.toward || event.key === 'Escape') {
-      if (count === 0) return;
+    const jump = jumpOf(gridKeyOf(event));
+    if (jump !== null || event.key === edge.toward || event.key === 'Escape') {
+      if (count === 0 || (jump === null && (event.altKey || event.ctrlKey || event.metaKey)))
+        return;
       event.preventDefault();
       setCellColumn(event.key === 'Escape' || cellColumn === null ? null : column);
-      // The stop leaves the edge now, not when the row takes the focus: a cell is focusable only while it holds the stop.
-      setHeadStop(null);
-      setFootStop(null);
-      goTo(edge.row);
+      goTo(jump === 'first' ? 0 : jump === 'last' ? count - 1 : edge.row);
       return;
     }
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.key === edge.away || (event.key === ' ' && !(at instanceof HTMLButtonElement))) {
       event.preventDefault();
       return;

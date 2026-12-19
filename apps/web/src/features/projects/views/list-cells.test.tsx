@@ -174,6 +174,19 @@ describe('a row’s cells', () => {
     await press('{Escape}');
     expect(focused()?.getAttribute('role')).toBe('row');
     expect(focused()?.closest('[data-list-totals]')).toBeNull();
+    // A jump from the totals goes to the first line, as from a row; ⌘↓ and ↓ come back to them.
+    await press('{Meta>}{ArrowDown}{/Meta}{ArrowDown}');
+    expect(focused()?.getAttribute('data-foot-cell')).not.toBeNull();
+    await press('{Control>}{Home}{/Control}');
+    expect(focused()?.getAttribute('aria-rowindex')).toBe('2');
+    // The grid's one stop moved with it (a stage row's own buttons are stops of their own, D-429).
+    expect(
+      world
+        .main()
+        .querySelectorAll(
+          '[role="row"][tabindex="0"], [data-cell][tabindex="0"], [data-head-cell][tabindex="0"], [data-foot-cell][tabindex="0"]',
+        ),
+    ).toHaveLength(1);
     await leave(world);
   });
 });
@@ -226,12 +239,18 @@ describe('a row’s keys from one of its cells', () => {
     expect(columnFocused()).toBe('due');
     await press('{Enter}');
     expect(again.here()).toContain(`item=${id(6)}`);
+    // The day picker opens over the panel, the focus on the grid's day: Due's own field.
+    expect(document.activeElement?.closest('[role="grid"]')).not.toBeNull();
     await leave(again);
 
     const third = await open();
     focusOn(rowOf(third, 'Kira sözleşmesi'));
-    await press('{ArrowRight}{F2}');
+    await press('{ArrowRight}{ArrowRight}');
+    expect(columnFocused()).toBe('status');
+    await press('{F2}');
     expect(third.here()).toContain(`item=${id(3)}`);
+    // Not Due: the panel opens with no field of its own open.
+    expect(document.activeElement?.closest('[role="grid"]')).toBeNull();
     await leave(third);
   });
 });
@@ -245,13 +264,12 @@ describe('a row that leaves what is shown', () => {
     // Done, under Hide finished: the row goes.
     await press('3');
     expect(world.main().textContent).not.toContain('Raf montajı');
-    // Never to the page: to the next line drawn, a stage's heading here, the column kept for the row after it.
-    expect(focused()).not.toBe(document.body);
-    expect(focused()?.closest('[role="treegrid"]')).not.toBeNull();
-    const status = [...world.main().querySelectorAll('[role="status"]')]
+    // Never to the page: to the nearest item left (Kira sözleşmesi is finished, so hidden too), in the column walked.
+    expect(focused()).toBe(cellOf(rowOf(world, 'Tadilat firması seçimi'), 'status'));
+    const said = [...document.querySelectorAll('[role="status"], [aria-live="polite"]')]
       .map((line) => line.textContent)
       .join(' ');
-    expect(status).toMatch(/[A-Z]+-6 no longer matches the filters/);
+    expect(said.match(/[A-Z]+-6 no longer matches the filters/g)).toHaveLength(1);
     await leave(world);
   });
 });

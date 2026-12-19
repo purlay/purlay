@@ -97,9 +97,16 @@ export const projects = defineModule({
       ['Home'],
       ['End'],
     ]),
+    // ⌘↑ ⌘↓ too on a Mac, its own keys for the ends; elsewhere the Windows key's arrows are the system's.
     shortcut('shortcuts.group.projects', 'shortcuts.projects.jump', (k) => [
       [k.mod, 'Home'],
       [k.mod, 'End'],
+      ...(k.mod === '⌘'
+        ? [
+            ['⌘', '↑'],
+            ['⌘', '↓'],
+          ]
+        : []),
     ]),
     shortcut('shortcuts.group.projects', 'shortcuts.projects.open', (k) => [[k.enter], ['F2']]),
     shortcut('shortcuts.group.projects', 'shortcuts.projects.choose', () => [['Space']]),

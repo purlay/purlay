@@ -116,6 +116,8 @@ interface RowBodyProps {
   readonly opened: boolean;
   readonly isChosen: boolean;
   readonly stop: 0 | -1;
+  /** The column whose cell holds the grid's tab stop (D-446): only ever on the row with the stop, else none. */
+  readonly stopCell: string | null;
   /** How many open items block it (0: not blocked), and the first of them as a line names it (plan G2.6). */
   readonly blockedCount: number;
   readonly firstBlocker: string;
@@ -139,6 +141,7 @@ const sameRow = (a: RowBodyProps, b: RowBodyProps): boolean =>
   a.opened === b.opened &&
   a.isChosen === b.isChosen &&
   a.stop === b.stop &&
+  a.stopCell === b.stopCell &&
   a.blockedCount === b.blockedCount &&
   a.firstBlocker === b.firstBlocker &&
   a.blocksCount === b.blocksCount &&
@@ -167,6 +170,7 @@ export const RowBody = memo(function RowBody({
   opened,
   isChosen,
   stop,
+  stopCell,
   blockedCount,
   firstBlocker,
   blocksCount,
@@ -178,6 +182,14 @@ export const RowBody = memo(function RowBody({
   /** A cell's place among the columns drawn, for a screen reader; none where the row is no table of columns. */
   const at = (column: string): number | undefined =>
     columns === null ? undefined : columns.indexOf(column) + 1;
+  /**
+   * What a cell the keys walk carries (D-446): its column, and the tab stop while it holds it. Only the cell with the stop is
+   * focusable, so a press on the row focuses the row, as it did; none where the row is no table of columns.
+   */
+  const walked = (column: string): { readonly 'data-cell'?: string; readonly tabIndex?: 0 } =>
+    columns === null
+      ? {}
+      : { 'data-cell': column, ...(stopCell === column ? { tabIndex: 0 as const } : {}) };
   // The row's own item as the held snapshot has it now: a change of it is drawn here in the change's own task (D-369).
   const item = useSnapshotRow(ctx.workspaceId, work.project.id, line.item);
   const due = item.dueOn;
@@ -236,6 +248,7 @@ export const RowBody = memo(function RowBody({
             key="title"
             role="gridcell"
             aria-colindex={at('title')}
+            {...walked('title')}
             className={cn(
               'relative flex h-full min-w-0 flex-1 items-center gap-2 pr-2',
               PINNED_ITEM,
@@ -396,7 +409,9 @@ export const RowBody = memo(function RowBody({
                 role="group"
                 aria-label={t('projects.list.quick')}
                 // Only the buttons take a click (G0 minor 8): the space around them is the row's, which opens the item.
-                className="pointer-events-none absolute top-1/2 right-2 z-sticky flex -translate-y-1/2 gap-0-5 rounded-row bg-table-surface p-0-5 opacity-0 shadow-raised-edge transition-opacity duration-hover ease-standard group-hover:opacity-100 group-hover:*:pointer-events-auto group-focus-within:opacity-100 group-focus-within:*:pointer-events-auto max-phone:hidden"
+                // Shown under the pointer, on the row's own focus and on a focus in them (a menu's button the focus came back
+                // to), never on a cell's focus, where they would cover the cell's ring (D-446, review visual S9).
+                className="pointer-events-none absolute top-1/2 right-2 z-sticky flex -translate-y-1/2 gap-0-5 rounded-row bg-table-surface p-0-5 opacity-0 shadow-raised-edge transition-opacity duration-hover ease-standard group-hover:opacity-100 group-hover:*:pointer-events-auto group-focus:opacity-100 group-focus:*:pointer-events-auto focus-within:opacity-100 focus-within:*:pointer-events-auto max-phone:hidden"
               >
                 {/* The quick add, as a stage's heading has one (owner, after v0.10.0): under the row where something can go
                 under it, beside it at the deepest level. In the tree only: a grouped List has no place under a row; and
@@ -481,6 +496,7 @@ export const RowBody = memo(function RowBody({
             key="status"
             role="gridcell"
             aria-colindex={at('status')}
+            {...walked('status')}
             className={cn(cellClasses, 'max-phone:w-auto max-phone:pr-2')}
           >
             <StatusMenu
@@ -500,6 +516,7 @@ export const RowBody = memo(function RowBody({
             key="assignee"
             role="gridcell"
             aria-colindex={at('assignee')}
+            {...walked('assignee')}
             className={cellClasses}
           >
             <Assignee work={work} item={item} named={!ctx.facesOnly.has('assignee')} />
@@ -511,6 +528,7 @@ export const RowBody = memo(function RowBody({
             key="start"
             role="gridcell"
             aria-colindex={at('start')}
+            {...walked('start')}
             className={cn(cellClasses, 'text-control font-normal tabular-nums whitespace-nowrap')}
           >
             {item.startsOn === null ? (
@@ -526,6 +544,7 @@ export const RowBody = memo(function RowBody({
             key="due"
             role="gridcell"
             aria-colindex={at('due')}
+            {...walked('due')}
             className={cn(cellClasses, 'text-control font-normal tabular-nums whitespace-nowrap')}
           >
             {due === null ? (
@@ -549,6 +568,7 @@ export const RowBody = memo(function RowBody({
             key="priority"
             role="gridcell"
             aria-colindex={at('priority')}
+            {...walked('priority')}
             className={cellClasses}
           >
             <PriorityMark
@@ -563,6 +583,7 @@ export const RowBody = memo(function RowBody({
             key="estimate"
             role="gridcell"
             aria-colindex={at('estimate')}
+            {...walked('estimate')}
             className={cn(
               endCellClasses,
               'text-control font-normal tabular-nums whitespace-nowrap',
@@ -581,6 +602,7 @@ export const RowBody = memo(function RowBody({
             key="createdBy"
             role="gridcell"
             aria-colindex={at('createdBy')}
+            {...walked('createdBy')}
             className={cn(cellClasses, 'text-control font-normal')}
           >
             <Person work={work} personId={item.createdBy} named={!ctx.facesOnly.has('createdBy')} />
@@ -592,6 +614,7 @@ export const RowBody = memo(function RowBody({
             key="editedBy"
             role="gridcell"
             aria-colindex={at('editedBy')}
+            {...walked('editedBy')}
             className={cn(cellClasses, 'text-control font-normal')}
           >
             <Person work={work} personId={item.updatedBy} named={!ctx.facesOnly.has('editedBy')} />
@@ -603,6 +626,7 @@ export const RowBody = memo(function RowBody({
             key="edited"
             role="gridcell"
             aria-colindex={at('edited')}
+            {...walked('edited')}
             className={cn(
               cellClasses,
               'text-control font-normal text-ink-secondary tabular-nums whitespace-nowrap',
@@ -624,6 +648,8 @@ export const RowBody = memo(function RowBody({
       onAnimationEnd={() => {
         if (movingBack) actions.movedBack(item.id);
       }}
+      // It draws the row's keyboard ring over its own cells (`index.css`, #1944).
+      data-row-box=""
       style={columns === null ? undefined : ROW_GRID}
       className={cn(
         // Its tint layer, under its words: a new row's highlight plays on it (`tree-view.tsx`, addendum Q8).

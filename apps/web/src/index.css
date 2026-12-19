@@ -553,6 +553,24 @@
   outline-style: none;
 }
 
+/*
+ * An item's row of the List is its own box over the row (`tree-row.tsx`): an opaque surface with a tint layer, and while the
+ * columns scroll sideways the box and Item pinned over the rest. Each painted over the row's inward ring (#1944), so the box
+ * draws the ring on a layer above its cells, 2px inward, out of the pointer's way (D-446).
+ */
+.work-type [role='row']:focus-visible > [data-row-box]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-index-overlay);
+  pointer-events: none;
+  outline: var(--stroke-focus) solid var(--work-focus);
+  outline-offset: calc(var(--stroke-focus) * -1);
+}
+:root[data-pointer] .work-type [role='row']:focus-visible > [data-row-box]::before {
+  outline-style: none;
+}
+
 /* A mark that is not there yet: shrunk and clear, so it springs in when its choice is made (a template's tick). */
 @utility mark-hidden {
   opacity: 0;

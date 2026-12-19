@@ -323,12 +323,12 @@ describe('the window of a long list', () => {
     expect(grid.scrollTop).toBe(0);
   });
 
-  test('an arrow held with Alt, Ctrl or ⌘ is not the list’s: it is left to the screen (a row moved among its siblings)', () => {
+  test('an arrow held with Alt or Ctrl is not the list’s: it is left to the screen (a row moved among its siblings)', () => {
     const view = aList(50, 320);
     act(() => {
       view.getByText('Row 2').focus();
     });
-    for (const modifier of ['altKey', 'ctrlKey', 'metaKey'] as const) {
+    for (const modifier of ['altKey', 'ctrlKey'] as const) {
       const event = fireEvent.keyDown(document.activeElement ?? view.getByRole('grid'), {
         key: 'ArrowDown',
         [modifier]: true,
@@ -336,6 +336,27 @@ describe('the window of a long list', () => {
       expect(event).toBe(true);
       expect(document.activeElement?.textContent).toBe('Row 2');
     }
+  });
+
+  test('Ctrl or ⌘ with Home or End, and ⌘↑ ⌘↓, jump to the first and the last row (D-446)', () => {
+    const view = aList(50, 320);
+    act(() => {
+      view.getByText('Row 20').focus();
+    });
+    const press = (init: Parameters<typeof fireEvent.keyDown>[1]): void => {
+      fireEvent.keyDown(document.activeElement ?? view.getByRole('grid'), init);
+    };
+    press({ key: 'End', ctrlKey: true });
+    expect(document.activeElement?.textContent).toBe('Row 50');
+    press({ key: 'Home', metaKey: true });
+    expect(document.activeElement?.textContent).toBe('Row 1');
+    press({ key: 'ArrowDown', metaKey: true });
+    expect(document.activeElement?.textContent).toBe('Row 50');
+    press({ key: 'ArrowUp', metaKey: true });
+    expect(document.activeElement?.textContent).toBe('Row 1');
+    // Alt with a jump is someone else's.
+    press({ key: 'End', ctrlKey: true, altKey: true });
+    expect(document.activeElement?.textContent).toBe('Row 1');
   });
 
   test('↑ and the page keys walk by a row and by a screen, stop at the ends, and a key the list does not know is left alone', () => {
@@ -844,6 +865,8 @@ describe('a heading held under the head, and a foot (the List, D-445)', () => {
         }}
         foot={{
           height: ROW,
+          columns: [],
+          landing: 'title',
           render: (rowIndex) => (
             <div role="row" aria-rowindex={rowIndex}>
               Totals

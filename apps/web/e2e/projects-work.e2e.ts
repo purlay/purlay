@@ -546,12 +546,15 @@ test.describe('work inside a project', () => {
     // The List is one stop: Tab reaches its first row, past the rail, the sidebar, the head and the toolbar.
     await tabTo(page, stage, TABS_TO_THE_LIST);
     await expect(stage).toHaveAttribute('aria-expanded', 'true');
-    // ↓ to the task; → opens it, → again goes to its first child; ← back to the parent, ← again closes it.
+    // ↓ to the task; → opens it, → again enters its cells (D-446), ← back to the row, ↓ to its first child; ← back to the
+    // parent, ← again closes it.
     await press('ArrowDown', one);
     await expect(one).toHaveAttribute('aria-expanded', 'false');
     await press('ArrowRight', one);
     await expect(one).toHaveAttribute('aria-expanded', 'true');
-    await press('ArrowRight', below);
+    await press('ArrowRight', one.locator('[data-cell="title"]'));
+    await press('ArrowLeft', one);
+    await press('ArrowDown', below);
     await expect(below).toHaveAttribute('aria-level', '3');
     await press('ArrowLeft', one);
     await press('ArrowLeft', one);

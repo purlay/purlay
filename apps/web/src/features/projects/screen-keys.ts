@@ -6,6 +6,7 @@
  */
 import { useEffect, useRef } from 'react';
 import type { SnapshotItem } from '@purlay/types';
+import { ownRowOf } from '../../ui/grid-focus';
 import { useAssignMe } from './assign-me';
 import { itemKeyFrom, typingAt, type KeyPlace } from './keys';
 import type { ProjectWork, WorkActions } from './views/project-views';
@@ -31,8 +32,14 @@ const placeOf = (
   const element = target instanceof Element ? target : null;
   const holder = element?.closest<HTMLElement>('[data-item-id]');
   const itemId = holder?.dataset['itemId'];
-  // Only the row or the card itself: a key on a control inside it (its pill, its menu's button) is that control's.
-  if (holder !== null && holder !== undefined && holder === element && itemId !== undefined)
+  // Only the row or the card itself, or one of the row's cells (D-446): a key on a control inside it (its pill, its menu's
+  // button) is that control's.
+  if (
+    holder !== null &&
+    holder !== undefined &&
+    (holder === element || holder === ownRowOf(element)) &&
+    itemId !== undefined
+  )
     return { place: holder.dataset['boardCard'] === undefined ? 'row' : 'card', itemId };
   if (
     openId !== null &&

@@ -13,6 +13,13 @@
  * sideways with the rows and is row 1 of the grid. The roving tab stop is shared between the heads and the rows: ↑ from the
  * first row enters the head, ← → Home End walk it, ↓ and Escape come back. A row the keys reach is kept 8 px clear of the head
  * and of any sticky foot (`insetBottom`), so the focus is never under them (WCAG 2.4.11).
+ *
+ * The List's cells take the focus too (D-446, the APG tree grid): a row that has cells (`cellsOf`) is entered by → where the
+ * caller's own → does nothing, its cells walked by ← → Home End, ← on the first giving the focus back to the row, Escape too.
+ * ↑ ↓ and the page keys keep the column, remembered across a line that has no such cell (a heading) and into the head and the
+ * foot; Ctrl or ⌘ with Home or End, and ⌘↑ ⌘↓, go to the body's first or last row. The roving tab stop is then the cell's, so
+ * Tab and Shift+Tab leave the grid and come back to it. A foot of totals takes the focus as the head does: ↓ from the last row,
+ * its cells walked, ↑ or Escape back.
  */
 import {
   useCallback,
@@ -23,6 +30,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { cellColumnOf, cellStep, gridKeyOf, jumpOf, ownRowOf, rowStep } from './grid-focus';
 
 /** Below this many rows every row is drawn: windowing a short list buys nothing and costs the browser's own find. */
 export const WINDOW_ALL_BELOW = 200;
@@ -142,7 +150,8 @@ interface RowAttributes {
   readonly className: string;
   readonly style: React.CSSProperties;
   readonly ref: (element: HTMLElement | null) => void;
-  readonly onFocus: () => void;
+  /** Spread on the row: the focus on it, or on one of its cells, makes it the row with the tab stop. */
+  readonly onFocus: (event: React.FocusEvent<HTMLElement>) => void;
 }
 
 /** What a column head that takes the focus carries: its share of the roving tab stop. */
@@ -152,12 +161,29 @@ export interface HeadCellAttributes {
   readonly onFocus: () => void;
 }
 
+/** What a cell of the foot carries: its share of the roving tab stop, as a head's. */
+export interface FootCellAttributes {
+  readonly tabIndex: 0 | -1;
+  readonly 'data-foot-cell': string;
+  readonly onFocus: () => void;
+}
+
 /** A row of totals drawn under the rows, inside the scroller, sticky at its foot: the grid's last row. */
 interface WindowedFoot {
   /** Its height in px: what it covers of the rows at the foot. */
   readonly height: number;
-  /** Draws the row (`role="row"`), at `rowIndex`, the grid's last (`aria-rowindex`). */
-  readonly render: (rowIndex: number) => React.ReactNode;
+  /** The columns whose cells take the focus, in the order the keys walk them. */
+  readonly columns: readonly string[];
+  /** The column ↓ from the last row lands on, where the focus was on no cell. */
+  readonly landing: string;
+  /**
+   * Draws the row (`role="row"`), at `rowIndex`, the grid's last (`aria-rowindex`); each cell the keys reach spreads
+   * `cell(column)`.
+   */
+  readonly render: (
+    rowIndex: number,
+    cell: (column: string) => FootCellAttributes,
+  ) => React.ReactNode;
 }
 
 /**
@@ -209,13 +235,27 @@ export interface WindowedRowsProps<Row> {
    */
   readonly flowWhenShort?: boolean;
   readonly rowKey: (row: Row) => string;
-  /** Draws a row; it spreads the attributes on its outer element, which takes the row's own role. */
-  readonly renderRow: (row: Row, attributes: RowAttributes, index: number) => React.ReactNode;
+  /**
+   * Draws a row; it spreads the attributes on its outer element, which takes the row's own role. `stopCell` is the column whose
+   * cell holds the tab stop (`tabIndex` 0, the row's then -1), or none: only ever on one row.
+   */
+  readonly renderRow: (
+    row: Row,
+    attributes: RowAttributes,
+    index: number,
+    stopCell: string | null,
+  ) => React.ReactNode;
+  /**
+   * The columns of a row whose cells take the focus (each marked `data-cell` with its column), in the order the keys walk
+   * them; none for a row that has none (a heading, a phone's row). Without it no cell takes the focus.
+   */
+  readonly cellsOf?: (row: Row) => readonly string[] | null;
   /** The viewport's role: a grid of rows, or a tree grid for the List's tree. */
   readonly role?: 'grid' | 'treegrid';
   /**
    * A key the list does not take itself, from the row at `index`: the row to move the focus to (a tree's → and ←), or none.
-   * Asked before the list's own keys, so a caller may also take one of those.
+   * Asked before the list's own keys, so a caller may also take one of those; asked only of a key on the row itself, never on
+   * one of its cells, whose ← and → walk the cells.
    */
   readonly moveFrom?: (key: string, index: number) => number | null;
   /** What the caller may ask of the list: focus a row, scrolling it into sight (focus coming back from a panel). */
@@ -251,42 +291,6 @@ export interface WindowedRowsHandle {
   readonly showRow: (index: number) => void;
 }
 
-/** The head a key moves the focus to among `count` heads, or none for a key the walk along the head does not take. */
-const nextHead = (key: string, at: number, count: number): number | null => {
-  switch (key) {
-    case 'ArrowRight':
-      return Math.min(count - 1, at + 1);
-    case 'ArrowLeft':
-      return Math.max(0, at - 1);
-    case 'Home':
-      return 0;
-    case 'End':
-      return count - 1;
-    default:
-      return null;
-  }
-};
-
-/** The row a key moves the focus to, or none for a key the list does not take. */
-const nextIndex = (key: string, at: number, count: number, page: number): number | null => {
-  switch (key) {
-    case 'ArrowDown':
-      return Math.min(count - 1, at + 1);
-    case 'ArrowUp':
-      return Math.max(0, at - 1);
-    case 'PageDown':
-      return Math.min(count - 1, at + page);
-    case 'PageUp':
-      return Math.max(0, at - page);
-    case 'Home':
-      return 0;
-    case 'End':
-      return count - 1;
-    default:
-      return null;
-  }
-};
-
 export const WindowedRows = <Row,>({
   label,
   rows,
@@ -295,6 +299,7 @@ export const WindowedRows = <Row,>({
   flowWhenShort = false,
   rowKey,
   renderRow,
+  cellsOf,
   role = 'grid',
   moveFrom,
   handle,
@@ -312,7 +317,12 @@ export const WindowedRows = <Row,>({
   const elements = useRef(new Map<number, HTMLElement>());
   const [scrollTop, setScrollTop] = useState(0);
   const [height, setHeight] = useState(0);
-  const [active, setActive] = useState(0);
+  // The row with the tab stop: its index, and its key, by which it is found again where the rows changed around it (a sort,
+  // a row made above it); a row gone keeps the index, so the stop falls to the line now in its place (D-446).
+  const [active, setActiveAt] = useState<{ readonly index: number; readonly key: string | null }>({
+    index: 0,
+    key: null,
+  });
   // The head holding the tab stop while the focus is in the head (none while it is on a row), and the one ↑ lands on.
   const [heldStop, setHeadStop] = useState<string | null>(null);
   const [heldColumn, setHeadColumn] = useState<string | null>(null);
@@ -324,6 +334,17 @@ export const WindowedRows = <Row,>({
   useEffect(() => {
     if (heldStop !== null && headStop === null) setHeadStop(null);
   }, [heldStop, headStop]);
+  const footGroup = useRef<HTMLDivElement>(null);
+  // The foot's cell holding the tab stop while the focus is in the foot, as the head's.
+  const [heldFootStop, setFootStop] = useState<string | null>(null);
+  const footStop =
+    heldFootStop !== null && foot?.columns.includes(heldFootStop) === true ? heldFootStop : null;
+  useEffect(() => {
+    if (heldFootStop !== null && footStop === null) setFootStop(null);
+  }, [heldFootStop, footStop]);
+  // The column the keys walk the rows in (D-446): its cell takes the focus on a row that has one, and the column is kept
+  // across a row that has none. None while the focus is on the rows themselves.
+  const [cellColumn, setCellColumn] = useState<string | null>(null);
   // Between a pointer's press and its click: a focus then is the pointer's, and scrolling it would move what the click lands on.
   const pressing = useRef(false);
   // Whether rows run under the head, which then lifts with an edge.
@@ -388,12 +409,55 @@ export const WindowedRows = <Row,>({
 
   useLayoutEffect(() => {
     if (toFocus === null) return;
-    elements.current.get(toFocus)?.focus({ preventScroll: true });
+    const line = elements.current.get(toFocus); // The column's cell where the row has one, else the row itself, the column kept for the next row that does.
+    const cell =
+      cellColumn === null
+        ? null
+        : (line?.querySelector<HTMLElement>(`[data-cell="${cellColumn}"]`) ?? null);
+    if (cell === null) line?.focus({ preventScroll: true });
+    else {
+      cell.focus({ preventScroll: true });
+      // Brought whole into sight sideways, as a head is; one pinned at the left edge is always in sight.
+      if (getComputedStyle(cell).position !== 'sticky')
+        cell.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
     setToFocus(null);
-  }, [toFocus]);
+  }, [toFocus, cellColumn]);
 
   const count = rows.length;
-  const current = Math.min(active, Math.max(0, count - 1));
+  const current = useMemo(() => {
+    const at = Math.min(active.index, Math.max(0, count - 1));
+    const there = rows[at];
+    // Still at its index, as after every step of the keys: no search.
+    if (active.key === null || there === undefined || rowKey(there) === active.key) return at;
+    const found = rows.findIndex((row) => rowKey(row) === active.key);
+    return found === -1 ? at : found;
+  }, [rows, active, count, rowKey]);
+  const setActive = useCallback(
+    (index: number): void => {
+      const row = rows[index];
+      const key = row === undefined ? null : rowKey(row);
+      setActiveAt((was) => (was.index === index && was.key === key ? was : { index, key }));
+    },
+    [rows, rowKey],
+  );
+  const currentRow = rows[current];
+  const currentCells = currentRow === undefined ? null : (cellsOf?.(currentRow) ?? null);
+  // The cell holding the tab stop: the column's, on the row with the stop, while neither the head nor the foot holds it.
+  const stopCell =
+    cellColumn !== null &&
+    headStop === null &&
+    footStop === null &&
+    currentCells?.includes(cellColumn) === true
+      ? cellColumn
+      : null;
+  // A column gone from the rows that have cells (hidden, or the rows no longer drawn as columns) lets the column go: the
+  // keys walk the rows again.
+  const columnGone =
+    cellColumn !== null && currentCells !== null && !currentCells.includes(cellColumn);
+  useEffect(() => {
+    if (columnGone) setCellColumn(null);
+  }, [columnGone]);
   // Laid out again only where a row's height may have changed: a status change keeps every offset (D-369).
   const laidOut = useRef<{
     readonly heightOf: (row: Row) => number;
@@ -452,7 +516,7 @@ export const WindowedRows = <Row,>({
       setActive(next);
       setToFocus(next);
     },
-    [show],
+    [show, setActive],
   );
 
   useImperativeHandle(
@@ -473,65 +537,144 @@ export const WindowedRows = <Row,>({
     [count, goTo, show, flowing],
   );
 
-  /** The heads the keys can reach, in the order they walk them. */
-  const headCells = (): HTMLElement[] =>
-    headGroup.current === null
-      ? []
-      : [...headGroup.current.querySelectorAll<HTMLElement>('[data-head-cell]')];
+  /** The cells of the head or the foot the keys can reach, in the order they walk them. */
+  const edgeCells = (group: HTMLElement | null, marker: string): HTMLElement[] =>
+    group === null ? [] : [...group.querySelectorAll<HTMLElement>(`[${marker}]`)];
+  const headCells = (): HTMLElement[] => edgeCells(headGroup.current, 'data-head-cell');
+  const footCells = (): HTMLElement[] => edgeCells(footGroup.current, 'data-foot-cell');
 
   /**
-   * Focuses a head and brings it whole into sight. Focus alone leaves a sticky head near the far edge mostly out of view, so the
-   * head is scrolled the least that shows it: sideways clear of the pinned columns (the scroller's left scroll padding), at once,
-   * as a step of the keys never animates.
+   * Focuses a head or a foot's cell and brings it whole into sight. Focus alone leaves a sticky head near the far edge mostly out
+   * of view, so it is scrolled the least that shows it: sideways clear of the pinned columns (the scroller's left scroll
+   * padding), at once, as a step of the keys never animates.
    */
-  const focusHead = (to: HTMLElement): void => {
+  const focusEdge = (to: HTMLElement): void => {
     to.focus({ preventScroll: true });
     to.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   };
 
-  /** A key on a head: the walk along the head, and the way back to the rows. */
-  const onHeadKey = (event: React.KeyboardEvent<HTMLDivElement>, at: HTMLElement): void => {
+  /** The head's or the foot's cell of `wanted`'s column, else of `landing`'s, else its first. */
+  const edgeCellOf = (
+    cells: readonly HTMLElement[],
+    marker: 'headCell' | 'footCell',
+    wanted: readonly (string | null)[],
+  ): HTMLElement | undefined => {
+    for (const column of wanted) {
+      const found = cells.find((each) => each.dataset[marker] === column);
+      if (found !== undefined) return found;
+    }
+    return cells[0];
+  };
+
+  /**
+   * A key on a head or on a foot's cell: the walk along it, and the way back to the rows — `toward` the rows (↓ from the head,
+   * ↑ from the foot) to the row beside it, in this cell's column if the keys were walking a column, and Escape to the row itself.
+   * Nothing lies `away` from the rows, and a cell that is not a control has no use for Space: neither scrolls the list.
+   */
+  const onEdgeKey = (
+    event: React.KeyboardEvent<HTMLDivElement>,
+    at: HTMLElement,
+    cells: readonly HTMLElement[],
+    column: string | null,
+    edge: { readonly row: number; readonly toward: string; readonly away: string },
+  ): void => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
-    if (event.key === 'ArrowDown' || event.key === 'Escape') {
+    if (event.key === edge.toward || event.key === 'Escape') {
       if (count === 0) return;
       event.preventDefault();
-      goTo(0);
+      setCellColumn(event.key === 'Escape' || cellColumn === null ? null : column);
+      // The stop leaves the edge now, not when the row takes the focus: a cell is focusable only while it holds the stop.
+      setHeadStop(null);
+      setFootStop(null);
+      goTo(edge.row);
       return;
     }
-    // Nothing is above the head, and a head that is not a control has no use for Space: neither scrolls the list.
-    if (event.key === 'ArrowUp' || (event.key === ' ' && !(at instanceof HTMLButtonElement))) {
+    if (event.key === edge.away || (event.key === ' ' && !(at instanceof HTMLButtonElement))) {
       event.preventDefault();
       return;
     }
-    const cells = headCells();
-    const next = nextHead(event.key, cells.indexOf(at), cells.length);
-    if (next === null) return;
+    const next = cellStep(gridKeyOf(event), cells.indexOf(at), cells.length);
+    if (next === null || next === 'row') return;
     const to = cells[next];
     if (to === undefined) return;
     event.preventDefault();
-    focusHead(to);
+    focusEdge(to);
+  };
+
+  /**
+   * A key on one of a row's cells: ← → Home End walk the row's cells, ← on the first and Escape give the focus back to the row.
+   * Whether the key was taken; one not taken goes on as a key on the row (↑ ↓, the page keys, a jump).
+   */
+  const onCellKey = (event: React.KeyboardEvent<HTMLDivElement>, column: string): boolean => {
+    const cells = currentCells ?? [];
+    if (event.key === 'Escape') {
+      // The row's own Escape (letting the chosen rows go) came first: a second one is this.
+      if (event.defaultPrevented) return true;
+      event.preventDefault();
+      setCellColumn(null);
+      setToFocus(current);
+      return true;
+    }
+    const step = cellStep(gridKeyOf(event), cells.indexOf(column), cells.length, true);
+    if (step === null) return false;
+    event.preventDefault();
+    setCellColumn(step === 'row' ? null : (cells[step] ?? null));
+    setToFocus(current);
+    return true;
   };
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
     const element = viewport.current;
-    if (element === null || !(event.target instanceof HTMLElement)) return;
-    const onHead = event.target.closest<HTMLElement>('[data-head-cell]');
+    const target = event.target;
+    if (element === null || !(target instanceof HTMLElement)) return;
+    const onHead = target.closest<HTMLElement>('[data-head-cell]');
     if (onHead !== null && headGroup.current?.contains(onHead) === true) {
-      onHeadKey(event, onHead);
+      onEdgeKey(event, onHead, headCells(), onHead.dataset['headCell'] ?? null, {
+        row: 0,
+        toward: 'ArrowDown',
+        away: 'ArrowUp',
+      });
       return;
     }
-    // A key from inside a row's own control (a menu button, a field) is the control's.
-    if (count === 0 || event.target.getAttribute('aria-rowindex') === null) return;
-    // A key held with a modifier is the screen's (Alt+↑ moves a row among its siblings), never a step of the focus.
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
-    // ↑ on the first row enters the head, at the column the focus last had there.
-    if (event.key === 'ArrowUp' && current === 0 && head !== undefined) {
-      const cells = headCells();
-      const wanted = headColumn ?? head.landing;
-      const to = cells.find((each) => each.dataset['headCell'] === wanted) ?? cells[0];
+    const onFoot = target.closest<HTMLElement>('[data-foot-cell]');
+    if (onFoot !== null && footGroup.current?.contains(onFoot) === true) {
+      onEdgeKey(event, onFoot, footCells(), onFoot.dataset['footCell'] ?? null, {
+        row: count - 1,
+        toward: 'ArrowUp',
+        away: 'ArrowDown',
+      });
+      return;
+    }
+    // Only a row and its cells are walked: a key from inside a row's own control (a menu button, a field) is the control's.
+    const row = target.hasAttribute('aria-rowindex') ? target : ownRowOf(target);
+    if (count === 0 || row?.getAttribute('aria-rowindex') == null) return;
+    const column = cellColumnOf(target);
+    if (column !== null && onCellKey(event, column)) return;
+    // On a line that has no cell of the column, Escape lets the column go: the keys walk the rows again.
+    if (column === null && cellColumn !== null && event.key === 'Escape') {
+      if (event.defaultPrevented) return;
+      event.preventDefault();
+      setCellColumn(null);
+      return;
+    }
+    const press = gridKeyOf(event);
+    const jump = jumpOf(press);
+    // A key held with a modifier is the screen's (Alt+↑ moves a row among its siblings), never a step of the focus: but a jump.
+    if (jump === null && (press.alt || press.ctrl || press.meta)) return;
+    // ↑ on the first row enters the head, in the column the keys walk, else at the one the focus last had there.
+    if (jump === null && event.key === 'ArrowUp' && current === 0 && head !== undefined) {
+      const to = edgeCellOf(headCells(), 'headCell', [cellColumn, headColumn, head.landing]);
       if (to === undefined) return;
       event.preventDefault();
-      focusHead(to);
+      focusEdge(to);
+      return;
+    }
+    // ↓ on the last row enters the foot, as ↑ on the first enters the head.
+    if (jump === null && event.key === 'ArrowDown' && current === count - 1 && foot !== undefined) {
+      const to = edgeCellOf(footCells(), 'footCell', [cellColumn, foot.landing]);
+      if (to === undefined) return;
+      event.preventDefault();
+      focusEdge(to);
       return;
     }
     // A page is the rows that show between the head and the foot.
@@ -541,7 +684,16 @@ export const WindowedRows = <Row,>({
         (element.clientHeight - headHeight - (stuck?.height ?? 0) - insetBottom) / rowHeight,
       ),
     );
-    const next = moveFrom?.(event.key, current) ?? nextIndex(event.key, current, count, page);
+    const asked = column === null && jump === null ? moveFrom?.(event.key, current) : undefined;
+    const next = asked ?? rowStep(press, current, count, page);
+    // → on a row whose own → does nothing more (a leaf, an open branch) enters its first cell.
+    const firstCell = currentCells?.[0];
+    if (next === null && column === null && event.key === 'ArrowRight' && firstCell !== undefined) {
+      event.preventDefault();
+      setCellColumn(firstCell);
+      setToFocus(current);
+      return;
+    }
     if (next === null || next < 0 || next >= count) return;
     event.preventDefault();
     goTo(next);
@@ -581,8 +733,21 @@ export const WindowedRows = <Row,>({
     onFocus: (): void => {
       setHeadStop(column);
       setHeadColumn(column);
+      setFootStop(null);
     },
   });
+  // The same function while the foot's stop stays, so the foot (memoised) is not drawn again for a step among the rows.
+  const footCell = useCallback(
+    (column: string): FootCellAttributes => ({
+      tabIndex: footStop === column ? 0 : -1,
+      'data-foot-cell': column,
+      onFocus: (): void => {
+        setFootStop(column);
+        setHeadStop(null);
+      },
+    }),
+    [footStop],
+  );
 
   return (
     <div
@@ -677,7 +842,10 @@ export const WindowedRows = <Row,>({
           if (row === undefined) return null;
           const attributes: RowAttributes = {
             'aria-rowindex': index + 1 + headRows,
-            tabIndex: index === current && headStop === null ? 0 : -1,
+            tabIndex:
+              index === current && headStop === null && footStop === null && stopCell === null
+                ? 0
+                : -1,
             className: flowing ? 'relative' : 'absolute inset-x-0 top-0',
             style: flowing
               ? {}
@@ -686,24 +854,36 @@ export const WindowedRows = <Row,>({
               if (element === null) elements.current.delete(index);
               else elements.current.set(index, element);
             },
-            onFocus: () => {
+            onFocus: (event) => {
               setActive(index);
               setHeadStop(null);
+              setFootStop(null);
+              // A cell focused walks its column; the row pressed with the pointer walks the rows. A row the keys reached on
+              // the way down a column (a heading) keeps the column for the next row that has its cell.
+              const column = cellColumnOf(event.target);
+              if (column !== null) setCellColumn(column);
+              else if (event.target === event.currentTarget && pressing.current)
+                setCellColumn(null);
               // Focused by Tab, the browser shows the row the least it can, which may leave it under the head. A press is
               // left where it is: scrolled now, the click that follows would land on another row.
               if (!pressing.current && (coverTop > 0 || coverBottom > 0)) show(index);
             },
           };
-          return <RowSlot key={rowKey(row)}>{renderRow(row, attributes, index)}</RowSlot>;
+          return (
+            <RowSlot key={rowKey(row)}>
+              {renderRow(row, attributes, index, index === current ? stopCell : null)}
+            </RowSlot>
+          );
         })}
       </div>
       {foot === undefined ? null : (
         <div
+          ref={footGroup}
           role="rowgroup"
           className="sticky bottom-0 z-sticky"
           style={{ height: foot.height, ...wide }}
         >
-          {foot.render(count + headRows + 1)}
+          {foot.render(count + headRows + 1, footCell)}
         </div>
       )}
     </div>

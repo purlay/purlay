@@ -264,6 +264,13 @@ export const drawnColumns = (
   hidden: ReadonlySet<string>,
 ): readonly string[] => [BOX_COLUMN, ITEM_COLUMN, ...shownOrder(order, hidden)];
 
+/**
+ * The drawn columns whose cells the keys walk (D-446): every one but the box, whose choice is Space from any cell of the row,
+ * so a walk along a row starts on Item.
+ */
+export const cellColumnsOf = (drawn: readonly string[]): readonly string[] =>
+  drawn.filter((column) => column !== BOX_COLUMN);
+
 /** The widths a view changed: `[key, px]` pairs sorted by key, none at its column's default. */
 export type ColumnWidths = readonly (readonly [string, number])[];
 

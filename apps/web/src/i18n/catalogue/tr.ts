@@ -2851,6 +2851,8 @@ export const tr = {
   'projects.list.footShown': { other: '{count} iş gösteriliyor' },
   'projects.list.footPeople': { other: '{count} kişi' },
   'projects.list.footLabel': 'Toplamlar',
+  'projects.list.leftView': '{key} artık filtrelere uymuyor',
+  'projects.list.leftViewMany': { other: '{count} iş artık filtrelere uymuyor' },
   'projects.list.grouped': { other: 'Gruplama: {grouping}. {count} grup' },
   'projects.list.groupFolded': '{title} katlandı',
   'projects.list.groupOpened': '{title} açıldı',
@@ -4728,6 +4730,9 @@ export const tr = {
   'shortcuts.group.projects': 'Projeler',
   'shortcuts.projects.walk': 'Listenin satırları ya da panonun kartları arasında gez',
   'shortcuts.projects.branch': 'Listede bir dalı kapat ya da aç, ya da üstüne git',
+  'shortcuts.projects.cells':
+    'Masaüstünde listedeki bir işin hücrelerinde gez: satırdan → hücrelere girer, ilk hücrede ← satıra döner',
+  'shortcuts.projects.jump': 'İlk ya da son satır',
   'shortcuts.projects.open': 'İşi panelde aç',
   'shortcuts.projects.sort': 'Listeyi odaktaki sütun başlığına göre sırala, sonra yönünü çevir',
   'shortcuts.projects.sortAdd': 'Odaktaki sütun başlığını sıralamaya ekle ya da orada yönünü çevir',

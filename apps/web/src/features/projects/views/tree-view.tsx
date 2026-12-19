@@ -41,9 +41,11 @@ import { useCopyItemLink } from '../parts/item-menu';
 import { useWorkToast } from '../parts/work-toast';
 import {
   WindowedRows,
+  type FootCellAttributes,
   type WindowedHead,
   type WindowedRowsHandle,
 } from '../../../ui/windowed-rows';
+import { cellColumnOf, ownRowOf } from '../../../ui/grid-focus';
 import { useSession } from '../../session/session';
 import { useWorkspace } from '../../shell/workspace';
 import { useRowChoice } from '../parts/row-choice';
@@ -78,9 +80,11 @@ import { DEFAULT_DENSITY } from './view-state';
 import { TABLE_FRAME, TABLE_HEAD } from '../parts/table-frame';
 import { DEFAULT_HIDDEN_SET } from '../parts/view-fields';
 import {
+  cellColumnsOf,
   columnOrder,
   columnTemplate,
   drawnColumns,
+  ITEM_COLUMN,
   widthOf,
   NO_WIDTHS,
   PERSON_COLUMNS,
@@ -191,6 +195,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     () => (phone ? null : drawnColumns(columnOrder(view.order), hidden)),
     [phone, hidden, view.order],
   );
+  // The columns whose cells the keys walk in an item's row (D-446); none on a phone.
+  const cellColumns = useMemo(() => (columns === null ? null : cellColumnsOf(columns)), [columns]);
   const widths = view.widths ?? NO_WIDTHS;
   // The columns as the heads change them (D-440): the same object while the view says the same.
   const headColumns = useMemo(
@@ -1119,6 +1125,17 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       actions.say?.(words);
     },
     onGone: menu.dismiss,
+    // A row the person's own change took out of what the filters show (D-446): said, its Undo in the change's own toast. A
+    // row folded away, or an item gone from the project, is not.
+    leftWords: (itemIds) => {
+      const all = new Map((work.allItems ?? work.items).map((item) => [item.id, item]));
+      const filtered = itemIds.filter((id) => !tree.byId.has(id) && all.has(id));
+      if (filtered.length === 0 || filtered.length !== itemIds.length) return null;
+      const item = filtered.length === 1 ? all.get(filtered[0] ?? '') : undefined;
+      return item !== undefined
+        ? t('projects.list.leftView', { key: itemKeyOf(work.project.key, item.number) })
+        : t('projects.list.leftViewMany', { count: filtered.length });
+    },
   });
   // The palette offers what this menu does: for the row in focus, the rows chosen, or a row named by its key (D-420).
   useProjectViewActions({
@@ -1286,18 +1303,24 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     }
     sortBy(asked.chain);
   };
-  // The row of totals under the rows, at a desk (D-445): the grid's last row, sticky at its foot.
+  // The row of totals under the rows, at a desk (D-445): the grid's last row, sticky at its foot, its cells reached by the keys
+  // as the head's are (D-446).
   const foot = useMemo(
     () =>
-      columns === null
+      columns === null || cellColumns === null
         ? undefined
         : {
             height: sizes.head,
-            render: (rowIndex: number): React.ReactNode => (
-              <ListTotalsRow totals={totals} columns={columns} rowIndex={rowIndex} />
+            columns: cellColumns,
+            landing: ITEM_COLUMN,
+            render: (
+              rowIndex: number,
+              cell: (column: string) => FootCellAttributes,
+            ): React.ReactNode => (
+              <ListTotalsRow totals={totals} columns={columns} rowIndex={rowIndex} cell={cell} />
             ),
           },
-    [columns, sizes.head, totals],
+    [columns, cellColumns, sizes.head, totals],
   );
   // The held heading's chevron folds its group or stage, and brings its heading back into sight, where the fold leaves it.
   const showHeading = useCallback((key: string): void => {
@@ -1491,6 +1514,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
           flowWhenShort={phone}
           handle={handle}
           rowKey={keyOfLine}
+          // An item's row has cells to walk at a desk; a heading, an add line and a carried row's place have none.
+          cellsOf={(drawn) => (drawn.kind === 'item' ? cellColumns : null)}
           moveFrom={(key, at) => {
             const line = shown[at];
             // A group's heading folds on ←, opens on →, and → on an open one goes to its first item (spec §5, D-445).
@@ -1527,7 +1552,9 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                 open(line, true);
                 return at;
               }
-              return at + 1;
+              // An open item's → enters its cells (the grid's own, D-446, amending D-366); a stage's heading, one cell
+              // across, and a phone's row, which has no cells, still go to the first line under it.
+              return line.kind === 'item' && cellColumns !== null ? null : at + 1;
             }
             if (key === 'ArrowLeft') {
               if (line.expanded) {
@@ -1540,7 +1567,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
             }
             return null;
           }}
-          renderRow={(drawn, attributes, index) => {
+          renderRow={(drawn, attributes, index, stopCell) => {
             // A carried row's place is that row, faint and inert, its branch folded, with the drop line on its top edge: kept
             // by the row's key, it becomes the row again on a drop. Not a row to assistive technology, and no tab stop.
             const place = drawn.kind === 'place';
@@ -1847,8 +1874,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                 aria-current={opened ? 'true' : undefined}
                 onFocus={(event) => {
                   // The list's own: the row with the tab stop.
-                  attributes.onFocus();
-                  if (event.target === event.currentTarget) lastFocused.current = item.id;
+                  attributes.onFocus(event);
+                  if (ownRowOf(event.target) === event.currentTarget) lastFocused.current = item.id;
                 }}
                 data-item-row=""
                 data-item-id={item.id}
@@ -1905,11 +1932,20 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                     reorderByKey(event, rowNow(item), true)
                   )
                     return;
-                  if (event.target !== event.currentTarget) return;
+                  // The row's keys work the same from any of its cells (D-446); a key on a control in it is the control's.
+                  if (ownRowOf(event.target) !== event.currentTarget) return;
                   if (work.rights.edit && extendByKey(event, item.id)) return;
-                  if (event.key === 'Enter') {
+                  if (
+                    (event.key === 'Enter' || event.key === 'F2') &&
+                    !event.altKey &&
+                    !event.ctrlKey &&
+                    !event.metaKey
+                  ) {
+                    // The item in the panel, on the field of the cell asked where the panel opens one (Due); the cells
+                    // edit in place in their own release (plan PRs 8-9).
                     event.preventDefault();
-                    actions.open(item.id);
+                    if (cellColumnOf(event.target) === 'due') actions.open(item.id, 'due');
+                    else actions.open(item.id);
                   } else if (isMenuKey(event)) {
                     event.preventDefault();
                     menu.openUnder(event.currentTarget, chosenSubject(item.id, selected));
@@ -1960,6 +1996,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                   opened={opened}
                   isChosen={isChosen}
                   stop={stop}
+                  stopCell={stopCell}
                   {...blockedProps(work, item.id)}
                   ctx={rowContext}
                 />

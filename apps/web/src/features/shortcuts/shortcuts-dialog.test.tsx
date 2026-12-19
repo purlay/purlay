@@ -171,7 +171,9 @@ describe('the platform', () => {
     expect(rows).toEqual([
       [en['shortcuts.projects.walk'], ['↑', '↓']],
       [en['shortcuts.projects.branch'], ['←', '→']],
-      [en['shortcuts.projects.open'], ['Enter']],
+      [en['shortcuts.projects.cells'], ['→', '←', 'Home', 'End']],
+      [en['shortcuts.projects.jump'], ['Ctrl', 'Home', 'Ctrl', 'End']],
+      [en['shortcuts.projects.open'], ['Enter', 'F2']],
       [en['shortcuts.projects.choose'], ['Space']],
       [en['shortcuts.projects.range'], ['Shift', 'Space', 'Shift', '↑', 'Shift', '↓']],
       [en['shortcuts.projects.all'], ['Ctrl', 'A']],

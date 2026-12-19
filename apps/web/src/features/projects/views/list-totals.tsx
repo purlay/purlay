@@ -7,10 +7,11 @@ import { memo } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { timeWords } from '../estimate';
-import { ITEM_COLUMN, columnOf } from './list-columns';
+import { ITEM_COLUMN, cellColumnsOf, columnOf } from './list-columns';
 import type { ListTotals } from './tree-lines';
 import { PINNED_BOX, PINNED_ITEM, ROW_GRID } from './tree-row';
 import { TABLE_HEAD_ABOVE } from '../parts/table-frame';
+import type { FootCellAttributes } from '../../../ui/windowed-rows';
 
 const CELL = 'flex h-full min-w-0 items-center overflow-hidden whitespace-nowrap';
 
@@ -61,13 +62,17 @@ export const ListTotalsRow = memo(function ListTotalsRow({
   totals,
   columns,
   rowIndex,
+  cell,
 }: {
   readonly totals: ListTotals;
   /** The columns drawn, in their order, the box's first where there is one. */
   readonly columns: readonly string[];
   readonly rowIndex: number;
+  /** A cell's share of the grid's tab stop (D-446): every cell but the box's is reached by the keys, as the head's are. */
+  readonly cell: (column: string) => FootCellAttributes;
 }): React.JSX.Element {
   const { t } = useI18n();
+  const walked = cellColumnsOf(columns);
   return (
     <div
       role="row"
@@ -88,6 +93,7 @@ export const ListTotalsRow = memo(function ListTotalsRow({
             role="gridcell"
             aria-colindex={at + 1}
             data-total={column}
+            {...(walked.includes(column) ? cell(column) : {})}
             className={cn(
               CELL,
               column === 'check'

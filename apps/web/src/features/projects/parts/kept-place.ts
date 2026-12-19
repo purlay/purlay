@@ -108,17 +108,29 @@ interface KeptPlaceInput {
   readonly say: (words: string) => void;
   /** The items waited on are gone: what the view still holds for them (its context menu's subject) is let go. */
   readonly onGone: () => void;
+  /**
+   * What is said politely when the items the focus was on left the view after the person's own change (a status the filter
+   * hides, a bulk change): the view's words for why, or none to say nothing (D-446).
+   */
+  readonly leftWords?: (itemIds: readonly string[]) => string | null;
 }
 
 /** Keeps the keyboard's place in a view when the item an open menu waits on leaves it. */
-export const useKeptPlace = ({ drawn, chosen, focusItem, say, onGone }: KeptPlaceInput): void => {
+export const useKeptPlace = ({
+  drawn,
+  chosen,
+  focusItem,
+  say,
+  onGone,
+  leftWords,
+}: KeptPlaceInput): void => {
   const { t } = useI18n();
   // What the focus was last on in the page itself: an item's row, or the bar with the items it holds.
   const source = useRef<readonly string[] | null>(null);
   // What an open menu, picker or sheet waits on, or nothing.
   const held = useRef<readonly string[] | null>(null);
-  const latest = useRef({ chosen, focusItem, say, onGone, t });
-  latest.current = { chosen, focusItem, say, onGone, t };
+  const latest = useRef({ chosen, focusItem, say, onGone, leftWords, t });
+  latest.current = { chosen, focusItem, say, onGone, leftWords, t };
   const before = useRef(drawn);
   // Where the focus goes once a dialog closes (`undefined`: nowhere kept). An item that left while the focus was in a dialog
   // about it (its Delete question) leaves the focus there, and its place is kept for when the dialog closes.
@@ -225,11 +237,15 @@ export const useKeptPlace = ({ drawn, chosen, focusItem, say, onGone }: KeptPlac
     }
     held.current = null;
     source.current = null;
-    const { say, onGone, t } = latest.current;
+    const { say, onGone, leftWords, t } = latest.current;
     onGone();
     const first = was.flat().find((itemId) => waiting.includes(itemId));
     const near = first === undefined ? null : nearestLeft(was, now, first);
     if (said) say(t('projects.menu.itemGone', { count: waiting.length }));
+    else {
+      const words = leftWords?.(waiting) ?? null;
+      if (words !== null) say(words);
+    }
     if (focusLost()) rescue(near);
     else if (document.activeElement?.closest(LAYER) !== null) pending.current = near;
   }, [drawn]);

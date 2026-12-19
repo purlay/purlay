@@ -62,12 +62,7 @@ import { rowChangesBetween } from '../project-store';
 import { blockedProps } from '../blocking';
 import { BlockedTip } from '../parts/blocked-chip';
 import type { ItemChange, ProjectViewProps, ProjectWork } from './project-views';
-import {
-  RefusalActions,
-  refusalToastAction,
-  textLinePixels,
-  tokenPixels,
-} from './row-parts';
+import { RefusalActions, refusalToastAction, textLinePixels, tokenPixels } from './row-parts';
 import { CloseStageDialog } from './close-stage-dialog';
 import { BulkBar } from './bulk-bar';
 import { BulkDeleteDialog, useBulkDelete } from './bulk-delete';
@@ -1512,7 +1507,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
             }
             return null;
           }}
-          renderRow={(drawn, attributes) => {
+          renderRow={(drawn, attributes, index) => {
             // A carried row's place is that row, faint and inert, its branch folded, with the drop line on its top edge: kept
             // by the row's key, it becomes the row again on a drop. Not a row to assistive technology, and no tab stop.
             const place = drawn.kind === 'place';
@@ -1805,8 +1800,13 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
               <div
                 {...attributes}
                 role="row"
-                // Grouped, an item sits under its group's head: a level below it.
-                aria-level={view.grouping === null ? line.level : line.level + 1}
+                // Under a group's heading — every heading when grouped, the plan's loose items' too — an item sits a level
+                // below it; under a stage it is a level below already.
+                aria-level={
+                  shown[headingAt(headings, index) ?? -1]?.kind === 'group'
+                    ? line.level + 1
+                    : line.level
+                }
                 aria-expanded={line.hasChildren ? line.expanded : undefined}
                 // Selected is chosen (D-416), where rows can be chosen; the row open in the panel is the current one.
                 aria-selected={work.rights.edit ? isChosen : undefined}

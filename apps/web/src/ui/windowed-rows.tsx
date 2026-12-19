@@ -815,9 +815,11 @@ export const WindowedRows = <Row,>({
           style={{ top: headHeight, ...wide }}
         >
           {stuckAt === null ? null : (
-            // Clipped at the head's foot, so a copy pushed up goes under the head rather than over it.
+            // Clipped at the head's foot, so a copy pushed up goes under the head rather than over it. A clip, not a hidden
+            // overflow: that would be a scroll box of its own, and the copy's sticky band would stick to it, not to the frame,
+            // scrolling sideways with the rows (#1964).
             <div
-              className="absolute inset-x-0 top-0 overflow-hidden"
+              className="absolute inset-x-0 top-0 overflow-clip"
               style={{ height: stuck.height }}
             >
               <div ref={stuckCopy} className="h-full">

@@ -61,7 +61,6 @@ export const myWorkEn = {
   'projects.mine.allDone.body':
     'Everything assigned to you is done. New assignments land in To plan.',
   'projects.mine.error.title': 'Your items couldn’t load',
-  'projects.mine.error.body': 'Check the connection and try again.',
   'projects.mine.loading': 'Loading your items',
   'projects.mine.ceiling': 'Showing your first {count} open items, by due date',
   'projects.mine.list': 'My work',

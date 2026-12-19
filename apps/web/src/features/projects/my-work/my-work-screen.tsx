@@ -39,6 +39,7 @@ import { blockerWords, type BlockedEntry } from '../blocking';
 import { asksNewItem, useNewItem, useNewItemKey, withoutNewItem } from '../new-item';
 import { useProjectOverview } from '../overview-query';
 import { useCanEditProjects } from '../projects-api';
+import { useDescribeFailure } from '../../../data/failure';
 import { chosenShown, useRowChoice } from '../parts/row-choice';
 import { SHEET_HEIGHT } from '../parts/selection-bar';
 import { useToday } from '../today';
@@ -49,7 +50,7 @@ import { WorkButton, WorkIconButton } from '../parts/work-button';
 import { toolbarSearchClasses } from '../parts/work-field';
 import { WorkGlyph } from '../parts/work-glyph';
 import { WorkPage, pageTitleClasses } from '../parts/work-page';
-import { SkeletonRows, WorkError, WorkState } from '../parts/work-states';
+import { SkeletonBar, SkeletonRows, WorkError, WorkState } from '../parts/work-states';
 import { useWorkToast } from '../parts/work-toast';
 import { tokenPixels } from '../views/row-parts';
 import { chooseBoxClasses } from '../views/tree-row';
@@ -138,6 +139,9 @@ const keyOfLine = (line: Line): string => {
   }
 };
 
+/** The lede's three figures while the list is read, each about as wide as its number and its words. */
+const WAITING_FIGURES = ['w-16', 'w-24', 'w-24'] as const;
+
 /** The lede's figures: open, overdue and due today by the workspace's day, each a word after its number. */
 const Lede = ({
   items,
@@ -157,7 +161,15 @@ const Lede = ({
   );
   return (
     <p className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-control font-normal text-ink-secondary">
-      {items === undefined || items.length === 0 ? null : (
+      {items === undefined ? (
+        // The figures' places while the list is read, so the workspace's day beside them does not move when they land.
+        WAITING_FIGURES.map((bar) => (
+          <span key={bar} aria-hidden="true" className="flex items-center">
+            <SkeletonBar className={bar} />
+            {'\u00a0'}
+          </span>
+        ))
+      ) : items.length === 0 ? null : (
         <>
           {figure(items.length, t('projects.mine.lede.open'))}
           {overdue === 0
@@ -179,12 +191,31 @@ const Lede = ({
   );
 };
 
+/**
+ * The list while it is read: the toolbar's place, a search box's bar, and the rows in the list's frame where they will stand,
+ * so the list does not drop by the toolbar's height when it lands (UX §9, D-441).
+ */
+const MineWaiting = (): React.JSX.Element => {
+  const { t } = useI18n();
+  return (
+    <>
+      <div aria-hidden="true" className="mt-6 flex items-center">
+        <SkeletonBar className="h-control w-search rounded-md max-phone:h-touch max-phone:w-full" />
+      </div>
+      <div className={cn(TABLE_FRAME, 'mt-4')}>
+        <SkeletonRows label={t('projects.mine.loading')} />
+      </div>
+    </>
+  );
+};
+
 const MyWorkScreen = (): React.JSX.Element => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
   const { pathname, search: address, navigate } = useRoute();
   const me = useSession().user.id;
   const canEdit = useCanEditProjects();
+  const describe = useDescribeFailure();
   const today = useToday();
   const read = useMyWork();
   const data = read.data;
@@ -209,18 +240,14 @@ const MyWorkScreen = (): React.JSX.Element => {
   );
 
   let body: React.ReactNode;
-  if (read.isPending)
-    body = (
-      <div className={cn(TABLE_FRAME, 'mt-4')}>
-        <SkeletonRows label={t('projects.mine.loading')} />
-      </div>
-    );
+  if (read.isPending) body = <MineWaiting />;
   else if (data === undefined)
     body = (
       <WorkError
         className="mt-4"
         title={t('projects.mine.error.title')}
-        body={t('projects.mine.error.body')}
+        // Said for whose failure it was: ours, or the connection's (D-441).
+        body={describe(read.error)}
         retryLabel={t('common.retry')}
         failure={read.error}
         onRetry={() => void read.refetch()}
@@ -282,6 +309,7 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
   const { workspace } = useWorkspace();
   const { navigate } = useRoute();
   const canEdit = useCanEditProjects();
+  const describe = useDescribeFailure();
   const today = useToday();
   const phone = usePhone();
   const reduced = useReducedMotion();
@@ -640,21 +668,18 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
   const unread = data.items.filter(
     (each) => each.projectId !== null && !projects.byId.has(each.projectId),
   ).length;
-  if (unread > 0 && projects.pending && !drawnOnce.current)
-    return (
-      <div className={cn(TABLE_FRAME, 'mt-4')}>
-        <SkeletonRows label={t('projects.mine.loading')} />
-      </div>
-    );
+  if (unread > 0 && projects.pending && !drawnOnce.current) return <MineWaiting />;
   drawnOnce.current = true;
   if (unread > 0 && !projects.pending)
     return (
       <WorkError
         className="mt-4"
         title={t('projects.mine.error.title')}
-        body={t('projects.mine.error.body')}
+        body={describe(projects.failure)}
         retryLabel={t('common.retry')}
         failure={projects.failure}
+        // New item stands in the head beside it for whoever may add one: Retry is then the secondary (D-441).
+        retryTier={canEdit ? 'secondary' : 'primary'}
         onRetry={projects.retry}
       />
     );

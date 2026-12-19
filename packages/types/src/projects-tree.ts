@@ -11,6 +11,8 @@ import {
   type WorkItemPriority,
   type WorkItemState,
 } from './projects';
+import { addDays, mondayOf } from './projects-dashboard';
+import { isOverdue } from './projects-health';
 
 /**
  * A key a list is sorted by (D-432): the priority (urgent first, none last, design §6.34), the due day, the start, when it was
@@ -57,8 +59,51 @@ export const MANUAL_ORDER: TreeSort = [];
 export const naturalDirection = (key: SortKey): SortDirection =>
   key === 'priority' || key === 'edited' ? 'desc' : 'asc';
 
-/** What is grouped by: its status, its assignee, or the item at the top of its branch (a stage). */
-export type TreeGrouping = 'status' | 'assignee' | 'stage';
+/**
+ * What is grouped by: its status, its assignee, the item at the top of its branch (a stage), its priority, or when it is due
+ * (`dueBucketOf`).
+ */
+export type TreeGrouping = 'status' | 'assignee' | 'stage' | 'priority' | 'due';
+
+/** The priorities' groups, the most urgent first; an item with no priority is in the group of none, last. */
+export const PRIORITY_GROUPS: readonly Exclude<WorkItemPriority, 'none'>[] = [
+  'urgent',
+  'high',
+  'medium',
+  'low',
+];
+
+/**
+ * When an item is due, as the List groups it (D-445), in the groups' order: late, today, the rest of this week, next week,
+ * later, and finished work whose day has passed; an item with no due date is in the group of none, last.
+ */
+export const DUE_BUCKETS = [
+  'overdue',
+  'today',
+  'this_week',
+  'next_week',
+  'later',
+  'earlier',
+] as const;
+export type DueBucket = (typeof DUE_BUCKETS)[number];
+
+/**
+ * The due group an item is in on `today`, the workspace's day (D-375): open work due before it is Overdue, finished work due
+ * before it is Earlier (finished work is never late); the weeks run Monday to Sunday, for every viewer alike, as the day
+ * picker's Next week does. None for an item with no due date.
+ */
+export const dueBucketOf = (
+  item: { readonly state: WorkItemState; readonly dueOn: string | null },
+  today: string,
+): DueBucket | null => {
+  const due = item.dueOn;
+  if (due === null) return null;
+  if (due < today) return isOverdue(item, today) ? 'overdue' : 'earlier';
+  if (due === today) return 'today';
+  const sunday = addDays(mondayOf(today), 6);
+  if (due <= sunday) return 'this_week';
+  return due <= addDays(sunday, 7) ? 'next_week' : 'later';
+};
 
 /** Titles compared as a person reads them, in their language: `new Intl.Collator(locale).compare` in the browser. */
 export type CompareTitles = (a: string, b: string) => number;
@@ -462,10 +507,11 @@ export const itemOrder = (
 };
 
 /**
- * The items grouped across every level: by status, by assignee, or by the stage at the top of their branch (an item at the top
- * that is no stage, and everything under it, is in the group of none). `isStage` says which items at the top are stages, by
- * their type; `order` is the groups' order (the statuses' positions, the people as the list shows them), with any key it does
- * not name after those it does and the group of none last. A stage itself is not in its own group.
+ * The items grouped across every level: by status, by assignee, by priority (none: no priority), by when they are due on
+ * `today` (`dueBucketOf`; none: no due date), or by the stage at the top of their branch (an item at the top that is no stage,
+ * and everything under it, is in the group of none). `isStage` says which items at the top are stages, by their type; `order`
+ * is the groups' order (the statuses' positions, the people as the list shows them, `PRIORITY_GROUPS`, `DUE_BUCKETS`), with
+ * any key it does not name after those it does and the group of none last. A stage itself is not in its own group.
  */
 export const groupItems = (
   items: readonly SnapshotItem[],
@@ -474,6 +520,8 @@ export const groupItems = (
     readonly sort: TreeSort;
     readonly order: readonly string[];
     readonly isStage: (item: SnapshotItem) => boolean;
+    /** The workspace's day, which the due groups are read on. */
+    readonly today: string;
   },
 ): ItemGroup[] => {
   const byId = new Map(items.map((item) => [item.id, item]));
@@ -482,6 +530,8 @@ export const groupItems = (
     let key: string | null;
     if (grouping === 'status') key = item.statusId;
     else if (grouping === 'assignee') key = item.assigneeId;
+    else if (grouping === 'priority') key = item.priority === 'none' ? null : item.priority;
+    else if (grouping === 'due') key = dueBucketOf(item, options.today);
     else {
       if (item.parentId === null && options.isStage(item)) continue;
       const top = topOf(item, byId);

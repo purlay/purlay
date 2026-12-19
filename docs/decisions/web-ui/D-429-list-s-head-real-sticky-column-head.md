@@ -8,6 +8,8 @@
 
 *Amended by D-446: the rows and heads keep one tab stop with an item row's cells too, and ↑ from a cell enters the head in its column.*
 
+*Amended by D-449: the List's scroller is as tall as its head, rows, the room under them and its totals, never taller than the room it has; a short List ends under its totals, and the chosen rows' bar floats in that room, 24 px clear of the last row.*
+
 **Decided (2026-12-16: the owner approved the List table design and its plan; this is its first pull request, issue #1858).**
 On main the List's column names were `aria-hidden` boxes drawn above the grid, outside its scroller: a screen reader heard no
 column, the current sort was said nowhere, and the head could never move sideways with the rows. The rows said `aria-selected` for

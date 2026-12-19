@@ -1373,7 +1373,10 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   quick actions show on the row's own focus, not a cell's. A row the keys stand on that leaves the view (a filter, Hide
   finished) hands the focus to the line beside it in the same column, and says politely that it no longer matches the filters.
   An item row draws its ring on a layer above its cells and the pinned columns, 2px inward (#1944). A phone's rows have no cells.
-- The List's tree and the Overview's table sit in one soft frame (`table-border`, a card's corners) on the page's ground.
+- The List's tree and the Overview's table sit in one soft frame (`table-border`, a card's corners) on the page's ground. The
+  List's frame and My work's are as tall as what they hold, never taller than the room under the toolbar (D-449): a few rows,
+  or none to show, end the frame under the totals; only a longer list fills the room and scrolls inside it. In a short List the
+  chosen rows' bar floats in a room of its own between the rows and the totals.
 - **The List's head is a row of the grid** (D-429): its column names sit inside the scroller, sticky at its top, a shadow under
   them once rows run beneath; each is a column header, and the one the sort follows says it (`aria-sort`); a click, Shift+click, Enter or
   Space on a head sorts (D-432, above). ↑ on the first line

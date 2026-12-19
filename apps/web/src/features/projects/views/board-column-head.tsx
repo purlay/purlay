@@ -277,6 +277,7 @@ export const ColumnHead = ({
               <WorkIconButton
                 glyph="plus"
                 size="sm"
+                press="lead"
                 className={lively}
                 label={t('projects.board.addTo', { status: lane.name })}
                 onClick={onAdd}
@@ -302,6 +303,7 @@ export const ColumnHead = ({
                   ref={menuButton}
                   glyph="more"
                   size="sm"
+                  press={adds ? 'trail' : 'centred'}
                   data-column-menu=""
                   className={lively}
                   label={t('projects.board.columnMenu', { status: lane.name })}

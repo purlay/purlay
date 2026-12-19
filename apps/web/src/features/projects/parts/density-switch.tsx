@@ -9,6 +9,7 @@ import { cn } from '../../../ui/cn';
 import { Tooltip } from '../../../ui/tooltip';
 import { setDensity, useDensity, type Density } from './density';
 import { SegmentTrack } from './segment-track';
+import type { PhoneHeight } from './work-button';
 import { WorkGlyph, type WorkGlyphName } from './work-glyph';
 
 interface Choice<Value extends string> {
@@ -31,11 +32,20 @@ const LIST_CHOICES: readonly Choice<SavedViewDensity>[] = [
 ];
 
 /** A segment of a `SegmentTrack`: its raised key is the track's, sliding under the chosen one, so a segment is only its words. */
-export const segmentLook = (chosen: boolean, words: 'pill' | 'control' | 'icon' = 'pill'): string =>
+export const segmentLook = (
+  chosen: boolean,
+  words: 'pill' | 'control' | 'icon' = 'pill',
+  phone?: PhoneHeight,
+): string =>
   cn(
     'press-icon inline-flex items-center gap-1 rounded-segment',
-    // A glyph alone that is a control by itself (a sort's direction) is the 32px square every target holds to.
-    words === 'icon' ? 'size-control justify-center' : 'h-small',
+    // A glyph alone that is a control by itself (a sort's direction) is the 32px square every target holds to. A 28 segment is
+    // pressed over its track's whole 32: its press area reaches into the track's 2px above and below it, never sideways onto
+    // its neighbour (UX §13, WCAG 2.5.8). One drawn at the touch 44 on a phone is pressed over just that.
+    words === 'icon'
+      ? 'size-control justify-center'
+      : 'relative h-small after:absolute after:inset-x-0 after:-inset-y-0-5',
+    phone === 'touch' && 'max-phone:h-touch max-phone:after:hidden',
     words === 'pill' ? 'px-2 text-pill' : words === 'control' ? 'px-3 text-control' : null,
     chosen ? 'text-ink' : 'text-ink-secondary hover:text-ink',
   );

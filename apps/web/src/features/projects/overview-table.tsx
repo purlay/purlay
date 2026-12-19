@@ -37,7 +37,7 @@ import {
 } from './health-words';
 import { useDensity } from './parts/density';
 import { DensitySwitch } from './parts/density-switch';
-import { WorkIconButton } from './parts/work-button';
+import { BAND_PRESS, WorkIconButton } from './parts/work-button';
 import { WorkMenu, WorkMenuCheck, WorkMenuLabel } from './parts/work-menu';
 import { readStored, writeStored } from './dashboard/stored';
 import { percentOf } from './dashboard/days';
@@ -470,6 +470,8 @@ const ColumnMenu = ({
 
 /** The share of the tab scroller its end's fade covers (`mask-r-from-85%`): a tab under it reads as out of view. */
 const TAB_FADE_SHARE = 0.15;
+/** A phone's tab is drawn 40 and pressed over a finger's 44: 2px above and below it, the scroller's own room for its ring. */
+const TAB_TOUCH = 'max-phone:after:absolute max-phone:after:inset-x-0 max-phone:after:-inset-y-0-5';
 
 /**
  * The health counts as the table's filters, All before them, as tabs over the table: the chosen one underlined. No work yet has
@@ -528,6 +530,7 @@ const HealthFilter = ({
         }}
         className={cn(
           'group relative inline-flex h-10 shrink-0 items-center gap-2 px-3 text-counter whitespace-nowrap transition-colors duration-hover ease-standard',
+          TAB_TOUCH,
           pressed ? 'text-ink' : 'text-ink-secondary hover:text-ink',
         )}
       >
@@ -604,6 +607,7 @@ const HealthFilter = ({
           }}
           className={cn(
             'group relative inline-flex h-10 shrink-0 items-center gap-2 px-3 text-counter whitespace-nowrap transition-colors duration-hover ease-standard',
+            TAB_TOUCH,
             overdue ? 'text-ink' : 'text-ink-secondary hover:text-ink',
           )}
         >
@@ -658,7 +662,8 @@ const GroupToggle = ({
       type="button"
       aria-expanded={open}
       onClick={onToggle}
-      className="inline-flex items-center gap-2 rounded-pill max-phone:relative max-phone:after:absolute max-phone:after:inset-x-0 max-phone:after:top-1/2 max-phone:after:h-touch max-phone:after:-translate-y-1/2"
+      // Its pill 28 drawn, pressed over a control's 32 (a finger's 44 on a phone) round it, in its group's head row.
+      className={cn(BAND_PRESS, 'inline-flex items-center gap-2 rounded-pill after:inset-x-0')}
     >
       <WorkGlyph
         name="chevron"

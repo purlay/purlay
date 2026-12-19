@@ -211,6 +211,8 @@ export const WidgetHead = ({
               <WorkIconButton
                 glyph="more"
                 size="sm"
+                // Last in the widget's actions: its press area reaches out to the card's edge, not onto the action before it.
+                press="trail"
                 label={t('projects.dashboard.widget.menu', { title })}
               />
             }
@@ -375,7 +377,7 @@ export const LocalError = ({ text }: { readonly text: string }): React.JSX.Eleme
       <WorkGlyph name="alert" size="sm" />
       <span>{text}</span>
       <span data-d="spacer" />
-      <WorkButton height="small" glyph="refresh" onClick={retry}>
+      <WorkButton height="small" press="grown" glyph="refresh" onClick={retry}>
         {t('common.retry')}
       </WorkButton>
     </div>

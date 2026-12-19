@@ -208,6 +208,7 @@ const ShapeList = ({
         <WorkButton
           tier="ghost"
           height="small"
+          press="grown"
           glyph="plus"
           onClick={() => {
             made.current += 1;
@@ -233,6 +234,7 @@ const ShapeList = ({
         {changed && (
           <WorkButton
             height="small"
+            press="grown"
             aria-busy={busy || undefined}
             disabled={busy}
             onClick={() => {

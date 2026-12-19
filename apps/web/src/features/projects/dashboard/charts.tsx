@@ -841,6 +841,7 @@ const Timeline = ({ range }: { readonly range: DueRange }): React.JSX.Element =>
             <div data-d="due-all">
               <WorkButton
                 height="small"
+                press="grown"
                 aria-expanded={allDays}
                 onClick={() => {
                   setAllDays((open) => !open);

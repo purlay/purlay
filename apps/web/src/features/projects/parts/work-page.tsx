@@ -6,6 +6,7 @@
 import { forwardRef, memo } from 'react';
 import { cn } from '../../../ui/cn';
 import { NavToggle } from '../../shell/nav';
+import { BAND_PRESS } from './work-button';
 import { WorkToaster } from './work-toast';
 
 /**
@@ -63,6 +64,15 @@ export const WorkPage = forwardRef<
   </div>
 ));
 WorkPage.displayName = 'WorkPage';
+
+/**
+ * The trail's way back to Projects over a page's title: 20 tall as words, pressed over a control's 32 round them, a finger's 44
+ * on a phone (UX §13, WCAG 2.5.8).
+ */
+export const crumbLinkClasses = cn(
+  BAND_PRESS,
+  'rounded-sm transition-colors duration-hover ease-standard after:-inset-x-0-5 hover:text-ink',
+);
 
 /** The page's title: 24/32 semibold, 20/28 on a phone. */
 export const pageTitleClasses =

@@ -38,7 +38,7 @@ import {
   WorkMenuLabel,
   WorkMenuSeparator,
 } from './parts/work-menu';
-import { pageTitleClasses } from './parts/work-page';
+import { crumbLinkClasses, pageTitleClasses } from './parts/work-page';
 import { SkeletonBar } from './parts/work-states';
 import { rowChangesBetween } from './project-store';
 import { containerLabel } from './project-work';
@@ -195,8 +195,11 @@ export const ProjectCrumbs = ({ trail }: { readonly trail?: string }): React.JSX
       <Link
         to="projectsOverview"
         params={{ slug: workspace.slug }}
-        // 20 tall as words; the press it takes is 28 (polish v5.2: no target under 24), 40 on a phone.
-        className="relative rounded-sm transition-colors duration-hover ease-standard after:absolute after:-inset-x-0-5 after:-inset-y-1 hover:text-ink max-phone:inline-flex max-phone:h-10 max-phone:items-center max-phone:after:inset-y-0"
+        // On a phone drawn a finger's 40 tall, its words centred in it.
+        className={cn(
+          crumbLinkClasses,
+          'max-phone:inline-flex max-phone:h-10 max-phone:items-center',
+        )}
       >
         {t('projects.title')}
       </Link>
@@ -977,6 +980,7 @@ export const ViewRow = memo(function ViewRow({
               trigger={
                 <WorkButton
                   glyph="filter"
+                  press="grown"
                   aria-label={t('projects.toolbar.viewOptions')}
                   data-filter-button=""
                   aria-pressed={toolbar.filterCount > 0}
@@ -1012,6 +1016,7 @@ export const ViewRow = memo(function ViewRow({
           tier="primary"
           glyph="plus"
           height="control"
+          press="grown"
           onClick={toolbar.onNewItem}
           className="ml-auto"
         >

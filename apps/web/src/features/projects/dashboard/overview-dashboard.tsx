@@ -513,7 +513,7 @@ const OverviewDashboard = ({
       <WorkMenu
         label={t('projects.dashboard.filters.leadMenu')}
         trigger={
-          <WorkButton glyph="user" data-filter="lead">
+          <WorkButton glyph="user" press="grown" data-filter="lead">
             {t('projects.dashboard.filters.lead')}{' '}
             <span data-d="val">
               {state.lead === null ? t('projects.dashboard.filters.anyone') : nameOf(state.lead)}
@@ -567,7 +567,7 @@ const OverviewDashboard = ({
       <WorkMenu
         label={t('projects.dashboard.filters.typeMenu')}
         trigger={
-          <WorkButton glyph="folder" data-filter="type">
+          <WorkButton glyph="folder" press="grown" data-filter="type">
             {t('projects.dashboard.filters.type')}{' '}
             <span data-d="val">
               {state.type === null
@@ -604,7 +604,7 @@ const OverviewDashboard = ({
         <WorkMenu
           label={t('projects.dashboard.filters.datesMenu')}
           trigger={
-            <WorkButton glyph="calendar">
+            <WorkButton glyph="calendar" press="grown">
               {t('projects.dashboard.filters.dates')}{' '}
               <span data-d="val">
                 {t('projects.dashboard.filters.next', { count: state.range })}
@@ -635,6 +635,7 @@ const OverviewDashboard = ({
         <WorkButton
           tier="ghost"
           height="small"
+          press="grown"
           onClick={() => {
             setParams({
               [PARAM.lead]: null,
@@ -653,7 +654,7 @@ const OverviewDashboard = ({
         <WorkMenu
           label={t('projects.dashboard.saved.menu')}
           trigger={
-            <WorkButton tier="ghost" glyph="bookmark">
+            <WorkButton tier="ghost" glyph="bookmark" press="grown">
               {t('projects.dashboard.saved.view')}{' '}
               <span data-d="val">{t(`projects.dashboard.saved.${saved}`)}</span>
               <Icon name="chevron" />
@@ -782,6 +783,7 @@ const OverviewDashboard = ({
             <span data-d="spacer" />
             <WorkButton
               height="small"
+              press="grown"
               glyph="refresh"
               onClick={() => {
                 void query.refetch();
@@ -921,6 +923,7 @@ const OverviewDashboard = ({
             <span data-d="icon-phone">
               <WorkButton
                 glyph="export"
+                press="grown"
                 aria-label={t('projects.dashboard.export.button')}
                 disabled={query.data === undefined}
                 onClick={() => {

@@ -41,7 +41,7 @@ import { useProjectOverview } from './overview-query';
 import { DOT_TEXT, PILL_HOVER, PRIORITIES_MOST_FIRST, PriorityMark, pillLook } from './parts/pill';
 import { StatusGlyph } from '../../ui/status-glyph';
 import { Face } from './parts/face';
-import { WorkIconButton } from './parts/work-button';
+import { BAND_PRESS, WorkIconButton } from './parts/work-button';
 import { WorkGlyph } from './parts/work-glyph';
 import {
   WorkMenu,
@@ -549,7 +549,9 @@ const ItemPanel = ({
                     className={cn(
                       pillLook(look.hue, 'md'),
                       PILL_HOVER,
-                      'max-phone:relative max-phone:after:absolute max-phone:after:inset-x-0 max-phone:after:top-1/2 max-phone:after:h-touch max-phone:after:-translate-y-1/2',
+                      // 24 drawn, pressed over a control's 32 round it, a finger's 44 on a phone.
+                      BAND_PRESS,
+                      'after:inset-x-0',
                     )}
                   >
                     <StatusGlyph shape={look.shape} />

@@ -143,6 +143,7 @@ export const DayList = ({
         <WorkIconButton
           glyph="close"
           size="sm"
+          press="centred"
           label={t('projects.calendar.dayListClose')}
           data-day-list-close=""
           onClick={() => {

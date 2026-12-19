@@ -572,6 +572,7 @@ export const DrillSheet = ({
               <span data-d="spacer" />
               <WorkButton
                 height="small"
+                press="grown"
                 glyph="list"
                 onClick={() => {
                   const overdue = drill?.kind === 'overdue' || drill?.kind === 'person';

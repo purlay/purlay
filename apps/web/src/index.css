@@ -1376,7 +1376,14 @@
     }
   }
   @media (max-width: 720px) {
+    position: relative;
     height: var(--space-10);
+    /* A finger's 40 drawn, its 44 to press: 2px round it, inside the head's gaps (UX §13 Narrow). */
+    &::after {
+      content: '';
+      position: absolute;
+      inset: calc(var(--space-0-5) * -1);
+    }
   }
 }
 

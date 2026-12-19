@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { keys } from '../../data/keys';
 import { useI18n } from '../../i18n/i18n-provider';
 import { cn } from '../../ui/cn';
-import { workButtonClasses } from './parts/work-button';
+import { GROWN_PRESS, workButtonClasses } from './parts/work-button';
 import { WorkGlyph } from './parts/work-glyph';
 import { useWorkToast, requestDetail } from './parts/work-toast';
 import { useWorkspace } from '../shell/workspace';
@@ -61,6 +61,7 @@ export const FollowButton = ({ itemId }: { readonly itemId: string }): React.JSX
             )
           : workButtonClasses('ghost'),
         'h-sub-row',
+        GROWN_PRESS,
       )}
     >
       <WorkGlyph name="eye" />

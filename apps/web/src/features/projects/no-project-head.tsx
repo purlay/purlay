@@ -8,7 +8,7 @@ import { useI18n } from '../../i18n/i18n-provider';
 import { Link } from '../../router/router-provider';
 import { useWorkspace } from '../shell/workspace';
 import { WorkGlyph } from './parts/work-glyph';
-import { pageTitleClasses } from './parts/work-page';
+import { crumbLinkClasses, pageTitleClasses } from './parts/work-page';
 
 export const NoProjectHead = ({
   items,
@@ -25,11 +25,7 @@ export const NoProjectHead = ({
         aria-label={t('projects.panel.breadcrumb')}
         className="mb-2 flex items-center gap-1 text-control font-normal text-ink-tertiary"
       >
-        <Link
-          to="projectsOverview"
-          params={{ slug: workspace.slug }}
-          className="rounded-sm transition-colors duration-hover ease-standard hover:text-ink"
-        >
+        <Link to="projectsOverview" params={{ slug: workspace.slug }} className={crumbLinkClasses}>
           {t('projects.title')}
         </Link>
         <WorkGlyph name="chevron-right" size="xs" />

@@ -315,6 +315,7 @@ const WipLimitForm = ({
           <WorkButton
             tier="ghost"
             height="small"
+            press="grown"
             phone="touch"
             onClick={() => {
               onChoose({ wipLimit: null });
@@ -323,7 +324,7 @@ const WipLimitForm = ({
             {t('projects.board.wip.clear')}
           </WorkButton>
         )}
-        <WorkButton tier="primary" height="small" phone="touch" type="submit">
+        <WorkButton tier="primary" height="small" press="grown" phone="touch" type="submit">
           {t('projects.board.wip.save')}
         </WorkButton>
       </div>

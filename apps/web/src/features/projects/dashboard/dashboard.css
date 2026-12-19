@@ -2523,6 +2523,46 @@
   & [data-d~='drill-empty'] [data-d~='link'] {
     padding: 0;
   }
+  /*
+   * A link, a range key, the table's disclosure and a fortnight's event are drawn under the 32 a control holds to: each keeps its
+   * look and is pressed over 32 (a finger's 44 on a phone), centred on it, its neighbours' gaps left whole (UX §13, WCAG 2.5.8).
+   * A name in the plan's sentence is a word there, not a control (2.5.8's inline case): it keeps its own.
+   */
+  & [data-d~='link'],
+  & [data-d~='rng'] button,
+  & details[data-d~='as-table'] summary {
+    position: relative;
+  }
+  & [data-d~='link']::after,
+  & [data-d~='rng'] button::after,
+  & details[data-d~='as-table'] summary::after,
+  & [data-d~='tl-ev']::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    top: 50%;
+    height: max(100%, var(--size-control));
+    translate: 0 -50%;
+  }
+  & [data-d~='sp-none'] [data-d~='link']::after {
+    content: none;
+  }
+  @media (max-width: 720px) {
+    & [data-d~='link']::after,
+    & [data-d~='rng'] button::after,
+    & details[data-d~='as-table'] summary::after,
+    & [data-d~='tl-ev']::after {
+      height: max(100%, var(--size-touch));
+    }
+    /* "Show all" is drawn as tall as its words wrap to on a phone, so its grown press is centred on it the same way. */
+    & [data-d~='att-show'] > button::after {
+      inset-inline: 0;
+      inset-block: auto;
+      top: 50%;
+      height: max(100%, var(--size-touch));
+      translate: 0 -50%;
+    }
+  }
   & [data-d~='bar'] {
     display: block;
     width: var(--space-24);

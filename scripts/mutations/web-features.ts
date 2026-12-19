@@ -1707,6 +1707,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/project-screen.test.tsx'],
   },
   {
+    id: 'projects-press-area-dropped',
+    why: 'a widget’s ⋯ is pressed over its drawn 28 alone, under the 32 a control holds to at a desk (UX §13, WCAG 2.5.8)',
+    file: 'apps/web/src/features/projects/dashboard/parts.tsx',
+    find: '                press="trail"\n',
+    replace: '',
+    tests: ['apps/web/src/features/projects/parts/press-areas.test.ts'],
+  },
+  {
     id: 'projects-rail-link-follows-chat',
     why: 'the rail offers projects only where chat runs, so a server that runs projects alone has no way in (D-254)',
     file: 'apps/web/src/features/shell/rail.tsx',

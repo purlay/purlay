@@ -279,6 +279,7 @@ const Group = <Row,>({
           <WorkButton
             tier="ghost"
             height="small"
+            press="grown"
             phone="touch"
             onClick={() => {
               void query.refetch();
@@ -311,6 +312,7 @@ const Group = <Row,>({
         <WorkButton
           tier="ghost"
           height="small"
+          press="grown"
           phone="touch"
           className="mt-1 ml-1"
           aria-busy={query.isFetchingNextPage || undefined}

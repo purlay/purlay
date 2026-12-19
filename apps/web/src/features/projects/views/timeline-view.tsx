@@ -232,7 +232,7 @@ const TimelineBody = ({ work, view, actions, label }: ProjectViewProps): React.J
                 onClick={() => {
                   setShownAs(each);
                 }}
-                className={cn(segmentLook(shownAs === each, 'control'), 'max-phone:h-touch')}
+                className={segmentLook(shownAs === each, 'control', 'touch')}
               >
                 {t(`projects.timeline.${each}`)}
               </button>
@@ -251,7 +251,7 @@ const TimelineBody = ({ work, view, actions, label }: ProjectViewProps): React.J
                   setPrefs({ zoom: each.id });
                   grid.current?.zoomTo(each.id);
                 }}
-                className={cn(segmentLook(zoom === each.id, 'control'), 'max-phone:h-touch')}
+                className={segmentLook(zoom === each.id, 'control', 'touch')}
               >
                 {t(`projects.timeline.zoom.${each.id}`)}
               </button>

@@ -44,7 +44,7 @@ import { useCanEditProjects, useDescribeWorkFailure, useProjectsApi } from './pr
 import { characters } from './work-item-text';
 import { peopleMatching } from './person-match';
 import { Face } from './parts/face';
-import { WorkButton, WorkIconButton } from './parts/work-button';
+import { BAND_PRESS, WorkButton, WorkIconButton } from './parts/work-button';
 import { WorkGlyph } from './parts/work-glyph';
 import { WorkConfirmDialog } from './parts/work-dialog';
 
@@ -446,15 +446,19 @@ const Composer = ({
             setCaret(caretAt);
             placeCaret.current = caretAt;
           }}
-          // On a phone it is as tall as the row's 40px Comment beside it, so the press is 40 and overlaps nothing (G0a audit B4).
-          className="relative inline-flex items-center gap-1 rounded-sm after:absolute after:-inset-x-0-5 after:-inset-y-1 hover:text-ink max-phone:h-10 max-phone:after:inset-y-0"
+          // Pressed over a control's 32 high, a finger's 44 on a phone, where it is drawn as tall as the row's 40px Comment beside
+          // it: its press, like Comment's, reaches 2px above and below the row, never sideways onto it (G0a audit B4).
+          className={cn(
+            BAND_PRESS,
+            'inline-flex items-center gap-1 rounded-sm after:-inset-x-0-5 hover:text-ink max-phone:h-10',
+          )}
         >
           <WorkGlyph name="mentions" size="sm" />
           {t('projects.comments.mention')}
         </button>
         <span className="ml-auto flex items-center gap-2">
           {onCancel !== undefined && (
-            <WorkButton tier="ghost" height="small" onClick={onCancel}>
+            <WorkButton tier="ghost" height="small" press="grown" onClick={onCancel}>
               {t('common.cancel')}
             </WorkButton>
           )}
@@ -462,6 +466,7 @@ const Composer = ({
             type="submit"
             tier="primary"
             height="small"
+            press="grown"
             aria-busy={busy || undefined}
             disabled={busy || problem !== null}
           >
@@ -763,6 +768,7 @@ const ItemComments = ({
           </p>
           <WorkButton
             height="small"
+            press="grown"
             glyph="refresh"
             onClick={() => {
               void pages.refetch();
@@ -791,6 +797,7 @@ const ItemComments = ({
         <WorkButton
           tier="ghost"
           height="small"
+          press="grown"
           className="mt-2 -ml-2"
           disabled={pages.isFetchingNextPage}
           onClick={() => {

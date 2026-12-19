@@ -41,7 +41,7 @@ import { accentHue, shownAccent, useCardOptions, type CardAccent } from '../part
 import { DEFAULT_HIDDEN_SET } from '../parts/view-fields';
 import { DOT_TEXT, pillLook, type Hue } from '../parts/pill';
 import { StatusGlyph } from '../../../ui/status-glyph';
-import { WorkIconButton } from '../parts/work-button';
+import { WorkIconButton, type IconPressArea } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
 import { ITEM_MENU_TRIGGER, ItemMenu, useCopyItemLink } from '../parts/item-menu';
 import {
@@ -259,6 +259,7 @@ const CardMenu = ({
           <WorkIconButton
             glyph="more"
             size="sm"
+            press="trail"
             className={livelyIconClasses}
             label={t('projects.board.cardMenu', { key: facts.key })}
             tabIndex={-1}
@@ -346,6 +347,9 @@ const CardToolbar = ({
 }): React.JSX.Element => {
   const { t } = useI18n();
   const quick = cn('max-phone:hidden', livelyIconClasses);
+  // The strip's first button leads the run's press areas out to the left; the menu, always last, trails them out to the right.
+  const first = live && edit && !mine ? 'assign' : live && edit ? 'due' : 'open';
+  const pressOf = (button: typeof first): IconPressArea => (button === first ? 'lead' : 'inner');
   const stop = (event: React.SyntheticEvent): void => {
     event.stopPropagation();
   };
@@ -373,6 +377,7 @@ const CardToolbar = ({
         <WorkIconButton
           glyph="user"
           size="sm"
+          press={pressOf('assign')}
           tabIndex={-1}
           label={t('projects.list.assignMe')}
           className={quick}
@@ -384,6 +389,7 @@ const CardToolbar = ({
             <WorkIconButton
               glyph="calendar"
               size="sm"
+              press={pressOf('due')}
               tabIndex={-1}
               label={t('projects.menu.changeDue')}
               className={quick}
@@ -394,6 +400,7 @@ const CardToolbar = ({
         <WorkIconButton
           glyph="arrow-right"
           size="sm"
+          press={pressOf('open')}
           tabIndex={-1}
           label={t('projects.list.open')}
           className={quick}

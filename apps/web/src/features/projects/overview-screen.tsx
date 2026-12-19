@@ -10,6 +10,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useI18n } from '../../i18n/i18n-provider';
+import { cn } from '../../ui/cn';
 import { useMembers } from '../../data/queries';
 import { PROJECT_PARAM, itemInSearch, projectInSearch } from '../../router/project-addresses';
 import { href } from '../../router/routes';
@@ -27,13 +28,27 @@ import {
 } from './overview-query';
 import { ITEM_VIEWS } from './views/item-views';
 import { SkeletonRows, WorkError, WorkState } from './parts/work-states';
-import { WorkButton, WorkIconButton, workButtonClasses } from './parts/work-button';
+import {
+  BAND_PRESS,
+  GROWN_PRESS,
+  WorkButton,
+  WorkIconButton,
+  workButtonClasses,
+} from './parts/work-button';
 
 /**
  * New project is a page of its own (`projectsNew`), so the primary action is a link drawn as the button: at the head row's 32,
  * beside Export and the view switch, so the row lines up (buttons v1 §2).
  */
-const workButtonLinkClasses = workButtonClasses('primary', 'control');
+const workButtonLinkClasses = cn(workButtonClasses('primary', 'control'), GROWN_PRESS);
+/**
+ * A link in a line of words under the page (the time zone's notice, No project, the archived): its words drawn as they are, its
+ * press a control's 32 high round them, a finger's 44 on a phone (UX §13, WCAG 2.5.8).
+ */
+const LINE_LINK = cn(
+  BAND_PRESS,
+  'rounded-sm font-medium text-accent-text after:-inset-x-0-5 hover:underline',
+);
 import { WorkGlyph } from './parts/work-glyph';
 import { segmentLook } from './parts/density-switch';
 import { SegmentTrack } from './parts/segment-track';
@@ -133,7 +148,7 @@ const ZoneNotice = (): React.JSX.Element | null => {
         <Link
           to="settings"
           params={{ slug: workspace.slug, section: 'general' }}
-          className="relative rounded-sm font-medium whitespace-nowrap text-accent-text after:absolute after:-inset-x-0-5 after:-inset-y-1 hover:underline max-phone:after:top-1/2 max-phone:after:bottom-auto max-phone:after:h-control max-phone:after:-translate-y-1/2"
+          className={cn(LINE_LINK, 'whitespace-nowrap')}
         >
           {t('projects.dashboard.zone.set')}
         </Link>
@@ -141,6 +156,7 @@ const ZoneNotice = (): React.JSX.Element | null => {
       <WorkIconButton
         glyph="close"
         size="sm"
+        press="centred"
         label={t('projects.dashboard.zone.dismiss')}
         className="shrink-0"
         onClick={() => {
@@ -162,7 +178,7 @@ const NoProjectLine = ({ count }: { readonly count: number }): React.JSX.Element
       <Link
         to="projectsNone"
         params={{ slug: workspace.slug }}
-        className="relative inline-flex items-center gap-2 rounded-sm font-medium text-accent-text after:absolute after:-inset-x-0-5 after:-inset-y-1 hover:underline"
+        className={cn(LINE_LINK, 'inline-flex items-center gap-2')}
       >
         <WorkGlyph name="tray" size="sm" />
         {t('projects.overview.noProject', { count })}
@@ -456,11 +472,7 @@ export const OverviewScreen = (): React.JSX.Element => {
           <p className="mt-6 flex items-center gap-2 text-control font-normal text-ink-tertiary">
             <WorkGlyph name="archive" size="sm" />
             {t('projects.overview.archivedNote', { count: archivedCount })}
-            <button
-              type="button"
-              onClick={showArchived}
-              className="relative rounded-sm font-medium text-accent-text after:absolute after:-inset-x-0-5 after:-inset-y-1 hover:underline max-phone:after:top-1/2 max-phone:after:bottom-auto max-phone:after:h-control max-phone:after:-translate-y-1/2"
-            >
+            <button type="button" onClick={showArchived} className={LINE_LINK}>
               {t('projects.overview.showArchived')}
             </button>
           </p>
@@ -516,7 +528,8 @@ export const OverviewScreen = (): React.JSX.Element => {
               event.preventDefault();
               setView(each === 'dashboard' ? 'table' : 'dashboard');
             }}
-            className={segmentLook(view === each, 'control')}
+            // A phone draws the tab 40 × 28 (spec v1.7 decision 2): its press reaches 44 high, into the head's own room.
+            className={cn(segmentLook(view === each, 'control'), 'max-phone:after:-inset-y-2')}
           >
             <WorkGlyph name={each === 'dashboard' ? 'overview' : 'list'} size="sm" />
             {/* On a phone the tab is its glyph alone (spec v1.7 decision 2): its name stays its accessible name. */}
@@ -561,6 +574,7 @@ export const OverviewScreen = (): React.JSX.Element => {
               <span data-d="icon-phone x-wait">
                 <WorkButton
                   glyph="export"
+                  press="grown"
                   aria-label={t('projects.dashboard.export.button')}
                   disabled
                 >

@@ -27,6 +27,35 @@ const BASE = cn(FRAME, 'max-phone:h-10');
 /** On a phone a finger's 44 instead (the bar for chosen rows, as a sheet): one height class, never two for the order to settle. */
 const BASE_TOUCH = cn(FRAME, 'max-phone:h-touch');
 
+/**
+ * A press area grown round a button drawn under its target, its look unchanged (UX §13, WCAG 2.5.8), 2px past each edge it falls
+ * short on (3px past the inside of its hairline, where an `::after` is placed from): a phone's 40 is pressed over a finger's 44,
+ * and a small one's 28 over a desk's 32 too. One already at its target is left as it is: a desk's 32 and 36, a phone's touch 44.
+ * Asked for where the neighbours leave the room; the List draws its own (its rows are their PRs').
+ */
+type PressArea = 'grown';
+/** A phone's 40 over 44; for a link drawn as a button (`workButtonClasses`) too, which has no `press` to ask with. */
+export const GROWN_PRESS =
+  'max-phone:relative max-phone:after:absolute max-phone:after:-inset-0-75';
+/** A small one's 28 over 32 at a desk, and its phone 40 over 44. */
+const GROWN_SMALL_PRESS =
+  'relative after:absolute after:inset-x-0 after:-inset-y-0-75 max-phone:after:-inset-x-0-75';
+/** A small one already the touch 44 on a phone: grown at a desk only. */
+const GROWN_SMALL_DESK_PRESS =
+  'relative after:absolute after:inset-x-0 after:-inset-y-0-75 max-phone:after:hidden';
+
+const grownPress = (height: ButtonHeight | undefined, phone: PhoneHeight | undefined): string => {
+  if (height === 'small') return phone === 'touch' ? GROWN_SMALL_DESK_PRESS : GROWN_SMALL_PRESS;
+  return phone === 'touch' ? '' : GROWN_PRESS;
+};
+
+/**
+ * The band round a word-drawn control (a link in a line of words, a pill, a trail's link): a control's 32 high, a finger's 44 on
+ * a phone, centred on it. Its sides are the caller's (`after:inset-x-0`, or a little past its words).
+ */
+export const BAND_PRESS =
+  'relative after:absolute after:top-1/2 after:h-control after:-translate-y-1/2 max-phone:after:h-touch';
+
 /** A disabled primary is grey like every other disabled tier (owner, 2026-12-05, which reverses the G0a audit's B7a half tone). */
 const DISABLED_FILL = 'disabled:bg-disabled-bg disabled:text-disabled-ink';
 
@@ -159,20 +188,37 @@ export interface WorkButtonProps extends Omit<
   readonly height?: ButtonHeight;
   /** On a phone: a finger's 40 unless it asks for the touch 44. */
   readonly phone?: PhoneHeight;
+  /** Its press area grown past its drawn edge to the target (32 at a desk, 44 on a phone), where its neighbours leave room. */
+  readonly press?: PressArea;
   readonly glyph?: WorkGlyphName;
   readonly children: React.ReactNode;
 }
 
 export const WorkButton = forwardRef<HTMLButtonElement, WorkButtonProps>(
   (
-    { tier = 'secondary', height, phone, glyph, type = 'button', className, children, ...rest },
+    {
+      tier = 'secondary',
+      height,
+      phone,
+      press,
+      glyph,
+      type = 'button',
+      className,
+      children,
+      ...rest
+    },
     ref,
   ) => (
     <button
       {...rest}
       ref={ref}
       type={type}
-      className={cn('group', workButtonClasses(tier, height, undefined, phone), className)}
+      className={cn(
+        'group',
+        workButtonClasses(tier, height, undefined, phone),
+        press === 'grown' && grownPress(height, phone),
+        className,
+      )}
     >
       {glyph === undefined ? null : <WorkGlyph name={glyph} className={GLYPH_TONE[tier]} />}
       {children}
@@ -186,6 +232,22 @@ const ICON_SIZE = {
   sm: 'size-small',
   xs: 'size-6',
 } as const;
+
+/**
+ * An icon button's press area grown to a control's 32, its look unchanged (UX §13, WCAG 2.5.8; a phone's is already the touch
+ * 44): a square centred on one alone. In a run of sm's 28s set 2px apart (a column head's + and ⋯, a card's quick buttons) each
+ * grows 2px up and down, the run's ends 4px out on their own side, so none takes its neighbour's edge: an inner one is pressed
+ * over 28 × 32, all the gap leaves it.
+ */
+export type IconPressArea = 'centred' | 'lead' | 'inner' | 'trail';
+const ICON_PRESS: Readonly<Record<IconPressArea, string>> = {
+  centred:
+    'relative after:absolute after:top-1/2 after:left-1/2 after:size-control after:-translate-1/2',
+  lead: 'relative after:absolute after:-inset-y-0-5 after:right-0 after:-left-1 max-phone:after:hidden',
+  inner: 'relative after:absolute after:inset-x-0 after:-inset-y-0-5 max-phone:after:hidden',
+  trail:
+    'relative after:absolute after:-inset-y-0-5 after:left-0 after:-right-1 max-phone:after:hidden',
+};
 
 /** Whether an element's focus came from the keyboard; where the browser cannot say, it is taken to have. */
 const keyboardFocus = (element: Element): boolean => {
@@ -211,6 +273,8 @@ export interface WorkIconButtonProps extends Omit<
   /** Inside the sidebar, whose hover is the navigation's own. */
   readonly inNav?: boolean;
   readonly glyphSize?: 'sm' | 'md';
+  /** Its press area grown to a control's 32 where it is drawn smaller and its neighbours leave room. */
+  readonly press?: IconPressArea;
 }
 
 export const WorkIconButton = forwardRef<HTMLButtonElement, WorkIconButtonProps>(
@@ -222,6 +286,7 @@ export const WorkIconButton = forwardRef<HTMLButtonElement, WorkIconButtonProps>
       size = 'md',
       inNav = false,
       glyphSize = 'md',
+      press,
       type = 'button',
       className,
       onFocus,
@@ -253,6 +318,7 @@ export const WorkIconButton = forwardRef<HTMLButtonElement, WorkIconButtonProps>
           // Disabled reads apart from enabled (a list's first Move up beside its live Move down), and lights up under nothing.
           'disabled:cursor-not-allowed disabled:text-disabled-ink',
           ICON_SIZE[size],
+          press === undefined ? null : ICON_PRESS[press],
           inNav
             ? 'text-nav-ink-muted enabled:hover:bg-nav-hover enabled:hover:text-nav-ink'
             : cn(

@@ -251,7 +251,7 @@ const MyWorkScreen = (): React.JSX.Element => {
         <Lede items={data?.items} waiting={read.isPending} today={today} />
       </div>
       {canEdit && data !== undefined && data.items.length > 0 ? (
-        <WorkButton tier="primary" height="primary" glyph="plus" onClick={newItem}>
+        <WorkButton tier="primary" height="primary" glyph="plus" press="grown" onClick={newItem}>
           {t('projects.toolbar.newItem')}
         </WorkButton>
       ) : null}
@@ -283,7 +283,7 @@ const MyWorkScreen = (): React.JSX.Element => {
           actions={
             <>
               {canEdit ? (
-                <WorkButton tier="primary" glyph="plus" onClick={newItem}>
+                <WorkButton tier="primary" glyph="plus" press="grown" onClick={newItem}>
                   {t('projects.toolbar.newItem')}
                 </WorkButton>
               ) : null}

@@ -69,6 +69,7 @@ export const TimelineTray = memo(function TimelineTray({
         <WorkIconButton
           glyph="close"
           size="sm"
+          press="centred"
           label={t('projects.timeline.noDatesClose')}
           onClick={onClose}
         />

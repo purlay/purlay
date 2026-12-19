@@ -290,7 +290,8 @@ const Sections = ({
                       onClick={(event) => {
                         onFold(section.id, folded, event.currentTarget);
                       }}
-                      className="flex h-7 w-full items-center gap-1 rounded-md pr-4 pl-2 text-left font-semibold hover:text-nav-ink max-narrow:h-touch"
+                      // 28 drawn, 32 to press: its press area reaches 2px into the band above it and the gap under it.
+                      className="relative flex h-7 w-full items-center gap-1 rounded-md pr-4 pl-2 text-left font-semibold after:absolute after:inset-x-0 after:-inset-y-0-5 hover:text-nav-ink max-narrow:h-touch"
                     >
                       <NavGlyph
                         name="chevron"

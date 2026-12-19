@@ -83,6 +83,7 @@ export const BulkDuePicker = ({
             <WorkButton
               tier="ghost"
               height="small"
+              press="grown"
               phone="touch"
               onClick={() => {
                 take(null);
@@ -93,6 +94,7 @@ export const BulkDuePicker = ({
             <WorkButton
               tier="primary"
               height="small"
+              press="grown"
               phone="touch"
               onClick={() => {
                 take(field.current?.value ?? '');

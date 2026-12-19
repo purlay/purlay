@@ -128,7 +128,8 @@ const BlockedDrill = ({
           <WorkButton
             tier="ghost"
             height="small"
-            className="max-phone:h-touch"
+            press="grown"
+            phone="touch"
             disabled={page.isFetchingNextPage}
             onClick={() => {
               void page.fetchNextPage();
@@ -325,8 +326,10 @@ export const BlockedWidget = (): React.JSX.Element => {
             <WorkButton
               tier="ghost"
               height="small"
+              press="grown"
+              phone="touch"
               aria-expanded={every}
-              className="max-phone:h-touch max-phone:w-full"
+              className="max-phone:w-full"
               onClick={() => {
                 setEvery((was) => !was);
               }}

@@ -350,6 +350,7 @@ export const NeedsAttention = ({
         <div data-d="att-show">
           <WorkButton
             height="small"
+            press="grown"
             aria-expanded={all}
             onClick={() => {
               setAll((open) => !open);
@@ -579,6 +580,7 @@ export const StageProgress = (): React.JSX.Element => {
         <div data-d="att-show sp-show">
           <WorkButton
             height="small"
+            press="grown"
             aria-expanded={all}
             onClick={() => {
               setAll((open) => !open);

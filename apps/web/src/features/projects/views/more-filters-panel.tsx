@@ -353,6 +353,7 @@ export const MoreFiltersPanel = ({
           <WorkButton
             tier="ghost"
             height="small"
+            press="grown"
             onClick={() => {
               setAsking(null);
               setFrom('');

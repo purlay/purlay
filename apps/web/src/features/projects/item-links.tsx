@@ -257,6 +257,7 @@ export const ItemLinks = ({
           <WorkButton
             tier="ghost"
             height="small"
+            press="grown"
             onClick={() => {
               void links.refetch();
             }}
@@ -359,7 +360,8 @@ const LinkRow = ({
       <button
         type="button"
         onClick={onOpen}
-        className="flex min-w-0 flex-1 items-center gap-2 rounded-md py-1 text-left text-control text-ink focus-visible:-outline-offset-focus"
+        // 28 drawn in its 32 row (a phone's 44): pressed over the row's whole height, which its neighbours do not share.
+        className="relative flex min-w-0 flex-1 items-center gap-2 rounded-md py-1 text-left text-control text-ink after:absolute after:inset-x-0 after:-inset-y-0-5 focus-visible:-outline-offset-focus max-phone:after:top-1/2 max-phone:after:bottom-auto max-phone:after:h-touch max-phone:after:-translate-y-1/2"
       >
         {far.key === null ? null : (
           <span className="min-w-key shrink-0 text-fine-loose text-ink-tertiary tabular-nums">
@@ -385,6 +387,7 @@ const LinkRow = ({
         <WorkIconButton
           glyph="close"
           size="sm"
+          press="centred"
           label={t('projects.links.remove', { key: label })}
           className="opacity-0 group-focus-within/link:opacity-100 group-hover/link:opacity-100 max-phone:opacity-100"
           onClick={(event) => {
@@ -418,6 +421,7 @@ const WhoCanRemove = ({
         <WorkIconButton
           glyph="lock"
           size="sm"
+          press="centred"
           label={label}
           aria-disabled="true"
           aria-haspopup="dialog"
@@ -702,9 +706,11 @@ const AddLink = ({
         <WorkButton
           tier="ghost"
           height="small"
+          press="grown"
+          phone="touch"
           glyph="plus"
           data-add-link=""
-          className="ml-auto max-phone:h-touch"
+          className="ml-auto"
         >
           {t('projects.links.add')}
         </WorkButton>
@@ -878,6 +884,7 @@ const AddLink = ({
               <WorkButton
                 tier="ghost"
                 height="small"
+                press="grown"
                 onClick={() => {
                   void remote.refetch();
                 }}

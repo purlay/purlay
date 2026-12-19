@@ -1569,6 +1569,7 @@ const WorkScreen = ({
                           <WorkButton
                             tier="primary"
                             glyph="plus"
+                            press="grown"
                             onClick={() => {
                               setNewItemDialog(newItemType.id);
                             }}
@@ -1578,6 +1579,7 @@ const WorkScreen = ({
                           {containerType === undefined || addContainerLabel === null ? null : (
                             <WorkButton
                               glyph="flag"
+                              press="grown"
                               onClick={() => {
                                 setAdding(containerType.id);
                               }}

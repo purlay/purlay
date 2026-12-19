@@ -784,6 +784,18 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       }),
     );
   }, []);
+  // A press on a heading's chevron or pill leaves the focus where it was (`group-head.tsx`), which may be a row the fold takes
+  // away: the heading takes it, as a press on the rest of its row gives it.
+  const foldFromHeading = useCallback(
+    (line: GroupLine, to: boolean): void => {
+      toggleGroup(line, to);
+      const at = rowsNow.current.findIndex(
+        (drawn) => drawn.kind === 'group' && drawn.fold === line.fold,
+      );
+      if (at >= 0) handle.current?.focusRow(at);
+    },
+    [toggleGroup],
+  );
   const doneStatus = work.project.statuses.find((status) => status.category === 'done');
   // A stage reopened starts again at the first open status, as a new item does.
   const reopenStatus = work.project.statuses.find((status) => status.category === 'open');
@@ -1342,8 +1354,13 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
           actions={{
             ...stageActions,
             toggle: (stage, to) => {
+              // As a held group's chevron does: the focus, if in the List, goes to the stage's own heading.
+              const focusInList =
+                (document.activeElement?.closest('[role="treegrid"]') ?? null) !== null;
               stageActions.toggle(stage, to);
-              if (!to) showHeading(stage.item.id);
+              if (to) return;
+              if (focusInList) handle.current?.focusRow(index);
+              else showHeading(stage.item.id);
             },
           }}
           airy
@@ -1577,7 +1594,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                     band={!phone}
                     first={!phone && keyOfLine(line) === firstKey}
                     airy={density !== 'compact'}
-                    onToggle={toggleGroup}
+                    onToggle={foldFromHeading}
                     boxRef={innerBox(line.key)}
                   />
                 </div>

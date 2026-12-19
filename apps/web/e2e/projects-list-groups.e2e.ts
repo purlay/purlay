@@ -212,6 +212,47 @@ test.describe('the List’s groups and totals (D-445)', () => {
     await expect(urgent).toHaveAttribute('aria-expanded', 'false');
   });
 
+  test('a press on a heading’s pill, or on a held stage’s chevron, folds it and leaves the focus on its heading', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 700 });
+    const { made, name } = await aProject({ signIn, api, tenant }, 14);
+    await page.goto(`${made.path}?group=priority`);
+    await projectReady(page, name);
+    // The focus on an item of Urgent, then the pointer on Urgent's pill: the item goes with the fold, the heading keeps the focus.
+    await page
+      .getByRole('main')
+      .locator('[data-item-row]', { hasText: 'Raf sistemi kurulumu' })
+      .focus();
+    const urgent = groupRow(page, 'Urgent');
+    await urgent.locator('[data-group-pill]').click();
+    await expect(urgent).toHaveAttribute('aria-expanded', 'false');
+    await expect(urgent).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(page.locator(':focus')).toHaveAttribute('data-group-row', /.+/);
+    // The plan: scrolled into Plan's work, its heading held; a press on the held chevron folds Plan, and the focus, on one of
+    // its items, goes to Plan's own heading.
+    await page.goto(made.path);
+    await projectReady(page, name);
+    const scroller = page
+      .getByRole('main')
+      .locator('.contain-strict:has([role="treegrid"]), [role="treegrid"].contain-strict')
+      .first();
+    await scroller.evaluate((element) => {
+      element.scrollTop = 240;
+    });
+    const held = page.getByRole('main').locator('[data-stuck-heading]');
+    await expect(held).toContainText('Plan');
+    await page.getByRole('main').locator('[data-item-row]').nth(8).focus();
+    await held.locator('button').first().click();
+    const plan = page.getByRole('main').locator('[data-stage-row]').first();
+    await expect(plan).toHaveAttribute('aria-expanded', 'false');
+    await expect(plan).toBeFocused();
+  });
+
   test('axe finds nothing in any grouping, nor with a heading held under the heads', async ({
     page,
     signIn,

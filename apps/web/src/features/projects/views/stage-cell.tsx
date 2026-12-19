@@ -104,6 +104,15 @@ export const StageCell = memo(function StageCell({
         type="button"
         tabIndex={-1}
         aria-expanded={held ? undefined : line.expanded}
+        // The held copy's chevron is the pointer's alone: a press there never takes the focus into what a screen reader is not
+        // shown (D-445).
+        onMouseDown={
+          held
+            ? (event) => {
+                event.preventDefault();
+              }
+            : undefined
+        }
         onClick={() => {
           actions.toggle(line, !line.expanded);
         }}

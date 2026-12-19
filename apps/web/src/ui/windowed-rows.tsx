@@ -666,10 +666,11 @@ export const WindowedRows = <Row,>({
         data-windowed={flowing ? undefined : ''}
         // Room after the last row as tall as what covers the rows' foot over the foot itself (the chosen rows' bar), so the
         // last rows scroll out from under it.
-        style={{
-          ...(flowing ? wide : { height: topOf(count), ...wide }),
-          ...(insetBelow === 0 ? {} : { marginBottom: insetBelow }),
-        }}
+        style={
+          flowing
+            ? { marginBottom: insetBelow, ...wide }
+            : { height: topOf(count), marginBottom: insetBelow, ...wide }
+        }
       >
         {drawn.map((index) => {
           const row = rows[index];

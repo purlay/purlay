@@ -6,6 +6,8 @@
 
 *Amended by D-429: the List's column heads are a real head row inside its scroller (sticky, reached from the keyboard), the List is a tree grid in every grouping, and `aria-selected` says which rows are chosen, `aria-current` the one open in the panel.*
 
+*Amended by D-446: at a desk an item row's cells take the focus (the APG tree grid): → on a leaf or an open branch enters Item rather than the first child, and the row of totals is a stop below the rows.*
+
 **Decided (the owner, 2026-11-30).** D-364 built projects with two levels and left dependencies, the Gantt and time tracking
 out of its cut. The owner judged that items which cannot be nested, ordered or timed make a project a list, and set that tasks
 and projects are built together, one slice at a time, each ending on the preview. The same day the owner required the

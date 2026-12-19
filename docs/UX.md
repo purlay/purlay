@@ -1172,6 +1172,10 @@ field, a menu or a dialog (the item panel excepted) has the focus, never with a 
 | `Enter`, `Space`; `Shift+Enter`, `Shift+Space` | A focused List column head (↑ from the first line) | Sort the List by that column alone, again to turn it, a third time back to Manual order; with Shift, add it to the sort (up to three keys) or turn it where it stands, as Shift+click does (D-432) |
 | `Shift+F10` · `ContextMenu` · `Alt+↓` (`⌥` on macOS) | A focused List column head | The column's menu, under the head: Sort ascending / descending, Add to or Flip in the sort, Remove from the sort, Move left / right, Hide column, Narrower / Wider (32px a press, the menu staying open), Reset width, Width…; Escape gives the focus back to the head. Alt+↓ there is the menu's, never chat's next unread channel (D-440) |
 | `←` `→`, `Shift+←` `Shift+→`; `Enter`, `Esc` | A List column head after **Width…** | Narrow or widen the column 4px a step, 32px with Shift, within its bounds, its width shown beside its name and said; Enter keeps it (the focus leaving keeps it too), Escape puts it back (D-440) |
+| `→`, `←` `→` `Home` `End`, `←` · `Esc` | A List item's row at a desk | Enter its cells at Item (→ on a leaf or an open branch; on a closed one → opens it first); walk them; give the focus back to the row (← on Item; Esc after the chosen rows are let go). ↑ ↓ and the page keys keep the column, a heading or an add line taking the focus itself on the way; the cell is the grid's one Tab stop, and the row's keys (I, D, 1…9, Space, Shift+↓, ⌘/Ctrl A, Shift+F10) work from it as from the row (D-446) |
+| `Enter` · `F2` | A List item's cell | Open the item in the panel; on Due, with its due date's field open (D-446) |
+| `Ctrl/⌘ Home` `Ctrl/⌘ End`, `⌘↑` `⌘↓` | A List, Board column or My work row | The first or the last row, keeping a List cell's column (D-446) |
+| `↓` · `↑` `Esc` | The List's last line · its totals | Into the row of totals, at the column walked (else Item); ← → Home End walk it; back to the last line, Esc letting the column go (D-446) |
 | `↑` `↓`; `Alt+↑` `Alt+↓` (`⌥` on macOS) | A column's box in the List's **Fields** | Walk the columns; move the focused column a place, the focus staying on it, said politely ("Status moved to place 3"); Item stays first (D-433) |
 | `Alt+↑` `Alt+↓` (`⌥` on macOS) | A focused List row, or a control in it | Move it up or down among its siblings in the manual order (design §6.28), the row keeping the focus; the row takes the chord, so chat's Previous / next unread channel is not run from there (the shortcuts sheet says each chord's scope). Also **Move up** / **Move down** in the item menu |
 
@@ -1352,13 +1356,23 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   40 px band (`table-group`) holding a chevron and the group's pill (28 px, its hue, its count inside), with a 1 px
   `edge-strong` rule over it where rows end above; then, in a stage heading's order, a 48 px bar of the share done (64 px under a
   stage; full is green), the late count in red and the estimate — none of the share under Status, only the pill under Due. A click on a heading, Enter, or
-  ← → fold and open it (→ on an open one goes to its first item, ← on an item at its top goes back up); the folds are this
+  ← → fold and open it (→ on an open one goes to its first item, ← on an item at its top goes back up; a heading has no cells,
+  so this → stays, not the tree grid's, D-446); the folds are this
   device's, per person, project and grouping, and **Fold every group / Open every group** in the Group menu fold them all (the
   plan's stages and its loose items too). Grouping is said politely with its count of groups; a fold too. While a group's rows
   scroll under the column heads, a copy of its heading is held there (hidden from a screen reader, out of the tab order, its
   chevron folding by pointer); the real heading row stays in its place for the keys. Under the rows, sticky at the frame's foot,
   a row of **totals** of the work shown, folded or not: items shown, the share done, people, late, the estimate; the chosen
-  rows' bar stands above it. A phone keeps its headings as they were and draws no totals.
+  rows' bar stands above it. ↓ from the last line reaches the totals as ↑ from the first reaches the head (D-446); Home and End
+  stay among the rows. A phone keeps its headings as they were and draws no totals.
+- **An item's cells take the focus** (D-446, the APG tree grid). At a desk → on a leaf or an open branch enters its Item cell
+  (on a closed branch it opens it first, as before), ← → Home End walk the row's cells (not the box: Space chooses from any
+  cell), ← on Item and Escape give the focus back to the row. ↑ ↓ and the page keys keep the column; a heading or an add line on
+  the way takes the focus itself and the column waits for the next item. The focused cell is the grid's one Tab stop; a click
+  still focuses the row. The row's keys work from its cells; Enter or F2 opens the item (on Due, with its date open). The row's
+  quick actions show on the row's own focus, not a cell's. A row the keys stand on that leaves the view (a filter, Hide
+  finished) hands the focus to the line beside it in the same column, and says politely that it no longer matches the filters.
+  An item row draws its ring on a layer above its cells and the pinned columns, 2px inward (#1944). A phone's rows have no cells.
 - The List's tree and the Overview's table sit in one soft frame (`table-border`, a card's corners) on the page's ground.
 - **The List's head is a row of the grid** (D-429): its column names sit inside the scroller, sticky at its top, a shadow under
   them once rows run beneath; each is a column header, and the one the sort follows says it (`aria-sort`); a click, Shift+click, Enter or

@@ -6,6 +6,8 @@
 
 *Amended by D-445: a group heading folds — `aria-expanded` says whether its items are shown, a click, Enter or ← → fold and open it, and the folds are kept on the device.*
 
+*Amended by D-446: the rows and heads keep one tab stop with an item row's cells too, and ↑ from a cell enters the head in its column.*
+
 **Decided (2026-12-16: the owner approved the List table design and its plan; this is its first pull request, issue #1858).**
 On main the List's column names were `aria-hidden` boxes drawn above the grid, outside its scroller: a screen reader heard no
 column, the current sort was said nowhere, and the head could never move sideways with the rows. The rows said `aria-selected` for

@@ -90,7 +90,18 @@ export const projects = defineModule({
   shortcuts: [
     shortcut('shortcuts.group.projects', 'shortcuts.projects.walk', () => [['↑'], ['↓']]),
     shortcut('shortcuts.group.projects', 'shortcuts.projects.branch', () => [['←'], ['→']]),
-    shortcut('shortcuts.group.projects', 'shortcuts.projects.open', (k) => [[k.enter]]),
+    // An item row's cells at a desk, and the jumps to the ends (D-446).
+    shortcut('shortcuts.group.projects', 'shortcuts.projects.cells', () => [
+      ['→'],
+      ['←'],
+      ['Home'],
+      ['End'],
+    ]),
+    shortcut('shortcuts.group.projects', 'shortcuts.projects.jump', (k) => [
+      [k.mod, 'Home'],
+      [k.mod, 'End'],
+    ]),
+    shortcut('shortcuts.group.projects', 'shortcuts.projects.open', (k) => [[k.enter], ['F2']]),
     shortcut('shortcuts.group.projects', 'shortcuts.projects.choose', () => [['Space']]),
     shortcut('shortcuts.group.projects', 'shortcuts.projects.range', (k) => [
       [k.shift, 'Space'],

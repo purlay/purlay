@@ -2898,6 +2898,11 @@ export const en = {
   'projects.list.footShown': { one: '{count} item shown', other: '{count} items shown' },
   'projects.list.footPeople': { one: '{count} person', other: '{count} people' },
   'projects.list.footLabel': 'Totals',
+  'projects.list.leftView': '{key} no longer matches the filters',
+  'projects.list.leftViewMany': {
+    one: '{count} item no longer matches the filters',
+    other: '{count} items no longer match the filters',
+  },
   'projects.list.grouped': {
     one: 'Grouped by {grouping}. {count} group',
     other: 'Grouped by {grouping}. {count} groups',
@@ -4817,6 +4822,9 @@ export const en = {
   'shortcuts.group.projects': 'Projects',
   'shortcuts.projects.walk': 'Move between the List’s rows or the Board’s cards',
   'shortcuts.projects.branch': 'Close or open a branch of the List, or go to its parent',
+  'shortcuts.projects.cells':
+    'Walk a List item’s cells at a desk: → from the row enters them, ← on the first gives the row back',
+  'shortcuts.projects.jump': 'The first or the last row',
   'shortcuts.projects.open': 'Open the item in the panel',
   'shortcuts.projects.sort': 'Sort the List by the focused column head, then turn it',
   'shortcuts.projects.sortAdd': 'Add the focused column head to the sort, or turn it there',

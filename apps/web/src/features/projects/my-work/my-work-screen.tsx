@@ -1137,7 +1137,7 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
                   aria-selected={chosen.has(item.id)}
                   onFocus={(event) => {
                     // The list's own: the row with the tab stop.
-                    attributes.onFocus();
+                    attributes.onFocus(event);
                     if (event.target === event.currentTarget) lastFocused.current = item.id;
                   }}
                   onContextMenu={(event) => {

@@ -182,7 +182,7 @@ describe('the List', () => {
     await leave(world);
   });
 
-  test('is walked by the keyboard: ↓ to the next row, ← and → close and open a branch, Enter opens the item and Escape closes it', async () => {
+  test('is walked by the keyboard: ← and → close and open a branch, → on an open one enters its cells, ↓ keeps the column, ← goes back to the row and up, Enter opens the item', async () => {
     const world = await open();
     const parent = rowOf(world, 'Tadilat firması seçimi');
     act(() => {
@@ -199,12 +199,23 @@ describe('the List', () => {
     await person().keyboard('{ArrowRight}');
     await settle();
     expect(world.main().textContent).toContain('Açılış daveti');
+    // Open, → enters its cells (D-446): Item's, then ↓ to the same cell of its first sub-item.
     await person().keyboard('{ArrowRight}');
     await settle();
+    expect(document.activeElement?.getAttribute('data-cell')).toBe('title');
+    expect(document.activeElement?.textContent).toContain('Tadilat firması seçimi');
+    await person().keyboard('{ArrowDown}');
+    await settle();
+    expect(document.activeElement?.getAttribute('data-cell')).toBe('title');
     expect(document.activeElement?.textContent).toContain('Açılış daveti');
+    // ← on the first cell gives the focus back to the row; ← on a leaf goes up to its parent.
+    await person().keyboard('{ArrowLeft}');
+    await settle();
+    expect(document.activeElement?.getAttribute('role')).toBe('row');
     await person().keyboard('{ArrowLeft}');
     await settle();
     expect(document.activeElement?.textContent).toContain('Tadilat firması seçimi');
+    expect(document.activeElement?.getAttribute('role')).toBe('row');
     await person().keyboard('{Enter}');
     await settle();
     expect(world.here()).toContain(`item=${id(4)}`);

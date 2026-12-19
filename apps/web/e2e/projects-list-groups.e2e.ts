@@ -345,4 +345,36 @@ test.describe('the List’s groups and totals (D-445)', () => {
       .evaluate((button) => button.getBoundingClientRect().left);
     expect(realLeft).toBeCloseTo(boxes.chevronLeft, 0);
   });
+
+  test('a heading’s band says under the pointer that it folds: the pointer cursor, the chevron’s ground (#1965)', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.skip((page.viewportSize()?.width ?? 0) < 768, 'a phone has no pointer to hover with');
+    await page.setViewportSize({ width: 1440, height: 700 });
+    const { made, name } = await aProject({ signIn, api, tenant });
+    await page.goto(`${made.path}?group=due`);
+    await projectReady(page, name);
+    const band = groupRow(page, 'Overdue');
+    const chevronGround = band.locator('button > span').first();
+    const ground = (): Promise<string> =>
+      chevronGround.evaluate((element) => getComputedStyle(element).backgroundColor);
+    await page.mouse.move(1, 1);
+    const resting = await ground();
+    // Far from the chevron and the pill, where a press folds the group too.
+    const box = await band.boundingBox();
+    if (box === null) throw new Error('no band');
+    await page.mouse.move(box.x + box.width * 0.6, box.y + box.height / 2);
+    await expect.poll(ground).not.toBe(resting);
+    const cursor = await page.evaluate(
+      ({ x, y }) => {
+        const hit = document.elementFromPoint(x, y);
+        return hit === null ? 'none' : getComputedStyle(hit).cursor;
+      },
+      { x: box.x + box.width * 0.6, y: box.y + box.height / 2 },
+    );
+    expect(cursor).toBe('pointer');
+  });
 });

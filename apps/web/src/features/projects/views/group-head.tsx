@@ -151,6 +151,9 @@ export const GroupCell = memo(function GroupCell({
       style={span === undefined ? undefined : SPANNING}
       className={cn(
         'flex h-full gap-3 pl-2',
+        // A press anywhere on a heading's row folds it, so the pointer says so over all of it (#1965); the held copy folds
+        // from its chevron and pill alone.
+        !held && 'group/band cursor-pointer',
         band
           ? cn('items-center', HEAD_BAND, !first && !held && HEAD_BAND_AFTER_ROWS)
           : cn(
@@ -172,14 +175,21 @@ export const GroupCell = memo(function GroupCell({
           event.stopPropagation();
           onToggle(line, !line.expanded);
         }}
-        className="inline-flex min-w-0 items-center gap-2 rounded-pill"
+        className="group/fold inline-flex min-w-0 cursor-pointer items-center gap-2 rounded-pill"
       >
-        <WorkGlyph
-          name="chevron"
-          size="sm"
-          turned={!line.expanded}
-          className="shrink-0 text-ink-tertiary transition-transform duration-opening ease-standard"
-        />
+        {/* An item row's chevron ground under the pointer (`tree-row.tsx`), on the band or the chevron and pill; its margin
+            keeps the glyph where it stood. */}
+        <span
+          aria-hidden="true"
+          className="-mx-0-5 inline-grid size-5 shrink-0 place-items-center rounded-check text-ink-tertiary transition-colors duration-hover ease-standard group-hover/band:bg-tint-hover group-hover/band:text-ink group-hover/fold:bg-tint-hover group-hover/fold:text-ink"
+        >
+          <WorkGlyph
+            name="chevron"
+            size="sm"
+            turned={!line.expanded}
+            className="transition-transform duration-opening ease-standard"
+          />
+        </span>
         <span data-group-pill="" className={cn(pillOf(line), 'min-w-0 gap-1-75')}>
           <Mark line={line} work={work} />
           <span className="truncate">{line.title}</span>

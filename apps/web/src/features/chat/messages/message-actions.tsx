@@ -35,7 +35,7 @@ import { ReminderMenuItem } from '../reminders/reminder-menu';
 import { SaveMenuItem, SaveToggle } from '../saved/save-toggle';
 import { useWorkspaceIfAny } from '../../shell/workspace';
 import { holdRow } from './active-row';
-import { useEditing } from './editing';
+import { useStartEditing } from './editing';
 import { ReactMenu } from './reactions';
 import { ConfirmDialog } from '../../../ui/confirm-dialog';
 import { selectedIn } from './selected-words';
@@ -152,7 +152,7 @@ const MoreMenu = ({
   const { show } = useToast();
   const copyText = useCopier();
   const describe = useDescribeFailure();
-  const { start } = useEditing();
+  const start = useStartEditing();
   const copyLink = useCopyMessageLink();
   const scope = useWorkspaceIfAny();
   const role = scope?.role;

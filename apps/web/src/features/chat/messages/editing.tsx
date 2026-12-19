@@ -5,7 +5,14 @@
  * Which message is being edited is one fact for the channel screen, so the menu, `E` and `↑` open
  * the same editor; a row drawn outside a channel screen edits nothing.
  */
-import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  createContext,
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import type { QueryClient, InfiniteData } from '@tanstack/react-query';
 import type { Message, MessagePage } from '@purlay/types';
 import { useActions } from '../../../data/actions-provider';
@@ -37,33 +44,71 @@ interface Editing {
   readonly stop: () => void;
 }
 
+/**
+ * What is being edited, held outside React state so a reader can subscribe to the part it needs: a
+ * row asks only whether *it* is the one (`useIsEditing`), so starting an edit draws that row and not
+ * the fifty around it, which a context value changing under every reader would.
+ */
+interface EditingStore {
+  readonly subscribe: (listener: () => void) => () => void;
+  readonly read: () => Editing;
+}
+
 const ignored = (): void => undefined;
 const NOTHING: Editing = { editingId: null, initial: null, start: ignored, stop: ignored };
+const NOTHING_EDITING: EditingStore = { subscribe: () => ignored, read: () => NOTHING };
 
-const EditingContext = createContext<Editing>(NOTHING);
+const createEditingStore = (): EditingStore => {
+  const listeners = new Set<() => void>();
+  let current = NOTHING;
+  const change = (editingId: string | null, initial: string | null): void => {
+    current = { ...current, editingId, initial };
+    for (const listener of listeners) listener();
+  };
+  current = {
+    ...NOTHING,
+    start: (id, initial): void => {
+      change(id, initial ?? null);
+    },
+    stop: (): void => {
+      change(null, null);
+    },
+  };
+  return {
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    read: () => current,
+  };
+};
 
-export const useEditing = (): Editing => useContext(EditingContext);
+const EditingContext = createContext<EditingStore>(NOTHING_EDITING);
+
+/** The whole fact, drawn again whenever it changes: for what acts on any message (the composer, the feed). */
+export const useEditing = (): Editing => {
+  const store = useContext(EditingContext);
+  return useSyncExternalStore(store.subscribe, store.read);
+};
+
+/** Whether this message is the one being edited; drawn again only when that answer changes. */
+export const useIsEditing = (messageId: string): boolean => {
+  const store = useContext(EditingContext);
+  return useSyncExternalStore(store.subscribe, () => store.read().editingId === messageId);
+};
+
+/** Starting an edit, for what never reads which: `start` is one function for the channel screen's life. */
+export const useStartEditing = (): Editing['start'] => useContext(EditingContext).read().start;
 
 export const EditingProvider = ({
   children,
 }: {
   readonly children: React.ReactNode;
 }): React.JSX.Element => {
-  const [editing, setEditing] = useState<{ id: string; initial: string | null } | null>(null);
-  const value = useMemo<Editing>(
-    () => ({
-      editingId: editing?.id ?? null,
-      initial: editing?.initial ?? null,
-      start: (id, initial): void => {
-        setEditing({ id, initial: initial ?? null });
-      },
-      stop: (): void => {
-        setEditing(null);
-      },
-    }),
-    [editing],
-  );
-  return <EditingContext.Provider value={value}>{children}</EditingContext.Provider>;
+  const [store] = useState(createEditingStore);
+  return <EditingContext.Provider value={store}>{children}</EditingContext.Provider>;
 };
 
 /** The newest message of one's own in the channel that can still be edited: what `↑` opens. */

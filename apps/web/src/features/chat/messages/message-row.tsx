@@ -41,7 +41,7 @@ import { Attachments } from './attachments';
 import { authorOf, isMine } from '../../../lib/author';
 import { EditedMark } from './edit-history';
 import { ReactionBar } from './reactions';
-import { MessageEditor, useEditing } from './editing';
+import { MessageEditor, useIsEditing } from './editing';
 import { PinnedMark } from '../pins/pin-toggle';
 import { PriorityMark } from './priority';
 import { ReminderMark } from '../reminders/reminder-menu';
@@ -137,7 +137,7 @@ const MessageRowView = ({
   const mine = isMine(message, meId) && delivery === 'sent' && !deleted;
   const author = authorOf(message, t('user.erased'));
   const event = deleted ? null : message.githubEvent;
-  const editing = useEditing().editingId === message.id && mine;
+  const editing = useIsEditing(message.id) && mine;
   // Whether this is the one row showing its actions: the row under the pointer, or the focused row
   // when the keyboard is in use, across the feed and the thread panel together (D-150). The nearest
   // row answers, so a row placed inside another never lights up both. Keyed by the row, not the

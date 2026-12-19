@@ -44,7 +44,7 @@ import { LoadingStatus, Skeleton } from '../../../ui/skeleton';
 import { useFeedPorts } from '../channel/feed-ports';
 import { useNowMinute } from '../channel/now-minute';
 import { Composer } from '../composer/composer';
-import { useEditing } from '../messages/editing';
+import { useStartEditing } from '../messages/editing';
 import { MessageRow } from '../messages/message-row';
 import { LANDED_MS } from '../messages/message-link';
 import { handleRowKeys } from '../messages/row-keys';
@@ -81,7 +81,7 @@ const ThreadPanelView = ({
   const threads = useThreads();
   const { focusRequest } = useOpenThread();
   const engine = useEngine();
-  const editing = useEditing();
+  const startEditing = useStartEditing();
   const ports = useFeedPorts();
   const nowMinute = useNowMinute(ports);
   const { user } = useSession();
@@ -217,7 +217,7 @@ const ThreadPanelView = ({
     if (event.defaultPrevented || !panel.current?.contains(event.target as Node)) return;
     if (threads.handleKey(event)) return;
     const rows = Array.from(panel.current.querySelectorAll<HTMLElement>('[data-message-row]'));
-    handleRowKeys(event, rows, editing.start);
+    handleRowKeys(event, rows, startEditing);
   };
 
   // ── One row in the Tab order, as in the feed (`row-stops.ts`, D-168) ────

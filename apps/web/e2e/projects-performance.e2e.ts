@@ -21,7 +21,8 @@
  *   document within 16 ms of the key and painted in the frame after; **the panel** opened again ≤ 100 ms to its first frame;
  *   **a view switch** with its chunk cached ≤ 150 ms; **a sort of three keys** from a column head, every row ordered again,
  *   ≤ 150 ms to its frame (D-432). **Layout shift** while the screen arrives, CLS ≤ 0.01, at both speeds.
- * - At 1×, the List **scrolled sideways** with every column shown at its widest, Item pinned: frame p95 ≤ 16.7 ms (D-433).
+ * - At 1×, the List **scrolled sideways** with every column shown at its widest, Item pinned: frame p95 ≤ 16.7 ms (D-433);
+ *   and on that List **a column resized** by its grip, carried narrower and back: frame p95 ≤ 16.7 ms (D-440).
  *
  * A frame's length is read from `requestAnimationFrame`, whose times are the display's vsync with a few tenths of a
  * millisecond of jitter: one 60 Hz frame reads 16.6 to 16.8 ms. A frame line is therefore held to within `JITTER_MS` of it,
@@ -93,6 +94,10 @@ const EVERY_COLUMN_WIDEST =
   'cols=status,assignee,start,due,priority,estimate,createdBy,editedBy,edited' +
   '&w=title.720,status.240,assignee.280,start.160,due.160,priority.180,estimate.140,createdBy.240,editedBy.240,edited.160';
 const SIDEWAYS_TURNS = 4;
+/** A column resize (D-440): Status's grip carried this many 4 px steps narrower and back, this many times. */
+const RESIZE_STEPS = 36;
+const RESIZE_STEP_PX = 4;
+const RESIZE_TURNS = 4;
 /** At least this much room to scroll sideways, or the measure would be of a few frames. */
 const SIDEWAYS_ROOM_PX = 1_000;
 const CLS_LINE = 0.01;
@@ -304,6 +309,31 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
               });
             })()
           : null;
+      // A column resized at 1× (D-440), on the same List of every column: Status's grip held and carried narrower and back,
+      // a step of 4 px a move, four times. The width is written on the frame alone, so no row is drawn again.
+      const resize =
+        profile.cpu === 1
+          ? await (async (): Promise<{ frames: readonly number[]; long: readonly number[] }> => {
+              const grip = grid
+                .getByRole('columnheader', { name: /^Status(,|$)/ })
+                .locator('[data-grip]');
+              const box = await grip.boundingBox();
+              if (box === null) throw new Error('Status has no grip');
+              const x = box.x + box.width / 2;
+              const y = box.y + box.height / 2;
+              await page.mouse.move(x, y);
+              await page.mouse.down();
+              const measured = await framesWhile(page, async () => {
+                for (let turn = 0; turn < RESIZE_TURNS; turn++)
+                  for (let step = 1; step <= RESIZE_STEPS; step++) {
+                    const out = turn % 2 === 0 ? step : RESIZE_STEPS - step;
+                    await page.mouse.move(x - out * RESIZE_STEP_PX, y);
+                  }
+              });
+              await page.mouse.up();
+              return measured;
+            })()
+          : null;
       await slowed(cdp, 1);
 
       const again = panel.slice(1);
@@ -331,6 +361,7 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
           toFrame: summary(sort.map((one) => one.toFrame)),
         },
         ...(sideways === null ? {} : { sideways: framesOf(sideways.frames, sideways.long) }),
+        ...(resize === null ? {} : { resize: framesOf(resize.frames, resize.long) }),
         panel: {
           firstToFrame: tenth(panel[0]?.toFrame ?? Number.NaN),
           toDocument: summary(again.map((one) => one.toDocument)),
@@ -346,6 +377,8 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
         underTheLine(numbers.panel.firstToFrame, FIRST_OPEN_MS, 'the first panel');
         if (numbers.sideways !== undefined)
           framesUnderTheLine(numbers.sideways, profile, 'List sideways scroll, every column');
+        if (numbers.resize !== undefined)
+          framesUnderTheLine(numbers.resize, profile, 'List column resize drag');
         return;
       }
       underTheLine(numbers.branch.toFrame.p95, BRANCH_MS, 'branch open/close: to the next frame');

@@ -59,6 +59,7 @@ describe('what the browser tests measured', () => {
       'projects-list-cpu1-chromium-light.json': {
         panel: { firstToFrame: 148 },
         sideways: { frames: { p50: 16.7, mean: 16.8 } },
+        resize: { frames: { p50: 16.6, mean: 16.9 } },
       },
       'projects-board-cpu4-chromium-light.json': {
         columnScroll: { frames: { p50: 16.7, mean: 16.7 } },
@@ -76,6 +77,8 @@ describe('what the browser tests measured', () => {
       'projects panel at 4× CPU, to the frame, median': 60,
       'projects List sideways scroll at 1× CPU, frame mean': 16.8,
       'projects List sideways scroll at 1× CPU, frame median': 16.7,
+      'projects List column resize at 1× CPU, frame mean': 16.9,
+      'projects List column resize at 1× CPU, frame median': 16.6,
       'projects first panel at 1× CPU': 148,
       'projects Board column scroll at 4× CPU, frame mean': 16.7,
       'projects Board column scroll at 4× CPU, frame median': 16.7,

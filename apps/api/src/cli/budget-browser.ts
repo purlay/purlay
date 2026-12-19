@@ -88,6 +88,8 @@ export const MEASURES = [
   ...frameTimes('projects List scroll at 4× CPU', 'projects-list-cpu4', ['scroll']),
   // Every column shown at its widest, scrolled sideways with Item pinned, at 1× (D-433).
   ...frameTimes('projects List sideways scroll at 1× CPU', 'projects-list-cpu1', ['sideways']),
+  // On that List, a column's grip carried narrower and back at 1× (D-440).
+  ...frameTimes('projects List column resize at 1× CPU', 'projects-list-cpu1', ['resize']),
   {
     name: 'projects branch at 4× CPU, to the frame, median',
     file: 'projects-list-cpu4',

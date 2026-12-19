@@ -795,9 +795,9 @@ export const API_CHAT_INTEGRATIONS: readonly Mutation[] = [
   {
     id: 'web-preview-positive-kept-too-long',
     why: 'Changed page metadata remains stale beyond five minutes.',
-    file: 'apps/api/src/features/chat/integrations/web-previews.ts',
-    find: 'const CARD_TTL_MS = 5 * 60 * 1000;',
-    replace: 'const CARD_TTL_MS = 6 * 60 * 1000;',
+    file: 'apps/api/src/features/chat/integrations/unfurl.ts',
+    find: 'export const CARD_TTL_MS = 5 * 60 * 1000;',
+    replace: 'export const CARD_TTL_MS = 6 * 60 * 1000;',
     tests: ['apps/api/src/features/chat/integrations/web-previews.integration.test.ts'],
   },
   {

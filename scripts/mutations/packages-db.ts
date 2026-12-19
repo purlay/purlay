@@ -10,8 +10,8 @@ export const PACKAGES_DB: readonly Mutation[] = [
     id: 'absent-tables-never-found',
     why: 'the question of which tables a database lacks answers none, so the exports read, and the purge empties, a module’s tables that are not there (D-250, MODULES.md §5)',
     file: 'packages/db/src/table-exists.ts',
-    find: '    if (!(await tableExists(executor, table))) absent.push(table);\n',
-    replace: '    if (false) absent.push(table);\n',
+    find: '    where to_regclass(asked.name) is null\n',
+    replace: '    where false\n',
     tests: [
       'packages/db/src/table-exists.integration.test.ts',
       'apps/api/src/module-lifecycle.integration.test.ts',

@@ -5,13 +5,16 @@
  * and a message arriving must each draw only the rows they concern.
  */
 import { afterAll, beforeAll, describe, expect, spyOn, test } from 'bun:test';
-import { act, fireEvent } from '@testing-library/react';
+import { act, fireEvent, within } from '@testing-library/react';
 import type { Channel, Message } from '@purlay/types';
+import { loadDeferred } from '../../../app/deferred-door';
 import { keys } from '../../../data/keys';
 import { installDom } from '../../../testing/dom';
-import { mountChannel, page, type ChannelView } from '../../../testing/channel-harness';
+import { mountChannel, page, settle, type ChannelView } from '../../../testing/channel-harness';
 import { BOB, IDS, ME, aChannel, aMessage, someChannels } from '../../../testing/fixtures';
+import { person } from '../../../testing/user';
 import * as Content from '../../content/render-content';
+import * as Forward from '../messages/forward-dialog';
 
 installDom();
 
@@ -24,13 +27,34 @@ const aPage = (): Message[] =>
   );
 
 const draw = spyOn(Content, 'renderContent');
+const forwardDialog = spyOn(Forward, 'ForwardDialog');
 
 beforeAll(() => {
   draw.mockClear();
+  forwardDialog.mockClear();
 });
 afterAll(() => {
   draw.mockRestore();
+  forwardDialog.mockRestore();
 });
+
+/**
+ * What every new message does to the channel list: the channel's `lastMessageAt` moves. The query's
+ * observers are told on a later turn, so it waits for them.
+ */
+const moveLastMessageAt = async (view: ChannelView, minute = 30): Promise<void> => {
+  const lastMessageAt = `2026-09-09T12:${String(minute)}:00.000Z`;
+  act(() => {
+    view.world.client.setQueryData<Channel[]>(keys.channels(IDS.workspace), (channels = []) =>
+      channels.map((channel) =>
+        channel.id === IDS.api
+          ? aChannel(IDS.api, channel.name, { ...channel, lastMessageAt })
+          : channel,
+      ),
+    );
+  });
+  await settle();
+};
 
 /** The contents drawn while `act` runs: one entry per row drawn. */
 const drawnDuring = async (act_: () => void | Promise<void>): Promise<string[]> => {
@@ -71,22 +95,33 @@ describe('a page of fifty rows', () => {
 
   test('a channel-list update that changes nothing a row shows draws no row', async () => {
     const view = await mounted();
-    const drawn = await drawnDuring(() => {
-      act(() => {
-        // What every new message does to the list: the channel's `lastMessageAt` moves.
-        view.world.client.setQueryData<Channel[]>(keys.channels(IDS.workspace), (channels = []) =>
-          channels.map((channel) =>
-            channel.id === IDS.api
-              ? aChannel(IDS.api, channel.name, {
-                  ...channel,
-                  lastMessageAt: '2026-09-09T12:30:00.000Z',
-                })
-              : channel,
-          ),
-        );
-      });
-    });
+    const drawn = await drawnDuring(() => moveLastMessageAt(view));
     expect(drawn).toEqual([]);
+    view.unmountAll();
+  });
+
+  test('the dialogs of More are drawn from the first time one is opened, not before', async () => {
+    const view = await mounted();
+    // The deferred chunk is in, as it is two seconds after the first paint: Forward and Remind are
+    // reachable from every row, and none of them is drawn until asked for.
+    await act(async () => {
+      await loadDeferred();
+    });
+    forwardDialog.mockClear();
+    await moveLastMessageAt(view);
+    expect(forwardDialog).not.toHaveBeenCalled();
+
+    const row = view.container.querySelector<HTMLElement>(`[data-message-id="${aMessage(2).id}"]`);
+    if (row === null) throw new Error('no row for message 2');
+    await person().click(within(row).getByRole('button', { name: 'More' }));
+    await person().click(view.getByRole('menuitem', { name: 'Forward…' }));
+    expect(view.getByRole('dialog', { name: 'Forward message' })).toBeDefined();
+
+    // From then on that row keeps its dialog, and no other row has one.
+    forwardDialog.mockClear();
+    await moveLastMessageAt(view, 31);
+    const rowsDrawn = new Set(forwardDialog.mock.calls.map(([props]) => props.message.id));
+    expect([...rowsDrawn]).toEqual([aMessage(2).id]);
     view.unmountAll();
   });
 

@@ -24,6 +24,7 @@ import { StatusGlyph } from '../../../ui/status-glyph';
 import { WorkIconButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
 import { chooseBoxClasses } from '../views/tree-row';
+import { KEY_TEXT } from './key-probe';
 import type { RowProject } from './my-work-data';
 import { dueMarkOf, type SectionKey } from './model';
 import { MoveMenu } from './move-menu';
@@ -39,17 +40,32 @@ export const MINE_COL = {
 const cellClasses = 'flex h-full min-w-0 items-center px-2 max-phone:hidden';
 
 /**
- * The key's column in front of a row's title. Rows of many projects share this list, so a row with no key (an item in no project)
- * keeps the column empty: the title starts at one place down the whole list instead of moving from row to row (audit F10).
+ * The key's column in front of a row's title. Rows of many projects share this list, so the column is as wide as the widest key
+ * the list draws (`key-probe.tsx`), at least the List's, and a row with no key (an item in no project) keeps it empty: the title
+ * starts at one place down the whole list instead of moving from row to row (audit F10). `width` is `null` until it is measured.
  */
-export const RowKey = ({ value }: { readonly value: string }): React.JSX.Element =>
-  value === '' ? (
-    <span aria-hidden="true" className="min-w-key shrink-0 max-phone:hidden" />
+const KEY_COLUMN = 'min-w-key shrink-0 max-phone:hidden';
+
+export const RowKey = ({
+  value,
+  width,
+}: {
+  readonly value: string;
+  readonly width: number | null;
+}): React.JSX.Element => {
+  const style = width === null ? undefined : { width };
+  return value === '' ? (
+    <span aria-hidden="true" className={KEY_COLUMN} style={style} />
   ) : (
-    <span className="min-w-key shrink-0 text-fine-loose text-ink-tertiary tabular-nums max-phone:hidden">
+    <span className={cn(KEY_COLUMN, KEY_TEXT)} style={style}>
       {value}
     </span>
   );
+};
+
+/** The key a row draws: its project's key and its number, or `''` for an item in no project or of a project not read yet. */
+export const rowKeyOf = (item: WorkItem, project: RowProject | undefined): string =>
+  project !== undefined && item.number !== null ? itemKeyOf(project.detail.key, item.number) : '';
 
 /** The item's key, or its title in quotes where it has none (an item in no project): how toasts and the live region name it. */
 export const itemName = (
@@ -87,6 +103,8 @@ interface MyWorkRowProps {
   readonly reduced: boolean;
   /** M was pressed on the row: its Move to menu opens (a number that changes each press). */
   readonly moveAsked: number;
+  /** The list's key column, the widest key's width (`key-probe.tsx`); `null` until measured. */
+  readonly keyWidth: number | null;
   readonly actions: RowActions;
 }
 
@@ -116,6 +134,7 @@ export const MyWorkRow = memo(function MyWorkRow({
   chosen,
   reduced,
   moveAsked,
+  keyWidth,
   actions,
 }: MyWorkRowProps): React.JSX.Element {
   const { t, locale } = useI18n();
@@ -133,8 +152,7 @@ export const MyWorkRow = memo(function MyWorkRow({
   }
   // An item of a project whose shape is not read yet (made in it a moment ago): no key, status or finish is guessed for it.
   const unread = item.projectId !== null && project === undefined;
-  const key =
-    project !== undefined && item.number !== null ? itemKeyOf(project.detail.key, item.number) : '';
+  const key = rowKeyOf(item, project);
   const name = key === '' ? t('projects.mine.quoted', { title: item.title }) : key;
   const status = project?.detail.statuses.find((each) => each.id === item.statusId);
   const done = item.state === 'done';
@@ -194,7 +212,7 @@ export const MyWorkRow = memo(function MyWorkRow({
         <span className="flex min-w-0 flex-1 flex-col gap-0-5">
           <span className="flex min-w-0 items-center gap-2">
             <WorkGlyph name="task" className="text-ink-tertiary max-phone:hidden" />
-            <RowKey value={key} />
+            <RowKey value={key} width={keyWidth} />
             <span
               className={cn(
                 'min-w-0 truncate max-phone:line-clamp-2 max-phone:whitespace-normal',

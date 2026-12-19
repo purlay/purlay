@@ -76,7 +76,8 @@ import {
   type RowProject,
 } from './my-work-data';
 import { useMyWorkDrag, type DropTarget } from './my-work-drag';
-import { MINE_COL, MyWorkRow, itemName, type RowActions } from './my-work-row';
+import { useKeyColumn } from './key-probe';
+import { MINE_COL, MyWorkRow, RowKey, itemName, rowKeyOf, type RowActions } from './my-work-row';
 import {
   SECTION_KEYS,
   blockedEntryOf,
@@ -376,6 +377,9 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
     (section: SectionKey): string => t(`projects.mine.section.${section}`),
     [t],
   );
+  // One key column for the open rows and Done lately, as wide as the widest key of every item the list holds, so a search or
+  // a folded section never moves the titles.
+  const keyColumn = useKeyColumn(rowItems.map((item) => rowKeyOf(item, projectOf(item))));
 
   const sections = useMemo(() => sectionsOf(data), [data]);
   const counts = useMemo(
@@ -807,6 +811,7 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
               'cursor-grabbing select-none [&_[data-line]]:pointer-events-none',
           )}
         >
+          {keyColumn.probe}
           <WindowedRows
             label={t('projects.mine.list')}
             rows={lines}
@@ -916,6 +921,7 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
                       project={projectOf(item)}
                       health={item.projectId === null ? undefined : health.get(item.projectId)}
                       today={today}
+                      keyWidth={keyColumn.width}
                     />
                   </div>
                 );
@@ -1266,6 +1272,7 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
                       chosen={chosen.has(item.id)}
                       reduced={reduced}
                       moveAsked={moveAsked.id === item.id ? moveAsked.n : 0}
+                      keyWidth={keyColumn.width}
                       actions={actions}
                     />
                   </div>
@@ -1354,9 +1361,10 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
           <WorkGlyph name="grip" size="sm" className="text-ink-tertiary" />
           <WorkGlyph name="task" className="text-ink-tertiary" />
           {itemName(carried, projectOf(carried), () => '') === '' ? null : (
-            <span className="min-w-key shrink-0 text-fine-loose text-ink-tertiary tabular-nums">
-              {itemName(carried, projectOf(carried), () => '')}
-            </span>
+            <RowKey
+              value={itemName(carried, projectOf(carried), () => '')}
+              width={keyColumn.width}
+            />
           )}
           <span className="min-w-0 flex-1 truncate text-ink">{carried.title}</span>
           {target !== null && target.section !== drag.state.from ? (

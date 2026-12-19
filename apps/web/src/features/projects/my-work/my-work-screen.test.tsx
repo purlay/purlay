@@ -396,13 +396,16 @@ describe('My work', () => {
       must(row.querySelector<HTMLElement>('[title]'));
     const beforeTitle = (row: HTMLElement): HTMLElement =>
       must(titleOf(row).previousElementSibling as HTMLElement | null);
-    // The key's column: a key sits in it, and a row with none keeps it empty, hidden from a screen reader.
+    // The key's column: a key sits in it, and a row with none keeps it empty, hidden from a screen reader. Both take the list's
+    // one measured width over the List's floor (`e2e/projects-my-work.e2e.ts` measures it and where the titles start).
     const keyed = beforeTitle(rowOf(view, 'Sözleşme'));
     const keyless = beforeTitle(rowOf(view, 'Kişisel not'));
     expect(keyed.textContent).toBe('IZM-1');
-    expect(keyed.className).toContain('min-w-key');
+    expect([...keyed.classList]).toContain('min-w-key');
+    expect(keyed.style.width).not.toBe('');
     expect(keyless.textContent).toBe('');
-    expect(keyless.className).toContain('min-w-key');
+    expect([...keyless.classList]).toContain('min-w-key');
+    expect(keyless.style.width).toBe(keyed.style.width);
     expect(keyless.className).toContain('max-phone:hidden');
     expect(keyless.getAttribute('aria-hidden')).toBe('true');
     view.unmount();

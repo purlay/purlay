@@ -4,11 +4,15 @@
  * drag back; the server holds each placement. To plan refuses a step and says why. The bar for chosen rows moves two at once
  * and marks them done (G1.5b), by their boxes, and at 390 by the row's sheet and a tap. Done lately lists what was finished
  * this week and takes what a row marks done; a blocked row says Blocked, and stops saying it once its blocker is done (D-413).
- * Light and dark, wide and narrow, by the run's projects.
+ * The titles start at one place whether a row's key is short, ten letters or none, in the open rows and in Done lately, and the
+ * widest key is whole in a column of its own width (audit F10). Light and dark, wide and narrow, by the run's projects.
  */
 import type { Locator } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { shellReady, uniqueName } from './support';
+
+/** The widest key a project may have: ten letters (`PROJECT_KEY_MAX`), each the widest capital. */
+const WIDE_KEY = 'WWWWWWWWWW';
 
 interface Placed {
   readonly data: readonly { readonly id: string; readonly title: string }[];
@@ -240,5 +244,86 @@ test.describe('My work', () => {
     // A finished row opens its item.
     await done.first().click();
     await expect(page).toHaveURL(new RegExp(`item=${first.id}|/i/${first.id}`));
+  });
+
+  test('the titles start at one place whatever the key, the widest key sizes its column whole, and the head stays over its columns', async ({
+    newcomer,
+  }) => {
+    test.setTimeout(60_000);
+    const person = await newcomer('my-work-columns');
+    const workspace = await person.api.post<{ id: string; slug: string }>('/api/workspaces', {
+      name: 'My work columns',
+      slug: `my-work-columns-${crypto.randomUUID().slice(0, 8)}`,
+    });
+    const projects = `/api/workspaces/${workspace.id}/projects`;
+    const workItems = `/api/workspaces/${workspace.id}/work-items`;
+    const me = person.userId;
+    // A short key, one of the ten letters a key may have (`PROJECT_KEY_MAX`), wider than the List's column, and an item in no
+    // project, which has no key at all.
+    const short = await person.api.post<{ id: string }>(projects, {
+      templateId: 'simple-list',
+      name: 'Ofis',
+      key: 'OBP',
+    });
+    const wide = await person.api.post<{ id: string }>(projects, {
+      templateId: 'simple-list',
+      name: 'Platform',
+      key: WIDE_KEY,
+    });
+    const titles = [
+      uniqueName('Kısa anahtar'),
+      uniqueName('Geniş anahtar'),
+      uniqueName('Projesiz'),
+    ];
+    const [inShort, inWide, inNone] = titles;
+    await person.api.post(workItems, { title: inShort, assigneeId: me, projectId: short.id });
+    await person.api.post(workItems, { title: inWide, assigneeId: me, projectId: wide.id });
+    await person.api.post(workItems, { title: inNone, assigneeId: me });
+    // Done lately draws its rows in the open rows' columns: a finished item of the wide key lines up with them too.
+    const finished = uniqueName('Bitti');
+    const made = await person.api.post<{ id: string }>(workItems, {
+      title: finished,
+      assigneeId: me,
+      projectId: wide.id,
+    });
+    await person.api.patch(`${workItems}/${made.id}`, { state: 'done' });
+
+    const page = await person.page();
+    await page.goto(`/w/${workspace.slug}/projects/mine`);
+    await shellReady(page);
+    const main = page.getByRole('main');
+    const wideRow = main.locator('[data-item-row]', { hasText: `${WIDE_KEY}-1` });
+    await expect(wideRow).toBeVisible();
+    const doneTitle = main.locator(`[data-line="done"] [title="${finished}"]`);
+    await expect(doneTitle).toBeVisible();
+    const starts = await Promise.all(
+      titles.map(
+        async (title) =>
+          (await main.locator(`[data-item-row] [title="${title}"]`).boundingBox())?.x ?? null,
+      ),
+    );
+    expect(starts[0]).not.toBeNull();
+    expect(starts).toEqual([starts[0], starts[0], starts[0]]);
+    expect((await doneTitle.boundingBox())?.x).toBe(starts[0]);
+
+    // The column is the widest key's own width: the ten-letter key is whole, and the title starts right after its gap.
+    const key = wideRow.getByText(`${WIDE_KEY}-1`, { exact: true });
+    const keySize = await key.evaluate((element) => {
+      const text = document.createRange();
+      text.selectNodeContents(element);
+      return {
+        cut: element.scrollWidth > element.clientWidth,
+        width: element.getBoundingClientRect().width,
+        text: text.getBoundingClientRect().width,
+      };
+    });
+    expect(keySize.cut).toBe(false);
+    expect(keySize.width).toBeGreaterThanOrEqual(keySize.text);
+    expect(keySize.width - keySize.text).toBeLessThan(1);
+
+    // The key's room comes from the title's column alone: the head's Project label still stands over the rows' column.
+    const projectCell = await wideRow.getByRole('gridcell').nth(2).boundingBox();
+    const head = await main.getByText('Project', { exact: true }).boundingBox();
+    expect(head?.x).toBe(projectCell?.x);
   });
 });

@@ -8,7 +8,7 @@
  * - **With nothing open** (`DoneLatelyBlock`): the same heading and rows under "No open items", in a frame of their own.
  */
 import { useMemo } from 'react';
-import { itemKeyOf, type WorkItem } from '@purlay/types';
+import type { WorkItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { useRoute } from '../../../router/router-provider';
 import { NO_PROJECT_ID, projectItemHref } from '../../../router/project-addresses';
@@ -24,7 +24,8 @@ import { WorkGlyph } from '../parts/work-glyph';
 import { healthShapeOf } from '../projects-sidebar';
 import { useWorkspaceDays } from '../workspace-days';
 import { useDoneLately, useMyWorkProjects, type RowProject } from './my-work-data';
-import { MINE_COL, RowKey } from './my-work-row';
+import { useKeyColumn } from './key-probe';
+import { MINE_COL, RowKey, rowKeyOf } from './my-work-row';
 import { DONE_LATELY_SHOWN } from './model';
 
 /** What Done lately says on a line of its own instead of rows. */
@@ -214,19 +215,21 @@ export const DoneRowCells = ({
   health,
   today,
   place,
+  keyWidth,
 }: {
   readonly item: WorkItem;
   readonly project: RowProject | undefined;
   readonly health: HealthShape | undefined;
   readonly today: string;
   readonly place: DonePlace;
+  /** The list's key column (`key-probe.tsx`), the open rows' own; `null` until measured. */
+  readonly keyWidth: number | null;
 }): React.JSX.Element => {
   const { t } = useI18n();
   const doneOn = useDoneOn(today)(item);
   const cell = cellRole(place);
   const unread = item.projectId !== null && project === undefined;
-  const key =
-    project !== undefined && item.number !== null ? itemKeyOf(project.detail.key, item.number) : '';
+  const key = rowKeyOf(item, project);
   const status = project?.detail.statuses.find((each) => each.id === item.statusId);
   const projectName = project?.detail.name ?? (unread ? '' : t('projects.none.title'));
   const cellClasses = 'flex h-full min-w-0 items-center px-2 max-phone:hidden';
@@ -241,7 +244,7 @@ export const DoneRowCells = ({
         <span className="flex min-w-0 flex-1 flex-col gap-0-5">
           <span className="flex min-w-0 items-center gap-2">
             <WorkGlyph name="task" className="text-ink-tertiary max-phone:hidden" />
-            <RowKey value={key} />
+            <RowKey value={key} width={keyWidth} />
             <span
               className="min-w-0 truncate text-ink-secondary max-phone:line-clamp-2 max-phone:whitespace-normal"
               title={item.title}
@@ -361,6 +364,11 @@ export const DoneLatelyBlock = ({
   const items = read.data;
   const projects = useMyWorkProjects(items ?? NO_ITEMS);
   const health = useProjectHealth();
+  const projectOf = (item: WorkItem): RowProject | undefined =>
+    item.projectId === null ? undefined : projects.byId.get(item.projectId);
+  const keyColumn = useKeyColumn(
+    (items ?? NO_ITEMS).map((item) => rowKeyOf(item, projectOf(item))),
+  );
   if (items === undefined && !read.isError) return null;
   if (items?.length === 0) return null;
   const lines = doneLinesOf({ items, failed: read.isError }, false, '', () => true);
@@ -369,9 +377,10 @@ export const DoneLatelyBlock = ({
       aria-label={t('projects.mine.done.title')}
       className={cn(
         TABLE_FRAME,
-        'mt-8 max-phone:-mx-4 max-phone:rounded-none max-phone:border-none',
+        'relative mt-8 max-phone:-mx-4 max-phone:rounded-none max-phone:border-none',
       )}
     >
+      {keyColumn.probe}
       <ul className="m-0 list-none p-0">
         {lines.map((line) => {
           if (line.kind === 'doneHead')
@@ -387,7 +396,7 @@ export const DoneLatelyBlock = ({
               </li>
             );
           const item = line.item;
-          const project = item.projectId === null ? undefined : projects.byId.get(item.projectId);
+          const project = projectOf(item);
           return (
             <li key={item.id} className="h-row-comfortable max-phone:h-row-phone">
               <button
@@ -403,6 +412,7 @@ export const DoneLatelyBlock = ({
                   project={project}
                   health={item.projectId === null ? undefined : health.get(item.projectId)}
                   today={today}
+                  keyWidth={keyColumn.width}
                 />
               </button>
             </li>

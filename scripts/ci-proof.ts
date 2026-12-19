@@ -110,7 +110,8 @@ export const FAMILIES = {
     ...WORKING_DOCUMENTS,
     MUTATIONS,
   ],
-  // The API's latency against the base measured on the same runner: a real API and database, no client, no test file.
+  // The API's latency against the base measured on the same runner: a real API and database, no client, no test file,
+  // nothing the processes it starts do not import (D-442; `ci-proof.test.ts` walks their imports).
   'api-measurements': [
     {
       glob: 'apps/web/**',
@@ -124,6 +125,23 @@ export const FAMILIES = {
     {
       glob: 'docs/**',
       why: 'the running API reads no document: only the contract bundle and the module generator do, which are tools',
+    },
+    {
+      glob: '*.md',
+      why: 'the documents at the top of the repository, which the running API does not read either',
+    },
+    {
+      // Not its `package.json` or `tsconfig.json`: what the job's install runs is an input.
+      glob: 'packages/tokens/{src/**,tokens.json,exceptions.json,scale-debt.json,README.md}',
+      why: 'the visual values: the client and the tokens’ own commands load them; in the API only the contract bundle does, a tool',
+    },
+    {
+      glob: 'apps/api/src/testing/module-new/templates/**',
+      why: 'the files `module:new` copies into a new module; only the generator reads them',
+    },
+    {
+      glob: 'apps/api/src/cli/budget-browser.ts',
+      why: 'the browser measurement’s budget, run by the browser legs; nothing the latency job starts imports it',
     },
     MUTATIONS,
   ],

@@ -712,7 +712,9 @@ issue list is empty. (Inherited from the retired `ROADMAP.md`, which GitHub Issu
   `api` and `scripts` areas and `mutations-changed` are never proven: they read pull request data or the whole
   repository. A measurement is never proven either, but is not taken when its base has exactly this tree's inputs for
   what it measures (`bun run ci:proof -- --unchanged`): the same code on both sides can differ only by noise. What a family never reads is listed in
-  `scripts/ci-proof.ts`, each with why; a file not listed is an input. Set the repository variable
+  `scripts/ci-proof.ts`, each with why; a file not listed is an input. The API's latency leaves out the tokens, the
+  module templates, the browser budget and the top-level documents too, and a test walks the imports of the processes
+  it measures to hold that none of them loads a file left out (D-442). Set the repository variable
   `CI_PROOF_REUSE=off` to make every leg run.
 
 ---

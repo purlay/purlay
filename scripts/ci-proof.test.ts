@@ -3,9 +3,9 @@
  * proof of it may come from, and the workflow that wires both.
  */
 import { describe, expect, test } from 'bun:test';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import type { Run } from './ci-changes';
 import {
   ALWAYS,
@@ -129,6 +129,38 @@ describe('the fingerprint of what a job reads', () => {
     );
   });
 
+  test('the API’s latency does not change for the tokens, the module templates, the browser budget or a top-level document', () => {
+    const measured = (files: readonly TrackedFile[]): string =>
+      fingerprintOf(files, 'api-measurements', '');
+    const tree = [
+      ...TREE,
+      file('packages/tokens/tokens.json'),
+      file('packages/tokens/src/generated/theme.css'),
+      file(
+        'apps/api/src/testing/module-new/templates/apps/web/src/features/__ID__/manifest.ts.tpl',
+      ),
+      file('apps/api/src/cli/budget-browser.ts'),
+      file('README.md'),
+    ];
+    const changedIn = (path: string): TrackedFile[] =>
+      tree.map((entry) => (entry.path === path ? { ...entry, blob: '0'.repeat(40) } : entry));
+    for (const { path } of tree.slice(TREE.length)) {
+      expect(measured(changedIn(path)), path).toBe(measured(tree));
+    }
+    // Each stays an input of the families that do read it: the tokens are the client's.
+    expect(fingerprintOf(changedIn('packages/tokens/tokens.json'))).not.toBe(fingerprintOf(tree));
+    expect(fingerprintOf(changedIn('packages/tokens/tokens.json'), 'schema-web')).not.toBe(
+      fingerprintOf(tree, 'schema-web'),
+    );
+    // A document is left out at the top only; the API's own sources around it are inputs.
+    expect(excludes('api-measurements', 'apps/api/NOTES.md')).toBe(false);
+    // The tokens' manifest is what the job's install reads: it stays an input.
+    expect(excludes('api-measurements', 'packages/tokens/package.json')).toBe(false);
+    expect(excludes('api-measurements', 'packages/tokens/src/pairs.ts')).toBe(true);
+    expect(excludes('api-measurements', 'apps/api/src/cli/budget-latency.ts')).toBe(false);
+    expect(excludes('api-measurements', 'apps/api/src/testing/module-new.ts')).toBe(false);
+  });
+
   test('changes for a document a family does read', () => {
     expect(fingerprintOf(changed('docs/MODULES.md'))).not.toBe(fingerprintOf(TREE));
     expect(fingerprintOf(changed('apps/web/e2e/login.e2e.ts'))).not.toBe(fingerprintOf(TREE));
@@ -189,6 +221,11 @@ describe('what each family leaves out', () => {
     'apps/api/**': /apps\/api\/|@purlay\/api\b/,
     'apps/web/**': /apps\/web\/|@purlay\/web\b/,
     'docs/**': /docs\//,
+    '*.md': /['"`/][\w.-]+\.md['"`]/,
+    'packages/tokens/{src/**,tokens.json,exceptions.json,scale-debt.json,README.md}':
+      /packages\/tokens|@purlay\/tokens/,
+    'apps/api/src/testing/module-new/templates/**': /module-new\/templates|['"`]templates['"`]/,
+    'apps/api/src/cli/budget-browser.ts': /budget-browser/,
     'scripts/**/*.test.ts': /from ['"][^'"]*\.test(\.ts)?['"]/,
     '**/*.integration.test.ts': /from ['"][^'"]*integration\.test/,
   };
@@ -243,22 +280,15 @@ describe('what each family leaves out', () => {
     },
     {
       family: 'api-measurements',
-      files:
-        'apps/api/src/{testing/**,cli/budget-browser.ts,cli/write-env-example.ts,contract/bundle.ts}',
+      files: 'apps/api/src/{testing/**,cli/write-env-example.ts,contract/bundle.ts}',
       named: '*',
-      why: 'the test harness, the browser budget, the configuration example and the contract bundle: tools and tests, which the latency harness (production code, D-47) does not import',
+      why: 'the test harness, the configuration example and the contract bundle: tools and tests, which the latency harness (production code, D-47) does not import',
     },
     {
       family: 'api-measurements',
       files: 'packages/db/src/{client.ts,cli/migrate.ts}',
       named: 'docs/**',
       why: 'an error message names the document that explains it; nothing is read',
-    },
-    {
-      family: 'api-measurements',
-      files: 'packages/tokens/src/{cli,design-cli,docs,exceptions}.ts',
-      named: '*',
-      why: 'the tokens’ generator and design gate, which `tokens:check` and `design:check` run and the API never loads',
     },
     {
       family: 'schema-web',
@@ -334,6 +364,79 @@ describe('what each family leaves out', () => {
       expect(found).toEqual([]);
     });
   }
+});
+
+/**
+ * The `api-measurements` family's claim, checked by imports rather than by names: every source file the latency job's
+ * processes can load, followed import by import from what it runs, is an input. A process the job starts is named, as a
+ * quoted path, by the file that spawns it: every such path in what is loaded must be one walked from. What a process
+ * reads by path rather than imports (the migrations' SQL, `released-manifests.json`) is not walked; none of it is left
+ * out by the family.
+ */
+describe('what the latency job loads', () => {
+  /** What `budget:api` and `budget:latency` run, and each process they start, with the file that starts it. */
+  const PROCESSES = [
+    { file: 'scripts/budget-api.ts', startedBy: 'package.json' },
+    { file: 'scripts/budget-latency.ts', startedBy: 'package.json' },
+    { file: 'apps/api/src/cli/throwaway-database.ts', startedBy: 'scripts/budget-api.ts' },
+    { file: 'apps/api/src/cli/budget-latency.ts', startedBy: 'scripts/budget-latency.ts' },
+    { file: 'apps/api/src/index.ts', startedBy: 'scripts/budget-api.ts' },
+    { file: 'apps/api/src/index.ts', startedBy: 'apps/api/src/cli/budget-latency.ts' },
+  ] as const;
+
+  const root = join(import.meta.dir, '..');
+  const SOURCE = /\.(ts|tsx|js|mjs)$/;
+  /** A repository source file named in quotes, as a process is when it is spawned. */
+  const QUOTED_SOURCE = /['"]((?:apps|packages|scripts)\/[\w./-]+\.tsx?)['"]/g;
+
+  /**
+   * Every repository file reachable from `entries` by a static or literal dynamic import (dependencies are not walked),
+   * and every source file those files name in quotes.
+   */
+  const walk = (entries: readonly string[]): { loaded: Set<string>; named: Set<string> } => {
+    const seen = new Set<string>();
+    const named = new Set<string>();
+    const pending = entries.map((entry) => join(root, entry));
+    while (pending.length > 0) {
+      const path = pending.pop();
+      if (path === undefined || seen.has(path)) continue;
+      seen.add(path);
+      if (!SOURCE.test(path)) continue;
+      const text = readFileSync(path, 'utf8');
+      for (const [, quoted = ''] of text.matchAll(QUOTED_SOURCE)) named.add(quoted);
+      const loader = path.endsWith('.tsx') ? 'tsx' : path.endsWith('.ts') ? 'ts' : 'js';
+      for (const { path: specifier } of new Bun.Transpiler({ loader }).scanImports(text)) {
+        const target = Bun.resolveSync(specifier, dirname(path));
+        // A runtime's own module (`bun`, `node:fs`) resolves to its name, not to a file.
+        if (!target.startsWith('/')) continue;
+        const workspace = !target.includes('/node_modules/') || target.includes('/@purlay/');
+        if (workspace) pending.push(realpathSync(target));
+      }
+    }
+    return { loaded: new Set([...seen].map((path) => relative(root, path))), named };
+  };
+  const walked = walk(PROCESSES.map((process) => process.file));
+
+  test('each process is still started by the file said to start it', () => {
+    for (const { file: started, startedBy } of PROCESSES) {
+      expect(
+        readFileSync(join(root, startedBy), 'utf8'),
+        `${startedBy} starts ${started}`,
+      ).toContain(started);
+    }
+  });
+
+  test('every process a loaded file names is one the walk starts from', () => {
+    const started = new Set<string>(PROCESSES.map((process) => process.file));
+    expect([...walked.named].filter((path) => !started.has(path))).toEqual([]);
+  });
+
+  test('nothing it loads is a file the family leaves out', () => {
+    // The walk follows the workspace's packages and the API's modules, or it proves nothing.
+    expect(walked.loaded).toContain('apps/api/src/features/chat/module.ts');
+    expect(walked.loaded).toContain('packages/db/src/index.ts');
+    expect([...walked.loaded].filter((path) => excludes('api-measurements', path))).toEqual([]);
+  });
 });
 
 describe("git's list of tracked files", () => {

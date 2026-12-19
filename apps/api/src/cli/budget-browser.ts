@@ -121,6 +121,17 @@ export const MEASURES = [
     file: 'projects-list-cpu4',
     at: ['cellStep', 'toFrame', 'p50'],
   },
+  // A cell edited in place at 4× CPU (D-448): its editor opened, to the frame; its save, in the document before the server.
+  {
+    name: 'projects cell editor at 4× CPU, to the frame, median',
+    file: 'projects-list-cpu4',
+    at: ['editorOpen', 'toFrame', 'p50'],
+  },
+  {
+    name: 'projects cell saved at 4× CPU, to the document, median',
+    file: 'projects-list-cpu4',
+    at: ['cellSaved', 'toDocument', 'p50'],
+  },
   {
     name: 'projects sort of three keys at 4× CPU, to the frame, median',
     file: 'projects-list-cpu4',

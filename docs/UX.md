@@ -1173,7 +1173,8 @@ field, a menu or a dialog (the item panel excepted) has the focus, never with a 
 | `Shift+F10` · `ContextMenu` · `Alt+↓` (`⌥` on macOS) | A focused List column head | The column's menu, under the head: Sort ascending / descending, Add to or Flip in the sort, Remove from the sort, Move left / right, Hide column, Narrower / Wider (32px a press, the menu staying open), Reset width, Width…; Escape gives the focus back to the head. Alt+↓ there is the menu's, never chat's next unread channel (D-440) |
 | `←` `→`, `Shift+←` `Shift+→`; `Enter`, `Esc` | A List column head after **Width…** | Narrow or widen the column 4px a step, 32px with Shift, within its bounds, its width shown beside its name and said; Enter keeps it (the focus leaving keeps it too), Escape puts it back (D-440) |
 | `→`, `←` `→` `Home` `End`, `←` · `Esc` | A List item's row at a desk | Enter its cells at Item (→ on a leaf or an open branch; on a closed one → opens it first); walk them; give the focus back to the row (← on Item; Esc after the chosen rows are let go). ↑ ↓ and the page keys keep the column, a heading or an add line taking the focus itself on the way; the cell is the grid's one Tab stop, and the row's keys (I, D, 1…9, Space, Shift+↓, ⌘/Ctrl A, Shift+F10) work from it as from the row (D-446) |
-| `Enter` · `F2` | A List item's cell | Open the item in the panel; on Due, with its due date's field open (D-446) |
+| `Enter` · `F2` | A List item's cell | Edit the Title or the Estimate in place, for whoever may edit (D-448); on another cell, open the item in the panel; on Due, with its due date's field open (D-446) |
+| `Enter`; `Tab` `Shift+Tab`; `Esc` `Shift+Esc` | A List cell's editor | Save, the focus back on the cell; save and edit the next or the previous editable cell, across rows; put the value back, sending nothing and marking no channel read. Every other key is the field's (Space chooses no row, Alt+↑/↓ moves none); only the page's chords go on — Alt+↑/↓ to the next unread (the words typed are saved on the way), ⌘/Ctrl K, ⌘/Ctrl /, ⌘/Ctrl , (D-448) |
 | `Ctrl/⌘ Home` `Ctrl/⌘ End`, `⌘↑` `⌘↓` | A List, Board column or My work row; the List's head or totals | The first or the last row, keeping a List cell's column (D-446) |
 | `↓` · `↑` `Esc` | The List's last line · its totals | Into the row of totals, at the column walked (else Item); ← → Home End walk it; back to the last line, Esc letting the column go (D-446) |
 | `↑` `↓`; `Alt+↑` `Alt+↓` (`⌥` on macOS) | A column's box in the List's **Fields** | Walk the columns; move the focused column a place, the focus staying on it, said politely ("Status moved to place 3"); Item stays first (D-433) |
@@ -1197,7 +1198,8 @@ offers Assigned to me, Overdue and **Hide finished** (`done=hide`, also said in 
 each choice applied at once, Clear and the live count in its footer). Its clauses live in the address (`status=`, `assignee=`,
 `priority=`, `type=`, `due=`), counted on the Filter button, and one naming what the project no longer holds is dropped and said.
 A search or a filter shows what it finds inside folded stages and parents. In Manual order, ungrouped and unfiltered, a row is
-**dragged** among its siblings of its kind: the rows part as it is carried — it and its open branch leave the List, its place (the
+**dragged** among its siblings of its kind — an item row from its grip, the task glyph that turns into one under the pointer
+(`cursor: grab`), since a press on its cells edits or opens them (D-448); a stage's heading from anywhere on it: the rows part as it is carried — it and its open branch leave the List, its place (the
 row, faint, its branch folded) stands in the gap with a 2px line in the focus colour on its top edge, the rows moving by the
 layout FLIP (250 ms; under reduced motion at once, the place arriving by the 100 ms calm fade); the drop is one change said with
 one Undo, Escape puts it back; otherwise the Sort menu says why. A **Board column is a neutral well** (D-418, amending D-402): its own ground inside the table frame's hairline, a grey a tone off the white page in light and a step below the page in dark and midnight (`board-well`, D-421), the same for every
@@ -1373,6 +1375,17 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   quick actions show on the row's own focus, not a cell's. A row the keys stand on that leaves the view (a filter, Hide
   finished) hands the focus to the line beside it in the same column, and says politely that it no longer matches the filters.
   An item row draws its ring on a layer above its cells and the pinned columns, 2px inward (#1944). A phone's rows have no cells.
+- **The Title and the Estimate are edited in place** (D-448, for whoever may edit; a reader's cells are read-only and open the
+  panel). F2 or Enter on the cell, a click on the estimate (which shows a frame under the pointer) or a double-click on the
+  title (whose single click still opens the panel, so the panel opens beside the edit) starts it; there is no type-to-edit. The
+  title's field lies over the title from where it starts, its glyph and key left in sight, on the editing fill with keycaps
+  under it (Enter saves · Esc cancels · Tab saves and moves on); trimmed, 1–200 characters, its reason said beside it as it is typed, and
+  Enter keeps it open on a reason. The estimate's field is a 200px card under its cell ("Like 2h, 90m or 1:30. Up to 999h";
+  empty clears it). Enter saves, Tab saves and moves on, Escape cancels; a title left by a click elsewhere saves (an invalid
+  one is put back with "Title of OM-12 not saved"), a press outside the estimate's card cancels it, as a menu's does, while the focus taken by what a page chord opens (⌘K) saves
+  it and the palette's Escape gives the focus back to the cell. A save
+  is painted at once and said in a toast with Undo ("Title of OM-12 set to “…”"); one the network never carried puts the cell
+  back and says so once, in a toast with **Try again**.
 - The List's tree and the Overview's table sit in one soft frame (`table-border`, a card's corners) on the page's ground.
 - **The List's head is a row of the grid** (D-429): its column names sit inside the scroller, sticky at its top, a shadow under
   them once rows run beneath; each is a column header, and the one the sort follows says it (`aria-sort`); a click, Shift+click, Enter or
@@ -2033,7 +2046,8 @@ a project's head read the same health, without the chains. The recorded week rec
 progress (by items done), the people, Share (copy the project's link), and Edit. Under it the views bar (§2) chooses the
 **List**, the **Board** or a saved view, and above the tasks sits **Project in numbers**. The List is a tree: stages and
 items to the depth the project's types allow, each row with its status, assignee, priority and due day, folded or opened,
-in **Manual order** by default (dragging, **Alt+↑** and **Alt+↓**, Move up and Move down), or sorted, filtered and grouped
+its title and estimate edited in place (D-448),
+in **Manual order** by default (dragging an item by its grip, **Alt+↑** and **Alt+↓**, Move up and Move down), or sorted, filtered and grouped
 as §7 lists. Sorted, filtered or grouped, none of those changes the manual order the List no longer shows: Move up and Move
 down are off with the reason under them, and Alt+↑ or Alt+↓ moves nothing and says the same reason aloud (the Board's cards
 likewise). The Board has a column for each status in the project's order, its heading the count, how many cards are

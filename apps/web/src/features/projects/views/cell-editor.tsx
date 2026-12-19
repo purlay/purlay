@@ -1,0 +1,402 @@
+/**
+ * The List's cells edited in place (D-448, spec §7): the title in a field over the title — from where the title starts, its
+ * glyph and key left in sight — with its keys under it as keycaps, and the estimate in a 200px popover under its cell, the
+ * Priority beside it left whole. Enter saves, Tab saves and moves on, Escape cancels; leaving the title saves what may be saved
+ * and puts back what may not, and a press outside the estimate's popover cancels it, as a menu's does (the focus taken from
+ * it otherwise saves it, as the title's does).
+ *
+ * Every key typed in an editor is the editor's: none reaches the row (which would move it on Alt+↑/↓) or the List's grid. Only
+ * the page's own chords go on — the next unread conversation (Alt+↑/↓), the palette (⌘/Ctrl K), the shortcuts (⌘/Ctrl /) and
+ * the settings (⌘/Ctrl ,) — and an editor closed by what they open keeps its words: unmounted with an edit, it saves the edit
+ * where the server would take it, else says that it was not saved. `[data-cell-editor]` makes it the topmost holder of
+ * Shift+Escape (`global-keys.tsx`), which cancels the edit and marks nothing read.
+ */
+import * as Popover from '@radix-ui/react-popover';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { lengthPx } from '@purlay/tokens';
+import type { SnapshotItem } from '@purlay/types';
+import { useI18n } from '../../../i18n/i18n-provider';
+import { cn } from '../../../ui/cn';
+import { Kbd } from '../../../ui/kbd';
+import { timeWords } from '../estimate';
+import { titleReason } from '../item-change';
+import { popoverFieldClasses } from '../parts/work-field';
+import { WorkGlyph } from '../parts/work-glyph';
+import { workMenuContentClasses } from '../parts/work-menu';
+import { readEstimateDraft, readTitle } from './cell-edit';
+
+/** The attribute that marks an editor: a key or a press inside one is the editor's alone. */
+const CELL_EDITOR = 'data-cell-editor';
+
+/** Whether an event's target is inside a cell's editor (the title's field, the estimate's popover). */
+export const inCellEditor = (target: EventTarget | null): boolean =>
+  target instanceof Element && target.closest(`[${CELL_EDITOR}]`) !== null;
+
+/** How an editor closed: by a key (the List puts the focus back on the cell, or moves on), or by leaving it. */
+export type EditEnd = 'enter' | 'escape' | 'tab' | 'shift-tab' | 'away';
+
+export interface CellEditorProps {
+  readonly item: SnapshotItem;
+  /** The item's key (OM-12): the editor's name says whose field it is. */
+  readonly itemKey: string;
+  /** Saves a value the server would take; called only when it differs from the item's. */
+  readonly onSave: (value: string | number | null) => void;
+  readonly onEnd: (how: EditEnd) => void;
+  /** Unmounted with an edit the server would refuse: the List says it was not saved. */
+  readonly onDropped: () => void;
+}
+
+/** The page's own chords, which an editor lets go on to the page (`global-keys.tsx`). */
+const leftToPage = (event: React.KeyboardEvent): boolean => {
+  const command = event.metaKey || event.ctrlKey;
+  if (event.altKey && !command && !event.shiftKey)
+    return event.key === 'ArrowUp' || event.key === 'ArrowDown';
+  return (
+    command &&
+    !event.altKey &&
+    ['k', 'K', '/', ','].includes(event.key) &&
+    !event.nativeEvent.isComposing
+  );
+};
+
+/** What a key in an editor asks: the editor's end, or nothing (typed into it). */
+const endOf = (event: React.KeyboardEvent): Exclude<EditEnd, 'away'> | null => {
+  if (event.nativeEvent.isComposing) return null;
+  if (event.key === 'Escape') return 'escape';
+  if (event.altKey || event.ctrlKey || event.metaKey) return null;
+  if (event.key === 'Enter' && !event.shiftKey) return 'enter';
+  if (event.key === 'Tab') return event.shiftKey ? 'shift-tab' : 'tab';
+  return null;
+};
+
+/** Where an editor's card stands: a step off the cell, two steps in from the window's edge, as a menu does. */
+const CARD_GAP_PX = lengthPx['space-1'];
+const CARD_EDGE_PX = lengthPx['space-2'];
+
+/** A press in an editor stays in it: not a drag, a choice, a click that opens the item, or the row's menu. */
+const keepPress = {
+  onPointerDown: (event: React.PointerEvent): void => {
+    event.stopPropagation();
+  },
+  onClick: (event: React.MouseEvent): void => {
+    event.stopPropagation();
+  },
+  onDoubleClick: (event: React.MouseEvent): void => {
+    event.stopPropagation();
+  },
+  onContextMenu: (event: React.MouseEvent): void => {
+    event.stopPropagation();
+  },
+} as const;
+
+/**
+ * Saves or says an edit an editor leaves behind when it is taken away unsettled (its row scrolled out of the window, another
+ * screen opened): `exit` is what it would do as last drawn.
+ */
+const useExitOnUnmount = (exit: () => void): void => {
+  const latest = useRef(exit);
+  latest.current = exit;
+  useEffect(
+    () => (): void => {
+      latest.current();
+    },
+    [],
+  );
+};
+
+/** A keycap and the words for what it does, as a line of the editor's hints. */
+const KeyHint = ({
+  shortcut,
+  words,
+}: {
+  readonly shortcut: string;
+  readonly words: string;
+}): React.JSX.Element => (
+  <span className="inline-flex items-center gap-1 whitespace-nowrap">
+    <Kbd>{shortcut}</Kbd>
+    {words}
+  </span>
+);
+
+/** What is wrong with what is typed, said as it is typed (`role="alert"`), in red with the alert glyph. */
+const Reason = ({
+  id,
+  children,
+}: {
+  readonly id: string;
+  readonly children: string;
+}): React.JSX.Element => (
+  <span id={id} role="alert" className="flex items-center gap-1 text-meta text-pill-red-ink">
+    <WorkGlyph name="alert" size="sm" className="shrink-0" />
+    {children}
+  </span>
+);
+
+export const TitleEditor = ({
+  item,
+  itemKey,
+  onSave,
+  onEnd,
+  onDropped,
+}: CellEditorProps): React.JSX.Element => {
+  const { t } = useI18n();
+  const hintId = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const [original] = useState(item.title);
+  const [typed, setTyped] = useState(item.title);
+  const settled = useRef(false);
+  // A title being edited had words: one left with nothing to see is said at once (`titleReason`).
+  const reason = titleReason(t, typed, true);
+
+  // The field is what F2, Enter or a double click asked for: it takes the focus as it appears, its words chosen.
+  useLayoutEffect(() => {
+    input.current?.focus({ preventScroll: true });
+    input.current?.select();
+  }, []);
+
+  /** Ends the edit by `how`; whether it ended (a key that would save words the server refuses keeps it open). */
+  const finish = (how: EditEnd | 'blur'): void => {
+    if (settled.current) return;
+    if (how === 'escape') {
+      settled.current = true;
+      onEnd('escape');
+      return;
+    }
+    const read = readTitle(typed);
+    if (read.kind === 'invalid') {
+      // A key keeps the field, its reason said beside it; leaving puts the title back and says it was not saved.
+      if (how !== 'blur') return;
+      settled.current = true;
+      onDropped();
+      onEnd('away');
+      return;
+    }
+    settled.current = true;
+    if (read.title !== original) onSave(read.title);
+    onEnd(how === 'blur' ? 'away' : how);
+  };
+
+  useExitOnUnmount((): void => {
+    if (settled.current || typed === original) return;
+    settled.current = true;
+    const read = readTitle(typed);
+    if (read.kind === 'invalid') onDropped();
+    else if (read.title !== original) onSave(read.title);
+  });
+
+  return (
+    <Popover.Root open>
+      <Popover.Anchor asChild>
+        <span
+          {...{ [CELL_EDITOR]: '' }}
+          {...keepPress}
+          className={cn(
+            // Over the title, from where it starts: a borderless field's 2px inset edge (UX §2), on the editing fill; a reason
+            // takes the fill away, so the red edge is the one signal.
+            '-ml-1-5 flex h-small min-w-0 flex-1 items-center rounded-sm px-1-5 cell-editor-forced',
+            reason === null
+              ? 'bg-accent-soft shadow-title-focus-inset'
+              : 'bg-table-surface shadow-title-error-inset',
+          )}
+        >
+          <input
+            ref={input}
+            value={typed}
+            autoComplete="off"
+            spellCheck
+            aria-label={t('projects.list.edit.title', { key: itemKey })}
+            aria-describedby={hintId}
+            aria-invalid={reason === null ? undefined : true}
+            onChange={(event) => {
+              setTyped(event.target.value);
+            }}
+            onBlur={() => {
+              finish('blur');
+            }}
+            onKeyDown={(event) => {
+              const end = endOf(event);
+              if (end !== null) {
+                event.preventDefault();
+                event.stopPropagation();
+                finish(end);
+                return;
+              }
+              if (!leftToPage(event)) event.stopPropagation();
+            }}
+            className="h-full w-full min-w-0 bg-transparent text-row text-ink outline-none"
+          />
+        </span>
+      </Popover.Anchor>
+      <Popover.Portal>
+        <Popover.Content
+          // A line of words under the field, never a place to go: no focus of its own, and no dialog to a screen reader.
+          role="presentation"
+          side="bottom"
+          align="start"
+          sideOffset={CARD_GAP_PX}
+          collisionPadding={CARD_EDGE_PX}
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+          }}
+          className={cn(
+            workMenuContentClasses,
+            'pointer-events-none min-w-0 px-2 py-1-5 text-meta text-ink-tertiary',
+          )}
+        >
+          {reason === null ? (
+            <span id={hintId} className="flex items-center gap-3">
+              <KeyHint shortcut="Enter" words={t('projects.list.edit.saves')} />
+              <KeyHint shortcut="Esc" words={t('projects.list.edit.cancels')} />
+              <KeyHint shortcut="Tab" words={t('projects.list.edit.movesOn')} />
+            </span>
+          ) : (
+            <Reason id={hintId}>{reason}</Reason>
+          )}
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+};
+
+export const EstimateEditor = ({
+  item,
+  itemKey,
+  onSave,
+  onEnd,
+  onDropped,
+}: CellEditorProps): React.JSX.Element => {
+  const { t } = useI18n();
+  const fieldId = useId();
+  const labelId = useId();
+  const hintId = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const [original] = useState(() =>
+    item.estimateMinutes === null ? '' : timeWords(t, item.estimateMinutes),
+  );
+  const [typed, setTyped] = useState(original);
+  // Said once Enter or Tab tried to save what cannot be read; typing again lets it go.
+  const [tried, setTried] = useState(false);
+  const settled = useRef(false);
+  const read = readEstimateDraft(typed);
+  const reason =
+    !tried || read.kind !== 'invalid'
+      ? null
+      : t(
+          read.why === 'tooLong'
+            ? 'projects.panel.estimate.tooLong'
+            : 'projects.panel.estimate.unreadable',
+        );
+  const label = t('projects.list.edit.estimate', { key: itemKey });
+
+  const finish = (how: EditEnd): void => {
+    if (settled.current) return;
+    if (how === 'escape' || how === 'away') {
+      settled.current = true;
+      onEnd(how);
+      return;
+    }
+    // Untouched, nothing is read back: "0m" shown is not the empty field that clears.
+    if (typed === original) {
+      settled.current = true;
+      onEnd(how);
+      return;
+    }
+    if (read.kind === 'invalid') {
+      setTried(true);
+      return;
+    }
+    settled.current = true;
+    if (read.minutes !== item.estimateMinutes) onSave(read.minutes);
+    onEnd(how);
+  };
+
+  /** Left without a key (the focus taken by the palette or another screen): saved where it may be, else said. */
+  const leave = (): void => {
+    if (settled.current || typed === original) return;
+    settled.current = true;
+    if (read.kind === 'invalid') onDropped();
+    else if (read.minutes !== item.estimateMinutes) onSave(read.minutes);
+  };
+
+  useExitOnUnmount(leave);
+
+  return (
+    <Popover.Root open>
+      {/* Under the whole cell, at its end edge, where the number is read. */}
+      <Popover.Anchor className="pointer-events-none absolute inset-0" />
+      <Popover.Portal>
+        <Popover.Content
+          {...{ [CELL_EDITOR]: '' }}
+          {...keepPress}
+          aria-labelledby={labelId}
+          side="bottom"
+          align="end"
+          sideOffset={CARD_GAP_PX}
+          collisionPadding={CARD_EDGE_PX}
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            input.current?.focus({ preventScroll: true });
+            input.current?.select();
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+          }}
+          // Escape is the field's key below; a press outside cancels, as a menu's does (spec §7.9); the focus taken by what a
+          // page chord opened (⌘K) keeps the words, as the title's field does.
+          onEscapeKeyDown={(event) => {
+            event.preventDefault();
+          }}
+          onPointerDownOutside={() => {
+            finish('away');
+          }}
+          onFocusOutside={() => {
+            if (settled.current) return;
+            leave();
+            settled.current = true;
+            onEnd('away');
+          }}
+          onKeyDown={(event) => {
+            const end = endOf(event);
+            if (end !== null) {
+              event.preventDefault();
+              event.stopPropagation();
+              finish(end);
+              return;
+            }
+            if (!leftToPage(event)) event.stopPropagation();
+          }}
+          className={cn(workMenuContentClasses, 'flex w-menu flex-col gap-1-5 p-2')}
+        >
+          <label id={labelId} htmlFor={fieldId} className="px-0-5 text-meta text-ink-tertiary">
+            {label}
+          </label>
+          <input
+            ref={input}
+            id={fieldId}
+            value={typed}
+            autoComplete="off"
+            spellCheck={false}
+            placeholder={t('projects.panel.estimate.placeholder')}
+            aria-describedby={hintId}
+            aria-invalid={reason === null ? undefined : true}
+            onChange={(event) => {
+              setTyped(event.target.value);
+              setTried(false);
+            }}
+            className={cn(popoverFieldClasses, 'text-right tabular-nums')}
+          />
+          {reason === null ? (
+            <span id={hintId} className="px-0-5 text-balance text-meta text-ink-tertiary">
+              {t('projects.list.edit.estimateHint')}
+            </span>
+          ) : (
+            <Reason id={hintId}>{reason}</Reason>
+          )}
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+};

@@ -571,6 +571,41 @@
   outline-style: none;
 }
 
+/*
+ * A List cell that edits in place (D-448, spec §4.5): under the pointer a 1px line 4px inside it, the field's lower edge in
+ * light and the box's edge in dark (each over 3:1 on the row's hover); the pointer's text cursor. While its editor is open the
+ * cell holds the focus colour's 2px inward edge on the editing fill, as the field over a title does.
+ */
+.work-type [data-edits] {
+  cursor: text;
+}
+.work-type [data-edits]:hover:not([data-editing])::after {
+  content: '';
+  position: absolute;
+  inset: var(--space-1);
+  border: var(--stroke-hairline) solid var(--check-edge);
+  border-radius: var(--radius-sm);
+  pointer-events: none;
+}
+:root[data-theme='light'] .work-type [data-edits]:hover:not([data-editing])::after {
+  border-color: var(--field-edge-bottom);
+}
+.work-type [data-editing='estimate'] {
+  background-color: var(--accent-soft);
+  box-shadow: var(--shadow-title-focus-inset);
+  @media (forced-colors: active) {
+    outline: var(--stroke-focus) solid Highlight;
+    outline-offset: calc(var(--stroke-focus) * -1);
+  }
+}
+/* Forced colours drop the inset edge a cell's field draws: a real 2px outline in the system's highlight, inward. */
+@utility cell-editor-forced {
+  @media (forced-colors: active) {
+    outline: var(--stroke-focus) solid Highlight;
+    outline-offset: calc(var(--stroke-focus) * -1);
+  }
+}
+
 /* A mark that is not there yet: shrunk and clear, so it springs in when its choice is made (a template's tick). */
 @utility mark-hidden {
   opacity: 0;
@@ -1320,8 +1355,15 @@
 .work-type input::-webkit-calendar-picker-indicator {
   outline: none;
 }
+/* Its focus named as the focus rule above names it, so it outweighs it: that rule's `[contenteditable]:not(…)` makes it the heavier. */
 .work-type :is(input, textarea, select).border-hairline[aria-invalid='true'],
-.work-type :is(input, textarea, select).border-hairline[aria-invalid='true']:focus {
+.work-type
+  :is(
+    input:not([type='checkbox'], [type='radio']),
+    textarea,
+    select,
+    [contenteditable]:not([contenteditable='false'])
+  ).border-hairline[aria-invalid='true']:is(:focus, :focus-within) {
   border-color: var(--pill-red-dot);
 }
 .work-type :is(input, textarea, select).border-hairline[aria-invalid='true']:focus {

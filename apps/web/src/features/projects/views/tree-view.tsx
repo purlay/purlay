@@ -132,9 +132,21 @@ import {
   ROW_GRID,
   SPANNING,
   chooseBoxClasses,
+  type CellEdits,
   type RowContext,
 } from './tree-row';
 import { usePhone } from '../../shell/narrow';
+import { codeOf, failureKey } from '../../../data/failure';
+import { timeWords } from '../estimate';
+import {
+  editableColumnsOf,
+  editsOnClick,
+  isEditableColumn,
+  itemLineFrom,
+  tabStep,
+  type EditableColumn,
+} from './cell-edit';
+import { inCellEditor, type EditEnd } from './cell-editor';
 
 /** How many changes of a stage's close go at once, and how often a batch may start: the server's ten writes a second. */
 const WRITES_PER_BATCH = 10;
@@ -1000,6 +1012,144 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       { parentId: parent.id, from: item.id },
     ]);
   };
+  // The cell edited in place (D-448): one at a time, by its item and column; its row draws the editor.
+  const [editing, setEditing] = useState<{
+    readonly itemId: string;
+    readonly column: EditableColumn;
+  } | null>(null);
+  const editable = useMemo(
+    () => editableColumnsOf(columns, work.rights.edit),
+    [columns, work.rights.edit],
+  );
+  // An edit whose row or column left what is drawn (a filter, a hidden column, rights taken away) is over: its editor, taken
+  // away with it, saved or said what it held; it does not come back with the row.
+  const editGone =
+    editing !== null && (!lineIndex.has(editing.itemId) || !editable.includes(editing.column));
+  useEffect(() => {
+    if (editGone) setEditing(null);
+  }, [editGone]);
+  /** Opens a cell's editor where this person edits that column in place. */
+  const startEdit = (itemId: string, column: EditableColumn): void => {
+    if (!editable.includes(column)) return;
+    setEditing({ itemId, column });
+  };
+  /** The item as the project holds it now, for a toast's action that runs later. */
+  const itemNow = (itemId: string): SnapshotItem | undefined =>
+    (latest.current.work.allItems ?? latest.current.work.items).find((each) => each.id === itemId);
+  /**
+   * Saves an edit, shown at once and sent guarded (`expectedUpdatedAt`, D-366): taken, it is said with its Undo; one that never
+   * reached the server puts the cell back and is said with Try again (spec §7); any other refusal is said beside the row.
+   */
+  const saveCell = (
+    item: SnapshotItem,
+    column: EditableColumn,
+    value: string | number | null,
+  ): void => {
+    const now = rowNow(item);
+    const key = itemKeyOf(work.project.key, now.number);
+    const change =
+      column === 'title'
+        ? typeof value === 'string' && value !== now.title
+          ? { shown: { title: value }, back: { title: now.title } }
+          : null
+        : typeof value !== 'string' && value !== now.estimateMinutes
+          ? { shown: { estimateMinutes: value }, back: { estimateMinutes: now.estimateMinutes } }
+          : null;
+    if (change === null) return;
+    actions.change(
+      now,
+      change.shown,
+      change.shown,
+      (end, failure) => {
+        if (end === 'accepted') {
+          show({
+            glyph: 'check',
+            message:
+              column === 'title'
+                ? t('projects.list.edit.titleSet', { key, value: String(value) })
+                : typeof value === 'number'
+                  ? t('projects.list.edit.estimateSet', { key, value: timeWords(t, value) })
+                  : t('projects.list.edit.estimateCleared', { key }),
+            actionLabel: t('projects.board.undo'),
+            onAction: (): void => {
+              const moved = itemNow(now.id);
+              if (moved !== undefined) actions.change(moved, change.back, change.back);
+            },
+          });
+          return;
+        }
+        if (failureKey(codeOf(failure)) !== 'failure.network') return;
+        show({
+          tone: 'error',
+          message: t(
+            column === 'title'
+              ? 'projects.list.edit.titleUnsent'
+              : 'projects.list.edit.estimateUnsent',
+            { key },
+          ),
+          actionLabel: t('projects.action.retry'),
+          onAction: (): void => {
+            const again = itemNow(now.id);
+            if (again !== undefined) latest.current.saveCell(again, column, value);
+          },
+        });
+      },
+      'by-view',
+    );
+  };
+  // Where an edit's end sends the focus, settled once the save is drawn: the item's row as it stands now.
+  const afterEdit = useRef<{
+    readonly itemId: string;
+    readonly column: EditableColumn;
+    readonly then: 'focus' | 'show';
+  } | null>(null);
+  useLayoutEffect(() => {
+    const pending = afterEdit.current;
+    if (pending === null) return;
+    afterEdit.current = null;
+    const at = lineIndex.get(pending.itemId);
+    if (at === undefined) return;
+    if (pending.then === 'focus') handle.current?.focusCell(at, pending.column);
+    else handle.current?.showRow(at);
+  });
+  /**
+   * An editor closed: by Enter or Escape the focus goes back to its cell; Tab and Shift+Tab save and open the next or the
+   * previous cell this person edits, on the next or the previous item's row past the row's ends; leaving it moves nothing.
+   */
+  const endEdit = (item: SnapshotItem, column: EditableColumn, how: EditEnd): void => {
+    setEditing((was) => (was?.itemId === item.id && was.column === column ? null : was));
+    const at = lineIndex.get(item.id);
+    if (how === 'away' || at === undefined) return;
+    const step =
+      how === 'tab' || how === 'shift-tab' ? tabStep(editable, column, how === 'shift-tab') : null;
+    // The next cell is the one the person saw beside this one; where it lands is read after the save is drawn, by its item,
+    // since a List sorted by the column edited moves the rows (D-448).
+    const to =
+      step === null
+        ? null
+        : step.row === 'same'
+          ? at
+          : itemLineFrom(lines, at, step.row === 'previous');
+    const line = to === null ? undefined : lines[to];
+    if (step === null || line?.kind !== 'item') {
+      afterEdit.current = { itemId: item.id, column, then: 'focus' };
+      return;
+    }
+    setEditing({ itemId: line.item.id, column: step.column });
+    afterEdit.current = { itemId: line.item.id, column: step.column, then: 'show' };
+  };
+  /** An editor taken away with an edit the server would refuse: said, as nothing was saved. */
+  const droppedCell = (item: SnapshotItem, column: EditableColumn): void => {
+    show({
+      tone: 'error',
+      message: t(
+        column === 'title'
+          ? 'projects.list.edit.titleDropped'
+          : 'projects.list.edit.estimateDropped',
+        { key: itemKeyOf(work.project.key, item.number) },
+      ),
+    });
+  };
   const latest = useRef({
     choose,
     open,
@@ -1010,6 +1160,9 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     moveStatus,
     addUnder,
     addTarget,
+    saveCell,
+    endEdit,
+    droppedCell,
   });
   latest.current = {
     choose,
@@ -1021,7 +1174,25 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     moveStatus,
     addUnder,
     addTarget,
+    saveCell,
+    endEdit,
+    droppedCell,
   };
+  // The List's side of a cell's editor: one object, so a row redraws only when its own edit changes (D-448).
+  const cellEdit = useMemo(
+    (): CellEdits => ({
+      save: (item, column, value): void => {
+        latest.current.saveCell(item, column, value);
+      },
+      end: (item, column, how): void => {
+        latest.current.endEdit(item, column, how);
+      },
+      dropped: (item, column): void => {
+        latest.current.droppedCell(item, column);
+      },
+    }),
+    [],
+  );
   const stageLatest = useRef({ open, reopen, measure, toggle, openStageLine });
   stageLatest.current = { open, reopen, measure, toggle, openStageLine };
   const stageActions = useMemo(
@@ -1093,6 +1264,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       columns,
       facesOnly,
       dayOf,
+      editable,
+      cellEdit,
     }),
     [
       rowWork,
@@ -1106,6 +1279,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       columns,
       facesOnly,
       dayOf,
+      editable,
+      cellEdit,
     ],
   );
 
@@ -1894,7 +2069,12 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                 }
                 onPointerDown={(event) => {
                   menu.pointerDown(event);
-                  drag.pointerDown(event, rowNow(item));
+                  // Carried only from its grip: a press on a cell is a click, which edits it (D-448).
+                  if (
+                    event.target instanceof Element &&
+                    event.target.closest('[data-drag-handle]') !== null
+                  )
+                    drag.pointerDown(event, rowNow(item));
                   hold.pointerDown(event, item.id);
                 }}
                 onPointerMove={hold.pointerMove}
@@ -1914,9 +2094,35 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                     choose(item.id);
                     return;
                   }
+                  // A plain click on a cell this person edits in place edits it; the title's opens the item, and a double
+                  // click edits it (spec §4.5, D-448).
+                  const column =
+                    event.target instanceof Element
+                      ? (event.target.closest('[data-cell]')?.getAttribute('data-cell') ?? null)
+                      : null;
+                  if (
+                    isEditableColumn(column) &&
+                    editsOnClick(column) &&
+                    editable.includes(column) &&
+                    !event.shiftKey &&
+                    !event.metaKey &&
+                    !event.ctrlKey &&
+                    !event.altKey
+                  ) {
+                    startEdit(item.id, column);
+                    return;
+                  }
                   actions.open(item.id);
                 }}
+                onDoubleClick={(event) => {
+                  if (!(event.target instanceof Element) || inCellEditor(event.target)) return;
+                  if (event.target.closest('[data-cell="title"]') === null) return;
+                  if (event.target.closest('button') !== null) return;
+                  startEdit(item.id, 'title');
+                }}
                 onKeyDown={(event) => {
+                  // A key typed in a cell's editor is the editor's alone (D-448): it never moves, chooses or opens the row.
+                  if (inCellEditor(event.target)) return;
                   // From the row's box, where a click leaves the focus, Escape lets the chosen rows go too (r3 S3).
                   if (
                     event.key === 'Escape' &&
@@ -1948,10 +2154,13 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                     !event.ctrlKey &&
                     !event.metaKey
                   ) {
-                    // The item in the panel, on the field of the cell asked where the panel opens one (Due); the cells
-                    // edit in place in their own release (plan PRs 8-9).
+                    // A cell this person edits in place opens its editor (D-448); any other opens the item in the panel, on
+                    // the field of the cell asked where the panel opens one (Due), until its editor comes (plan PR 9).
                     event.preventDefault();
-                    if (cellColumnOf(event.target) === 'due') actions.open(item.id, 'due');
+                    const column = cellColumnOf(event.target);
+                    if (isEditableColumn(column) && editable.includes(column))
+                      startEdit(item.id, column);
+                    else if (column === 'due') actions.open(item.id, 'due');
                     else actions.open(item.id);
                   } else if (isMenuKey(event)) {
                     event.preventDefault();
@@ -1988,10 +2197,9 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                 }}
                 className={cn(
                   attributes.className,
-                  // A held finger chooses the row on a phone: it selects no words on the way.
-                  'group focus-visible:-outline-offset-focus max-phone:select-none',
-                  // A row that can be carried says so under the pointer (addendum A4).
-                  draggable ? 'cursor-grab' : 'cursor-default',
+                  // A held finger chooses the row on a phone: it selects no words on the way. A row is carried from its grip
+                  // alone, which says so under the pointer (D-448).
+                  'group cursor-default focus-visible:-outline-offset-focus max-phone:select-none',
                 )}
                 {...placed}
               >
@@ -2004,6 +2212,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                   isChosen={isChosen}
                   stop={stop}
                   stopCell={stopCell}
+                  editing={editing?.itemId === item.id ? editing.column : null}
                   {...blockedProps(work, item.id)}
                   ctx={rowContext}
                 />

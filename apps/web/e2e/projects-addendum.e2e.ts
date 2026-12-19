@@ -15,7 +15,15 @@ import {
   recordMotion,
   startedMotion,
 } from './motion';
-import { addItem, itemRow, keyOf, makeProject, projectReady, snapshotOf } from './projects-world';
+import {
+  addItem,
+  gripX,
+  itemRow,
+  keyOf,
+  makeProject,
+  projectReady,
+  snapshotOf,
+} from './projects-world';
 import { WEBKIT_TAB, uniqueName } from './support';
 
 const toasts = (page: Page): Locator => page.locator('[data-work-toasts]');
@@ -277,12 +285,12 @@ for (const width of [1440, 1280] as const) {
       const from = await itemRow(page, 'Kira sözleşmesi').boundingBox();
       const to = await itemRow(page, 'Tadilat firması seçimi').boundingBox();
       if (from === null || to === null) throw new Error('rows not drawn');
-      // On the title: at 1280 Item is pinned at 40 % of the frame and its row tools sit at its end (D-433).
-      const GRAB_X = 200;
-      await page.mouse.move(from.x + GRAB_X, from.y + from.height / 2);
+      // On its grip, which a row is carried from alone (D-448).
+      const grabX = await gripX(page, 'Kira sözleşmesi');
+      await page.mouse.move(grabX, from.y + from.height / 2);
       await page.mouse.down();
-      await page.mouse.move(from.x + GRAB_X, from.y + from.height / 2 + 12, { steps: 3 });
-      await page.mouse.move(from.x + GRAB_X, to.y + to.height - 4, { steps: 6 });
+      await page.mouse.move(grabX, from.y + from.height / 2 + 12, { steps: 3 });
+      await page.mouse.move(grabX, to.y + to.height - 4, { steps: 6 });
       await page.mouse.up();
       await expect(
         toasts(page).getByText(`Moved ${keyOf(made.detail, { number: numbers[0] ?? null })}`),
@@ -299,9 +307,10 @@ for (const width of [1440, 1280] as const) {
       // Escape while carrying puts it back and asks for nothing.
       const again = await itemRow(page, 'Raf montajı').boundingBox();
       if (again === null) throw new Error('row not drawn');
-      await page.mouse.move(again.x + GRAB_X, again.y + again.height / 2);
+      const againX = await gripX(page, 'Raf montajı');
+      await page.mouse.move(againX, again.y + again.height / 2);
       await page.mouse.down();
-      await page.mouse.move(again.x + GRAB_X, again.y - 40, { steps: 4 });
+      await page.mouse.move(againX, again.y - 40, { steps: 4 });
       await page.keyboard.press('Escape');
       await page.mouse.up();
       expect(await orderUnderPlan(owner, tenant.workspaceId, made)).toEqual([
@@ -372,11 +381,13 @@ test('a carried row parts the rows: its place stands in the gap, the siblings it
   if (kira === null) throw new Error('rows not drawn');
   const tadilatWas = await topOf(page, 'Tadilat firması seçimi');
   const rafWas = await topOf(page, 'Raf montajı');
-  await page.mouse.move(kira.x + 300, kira.y + kira.height / 2);
+  // From its grip, which a row is carried from alone (D-448).
+  const kiraX = await gripX(page, 'Kira sözleşmesi');
+  await page.mouse.move(kiraX, kira.y + kira.height / 2);
   await page.mouse.down();
-  await page.mouse.move(kira.x + 300, kira.y + kira.height / 2 + 12, { steps: 3 });
+  await page.mouse.move(kiraX, kira.y + kira.height / 2 + 12, { steps: 3 });
   // Two rows lower, the pointer still down.
-  await page.mouse.move(kira.x + 300, kira.y + kira.height / 2 + 2 * kira.height, { steps: 8 });
+  await page.mouse.move(kiraX, kira.y + kira.height / 2 + 2 * kira.height, { steps: 8 });
   await expect.poll(() => animations(page)).toEqual([]);
   // The rows it passed are a row higher, each where the one above it was; its place stands in the gap under them.
   expect(await topOf(page, 'Tadilat firması seçimi')).toBeCloseTo(kira.y, 0);
@@ -487,10 +498,11 @@ test('Alt+↓ trades two rows by the same move; under reduced motion a drag and 
     .toEqual(['Kira sözleşmesi', 'Tadilat firması seçimi', 'Raf montajı']);
   const raf = await itemRow(page, 'Raf montajı').boundingBox();
   if (raf === null) throw new Error('rows not drawn');
-  await page.mouse.move(raf.x + 300, raf.y + raf.height / 2);
+  const rafX = await gripX(page, 'Raf montajı');
+  await page.mouse.move(rafX, raf.y + raf.height / 2);
   await page.mouse.down();
-  await page.mouse.move(raf.x + 300, raf.y + raf.height / 2 - 12, { steps: 3 });
-  await page.mouse.move(raf.x + 300, raf.y + raf.height / 2 - 2 * raf.height, { steps: 8 });
+  await page.mouse.move(rafX, raf.y + raf.height / 2 - 12, { steps: 3 });
+  await page.mouse.move(rafX, raf.y + raf.height / 2 - 2 * raf.height, { steps: 8 });
   // The carry engaged: its place stood in the gap and arrived by the calm fade.
   await expect(page.locator('[data-item-row][aria-hidden="true"]')).toHaveCount(1);
   await page.keyboard.press('Escape');

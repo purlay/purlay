@@ -4,6 +4,7 @@ import { closeIntegrationDatabase, withRollback, type Executor } from '@purlay/d
 import { messageId, type ServerFrame } from '@purlay/types';
 import { aRoom, type Room } from '../../../testing/rooms';
 import { linkFile } from '../../../testing/sent-files';
+import { countStatements } from '../../../testing/statement-counter';
 import { requireOwnUpload } from '../../../modules/attachments/readable';
 import { entitledTo, requireWorkspaceMembership } from '../../../platform/tenancy';
 import { AppError } from '../../../platform/errors';
@@ -240,14 +241,7 @@ describe('integration: restricted workspace guests', () => {
       const later = await requireChannelById(db, laterId, room.channelId);
       const message = await readBuilt(db, id);
       if (message === undefined) throw new Error('Missing live message fixture');
-      let statements = 0;
-      const counted = db.withPlugin({
-        transformQuery: (args) => args.node,
-        transformResult: (args) => {
-          statements += 1;
-          return Promise.resolve(args.result);
-        },
-      });
+      const { db: counted, count: statements } = countStatements(db);
       const scopes = liveChannelScope();
       const a = scopes(counted, first);
       const b = scopes(counted, later);
@@ -273,7 +267,7 @@ describe('integration: restricted workspace guests', () => {
           b.accepts(frame, signal),
         ]),
       ).toEqual([true, true, false]);
-      expect(statements).toBe(1);
+      expect(statements()).toBe(1);
       const oldId = messageId(new Date(since.getTime() - 1_000));
       await db
         .insertInto('messages')
@@ -300,7 +294,7 @@ describe('integration: restricted workspace guests', () => {
           signal,
         ),
       ).toBe(false);
-      expect(statements).toBe(2);
+      expect(statements()).toBe(2);
     });
   });
 
@@ -400,21 +394,14 @@ describe('integration: restricted workspace guests', () => {
         .where('user_id', '=', userId)
         .execute();
       const later = await requireChannelById(db, userId, room.channelId);
-      let queries = 0;
-      const counted = db.withPlugin({
-        transformQuery: (args) => {
-          queries += 1;
-          return args.node;
-        },
-        transformResult: (args) => Promise.resolve(args.result),
-      });
+      const { db: counted, count: queries } = countStatements(db);
       const scopes = liveChannelScope();
       const a = scopes(counted, first).expiry;
       const b = scopes(counted, later).expiry;
       if (a === undefined || b === undefined) throw new Error('Missing expiry scopes');
       const signal = new AbortController().signal;
       expect(await Promise.all([a.recheck(signal), b.recheck(signal)])).toEqual([true, true]);
-      expect(queries).toBe(1);
+      expect(queries()).toBe(1);
       const other = await aRoom(db, ['owner']);
       await db
         .insertInto('workspace_members')
@@ -444,7 +431,7 @@ describe('integration: restricted workspace guests', () => {
         false,
         true,
       ]);
-      expect(queries).toBe(3);
+      expect(queries()).toBe(3);
     });
   });
 

@@ -40,6 +40,7 @@ export const SelectionBar = ({
   label,
   onClear,
   failure,
+  above,
   children,
 }: {
   readonly count: number;
@@ -47,10 +48,12 @@ export const SelectionBar = ({
   readonly label: string;
   readonly onClear: () => void;
   readonly failure?: BarFailure | null;
+  /** How far above its place at a desk it stands, in px: over the List's totals, so they stay in sight (spec §4.5). */
+  readonly above?: number | undefined;
   readonly children: React.ReactNode;
 }): React.JSX.Element => {
   const { t } = useI18n();
-  useToastsAboveBar();
+  useToastsAboveBar(above);
   const counted = t('projects.list.selected', { count });
   // The status region is drawn empty and filled after: a region that arrives with its words is often not read out.
   const [spoken, setSpoken] = useState('');
@@ -63,6 +66,9 @@ export const SelectionBar = ({
       role="toolbar"
       aria-label={label}
       data-selection-bar=""
+      style={
+        above === undefined ? undefined : { bottom: `calc(var(--space-6) + ${String(above)}px)` }
+      }
       onKeyDown={(event) => {
         if (event.key !== 'Escape' || event.defaultPrevented) return;
         event.preventDefault();

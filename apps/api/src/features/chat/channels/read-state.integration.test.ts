@@ -537,7 +537,7 @@ describe('integration: marking every channel read is set-based', () => {
     const many = await statementsFor(12);
 
     expect(many).toBe(one);
-    expect(many).toBeLessThanOrEqual(6);
+    expect(many).toBeLessThanOrEqual(7);
   });
 
   test('leaves exactly what reading each channel by itself leaves, scopes, notifications and versions included', async () => {

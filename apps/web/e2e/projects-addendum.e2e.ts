@@ -812,3 +812,39 @@ test('on a phone the view options, Add view and a row’s expand each take a 44 
     );
   }
 });
+
+test('on a phone the item panel opened by its address lands without its description moving', async ({
+  page,
+  signIn,
+  api,
+  tenant,
+}) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const owner = api('dogancan');
+  const { made, ids } = await threeTasks(owner, tenant, 'Telefon panel');
+  const [item] = ids;
+  await signIn();
+  // The project's items are held, so the panel stays in the shape it has before its item has come long enough to be
+  // measured, not for the few milliseconds a fast server leaves it.
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(/\/projects\/[^/?]+\/items(\?.*)?$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto(`${made.path}?item=${String(item)}`);
+  const description = page.getByRole('region', { name: 'Description' });
+  await expect(page.locator('[data-description-waiting]')).toBeVisible();
+  const waiting = await description.boundingBox();
+  release();
+  await expect(page.locator('[data-description-waiting]')).toHaveCount(0);
+  await expect(description).toBeVisible();
+  const read = await description.boundingBox();
+  if (waiting === null || read === null) throw new Error('the description is not drawn');
+  // The property rows above it are a finger's 44 tall on a phone, waiting or read: were the waiting ones the desk's 32, the
+  // description would sit 12 px per row higher while waiting and drop when the item came.
+  expect(read.y).toBe(waiting.y);
+});

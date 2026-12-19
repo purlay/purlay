@@ -33,8 +33,15 @@ import type { BlockedEntry } from '../blocking';
 export type ChangeEnd = 'accepted' | 'refused';
 
 /**
+ * How a change that never reached the server (the connection's failure) is said: beside its row, as every refusal is, or by
+ * the view that asked, which offers Try again in its own toast (a cell edited in place, D-448).
+ */
+type UnsentSaid = 'beside-row' | 'by-view';
+
+/**
  * A change a view asks for: what the row shows at once, and what is sent; `then` hears how it ended, so what says a change
- * was made (a toast with Undo) waits for the server to take it, and a refusal is never first told as a success.
+ * was made (a toast with Undo) waits for the server to take it, and a refusal is never first told as a success. A refusal
+ * comes with its failure, for the view that says it itself (`unsent`).
  */
 export type ItemChange = (
   item: SnapshotItem,
@@ -48,12 +55,14 @@ export type ItemChange = (
       | 'priority'
       | 'startsOn'
       | 'dueOn'
+      | 'estimateMinutes'
       | 'parentId'
       | 'rank'
     >
   >,
   request: UpdateWorkItemRequest,
-  then?: (end: ChangeEnd) => void,
+  then?: (end: ChangeEnd, failure?: unknown) => void,
+  unsent?: UnsentSaid,
 ) => void;
 
 /**

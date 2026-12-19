@@ -812,7 +812,7 @@ const WorkScreen = ({
     return overdueKept.current.count;
   }, [shape, allItems, today]);
   const change: ItemChange = useCallback(
-    (item, shown, request: UpdateWorkItemRequest, then) => {
+    (item, shown, request: UpdateWorkItemRequest, then, unsent = 'beside-row') => {
       if (shape === undefined) return;
       note(item.id, null);
       const fieldWords = (fields: readonly string[]): string =>
@@ -831,8 +831,11 @@ const WorkScreen = ({
           void client.invalidateQueries({
             queryKey: projectSnapshotKey(workspace.id, projectId),
           });
-        if (outcome.kind === 'refused') {
-          then?.('refused');
+        const unsentNow =
+          outcome.kind === 'refused' && failureKey(codeOf(outcome.failure)) === 'failure.network';
+        if (outcome.kind === 'refused') then?.('refused', outcome.failure);
+        // The view that asked says a change that never left in its own toast, with Try again: not twice (D-448).
+        if (outcome.kind === 'refused' && !(unsentNow && unsent === 'by-view')) {
           const { words, more } = refusalLines(
             t,
             describe,
@@ -847,14 +850,13 @@ const WorkScreen = ({
               ? { ...outcome.failure.blocked, shown, request }
               : undefined;
           note(item.id, words, true, more ?? undefined, blocked);
-          if (failureKey(codeOf(outcome.failure)) === 'failure.network')
-            offlineNotes.current.add(item.id);
+          if (unsentNow) offlineNotes.current.add(item.id);
         } else if (outcome.kind === 'conflict') {
           // Somebody else's write is never overwritten unseen: a change that touched none of their fields is sent again;
           // one that did is left as theirs, and said beside the row.
           const { theirs, both } = conflictOf(outcome.shown, outcome.current, request);
           // Sent again, its end is the second send's; kept as theirs, it was not taken.
-          if (both.length === 0) change(outcome.current, shown, request, then);
+          if (both.length === 0) change(outcome.current, shown, request, then, unsent);
           else then?.('refused');
           if (theirs.length > 0) {
             const by = members?.find(
@@ -870,7 +872,7 @@ const WorkScreen = ({
                   }),
             );
           }
-        } else if (outcome.changedElsewhere.length > 0) {
+        } else if (outcome.kind === 'settled' && outcome.changedElsewhere.length > 0) {
           const fields = fieldWords(outcome.changedElsewhere);
           const by = members?.find((member) => member.user.id === outcome.changedBy)?.user;
           note(
@@ -1018,8 +1020,8 @@ const WorkScreen = ({
         setAsk(what === undefined ? null : { what, at: asks.current });
         latestActions.current.go({ [ITEM_PARAM]: itemId });
       },
-      change: (item, shownFields, request, then): void => {
-        latestActions.current.change(item, shownFields, request, then);
+      change: (item, shownFields, request, then, unsent): void => {
+        latestActions.current.change(item, shownFields, request, then, unsent);
       },
       openLinked: (itemId, linkedProjectId): void => {
         if (linkedProjectId === projectId) {

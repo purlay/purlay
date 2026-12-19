@@ -492,7 +492,9 @@ jobs:
     # again a second pass, which cancelled the job at 20. The second and third shards are the projects' 5 000-item world,
     # in two files because its one file was the longest leg of the run (7.7 minutes of measuring against 4.5 for the
     # first shard); the narrow projects do not measure it, so they keep one leg, as `exclude` says. The suite has two
-    # shards (`matrix.shard`), the third is a measuring leg only and so is `include`d, not listed.
+    # shards (`matrix.shard`), the third is a measuring leg only and so is `include`d, not listed. A measuring leg whose
+    # numbers regressed twice measures main's code as a third pass (D-443): a shard-2 pass took 4.4 to 5.3 minutes, so on the
+    # slow runner that needs it three passes and main's install come to about 18 minutes, and the measuring legs get 25.
     strategy:
       fail-fast: false
       matrix:
@@ -514,7 +516,7 @@ jobs:
             part: measurements
             shard: 3
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: ${{ matrix.part == 'measurements' && 25 || 20 }}
     permissions:
       contents: read
       # The runs, caches and artifacts a proof is checked against (D-399, `scripts/ci-proof.ts`).
@@ -528,6 +530,8 @@ jobs:
         with:
           # No job pushes; the token stays out of .git/config where later steps could read it.
           persist-credentials: false
+          # The weekly run's measurements read the commit before main's head, as main (D-443).
+          fetch-depth: ${{ github.event_name == 'schedule' && 2 || 1 }}
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
@@ -609,7 +613,8 @@ jobs:
       # Cold load, keystroke to paint and the channel switch (D-49), as the tests above measured
       # them: blocking on a regression against the slowest of main's last runs of this project, never on the line,
       # which a hosted runner sits far above. A regression is measured again, alone, and fails only if it
-      # repeats (`--remeasure`, D-227). Kept and shared as the latency budgets are (#73).
+      # repeats (`--remeasure`, D-227) and is past main measured on this runner too (D-443). Kept and shared as the
+      # latency budgets are (#73).
       - name: the last browser measurement on main
         id: baseline
         if: matrix.part == 'measurements'
@@ -649,14 +654,72 @@ jobs:
           PURLAY_E2E_MEASURING_SHARD: ${{ matrix.shard }}
 
       - name: the browser budgets hold against main's last measurement
+        id: budget
         if: matrix.part == 'measurements' && steps.unchanged.outputs.unchanged != 'true'
-        run: bun run budget:browser -- --project ${{ matrix.project }} --shard ${{ matrix.shard }} --keep .budget/browser-${{ matrix.project }}.json --remeasure
+        run: bun run budget:browser -- --project ${{ matrix.project }} --shard ${{ matrix.shard }} --keep .budget/browser-${{ matrix.project }}.json --remeasure --needs-main
+      # Numbers that regressed on both looks are judged once more, against main measured on this same runner (D-443, #1933):
+      # main's kept runs were measured on other machines, and a slow one measured the projects' List at three times them,
+      # twice, with no change to the projects. A slow machine slows main as much; a slower change is slower than main
+      # wherever it runs. Main is the commit `api-measurements` measures as main (`ci:latency-reference`): a pull request's
+      # base, a queue entry's group base, a push the last commit whose push passed these measurements, so a regression that
+      # reached main is still measured against the code before it. Only a run that regressed twice pays for these steps.
+      - name: the last commit whose push passed these measurements
+        if: matrix.part == 'measurements' && steps.budget.outputs.main == 'true' && github.event_name == 'push'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .budget/browser-passed
+          key: budget-browser-passed-s${{ matrix.shard }}-${{ matrix.project }}-${{ github.sha }}
+          restore-keys: budget-browser-passed-s${{ matrix.shard }}-${{ matrix.project }}-
+      - name: which commit is main for the browser comparison
+        id: reference
+        if: matrix.part == 'measurements' && steps.budget.outputs.main == 'true'
+        env:
+          EVENT: ${{ github.event_name }}
+          PULL_REQUEST_BASE: ${{ github.event.pull_request.base.sha }}
+          MERGE_GROUP_BASE: ${{ github.event.merge_group.base_sha }}
+          BEFORE: ${{ github.event.before }}
+          PASSED_FILE: .budget/browser-passed
+        run: bun run ci:latency-reference
+      - name: check out main's browser comparison source
+        if: matrix.part == 'measurements' && steps.budget.outputs.main == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.reference.outputs.commit }}
+          path: .budget/main-source
+          persist-credentials: false
+      - name: install main's pinned browser dependencies
+        if: matrix.part == 'measurements' && steps.budget.outputs.main == 'true'
+        working-directory: .budget/main-source
+        run: bun install --frozen-lockfile
+      - name: main's browser measurements, alone on this runner
+        if: matrix.part == 'measurements' && steps.budget.outputs.main == 'true'
+        working-directory: .budget/main-source
+        run: bun run test:e2e -- --workers=1
+        env:
+          PURLAY_E2E_PROJECT: ${{ matrix.project }}
+          PURLAY_E2E_PERFORMANCE: only
+          PURLAY_E2E_MEASURING_SHARD: ${{ matrix.shard }}
+      - name: the browser budgets hold against main measured on this runner
+        if: matrix.part == 'measurements' && steps.budget.outputs.main == 'true'
+        run: bun run budget:browser -- --project ${{ matrix.project }} --shard ${{ matrix.shard }} --keep .budget/browser-${{ matrix.project }}.json --main .budget/main-source/apps/web/test-results/performance
       - name: keep this measurement as main's baseline
         if: matrix.part == 'measurements' && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.unchanged.outputs.unchanged != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .budget/browser-${{ matrix.project }}.json
           key: budget-browser-s${{ matrix.shard }}-${{ matrix.project }}-${{ github.sha }}
+      - name: write this commit as the last whose push passed these measurements
+        if: matrix.part == 'measurements' && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.unchanged.outputs.unchanged != 'true'
+        env:
+          COMMIT: ${{ github.sha }}
+          PASSED_FILE: .budget/browser-passed
+        run: bun run ci:latency-reference -- --passed
+      - name: keep this commit as the last whose push passed these measurements
+        if: matrix.part == 'measurements' && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.unchanged.outputs.unchanged != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .budget/browser-passed
+          key: budget-browser-passed-s${{ matrix.shard }}-${{ matrix.project }}-${{ github.sha }}
 
       # The proof the next run looks for (D-399): kept only when this leg did its work, and it succeeded.
       - name: keep a proof that this leg passed on these inputs

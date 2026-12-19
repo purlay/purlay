@@ -84,6 +84,14 @@ export const REPO: readonly Mutation[] = [
     tests: ['scripts/board-workflow.test.ts'],
   },
   {
+    id: 'browser-budget-never-asks-for-main',
+    why: 'a change measured slower twice on a slow runner fails without main being measured on that runner, as an unchanged one did on #1929 and #1934 (D-443)',
+    file: '.github/workflows/ci.yml',
+    find: ' --remeasure --needs-main',
+    replace: ' --remeasure',
+    tests: ['scripts/browser-measurement.test.ts'],
+  },
+  {
     id: 'browser-budget-never-measures-again',
     why: 'the pipeline judges one measurement, and a runner’s bad minute fails a change that cannot have moved a screen (D-227)',
     file: '.github/workflows/ci.yml',
@@ -180,6 +188,14 @@ export const REPO: readonly Mutation[] = [
     tests: ['scripts/environment.test.ts'],
   },
   {
+    id: 'browser-main-measured-another-shard',
+    why: 'main is measured on the runner with every measuring file rather than the shard the change was, and the leg runs out of time judging nothing it owns (D-443)',
+    file: '.github/workflows/ci.yml',
+    find: '          PURLAY_E2E_MEASURING_SHARD: ${{ matrix.shard }}\n      - name: the browser budgets hold against main measured',
+    replace: '      - name: the browser budgets hold against main measured',
+    tests: ['scripts/browser-measurement.test.ts'],
+  },
+  {
     id: 'browser-measured-inside-the-parallel-run',
     why: 'the measuring tests run inside the parallel suite again, and another worker competes for the runner while they measure (D-227)',
     file: '.github/workflows/ci.yml',
@@ -191,8 +207,8 @@ export const REPO: readonly Mutation[] = [
     id: 'browser-measurements-alone-on-every-worker',
     why: 'the measurements run apart from the suite but on every worker, competing with each other for the runner (D-227)',
     file: '.github/workflows/ci.yml',
-    find: 'run: bun run test:e2e -- --workers=1',
-    replace: 'run: bun run test:e2e -- --workers=2',
+    find: "steps.unchanged.outputs.unchanged != 'true'\n        run: bun run test:e2e -- --workers=1",
+    replace: "steps.unchanged.outputs.unchanged != 'true'\n        run: bun run test:e2e -- --workers=2",
     tests: ['scripts/browser-measurement.test.ts'],
   },
   {

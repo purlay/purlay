@@ -18,6 +18,9 @@ export const fieldClasses = cn('h-input rounded-row px-3', FIELD_LOOK);
 /** A small dialog's field (addendum Q6): as tall as the dialog's primary, 36, its corners a control's. */
 export const compactFieldClasses = cn('h-primary rounded-md px-3', FIELD_LOOK);
 
+/** A popover's field (a List cell's estimate, D-448): a control's height in a 200px card, its padding a control's too. */
+export const popoverFieldClasses = cn('h-control rounded-md px-2', FIELD_LOOK);
+
 /**
  * A toolbar's search: a field like every other in Projects (D-400), its fill and its soft edge at a toolbar's height, white
  * with the accent edge when focused; the fill keeps it a field beside the white buttons. A search glyph sits in its left padding.

@@ -18,6 +18,8 @@ import type { Note, ProjectWork, WorkActions, WorkView } from './project-views';
 import { Assignee, Person, StatusMenu } from './row-parts';
 import type { Line } from './tree-lines';
 import { timeWords } from '../estimate';
+import { editsOnClick, type EditableColumn } from './cell-edit';
+import { EstimateEditor, TitleEditor, type EditEnd } from './cell-editor';
 
 /** The box's column and a status pill's, as a carried row and a phone's row draw them: the desk's grid sizes its own. */
 const COL = {
@@ -103,7 +105,25 @@ export interface RowContext {
   readonly facesOnly: ReadonlySet<string>;
   /** The day an instant falls on in the workspace's zone (`useWorkspaceDays`), read once for every row. */
   readonly dayOf: (instant: string) => string;
+  /** The columns drawn whose cells this person edits in place (`editableColumnsOf`, D-448); none on a phone or without rights. */
+  readonly editable: readonly EditableColumn[];
+  /** What a cell's editor does with its edit: saves it, ends (the List places the focus), or says one that could not be kept. */
+  readonly cellEdit: CellEdits;
 }
+
+/** The List's side of a cell's editor (`tree-view.tsx`): stable across draws, so a row redraws only when its own edit changes. */
+export interface CellEdits {
+  readonly save: (
+    item: SnapshotItem,
+    column: EditableColumn,
+    value: string | number | null,
+  ) => void;
+  readonly end: (item: SnapshotItem, column: EditableColumn, how: EditEnd) => void;
+  readonly dropped: (item: SnapshotItem, column: EditableColumn) => void;
+}
+
+/** The columns whose cells nobody edits: who made and last changed an item, and when. */
+const NEVER_EDITED: ReadonlySet<string> = new Set(['createdBy', 'editedBy', 'edited']);
 
 export const NO_ITEMS: readonly SnapshotItem[] = [];
 
@@ -118,6 +138,8 @@ interface RowBodyProps {
   readonly stop: 0 | -1;
   /** The column whose cell holds the grid's tab stop (D-446): only ever on the row with the stop, else none. */
   readonly stopCell: string | null;
+  /** The column whose cell is being edited in place (D-448): only ever on the row edited, else none. */
+  readonly editing: EditableColumn | null;
   /** How many open items block it (0: not blocked), and the first of them as a line names it (plan G2.6). */
   readonly blockedCount: number;
   readonly firstBlocker: string;
@@ -142,6 +164,7 @@ const sameRow = (a: RowBodyProps, b: RowBodyProps): boolean =>
   a.isChosen === b.isChosen &&
   a.stop === b.stop &&
   a.stopCell === b.stopCell &&
+  a.editing === b.editing &&
   a.blockedCount === b.blockedCount &&
   a.firstBlocker === b.firstBlocker &&
   a.blocksCount === b.blocksCount &&
@@ -171,6 +194,7 @@ export const RowBody = memo(function RowBody({
   isChosen,
   stop,
   stopCell,
+  editing,
   blockedCount,
   firstBlocker,
   blocksCount,
@@ -184,12 +208,30 @@ export const RowBody = memo(function RowBody({
     columns === null ? undefined : columns.indexOf(column) + 1;
   /**
    * What a cell the keys walk carries (D-446): its column, and the tab stop while it holds it. Only the cell with the stop is
-   * focusable, so a press on the row focuses the row, as it did; none where the row is no table of columns.
+   * focusable, so a press on the row focuses the row, as it did; none where the row is no table of columns. A cell this person
+   * edits in place says so under the pointer (`data-edits`) and while its editor is open (`data-editing`); one nobody may
+   * change here is read-only to a screen reader (D-448).
    */
-  const walked = (column: string): { readonly 'data-cell'?: string; readonly tabIndex?: 0 } =>
+  const walked = (
+    column: string,
+  ): {
+    readonly 'data-cell'?: string;
+    readonly 'data-edits'?: '';
+    readonly 'data-editing'?: string;
+    readonly 'aria-readonly'?: true;
+    readonly tabIndex?: 0;
+  } =>
     columns === null
       ? {}
-      : { 'data-cell': column, ...(stopCell === column ? { tabIndex: 0 as const } : {}) };
+      : {
+          'data-cell': column,
+          ...(ctx.editable.some((each) => each === column && editsOnClick(each))
+            ? { 'data-edits': '' }
+            : {}),
+          ...(editing === column ? { 'data-editing': column } : {}),
+          ...(!work.rights.edit || NEVER_EDITED.has(column) ? { 'aria-readonly': true } : {}),
+          ...(stopCell === column ? { tabIndex: 0 as const } : {}),
+        };
   // The row's own item as the held snapshot has it now: a change of it is drawn here in the change's own task (D-369).
   const item = useSnapshotRow(ctx.workspaceId, work.project.id, line.item);
   const due = item.dueOn;
@@ -197,6 +239,23 @@ export const RowBody = memo(function RowBody({
   const done = item.state === 'done';
   const key = keyOf(item);
   const childrenDone = children.filter((child) => child.state === 'done').length;
+  /** An editor of this row's cell: its item, its key, and the List's side of it for the column it edits. */
+  const editorOf = (column: EditableColumn): React.ComponentProps<typeof TitleEditor> => ({
+    item,
+    itemKey: key,
+    onSave: (value): void => {
+      ctx.cellEdit.save(item, column, value);
+    },
+    onEnd: (how): void => {
+      ctx.cellEdit.end(item, column, how);
+    },
+    onDropped: (): void => {
+      ctx.cellEdit.dropped(item, column);
+    },
+  });
+  // Where the List shows its manual order at a desk, a row is carried from its glyph, which turns into a grip under the
+  // pointer: a press anywhere else on the row is a click (a cell edits, the title opens), never the start of a drag (D-448).
+  const handled = ctx.order === 'ready' && columns !== null;
   // A phone's row is the box, the title with its line under it, and the status pill: no table of columns (D-429).
   const phoneColumns = hidden.has('status') ? PHONE_COLUMNS : PHONE_COLUMNS_STATUS;
   /** A cell by its column's key: the box, Item, then the fields (`list-columns.ts`). */
@@ -304,85 +363,114 @@ export const RowBody = memo(function RowBody({
             )}
             <span className="flex min-w-0 flex-1 flex-col gap-0-5">
               <span className="flex min-w-0 items-center gap-2 max-phone:flex-wrap">
-                <WorkGlyph
-                  name="task"
-                  size={line.depth === 1 ? 'md' : 'sm'}
-                  className={cn('text-ink-tertiary', phoneChoosingOff)}
-                />
+                {handled ? (
+                  <span
+                    data-drag-handle=""
+                    aria-hidden="true"
+                    // Its press as tall as the row's middle and out to half the gaps beside it: a grip is pointer-only (spec §11).
+                    className="relative grid shrink-0 cursor-grab place-items-center text-ink-tertiary after:absolute after:-inset-x-1 after:-inset-y-2 active:cursor-grabbing"
+                  >
+                    <WorkGlyph
+                      name="task"
+                      size={line.depth === 1 ? 'md' : 'sm'}
+                      className="transition-opacity duration-hover ease-standard group-hover:opacity-0"
+                    />
+                    <WorkGlyph
+                      name="grip"
+                      size={line.depth === 1 ? 'md' : 'sm'}
+                      className="absolute opacity-0 transition-opacity duration-hover ease-standard group-hover:opacity-100"
+                    />
+                  </span>
+                ) : (
+                  <WorkGlyph
+                    name="task"
+                    size={line.depth === 1 ? 'md' : 'sm'}
+                    className={cn('text-ink-tertiary', phoneChoosingOff)}
+                  />
+                )}
                 {key === '' ? null : (
                   <span className="min-w-key shrink-0 text-fine-loose text-ink-tertiary tabular-nums">
                     {key}
                   </span>
                 )}
-                <span
-                  className={cn(
-                    // On a phone a title wraps; in a windowed List, whose rows are one height, at two lines at most (G0c UX-H2).
-                    'min-w-0 truncate max-phone:flex-1 max-phone:basis-0 max-phone:whitespace-normal max-phone:[[data-windowed]_&]:line-clamp-2',
-                    done ? 'text-ink-tertiary' : 'text-ink',
-                  )}
-                  title={item.title}
-                >
-                  {item.title}
-                </span>
-                {blockedCount > 0 ? (
-                  <BlockedChip itemId={item.id} count={blockedCount} className={phoneOff} />
-                ) : null}
-                {/* With the panel open the title keeps its room: Blocks is the quieter fact, and goes first. */}
-                {blocksCount > 0 && !opened ? (
-                  <BlocksChip count={blocksCount} className={phoneOff} />
-                ) : null}
-                {blockedCount > 0 ? (
-                  <VisuallyHidden>{blockedSentence(t, firstBlocker, blockedCount)}</VisuallyHidden>
-                ) : null}
-                {blocksCount > 0 ? (
-                  <VisuallyHidden>{blocksSentence(t, blocksCount)}</VisuallyHidden>
-                ) : null}
-                {children.length > 0 && (
-                  <span
-                    title={t('projects.list.subDone')}
-                    className="inline-flex shrink-0 items-center gap-1 text-fine-loose text-ink-tertiary tabular-nums"
-                  >
-                    <WorkGlyph name="sub" size="xs" />
-                    {`${format.number(childrenDone)}/${format.number(children.length)}`}
-                  </span>
-                )}
-                {item.commentCount > 0 && (
-                  <span
-                    className={cn(
-                      'inline-flex shrink-0 items-center gap-1 text-fine-loose text-ink-tertiary tabular-nums',
-                      phoneOff,
-                    )}
-                  >
-                    <WorkGlyph name="comment" size="xs" />
-                    <span aria-hidden="true">{format.number(item.commentCount)}</span>
-                    <VisuallyHidden>
-                      {t('projects.list.comments', { count: item.commentCount })}
-                    </VisuallyHidden>
-                  </span>
-                )}
-                {noted !== undefined && !noted.refused ? (
-                  <span
-                    className="min-w-0 truncate text-fine-loose text-pill-amber-ink"
-                    title={noted.words}
-                  >
-                    {noted.words}
-                  </span>
-                ) : noted?.refused === true && noted.blocked === undefined ? (
-                  <span
-                    className="min-w-0 truncate text-fine-loose text-pill-red-ink"
-                    title={noted.words}
-                  >
-                    {noted.words}
-                  </span>
+                {/* Edited, the title's field takes the title's place and what follows it, to the cell's end (spec §7). */}
+                {editing === 'title' ? (
+                  <TitleEditor {...editorOf('title')} />
                 ) : (
-                  !line.expanded &&
-                  line.overdueBelow > 0 && (
-                    // On a phone it is said on the line under the title, beside the date (G0c UX-H2): beside the title it took a
-                    // line of its own, and a windowed row has room for two.
-                    <span className={cn(pillLook('red', 'sm'), 'shrink-0', phoneOff)}>
-                      {t('projects.work.overdueBelow', { count: line.overdueBelow })}
+                  <>
+                    <span
+                      className={cn(
+                        // On a phone a title wraps; in a windowed List, whose rows are one height, at two lines at most (G0c UX-H2).
+                        'min-w-0 truncate max-phone:flex-1 max-phone:basis-0 max-phone:whitespace-normal max-phone:[[data-windowed]_&]:line-clamp-2',
+                        done ? 'text-ink-tertiary' : 'text-ink',
+                      )}
+                      title={item.title}
+                    >
+                      {item.title}
                     </span>
-                  )
+                    {blockedCount > 0 ? (
+                      <BlockedChip itemId={item.id} count={blockedCount} className={phoneOff} />
+                    ) : null}
+                    {/* With the panel open the title keeps its room: Blocks is the quieter fact, and goes first. */}
+                    {blocksCount > 0 && !opened ? (
+                      <BlocksChip count={blocksCount} className={phoneOff} />
+                    ) : null}
+                    {blockedCount > 0 ? (
+                      <VisuallyHidden>
+                        {blockedSentence(t, firstBlocker, blockedCount)}
+                      </VisuallyHidden>
+                    ) : null}
+                    {blocksCount > 0 ? (
+                      <VisuallyHidden>{blocksSentence(t, blocksCount)}</VisuallyHidden>
+                    ) : null}
+                    {children.length > 0 && (
+                      <span
+                        title={t('projects.list.subDone')}
+                        className="inline-flex shrink-0 items-center gap-1 text-fine-loose text-ink-tertiary tabular-nums"
+                      >
+                        <WorkGlyph name="sub" size="xs" />
+                        {`${format.number(childrenDone)}/${format.number(children.length)}`}
+                      </span>
+                    )}
+                    {item.commentCount > 0 && (
+                      <span
+                        className={cn(
+                          'inline-flex shrink-0 items-center gap-1 text-fine-loose text-ink-tertiary tabular-nums',
+                          phoneOff,
+                        )}
+                      >
+                        <WorkGlyph name="comment" size="xs" />
+                        <span aria-hidden="true">{format.number(item.commentCount)}</span>
+                        <VisuallyHidden>
+                          {t('projects.list.comments', { count: item.commentCount })}
+                        </VisuallyHidden>
+                      </span>
+                    )}
+                    {noted !== undefined && !noted.refused ? (
+                      <span
+                        className="min-w-0 truncate text-fine-loose text-pill-amber-ink"
+                        title={noted.words}
+                      >
+                        {noted.words}
+                      </span>
+                    ) : noted?.refused === true && noted.blocked === undefined ? (
+                      <span
+                        className="min-w-0 truncate text-fine-loose text-pill-red-ink"
+                        title={noted.words}
+                      >
+                        {noted.words}
+                      </span>
+                    ) : (
+                      !line.expanded &&
+                      line.overdueBelow > 0 && (
+                        // On a phone it is said on the line under the title, beside the date (G0c UX-H2): beside the title it took a
+                        // line of its own, and a windowed row has room for two.
+                        <span className={cn(pillLook('red', 'sm'), 'shrink-0', phoneOff)}>
+                          {t('projects.work.overdueBelow', { count: line.overdueBelow })}
+                        </span>
+                      )
+                    )}
+                  </>
                 )}
               </span>
               <span className="hidden items-center gap-2 text-fine text-ink-tertiary tabular-nums max-phone:flex">
@@ -403,15 +491,19 @@ export const RowBody = memo(function RowBody({
                 <Assignee work={work} item={item} named={false} />
               </span>
             </span>
-            {/* A refusal beside the title has the room the quick actions would cover (G0 minor 11). */}
+            {/* A refusal beside the title has the room the quick actions would cover (G0 minor 11), and so has its field. */}
             {opened || noted?.refused === true ? null : (
               <div
                 role="group"
                 aria-label={t('projects.list.quick')}
                 // Only the buttons take a click (G0 minor 8): the space around them is the row's, which opens the item.
                 // Shown under the pointer, on the row's own focus and on a focus in them (a menu's button the focus came back
-                // to), never on a cell's focus, where they would cover the cell's ring (D-446, review visual S9).
-                className="pointer-events-none absolute top-1/2 right-2 z-sticky flex -translate-y-1/2 gap-0-5 rounded-row bg-table-surface p-0-5 opacity-0 shadow-raised-edge transition-opacity duration-hover ease-standard group-hover:opacity-100 group-hover:*:pointer-events-auto group-focus:opacity-100 group-focus:*:pointer-events-auto focus-within:opacity-100 focus-within:*:pointer-events-auto max-phone:hidden"
+                // to), never on a cell's focus, where they would cover the cell's ring (D-446, review visual S9). Under the
+                // title's field they are hidden, not taken out: putting them back cost the save its frame (D-448).
+                className={cn(
+                  'pointer-events-none absolute top-1/2 right-2 z-sticky flex -translate-y-1/2 gap-0-5 rounded-row bg-table-surface p-0-5 opacity-0 shadow-raised-edge transition-opacity duration-hover ease-standard group-hover:opacity-100 group-hover:*:pointer-events-auto group-focus:opacity-100 group-focus:*:pointer-events-auto focus-within:opacity-100 focus-within:*:pointer-events-auto max-phone:hidden',
+                  editing === 'title' && 'hidden',
+                )}
               >
                 {/* The quick add, as a stage's heading has one (owner, after v0.10.0): under the row where something can go
                 under it, beside it at the deepest level. In the tree only: a grouped List has no place under a row; and
@@ -586,7 +678,7 @@ export const RowBody = memo(function RowBody({
             {...walked('estimate')}
             className={cn(
               endCellClasses,
-              'text-control font-normal tabular-nums whitespace-nowrap',
+              'relative text-control font-normal tabular-nums whitespace-nowrap',
             )}
           >
             {item.estimateMinutes === null ? (
@@ -594,6 +686,7 @@ export const RowBody = memo(function RowBody({
             ) : (
               <span className="text-ink-secondary">{timeWords(t, item.estimateMinutes)}</span>
             )}
+            {editing === 'estimate' ? <EstimateEditor {...editorOf('estimate')} /> : null}
           </div>
         );
       case 'createdBy':

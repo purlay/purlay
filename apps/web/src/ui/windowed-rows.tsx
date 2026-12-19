@@ -295,6 +295,11 @@ export interface WindowedRowsProps<Row> {
 
 export interface WindowedRowsHandle {
   readonly focusRow: (index: number) => void;
+  /**
+   * Focuses a row's cell of `column`, which takes the tab stop: where an editor in it closed by a key (D-448). A row without
+   * that cell takes the focus itself.
+   */
+  readonly focusCell: (index: number, column: string) => void;
   /** Scrolls a row into sight without moving the focus or the tab stop: a row made elsewhere, shown where it landed. */
   readonly showRow: (index: number) => void;
 }
@@ -570,6 +575,11 @@ export const WindowedRows = <Row,>({
     (): WindowedRowsHandle => ({
       focusRow: (index): void => {
         if (index >= 0 && index < count) goTo(index);
+      },
+      focusCell: (index, column): void => {
+        if (index < 0 || index >= count) return;
+        setCellColumn(column);
+        goTo(index);
       },
       showRow: (index): void => {
         if (index < 0 || index >= count) return;

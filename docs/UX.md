@@ -2087,7 +2087,9 @@ offered yet. An archived project is read, never changed, until restored.
 made for a moment and offers *Try again* on a refusal (D-380); a disabled primary is grey; a secondary (white) button under the pointer takes `button-secondary-hover`, a lighter step than the ghost's `button-hover` in light (D-435). A control is pressed over at least 32 at a desk and a finger's 44 on a phone (WCAG 2.5.8, D-444): one drawn smaller (a small button's 28, a segment, a link in a line of words) keeps its look and its press area is grown round it, never onto a neighbour. A word in a sentence and rows stacked with no room between them keep their own (2.5.8's inline and spacing cases); a small button drawn as it is is named with why (`press-areas.test.ts`). Loading shows a skeleton of the
 screen's own shape (a tree's indentation, a board's columns, the dashboard's cards); nothing shifts when data arrives. A
 project's screen waits as its head's lines, the views bar and toolbar, the summary's frame and the view's skeleton, and an item
-arriving open waits as the panel's shape; each panel section waits at the height of its emptiest form (D-441). An error says
+arriving open waits as the panel's shape; each panel section waits at the height of its emptiest form (D-441). A project's
+reads are asked for as its route is matched, so a cold load usually draws the project itself, and its waiting head draws only
+the places the overview's row already says it has (D-447). An error says
 what failed, in the words of whose failure it was (the server's *on our side*, the connection's only when the request did not
 reach the server), with **Retry**: the primary unless the surface already shows one, then the secondary (D-441); a failed
 request names its *Request ID*. Empty is said once with its one action.

@@ -1,5 +1,7 @@
 # D-441. Projects loading and error states keep the screen's shape and say one thing
 
+*Amended by D-447: the project's reads are asked for as its route is matched, so a cold load draws the project rather than a waiting shape, and the waiting head draws the places the overview's row already says.*
+
 **Decided (the owner, 2026-12-19: fix group C of the Projects UI audit of 2026-12-18, F6–F8).** The audit measured three gaps
 against UX §9 and §13. A project's screen loaded as eight table rows at the top of the page, with no head, views bar, toolbar or
 summary, so the rows moved down about 420 px under a head that appeared from nothing (CLS could not see it: the skeleton was

@@ -1097,6 +1097,21 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       'by-view',
     );
   };
+  // Where an edit's end sends the focus, settled once the save is drawn: the item's row as it stands now.
+  const afterEdit = useRef<{
+    readonly itemId: string;
+    readonly column: EditableColumn;
+    readonly then: 'focus' | 'show';
+  } | null>(null);
+  useLayoutEffect(() => {
+    const pending = afterEdit.current;
+    if (pending === null) return;
+    afterEdit.current = null;
+    const at = lineIndex.get(pending.itemId);
+    if (at === undefined) return;
+    if (pending.then === 'focus') handle.current?.focusCell(at, pending.column);
+    else handle.current?.showRow(at);
+  });
   /**
    * An editor closed: by Enter or Escape the focus goes back to its cell; Tab and Shift+Tab save and open the next or the
    * previous cell this person edits, on the next or the previous item's row past the row's ends; leaving it moves nothing.
@@ -1107,18 +1122,21 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     if (how === 'away' || at === undefined) return;
     const step =
       how === 'tab' || how === 'shift-tab' ? tabStep(editable, column, how === 'shift-tab') : null;
-    if (step === null) {
-      handle.current?.focusCell(at, column);
-      return;
-    }
-    const to = step.row === 'same' ? at : itemLineFrom(lines, at, step.row === 'previous');
+    // The next cell is the one the person saw beside this one; where it lands is read after the save is drawn, by its item,
+    // since a List sorted by the column edited moves the rows (D-448).
+    const to =
+      step === null
+        ? null
+        : step.row === 'same'
+          ? at
+          : itemLineFrom(lines, at, step.row === 'previous');
     const line = to === null ? undefined : lines[to];
-    if (to === null || line?.kind !== 'item') {
-      handle.current?.focusCell(at, column);
+    if (step === null || line?.kind !== 'item') {
+      afterEdit.current = { itemId: item.id, column, then: 'focus' };
       return;
     }
     setEditing({ itemId: line.item.id, column: step.column });
-    handle.current?.showRow(to);
+    afterEdit.current = { itemId: line.item.id, column: step.column, then: 'show' };
   };
   /** An editor taken away with an edit the server would refuse: said, as nothing was saved. */
   const droppedCell = (item: SnapshotItem, column: EditableColumn): void => {

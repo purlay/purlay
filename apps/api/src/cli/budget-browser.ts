@@ -110,6 +110,17 @@ export const MEASURES = [
     file: 'projects-list-cpu4',
     at: ['status', 'toFrame', 'p50'],
   },
+  // The keyboard's step at 4× CPU (D-446): ↓ among the rows, and → and ↓ among an item's cells.
+  {
+    name: 'projects row step at 4× CPU, to the frame, median',
+    file: 'projects-list-cpu4',
+    at: ['rowStep', 'toFrame', 'p50'],
+  },
+  {
+    name: 'projects cell step at 4× CPU, to the frame, median',
+    file: 'projects-list-cpu4',
+    at: ['cellStep', 'toFrame', 'p50'],
+  },
   {
     name: 'projects sort of three keys at 4× CPU, to the frame, median',
     file: 'projects-list-cpu4',

@@ -219,6 +219,56 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
         await page.waitForTimeout(250);
       }
 
+      // The keyboard's step (D-446): ↓ from a focused row to the next line, ten times, the tab stop moving with the focus.
+      const rowStep: Latency[] = [];
+      await firstRow.focus();
+      const firstIndex = Number(await firstRow.getAttribute('aria-rowindex'));
+      for (let turn = 1; turn <= 10; turn++) {
+        await arm(
+          page,
+          `[role="row"][aria-rowindex="${String(firstIndex + turn)}"]`,
+          'tabindex',
+          '0',
+        );
+        await page.keyboard.press('ArrowDown');
+        rowStep.push(await taken(page));
+        await page.waitForTimeout(100);
+      }
+      // Its step along a row's cells, from the row the walk ended on: → into Item, then → cell by cell, the stop going along.
+      const cellStep: Latency[] = [];
+      const walked = page.locator(`[role="row"][aria-rowindex="${String(firstIndex + 10)}"]`);
+      // A leaf or an open branch, whose → enters the cells (a closed one's would open it).
+      await expect(walked).not.toHaveAttribute('aria-expanded', 'false');
+      const cellsWalked = await walked
+        .locator('[data-cell]')
+        .evaluateAll((cells) => cells.map((cell) => cell.getAttribute('data-cell') ?? ''));
+      expect(cellsWalked.length, 'an item row with cells').toBeGreaterThan(3);
+      for (const column of cellsWalked.slice(0, 6)) {
+        await arm(
+          page,
+          `[role="row"][aria-rowindex="${String(firstIndex + 10)}"] [data-cell="${column}"]`,
+          'tabindex',
+          '0',
+        );
+        await page.keyboard.press('ArrowRight');
+        cellStep.push(await taken(page));
+        await page.waitForTimeout(100);
+      }
+      // ↓ keeping the column: the cell below takes the stop.
+      for (let turn = 1; turn <= 10; turn++) {
+        await arm(
+          page,
+          `[role="row"][aria-rowindex="${String(firstIndex + 10 + turn)}"] [data-cell][tabindex="0"]`,
+        );
+        await page.keyboard.press('ArrowDown');
+        cellStep.push(await taken(page));
+        await page.waitForTimeout(100);
+      }
+      // The focus back on the first row, as the drags below found it: the focused row stays drawn wherever the List scrolls,
+      // so it would come first among the rows they pick in the page's order, and carry a row from deeper in the List.
+      await page.keyboard.press('Escape');
+      await firstRow.focus();
+
       // Rows carried among their siblings, the rows parting as they go, and dropped, the pointer moving as a hand does (addendum
       // A4, g1c triage §4): twice a sub-task six rows down among its siblings, then a task with its open branch of sub-tasks past
       // the next task and its branch. Each drop is held to have moved the place, so the frames are those of a parting List.
@@ -393,6 +443,14 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
         status: {
           toDocument: summary(status.map((one) => one.toDocument)),
           toFrame: summary(status.map((one) => one.toFrame)),
+        },
+        rowStep: {
+          toDocument: summary(rowStep.map((one) => one.toDocument)),
+          toFrame: summary(rowStep.map((one) => one.toFrame)),
+        },
+        cellStep: {
+          toDocument: summary(cellStep.map((one) => one.toDocument)),
+          toFrame: summary(cellStep.map((one) => one.toFrame)),
         },
         drag: framesOf(dragFrames, dragLong),
         sort: {

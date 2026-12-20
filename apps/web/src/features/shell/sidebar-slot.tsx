@@ -14,7 +14,7 @@
  * headings say what is in it, and a dialog with no name is announced as nothing.
  */
 import * as RadixDialog from '@radix-ui/react-dialog';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useI18n } from '../../i18n/i18n-provider';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { isModuleMatch, moduleOf } from '../../router/routes';
@@ -124,6 +124,41 @@ const firstStopOf = (panel: HTMLElement | null): HTMLElement | null =>
       ':is(a[href], button:not(:disabled), input:not(:disabled), [tabindex="0"]):not([tabindex="-1"])',
     ) ?? null;
 
+/**
+ * A Tab that leaves one stop of the open panel for another is not lost to the panel itself (#2016). While focus is between two
+ * stops the document's active element is the body, and Radix's focus scope takes any node removed from the panel then (a list
+ * that loads, a tip that closes) as focus lost and puts it on the panel, which draws no ring: the Tab's move is cancelled and the
+ * person needs another. The stop the move was for is noted as the old one lets go, and has focus again if the panel got it.
+ * Native listeners, in the capture phase, so what noted it ran before anything the same blur set going.
+ */
+const useKeepsMoveToStop = (panelId: string | null): void => {
+  useEffect(() => {
+    if (panelId === null) return;
+    let arriving: HTMLElement | null = null;
+    const noteStop = (event: FocusEvent): void => {
+      const panel = document.getElementById(panelId);
+      const { relatedTarget } = event;
+      arriving =
+        relatedTarget instanceof HTMLElement && panel?.contains(relatedTarget) === true
+          ? relatedTarget
+          : null;
+    };
+    const restoreStop = (event: FocusEvent): void => {
+      const stop = arriving;
+      arriving = null;
+      if (stop?.isConnected === true && event.target === document.getElementById(panelId)) {
+        stop.focus();
+      }
+    };
+    document.addEventListener('focusout', noteStop, true);
+    document.addEventListener('focusin', restoreStop, true);
+    return (): void => {
+      document.removeEventListener('focusout', noteStop, true);
+      document.removeEventListener('focusin', restoreStop, true);
+    };
+  }, [panelId]);
+};
+
 export const SidebarSlot = (): React.JSX.Element => {
   const { t } = useI18n();
   const chat = useRunsIfAny('chat');
@@ -137,6 +172,7 @@ export const SidebarSlot = (): React.JSX.Element => {
     match.name !== 'settingsHome' &&
     sidebarModule(isModuleMatch(match) ? moduleOf(match.name) : null, modules) === null;
   const nav = useNav();
+  useKeepsMoveToStop(nav?.narrow === true && nav.open ? nav.panelId : null);
   // Hidden applies on a module's screens only (`nav.tsx`): a core screen has no door to bring it back.
   if (nav?.narrow !== true) return <WideSlot hidden={nav?.hidden === true} />;
   return (

@@ -522,6 +522,40 @@ test.describe('the left menu on a phone', () => {
     ).toEqual({ body: '', frame: '' });
   });
 
+  test('a draw that removes a node as a Tab leaves a stop does not take the Tab: focus goes on to the next stop, not the panel (#2016)', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await twoProjects(api('dogancan'), tenant);
+    await signIn();
+    await page.goto(`/w/${tenant.slug}/projects`);
+    await shellReady(page);
+    await page.getByRole('button', { name: 'Open navigation' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Workspace' });
+    const switcher = dialog.getByRole('button', { name: /Switch workspace$/ });
+    await expect(switcher).toBeFocused();
+    // What a late list does: a node of the panel is removed while focus is between two stops (as a stop is left, the document's
+    // active element is the body). Radix's focus scope answers that by taking focus to the panel, and the Tab's own move is lost.
+    await page.evaluate(() => {
+      const panel = document.querySelector('[role="dialog"]');
+      if (panel === null) throw new Error('The drawer must be open');
+      document.addEventListener(
+        'focusout',
+        () => {
+          const node = panel.appendChild(document.createElement('span'));
+          node.remove();
+        },
+        { capture: true, once: true },
+      );
+    });
+    await page.keyboard.press('Tab');
+    await expect(dialog).not.toBeFocused();
+    await expect(dialog.getByRole('button', { name: 'Close navigation' })).toBeFocused();
+  });
+
   test('the drawer opens on the workspace’s name with no tip over the sidebar, says what its column holds, and a project closes it at once', async ({
     page,
     signIn,

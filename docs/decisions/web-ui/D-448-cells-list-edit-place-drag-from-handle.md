@@ -93,7 +93,8 @@ pill's press began the cell's edit, its frame was p50 31–33 ms: that is why th
 409 path stays: a refused stale change reads the item again and compares what the person sent with what was shown
 (`conflictOf`). What follows is one pure choice of the screen's, `courseOf` in `conflict.ts`:
 
-12. **Held, resent or asked.** The item already holding the person's values counts as saved (nothing is said). Another's
+12. **Held, resent or asked.** The item already holding the person's values counts as saved, said as any save is (its
+    toast with Undo), and no conflict is. Another's
     write to other fields only, or a write by the viewer themselves (`updatedBy` is the viewer: another tab, the panel), sends
     the change again at once against the item as it is; a viewer's own write is never said as someone else's. Another's write
     to the same field asks.
@@ -102,8 +103,11 @@ pill's press began the cell's edit, its frame was p50 31–33 ms: that is why th
     the {field} to {value} while you were editing" and "Your change to {value} wasn't saved.", **Keep theirs** focused and
     **Use mine**, of one weight; Tab and Shift+Tab stay between them; Escape and Keep theirs give the cell its focus back; a
     press or the focus outside keeps theirs and leaves the focus where it went. Moved on, the focus is not taken: the same words
-    are the row's refusal line (`role="alert"`, as a blocked finish's) with **Use mine**, and no toast says them again. The
-    other views and the panel keep D-366's note and toast.
+    are the row's refusal line (`role="alert"`, as a blocked finish's) with **Use mine**, and no toast says them again; a row
+    not drawn (folded, filtered out, scrolled away) has them said in a toast with Use mine instead. "On the cell" is the cell
+    itself having the focus: an editor opened on it again is not interrupted. Use mine is guarded by the item as it was read
+    after the refusal, so a write landing while the person decides refuses it in turn and is asked about afresh. The other
+    views and the panel keep D-366's note and toast.
 14. **Try again reads first.** A change the network never answered may have been saved with its answer lost. Try again
     (`change(…, { reread: true })` in `optimistic-change.ts`) reads the item before sending: holding the values already, it is
     settled as saved and nothing is sent; otherwise it is sent against the item as it was when the edit began, so a write

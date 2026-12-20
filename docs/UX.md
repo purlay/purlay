@@ -1414,8 +1414,9 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   Yılmaz changed the priority to Urgent while you were editing" · "Your change to Low wasn't saved." with **Keep theirs**
   (focused) and **Use mine**, of one weight; Tab stays between them. Keep theirs, Escape or a press outside keeps theirs, the
   focus back on the cell (a press outside leaves it where it went); Use mine sends the person's value again against their
-  write. The focus is moved into it only while the person is still on that cell: moved on, the same words are said once on
-  the row's refusal line (`role="alert"`, no toast as well) with **Use mine** there. Their write to another field is no
+  write, guarded by it (a write landing meanwhile is asked about afresh). The focus is moved into it only while the cell
+  itself still has the focus: moved on, the same words are said once on the row's refusal line (`role="alert"`, no toast as
+  well) with **Use mine** there, or, the row not drawn (folded, scrolled away), in a toast with Use mine. Their write to another field is no
   conflict: the person's change is sent again at once and the row names theirs ("Ayşe Yılmaz changed the due date while you
   were editing. Showing theirs."), as D-366 does. A write the person made
   themselves elsewhere is never said as someone else's: their change is sent again. **Try again** after a change the network

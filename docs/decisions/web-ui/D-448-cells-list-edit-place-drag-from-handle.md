@@ -73,7 +73,8 @@ Created by, Edited by and Last edited.
     menu draws them), in the Priority menu 1–4 and 0; never the row's. The picker's search has the focus, so I is typed there.
     Tab from a typed editor lands on a chosen cell unopened (a menu is never opened by passing it); Tab in a menu or the
     person picker leaves for the next editable cell; Escape closes, sends nothing and gives the cell its focus. A menu's or
-    picker's keys and presses stop at its cell (`EditorScope`), and its card is `[data-cell-editor]`.
+    picker's keys and presses stop at its cell (`EditorScope`; the status pill's menu, which is no editor of its own, keeps
+    them by its menu's handling, a letter and a press in it measured in Chromium), and its card is `[data-cell-editor]`.
 11. **Saving.** A choice is guarded by the item as it was when its editor opened (#1980's `ChangeGuard { seen }`, closing its
     gap for the List's menus, the status pill's included; a row's digit and the Board's menus still guard as the change
     leaves). A status goes through

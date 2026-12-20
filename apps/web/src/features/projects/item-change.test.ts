@@ -242,7 +242,7 @@ describe('a change guarded against a write it did not see', () => {
 
   test('is sent with the updatedAt the person saw', async () => {
     const { server, changes } = aWorld();
-    const settled = changes.change(ITEM, { title: 'Mine' }, { title: 'Mine' }, true);
+    const settled = changes.change(ITEM, { title: 'Mine' }, { title: 'Mine' }, 'now');
     expect(server.asked).toEqual([
       { itemId: ITEM, request: { title: 'Mine', expectedUpdatedAt: '2026-11-30T09:00:00.000Z' } },
     ]);
@@ -256,7 +256,7 @@ describe('a change guarded against a write it did not see', () => {
       reads.push(itemId);
       return Promise.resolve(theirs);
     });
-    const settled = changes.change(ITEM, { title: 'Mine' }, { title: 'Mine' }, true);
+    const settled = changes.change(ITEM, { title: 'Mine' }, { title: 'Mine' }, 'now');
     expect(rowOf(ITEM)?.title).toBe('Mine');
     server.refuse(STALE);
     const outcome = await settled;
@@ -273,7 +273,7 @@ describe('a change guarded against a write it did not see', () => {
     });
     expect(movedBack).toEqual([]);
     // Use mine: the same change again, now against the item as it is.
-    void changes.change(ITEM, { title: 'Mine' }, { title: 'Mine' }, true);
+    void changes.change(ITEM, { title: 'Mine' }, { title: 'Mine' }, 'now');
     expect(server.asked.at(-1)?.request).toEqual({
       title: 'Mine',
       expectedUpdatedAt: '2026-11-30T09:30:00.000Z',
@@ -282,8 +282,8 @@ describe('a change guarded against a write it did not see', () => {
 
   test('a second quick change is sent against the first one’s answer, not the stale time', async () => {
     const { server, changes } = aWorld();
-    const first = changes.change(ITEM, { title: 'Bir' }, { title: 'Bir' }, true);
-    const second = changes.change(ITEM, { dueOn: '2026-12-01' }, { dueOn: '2026-12-01' }, true);
+    const first = changes.change(ITEM, { title: 'Bir' }, { title: 'Bir' }, 'now');
+    const second = changes.change(ITEM, { dueOn: '2026-12-01' }, { dueOn: '2026-12-01' }, 'now');
     server.answer(answerOf(row(ITEM, { title: 'Bir' }), { updatedAt: '2026-11-30T10:00:00.000Z' }));
     await flush();
     expect(server.asked[1]?.request).toEqual({
@@ -297,11 +297,66 @@ describe('a change guarded against a write it did not see', () => {
 
   test('when the item cannot be read after the refusal, the change is refused and put back', async () => {
     const { server, changes, rowOf } = aWorld();
-    const settled = changes.change(ITEM, { title: 'Mine' }, { title: 'Mine' }, true);
+    const settled = changes.change(ITEM, { title: 'Mine' }, { title: 'Mine' }, 'now');
     server.refuse(STALE);
     const outcome = await settled;
     expect(outcome.kind).toBe('refused');
     expect(rowOf(ITEM)?.title).toBe('İş 1');
+  });
+
+  describe('against the row the person saw when they began (an editor or a menu opened)', () => {
+    /** The live channel lands somebody's write in the snapshot while the editor is open. */
+    const landLive = (client: QueryClient): void => {
+      client.setQueryData<ProjectSnapshot>(projectSnapshotKey(WORKSPACE, PROJECT), (was) =>
+        was === undefined
+          ? was
+          : {
+              ...was,
+              items: was.items.map((each) =>
+                each.id === ITEM ? { ...each, ...theirsRow(theirs) } : each,
+              ),
+            },
+      );
+    };
+
+    test('is sent with the time of that row, not of the snapshot as it is when the change leaves', () => {
+      const { server, changes, client } = aWorld();
+      const seen = row(ITEM);
+      landLive(client);
+      void changes.change(ITEM, { title: 'Mine' }, { title: 'Mine' }, { seen });
+      expect(server.asked).toEqual([
+        { itemId: ITEM, request: { title: 'Mine', expectedUpdatedAt: seen.updatedAt } },
+      ]);
+    });
+
+    test('refused as stale, the conflict names the row the person saw as the one they changed', async () => {
+      const { server, changes, client } = aWorld(() => Promise.resolve(theirs));
+      const seen = row(ITEM);
+      landLive(client);
+      const settled = changes.change(ITEM, { title: 'Mine' }, { title: 'Mine' }, { seen });
+      server.refuse(STALE);
+      const outcome = await settled;
+      expect(outcome).toEqual({
+        kind: 'conflict',
+        shown: seen,
+        current: { ...row(ITEM), ...theirsRow(theirs) },
+      });
+    });
+
+    test('follows the person’s own write made while the editor was open', async () => {
+      const { server, changes } = aWorld();
+      const seen = row(ITEM);
+      const own = changes.change(ITEM, { dueOn: '2026-12-01' }, { dueOn: '2026-12-01' }, 'now');
+      server.answer(
+        answerOf(row(ITEM, { dueOn: '2026-12-01' }), { updatedAt: '2026-11-30T10:00:00.000Z' }),
+      );
+      await own;
+      void changes.change(ITEM, { title: 'Mine' }, { title: 'Mine' }, { seen });
+      expect(server.asked.at(-1)?.request).toEqual({
+        title: 'Mine',
+        expectedUpdatedAt: '2026-11-30T10:00:00.000Z',
+      });
+    });
   });
 });
 
@@ -372,7 +427,7 @@ describe('the labels a row wears (D-439)', () => {
       ITEM,
       { labelRefs: [1, 0] },
       { labelIds: [LATER, URGENT] },
-      true,
+      'now',
     );
     expect(rowOf(ITEM)?.labelRefs).toEqual([1, 0]);
     server.answer(answerOf(row(ITEM), { labelIds: [LATER, URGENT] }));

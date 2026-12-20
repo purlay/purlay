@@ -14,6 +14,7 @@ import {
   type ChangedWorkItem,
   type MeResponse,
   type ProjectDetail,
+  type ProjectSnapshot,
   type SnapshotItem,
   type UpdateWorkItemRequest,
   type WorkItem,
@@ -459,6 +460,108 @@ describe('somebody else’s change', () => {
     expect(panel.getByRole<HTMLTextAreaElement>('textbox', { name: 'Title' }).value).toBe(
       'Ayşe’in başlığı',
     );
+    await clearToasts();
+  });
+
+  /** Their write reaching the snapshot over the live channel, while the person has a field or a menu open (#1980). */
+  const landLive = (
+    view: Awaited<ReturnType<typeof draw>>['view'],
+    over: Partial<SnapshotItem>,
+  ): void => {
+    act(() => {
+      view.world.client.setQueryData<ProjectSnapshot>(
+        projectSnapshotKey(IDS.workspace, PROJECT.id),
+        (was) =>
+          was === undefined
+            ? was
+            : {
+                ...was,
+                items: was.items.map((each) =>
+                  each.id === ROW.id
+                    ? { ...each, ...over, updatedAt: THEIRS_AT, updatedBy: AYSE.id }
+                    : each,
+                ),
+              },
+      );
+    });
+  };
+
+  test('a menu closed without a choice leaves nothing behind: a change made another way is sent against the item as it then is', async () => {
+    const { view, asked } = await draw({
+      items: [STAGE, ROW],
+      current: recordOf({ ...ROW, priority: 'low' }, { updatedAt: THEIRS_AT, updatedBy: AYSE.id }),
+      update: settles(ROW),
+    });
+    const panel = within(panelOf(view));
+    await person().click(panel.getByRole('button', { name: 'Stage: none' }));
+    await view.findByRole('listbox', { name: 'Stage' });
+    await person().keyboard('{Escape}');
+    await settle();
+    landLive(view, { priority: 'low' });
+    // More's own Move to stage… is made in a moment, with no editor or picker of the panel's open.
+    await person().click(panel.getByRole('button', { name: 'More' }));
+    await person().click(view.getByRole('menuitem', { name: 'Move to stage…' }));
+    await person().click(await view.findByRole('option', { name: 'Kira ve tadilat' }));
+    await settle();
+    expect(asked).toEqual([{ parentId: STAGE.id, expectedUpdatedAt: THEIRS_AT }]);
+    await clearToasts();
+  });
+
+  test('a menu opened before their write landed: the choice is sent against the item as the menu opened it', async () => {
+    const theirs = recordOf(
+      { ...ROW, priority: 'low' },
+      { updatedAt: THEIRS_AT, updatedBy: AYSE.id },
+    );
+    const { view, asked } = await draw({
+      current: theirs,
+      update: () => Promise.reject(STALE),
+    });
+    const panel = within(panelOf(view));
+    await person().click(panel.getByRole('button', { name: /No priority/ }));
+    landLive(view, { priority: 'low' });
+    await person().click(view.getByRole('menuitemradio', { name: 'High' }));
+    await settle();
+    // The snapshot already held their time when the choice was made: the one it was sent against is the one the menu opened at.
+    expect(asked).toEqual([{ priority: 'high', expectedUpdatedAt: SEEN_AT }]);
+    expect(
+      view.getByText('Ayşe Yılmaz changed the priority while you were editing. Showing theirs.'),
+    ).toBeDefined();
+    await clearToasts();
+  });
+
+  test('a title being typed when their write to it landed: sent against the item as the field took focus, theirs kept', async () => {
+    const theirs = recordOf(
+      { ...ROW, dueOn: '2026-12-20' },
+      { updatedAt: THEIRS_AT, updatedBy: AYSE.id },
+    );
+    let calls = 0;
+    const { view, asked } = await draw({
+      current: theirs,
+      update: () => {
+        calls += 1;
+        return calls === 1
+          ? Promise.reject(STALE)
+          : Promise.resolve(
+              answerOf(
+                { ...ROW, title: 'Benim başlığım', dueOn: '2026-12-20' },
+                '2026-11-30T10:00:00.000Z',
+              ),
+            );
+      },
+    });
+    const panel = within(panelOf(view));
+    const title = panel.getByRole<HTMLTextAreaElement>('textbox', { name: 'Title' });
+    await person().click(title);
+    await person().clear(title);
+    await person().type(title, 'Benim başlığım');
+    landLive(view, { dueOn: '2026-12-20' });
+    await person().type(title, '{Enter}');
+    await settle();
+    // Refused as stale against what the field opened at; their due date is not the person's field, so the title goes again.
+    expect(asked).toEqual([
+      { title: 'Benim başlığım', expectedUpdatedAt: SEEN_AT },
+      { title: 'Benim başlığım', expectedUpdatedAt: THEIRS_AT },
+    ]);
     await clearToasts();
   });
 });

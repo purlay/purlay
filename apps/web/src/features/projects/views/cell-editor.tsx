@@ -39,8 +39,11 @@ export interface CellEditorProps {
   readonly item: SnapshotItem;
   /** The item's key (OM-12): the editor's name says whose field it is. */
   readonly itemKey: string;
-  /** Saves a value the server would take; called only when it differs from the item's. */
-  readonly onSave: (value: string | number | null) => void;
+  /**
+   * Saves a value the server would take; called only when it differs from the item's. `seen` is the item as it was when the
+   * editor opened, which the save is guarded against: a write that landed while the person typed is not overwritten (#1980).
+   */
+  readonly onSave: (value: string | number | null, seen: SnapshotItem) => void;
   readonly onEnd: (how: EditEnd) => void;
   /** Unmounted with an edit the server would refuse: the List says it was not saved. */
   readonly onDropped: () => void;
@@ -142,8 +145,9 @@ export const TitleEditor = ({
   const { t } = useI18n();
   const hintId = useId();
   const input = useRef<HTMLInputElement>(null);
-  const [original] = useState(item.title);
-  const [typed, setTyped] = useState(item.title);
+  const [seen] = useState(item);
+  const original = seen.title;
+  const [typed, setTyped] = useState(original);
   const settled = useRef(false);
   // A title being edited had words: one left with nothing to see is said at once (`titleReason`).
   const reason = titleReason(t, typed, true);
@@ -172,7 +176,7 @@ export const TitleEditor = ({
       return;
     }
     settled.current = true;
-    if (read.title !== original) onSave(read.title);
+    if (read.title !== original) onSave(read.title, seen);
     onEnd(how === 'blur' ? 'away' : how);
   };
 
@@ -181,7 +185,7 @@ export const TitleEditor = ({
     settled.current = true;
     const read = readTitle(typed);
     if (read.kind === 'invalid') onDropped();
-    else if (read.title !== original) onSave(read.title);
+    else if (read.title !== original) onSave(read.title, seen);
   });
 
   return (
@@ -273,8 +277,9 @@ export const EstimateEditor = ({
   const labelId = useId();
   const hintId = useId();
   const input = useRef<HTMLInputElement>(null);
+  const [seen] = useState(item);
   const [original] = useState(() =>
-    item.estimateMinutes === null ? '' : timeWords(t, item.estimateMinutes),
+    seen.estimateMinutes === null ? '' : timeWords(t, seen.estimateMinutes),
   );
   const [typed, setTyped] = useState(original);
   // Said once Enter or Tab tried to save what cannot be read; typing again lets it go.
@@ -309,7 +314,7 @@ export const EstimateEditor = ({
       return;
     }
     settled.current = true;
-    if (read.minutes !== item.estimateMinutes) onSave(read.minutes);
+    if (read.minutes !== item.estimateMinutes) onSave(read.minutes, seen);
     onEnd(how);
   };
 
@@ -318,7 +323,7 @@ export const EstimateEditor = ({
     if (settled.current || typed === original) return;
     settled.current = true;
     if (read.kind === 'invalid') onDropped();
-    else if (read.minutes !== item.estimateMinutes) onSave(read.minutes);
+    else if (read.minutes !== item.estimateMinutes) onSave(read.minutes, seen);
   };
 
   useExitOnUnmount(leave);

@@ -34,9 +34,9 @@ import { VisuallyHidden } from '../../ui/visually-hidden';
 import { useSession } from '../session/session';
 import { NarrowPortContext, usePhone } from '../shell/narrow';
 import { useWorkspace } from '../shell/workspace';
-import { conflictOf, type ConflictField } from './conflict';
+import { conflictOf, fieldsAsked, type ConflictField } from './conflict';
 import { FollowButton } from './follow-button';
-import type { ChangeOutcome } from './optimistic-change';
+import type { ChangeGuard, ChangeOutcome } from './optimistic-change';
 import { useProjectOverview } from './overview-query';
 import { DOT_TEXT, PILL_HOVER, PRIORITIES_MOST_FIRST, PriorityMark, pillLook } from './parts/pill';
 import { StatusGlyph } from '../../ui/status-glyph';
@@ -355,6 +355,33 @@ const ItemPanel = ({
   const placeById = (id: string): SnapshotItem | undefined =>
     placesOf().places.find((place) => place.item.id === id)?.item;
 
+  // The item as the person saw it when they began each field's edit (a field focused, a menu or picker opened): its change is
+  // sent against that, not against the snapshot as it is when the change leaves, which a write landed since would have updated
+  // (#1980). Taken by the change, so a change sent again (a conflict's, Use mine) is sent against the item as it then is; and
+  // let go when the field closes without one, so a change that was no part of that edit is never sent against it.
+  const begun = useRef(new Map<ConflictField, SnapshotItem>());
+  const begin = (field: ConflictField): void => {
+    if (row !== undefined) begun.current.set(field, row);
+  };
+  const end = (field: ConflictField): void => {
+    begun.current.delete(field);
+  };
+  const takeBegun = (
+    item: SnapshotItem,
+    request: UpdateWorkItemRequest,
+  ): SnapshotItem | undefined => {
+    const fields = fieldsAsked(request);
+    const seen = fields
+      .map((field) => begun.current.get(field))
+      .find((each) => each?.id === item.id);
+    for (const field of fields) begun.current.delete(field);
+    return seen;
+  };
+  // The status menu is closed by a number key as by a press: its edit is over when it is shut, whichever way.
+  useEffect(() => {
+    if (!statusOpen) end('statusId');
+  }, [statusOpen]);
+
   /**
    * A change made here: shown at once and sent against the item as this panel showed it. A refusal is said in the panel. A
    * write somebody else made since is never overwritten unseen: the server refuses the change, the panel shows their values
@@ -371,7 +398,9 @@ const ItemPanel = ({
     setRefusal(null);
     setBlockedRefusal(null);
     offline.current = false;
-    void changes.change(item.id, shown, request, true).then((outcome: ChangeOutcome) => {
+    const seen = takeBegun(item, request);
+    const guard: ChangeGuard = seen === undefined ? 'now' : { seen };
+    void changes.change(item.id, shown, request, guard).then((outcome: ChangeOutcome) => {
       if (outcome.kind === 'settled') accepted?.();
       if (outcome.kind === 'refused') {
         setRefusal(
@@ -502,6 +531,12 @@ const ItemPanel = ({
         {canEdit ? (
           <TitleField
             item={row}
+            onBegin={() => {
+              begin('title');
+            }}
+            onEnd={() => {
+              end('title');
+            }}
             onChange={(title) => {
               change(row, { title }, { title });
             }}
@@ -528,7 +563,10 @@ const ItemPanel = ({
               <WorkMenu
                 label={t('projects.panel.status')}
                 open={statusOpen}
-                onOpenChange={setStatusOpen}
+                onOpenChange={(open) => {
+                  if (open) begin('statusId');
+                  setStatusOpen(open);
+                }}
                 // On the menu itself, so a number key reaches it however it was opened: a click focuses the menu, not
                 // a choice.
                 onKeyDown={(event) => {
@@ -611,6 +649,12 @@ const ItemPanel = ({
                 leadId={work.project.leadId}
                 value={row.assigneeId}
                 people={people}
+                onOpen={() => {
+                  begin('assigneeId');
+                }}
+                onClose={() => {
+                  end('assigneeId');
+                }}
                 onChange={(assigneeId) => {
                   if (assigneeId !== row.assigneeId) change(row, { assigneeId }, { assigneeId });
                 }}
@@ -643,6 +687,12 @@ const ItemPanel = ({
                   </span>
                 ) : null
               }
+              onBegin={() => {
+                begin('dueOn');
+              }}
+              onEnd={() => {
+                end('dueOn');
+              }}
               onChange={(dueOn) => {
                 if (dueOn !== null && row.startsOn !== null && dueOn < row.startsOn) {
                   setRefusal(t('projects.panel.startAfterDue'));
@@ -664,6 +714,12 @@ const ItemPanel = ({
               readOnly={!canEdit}
               late={false}
               after={null}
+              onBegin={() => {
+                begin('startsOn');
+              }}
+              onEnd={() => {
+                end('startsOn');
+              }}
               onChange={(startsOn) => {
                 if (startsOn !== null && row.dueOn !== null && startsOn > row.dueOn) {
                   setRefusal(t('projects.panel.startAfterDue'));
@@ -690,6 +746,12 @@ const ItemPanel = ({
                   </span>
                 ) : null
               }
+              onBegin={() => {
+                begin('estimateMinutes');
+              }}
+              onEnd={() => {
+                end('estimateMinutes');
+              }}
               onChange={(estimateMinutes) => {
                 change(row, { estimateMinutes }, { estimateMinutes });
               }}
@@ -700,6 +762,10 @@ const ItemPanel = ({
             {canEdit ? (
               <WorkMenu
                 label={t('projects.panel.priority')}
+                onOpenChange={(open) => {
+                  if (open) begin('priority');
+                  else end('priority');
+                }}
                 trigger={
                   <button type="button" className={propButtonClasses}>
                     <PriorityMark priority={priority} label={t(`projects.priority.${priority}`)} />
@@ -738,7 +804,10 @@ const ItemPanel = ({
                 projectKey={work.project.key}
                 places={shownPlaces.filter((place) => place.stage)}
                 onOpenChange={(open) => {
-                  if (open) setPlacesAsked(true);
+                  if (open) {
+                    setPlacesAsked(true);
+                    begin('parentId');
+                  } else end('parentId');
                 }}
                 outLabel={outLabel}
                 value={stage?.id ?? null}
@@ -1014,7 +1083,11 @@ const ItemPanel = ({
             outLabel={outLabel}
             value={row.parentId}
             open={placing}
-            onOpenChange={setPlacing}
+            onOpenChange={(open) => {
+              if (open) begin('parentId');
+              else end('parentId');
+              setPlacing(open);
+            }}
             onChange={(parentId) => {
               if (parentId === row.parentId) return;
               moveUnder(row, parentId === null ? null : (placeById(parentId) ?? null));
@@ -1042,6 +1115,7 @@ const ItemPanel = ({
                   <MoveUnderOpener
                     anywhere={() => placesOf().parents.length > 0}
                     onOpen={() => {
+                      begin('parentId');
                       setPlacing(true);
                     }}
                   />

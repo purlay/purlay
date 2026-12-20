@@ -1036,13 +1036,15 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   const itemNow = (itemId: string): SnapshotItem | undefined =>
     (latest.current.work.allItems ?? latest.current.work.items).find((each) => each.id === itemId);
   /**
-   * Saves an edit, shown at once and sent guarded (`expectedUpdatedAt`, D-366): taken, it is said with its Undo; one that never
+   * Saves an edit, shown at once and sent guarded by the item as the editor saw it when it opened (`expectedUpdatedAt`, D-366,
+   * #1980: a write that landed while the person typed refuses it, and is theirs): taken, it is said with its Undo; one that never
    * reached the server puts the cell back and is said with Try again (spec §7); any other refusal is said beside the row.
    */
   const saveCell = (
     item: SnapshotItem,
     column: EditableColumn,
     value: string | number | null,
+    seen: SnapshotItem,
   ): void => {
     const now = rowNow(item);
     const key = itemKeyOf(work.project.key, now.number);
@@ -1089,11 +1091,12 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
           actionLabel: t('projects.action.retry'),
           onAction: (): void => {
             const again = itemNow(now.id);
-            if (again !== undefined) latest.current.saveCell(again, column, value);
+            if (again !== undefined) latest.current.saveCell(again, column, value, seen);
           },
         });
       },
       'by-view',
+      seen,
     );
   };
   // Where an edit's end sends the focus, settled once the save is drawn: the item's row as it stands now.
@@ -1180,8 +1183,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   // The List's side of a cell's editor: one object, so a row redraws only when its own edit changes (D-448).
   const cellEdit = useMemo(
     (): CellEdits => ({
-      save: (item, column, value): void => {
-        latest.current.saveCell(item, column, value);
+      save: (item, column, value, seen): void => {
+        latest.current.saveCell(item, column, value, seen);
       },
       end: (item, column, how): void => {
         latest.current.endEdit(item, column, how);

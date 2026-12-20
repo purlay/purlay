@@ -63,7 +63,8 @@ Created by, Edited by and Last edited.
 
 9. **Opened over the cell, drawn as the panel draws them.** Enter, F2 or a click on the cell (a frame and the pointer's hand
    under it, `data-edits="chosen"`); D on a row or a cell opens the due date's (the panel and the Board keep their D). The
-   Status is its pill's own menu, now kept open by the List (`StatusMenu`'s `cell`); Priority a menu as the bulk bar's; the
+   Status is its pill's own menu, which the cell now opens too (`StatusMenu`'s `cell`; the pill's own press opens it by
+   itself, as before, so the most common status change costs what it did); Priority a menu as the bulk bar's; the
    Assignee the person picker; Start and Due the day picker (`cell-choice-editors.tsx`). The pickers take an `inCell` prop: open
    as drawn, at an anchor over the cell, how they ended told to the List, the focus never handed to the anchor. The person
    picker in a cell lists Assign to me first and Nobody last (the panel keeps Nobody first). Panels, cards and My work draw
@@ -74,10 +75,17 @@ Created by, Edited by and Last edited.
     person picker leaves for the next editable cell; Escape closes, sends nothing and gives the cell its focus. A menu's or
     picker's keys and presses stop at its cell (`EditorScope`), and its card is `[data-cell-editor]`.
 11. **Saving.** A choice is guarded by the item as it was when its editor opened (#1980's `ChangeGuard { seen }`, closing its
-    gap for the List's menus; a row's digit and the Board's menus still guard as the change leaves). A status goes through
+    gap for the List's menus, the status pill's included; a row's digit and the Board's menus still guard as the change
+    leaves). A status goes through
     `status-moves.ts` (D-378, D-396), an assignee through `assignee-move.ts`, the others through the List's save as item 6
     says, each with its own words ("Due date of OM-12 set to Dec 23"). Start ≤ due is kept by the picker: the days past the
     other of the pair are off and say why when picked. The same-field conflict dialog and Retry's re-read are plan PR 9b.
+
+**Budgets of the choice editors** (the same run's way). A cell's menu opened by Enter, to its frame: ≤ 100 ms (p95 34–35 ms
+locally). A choice in it, the new priority in the document: the spec's 16 ms line, measured p95 29–35 ms locally, about a
+title's save above (p95 32–34 ms in the same runs), so not met yet either; the line stays in the test. The status pill's own
+change is as on main: p50 to the document 7.4 ms, to the frame 25.4 ms, against main's 7.5–8.2 and 25.1–27.2 ms. (While the
+pill's press began the cell's edit, its frame was p50 31–33 ms: that is why the pill keeps its own menu.)
 
 **Cost of reversing.** One pull request in the web: drop the editors from `tree-row.tsx`, the edit state from `tree-view.tsx`
 and the grip test from the row's `onPointerDown`; nothing is stored and the API is unchanged.

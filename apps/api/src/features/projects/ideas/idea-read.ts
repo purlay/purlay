@@ -5,8 +5,10 @@
  * - **A fixed number of statements, whatever the page holds.** A page is one statement for its ideas — their vote and note
  *   counts, the caller's own vote and follow, and the history line of each decision, as subqueries of that one statement — and
  *   one for the work every idea of the page became; never one an idea.
- * - **The order is a keyset**: each order is one integer key a row has (`ORDER_KEYS`), then the number, both descending, so no
- *   two ideas tie and a page from a cursor neither repeats nor skips one while others are captured.
+ * - **The order is a keyset**: each order is one integer key a row has (`orderKey`), descending, then the number (the newest
+ *   first, but by severity the oldest, as the review queue reads, D-450 §5), so no two ideas tie and a page from a cursor
+ *   neither repeats nor skips one while others are captured. A key that moves between two pages (a vote given, a score or a
+ *   severity changed) can move its idea across the cursor: it is then missed or read twice, as any keyset over a live value.
  * - **What is derived is not stored**: the stage is the client's `ideaStage` over `works` and `milestones`, which are read here
  *   off the work items the idea became: their state, whether each is past its project's first open status, and the states of
  *   the milestones above it.
@@ -91,7 +93,15 @@ const scoreTenths = (eb: IdeasBuilder): Expression<number> =>
     eb.lit(0),
   );
 
-/** Each order's key, a whole number: higher first, then the newest number. */
+/** Whether ideas of one key come oldest first: by severity, the review queue's critical, then high, then the oldest (D-450 §5). */
+const OLDEST_FIRST: Readonly<Record<IdeaSort, boolean>> = {
+  newest: false,
+  score: false,
+  severity: true,
+  votes: false,
+};
+
+/** Each order's key, a whole number: higher first, then the number as `OLDEST_FIRST` says. */
 const orderKey = (eb: IdeasBuilder, sort: IdeaSort): AliasableExpression<unknown> => {
   if (sort === 'newest') return eb.lit(0);
   if (sort === 'severity') return severityRank(eb);
@@ -228,7 +238,7 @@ const ideaRows = async (
     .where('ideas.workspace_id', '=', workspaceId)
     .where(which)
     .orderBy('order_key', 'desc')
-    .orderBy('ideas.number', 'desc');
+    .orderBy('ideas.number', OLDEST_FIRST[sort] ? 'asc' : 'desc');
   return await (limit === undefined ? rows : rows.limit(limit)).execute();
 };
 
@@ -446,7 +456,10 @@ export const ideaPage = async (
         held.push(
           eb.or([
             eb(orderKey(eb, sort), '<', after.key),
-            eb.and([eb(orderKey(eb, sort), '=', after.key), eb('ideas.number', '<', after.number)]),
+            eb.and([
+              eb(orderKey(eb, sort), '=', after.key),
+              eb('ideas.number', OLDEST_FIRST[sort] ? '>' : '<', after.number),
+            ]),
           ]),
         );
       return eb.and(held);

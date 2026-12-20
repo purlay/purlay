@@ -145,6 +145,16 @@ export const captureIdea = async (
     .executeTakeFirst();
   if (made === undefined) throw ideaIdReused();
   await recordIdeaNumber(transaction, context.workspaceId, number);
+  // Whoever captures an idea follows it (spec: "yazan otomatik izler"); they may stop as anyone may.
+  await transaction
+    .insertInto('idea_followers')
+    .values({
+      workspace_id: context.workspaceId,
+      idea_id: input.id,
+      user_id: context.userId,
+      created_at: now,
+    })
+    .execute();
   await transaction
     .insertInto('idea_events')
     .values({

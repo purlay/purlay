@@ -80,13 +80,39 @@ Created by, Edited by and Last edited.
     leaves). A status goes through
     `status-moves.ts` (D-378, D-396), an assignee through `assignee-move.ts`, the others through the List's save as item 6
     says, each with its own words ("Due date of OM-12 set to Dec 23"). Start ≤ due is kept by the picker: the days past the
-    other of the pair are off and say why when picked. The same-field conflict dialog and Retry's re-read are plan PR 9b.
+    other of the pair are off and say why when picked. The same-field conflict dialog and Retry's re-read are plan PR 9b,
+    below.
 
 **Budgets of the choice editors** (the same run's way). A cell's menu opened by Enter, to its frame: ≤ 100 ms (p95 34–35 ms
 locally). A choice in it, the new priority in the document: the spec's 16 ms line, measured p95 29–35 ms locally, about a
 title's save above (p95 32–34 ms in the same runs), so not met yet either; the line stays in the test. The status pill's own
 change is as on main: p50 to the document 7.4 ms, to the frame 25.4 ms, against main's 7.5–8.2 and 25.1–27.2 ms. (While the
 pill's press began the cell's edit, its frame was p50 31–33 ms: that is why the pill keeps its own menu.)
+
+**A conflict decided under the cell (plan PR 9b, issue #2006; the same decision, extended; #1991 closed by it).** D-366's
+409 path stays: a refused stale change reads the item again and compares what the person sent with what was shown
+(`conflictOf`). What follows is one pure choice of the screen's, `courseOf` in `conflict.ts`:
+
+12. **Held, resent or asked.** The item already holding the person's values counts as saved (nothing is said). Another's
+    write to other fields only, or a write by the viewer themselves (`updatedBy` is the viewer: another tab, the panel), sends
+    the change again at once against the item as it is; a viewer's own write is never said as someone else's. Another's write
+    to the same field asks.
+13. **Asked under the cell.** A view may say a conflict itself (`SaidByView.conflict`); the List does. While the focus is
+    still in that cell, a dialog opens under it (`cell-conflict.tsx`, `role="alertdialog"`, the menus' card): "{name} changed
+    the {field} to {value} while you were editing" and "Your change to {value} wasn't saved.", **Keep theirs** focused and
+    **Use mine**, of one weight; Tab and Shift+Tab stay between them; Escape and Keep theirs give the cell its focus back; a
+    press or the focus outside keeps theirs and leaves the focus where it went. Moved on, the focus is not taken: the same words
+    are the row's refusal line (`role="alert"`, as a blocked finish's) with **Use mine**, and no toast says them again. The
+    other views and the panel keep D-366's note and toast.
+14. **Try again reads first.** A change the network never answered may have been saved with its answer lost. Try again
+    (`change(…, { reread: true })` in `optimistic-change.ts`) reads the item before sending: holding the values already, it is
+    settled as saved and nothing is sent; otherwise it is sent against the item as it was when the edit began, so a write
+    that landed meanwhile still meets the conflict path. A read that fails is said as the send was.
+15. **The panel's title keeps what is typed (#1991).** A live write of the title while the person types in the panel's title
+    field no longer replaces their words; a field not changed follows it. Their save is then refused as stale (#1980's guard)
+    and the panel's Use mine decides, as for any field. The panel looks as it did.
+
+**Budget of the dialog.** Opening it is one line of D-369's: ≤ 100 ms at 4× CPU, from the refusal to its frame.
 
 **Cost of reversing.** One pull request in the web: drop the editors from `tree-row.tsx`, the edit state from `tree-view.tsx`
 and the grip test from the row's `onPointerDown`; nothing is stored and the API is unchanged.

@@ -1184,6 +1184,7 @@ it off they do nothing, no key badge is drawn, and the shortcuts sheet says so.
 | `↑` `↓` `Enter`, `1`…`9` · `1`…`4` `0`; `Tab`; `Esc` | A List cell's menu (Status · Priority) | Choose, or choose by the place its key shows (a status's place, the first nine only; Urgent to Low, None 0), the focus back on the cell; leave it for the next editable cell; close it, sending nothing, the focus back on the cell. A digit is the menu's, never the row's status (D-448) |
 | typed, `↑` `↓` `Enter`; `Tab`; `Esc` | A List cell's person picker | Search (`I` is typed there, never Assign to me), walk, take the active choice (Assign to me first, Nobody last); leave it for the next editable cell; close it, sending nothing, the focus back on the cell (D-448) |
 | the day picker's keys; `Esc` | A List cell's day picker (Start · Due) | As the panel's (a day, a week, a month; Enter picks); a day past the other of the pair is off and says why when picked; Escape closes it, the focus back on the cell (D-448) |
+| `Tab` `Shift+Tab`; `Enter` `Space`; `Esc` | A List cell's conflict dialog | Move between Keep theirs (focused as it opens) and Use mine, never out of it; press the one focused; keep theirs, the focus back on the cell (D-448, plan PR 9b) |
 | `Ctrl/⌘ Home` `Ctrl/⌘ End`, `⌘↑` `⌘↓` | A List, Board column or My work row; the List's head or totals | The first or the last row, keeping a List cell's column (D-446) |
 | `↓` · `↑` `Esc` | The List's last line · its totals | Into the row of totals, at the column walked (else Item); ← → Home End walk it; back to the last line, Esc letting the column go (D-446) |
 | `↑` `↓`; `Alt+↑` `Alt+↓` (`⌥` on macOS) | A column's box in the List's **Fields** | Walk the columns; move the focused column a place, the focus staying on it, said politely ("Status moved to place 3"); Item stays first (D-433) |
@@ -1408,6 +1409,18 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   every assignment, the others said in a toast with Undo ("Priority of OM-12 set to Urgent") or, unsent, with **Try again**.
   Escape sends nothing, nor does a press outside (but for a day typed into the day picker's field, picked as the panel's is);
   the focus goes back to the cell after a choice or Escape.
+- **A cell's change that meets another's write to the same field is decided under the cell** (D-448, plan PR 9b). A small
+  dialog (`role="alertdialog"`, the menus' card, 320 wide) opens under the cell, a red line under the cell's value: "Ayşe
+  Yılmaz changed the priority to Urgent while you were editing" · "Your change to Low wasn't saved." with **Keep theirs**
+  (focused) and **Use mine**, of one weight; Tab stays between them. Keep theirs, Escape or a press outside keeps theirs, the
+  focus back on the cell (a press outside leaves it where it went); Use mine sends the person's value again against their
+  write. The focus is moved into it only while the person is still on that cell: moved on, the same words are said once on
+  the row's refusal line (`role="alert"`, no toast as well) with **Use mine** there. Their write to another field is no
+  conflict: the person's change is sent again at once and the row names theirs ("Ayşe Yılmaz changed the due date while you
+  were editing. Showing theirs."), as D-366 does. A write the person made
+  themselves elsewhere is never said as someone else's: their change is sent again. **Try again** after a change the network
+  never answered reads the item first: one that already holds the value (the answer was lost, not the change) counts as
+  saved and nothing is sent twice.
 - The List's tree and the Overview's table sit in one soft frame (`table-border`, a card's corners) on the page's ground. The
   List's frame and My work's are as tall as what they hold, never taller than the room under the toolbar (D-449): a few rows,
   or none to show, end the frame under the totals; only a longer list fills the room and scrolls inside it. In a short List the

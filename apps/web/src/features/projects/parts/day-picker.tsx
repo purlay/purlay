@@ -303,6 +303,9 @@ export const DayPicker = ({
           className={cn(
             layer,
             'work-type work-surface rounded-popover border-hairline border-transparent bg-table-surface p-2 text-ink shadow-float-edge data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out',
+            // Over a List cell in the middle of the window neither side may hold it whole, a reason said growing it: it scrolls
+            // inside, never past the window's edge.
+            inCell !== undefined && 'max-h-popover-room overflow-y-auto',
           )}
         >
           {/* Escape is the picker's: Radix closes it, and nothing under it (the item panel) must close too. */}

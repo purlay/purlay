@@ -278,6 +278,23 @@ describe('More filters… beyond its first choices', () => {
     await leave(world);
   });
 
+  test('Clear day on one of Between…’s days, kept in the address, lets the range go and keeps both fields, the focus on the one cleared', async () => {
+    const world = await open({ path: '?due=between%3A2026-11-30..2026-12-05' });
+    const panel = await moreFilters(world);
+    const first = within(panel).getByRole('button', { name: 'Due from: Nov 30, 2026' });
+    first.focus();
+    await person().keyboard('{Enter}');
+    const picker = await world.view.findByRole('dialog', { name: 'Due from' });
+    within(picker).getByRole('button', { name: 'Clear day' }).focus();
+    await person().keyboard('{Enter}');
+    await settle();
+    expect(world.here()).not.toContain('due=');
+    expectFocusOn(within(panel).getByRole('button', { name: 'Due from: From' }));
+    expect(within(panel).getByRole('button', { name: 'Due until: Dec 5, 2026' })).toBeDefined();
+    expect(within(panel).getByText('Pick both days to filter by them.')).toBeDefined();
+    await leave(world);
+  });
+
   test('Between… takes both days, typed in their pickers, and says the range in its row', async () => {
     const { world, panel } = await betweenDays();
     await typeDay(within(panel), 'Due until', '5.12.2026');

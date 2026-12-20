@@ -24,7 +24,7 @@ import { WorkGlyph } from '../parts/work-glyph';
 export type AddLineEnd = 'cancel' | 'left';
 
 /**
- * Where a line starts: its glyph under the glyphs of the rows it joins, past the select column, the indent of its depth, the
+ * Where a line starts in the List: its title under the keys of the rows it joins, past the select column, the indent of its depth, the
  * chevron's room and its gap (`tree-row.tsx`), less the form's own 4 either side (`mx-1`, inside the table's frame), so a title
  * made does not jump sideways when it becomes a row.
  */
@@ -50,6 +50,7 @@ export const AddItem = ({
   extra,
   insetStart,
   placeholder,
+  glyph = true,
 }: {
   readonly target: AddTarget;
   /** The depth the new item is drawn at: 1 under a stage, its parent's and one under an item. */
@@ -65,6 +66,11 @@ export const AddItem = ({
   /** Where the line starts, where the rows it joins are not the List's tree. */
   readonly insetStart?: string;
   readonly placeholder?: string;
+  /**
+   * The task glyph before the title, where the rows it joins wear one (My work, the calendar); the List's rows do not (D-457),
+   * so its line's title starts where their key does.
+   */
+  readonly glyph?: boolean;
 }): React.JSX.Element => {
   const { t } = useI18n();
   const describe = useDescribeFailure();
@@ -162,7 +168,7 @@ export const AddItem = ({
           if (sendable) setLeaving(true);
         }}
       >
-        <WorkGlyph name="task" className="text-ink-tertiary" />
+        {glyph ? <WorkGlyph name="task" className="text-ink-tertiary" /> : null}
         <label className="min-w-0 flex-1">
           <VisuallyHidden>{t('projects.items.new.title')}</VisuallyHidden>
           <input

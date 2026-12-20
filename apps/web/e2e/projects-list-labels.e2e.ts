@@ -148,7 +148,7 @@ test.describe('an item’s labels in the List (D-439)', () => {
     await page.keyboard.press('ControlOrMeta+Enter');
     await expect(picker).toHaveCount(0);
     await expect(cell).toBeFocused();
-    // The column's 120 px hold the first chip; the rest are counted, said, and named in the cell's title.
+    // The column's 120 px hold the first label; the rest are counted, said, and named in the cell's title.
     await expect(cell).toContainText('İzmir');
     await expect(cell).toContainText('+1');
     await expect(cell).toContainText('and 1 more label');
@@ -265,7 +265,7 @@ test.describe('an item’s labels in the List (D-439)', () => {
     await page.goto(`${made.path}?cols=status,labels`);
     await projectReady(page, name);
     const row = page.locator(`[data-item-id="${bare.id}"]`);
-    // The column's 120 px hold one chip; the rest are counted, and said.
+    // The column's 120 px hold one label; the rest are counted, and said.
     await expect(row.locator('[data-cell="labels"]')).toContainText('+9');
     await expect(row.locator('[data-cell="labels"]')).toContainText('and 9 more labels');
     await ontoCell(page, row, 'labels');

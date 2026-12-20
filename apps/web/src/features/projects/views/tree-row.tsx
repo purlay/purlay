@@ -334,8 +334,8 @@ export const RowBody = memo(function RowBody({
     ) : null;
   /** Whether this person edits the column's cells in place here (a desk's row, with the right to). */
   const editsHere = (column: EditableColumn): boolean => ctx.editable.includes(column);
-  // Where the List shows its manual order at a desk, a row is carried from its glyph, which turns into a grip under the
-  // pointer: a press anywhere else on the row is a click (a cell edits, the title opens), never the start of a drag (D-448).
+  // Where the List shows its manual order at a desk, a row is carried from its grip, at its box's start edge under the pointer
+  // (D-457): a press anywhere else on the row is a click (a cell edits, the title opens), never the start of a drag (D-448).
   const handled = ctx.order === 'ready' && columns !== null;
   // A phone's row is the box, the title with its line under it, and the status pill: no table of columns (D-429).
   const phoneColumns = hidden.has('status') ? PHONE_COLUMNS : PHONE_COLUMNS_STATUS;
@@ -761,11 +761,8 @@ export const RowBody = memo(function RowBody({
               >
                 {/* A shape beside the red, so a late day is not told by colour alone. */}
                 <WorkGlyph name="clock" size="xs" />
-                {/* One run, so the day and its lateness read as one phrase ("8 Ara, 12 gün gecikti"). */}
-                <span>
-                  {shortDay(locale, due)}
-                  <VisuallyHidden>{`, ${t('projects.list.daysOverdue', { count: daysFrom(due, work.today) })}`}</VisuallyHidden>
-                </span>
+                {shortDay(locale, due)}
+                <VisuallyHidden>{`, ${t('projects.list.daysOverdue', { count: daysFrom(due, work.today) })}`}</VisuallyHidden>
               </span>
             ) : (
               <span className="text-ink-secondary">{shortDay(locale, due)}</span>
@@ -871,7 +868,15 @@ export const RowBody = memo(function RowBody({
             {...walked('createdBy')}
             className={cellClasses}
           >
-            <Person work={work} personId={item.createdBy} named={!ctx.facesOnly.has('createdBy')} />
+            {item.createdBy === null ? (
+              <Empty hint={null} said={t('projects.list.nobody')} />
+            ) : (
+              <Person
+                work={work}
+                personId={item.createdBy}
+                named={!ctx.facesOnly.has('createdBy')}
+              />
+            )}
           </div>
         );
       case 'editedBy':

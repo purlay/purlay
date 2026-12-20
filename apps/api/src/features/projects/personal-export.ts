@@ -12,7 +12,6 @@ import {
   workspacesOwnedBy,
   type PersonalContribution,
 } from '../../modules/export/personal-catalogue';
-import { IDEAS_NOT_YET_EXPORTED } from './export';
 
 // The projects before the items that name them.
 const tables = [
@@ -148,11 +147,80 @@ const tables = [
     // A placement has no id of its own: by the item it is of.
     ownedByIn('work_item_id', 'user_id'),
   ),
+  // Fikirler (D-450): the ideas they captured, the notes they wrote, and their own votes, follows and seen marks.
+  personalTableExport(
+    'ideas',
+    {
+      id: 'export',
+      workspace_id: 'export',
+      number: 'export',
+      kind: 'export',
+      title: 'export',
+      note: 'export',
+      severity: 'export',
+      environment: 'export',
+      steps: 'export',
+      expected: 'export',
+      actual: 'export',
+      source: 'export',
+      source_message_id: 'export',
+      status: 'export',
+      impact: 'export',
+      effort: 'export',
+      confidence: 'export',
+      scored_at: 'export',
+      decision: 'export',
+      decision_reason: 'export',
+      decided_at: 'export',
+      revisit_on: 'export',
+      returned_at: 'export',
+      merged_into_id: 'export',
+      author_id: 'export',
+      created_at: 'export',
+      updated_at: 'export',
+      // Who scored and who decided an idea they captured: somebody else, as often as not.
+      scored_by: 'omit',
+      decided_by: 'omit',
+    },
+    ownedBy('author_id'),
+  ),
+  personalTableExport(
+    'idea_notes',
+    {
+      id: 'export',
+      workspace_id: 'export',
+      idea_id: 'export',
+      author_id: 'export',
+      body: 'export',
+      created_at: 'export',
+      edited_at: 'export',
+    },
+    ownedBy('author_id'),
+  ),
+  personalTableExport(
+    'idea_votes',
+    { workspace_id: 'export', idea_id: 'export', user_id: 'export', created_at: 'export' },
+    // A mark has no id of its own: by the idea it is of.
+    ownedByIn('idea_id', 'user_id'),
+  ),
+  personalTableExport(
+    'idea_followers',
+    { workspace_id: 'export', idea_id: 'export', user_id: 'export', created_at: 'export' },
+    ownedByIn('idea_id', 'user_id'),
+  ),
+  personalTableExport(
+    'idea_views',
+    { workspace_id: 'export', idea_id: 'export', user_id: 'export', seen_at: 'export' },
+    ownedByIn('idea_id', 'user_id'),
+  ),
 ] as const;
 
 /** The tables no export of a person writes, each with why. */
 const excluded = {
-  ...IDEAS_NOT_YET_EXPORTED,
+  idea_counters: 'the workspace’s last idea number: the workspace’s, not a person’s',
+  idea_events: 'an idea’s history is the workspace’s record, not a person’s',
+  idea_work_items:
+    'the work an idea became is the work’s, in the workspace’s export, not a person’s',
   project_types: 'a project’s types are the workspace’s, not a person’s',
   project_statuses: 'a project’s statuses are the workspace’s, not a person’s',
   project_templates: 'the workspace’s templates are not written to a person’s export',
@@ -172,8 +240,17 @@ export const projectsPersonalExport = {
   tables,
   // `workspaces` reads them all, so a database without one asks none.
   ownSet: ['projects', 'work_items', 'work_item_comments', 'work_item_followers'],
-  // Made by `projects/0023` and `projects/0026`: a database before them has the rest and not these.
-  optionalTables: ['project_saved_views', 'project_view_prefs', 'my_work_placements'],
+  // Made by `projects/0023`, `projects/0026` and `projects/0030`: a database before them has the rest and not these.
+  optionalTables: [
+    'project_saved_views',
+    'project_view_prefs',
+    'my_work_placements',
+    'ideas',
+    'idea_notes',
+    'idea_votes',
+    'idea_followers',
+    'idea_views',
+  ],
   workspaces: (userId: string): RawBuilder<unknown>[] => [
     workspacesOwnedBy('work_items', 'created_by', userId),
     workspacesOwnedBy('work_items', 'assignee_id', userId),

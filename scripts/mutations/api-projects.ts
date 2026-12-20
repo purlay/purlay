@@ -523,7 +523,7 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'projects-export-reads-a-missing-table',
     why: 'a workspace’s export fails on a database that never had projects’ set (D-254)',
     file: 'apps/api/src/features/projects/export.ts',
-    find: "  ownSet: [\n    ...OWN_SET,\n    'project_events',\n    'project_saved_views',\n    'work_item_links',\n    'project_labels',\n    'work_item_labels',\n  ],\n",
+    find: "  ownSet: [\n    ...OWN_SET,\n    'project_events',\n    'project_saved_views',\n    'work_item_links',\n    'project_labels',\n    'work_item_labels',\n    ...IDEA_TABLES,\n  ],\n",
     replace: '',
     tests: ['apps/api/src/module-lifecycle.integration.test.ts'],
   },

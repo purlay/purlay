@@ -18,21 +18,6 @@ import {
 /** A project's shared views are the workspace's; a personal one is its maker's alone. */
 const SHARED = 'shared';
 
-const NOT_YET_WRITTEN =
-  'made by `projects/0030` and empty until the API of Fikirler writes it, which adds it to the exports in the same change';
-
-/** The tables of Fikirler, in no export yet because no code fills them: the API that does adds each, here and in a person's. */
-export const IDEAS_NOT_YET_EXPORTED = {
-  idea_counters: NOT_YET_WRITTEN,
-  ideas: NOT_YET_WRITTEN,
-  idea_votes: NOT_YET_WRITTEN,
-  idea_followers: NOT_YET_WRITTEN,
-  idea_views: NOT_YET_WRITTEN,
-  idea_notes: NOT_YET_WRITTEN,
-  idea_events: NOT_YET_WRITTEN,
-  idea_work_items: NOT_YET_WRITTEN,
-} as const satisfies Readonly<Record<string, string>>;
-
 // Parents before their children: a project, then its types and statuses, then the items that name all three.
 const tables = [
   tableExport(
@@ -239,6 +224,111 @@ const tables = [
     },
     inWorkspace,
   ),
+  // Fikirler (D-450): the workspace's ideas, their decisions, votes, follows, notes, history and the work they became, the
+  // team's as its items are; the counter, so a restored workspace never gives a number twice. After the items they name.
+  tableExport('idea_counters', { workspace_id: 'export', last_number: 'export' }, (scope) => ({
+    ...inWorkspace(scope),
+    order: 'workspace_id',
+  })),
+  tableExport(
+    'ideas',
+    {
+      id: 'export',
+      workspace_id: 'export',
+      number: 'export',
+      kind: 'export',
+      title: 'export',
+      note: 'export',
+      severity: 'export',
+      environment: 'export',
+      steps: 'export',
+      expected: 'export',
+      actual: 'export',
+      source: 'export',
+      source_message_id: 'export',
+      status: 'export',
+      impact: 'export',
+      effort: 'export',
+      confidence: 'export',
+      scored_by: 'export',
+      scored_at: 'export',
+      decision: 'export',
+      decision_reason: 'export',
+      decided_by: 'export',
+      decided_at: 'export',
+      revisit_on: 'export',
+      returned_at: 'export',
+      merged_into_id: 'export',
+      author_id: 'export',
+      created_at: 'export',
+      updated_at: 'export',
+    },
+    inWorkspace,
+  ),
+  tableExport(
+    'idea_votes',
+    { workspace_id: 'export', idea_id: 'export', user_id: 'export', created_at: 'export' },
+    (scope) => ({ ...inWorkspace(scope), order: 'idea_id, user_id' }),
+  ),
+  tableExport(
+    'idea_followers',
+    { workspace_id: 'export', idea_id: 'export', user_id: 'export', created_at: 'export' },
+    (scope) => ({ ...inWorkspace(scope), order: 'idea_id, user_id' }),
+  ),
+  tableExport(
+    'idea_notes',
+    {
+      id: 'export',
+      workspace_id: 'export',
+      idea_id: 'export',
+      author_id: 'export',
+      body: 'export',
+      created_at: 'export',
+      edited_at: 'export',
+    },
+    inWorkspace,
+  ),
+  tableExport(
+    'idea_events',
+    {
+      id: 'export',
+      workspace_id: 'export',
+      idea_id: 'export',
+      occurred_at: 'export',
+      kind: 'export',
+      actor_id: 'export',
+      from_value: 'export',
+      to_value: 'export',
+      reason: 'export',
+      other_idea_id: 'export',
+      work_item_id: 'export',
+      undo_state: 'export',
+      dedupe_key: 'export',
+    },
+    inWorkspace,
+  ),
+  tableExport(
+    'idea_work_items',
+    {
+      workspace_id: 'export',
+      idea_id: 'export',
+      work_item_id: 'export',
+      created_by: 'export',
+      created_at: 'export',
+    },
+    (scope) => ({ ...inWorkspace(scope), order: 'idea_id, work_item_id' }),
+  ),
+] as const;
+
+/** The tables of Fikirler (`projects/0030`): a database before them exports the rest and leaves them, and their people, out. */
+const IDEA_TABLES = [
+  'idea_counters',
+  'ideas',
+  'idea_votes',
+  'idea_followers',
+  'idea_notes',
+  'idea_events',
+  'idea_work_items',
 ] as const;
 
 const OWN_SET = [
@@ -263,6 +353,7 @@ export const projectsExport = {
     'work_item_links',
     'project_labels',
     'work_item_labels',
+    ...IDEA_TABLES,
   ],
   people: (scope: Scope): RawBuilder<unknown>[] =>
     OWN_SET.some((table) => scope.absent?.includes(table) === true)
@@ -294,9 +385,22 @@ export const projectsExport = {
           ...(scope.absent?.includes('project_labels') === true
             ? []
             : [namedInWorkspace('project_labels', 'created_by', scope)]),
+          ...(scope.absent?.includes('ideas') === true
+            ? []
+            : [
+                namedInWorkspace('ideas', 'author_id', scope),
+                namedInWorkspace('ideas', 'scored_by', scope),
+                namedInWorkspace('ideas', 'decided_by', scope),
+                namedInWorkspace('idea_votes', 'user_id', scope),
+                namedInWorkspace('idea_followers', 'user_id', scope),
+                namedInWorkspace('idea_notes', 'author_id', scope),
+                namedInWorkspace('idea_events', 'actor_id', scope),
+                namedInWorkspace('idea_work_items', 'created_by', scope),
+              ]),
         ],
   excluded: {
-    ...IDEAS_NOT_YET_EXPORTED,
+    idea_views:
+      'each person’s own marks of the ideas they opened, what the rail counts for them: in their own export',
     work_item_references:
       'a rebuildable index of the item references in descriptions and comments (D-391), which are exported',
     project_events_since: 'one row, when recording began: no workspace’s',

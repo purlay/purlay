@@ -379,6 +379,54 @@ const aPersonWithAFootprint = async (db: Transaction): Promise<Fixture> => {
       },
     ])
     .execute();
+  // Fikirler (D-450): pat's idea and ann's, each noted by both, each voted, followed and seen by the other. Pat's idea, note,
+  // vote, follow and seen mark are pat's; ann's are not, and neither is who scored or decided pat's.
+  const ideaOf = async (by: Member, number: number): Promise<string> => {
+    const id = messageId(next());
+    await db
+      .insertInto('ideas')
+      .values({
+        id,
+        workspace_id: a.workspaceId,
+        number,
+        kind: 'idea',
+        title: by === pat ? 'pat’s idea' : 'ann’s idea',
+        source: 'web',
+        status: 'decided',
+        decision: 'no',
+        decision_reason: 'Not now',
+        decided_by: qui.userId,
+        decided_at: NOW,
+        author_id: by.userId,
+      })
+      .execute();
+    return id;
+  };
+  const patsIdea = await ideaOf(pat, 1);
+  const annsIdea = await ideaOf(ann, 2);
+  for (const [idea, other] of [
+    [patsIdea, ann],
+    [annsIdea, pat],
+  ] as const) {
+    const marks = { workspace_id: a.workspaceId, idea_id: idea, user_id: other.userId };
+    await db.insertInto('idea_votes').values(marks).execute();
+    await db.insertInto('idea_followers').values(marks).execute();
+    await db
+      .insertInto('idea_views')
+      .values({ ...marks, seen_at: NOW })
+      .execute();
+    for (const by of [pat, ann])
+      await db
+        .insertInto('idea_notes')
+        .values({
+          id: messageId(next()),
+          workspace_id: a.workspaceId,
+          idea_id: idea,
+          author_id: by.userId,
+          body: `${by === pat ? 'pat' : 'ann'} notes`,
+        })
+        .execute();
+  }
   const led: string[] = [];
   for (const [lead, name] of [
     [pat, 'pat leads it'],
@@ -661,6 +709,20 @@ describe('integration: exporting a person’s own data', () => {
       expect(
         (await lines(target, 'my_work_placements')).map((row) => [row['user_id'], row['section']]),
       ).toEqual([[pat.userId, 'today']]);
+      const ideas = await lines(target, 'ideas');
+      expect(ideas.map((row) => [row['title'], row['author_id']])).toEqual([
+        ['pat’s idea', pat.userId],
+      ]);
+      expect(ideas.every((row) => !('decided_by' in row) && !('scored_by' in row))).toBe(true);
+      expect((await lines(target, 'idea_notes')).map((row) => row['body'])).toEqual([
+        'pat notes',
+        'pat notes',
+      ]);
+      for (const table of ['idea_votes', 'idea_followers', 'idea_views'] as const)
+        expect([table, (await lines(target, table)).map((row) => row['user_id'])]).toEqual([
+          table,
+          [pat.userId],
+        ]);
       expect((await lines(target, 'project_saved_views')).map((row) => row['definition'])).toEqual([
         PATS_VIEW_DEFINITION,
       ]);
@@ -878,6 +940,7 @@ describe('integration: a person’s export that fails', () => {
 // D-300 adds membership/invitation access metadata so exports preserve the restricted authority.
 // Design §6.28 adds `work_items.rank`, an item's place among its siblings in the manual order.
 // D-377 adds a person's own saved views and default views, and the default view of a project they lead.
+// D-450 adds the ideas and notes a person wrote, without who scored or decided an idea, and their votes, follows and seen marks.
 const FROZEN_SHAPE: Record<string, unknown> = {
   order: [
     'users',
@@ -893,6 +956,11 @@ const FROZEN_SHAPE: Record<string, unknown> = {
     'project_saved_views',
     'project_view_prefs',
     'my_work_placements',
+    'ideas',
+    'idea_notes',
+    'idea_votes',
+    'idea_followers',
+    'idea_views',
     'channels',
     'channel_members',
     'messages',
@@ -919,6 +987,11 @@ const FROZEN_SHAPE: Record<string, unknown> = {
     'channel_members.ndjson',
     'channel_read_scopes.ndjson',
     'channels.ndjson',
+    'idea_followers.ndjson',
+    'idea_notes.ndjson',
+    'idea_views.ndjson',
+    'idea_votes.ndjson',
+    'ideas.ndjson',
     'inbox_entries.ndjson',
     'manifest.json',
     'message_attachments.ndjson',
@@ -1211,6 +1284,45 @@ const FROZEN_SHAPE: Record<string, unknown> = {
         'workspace_id',
       ],
     },
+    ideas: {
+      rows: 1,
+      columns: [
+        'actual',
+        'author_id',
+        'confidence',
+        'created_at',
+        'decided_at',
+        'decision',
+        'decision_reason',
+        'effort',
+        'environment',
+        'expected',
+        'id',
+        'impact',
+        'kind',
+        'merged_into_id',
+        'note',
+        'number',
+        'returned_at',
+        'revisit_on',
+        'scored_at',
+        'severity',
+        'source',
+        'source_message_id',
+        'status',
+        'steps',
+        'title',
+        'updated_at',
+        'workspace_id',
+      ],
+    },
+    idea_notes: {
+      rows: 2,
+      columns: ['author_id', 'body', 'created_at', 'edited_at', 'id', 'idea_id', 'workspace_id'],
+    },
+    idea_votes: { rows: 1, columns: ['created_at', 'idea_id', 'user_id', 'workspace_id'] },
+    idea_followers: { rows: 1, columns: ['created_at', 'idea_id', 'user_id', 'workspace_id'] },
+    idea_views: { rows: 1, columns: ['idea_id', 'seen_at', 'user_id', 'workspace_id'] },
     my_work_placements: {
       rows: 1,
       columns: [

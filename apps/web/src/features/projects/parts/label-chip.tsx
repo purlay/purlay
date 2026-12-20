@@ -21,6 +21,21 @@ export const LabelDot = ({
   />
 );
 
+/**
+ * A label as the List's cell says it (D-457): its dot and its name, no hairline, so the row's only capsule is its status. The
+ * phone's line, the editors and the filters keep the chip.
+ */
+export const LabelMark = ({
+  label,
+}: {
+  readonly label: Pick<ProjectLabel, 'name' | 'tone'>;
+}): React.JSX.Element => (
+  <span className="inline-flex min-w-0 items-center gap-1-5 whitespace-nowrap text-ink-secondary">
+    <LabelDot hue={hueOfTone(label.tone)} />
+    <span className="min-w-0 truncate">{label.name}</span>
+  </span>
+);
+
 export const LabelChip = ({
   label,
   className,

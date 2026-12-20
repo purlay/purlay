@@ -80,14 +80,15 @@ test.describe('dependencies', () => {
     );
     expect(links.blockedBy.map((entry) => entry.item.id)).toEqual([blocker.id]);
 
-    // The List: Blocked on the dependant, Blocks on its blocker, each said in words too.
+    // The List: Blocked on the dependant, Blocks on its blocker, at a desk their glyphs beside the title (D-457), each said in
+    // words to a screen reader.
     await page.goto(made.path);
     await projectReady(page, name);
     const row = itemRow(page, 'Mağaza tabelası');
-    await expect(row.locator('[data-chip="blocked"]').first()).toHaveText('Blocked');
+    await expect(row.locator('[data-chip="blocked"]').first()).toBeVisible();
     await expect(row).toContainText(`Blocked by ${blockerKey} Belediye izni`);
     await expect(itemRow(page, 'Belediye izni').locator('[data-chip="blocks"]').first()).toHaveText(
-      'Blocks1',
+      '1',
     );
 
     // Blocked only: its count is the chips', it keeps the dependant alone, and the address says so.

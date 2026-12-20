@@ -13,7 +13,7 @@ import { movementClass } from '../../../ui/motion';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { daysFrom, shortDay } from '../health-words';
 import { useSnapshotRow } from '../project-store';
-import { PriorityMark, hueOfTone, pillLook } from '../parts/pill';
+import { PriorityWord, hueOfTone, pillLook } from '../parts/pill';
 import { StatusGlyph } from '../../../ui/status-glyph';
 import { WorkIconButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
@@ -40,16 +40,45 @@ import {
   PriorityEditor,
   type ChoiceEditorProps,
 } from './cell-choice-editors';
-import { LabelChip } from '../parts/label-chip';
+import { LabelMark } from '../parts/label-chip';
 
 /** The box's column and a status pill's, as a carried row and a phone's row draw them: the desk's grid sizes its own. */
 const COL = {
   check: 'w-9 shrink-0',
   status: 'w-list-status shrink-0',
 } as const;
-const cellClasses = 'flex h-full min-w-0 items-center px-2';
+/**
+ * A field's cell: its words a step under the title's, 13 px in the secondary ink (D-457), so the title is the row's first read
+ * and every other column the same quieter voice.
+ */
+const cellClasses = 'flex h-full min-w-0 items-center px-2 text-control font-normal';
 /** A column of numbers: against its end edge, with the 16 px gutter of the spec's numeric cells (review visual N4). */
-const endCellClasses = 'flex h-full min-w-0 items-center justify-end pr-4 pl-2';
+const endCellClasses =
+  'flex h-full min-w-0 items-center justify-end pr-4 pl-2 text-control font-normal';
+
+/**
+ * A cell with nothing in it (D-457, #2025): blank at rest, as every empty cell of the List is; where this person may fill it,
+ * its hint shows under the pointer and on the cell's keyboard focus; a screen reader, which reads no blank, hears what it lacks.
+ */
+const Empty = ({
+  hint,
+  said,
+}: {
+  readonly hint: string | null;
+  readonly said: string;
+}): React.JSX.Element => (
+  <>
+    {hint === null ? null : (
+      <span
+        aria-hidden="true"
+        className="truncate text-ink-tertiary opacity-0 transition-opacity duration-hover ease-standard [[data-cell]:focus-visible_&]:opacity-100 [[data-edits]:hover_&]:opacity-100"
+      >
+        {hint}
+      </span>
+    )}
+    <VisuallyHidden>{said}</VisuallyHidden>
+  </>
+);
 
 /**
  * The desk's row is a grid on the frame's columns (`--cols`, `list-columns.ts`), so a width a view keeps is one CSS value and
@@ -76,11 +105,10 @@ const PHONE_COLUMNS_STATUS: readonly string[] = ['check', 'title', 'status'];
 /**
  * On a phone the box's column costs a title's room (D-383), so it is drawn only while rows are chosen (`data-choosing` on the
  * List, set once a held row or Space chose one, D-415); at rest it stays out of the flow, unseen and untouched, for a screen
- * reader to reach. While it shows, the task glyph gives it most of that room back.
+ * reader to reach.
  */
 const phoneChooseCellClasses =
   'max-phone:pointer-events-none max-phone:absolute max-phone:opacity-0 max-phone:[[data-choosing]_&]:pointer-events-auto max-phone:[[data-choosing]_&]:static max-phone:[[data-choosing]_&]:opacity-100';
-const phoneChoosingOff = 'max-phone:[[data-choosing]_&]:hidden';
 
 /** What every row of the List shares, stable across scrolls so a row redraws only when its own item or state changes. */
 export interface RowContext {
@@ -322,11 +350,22 @@ export const RowBody = memo(function RowBody({
             aria-colindex={at('check')}
             className={cn(
               COL.check,
-              'flex h-full items-center px-2',
+              'relative flex h-full items-center px-2',
               phoneChooseCellClasses,
               PINNED_BOX,
             )}
           >
+            {/* Where the List shows its manual order at a desk, a row is carried from its grip, at the box's start edge under
+            the pointer: the title no longer wears a glyph every row repeats (D-457), and a press anywhere else is a click (D-448). */}
+            {handled ? (
+              <span
+                data-drag-handle=""
+                aria-hidden="true"
+                className="absolute inset-y-0 -left-0-5 grid w-2-5 cursor-grab place-items-center text-ink-tertiary opacity-0 transition-opacity duration-hover ease-standard group-hover:opacity-100 active:cursor-grabbing"
+              >
+                <WorkGlyph name="grip" size="sm" />
+              </span>
+            ) : null}
             {/* Every row shows its box, the open one too (D-383: the owner's "always visible"; the design drew none on the open
             row). The open row keeps only its quick actions off. */}
             {!work.rights.edit ? null : (
@@ -416,31 +455,6 @@ export const RowBody = memo(function RowBody({
             )}
             <span className="flex min-w-0 flex-1 flex-col gap-0-5">
               <span className="flex min-w-0 items-center gap-2 max-phone:flex-wrap">
-                {handled ? (
-                  <span
-                    data-drag-handle=""
-                    aria-hidden="true"
-                    // Its press as tall as the row's middle and out to half the gaps beside it: a grip is pointer-only (spec §11).
-                    className="relative grid shrink-0 cursor-grab place-items-center text-ink-tertiary after:absolute after:-inset-x-1 after:-inset-y-2 active:cursor-grabbing"
-                  >
-                    <WorkGlyph
-                      name="task"
-                      size={line.depth === 1 ? 'md' : 'sm'}
-                      className="transition-opacity duration-hover ease-standard group-hover:opacity-0"
-                    />
-                    <WorkGlyph
-                      name="grip"
-                      size={line.depth === 1 ? 'md' : 'sm'}
-                      className="absolute opacity-0 transition-opacity duration-hover ease-standard group-hover:opacity-100"
-                    />
-                  </span>
-                ) : (
-                  <WorkGlyph
-                    name="task"
-                    size={line.depth === 1 ? 'md' : 'sm'}
-                    className={cn('text-ink-tertiary', phoneChoosingOff)}
-                  />
-                )}
                 {key === '' ? null : (
                   <span className="min-w-key shrink-0 text-fine-loose text-ink-tertiary tabular-nums">
                     {key}
@@ -455,18 +469,27 @@ export const RowBody = memo(function RowBody({
                       className={cn(
                         // On a phone a title wraps; in a windowed List, whose rows are one height, at two lines at most (G0c UX-H2).
                         'min-w-0 truncate max-phone:flex-1 max-phone:basis-0 max-phone:whitespace-normal max-phone:[[data-windowed]_&]:line-clamp-2',
-                        done ? 'text-ink-tertiary' : 'text-ink',
+                        // The row's first read (D-457): an open item's title the one 500 on the row; a done one steps back.
+                        done ? 'text-ink-tertiary' : 'font-medium text-ink',
                       )}
                       title={item.title}
                     >
                       {item.title}
                     </span>
+                    {/* At a desk the lock alone, in the red ink, beside the title (D-457): the word is the screen reader's
+                    sentence and the tooltip's; the phone's line under the title keeps it. */}
                     {blockedCount > 0 ? (
-                      <BlockedChip itemId={item.id} count={blockedCount} className={phoneOff} />
+                      <BlockedChip
+                        itemId={item.id}
+                        count={blockedCount}
+                        plain
+                        short
+                        className={phoneOff}
+                      />
                     ) : null}
                     {/* With the panel open the title keeps its room: Blocks is the quieter fact, and goes first. */}
                     {blocksCount > 0 && !opened ? (
-                      <BlocksChip count={blocksCount} className={phoneOff} />
+                      <BlocksChip count={blocksCount} plain short className={phoneOff} />
                     ) : null}
                     {blockedCount > 0 ? (
                       <VisuallyHidden>
@@ -529,8 +552,10 @@ export const RowBody = memo(function RowBody({
                 )}
               </span>
               <span className="hidden items-center gap-2 text-fine text-ink-tertiary tabular-nums max-phone:flex">
-                {blockedCount > 0 ? <BlockedChip itemId={item.id} count={blockedCount} /> : null}
-                {blocksCount > 0 ? <BlocksChip count={blocksCount} /> : null}
+                {blockedCount > 0 ? (
+                  <BlockedChip itemId={item.id} count={blockedCount} plain />
+                ) : null}
+                {blocksCount > 0 ? <BlocksChip count={blocksCount} plain /> : null}
                 {noted === undefined && !line.expanded && line.overdueBelow > 0 ? (
                   <span className={cn(pillLook('red', 'sm'), 'shrink-0')}>
                     {t('projects.work.overdueBelow', { count: line.overdueBelow })}
@@ -547,7 +572,7 @@ export const RowBody = memo(function RowBody({
                 {/* The first label, the one the item is grouped under, where the view shows Labels (a phone's line holds the
                 view's fields, plan PR 10). */}
                 {hidden.has('labels') || worn[0] === undefined ? null : (
-                  <LabelChip label={worn[0]} />
+                  <LabelMark label={worn[0]} />
                 )}
               </span>
             </span>
@@ -678,7 +703,14 @@ export const RowBody = memo(function RowBody({
             {...walked('assignee')}
             className={cn(cellClasses, 'relative')}
           >
-            <Assignee work={work} item={item} named={!ctx.facesOnly.has('assignee')} />
+            {item.assigneeId === null ? (
+              <Empty
+                hint={editsHere('assignee') ? t('projects.list.emptyPerson') : null}
+                said={t('projects.list.nobody')}
+              />
+            ) : (
+              <Assignee work={work} item={item} named={!ctx.facesOnly.has('assignee')} />
+            )}
             {editing === 'assignee' ? (
               <AssigneeEditor {...choiceOf('assignee')} work={work} me={ctx.me} />
             ) : null}
@@ -692,13 +724,13 @@ export const RowBody = memo(function RowBody({
             role="gridcell"
             aria-colindex={at('start')}
             {...walked('start')}
-            className={cn(
-              cellClasses,
-              'relative text-control font-normal tabular-nums whitespace-nowrap',
-            )}
+            className={cn(cellClasses, 'relative tabular-nums whitespace-nowrap')}
           >
             {item.startsOn === null ? (
-              <span className="text-ink-faint">—</span>
+              <Empty
+                hint={editsHere('start') ? t('projects.list.emptyDay') : null}
+                said={t('projects.list.noStart')}
+              />
             ) : (
               <span className="text-ink-secondary">{shortDay(locale, item.startsOn)}</span>
             )}
@@ -715,20 +747,25 @@ export const RowBody = memo(function RowBody({
             role="gridcell"
             aria-colindex={at('due')}
             {...walked('due')}
-            className={cn(
-              cellClasses,
-              'relative text-control font-normal tabular-nums whitespace-nowrap',
-            )}
+            className={cn(cellClasses, 'relative tabular-nums whitespace-nowrap')}
           >
             {due === null ? (
-              <span className="text-ink-tertiary">—</span>
+              <Empty
+                hint={editsHere('due') ? t('projects.list.emptyDay') : null}
+                said={t('projects.list.noDue')}
+              />
             ) : overdue ? (
               <span
-                className="font-medium text-pill-red-ink"
+                className="inline-flex items-center gap-1 font-medium text-pill-red-ink"
                 title={t('projects.list.daysOverdue', { count: daysFrom(due, work.today) })}
               >
-                {shortDay(locale, due)}
-                <VisuallyHidden>{`, ${t('projects.list.daysOverdue', { count: daysFrom(due, work.today) })}`}</VisuallyHidden>
+                {/* A shape beside the red, so a late day is not told by colour alone. */}
+                <WorkGlyph name="clock" size="xs" />
+                {/* One run, so the day and its lateness read as one phrase ("8 Ara, 12 gün gecikti"). */}
+                <span>
+                  {shortDay(locale, due)}
+                  <VisuallyHidden>{`, ${t('projects.list.daysOverdue', { count: daysFrom(due, work.today) })}`}</VisuallyHidden>
+                </span>
               </span>
             ) : (
               <span className="text-ink-secondary">{shortDay(locale, due)}</span>
@@ -748,10 +785,17 @@ export const RowBody = memo(function RowBody({
             {...walked('priority')}
             className={cn(cellClasses, 'relative')}
           >
-            <PriorityMark
-              priority={item.priority}
-              label={t(`projects.priority.${item.priority}`)}
-            />
+            {item.priority === 'none' ? (
+              <Empty
+                hint={editsHere('priority') ? t('projects.list.emptyPriority') : null}
+                said={t('projects.priority.none')}
+              />
+            ) : (
+              <PriorityWord
+                priority={item.priority}
+                label={t(`projects.priority.${item.priority}`)}
+              />
+            )}
             {editing === 'priority' ? <PriorityEditor {...choiceOf('priority')} /> : null}
             {conflictIn('priority')}
           </div>
@@ -763,13 +807,13 @@ export const RowBody = memo(function RowBody({
             role="gridcell"
             aria-colindex={at('estimate')}
             {...walked('estimate')}
-            className={cn(
-              endCellClasses,
-              'relative text-control font-normal tabular-nums whitespace-nowrap',
-            )}
+            className={cn(endCellClasses, 'relative tabular-nums whitespace-nowrap')}
           >
             {item.estimateMinutes === null ? (
-              <span className="text-ink-faint">—</span>
+              <Empty
+                hint={editsHere('estimate') ? t('projects.list.emptyEstimate') : null}
+                said={t('projects.list.noEstimate')}
+              />
             ) : (
               <span className="text-ink-secondary">{timeWords(t, item.estimateMinutes)}</span>
             )}
@@ -789,17 +833,20 @@ export const RowBody = memo(function RowBody({
             aria-colindex={at('labels')}
             {...walked('labels')}
             {...(worn.length === 0 ? {} : { title: worn.map((label) => label.name).join(', ') })}
-            className={cn(cellClasses, 'relative gap-1 overflow-hidden')}
+            className={cn(cellClasses, 'relative gap-2 overflow-hidden')}
           >
             {worn.length === 0 ? (
-              <span className="text-ink-faint">—</span>
+              <Empty
+                hint={editsHere('labels') ? t('projects.list.emptyLabels') : null}
+                said={t('projects.list.noLabels')}
+              />
             ) : (
               <>
                 {shown.map((label) => (
-                  <LabelChip key={label.id} label={label} />
+                  <LabelMark key={label.id} label={label} />
                 ))}
                 {more > 0 ? (
-                  <span className="shrink-0 text-fine text-ink-tertiary tabular-nums">
+                  <span className="shrink-0 text-ink-tertiary tabular-nums">
                     <span aria-hidden="true">{`+${String(more)}`}</span>
                     <VisuallyHidden>
                       {t('projects.list.moreLabels', { count: more })}
@@ -822,7 +869,7 @@ export const RowBody = memo(function RowBody({
             role="gridcell"
             aria-colindex={at('createdBy')}
             {...walked('createdBy')}
-            className={cn(cellClasses, 'text-control font-normal')}
+            className={cellClasses}
           >
             <Person work={work} personId={item.createdBy} named={!ctx.facesOnly.has('createdBy')} />
           </div>
@@ -834,9 +881,17 @@ export const RowBody = memo(function RowBody({
             role="gridcell"
             aria-colindex={at('editedBy')}
             {...walked('editedBy')}
-            className={cn(cellClasses, 'text-control font-normal')}
+            className={cellClasses}
           >
-            <Person work={work} personId={item.updatedBy} named={!ctx.facesOnly.has('editedBy')} />
+            {item.updatedBy === null ? (
+              <Empty hint={null} said={t('projects.list.nobody')} />
+            ) : (
+              <Person
+                work={work}
+                personId={item.updatedBy}
+                named={!ctx.facesOnly.has('editedBy')}
+              />
+            )}
           </div>
         );
       case 'edited':
@@ -846,10 +901,7 @@ export const RowBody = memo(function RowBody({
             role="gridcell"
             aria-colindex={at('edited')}
             {...walked('edited')}
-            className={cn(
-              cellClasses,
-              'text-control font-normal text-ink-secondary tabular-nums whitespace-nowrap',
-            )}
+            className={cn(cellClasses, 'text-ink-secondary tabular-nums whitespace-nowrap')}
           >
             {shortDay(locale, dayOf(item.updatedAt))}
           </div>
@@ -889,8 +941,8 @@ export const RowBody = memo(function RowBody({
 }, sameRow);
 
 /**
- * The copy of a row carried under the pointer while it is dragged (addendum A4): the grip in its select column, its glyph, key and
- * title, its status; drawn on the raised surface with the card's lifted shadow.
+ * The copy of a row carried under the pointer while it is dragged (addendum A4): the grip in its select column, its key and title,
+ * its status; drawn on the raised surface with the card's lifted shadow.
  */
 export const LiftedRow = ({
   item,
@@ -908,11 +960,10 @@ export const LiftedRow = ({
         <WorkGlyph name="grip" size="sm" />
       </span>
       <span className="flex min-w-0 flex-1 items-center gap-2 pr-2 pl-6">
-        <WorkGlyph name="task" className="text-ink-tertiary" />
         <span className="min-w-key shrink-0 text-fine-loose text-ink-tertiary tabular-nums">
           {itemKey}
         </span>
-        <span className="min-w-0 truncate text-ink">{item.title}</span>
+        <span className="min-w-0 truncate font-medium text-ink">{item.title}</span>
       </span>
       {status === undefined ? null : (
         <span className={cn(COL.status, 'flex items-center px-2')}>

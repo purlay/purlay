@@ -139,10 +139,11 @@ const Outcome = /* @__PURE__ */ Type.String({
   maxLength: IDEA_OUTCOME_MAX,
   format: 'plain-text',
 });
+/** A reason says something: only spaces or a zero-width space is no reason (D-450 §6). */
 const Reason = /* @__PURE__ */ Type.String({
   minLength: 1,
   maxLength: IDEA_REASON_MAX,
-  format: 'plain-text',
+  format: 'visible-text',
 });
 
 // ── Shapes as the server answers
@@ -502,9 +503,26 @@ export type DecideIdeaRequest = Static<typeof DecideIdeaRequest>;
 export const MergeIdeaRequest = /* @__PURE__ */ FromClient({ into: Uuid });
 export type MergeIdeaRequest = Static<typeof MergeIdeaRequest>;
 
-/** `POST /api/workspaces/:workspaceId/ideas/:ideaId/undo` — the toast's Undo of the idea's latest history line. */
+/**
+ * `POST /api/workspaces/:workspaceId/ideas/:ideaId/undo` — the toast's Undo of the idea's latest history line. A merge is undone
+ * on the idea kept, by its `merged_from` line: the `eventId` the merge answered.
+ */
 export const UndoIdeaRequest = /* @__PURE__ */ FromClient({ eventId: Uuid });
 export type UndoIdeaRequest = Static<typeof UndoIdeaRequest>;
+
+/**
+ * How long after its line a decision, a change, a "reconsider now" or a merge can still be undone, by the server's clock. The
+ * toast offering it lives 12 seconds; the server allows a minute, so an Undo pressed at the toast's last moment over a slow
+ * network is not refused. After it, a decision is changed (with a reason), not undone (D-450 §6).
+ */
+export const IDEA_UNDO_WINDOW_MS = 60_000;
+
+/**
+ * What a decision, a change of one, a "reconsider now" and a merge answer: the idea as it is now (for a merge, the idea kept) and
+ * the history line the change wrote, which the toast's Undo names (`UndoIdeaRequest`).
+ */
+export const IdeaChange = /* @__PURE__ */ Type.Object({ idea: Idea, eventId: Uuid });
+export type IdeaChange = Static<typeof IdeaChange>;
 
 /** `POST /api/workspaces/:workspaceId/ideas/:ideaId/notes` — the client makes the id, as for an idea. */
 export const AddIdeaNoteRequest = /* @__PURE__ */ FromClient({ id: Uuid, body: IdeaNoteText });

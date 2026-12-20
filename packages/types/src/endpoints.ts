@@ -146,12 +146,17 @@ import {
 import {
   AddIdeaNoteRequest,
   CaptureIdeaRequest,
+  DecideIdeaRequest,
   Idea,
+  IdeaChange,
   IdeaDetailAnswer,
   IdeaNote,
   IdeaPage,
   IdeaQuery,
   IdeaSummary,
+  MergeIdeaRequest,
+  ScoreIdeaRequest,
+  UndoIdeaRequest,
 } from './ideas';
 import { Attachment, Channel, Message, Profile, Workspace } from './models';
 import { LatestReleaseAnswer } from './releases';
@@ -1277,5 +1282,45 @@ export const ENDPOINTS = [
     auth: 'session',
     body: AddIdeaNoteRequest,
     responses: { 201: IdeaNote, 200: IdeaNote },
+  }),
+  read({
+    id: 'scoreIdea',
+    method: 'PUT',
+    path: '/api/workspaces/:workspaceId/ideas/:ideaId/score',
+    auth: 'session',
+    body: ScoreIdeaRequest,
+    responses: { 200: Idea },
+  }),
+  // Owners and admins only (`403 IDEA_DECIDERS_ONLY`), before the body is read.
+  read({
+    id: 'decideIdea',
+    method: 'POST',
+    path: '/api/workspaces/:workspaceId/ideas/:ideaId/decision',
+    auth: 'session',
+    body: DecideIdeaRequest,
+    responses: { 200: IdeaChange },
+  }),
+  read({
+    id: 'reconsiderIdea',
+    method: 'POST',
+    path: '/api/workspaces/:workspaceId/ideas/:ideaId/reconsider',
+    auth: 'session',
+    responses: { 200: IdeaChange },
+  }),
+  read({
+    id: 'mergeIdea',
+    method: 'POST',
+    path: '/api/workspaces/:workspaceId/ideas/:ideaId/merge',
+    auth: 'session',
+    body: MergeIdeaRequest,
+    responses: { 200: IdeaChange },
+  }),
+  read({
+    id: 'undoIdea',
+    method: 'POST',
+    path: '/api/workspaces/:workspaceId/ideas/:ideaId/undo',
+    auth: 'session',
+    body: UndoIdeaRequest,
+    responses: { 200: Idea },
   }),
 ] as const satisfies readonly EndpointSpec[];

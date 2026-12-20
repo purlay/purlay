@@ -22,6 +22,14 @@ describe('string formats', () => {
     expect(check?.('')).toBe(false);
   });
 
+  test('visible-text holds lines and says something: only spaces or invisible characters are refused', () => {
+    const check = FormatRegistry.Get('visible-text');
+    expect(check?.('Şimdilik değil:\nİstanbul ekibi 🙂')).toBe(true);
+    expect(check?.('   ')).toBe(false);
+    expect(check?.('\u200B\n\t')).toBe(false);
+    expect(check?.('neden\u0000')).toBe(false);
+  });
+
   test('date is a calendar day that exists, written in full', () => {
     const check = FormatRegistry.Get('date');
     expect(check?.('2028-02-29')).toBe(true);

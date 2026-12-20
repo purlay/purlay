@@ -272,8 +272,13 @@ export const failureKey = (code: FailureCode): FailureKey => {
     case 'LABELS_LIMIT':
     case 'LABEL_NAME_TAKEN':
     case 'LABELS_CHANGED':
-    // Fikirler (D-450): the capture that says it in words of its own is built with the ideas' screens.
+    // Fikirler (D-450): the capture, the decision bar and the toast that say them in words of their own are built with the
+    // ideas' screens.
     case 'IDEA_ID_REUSED':
+    case 'IDEA_DECIDERS_ONLY':
+    case 'IDEA_DECISION_CHANGED':
+    case 'IDEA_STATE_CONFLICT':
+    case 'IDEA_UNDO_UNAVAILABLE':
       return 'failure.refused';
     case 'VALIDATION_FAILED':
     case 'INVALID_MESSAGE_ID':

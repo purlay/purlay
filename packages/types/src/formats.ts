@@ -118,6 +118,8 @@ const VISIBLE = /[^\s\p{Cf}]/u;
 
 FormatRegistry.Set('name', (value) => !FORBIDDEN_IN_NAME.test(value) && VISIBLE.test(value));
 FormatRegistry.Set('plain-text', isPlainText);
+/** Plain text that says something: lines allowed, as `plain-text`, but not only white space and invisible characters (D-450's reasons). */
+FormatRegistry.Set('visible-text', (value) => isPlainText(value) && VISIBLE.test(value));
 /**
  * A link a person will open (D-137 §3): nothing a name may not hold, and no other format character
  * either — an invisible one makes the link shown differ from the link followed.
@@ -135,6 +137,7 @@ export const REGISTERED_FORMATS = [
   'message-content',
   'name',
   'plain-text',
+  'visible-text',
   'link',
   'emoji',
 ] as const;

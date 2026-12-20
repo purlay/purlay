@@ -44,8 +44,9 @@ reason, and handed on as work in a project, with its life after the decision rea
 11. **Convert.** Only on an idea decided Yap with no work, by a deciding person: one work item, or an epic with at least one
     named sub-item, in a project. The work is made first and only then GitHub (D-454). One idea is converted once.
 12. **Idempotent capture.** The client makes the idea's UUIDv7, as labels and views do: a repeated request with the same id
-    answers 200 with the same idea (201 when it made it), with other content it is a validation error. There is no
-    `Idempotency-Key` header.
+    answers 200 with the same idea (201 when it made it); with other content, by another person or in another workspace it
+    is `409 IDEA_ID_REUSED`, one answer wherever the id is held, so it tells nothing of another workspace (amended
+    2026-12-20 by the API). There is no `Idempotency-Key` header.
 13. **Lock order.** Ideas sit after the workspace row and before projects in `lock-order.ts`: a convert locks the idea, then the
     project, then its items. Written into that file's comment by the change that first takes the lock.
 14. **Notifications.** `idea_decided` (author, voters and followers), `idea_returned` (author), `idea_shipped` (author, voters

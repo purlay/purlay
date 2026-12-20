@@ -388,10 +388,12 @@ describe('integration: capturing an idea', () => {
         voteCount: 0,
         noteCount: 0,
         voted: false,
-        following: false,
+        // Its author follows it from the first (spec: "yazan otomatik izler"); another person does not.
+        following: true,
         works: [],
         milestones: [],
       });
+      expect((await detailOf(world, first.id, world.may)).idea.following).toBe(false);
       const detail = await detailOf(world, ideaKey(first.number));
       expect(detail.idea).toEqual(first);
       expect(detail.events.map((event) => [event.kind, event.actorId])).toEqual([
@@ -651,7 +653,8 @@ describe('integration: reading ideas', () => {
       const order = async (sort: IdeaSort): Promise<number[]> =>
         (await allPages(world, `view=awaiting&sort=${sort}`, 2)).map((idea) => idea.number);
       expect(await order('newest')).toEqual([7, 6, 5, 4, 3, 2, 1]);
-      expect(await order('severity')).toEqual([7, 3, 5, 4, 2, 6, 1]);
+      // The review queue's order (D-450 §5): critical, then high, …, each the oldest first.
+      expect(await order('severity')).toEqual([3, 7, 5, 4, 2, 1, 6]);
       expect(await order('votes')).toEqual([3, 5, 7, 6, 4, 2, 1]);
       expect(await order('score')).toEqual([6, 4, 2, 7, 3, 5, 1]);
     });
@@ -827,7 +830,9 @@ describe('integration: reading ideas', () => {
         .execute();
       await db
         .insertInto('idea_votes')
-        .values(more.map((idea) => ({ ...inWorkspace, idea_id: idea.id, user_id: world.ada.userId })))
+        .values(
+          more.map((idea) => ({ ...inWorkspace, idea_id: idea.id, user_id: world.ada.userId })),
+        )
         .execute();
       await db
         .insertInto('idea_notes')

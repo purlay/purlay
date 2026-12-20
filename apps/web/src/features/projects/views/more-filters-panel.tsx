@@ -126,6 +126,8 @@ export const MoreFiltersPanel = ({
   };
   /** Between… narrows once it has both days; a day of it taken off lets the range go, and no other clause. */
   const setBetween = (first: string | null, last: string | null): void => {
+    // Kept open as asked for: a day cleared leaves both fields, and the focus on one, where they were.
+    setAsking('between');
     if (first !== null && last !== null) setDue({ kind: 'between', from: first, to: last });
     else if (due?.kind === 'between') setDue(undefined);
   };
@@ -285,6 +287,8 @@ export const MoreFiltersPanel = ({
                 empty={t('projects.filter.pickDay')}
                 value={due?.kind === 'before' ? due.day : null}
                 onChange={(day) => {
+                  // Kept open as asked for: a day cleared leaves the field, and the focus on it, where they were.
+                  setAsking('before');
                   setDue(day === null ? undefined : { kind: 'before', day });
                 }}
               />

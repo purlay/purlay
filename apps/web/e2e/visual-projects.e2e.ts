@@ -1,6 +1,7 @@
 /**
  * The projects' screens photographed as the approved design draws them (2026-11-30), in the light and the dark theme: the
- * Overview (its table and its dashboard), a project's List, its Board, an item's panel over the List, and the New project dialog.
+ * Overview (its table and its dashboard), a project's List, its Board, an item's panel over the List, a List cell's editors open
+ * (its status and priority menus, its person and day pickers), and the New project dialog.
  *
  * A picture must hold only what the test put there, so each test is a newcomer with a fixed name (`nameAs`) in a workspace
  * of their own, with one project of fixed words and no date that moves with the day (`populate`); the one line that does —
@@ -152,6 +153,42 @@ test.describe('the projects screens, photographed', () => {
     await snap(page.getByRole('main'), 'panel.png', TOKEN_STEP, [
       panel.locator('time'),
       panel.getByRole('list', { name: 'Comments' }).getByRole('listitem').first(),
+    ]);
+  });
+
+  test('a List cell’s editors, open over their cells (D-448)', async ({ newcomer, world }) => {
+    const { page, made } = await aWorld(newcomer, world.database, 'ayse-cell-editors');
+    await page.goto(`${made.path}?cols=status,assignee,due,priority`);
+    await projectReady(page, PROJECT);
+    const row = itemRow(page, 'Yangın tüpü denetimi');
+    const card = page.locator('[data-cell-editor]');
+    /** A cell's editor opened by the keys, photographed with its cell, then closed by Escape. */
+    const photograph = async (
+      column: string,
+      name: string,
+      mask: ((open: Locator) => Locator[]) | null = null,
+    ): Promise<void> => {
+      await row.focus();
+      const cell = row.locator(`[data-cell="${column}"]`);
+      for (let step = 0; step < 6; step++) {
+        if (await cell.evaluate((element) => element === document.activeElement)) break;
+        await page.keyboard.press('ArrowRight');
+      }
+      await page.keyboard.press('Enter');
+      await expect(card).toBeVisible();
+      await page.mouse.move(0, 0);
+      await page.evaluate(() => document.fonts.ready);
+      if (mask === null) await snap(card, name, STILL);
+      else await snap(card, name, TOKEN_STEP, mask(card));
+      await page.keyboard.press('Escape');
+      await expect(card).toHaveCount(0);
+    };
+    await photograph('status', 'cell-status-menu.png');
+    await photograph('priority', 'cell-priority-menu.png');
+    await photograph('assignee', 'cell-person-picker.png');
+    // The quick choices print the day they land on, which is the day the test runs; the month is its due date's, 2020.
+    await photograph('due', 'cell-day-picker.png', (open) => [
+      open.locator('button:not([data-day]) span.tabular-nums'),
     ]);
   });
 

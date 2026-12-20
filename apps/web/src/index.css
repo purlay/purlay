@@ -604,10 +604,13 @@
 }
 
 /*
- * A List cell that edits in place (D-448, spec §4.5): under the pointer a 1px line 4px inside it, the field's lower edge in
- * light and the box's edge in dark (each over 3:1 on the row's hover); the pointer's text cursor where it is typed into, its hand
- * where it is chosen from (a menu, a picker). While its editor is open the cell holds the focus colour's 2px inward edge on the
- * editing fill, as the field over a title does (the title's own field draws it there).
+ * A List cell that edits in place (D-448, spec §4.5): under the pointer one inset, rounded well in the table's own surface, cut
+ * into the row's hover or chosen fill, 4px in from the row's edges and 2px from the cell's sides, under the cell's words (D-457:
+ * no outline). The surface, not a tint of the ink: an empty cell's hint (`ink-tertiary`) keeps over 4.5:1 on it in both themes,
+ * on a chosen row too, where an 8% tint drops it under 4. In forced colours, which drop a fill, a 1px line in the system's text
+ * colour. The pointer's text cursor where it is
+ * typed into, its hand where it is chosen from (a menu, a picker). While its editor is open the cell holds the focus colour's 2px
+ * inward edge on the editing fill, as the field over a title does (the title's own field draws it there).
  */
 .work-type [data-edits] {
   cursor: text;
@@ -618,13 +621,45 @@
 .work-type [data-edits]:hover:not([data-editing])::after {
   content: '';
   position: absolute;
-  inset: var(--space-1);
-  border: var(--stroke-hairline) solid var(--check-edge);
+  inset: var(--space-1) var(--space-0-5);
+  z-index: calc(var(--z-index-raised) * -1);
   border-radius: var(--radius-sm);
+  background-color: var(--table-surface);
   pointer-events: none;
+  @media (forced-colors: active) {
+    border: var(--stroke-hairline) solid CanvasText;
+  }
 }
-:root[data-theme='light'] .work-type [data-edits]:hover:not([data-editing])::after {
-  border-color: var(--field-edge-bottom);
+/*
+ * An item row's fill of the List, held as `--row-fill` (D-457): the row paints it, and its quick actions' fade ends in it, so the
+ * fade is the row's own colour in every state (at rest, under the pointer, chosen, chosen under the pointer).
+ */
+@utility row-fill-surface {
+  --row-fill: var(--table-surface);
+  background-color: var(--row-fill);
+}
+@utility row-fill-hover {
+  --row-fill: var(--table-hover);
+  background-color: var(--row-fill);
+}
+@utility row-fill-selected {
+  --row-fill: var(--table-selected);
+  background-color: var(--row-fill);
+}
+@utility row-fill-selected-hover {
+  --row-fill: var(--table-selected-hover);
+  background-color: var(--row-fill);
+}
+/*
+ * A List row's quick actions sit at the end of its title cell, not on a floating card (D-457): the title's words fade out under
+ * them over 24px into the row's fill (`--row-fill`, above), and the buttons stand on that fill. Forced colours drop the fade, so
+ * there the strip is the system's canvas, the title cut under it as the card cut it before.
+ */
+@utility row-quick-fade {
+  background-image: linear-gradient(to right, transparent, var(--row-fill) var(--space-6));
+  @media (forced-colors: active) {
+    background-color: Canvas;
+  }
 }
 .work-type [data-editing]:not([data-editing='title']) {
   background-color: var(--accent-soft);

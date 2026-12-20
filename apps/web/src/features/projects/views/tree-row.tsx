@@ -585,9 +585,11 @@ export const RowBody = memo(function RowBody({
                 // Only the buttons take a click (G0 minor 8): the space around them is the row's, which opens the item.
                 // Shown under the pointer, on the row's own focus and on a focus in them (a menu's button the focus came back
                 // to), never on a cell's focus, where they would cover the cell's ring (D-446, review visual S9). Under the
-                // title's field they are hidden, not taken out: putting them back cost the save its frame (D-448).
+                // title's field they are hidden, not taken out: putting them back cost the save its frame (D-448). Inline at
+                // the cell's end, over the title's words faded into the row's fill, not a floating card (D-457); as tall as
+                // the buttons and 4px from the cell's end, clear of the cell's inward ring.
                 className={cn(
-                  'pointer-events-none absolute top-1/2 right-2 z-sticky flex -translate-y-1/2 gap-0-5 rounded-row bg-table-surface p-0-5 opacity-0 shadow-raised-edge transition-opacity duration-hover ease-standard group-hover:opacity-100 group-hover:*:pointer-events-auto group-focus:opacity-100 group-focus:*:pointer-events-auto focus-within:opacity-100 focus-within:*:pointer-events-auto max-phone:hidden',
+                  'pointer-events-none absolute top-1/2 right-1 z-sticky flex -translate-y-1/2 items-center gap-0-5 pl-6 opacity-0 row-quick-fade transition-opacity duration-hover ease-standard group-hover:opacity-100 group-hover:*:pointer-events-auto group-focus:opacity-100 group-focus:*:pointer-events-auto focus-within:opacity-100 focus-within:*:pointer-events-auto max-phone:hidden',
                   editing === 'title' && 'hidden',
                 )}
               >
@@ -932,12 +934,13 @@ export const RowBody = memo(function RowBody({
         // Its tint layer, under its words: a new row's highlight plays on it (`tree-view.tsx`, addendum Q8).
         'relative isolate h-full items-center border-b-hairline border-table-divider text-row transition-colors duration-hover ease-standard after:pointer-events-none after:absolute after:inset-0 after:-z-10 after:bg-table-selected after:opacity-0 max-phone:items-start max-phone:py-2',
         columns === null ? 'flex' : 'grid',
+        // Its fill is `--row-fill` (`index.css`), which its quick actions' fade ends in.
         opened
-          ? 'bg-table-selected shadow-open-row hover:bg-table-selected-hover'
+          ? 'row-fill-selected shadow-open-row hover:row-fill-selected-hover'
           : isChosen
-            ? 'bg-table-selected hover:bg-table-selected-hover'
+            ? 'row-fill-selected hover:row-fill-selected-hover'
             : // Its own surface at rest, which the pinned box and Item take up (`bg-inherit`) over what scrolls under them.
-              'bg-table-surface hover:bg-table-hover group-data-menu-for:bg-table-hover',
+              'row-fill-surface hover:row-fill-hover group-data-menu-for:row-fill-hover',
         movingBack && movementClass('move-back', reduced),
       )}
     >

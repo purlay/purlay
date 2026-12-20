@@ -18,6 +18,7 @@ import { createApp } from './app';
 import { testDependencies } from '../../testing/doubles';
 import { aRoom, type Room } from '../../testing/rooms';
 import { aSession } from '../../testing/signed-in';
+import { countStatements } from '../../testing/statement-counter';
 import { attempt, inSavepoint } from '../../testing/attempt';
 import {
   addBookmark,
@@ -640,29 +641,20 @@ describe('integration: guest timestamped channel content', () => {
       const setup = await fixture(db);
       const id = await freshIncident(db, setup);
       await addResponder(db, setup.freshClock, setup.owner, id, setup.guest.userId);
-      let reads = 0;
-      const counted = db.withPlugin({
-        transformQuery: (args) => args.node,
-        transformResult: (args) => {
-          reads += 1;
-          return Promise.resolve(args.result);
-        },
-      });
+      const { db: counted, count: reads } = countStatements(db);
       const current = await channelIncident(counted, setup.guest);
       expect(current?.responders.some((row) => row.id === setup.guest.userId)).toBe(true);
-      expect(reads).toBe(1);
-      reads = 0;
+      expect(reads()).toBe(1);
       const page = await incidentUpdates(counted, setup.guest, id, { limit: 1 });
       expect(page.data).toHaveLength(1);
       const change = page.data[0]?.change;
       expect(change?.kind === 'responder_added' && change.user?.id === setup.guest.userId).toBe(
         true,
       );
-      expect(reads).toBe(2);
-      reads = 0;
+      expect(reads()).toBe(1 + 2);
       const all = await incidentUpdates(counted, setup.guest, id, {});
       expect(all.data.length > page.data.length).toBe(true);
-      expect(reads).toBe(2);
+      expect(reads()).toBe(1 + 2 + 2);
     });
   });
 });

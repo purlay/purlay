@@ -4,6 +4,7 @@ import { closeIntegrationDatabase, withRollback } from '@purlay/db';
 import type { ServerFrame } from '@purlay/types';
 import { aRoom } from '../testing/rooms';
 import { aSession } from '../testing/signed-in';
+import { countStatements } from '../testing/statement-counter';
 import { aMovableClock } from '../testing/doubles';
 import { NO_SESSION_LIFETIME } from '../modules/auth/session-lifetime';
 import { workspaceFrameProjector } from '../features/chat/channels/workspace-delivery';
@@ -111,14 +112,7 @@ describe('integration: personal delivery batches', () => {
       const clock = aMovableClock(new Date());
       const session = await aSession(db, clock, person.userId);
       const identity = { userId: person.userId, sessionId: session.sessionId };
-      let reads = 0;
-      const counted = db.withPlugin({
-        transformQuery: ({ node }) => node,
-        transformResult: (args) => {
-          reads++;
-          return Promise.resolve(args.result);
-        },
-      });
+      const { db: counted, count: reads } = countStatements(db);
       const project = workspaceFrameProjector(counted, clock, () => NO_SESSION_LIFETIME);
       const frames: ServerFrame[] = Array.from({ length: 48 }, (_, unreadCount) => ({
         event: 'CHANNEL_STATE',
@@ -135,7 +129,8 @@ describe('integration: personal delivery batches', () => {
             await project(identity, [room.channelId], frame, new AbortController().signal),
         ),
       );
-      expect(reads).toBeLessThanOrEqual(2);
+      const batchReads = reads();
+      expect(batchReads).toBeLessThanOrEqual(2);
       expect(results).toEqual(frames.map((frame) => ({ frame })));
       await db
         .deleteFrom('workspace_members')
@@ -144,16 +139,16 @@ describe('integration: personal delivery batches', () => {
         .execute();
       const first = frames[0];
       if (first === undefined) throw new Error('Missing counter frame');
-      reads = 0;
       expect(
         await project(identity, [room.channelId], first, new AbortController().signal),
       ).toEqual({
         workspaceId: room.workspaceId,
         channelIds: [],
       });
-      expect(reads).toBeGreaterThan(0);
+      const deniedReads = reads() - batchReads;
+      expect(deniedReads).toBeGreaterThan(0);
       // The channel statement finds no row, and the workspace's own statement then denies it.
-      expect(reads).toBeLessThanOrEqual(3);
+      expect(deniedReads).toBeLessThanOrEqual(3);
     });
   });
 });

@@ -33,6 +33,7 @@ import { requireWorkspaceMembership } from '../../../platform/tenancy';
 import { NOW, testDependencies } from '../../../testing/doubles';
 import { analyzed } from '../../../testing/planner-statistics';
 import { aSignedInUser, type SignedInUser } from '../../../testing/signed-in';
+import { countStatements } from '../../../testing/statement-counter';
 import {
   expectEachTradeSeen,
   setColumn,
@@ -891,17 +892,10 @@ describe('integration: the overview', () => {
         userId: string,
         depth: 'health' | 'cause' = 'health',
       ): Promise<number> => {
-        let statements = 0;
-        const counted = db.withPlugin({
-          transformQuery: (args) => args.node,
-          transformResult: (args) => {
-            statements += 1;
-            return Promise.resolve(args.result);
-          },
-        });
+        const { db: counted, count } = countStatements(db);
         const context = await requireWorkspaceMembership(db, userId, workspaceId);
         await overviewOf(counted, context, TODAY, depth);
-        return statements;
+        return count();
       };
       const forFive = await statementsFor(small.id, person(small, 'sam').userId);
       expect(await statementsFor(w.id, ada.userId)).toBe(forFive);

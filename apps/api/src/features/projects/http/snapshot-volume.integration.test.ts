@@ -34,6 +34,7 @@ import {
   PROJECT_WORLDS,
 } from '../../../testing/projects-volume';
 import { aSignedInUser } from '../../../testing/signed-in';
+import { countStatements } from '../../../testing/statement-counter';
 import { projectSnapshot } from '../snapshot';
 
 /** Design §6.23 (plan G2.4): the large project's snapshot is held to its lines with this many links in it. */
@@ -138,17 +139,10 @@ describe('integration: a project’s snapshot at volume', () => {
     expect(median(times)).toBeLessThan(SNAPSHOT_BUDGET_MS);
     expect(median(unchanged)).toBeLessThan(SNAPSHOT_BUDGET_MS);
     const context = await requireWorkspaceMembership(cloned.db, owner.userId, world.workspaceId);
-    let statements = 0;
-    const counted = cloned.db.withPlugin({
-      transformQuery: (args) => args.node,
-      transformResult: (args) => {
-        statements += 1;
-        return Promise.resolve(args.result);
-      },
-    });
+    const { db: counted, count: statements } = countStatements(cloned.db);
     const read = await snapshotOn(counted)((transaction) =>
       projectSnapshot(transaction, context, world.projectId, () => true),
     );
-    expect([read.unchanged, statements]).toEqual([true, 3]);
+    expect([read.unchanged, statements()]).toEqual([true, 3]);
   }, 60_000);
 });

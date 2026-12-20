@@ -396,7 +396,7 @@ test.describe('the List’s cells and keyboard grid (D-446)', () => {
     ).toBeGreaterThan(0.9);
   });
 
-  test('under the pointer a cell that edits is one rounded well, not an outline, and the quick actions stand inline on the row’s own fill, chosen or not (D-457)', async ({
+  test('under the pointer a cell that edits is one rounded well, not an outline, and the quick actions stand inline on the row’s own fill, chosen or not (D-458)', async ({
     page,
     signIn,
     api,
@@ -429,10 +429,11 @@ test.describe('the List’s cells and keyboard grid (D-446)', () => {
     await cell.hover();
     const well = await cell.evaluate((element) => {
       const after = getComputedStyle(element, '::after');
-      return { fill: after.backgroundColor, edge: after.borderTopStyle };
+      return { fill: after.backgroundColor, edge: after.borderTopWidth };
     });
     expect(well.fill, 'the well’s fill').not.toBe('rgba(0, 0, 0, 0)');
-    expect(well.edge, 'no outline around it').toBe('none');
+    // Preflight gives every box a solid style at no width: the frame is gone when its width is.
+    expect(well.edge, 'no outline around it').toBe('0px');
     await expect(quick).toHaveCSS('opacity', '1');
     await expect(quick).toHaveCSS('box-shadow', 'none');
     await expect.poll(fadeEndsInRowFill, { message: 'the fade on the hovered row' }).toBe(true);

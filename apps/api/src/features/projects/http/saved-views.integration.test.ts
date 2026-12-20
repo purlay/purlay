@@ -1039,6 +1039,47 @@ describe('integration: the limits of a saved view (spec §4)', () => {
       const labelled = await make(byLabel);
       expect(outcome(labelled)).toEqual({ status: 201, code: undefined });
       expect((labelled.body as SavedView).definition).toEqual(byLabel);
+      // A project's own field (D-457): `f:<its id>` as a column, a width, hidden, a sort and a grouping; its bare id in a filter's
+      // clause. Kept as sent; one clause a field.
+      const [stage, owner] = [anId(), anId()];
+      const byField: SavedViewDefinition = {
+        v: 1,
+        group: `f:${stage}`,
+        sorts: [
+          { key: `f:${owner}`, dir: 'desc' },
+          { key: 'due', dir: 'asc' },
+        ],
+        columns: { order: ['title', `f:${stage}`], widths: { [`f:${stage}`]: 160 } },
+        fields: { hidden: [`f:${owner}`] },
+        filter: {
+          fields: [
+            { field: stage, options: [anId()] },
+            { field: owner, empty: true },
+          ],
+        },
+      };
+      const fielded = await make(byField);
+      expect(outcome(fielded)).toEqual({ status: 201, code: undefined });
+      expect((fielded.body as SavedView).definition).toEqual(byField);
+      refusedOnDefinition(
+        await make({
+          v: 1,
+          filter: {
+            fields: [
+              { field: stage, ticked: true },
+              { field: stage, empty: true },
+            ],
+          },
+        }),
+      );
+      for (const wrong of [
+        { v: 1, group: 'f:not-an-id' },
+        { v: 1, sort: `F:${stage}` },
+        { v: 1, filter: { fields: [{ field: `f:${stage}`, empty: true }] } },
+        { v: 1, filter: { fields: [{ field: stage, options: [] }] } },
+        { v: 1, filter: { fields: [{ field: stage, ticked: true, empty: true }] } },
+      ])
+        refusedOnDefinition(await make(wrong));
       for (const wrong of [
         { v: 1, sort: 'due', sorts: [sort('due')] },
         { v: 1, sorts: [sort('due'), sort('title'), sort('start'), sort('created')] },

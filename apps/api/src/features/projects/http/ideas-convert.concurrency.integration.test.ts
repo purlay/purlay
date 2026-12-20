@@ -3,8 +3,9 @@
  * before it reads whether the idea has work, so two converts take turns and the second finds the first's: two requests make one
  * work and the other is refused `409 IDEA_ALREADY_CONVERTED`, and the same request sent twice at once is answered `200` with
  * what the first made. The workspace's row is held by a transaction of the test's own while both requests queue behind it, so
- * they are certainly waiting at once when it lets go. On a cloned database, because commit order is the behaviour under test
- * and the harness's one rolled-back transaction has none (D-46).
+ * they are certainly waiting at once when it lets go. And a request id another workspace's line holds: the make runs, meets that
+ * line last, and is rolled back whole. On a cloned database, because commit order and a rollback are the behaviour under test
+ * and the harness's one rolled-back transaction has neither (D-46).
  *
  * @needs-modules projects
  */
@@ -189,5 +190,42 @@ describe('integration: two converts of one idea at once', () => {
     );
     expect(first).toEqual(second);
     expect(await itemsOf(place)).toBe(1);
+  });
+});
+
+describe('integration: a request id another workspace holds', () => {
+  test('the make is refused when it meets that line, and rolled back whole: no item, no link, no line, the number not taken', async () => {
+    const place = await aPlace('cv-theirs');
+    const theirs = await aPlace('cv-theirs-2');
+    const theirIdea = await aYap(theirs, 'Onların');
+    const [theirLine] = await cloned.db
+      .selectFrom('idea_events')
+      .select('id')
+      .where('idea_id', '=', theirIdea)
+      .execute();
+    const ideaId = await aYap(place, 'Bizim');
+    clock.advance(5);
+    const refused = await call('POST', `${place.ideas}/${ideaId}/convert`, place.oz, {
+      id: theirLine?.id,
+      projectId: place.project.id,
+      shape: 'single',
+    });
+    expect(refused).toMatchObject({ status: 409, body: { error: { code: 'IDEA_ID_REUSED' } } });
+    expect(await itemsOf(place)).toBe(0);
+    const links = await cloned.db
+      .selectFrom('idea_work_items')
+      .select('work_item_id')
+      .where('idea_id', '=', ideaId)
+      .execute();
+    expect(links).toEqual([]);
+    // The project's next number is still its first: the refused make took none.
+    clock.advance(5);
+    const made = await call('POST', `${place.ideas}/${ideaId}/convert`, place.oz, {
+      id: anId(),
+      projectId: place.project.id,
+      shape: 'single',
+    });
+    expect(made.status).toBe(201);
+    expect((made.body as ConvertedIdea).items.map((item) => item.number)).toEqual([1]);
   });
 });

@@ -26,7 +26,10 @@ import { tellShipped } from './idea-notices';
 import { worksOf } from './idea-read';
 import { nextLineAt } from './idea-row';
 
-/** The workspace's ideas whose work is this item, or sits under it as its child or grandchild. */
+/**
+ * The workspace's ideas whose work is this item, or sits under it as its child or grandchild: read from the item's own branch
+ * (its key and the parent index), never from every link of the workspace.
+ */
 const ideasReachedBy = async (
   transaction: ProjectsTx,
   workspaceId: string,
@@ -34,17 +37,26 @@ const ideasReachedBy = async (
 ): Promise<readonly string[]> => {
   const rows = await transaction
     .selectFrom('idea_work_items')
-    .innerJoin('work_items as work', 'work.id', 'idea_work_items.work_item_id')
-    .leftJoin('work_items as parent', 'parent.id', 'work.parent_id')
     .select('idea_work_items.idea_id')
     .distinct()
     .where('idea_work_items.workspace_id', '=', workspaceId)
-    .where((eb) =>
-      eb.or([
-        eb('work.id', '=', itemId),
-        eb('work.parent_id', '=', itemId),
-        eb('parent.parent_id', '=', itemId),
-      ]),
+    .where('idea_work_items.work_item_id', 'in', (eb) =>
+      eb
+        .selectFrom('work_items as below')
+        .select('below.id')
+        .where('below.workspace_id', '=', workspaceId)
+        .where((where) =>
+          where.or([
+            where('below.id', '=', itemId),
+            where('below.parent_id', '=', itemId),
+            where('below.parent_id', 'in', (children) =>
+              children
+                .selectFrom('work_items as child')
+                .select('child.id')
+                .where('child.parent_id', '=', itemId),
+            ),
+          ]),
+        ),
     )
     .execute();
   return rows.map((row) => row.idea_id);

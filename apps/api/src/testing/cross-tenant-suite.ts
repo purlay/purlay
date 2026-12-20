@@ -459,6 +459,15 @@ const aTenant = async (
     { value: 'do', basedOn: null },
   );
   expect(yap.status).toBe(200);
+  // A fourth, just captured: what a merge takes away (the seeded idea became work, which is never merged).
+  const freshIdeaId = messageId(new Date(NOW.getTime() + 4));
+  const freshIdea = await call(db, 'POST', `/api/workspaces/${workspaceId}/ideas`, cookie, {
+    id: freshIdeaId,
+    title: 'Crossing fresh',
+    detail: { kind: 'idea' },
+    source: 'web',
+  });
+  expect(freshIdea.status).toBe(201);
   // An incoming webhook to revoke (D-245).
   const hook = await call(db, 'POST', `/api/channels/${channelId}/incoming-webhooks`, cookie, {
     name: 'CI',
@@ -593,6 +602,7 @@ const aTenant = async (
     laterIdeaId,
     laterEventId,
     doIdeaId,
+    freshIdeaId,
     webhookId,
     outgoingWebhookId,
     deliveryId,
@@ -762,13 +772,15 @@ export const crossTenantPart = (
       const [method = '', path = ''] = key.split(' ');
 
       // A discard names an upload nobody has sent; everything else, the one the root carries.
-      // A change of a Sonra (D-450) names the idea on Sonra; a convert, the idea decided Yap.
+      // A change of a Sonra (D-450) names the idea on Sonra; a convert, the idea decided Yap; a merge, the one just captured.
       const aimed = (ids: Ids): Ids => {
         if (crossing.unsent === true) return { ...ids, attachmentId: ids.unsentAttachmentId };
         if (crossing.laterIdea === true && ids.laterIdeaId !== undefined)
           return { ...ids, ideaId: ids.laterIdeaId };
         if (crossing.doIdea === true && ids.doIdeaId !== undefined)
           return { ...ids, ideaId: ids.doIdeaId };
+        if (crossing.freshIdea === true && ids.freshIdeaId !== undefined)
+          return { ...ids, ideaId: ids.freshIdeaId };
         return ids;
       };
 

@@ -1,7 +1,9 @@
 /**
  * Merging an idea into another (D-450 §10): by an owner or an admin, of an idea still awaiting a decision (new or evaluating) into
- * another idea of the workspace that is not itself merged. The merged idea's voters and followers become the kept idea's too
- * (each person once), its notes stay where they were written, it is marked merged into the kept one, and both histories say so:
+ * another idea of the workspace that is not itself merged, and never an idea that became work (back from a Sonra over it,
+ * `409 IDEA_ALREADY_CONVERTED`), so work always ships the idea it came from. The merged idea's voters and followers become the
+ * kept idea's too (each person once), its notes stay where they were written, it is marked merged into the kept one, and both
+ * histories say so:
  * `merged_into` on the merged idea, `merged_from` on the kept one. The kept idea's line keeps exactly which votes and follows the
  * merge added, so the toast's Undo (`idea-undo.ts`) takes those away and no other: a vote the kept idea had before stays.
  *
@@ -17,6 +19,8 @@ import { invalid } from '../item-row';
 import type { ProjectsTx } from '../schema';
 import { ideaById } from './idea-read';
 import {
+  alreadyConverted,
+  hasWork,
   holdIdeasForChange,
   ideaNotFound,
   ideaStateConflict,
@@ -111,6 +115,8 @@ export const mergeIdea = async (
     throw ideaStateConflict('Only an idea still awaiting a decision is merged into another.');
   if (kept.status === 'merged')
     throw ideaStateConflict('That idea was merged into another: merge into that one instead.');
+  // An idea back from a Sonra over the work it became keeps that work: merged away, the work would ship no idea.
+  if (await hasWork(transaction, merged.id)) throw alreadyConverted();
   const now = laterOf(
     await nextLineAt(transaction, merged.id, clock.now()),
     await nextLineAt(transaction, kept.id, clock.now()),

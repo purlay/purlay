@@ -67,14 +67,16 @@ export const DayField = ({
       trigger={
         <button
           type="button"
+          data-day-field=""
           {...(id === undefined ? {} : { id })}
           aria-label={`${label}: ${words}`}
           aria-invalid={invalid || undefined}
           {...(describedBy === undefined ? {} : { 'aria-describedby': describedBy })}
           className={cn(
             SIZE[size],
-            // Open, it stays drawn as the field being changed, its edge the accent, while the focus is in the month.
-            'flex items-center gap-2 text-left data-[state=open]:border-accent data-[state=open]:bg-table-surface',
+            // Open, it stays drawn as the field being changed while the focus is in the month: its edge and inset are the
+            // focus colour (`[data-day-field]` in index.css, as a focused text field's), its fill the focused field's.
+            'flex items-center gap-2 text-left data-[state=open]:bg-table-surface',
           )}
         >
           <span

@@ -1048,8 +1048,7 @@ test.describe('projects focus', () => {
     await expect(page.locator('[data-filter="lead"]')).toBeFocused();
   });
 
-  test('a date field’s calendar button reached by the keyboard turns the field’s edge the focus colour, with no ring of the browser’s (G0a)', async ({
-    browserName,
+  test('a day field reached by the keyboard turns the field’s edge the focus colour, with no ring of the browser’s (G0a, F9)', async ({
     page,
     signIn,
     tenant,
@@ -1060,30 +1059,48 @@ test.describe('projects focus', () => {
     // so the shell's heading is no sign to wait for (WebKit opens the dialog before the first look, Chromium mostly after).
     const dialog = page.getByRole('dialog', { name: 'New project' });
     await expect(dialog).toBeVisible();
-    const start = dialog.locator('input[type="date"]').first();
+    const key = dialog.getByLabel('Key');
+    const start = dialog.getByRole('button', { name: /^Start: / });
     await expect(start).toBeVisible();
     for (const theme of THEMES) {
       const say = (what: string): string => `${theme}: ${what}`;
       await setTheme(page, theme);
-      await start.focus();
-      // Chromium exposes the calendar button after the three date segments. WebKit
-      // focuses the native field as one stop. Check the ring on the stop each engine exposes.
-      if (browserName === 'chromium') {
-        for (let segment = 0; segment < 3; segment++) await page.keyboard.press('Tab');
-      }
-      const drawn = await start.evaluate((field) => {
-        const style = getComputedStyle(field);
-        return {
-          inside: field.matches(':focus-within'),
-          border: style.borderTopColor,
-          shadow: style.boxShadow,
-          focus: getComputedStyle(document.documentElement).getPropertyValue('--work-focus').trim(),
-        };
-      });
-      expect(drawn.inside, say('the calendar button holds the focus inside the field')).toBe(true);
-      expect(drawn.shadow, say('the field draws its focus inset')).toContain('inset');
-      expect(drawn.shadow, say('in the border’s colour')).toContain(drawn.border);
-      expect(drawn.border, say('the border is not the resting edge')).not.toMatch(/^rgba/);
+      // The start is the stop after the key, one stop of its own, as every engine draws it.
+      await key.focus();
+      await page.keyboard.press('Tab');
+      await expect(start).toBeFocused();
+      const drawn = (): Promise<{
+        inside: boolean;
+        border: string;
+        shadow: string;
+        outline: string;
+      }> =>
+        start.evaluate((field) => {
+          const style = getComputedStyle(field);
+          return {
+            inside: field.matches(':focus-visible'),
+            border: style.borderTopColor,
+            shadow: style.boxShadow,
+            outline: style.outlineStyle,
+          };
+        });
+      const first = await drawn();
+      expect(first.inside, say('the keyboard’s focus is on the field')).toBe(true);
+      expect(first.outline, say('no ring of the browser’s')).toBe('none');
+      // The edge eases to the focus colour over the hover's duration: read once it has arrived.
+      await expect
+        .poll(
+          async () => {
+            const { border, shadow } = await drawn();
+            return shadow.includes('inset') && shadow.includes(border) && !/^rgba/.test(border);
+          },
+          {
+            message: say(
+              'the field draws its focus inset, in its border’s colour, not the resting edge',
+            ),
+          },
+        )
+        .toBe(true);
     }
   });
 });

@@ -24,7 +24,8 @@
  * - **A weight outside 400/500/600.** The system has no bold (`README` of the design
  *   system, `UX.md` §9); a 700 in the file is a 700 in the interface.
  * - **A motion longer than 300ms.** Motion follows the change and never delays it (`UX.md` §9, D-366): a layout move
- *   is the longest an interface transition may be; a celebration and a chart's reveal are the exceptions.
+ *   is the longest an interface transition may be; a celebration, a loop, a chart's reveal and a saved cell's fading
+ *   fill are the exceptions.
  * - **A name that is not in its family's namespace.** `space-`, `radius-`,
  *   `shadow-`, `size-`, `z-`, `stroke-`, `duration-`, `easing-` belong to their
  *   families; a colour may not use them. Every name becomes one CSS custom
@@ -85,6 +86,13 @@ const MAX_CELEBRATION_MS = 5000;
  */
 const REVEAL_FAMILY = 'duration-reveal-';
 const MAX_REVEAL_MS = 1000;
+/**
+ * A fill that marks what just changed and fades by itself: a List cell whose save the server took (the table spec §7, D-448).
+ * The change is drawn at once and the fill only fades behind it, so nothing waits on it; 0ms under reduced motion like every
+ * length but the calm fade. Named one by one, under one cap.
+ */
+const FADE_TOKENS: ReadonlySet<string> = new Set(['duration-save-fade']);
+const MAX_FADE_MS = 1200;
 
 /**
  * The one length that stays under reduced motion: the plain fade that stands in for the left menu's moves there (left menu v1 §7,
@@ -94,11 +102,14 @@ const MAX_REVEAL_MS = 1000;
 export const CALM_TOKEN = 'duration-calm';
 
 /**
- * A motion the duration ladder does not judge: a celebration, a loop and a chart's reveal are events with caps of their
- * own (above), not interface transitions.
+ * A motion the duration ladder does not judge: a celebration, a loop, a chart's reveal and a fading fill are events with
+ * caps of their own (above), not interface transitions.
  */
 export const isMotionException = (name: string): boolean =>
-  isCelebration(name) || LOOP_TOKENS.has(name) || name.startsWith(REVEAL_FAMILY);
+  isCelebration(name) ||
+  LOOP_TOKENS.has(name) ||
+  FADE_TOKENS.has(name) ||
+  name.startsWith(REVEAL_FAMILY);
 
 /** How far a power of the type ratio may sit from the whole pixel a step rounds it to. */
 const STEP_ROUNDING_PX = 0.5;
@@ -603,9 +614,11 @@ export const parseTokens = (raw: unknown): Parsed => {
       ? MAX_CELEBRATION_MS
       : LOOP_TOKENS.has(token.name)
         ? MAX_LOOP_MS
-        : token.name.startsWith(REVEAL_FAMILY)
-          ? MAX_REVEAL_MS
-          : MAX_DURATION_MS;
+        : FADE_TOKENS.has(token.name)
+          ? MAX_FADE_MS
+          : token.name.startsWith(REVEAL_FAMILY)
+            ? MAX_REVEAL_MS
+            : MAX_DURATION_MS;
     return Number(match[1]) <= limit
       ? undefined
       : `${value} is longer than the ${String(limit)}ms motion allows (UX §9)`;

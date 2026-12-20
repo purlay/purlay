@@ -586,7 +586,7 @@ export const RowBody = memo(function RowBody({
                 // Shown under the pointer, on the row's own focus and on a focus in them (a menu's button the focus came back
                 // to), never on a cell's focus, where they would cover the cell's ring (D-446, review visual S9). Under the
                 // title's field they are hidden, not taken out: putting them back cost the save its frame (D-448). Inline at
-                // the cell's end, over the title's words faded into the row's fill, not a floating card (D-457); as tall as
+                // the cell's end, over the title's words faded into the row's fill, not a floating card (D-458); as tall as
                 // the buttons and 4px from the cell's end, clear of the cell's inward ring.
                 className={cn(
                   'pointer-events-none absolute top-1/2 right-1 z-sticky flex -translate-y-1/2 items-center gap-0-5 pl-6 opacity-0 row-quick-fade transition-opacity duration-hover ease-standard group-hover:opacity-100 group-hover:*:pointer-events-auto group-focus:opacity-100 group-focus:*:pointer-events-auto focus-within:opacity-100 focus-within:*:pointer-events-auto max-phone:hidden',

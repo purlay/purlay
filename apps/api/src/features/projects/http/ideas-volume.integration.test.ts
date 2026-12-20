@@ -26,6 +26,7 @@ import {
   messageId,
   type IdeaPage,
   type IdeaSort,
+  type IdeaView,
 } from '@purlay/types';
 import { composition } from '../../../composition';
 import { createApp } from '../../../ingress/http/app';
@@ -43,8 +44,6 @@ const READ_BUDGET_MS = PROJECTS_STATEMENT_TIMEOUT_MS;
 const PAGE = 100;
 /** Words every title shares, so "similar" has the most rows to weigh. */
 const SHARED_WORDS = 'alpha beta gamma delta epsilon zeta eta theta';
-/** The views a list is read in, the three it has. */
-const VIEWS = ['awaiting', 'decided', 'lifecycle'] as const;
 
 let cloned: ClonedDatabase;
 let app: ReturnType<typeof createApp>;
@@ -106,7 +105,7 @@ const read = async (what: string, path: string): Promise<unknown> => {
 const readPages = async (view: string, sort: IdeaSort): Promise<void> => {
   let cursor: string | null = null;
   for (let pageNumber = 1; pageNumber <= 3; pageNumber += 1) {
-    const query: string = `view=${view}&sort=${sort}&limit=${String(PAGE)}${cursor === null ? '' : `&cursor=${cursor}`}`;
+    const query = `view=${view}&sort=${sort}&limit=${String(PAGE)}${cursor === null ? '' : `&cursor=${cursor}`}`;
     const body = (await read(
       `${view} by ${sort}, page ${String(pageNumber)}`,
       `${ideasPath()}?${query}`,
@@ -117,7 +116,7 @@ const readPages = async (view: string, sort: IdeaSort): Promise<void> => {
   }
 };
 
-const readEveryOrder = async (views: readonly (typeof VIEWS)[number][]): Promise<void> => {
+const readEveryOrder = async (views: readonly IdeaView[]): Promise<void> => {
   for (const view of views) for (const sort of IDEA_SORTS) await readPages(view, sort);
   await read(
     'similar, eight words',
@@ -271,7 +270,7 @@ describe('integration: a workspace of ideas at its limit', () => {
     const seen = new Set<number>();
     let cursor: string | null = null;
     do {
-      const query: string = `view=decided&limit=${String(PAGE)}${cursor === null ? '' : `&cursor=${cursor}`}`;
+      const query = `view=decided&limit=${String(PAGE)}${cursor === null ? '' : `&cursor=${cursor}`}`;
       const answer = await call('GET', `${ideasPath()}?${query}`, owner);
       expect(answer.status).toBe(200);
       const body = answer.body as IdeaPage;

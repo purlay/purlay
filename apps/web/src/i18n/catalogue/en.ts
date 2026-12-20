@@ -2302,6 +2302,10 @@ export const en = {
     'Nothing blocks an item you follow any more: {name} cleared the last of it',
   'projects.items.notice.unblockedTitled':
     'Nothing blocks “{title}” any more: {name} cleared the last of it',
+  'projects.ideas.notice.decided': '{name} decided on an idea you follow',
+  'projects.ideas.notice.decidedTitled': '{name} decided on “{title}”',
+  'projects.ideas.notice.returned': '{name} brought an idea you wrote back for a decision',
+  'projects.ideas.notice.returnedTitled': '{name} brought “{title}” back for a decision',
   'projects.items.assignedFormer': 'Assigned to a former member',
   'projects.items.save': 'Save',
   'projects.items.deleteTitle': 'Delete this item?',

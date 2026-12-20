@@ -5,7 +5,7 @@
  */
 import { PROJECTS_AUDIT_ACTIONS, PROJECTS_HISTORICAL_AUDIT_ACTIONS } from '@purlay/types';
 import { defineModule, shortcut, type ModuleScreens } from '../../modules/manifest';
-import { itemPath, projectPath } from '../../router/project-addresses';
+import { ideaPath, itemPath, projectPath } from '../../router/project-addresses';
 
 const routes = {
   projectsOverview: '/w/:slug/projects',
@@ -205,6 +205,18 @@ export const projects = defineModule({
       words: 'projects.items.notice.unblocked',
       titled: 'projects.items.notice.unblockedTitled',
       path: itemPath,
+    },
+    // D-450 §14: an idea's decision, and its return from Sonra. Fikirler has no screen of its own yet (plan PR 6), so the
+    // line opens the Overview naming the idea; the place's screen takes the address over when it is built.
+    idea_decided: {
+      words: 'projects.ideas.notice.decided',
+      titled: 'projects.ideas.notice.decidedTitled',
+      path: ideaPath,
+    },
+    idea_returned: {
+      words: 'projects.ideas.notice.returned',
+      titled: 'projects.ideas.notice.returnedTitled',
+      path: ideaPath,
     },
   },
 });

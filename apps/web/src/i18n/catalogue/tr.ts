@@ -2264,6 +2264,10 @@ export const tr = {
     'Takip ettiğiniz bir işin önünde engel kalmadı: sonuncusunu {name} kaldırdı',
   'projects.items.notice.unblockedTitled':
     '“{title}” işinin önünde engel kalmadı: sonuncusunu {name} kaldırdı',
+  'projects.ideas.notice.decided': '{name}, takip ettiğiniz bir fikir için karar verdi',
+  'projects.ideas.notice.decidedTitled': '{name}, “{title}” fikri için karar verdi',
+  'projects.ideas.notice.returned': '{name}, yazdığınız bir fikri yeniden karara açtı',
+  'projects.ideas.notice.returnedTitled': '{name}, “{title}” fikrini yeniden karara açtı',
   'projects.items.assignedFormer': 'Eski bir üyeye atandı',
   'projects.items.save': 'Kaydet',
   'projects.items.deleteTitle': 'Bu iş silinsin mi?',

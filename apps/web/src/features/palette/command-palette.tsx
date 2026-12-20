@@ -39,6 +39,7 @@ import { SEARCH_QUERY_MAX } from '@purlay/types';
 import { Icon } from '../../components/icon';
 import { Avatar } from '../../ui/avatar';
 import { GroupFace } from '../../ui/group-face';
+import { CELL_EDITOR } from '../../ui/grid-focus';
 import { useI18n } from '../../i18n/i18n-provider';
 import { cn } from '../../ui/cn';
 import { Kbd, keyHintsClasses } from '../../ui/kbd';
@@ -153,7 +154,7 @@ const QUOTED_QUERY_LENGTH = 32;
  */
 const focusHomeOf = (active: Element | null): HTMLElement | null => {
   if (!(active instanceof HTMLElement)) return null;
-  if (active.closest('[data-cell-editor]') === null) return active;
+  if (active.closest(`[${CELL_EDITOR}]`) === null) return active;
   const cell = document.querySelector('[data-editing]');
   return cell instanceof HTMLElement ? cell : active;
 };

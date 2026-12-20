@@ -15,7 +15,8 @@ import { timeWords } from '../estimate';
 import { shortDay } from '../health-words';
 import { WorkButton } from '../parts/work-button';
 import { workMenuContentClasses } from '../parts/work-menu';
-import { CELL_EDITOR, isChosenColumn, type EditableColumn } from './cell-edit';
+import { CELL_EDITOR } from '../../../ui/grid-focus';
+import { isChosenColumn, type EditableColumn } from './cell-edit';
 import { EditorScope, isOnCell } from './cell-editor';
 import type { ProjectWork } from './project-views';
 

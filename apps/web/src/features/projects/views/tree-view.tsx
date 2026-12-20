@@ -45,7 +45,7 @@ import {
   type WindowedHead,
   type WindowedRowsHandle,
 } from '../../../ui/windowed-rows';
-import { cellColumnOf, ownRowOf } from '../../../ui/grid-focus';
+import { CELL_ATTRIBUTE, cellColumnOf, ownRowOf } from '../../../ui/grid-focus';
 import { useSession } from '../../session/session';
 import { useWorkspace } from '../../shell/workspace';
 import { useRowChoice } from '../parts/row-choice';
@@ -1103,7 +1103,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
         ...asked.current,
         ...shown,
       });
-      const cell = inner.current.get(itemId)?.querySelector(`[data-cell="${column}"]`);
+      const cell = inner.current.get(itemId)?.querySelector(`[${CELL_ATTRIBUTE}="${column}"]`);
       // On the cell or its pill: one whose editor is open again is being typed in, and is not taken from.
       if (cell === undefined || cell === null || !isOnCell(cell, column))
         return { in: 'line', words: said.theirs, more: said.mine };
@@ -2254,7 +2254,9 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                   // click edits it (spec §4.5, D-448).
                   const column =
                     event.target instanceof Element
-                      ? (event.target.closest('[data-cell]')?.getAttribute('data-cell') ?? null)
+                      ? (event.target
+                          .closest(`[${CELL_ATTRIBUTE}]`)
+                          ?.getAttribute(CELL_ATTRIBUTE) ?? null)
                       : null;
                   if (
                     isEditableColumn(column) &&
@@ -2272,7 +2274,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                 }}
                 onDoubleClick={(event) => {
                   if (!(event.target instanceof Element) || inCellEditor(event.target)) return;
-                  if (event.target.closest('[data-cell="title"]') === null) return;
+                  if (event.target.closest(`[${CELL_ATTRIBUTE}="title"]`) === null) return;
                   if (event.target.closest('button') !== null) return;
                   startEdit(item.id, 'title');
                 }}

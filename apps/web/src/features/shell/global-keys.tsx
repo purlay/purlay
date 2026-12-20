@@ -30,6 +30,7 @@ import { useChannels } from '../../data/queries';
 import { useI18n } from '../../i18n/i18n-provider';
 import { href } from '../../router/routes';
 import { useRoute } from '../../router/router-provider';
+import { CELL_EDITOR } from '../../ui/grid-focus';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { displayName, inSidebarOrder, stepUnread } from '../palette/channels';
 import { isMacPlatform, type PlatformSource } from '../shortcuts/platform';
@@ -42,7 +43,7 @@ import { useWorkspace } from './workspace';
  * What holds its own Escape: a key pressed inside one is left to it. A List cell's editor is one (D-448): Shift+Escape there
  * cancels the edit and marks nothing read.
  */
-const TOPMOST = '[role="dialog"], [role="alertdialog"], [role="menu"], [data-cell-editor]';
+const TOPMOST = `[role="dialog"], [role="alertdialog"], [role="menu"], [${CELL_EDITOR}]`;
 
 interface GlobalKeysProps {
   /** What to read the platform from; the browser's `navigator` when absent. */

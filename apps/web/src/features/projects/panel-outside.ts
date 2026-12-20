@@ -5,6 +5,7 @@
  * is that field's: it ends the typing, and the next click on the space closes the panel. One click never does both.
  */
 import { useEffect, useRef } from 'react';
+import { DRAFT_ROW } from '../../ui/grid-focus';
 import { typingAt } from './keys';
 
 /**
@@ -36,7 +37,7 @@ const onEmptySpace = (target: EventTarget | null, panel: Element): boolean => {
  * being typed in: the press commits or ends that, not the panel.
  */
 const busyOutside = (panel: Element): boolean => {
-  if (document.querySelector('[data-draft-row]') !== null) return true;
+  if (document.querySelector(`[${DRAFT_ROW}]`) !== null) return true;
   const held = document.activeElement;
   return held !== null && !panel.contains(held) && typingAt(held);
 };

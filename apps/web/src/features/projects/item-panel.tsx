@@ -108,7 +108,7 @@ import {
 import { timeWords } from './estimate';
 import { SubItems, statusLook } from './item-sub-items';
 import { useCloseOnEmptySpace } from './panel-outside';
-import { CELL_EDITOR } from './views/cell-edit';
+import { CELL_EDITOR, DRAFT_ROW } from '../../ui/grid-focus';
 
 const ItemComments = lazy(() => import('./item-comments'));
 
@@ -138,7 +138,7 @@ const focusLost = (): boolean =>
  * form is marked `data-draft-row`). Both save what they hold when the focus leaves them.
  */
 const typingInList = (): boolean =>
-  (document.activeElement?.closest(`[${CELL_EDITOR}], [data-draft-row]`) ?? null) !== null;
+  (document.activeElement?.closest(`[${CELL_EDITOR}], [${DRAFT_ROW}]`) ?? null) !== null;
 
 /** The ancestors of an item, top first. */
 const ancestorsOf = (items: readonly SnapshotItem[], item: SnapshotItem): SnapshotItem[] => {

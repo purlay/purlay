@@ -221,8 +221,11 @@ test.describe('the List’s cells chosen in place (D-448)', () => {
     await expectNoAxe(editor(page));
     // Forced colours drop the shadow that sets the menu apart: its own edge is drawn there instead (#1981).
     await page.emulateMedia({ forcedColors: 'active' });
+    await expect(page.getByRole('menu')).toHaveCSS('border-top-style', 'solid');
     await expect(page.getByRole('menu')).toHaveCSS('border-top-width', '1px');
+    // Only there: without forced colours the card has no border, so nothing else about it changes.
     await page.emulateMedia({ forcedColors: 'none' });
+    await expect(page.getByRole('menu')).toHaveCSS('border-top-width', '0px');
     await page.keyboard.press('2');
     await expect(page.getByRole('menu')).toHaveCount(0);
     await expect(same.locator('[data-cell="priority"]')).toBeFocused();

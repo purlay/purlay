@@ -174,6 +174,15 @@ export const TABLE_OWNERS = {
   work_item_labels: 'projects',
   // Each person's own My work sections (D-386, `projects/0026`).
   my_work_placements: 'projects',
+  // Fikirler: ideas and bugs, their decisions, votes, notes, history and the work they became (`projects/0030`).
+  idea_counters: 'projects',
+  ideas: 'projects',
+  idea_votes: 'projects',
+  idea_followers: 'projects',
+  idea_views: 'projects',
+  idea_notes: 'projects',
+  idea_events: 'projects',
+  idea_work_items: 'projects',
 } as const satisfies Readonly<Record<keyof DB, TableOwner>>;
 
 /** The tables one owner has, as a union of their names: what a module's handle is made of (`module-db.ts`). */

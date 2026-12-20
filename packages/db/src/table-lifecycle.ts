@@ -324,4 +324,16 @@ export const TABLE_LIFECYCLE: Readonly<Record<keyof DB, TableLifecycle>> = {
   // A person's own section of My work for an item assigned to them: theirs, so it goes with them, and with the item; given to
   // somebody else, or left by its person, the item's placement goes too (D-386, `projects/0026`).
   my_work_placements: decided('deleted', 'with-parent'),
+  // Fikirler (`projects/0030`). The workspace's own ideas: they stay under an erased author, scorer or decider, naming the
+  // anonymised account, until the author (while new) or a decider deletes them, or the workspace goes.
+  ideas: decided('anonymised', 'until-removed'),
+  idea_counters: decided({ nobody: 'the last number given in a workspace' }, 'with-parent'),
+  // A vote, a follow and a seen mark are a person's own: they go with the person, and with the idea.
+  idea_votes: decided('deleted', 'with-parent'),
+  idea_followers: decided('deleted', 'with-parent'),
+  idea_views: decided('deleted', 'with-parent'),
+  // What was written or done on an idea is the team's record: it stays under the anonymised account, and goes with the idea.
+  idea_notes: decided('anonymised', 'with-parent'),
+  idea_events: decided('anonymised', 'with-parent'),
+  idea_work_items: decided('anonymised', 'with-parent'),
 };

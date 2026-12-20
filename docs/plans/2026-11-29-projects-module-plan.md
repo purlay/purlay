@@ -44,7 +44,7 @@ of it).
 - **A public API with tokens and outgoing webhooks for Projects** (design §9), **files on items** (`AttachmentOwner`
   undecided), private projects, guests per project, item keys, custom fields, a rule engine or workflow scripting, automatic
   scheduling, timesheet approval, live updates over the socket: non-goals of the design (§2, §6.22), each a follow-up
-  decision of its own.
+  decision of its own. Custom fields were taken in by such a decision on 2026-12-20 (D-457).
 
 ## Global Constraints
 

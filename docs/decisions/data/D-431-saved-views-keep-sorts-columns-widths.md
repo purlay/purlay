@@ -1,5 +1,7 @@
 # D-431. Saved views keep sorts, columns and widths — amends D-377
 
+*Amended by D-457: a column, a hidden field, a sort key and a grouping may name a project's field as `f:<id>`, and a filter keeps clauses on fields (additive).*
+
 *Amended by D-432: the web writes `sorts` (and `sort` for one key in its natural direction) and draws every stored sort key and whole chains; only columns, a grouping the List lacks, or a chain holding `manual` still open as the nearest view with Save as new alone.*
 
 *Amended by D-445: the List groups by priority and due, so a view grouped by either is drawn as it is; only a grouping by label still maps to the stage tree.*

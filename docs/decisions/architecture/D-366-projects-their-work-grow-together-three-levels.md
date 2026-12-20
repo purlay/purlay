@@ -1,5 +1,7 @@
 # D-366. Projects and their work grow together: three levels, blocking dependencies, time, and views, and the interface moves — amends D-364
 
+*Amended by D-457: point 9's "no custom-field builder" is lifted: a project defines up to 20 typed fields (text, number, date, select, multi-select, person, checkbox, URL, e-mail); the rule engine stays out.*
+
 *Amended by D-376: under reduced motion the left menu's transitions are a plain 120 ms fade (`duration-calm`, the one length the reduced-motion rule keeps); every other motion is still 0ms there.*
 
 *Amended by D-434: under reduced motion the sign-in card's arrival, steps and answers, and its hand-off to the workspace, fade over `duration-calm` too.*

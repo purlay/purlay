@@ -40,7 +40,7 @@ describe('an idea’s key', () => {
     expect(parseIdeaKey(key)).toBe(number);
   });
 
-  test.each([0, -1, 1.5, 1_000_000_000, Number.NaN, Number.POSITIVE_INFINITY])(
+  test.each([0, -1, 1.5, 1_000_000_000, 1e21, Number.NaN, Number.POSITIVE_INFINITY])(
     'no key is made of %p',
     (number) => {
       expect(() => ideaKey(number)).toThrow(RangeError);

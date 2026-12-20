@@ -15,7 +15,7 @@ import * as RadixMenu from '@radix-ui/react-dropdown-menu';
 import { createContext, use, useContext, useId, useState } from 'react';
 import { cn } from '../../../ui/cn';
 import { useSubMenu } from '../../../ui/menu';
-import { CELL_EDITOR } from '../views/cell-edit';
+import { CELL_EDITOR } from '../../../ui/grid-focus';
 import { InWorkDialog } from './work-button';
 import { WorkGlyph, type WorkGlyphName } from './work-glyph';
 

@@ -8,9 +8,6 @@ import { readEstimate } from '../estimate';
 import { titleProblem } from '../work-item-text';
 import type { Line } from './tree-lines';
 
-/** The attribute that marks an editor (a field, a popover, a cell's menu): a key or a press inside one is the editor's alone. */
-export const CELL_EDITOR = 'data-cell-editor';
-
 /** The columns typed into: a field over the title, a popover's field under the estimate. */
 const TYPED = ['title', 'estimate'] as const;
 /**

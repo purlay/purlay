@@ -25,7 +25,8 @@ import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { dayAfterKey, quickDays, rangePart, readTypedDay } from './day-picker-model';
 import { useWorkPopoverLayer } from './work-menu';
 import { shortDay } from '../health-words';
-import { CELL_EDITOR, type EditEnd } from '../views/cell-edit';
+import { CELL_EDITOR } from '../../../ui/grid-focus';
+import type { EditEnd } from '../views/cell-edit';
 import { compactFieldClasses, FieldError } from './work-field';
 import { WorkGlyph, type WorkGlyphName } from './work-glyph';
 

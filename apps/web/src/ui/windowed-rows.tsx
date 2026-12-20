@@ -31,7 +31,15 @@ import {
   useState,
 } from 'react';
 import { cn } from './cn';
-import { cellColumnOf, cellStep, gridKeyOf, jumpOf, ownRowOf, rowStep } from './grid-focus';
+import {
+  CELL_ATTRIBUTE,
+  cellColumnOf,
+  cellStep,
+  gridKeyOf,
+  jumpOf,
+  ownRowOf,
+  rowStep,
+} from './grid-focus';
 
 /** Below this many rows every row is drawn: windowing a short list buys nothing and costs the browser's own find. */
 export const WINDOW_ALL_BELOW = 200;
@@ -442,7 +450,7 @@ export const WindowedRows = <Row,>({
     const cell =
       cellColumn === null
         ? null
-        : (line?.querySelector<HTMLElement>(`[data-cell="${cellColumn}"]`) ?? null);
+        : (line?.querySelector<HTMLElement>(`[${CELL_ATTRIBUTE}="${cellColumn}"]`) ?? null);
     if (cell === null) line?.focus({ preventScroll: true });
     else {
       cell.focus({ preventScroll: true });

@@ -8,6 +8,7 @@ import {
 } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
+import { CELL_ATTRIBUTE } from '../../../ui/grid-focus';
 import { movementClass } from '../../../ui/motion';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { daysFrom, shortDay } from '../health-words';
@@ -242,7 +243,7 @@ export const RowBody = memo(function RowBody({
   const walked = (
     column: string,
   ): {
-    readonly 'data-cell'?: string;
+    readonly [CELL_ATTRIBUTE]?: string;
     readonly 'data-edits'?: 'typed' | 'chosen';
     readonly 'data-editing'?: string;
     readonly 'aria-readonly'?: true;
@@ -251,7 +252,7 @@ export const RowBody = memo(function RowBody({
     if (columns === null) return {};
     const edits = ctx.editable.find((each) => each === column && editsOnClick(each));
     return {
-      'data-cell': column,
+      [CELL_ATTRIBUTE]: column,
       // A cell chosen from takes the pointer's hand, one typed into its text cursor (spec §4.5).
       ...(edits === undefined ? {} : { 'data-edits': isChosenColumn(edits) ? 'chosen' : 'typed' }),
       ...(editing === column ? { 'data-editing': column } : {}),

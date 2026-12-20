@@ -13,6 +13,7 @@ import type { CreateWorkItemRequest, SnapshotItem, WorkItem } from '@purlay/type
 import { useDescribeFailure } from '../../../data/failure';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
+import { DRAFT_ROW } from '../../../ui/grid-focus';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { useNewTitle, useCreateItem, type CreateFailure } from '../item-change';
 import { titleProblem } from '../work-item-text';
@@ -123,7 +124,7 @@ export const AddItem = ({
   return (
     <div className="flex h-full flex-col">
       <form
-        {...(draft ? { 'data-draft-row': '' } : {})}
+        {...(draft ? { [DRAFT_ROW]: '' } : {})}
         className={cn(
           'mx-1 flex min-h-0 flex-1 items-center gap-2 rounded-md bg-table-surface',
           said ? 'shadow-title-error-inset' : focused && 'shadow-title-focus-inset',

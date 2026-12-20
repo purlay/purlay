@@ -17,6 +17,7 @@ import { lengthPx } from '@purlay/tokens';
 import type { SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
+import { CELL_EDITOR } from '../../../ui/grid-focus';
 import { Kbd } from '../../../ui/kbd';
 import { MAIN_ID } from '../../../ui/main';
 import { timeWords } from '../estimate';
@@ -25,7 +26,6 @@ import { popoverFieldClasses } from '../parts/work-field';
 import { WorkGlyph } from '../parts/work-glyph';
 import { workMenuContentClasses } from '../parts/work-menu';
 import {
-  CELL_EDITOR,
   isChosenColumn,
   readEstimateDraft,
   readTitle,

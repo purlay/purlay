@@ -7,7 +7,13 @@
  */
 
 /** The attribute a cell that can take the focus carries: its column's key. */
-const CELL_ATTRIBUTE = 'data-cell';
+export const CELL_ATTRIBUTE = 'data-cell';
+
+/** The attribute that marks an editor (a field, a popover, a cell's menu): a key or a press inside one is the editor's alone. */
+export const CELL_EDITOR = 'data-cell-editor';
+
+/** The attribute the List's add line carries while it is a draft (its field holds the focus or a title): its focus edge. */
+export const DRAFT_ROW = 'data-draft-row';
 
 /**
  * The row a key landing on `target` belongs to: the row itself (`role="row"`), or the row of a cell that has the focus. A

@@ -125,8 +125,6 @@ export interface RowContext {
 
 /** The List's side of a cell's editor (`tree-view.tsx`): stable across draws, so a row redraws only when its own edit changes. */
 export interface CellEdits {
-  /** Opens a cell's editor: a press on what opens it in the cell itself (the status's pill). */
-  readonly start: (item: SnapshotItem, column: EditableColumn) => void;
   readonly save: (
     item: SnapshotItem,
     save: CellSave,

@@ -1163,7 +1163,6 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     moveStatus,
     addUnder,
     addTarget,
-    startEdit,
     saveCell,
     endEdit,
     droppedCell,
@@ -1178,7 +1177,6 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     moveStatus,
     addUnder,
     addTarget,
-    startEdit,
     saveCell,
     endEdit,
     droppedCell,
@@ -1186,9 +1184,6 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   // The List's side of a cell's editor: one object, so a row redraws only when its own edit changes (D-448).
   const cellEdit = useMemo(
     (): CellEdits => ({
-      start: (item, column): void => {
-        latest.current.startEdit(item.id, column);
-      },
       save: (item, save, seen): void => {
         latest.current.saveCell(item, save, seen);
       },

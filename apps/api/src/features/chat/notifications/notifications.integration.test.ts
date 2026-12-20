@@ -111,6 +111,38 @@ describe('integration: the inbox', () => {
     });
   });
 
+  test('a page after a cursor is read from the feed index in its own order, with no sort (D-450)', async () => {
+    await withRollback(async (db) => {
+      const room = await aRoom(db, ['alice', 'bob']);
+      await mentions(db, room, ['one', 'two', 'three']);
+      const bob = member(room, 'bob');
+      const anchor = await db
+        .selectFrom('notifications')
+        .select('id')
+        .where('user_id', '=', bob.userId)
+        .executeTakeFirstOrThrow();
+      // Three rows are cheap to sort whatever the indexes, so the planner is not left to choose: with sorting, sequential
+      // and bitmap scans made prohibitive, the only plan without a sort is an index that holds the order.
+      await sql`set local enable_sort = off`.execute(db);
+      await sql`set local enable_seqscan = off`.execute(db);
+      await sql`set local enable_bitmapscan = off`.execute(db);
+      // The cursor as `inboxOf` writes it: the anchor's row, read in the database.
+      const plan = await sql<{ 'QUERY PLAN': string }>`
+        explain
+        select id from notifications
+        where user_id = ${bob.userId} and workspace_id = ${room.workspaceId}
+          and (created_at, message_id, id) < (
+            select a.created_at, a.message_id, a.id from notifications a where a.id = ${anchor.id})
+        order by created_at desc, message_id desc, id desc
+        limit 51`.execute(db);
+      const text = plan.rows.map((row) => row['QUERY PLAN']).join('\n');
+      expect(text).toMatch(
+        /Index (?:Only )?Scan using idx_notifications_feed on notifications +\(cost[^\n]*\n +Index Cond: [^\n]*ROW\(created_at, message_id, id\) </,
+      );
+      expect(text).not.toContain('Sort');
+    });
+  });
+
   test('ordered by when the person was told, not by when the message was written', async () => {
     await withRollback(async (db) => {
       const room = await aRoom(db, ['alice', 'bob']);

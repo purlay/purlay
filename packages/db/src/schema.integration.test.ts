@@ -87,7 +87,15 @@ describe('integration: the migrated schema', () => {
    * the other cannot, and every write to the table pays for both. `idx_workspaces_slug`
    * was one: a partial index on the column the UNIQUE constraint already indexes. A
    * unique or primary-key index is never the redundant one, since it enforces something.
+   *
+   * A partial index is the redundant one only while the whole index can answer its query as cheaply, which
+   * holds when the predicate keeps most rows and fails when it keeps few. It is excepted by name, with the
+   * measurement that says why, and the list only shrinks.
    */
+  const PARTIAL_BEATS_THE_WHOLE: Readonly<Record<string, string>> = {
+    idx_notifications_unread:
+      'the unread list of a person whose notifications are all read: 0.06 ms from it, 8.7 ms (every one of 50 000 read and filtered) from idx_notifications_feed (D-450)',
+  };
   test('no index is a prefix of another whole index on its table', async () => {
     const { rows } = await sql<{ redundant: string; covered_by: string }>`
       select xc.relname as redundant, yc.relname as covered_by
@@ -109,7 +117,7 @@ describe('integration: the migrated schema', () => {
           = (string_to_array(x.indoption::text, ' '))[1:x.indnkeyatts]
         and (y.indnkeyatts > x.indnkeyatts or x.indpred is not null or x.indexrelid > y.indexrelid)
       order by 1, 2`.execute(integrationDatabase());
-    expect(rows).toEqual([]);
+    expect(rows.filter((row) => PARTIAL_BEATS_THE_WHOLE[row.redundant] === undefined)).toEqual([]);
   });
 
   /** Dropping what duplicates a constraint's index must not reach the indexes that answer the product's queries. */

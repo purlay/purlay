@@ -35,7 +35,7 @@ export const HeadGlyph = ({ name }: { readonly name: WorkGlyphName }): React.JSX
 export interface SortHeadProps extends Omit<React.ComponentPropsWithoutRef<'div'>, 'onClick'> {
   readonly label: string;
   /** The column's type before its words (D-457): hidden from a screen reader, which hears the label alone. */
-  readonly glyph?: WorkGlyphName;
+  readonly glyph: WorkGlyphName;
   readonly sortKey: SortKey;
   readonly chain: TreeSort;
   readonly colIndex: number;
@@ -96,7 +96,7 @@ export const SortHead = ({
       className={cn(SORT_HEAD, at !== null && 'text-ink', className)}
     >
       <div data-sort-zone="" className={cn(SORT_ZONE, zoneClassName)}>
-        {glyph === undefined ? null : <HeadGlyph name={glyph} />}
+        <HeadGlyph name={glyph} />
         <span className={cn('truncate', labelClassName)}>{label}</span>
         {at === null ? null : (
           <span aria-hidden="true" className="inline-flex shrink-0 items-center text-ink">

@@ -29,6 +29,15 @@ export const itemHref = (slug: string, itemId: string, commentId?: string): stri
 export const projectPath = (projectId: string): string =>
   `projects?${PROJECT_PARAM}=${encodeURIComponent(projectId)}`;
 
+const IDEA_PARAM = 'idea';
+
+/**
+ * One idea of Fikirler (D-450), relative to the workspace, as a notice spells a place: the Overview naming it until Fikirler's
+ * own screen is built (plan PR 6), which reads `?idea=` and takes this address over.
+ */
+export const ideaPath = (ideaId: string): string =>
+  `projects?${IDEA_PARAM}=${encodeURIComponent(ideaId)}`;
+
 /**
  * The project the items in no project are drawn as (`features/projects/no-project.ts`): never a server's id. Its item's link
  * is the place for those items, not a project's.

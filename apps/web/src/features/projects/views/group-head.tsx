@@ -138,7 +138,7 @@ export const GroupCell = memo(function GroupCell({
   readonly span?: number | undefined;
   /** At a desk, on the group band (spec §6); a phone keeps its headings on the page, as before (plan PR 10). */
   readonly band: boolean;
-  /** The List's first line: no rule above it under the column heads. */
+  /** The List's first line: on a phone, closer to the top than a heading after rows. */
   readonly first: boolean;
   /** On a phone, 32 above a heading and 28 when the view's rows are compact, as the window reads the heights. */
   readonly airy: boolean;

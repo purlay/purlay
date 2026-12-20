@@ -4,6 +4,8 @@
  * - a title renamed in place is the server's row, and still the row's title after a reload; Shift+Escape puts it back, sending
  *   nothing and reading no channel; an estimate is typed in its own words and saved in minutes; a real double-click on the
  *   title opens the panel and edits the title, the focus in the field;
+ * - the item's panel arriving late (its code still on its way) leaves the title's field, or the add line, its focus and its
+ *   words: nothing half-typed is sent (#2014, #2039);
  * - Alt+↓ while a title is edited goes to the next unread place, and the words typed are saved on the way;
  * - a change that never reaches the server puts the cell back, says so with Try again, which sends it when it can;
  * - a row is carried from its grip alone: a press on its title is a click;
@@ -242,6 +244,56 @@ test.describe('the List’s cells edited in place (D-448)', () => {
     expect(patches.map((body) => Object.keys(JSON.parse(body) as Record<string, unknown>))).toEqual(
       [['title', 'expectedUpdatedAt']],
     );
+  });
+
+  test('the panel a click opens, arriving while the add line is typed in, leaves the line its focus and adds nothing half-typed (#2039)', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    const owner = api('dogancan');
+    const name = uniqueName('Taslak depo');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name, {
+      leadId: tenant.userIds.dogancan,
+    });
+    await populate(owner, tenant.workspaceId, made, tenant.userIds.dogancan);
+    // The panel's code held back until the person is typing in the add line opened right after the click.
+    let release = (): void => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route('**/assets/item-panel-*.js', async (route) => {
+      await held;
+      await route.continue();
+    });
+    const posts: string[] = [];
+    page.on('request', (request) => {
+      if (request.method() === 'POST' && request.url().endsWith('/work-items'))
+        posts.push(request.postData() ?? '');
+    });
+    await signIn();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(made.path);
+    await projectReady(page, name);
+
+    await itemRow(page, 'Kira sözleşmesi').getByText('Kira sözleşmesi').click();
+    await expect(page).toHaveURL(/[?&]item=/);
+    await page.getByRole('button', { name: 'Add item to Plan' }).click();
+    const field = page.getByRole('textbox', { name: 'New item', exact: true });
+    await expect(field).toBeFocused();
+    await page.keyboard.type('Depo anahtarı');
+    release();
+    await expect(page.locator('[data-item-panel]')).toBeVisible();
+    // The panel's arrival is not a place the person went: the line keeps the focus and adds nothing yet.
+    await expect(field).toBeFocused();
+    expect(posts).toEqual([]);
+    await page.keyboard.type(' — yedek');
+    await page.keyboard.press('Enter');
+    await expect(itemRow(page, 'Depo anahtarı — yedek')).toBeVisible();
+    expect(posts.map((body) => (JSON.parse(body) as { title?: unknown }).title)).toEqual([
+      'Depo anahtarı — yedek',
+    ]);
   });
 
   test('Alt+↓ while a title is edited goes to the next unread place, and the words typed are saved on the way', async ({

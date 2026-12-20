@@ -133,9 +133,12 @@ const VIEW_TAB_STOP =
 const focusLost = (): boolean =>
   focusFell() || document.activeElement?.closest('[data-item-panel]') !== null;
 
-/** The focus is in a List cell's editor (`cell-editor.tsx`): a person typing there. */
-const inCellEditorNow = (): boolean =>
-  (document.activeElement?.closest(`[${CELL_EDITOR}]`) ?? null) !== null;
+/**
+ * The focus is where the List is being typed in: a cell's editor (`cell-editor.tsx`) or its add line (`tree-add-item.tsx`, whose
+ * form is marked `data-draft-row`). Both save what they hold when the focus leaves them.
+ */
+const typingInList = (): boolean =>
+  (document.activeElement?.closest(`[${CELL_EDITOR}], [data-draft-row]`) ?? null) !== null;
 
 /** The ancestors of an item, top first. */
 const ancestorsOf = (items: readonly SnapshotItem[], item: SnapshotItem): SnapshotItem[] => {
@@ -282,9 +285,10 @@ const ItemPanel = ({
     [work.members, work.project.people],
   );
   useEffect(() => {
-    // A List cell's field holds it when the panel's code came after a double-click's second press opened that field (#2014):
-    // taken, the field would save the words typed so far and the rest would fall to the panel's keys.
-    if (!inCellEditorNow()) heading.current?.focus({ preventScroll: true });
+    // A List field holds it when the panel's code came after the person went on to type there: a cell's field a double-click's
+    // second press opened (#2014), or the add line opened right after the click (#2039). Taken, the field would save the words
+    // typed so far and the rest would fall to the panel's keys.
+    if (!typingInList()) heading.current?.focus({ preventScroll: true });
     setConflict(null);
     setRefusal(null);
   }, [itemId]);

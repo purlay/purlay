@@ -30,7 +30,6 @@ export const BulkDuePicker = ({
       today={today}
       onChange={onDue}
       waiting={waiting}
-      withinWindow
       {...(note === undefined ? {} : { note })}
       trigger={
         <WorkButton

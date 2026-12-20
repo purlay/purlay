@@ -513,6 +513,14 @@
     }
   }
 }
+/* A day picker's day that can't be chosen: forced colours paint every day alike, so it reads as unavailable, as `disabled` does. */
+@utility day-off-forced {
+  @media (forced-colors: active) {
+    &[aria-disabled='true'] {
+      color: GrayText;
+    }
+  }
+}
 @utility calendar-pressed-forced {
   @media (forced-colors: active) {
     &[aria-pressed='true'] {

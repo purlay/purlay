@@ -68,7 +68,6 @@ export const DayField = ({
       {...(refusal === undefined ? {} : { refusal })}
       {...(none === undefined ? {} : { noneWords: none })}
       onChange={onChange}
-      withinWindow
       trigger={
         <button
           type="button"

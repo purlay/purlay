@@ -283,7 +283,7 @@ export const RowBody = memo(function RowBody({
       <>
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-2 bottom-1-5 h-0-5 rounded-pill bg-danger-text"
+          className="pointer-events-none absolute inset-x-2 bottom-1 h-0-5 rounded-pill bg-danger-text"
         />
         <CellConflict words={conflict.words} onKeep={conflict.keep} onUseMine={conflict.useMine} />
       </>

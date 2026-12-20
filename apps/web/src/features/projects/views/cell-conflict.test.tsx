@@ -171,6 +171,31 @@ describe('a choice another person’s write of the same field refused, the perso
     await leave(world);
   });
 
+  test('its row gone while it is open (filtered out by their write): the focus goes to the List, never the page’s body', async () => {
+    let sends = 0;
+    const world = await open({
+      path: EVERY_FIELD,
+      refuse: () => (sends++ === 0 ? STALE : false),
+      over: { workItem: () => Promise.resolve(theirs()) },
+    });
+    await chooseLow(rowOf(world, 'Raf montajı'));
+    expect(focused()?.textContent).toBe('Keep theirs');
+    act(() => {
+      world.view.world.client.setQueryData<ProjectSnapshot>(
+        projectSnapshotKey(IDS.workspace, PROJECT_ID),
+        (was) =>
+          was === undefined
+            ? was
+            : { ...was, items: was.items.filter((each) => each.id !== RAF.id) },
+      );
+    });
+    await settle();
+    expect(dialog()).toBeNull();
+    expect(focused()?.closest('[role="treegrid"]')).not.toBeNull();
+    expect(world.updated).toHaveLength(1);
+    await leave(world);
+  });
+
   test('a choice the item already holds, another person having made the same, is saved: no dialog', async () => {
     let sends = 0;
     const world = await open({
@@ -285,8 +310,9 @@ describe('a choice refused that way after its row was folded away', () => {
     });
     await settle();
     expect(dialog()).toBeNull();
+    // Away from its row, it names the item it is about.
     const told = await world.view.findByText(
-      'Ayşe Yılmaz changed the priority to Urgent while you were editing',
+      'IZM-6: Ayşe Yılmaz changed the priority to Urgent while you were editing',
     );
     const toast = must(told.closest<HTMLElement>('[role="alert"]'));
     await person().click(within(toast).getByRole('button', { name: 'Use mine' }));

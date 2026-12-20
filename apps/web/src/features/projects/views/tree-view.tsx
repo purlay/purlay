@@ -650,9 +650,18 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       const { conflict } = note;
       if (conflict !== undefined && inner.current.has(itemId)) continue;
       toldRefusals.current.add(itemId);
+      // Away from its row, a conflict's words name the item they are about.
+      const about =
+        conflict === undefined ? undefined : work.items.find((each) => each.id === itemId);
       show({
         tone: 'error',
-        message: note.words,
+        message:
+          about === undefined
+            ? note.words
+            : t('projects.list.conflict.ofItem', {
+                key: itemKeyOf(work.project.key, about.number),
+                words: note.words,
+              }),
         ...(note.more === undefined ? {} : { detail: note.more }),
         ...(conflict === undefined
           ? refusalToastAction(t, note, itemId, actions)
@@ -661,7 +670,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     }
     for (const itemId of toldRefusals.current)
       if (work.notes.get(itemId)?.refused !== true) toldRefusals.current.delete(itemId);
-  }, [work.notes, show, t, actions]);
+  }, [work.notes, work.items, work.project.key, show, t, actions]);
 
   // The rows' inner boxes, by item, for FLIP: measured before a change that moves them, played once the rows drawn change — a
   // render in between that draws the same rows (a focus, a toast) keeps them, as the item store's change is drawn a task later.
@@ -1057,7 +1066,12 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   // A conflict whose row left what is drawn is over: their value stands, as Keep theirs leaves it.
   const conflictGone = conflict !== null && !lineIndex.has(conflict.itemId);
   useEffect(() => {
-    if (conflictGone) setConflict(null);
+    if (!conflictGone) return;
+    // Its row gone (deleted, filtered out) with the focus in the dialog: the focus goes to the List's row with the tab stop,
+    // never left on the page's body. Theirs stands, as the row it was about is not here to say otherwise.
+    const inDialog = (document.activeElement?.closest('[role="alertdialog"]') ?? null) !== null;
+    setConflict(null);
+    if (inDialog) document.querySelector<HTMLElement>('[role="treegrid"] [tabindex="0"]')?.focus();
   }, [conflictGone]);
   /**
    * What the List says itself of a cell's save (D-448, spec §7): a same-field conflict under the cell, its dialog taking the focus
@@ -1957,7 +1971,12 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                       <WorkIconButton
                         glyph="close"
                         size="sm"
-                        label={t('common.close')}
+                        // On a conflict's line, closing it is keeping theirs: named so, as the dialog's button is.
+                        label={
+                          line.conflict === undefined
+                            ? t('common.close')
+                            : t('projects.list.conflict.keepTheirs')
+                        }
                         className="text-pill-red-ink hover:bg-refusal-hover hover:text-pill-red-ink"
                         onClick={() => {
                           actions.dismissNote(line.stage.id);

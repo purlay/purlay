@@ -221,12 +221,15 @@ export const PriorityGlyph = ({
   priority,
   hue,
   compact = false,
+  className,
 }: {
   readonly priority: WorkItemPriority;
   /** Drawn inside a badge of this hue: its bars in the badge's words and edge, not the menu's greys. */
   readonly hue?: Hue;
   /** In the List's priority column, which narrows below the desk width: the bars give way there to the word. */
   readonly compact?: boolean;
+  /** The bars' own ink (`bg-current` follows it), where no badge gives it: the List's cell (D-457). */
+  readonly className?: string;
 }): React.JSX.Element => {
   if (priority === 'none') {
     return (
@@ -249,7 +252,11 @@ export const PriorityGlyph = ({
   return (
     <span
       aria-hidden="true"
-      className={cn('inline-flex h-3 shrink-0 items-end gap-0-5', compact && 'max-desk:hidden')}
+      className={cn(
+        'inline-flex h-3 shrink-0 items-end gap-0-5',
+        compact && 'max-desk:hidden',
+        className,
+      )}
     >
       {BAR_HEIGHT.map((height, index) => (
         <i
@@ -297,9 +304,11 @@ export const PriorityWord = ({
     </span>
   ) : (
     <span className="inline-flex min-w-0 items-center gap-1-5 text-ink-secondary">
-      <span className={cn('inline-flex shrink-0', DOT_TEXT[PRIORITY_HUE[priority]])}>
-        <PriorityGlyph priority={priority} hue={PRIORITY_HUE[priority]} />
-      </span>
+      <PriorityGlyph
+        priority={priority}
+        hue={PRIORITY_HUE[priority]}
+        className={DOT_TEXT[PRIORITY_HUE[priority]]}
+      />
       <span className="truncate">{label}</span>
     </span>
   );

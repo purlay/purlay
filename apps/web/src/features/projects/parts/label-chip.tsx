@@ -22,8 +22,8 @@ export const LabelDot = ({
 );
 
 /**
- * A label as the List's cell says it (D-457): its dot and its name, no hairline, so the row's only capsule is its status. The
- * phone's line, the editors and the filters keep the chip.
+ * A label as the List's row says it, in its cell and on the phone's line (D-457): its dot and its name, no hairline, so the
+ * row's only capsule is its status. The editors and the filters keep the chip.
  */
 export const LabelMark = ({
   label,

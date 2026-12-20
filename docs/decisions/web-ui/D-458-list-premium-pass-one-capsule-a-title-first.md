@@ -47,6 +47,17 @@ head and column rules with soft tags, brought back the column lines the owner re
     title faded out in 24px into the row's own fill (`--row-fill`, one value the row paints and the fade ends in, so a chosen row's fade is its
     blue): no card, edge or shadow. They show, stay pointer-only and keep their names as before (D-446); the keyboard reaches
     the same actions in the row's menu. A chosen row keeps `table-selected`, `table-selected-hover` under the pointer.
+11. **A cell's menu opens under its cell, on the value the item has, and says its keys** (L4, #2025). The status and the
+    priority menus, however they open (the cell's Enter or F2, a click beside the pill, the pill's own press), open 4px under
+    the whole cell, their edge on the cell's, so they never cover the cell's ring; a row too low flips the menu 4px above
+    the cell. The status pill measures its cell as the menu opens (`underCell`); Priority opened from the cell already did.
+    The focus lands on the chosen choice, so ↓ and ↑ step from it (it was the first choice, or the card). Each choice keeps
+    its digit beside the check, drawn as a keycap (20px, hairline edge in `table-divider`, no fill, the digit in the
+    tertiary ink) and said as its `aria-keyshortcuts`. One name rule: a cell's menu is named by its column title ("Status",
+    "Priority"); Radix named the status menu by its pill ("Status of {title}: {status}") over its own label, and Priority
+    by its key ("Priority of {key}"). The pill keeps its own name. On a phone, where a row has no cells, the pill's menu is
+    as it was. Measured (1440, light/dark): keycap digit 5.93/6.16 on the card, 5.40/5.40 on the reached choice; the check
+    6.10/7.25; DOM per row unchanged (60–84, mean 68).
 
 The pass continues in the pull requests the plan names (head and group head, hover and quick actions, the cell menus, the
 conflict note, the phone's card, the docs); each adds its line here.
@@ -64,4 +75,5 @@ conflict note, the phone's card, the docs); each adds its line here.
 **Cost of reversing.** Each point is a class or a small component in `tree-row.tsx`, `pill.tsx`, `label-chip.tsx` and
 `blocked-chip.tsx`, and one token value; L2's in `list-columns.ts`, `sort-head.tsx`, `group-head.tsx` and `list-totals.tsx`
 and the heading's height in `tree-view.tsx`; L3's in `index.css` (the well, `row-fill-*`, `row-quick-fade`) and the row's
-classes in `tree-row.tsx`. Putting them back is an hour, with the tests and the List's visual baselines.
+classes in `tree-row.tsx`; L4's in `work-menu.tsx` (`inCell`, `CellKey`, `focusChosen`), `row-parts.tsx` (`underCell`) and
+`cell-choice-editors.tsx`. Putting them back is an hour, with the tests and the List's visual baselines.

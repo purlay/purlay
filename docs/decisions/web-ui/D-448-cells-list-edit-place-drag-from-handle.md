@@ -2,6 +2,8 @@
 
 *Amended by D-458: under the pointer a cell that edits in place shows one rounded well in the table's surface under its words, not a 1px frame (points 2 and 9); in forced colours a 1px line in the system's text colour.*
 
+*Amended by D-458 (point 11): the Status and Priority menus open 4px under the whole cell, on the chosen value, named by their column, each digit a keycap said as `aria-keyshortcuts` (points 9 and 10).*
+
 **Decided (the owner, 2026-12-17: the List table design and its plan v2, issue #1858; this is its pull request 8; the number
 is provisional and may be renumbered at merge).**
 After D-446 a cell of the List took the focus but edited nothing: Enter and F2 opened the item in the panel, so a title or an

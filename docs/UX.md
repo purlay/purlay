@@ -1424,6 +1424,13 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   every assignment, the others said in a toast with Undo ("Priority of OM-12 set to Urgent") or, unsent, with **Try again**.
   Escape sends nothing, nor does a press outside (but for a day typed into the day picker's field, picked as the panel's is);
   the focus goes back to the cell after a choice or Escape.
+- **A cell's menu opens under its cell, on the value the item has** (D-458, #2025). The Status and the Priority menus, from
+  the cell's keys, a click beside the pill or the pill's own press, open 4 px under the whole cell, their edge on the cell's
+  (above it, by the same 4 px, where the row is too low), so the cell's ring stays whole. The focus lands on the chosen
+  choice, so ↓ and ↑ step from it. Every choice keeps its digit beside the check, drawn as a keycap (a hairline edge, no
+  fill) and said as its `aria-keyshortcuts`. Each is named by its column's title, "Status" ("Durum") and "Priority"
+  ("Öncelik"), never by the item; the pill keeps its own name ("Status of {title}: {status}"). A phone's row, which has no
+  cells, keeps the pill's menu as it was.
 - **A cell's change that meets another's write to the same field is decided under the cell** (D-448, plan PR 9b). A small
   dialog (`role="alertdialog"`, the menus' card, 320 wide) opens under the cell, a red line under the cell's value: "Ayşe
   Yılmaz changed the priority to Urgent while you were editing" · "Your change to Low wasn't saved." with **Keep theirs**

@@ -1,5 +1,7 @@
 # D-388. Projects menus are one component; Tab leaves a menu and a view's menu opens under its tab
 
+*Amended by D-458 (point 11): a List cell's menu (`inCell`) is named by its own label, not its button, opens on its chosen choice, and keeps each choice's key beside the check as a keycap said as `aria-keyshortcuts`; every other menu is as this decision draws it.*
+
 **Decided (the builder of the menu package, 2026-12-10, on the owner's report; the owner reviews it on the pull request).** The
 owner found design errors in the menu beside a project's List tab and asked for the menus to be improved generally (issue
 #1691). The owner set the goal. The keys, the reachable disabled item, the width cap and the new words are the builder's choices.

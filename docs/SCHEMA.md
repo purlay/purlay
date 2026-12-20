@@ -3612,11 +3612,15 @@ CREATE TABLE work_item_labels (
 CREATE INDEX idx_work_item_labels_label     ON work_item_labels (label_id);       -- the snapshot's read, a label's delete
 CREATE INDEX idx_work_item_labels_workspace ON work_item_labels (workspace_id);   -- the export, the purge
 
--- projects/0030 (Fikirler): ideas and bugs people capture, the decisions on them, and the work they became. Eight new tables,
+-- projects/0030 (D-450, Fikirler): ideas and bugs people capture, the decisions on them, and the work they became. Eight new tables,
 -- no existing table changed. What is stored is what a person set (status, score, decision); the stage shown after a Yap
 -- (Planlandı, Sürüyor, Yayında, Durdu) is derived from the linked work and never stored. Every row names its idea with the
 -- idea's workspace, and a work item with its own, so a row of another workspace is unrepresentable. The way back DELETES EVERY
 -- IDEA (the header of the file, docs/runbooks/migrations-0.19.0.md).
+CREATE FUNCTION idea_steps_are_lines(steps TEXT[]) RETURNS BOOLEAN   -- a CHECK cannot read an array's elements
+    LANGUAGE sql IMMUTABLE PARALLEL SAFE
+    RETURN NOT EXISTS (SELECT 1 FROM unnest(steps) AS step WHERE step IS NULL OR char_length(step) NOT BETWEEN 1 AND 500);
+
 CREATE TABLE idea_counters (                 -- the last F-n given in a workspace; the API's one upsert takes the next
     workspace_id UUID PRIMARY KEY REFERENCES workspaces(id) ON DELETE CASCADE,
     last_number  INTEGER NOT NULL DEFAULT 0 CHECK (last_number >= 0)
@@ -3631,7 +3635,7 @@ CREATE TABLE ideas (
     note              TEXT CHECK (note IS NULL OR char_length(note) BETWEEN 1 AND 10000),
     severity          TEXT CHECK (severity IN ('low', 'medium', 'high', 'critical')),   -- NULL: Belirtilmedi
     environment       TEXT CHECK (environment IS NULL OR char_length(environment) BETWEEN 1 AND 200),
-    steps             TEXT[] CHECK (steps IS NULL OR cardinality(steps) BETWEEN 1 AND 20),
+    steps             TEXT[] CHECK (steps IS NULL OR (cardinality(steps) BETWEEN 1 AND 20 AND idea_steps_are_lines(steps))),
     expected          TEXT CHECK (expected IS NULL OR char_length(expected) BETWEEN 1 AND 1000),
     actual            TEXT CHECK (actual IS NULL OR char_length(actual) BETWEEN 1 AND 1000),
     source            TEXT NOT NULL CHECK (source IN ('web', 'phone', 'chat', 'share', 'cli', 'agent')),
@@ -3671,7 +3675,9 @@ CREATE TABLE ideas (
 CREATE INDEX idx_ideas_author ON ideas (author_id) WHERE author_id IS NOT NULL;
 CREATE INDEX idx_ideas_scored_by ON ideas (scored_by) WHERE scored_by IS NOT NULL;
 CREATE INDEX idx_ideas_decided_by ON ideas (decided_by) WHERE decided_by IS NOT NULL;
-CREATE INDEX idx_ideas_later ON ideas (revisit_on) WHERE decision = 'later';          -- what `return:later` reads
+CREATE INDEX idx_ideas_later ON ideas (workspace_id, revisit_on) WHERE decision = 'later';  -- what `return:later` reads, a workspace at a time
+CREATE INDEX idx_ideas_merged_into ON ideas (workspace_id, merged_into_id)       -- the merge key's own side: a delete's lookup
+    WHERE merged_into_id IS NOT NULL;
 CREATE UNIQUE INDEX uq_ideas_source_message ON ideas (workspace_id, source_message_id)  -- one idea a chat message
     WHERE source_message_id IS NOT NULL;
 
@@ -3737,6 +3743,8 @@ CREATE TABLE idea_events (                   -- the idea's history, append-only
     work_item_id  UUID,                                       -- converted or reopened work, kept by id without a key
     undo_state    JSONB,                                      -- what Geri al puts back
     dedupe_key    TEXT UNIQUE,                                -- 'returned:<idea>:<day>', 'shipped:<idea>'
+    CONSTRAINT idea_events_undo_state_kinds CHECK (undo_state IS NULL
+        OR kind IN ('decided', 'decision_changed', 'reconsidered', 'merged_from')),
     CONSTRAINT idea_events_idea_fkey FOREIGN KEY (workspace_id, idea_id) REFERENCES ideas(workspace_id, id) ON DELETE CASCADE
 );
 CREATE INDEX idx_idea_events_idea ON idea_events (idea_id, occurred_at);
@@ -5355,7 +5363,7 @@ projects/0026_projects_my_work_placements.sql my_work_placements, its keys and i
 projects/0027_projects_item_references.sql work_item_references, its keys and indexes; a new table, no backfill; the way back in its header  (D-391)
 projects/0028_projects_status_wip.sql      project_statuses' wip_limit and wip_mode, and teal and pink tones; expand only, no backfill; the way back in its header and docs/runbooks/migrations-0.10.3.md  (D-396)
 projects/0029_projects_labels.sql          project_labels and work_item_labels, their keys and indexes, and projects' unique (workspace_id, id); new tables, no backfill; the way back (which deletes every label) in its header and docs/runbooks/migrations-0.16.0.md  (D-439)
-projects/0030_projects_ideas.sql           idea_counters, ideas, idea_votes, idea_followers, idea_views, idea_notes, idea_events and idea_work_items, their composite workspace keys and indexes; new tables, no existing table changed, no backfill; the way back (which deletes every idea) in its header and docs/runbooks/migrations-0.19.0.md
+projects/0030_projects_ideas.sql           idea_counters, ideas, idea_votes, idea_followers, idea_views, idea_notes, idea_events and idea_work_items, their composite workspace keys and indexes, and the function that holds a bug's steps to 1 to 500 characters each; new tables, no existing table changed, no backfill; the way back (which deletes every idea) in its header and docs/runbooks/migrations-0.19.0.md  (D-450)
 ```
 
 Unapplied numbers have moved several times: up by one when the administration migration was inserted,

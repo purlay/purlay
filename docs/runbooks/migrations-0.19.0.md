@@ -16,7 +16,7 @@ One new migration. It creates eight new tables, empty, with no backfill, and cha
 
 | File | Changes | Locks on existing tables |
 |---|---|---|
-| `projects/0030_projects_ideas` | creates `idea_counters`, `ideas`, `idea_votes`, `idea_followers`, `idea_views`, `idea_notes`, `idea_events` and `idea_work_items`, with their keys and indexes | `SHARE ROW EXCLUSIVE` on `workspaces`, `users` and `work_items`, for the keys that point at them |
+| `projects/0030_projects_ideas` | creates `idea_counters`, `ideas`, `idea_votes`, `idea_followers`, `idea_views`, `idea_notes`, `idea_events` and `idea_work_items`, with their keys and indexes, and the function `idea_steps_are_lines` that a bug's steps are checked by | `SHARE ROW EXCLUSIVE` on `workspaces`, `users` and `work_items`, for the keys that point at them |
 
 `SHARE ROW EXCLUSIVE` lets reads go on and makes writes to those tables wait until the file commits: a make, change or delete
 of a workspace, an account or a work item waits for it. The file is one transaction (D-86) with a 10 s `lock_timeout`. Every
@@ -111,6 +111,7 @@ docker exec <stack>-postgres-1 psql -U purlay -v ON_ERROR_STOP=1 -c "begin;
   drop table if exists idea_votes;
   drop table if exists ideas;
   drop table if exists idea_counters;
+  drop function if exists idea_steps_are_lines(text[]);
   delete from kysely_migration where name = 'projects/0030_projects_ideas';
   commit;"
 ```

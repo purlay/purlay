@@ -1,5 +1,7 @@
 # D-246. GitHub issues from conversations: one GitHub App, three kinds of token — builds on D-11, D-23, D-134, D-179, D-39 §6; closes #874
 
+*Amended by D-454: Projects opens issues too, for its work items, from its own tables and only after a Yap decision; the issue-creation core moves from chat to the platform with chat's behaviour unchanged.*
+
 **Context.** `PRD.md` §4 Phase 2 proposed creating and following GitHub issues from a thread and asked for the
 distinction from D-11 to be recorded before any code. D-11 and D-23 say what is true of sign-in and of the
 workspace's credential: a card is drawn with **one credential per workspace, never a member's**, since whether it

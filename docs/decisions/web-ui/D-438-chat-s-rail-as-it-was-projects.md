@@ -1,5 +1,7 @@
 # D-438. Chat's rail as it was, Projects' places only on a Projects screen — amends D-437
 
+*Amended by D-451: a Projects screen has five places, not four — Overview, My work, No project, **Fikirler** and Search — Fikirler's count drawn for owners and admins only.*
+
 **Decided (the owner, 2026-12-18, after v0.15.0 shipped D-437).** The left menu was to stay as it was, and only a move to
 Projects was to bring Projects' own places. D-437 rebuilt the whole rail instead: chat's places went under its door on a
 tray, Search and Saved alone, and Inbox and Mentions moved to the rail's foot as places every product shares. In Projects

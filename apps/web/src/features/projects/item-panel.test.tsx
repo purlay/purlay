@@ -564,6 +564,61 @@ describe('somebody else’s change', () => {
     ]);
     await clearToasts();
   });
+
+  test('their new title landing while the person types one keeps the person’s words; saved, theirs stands and Use mine is offered (#1991)', async () => {
+    const theirs = recordOf(
+      { ...ROW, title: 'Ayşe’in başlığı' },
+      { updatedAt: THEIRS_AT, updatedBy: AYSE.id },
+    );
+    let calls = 0;
+    const { view, asked } = await draw({
+      current: theirs,
+      update: (request) => {
+        calls += 1;
+        return calls === 1
+          ? Promise.reject(STALE)
+          : Promise.resolve(
+              answerOf({ ...ROW, title: request.title ?? '' }, '2026-11-30T10:00:00.000Z'),
+            );
+      },
+    });
+    const panel = within(panelOf(view));
+    const title = panel.getByRole<HTMLTextAreaElement>('textbox', { name: 'Title' });
+    await person().click(title);
+    await person().clear(title);
+    await person().type(title, 'Benim başlığım');
+    landLive(view, { title: 'Ayşe’in başlığı' });
+    await settle();
+    // What the person typed is theirs to save or let go, not taken away by the live channel.
+    expect(title.value).toBe('Benim başlığım');
+    await person().type(title, '{Enter}');
+    await settle();
+    expect(asked).toEqual([{ title: 'Benim başlığım', expectedUpdatedAt: SEEN_AT }]);
+    // Theirs stands, and the field shows it; Use mine sends the person's again against their write.
+    expect(title.value).toBe('Ayşe’in başlığı');
+    expect(
+      view.getByText('Ayşe Yılmaz changed the title while you were editing. Showing theirs.'),
+    ).toBeDefined();
+    await person().click(view.getByRole('button', { name: 'Use mine' }));
+    await settle();
+    expect(asked[1]).toEqual({ title: 'Benim başlığım', expectedUpdatedAt: THEIRS_AT });
+    expect(title.value).toBe('Benim başlığım');
+    await clearToasts();
+  });
+
+  test('a title not being changed follows their live write, focused or not', async () => {
+    const { view } = await draw();
+    const panel = within(panelOf(view));
+    const title = panel.getByRole<HTMLTextAreaElement>('textbox', { name: 'Title' });
+    landLive(view, { title: 'Ayşe’in başlığı' });
+    await settle();
+    expect(title.value).toBe('Ayşe’in başlığı');
+    await person().click(title);
+    landLive(view, { title: 'Ayşe’in ikinci başlığı' });
+    await settle();
+    expect(title.value).toBe('Ayşe’in ikinci başlığı');
+    await clearToasts();
+  });
 });
 
 describe('the description', () => {

@@ -89,7 +89,15 @@ export const TitleField = ({
 }): React.JSX.Element => {
   const { t } = useI18n();
   const [title, setTitle] = useState(item.title);
+  // What is typed, the title it was last taken from, and whether the field has the focus: a live write of the title is not
+  // let take away what the person is typing (#1991). Their save is then refused as stale, and the conflict decides.
+  const typed = useRef(title);
+  typed.current = title;
+  const takenFrom = useRef(item.title);
+  const focused = useRef(false);
   useEffect(() => {
+    if (focused.current && typed.current !== takenFrom.current) return;
+    takenFrom.current = item.title;
     setTitle(item.title);
   }, [item.title]);
   const problem = titleProblem(title);
@@ -110,8 +118,12 @@ export const TitleField = ({
         onChange={(event) => {
           setTitle(event.target.value.replace(/[\r\n]+/g, ' '));
         }}
-        onFocus={onBegin}
+        onFocus={() => {
+          focused.current = true;
+          onBegin();
+        }}
         onBlur={() => {
+          focused.current = false;
           save();
           onEnd();
         }}
@@ -122,6 +134,7 @@ export const TitleField = ({
             event.currentTarget.blur();
           } else if (event.key === 'Escape' && title !== item.title) {
             event.stopPropagation();
+            takenFrom.current = item.title;
             setTitle(item.title);
           }
         }}

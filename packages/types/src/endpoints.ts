@@ -143,6 +143,16 @@ import {
   PlaceMyWorkBulkRequest,
   PlaceMyWorkRequest,
 } from './projects-my-work';
+import {
+  AddIdeaNoteRequest,
+  CaptureIdeaRequest,
+  Idea,
+  IdeaDetailAnswer,
+  IdeaNote,
+  IdeaPage,
+  IdeaQuery,
+  IdeaSummary,
+} from './ideas';
 import { Attachment, Channel, Message, Profile, Workspace } from './models';
 import { LatestReleaseAnswer } from './releases';
 import { InstanceInfo } from './server-administration';
@@ -1193,5 +1203,79 @@ export const ENDPOINTS = [
     path: '/api/workspaces/:workspaceId/my-work/placements/:itemId',
     auth: 'session',
     responses: { 204: null },
+  }),
+  // Fikirler (D-450): full members only; a guest is refused every one.
+  read({
+    id: 'listIdeas',
+    method: 'GET',
+    path: '/api/workspaces/:workspaceId/ideas',
+    auth: 'session',
+    query: IdeaQuery,
+    responses: { 200: IdeaPage },
+  }),
+  read({
+    id: 'captureIdea',
+    method: 'POST',
+    path: '/api/workspaces/:workspaceId/ideas',
+    auth: 'session',
+    body: CaptureIdeaRequest,
+    responses: { 201: Idea, 200: Idea },
+  }),
+  read({
+    id: 'getIdeaSummary',
+    method: 'GET',
+    path: '/api/workspaces/:workspaceId/ideas/summary',
+    auth: 'session',
+    responses: { 200: IdeaSummary },
+  }),
+  read({
+    id: 'getIdea',
+    method: 'GET',
+    path: '/api/workspaces/:workspaceId/ideas/:ideaId',
+    auth: 'session',
+    responses: { 200: IdeaDetailAnswer },
+  }),
+  read({
+    id: 'voteIdea',
+    method: 'PUT',
+    path: '/api/workspaces/:workspaceId/ideas/:ideaId/vote',
+    auth: 'session',
+    responses: { 204: null },
+  }),
+  read({
+    id: 'unvoteIdea',
+    method: 'DELETE',
+    path: '/api/workspaces/:workspaceId/ideas/:ideaId/vote',
+    auth: 'session',
+    responses: { 204: null },
+  }),
+  read({
+    id: 'followIdea',
+    method: 'PUT',
+    path: '/api/workspaces/:workspaceId/ideas/:ideaId/follow',
+    auth: 'session',
+    responses: { 204: null },
+  }),
+  read({
+    id: 'unfollowIdea',
+    method: 'DELETE',
+    path: '/api/workspaces/:workspaceId/ideas/:ideaId/follow',
+    auth: 'session',
+    responses: { 204: null },
+  }),
+  read({
+    id: 'markIdeaSeen',
+    method: 'PUT',
+    path: '/api/workspaces/:workspaceId/ideas/:ideaId/seen',
+    auth: 'session',
+    responses: { 204: null },
+  }),
+  read({
+    id: 'addIdeaNote',
+    method: 'POST',
+    path: '/api/workspaces/:workspaceId/ideas/:ideaId/notes',
+    auth: 'session',
+    body: AddIdeaNoteRequest,
+    responses: { 201: IdeaNote, 200: IdeaNote },
   }),
 ] as const satisfies readonly EndpointSpec[];

@@ -102,6 +102,8 @@ export interface Ids extends Partial<CompanyCatalogueIds> {
   readonly placedItemId?: string;
   /** A link from the work item to another: what removing one acts on (plan G2). */
   readonly linkId?: string;
+  /** An idea of the workspace: what reading, marking and noting one act on (D-450). */
+  readonly ideaId?: string;
   /** An incoming webhook of the channel: what revoking one acts on (D-245). */
   readonly webhookId: string;
   readonly outgoingWebhookId: string;
@@ -147,6 +149,8 @@ export const pathFor = (path: string, ids: Ids): string =>
     if (name === 'labelId') return ids.labelId ?? crypto.randomUUID();
     // A link between two items (plan G2); a crossing made of ids that never existed names a fresh one.
     if (name === 'linkId') return ids.linkId ?? crypto.randomUUID();
+    // An idea of the workspace (D-450); a crossing made of ids that never existed names a fresh one.
+    if (name === 'ideaId') return ids.ideaId ?? crypto.randomUUID();
     if (name === 'outgoingWebhookId') return ids.outgoingWebhookId;
     if (name === 'deliveryId') return ids.deliveryId;
     if (name === 'webhookId') return ids.webhookId;
@@ -1217,6 +1221,55 @@ export const CROSS_TENANT: Readonly<Record<string, CrossTenantCase>> = {
       kind: 'none',
       reason: 'the caller’s own placement of an item; no channel is named',
     },
+  },
+  // Fikirler (D-450): a stranger is refused before anything of the workspace is read, its body and query included.
+  'GET /api/workspaces/:workspaceId/ideas': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    query: 'view=lifecycle',
+    visibility: { kind: 'none', reason: 'the workspace’s ideas; no channel is named or listed' },
+  },
+  'POST /api/workspaces/:workspaceId/ideas': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    body: (now) => ({
+      id: messageId(now),
+      title: 'Crossing',
+      detail: { kind: 'idea' },
+      source: 'web',
+    }),
+    visibility: { kind: 'none', reason: 'a capture names no channel and no message' },
+  },
+  'GET /api/workspaces/:workspaceId/ideas/summary': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: { kind: 'none', reason: 'a count of the workspace’s ideas; no channel is named' },
+  },
+  'GET /api/workspaces/:workspaceId/ideas/:ideaId': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: { kind: 'none', reason: 'one idea of the workspace; no channel is named' },
+  },
+  'PUT /api/workspaces/:workspaceId/ideas/:ideaId/vote': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: { kind: 'none', reason: 'the caller’s own vote on an idea; no channel is named' },
+  },
+  'DELETE /api/workspaces/:workspaceId/ideas/:ideaId/vote': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: { kind: 'none', reason: 'the caller’s own vote on an idea; no channel is named' },
+  },
+  'PUT /api/workspaces/:workspaceId/ideas/:ideaId/follow': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: { kind: 'none', reason: 'the caller’s own follow of an idea; no channel is named' },
+  },
+  'DELETE /api/workspaces/:workspaceId/ideas/:ideaId/follow': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: { kind: 'none', reason: 'the caller’s own follow of an idea; no channel is named' },
+  },
+  'PUT /api/workspaces/:workspaceId/ideas/:ideaId/seen': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: { kind: 'none', reason: 'the caller’s own mark of an idea; no channel is named' },
+  },
+  'POST /api/workspaces/:workspaceId/ideas/:ideaId/notes': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    body: (now) => ({ id: messageId(now), body: 'Crossing' }),
+    visibility: { kind: 'none', reason: 'a note under an idea names no channel' },
   },
   'GET /api/workspaces/:workspaceId/project-events': {
     refusal: 'WORKSPACE_NOT_FOUND',

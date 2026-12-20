@@ -67,6 +67,13 @@
  * status of its project for key share (`requireShape`), which no key update does not conflict with, and a change of the
  * statuses waits for both; two writes into one status take turns on its row, and neither holds it while it waits for an item.
  *
+ * Ideas (`ideas/`, D-450 §13) sit after the workspace's row and before projects. A capture holds its workspace's idea counter
+ * (`idea-number.ts`) for update from before it looks for an earlier capture of its id until it commits, so two captures take
+ * turns there, and takes nothing else. A vote, a follow, a seen mark and a note hold their idea for key share, then write
+ * their own row; a note under a new idea then changes the idea's status, for no key update, which the key share of another
+ * note or mark does not conflict with. A convert (later) takes the idea,
+ * then its project, then its items.
+ *
  * A writer may skip a level, never go back up one. A single item's write (`updateWorkItem`) takes its item and then asks for its
  * project and its parent only under a key-share lock, which none of these locks conflicts with but a delete's own `FOR UPDATE`;
  * a delete and a move take the whole branch, deepest first, before they change anything, so a write of an item two levels down

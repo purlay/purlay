@@ -2644,6 +2644,8 @@ export const en = {
   'projects.filter.firstDay': 'From',
   'projects.filter.lastDay': 'Until',
   'projects.filter.firstAfterLast': 'The first day can’t be after the last.',
+  'projects.filter.pickBoth': 'Pick both days to filter by them.',
+  'projects.filter.clearDay': 'Clear day',
   'projects.filter.noDue': 'No due date',
   'projects.filter.clear': 'Clear',
   'projects.filter.shown': {
@@ -3332,6 +3334,7 @@ export const en = {
   'projects.day.none': 'No date',
   'projects.day.chosen': 'selected',
   'projects.day.typePlaceholder': 'Type a date, like Dec 24',
+  'projects.day.typeEnterPlaceholder': 'Type a date, then press Enter',
   'projects.day.unreadable': 'That isn’t a date. Type it like Dec 24 or 24.12.2026.',
   'projects.day.refused': 'That day can’t be chosen here.',
   'projects.day.readAs': 'Read as {day}. {reason}',

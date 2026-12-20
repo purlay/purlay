@@ -19,6 +19,7 @@ import { admitGuest } from './guest-fixture';
 import {
   addItem,
   itemRow,
+  keyOf,
   makeProject,
   populate,
   projectReady,
@@ -216,8 +217,12 @@ test.describe('the List’s cells chosen in place (D-448)', () => {
     const statusBefore = (await itemNow()).statusId;
     await ontoCell(page, same, 'priority');
     await page.keyboard.press('Enter');
-    // Named for its item, not for the bare anchor it opens at.
-    await expect(page.getByRole('menu', { name: /^Priority of [A-Z]+-\d+$/ })).toBeVisible();
+    // Named for its item, not for the bare anchor it opens at: by its whole key, whose project part may hold a digit (TDM2-6,
+    // where the tenant already holds a project whose name has the same initials), never by a pattern of letters (#2043).
+    if (item.number === null) throw new Error('an item in a project has a number');
+    await expect(
+      page.getByRole('menu', { name: `Priority of ${keyOf(made.detail, item)}`, exact: true }),
+    ).toBeVisible();
     await expectNoAxe(editor(page));
     // Forced colours drop the shadow that sets the menu apart: its own edge is drawn there instead (#1981).
     await page.emulateMedia({ forcedColors: 'active' });

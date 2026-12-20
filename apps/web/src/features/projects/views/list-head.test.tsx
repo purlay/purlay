@@ -82,6 +82,28 @@ describe('the head row', () => {
     expect(stageOf(world, 'Plan').getAttribute('aria-rowindex')).toBe('2');
   });
 
+  test('each head draws its column’s type before its word, out of a screen reader’s hearing: its name is the column’s (D-457)', async () => {
+    // Labels and Last edited by sort nothing: their heads are no sort's, and draw their type as the others do.
+    const world = await open({ path: '?cols=labels,status,editedBy,estimate' });
+    const named = heads(world).slice(1);
+    expect(named.map((each) => each.textContent)).toEqual([
+      'Item',
+      'Labels',
+      'Status',
+      'Last edited by',
+      'Estimate',
+    ]);
+    for (const each of named) {
+      const name = each.textContent;
+      // The type is the first thing its words stand after, a 14 px glyph a screen reader never meets.
+      const glyph = must(each.querySelector('svg'));
+      expect(glyph.getAttribute('aria-hidden')).toBe('true');
+      expect(glyph.getAttribute('class')).toContain('size-3-5');
+      expect(glyph.compareDocumentPosition(must(within(each).getByText(name))) & 4).toBe(4);
+      expect(headNamed(world, name)).toBe(each);
+    }
+  });
+
   test('shows the columns the view shows, and every item cell names its column', async () => {
     const world = await open({ path: '?fields=assignee,createdBy,edited,editedBy,priority' });
     expect(heads(world).map((each) => each.textContent)).toEqual(['', 'Item', 'Status', 'Due']);

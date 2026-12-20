@@ -96,7 +96,7 @@ test.describe('the density of a project’s List and Board', () => {
 
     const rowHeight = async (): Promise<number> =>
       (await itemRow(page, 'Birinci iş').boundingBox())?.height ?? 0;
-    // A stage's heading: a band as tall as a comfortable row, in every density, with no space above it (D-445).
+    // A stage's heading: a white row 48 tall in every density, with no space above it (D-445, D-457).
     const heading = async (): Promise<{ height: number; above: number }> =>
       await stageRow(page, 'Prepare').evaluate((row) => ({
         height: Math.round(row.getBoundingClientRect().height),
@@ -104,7 +104,7 @@ test.describe('the density of a project’s List and Board', () => {
           getComputedStyle(row.querySelector('[role="gridcell"]') ?? row).paddingTop,
         ),
       }));
-    const band = { height: 40, above: 0 };
+    const band = { height: 48, above: 0 };
     expect(await rowHeight()).toBe(40);
     expect(await heading()).toEqual(band);
     // Four tasks, none done, none dated; the stages are Plan, Prepare and on, the first the current one.

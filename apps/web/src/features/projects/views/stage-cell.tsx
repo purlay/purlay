@@ -8,7 +8,7 @@ import { daysFrom, shortDay } from '../health-words';
 import { pillLook, type Hue } from '../parts/pill';
 import { WorkButton, WorkIconButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
-import { DoneBar, HEAD_BAND, HEAD_BAND_AFTER_ROWS } from './group-head';
+import { DoneBar, HEAD_BAND, HEAD_META_GAP } from './group-head';
 import type { Line } from './tree-lines';
 import { SPANNING } from './tree-row';
 
@@ -22,7 +22,7 @@ export interface StageActions {
 
 /**
  * A stage's heading (memoised): its chevron, its pill with the count, its progress, due date, lateness and estimate, and Close,
- * Reopen and Add on hover; at a desk on the group band, as every heading of the List is (D-445). Given its own values and stable
+ * Reopen and Add on hover; at a desk a white row, as every heading of the List is (D-445, D-457). Given its own values and stable
  * functions, so a status change elsewhere does not draw it, its tips and its buttons again (D-369). `held` draws the copy held
  * under the column heads (`sticky-group.tsx`): no cell of the grid, no actions, the chevron for the pointer alone.
  */
@@ -93,7 +93,7 @@ export const StageCell = memo(function StageCell({
       className={cn(
         'flex h-full items-center gap-3 pl-2',
         band
-          ? cn(HEAD_BAND, !first && !held && HEAD_BAND_AFTER_ROWS)
+          ? HEAD_BAND
           : cn(
               'border-b-hairline border-table-divider pb-2 max-phone:flex-wrap max-phone:gap-y-1 max-phone:pt-5',
               first ? 'pt-3' : airy ? 'pt-8' : 'pt-7',
@@ -131,7 +131,12 @@ export const StageCell = memo(function StageCell({
           <span className="tabular-nums">{format.number(total)}</span>
         </span>
       </button>
-      <span className="flex items-center gap-3 text-fine-loose text-ink-tertiary tabular-nums max-phone:basis-full">
+      <span
+        className={cn(
+          'flex items-center text-fine-loose text-ink-tertiary tabular-nums max-phone:basis-full',
+          HEAD_META_GAP,
+        )}
+      >
         <DoneBar share={share} wide accent={!band} />
         <span>
           {t('projects.list.stageDone', {

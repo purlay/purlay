@@ -48,9 +48,7 @@ const Total = ({
       );
     case 'estimate':
       return totals.estimateMinutes === 0 ? null : (
-        <span className="truncate font-medium text-ink">
-          {timeWords(t, totals.estimateMinutes)}
-        </span>
+        <span className="truncate">{timeWords(t, totals.estimateMinutes)}</span>
       );
     default:
       return null;
@@ -81,7 +79,8 @@ export const ListTotalsRow = memo(function ListTotalsRow({
       data-list-totals=""
       style={ROW_GRID}
       className={cn(
-        'grid h-full items-stretch text-fine-loose text-ink-tertiary tabular-nums',
+        // In the cells' voice (D-457): 13/400 in the secondary ink, the late ones red.
+        'grid h-full items-stretch text-control font-normal text-ink-secondary tabular-nums',
         TABLE_HEAD_ABOVE,
       )}
     >
@@ -99,7 +98,8 @@ export const ListTotalsRow = memo(function ListTotalsRow({
               column === 'check'
                 ? PINNED_BOX
                 : column === ITEM_COLUMN
-                  ? cn(PINNED_ITEM, 'gap-1 pr-2 pl-14')
+                  ? // Under Item's head, at the rows' key (D-457).
+                    cn(PINNED_ITEM, 'gap-1 pr-2 pl-8')
                   : end
                     ? 'justify-end pr-4 pl-2'
                     : 'gap-1-5 px-2',

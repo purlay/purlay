@@ -1,5 +1,6 @@
 /**
- * The List's column heads past the box (D-440, amends D-433; spec §4.1, §5, §11): each sorts as before (D-432), and now
+ * The List's column heads past the box (D-440, amends D-433; spec §4.1, §5, §11): each draws its column's type before its word
+ * (D-457, `HeadGlyph`), sorts as before (D-432), and now
  *
  * - **resizes** from a grip on the edge that moves (`gripOf`): 8 px, 24 px for a coarse pointer, 4 px steps within the column's
  *   bounds, a double click back to the standard width, said once let go;
@@ -47,11 +48,11 @@ import {
   type ListColumnsState,
 } from './list-columns';
 import { SORT_KEY_OF_COLUMN, headSort, placeInChain } from './sort-chain';
-import { SortHead } from './sort-head';
+import { HeadGlyph, SortHead } from './sort-head';
 import { PINNED_ITEM } from './tree-row';
 
 /** A head that is no sort: its words, the ring inside it. */
-const HEAD_CELL = 'flex h-full min-w-0 items-center focus-visible:-outline-offset-focus';
+const HEAD_CELL = 'flex h-full min-w-0 items-center gap-1 focus-visible:-outline-offset-focus';
 /** What every head is to what it holds: the box its chevron and grip stand in, and the group they read its state from. */
 const HEAD_BOX = 'group/head relative';
 /** The chevron: 20 px, 28 with its reach; seen on hover and focus, always for a coarse pointer; never the head's name. */
@@ -484,8 +485,8 @@ export const ColumnHeads = ({
     const sortKey = SORT_KEY_OF_COLUMN.get(key);
     const item = key === ITEM_COLUMN;
     const end = column.end === true;
-    // Where the words sit: Item's over the title, a number's at the end edge.
-    const words = item ? 'pl-14 pr-2' : cn('px-2', end && cn('justify-end pr-4', YIELDS));
+    // Where the words sit: Item's type icon over the rows' key (D-457), a number's at the end edge.
+    const words = item ? 'pl-8 pr-2' : cn('px-2', end && cn('justify-end pr-4', YIELDS));
     const shared = {
       ...cell(key),
       'data-head-col': key,
@@ -528,6 +529,7 @@ export const ColumnHeads = ({
           key={key}
           {...shared}
           label={label}
+          glyph={column.glyph}
           sortKey={sortKey}
           chain={chain}
           colIndex={index + 1}
@@ -549,6 +551,7 @@ export const ColumnHeads = ({
         {...(faces ? { 'aria-label': label } : {})}
         className={cn(HEAD_CELL, look, words)}
       >
+        <HeadGlyph name={column.glyph} />
         <span className={cn('truncate', faces && 'hidden')}>{label}</span>
         {extras(key, end)}
       </div>,

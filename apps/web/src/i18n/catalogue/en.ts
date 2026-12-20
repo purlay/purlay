@@ -2693,6 +2693,7 @@ export const en = {
   'projects.list.conflict.mineCleared': 'Your change to clear the {field} wasn’t saved.',
   'projects.list.conflict.someone': 'Someone else',
   'projects.list.conflict.keepTheirs': 'Keep theirs',
+  'projects.list.conflict.ofItem': '{key}: {words}',
   'projects.list.conflict.field.title': 'title',
   'projects.list.conflict.field.status': 'status',
   'projects.list.conflict.field.assignee': 'assignee',

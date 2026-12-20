@@ -34,7 +34,7 @@ export interface DayPickerProps {
   readonly label: string;
   /**
    * `YYYY-MM-DD`, or `null` for no day. Left out where there is no one day (the bar's Due date for the chosen rows): no day is
-   * marked chosen, and every pick, No date too, is a change.
+   * marked chosen, every pick, No date too, is a change, and a typed day is taken by Enter only, not by leaving.
    */
   readonly value?: string | null;
   /** The workspace's day (`useToday`): what Today picks and what the grid marks. */
@@ -300,7 +300,9 @@ export const DayPicker = ({
                 },
               })}
           onInteractOutside={() => {
-            if (closing.current) return;
+            // With no one day (the bar's, for every chosen row) a typed day is taken by Enter alone: a stray press outside
+            // must not change many items at once.
+            if (closing.current || value === undefined) return;
             const read = readTypedDay(typed, today, locale);
             if (read === 'unreadable' || read.day === null || !allowed(read.day)) return;
             if (read.day !== value) onChange(read.day);

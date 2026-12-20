@@ -89,6 +89,21 @@ that should not be made (D-227). *Judging only the measures whose code a change 
 slow runner fails exactly as before, and the browser's inputs are not walked as D-442 walks the API's. *Measuring main
 on every run:* it doubles every measuring leg to settle the twelve that needed it.
 
+**Amended 2026-12-20 (#1937): the Escape measure's "bad minute" was the measure, not the runner.** It read 13–40 ms or
+65–143 ms, nothing between (187 first looks of 2026-12-18 and 19: 15 at 65.3–139.7, none from 40 to 65), and from
+2026-12-19 on its second look met the high value too (#1994's leg read 143.2 then 125.7). Traced in Chromium at 4× CPU, the
+cancel's frame restyles and lays out the board, about 40 ms, then pre-paints and paints, about 25. "To the frame" is read
+in the frame's animation callbacks, which come before that work, so it held none of it, unless a task between the key and
+the frame forced the style and layout first. One did: Playwright's `press` sends the key-up straight after the key-down,
+and the key-up's task forced them whenever it ran before the frame. Locally on the Linux key path that was 4 of 24 turns
+(59–71 ms against 11–25), with the key-up held until the reading none of 60 turns (10–22 ms); on macOS, where the
+key-down's own editing command forces them, 9 of 9 turns (74–86 ms). The measure is now judged to its frame **painted**
+(`toPainted`: the first task after that frame, once its style, layout and paint are done, wherever they ran), under its
+new name, "... to the frame painted, median": one mode on both key paths locally, 75–111 ms a turn and 85–102 ms a
+median of three (45 turns each), where `toFrame` read 15 and 72 ms at the median. It is about four times the old
+value because it now holds the frame's work, so it starts a new history rather than being compared with the old one. The
+other latencies keep `toFrame`; a keyed one whose frame is heavy can split the same way, and would move to `toPainted` too.
+
 **Cost of reversing.** Remove `--needs-main` and `--main` from `budget:browser` and the steps after its first step in
 the measuring legs (`ci.yml`), with their tests and mutations; a slow runner then fails an unchanged change until it is
 re-run.

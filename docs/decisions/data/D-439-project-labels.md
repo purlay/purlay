@@ -1,5 +1,7 @@
 # D-439. Project labels — amends D-431
 
+*Amended by D-457: the List's Labels cell draws a label as its dot and its name, with no hairline, then "+n"; its phone line does too. The editors and the filters keep the chip.*
+
 **Decided (the owner, 2026-12-18: the List table design and its plan, pull request 11; built now, merged only after v0.15.0
 is published and released alone as v0.16.0, the owner applying the migration first).** A project's items had a status, a
 type, a priority and an assignee, but no free way to mark a cross-cutting trait (a customer, a theme, "needs design"). The

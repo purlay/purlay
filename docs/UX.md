@@ -1208,8 +1208,8 @@ offers Assigned to me, Overdue and **Hide finished** (`done=hide`, also said in 
 each choice applied at once, Clear and the live count in its footer). Its clauses live in the address (`status=`, `assignee=`,
 `priority=`, `type=`, `label=`, `due=`), counted on the Filter button, and one naming what the project no longer holds is dropped and said.
 A search or a filter shows what it finds inside folded stages and parents. In Manual order, ungrouped and unfiltered, a row is
-**dragged** among its siblings of its kind — an item row from its grip, the task glyph that turns into one under the pointer
-(`cursor: grab`), since a press on its cells edits or opens them (D-448); a stage's heading from anywhere on it: the rows part as it is carried — it and its open branch leave the List, its place (the
+**dragged** among its siblings of its kind — an item row from its grip, shown under the pointer at the start edge of its box
+(`cursor: grab`; D-457), since a press on its cells edits or opens them (D-448); a stage's heading from anywhere on it: the rows part as it is carried — it and its open branch leave the List, its place (the
 row, faint, its branch folded) stands in the gap with a 2px line in the focus colour on its top edge, the rows moving by the
 layout FLIP (250 ms; under reduced motion at once, the place arriving by the 100 ms calm fade); the drop is one change said with
 one Undo, Escape puts it back; otherwise the Sort menu says why. A **Board column is a neutral well** (D-418, amending D-402): its own ground inside the table frame's hairline, a grey a tone off the white page in light and a step below the page in dark and midnight (`board-well`, D-421), the same for every
@@ -1340,9 +1340,16 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
 - **Every List row shows its checkbox at rest**, the row open in the panel too (not on a phone), and its quick actions start
   with a quick add for one who may edit: under the row where something can go under it, beside it at the deepest level (the
   tree only, not a grouped List, never under a closed stage).
+- **A List row reads title first** (D-457): an open item's title 14/500 in the primary ink, a done one 14/400 in the
+  tertiary; every other cell 13/400 in the secondary ink. Its one capsule is the status: priority is its bars and its word
+  (urgent, the red square and its word), a label its dot and name, Blocked the lock in red beside the title (its word on a
+  phone's line and to a screen reader), Blocks its glyph and count. **An empty cell is blank** in every column: where the
+  person may fill it, its hint ("Pick a date", "Assign", "Set priority", "Add a label", "Add") shows under the pointer and
+  on the cell's keyboard focus; a screen reader hears what it lacks ("No due date", "Nobody", "No priority"…). A late day
+  wears the clock beside its red.
 - **On a phone a held List row is chosen** (D-415): half a second (a finger, or a mouse's main button) chooses it without opening it. A drift (a scroll), an early
   lift (a tap, which opens the item) or a press on the row's own control does not. While any row is chosen, a tap chooses
-  another or lets it go, the boxes are drawn in the task glyph's room, and the bar is the sheet along the foot, its Clear
+  another or lets it go, the boxes are drawn before the key, and the bar is the sheet along the foot, its Clear
   ending it. At rest the boxes stay out of sight but a screen reader still reaches them.
 - **The List's rows follow the view's density** (D-436, amends D-394): compact 32, **comfortable 40, the default**, spacious
   48 (a phone's are 64 at every density); three keys in the toolbar and in Fields' Rows line, drawn as four, three and two
@@ -1423,8 +1430,8 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   never answered reads the item first: one that already holds the value (the answer was lost, not the change) counts as
   saved and nothing is sent twice.
 - **Labels** (D-439, plan PR 12). A Labels column, hidden until shown from Fields, 120 px (96–360); shown, Item's default
-  minimum is 312 px. Its cell draws the chips its width holds (the label's tone as a dot, its name), then "+N" ("and N more
-  labels" to a screen reader), every name in its title; none is a dash. Enter, F2 or a click opens the labels editor over
+  minimum is 312 px. Its cell draws the labels its width holds (the label's tone as a dot, its name, no chip's edge: D-457),
+  then "+N" ("and N more labels" to a screen reader), every name in its title. Enter, F2 or a click opens the labels editor over
   the cell, for whoever may edit: a search focused, the project's labels ticked many at once in the order ticked (the first
   marked "Sets the group" when more are ticked), and, for a name it does not find, **Create label “…”**, made and ticked at
   once. Names are matched as the server compares them ("IZMIR" finds İzmir). At ten ticked the rest are off, said under the

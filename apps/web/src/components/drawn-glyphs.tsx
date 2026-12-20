@@ -51,6 +51,13 @@ export const RAIL_GLYPHS = {
   tray: (
     <path d="M4 8h16M4 8v10.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V8M4 8l2-4h12l2 4" />
   ),
+  // Fikirler (D-451): a bulb, as the approved design draws it.
+  idea: (
+    <>
+      <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" />
+      <path d="M9 18h6M10 22h4" />
+    </>
+  ),
 } as const;
 
 export type RailGlyphName = keyof typeof RAIL_GLYPHS;

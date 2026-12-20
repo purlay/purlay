@@ -1,7 +1,8 @@
 /**
  * The module's one layer of single keys (design §6.34, G1.3): I assigns the item to me, D opens its due date, C makes an item, a
  * number 1–9 sets the status by the order its menus show, J and K go to the next and the previous item while the panel is open.
- * T is kept for the timer (G3) and binds nothing yet.
+ * T is kept for the timer (G3) and binds nothing yet. In Fikirler the keys follow the place (D-452, `ideaKeyFrom`): C captures
+ * an idea there, and a digit on an idea's row or in its open panel is a step of its score.
  *
  * The target is the focused List row or Board card, or the open panel; C needs none. No key fires while a field, a menu, a list
  * box or a dialog has the focus — the item panel excepted, which on a phone is a dialog of its own — nor with a modifier (Cmd+C
@@ -66,7 +67,40 @@ export const itemKeyFrom = (press: KeyPress, place: KeyPlace): ItemKey | null =>
   return null;
 };
 
-/** What holds its own keys: a menu, a list box, a dialog that is not the item panel. */
+/**
+ * What a key asks for in Fikirler (D-452): C captures an idea, a digit on an idea's row sets a step of its score (1–3 Impact,
+ * 4–6 Effort, 7–9 Confidence), J and K step the open panel through the list, and Y, S and H decide in the panel (Yap, Sonra,
+ * Hayır). The same gate as the module's other keys: no modifier, no composition, nothing handled already, no key held down.
+ */
+export type IdeaKey =
+  | { readonly kind: 'capture' }
+  | { readonly kind: 'score'; readonly digit: string }
+  | { readonly kind: 'step'; readonly by: 1 | -1 }
+  | { readonly kind: 'decide'; readonly value: 'do' | 'later' | 'no' };
+
+/** Where the focus is in Fikirler: an idea's row, the open panel, or elsewhere on the screen. */
+export type IdeaKeyPlace = 'row' | 'panel' | 'screen';
+
+const DECIDE_KEYS: Readonly<Record<string, 'do' | 'later' | 'no'>> = {
+  y: 'do',
+  s: 'later',
+  h: 'no',
+};
+
+export const ideaKeyFrom = (press: KeyPress, place: IdeaKeyPlace): IdeaKey | null => {
+  if (press.metaKey || press.ctrlKey || press.altKey) return null;
+  if (press.isComposing || press.defaultPrevented || press.repeat) return null;
+  const key = press.key.length === 1 ? press.key.toLocaleLowerCase('en') : press.key;
+  if (key === 'c') return { kind: 'capture' };
+  if ((place === 'row' || place === 'panel') && /^[1-9]$/.test(key))
+    return { kind: 'score', digit: key };
+  if (place !== 'panel') return null;
+  if (key === 'j' || key === 'k') return { kind: 'step', by: key === 'j' ? 1 : -1 };
+  const value = DECIDE_KEYS[key];
+  return value === undefined ? null : { kind: 'decide', value };
+};
+
+/** What holds its own keys: a menu, a list box, a dialog that is not a Projects panel (an item's, an idea's). */
 const HOLDERS = '[role="menu"], [role="listbox"], [role="dialog"], [role="alertdialog"]';
 
 /** Whether the focus is where a key is typed or belongs to something open over the screen. */
@@ -81,7 +115,9 @@ export const typingAt = (target: EventTarget | null): boolean => {
   )
     return true;
   const holder = target.closest(HOLDERS);
-  return (
-    holder !== null && !(holder instanceof HTMLElement && holder.dataset['itemPanel'] !== undefined)
-  );
+  return holder !== null && !(holder instanceof HTMLElement && isProjectsPanel(holder));
 };
+
+/** A Projects panel is a dialog only while it covers the phone's screen: its keys are still the screen's. */
+const isProjectsPanel = (holder: HTMLElement): boolean =>
+  holder.dataset['itemPanel'] !== undefined || holder.dataset['ideaPanel'] !== undefined;

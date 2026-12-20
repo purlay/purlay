@@ -539,6 +539,19 @@
   }
 }
 
+/*
+ * An idea's trace in forced colours (D-451): its steps are fills, which forced colours drop, so each keeps an edge in the text's
+ * colour and the step it stands on is filled with the highlight.
+ */
+@utility trace-step-forced {
+  @media (forced-colors: active) {
+    border: var(--stroke-hairline) solid CanvasText;
+    &[data-mark='current'] {
+      background-color: Highlight;
+    }
+  }
+}
+
 /* A Timeline bar with a start and no due day (D-398): it fades out where its end is not known, as the design draws it. */
 @utility timeline-open-end {
   border-right-style: none;

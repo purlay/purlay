@@ -29,6 +29,7 @@ const OWNERS: Readonly<Record<RouteName, string | null>> = {
   projectsOverview: 'projects',
   projectsNone: 'projects',
   projectsMine: 'projects',
+  projectsIdeas: 'projects',
   projectsNew: 'projects',
   project: 'projects',
   workItem: 'projects',

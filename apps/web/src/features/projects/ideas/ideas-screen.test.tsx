@@ -1,0 +1,195 @@
+/**
+ * Fikirler through the real frame over an API the test writes (D-450, D-452): what a person's change does when the server
+ * answers otherwise than hoped. A vote it refuses is put back; a decision's Undo sends the change's own event; a decision
+ * somebody made meanwhile is read and said, with no Undo; digits in the open panel build its score, sent once; a note being
+ * written stays with its idea when J and K walk on.
+ */
+import { afterEach, describe, expect, test } from 'bun:test';
+import { act, fireEvent } from '@testing-library/react';
+import type { IdeaChange } from '@purlay/types';
+import { ApiError } from '../../../data/errors';
+import { installDom } from '../../../testing/dom';
+import { expectFocusOn } from '../../../testing/focus';
+import { openIdeas as open, panelOf, press, reasonOf } from '../testing/idea-screen-world';
+import { aDecision, anIdea } from '../testing/idea-world';
+import { clearToasts, must, settle } from '../testing/project-world';
+
+installDom();
+
+afterEach(async () => {
+  await clearToasts();
+});
+
+describe('Fikirler, when the server answers otherwise', () => {
+  test('a vote the server refuses is put back and said', async () => {
+    const idea = anIdea({ title: 'Projeyi şablon olarak kaydet' });
+    const { view } = await open(
+      [idea],
+      { voteIdea: () => Promise.reject(new ApiError(500, 'INTERNAL', 'No.')) },
+      `?idea=${idea.id}`,
+    );
+    const vote = must(
+      [...panelOf().querySelectorAll('button')].find((button) =>
+        button.textContent.includes('0 votes'),
+      ),
+    );
+    fireEvent.click(vote);
+    await settle();
+    expect(vote.getAttribute('aria-pressed')).toBe('false');
+    expect(vote.textContent).toContain('0 votes');
+    expect(await view.findByText('Your vote was not saved')).toBeTruthy();
+    view.unmount();
+  });
+
+  test('a decision’s Undo sends the change’s own event', async () => {
+    const idea = anIdea({ title: 'Mesajlara emoji ekle' });
+    const { view, sent } = await open([idea], {}, `?idea=${idea.id}`);
+    await press('h');
+    const reason = reasonOf();
+    expectFocusOn(reason);
+    fireEvent.change(reason, { target: { value: 'Sohbette zaten var' } });
+    fireEvent.keyDown(reason, { key: 'Enter', metaKey: true });
+    await settle();
+    expect(sent.decisions).toEqual([{ value: 'no', reason: 'Sohbette zaten var', basedOn: null }]);
+    fireEvent.click(await view.findByRole('button', { name: 'Undo' }));
+    await settle();
+    expect(sent.undone).toEqual(['0190a000-0000-7000-8000-00000000e001']);
+    view.unmount();
+  });
+
+  test('a decision somebody made meanwhile is read again and said, with no Undo', async () => {
+    const idea = anIdea({ title: 'Takvimde hafta pazartesi başlasın' });
+    let reads = 0;
+    const { view } = await open(
+      [idea],
+      {
+        decideIdea: () =>
+          Promise.reject(new ApiError(409, 'IDEA_DECISION_CHANGED', 'Changed meanwhile.')),
+        idea: () => {
+          reads += 1;
+          return Promise.resolve({ idea, notes: [], events: [] });
+        },
+      },
+      `?idea=${idea.id}`,
+    );
+    const before = reads;
+    await press('y');
+    fireEvent.keyDown(reasonOf(), { key: 'Enter', metaKey: true });
+    await settle();
+    expect(await view.findByText(/^Someone decided meanwhile/)).toBeTruthy();
+    expect(view.queryByRole('button', { name: 'Undo' })).toBeNull();
+    expect(reads).toBeGreaterThan(before);
+    view.unmount();
+  });
+
+  test('digits in the open panel build its score, sent once all three are chosen', async () => {
+    const idea = anIdea({ title: 'CSV olarak dışa aktar' });
+    const { view, sent } = await open([idea], {}, `?idea=${idea.id}`);
+    await press('3');
+    await press('4');
+    expect(sent.scores).toEqual([]);
+    const impact = must(panelOf().querySelector('[role="group"][aria-label="Impact"]'));
+    expect(impact.querySelector('[aria-pressed="true"]')?.textContent).toBe('Large');
+    await press('9');
+    expect(sent.scores).toEqual([{ impact: 3, effort: 1, confidence: 3 }]);
+    view.unmount();
+  });
+
+  test('a note being written stays with its idea when J and K walk on', async () => {
+    const first = anIdea({ title: 'Birinci fikir' });
+    const second = anIdea({ title: 'İkinci fikir' });
+    const { view } = await open([first, second], {}, `?idea=${first.id}`);
+    const note = (): HTMLTextAreaElement =>
+      must(panelOf().querySelector<HTMLTextAreaElement>('textarea[placeholder="Add a note"]'));
+    fireEvent.change(note(), { target: { value: 'Yarım kalan not' } });
+    act(() => {
+      must(panelOf().querySelector<HTMLElement>('h2')).focus();
+    });
+    await press('j');
+    expect(view.world.history.stack.at(-1)).toContain(second.id);
+    expect(note().value).toBe('');
+    await press('k');
+    expect(note().value).toBe('Yarım kalan not');
+    view.unmount();
+  });
+
+  test('a score the server refuses puts its steps back, none left chosen unsaved', async () => {
+    const idea = anIdea({ title: 'Karanlık temada grafikler' });
+    const { view } = await open(
+      [idea],
+      { scoreIdea: () => Promise.reject(new ApiError(500, 'INTERNAL', 'No.')) },
+      `?idea=${idea.id}`,
+    );
+    await press('3');
+    await press('4');
+    await press('7');
+    expect(await view.findByText('The score was not saved')).toBeTruthy();
+    expect(panelOf().querySelectorAll('[role="group"] [aria-pressed="true"]')).toHaveLength(0);
+    view.unmount();
+  });
+
+  test('the last idea decided out of Awaiting gives the focus to New idea, never the body', async () => {
+    const idea = anIdea({ title: 'Tek fikir' });
+    let decided = false;
+    const { view } = await open(
+      [idea],
+      {
+        ideas: (_workspace, query) =>
+          Promise.resolve({
+            data: query.view === 'awaiting' && !decided ? [idea] : [],
+            nextCursor: null,
+          }),
+        decideIdea: () => {
+          decided = true;
+          return Promise.resolve({
+            idea: { ...idea, state: { status: 'decided', decision: aDecision('do') } },
+            eventId: '0190a000-0000-7000-8000-00000000e002',
+          } satisfies IdeaChange);
+        },
+      },
+      `?idea=${idea.id}`,
+    );
+    await press('y');
+    fireEvent.keyDown(reasonOf(), { key: 'Enter', metaKey: true });
+    await settle();
+    await act(async () => {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    });
+    await settle();
+    // The head's New idea (the one C presses), not the empty tab's.
+    expectFocusOn(document.querySelector('button[aria-keyshortcuts="C"]'));
+    view.unmount();
+  });
+
+  test('a note sent again after a lost answer is the same note, though the notes were drawn again between', async () => {
+    const idea = anIdea({ title: 'Not kimliği' });
+    const ids: string[] = [];
+    const { view } = await open(
+      [idea],
+      {
+        addIdeaNote: (_workspace, _idea, request) => {
+          ids.push(request.id);
+          return Promise.reject(new ApiError(503, 'INTERNAL', 'Lost.'));
+        },
+      },
+      `?idea=${idea.id}`,
+    );
+    const note = (): HTMLTextAreaElement =>
+      must(panelOf().querySelector<HTMLTextAreaElement>('textarea[placeholder="Add a note"]'));
+    const send = async (): Promise<void> => {
+      fireEvent.change(note(), { target: { value: 'Tekrar gönderilen not' } });
+      fireEvent.click(view.getByRole('button', { name: 'Add note' }));
+      await settle();
+    };
+    await send();
+    fireEvent.click(view.getByRole('tab', { name: /History/ }));
+    await settle();
+    fireEvent.click(view.getByRole('tab', { name: /Notes/ }));
+    await settle();
+    expect(note().value).toBe('Tekrar gönderilen not');
+    await send();
+    expect(ids).toHaveLength(2);
+    expect(ids[1]).toBe(ids[0]);
+    view.unmount();
+  });
+});

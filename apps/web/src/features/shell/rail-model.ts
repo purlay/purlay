@@ -9,6 +9,7 @@
  *   screen marks its door.
  * - **Which place is current**: the one on the address's route whose query the address has (Mentions, a view of the inbox),
  *   else the one on that route with no query of its own; a place stands for the routes it names too (`alsoOn`).
+ * - **Who sees a place**: a place a manifest keeps to full members (`fullMembers`) is not drawn for a guest (D-451).
  */
 import type {
   ModuleManifestOf,
@@ -73,7 +74,21 @@ const ownerOf = (modules: readonly ModuleManifestOf[], route: string): string | 
   return modules.some((module) => module.id === owner) ? owner : null;
 };
 
-export const railOf = (modules: readonly ModuleManifestOf[], address: RailAddress): RailModel => {
+/** Who the rail is drawn for: a guest is shown no place a manifest keeps to full members (D-451). */
+export interface RailViewer {
+  readonly guest: boolean;
+}
+
+const MEMBER: RailViewer = { guest: false };
+
+const shownTo = (entry: RailEntry, viewer: RailViewer): boolean =>
+  !viewer.guest || !('fullMembers' in entry && entry.fullMembers);
+
+export const railOf = (
+  modules: readonly ModuleManifestOf[],
+  address: RailAddress,
+  viewer: RailViewer = MEMBER,
+): RailModel => {
   const doors = modules.flatMap((module) => {
     const door = (module.rail as readonly RailEntry[]).find(isDoor);
     return door === undefined ? [] : [{ module, door }];
@@ -86,7 +101,7 @@ export const railOf = (modules: readonly ModuleManifestOf[], address: RailAddres
     doors.find(({ module }) => module.id === here) ??
     doors.find(({ door }) => door.route === FRONT_DOOR);
   const entries = open === undefined ? [] : (open.module.rail as readonly RailEntry[]);
-  const under = entries.filter((entry) => !isDoor(entry));
+  const under = entries.filter((entry) => !isDoor(entry) && shownTo(entry, viewer));
   const current = currentOf(under.filter(isPlace), address);
   return {
     doors: doors.map(({ module, door }) => ({

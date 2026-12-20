@@ -4,7 +4,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 import { installDom } from '../../testing/dom';
-import { itemKeyFrom, typingAt } from './keys';
+import { ideaKeyFrom, itemKeyFrom, typingAt } from './keys';
 
 installDom();
 
@@ -97,5 +97,48 @@ describe('where a key is typing', () => {
     expect(typingAt(close)).toBe(false);
     expect(typingAt(inBody(document.createElement('button')))).toBe(false);
     document.body.replaceChildren();
+  });
+
+  test('an idea’s panel, a dialog on a phone, leaves Fikirler its keys too (D-452)', () => {
+    const panel = inBody(document.createElement('aside'));
+    panel.setAttribute('role', 'dialog');
+    panel.dataset['ideaPanel'] = '';
+    const vote = document.createElement('button');
+    panel.append(vote);
+    expect(typingAt(vote)).toBe(false);
+    document.body.replaceChildren();
+  });
+});
+
+describe('a single key in Fikirler (D-452)', () => {
+  test('C captures an idea wherever the focus is on the screen', () => {
+    for (const on of ['row', 'panel', 'screen'] as const)
+      expect(ideaKeyFrom(press('C', { shiftKey: true }), on)).toEqual({ kind: 'capture' });
+  });
+
+  test('a digit on an idea’s row or in its open panel is a step of its score, nowhere else', () => {
+    expect(ideaKeyFrom(press('7'), 'row')).toEqual({ kind: 'score', digit: '7' });
+    expect(ideaKeyFrom(press('0'), 'row')).toBeNull();
+    expect(ideaKeyFrom(press('5'), 'panel')).toEqual({ kind: 'score', digit: '5' });
+    expect(ideaKeyFrom(press('3'), 'screen')).toBeNull();
+  });
+
+  test('in the panel J and K step, Y S H decide; on a row they do nothing', () => {
+    expect(ideaKeyFrom(press('j'), 'panel')).toEqual({ kind: 'step', by: 1 });
+    expect(ideaKeyFrom(press('K', { shiftKey: true }), 'panel')).toEqual({ kind: 'step', by: -1 });
+    expect(ideaKeyFrom(press('y'), 'panel')).toEqual({ kind: 'decide', value: 'do' });
+    expect(ideaKeyFrom(press('s'), 'panel')).toEqual({ kind: 'decide', value: 'later' });
+    expect(ideaKeyFrom(press('h'), 'panel')).toEqual({ kind: 'decide', value: 'no' });
+    for (const key of ['j', 'y', 's', 'h']) expect(ideaKeyFrom(press(key), 'row')).toBeNull();
+  });
+
+  test('the same gate: no modifier, composition, handled or held key; nor Projects’ I and D', () => {
+    expect(ideaKeyFrom(press('c', { metaKey: true }), 'row')).toBeNull();
+    expect(ideaKeyFrom(press('y', { ctrlKey: true }), 'panel')).toBeNull();
+    expect(ideaKeyFrom(press('2', { altKey: true }), 'row')).toBeNull();
+    expect(ideaKeyFrom(press('s', { isComposing: true }), 'panel')).toBeNull();
+    expect(ideaKeyFrom(press('h', { defaultPrevented: true }), 'panel')).toBeNull();
+    expect(ideaKeyFrom(press('1', { repeat: true }), 'row')).toBeNull();
+    for (const key of ['i', 'd', 't', 'r']) expect(ideaKeyFrom(press(key), 'row')).toBeNull();
   });
 });

@@ -182,6 +182,10 @@ describe('the platform', () => {
       [en['shortcuts.projects.due'], ['D']],
       [en['shortcuts.projects.newItem'], ['C']],
       [en['shortcuts.projects.step'], ['J', 'K']],
+      // Fikirler's own (D-452).
+      [en['shortcuts.projects.newIdea'], ['C']],
+      [en['shortcuts.projects.score'], ['1…9']],
+      [en['shortcuts.projects.decide'], ['Y', 'S', 'H']],
       [en['shortcuts.projects.reorder'], ['Alt', '↑', 'Alt', '↓']],
       [en['shortcuts.projects.sort'], ['Enter', 'Space']],
       [en['shortcuts.projects.sortAdd'], ['Shift', 'Enter', 'Shift', 'Space']],

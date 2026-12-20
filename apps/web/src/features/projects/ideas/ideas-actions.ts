@@ -1,0 +1,221 @@
+/**
+ * What a person does to an idea in Fikirler (D-450), each over the server's answer: the idea it answers is put in every list
+ * and in the open panel at once (`putIdea`), and what moves an idea between groups or tabs reads the lists again. A decision
+ * says itself in a toast with its Undo (12 s, inside the server's 60 s window); a decision sent over one the client did not see
+ * reads the idea again and says so, never deciding over somebody else's. A failure is said in words of Fikirler's own.
+ */
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  ideaKey,
+  messageId,
+  type AddIdeaNoteRequest,
+  type CaptureIdeaRequest,
+  type DecideIdeaRequest,
+  type Idea,
+  type IdeaNote,
+  type ScoreIdeaRequest,
+} from '@purlay/types';
+import { useCallback, useMemo } from 'react';
+import { isApiError } from '../../../data/errors';
+import { keys } from '../../../data/keys';
+import { useI18n } from '../../../i18n/i18n-provider';
+import { systemClock } from '../../../system-clock';
+import { announce } from '../../../ui/announcer';
+import { useWorkspace } from '../../shell/workspace';
+import { requestDetail, useWorkToast } from '../parts/work-toast';
+import { scoreWords } from './idea-marks';
+import { useIdeasApi } from './ideas-api';
+import { scoreValueOf } from './ideas-model';
+import { putIdea } from './ideas-queries';
+
+/** A new id for what the client makes (an idea, a note): a UUIDv7, as every id a client mints (D-8). */
+export const newIdeaId = (): string => messageId(systemClock.now());
+
+export interface IdeaActions {
+  readonly capture: (input: CaptureIdeaRequest) => Promise<Idea>;
+  /** Decides, says it with its Undo, and answers whether it was saved; `onUndone` runs when its Undo has put it back. */
+  readonly decide: (
+    idea: Idea,
+    request: DecideIdeaRequest,
+    onUndone?: (idea: Idea) => void,
+  ) => Promise<boolean>;
+  readonly reconsider: (idea: Idea) => Promise<void>;
+  /** Whether the server kept it: a step it refused is put back. */
+  readonly score: (idea: Idea, request: ScoreIdeaRequest) => Promise<boolean>;
+  readonly vote: (idea: Idea) => Promise<void>;
+  readonly follow: (idea: Idea) => Promise<void>;
+  readonly seen: (ideaId: string) => void;
+  /** The note under the id its writer's draft holds, so a try again after a lost answer is the same note. */
+  readonly addNote: (idea: Idea, note: AddIdeaNoteRequest) => Promise<IdeaNote | null>;
+}
+
+export const useIdeaActions = (): IdeaActions => {
+  const api = useIdeasApi();
+  const client = useQueryClient();
+  const { workspace } = useWorkspace();
+  const { t, locale } = useI18n();
+  const toast = useWorkToast();
+  const workspaceId = workspace.id;
+
+  const readAgain = useCallback(
+    () => client.invalidateQueries({ queryKey: keys.ideas(workspaceId) }),
+    [client, workspaceId],
+  );
+  const readListsAgain = useCallback(
+    () => client.invalidateQueries({ queryKey: [...keys.ideas(workspaceId), 'list'] }),
+    [client, workspaceId],
+  );
+  const failed = useCallback(
+    (message: string, failure: unknown): void => {
+      toast.show({ message, tone: 'error', ...requestDetail(t, failure) });
+    },
+    [toast, t],
+  );
+
+  const undo = useCallback(
+    async (idea: Idea, eventId: string, onUndone?: (idea: Idea) => void): Promise<void> => {
+      try {
+        const back = await api.undoIdea(workspaceId, idea.id, eventId);
+        putIdea(client, workspaceId, back);
+        void readAgain();
+        announce('polite', t('projects.ideas.toast.undone'));
+        onUndone?.(back);
+      } catch (failure) {
+        failed(t('projects.ideas.toast.undoFailed'), failure);
+        void readAgain();
+      }
+    },
+    [api, client, workspaceId, readAgain, t, failed],
+  );
+
+  return useMemo<IdeaActions>(
+    () => ({
+      capture: async (input): Promise<Idea> => {
+        const idea = await api.captureIdea(workspaceId, input);
+        void readAgain();
+        return idea;
+      },
+      decide: async (idea, request, onUndone): Promise<boolean> => {
+        try {
+          const change = await api.decideIdea(workspaceId, idea.id, request);
+          putIdea(client, workspaceId, change.idea);
+          void readAgain();
+          toast.show({
+            message: t('projects.ideas.toast.decided', {
+              key: ideaKey(idea.number),
+              decision: t(`projects.ideas.decision.${request.value}`),
+            }),
+            glyph: 'check',
+            actionLabel: t('projects.ideas.toast.undo'),
+            onAction: () => {
+              void undo(change.idea, change.eventId, onUndone);
+            },
+            tag: `idea-decision-${idea.id}`,
+          });
+          return true;
+        } catch (failure) {
+          if (isApiError(failure) && failure.code === 'IDEA_DECISION_CHANGED') {
+            // Somebody decided meanwhile: their decision is read and shown, and this one is not sent over it.
+            void readAgain();
+            toast.show({ message: t('projects.ideas.toast.changedMeanwhile'), glyph: 'info' });
+            return false;
+          }
+          failed(
+            isApiError(failure) && failure.code === 'IDEA_DECIDERS_ONLY'
+              ? t('projects.ideas.toast.decidersOnly')
+              : t('projects.ideas.toast.decideFailed'),
+            failure,
+          );
+          return false;
+        }
+      },
+      reconsider: async (idea): Promise<void> => {
+        try {
+          const change = await api.reconsiderIdea(workspaceId, idea.id);
+          putIdea(client, workspaceId, change.idea);
+          void readAgain();
+          toast.show({
+            message: t('projects.ideas.toast.reconsidered', { key: ideaKey(idea.number) }),
+            glyph: 'check',
+            actionLabel: t('projects.ideas.toast.undo'),
+            onAction: () => {
+              void undo(change.idea, change.eventId);
+            },
+            tag: `idea-decision-${idea.id}`,
+          });
+        } catch (failure) {
+          void readAgain();
+          failed(t('projects.ideas.toast.decideFailed'), failure);
+        }
+      },
+      score: async (idea, request): Promise<boolean> => {
+        try {
+          const scored = await api.scoreIdea(workspaceId, idea.id, request);
+          putIdea(client, workspaceId, scored);
+          // Said, as a digit on a row saves it out of sight (WCAG 4.1.3).
+          const value = scoreValueOf(scored);
+          if (value !== null)
+            announce(
+              'polite',
+              t('projects.ideas.scored', {
+                key: ideaKey(idea.number),
+                score: scoreWords(value, locale),
+              }),
+            );
+          // A score moves a new idea to Değerlendiriliyor and changes the order by score.
+          void readListsAgain();
+          return true;
+        } catch (failure) {
+          failed(t('projects.ideas.toast.scoreFailed'), failure);
+          return false;
+        }
+      },
+      vote: async (idea): Promise<void> => {
+        const voted = !idea.voted;
+        // Shown at once, put back if the server refuses: a vote is one tap.
+        putIdea(client, workspaceId, {
+          ...idea,
+          voted,
+          voteCount: idea.voteCount + (voted ? 1 : -1),
+        });
+        try {
+          if (voted) await api.voteIdea(workspaceId, idea.id);
+          else await api.unvoteIdea(workspaceId, idea.id);
+        } catch (failure) {
+          putIdea(client, workspaceId, idea);
+          failed(t('projects.ideas.toast.voteFailed'), failure);
+        }
+      },
+      follow: async (idea): Promise<void> => {
+        const following = !idea.following;
+        putIdea(client, workspaceId, { ...idea, following });
+        try {
+          if (following) await api.followIdea(workspaceId, idea.id);
+          else await api.unfollowIdea(workspaceId, idea.id);
+        } catch (failure) {
+          putIdea(client, workspaceId, idea);
+          failed(t('projects.ideas.toast.followFailed'), failure);
+        }
+      },
+      seen: (ideaId): void => {
+        // Opened, it leaves the rail's count; a failure leaves the count as it was, and says nothing.
+        api.markIdeaSeen(workspaceId, ideaId).then(
+          () => client.invalidateQueries({ queryKey: keys.ideaSummary(workspaceId) }),
+          () => undefined,
+        );
+      },
+      addNote: async (idea, request): Promise<IdeaNote | null> => {
+        try {
+          const note = await api.addIdeaNote(workspaceId, idea.id, request);
+          // A note moves a new idea to Değerlendiriliyor, and counts on its row.
+          void readAgain();
+          return note;
+        } catch (failure) {
+          failed(t('projects.ideas.toast.noteFailed'), failure);
+          return null;
+        }
+      },
+    }),
+    [api, client, workspaceId, readAgain, readListsAgain, toast, t, locale, failed, undo],
+  );
+};

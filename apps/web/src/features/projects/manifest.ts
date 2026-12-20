@@ -11,6 +11,7 @@ const routes = {
   projectsOverview: '/w/:slug/projects',
   projectsNone: '/w/:slug/projects/none',
   projectsMine: '/w/:slug/projects/mine',
+  projectsIdeas: '/w/:slug/projects/ideas',
   projectsNew: '/w/:slug/projects/new',
   project: '/w/:slug/projects/p/:projectId',
   workItem: '/w/:slug/projects/i/:itemId',
@@ -50,9 +51,18 @@ export const projects = defineModule({
       counter: 'noProject',
       counterSpoken: 'projects.none.navCount',
     },
+    // Fikirler (D-451): never a guest's; its count is the deciders' alone (D-450), the others' summary answers 0.
+    {
+      route: 'projectsIdeas',
+      glyph: 'idea',
+      label: 'projects.ideas.title',
+      counter: 'ideas',
+      counterSpoken: 'projects.ideas.navCount',
+      fullMembers: true,
+    },
     { opens: 'palette', glyph: 'search', label: 'search.title' },
   ],
-  // My work's and No project's counts, from the Overview's read, in a chunk of their own.
+  // My work's and No project's counts, from the Overview's read, and Fikirler's from its summary, in a chunk of their own.
   railCounts: () => import('./rail-counts'),
   // Declared, drawn by the shell (D-376): the workspace's level, where each project is a row that is current on its own address.
   // Overview, My work and No project are the rail's places, not rows here (D-437, D-438). A project's views are the
@@ -83,6 +93,7 @@ export const projects = defineModule({
     { route: 'projectsNew', glyph: 'add', label: 'projects.newProject.title' },
     { route: 'projectsMine', glyph: 'person', label: 'projects.mine.title' },
     { route: 'projectsNone', glyph: 'task-list', label: 'projects.none.title' },
+    { route: 'projectsIdeas', glyph: 'idea', label: 'projects.ideas.title', fullMembers: true },
   ],
   // Each project by its name and New item on a project's screen: rows from the module's own data, in a chunk of their own.
   paletteSource: { load: () => import('./palette-source') },
@@ -121,6 +132,28 @@ export const projects = defineModule({
     shortcut('shortcuts.group.projects', 'shortcuts.projects.due', () => [['D']]),
     shortcut('shortcuts.group.projects', 'shortcuts.projects.newItem', () => [['C']]),
     shortcut('shortcuts.group.projects', 'shortcuts.projects.step', () => [['J'], ['K']]),
+    // Fikirler's keys follow the place (D-452): C captures an idea there, a digit is a score step on an idea's row.
+    shortcut(
+      'shortcuts.group.projects',
+      'shortcuts.projects.newIdea',
+      () => [['C']],
+      undefined,
+      'shortcuts.projects.inIdeas',
+    ),
+    shortcut(
+      'shortcuts.group.projects',
+      'shortcuts.projects.score',
+      () => [['1…9']],
+      undefined,
+      'shortcuts.projects.inIdeas',
+    ),
+    shortcut(
+      'shortcuts.group.projects',
+      'shortcuts.projects.decide',
+      () => [['Y'], ['S'], ['H']],
+      undefined,
+      'shortcuts.projects.inIdeas',
+    ),
     shortcut(
       'shortcuts.group.projects',
       'shortcuts.projects.reorder',
@@ -206,8 +239,7 @@ export const projects = defineModule({
       titled: 'projects.items.notice.unblockedTitled',
       path: itemPath,
     },
-    // D-450 §14: an idea's decision, and its return from Sonra. Fikirler has no screen of its own yet (plan PR 6), so the
-    // line opens the Overview naming the idea; the place's screen takes the address over when it is built.
+    // D-450 §14: an idea's decision, and its return from Sonra: the line opens the idea in Fikirler's panel.
     idea_decided: {
       words: 'projects.ideas.notice.decided',
       titled: 'projects.ideas.notice.decidedTitled',

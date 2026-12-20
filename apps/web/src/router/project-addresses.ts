@@ -29,14 +29,15 @@ export const itemHref = (slug: string, itemId: string, commentId?: string): stri
 export const projectPath = (projectId: string): string =>
   `projects?${PROJECT_PARAM}=${encodeURIComponent(projectId)}`;
 
-const IDEA_PARAM = 'idea';
+/** The open idea's id in Fikirler's address: the one place it is spelt. */
+export const IDEA_PARAM = 'idea';
 
 /**
- * One idea of Fikirler (D-450), relative to the workspace, as a notice spells a place: the Overview naming it until Fikirler's
- * own screen is built (plan PR 6), which reads `?idea=` and takes this address over.
+ * One idea of Fikirler (D-450), relative to the workspace, as a notice spells a place: Fikirler with the idea open in its
+ * panel (`features/projects/ideas/ideas-model.ts` reads `?idea=`).
  */
 export const ideaPath = (ideaId: string): string =>
-  `projects?${IDEA_PARAM}=${encodeURIComponent(ideaId)}`;
+  `projects/ideas?${IDEA_PARAM}=${encodeURIComponent(ideaId)}`;
 
 /**
  * The project the items in no project are drawn as (`features/projects/no-project.ts`): never a server's id. Its item's link

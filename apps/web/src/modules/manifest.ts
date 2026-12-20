@@ -37,6 +37,8 @@ interface ModuleLink {
   readonly route: string;
   readonly glyph: GlyphName;
   readonly label: PlainKey;
+  /** Offered to full members alone: a guest is not shown the place (Fikirler, D-450). */
+  readonly fullMembers?: true;
 }
 
 /**
@@ -61,6 +63,8 @@ interface RailPlace {
   readonly counter?: string;
   /** What a screen reader hears for the count after the name ("4 open items"): the number alone would not say what it counts. */
   readonly counterSpoken?: CountKey;
+  /** Drawn for full members alone: a guest has no such place, and its screen says it is not open to them (D-451). */
+  readonly fullMembers?: true;
 }
 
 /**

@@ -36,7 +36,7 @@ describe('the rail with chat and projects', () => {
     ]);
   });
 
-  test('on My work, Projects’ four places and nothing of chat’s, My work the current page', () => {
+  test('on My work, Projects’ five places and nothing of chat’s, My work the current page', () => {
     expect(read(railOf(both, at('projectsMine')))).toEqual([
       'rail.chat',
       'projects.title (here)',
@@ -44,8 +44,16 @@ describe('the rail with chat and projects', () => {
       'projects.overview.title',
       'projects.mine.title (current)',
       'projects.none.title',
+      'projects.ideas.title',
       'search.title',
     ]);
+  });
+
+  test('Fikirler is a full member’s place: a guest’s rail goes without it, and it is current on its page (D-451)', () => {
+    expect(read(railOf(both, at('projectsMine'), { guest: true }))).not.toContain(
+      'projects.ideas.title',
+    );
+    expect(read(railOf(both, at('projectsIdeas')))).toContain('projects.ideas.title (current)');
   });
 
   test('Overview stands for New project too', () => {
@@ -85,6 +93,7 @@ describe('a server that runs one module or none', () => {
       'projects.overview.title',
       'projects.mine.title',
       'projects.none.title (current)',
+      'projects.ideas.title',
       'search.title',
     ]);
   });

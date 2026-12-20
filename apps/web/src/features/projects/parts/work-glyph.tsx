@@ -119,6 +119,36 @@ const GLYPHS = {
     </>
   ),
   flag: <path d="M5.5 21V4.5M5.5 4.5h11l-2 4 2 4h-11" />,
+  // Fikirler (D-450): a bug, the sources of a capture, and Hayır.
+  bug: (
+    <>
+      <path d="M9 7.1v-1a3 3 0 1 1 6 0v1" />
+      <path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6Z" />
+      <path d="M12 20v-9M6 13H2.5M21.5 13H18M6.5 9C4.6 8.8 3 7.1 3 5M21 5c0 2.1-1.6 3.8-3.5 4M3 21c0-2.1 1.7-3.9 3.8-4M17.2 17c2.1.1 3.8 1.9 3.8 4" />
+    </>
+  ),
+  phone: (
+    <>
+      <path d="M7 2.5h10a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2Z" />
+      <path d="M12 18h.01" />
+    </>
+  ),
+  monitor: (
+    <>
+      <path d="M4 3.5h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2Z" />
+      <path d="M8 21h8M12 16.5V21" />
+    </>
+  ),
+  ban: (
+    <>
+      <path d="M3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0 -17 0Z" />
+      <path d="m6 6 12 12" />
+    </>
+  ),
+  terminal: <path d="m5 7 5 5-5 5M12 18h7" />,
+  /** Fikirler's groups: Yeni a small ring, Değerlendiriliyor a rising line. */
+  dot: <path d="M9.5 12a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0Z" />,
+  trend: <path d="M4 4v16h16M8 15l3-4 3 2 5-6" />,
   copy: (
     <>
       <path d="M10 8h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2Z" />

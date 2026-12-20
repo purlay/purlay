@@ -359,6 +359,98 @@ export interface HiddenMessages {
   workspace_id: string;
 }
 
+export interface IdeaCounters {
+  last_number: Generated<number>;
+  workspace_id: string;
+}
+
+export interface IdeaEvents {
+  actor_id: string | null;
+  dedupe_key: string | null;
+  from_value: string | null;
+  id: string;
+  idea_id: string;
+  kind: string;
+  occurred_at: Generated<Timestamp>;
+  other_idea_id: string | null;
+  reason: string | null;
+  to_value: string | null;
+  undo_state: Json | null;
+  work_item_id: string | null;
+  workspace_id: string;
+}
+
+export interface IdeaFollowers {
+  created_at: Generated<Timestamp>;
+  idea_id: string;
+  user_id: string;
+  workspace_id: string;
+}
+
+export interface IdeaNotes {
+  author_id: string | null;
+  body: string;
+  created_at: Generated<Timestamp>;
+  edited_at: Timestamp | null;
+  id: string;
+  idea_id: string;
+  workspace_id: string;
+}
+
+export interface Ideas {
+  actual: string | null;
+  author_id: string | null;
+  confidence: number | null;
+  created_at: Generated<Timestamp>;
+  decided_at: Timestamp | null;
+  decided_by: string | null;
+  decision: string | null;
+  decision_reason: string | null;
+  effort: number | null;
+  environment: string | null;
+  expected: string | null;
+  id: string;
+  impact: number | null;
+  kind: string;
+  merged_into_id: string | null;
+  note: string | null;
+  number: number;
+  returned_at: Timestamp | null;
+  revisit_on: Timestamp | null;
+  scored_at: Timestamp | null;
+  scored_by: string | null;
+  severity: string | null;
+  source: string;
+  source_message_id: string | null;
+  status: Generated<string>;
+  steps: string[] | null;
+  title: string;
+  updated_at: Generated<Timestamp>;
+  workspace_id: string;
+}
+
+export interface IdeaViews {
+  idea_id: string;
+  seen_at: Timestamp;
+  user_id: string;
+  workspace_id: string;
+}
+
+export interface IdeaVotes {
+  created_at: Generated<Timestamp>;
+  idea_id: string;
+  user_id: string;
+  workspace_id: string;
+}
+
+export interface IdeaWorkItems {
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  idea_id: string;
+  work_item_id: string;
+  workspace_id: string;
+}
+
 export interface InboxEntries {
   actor_id: string | null;
   created_at: Timestamp;
@@ -1743,6 +1835,14 @@ export interface DB {
   github_repo_feeds: GithubRepoFeeds;
   github_user_authorizations: GithubUserAuthorizations;
   hidden_messages: HiddenMessages;
+  idea_counters: IdeaCounters;
+  idea_events: IdeaEvents;
+  idea_followers: IdeaFollowers;
+  idea_notes: IdeaNotes;
+  idea_views: IdeaViews;
+  idea_votes: IdeaVotes;
+  idea_work_items: IdeaWorkItems;
+  ideas: Ideas;
   inbox_entries: InboxEntries;
   incident_responders: IncidentResponders;
   incident_updates: IncidentUpdates;

@@ -2686,6 +2686,615 @@ describe('integration: a project’s labels and the labels an item wears (projec
   );
 });
 
+describe('integration: ideas and bugs, their decisions and the work they became (projects/0030)', () => {
+  const WORKSPACE = '00000000-0000-7000-8000-00000000b301';
+  const OTHER_WORKSPACE = '00000000-0000-7000-8000-00000000b302';
+  const AYSE = '00000000-0000-7000-8000-00000000a301';
+  const BETUL = '00000000-0000-7000-8000-00000000a302';
+  const PROJECT = '00000000-0000-7000-8000-00000000c301';
+  const FOREIGN_PROJECT = '00000000-0000-7000-8000-00000000c302';
+  const ITEM = '00000000-0000-7000-8000-00000000d301';
+  const SECOND_ITEM = '00000000-0000-7000-8000-00000000d302';
+  const FOREIGN_ITEM = '00000000-0000-7000-8000-00000000d303';
+  const FIRST = '00000000-0000-7000-8000-00000000f301';
+  const SECOND = '00000000-0000-7000-8000-00000000f302';
+  const FOREIGN_IDEA = '00000000-0000-7000-8000-00000000f303';
+  const MESSAGE = '00000000-0000-7000-8000-00000000e301';
+  const DECIDED_AT = '2026-12-20T10:00:00Z';
+  const made: string[] = [];
+  afterAll(() => {
+    for (const directory of made.splice(0)) rmSync(directory, { recursive: true, force: true });
+  });
+
+  /** The projects set as the labels left it: its files up to `0029`, under the set's own id. */
+  const atLabels = (): MigrationSet => {
+    const directory = mkdtempSync(join(tmpdir(), 'projects-0029-'));
+    const source = join(import.meta.dir, '../migrations/projects');
+    for (const file of readdirSync(source).filter((name) => /^00([0-1]\d|2\d)_/.test(name)))
+      copyFileSync(join(source, file), join(directory, file));
+    made.push(directory);
+    return { id: 'projects', directory };
+  };
+
+  const fileText = (): string =>
+    readFileSync(
+      join(import.meta.dir, '../migrations/projects', '0030_projects_ideas.sql'),
+      'utf8',
+    );
+
+  /** The header's way back, as written in the file: the statements indented under its "Undone by" paragraph. */
+  const downOf = (text: string): string =>
+    text
+      .slice(text.indexOf('Undone by'))
+      .split('\n')
+      .filter((line) => /^-- {3}/.test(line))
+      .map((line) => line.replace(/^-- {3}/, ''))
+      .join('\n');
+
+  const NEW_TABLES = [
+    'idea_counters',
+    'idea_events',
+    'idea_followers',
+    'idea_notes',
+    'idea_views',
+    'idea_votes',
+    'idea_work_items',
+    'ideas',
+  ];
+
+  const refusal = async (attempt: Promise<unknown>): Promise<string> => {
+    try {
+      await attempt;
+      return 'none';
+    } catch (error) {
+      return (error as { code?: string }).code ?? 'unknown';
+    }
+  };
+
+  type Row = Readonly<Record<string, unknown>>;
+
+  /** A row to try, with what it is (a rule, or the table it goes in). */
+  type Attempt = readonly [name: string, row: Row];
+
+  /** The attempts that did not end as `expected`, so a failure names the rule that gave way. */
+  const endingOtherwise = async (
+    expected: string,
+    attempts: readonly Attempt[],
+    run: (name: string, row: Row) => Promise<unknown>,
+  ): Promise<readonly string[]> => {
+    const otherwise: string[] = [];
+    for (const [name, row] of attempts) {
+      const code = await refusal(run(name, row));
+      if (code !== expected) otherwise.push(`${name}: ${code}`);
+    }
+    return otherwise;
+  };
+
+  const insert = (db: Kysely<unknown>, table: string, row: Row): Promise<unknown> => {
+    const entries = Object.entries(row);
+    return sql`insert into ${sql.id(table)} (${sql.join(entries.map(([column]) => sql.id(column)))})
+        values (${sql.join(entries.map(([, value]) => sql`${value}`))})`.execute(db);
+  };
+
+  /** A valid idea of the workspace, a row each override changes: what a refusal is measured against. */
+  const idea = (db: Kysely<unknown>, row: Row): Promise<unknown> =>
+    insert(db, 'ideas', {
+      id: crypto.randomUUID(),
+      workspace_id: WORKSPACE,
+      number: Math.floor(Math.random() * 1_000_000) + 100,
+      kind: 'idea',
+      title: 'Karanlık mod',
+      source: 'web',
+      author_id: AYSE,
+      ...row,
+    });
+
+  const bug = (db: Kysely<unknown>, row: Row): Promise<unknown> =>
+    idea(db, { kind: 'bug', title: 'Çöküyor', severity: 'high', steps: ['Aç', 'Dokun'], ...row });
+
+  const scored = { impact: 3, effort: 2, confidence: 2, scored_by: AYSE, scored_at: DECIDED_AT };
+  const decided = (decision: 'do' | 'later' | 'no', row: Row = {}): Row => ({
+    status: 'decided',
+    decision,
+    decided_by: AYSE,
+    decided_at: DECIDED_AT,
+    ...row,
+  });
+
+  const names = async (db: Kysely<unknown>): Promise<readonly string[]> =>
+    (
+      await sql<{ name: string }>`
+        select table_name as name from information_schema.tables
+         where table_schema = current_schema() and (table_name like 'idea\\_%' or table_name = 'ideas')
+         order by 1`.execute(db)
+    ).rows.map((row) => row.name);
+
+  const counts = async (db: Kysely<unknown>): Promise<Readonly<Record<string, number>>> => {
+    const result: Record<string, number> = {};
+    for (const table of NEW_TABLES) {
+      const row = await sql<{ n: number }>`select count(*)::int as n from ${sql.id(table)}`.execute(
+        db,
+      );
+      result[table] = row.rows[0]?.n ?? 0;
+    }
+    return result;
+  };
+
+  /** Two workspaces, each with a project and an item or two, and two people: the world an idea is made in. */
+  const seed = async (db: Kysely<unknown>): Promise<void> => {
+    await sql`insert into users (id, email, username, display_name) values
+        (${AYSE}, 'ayse-0030@example.test', 'ayse0030', 'Ayşe Yılmaz'),
+        (${BETUL}, 'betul-0030@example.test', 'betul0030', 'Betül Işık')`.execute(db);
+    await sql`insert into workspaces (id, name, slug) values
+        (${WORKSPACE}, 'Acme', 'acme-0030'), (${OTHER_WORKSPACE}, 'Öteki', 'oteki-0030')`.execute(
+      db,
+    );
+    await sql`insert into projects (id, workspace_id, name, key, last_item_number) values
+        (${PROJECT}, ${WORKSPACE}, 'İzmir', 'IZM', 2), (${FOREIGN_PROJECT}, ${OTHER_WORKSPACE}, 'Başka', 'BSK', 1)`.execute(
+      db,
+    );
+    for (const [project, workspace, items] of [
+      [PROJECT, WORKSPACE, [ITEM, SECOND_ITEM]],
+      [FOREIGN_PROJECT, OTHER_WORKSPACE, [FOREIGN_ITEM]],
+    ] as const) {
+      const type = crypto.randomUUID();
+      const status = crypto.randomUUID();
+      await sql`insert into project_types (id, workspace_id, project_id, name, position, glyph)
+          values (${type}, ${workspace}, ${project}, 'Görev', 0, 'task')`.execute(db);
+      await sql`insert into project_statuses (id, workspace_id, project_id, name, position, category)
+          values (${status}, ${workspace}, ${project}, 'Yapılacak', 0, 'open')`.execute(db);
+      for (const [index, id] of items.entries())
+        await sql`insert into work_items (id, workspace_id, title, project_id, type_id, status_id, number, rank)
+            values (${id}, ${workspace}, 'İş', ${project}, ${type}, ${status}, ${index + 1},
+                    ${index === 0 ? 'V' : 'W'})`.execute(db);
+    }
+  };
+
+  test(
+    'a database with real data is migrated: no existing row changes, the eight tables and their indexes appear, and a second run finds nothing to do',
+    async () => {
+      const db = await scratch();
+      try {
+        await migrated(db, [...setsNamedBy('chat'), atLabels()]);
+        await seed(db);
+        const existing = sql<{ line: string }>`
+          select to_jsonb(w)::text as line from work_items w
+          union all select to_jsonb(p)::text from projects p
+          union all select to_jsonb(u)::text from users u
+          union all select to_jsonb(k)::text from workspaces k order by 1`;
+        const before = await existing.execute(db);
+        expect(await names(db)).toEqual([]);
+
+        await migrated(db, setsNamedBy('chat,projects'));
+        expect((await existing.execute(db)).rows).toEqual(before.rows);
+        expect(await names(db)).toEqual(NEW_TABLES);
+        const indexes = await sql<{ name: string }>`
+          select indexname as name from pg_indexes
+           where schemaname = current_schema() and (tablename like 'idea\\_%' or tablename = 'ideas')
+           order by 1`.execute(db);
+        expect(indexes.rows.map((row) => row.name)).toEqual([
+          'idea_counters_pkey',
+          'idea_events_dedupe_key_key',
+          'idea_events_pkey',
+          'idea_followers_pkey',
+          'idea_notes_pkey',
+          'idea_views_pkey',
+          'idea_votes_pkey',
+          'idea_work_items_one_idea',
+          'idea_work_items_pkey',
+          'ideas_pkey',
+          'ideas_workspace_idea',
+          'ideas_workspace_number',
+          'idx_idea_events_actor',
+          'idx_idea_events_idea',
+          'idx_idea_events_workspace',
+          'idx_idea_followers_user',
+          'idx_idea_followers_workspace',
+          'idx_idea_notes_author',
+          'idx_idea_notes_idea',
+          'idx_idea_notes_workspace',
+          'idx_idea_views_user',
+          'idx_idea_views_workspace',
+          'idx_idea_votes_user',
+          'idx_idea_votes_workspace',
+          'idx_idea_work_items_created_by',
+          'idx_idea_work_items_workspace',
+          'idx_ideas_author',
+          'idx_ideas_decided_by',
+          'idx_ideas_later',
+          'idx_ideas_scored_by',
+          'uq_ideas_source_message',
+        ]);
+        expect(await counts(db)).toEqual(Object.fromEntries(NEW_TABLES.map((table) => [table, 0])));
+        const unvalidated = await sql<{ name: string }>`
+          select conname as name from pg_constraint
+           where conrelid::regclass::text like 'idea%' and not convalidated`.execute(db);
+        expect(unvalidated.rows).toEqual([]);
+
+        await migrated(db, setsNamedBy('chat,projects'));
+        expect(await names(db)).toEqual(NEW_TABLES);
+      } finally {
+        await db.destroy();
+      }
+    },
+    MIGRATING_MS,
+  );
+
+  test(
+    'the database refuses every row the rules forbid, and takes the neighbouring row each rule allows',
+    async () => {
+      const db = await scratch();
+      try {
+        await migrated(db, setsNamedBy('chat,projects'));
+        await seed(db);
+
+        // What is allowed: an idea, a bug, a captured chat message, every decision, a merge in the same workspace.
+        const allowed: readonly Row[] = [
+          { number: 1 },
+          {
+            number: 2,
+            title: 'ş'.repeat(200),
+            note: 'ş'.repeat(10_000),
+            status: 'evaluating',
+            ...scored,
+          },
+          { number: 3, source: 'chat', source_message_id: MESSAGE },
+          { number: 4, ...decided('do') },
+          { number: 5, ...decided('no', { decision_reason: 'ş'.repeat(500) }) },
+          {
+            number: 6,
+            ...decided('later', { decision_reason: 'Ocakta', revisit_on: '2027-01-15' }),
+          },
+        ];
+        expect(
+          await endingOtherwise(
+            'none',
+            allowed.map((row): Attempt => [`number ${String(row['number'])}`, row]),
+            (_, row) => idea(db, row),
+          ),
+        ).toEqual([]);
+        expect(await refusal(bug(db, { number: 7 }))).toBe('none');
+        expect(
+          await refusal(
+            bug(db, {
+              number: 8,
+              severity: null,
+              environment: 'iOS 26',
+              steps: Array.from({ length: 20 }, (_, i) => `Adım ${String(i)}`),
+              expected: 'Açılır',
+              actual: 'Çöker',
+            }),
+          ),
+        ).toBe('none');
+        expect(await refusal(idea(db, { number: 9, id: SECOND, status: 'new' }))).toBe('none');
+        expect(
+          await refusal(idea(db, { number: 10, status: 'merged', merged_into_id: SECOND })),
+        ).toBe('none');
+
+        // What is refused, each by its own rule.
+        const refused: readonly Attempt[] = [
+          ['an empty title', { title: '' }],
+          ['a title of 201 characters', { title: 'ş'.repeat(201) }],
+          ['an empty note', { note: '' }],
+          ['number zero', { number: 0 }],
+          ['an unknown kind', { kind: 'epic' }],
+          ['an unknown source', { source: 'fax' }],
+          ['an unknown status', { status: 'archived' }],
+          ['severity on an idea', { severity: 'high' }],
+          ['steps on an idea', { steps: ['Aç'] }],
+          ['an environment on an idea', { environment: 'iOS' }],
+          ['an expected result on an idea', { expected: 'Açılır' }],
+          ['an unknown severity on a bug', { kind: 'bug', severity: 'urgent' }],
+          ['a bug with no steps listed', { kind: 'bug', steps: [] }],
+          ['a bug with 21 steps', { kind: 'bug', steps: Array.from({ length: 21 }, () => 'Adım') }],
+          ['a chat idea without its message', { source: 'chat' }],
+          ['a message on an idea not from chat', { source_message_id: MESSAGE }],
+          ['an impact of 4', { ...scored, impact: 4 }],
+          ['half a score: impact alone', { impact: 2, scored_at: DECIDED_AT }],
+          ['half a score: impact and effort', { impact: 2, effort: 2, scored_at: DECIDED_AT }],
+          ['a score nobody dated', { impact: 2, effort: 2, confidence: 2 }],
+          ['a score date without a score', { scored_at: DECIDED_AT }],
+          ['decided with no decision', { status: 'decided' }],
+          ['a decision on an idea not decided', { decision: 'do', decided_at: DECIDED_AT }],
+          ['an unknown decision', decided('do', { decision: 'maybe' })],
+          ['a decision nobody dated', { status: 'decided', decision: 'do' }],
+          ['Hayır without a reason', decided('no')],
+          ['Sonra without a reason', decided('later', { revisit_on: '2027-01-15' })],
+          ['an empty reason', decided('no', { decision_reason: '' })],
+          ['a reason of 501 characters', decided('no', { decision_reason: 'ş'.repeat(501) })],
+          ['Sonra without a day', decided('later', { decision_reason: 'Ocakta' })],
+          ['a day on Yap', decided('do', { revisit_on: '2027-01-15' })],
+          ['a day on Hayır', decided('no', { decision_reason: 'Hayır', revisit_on: '2027-01-15' })],
+          ['a day on an idea with no decision', { revisit_on: '2027-01-15' }],
+          ['merged without a target', { status: 'merged' }],
+          ['a target on an idea not merged', { merged_into_id: SECOND }],
+          [
+            'an idea merged into itself',
+            { id: FOREIGN_IDEA, status: 'merged', merged_into_id: FOREIGN_IDEA },
+          ],
+        ];
+        expect(
+          await endingOtherwise(CHECK_VIOLATION_CODE, refused, (_, row) => idea(db, row)),
+        ).toEqual([]);
+
+        // A number is the workspace's, and so is a message.
+        expect(await refusal(idea(db, { number: 1 }))).toBe(UNIQUE_VIOLATION_CODE);
+        expect(await refusal(idea(db, { number: 1, workspace_id: OTHER_WORKSPACE }))).toBe('none');
+        expect(
+          await refusal(idea(db, { number: 11, source: 'chat', source_message_id: MESSAGE })),
+        ).toBe(UNIQUE_VIOLATION_CODE);
+        expect(
+          await refusal(
+            idea(db, {
+              number: 12,
+              source: 'chat',
+              source_message_id: MESSAGE,
+              workspace_id: OTHER_WORKSPACE,
+            }),
+          ),
+        ).toBe('none');
+        // The id is the idea's alone.
+        expect(await refusal(idea(db, { id: SECOND, number: 13 }))).toBe(UNIQUE_VIOLATION_CODE);
+
+        // The other tables' own rules.
+        const event = (row: Row): Row => ({
+          id: crypto.randomUUID(),
+          workspace_id: WORKSPACE,
+          idea_id: SECOND,
+          kind: 'captured',
+          ...row,
+        });
+        expect(await refusal(insert(db, 'idea_events', event({})))).toBe('none');
+        expect(
+          await refusal(
+            insert(
+              db,
+              'idea_events',
+              event({
+                kind: 'merged_from',
+                other_idea_id: crypto.randomUUID(),
+                undo_state: { votes: [] },
+              }),
+            ),
+          ),
+        ).toBe('none');
+        expect(
+          await endingOtherwise(
+            CHECK_VIOLATION_CODE,
+            [
+              ['an unknown event kind', event({ kind: 'liked' })],
+              ['a from-value of 41 characters', event({ from_value: 'ş'.repeat(41) })],
+              ['a to-value of 41 characters', event({ to_value: 'ş'.repeat(41) })],
+              ['an empty reason', event({ reason: '' })],
+              ['a reason of 501 characters', event({ reason: 'ş'.repeat(501) })],
+            ],
+            (_, row) => insert(db, 'idea_events', row),
+          ),
+        ).toEqual([]);
+        expect(
+          await refusal(insert(db, 'idea_events', event({ dedupe_key: 'returned:a:2027-01-15' }))),
+        ).toBe('none');
+        expect(
+          await refusal(insert(db, 'idea_events', event({ dedupe_key: 'returned:a:2027-01-15' }))),
+        ).toBe(UNIQUE_VIOLATION_CODE);
+        expect(
+          await refusal(
+            insert(db, 'idea_notes', {
+              id: crypto.randomUUID(),
+              workspace_id: WORKSPACE,
+              idea_id: SECOND,
+              body: '',
+            }),
+          ),
+        ).toBe(CHECK_VIOLATION_CODE);
+        expect(
+          await refusal(
+            insert(db, 'idea_notes', {
+              id: crypto.randomUUID(),
+              workspace_id: WORKSPACE,
+              idea_id: SECOND,
+              author_id: BETUL,
+              body: 'Katılıyorum',
+            }),
+          ),
+        ).toBe('none');
+        expect(
+          await refusal(insert(db, 'idea_counters', { workspace_id: WORKSPACE, last_number: -1 })),
+        ).toBe(CHECK_VIOLATION_CODE);
+
+        // The counter: the API's one upsert gives 1, then 2, and never the same number twice.
+        const next = async (): Promise<number> =>
+          (
+            await sql<{ last_number: number }>`
+              insert into idea_counters (workspace_id, last_number) values (${WORKSPACE}, 1)
+              on conflict (workspace_id) do update set last_number = idea_counters.last_number + 1
+              returning last_number`.execute(db)
+          ).rows[0]?.last_number ?? -1;
+        expect(await next()).toBe(1);
+        expect(await next()).toBe(2);
+        expect(await next()).toBe(3);
+      } finally {
+        await db.destroy();
+      }
+    },
+    MIGRATING_MS,
+  );
+
+  test(
+    'a row of one workspace never names another’s idea or item; a person has one vote, follow and view an idea; deletes cascade as the header says; and the way back rehearses',
+    async () => {
+      const db = await scratch();
+      try {
+        await migrated(db, setsNamedBy('chat,projects'));
+        await seed(db);
+        await idea(db, { id: FIRST, number: 1 });
+        await idea(db, { id: SECOND, number: 2, author_id: BETUL });
+        await idea(db, { id: FOREIGN_IDEA, number: 1, workspace_id: OTHER_WORKSPACE });
+
+        // An idea merges into an idea of its own workspace and into no other.
+        const mergeInto = (
+          id: string,
+          target: string,
+          workspace: string,
+          number: number,
+        ): Promise<unknown> =>
+          idea(db, {
+            id,
+            number,
+            workspace_id: workspace,
+            status: 'merged',
+            merged_into_id: target,
+          });
+        expect(await refusal(mergeInto(crypto.randomUUID(), FOREIGN_IDEA, WORKSPACE, 3))).toBe(
+          FOREIGN_KEY_VIOLATION_CODE,
+        );
+        expect(
+          await refusal(mergeInto(crypto.randomUUID(), crypto.randomUUID(), WORKSPACE, 3)),
+        ).toBe(FOREIGN_KEY_VIOLATION_CODE);
+        const MERGED = '00000000-0000-7000-8000-00000000f304';
+        expect(await refusal(mergeInto(MERGED, FIRST, WORKSPACE, 3))).toBe('none');
+        // An idea others were merged into is not deleted.
+        expect(await refusal(sql`delete from ideas where id = ${FIRST}`.execute(db))).toBe(
+          FOREIGN_KEY_VIOLATION_CODE,
+        );
+
+        // A vote, follow, view, note, event and link of workspace A's idea naming B (and B's naming A) is unrepresentable.
+        const keyed = (workspace: string, ideaId: string, extra: Row = {}): Row => ({
+          workspace_id: workspace,
+          idea_id: ideaId,
+          ...extra,
+        });
+        const people = (workspace: string, ideaId: string, user: string): readonly Attempt[] => [
+          ['idea_votes', keyed(workspace, ideaId, { user_id: user })],
+          ['idea_followers', keyed(workspace, ideaId, { user_id: user })],
+          ['idea_views', keyed(workspace, ideaId, { user_id: user, seen_at: DECIDED_AT })],
+          ['idea_notes', keyed(workspace, ideaId, { id: crypto.randomUUID(), body: 'Not' })],
+          ['idea_events', keyed(workspace, ideaId, { id: crypto.randomUUID(), kind: 'captured' })],
+        ];
+        const intoTable = (table: string, row: Row): Promise<unknown> => insert(db, table, row);
+        expect(
+          await endingOtherwise(
+            FOREIGN_KEY_VIOLATION_CODE,
+            [...people(OTHER_WORKSPACE, FIRST, AYSE), ...people(WORKSPACE, FOREIGN_IDEA, AYSE)],
+            intoTable,
+          ),
+        ).toEqual([]);
+        expect(await endingOtherwise('none', people(WORKSPACE, FIRST, AYSE), intoTable)).toEqual(
+          [],
+        );
+        // One vote, follow and view a person an idea; a second person's is another row.
+        expect(
+          await endingOtherwise(
+            UNIQUE_VIOLATION_CODE,
+            people(WORKSPACE, FIRST, AYSE).slice(0, 3),
+            intoTable,
+          ),
+        ).toEqual([]);
+        expect(
+          await refusal(insert(db, 'idea_votes', keyed(WORKSPACE, FIRST, { user_id: BETUL }))),
+        ).toBe('none');
+        expect(
+          await refusal(
+            insert(db, 'idea_votes', keyed(WORKSPACE, FIRST, { user_id: crypto.randomUUID() })),
+          ),
+        ).toBe(FOREIGN_KEY_VIOLATION_CODE);
+
+        // The work an idea became: the item of the idea's own workspace, once.
+        const link = (workspace: string, ideaId: string, item: string): Promise<unknown> =>
+          insert(
+            db,
+            'idea_work_items',
+            keyed(workspace, ideaId, { work_item_id: item, created_by: AYSE }),
+          );
+        expect(await refusal(link(WORKSPACE, FIRST, FOREIGN_ITEM))).toBe(
+          FOREIGN_KEY_VIOLATION_CODE,
+        );
+        expect(await refusal(link(OTHER_WORKSPACE, FIRST, ITEM))).toBe(FOREIGN_KEY_VIOLATION_CODE);
+        expect(await refusal(link(WORKSPACE, FOREIGN_IDEA, ITEM))).toBe(FOREIGN_KEY_VIOLATION_CODE);
+        expect(await refusal(link(WORKSPACE, FIRST, crypto.randomUUID()))).toBe(
+          FOREIGN_KEY_VIOLATION_CODE,
+        );
+        expect(await refusal(link(WORKSPACE, FIRST, ITEM))).toBe('none');
+        expect(await refusal(link(WORKSPACE, SECOND, ITEM))).toBe(UNIQUE_VIOLATION_CODE);
+        expect(await refusal(link(WORKSPACE, SECOND, SECOND_ITEM))).toBe('none');
+        expect(await refusal(link(OTHER_WORKSPACE, FOREIGN_IDEA, FOREIGN_ITEM))).toBe('none');
+
+        // History names a partner and a work item by id alone, so it outlives both.
+        const gone = crypto.randomUUID();
+        expect(
+          await refusal(
+            insert(
+              db,
+              'idea_events',
+              keyed(WORKSPACE, FIRST, {
+                id: crypto.randomUUID(),
+                kind: 'converted',
+                other_idea_id: gone,
+                work_item_id: gone,
+              }),
+            ),
+          ),
+        ).toBe('none');
+
+        // Deleting a work item removes its link and nothing else.
+        const before = await counts(db);
+        await sql`delete from work_items where id = ${SECOND_ITEM}`.execute(db);
+        expect(await counts(db)).toEqual({
+          ...before,
+          idea_work_items: (before['idea_work_items'] ?? 0) - 1,
+        });
+        // Deleting an account leaves what it made under no name, and takes its votes, follows and views.
+        await sql`delete from users where id = ${AYSE}`.execute(db);
+        const authors = await sql<{ author_id: string | null }>`
+          select distinct author_id from ideas where workspace_id = ${WORKSPACE} order by 1`.execute(
+          db,
+        );
+        expect(authors.rows).toEqual([{ author_id: BETUL }, { author_id: null }]);
+        const votes = await sql<{ user_id: string }>`select user_id from idea_votes`.execute(db);
+        expect(votes.rows).toEqual([{ user_id: BETUL }]);
+        const linkMaker = await sql<{ created_by: string | null }>`
+          select created_by from idea_work_items where workspace_id = ${WORKSPACE}`.execute(db);
+        expect(linkMaker.rows).toEqual([{ created_by: null }]);
+        // Deleting an idea takes what hangs on it; its merged idea, once released, goes the same way.
+        await sql`delete from ideas where id = ${MERGED}`.execute(db);
+        await sql`delete from ideas where id = ${FIRST}`.execute(db);
+        const hanging = await sql<{ n: number }>`
+          select (select count(*) from idea_votes) + (select count(*) from idea_followers)
+               + (select count(*) from idea_views) + (select count(*) from idea_notes)
+               + (select count(*) from idea_events) + (select count(*) from idea_work_items
+                  where workspace_id = ${WORKSPACE})::int as n`.execute(db);
+        expect(Number(hanging.rows[0]?.n)).toBe(0);
+        // A workspace's delete, the purge's last step, takes every idea and its counter with it.
+        await insert(db, 'idea_counters', { workspace_id: OTHER_WORKSPACE, last_number: 1 });
+        await sql`delete from workspaces where id = ${OTHER_WORKSPACE}`.execute(db);
+        expect(await counts(db)).toEqual({
+          ...Object.fromEntries(NEW_TABLES.map((table) => [table, 0])),
+          ideas: 1,
+        });
+
+        // The way back the header gives: the eight tables go, every idea with them; the work items stay.
+        await sql`insert into users (id, email, username, display_name)
+            values (${AYSE}, 'ayse-0030b@example.test', 'ayse0030b', 'Ayşe Yılmaz')`.execute(db);
+        for (const statement of splitStatements(downOf(fileText())))
+          await sql.raw(statement).execute(db);
+        expect(await names(db)).toEqual([]);
+        const items = await sql<{ id: string }>`select id from work_items order by id`.execute(db);
+        expect(items.rows).toEqual([{ id: ITEM }]);
+        // And forward again, in a transaction as the migrator runs it.
+        await db.transaction().execute(async (transaction) => {
+          for (const statement of splitStatements(fileText()))
+            await sql.raw(statement).execute(transaction);
+        });
+        expect(await names(db)).toEqual(NEW_TABLES);
+        expect(await refusal(idea(db, { number: 1 }))).toBe('none');
+      } finally {
+        await db.destroy();
+      }
+    },
+    MIGRATING_MS,
+  );
+});
+
 const CHECK_VIOLATION_CODE = '23514';
 const FOREIGN_KEY_VIOLATION_CODE = '23503';
 const UNIQUE_VIOLATION_CODE = '23505';

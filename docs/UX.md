@@ -65,10 +65,11 @@ for no benefit at this size; what the person arranges about the sidebar is what 
   composer, deleted with Undo, what they sent, newest first, and what is **scheduled** to be sent later (D-316). A tab
   carries a count only when it lists what is *waiting for a moment* — Reminders and Scheduled — and not for what is kept or
   done (Drafts, Sent, Saved's In progress, Archived and Completed): a count there would be a number to keep at zero. On a
-  Projects screen, Projects' own in their place: **Overview**, **My work** and **No project** with their counts (a small
-  neutral chip at the place's corner, ringed in the rail's colour, said as what it counts, none at 0 or while unknown) and
+  Projects screen, Projects' own in their place: **Overview**, **My work**, **No project** and **Fikirler** with their counts
+  (a small neutral chip at the place's corner, ringed in the rail's colour, said as what it counts, none at 0 or while unknown;
+  Fikirler's is drawn for owners and admins alone, and the place not at all for a guest) and
   **Search**, which opens the command palette (⌘K), which finds work too; nothing of chat's, whose door is the way back
-  (D-437, D-438). The door of the module whose screen is open carries the tint, which slides to the next door when the module
+  (D-437, D-438, D-451). The door of the module whose screen is open carries the tint, which slides to the next door when the module
   changes; the places themselves change with no motion, as in v0.14.0. Every
   entry is a route or a menu that exists without the rail; it adds no destination. Where chat does not run, the core's
   **Updates** follows the places, and a core screen draws no product's places above it, as v0.14.0 did. Each place is its own Tab stop. At its foot the person's face opens the
@@ -107,7 +108,7 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
   never a team gone offline.
 - **A module's sidebar** (left menu v1, D-376, D-379) — a module that declares its sidebar (Projects) is drawn by the shell
   at one level, the workspace's: the projects in use (a fold, `+` New project) and the archived ones (folded, with their
-  count). Its pages, Overview, My work and No project, are the rail's places on a Projects screen (D-437, D-438), so exactly one place is
+  count). Its pages, Overview, My work, No project and Fikirler, are the rail's places on a Projects screen (D-437, D-438, D-451), so exactly one place is
   the current page. A project's row is a link to its screen; while that project is open (its List
   or Board, with or without an item open in the panel) its row is the **current place**, as a page is on its own screen. A
   project's views are the screen's own: the bar above its tasks (the views-v1 spec), not the sidebar's; a page appears in
@@ -1160,13 +1161,18 @@ Apple's order, and Ctrl, Shift, Alt, Enter elsewhere, a cap per key (D-344). The
 
 **Projects' single keys** (design §6.34, `apps/web/src/features/projects/keys.ts`): one layer for the module, never while a
 field, a menu or a dialog (the item panel excepted) has the focus, never with a modifier, never a key chat binds on a message.
+The letters and the digits are **single keys** and one personal setting turns them all off, every module's included (D-453); with
+it off they do nothing, no key badge is drawn, and the shortcuts sheet says so.
 
 | Key | Where | What |
 |---|---|---|
 | `I` | A focused row or card, the open panel | Assign the item to me (a Turkish layout's `ı` too) |
 | `D` | A focused row or card, the open panel | Open the item in the panel with its due date's field open |
-| `C` | Anywhere in Projects | New item: the current stage's add line on a project's screen, No project's own there, and the **New item dialog** over the Overview anywhere else (Title, Project — No project to begin with —, Type, Create; ⌘/Ctrl Enter makes it and keeps the dialog open; a title closed unmade is back, with its project and type, when the dialog opens again; an item made in no project is said so in its toast). A pasted text of more than one line is refused with a reason under the field; one item per line is bulk create's (G8b) |
-| `1`…`9` | A focused row or card | Set the status at that place in the project's order, said with Undo |
+| `C` | In Fikirler | New idea: the capture dialog (D-452) |
+| `C` | Anywhere else in Projects | New item: the current stage's add line on a project's screen, No project's own there, and the **New item dialog** over the Overview anywhere else (Title, Project — No project to begin with —, Type, Create; ⌘/Ctrl Enter makes it and keeps the dialog open; a title closed unmade is back, with its project and type, when the dialog opens again; an item made in no project is said so in its toast). A pasted text of more than one line is refused with a reason under the field; one item per line is bulk create's (G8b) |
+| `1`…`9` | A focused row or card of a project | Set the status at that place in the project's order, said with Undo |
+| `1`…`9` | A focused idea's row, the review card in Fikirler | A score step: `1`–`3` Impact, `4`–`6` Effort, `7`–`9` Confidence (D-452) |
+| `Y` `S` `H` | An idea's panel awaiting a decision or being changed, the review card in Fikirler | Yap, Sonra, Hayır; the reason's field opens (D-452) |
 | `J` `K` | The open panel | The next / previous item in the view's order |
 | `Space`, `Shift+Space`, `Shift+↑` `Shift+↓`, `Ctrl/⌘ A`, `Esc` | A List or My work row, a Board card | Choose it, choose the rows from the last one chosen, grow a range a row at a time (past headings; on the Board down the card's column), choose every row shown (in My work, of the focused section; on the Board, the card's column), let them go (D-416) |
 | `Enter`, `Space`; `Shift+Enter`, `Shift+Space` | A focused List column head (↑ from the first line) | Sort the List by that column alone, again to turn it, a third time back to Manual order; with Shift, add it to the sort (up to three keys) or turn it where it stands, as Shift+click does (D-432) |
@@ -1985,11 +1991,27 @@ templates, settings, backup and import. The Timeline and the Calendar are in
 this release, in every project (below).
 
 **Doors.** The rail's **Projects** door (each where the server runs the module) opens the Overview. Under the rail's hairline, while a Projects screen is open,
-stand Overview, My work with the person's open items (a neutral chip, none at 0, D-386), No project with its count and Search
-(the palette), in place of chat's places (D-438); the module's sidebar lists the projects in use (a fold, `+` New project) and the archived ones (D-437). The addresses are `/w/:slug/projects` (Overview), `projects/mine` (My work),
+stand Overview, My work with the person's open items (a neutral chip, none at 0, D-386), No project with its count, Fikirler
+(ideas, below) and Search (the palette), in place of chat's places (D-438, D-451); the module's sidebar lists the projects in use (a fold, `+` New project) and the archived ones (D-437). The addresses are `/w/:slug/projects` (Overview), `projects/mine` (My work),
 `projects/none`, `projects/new`, `projects/p/:projectId` (a project) and
 `projects/i/:itemId` (an item opened in its panel). The old `/w/:slug/issues` address redirects to No project, where every
 issue of an earlier release now is an item.
+
+**Fikirler** (ideas, D-450; the product page is `docs/product/ideas.md`). A place of Projects with three
+tabs: **Pending** (the ideas awaiting a decision, in groups New and Evaluating, a returned Sonra marked "returned from Sonra"),
+**Decisions** (Yap, Sonra and Hayır in their groups, each row carrying the first line of its reason) and **From idea to product**
+(each idea's six-step trace and the shipped ones by milestone). A row opens the idea's panel (title, author and source, stage,
+vote, follow, note, the Impact, Effort and Confidence of its score, notes and history); owners and admins find a decision bar at
+its foot (Yap, Sonra with its return in two weeks, one month or three months, Hayır; a reason for Sonra and Hayır and for any
+change), and a member finds the sentence that says who decides. **Review** walks the awaiting ideas one at a time, in the order
+critical bugs, high bugs, then oldest. **Capture** is a dialog on a desk (`C`; a title first; Idea or Bug; a bug's severity,
+environment, steps, expected and actual) and a sheet on a phone; Enter saves and closes, ⌘/Ctrl Enter saves and keeps it open,
+and a title closed unsaved is there again. **Convert** (a Yap with no work; one item or an epic with named sub-items, then
+optionally GitHub, D-454) is a three-step dialog. A guest has no place and its address says Fikirler is not open to guests; a
+member has the same screens without the decision bar, with the sentence in its place. The rail's count is the owners' and admins'
+alone (D-451). Four additions to live chat screens wait for the owner and are not drawn: saving a message as an idea in one step,
+the note under it, a `+` in chat's phone header and a "New idea" button in the phone drawers (D-450); the message menu's
+"Convert to idea" is within the ask.
 
 **My work** (plan G4, D-386, design spec v1 of 2026-12-09). The work assigned to the person, open, in four sections they
 place it in: **To plan** (every new assignment lands there, in due order, with no order of its own), **Do today**, **Do next

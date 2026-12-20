@@ -513,6 +513,15 @@
     }
   }
 }
+/*
+ * A floating card set apart by its shadow alone (the shared menu card): forced colours drop the shadow, so its edge is drawn
+ * there, and only there (#1981). A border, not an outline: Radix sets `outline: none` on a menu's content in its own style.
+ */
+@utility card-edge-forced {
+  @media (forced-colors: active) {
+    border: var(--stroke-hairline) solid CanvasText;
+  }
+}
 /* A day picker's day that can't be chosen: forced colours paint every day alike, so it reads as unavailable, as `disabled` does. */
 @utility day-off-forced {
   @media (forced-colors: active) {

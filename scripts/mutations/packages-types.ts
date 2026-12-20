@@ -435,6 +435,14 @@ export const PACKAGES_TYPES: readonly Mutation[] = [
     tests: ['packages/types/src/projects-health.test.ts'],
   },
   {
+    id: 'projects-idea-ships-past-its-milestone',
+    why: 'an idea is called shipped while the milestone its work waits for is still open (D-450 §8)',
+    file: 'packages/types/src/ideas.ts',
+    find: '  works.length > 0 && works.every((work) => isDone(work.state)) && milestones.every(isDone);\n',
+    replace: '  works.length > 0 && works.every((work) => isDone(work.state));\n',
+    tests: ['apps/api/src/features/projects/http/idea-shipped.integration.test.ts'],
+  },
+  {
     id: 'projects-key-of-one-word-takes-its-initial',
     why: "a project of one word is given a key of one letter, which the key's own rule refuses, so every such project is PRJ (design §6.26)",
     file: 'packages/types/src/projects-keys.ts',

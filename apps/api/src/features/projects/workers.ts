@@ -1,5 +1,6 @@
 /**
- * The background loops projects runs inside the API process (`MODULES.md` §9): the daily date check (`events.ts`, D-375). A loop
+ * The background loops projects runs inside the API process (`MODULES.md` §9): the daily date check (`events.ts`, D-375) and
+ * Sonra's return of ideas on their day (`ideas/idea-return.ts`, D-450 §7). A loop
  * is added here as
  * `{ name, intervalMs, work }`; it runs in the module's share and is cut off at its `workerDeadline`.
  *
@@ -22,12 +23,19 @@
  */
 import { perWorkspaceWorker, type ModuleWorker } from '../../modules/workers/module-workers';
 import { checkDates } from './events';
+import { RETURN_BATCH_MAX, returnLaterIdeas } from './ideas/idea-return';
 
 /**
  * How often the date check looks: a project's day turns at its own midnight, so the check runs through the day and writes a
  * line once a project's day has moved its health; a quarter of an hour is the longest a line waits after midnight.
  */
 const DATE_CHECK_INTERVAL_MS = 15 * 60_000;
+
+/**
+ * How often Sonra's return looks (D-450 §7): an idea returns on its day in the workspace's zone, so within a quarter of an hour of
+ * that day's start.
+ */
+const RETURN_LATER_INTERVAL_MS = 15 * 60_000;
 
 export const projectsWorkers: readonly ModuleWorker[] = [
   {
@@ -37,6 +45,20 @@ export const projectsWorkers: readonly ModuleWorker[] = [
       await inWorkspace(workspace, async (transaction) => {
         await checkDates(transaction, clock, workspace.workspaceId);
       });
+    }),
+  },
+  {
+    name: 'return:later',
+    intervalMs: RETURN_LATER_INTERVAL_MS,
+    // A batch a transaction, until a batch comes back short: a day's few in one, a backlog in several.
+    work: perWorkspaceWorker(async (workspace, { clock, inWorkspace }) => {
+      let returned = RETURN_BATCH_MAX;
+      while (returned === RETURN_BATCH_MAX)
+        returned = await inWorkspace(
+          workspace,
+          async (transaction, seam) =>
+            await returnLaterIdeas(transaction, clock, seam, workspace.workspaceId),
+        );
     }),
   },
 ];

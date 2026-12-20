@@ -7,7 +7,7 @@
  *   IDEA_NOT_FOUND`: never a 500 for an id the database would refuse, and never a hint that another workspace holds it.
  */
 import { Value } from '@sinclair/typebox/value';
-import { Uuid, parseIdeaKey } from '@purlay/types';
+import { Uuid, canDecideIdeas, parseIdeaKey } from '@purlay/types';
 import { AppError } from '../../../platform/errors';
 import { requireFullMembership, type WorkspaceContext } from '../../../platform/tenancy';
 import type { ProjectsTx } from '../schema';
@@ -22,10 +22,121 @@ export const ideaIdReused = (): AppError =>
     message: 'This id is already taken: send the content again under a new id.',
   });
 
+/** The idea is not where the request asks it to be (merged, not awaiting, not on Sonra): `409`, saying where it is. */
+export const ideaStateConflict = (message: string): AppError =>
+  new AppError({ code: 'IDEA_STATE_CONFLICT', message });
+
 /** A guest never reaches Fikirler: not its lists, not an idea, not a write (D-450). */
 export const requireIdeasMember = (context: Pick<WorkspaceContext, 'guest'>): void => {
   requireFullMembership(context, 'Ideas are open to the workspace’s members, not to guests.');
 };
+
+/** Deciding, reconsidering, merging and undoing them are an owner's or an admin's, with no setting (D-450 §2). */
+export const requireIdeaDecider = (context: Pick<WorkspaceContext, 'role'>): void => {
+  if (!canDecideIdeas(context.role))
+    throw new AppError({
+      code: 'IDEA_DECIDERS_ONLY',
+      message: 'Decisions on ideas are made by the workspace’s owners and admins.',
+    });
+};
+
+/** What a change of an idea reads of it under its row lock: where it stands, and what a notice says of it. */
+export interface HeldIdea {
+  readonly id: string;
+  readonly title: string;
+  readonly status: string;
+  readonly decision: string | null;
+  readonly decision_reason: string | null;
+  readonly decided_by: string | null;
+  readonly decided_at: Date | null;
+  readonly revisit_on: Date | null;
+  readonly returned_at: Date | null;
+  readonly merged_into_id: string | null;
+  readonly impact: number | null;
+  readonly effort: number | null;
+  readonly confidence: number | null;
+  readonly author_id: string | null;
+}
+
+/**
+ * The workspace's ideas a change names, held for update until it commits, taken in the order of their ids so that two changes
+ * of the same two ideas (a merge and its undo, two merges of a pair) take them in one order and never wait on each other. Each
+ * is read after its lock, so what the change checks is what it changes. An id that is no UUID, another workspace's or none is
+ * `404 IDEA_NOT_FOUND`.
+ */
+export const holdIdeasForChange = async (
+  transaction: ProjectsTx,
+  context: Pick<WorkspaceContext, 'workspaceId'>,
+  ideaIds: readonly string[],
+): Promise<ReadonlyMap<string, HeldIdea>> => {
+  if (ideaIds.some((ideaId) => !Value.Check(Uuid, ideaId))) throw ideaNotFound();
+  const held = new Map<string, HeldIdea>();
+  for (const ideaId of [...new Set(ideaIds)].sort()) {
+    const idea = await transaction
+      .selectFrom('ideas')
+      .select([
+        'id',
+        'title',
+        'status',
+        'decision',
+        'decision_reason',
+        'decided_by',
+        'decided_at',
+        'revisit_on',
+        'returned_at',
+        'merged_into_id',
+        'impact',
+        'effort',
+        'confidence',
+        'author_id',
+      ])
+      .where('id', '=', ideaId)
+      .where('workspace_id', '=', context.workspaceId)
+      .forUpdate()
+      .executeTakeFirst();
+    if (idea === undefined) throw ideaNotFound();
+    held.set(ideaId, idea);
+  }
+  return held;
+};
+
+/** One idea a change names, held for update until it commits (`holdIdeasForChange`). */
+export const holdIdeaForChange = async (
+  transaction: ProjectsTx,
+  context: Pick<WorkspaceContext, 'workspaceId'>,
+  ideaId: string,
+): Promise<HeldIdea> => {
+  const idea = (await holdIdeasForChange(transaction, context, [ideaId])).get(ideaId);
+  if (idea === undefined) throw ideaNotFound();
+  return idea;
+};
+
+/**
+ * When a change's line is written: now, or a millisecond after the idea's latest line when that is not before now. A history is
+ * read newest first by its time (and its random id only at a tie), and an undo is of the latest line: two changes of one idea
+ * in one millisecond, or under a clock that stepped back, must still read in the order they were made. Called under the idea's
+ * row lock, so no other change writes a line between this read and the caller's.
+ */
+export const nextLineAt = async (
+  transaction: ProjectsTx,
+  ideaId: string,
+  now: Date,
+): Promise<Date> => {
+  const { latest } = await transaction
+    .selectFrom('idea_events')
+    // No line yet is a null, which the builder's type of `max` does not say.
+    .select((eb) => eb.fn.max<Date | null>('occurred_at').as('latest'))
+    .where('idea_id', '=', ideaId)
+    .executeTakeFirstOrThrow();
+  return latest === null || latest < now ? now : new Date(latest.getTime() + 1);
+};
+
+/** The later of two instants: a change of two ideas writes both its lines after each idea's latest. */
+export const laterOf = (left: Date, right: Date): Date => (left < right ? right : left);
+
+/** Whether the idea still awaits a decision: new or evaluating, the only ideas that are decided from scratch or merged. */
+export const isAwaiting = (idea: Pick<HeldIdea, 'status'>): boolean =>
+  idea.status === 'new' || idea.status === 'evaluating';
 
 /** How a path names an idea: by its id, or by its key's number (`F-59` is 59). */
 export type IdeaName = { readonly id: string } | { readonly number: number };

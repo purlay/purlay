@@ -71,7 +71,10 @@
  * (`idea-number.ts`) for update from before it looks for an earlier capture of its id until it commits, so two captures take
  * turns there, and takes nothing else. A vote, a follow, a seen mark and a note hold their idea for key share, then write
  * their own row; a note under a new idea then changes the idea's status, for no key update, which the key share of another
- * note or mark does not conflict with. A convert (later) takes the idea,
+ * note or mark does not conflict with. A score, a decision, a "reconsider now", a merge and an undo hold their ideas for update
+ * (`holdIdeasForChange`), two of them in the order of their ids (a merge and its undo), and take nothing else but the rows they
+ * write: their votes, follows, seen marks and lines, and the core's inbox. Sonra's return (`return:later`) holds the ideas it
+ * returns for update, skipping any a change holds. A convert (later) takes the idea,
  * then its project, then its items.
  *
  * A writer may skip a level, never go back up one. A single item's write (`updateWorkItem`) takes its item and then asks for its

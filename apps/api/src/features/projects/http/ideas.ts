@@ -3,19 +3,27 @@
  *
  * Every route, reads included, settles who asks before it reads anything sent: a session, then the membership (a stranger
  * `404 WORKSPACE_NOT_FOUND`), then that the member is no guest (`403 FORBIDDEN`). Only then are the body and the query read
- * against their contract, so a guest's answer never depends on what they sent. Nothing here tells a socket: projects has no
+ * against their contract, so a guest's answer never depends on what they sent. A decider's route (decision, reconsider, merge,
+ * undo) refuses a member who is not an owner or an admin there too, before the body. Nothing here tells a socket: projects has no
  * frame, and a client reads again (`MODULES.md` §11).
  */
 import {
   AddIdeaNoteRequest,
   CaptureIdeaFromDevice,
   CaptureIdeaRequest,
+  DecideIdeaRequest,
   IdeaQuery,
+  MergeIdeaRequest,
+  ScoreIdeaRequest,
+  UndoIdeaRequest,
+  type Idea,
+  type IdeaChange,
   type IdeaDetailAnswer,
   type IdeaPage,
   type IdeaSummary,
 } from '@purlay/types';
 import { requireLiveSession } from '../../../modules/auth/sessions';
+import type { WrittenNotice } from '../../../platform/ports/notification-sink';
 import { requireWorkspaceMembership, type WorkspaceContext } from '../../../platform/tenancy';
 import { atomicallyOn } from '../../../platform/transactions';
 import type { ModuleRouteDependencies } from '../../../ingress/http/module-routes';
@@ -25,8 +33,12 @@ import type { ProjectsDb, ProjectsTx } from '../schema';
 import { captureIdea, type CapturedIdea } from '../ideas/ideas';
 import { markIdeaSeen, setIdeaMark, type IdeaMark } from '../ideas/idea-marks';
 import { addIdeaNote, type WrittenNote } from '../ideas/idea-notes';
+import { decideIdea, reconsiderIdea } from '../ideas/idea-decisions';
+import { mergeIdea } from '../ideas/idea-merge';
 import { ideaDetail, ideaOfMessage, ideaPage, ideaSummary } from '../ideas/idea-read';
-import { ideaNameOf, requireIdeasMember } from '../ideas/idea-row';
+import { ideaNameOf, requireIdeaDecider, requireIdeasMember } from '../ideas/idea-row';
+import { scoreIdea } from '../ideas/idea-score';
+import { undoIdeaLine } from '../ideas/idea-undo';
 
 type Dependencies = ModuleRouteDependencies<ProjectsDb>;
 
@@ -99,11 +111,15 @@ export const getIdeaSummary = async (
     async (transaction, context) => await ideaSummary(transaction, context),
   );
 
+/** A field of a body not yet checked, when it names one. */
+const fieldOf = (body: unknown, field: string): unknown =>
+  typeof body === 'object' && body !== null ? (body as Record<string, unknown>)[field] : undefined;
+
 /** The `source` a body not yet checked names, when it names one. */
-const sourceOf = (body: unknown): unknown =>
-  typeof body === 'object' && body !== null
-    ? (body as Record<string, unknown>)['source']
-    : undefined;
+const sourceOf = (body: unknown): unknown => fieldOf(body, 'source');
+
+/** Yap's, Sonra's and Hayır's shapes, each its own. */
+const DECISION_SHAPES = DecideIdeaRequest.anyOf;
 
 /** `POST …/ideas` — `201` with the idea captured, `200` with the one the same request captured before. */
 export const postIdea = async (
@@ -144,6 +160,120 @@ export const putIdeaSeen = async (
     await markIdeaSeen(transaction, dependencies.clock, context, ideaId);
   });
 };
+
+/** `PUT …/ideas/:ideaId/score` — `200` with the idea scored (any full member). */
+export const putIdeaScore = async (
+  dependencies: Dependencies,
+  request: Request,
+  workspaceId: string,
+  ideaId: string,
+  body: unknown,
+): Promise<Idea> =>
+  await writeIdeas(dependencies, request, workspaceId, async (transaction, context) => {
+    const input = validated(ScoreIdeaRequest, body);
+    return await scoreIdea(transaction, dependencies.clock, context, ideaId, input);
+  });
+
+/**
+ * A decider's write: a session, a full member who is an owner or an admin (`403 IDEA_DECIDERS_ONLY` before the body is read),
+ * then the session still live and the write in one transaction, and the notices it wrote announced once it has committed.
+ */
+const decideOnIdeas = async <Answer>(
+  { auth, database, clock, inbox }: Dependencies,
+  request: Request,
+  workspaceId: string,
+  write: (
+    transaction: ProjectsTx,
+    context: WorkspaceContext,
+  ) => Promise<{ readonly answer: Answer; readonly told: readonly WrittenNotice[] }>,
+): Promise<Answer> => {
+  const { userId, sessionId } = await requireSession(auth, request);
+  const context = await requireWorkspaceMembership(database, userId, workspaceId);
+  requireIdeasMember(context);
+  requireIdeaDecider(context);
+  const { answer, told } = await atomicallyOn(database)(async (transaction) => {
+    await requireLiveSession(transaction, clock, sessionId);
+    return await write(transaction, context);
+  });
+  await inbox.announce(told);
+  return answer;
+};
+
+/** `POST …/ideas/:ideaId/decision` — Yap, Sonra or Hayır, or a change of one: `200` with the idea and the line written. */
+export const postIdeaDecision = async (
+  dependencies: Dependencies,
+  request: Request,
+  workspaceId: string,
+  ideaId: string,
+  body: unknown,
+): Promise<IdeaChange> =>
+  await decideOnIdeas(dependencies, request, workspaceId, async (transaction, context) => {
+    // A body that names a decision is checked against that decision's shape alone, so a refusal names the field that broke it.
+    const value = fieldOf(body, 'value');
+    const shape =
+      DECISION_SHAPES.find((variant) => variant.properties.value.const === value) ??
+      DecideIdeaRequest;
+    const input: DecideIdeaRequest = validated(shape, body, IN_CHARACTERS);
+    const { change, told } = await decideIdea(
+      transaction,
+      dependencies.clock,
+      context,
+      ideaId,
+      input,
+      dependencies.inbox,
+    );
+    return { answer: change, told };
+  });
+
+/** `POST …/ideas/:ideaId/reconsider` — a Sonra back now: `200` with the idea and the line written. */
+export const postIdeaReconsider = async (
+  dependencies: Dependencies,
+  request: Request,
+  workspaceId: string,
+  ideaId: string,
+): Promise<IdeaChange> =>
+  await decideOnIdeas(dependencies, request, workspaceId, async (transaction, context) => {
+    const { change, told } = await reconsiderIdea(
+      transaction,
+      dependencies.clock,
+      context,
+      ideaId,
+      dependencies.inbox,
+    );
+    return { answer: change, told };
+  });
+
+/** `POST …/ideas/:ideaId/merge` — into another idea: `200` with the idea kept and the line its undo names. */
+export const postIdeaMerge = async (
+  dependencies: Dependencies,
+  request: Request,
+  workspaceId: string,
+  ideaId: string,
+  body: unknown,
+): Promise<IdeaChange> =>
+  await decideOnIdeas(dependencies, request, workspaceId, async (transaction, context) => {
+    const input = validated(MergeIdeaRequest, body);
+    return {
+      answer: await mergeIdea(transaction, dependencies.clock, context, ideaId, input),
+      told: [],
+    };
+  });
+
+/** `POST …/ideas/:ideaId/undo` — the toast's Undo of the caller's latest change: `200` with the idea as it is after. */
+export const postIdeaUndo = async (
+  dependencies: Dependencies,
+  request: Request,
+  workspaceId: string,
+  ideaId: string,
+  body: unknown,
+): Promise<Idea> =>
+  await decideOnIdeas(dependencies, request, workspaceId, async (transaction, context) => {
+    const input = validated(UndoIdeaRequest, body);
+    return {
+      answer: await undoIdeaLine(transaction, dependencies.clock, context, ideaId, input),
+      told: [],
+    };
+  });
 
 /** `POST …/ideas/:ideaId/notes` — `201` with the note written, `200` with the one the same request wrote before. */
 export const postIdeaNote = async (

@@ -424,6 +424,24 @@ const aTenant = async (
   } = (await ideas.json()) as { data: { id: string }[] };
   if (idea === undefined) throw new Error('the projects seeder made no idea');
   const ideaId = idea.id;
+  // A second idea, on Sonra: what a merge goes into, "reconsider now" brings back and an undo takes back (D-450).
+  const laterIdeaId = messageId(new Date(NOW.getTime() + 2));
+  const laterIdea = await call(db, 'POST', `/api/workspaces/${workspaceId}/ideas`, cookie, {
+    id: laterIdeaId,
+    title: 'Crossing later',
+    detail: { kind: 'idea' },
+    source: 'web',
+  });
+  expect(laterIdea.status).toBe(201);
+  const sonra = await call(
+    db,
+    'POST',
+    `/api/workspaces/${workspaceId}/ideas/${laterIdeaId}/decision`,
+    cookie,
+    { value: 'later', reason: 'Crossing', revisitIn: '1m', basedOn: null },
+  );
+  expect(sonra.status).toBe(200);
+  const { eventId: laterEventId } = (await sonra.json()) as { eventId: string };
   // An incoming webhook to revoke (D-245).
   const hook = await call(db, 'POST', `/api/channels/${channelId}/incoming-webhooks`, cookie, {
     name: 'CI',
@@ -555,6 +573,8 @@ const aTenant = async (
     placedItemId,
     linkId,
     ideaId,
+    laterIdeaId,
+    laterEventId,
     webhookId,
     outgoingWebhookId,
     deliveryId,
@@ -724,8 +744,13 @@ export const crossTenantPart = (
       const [method = '', path = ''] = key.split(' ');
 
       // A discard names an upload nobody has sent; everything else, the one the root carries.
-      const aimed = (ids: Ids): Ids =>
-        crossing.unsent === true ? { ...ids, attachmentId: ids.unsentAttachmentId } : ids;
+      // A change of a Sonra (D-450) names the idea on Sonra.
+      const aimed = (ids: Ids): Ids => {
+        if (crossing.unsent === true) return { ...ids, attachmentId: ids.unsentAttachmentId };
+        if (crossing.laterIdea === true && ids.laterIdeaId !== undefined)
+          return { ...ids, ideaId: ids.laterIdeaId };
+        return ids;
+      };
 
       for (const [what, query] of queriesFor(crossing)) {
         if (!mine()) continue;

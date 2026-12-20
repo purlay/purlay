@@ -605,7 +605,7 @@ describe('the workers of the modules a process runs', () => {
   const namesOf = (running: readonly BundledModule[]): string[] =>
     compose(running, carried).workers.map(({ module, name }) => `${module}/${name}`);
 
-  test('are chat’s Shared index and delivery loops where chat runs, projects’ date check (D-375) and delivery of the facts it consumes where it runs (D-355), and nothing where a module is carried and off or not carried at all', () => {
+  test('are chat’s Shared index and delivery loops where chat runs, projects’ date check (D-375), Sonra’s return (D-450) and delivery of the facts it consumes where it runs (D-355), and nothing where a module is carried and off or not carried at all', () => {
     expect(namesOf([chatModule])).toEqual([
       'chat/index:shared-links',
       'chat/deliver:scheduled',
@@ -618,9 +618,14 @@ describe('the workers of the modules a process runs', () => {
       'chat/deliver:reminders',
       'chat/deliver:urgent-repeats',
       'projects/check:dates',
+      'projects/return:later',
       'projects/outbox:consume',
     ]);
-    expect(namesOf([projectsModule])).toEqual(['projects/check:dates', 'projects/outbox:consume']);
+    expect(namesOf([projectsModule])).toEqual([
+      'projects/check:dates',
+      'projects/return:later',
+      'projects/outbox:consume',
+    ]);
     expect(namesOf([])).toEqual([]);
     expect(compose([], []).workers).toEqual([]);
   });
@@ -898,6 +903,8 @@ describe('what a process that does not run a module offers of it', () => {
       'work_item_status_changed',
       'project_due_changed',
       'work_item_unblocked',
+      'idea_decided',
+      'idea_returned',
     ]);
     expect(compositionFor('chat').notificationKinds.map((kind) => kind.type)).not.toContain(
       'work_item_assigned',

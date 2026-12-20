@@ -2648,7 +2648,6 @@ export const tr = {
   'projects.list.edit.assignee': '{key} için atanan kişi',
   'projects.list.edit.start': '{key} başlangıcı',
   'projects.list.edit.due': '{key} son tarihi',
-  'projects.list.edit.priority': '{key} önceliği',
   'projects.list.edit.afterStart': 'Başlangıç {day}: önceki günler seçilemez',
   'projects.list.edit.beforeDue': 'Son tarih {day}: sonraki günler seçilemez',
   'projects.list.edit.startSet': '{key} başlangıcı {value} olarak değişti',

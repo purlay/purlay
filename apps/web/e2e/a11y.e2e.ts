@@ -390,7 +390,7 @@ test.describe('the projects screens', () => {
       .getByRole('button', { name: /^Status of Tabela/ })
       .click();
     await page
-      .getByRole('menu', { name: /^Status of Tabela/ })
+      .getByRole('menu', { name: 'Status', exact: true })
       .getByRole('menuitemradio', { name: /^Done/ })
       .click();
     await page

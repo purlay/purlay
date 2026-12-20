@@ -47,12 +47,7 @@ const cellAnchor = (): React.JSX.Element => (
   <span aria-hidden="true" className="pointer-events-none absolute inset-0" />
 );
 
-export const PriorityEditor = ({
-  item,
-  itemKey,
-  onSave,
-  onEnd,
-}: ChoiceEditorProps): React.JSX.Element => {
+export const PriorityEditor = ({ item, onSave, onEnd }: ChoiceEditorProps): React.JSX.Element => {
   const { t } = useI18n();
   const [seen] = useState(item);
   // A press outside unless a key or a choice says otherwise.
@@ -79,7 +74,9 @@ export const PriorityEditor = ({
         open
         modal={false}
         cellEditor
-        label={t('projects.list.edit.priority', { key: itemKey })}
+        // Named by its column, as the status's menu is; it opens on the priority the item has and says its keys (D-458).
+        inCell
+        label={t('projects.list.column.priority')}
         trigger={cellAnchor()}
         onOpenChange={(next) => {
           if (!next) end();

@@ -10,7 +10,7 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { Type } from '@sinclair/typebox';
 import { Elysia, type AnyElysia } from 'elysia';
 import { closeIntegrationDatabase, withRollback, type Executor } from '@purlay/db';
-import { CORE_FACTS, defineFact, type FactDeclaration } from '@purlay/types';
+import { CORE_FACTS, PROJECTS_FACTS, defineFact, type FactDeclaration } from '@purlay/types';
 import { compose, type BundledModule } from '../../composition';
 import { chatModule } from '../../features/chat/module';
 import { projectsRoutes } from '../../features/projects/http/routes';
@@ -108,9 +108,10 @@ const fixture = async (
                 : { WORKSPACE_DELIVERIES_PER_MINUTE: deliveriesPerMinute }),
             }),
           }),
-      // The core's facts too: projects consumes one of them (D-355).
+      // The core's facts too: projects consumes one of them (D-355), and its own status fact (D-450 §8).
       composition: compose([consumer, publisher], [consumer, publisher], 'open', [
         ...CORE_FACTS,
+        ...PROJECTS_FACTS,
         PROJECTS_TOLD,
         CHAT_TOLD,
       ]),

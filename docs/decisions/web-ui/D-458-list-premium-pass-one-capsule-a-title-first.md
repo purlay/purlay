@@ -1,4 +1,4 @@
-# D-458. The List's premium pass: the title reads first, a row wears one capsule, an empty cell is blank — amends D-390 and D-439
+# D-458. The List's premium pass: the title reads first, a row wears one capsule, an empty cell is blank — amends D-390, D-439 and D-445
 
 **Decided (the owner, 2026-12-20, choosing direction A "Rafine defter" of two drawn and reviewed the same day).** The owner
 found the List's table "simple, not premium", with Notion's database table as the reference, and could not say why. Measured
@@ -27,6 +27,16 @@ head and column rules with soft tags, brought back the column lines the owner re
    screen reader hears what it lacks ("Son tarih yok", "Kimse", "Öncelik yok"…), so no cell has an empty name.
 5. **A late day wears the clock** beside its red, so it is not told by colour alone.
 6. **The Estimate column is 96 px** (`size-list-estimate`, was 80), so "1 sa 30 dk" keeps clear of its neighbour and the head's type icon and the word "Estimate" fit.
+7. **A column head names its column's type** (L2, #2056): a 14 px icon before its word in the tertiary ink (`HeadGlyph`,
+   each column's `glyph` in `list-columns.ts`), hidden from a screen reader so the head's name stays the column's. The band,
+   its stickiness (D-429), the sort arrow and the chevron menu on hover (D-440) stay. Item's icon stands over the rows' key
+   and the totals' first words under it, one edge since the row lost its task glyph (point 3). 14 px is under the 16 the rest of the
+   scale folds the design's 14 to (D-387): beside a 12 px word a 16 px icon outweighs it.
+8. **A group or stage heading is a white row** (L2): 48 px at every density (was a 40 px band), the rows' surface and their
+   hairline under it; the grey shelf (`table-group`) and the firmer rule above it are gone. The pill and its quiet numbers,
+   now 16 px apart, say it is a heading; the copy held under the heads is the same opaque row. A phone's headings are as
+   they were.
+9. **The totals speak as the cells do** (L2): 13/400 in `ink-secondary`, the estimate no longer 500 in `ink`; late stays red.
 
 The pass continues in the pull requests the plan names (head and group head, hover and quick actions, the cell menus, the
 conflict note, the phone's card, the docs); each adds its line here.
@@ -42,4 +52,5 @@ conflict note, the phone's card, the docs); each adds its line here.
   name says the same with nothing to read.
 
 **Cost of reversing.** Each point is a class or a small component in `tree-row.tsx`, `pill.tsx`, `label-chip.tsx` and
-`blocked-chip.tsx`, and one token value; putting them back is an hour, with the tests and the List's visual baselines.
+`blocked-chip.tsx`, and one token value; L2's in `list-columns.ts`, `sort-head.tsx`, `group-head.tsx` and `list-totals.tsx`
+and the heading's height in `tree-view.tsx`. Putting them back is an hour, with the tests and the List's visual baselines.

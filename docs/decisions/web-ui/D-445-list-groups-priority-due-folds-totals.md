@@ -2,6 +2,8 @@
 
 *Amended by D-446: the row of totals is a stop of the keys, ↓ from the last line, and → on an open item branch enters its cells rather than its first child (a heading's → is unchanged).*
 
+*Amended by D-457: a group's or stage's head at a desk is a white row 48 px tall with the rows' hairline under it, no `table-group` band and no firmer rule above it; the totals are 13/400 in the secondary ink.*
+
 **Decided (the owner, 2026-12-17: the List table design and its plan v2, issue #1858; this is its pull request 6; the number
 is provisional and may be renumbered at merge).**
 The List grouped by stage, status and assignee only; a saved view grouped by priority or due opened as the stage tree (D-431's

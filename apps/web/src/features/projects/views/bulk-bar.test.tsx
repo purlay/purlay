@@ -530,6 +530,23 @@ describe('the bar, items that already have what is asked', () => {
     await leave(world);
   });
 
+  test('a due day typed and left by a press outside changes no chosen row: only Enter takes it for many', async () => {
+    const world = await open();
+    await person().click(box(world, 'Raf montajı'));
+    await person().click(box(world, 'Tadilat firması seçimi'));
+    const due = within(bar(world)).getByRole('button', { name: 'Due date' });
+    due.focus();
+    await person().keyboard('{Enter}');
+    const picker = await world.view.findByRole('dialog', { name: 'Due date' });
+    within(picker).getByRole('textbox', { name: 'Due date' }).focus();
+    await person().keyboard('3.12.2026');
+    await person().click(world.main());
+    await settle();
+    expect(world.view.queryByRole('dialog', { name: 'Due date' })).toBeNull();
+    expect(world.updated).toEqual([]);
+    await leave(world);
+  });
+
   test('a due day typed and taken with Enter skips the item that has it already; No date takes it off the rest', async () => {
     const world = await open();
     // Raf montajı is due Nov 20 already; Tadilat firması seçimi is due Nov 25.

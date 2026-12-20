@@ -188,7 +188,10 @@ export const ErrorCode = Type.Union([
    * answer for each, so the id tells nothing of what holds it (D-450).
    */
   Type.Literal('IDEA_ID_REUSED'),
-  /** Deciding, changing a decision, reconsidering, merging and undoing those are an owner's or an admin's (D-450 §2). */
+  /**
+   * Deciding, changing a decision, reconsidering, merging, undoing those and converting are an owner's or an admin's; so are
+   * editing and deleting an idea, but its author's while it is new (D-450 §2).
+   */
   Type.Literal('IDEA_DECIDERS_ONLY'),
   /**
    * A decision sent over one the client did not see: somebody decided, changed or undid meanwhile (`basedOn` is not the
@@ -205,6 +208,11 @@ export const ErrorCode = Type.Union([
    * belongs to (D-450 §6, §10).
    */
   Type.Literal('IDEA_UNDO_UNAVAILABLE'),
+  /**
+   * A convert of an idea that already became work, or a delete of one: an idea is converted once, and what it became keeps it
+   * (D-450 §11). The idea's `works` names the items.
+   */
+  Type.Literal('IDEA_ALREADY_CONVERTED'),
   /** A link between items that is not there, or not in this workspace (plan G2). */
   Type.Literal('LINK_NOT_FOUND'),
   /** The two items are already linked, in either direction and of either kind; `details.link` is that link (plan G2). */
@@ -506,6 +514,7 @@ export const ERROR_STATUS: Record<ErrorCode, HttpStatus> = {
   IDEA_DECISION_CHANGED: 409,
   IDEA_STATE_CONFLICT: 409,
   IDEA_UNDO_UNAVAILABLE: 409,
+  IDEA_ALREADY_CONVERTED: 409,
   LINK_NOT_FOUND: 404,
   LINK_EXISTS: 409,
   LINK_CYCLE: 409,

@@ -146,6 +146,8 @@ import {
 import {
   AddIdeaNoteRequest,
   CaptureIdeaRequest,
+  ConvertIdeaRequest,
+  ConvertedIdea,
   DecideIdeaRequest,
   Idea,
   IdeaChange,
@@ -153,10 +155,13 @@ import {
   IdeaNote,
   IdeaPage,
   IdeaQuery,
+  IdeaSimilarAnswer,
+  IdeaSimilarQuery,
   IdeaSummary,
   MergeIdeaRequest,
   ScoreIdeaRequest,
   UndoIdeaRequest,
+  UpdateIdeaRequest,
 } from './ideas';
 import { Attachment, Channel, Message, Profile, Workspace } from './models';
 import { LatestReleaseAnswer } from './releases';
@@ -1234,11 +1239,35 @@ export const ENDPOINTS = [
     responses: { 200: IdeaSummary },
   }),
   read({
+    id: 'findSimilarIdeas',
+    method: 'GET',
+    path: '/api/workspaces/:workspaceId/ideas/similar',
+    auth: 'session',
+    query: IdeaSimilarQuery,
+    responses: { 200: IdeaSimilarAnswer },
+  }),
+  read({
     id: 'getIdea',
     method: 'GET',
     path: '/api/workspaces/:workspaceId/ideas/:ideaId',
     auth: 'session',
     responses: { 200: IdeaDetailAnswer },
+  }),
+  // Its author while it is new, or an owner or an admin (`403 IDEA_DECIDERS_ONLY`).
+  read({
+    id: 'updateIdea',
+    method: 'PATCH',
+    path: '/api/workspaces/:workspaceId/ideas/:ideaId',
+    auth: 'session',
+    body: UpdateIdeaRequest,
+    responses: { 200: Idea },
+  }),
+  read({
+    id: 'deleteIdea',
+    method: 'DELETE',
+    path: '/api/workspaces/:workspaceId/ideas/:ideaId',
+    auth: 'session',
+    responses: { 204: null },
   }),
   read({
     id: 'voteIdea',
@@ -1322,5 +1351,13 @@ export const ENDPOINTS = [
     auth: 'session',
     body: UndoIdeaRequest,
     responses: { 200: Idea },
+  }),
+  read({
+    id: 'convertIdea',
+    method: 'POST',
+    path: '/api/workspaces/:workspaceId/ideas/:ideaId/convert',
+    auth: 'session',
+    body: ConvertIdeaRequest,
+    responses: { 201: ConvertedIdea, 200: ConvertedIdea },
   }),
 ] as const satisfies readonly EndpointSpec[];

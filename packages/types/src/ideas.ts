@@ -364,8 +364,12 @@ export type IdeaSort = Static<typeof IdeaSort>;
 /**
  * Where a page starts, as the previous page's `nextCursor` named it: the server's order key of the last idea read and its number
  * (`<key>:<number>`). It is the server's to make and the client's only to send back, with the same view, order and filters.
+ *
+ * The key is at most 8 digits: the largest the server makes is 454 (a score, 90 · 5 + 4) and a vote count stays far below 10^8, while
+ * three of the four orders compare it as an `int4`, so a longer one would be the database's out-of-range error (a 500) for what is
+ * only a forged request. The number is at most 9 digits, inside `int4` as well.
  */
-export const IDEA_CURSOR_PATTERN = '^(0|[1-9][0-9]{0,9}):[1-9][0-9]{0,8}$';
+export const IDEA_CURSOR_PATTERN = '^(0|[1-9][0-9]{0,7}):[1-9][0-9]{0,8}$';
 const IdeaCursor = /* @__PURE__ */ Type.String({ pattern: IDEA_CURSOR_PATTERN });
 
 /**

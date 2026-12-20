@@ -476,6 +476,35 @@ describe('integration: capturing an idea', () => {
     });
   });
 
+  test('a bug sent again is the same bug when its steps are, step by step as kept; other steps are another capture', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const bug = (steps: readonly string[]): Record<string, unknown> => ({
+        kind: 'bug',
+        severity: 'low',
+        environment: 'Firefox',
+        steps,
+      });
+      const body = aCapture('Adımlı', { detail: bug(['Aç', 'Kapat']) });
+      expect((await world.call('POST', world.ideas, world.mel, body)).status).toBe(201);
+      expect(
+        (
+          await world.call('POST', world.ideas, world.mel, {
+            ...body,
+            detail: bug([' Aç ', 'Kapat']),
+          })
+        ).status,
+      ).toBe(200);
+      for (const steps of [['Aç', 'Yenile'], ['Aç'], ['Kapat', 'Aç']])
+        expect([
+          steps,
+          outcome(
+            await world.call('POST', world.ideas, world.mel, { ...body, detail: bug(steps) }),
+          ),
+        ]).toEqual([steps, { status: 409, code: 'IDEA_ID_REUSED' }]);
+    });
+  });
+
   test('another workspace’s id is refused as any other holder, and the refusal leaves its number untaken', async () => {
     await withRollback(async (db) => {
       const world = await aWorld(db);
@@ -935,6 +964,29 @@ describe('integration: a person’s own marks', () => {
           status: 409,
           code: 'IDEA_ID_REUSED',
         });
+      // An id another workspace's note holds: the same refusal, met on the key, nothing of theirs read.
+      const theirs = await captured(
+        world,
+        'Onların',
+        world.stranger,
+        {},
+        `/api/workspaces/${world.elsewhere}/ideas`,
+      );
+      const theirNote = { id: anId(), body: 'Onların notu' };
+      expect(
+        (
+          await world.call(
+            'POST',
+            `/api/workspaces/${world.elsewhere}/ideas/${theirs.id}/notes`,
+            world.stranger,
+            theirNote,
+          )
+        ).status,
+      ).toBe(201);
+      expect(outcome(await world.call('POST', path, world.may, theirNote))).toEqual({
+        status: 409,
+        code: 'IDEA_ID_REUSED',
+      });
       for (const sent of [
         { id: anId(), body: '' },
         { id: anId(), body: 'ğ'.repeat(IDEA_NOTE_MAX + 1) },

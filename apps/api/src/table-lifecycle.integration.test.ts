@@ -1344,6 +1344,38 @@ const ERASURE_PROBES: Readonly<Record<Table, Probe>> = {
       .values({ workspace_id: world.workspaceId, item_id: item, user_id: world.adaId })
       .execute();
   }),
+  // A person's vote, follow and seen mark on an idea are theirs, and go with them (`projects/0030`).
+  idea_votes: ofAda('idea_votes', async (db, world) => {
+    await db
+      .insertInto('idea_votes')
+      .values({
+        workspace_id: world.workspaceId,
+        idea_id: await anIdea(db, world),
+        user_id: world.adaId,
+      })
+      .execute();
+  }),
+  idea_followers: ofAda('idea_followers', async (db, world) => {
+    await db
+      .insertInto('idea_followers')
+      .values({
+        workspace_id: world.workspaceId,
+        idea_id: await anIdea(db, world),
+        user_id: world.adaId,
+      })
+      .execute();
+  }),
+  idea_views: ofAda('idea_views', async (db, world) => {
+    await db
+      .insertInto('idea_views')
+      .values({
+        workspace_id: world.workspaceId,
+        idea_id: await anIdea(db, world),
+        user_id: world.adaId,
+        seen_at: NOW,
+      })
+      .execute();
+  }),
   thread_follows: ofAda('thread_follows', async (db, world) => {
     await db
       .insertInto('thread_follows')
@@ -1380,6 +1412,31 @@ const aProject = async (db: Transaction, world: World): Promise<string> => {
         .slice(-4)
         .toUpperCase()
         .replaceAll(/[^A-Z0-9]/g, 'X')}`,
+    })
+    .execute();
+  return id;
+};
+
+let ideaNumbersGiven = 0;
+
+/** An idea of the world's workspace, each with the next number since a probe makes several, and its id. */
+const anIdea = async (
+  db: Transaction,
+  world: World,
+  row: { readonly author_id?: string } = {},
+): Promise<string> => {
+  const id = anId();
+  ideaNumbersGiven += 1;
+  await db
+    .insertInto('ideas')
+    .values({
+      id,
+      workspace_id: world.workspaceId,
+      number: ideaNumbersGiven,
+      kind: 'idea',
+      title: 'captured',
+      source: 'web',
+      ...row,
     })
     .execute();
   return id;
@@ -1633,6 +1690,55 @@ const KEPT_PROBES: Readonly<Record<Table, Probe>> = {
         name_key: 'ada’s label',
         tone: 'teal',
         position: 0,
+        created_by: world.adaId,
+      })
+      .execute();
+  }),
+  // What ada captured, noted, decided or linked on an idea stays the team's, under the anonymised account (`projects/0030`).
+  ideas: by('ideas', 'author_id', adas, async (db, world) => {
+    await anIdea(db, world, { author_id: world.adaId });
+  }),
+  idea_notes: by('idea_notes', 'author_id', adas, async (db, world) => {
+    await db
+      .insertInto('idea_notes')
+      .values({
+        id: anId(),
+        workspace_id: world.workspaceId,
+        idea_id: await anIdea(db, world),
+        author_id: world.adaId,
+        body: 'noted',
+      })
+      .execute();
+  }),
+  idea_events: by('idea_events', 'actor_id', adas, async (db, world) => {
+    await db
+      .insertInto('idea_events')
+      .values({
+        id: anId(),
+        workspace_id: world.workspaceId,
+        idea_id: await anIdea(db, world),
+        kind: 'captured',
+        actor_id: world.adaId,
+      })
+      .execute();
+  }),
+  idea_work_items: by('idea_work_items', 'created_by', adas, async (db, world) => {
+    const item = anId();
+    await db
+      .insertInto('work_items')
+      .values({
+        id: item,
+        workspace_id: world.workspaceId,
+        title: 'made of an idea',
+        created_by: null,
+      })
+      .execute();
+    await db
+      .insertInto('idea_work_items')
+      .values({
+        workspace_id: world.workspaceId,
+        idea_id: await anIdea(db, world),
+        work_item_id: item,
         created_by: world.adaId,
       })
       .execute();

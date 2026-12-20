@@ -18,6 +18,21 @@ import {
 /** A project's shared views are the workspace's; a personal one is its maker's alone. */
 const SHARED = 'shared';
 
+const NOT_YET_WRITTEN =
+  'made by `projects/0030` and empty until the API of Fikirler writes it, which adds it to the exports in the same change';
+
+/** The tables of Fikirler, in no export yet because no code fills them: the API that does adds each, here and in a person's. */
+export const IDEAS_NOT_YET_EXPORTED = {
+  idea_counters: NOT_YET_WRITTEN,
+  ideas: NOT_YET_WRITTEN,
+  idea_votes: NOT_YET_WRITTEN,
+  idea_followers: NOT_YET_WRITTEN,
+  idea_views: NOT_YET_WRITTEN,
+  idea_notes: NOT_YET_WRITTEN,
+  idea_events: NOT_YET_WRITTEN,
+  idea_work_items: NOT_YET_WRITTEN,
+} as const satisfies Readonly<Record<string, string>>;
+
 // Parents before their children: a project, then its types and statuses, then the items that name all three.
 const tables = [
   tableExport(
@@ -281,6 +296,7 @@ export const projectsExport = {
             : [namedInWorkspace('project_labels', 'created_by', scope)]),
         ],
   excluded: {
+    ...IDEAS_NOT_YET_EXPORTED,
     work_item_references:
       'a rebuildable index of the item references in descriptions and comments (D-391), which are exported',
     project_events_since: 'one row, when recording began: no workspace’s',

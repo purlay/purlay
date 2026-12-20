@@ -82,6 +82,13 @@ const takeErasedPersonOffTheWork = async (
   if (await tableExists(transaction, 'my_work_placements')) {
     await transaction.deleteFrom('my_work_placements').where('user_id', '=', userId).execute();
   }
+  // Their votes, follows and seen marks on ideas go: a person's own, as a follow of an item is. What they wrote or decided on
+  // an idea stays, under the anonymised account.
+  if (await tableExists(transaction, 'idea_votes')) {
+    await transaction.deleteFrom('idea_votes').where('user_id', '=', userId).execute();
+    await transaction.deleteFrom('idea_followers').where('user_id', '=', userId).execute();
+    await transaction.deleteFrom('idea_views').where('user_id', '=', userId).execute();
+  }
 };
 
 /**
@@ -111,6 +118,14 @@ const projectsWorkspacePurge: WorkspacePurge = {
   before: [],
   after: [{ batch: purgeWorkItems, size: Number.POSITIVE_INFINITY, messages: false }],
   tables: [
+    'idea_work_items',
+    'idea_events',
+    'idea_notes',
+    'idea_views',
+    'idea_followers',
+    'idea_votes',
+    'ideas',
+    'idea_counters',
     'my_work_placements',
     'work_item_references',
     'work_item_labels',

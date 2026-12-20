@@ -1,7 +1,7 @@
 /**
  * What the tests that walk every module need of projects (`MODULES.md` §9): `seedLifecycle` writes a row of each table it owns
  * into a workspace — a project with its type and status, two items in it with a comment and a link between them, a line of its
- * recorded week, a shared view, a label worn by an item, and a template — so that erasure, purge and export
+ * recorded week, a shared view, a label worn by an item, an idea that became the first item, and a template — so that erasure, purge and export
  * are proven on something (`module-lifecycle.integration.test.ts` finds this file by its folder). The rows name nobody: what
  * projects keeps of a person is seeded by that test's own probe. Test code: nothing in the product imports it.
  */
@@ -200,6 +200,50 @@ export const seedLifecycle = async (
       position: 0,
     })
     .execute();
+  // An idea of the workspace and what hangs on it (`projects/0030`), made by nobody known, so it names nobody; a person's votes,
+  // follows and seen marks follow it, as a follow of an item does. The idea became the first item.
+  const ideaId = newId(SEEDED_AT);
+  await transaction
+    .insertInto('idea_counters')
+    .values({ ...inWorkspace, last_number: 1 })
+    .execute();
+  await transaction
+    .insertInto('ideas')
+    .values({
+      id: ideaId,
+      ...inWorkspace,
+      number: 1,
+      kind: 'idea',
+      title: 'seeded for the lifecycle',
+      source: 'web',
+    })
+    .execute();
+  await transaction
+    .insertInto('idea_notes')
+    .values({
+      id: newId(SEEDED_AT),
+      ...inWorkspace,
+      idea_id: ideaId,
+      body: 'seeded for the lifecycle',
+    })
+    .execute();
+  await transaction
+    .insertInto('idea_events')
+    .values({ id: newId(SEEDED_AT), ...inWorkspace, idea_id: ideaId, kind: 'captured' })
+    .execute();
+  await transaction
+    .insertInto('idea_work_items')
+    .values({ ...inWorkspace, idea_id: ideaId, work_item_id: itemId })
+    .execute();
+  if (member !== undefined) {
+    const theirs = { ...inWorkspace, idea_id: ideaId, user_id: member.user_id };
+    await transaction.insertInto('idea_votes').values(theirs).execute();
+    await transaction.insertInto('idea_followers').values(theirs).execute();
+    await transaction
+      .insertInto('idea_views')
+      .values({ ...theirs, seen_at: SEEDED_AT })
+      .execute();
+  }
   await transaction
     .insertInto('project_templates')
     .values({

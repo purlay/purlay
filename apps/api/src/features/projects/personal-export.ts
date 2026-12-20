@@ -12,6 +12,7 @@ import {
   workspacesOwnedBy,
   type PersonalContribution,
 } from '../../modules/export/personal-catalogue';
+import { IDEAS_NOT_YET_EXPORTED } from './export';
 
 // The projects before the items that name them.
 const tables = [
@@ -151,6 +152,7 @@ const tables = [
 
 /** The tables no export of a person writes, each with why. */
 const excluded = {
+  ...IDEAS_NOT_YET_EXPORTED,
   project_types: 'a project’s types are the workspace’s, not a person’s',
   project_statuses: 'a project’s statuses are the workspace’s, not a person’s',
   project_templates: 'the workspace’s templates are not written to a person’s export',

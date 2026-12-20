@@ -297,6 +297,41 @@ describe('a choice another person’s write of the same field refused, the perso
     await leave(world);
   });
 
+  test('a title typed, the person then on the title’s own buttons, has gone on: said on the line, no dialog takes the focus', async () => {
+    let sends = 0;
+    let answer: (item: WorkItem) => void = () => undefined;
+    const world = await open({
+      path: EVERY_FIELD,
+      refuse: () => (sends++ === 0 ? STALE : false),
+      over: {
+        workItem: () =>
+          new Promise<WorkItem>((resolve) => {
+            answer = resolve;
+          }),
+      },
+    });
+    await ontoCell(rowOf(world, 'Raf montajı'), 'title');
+    await press('{F2}');
+    await press('Benim başlığım');
+    await press('{Enter}');
+    const more = within(cellOf(rowOf(world, 'Benim başlığım'), 'title')).getByRole('button', {
+      name: 'More for IZM-6',
+    });
+    act(() => {
+      more.focus();
+    });
+    await act(async () => {
+      answer(theirs({ priority: RAF.priority, title: 'Onun başlığı' }));
+      await Promise.resolve();
+    });
+    await settle();
+    expect(dialog()).toBeNull();
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+      'while you were editing',
+    );
+    await leave(world);
+  });
+
   test('a choice the item already holds, another person having made the same, is saved: no dialog', async () => {
     let sends = 0;
     const world = await open({

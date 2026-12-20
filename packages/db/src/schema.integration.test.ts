@@ -90,12 +90,20 @@ describe('integration: the migrated schema', () => {
    *
    * A partial index is the redundant one only while the whole index can answer its query as cheaply, which
    * holds when the predicate keeps most rows and fails when it keeps few. It is excepted by name, with the
-   * measurement that says why, and the list only shrinks.
+   * measurement that says why, and the list only shrinks. An exception is the pair (redundant, covered by), and
+   * one that no longer matches a pair the catalogue holds fails the test, so a stale entry is removed, not kept.
    */
-  const PARTIAL_BEATS_THE_WHOLE: Readonly<Record<string, string>> = {
-    idx_notifications_unread:
-      'the unread list of a person whose notifications are all read: 0.06 ms from it, 8.7 ms (every one of 50 000 read and filtered) from idx_notifications_feed (D-450)',
-  };
+  const PARTIAL_BEATS_THE_WHOLE: readonly {
+    readonly redundant: string;
+    readonly coveredBy: string;
+    readonly why: string;
+  }[] = [
+    {
+      redundant: 'idx_notifications_unread',
+      coveredBy: 'idx_notifications_feed',
+      why: 'the unread list of a person whose notifications are all read: 0.06 ms from it, 8.7 ms (every one of 50 000 read and filtered) from idx_notifications_feed (D-450)',
+    },
+  ];
   test('no index is a prefix of another whole index on its table', async () => {
     const { rows } = await sql<{ redundant: string; covered_by: string }>`
       select xc.relname as redundant, yc.relname as covered_by
@@ -117,7 +125,16 @@ describe('integration: the migrated schema', () => {
           = (string_to_array(x.indoption::text, ' '))[1:x.indnkeyatts]
         and (y.indnkeyatts > x.indnkeyatts or x.indpred is not null or x.indexrelid > y.indexrelid)
       order by 1, 2`.execute(integrationDatabase());
-    expect(rows.filter((row) => PARTIAL_BEATS_THE_WHOLE[row.redundant] === undefined)).toEqual([]);
+    const excepted = (row: { redundant: string; covered_by: string }): boolean =>
+      PARTIAL_BEATS_THE_WHOLE.some(
+        (each) => each.redundant === row.redundant && each.coveredBy === row.covered_by,
+      );
+    expect(rows.filter((row) => !excepted(row))).toEqual([]);
+    const unmatched = PARTIAL_BEATS_THE_WHOLE.filter(
+      (each) =>
+        !rows.some((row) => row.redundant === each.redundant && row.covered_by === each.coveredBy),
+    ).map((each) => `${each.redundant} / ${each.coveredBy}`);
+    expect(unmatched).toEqual([]);
   });
 
   /** Dropping what duplicates a constraint's index must not reach the indexes that answer the product's queries. */

@@ -4,7 +4,7 @@
  * over the stages in the plan's order, said with the stage's words and Undo; a card's Delete asking first.
  */
 import { afterEach, describe, expect, test } from 'bun:test';
-import { within } from '@testing-library/react';
+import { waitFor, within } from '@testing-library/react';
 import { installDom } from '../../../testing/dom';
 import { expectFocusOn } from '../../../testing/focus';
 import { IDS } from '../../../testing/fixtures';
@@ -53,11 +53,14 @@ const rowMore = (world: World, title: string): HTMLElement =>
     { name: /^More for IZM-\d+$/ },
   );
 
-const panelOf = (world: World): HTMLElement => {
-  const panel = world.view.container.querySelector<HTMLElement>('[data-item-panel]');
-  if (panel === null) throw new Error('no panel');
-  return panel;
-};
+// Waited for: the panel is its own chunk (`lazy` in project-screen.tsx), which a loaded runner may not have by the time `open`
+// settles, so the panel can be drawn turns later.
+const panelOf = (world: World): Promise<HTMLElement> =>
+  waitFor(() => {
+    const panel = world.view.container.querySelector<HTMLElement>('[data-item-panel]');
+    if (panel === null) throw new Error('no panel');
+    return panel;
+  });
 
 const SHARED = [
   'Assign to me',
@@ -93,7 +96,7 @@ describe('one item menu', () => {
     await leave(board);
 
     const panel = await open({ path: `?item=${id(6)}` });
-    await person().click(within(panelOf(panel)).getByRole('button', { name: 'More' }));
+    await person().click(within(await panelOf(panel)).getByRole('button', { name: 'More' }));
     const inPanel = await entries(panel);
     expect(inPanel.slice(0, SHARED.length - 1)).toEqual(SHARED.slice(0, -1));
     expect(inPanel.at(-1)).toBe('Delete');
@@ -138,7 +141,7 @@ describe('one item menu', () => {
 
   test('a stage is moved and deleted by its lead or an admin alone: a member is not offered either', async () => {
     const world = await open({ role: 'member', path: `?item=${id(2)}` });
-    await person().click(within(panelOf(world)).getByRole('button', { name: 'More' }));
+    await person().click(within(await panelOf(world)).getByRole('button', { name: 'More' }));
     const offered = await entries(world);
     expect(offered).not.toContain('Delete');
     expect(offered).not.toContain('Move to stage…');
@@ -164,7 +167,7 @@ describe('one item menu', () => {
     await leave(board);
 
     const panel = await open({ role: 'member', items, path: `?item=${id(7)}` });
-    await person().click(within(panelOf(panel)).getByRole('button', { name: 'More' }));
+    await person().click(within(await panelOf(panel)).getByRole('button', { name: 'More' }));
     expect(await entries(panel)).not.toContain('Delete');
     await leave(panel);
   });
@@ -175,7 +178,7 @@ describe('one item menu', () => {
     expect(await entries(world)).not.toContain('Add sub-item');
     await leave(world);
     const deep = await open({ path: `?item=${id(5)}` });
-    await person().click(within(panelOf(deep)).getByRole('button', { name: 'More' }));
+    await person().click(within(await panelOf(deep)).getByRole('button', { name: 'More' }));
     expect(await entries(deep)).not.toContain('Add sub-item');
     await leave(deep);
   });

@@ -26,6 +26,7 @@ import {
   type WorkItemChange,
   type WorkItemWrite,
 } from '../work-items';
+import { fieldValuesOf } from '../item-fields';
 import { labelIdsOf } from '../item-labels';
 import { workItemOf, workItemPage } from '../list';
 import { requireWriter } from '../item-row';
@@ -58,7 +59,10 @@ export const listWorkItems = async (
   );
 };
 
-/** `GET /api/workspaces/:workspaceId/work-items/:itemId` — the item as it is now, with the labels it wears (D-439). */
+/**
+ * `GET /api/workspaces/:workspaceId/work-items/:itemId` — the item as it is now, with the labels it wears (D-439) and the values it
+ * holds in its project's fields (D-457).
+ */
 export const getWorkItem = async (
   { auth, database }: ModuleRouteDependencies<ProjectsDb>,
   request: Request,
@@ -69,7 +73,11 @@ export const getWorkItem = async (
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   return await atomicallyOn(database)(async (transaction) => {
     const item = await workItemOf(transaction, context, itemId);
-    return { ...item, labelIds: [...(await labelIdsOf(transaction, item.id))] };
+    return {
+      ...item,
+      labelIds: [...(await labelIdsOf(transaction, item.id))],
+      fieldValues: await fieldValuesOf(transaction, item.id),
+    };
   });
 };
 
@@ -124,13 +132,13 @@ export const patchWorkItem = async (
         publishFact,
       );
     });
-  const { item, told, previousUpdatedBy, labelIds } = await withRoomToPlace(
+  const { item, told, previousUpdatedBy, labelIds, fieldValues } = await withRoomToPlace(
     database,
     context,
     change,
   );
   await inbox.announce(told);
-  return { ...item, labelIds: [...labelIds], previousUpdatedBy };
+  return { ...item, labelIds: [...labelIds], fieldValues, previousUpdatedBy };
 };
 
 /** How many times a reorder that found no room is run again after its set is renumbered: once is the rule, twice a race. */

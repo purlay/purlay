@@ -69,7 +69,17 @@ describe('a conflict’s words', () => {
       'Your change to clear the priority wasn’t saved.',
     );
     expect(conflictWords(TR, 'tr', WORK, 'priority', AYSE, FULL, EMPTY).mine).toBe(
-      'Yaptığınız önceliği kaldırma değişikliği kaydedilmedi.',
+      'Önceliği kaldırmanız kaydedilmedi.',
+    );
+    // Each field with its own accusative ending, at the head of the sentence.
+    expect(conflictWords(TR, 'tr', WORK, 'assignee', AYSE, FULL, EMPTY).mine).toBe(
+      'Atanan kişiyi kaldırmanız kaydedilmedi.',
+    );
+    expect(conflictWords(TR, 'tr', WORK, 'start', AYSE, FULL, EMPTY).mine).toBe(
+      'Başlangıç tarihini kaldırmanız kaydedilmedi.',
+    );
+    expect(conflictWords(TR, 'tr', WORK, 'start', AYSE, EMPTY, FULL).theirs).toBe(
+      'Ayşe Yılmaz siz düzenlerken başlangıç tarihini kaldırdı',
     );
   });
 

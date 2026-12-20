@@ -78,7 +78,9 @@ export const conflictWords = (
         : t('projects.list.conflict.changed', { name, field, value: theirs }),
     mine:
       mine === null
-        ? t('projects.list.conflict.mineCleared', { field })
+        ? t('projects.list.conflict.mineCleared', {
+            field: t(`projects.list.conflict.clearing.${column}`),
+          })
         : t(
             isChosenColumn(column)
               ? 'projects.list.conflict.mineChosen'

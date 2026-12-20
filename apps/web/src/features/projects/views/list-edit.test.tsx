@@ -81,6 +81,10 @@ describe('a title edited in place', () => {
     });
     expect(focused()).toBe(cellOf(rowOf(world, 'Raf montajı — İzmir'), 'title'));
     const said = await world.view.findByText('Title of IZM-6 set to “Raf montajı — İzmir”');
+    // Taken: the cell fades from the editing fill (spec §7).
+    expect(cellOf(rowOf(world, 'Raf montajı — İzmir'), 'title').hasAttribute('data-saved')).toBe(
+      true,
+    );
     await person().click(
       within(said.parentElement?.parentElement ?? document.body).getByRole('button', {
         name: 'Undo',
@@ -321,6 +325,8 @@ describe('an edit that never reached the server', () => {
     expect(rowOf(world, 'Raf montajı')).toBeDefined();
     // Said once, in the toast: not again beside the row.
     expect(within(rowOf(world, 'Raf montajı')).queryByText(/connection/)).toBeNull();
+    // Not taken: no fade.
+    expect(cellOf(rowOf(world, 'Raf montajı'), 'title').hasAttribute('data-saved')).toBe(false);
     reachable = true;
     await person().click(
       within(said.parentElement?.parentElement ?? document.body).getByRole('button', {

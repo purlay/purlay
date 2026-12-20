@@ -8,6 +8,7 @@
  *   words: nothing half-typed is sent (#2014, #2039);
  * - Alt+↓ while a title is edited goes to the next unread place, and the words typed are saved on the way;
  * - a change that never reaches the server puts the cell back, says so with Try again, which sends it when it can;
+ * - a title the server took fades from the accent's soft fill over 1.2s, with none under reduced motion or forced colours;
  * - a row is carried from its grip alone: a press on its title is a click;
  * - a guest's change sent straight to the API is refused, whatever a page draws;
  * - axe finds nothing with an editor open.
@@ -381,6 +382,96 @@ test.describe('the List’s cells edited in place (D-448)', () => {
         return item.estimateMinutes;
       })
       .toBe(180);
+  });
+
+  test('a title the server took fades from the editing fill over 1.2s; none under reduced motion, none in forced colours (spec §7)', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    const owner = api('dogancan');
+    const name = uniqueName('Solan depo');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name, {
+      leadId: tenant.userIds.dogancan,
+    });
+    await populate(owner, tenant.workspaceId, made, tenant.userIds.dogancan);
+    await signIn();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(made.path);
+    await projectReady(page, name);
+    const row = itemRow(page, 'Kira sözleşmesi');
+    const itemId = await row.getAttribute('data-item-id');
+    if (itemId === null) throw new Error('no item row');
+    const same = page.locator(`[data-item-id="${itemId}"]`);
+    const cell = same.locator('[data-cell="title"]');
+    /** Renames the item in its cell and waits for the server's answer, said in the toast. */
+    const rename = async (title: string): Promise<void> => {
+      await ontoTitle(page, same);
+      await page.keyboard.press('F2');
+      await page.keyboard.type(title);
+      await page.keyboard.press('Enter');
+      await expect(page.getByText(new RegExp(`set to “${title}”$`))).toBeVisible();
+    };
+    /** The fade as it starts: held at its first frame, the cell's fill then, the accent's soft fill, and its length. */
+    const fadeAtStart = (): Promise<{
+      readonly length: number | null;
+      readonly fill: string;
+      readonly soft: string;
+    }> =>
+      cell.evaluate((element) => {
+        const fade = element
+          .getAnimations()
+          .find((each) => each instanceof CSSAnimation && each.animationName === 'cell-saved');
+        fade?.pause();
+        if (fade !== undefined) fade.currentTime = 0;
+        const probe = document.createElement('span');
+        probe.style.backgroundColor = 'var(--accent-soft)';
+        element.append(probe);
+        const soft = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        const length = fade?.effect?.getComputedTiming().duration;
+        return {
+          length: typeof length === 'number' ? length : null,
+          fill: getComputedStyle(element).backgroundColor,
+          soft,
+        };
+      });
+
+    // Taken: the cell starts from the accent's soft fill and fades over 1.2s; the mark goes when it ends. The suite runs under
+    // reduced motion; motion is let back for this part.
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await rename('Kira sözleşmesi — imzalı');
+    await expect(cell).toHaveAttribute('data-saved', '');
+    const fade = await fadeAtStart();
+    expect(fade.length).toBe(1200);
+    expect(fade.fill).toBe(fade.soft);
+    await cell.evaluate((element) => {
+      for (const each of element.getAnimations()) each.finish();
+    });
+    await expect(cell).not.toHaveAttribute('data-saved');
+
+    // Reduced motion: the fade has no length, so no fill shows, and the mark is gone at once.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await rename('Kira sözleşmesi — arşiv');
+    await expect(cell).not.toHaveAttribute('data-saved');
+    expect(await cell.evaluate((element) => getComputedStyle(element).animationDuration)).toBe(
+      '0s',
+    );
+
+    // Forced colours paint every ground the system's: the fade's first frame is the row's own ground under it, no fill seen.
+    await page.emulateMedia({ reducedMotion: 'no-preference', forcedColors: 'active' });
+    await rename('Kira sözleşmesi — son');
+    const forced = await fadeAtStart();
+    const ground = await cell.evaluate((element) => {
+      for (let up = element.parentElement; up !== null; up = up.parentElement) {
+        const fill = getComputedStyle(up).backgroundColor;
+        if (fill !== 'rgba(0, 0, 0, 0)') return fill;
+      }
+      return null;
+    });
+    expect(forced.fill).toBe(ground);
+    await page.emulateMedia({ forcedColors: 'none' });
   });
 
   test('a row is carried from its grip alone: pressed on its title it stays, and the grip lifts it', async ({

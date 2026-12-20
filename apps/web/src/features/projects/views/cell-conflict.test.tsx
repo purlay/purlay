@@ -13,6 +13,7 @@ import { IDS } from '../../../testing/fixtures';
 import { installDom } from '../../../testing/dom';
 import { person } from '../../../testing/user';
 import {
+  DOING,
   ITEMS,
   PROJECT_ID,
   clearToasts,
@@ -269,6 +270,32 @@ describe('a choice another person’s write of the same field refused, the perso
     const now = must(focused());
     expect(now).not.toBe(document.body);
     expect(now.closest('[role="treegrid"]')).not.toBeNull();
+    expect(world.updated).toHaveLength(1);
+    await leave(world);
+  });
+
+  test('a status chosen from its pill by the pointer asks too: the person is on the cell, whose pill holds the focus', async () => {
+    let sends = 0;
+    const world = await open({
+      path: EVERY_FIELD,
+      refuse: () => (sends++ === 0 ? STALE : false),
+      over: {
+        workItem: () => Promise.resolve(theirs({ priority: RAF.priority, statusId: DOING })),
+      },
+    });
+    const status = cellOf(rowOf(world, 'Raf montajı'), 'status');
+    await person().click(within(status).getByRole('button', { name: /^Status of Raf montajı/ }));
+    await person().click(within(await world.view.findByRole('menu')).getByText('Done'));
+    await settle();
+    const shown = must(dialog());
+    expect(said(shown, 'aria-labelledby')).toBe(
+      'Ayşe Yılmaz changed the status to In progress while you were editing',
+    );
+    expect(focused()?.textContent).toBe('Keep theirs');
+    expect(document.querySelector('[role="alert"]')).toBeNull();
+    await press('{Escape}');
+    expect(dialog()).toBeNull();
+    expect(focused()).toBe(cellOf(rowOf(world, 'Raf montajı'), 'status'));
     expect(world.updated).toHaveLength(1);
     await leave(world);
   });

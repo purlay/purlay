@@ -16,7 +16,7 @@ import { shortDay } from '../health-words';
 import { WorkButton } from '../parts/work-button';
 import { workMenuContentClasses } from '../parts/work-menu';
 import { CELL_EDITOR, isChosenColumn, type EditableColumn } from './cell-edit';
-import { EditorScope } from './cell-editor';
+import { EditorScope, onCell } from './cell-editor';
 import type { ProjectWork } from './project-views';
 
 /** What the dialog says: whose value stands, and that the person's was not saved. */
@@ -149,7 +149,7 @@ export const CellConflict = ({
             onOpenAutoFocus={(event) => {
               event.preventDefault();
               const cell = anchor.current?.parentElement;
-              if (cell !== undefined && cell !== null && cell === document.activeElement)
+              if (cell !== undefined && cell !== null && onCell(cell))
                 keep.current?.focus({ preventScroll: true });
             }}
             onCloseAutoFocus={(event) => {

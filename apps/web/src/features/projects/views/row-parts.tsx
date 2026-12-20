@@ -98,6 +98,7 @@ export const StatusMenu = ({
   // The status the menu was left on, held while it closes: the row draws the chosen status at once, and the menu's choices,
   // which are leaving, are not drawn again with it (D-369's budget).
   const [leaving, setLeaving] = useState<string | null>(null);
+  const pill = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!open) return;
     seen.current = item;
@@ -124,6 +125,9 @@ export const StatusMenu = ({
     if (chosen === undefined || chosen.id === item.statusId) return;
     setLeaving(item.statusId);
     onBeforeChange?.();
+    // The pill's own menu gives the focus back to the pill before the move is sent, not once its fade has run: an answer
+    // that comes sooner (another's write of the status, asked under the cell, spec §7.4) finds the person on their cell.
+    if (!openedByCell.current) pill.current?.focus({ preventScroll: true });
     move(item, chosen, seen.current);
   };
   const chooseNow = useRef(choose);
@@ -197,6 +201,7 @@ export const StatusMenu = ({
       }}
       trigger={
         <button
+          ref={pill}
           type="button"
           tabIndex={tabIndex}
           aria-haspopup="menu"

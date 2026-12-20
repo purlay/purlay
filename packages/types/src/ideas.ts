@@ -34,8 +34,8 @@ export const IDEA_OUTCOME_MAX = 1000;
 export const IDEA_REASON_MAX = 500;
 /** The ideas "similar" offers beside a title being typed: the closest three. */
 export const IDEA_SIMILAR_MAX = 3;
-/** The most digits an idea's number has, as an item's (`WORK_ITEM_KEY_PATTERN`). */
-const IDEA_NUMBER_DIGITS_MAX = 9;
+/** The largest number an idea has: nine digits, as an item's (`WORK_ITEM_KEY_PATTERN`). */
+const IDEA_NUMBER_MAX = 999_999_999;
 /** The key the contract and the web read: `F-59`. Never `F-0`, never a leading zero, upper case only. */
 export const IDEA_KEY_PATTERN = '^F-[1-9][0-9]{0,8}$';
 
@@ -488,9 +488,9 @@ export type AddIdeaNoteRequest = Static<typeof AddIdeaNoteRequest>;
 
 /** The key of the idea with this number: `F-59`. A number is a whole one from 1, the most digits a key holds. */
 export const ideaKey = (number: number): string => {
-  if (!Number.isInteger(number) || number < 1 || String(number).length > IDEA_NUMBER_DIGITS_MAX)
+  if (!Number.isInteger(number) || number < 1 || number > IDEA_NUMBER_MAX)
     throw new RangeError(
-      `An idea's number is a whole number from 1 to 999999999, not ${String(number)}`,
+      `An idea's number is a whole number from 1 to ${String(IDEA_NUMBER_MAX)}, not ${String(number)}`,
     );
   return `F-${String(number)}`;
 };
@@ -506,7 +506,7 @@ const SCORE_DECIMALS = 10;
 
 /**
  * Impact x Confidence / Effort, to one decimal (D-450): 0.3 for a 1, a 1 and a 3, to 9 for a 3, a 3 and a 1. The one place
- * of the formula. Every one of the twenty-seven scores reads differently at one decimal, so sorting by it loses no order.
+ * of the formula. Two scores that differ exactly still differ at one decimal, so rounding loses no order.
  */
 export const ideaScore = (impact: IdeaLevel, effort: IdeaLevel, confidence: IdeaLevel): number =>
   Math.round(((impact * confidence) / effort) * SCORE_DECIMALS) / SCORE_DECIMALS;

@@ -289,6 +289,32 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
         await page.keyboard.press('ArrowDown');
         await page.waitForTimeout(100);
       }
+      // A priority chosen in place (D-448, plan PR 9a), ten times down the column: Enter opens the cell's menu (to its frame),
+      // a digit chooses (Urgent, or None where it was Urgent), painted in the cell before the server answers.
+      const menuOpen: Latency[] = [];
+      const choicePainted: Latency[] = [];
+      for (let step = 0; step < 8; step++) {
+        const at = await page.evaluate(() => document.activeElement?.getAttribute('data-cell'));
+        if (at === 'priority') break;
+        await page.keyboard.press('ArrowRight');
+      }
+      for (let turn = 0; turn < 10; turn++) {
+        const row = `[role="row"][aria-rowindex="${String(firstIndex + 20 + turn)}"]`;
+        const urgent = `${row} [data-cell="priority"] .bg-solid-red-bg`;
+        await expect(page.locator(`${row} [data-cell="priority"]`)).toBeFocused();
+        // The menu is put outside the row, beside the page's other layers: found by itself.
+        await arm(page, '[data-cell-editor][role="menu"]');
+        await page.keyboard.press('Enter');
+        menuOpen.push(await taken(page));
+        const wasUrgent = (await page.locator(urgent).count()) > 0;
+        await arm(page, urgent, null, '', wasUrgent);
+        await page.keyboard.press(wasUrgent ? '0' : '1');
+        choicePainted.push(await taken(page));
+        await expect(page.getByRole('menu')).toBeHidden();
+        await page.waitForTimeout(150);
+        await page.keyboard.press('ArrowDown');
+        await page.waitForTimeout(100);
+      }
       // The focus back on the first row, as the drags below found it: the focused row stays drawn wherever the List scrolls,
       // so it would come first among the rows they pick in the page's order, and carry a row from deeper in the List.
       await page.keyboard.press('Escape');
@@ -489,6 +515,14 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
           toDocument: summary(cellSaved.map((one) => one.toDocument)),
           toFrame: summary(cellSaved.map((one) => one.toFrame)),
         },
+        menuOpen: {
+          toDocument: summary(menuOpen.map((one) => one.toDocument)),
+          toFrame: summary(menuOpen.map((one) => one.toFrame)),
+        },
+        choicePainted: {
+          toDocument: summary(choicePainted.map((one) => one.toDocument)),
+          toFrame: summary(choicePainted.map((one) => one.toFrame)),
+        },
         drag: framesOf(dragFrames, dragLong),
         sort: {
           toDocument: summary(sort.map((one) => one.toDocument)),
@@ -545,6 +579,12 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
         numbers.cellSaved.toDocument.p95,
         NEXT_FRAME_WORK_MS,
         'a cell saved: in the document',
+      );
+      underTheLine(numbers.menuOpen.toFrame.p95, EDITOR_MS, 'a cell’s menu: to its frame');
+      underTheLine(
+        numbers.choicePainted.toDocument.p95,
+        NEXT_FRAME_WORK_MS,
+        'a choice in a cell’s menu: in the document',
       );
     });
 

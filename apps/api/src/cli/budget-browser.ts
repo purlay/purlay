@@ -132,6 +132,17 @@ export const MEASURES = [
     file: 'projects-list-cpu4',
     at: ['cellSaved', 'toDocument', 'p50'],
   },
+  // A cell's menu at 4× CPU (D-448, plan PR 9a): opened by Enter, to the frame; a choice in it, painted before the server.
+  {
+    name: 'projects cell menu at 4× CPU, to the frame, median',
+    file: 'projects-list-cpu4',
+    at: ['menuOpen', 'toFrame', 'p50'],
+  },
+  {
+    name: 'projects cell choice at 4× CPU, to the document, median',
+    file: 'projects-list-cpu4',
+    at: ['choicePainted', 'toDocument', 'p50'],
+  },
   {
     name: 'projects sort of three keys at 4× CPU, to the frame, median',
     file: 'projects-list-cpu4',

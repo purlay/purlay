@@ -134,13 +134,17 @@ test.describe('acting on items', () => {
       .click();
     await expect.poll(async () => (await itemNow(first.id)).statusId).toBe(first.statusId);
 
+    // D: the due date's day picker in the row's Due cell (D-448), the focus on its day; Escape gives the cell the focus.
     await row.focus();
     await page.keyboard.press('d');
-    const panel = panelOf(page);
-    await expect(page.getByRole('dialog', { name: 'Due' }).locator('[data-day]:focus')).toHaveCount(
-      1,
-    );
+    await expect(page.locator('[data-cell-editor] [data-day]:focus')).toHaveCount(1);
+    await expect(page).not.toHaveURL(/[?&]item=/);
     await page.keyboard.press('Escape');
+    await expect(row.locator('[data-cell="due"]')).toBeFocused();
+    // Enter on the row opens the item; J and K walk the view's order in the panel.
+    await row.focus();
+    await page.keyboard.press('Enter');
+    const panel = panelOf(page);
     await panel.getByRole('textbox', { name: 'Title' }).focus();
     await panel.getByRole('textbox', { name: 'Title' }).blur();
     await page.keyboard.press('j');

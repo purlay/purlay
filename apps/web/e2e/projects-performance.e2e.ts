@@ -74,7 +74,16 @@ import { isNarrow, onEngine } from './support';
 const LINKS = 2_000;
 
 /** Each List and Board run at each speed, once without links and once with `LINKS` (G2: the chips are drawn on the rows). */
-const RUNS = PROFILES.flatMap((profile) => [0, LINKS].map((links) => ({ profile, links })));
+// DIAGNOSTIC (#2018, do not merge): the List at 1x CPU repeated, to catch the focus lost after the conflict's Escape.
+const DIAG_REPEATS = 5;
+const RUNS = PROFILES.flatMap((profile) =>
+  [0, LINKS].flatMap((links) => [
+    { profile, links, diag: '' },
+    ...(profile.cpu === 1 && links === 0
+      ? Array.from({ length: DIAG_REPEATS }, (_, n) => ({ profile, links, diag: ` (diag ${String(n + 1)})` }))
+      : []),
+  ]),
+);
 /** How a run says it has links, in its title. */
 const withLinks = (links: number): string =>
   links === 0 ? '' : `, with ${links.toLocaleString('en-US')} blocks links`;
@@ -164,8 +173,8 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
     test.skip(isNarrow(page), 'the budgets do not depend on the width; measured at the wide one');
   });
 
-  for (const { profile, links } of RUNS) {
-    test(`the List at ${String(profile.cpu)}× CPU${withLinks(links)}: the first panel, scrolling every branch open, a branch opened and closed, a status change, the panel again, the layout`, async ({
+  for (const { profile, links, diag } of RUNS) {
+    test(`the List at ${String(profile.cpu)}× CPU${withLinks(links)}: the first panel, scrolling every branch open, a branch opened and closed, a status change, the panel again, the layout${diag}`, async ({
       newcomer,
       world,
     }, info) => {
@@ -372,7 +381,81 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
       });
       // Ten rows further down, clear of the rows the drags below carry and pass over.
       for (let turn = 0; turn < 10; turn++) await page.keyboard.press('ArrowDown');
-      for (let turn = 0; turn < 10; turn++) {
+      // DIAGNOSTIC (#2018): every focus move, key and layer of the block, read back where the cell's focus is lost.
+      await page.evaluate(() => {
+        const log: string[] = [];
+        const held = window as unknown as { __diag: { log: string[]; stop: () => void } };
+        const name = (node: EventTarget | null): string => {
+          if (node === window) return 'window';
+          if (node === document) return 'document';
+          if (!(node instanceof Element)) return String(node);
+          const rowIndex = node.closest('[aria-rowindex]')?.getAttribute('aria-rowindex') ?? '-';
+          return `${node.tagName.toLowerCase()}[role=${node.getAttribute('role') ?? ''} cell=${node.getAttribute('data-cell') ?? ''} row=${rowIndex} tabindex=${node.getAttribute('tabindex') ?? ''} connected=${String(node.isConnected)} text=${(node.textContent ?? '').slice(0, 24)}]`;
+        };
+        const at = (): string => performance.now().toFixed(1);
+        const listeners: [EventTarget, string, EventListener][] = [];
+        const listen = (target: EventTarget, type: string): void => {
+          const listener: EventListener = (event) => {
+            const extra =
+              event instanceof FocusEvent
+                ? ` related=${name(event.relatedTarget)}`
+                : event instanceof KeyboardEvent
+                  ? ` key=${event.key} prevented=${String(event.defaultPrevented)}`
+                  : '';
+            log.push(`${at()} ${type} ${name(event.target)}${extra} active=${name(document.activeElement)}`);
+          };
+          target.addEventListener(type, listener, true);
+          listeners.push([target, type, listener]);
+        };
+        for (const type of ['focusin', 'focusout', 'keydown', 'keyup']) listen(document, type);
+        listen(window, 'blur');
+        listen(window, 'focus');
+        const layers = '[role="alertdialog"], [role="menu"], [role="alert"]';
+        const watch = new MutationObserver((records) => {
+          for (const record of records) {
+            for (const node of record.addedNodes)
+              if (node instanceof Element && (node.matches(layers) || node.querySelector(layers) !== null))
+                log.push(`${at()} added ${name(node.matches(layers) ? node : node.querySelector(layers))} active=${name(document.activeElement)}`);
+            for (const node of record.removedNodes) {
+              if (!(node instanceof Element)) continue;
+              const removed = node.matches(layers) ? node : node.querySelector(layers);
+              if (removed !== null) log.push(`${at()} removed ${name(removed)} active=${name(document.activeElement)}`);
+              if (node.matches('[data-cell="priority"], [role="row"]') || node.querySelector('[data-cell="priority"]') !== null)
+                log.push(`${at()} removed-cell ${name(node)} active=${name(document.activeElement)}`);
+            }
+          }
+        });
+        watch.observe(document.body, { subtree: true, childList: true });
+        held.__diag = {
+          log,
+          stop: (): void => {
+            watch.disconnect();
+            for (const [target, type, listener] of listeners) target.removeEventListener(type, listener, true);
+          },
+        };
+      });
+      const diagState = (selector: string): Promise<string> =>
+        page.evaluate((cellSelector) => {
+          const held = window as unknown as { __diag: { log: string[] } };
+          const active = document.activeElement;
+          const cellNow = document.querySelector(cellSelector);
+          const describe = (node: Element | null): string =>
+            node === null
+              ? 'null'
+              : `${node.tagName.toLowerCase()}[role=${node.getAttribute('role') ?? ''} cell=${node.getAttribute('data-cell') ?? ''} row=${node.closest('[aria-rowindex]')?.getAttribute('aria-rowindex') ?? '-'} tabindex=${node.getAttribute('tabindex') ?? ''} connected=${String(node.isConnected)} text=${(node.textContent ?? '').slice(0, 24)}]`;
+          return [
+            `ACTIVE ${describe(active)} hasFocus=${String(document.hasFocus())} visibility=${document.visibilityState}`,
+            `CELL ${describe(cellNow)}`,
+            `DIALOGS ${String(document.querySelectorAll('[role="alertdialog"]').length)} MENUS ${String(document.querySelectorAll('[role="menu"]').length)} ALERTS ${[...document.querySelectorAll('[role="alert"]')].map((each) => (each.textContent ?? '').slice(0, 60)).join(' | ')}`,
+            `TABSTOPS ${[...document.querySelectorAll('[role="treegrid"] [tabindex="0"]')].map(describe).join(' ; ')}`,
+            ...held.__diag.log.slice(-80),
+          ].join('\n');
+        }, selector);
+      const lost: string[] = [];
+      for (let turn = 0; turn < 30; turn++) {
+        await page.evaluate(() => {
+          (window as unknown as { __diag: { log: string[] } }).__diag.log.length = 0;
+        });
         const row = `[role="row"][aria-rowindex="${String(firstIndex + 40 + turn)}"]`;
         const cell = page.locator(`${row} [data-cell="priority"]`);
         await expect(cell).toBeFocused();
@@ -390,12 +473,27 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
           }, opened.toFrame),
         );
         await page.keyboard.press('Escape');
+        const rightAfter = await diagState(`${row} [data-cell="priority"]`);
         await expect(page.getByRole('alertdialog')).toHaveCount(0);
-        await expect(cell).toBeFocused();
+        try {
+          await expect(cell).toBeFocused({ timeout: 3000 });
+        } catch {
+          const later = await diagState(`${row} [data-cell="priority"]`);
+          const report = `turn ${String(turn)} row ${row}\n--- right after Escape\n${rightAfter}\n--- 3 s later\n${later}`;
+          lost.push(report);
+          console.log(`DIAG #2018 focus lost\n${report}`);
+          await test.info().attach(`diag-2018-turn-${String(turn)}`, { body: report, contentType: 'text/plain' });
+          // Back on the cell, so the next turns go on collecting.
+          await cell.focus();
+        }
         await page.waitForTimeout(150);
         await page.keyboard.press('ArrowDown');
         await page.waitForTimeout(100);
       }
+      await page.evaluate(() => {
+        (window as unknown as { __diag: { stop: () => void } }).__diag.stop();
+      });
+      expect(lost, `DIAG #2018: the cell's focus lost after Escape in ${String(lost.length)} of 30 turns`).toEqual([]);
       await page.unroute('**/api/workspaces/*/work-items/*');
       // The focus back on the first row, as the drags below found it: the focused row stays drawn wherever the List scrolls,
       // so it would come first among the rows they pick in the page's order, and carry a row from deeper in the List. The
@@ -682,6 +780,8 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
       );
     });
 
+    // DIAGNOSTIC (#2018): the repeats are the List's alone.
+    if (diag !== '') continue;
     // The saved views are measured on their own project, once at each speed.
     if (links === 0) {
       test(`a view change at ${String(profile.cpu)}× CPU: thirteen saved views, the line sliding and the content moving (views spec §8)`, async ({

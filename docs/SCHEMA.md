@@ -3611,6 +3611,153 @@ CREATE TABLE work_item_labels (
 );
 CREATE INDEX idx_work_item_labels_label     ON work_item_labels (label_id);       -- the snapshot's read, a label's delete
 CREATE INDEX idx_work_item_labels_workspace ON work_item_labels (workspace_id);   -- the export, the purge
+
+-- projects/0030 (Fikirler): ideas and bugs people capture, the decisions on them, and the work they became. Eight new tables,
+-- no existing table changed. What is stored is what a person set (status, score, decision); the stage shown after a Yap
+-- (Planlandı, Sürüyor, Yayında, Durdu) is derived from the linked work and never stored. Every row names its idea with the
+-- idea's workspace, and a work item with its own, so a row of another workspace is unrepresentable. The way back DELETES EVERY
+-- IDEA (the header of the file, docs/runbooks/migrations-0.19.0.md).
+CREATE TABLE idea_counters (                 -- the last F-n given in a workspace; the API's one upsert takes the next
+    workspace_id UUID PRIMARY KEY REFERENCES workspaces(id) ON DELETE CASCADE,
+    last_number  INTEGER NOT NULL DEFAULT 0 CHECK (last_number >= 0)
+);
+
+CREATE TABLE ideas (
+    id                UUID PRIMARY KEY,                      -- UUIDv7 made by the client: a repeated capture names it
+    workspace_id      UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    number            INTEGER NOT NULL CHECK (number > 0),   -- F-<number>, never given twice, a deleted idea's included
+    kind              TEXT NOT NULL CHECK (kind IN ('idea', 'bug')),
+    title             TEXT NOT NULL CHECK (char_length(title) BETWEEN 1 AND 200),
+    note              TEXT CHECK (note IS NULL OR char_length(note) BETWEEN 1 AND 10000),
+    severity          TEXT CHECK (severity IN ('low', 'medium', 'high', 'critical')),   -- NULL: Belirtilmedi
+    environment       TEXT CHECK (environment IS NULL OR char_length(environment) BETWEEN 1 AND 200),
+    steps             TEXT[] CHECK (steps IS NULL OR cardinality(steps) BETWEEN 1 AND 20),
+    expected          TEXT CHECK (expected IS NULL OR char_length(expected) BETWEEN 1 AND 1000),
+    actual            TEXT CHECK (actual IS NULL OR char_length(actual) BETWEEN 1 AND 1000),
+    source            TEXT NOT NULL CHECK (source IN ('web', 'phone', 'chat', 'share', 'cli', 'agent')),
+    source_message_id UUID,                                  -- chat's message, no key across modules
+    status            TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'evaluating', 'decided', 'merged')),
+    impact            SMALLINT CHECK (impact BETWEEN 1 AND 3),
+    effort            SMALLINT CHECK (effort BETWEEN 1 AND 3),
+    confidence        SMALLINT CHECK (confidence BETWEEN 1 AND 3),
+    scored_by         UUID REFERENCES users(id) ON DELETE SET NULL,
+    scored_at         TIMESTAMPTZ,
+    decision          TEXT CHECK (decision IN ('do', 'later', 'no')),
+    decision_reason   TEXT CHECK (decision_reason IS NULL OR char_length(decision_reason) BETWEEN 1 AND 500),
+    decided_by        UUID REFERENCES users(id) ON DELETE SET NULL,
+    decided_at        TIMESTAMPTZ,
+    revisit_on        DATE,                                  -- the workspace's day Sonra returns on
+    returned_at       TIMESTAMPTZ,                           -- when it last came back from Sonra
+    merged_into_id    UUID,
+    author_id         UUID REFERENCES users(id) ON DELETE SET NULL,   -- an erased account stays, anonymised
+    created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT ideas_workspace_number UNIQUE (workspace_id, number),
+    CONSTRAINT ideas_workspace_idea UNIQUE (workspace_id, id),       -- what every other row of Fikirler names
+    CONSTRAINT ideas_bug_fields_on_bugs CHECK (kind = 'bug' OR (severity IS NULL AND environment IS NULL
+        AND steps IS NULL AND expected IS NULL AND actual IS NULL)),
+    CONSTRAINT ideas_source_message CHECK ((source = 'chat') = (source_message_id IS NOT NULL)),
+    CONSTRAINT ideas_score_whole CHECK ((impact IS NULL) = (effort IS NULL) AND (impact IS NULL) = (confidence IS NULL)
+        AND (impact IS NULL) = (scored_at IS NULL)),                  -- a score is whole or absent
+    CONSTRAINT ideas_decided_has_decision CHECK ((status = 'decided') = (decision IS NOT NULL)),
+    CONSTRAINT ideas_decision_dated CHECK ((decision IS NULL) = (decided_at IS NULL)),
+    CONSTRAINT ideas_reason_on_later_and_no CHECK (decision IS NULL OR decision = 'do' OR decision_reason IS NOT NULL),
+    CONSTRAINT ideas_later_has_day CHECK ((decision IS NOT DISTINCT FROM 'later') = (revisit_on IS NOT NULL)),
+    CONSTRAINT ideas_merged_has_target CHECK ((status = 'merged') = (merged_into_id IS NOT NULL)),
+    CONSTRAINT ideas_not_merged_into_itself CHECK (merged_into_id <> id),
+    CONSTRAINT ideas_merged_into_fkey                                -- NO ACTION: an idea others merged into is not deleted
+        FOREIGN KEY (workspace_id, merged_into_id) REFERENCES ideas(workspace_id, id)
+);
+CREATE INDEX idx_ideas_author ON ideas (author_id) WHERE author_id IS NOT NULL;
+CREATE INDEX idx_ideas_scored_by ON ideas (scored_by) WHERE scored_by IS NOT NULL;
+CREATE INDEX idx_ideas_decided_by ON ideas (decided_by) WHERE decided_by IS NOT NULL;
+CREATE INDEX idx_ideas_later ON ideas (revisit_on) WHERE decision = 'later';          -- what `return:later` reads
+CREATE UNIQUE INDEX uq_ideas_source_message ON ideas (workspace_id, source_message_id)  -- one idea a chat message
+    WHERE source_message_id IS NOT NULL;
+
+CREATE TABLE idea_votes (                    -- idea_followers and idea_views: the same shape, one row a person an idea
+    workspace_id UUID NOT NULL,
+    idea_id      UUID NOT NULL,
+    user_id      UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (idea_id, user_id),
+    CONSTRAINT idea_votes_idea_fkey FOREIGN KEY (workspace_id, idea_id) REFERENCES ideas(workspace_id, id) ON DELETE CASCADE
+);
+CREATE INDEX idx_idea_votes_workspace ON idea_votes (workspace_id);
+CREATE INDEX idx_idea_votes_user ON idea_votes (user_id);
+
+CREATE TABLE idea_followers (
+    workspace_id UUID NOT NULL,
+    idea_id      UUID NOT NULL,
+    user_id      UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (idea_id, user_id),
+    CONSTRAINT idea_followers_idea_fkey FOREIGN KEY (workspace_id, idea_id) REFERENCES ideas(workspace_id, id) ON DELETE CASCADE
+);
+CREATE INDEX idx_idea_followers_workspace ON idea_followers (workspace_id);
+CREATE INDEX idx_idea_followers_user ON idea_followers (user_id);
+
+CREATE TABLE idea_views (                    -- seen_at is what the deciders' rail count reads
+    workspace_id UUID NOT NULL,
+    idea_id      UUID NOT NULL,
+    user_id      UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    seen_at      TIMESTAMPTZ NOT NULL,
+    PRIMARY KEY (idea_id, user_id),
+    CONSTRAINT idea_views_idea_fkey FOREIGN KEY (workspace_id, idea_id) REFERENCES ideas(workspace_id, id) ON DELETE CASCADE
+);
+CREATE INDEX idx_idea_views_workspace ON idea_views (workspace_id);
+CREATE INDEX idx_idea_views_user ON idea_views (user_id);
+
+CREATE TABLE idea_notes (                    -- the notes under an idea, as an item's comments
+    id           UUID PRIMARY KEY,                           -- UUIDv7 made by the client
+    workspace_id UUID NOT NULL,
+    idea_id      UUID NOT NULL,
+    author_id    UUID REFERENCES users(id) ON DELETE SET NULL,
+    body         TEXT NOT NULL CHECK (char_length(body) BETWEEN 1 AND 10000),
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    edited_at    TIMESTAMPTZ,
+    CONSTRAINT idea_notes_idea_fkey FOREIGN KEY (workspace_id, idea_id) REFERENCES ideas(workspace_id, id) ON DELETE CASCADE
+);
+CREATE INDEX idx_idea_notes_idea ON idea_notes (idea_id, id);
+CREATE INDEX idx_idea_notes_workspace ON idea_notes (workspace_id);
+CREATE INDEX idx_idea_notes_author ON idea_notes (author_id) WHERE author_id IS NOT NULL;
+
+CREATE TABLE idea_events (                   -- the idea's history, append-only
+    id            UUID PRIMARY KEY,
+    workspace_id  UUID NOT NULL,
+    idea_id       UUID NOT NULL,
+    occurred_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    kind          TEXT NOT NULL CHECK (kind IN ('captured', 'edited', 'scored', 'decided', 'decision_changed', 'returned',
+                      'reconsidered', 'merged_into', 'merged_from', 'converted', 'shipped', 'github_opened', 'undone')),
+    actor_id      UUID REFERENCES users(id) ON DELETE SET NULL,  -- NULL for the worker's return
+    from_value    TEXT CHECK (from_value IS NULL OR char_length(from_value) <= 40),
+    to_value      TEXT CHECK (to_value IS NULL OR char_length(to_value) <= 40),
+    reason        TEXT CHECK (reason IS NULL OR char_length(reason) BETWEEN 1 AND 500),
+    other_idea_id UUID,                                       -- merge partner, kept by id without a key
+    work_item_id  UUID,                                       -- converted or reopened work, kept by id without a key
+    undo_state    JSONB,                                      -- what Geri al puts back
+    dedupe_key    TEXT UNIQUE,                                -- 'returned:<idea>:<day>', 'shipped:<idea>'
+    CONSTRAINT idea_events_idea_fkey FOREIGN KEY (workspace_id, idea_id) REFERENCES ideas(workspace_id, id) ON DELETE CASCADE
+);
+CREATE INDEX idx_idea_events_idea ON idea_events (idea_id, occurred_at);
+CREATE INDEX idx_idea_events_workspace ON idea_events (workspace_id);
+CREATE INDEX idx_idea_events_actor ON idea_events (actor_id) WHERE actor_id IS NOT NULL;
+
+CREATE TABLE idea_work_items (               -- the work an idea became; a work item belongs to at most one idea
+    workspace_id UUID NOT NULL,
+    idea_id      UUID NOT NULL,
+    work_item_id UUID NOT NULL,
+    created_by   UUID REFERENCES users(id) ON DELETE SET NULL,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (idea_id, work_item_id),
+    CONSTRAINT idea_work_items_one_idea UNIQUE (work_item_id),
+    CONSTRAINT idea_work_items_idea_fkey
+        FOREIGN KEY (workspace_id, idea_id) REFERENCES ideas(workspace_id, id) ON DELETE CASCADE,
+    CONSTRAINT idea_work_items_item_fkey
+        FOREIGN KEY (workspace_id, work_item_id) REFERENCES work_items(workspace_id, id) ON DELETE CASCADE
+);
+CREATE INDEX idx_idea_work_items_workspace ON idea_work_items (workspace_id);
+CREATE INDEX idx_idea_work_items_created_by ON idea_work_items (created_by) WHERE created_by IS NOT NULL;
 ```
 
 ## 8. GitHub Integration
@@ -5208,6 +5355,7 @@ projects/0026_projects_my_work_placements.sql my_work_placements, its keys and i
 projects/0027_projects_item_references.sql work_item_references, its keys and indexes; a new table, no backfill; the way back in its header  (D-391)
 projects/0028_projects_status_wip.sql      project_statuses' wip_limit and wip_mode, and teal and pink tones; expand only, no backfill; the way back in its header and docs/runbooks/migrations-0.10.3.md  (D-396)
 projects/0029_projects_labels.sql          project_labels and work_item_labels, their keys and indexes, and projects' unique (workspace_id, id); new tables, no backfill; the way back (which deletes every label) in its header and docs/runbooks/migrations-0.16.0.md  (D-439)
+projects/0030_projects_ideas.sql           idea_counters, ideas, idea_votes, idea_followers, idea_views, idea_notes, idea_events and idea_work_items, their composite workspace keys and indexes; new tables, no existing table changed, no backfill; the way back (which deletes every idea) in its header and docs/runbooks/migrations-0.19.0.md
 ```
 
 Unapplied numbers have moved several times: up by one when the administration migration was inserted,

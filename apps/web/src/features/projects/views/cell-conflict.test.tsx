@@ -62,6 +62,9 @@ const ontoCell = async (row: HTMLElement, column: string): Promise<void> => {
   expect(focused()?.getAttribute('data-cell')).toBe(column);
 };
 const dialog = (): HTMLElement | null => document.querySelector('[role="alertdialog"]');
+/** The item whose row has the focus, on the row itself or on one of its cells. */
+const rowWithFocus = (): string | null =>
+  focused()?.closest('[data-item-id]')?.getAttribute('data-item-id') ?? null;
 /** An element's name or description, from the element its `aria-*` names. */
 const said = (element: HTMLElement, by: 'aria-labelledby' | 'aria-describedby'): string =>
   document.getElementById(element.getAttribute(by) ?? '')?.textContent ?? '';
@@ -353,6 +356,40 @@ describe('a choice refused that way after the person moved on', () => {
       request: { priority: 'low', expectedUpdatedAt: THEIR_TIME },
     });
     expect(document.querySelector('[role="alert"]')).toBeNull();
+    // The line gone with the button pressed on it, the focus goes to the item's row above it (the cell the keys walk), never the
+    // page's body.
+    expect(rowWithFocus()).toBe(id(6));
+    await leave(world);
+  });
+
+  test('Keep theirs pressed on the line keeps theirs, and the focus goes to the item’s row', async () => {
+    let sends = 0;
+    let answer: (item: WorkItem) => void = () => undefined;
+    const world = await open({
+      path: EVERY_FIELD,
+      refuse: () => (sends++ === 0 ? STALE : false),
+      over: {
+        workItem: () =>
+          new Promise<WorkItem>((resolve) => {
+            answer = resolve;
+          }),
+      },
+    });
+    await chooseLow(rowOf(world, 'Raf montajı'));
+    await press('{ArrowDown}');
+    await act(async () => {
+      answer(theirs());
+      await Promise.resolve();
+    });
+    await settle();
+    const line = must(document.querySelector<HTMLElement>('[role="alert"]'));
+    act(() => {
+      within(line).getByRole('button', { name: 'Keep theirs' }).focus();
+    });
+    await press('{Enter}');
+    expect(document.querySelector('[role="alert"]')).toBeNull();
+    expect(world.updated).toHaveLength(1);
+    expect(rowWithFocus()).toBe(id(6));
     await leave(world);
   });
 });

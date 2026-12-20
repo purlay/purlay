@@ -16,7 +16,7 @@ import { shortDay } from '../health-words';
 import { WorkButton } from '../parts/work-button';
 import { workMenuContentClasses } from '../parts/work-menu';
 import { CELL_EDITOR, isChosenColumn, type EditableColumn } from './cell-edit';
-import { EditorScope, onCell } from './cell-editor';
+import { EditorScope, isOnCell } from './cell-editor';
 import type { ProjectWork } from './project-views';
 
 /** What the dialog says: whose value stands, and that the person's was not saved. */
@@ -109,10 +109,13 @@ const CARD_GAP_PX = lengthPx['space-1'];
 const CARD_EDGE_PX = lengthPx['space-2'];
 
 export const CellConflict = ({
+  column,
   words,
   onKeep,
   onUseMine,
 }: {
+  /** The cell's column: what counts as the person being on it (`isOnCell`). */
+  readonly column: EditableColumn;
   readonly words: ConflictWords;
   /** Keep theirs: nothing is sent, their value stays. */
   readonly onKeep: (how: ConflictEnd) => void;
@@ -149,7 +152,7 @@ export const CellConflict = ({
             onOpenAutoFocus={(event) => {
               event.preventDefault();
               const cell = anchor.current?.parentElement;
-              if (cell !== undefined && cell !== null && onCell(cell))
+              if (cell !== undefined && cell !== null && isOnCell(cell, column))
                 keep.current?.focus({ preventScroll: true });
             }}
             onCloseAutoFocus={(event) => {

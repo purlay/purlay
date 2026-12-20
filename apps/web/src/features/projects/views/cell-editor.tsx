@@ -25,9 +25,11 @@ import { WorkGlyph } from '../parts/work-glyph';
 import { workMenuContentClasses } from '../parts/work-menu';
 import {
   CELL_EDITOR,
+  isChosenColumn,
   readEstimateDraft,
   readTitle,
   type CellSave,
+  type EditableColumn,
   type EditEnd,
 } from './cell-edit';
 
@@ -36,12 +38,15 @@ export const inCellEditor = (target: EventTarget | null): boolean =>
   target instanceof Element && target.closest(`[${CELL_EDITOR}]`) !== null;
 
 /**
- * Whether the person is on a cell: the focus on it or on what it holds (the status's pill, which its own menu gives the focus
- * back to), but not in an editor of it open again, which is being typed in.
+ * Whether the person is on a cell: the focus on it, or, in a cell chosen from, on the value it holds (the status's pill, which
+ * its own menu gives the focus back to). Not in an editor of it open again, nor on a typed cell's own buttons (the title's
+ * quick actions): the person has gone on from what they typed.
  */
-export const onCell = (cell: Element): boolean => {
+export const isOnCell = (cell: Element, column: EditableColumn): boolean => {
   const focused = document.activeElement;
-  return focused !== null && cell.contains(focused) && !inCellEditor(focused);
+  if (focused === null) return false;
+  if (focused === cell) return true;
+  return isChosenColumn(column) && cell.contains(focused) && !inCellEditor(focused);
 };
 
 export interface CellEditorProps {

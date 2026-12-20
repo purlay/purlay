@@ -285,7 +285,12 @@ export const RowBody = memo(function RowBody({
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-2 bottom-1 h-0-5 rounded-pill bg-danger-text"
         />
-        <CellConflict words={conflict.words} onKeep={conflict.keep} onUseMine={conflict.useMine} />
+        <CellConflict
+          column={conflict.column}
+          words={conflict.words}
+          onKeep={conflict.keep}
+          onUseMine={conflict.useMine}
+        />
       </>
     ) : null;
   /** Whether this person edits the column's cells in place here (a desk's row, with the right to). */

@@ -33,6 +33,8 @@ export type NotificationLevel = "all" | "mentions" | "none";
 
 export type NotificationType = "channel_message" | "direct_message" | "mention" | "reminder" | "thread_reply" | "thread_resolved";
 
+export type Numeric = ColumnType<string, number | string, number | string>;
+
 export type ProjectEventCause = "due_moved" | "item_overdue" | "item_reopened" | "items_done" | "no_items" | "project_overdue" | "project_window" | "stage_closed" | "stage_overdue" | "stage_window";
 
 export type ProjectEventHealth = "at_risk" | "done" | "empty" | "late" | "on_track";
@@ -784,6 +786,35 @@ export interface ProjectEventsSince {
   recorded_since: Generated<Timestamp>;
 }
 
+export interface ProjectFieldOptions {
+  created_at: Generated<Timestamp>;
+  field_id: string;
+  id: string;
+  kind: string;
+  name: string;
+  name_key: string;
+  position: number;
+  tone: string;
+  updated_at: Generated<Timestamp>;
+  workspace_id: string;
+}
+
+export interface ProjectFields {
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  currency: string | null;
+  decimals: number | null;
+  id: string;
+  kind: string;
+  name: string;
+  name_key: string;
+  number_format: string | null;
+  position: number;
+  project_id: string;
+  updated_at: Generated<Timestamp>;
+  workspace_id: string;
+}
+
 export interface ProjectLabels {
   created_at: Generated<Timestamp>;
   created_by: string | null;
@@ -1232,6 +1263,28 @@ export interface WorkItemComments {
   id: string;
   item_id: string;
   kind: Generated<WorkItemCommentKind>;
+  workspace_id: string;
+}
+
+export interface WorkItemFieldChoices {
+  field_id: string;
+  kind: string;
+  option_id: string;
+  position: number;
+  project_id: string;
+  work_item_id: string;
+  workspace_id: string;
+}
+
+export interface WorkItemFieldValues {
+  date_value: Timestamp | null;
+  field_id: string;
+  kind: string;
+  number_value: Numeric | null;
+  project_id: string;
+  text_value: string | null;
+  user_id: string | null;
+  work_item_id: string;
   workspace_id: string;
 }
 
@@ -1873,6 +1926,8 @@ export interface DB {
   pinned_messages: PinnedMessages;
   project_events: ProjectEvents;
   project_events_since: ProjectEventsSince;
+  project_field_options: ProjectFieldOptions;
+  project_fields: ProjectFields;
   project_labels: ProjectLabels;
   project_saved_views: ProjectSavedViews;
   project_statuses: ProjectStatuses;
@@ -1907,6 +1962,8 @@ export interface DB {
   webhook_deliveries: WebhookDeliveries;
   webhook_delivery_attempts: WebhookDeliveryAttempts;
   work_item_comments: WorkItemComments;
+  work_item_field_choices: WorkItemFieldChoices;
+  work_item_field_values: WorkItemFieldValues;
   work_item_followers: WorkItemFollowers;
   work_item_labels: WorkItemLabels;
   work_item_links: WorkItemLinks;

@@ -1,7 +1,7 @@
 /**
  * What the tests that walk every module need of projects (`MODULES.md` §9): `seedLifecycle` writes a row of each table it owns
  * into a workspace — a project with its type and status, two items in it with a comment and a link between them, a line of its
- * recorded week, a shared view, a label worn by an item, an idea that became the first item, and a template — so that erasure, purge and export
+ * recorded week, a shared view, a label worn by an item, two fields the first item holds values in, an idea that became the first item, and a template — so that erasure, purge and export
  * are proven on something (`module-lifecycle.integration.test.ts` finds this file by its folder). The rows name nobody: what
  * projects keeps of a person is seeded by that test's own probe. Test code: nothing in the product imports it.
  */
@@ -197,6 +197,72 @@ export const seedLifecycle = async (
       project_id: projectId,
       work_item_id: itemId,
       label_id: labelId,
+      position: 0,
+    })
+    .execute();
+  // Two fields of the project (D-457), made by nobody known: a text the first item holds a value in, and a select with one
+  // option it ticks. No person field: a value of one names a person, which that test's own probe seeds.
+  const [textFieldId, selectFieldId, optionId] = [
+    newId(SEEDED_AT),
+    newId(SEEDED_AT),
+    newId(SEEDED_AT),
+  ];
+  await transaction
+    .insertInto('project_fields')
+    .values([
+      {
+        id: textFieldId,
+        ...inWorkspace,
+        project_id: projectId,
+        name: 'seeded text',
+        name_key: 'seeded text',
+        kind: 'text',
+        position: 0,
+      },
+      {
+        id: selectFieldId,
+        ...inWorkspace,
+        project_id: projectId,
+        name: 'seeded select',
+        name_key: 'seeded select',
+        kind: 'select',
+        position: 1,
+      },
+    ])
+    .execute();
+  await transaction
+    .insertInto('project_field_options')
+    .values({
+      id: optionId,
+      ...inWorkspace,
+      field_id: selectFieldId,
+      kind: 'select',
+      name: 'seeded option',
+      name_key: 'seeded option',
+      tone: 'neutral',
+      position: 0,
+    })
+    .execute();
+  await transaction
+    .insertInto('work_item_field_values')
+    .values({
+      ...inWorkspace,
+      project_id: projectId,
+      work_item_id: itemId,
+      field_id: textFieldId,
+      kind: 'text',
+      text_value: 'seeded for the lifecycle',
+    })
+    .execute();
+  await transaction
+    .insertInto('work_item_field_choices')
+    .values({
+      ...inWorkspace,
+      project_id: projectId,
+      work_item_id: itemId,
+      field_id: selectFieldId,
+      kind: 'select',
+      option_id: optionId,
       position: 0,
     })
     .execute();

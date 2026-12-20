@@ -1694,6 +1694,89 @@ const KEPT_PROBES: Readonly<Record<Table, Probe>> = {
       })
       .execute();
   }),
+  // A field ada made stays the project's, under the anonymised account (D-457, `projects/0031`).
+  project_fields: by('project_fields', 'created_by', adas, async (db, world) => {
+    await db
+      .insertInto('project_fields')
+      .values({
+        id: anId(),
+        workspace_id: world.workspaceId,
+        project_id: await aProject(db, world),
+        name: 'Ada’s field',
+        name_key: 'ada’s field',
+        kind: 'checkbox',
+        position: 0,
+        created_by: world.adaId,
+      })
+      .execute();
+  }),
+  // A person field that names ada keeps naming her, as the anonymised account: a record of the work (D-457 point 10).
+  work_item_field_values: by('work_item_field_values', 'user_id', adas, async (db, world) => {
+    const [project, type, status, item, field] = [anId(), anId(), anId(), anId(), anId()];
+    await db
+      .insertInto('projects')
+      .values({ id: project, workspace_id: world.workspaceId, name: 'fielded', key: 'FLD' })
+      .execute();
+    await db
+      .insertInto('project_types')
+      .values({
+        id: type,
+        workspace_id: world.workspaceId,
+        project_id: project,
+        name: 'Task',
+        position: 0,
+        glyph: 'task',
+      })
+      .execute();
+    await db
+      .insertInto('project_statuses')
+      .values({
+        id: status,
+        workspace_id: world.workspaceId,
+        project_id: project,
+        name: 'To do',
+        position: 0,
+        category: 'open',
+      })
+      .execute();
+    await db
+      .insertInto('work_items')
+      .values({
+        id: item,
+        workspace_id: world.workspaceId,
+        title: 'reviewed',
+        project_id: project,
+        number: 1,
+        rank: 'V',
+        type_id: type,
+        status_id: status,
+        created_by: null,
+      })
+      .execute();
+    await db
+      .insertInto('project_fields')
+      .values({
+        id: field,
+        workspace_id: world.workspaceId,
+        project_id: project,
+        name: 'Reviewer',
+        name_key: 'reviewer',
+        kind: 'person',
+        position: 0,
+      })
+      .execute();
+    await db
+      .insertInto('work_item_field_values')
+      .values({
+        workspace_id: world.workspaceId,
+        project_id: project,
+        work_item_id: item,
+        field_id: field,
+        kind: 'person',
+        user_id: world.adaId,
+      })
+      .execute();
+  }),
   // What ada captured, noted, decided or linked on an idea stays the team's, under the anonymised account (`projects/0030`).
   ideas: by('ideas', 'author_id', adas, async (db, world) => {
     await anIdea(db, world, { author_id: world.adaId });

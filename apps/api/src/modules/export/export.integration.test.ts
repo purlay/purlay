@@ -220,6 +220,72 @@ const fill = async (
       position: 0,
     })
     .execute();
+  // Two fields the author made in the project, a select with an option the first item ticks and a person field that names the
+  // other on it, so the export names the person a value holds (D-457).
+  const stage = messageId(next());
+  const open = messageId(next());
+  const reviewer = messageId(next());
+  await db
+    .insertInto('project_fields')
+    .values([
+      {
+        id: stage,
+        ...inWorkspace,
+        project_id: project,
+        name: 'Aşama',
+        name_key: 'aşama',
+        kind: 'select',
+        position: 0,
+        created_by: author.userId,
+      },
+      {
+        id: reviewer,
+        ...inWorkspace,
+        project_id: project,
+        name: 'Gözden geçiren',
+        name_key: 'gözden geçiren',
+        kind: 'person',
+        position: 1,
+        created_by: author.userId,
+      },
+    ])
+    .execute();
+  await db
+    .insertInto('project_field_options')
+    .values({
+      id: open,
+      ...inWorkspace,
+      field_id: stage,
+      kind: 'select',
+      name: 'Açık',
+      name_key: 'açık',
+      tone: 'green',
+      position: 0,
+    })
+    .execute();
+  await db
+    .insertInto('work_item_field_choices')
+    .values({
+      ...inWorkspace,
+      project_id: project,
+      work_item_id: item,
+      field_id: stage,
+      kind: 'select',
+      option_id: open,
+      position: 0,
+    })
+    .execute();
+  await db
+    .insertInto('work_item_field_values')
+    .values({
+      ...inWorkspace,
+      project_id: project,
+      work_item_id: item,
+      field_id: reviewer,
+      kind: 'person',
+      user_id: member(room, other).userId,
+    })
+    .execute();
   // An idea the author captured and the other decided, with its number, a vote, a follow, a note, its history and the item it
   // became; and the other's seen mark, which is theirs alone and so in their own export, not here (D-450).
   const idea = messageId(next());
@@ -1137,6 +1203,8 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       'outgoing_webhooks.ndjson',
       'pinned_messages.ndjson',
       'project_events.ndjson',
+      'project_field_options.ndjson',
+      'project_fields.ndjson',
       'project_labels.ndjson',
       'project_saved_views.ndjson',
       'project_statuses.ndjson',
@@ -1146,6 +1214,8 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       'reactions.ndjson',
       'users.ndjson',
       'work_item_comments.ndjson',
+      'work_item_field_choices.ndjson',
+      'work_item_field_values.ndjson',
       'work_item_followers.ndjson',
       'work_item_labels.ndjson',
       'work_item_links.ndjson',
@@ -1359,6 +1429,65 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       work_item_labels: {
         rows: 1,
         columns: ['label_id', 'position', 'project_id', 'work_item_id', 'workspace_id'],
+      },
+      project_fields: {
+        rows: 2,
+        columns: [
+          'created_at',
+          'created_by',
+          'currency',
+          'decimals',
+          'id',
+          'kind',
+          'name',
+          'name_key',
+          'number_format',
+          'position',
+          'project_id',
+          'updated_at',
+          'workspace_id',
+        ],
+      },
+      project_field_options: {
+        rows: 1,
+        columns: [
+          'created_at',
+          'field_id',
+          'id',
+          'kind',
+          'name',
+          'name_key',
+          'position',
+          'tone',
+          'updated_at',
+          'workspace_id',
+        ],
+      },
+      work_item_field_values: {
+        rows: 1,
+        columns: [
+          'date_value',
+          'field_id',
+          'kind',
+          'number_value',
+          'project_id',
+          'text_value',
+          'user_id',
+          'work_item_id',
+          'workspace_id',
+        ],
+      },
+      work_item_field_choices: {
+        rows: 1,
+        columns: [
+          'field_id',
+          'kind',
+          'option_id',
+          'position',
+          'project_id',
+          'work_item_id',
+          'workspace_id',
+        ],
       },
       work_item_links: {
         rows: 1,
@@ -1601,6 +1730,8 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       'outgoing_webhooks.ndjson',
       'pinned_messages.ndjson',
       'project_events.ndjson',
+      'project_field_options.ndjson',
+      'project_fields.ndjson',
       'project_labels.ndjson',
       'project_saved_views.ndjson',
       'project_statuses.ndjson',
@@ -1610,6 +1741,8 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       'reactions.ndjson',
       'users.ndjson',
       'work_item_comments.ndjson',
+      'work_item_field_choices.ndjson',
+      'work_item_field_values.ndjson',
       'work_item_followers.ndjson',
       'work_item_labels.ndjson',
       'work_item_links.ndjson',
@@ -1823,6 +1956,65 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       work_item_labels: {
         rows: 1,
         columns: ['label_id', 'position', 'project_id', 'work_item_id', 'workspace_id'],
+      },
+      project_fields: {
+        rows: 2,
+        columns: [
+          'created_at',
+          'created_by',
+          'currency',
+          'decimals',
+          'id',
+          'kind',
+          'name',
+          'name_key',
+          'number_format',
+          'position',
+          'project_id',
+          'updated_at',
+          'workspace_id',
+        ],
+      },
+      project_field_options: {
+        rows: 1,
+        columns: [
+          'created_at',
+          'field_id',
+          'id',
+          'kind',
+          'name',
+          'name_key',
+          'position',
+          'tone',
+          'updated_at',
+          'workspace_id',
+        ],
+      },
+      work_item_field_values: {
+        rows: 1,
+        columns: [
+          'date_value',
+          'field_id',
+          'kind',
+          'number_value',
+          'project_id',
+          'text_value',
+          'user_id',
+          'work_item_id',
+          'workspace_id',
+        ],
+      },
+      work_item_field_choices: {
+        rows: 1,
+        columns: [
+          'field_id',
+          'kind',
+          'option_id',
+          'position',
+          'project_id',
+          'work_item_id',
+          'workspace_id',
+        ],
       },
       work_item_links: {
         rows: 1,

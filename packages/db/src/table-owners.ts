@@ -172,6 +172,11 @@ export const TABLE_OWNERS = {
   // A project's labels and the labels its items wear (D-439, `projects/0029`).
   project_labels: 'projects',
   work_item_labels: 'projects',
+  // A project's own fields, their options and the values its items hold in them (D-457, `projects/0031`).
+  project_fields: 'projects',
+  project_field_options: 'projects',
+  work_item_field_values: 'projects',
+  work_item_field_choices: 'projects',
   // Each person's own My work sections (D-386, `projects/0026`).
   my_work_placements: 'projects',
   // Fikirler: ideas and bugs, their decisions, votes, notes, history and the work they became (`projects/0030`).

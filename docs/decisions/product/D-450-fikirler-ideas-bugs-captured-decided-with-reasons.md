@@ -26,7 +26,11 @@ reason, and handed on as work in a project, with its life after the decision rea
 6. **The decision.** **Yap** (do), **Sonra** (later) or **Hayır** (no). A reason is **required on Sonra and Hayır**, optional on
    Yap, and **required on every change of a decision**, which is written to the history ("changed the decision: Hayır to Yap.
    ..."). A decision that changes while its work is open does not close the work, and says so. A first decision can be undone
-   from its toast for a short time; after that only by changing it.
+   from its toast for a short time; after that only by changing it. *Pinned by the API (2026-12-20):* the toast lives 12
+   seconds and the server allows an undo for a minute by its own clock (`IDEA_UNDO_WINDOW_MS`), only of the idea's latest line
+   and only by whoever wrote it; a change and a "reconsider now" are undone the same way. A decision is sent with the decision
+   line the client saw (`basedOn`), and one made over another nobody saw is refused. A notice already sent is not taken back
+   by an undo.
 7. **Sonra always returns, and always has a day.** Two weeks, one month (the default) or three months, counted in calendar
    days of the workspace's time zone; there is no undated Sonra. That day the idea goes back to evaluating, with its old reason,
    marked "returned from Sonra", and its author is told. "Reconsider now" returns it early.
@@ -40,7 +44,9 @@ reason, and handed on as work in a project, with its life after the decision rea
 9. **The rail's count.** Only owners and admins see it: ideas they have not opened and did not write, plus ideas returned from
    Sonra that they have not opened since. A member sees no count. Opening is one row per person and idea; a return counts again.
 10. **Merge.** A deciding person merges an idea that is still awaiting a decision into another: votes and followers are
-    united, notes stay where they were, both histories say so, and it can be undone from the toast.
+    united, notes stay where they were, both histories say so, and it can be undone from the toast. *Pinned by the API
+    (2026-12-20):* the idea kept may be decided already but not merged itself; the undo takes away exactly the votes and
+    follows the merge added. The design's "from the history for 30 days" is not built: after the toast a merge stays.
 11. **Convert.** Only on an idea decided Yap with no work, by a deciding person: one work item, or an epic with at least one
     named sub-item, in a project. The work is made first and only then GitHub (D-454). One idea is converted once.
 12. **Idempotent capture.** The client makes the idea's UUIDv7, as labels and views do: a repeated request with the same id

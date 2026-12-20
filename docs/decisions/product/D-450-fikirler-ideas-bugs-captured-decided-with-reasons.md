@@ -57,6 +57,8 @@ reason, and handed on as work in a project, with its life after the decision rea
     united, notes stay where they were, both histories say so, and it can be undone from the toast. *Pinned by the API
     (2026-12-20):* the idea kept may be decided already but not merged itself; the undo takes away exactly the votes and
     follows the merge added. The design's "from the history for 30 days" is not built: after the toast a merge stays.
+    *Pinned by the API (2026-12-20, convert):* an idea that became work is never merged, even back from a Sonra over it
+    (`409 IDEA_ALREADY_CONVERTED`): its work would ship no idea.
 11. **Convert.** Only on an idea decided Yap with no work, by a deciding person: one work item, or an epic with at least one
     named sub-item, in a project. The work is made first and only then GitHub (D-454). One idea is converted once.
     *Pinned by the API (2026-12-20):* the project is the workspace's and the status one of its open ones (its first when not
@@ -64,7 +66,8 @@ reason, and handed on as work in a project, with its life after the decision rea
     item. The work is made by the make of items, in one transaction with the idea's links and its `converted` line: titled
     as the idea, its plain description the idea's key, the Yap and its reason, the note and a bug's fields in the converter's
     language, cut at the item's limit; a bug is the project's bug type and its severity the priority. The request's own
-    UUIDv7 is the line's: the same request again answers `200` with what it made. The items' ids are the server's.
+    UUIDv7 is the line's: the same request again (same shape, same project) answers `200` with what it made while that work
+    stands, anything else under the id `409 IDEA_ID_REUSED`. The items' ids are the server's.
 12. **Idempotent capture.** The client makes the idea's UUIDv7, as labels and views do: a repeated request with the same id
     answers 200 with the same idea (201 when it made it); with other content, by another person or in another workspace it
     is `409 IDEA_ID_REUSED`, one answer wherever the id is held, so it tells nothing of another workspace (amended

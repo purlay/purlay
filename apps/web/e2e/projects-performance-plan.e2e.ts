@@ -424,6 +424,9 @@ test.describe('a Board column of a typical project, every card drawn (D-369)', (
         move: framesOf(moveFrames, moveLong),
         cancel: {
           toFrame: summary(cancels.map((one) => one.toFrame)),
+          // What is judged (#1937): the cancel's frame restyles and lays out the board, and a press's key-up, sent at once
+          // after its key-down, moved that work before the frame's callbacks or not, so `toFrame` read 13-40 or 65-143 ms.
+          toPainted: summary(cancels.map((one) => one.toPainted)),
           longTasks: cancelLong.length,
           longestTask: longest(cancelLong),
         },

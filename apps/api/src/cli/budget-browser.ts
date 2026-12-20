@@ -177,16 +177,17 @@ export const MEASURES = [
   ...frameTimes('projects Board column scroll at 4× CPU', 'projects-board-cpu4', ['columnScroll']),
   ...frameTimes('projects card drag at 4× CPU', 'projects-board-cpu4', ['drag']),
   // A Board column of over a hundred cards, every one drawn (the typical project): a card picked up and put back with Escape,
-  // and carried over the next column's cards, at 4× CPU (D-369).
+  // and carried over the next column's cards, at 4× CPU (D-369). The put back to its frame painted, not to the frame's
+  // callbacks, which its restyle of the board fell before or after by the key-up's timing (#1937, D-443 as amended).
   {
     name: 'projects card picked up from a full column at 4× CPU, to the frame, median',
     file: 'projects-board-column-cpu4',
     at: ['pickup', 'toFrame', 'p50'],
   },
   {
-    name: 'projects card put back with Escape on a full column at 4× CPU, to the frame, median',
+    name: 'projects card put back with Escape on a full column at 4× CPU, to the frame painted, median',
     file: 'projects-board-column-cpu4',
-    at: ['cancel', 'toFrame', 'p50'],
+    at: ['cancel', 'toPainted', 'p50'],
   },
   ...frameTimes(
     'projects card carried over a full column at 4× CPU',

@@ -190,15 +190,22 @@ export const watchInputs = async (page: Page): Promise<void> => {
   });
 };
 
-/** What one interaction took: from its input to the change in the document, and to the frame after it. */
+/**
+ * What one interaction took: from its input to the change in the document, to the frame after it, and to that frame painted.
+ * `toFrame` is read in the frame's animation callbacks, which run before its style, layout and paint: it holds that work only
+ * when something forced it earlier, so where the work is large it reads one of two values (#1937). `toPainted` is read in the
+ * first task after the frame, once its style, layout and paint are done, wherever they ran.
+ */
 export interface Latency {
   readonly toDocument: number;
   readonly toFrame: number;
+  readonly toPainted: number;
 }
 
 /**
  * Waits, in the page, for the element `selector` names to be there (and, with `attribute`, to hold `value`), or with `gone` to
- * be there no more; notes the moment, then the next frame. Armed before the input, so nothing the input does is missed.
+ * be there no more; notes the moment, then the next frame, then the task after it. Armed before the input, so nothing the
+ * input does is missed.
  */
 export const arm = (
   page: Page,
@@ -222,10 +229,19 @@ export const arm = (
         watcher.disconnect();
         const dom = performance.now();
         requestAnimationFrame(() => {
-          held.__latency = {
-            toDocument: dom - held.__input,
-            toFrame: performance.now() - held.__input,
+          const input = held.__input;
+          const frame = performance.now();
+          // Posted from the frame's callbacks, the message is taken once the frame has run its style, layout and paint.
+          const after = new MessageChannel();
+          after.port1.onmessage = (): void => {
+            after.port1.close();
+            held.__latency = {
+              toDocument: dom - input,
+              toFrame: frame - input,
+              toPainted: performance.now() - input,
+            };
           };
+          after.port2.postMessage(null);
         });
       });
       watcher.observe(document.body, { subtree: true, childList: true, attributes: true });

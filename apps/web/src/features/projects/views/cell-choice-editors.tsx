@@ -1,22 +1,34 @@
 /**
- * The List's cells chosen in place (D-448, spec §7, plan PR 9): Priority's menu, the assignee's person picker, and the day picker
- * of the start and the due date, each opened over its cell from the parts the item panel draws (`parts/work-menu.tsx`,
- * `parts/person-picker.tsx`, `parts/day-picker.tsx`), which keep their look there. The status's menu is its pill's own
- * (`row-parts.tsx`, `StatusMenu` with `cell`).
+ * The List's cells chosen in place (D-448, spec §7, plan PR 9): Priority's menu, the assignee's person picker, the day picker
+ * of the start and the due date, and the labels' picker (D-439, `parts/label-picker.tsx`), each opened over its cell from the
+ * parts the item panel draws (`parts/work-menu.tsx`, `parts/person-picker.tsx`, `parts/day-picker.tsx`), which keep their look
+ * there. The status's menu is its pill's own (`row-parts.tsx`, `StatusMenu` with `cell`).
  *
  * Each is drawn only while its cell is edited, opens as it is drawn, and holds the item as it was then: what is chosen is sent
  * guarded against it (#1980), so a write that landed meanwhile refuses it instead of being overwritten. How it ended goes to the
  * List, which puts the focus back on the cell (a choice, Escape) or walks on (Tab).
  */
+import { useQueryClient } from '@tanstack/react-query';
 import { startTransition, useMemo, useRef, useState } from 'react';
-import type { SnapshotItem, WorkItemPriority } from '@purlay/types';
+import {
+  labelsWorn,
+  messageId,
+  savedViewNameKey,
+  type SnapshotItem,
+  type WorkItemPriority,
+} from '@purlay/types';
+import { codeOf, failureKey } from '../../../data/failure';
 import { useI18n } from '../../../i18n/i18n-provider';
+import { systemClock } from '../../../system-clock';
 import { shortDay } from '../health-words';
 import { DayPicker } from '../parts/day-picker';
+import { LabelPicker, type MakeFailure, type MakeLabel } from '../parts/label-picker';
 import { PersonPicker } from '../parts/person-picker';
 import { PRIORITIES_MOST_FIRST, PriorityGlyph, priorityKey, priorityOfKey } from '../parts/pill';
 import { WorkMenu, WorkMenuChoice, WorkMenuLabel, WorkMenuSeparator } from '../parts/work-menu';
-import { knownPeople } from '../projects-api';
+import { addLabelToSnapshot, projectSnapshotKey } from '../project-store';
+import { knownPeople, useProjectsApi } from '../projects-api';
+import { sameValue } from '../same-value';
 import { dayBoundsOf, type CellSave, type EditEnd } from './cell-edit';
 import { EditorScope } from './cell-editor';
 import type { ProjectWork } from './project-views';
@@ -161,6 +173,74 @@ export const AssigneeEditor = ({
         }}
         trigger={cellAnchor()}
         inCell={{ onEnd }}
+      />
+    </EditorScope>
+  );
+};
+
+/** Why the server did not make a label, as the picker says it. */
+const makeFailureOf = (error: unknown): MakeFailure => {
+  const code = codeOf(error);
+  if (code === 'LABEL_NAME_TAKEN') return 'taken';
+  if (code === 'LABELS_LIMIT') return 'projectFull';
+  return failureKey(code) === 'failure.network' ? 'unsent' : 'refused';
+};
+
+/**
+ * The labels' picker over the cell (D-439): what is ticked is saved once, as the item's whole list in its order, when it closes
+ * by Done, Tab or a press outside, and only where it differs from the labels the item wore when it opened; Escape saves nothing.
+ * A label made in it is the project's at once, put in the held snapshot before the item's labels are sent, so the answer that
+ * wears it is read as the row it is (`answeredRowOf`).
+ */
+export const LabelsEditor = ({
+  item,
+  itemKey,
+  work,
+  workspaceId,
+  onSave,
+  onEnd,
+}: ChoiceEditorProps & {
+  readonly work: Pick<ProjectWork, 'labels' | 'project' | 'rights'>;
+  readonly workspaceId: string;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const api = useProjectsApi();
+  const client = useQueryClient();
+  const [seen] = useState(item);
+  const [worn] = useState(() => labelsWorn(item, work.labels).map((label) => label.id));
+  // One id per name asked for: a make sent again after a lost answer is the same make, which the server answers once.
+  const asked = useRef(new Map<string, string>());
+  const make: MakeLabel = async (name) => {
+    const key = savedViewNameKey(name);
+    const id = asked.current.get(key) ?? messageId(systemClock.now());
+    asked.current.set(key, id);
+    try {
+      const made = await api.createLabel(workspaceId, work.project.id, { id, name });
+      addLabelToSnapshot(client, workspaceId, work.project.id, made);
+      return { made };
+    } catch (error) {
+      const failed = makeFailureOf(error);
+      // Someone else made it meanwhile: the project is read again, so the picker lists it to tick.
+      if (failed === 'taken')
+        void client.invalidateQueries({
+          queryKey: projectSnapshotKey(workspaceId, work.project.id),
+        });
+      return { failed };
+    }
+  };
+  return (
+    <EditorScope>
+      <LabelPicker
+        label={t('projects.list.edit.labels', { key: itemKey })}
+        labels={work.labels}
+        worn={worn}
+        {...(work.rights.edit ? { make } : {})}
+        onEnd={(chosen, how) => {
+          if (how !== 'escape' && !sameValue(chosen, worn))
+            onSave({ column: 'labels', labelIds: chosen }, seen);
+          onEnd(how);
+        }}
+        trigger={cellAnchor()}
       />
     </EditorScope>
   );

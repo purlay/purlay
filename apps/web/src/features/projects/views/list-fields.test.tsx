@@ -36,9 +36,9 @@ describe('the List’s Fields', () => {
     const before = cellsOf(row());
     expect(within(row()).queryByText('Dogancan')).toBeNull();
 
-    // The button says how many of the fields past Item are shown: the launch set's five of nine.
-    const button = within(world.main()).getByRole('button', { name: 'Fields 5 of 9 shown' });
-    expect(button.textContent).toContain('5/9');
+    // The button says how many of the fields past Item are shown: the launch set's five of ten.
+    const button = within(world.main()).getByRole('button', { name: 'Fields 5 of 10 shown' });
+    expect(button.textContent).toContain('5/10');
     await person().click(button);
     const dialog = await world.view.findByRole('dialog', { name: 'Fields shown in this view' });
     const createdBy = within(dialog).getByRole('checkbox', { name: 'Created by' });
@@ -99,6 +99,7 @@ describe('the List’s Fields', () => {
       'Due',
       'Priority',
       'Estimate',
+      'Labels',
       'Created by',
       'Last edited by',
       'Last edited',

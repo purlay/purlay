@@ -1,6 +1,11 @@
 /** An item's row of the List (`tree-view.tsx`): its cells, its quick actions, drawn again only when its own state changes. */
 import { memo } from 'react';
-import { WORK_ITEM_DEPTH_MAX, type ProjectStatus, type SnapshotItem } from '@purlay/types';
+import {
+  WORK_ITEM_DEPTH_MAX,
+  labelsWorn,
+  type ProjectStatus,
+  type SnapshotItem,
+} from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { movementClass } from '../../../ui/motion';
@@ -30,9 +35,11 @@ import { EstimateEditor, TitleEditor } from './cell-editor';
 import {
   AssigneeEditor,
   DayEditor,
+  LabelsEditor,
   PriorityEditor,
   type ChoiceEditorProps,
 } from './cell-choice-editors';
+import { LabelChip } from '../parts/label-chip';
 
 /** The box's column and a status pill's, as a carried row and a phone's row draw them: the desk's grid sizes its own. */
 const COL = {
@@ -116,6 +123,8 @@ export interface RowContext {
   readonly columns: readonly string[] | null;
   /** The person columns narrowed to their faces (64 px or less, spec §3.2): their cells leave the name out. */
   readonly facesOnly: ReadonlySet<string>;
+  /** How many label chips the Labels cell draws before "+n" (`labelChipsFit`, from the column's width). */
+  readonly labelsFit: number;
   /** The day an instant falls on in the workspace's zone (`useWorkspaceDays`), read once for every row. */
   readonly dayOf: (instant: string) => string;
   /** The columns drawn whose cells this person edits in place (`editableColumnsOf`, D-448); none on a phone or without rights. */
@@ -257,6 +266,7 @@ export const RowBody = memo(function RowBody({
   const done = item.state === 'done';
   const key = keyOf(item);
   const childrenDone = children.filter((child) => child.state === 'done').length;
+  const worn = labelsWorn(item, work.labels);
   /** An editor of this row's cell: its item, its key, and the List's side of it for the column it edits. */
   const choiceOf = (column: EditableColumn): ChoiceEditorProps => ({
     item,
@@ -533,6 +543,11 @@ export const RowBody = memo(function RowBody({
                   </span>
                 )}
                 <Assignee work={work} item={item} named={false} />
+                {/* The first label, the one the item is grouped under, where the view shows Labels (a phone's line holds the
+                view's fields, plan PR 10). */}
+                {hidden.has('labels') || worn[0] === undefined ? null : (
+                  <LabelChip label={worn[0]} />
+                )}
               </span>
             </span>
             {/* A refusal beside the title has the room the quick actions would cover (G0 minor 11), and so has its field. */}
@@ -761,6 +776,44 @@ export const RowBody = memo(function RowBody({
             {conflictIn('estimate')}
           </div>
         );
+      case 'labels': {
+        // As many chips as the column's width holds, then "+n", which a screen reader hears as "and n more labels" (spec §11);
+        // the pointer reads every name in the cell's title.
+        const shown = worn.slice(0, ctx.labelsFit);
+        const more = worn.length - shown.length;
+        return (
+          <div
+            key="labels"
+            role="gridcell"
+            aria-colindex={at('labels')}
+            {...walked('labels')}
+            {...(worn.length === 0 ? {} : { title: worn.map((label) => label.name).join(', ') })}
+            className={cn(cellClasses, 'relative gap-1 overflow-hidden')}
+          >
+            {worn.length === 0 ? (
+              <span className="text-ink-faint">—</span>
+            ) : (
+              <>
+                {shown.map((label) => (
+                  <LabelChip key={label.id} label={label} />
+                ))}
+                {more > 0 ? (
+                  <span className="shrink-0 text-fine text-ink-tertiary tabular-nums">
+                    <span aria-hidden="true">{`+${String(more)}`}</span>
+                    <VisuallyHidden>
+                      {t('projects.list.moreLabels', { count: more })}
+                    </VisuallyHidden>
+                  </span>
+                ) : null}
+              </>
+            )}
+            {editing === 'labels' ? (
+              <LabelsEditor {...choiceOf('labels')} work={work} workspaceId={ctx.workspaceId} />
+            ) : null}
+            {conflictIn('labels')}
+          </div>
+        );
+      }
       case 'createdBy':
         return (
           <div

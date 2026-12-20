@@ -4,8 +4,10 @@
  * pure (`matchesFilter`, `packages/types/src/projects-tree.ts`); this reads it from the address, writes it back, and leaves out
  * what the project no longer holds — a status renamed away, a type removed, a person gone — which the screen then says.
  *
- *   status=<id>,<id>  assignee=<id>,none  priority=urgent,high  type=<id>
+ *   status=<id>,<id>  assignee=<id>,none  priority=urgent,high  type=<id>  label=<id>,<id>
  *   due=before:YYYY-MM-DD | due=between:YYYY-MM-DD..YYYY-MM-DD | due=none  done=hide  blocked=1
+ *
+ * `label` keeps the items wearing any of the labels (D-439); there is no "no label", as a saved view's filter has none.
  */
 import {
   WORK_ITEM_PRIORITIES,
@@ -16,7 +18,8 @@ import {
 import { isDay } from '../../../ui/calendar-month';
 
 /** The parameters More filters owns, each written or cleared as one. */
-type FilterParam = 'status' | 'assignee' | 'priority' | 'type' | 'due' | 'done' | 'blocked';
+type FilterParam =
+  'status' | 'assignee' | 'priority' | 'type' | 'label' | 'due' | 'done' | 'blocked';
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /** An item given to nobody, as the address says it. */
@@ -58,12 +61,14 @@ export const filterIn = (search: string): ItemFilter => {
     .map((value) => (value === NOBODY ? null : value));
   const priorities = listIn(params, 'priority').filter(isPriority);
   const types = listIn(params, 'type').filter((value) => ID.test(value));
+  const labels = listIn(params, 'label').filter((value) => ID.test(value));
   const due = dueIn(params.get('due'));
   return {
     ...(statuses.length > 0 ? { statuses } : {}),
     ...(assignees.length > 0 ? { assignees } : {}),
     ...(priorities.length > 0 ? { priorities } : {}),
     ...(types.length > 0 ? { types } : {}),
+    ...(labels.length > 0 ? { labels } : {}),
     ...(due === undefined ? {} : { due }),
     ...(params.get('done') === HIDE ? { hideFinished: true } : {}),
     ...(params.get('blocked') === ON ? { blocked: true } : {}),
@@ -81,6 +86,7 @@ export const filterAddress = (
   assignee: joined(filter.assignees?.map((person) => person ?? NOBODY)),
   priority: joined(filter.priorities),
   type: joined(filter.types),
+  label: joined(filter.labels),
   due: filter.due === undefined ? null : dueWord(filter.due),
   done: filter.hideFinished === true ? HIDE : null,
   blocked: filter.blocked === true ? ON : null,
@@ -91,6 +97,8 @@ export interface KnownValues {
   readonly statuses: ReadonlySet<string>;
   readonly types: ReadonlySet<string>;
   readonly people: ReadonlySet<string> | null;
+  /** The project's labels (D-439), from its snapshot; `null` until it is read. */
+  readonly labels: ReadonlySet<string> | null;
 }
 
 /**
@@ -108,10 +116,14 @@ export const knownFilter = (
     people === null
       ? filter.assignees
       : filter.assignees?.filter((id) => id === null || people.has(id));
+  const knownLabels = known.labels;
+  const labels =
+    knownLabels === null ? filter.labels : filter.labels?.filter((id) => knownLabels.has(id));
   const dropped =
     statuses?.length !== filter.statuses?.length ||
     types?.length !== filter.types?.length ||
-    assignees?.length !== filter.assignees?.length;
+    assignees?.length !== filter.assignees?.length ||
+    labels?.length !== filter.labels?.length;
   if (!dropped) return { filter, dropped };
   return {
     filter: {
@@ -122,6 +134,7 @@ export const knownFilter = (
       ...(statuses === undefined || statuses.length === 0 ? {} : { statuses }),
       ...(types === undefined || types.length === 0 ? {} : { types }),
       ...(assignees === undefined || assignees.length === 0 ? {} : { assignees }),
+      ...(labels === undefined || labels.length === 0 ? {} : { labels }),
     },
     dropped,
   };

@@ -14,7 +14,7 @@ import {
   type UseQueryResult,
 } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
-import type { ProjectSnapshot, SnapshotItem, WorkItem } from '@purlay/types';
+import type { ProjectLabel, ProjectSnapshot, SnapshotItem, WorkItem } from '@purlay/types';
 import { keys } from '../../data/keys';
 import { useWorkspace } from '../shell/workspace';
 import type { ProjectsApi } from '../../data/endpoints/projects';
@@ -209,6 +209,31 @@ const change = (
   } finally {
     notifyManager.setScheduler(defaultScheduler);
   }
+};
+
+/**
+ * A label just made, put last in the project's held labels (D-439), where the server puts it: every place an item's `labelRefs`
+ * counts stays where it was, and an answer that wears the new label is read as the row it is, without the snapshot read again
+ * (`answeredRowOf`). Once: the same label made again (a make sent twice) leaves the list as it is. A read of the snapshot already
+ * under way is cancelled first, as an optimistic change does: answered after, it would put back labels without this one, and the
+ * item's save would leave the label just made out.
+ */
+export const addLabelToSnapshot = (
+  client: QueryClient,
+  workspaceId: string,
+  projectId: string,
+  label: ProjectLabel,
+): void => {
+  const key = projectSnapshotKey(workspaceId, projectId);
+  void client.cancelQueries({ queryKey: key });
+  client.setQueryData<ProjectSnapshot>(key, (held) => {
+    if (held === undefined) return held;
+    const labels = held.labels ?? [];
+    if (labels.some((each) => each.id === label.id)) return held;
+    const made = { ...held, labels: [...labels, label] };
+    patched.add(made);
+    return made;
+  });
 };
 
 /** A row a patch replaced in place: what it was, and what it is now. */

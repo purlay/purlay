@@ -114,6 +114,18 @@ describe('a saved view in the address', () => {
     }
   });
 
+  test('label= is the labels a view filters by: ids kept sorted, so the same choice is the same address', () => {
+    const state = stateIn(`?label=${OTHER_STATUS},${STATUS}`, PLAIN_STATE);
+    expect(state.filter).toEqual({ labels: [OTHER_STATUS, STATUS] });
+    expect(addressOf(PLAIN_STATE, state).label).toBe(`${STATUS},${OTHER_STATUS}`);
+    const back = stateIn(applied('', addressOf(PLAIN_STATE, state)), PLAIN_STATE);
+    expect(back.filter).toEqual({ labels: [STATUS, OTHER_STATUS] });
+    expect(isModified(state, back)).toBe(false);
+    expect(isModified(state, stateIn(`?label=${STATUS},${OTHER_STATUS}`, state))).toBe(false);
+    // An empty label= over a view that filters by labels clears them.
+    expect(stateIn('?label=', state).filter).toEqual({});
+  });
+
   test('modified compares the canonical form: the same statuses in another order are the same view', () => {
     const base: ViewState = { ...PLAIN_STATE, filter: { statuses: [STATUS, OTHER_STATUS] } };
     expect(isModified(base, stateIn(`?status=${OTHER_STATUS},${STATUS}`, base))).toBe(false);
@@ -150,11 +162,12 @@ describe('the saved definition (D-377, version 1)', () => {
   });
 
   test('the fields a view hides: by default the who and when columns, kept in a definition only where they differ', () => {
-    // Nothing asked: the default set (Start, Created by, Last edited by, Last edited), and nothing written for it.
+    // Nothing asked: the default set (Start, Labels, Created by, Last edited by, Last edited), and nothing written for it.
     expect(hiddenOf(stateIn('', PLAIN_STATE))).toEqual([
       'createdBy',
       'edited',
       'editedBy',
+      'labels',
       'start',
     ]);
     expect(definitionOf(SAVED).fields).toBeUndefined();
@@ -173,7 +186,7 @@ describe('the saved definition (D-377, version 1)', () => {
     expect(
       isModified(PLAIN_STATE, {
         ...PLAIN_STATE,
-        hidden: ['editedBy', 'start', 'createdBy', 'edited'],
+        hidden: ['editedBy', 'start', 'createdBy', 'edited', 'labels'],
       }),
     ).toBe(false);
     // Saved where it differs, and opened as the same state.
@@ -217,7 +230,7 @@ describe('the saved definition (D-377, version 1)', () => {
     expect(readDefinition('v1')).toBeNull();
   });
 
-  test('a view with the List table’s columns and a grouping this build lacks opens as the nearest state with its columns; its chain of sorts is drawn whole (D-431, D-432, D-433)', () => {
+  test('a view with the List table’s columns, a grouping and a chain of sorts opens as itself, its chain drawn whole (D-431, D-432, D-433, D-439)', () => {
     const table = {
       v: 1,
       group: 'label',
@@ -238,14 +251,15 @@ describe('the saved definition (D-377, version 1)', () => {
     expect(state).toEqual({
       only: null,
       filter: {},
-      grouping: null,
+      grouping: 'label',
       sort: chain,
       order: ['due', ...STANDARD_ORDER.filter((key) => key !== 'due')],
       widths: [['title', 440]],
     });
-    // What this build writes of it is only what it draws: why the bar never saves over such a view (`keepsMoreThanDrawn`).
+    // What this build writes of it is what it draws, the grouping by labels included (`keepsMoreThanDrawn`).
     expect(definitionOf(state, true)).toEqual({
       v: 1,
+      group: 'label',
       sorts: [
         { key: 'due', dir: 'desc' },
         { key: 'title', dir: 'asc' },
@@ -354,6 +368,7 @@ describe('the List’s columns in the address and the definition (D-433)', () =>
       'edited',
       'editedBy',
       'estimate',
+      'labels',
       'priority',
     ]);
     expect(addressOf(PLAIN_STATE, state, LIST).cols).toBe('due,status,start');
@@ -367,13 +382,13 @@ describe('the List’s columns in the address and the definition (D-433)', () =>
   test('cols=- shows no column past Item; unknown keys, Item and repeats are dropped', () => {
     expect(shownIn(stateIn('?cols=-', PLAIN_STATE, LIST))).toEqual([]);
     expect(
-      shownIn(stateIn('?cols=constructor,title,due,labels,due,toString', PLAIN_STATE, LIST)),
+      shownIn(stateIn('?cols=constructor,title,due,stickers,due,toString', PLAIN_STATE, LIST)),
     ).toEqual(['due']);
     expect(addressOf(PLAIN_STATE, stateIn('?cols=-', PLAIN_STATE, LIST), LIST).cols).toBe('-');
   });
 
   test('cols= naming no column this build has is no ask: the view keeps its own columns, unmodified', () => {
-    for (const written of ['constructor', 'labels,toString', 'title', ',,']) {
+    for (const written of ['constructor', 'stickers,toString', 'title', ',,']) {
       const state = stateIn(`?cols=${written}`, PLAIN_STATE, LIST);
       expect(shownIn(state)).toEqual(LAUNCH);
       expect(isModified(PLAIN_STATE, state, LIST)).toBe(false);
@@ -382,7 +397,16 @@ describe('the List’s columns in the address and the definition (D-433)', () =>
       ...PLAIN_STATE,
       hidden: ['createdBy', 'edited', 'editedBy', 'estimate'],
     };
-    expect(shownIn(stateIn('?cols=labels', own, LIST))).toEqual(shownIn(own));
+    expect(shownIn(stateIn('?cols=stickers', own, LIST))).toEqual(shownIn(own));
+  });
+
+  test('cols= naming Labels shows it, and the address round-trips', () => {
+    const state = stateIn('?cols=due,labels', PLAIN_STATE, LIST);
+    expect(shownIn(state)).toEqual(['due', 'labels']);
+    expect(addressOf(PLAIN_STATE, state, LIST).cols).toBe('due,labels');
+    expect(stateIn(applied('', addressOf(PLAIN_STATE, state, LIST)), PLAIN_STATE, LIST)).toEqual(
+      state,
+    );
   });
 
   test('the launch set asked outright is the standard List: not modified, nothing written', () => {
@@ -425,7 +449,7 @@ describe('the List’s columns in the address and the definition (D-433)', () =>
   });
 
   test('w= keeps changed widths, snapped; an empty w= over a view clears its widths', () => {
-    const state = stateIn('?w=due.121,title.440,labels.200', PLAIN_STATE, LIST);
+    const state = stateIn('?w=due.121,title.440,stickers.200', PLAIN_STATE, LIST);
     expect(state.widths).toEqual([
       ['due', 120],
       ['title', 440],
@@ -509,7 +533,7 @@ describe('the List’s columns in the address and the definition (D-433)', () =>
       'priority',
     ]);
     const base = stateOfDefinition({ v: 1, fields: { hidden: ['priority'] } }, LIST);
-    expect(hiddenOf(base)).toEqual(['estimate', 'priority', 'start']);
+    expect(hiddenOf(base)).toEqual(['estimate', 'labels', 'priority', 'start']);
     expect(isModified(base, stateIn('', base, LIST), LIST)).toBe(false);
     // Hiding nothing then meant every column of then: the who-and-when columns show, Start and Estimate do not.
     expect(shownIn(stateOfDefinition({ v: 1, fields: { hidden: [] } }, LIST))).toEqual([
@@ -540,6 +564,34 @@ describe('the List’s columns in the address and the definition (D-433)', () =>
     expect(
       shownIn(stateOfDefinition({ v: 1, columns: { order: ['later', 'due'] } }, LIST)),
     ).toContain('estimate');
+  });
+
+  test('a List view saved with an order that lacks Labels reads it hidden; one whose order names it shows it (D-439)', () => {
+    const before = STANDARD_ORDER.filter((key) => key !== 'labels');
+    const old = stateOfDefinition({ v: 1, columns: { order: before } }, LIST);
+    expect(hiddenOf(old)).toContain('labels');
+    expect(shownIn(old)).not.toContain('labels');
+    expect(isModified(old, stateIn('', old, LIST), LIST)).toBe(false);
+    // Hiding other fields keeps Labels out of an old view too.
+    const hidesOther = stateOfDefinition(
+      { v: 1, fields: { hidden: ['priority'] }, columns: { order: before } },
+      LIST,
+    );
+    expect(hiddenOf(hidesOther)).toEqual(['labels', 'priority']);
+    // An order that names Labels, the field not hidden, is the person's choice: shown.
+    const shows = stateOfDefinition(
+      {
+        v: 1,
+        fields: { hidden: ['createdBy', 'edited', 'editedBy'] },
+        columns: { order: [...STANDARD_ORDER] },
+      },
+      LIST,
+    );
+    expect(shownIn(shows)).toContain('labels');
+    expect(hiddenOf(shows)).not.toContain('labels');
+    // A legacy view, with no columns at all, keeps it hidden too.
+    expect(hiddenOf(stateOfDefinition({ v: 1 }, LIST))).toContain('labels');
+    expect(hiddenOf(stateOfDefinition({ v: 1, fields: { hidden: [] } }, LIST))).toContain('labels');
   });
 
   test('a Board’s fields are read as kept, with or without columns: its estimate is no new List column', () => {

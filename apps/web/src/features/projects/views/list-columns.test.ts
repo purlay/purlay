@@ -13,7 +13,10 @@ import {
   LEGACY_ADDED,
   PERSON_COLUMNS,
   hiddenInLegacy,
+  hiddenSinceSaved,
   keepsUnknownColumns,
+  labelChipsFit,
+  standardWidthOf,
   movedAmongShown,
   placedAmongShown,
   shownOrder,
@@ -40,6 +43,7 @@ describe('the column model', () => {
       'due',
       'priority',
       'estimate',
+      'labels',
       'createdBy',
       'editedBy',
       'edited',
@@ -50,19 +54,20 @@ describe('the column model', () => {
     expect(columnOf('title')).toMatchObject({ width: 360, min: 240, max: 720 });
     expect(columnOf('estimate')).toMatchObject({ width: 80, min: 64, max: 140, end: true });
     expect(columnOf('assignee')).toMatchObject({ width: 148, min: 44, max: 280 });
+    expect(columnOf('labels')).toMatchObject({ width: 120, min: 96, max: 360, shown: false });
   });
 
   test('the lists that name columns are read off the model: the hidden by default, the people, the sort keys', () => {
     const keys = [...LIST_COLUMNS.keys()];
     expect(DEFAULT_HIDDEN).toEqual(keys.filter((key) => columnOf(key)?.shown === false).toSorted());
-    expect(DEFAULT_HIDDEN).toEqual(['createdBy', 'edited', 'editedBy', 'start']);
+    expect(DEFAULT_HIDDEN).toEqual(['createdBy', 'edited', 'editedBy', 'labels', 'start']);
     expect(PERSON_COLUMNS).toEqual(['assignee', 'createdBy', 'editedBy']);
-    // Every column sorts but Last edited by, which no sort key orders (D-432).
-    expect(keys.filter((key) => !SORT_KEY_OF_COLUMN.has(key))).toEqual(['editedBy']);
+    // Every column sorts but Labels and Last edited by, which no sort key orders (D-432, D-439).
+    expect(keys.filter((key) => !SORT_KEY_OF_COLUMN.has(key))).toEqual(['labels', 'editedBy']);
   });
 
   test('a key no column has, an inherited property among them, is no column', () => {
-    for (const key of ['constructor', 'toString', 'valueOf', 'hasOwnProperty', 'labels', 'check'])
+    for (const key of ['constructor', 'toString', 'valueOf', 'hasOwnProperty', 'stickers', 'check'])
       expect(columnOf(key)).toBeUndefined();
   });
 
@@ -88,6 +93,7 @@ describe('order', () => {
       'start',
       'priority',
       'estimate',
+      'labels',
       'createdBy',
       'editedBy',
       'edited',
@@ -96,7 +102,7 @@ describe('order', () => {
 
   test('unknown keys, Item, inherited names and repeats are ignored, never unreadable', () => {
     expect(
-      columnOrder(['constructor', 'labels', 'title', 'due', 'due', 'toString', 'status']).slice(
+      columnOrder(['constructor', 'stickers', 'title', 'due', 'due', 'toString', 'status']).slice(
         0,
         3,
       ),
@@ -104,7 +110,7 @@ describe('order', () => {
   });
 
   // The standard List hides Start: Due is shown right after it, Assignee right before it.
-  const STANDARD_HIDDEN = new Set(['createdBy', 'edited', 'editedBy', 'start']);
+  const STANDARD_HIDDEN = new Set(['createdBy', 'edited', 'editedBy', 'labels', 'start']);
 
   test('a shown column moves one shown place, past a hidden one, never past either end', () => {
     // Due over the hidden Start to Assignee's place; Start keeps its own (the address names only shown columns, D-433).
@@ -123,6 +129,7 @@ describe('order', () => {
     // A hidden column, or a key no column has, does not move.
     expect(movedAmongShown(STANDARD_ORDER, STANDARD_HIDDEN, 'start', -1)).toBe(STANDARD_ORDER);
     expect(movedAmongShown(STANDARD_ORDER, STANDARD_HIDDEN, 'labels', 1)).toBe(STANDARD_ORDER);
+    expect(movedAmongShown(STANDARD_ORDER, STANDARD_HIDDEN, 'stickers', 1)).toBe(STANDARD_ORDER);
   });
 
   test('a shown column dropped on a row is placed before it; on a hidden row, before the next shown one', () => {
@@ -155,8 +162,12 @@ describe('order', () => {
     expect(placedAmongShown(STANDARD_ORDER, STANDARD_HIDDEN, 'start', 'status')).toBe(
       STANDARD_ORDER,
     );
-    expect(placedAmongShown(STANDARD_ORDER, STANDARD_HIDDEN, 'labels', 'due')).toBe(STANDARD_ORDER);
-    expect(placedAmongShown(STANDARD_ORDER, STANDARD_HIDDEN, 'due', 'labels')).toBe(STANDARD_ORDER);
+    expect(placedAmongShown(STANDARD_ORDER, STANDARD_HIDDEN, 'stickers', 'due')).toBe(
+      STANDARD_ORDER,
+    );
+    expect(placedAmongShown(STANDARD_ORDER, STANDARD_HIDDEN, 'due', 'stickers')).toBe(
+      STANDARD_ORDER,
+    );
   });
 
   test('the shown columns written in the places shown columns hold; a hidden one keeps its own', () => {
@@ -187,7 +198,7 @@ describe('order', () => {
 
   test('the shown columns as an address lists them, Item left out', () => {
     expect(
-      shownOrder(STANDARD_ORDER, new Set(['start', 'createdBy', 'editedBy', 'edited'])),
+      shownOrder(STANDARD_ORDER, new Set(['start', 'labels', 'createdBy', 'editedBy', 'edited'])),
     ).toEqual(['status', 'assignee', 'due', 'priority', 'estimate']);
   });
 });
@@ -199,13 +210,15 @@ describe('widths', () => {
     expect(snapWidth('due', 10)).toBe(80);
     expect(snapWidth('due', 900)).toBe(160);
     expect(snapWidth('title', 440)).toBe(440);
-    expect(snapWidth('labels', 120)).toBeNull();
+    expect(snapWidth('labels', 10)).toBe(96);
+    expect(snapWidth('labels', 900)).toBe(360);
+    expect(snapWidth('stickers', 120)).toBeNull();
     expect(snapWidth('constructor', 120)).toBeNull();
   });
 
   test('kept widths read only own known keys, snapped, defaults dropped, sorted', () => {
     const kept: Record<string, number> = JSON.parse(
-      '{"constructor":200,"toString":120,"valueOf":64,"due":120,"title":360,"status":1000,"labels":200}',
+      '{"constructor":200,"toString":120,"valueOf":64,"due":120,"title":360,"status":1000,"stickers":200}',
     ) as Record<string, number>;
     expect(widthsOf(kept)).toEqual([
       ['due', 120],
@@ -220,6 +233,23 @@ describe('widths', () => {
     expect(widthOf(widths, 'status')).toBe(128);
   });
 
+  test('Item is 328 wide, not 360, while Labels is drawn beside it', () => {
+    expect(standardWidthOf('title')).toBe(360);
+    expect(standardWidthOf('title', ['check', 'title', 'status'])).toBe(360);
+    expect(standardWidthOf('title', ['check', 'title', 'status', 'labels'])).toBe(328);
+    expect(standardWidthOf('status', ['check', 'title', 'labels'])).toBe(128);
+    expect(standardWidthOf('stickers')).toBe(0);
+    expect(widthOf([], 'title', ['check', 'title', 'labels'])).toBe(328);
+    expect(widthOf([['title', 440]], 'title', ['check', 'title', 'labels'])).toBe(440);
+  });
+
+  test('a Labels cell draws one chip at least, then one more for each 84 px', () => {
+    expect(labelChipsFit(96)).toBe(1);
+    expect(labelChipsFit(120)).toBe(1);
+    expect(labelChipsFit(192)).toBe(2);
+    expect(labelChipsFit(360)).toBe(4);
+  });
+
   test('setting a width back to the default drops it', () => {
     const widths = withWidth(widthsOf({ due: 120 }), 'status', 200);
     expect(widths).toEqual([
@@ -228,7 +258,7 @@ describe('widths', () => {
     ]);
     expect(withWidth(widths, 'due', null)).toEqual([['status', 200]]);
     expect(withWidth(widths, 'status', 128)).toEqual([['due', 120]]);
-    expect(withWidth(widths, 'labels', 200)).toBe(widths);
+    expect(withWidth(widths, 'stickers', 200)).toBe(widths);
   });
 
   test('widths as a definition keeps them: a record of own keys, none when nothing changed', () => {
@@ -242,7 +272,7 @@ describe('widths', () => {
     const widths = widthsOf({ due: 120, title: 440 });
     expect(widthsAddress(widths)).toBe('due.120,title.440');
     expect(widthsAddress([])).toBeNull();
-    expect(widthsIn('title.440,due.121,labels.200,constructor.100,due,x.y,status.')).toEqual([
+    expect(widthsIn('title.440,due.121,stickers.200,constructor.100,due,x.y,status.')).toEqual([
       ['due', 120],
       ['title', 440],
     ]);
@@ -253,7 +283,7 @@ describe('widths', () => {
 describe('the frame', () => {
   const launch = drawnColumns(
     STANDARD_ORDER,
-    new Set(['start', 'createdBy', 'editedBy', 'edited']),
+    new Set(['start', 'labels', 'createdBy', 'editedBy', 'edited']),
   );
 
   test('wide enough: every column at its width, Item takes the slack, nothing pinned', () => {
@@ -294,7 +324,7 @@ describe('the frame', () => {
 });
 
 describe('a head carried among the others (D-440)', () => {
-  const hidden = new Set(['start', 'createdBy', 'editedBy', 'edited']);
+  const hidden = new Set(['start', 'labels', 'createdBy', 'editedBy', 'edited']);
 
   test('lands at a place among the shown columns, counted without it; the hidden keep theirs', () => {
     expect(shownOrder(placedAtShown(STANDARD_ORDER, hidden, 'priority', 0), hidden)).toEqual([
@@ -323,7 +353,10 @@ describe('a head carried among the others (D-440)', () => {
 });
 
 describe('a grip (D-440)', () => {
-  const drawn = drawnColumns(STANDARD_ORDER, new Set(['start', 'createdBy', 'editedBy', 'edited']));
+  const drawn = drawnColumns(
+    STANDARD_ORDER,
+    new Set(['start', 'labels', 'createdBy', 'editedBy', 'edited']),
+  );
   // The launch set: 36 + 360 + 128 + 148 + 96 + 100 + 80 = 948 px.
 
   test('with room to spare, Item takes it: each column’s grip is on its start edge, growing it only by the room', () => {
@@ -398,18 +431,34 @@ describe('a grip (D-440)', () => {
 
 describe('saved views', () => {
   test('a view saved before the model had no Start or Estimate: they stay hidden in it, whatever else it hides', () => {
-    expect(LEGACY_ADDED).toEqual(['estimate', 'start']);
-    expect(hiddenInLegacy(['createdBy'])).toEqual(['createdBy', 'estimate', 'start']);
-    expect(hiddenInLegacy(['createdBy', 'start'])).toEqual(['createdBy', 'estimate', 'start']);
-    expect(hiddenInLegacy([])).toEqual(['estimate', 'start']);
+    expect(LEGACY_ADDED).toEqual(['estimate', 'labels', 'start']);
+    expect(hiddenInLegacy(['createdBy'])).toEqual(['createdBy', 'estimate', 'labels', 'start']);
+    expect(hiddenInLegacy(['createdBy', 'start'])).toEqual([
+      'createdBy',
+      'estimate',
+      'labels',
+      'start',
+    ]);
+    expect(hiddenInLegacy([])).toEqual(['estimate', 'labels', 'start']);
+  });
+
+  test('a saved order lacking Labels keeps it hidden; one naming it leaves hidden as it was', () => {
+    const before = STANDARD_ORDER.filter((key) => key !== 'labels');
+    expect(hiddenSinceSaved(['createdBy'], before)).toEqual(['createdBy', 'labels']);
+    expect(hiddenSinceSaved([], [...before, 'labels'])).toEqual([]);
+    expect(hiddenSinceSaved(['labels', 'createdBy'], [...before, 'labels'])).toEqual([
+      'createdBy',
+      'labels',
+    ]);
   });
 
   test('columns naming a key this build has no column for are kept for a later build', () => {
     expect(keepsUnknownColumns(undefined)).toBe(false);
     expect(keepsUnknownColumns({ order: ['due', 'status'] })).toBe(false);
     expect(keepsUnknownColumns({ widths: { title: 440 } })).toBe(false);
-    expect(keepsUnknownColumns({ order: ['labels'] })).toBe(true);
-    expect(keepsUnknownColumns({ widths: { labels: 200 } })).toBe(true);
+    expect(keepsUnknownColumns({ order: ['labels'] })).toBe(false);
+    expect(keepsUnknownColumns({ order: ['stickers'] })).toBe(true);
+    expect(keepsUnknownColumns({ widths: { stickers: 200 } })).toBe(true);
     expect(keepsUnknownColumns({ widths: { constructor: 200 } })).toBe(true);
   });
 });

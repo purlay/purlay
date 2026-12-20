@@ -19,12 +19,11 @@ export const treeGroupingOf = (definition: SavedViewDefinition): TreeGrouping | 
 
 /**
  * Whether a view keeps more than this build draws: a column this build has no key for (a later build's), a grouping the List
- * lacks, a chain it cuts short, or a filter by labels, which this build does not filter by yet (D-439). Such a view opens as the nearest view this build can show, and is never saved over, since
+ * lacks, or a chain it cuts short. Such a view opens as the nearest view this build can show, and is never saved over, since
  * Save writes only what is shown and would drop the rest (D-431). The List draws every column it knows since D-433, so a view
- * with columns this build saved opens and saves as any other.
+ * with columns this build saved opens and saves as any other; a view grouped or filtered by labels too (D-439).
  */
 export const keepsMoreThanDrawn = (definition: SavedViewDefinition): boolean =>
   keepsUnknownColumns(definition.columns) ||
   !drawsWholeSort(definition) ||
-  treeGroupingOf(definition) !== (definition.group ?? null) ||
-  definition.filter?.labels !== undefined;
+  treeGroupingOf(definition) !== (definition.group ?? null);

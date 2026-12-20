@@ -28,6 +28,7 @@ import { WorkMenu, WorkMenuItem, WorkMenuSeparator } from '../parts/work-menu';
 import { DRAG_SLOP } from './list-drag';
 import {
   ITEM_COLUMN,
+  LABELS_COLUMN,
   WIDTH_STEP,
   WIDTH_STEP_LARGE,
   columnOf,
@@ -39,6 +40,7 @@ import {
   shownOrder,
   shownPlace,
   snapWidth,
+  standardWidthOf,
   widthOf,
   withWidth,
   type ColumnWidths,
@@ -131,6 +133,7 @@ const GROUPING_OF_COLUMN: ReadonlyMap<string, Exclude<TreeGrouping, 'stage'>> = 
   ['assignee', 'assignee'],
   ['priority', 'priority'],
   ['due', 'due'],
+  [LABELS_COLUMN, 'label'],
 ]);
 
 export const ColumnHeads = ({
@@ -216,8 +219,9 @@ export const ColumnHeads = ({
     );
   };
   const resetWidth = (key: string): void => {
-    const standard = columnOf(key)?.width;
-    if (standard === undefined || widthOf(widthsNow(), key) === standard) return;
+    if (columnOf(key) === undefined) return;
+    const standard = standardWidthOf(key, drawn);
+    if (widthOf(widthsNow(), key, drawn) === standard) return;
     change(
       { widths: withWidth(widthsNow(), key, null) },
       t('projects.toolbar.fieldsWidthBack', { name: nameOf(key), width: standard }),
@@ -238,7 +242,7 @@ export const ColumnHeads = ({
     say?.(t('projects.toolbar.fieldsWidthBack', { name: nameOf(mode.key), width: mode.from }));
   };
   const startWidthMode = (key: string): void => {
-    const from = widthOf(widthsNow(), key);
+    const from = widthOf(widthsNow(), key, drawn);
     const mode = { key, from, width: from };
     widthModeNow.current = mode;
     setWidthMode(mode);
@@ -614,7 +618,7 @@ export const ColumnHeads = ({
             }}
             onStep={(by) => {
               const key = target.subject;
-              const from = widthOf(widthsNow(), key);
+              const from = widthOf(widthsNow(), key, drawn);
               keepWidth(key, from, snapWidth(key, from + by) ?? from);
             }}
             onWidth={() => {
@@ -729,8 +733,8 @@ const ColumnMenu = ({
         {t(`projects.list.headMenuGroupBy.${groupingOf}`)}
       </WorkMenuItem>
     );
-  const width = widthOf(widths, column);
-  const standard = width === field.width;
+  const width = widthOf(widths, column, shown);
+  const standard = width === standardWidthOf(column, shown);
   const last = at === -1 || at === shown.length - 1;
   const layout =
     columnsBy === undefined ? null : (

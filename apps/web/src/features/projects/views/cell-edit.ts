@@ -13,8 +13,11 @@ export const CELL_EDITOR = 'data-cell-editor';
 
 /** The columns typed into: a field over the title, a popover's field under the estimate. */
 const TYPED = ['title', 'estimate'] as const;
-/** The columns chosen from: a menu (status, priority), the person picker, the day picker (spec §7, plan PR 9). */
-const CHOSEN = ['status', 'assignee', 'start', 'due', 'priority'] as const;
+/**
+ * The columns chosen from: a menu (status, priority), the person picker, the day picker (spec §7, plan PR 9), the labels' picker
+ * (D-439).
+ */
+const CHOSEN = ['status', 'assignee', 'start', 'due', 'priority', 'labels'] as const;
 
 /** The columns whose cells edit in place, in no order of their own (the view's columns order them). */
 const EDITS_IN_PLACE: readonly string[] = [...TYPED, ...CHOSEN];
@@ -42,7 +45,9 @@ export type CellSave =
   | { readonly column: 'estimate'; readonly minutes: number | null }
   | { readonly column: 'assignee'; readonly assigneeId: string | null }
   | { readonly column: 'start' | 'due'; readonly day: string | null }
-  | { readonly column: 'priority'; readonly priority: WorkItemPriority };
+  | { readonly column: 'priority'; readonly priority: WorkItemPriority }
+  /** The labels the item wears, whole and in their order (D-439). */
+  | { readonly column: 'labels'; readonly labelIds: readonly string[] };
 
 /**
  * The days a day picker of the start or the due date may pick: the start no later than the due date, the due date no earlier

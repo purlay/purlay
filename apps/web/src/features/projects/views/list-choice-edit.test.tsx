@@ -6,6 +6,9 @@
  */
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { act, fireEvent, within } from '@testing-library/react';
+import type { ProjectLabel } from '@purlay/types';
+import { ApiError } from '../../../data/errors';
+import type { Api } from '../../../data/api';
 import { IDS } from '../../../testing/fixtures';
 import { installDom } from '../../../testing/dom';
 import { person } from '../../../testing/user';
@@ -360,6 +363,75 @@ describe('Tab from a menu or the person picker', () => {
     await press('{Shift>}{Tab}{/Shift}');
     expect(editorOpen()).toBeNull();
     expect(focused()).toBe(cellOf(rowOf(world, 'Raf montajı'), 'due'));
+    expect(world.updated).toEqual([]);
+    await leave(world);
+  });
+});
+
+describe('the labels chosen in their cell (D-439)', () => {
+  const ACIL = { id: id(700), name: 'Acil', tone: 'red' } as const;
+  const LABELLED = '?cols=status,labels';
+  /** The project's snapshot with its labels, and the makes the picker asked for. */
+  const labelled = (
+    createLabel: (name: string, labelId: string) => Promise<ProjectLabel>,
+  ): { readonly over: Partial<Api>; readonly asked: { id: string; name: string }[] } => {
+    const asked: { id: string; name: string }[] = [];
+    return {
+      asked,
+      over: {
+        projectSnapshot: () =>
+          Promise.resolve({ projectId: PROJECT_ID, items: [...ITEMS], labels: [ACIL] }),
+        createLabel: (_workspace, _project, request): Promise<ProjectLabel> => {
+          asked.push({ id: request.id, name: request.name });
+          return createLabel(request.name, request.id);
+        },
+      },
+    };
+  };
+
+  test('a label made by its name is the project’s, ticked, and saved once with the item’s list, against the item as it opened', async () => {
+    const { over, asked } = labelled((name, labelId) =>
+      Promise.resolve({ id: labelId, name, tone: 'neutral' }),
+    );
+    const world = await open({ path: LABELLED, over });
+    await ontoCell(rowOf(world, 'Raf montajı'), 'labels');
+    await press('{Enter}');
+    await press('  Şantiye {Enter}');
+    expect(asked.map((each) => each.name)).toEqual(['Şantiye']);
+    await press('{Control>}{Enter}{/Control}');
+    expect(world.updated).toHaveLength(1);
+    expect(world.updated[0]?.request).toEqual({
+      labelIds: [must(asked[0]).id],
+      expectedUpdatedAt: OPENED_AT,
+    });
+    expect(editorOpen()).toBeNull();
+    expect(focused()).toBe(cellOf(rowOf(world, 'Raf montajı'), 'labels'));
+    // Said with its name (the fake server keeps no labels, so the row is read back as it was).
+    expect(within(document.body).getByText('Labels of IZM-6 set to Şantiye')).toBeDefined();
+    await leave(world);
+  });
+
+  test('a make the network lost is said, and asked again with the same id; a name taken is said; nothing is saved', async () => {
+    let turn = 0;
+    const { over, asked } = labelled((name) => {
+      turn += 1;
+      return Promise.reject(
+        turn === 1
+          ? new ApiError(0, 'NETWORK', 'No answer.')
+          : new ApiError(409, 'LABEL_NAME_TAKEN', `${name} is taken.`),
+      );
+    });
+    const world = await open({ path: LABELLED, over });
+    await ontoCell(rowOf(world, 'Raf montajı'), 'labels');
+    await press('{Enter}');
+    await press('Depo{Enter}');
+    const said = (): string | null => within(document.body).getByRole('alert').textContent;
+    expect(said()).toBe('Couldn’t create the label. Check your connection.');
+    await press('{Enter}');
+    expect(asked).toHaveLength(2);
+    expect(asked[1]?.id).toBe(asked[0]?.id);
+    expect(said()).toBe('A label named “Depo” already exists');
+    await press('{Escape}');
     expect(world.updated).toEqual([]);
     await leave(world);
   });

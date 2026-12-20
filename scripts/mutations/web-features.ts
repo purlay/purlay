@@ -1567,11 +1567,19 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/views/column-head.test.tsx'],
   },
   {
+    id: 'projects-list-columned-view-shows-labels',
+    why: 'a List view saved with its columns before Labels existed shows Labels, which its order never named, so an old view gains a column unasked (D-439)',
+    file: 'apps/web/src/features/projects/views/view-state.ts',
+    find: '        : hiddenSinceSaved(kept, order);',
+    replace: '        : kept;',
+    tests: ['apps/web/src/features/projects/views/view-state.test.ts'],
+  },
+  {
     id: 'projects-list-legacy-view-shows-new-columns',
     why: 'a List view saved before the column model (no `columns`) shows Start and Estimate it never had, so an old view gains columns unasked; a rename, share or copy is no excuse (D-433)',
     file: 'apps/web/src/features/projects/views/view-state.ts',
-    find: '  const hidden = list && definition.columns === undefined ? hiddenInLegacy(kept) : kept;',
-    replace: '  const hidden = kept;',
+    find: '      ? hiddenInLegacy(kept)\n',
+    replace: '      ? kept\n',
     tests: [
       'apps/web/src/features/projects/views/view-state.test.ts',
       'apps/web/src/features/projects/views/view-bar.test.tsx',

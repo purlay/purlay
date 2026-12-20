@@ -34,7 +34,7 @@ describe('a saved view’s sort and grouping as this build draws them (D-431, D-
     ).toEqual([{ key: 'due', dir: 'asc' }]);
   });
 
-  test('every stored grouping maps: one the List groups by is itself, any other the stage tree', () => {
+  test('every stored grouping maps to itself, the List groups by each', () => {
     const drawn = Object.fromEntries(
       SAVED_VIEW_GROUPS.map((group) => [group, treeGroupingOf({ v: 1, group })]),
     );
@@ -44,7 +44,7 @@ describe('a saved view’s sort and grouping as this build draws them (D-431, D-
       stage: 'stage',
       priority: 'priority',
       due: 'due',
-      label: null,
+      label: 'label',
     });
     expect(treeGroupingOf({ v: 1 })).toBeNull();
   });
@@ -79,16 +79,17 @@ describe('a saved view’s sort and grouping as this build draws them (D-431, D-
     // Columns are drawn since D-433: only a column this build has no key for is kept for a later build.
     expect(keepsMoreThanDrawn({ v: 1, columns: { widths: { title: 440 } } })).toBe(false);
     expect(keepsMoreThanDrawn({ v: 1, columns: { order: ['due', 'status'] } })).toBe(false);
-    expect(keepsMoreThanDrawn({ v: 1, columns: { order: ['labels', 'due'] } })).toBe(true);
+    expect(keepsMoreThanDrawn({ v: 1, columns: { order: ['labels', 'due'] } })).toBe(false);
+    expect(keepsMoreThanDrawn({ v: 1, columns: { order: ['stickers', 'due'] } })).toBe(true);
     expect(keepsMoreThanDrawn({ v: 1, columns: { widths: { constructor: 200 } } })).toBe(true);
     // Priority and due are grouped by since D-445.
     expect(keepsMoreThanDrawn({ v: 1, group: 'priority' })).toBe(false);
     expect(keepsMoreThanDrawn({ v: 1, group: 'due' })).toBe(false);
-    // Labels arrive with D-439 and the List draws none yet: grouping or filtering by them is a later build's.
-    expect(keepsMoreThanDrawn({ v: 1, group: 'label' })).toBe(true);
+    // The List draws labels since D-439: a view grouped or filtered by them opens and saves as any other.
+    expect(keepsMoreThanDrawn({ v: 1, group: 'label' })).toBe(false);
     expect(
       keepsMoreThanDrawn({ v: 1, filter: { labels: ['0199155c-9400-7b7f-8c11-2a4d3f9e1b70'] } }),
-    ).toBe(true);
+    ).toBe(false);
     expect(keepsMoreThanDrawn({ v: 1, filter: { hideFinished: true } })).toBe(false);
   });
 });

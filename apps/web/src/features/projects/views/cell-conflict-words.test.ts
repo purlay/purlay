@@ -13,7 +13,14 @@ import { conflictWords } from './cell-conflict';
 
 const EN = createTranslate('en', en);
 const TR = createTranslate('tr', tr);
-const WORK = { project: PROJECT, members: MEMBERS };
+const WORK = {
+  project: PROJECT,
+  members: MEMBERS,
+  labels: [
+    { id: id(901), name: 'İstanbul', tone: 'blue' },
+    { id: id(902), name: 'Acil', tone: 'red' },
+  ],
+} as const;
 const AYSE = { displayName: 'Ayşe Yılmaz' };
 const EMPTY: SnapshotItem = {
   ...must(ITEMS.find((each) => each.id === id(6))),
@@ -33,6 +40,7 @@ const FULL: SnapshotItem = {
   dueOn: '2027-01-08',
   priority: 'urgent',
   estimateMinutes: 90,
+  labelRefs: [1, 0],
 };
 
 describe('a conflict’s words', () => {
@@ -80,6 +88,19 @@ describe('a conflict’s words', () => {
     );
     expect(conflictWords(TR, 'tr', WORK, 'start', AYSE, EMPTY, FULL).theirs).toBe(
       'Ayşe Yılmaz siz düzenlerken başlangıç tarihini kaldırdı',
+    );
+  });
+
+  test('name an item’s labels in its order, and none as cleared, with Turkish endings', () => {
+    expect(conflictWords(EN, 'en', WORK, 'labels', AYSE, FULL, EMPTY)).toEqual({
+      theirs: 'Ayşe Yılmaz changed the labels to Acil, İstanbul while you were editing',
+      mine: 'Your change to clear the labels wasn’t saved.',
+    });
+    expect(conflictWords(TR, 'tr', WORK, 'labels', AYSE, FULL, EMPTY).mine).toBe(
+      'Etiketleri kaldırmanız kaydedilmedi.',
+    );
+    expect(conflictWords(TR, 'tr', WORK, 'labels', AYSE, EMPTY, FULL).theirs).toBe(
+      'Ayşe Yılmaz siz düzenlerken etiketleri kaldırdı',
     );
   });
 

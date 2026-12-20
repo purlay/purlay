@@ -55,7 +55,7 @@ describe('the saved views as the bar reads them', () => {
       answer([
         received(1, { definition: { v: 1, sort: 'due', group: 'status' } }),
         received(2, { definition: { v: 1, sorts: [{ key: 'due', dir: 'asc' }] } }),
-        received(3, { definition: { v: 1, columns: { order: ['labels'] } } }),
+        received(3, { definition: { v: 1, columns: { order: ['stickers'] } } }),
         received(4, { definition: { v: 1, group: 'label' } }),
         received(5, { definition: { v: 1, sort: 'estimate' } }),
         received(7, { definition: { v: 1, columns: { order: ['due'], widths: { title: 440 } } } }),
@@ -70,13 +70,13 @@ describe('the saved views as the bar reads them', () => {
         }),
       ]),
     );
-    // A chain and every stored sort key are drawn whole since D-432, columns since D-433; a column this build lacks, a grouping
-    // the List lacks and a chain holding manual order are not.
+    // A chain and every stored sort key are drawn whole since D-432, columns since D-433, the grouping by labels since D-439; a
+    // column this build lacks and a chain holding manual order are not.
     expect(read.views.map((view) => [view.definition === null, view.newer])).toEqual([
       [false, false],
       [false, false],
       [false, true],
-      [false, true],
+      [false, false],
       [false, false],
       [false, false],
       [false, true],

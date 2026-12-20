@@ -34,6 +34,13 @@ const GLYPHS = {
     </>
   ),
   move: <path d="M4 12h13M13 7l5 5-5 5M21 5v14" />,
+  // A label (D-439): a tag with its hole, as the Group menu's Label and More filters' Labels draw it.
+  tag: (
+    <>
+      <path d="M3 12.6V4.5A1.5 1.5 0 0 1 4.5 3h8.1a1.5 1.5 0 0 1 1.06.44l6.9 6.9a1.5 1.5 0 0 1 0 2.12l-8.1 8.1a1.5 1.5 0 0 1-2.12 0l-6.9-6.9A1.5 1.5 0 0 1 3 12.6Z" />
+      <path d="M8 8h.01" />
+    </>
+  ),
   filter: <path d="M4 6h16M7 12h10M10 18h4" />,
   sort: <path d="M7 4v16M3.5 16.5 7 20l3.5-3.5M17 20V4M13.5 7.5 17 4l3.5 3.5" />,
   group: (

@@ -36,6 +36,7 @@ import {
   STANDARD_ORDER,
   columnOrder,
   hiddenInLegacy,
+  hiddenSinceSaved,
   shownOrder,
   widthsAddress,
   widthsIn,
@@ -120,6 +121,7 @@ const STATE_PARAMS = [
   'assignee',
   'priority',
   'type',
+  'label',
   'due',
   'done',
   'blocked',
@@ -141,6 +143,7 @@ export const CLEARED_STATE: StateAddress = {
   assignee: null,
   priority: null,
   type: null,
+  label: null,
   due: null,
   done: null,
   blocked: null,
@@ -151,7 +154,13 @@ export const CLEARED_STATE: StateAddress = {
 };
 
 /** The lists whose order says nothing: written sorted, so the same choice is the same address. */
-const UNORDERED: ReadonlySet<StateParam> = new Set(['status', 'assignee', 'priority', 'type']);
+const UNORDERED: ReadonlySet<StateParam> = new Set([
+  'status',
+  'assignee',
+  'priority',
+  'type',
+  'label',
+]);
 const LIST = ',';
 
 const canonical = (param: StateParam, value: string | null): string | null =>
@@ -288,6 +297,7 @@ const savedFilterOf = (filter: ItemFilter): NonNullable<SavedViewDefinition['fil
   ...(filter.assignees === undefined ? {} : { assignees: [...filter.assignees] }),
   ...(filter.priorities === undefined ? {} : { priorities: [...filter.priorities] }),
   ...(filter.types === undefined ? {} : { types: [...filter.types] }),
+  ...(filter.labels === undefined ? {} : { labels: [...filter.labels] }),
   ...(filter.due === undefined ? {} : { due: filter.due }),
   ...(filter.hideFinished === undefined ? {} : { hideFinished: filter.hideFinished }),
   ...(filter.blocked === undefined ? {} : { blocked: filter.blocked }),
@@ -323,13 +333,21 @@ export const definitionOf = (state: ViewState, list = false): SavedViewDefinitio
 
 /**
  * A saved view's state. A List view (`list`) without `columns` was saved before the model, by this build never (it always writes
- * them): it is read as the List of then, the columns added with the model hidden (D-433's merge rule). Read off what the view
- * says, never its time, so a rename, a share or a copy of it changes nothing. A Board's fields are read as kept: its card's
- * estimate is no new List column.
+ * them): it is read as the List of then, the columns added with the model hidden (D-433's merge rule). One with them keeps a
+ * column added since it was saved, which its order does not name, hidden as well (`hiddenSinceSaved`: Labels, D-439). Read off
+ * what the view says, never its time, so a rename, a share or a copy of it changes nothing. A Board's fields are read as kept:
+ * its card's estimate is no new List column.
  */
 export const stateOfDefinition = (definition: SavedViewDefinition, list = false): ViewState => {
   const kept = definition.fields?.hidden ?? DEFAULT_HIDDEN;
-  const hidden = list && definition.columns === undefined ? hiddenInLegacy(kept) : kept;
+  const order = definition.columns?.order;
+  const hidden = !list
+    ? kept
+    : definition.columns === undefined
+      ? hiddenInLegacy(kept)
+      : order === undefined
+        ? kept
+        : hiddenSinceSaved(kept, order);
   return {
     only: definition.only ?? null,
     filter: definition.filter ?? {},

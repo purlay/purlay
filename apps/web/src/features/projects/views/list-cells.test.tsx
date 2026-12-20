@@ -249,8 +249,7 @@ describe('a row’s keys from one of its cells', () => {
     const world = await open({ path: '?cols=status,createdBy' });
     focusOn(rowOf(world, 'Kira sözleşmesi'));
     await press('{ArrowRight}');
-    while (columnFocused() !== 'createdBy' && columnFocused() !== null)
-      await press('{ArrowRight}');
+    while (columnFocused() !== 'createdBy' && columnFocused() !== null) await press('{ArrowRight}');
     expect(columnFocused()).toBe('createdBy');
     await press('{F2}');
     expect(world.here()).toContain(`item=${id(3)}`);

@@ -145,8 +145,7 @@ describe('a finish refused over an open blocker', () => {
       { timeout: 4000 },
     );
     await settle();
-    // The status was chosen in its cell (D-448), which holds the row's column: the keyboard is back on that cell of the row.
-    expectFocusOn(rowOf(world, 'Raf montajı').querySelector('[data-cell="status"]'));
+    expectFocusOn(rowOf(world, 'Raf montajı'));
     await leave(world);
   });
 

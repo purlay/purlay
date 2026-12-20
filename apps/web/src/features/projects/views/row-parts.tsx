@@ -51,14 +51,12 @@ export const lookOf = (
 };
 
 /**
- * The status menu as a List cell's editor (D-448, spec §7): the List keeps whether it is open (Enter, F2 or a click on the cell
- * opens it as a click on the pill does), a move is guarded against the item as it was when the menu opened, and how the menu
- * closed is told, the List putting the focus back on the cell.
+ * The status menu as a List cell's editor (D-448, spec §7): the List keeps whether the cell opened it (Enter, F2 or a click
+ * beside the pill), and how it closed is told, the List putting the focus back on the cell. The pill's own press opens the
+ * same menu by itself. Either way a move is guarded against the item as it was when the menu opened.
  */
 export interface StatusCell {
   readonly open: boolean;
-  /** The pill pressed: the List opens the cell's editor. */
-  readonly onAsk: () => void;
   readonly onEnd: (how: EditEnd) => void;
 }
 
@@ -86,16 +84,22 @@ export const StatusMenu = ({
   readonly cell?: StatusCell;
 }): React.JSX.Element => {
   const { t } = useI18n();
+  // The pill's own trigger opens the menu here, as it always has; the List's cell (Enter, F2, a click beside the pill) opens it
+  // as the cell's editor, which the List ends (D-448). The pill's own stays as cheap as it was: no edit of the List's begins.
   const [openHere, setOpenHere] = useState(false);
-  const open = cell === undefined ? openHere : cell.open;
+  const byCell = cell?.open === true;
+  const open = openHere || byCell;
   // How a cell's menu ended, told as it closes: a press outside unless a key or a choice said otherwise.
   const ended = useRef<EditEnd>('away');
-  // The item as it was when a cell's menu opened, which its move is guarded against.
+  // The item as it was when the menu opened, which its move is guarded against (#1980).
   const seen = useRef(item);
+  // Who opened it, kept until it has closed: the cell lets it go before its focus goes back.
+  const openedByCell = useRef(false);
   useEffect(() => {
     if (!open) return;
     seen.current = item;
     ended.current = 'away';
+    openedByCell.current = byCell;
     // Only an opening takes the item as it is then.
   }, [open]);
   // The menu closes as a transition: the change it carries is drawn first, in the key's own task, and the menu's leaving (its
@@ -104,7 +108,7 @@ export const StatusMenu = ({
   const close = (): void => {
     const how = ended.current;
     startTransition(() => {
-      if (cell === undefined) setOpenHere(false);
+      if (openHere || cell === undefined) setOpenHere(false);
       else cell.onEnd(how);
     });
   };
@@ -118,7 +122,7 @@ export const StatusMenu = ({
     if (chosen === undefined || chosen.id === item.statusId) return;
     setLeaving(item.statusId);
     onBeforeChange?.();
-    move(item, chosen, cell === undefined ? undefined : seen.current);
+    move(item, chosen, seen.current);
   };
   const chooseNow = useRef(choose);
   chooseNow.current = choose;
@@ -165,27 +169,23 @@ export const StatusMenu = ({
       onOpenChange={(next) => {
         if (next) {
           setLeaving(null);
-          if (cell === undefined) setOpenHere(true);
-          else cell.onAsk();
+          setOpenHere(true);
         } else close();
       }}
       // Not modal: a modal menu locks the page's scroll and pointer on the body, and lifting that as it closes restyles the
       // whole page in the same task as the change it carries (measured at 5 000 items, D-366's budget). The menu still
-      // closes on Escape and on a press outside, and gives focus back to its pill (in a cell, the List to the cell).
+      // closes on Escape and on a press outside, and gives focus back to its pill (opened by the cell, the List to the cell).
       modal={false}
       label={t('projects.work.status')}
-      cellEditor={cell !== undefined}
-      {...(cell === undefined
-        ? {}
-        : {
-            onCloseAutoFocus: (event: Event): void => {
-              event.preventDefault();
-            },
-            // Heard before the menu closes on it (the document's capture), so the List knows it was Escape.
-            onEscapeKeyDown: (): void => {
-              ended.current = 'escape';
-            },
-          })}
+      cellEditor={byCell}
+      // Read as it closes, when the cell has already let it go: the List puts the focus on the cell, not the pill.
+      onCloseAutoFocus={(event: Event): void => {
+        if (openedByCell.current) event.preventDefault();
+      }}
+      // Heard before the menu closes on it (the document's capture), so the List knows it was Escape.
+      onEscapeKeyDown={(): void => {
+        ended.current = 'escape';
+      }}
       onKeyDown={(event) => {
         if (event.key === 'Tab') ended.current = event.shiftKey ? 'shift-tab' : 'tab';
         // A status's number chooses it, as the menu shows beside each.

@@ -370,8 +370,10 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
           },
         });
       });
+      // Ten rows further down, clear of the rows the drags below carry and pass over.
+      for (let turn = 0; turn < 10; turn++) await page.keyboard.press('ArrowDown');
       for (let turn = 0; turn < 10; turn++) {
-        const row = `[role="row"][aria-rowindex="${String(firstIndex + 30 + turn)}"]`;
+        const row = `[role="row"][aria-rowindex="${String(firstIndex + 40 + turn)}"]`;
         const cell = page.locator(`${row} [data-cell="priority"]`);
         await expect(cell).toBeFocused();
         // Low, or Medium where it is Low: a choice that is neither what the row holds nor what comes back.
@@ -396,9 +398,15 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
       }
       await page.unroute('**/api/workspaces/*/work-items/*');
       // The focus back on the first row, as the drags below found it: the focused row stays drawn wherever the List scrolls,
-      // so it would come first among the rows they pick in the page's order, and carry a row from deeper in the List.
+      // so it would come first among the rows they pick in the page's order, and carry a row from deeper in the List. The
+      // List is brought to its top first and the row named by its place: `first()` of the rows drawn so deep down is not it.
       await page.keyboard.press('Escape');
-      await firstRow.focus();
+      await grid.evaluate((element) => {
+        element.scrollTop = 0;
+      });
+      const top = grid.locator(`[data-item-row][aria-rowindex="${String(firstIndex)}"]`);
+      await expect(top).toBeVisible();
+      await top.focus();
 
       // Rows carried among their siblings, the rows parting as they go, and dropped, the pointer moving as a hand does (addendum
       // A4, g1c triage §4): twice a sub-task six rows down among its siblings, then a task with its open branch of sub-tasks past

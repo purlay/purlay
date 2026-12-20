@@ -18,6 +18,7 @@ import type { SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { Kbd } from '../../../ui/kbd';
+import { MAIN_ID } from '../../../ui/main';
 import { timeWords } from '../estimate';
 import { titleReason } from '../item-change';
 import { popoverFieldClasses } from '../parts/work-field';
@@ -183,6 +184,9 @@ export const TitleEditor = ({
   const original = seen.title;
   const [typed, setTyped] = useState(original);
   const settled = useRef(false);
+  // The hint is drawn inside the page's `<main>`, as the List it belongs to is, so nothing on the page sits outside a landmark
+  // (axe's `region`). Read once as it opens, never in an effect: it adds no pass to opening the field. No `<main>` is `body`.
+  const [hintLayer] = useState(() => document.getElementById(MAIN_ID));
   // A title being edited had words: one left with nothing to see is said at once (`titleReason`).
   const reason = titleReason(t, typed, true);
 
@@ -265,7 +269,7 @@ export const TitleEditor = ({
           />
         </span>
       </Popover.Anchor>
-      <Popover.Portal>
+      <Popover.Portal container={hintLayer}>
         <Popover.Content
           // A line of words under the field, never a place to go: no focus of its own, and no dialog to a screen reader.
           role="presentation"

@@ -95,6 +95,18 @@ describe('a title edited in place', () => {
     await leave(world);
   });
 
+  test('its keys’ hint is drawn inside the page’s main, as the List is: nothing of it outside a landmark', async () => {
+    const world = await open();
+    await ontoTitle(rowOf(world, 'Raf montajı'));
+    await press('{F2}');
+    const hint = must(
+      document.getElementById(must(field('Title of IZM-6').getAttribute('aria-describedby'))),
+    );
+    expect(world.main().contains(hint)).toBe(true);
+    await press('{Escape}');
+    await leave(world);
+  });
+
   test('Enter on the row opens the item; a double click on the title edits it', async () => {
     const world = await open();
     const row = rowOf(world, 'Raf montajı');

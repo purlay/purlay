@@ -424,7 +424,10 @@ describe('asking for ideas', () => {
   test('a cursor is the server’s key and number, never a bare number, a zero number or a padded one', () => {
     const at = (cursor: unknown): boolean => Value.Check(IdeaQuery, { view: 'awaiting', cursor });
     expect(at('0:1')).toBe(true);
-    expect(at('9999999999:999999999')).toBe(true);
+    expect(at('99999999:999999999')).toBe(true);
+    expect(at('100000000:1')).toBe(false);
+    expect(at('2147483648:1')).toBe(false);
+    expect(at('9999999999:999999999')).toBe(false);
     expect(at(59)).toBe(false);
     expect(at('59')).toBe(false);
     expect(at('0:0')).toBe(false);

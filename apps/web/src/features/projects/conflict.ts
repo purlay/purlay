@@ -59,3 +59,28 @@ export const conflictOf = (
   const asked = new Set(fieldsAsked(request));
   return { theirs, both: theirs.filter((field) => asked.has(field)) };
 };
+
+/** Whether the item already holds every value a change shows: nothing it asks for is missing. */
+export const holdsAll = (current: SnapshotItem, wanted: Partial<SnapshotItem>): boolean =>
+  (Object.keys(wanted) as (keyof SnapshotItem)[]).every((field) =>
+    sameValue(current[field], wanted[field]),
+  );
+
+/**
+ * What follows a refused stale change (spec §7, review S3/S4): `held`, the item already holds what the change shows (the other
+ * person chose the same, or the person's own answer was lost on the way), so it is saved; `resend`, no other person's value
+ * stands in its way (the last write was the viewer's own, from another tab or a lost answer, or the other person changed other
+ * fields only), so it is sent again against the item as it is; `ask`, another person changed a field the change sets, which is
+ * the person's to decide.
+ */
+export type ConflictCourse = 'held' | 'resend' | 'ask';
+
+export const courseOf = (
+  current: SnapshotItem,
+  wanted: Partial<SnapshotItem>,
+  both: readonly ConflictField[],
+  viewerId: string,
+): ConflictCourse => {
+  if (holdsAll(current, wanted)) return 'held';
+  return both.length === 0 || current.updatedBy === viewerId ? 'resend' : 'ask';
+};

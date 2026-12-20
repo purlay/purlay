@@ -22,6 +22,7 @@ import {
   removeFromSnapshot,
   snapshotRowOf,
 } from './project-store';
+import { holdsAll } from './conflict';
 import { useProjectsApi } from './projects-api';
 import { sameValue } from './same-value';
 
@@ -80,13 +81,15 @@ export interface OptimisticChanges {
   /**
    * Shows `optimistic` on the item's row now, sends `request` after any change to the item still in flight, and settles.
    * `guard` sends it with the `updatedAt` the person saw, so a write they did not see refuses it instead of being
-   * overwritten (a `conflict` outcome, whose `shown` is the row they saw).
+   * overwritten (a `conflict` outcome, whose `shown` is the row they saw). `reread` (Try again, spec §7.8) reads the item
+   * first and settles the change as saved where the item already holds it: the first send's answer may have been lost.
    */
   readonly change: (
     itemId: string,
     optimistic: OptimisticFields,
     request: UpdateWorkItemRequest,
     guard?: ChangeGuard,
+    options?: { readonly reread?: boolean },
   ) => Promise<ChangeOutcome>;
 }
 
@@ -151,7 +154,13 @@ export const optimisticChanges = ({
     else inFlight.set(itemId, left);
   };
 
-  const change: OptimisticChanges['change'] = (itemId, optimistic, request, guard = 'none') => {
+  const change: OptimisticChanges['change'] = (
+    itemId,
+    optimistic,
+    request,
+    guard = 'none',
+    options,
+  ) => {
     const before = rowOf(itemId);
     // The row the person's change is measured against: what they saw, which a conflict names as the row they changed.
     const seenRow = typeof guard === 'object' ? guard.seen : guard === 'now' ? before : undefined;
@@ -165,6 +174,27 @@ export const optimisticChanges = ({
     const run = async (): Promise<ChangeOutcome> => {
       const against = seen === undefined ? undefined : expectedAt(itemId, seen);
       try {
+        if (options?.reread === true) {
+          // Try again (spec §7.8): a first send whose answer was lost may have been taken. An item that already holds what this
+          // change shows is saved as it is, never sent twice nor refused as somebody else's write.
+          const stored = await read(itemId);
+          const fresh = answeredRowOf(client, workspaceId, projectId, stored, before);
+          if (
+            fresh.row !== null &&
+            stored.projectId === projectId &&
+            holdsAll(fresh.row, optimistic)
+          ) {
+            settle(itemId, pending);
+            patchSnapshot(client, workspaceId, projectId, withPending(fresh.row, itemId));
+            if (fresh.unknownLabels) relearn();
+            return {
+              kind: 'settled',
+              item: answerOfRead(stored),
+              changedElsewhere: [],
+              changedBy: null,
+            };
+          }
+        }
         const item = await send(
           itemId,
           against === undefined ? request : { ...request, expectedUpdatedAt: against },
@@ -254,6 +284,19 @@ export const optimisticChanges = ({
   };
   return { change };
 };
+
+/**
+ * An item read, given as the answer to a change it already holds: nothing was written now, so the writer before it is the
+ * one it names. Its labels are copied, as an answer's are the caller's to keep.
+ */
+const answerOfRead = ({
+  labelIds,
+  ...item
+}: WorkItem & { readonly labelIds?: readonly string[] }): ChangedWorkItem => ({
+  ...item,
+  ...(labelIds === undefined ? {} : { labelIds: [...labelIds] }),
+  previousUpdatedBy: item.updatedBy,
+});
 
 /** A row for an item the snapshot no longer held when its change was refused: its id, and nothing to draw. */
 const emptyRow = (itemId: string): SnapshotItem => ({

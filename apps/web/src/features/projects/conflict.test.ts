@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { SnapshotItem } from '@purlay/types';
-import { conflictOf, fieldsAsked, fieldsChanged } from './conflict';
+import { conflictOf, courseOf, fieldsAsked, fieldsChanged, holdsAll } from './conflict';
 
 const seen: SnapshotItem = {
   id: '0199155c-7201-7b7f-8c11-2a4d3f9e1b70',
@@ -88,6 +88,43 @@ describe('a conflict', () => {
       theirs: ['dueOn'],
       both: [],
     });
+  });
+});
+
+describe('what follows a refused stale change (spec §7)', () => {
+  const ME = '0199155c-7210-7b7f-8c11-2a4d3f9e1b70';
+  const JONAS = '0199155c-7211-7b7f-8c11-2a4d3f9e1b70';
+
+  test('an item that already holds what was asked is saved: two people chose the same', () => {
+    const current = { ...seen, priority: 'low' as const, updatedBy: JONAS };
+    expect(holdsAll(current, { priority: 'low' })).toBe(true);
+    expect(courseOf(current, { priority: 'low' }, ['priority'], ME)).toBe('held');
+  });
+
+  test('a status is held only with its category', () => {
+    const current = { ...seen, statusId: DONE, state: 'done' as const };
+    expect(holdsAll(current, { statusId: DONE, state: 'done' })).toBe(true);
+    expect(holdsAll({ ...current, state: 'open' }, { statusId: DONE, state: 'done' })).toBe(false);
+  });
+
+  test('another person’s value in the field the change sets is the person’s to decide', () => {
+    const current = { ...seen, priority: 'urgent' as const, updatedBy: JONAS };
+    expect(courseOf(current, { priority: 'low' }, ['priority'], ME)).toBe('ask');
+  });
+
+  test('the viewer’s own write in that field is never somebody else’s: sent again', () => {
+    const current = { ...seen, priority: 'urgent' as const, updatedBy: ME };
+    expect(courseOf(current, { priority: 'low' }, ['priority'], ME)).toBe('resend');
+  });
+
+  test('another person’s write of other fields only is sent again over, as it always was', () => {
+    const current = { ...seen, dueOn: '2026-11-20', updatedBy: JONAS };
+    expect(courseOf(current, { priority: 'low' }, [], ME)).toBe('resend');
+  });
+
+  test('a writer nobody knows is another person', () => {
+    const current = { ...seen, priority: 'urgent' as const, updatedBy: null };
+    expect(courseOf(current, { priority: 'low' }, ['priority'], ME)).toBe('ask');
   });
 });
 

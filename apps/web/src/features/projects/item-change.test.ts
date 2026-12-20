@@ -360,6 +360,72 @@ describe('a change guarded against a write it did not see', () => {
   });
 });
 
+describe('Try again, which reads the item first (spec §7.8)', () => {
+  const ME = '0199155c-9301-7b7f-8c11-2a4d3f9e1b70';
+
+  test('an item that already holds the change is saved as it is: nothing is sent twice', async () => {
+    // The first send was taken and its answer lost on the way.
+    const taken = answerOf(row(ITEM, { priority: 'low' }), {
+      updatedAt: '2026-11-30T09:10:00.000Z',
+      updatedBy: ME,
+    });
+    const { server, changes, rowOf, movedBack } = aWorld(() => Promise.resolve(taken));
+    const outcome = await changes.change(
+      ITEM,
+      { priority: 'low' },
+      { priority: 'low' },
+      { seen: row(ITEM) },
+      { reread: true },
+    );
+    expect(server.asked).toEqual([]);
+    expect(outcome).toEqual({
+      kind: 'settled',
+      item: { ...taken, previousUpdatedBy: ME },
+      changedElsewhere: [],
+      changedBy: null,
+    });
+    expect(rowOf(ITEM)).toMatchObject({ priority: 'low', updatedAt: '2026-11-30T09:10:00.000Z' });
+    expect(movedBack).toEqual([]);
+  });
+
+  test('an item that does not hold it yet is sent, guarded as the first send was', async () => {
+    const { server, changes } = aWorld(() => Promise.resolve(answerOf(row(ITEM))));
+    const settled = changes.change(
+      ITEM,
+      { priority: 'low' },
+      { priority: 'low' },
+      { seen: row(ITEM) },
+      { reread: true },
+    );
+    await flush();
+    expect(server.asked).toEqual([
+      {
+        itemId: ITEM,
+        request: { priority: 'low', expectedUpdatedAt: '2026-11-30T09:00:00.000Z' },
+      },
+    ]);
+    server.answer(answerOf(row(ITEM, { priority: 'low' })));
+    expect((await settled).kind).toBe('settled');
+  });
+
+  test('a read the connection fails again is refused as the send was, its row put back', async () => {
+    const offline = new ApiError(0, 'NETWORK', 'The request did not reach the server.');
+    const { server, changes, rowOf } = aWorld(() => Promise.reject(offline));
+    const settled = changes.change(
+      ITEM,
+      { priority: 'low' },
+      { priority: 'low' },
+      { seen: row(ITEM) },
+      { reread: true },
+    );
+    expect(rowOf(ITEM)?.priority).toBe('low');
+    const outcome = await settled;
+    expect(outcome).toEqual({ kind: 'refused', failure: offline, restored: row(ITEM) });
+    expect(server.asked).toEqual([]);
+    expect(rowOf(ITEM)?.priority).toBe('none');
+  });
+});
+
 /** The snapshot fields of an item as the routes give it. */
 const theirsRow = (item: ChangedWorkItem): Partial<SnapshotItem> => ({
   title: item.title,

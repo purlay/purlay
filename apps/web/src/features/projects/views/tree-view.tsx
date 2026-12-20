@@ -637,7 +637,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
 
   // A refusal is said in a toast as well as beside its row (design §6.34), once: the row may be far down the List, or folded.
   // A blocked finish standing when the view is drawn (it stays until dismissed) was said already: a switch of view does not
-  // say it again. A same-field conflict's line under its row says it alone (`role="alert"`, spec §7.4): never a toast as well.
+  // say it again. A same-field conflict's line under its drawn row says it alone (`role="alert"`, spec §7.4): a toast says
+  // it, with Use mine, only where the row is not drawn (folded, filtered out, scrolled away), as nothing else would.
   const toldRefusals = useRef(
     new Set(
       [...work.notes].flatMap(([itemId, note]) => (note.blocked === undefined ? [] : [itemId])),
@@ -645,14 +646,17 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   );
   useEffect(() => {
     for (const [itemId, note] of work.notes) {
-      if (!note.refused || note.conflict !== undefined || toldRefusals.current.has(itemId))
-        continue;
+      if (!note.refused || toldRefusals.current.has(itemId)) continue;
+      const { conflict } = note;
+      if (conflict !== undefined && inner.current.has(itemId)) continue;
       toldRefusals.current.add(itemId);
       show({
         tone: 'error',
         message: note.words,
         ...(note.more === undefined ? {} : { detail: note.more }),
-        ...refusalToastAction(t, note, itemId, actions),
+        ...(conflict === undefined
+          ? refusalToastAction(t, note, itemId, actions)
+          : { actionLabel: t('projects.panel.useMine'), onAction: conflict.useMine }),
       });
     }
     for (const itemId of toldRefusals.current)
@@ -1074,7 +1078,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
         ...shown,
       });
       const cell = inner.current.get(itemId)?.querySelector(`[data-cell="${column}"]`);
-      if (cell?.contains(document.activeElement) !== true)
+      // On the cell itself: one whose editor is open again is being typed in, and is not taken from.
+      if (cell === undefined || cell === null || cell !== document.activeElement)
         return { in: 'line', words: said.theirs, more: said.mine };
       const back = (): void => {
         setConflict(null);

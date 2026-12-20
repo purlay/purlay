@@ -2645,7 +2645,7 @@ export const tr = {
   'projects.list.conflict.cleared': '{name} siz düzenlerken {field} kaldırdı',
   'projects.list.conflict.mineChosen': '{value} seçiminiz kaydedilmedi.',
   'projects.list.conflict.mineTyped': 'Girdiğiniz {value} kaydedilmedi.',
-  'projects.list.conflict.mineCleared': 'Sizin {field} kaldırmanız kaydedilmedi.',
+  'projects.list.conflict.mineCleared': 'Sizin {field} kaldırma değişikliğiniz kaydedilmedi.',
   'projects.list.conflict.someone': 'Başka biri',
   'projects.list.conflict.keepTheirs': 'Onunki kalsın',
   'projects.list.conflict.field.title': 'başlığı',

@@ -865,9 +865,10 @@ const WorkScreen = ({
           const { theirs, both } = conflictOf(outcome.shown, current, request);
           const course = courseOf(current, shown, both, user.id);
           const by = members?.find((member) => member.user.id === current.updatedBy)?.user;
-          // Use mine: sent again against the item as it now is, their write included. Its first act clears the note.
+          // Use mine: sent again against the item as it was read here, their write included, and no later one: a write
+          // that lands while the person decides refuses it in turn, never laid over unseen. Its first act clears the note.
           const useMine = (): void => {
-            change(current, shown, request, then, again);
+            change(current, shown, request, then, again, current);
           };
           if (course === 'held') then?.('accepted');
           // Sent again, its end is the second send's; kept as theirs, it was not taken.

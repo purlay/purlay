@@ -120,6 +120,7 @@ describe('a worker’s ports', () => {
     const own: ModulePorts = {
       of: () => ({}),
       resolveRef: () => Promise.resolve(UNAVAILABLE_REF),
+      resolveRefs: (refs) => Promise.resolve(refs.map(() => UNAVAILABLE_REF)),
       on: () => own,
     };
     const withComposition = startWorkers([aWorker(work('composed'))], {

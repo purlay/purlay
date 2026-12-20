@@ -30,6 +30,14 @@ export interface ModulePorts {
    */
   readonly resolveRef: (ref: ModuleRef, scope: WorkspaceScope) => Promise<ResolvedRef>;
   /**
+   * `resolveRef` for several records: the answers in the order of `refs`, with one statement-bounded question to the provider for
+   * each kind of record named (never one for each record), so a body with many references costs what a body with one does.
+   */
+  readonly resolveRefs: (
+    refs: readonly ModuleRef[],
+    scope: WorkspaceScope,
+  ) => Promise<readonly ResolvedRef[]>;
+  /**
    * The same view asking through `database`: a question asked inside a transaction is asked on that transaction's connection,
    * never on a second one while the first is held (D-391). The pool's share is the transaction's.
    */
@@ -50,11 +58,12 @@ export type PortsFor = (module: string, database: Executor) => ModulePorts;
 export const noPorts: ModulePorts = {
   of: () => ({}),
   resolveRef: () => Promise.resolve(UNAVAILABLE_REF),
+  resolveRefs: (refs) => Promise.resolve(refs.map(() => UNAVAILABLE_REF)),
   on: () => noPorts,
 };
 
 const isRecordResolver = (port: object): port is RecordResolver =>
-  'resolve' in port && typeof port.resolve === 'function';
+  'resolveMany' in port && typeof port.resolveMany === 'function';
 
 export const modulePorts = (sources: PortSources, database: Executor): ModulePorts => {
   const reachable = (scope: WorkspaceScope): Record<string, object> => {
@@ -69,17 +78,35 @@ export const modulePorts = (sources: PortSources, database: Executor): ModulePor
     }
     return reached;
   };
-  return {
-    // The map above holds only keys of `uses`, each the port its provider supplied under that capability.
-    of: (scope) => reachable(scope) as Partial<CapabilityPorts>,
-    resolveRef: async (ref, scope): Promise<ResolvedRef> => {
-      const port = reachable(scope)[`${ref.module}.records`];
-      if (port === undefined || !isRecordResolver(port)) return UNAVAILABLE_REF;
-      const found = await port.resolve({ database, scope, type: ref.type, id: ref.id });
+  const resolveRefs = async (
+    refs: readonly ModuleRef[],
+    scope: WorkspaceScope,
+  ): Promise<readonly ResolvedRef[]> => {
+    const reached = reachable(scope);
+    // One question to a provider for each kind of record the refs name, whatever their number.
+    const kinds = new Map<string, { port: RecordResolver; type: string; ids: Set<string> }>();
+    for (const { module, type, id } of refs) {
+      const port = reached[`${module}.records`];
+      if (port === undefined || !isRecordResolver(port)) continue;
+      const kind = kinds.get(`${module}\u0000${type}`) ?? { port, type, ids: new Set<string>() };
+      kind.ids.add(id);
+      kinds.set(`${module}\u0000${type}`, kind);
+    }
+    const labels = new Map<string, ReadonlyMap<string, { readonly label: string }>>();
+    for (const [key, { port, type, ids }] of kinds)
+      labels.set(key, await port.resolveMany({ database, scope, type, ids: [...ids] }));
+    return refs.map((ref) => {
+      const found = labels.get(`${ref.module}\u0000${ref.type}`)?.get(ref.id);
       return found === undefined
         ? UNAVAILABLE_REF
         : { status: 'available', ref, label: found.label };
-    },
+    });
+  };
+  return {
+    // The map above holds only keys of `uses`, each the port its provider supplied under that capability.
+    of: (scope) => reachable(scope) as Partial<CapabilityPorts>,
+    resolveRef: async (ref, scope) => (await resolveRefs([ref], scope))[0] ?? UNAVAILABLE_REF,
+    resolveRefs,
     on: (other) => modulePorts(sources, other),
   };
 };

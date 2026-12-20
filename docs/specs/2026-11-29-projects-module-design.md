@@ -47,7 +47,7 @@ interface. Company-specific code, if any, stays in a private fork. There is no o
 
 ### Non-goals (first cut)
 
-Custom fields of any kind (a later item, §6.22); an automation or rule engine, or workflow scripting (a permanent non-goal,
+Custom fields of any kind (a later item, §6.22; amended by D-457 on 2026-12-20: a project's typed fields are in); an automation or rule engine, or workflow scripting (a permanent non-goal,
 `PRD.md` §6); transition rules between statuses; automatic scheduling or levelling of resources; timesheet approval, billing
 rates and invoices; any AI feature (`PRD.md` §6); a connector to another business system; **a public API with tokens and
 outgoing webhooks for Projects** (a follow-up, §9); files attached to items (a separate decision: `AttachmentOwner` has no
@@ -70,7 +70,7 @@ workload view were non-goals of the first draft and are goals since decision 10.
 | # | Decision | Why |
 |---|---|---|
 | 1 | One module `projects` that **replaces and absorbs `issues`**. Existing issues become work items with no project. | Two modules over one idea (a thing to do) would split lists, search and notices, and force a link between them on day one. |
-| 2 | **One work-item model.** An item has a type from its project; types differ only by name, icon and "may contain other items". No per-type fields. | One table, one list, one search source; custom fields are a non-goal. |
+| 2 | **One work-item model.** An item has a type from its project; types differ only by name, icon and "may contain other items". No per-type fields. *Amended by D-457 (2026-12-20): a project defines its own typed fields, the same for every type of it.* | One table, one list, one search source; custom fields were a non-goal until D-457. |
 | 3 | **Templates are copied into the project at creation, never linked.** A template holds types, an ordered status list (no transition rules), and optionally stages and items. Workspaces write their own; the product ships a small generic set. | A shared scheme that changes under existing projects is the administrative weight the teams left behind. |
 | 4 | **A stage (gate)** is a container item with a due date that cannot be closed until its contained items are done. | Approval gates are the customer-projects team's core; making them items keeps one model. |
 | 5 | **The overview** is the heart: health derived from dates and item state, never hand-set. | The meeting must trust the screen without a ritual of updating it. |
@@ -84,7 +84,7 @@ workload view were non-goals of the first draft and are goals since decision 10.
 | 13 | (2026-11-30) **Time and estimates are first-class**: start, due, estimate, logged time (entries and a timer), remaining, rollups; time is for planning, not surveillance (§6.13). | "Late" means little without how much work is left. |
 | 14 | (2026-11-30) **Health stays derived by one pure function**, with blocked work and remaining estimate among its inputs (§6.15). | Decision 5 still holds: nobody sets a health. |
 | 15 | (2026-11-30) **Views are a pluggable registry**: List, Board, Timeline (per project, then the portfolio on the Overview), Calendar; saved views; grouping and sorting; My work and a workload per person (§6.17). | One spatial model (decision 8) with as many ways of seeing as the work needs. |
-| 16 | (2026-11-30) **No rule engine, no workflow scripting, no custom-field builder** in this plan (§6.22). Chat stays its own product on the rail; the chat link (§6.9) is a milestone of its own. | The weight the teams left behind (§1). |
+| 16 | (2026-11-30) **No rule engine, no workflow scripting, no custom-field builder** in this plan (§6.22). Chat stays its own product on the rail; the chat link (§6.9) is a milestone of its own. *Amended by D-457 (2026-12-20): the custom-field builder is in — a project's own typed fields; no rule engine or scripting still.* | The weight the teams left behind (§1). |
 | 17 | (2026-12-01) **Who sees another person's time entries is a permission of the workspace's role management**, adjustable per role, not a fixed rule. Default: **team-transparent**, as the approved design draws it — a member sees the entries on the items of the projects they can open; per-person reports and exports are a separate permission, the lead's (in their project) and admins'. Time is for planning, not surveillance (§6.30). | The approved panel shows colleagues' entries; a team that wants less can say so without a release. |
 | 18 | (2026-12-01) **"Manual order" is a real order**: a rank stored per item, changed by dragging rows (and by a menu and the keyboard), safe under concurrency within the one lock order (§6.28). | The design's default sort is Manual order; a label over creation order would be a lie. |
 | 19 | (2026-12-01) **The left menu is the owner's reference drawing**: the workspace mark, Chat, Projects, a rule, Inbox with its count, Search, Mentions, Saved; the sidebar Overview, My work with its count, No project with its count, Projects with health marks, the open project's pages beneath it (List, Board, Timeline "Soon", Calendar "Soon"), Archived (§6.34). | One spatial model, drawn once. |
@@ -1168,7 +1168,7 @@ The one change a client sees is `STAGE_HAS_OPEN_ITEMS` and `CONTAINER_DONE` answ
 |---|---|
 | A rule or automation engine ("when X, do Y") | A permanent non-goal (`PRD.md` §6): rules nobody remembers writing are the administration the teams left (§1). Blocking and gates are the two rules the product holds, written in code and tested |
 | Workflow scripting, transition rules between statuses | Same reason; a status list with categories is the whole workflow (decision 3) |
-| A custom-field builder | Every field a team adds is a column every view, filter, export and template must carry. **Later, only if cheap to justify:** a few typed fields per project (text, number, date, one of a list; at most eight), stored as one validated JSON document on the item, filterable in List. Not in this plan |
+| A custom-field builder | Every field a team adds is a column every view, filter, export and template must carry. **Later, only if cheap to justify:** a few typed fields per project (text, number, date, one of a list; at most eight), stored as one validated JSON document on the item, filterable in List. Not in this plan. *Amended by D-457 (2026-12-20): in — up to 20 fields a project of nine kinds (text, number with plain, percent or currency format, date, select, multi-select, person, checkbox, URL, e-mail), each value a row of its own rather than one JSON document* |
 | Automatic scheduling, levelling, baselines | A scheduler that moves people's dates is a second source of truth beside what they typed (§6.17) |
 | Timesheet approval, billing rates, invoices | Time is for planning (§6.13); approval turns it into payroll, which is another business system's (§1) |
 | Activity monitoring of any kind | §6.13's stance |
@@ -1184,7 +1184,7 @@ decision of its own after release:
 | Budgets and cost tracking | Another business system's (§1); time is for planning (§6.13) |
 | RAID logs (risks, assumptions, issues, decisions) | A register beside the work is a second place to keep up; health says why from the work itself (§6.31) |
 | Baselines | Above: one source of truth for dates |
-| Custom fields | Above: every field is a column every view, filter, export and template must carry |
+| Custom fields | Above: every field is a column every view, filter, export and template must carry. *Amended by D-457 (2026-12-20): in the customisation road map's first wave* |
 | Outgoing webhooks for projects | A public contract to keep; scoped API tokens come first (plan, before G9) |
 | Live updates over sockets | The snapshot is read again when the window takes the focus back (`304` while nothing changed, G0c) |
 | Recurring items | A scheduler of its own, and the first job beside the daily line (plan, before G9) |
@@ -1899,7 +1899,8 @@ started server and a browser):
   measured in `budget:latency`, and the cap is the fallback.
 - **Wire breaks** for the native client and any script calling the issues routes; said in the changelog and `API.md`.
 - **Scope pull** (custom fields, automation, scheduling): non-goals with their reasons (§6.22); templates and the generic
-  interface (§9) answer them. Dependencies, time and the Timeline moved in on purpose (decisions 11–15).
+  interface (§9) answer them. Dependencies, time and the Timeline moved in on purpose (decisions 11–15), and a project's own
+  typed fields on 2026-12-20 (D-457).
 - **A deadlock through the new edges.** Links and a third level add lock paths. Held by the restated lock order (§6.11), the
   workspace row on every link and parent write, the wait graph kept acyclic (§6.12), and a concurrency suite per path.
 - **Time read as surveillance.** Mitigated by the visibility table of §6.13, the absence of any notice or ranking about time,

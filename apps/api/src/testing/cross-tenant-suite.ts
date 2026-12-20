@@ -411,6 +411,19 @@ const aTenant = async (
   }
   // What a module made by `module:new` keeps of the workspace: a row, so that its list is proved not to show another workspace's.
   for (const seedModule of (await moduleSeeders()).values()) await seedModule(db, workspaceId);
+  // The idea projects' seeder made (D-450), which reading, marking and noting one act on.
+  const ideas = await call(
+    db,
+    'GET',
+    `/api/workspaces/${workspaceId}/ideas?view=lifecycle`,
+    cookie,
+  );
+  expect(ideas.status).toBe(200);
+  const {
+    data: [idea],
+  } = (await ideas.json()) as { data: { id: string }[] };
+  if (idea === undefined) throw new Error('the projects seeder made no idea');
+  const ideaId = idea.id;
   // An incoming webhook to revoke (D-245).
   const hook = await call(db, 'POST', `/api/channels/${channelId}/incoming-webhooks`, cookie, {
     name: 'CI',
@@ -541,6 +554,7 @@ const aTenant = async (
     labelId,
     placedItemId,
     linkId,
+    ideaId,
     webhookId,
     outgoingWebhookId,
     deliveryId,

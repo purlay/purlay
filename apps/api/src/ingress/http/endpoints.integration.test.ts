@@ -121,6 +121,7 @@ interface Context {
   itemId: string;
   projectId: string;
   groupId: string;
+  ideaId: string;
 }
 
 const ids = new Set<string>();
@@ -302,6 +303,62 @@ const STEPS: readonly Step[] = [
   {
     id: 'unplaceMyWorkItem',
     spec: (c) => ({ params: { workspaceId: c.workspaceId, itemId: c.itemId } }),
+    status: 204,
+  },
+  // Fikirler (D-450): captured, listed, counted, read by its key, marked and noted.
+  {
+    id: 'captureIdea',
+    spec: (c) => ({
+      params: { workspaceId: c.workspaceId },
+      json: { id: anId(), title: 'Koyu tema', detail: { kind: 'idea' }, source: 'web' },
+    }),
+    status: 201,
+    then: (c, body): void => {
+      c.ideaId = String(asRecord(body)['id']);
+    },
+  },
+  {
+    id: 'listIdeas',
+    spec: (c) => ({ params: { workspaceId: c.workspaceId }, query: { view: 'awaiting' } }),
+    status: 200,
+  },
+  { id: 'getIdeaSummary', spec: (c) => ({ params: { workspaceId: c.workspaceId } }), status: 200 },
+  {
+    id: 'voteIdea',
+    spec: (c) => ({ params: { workspaceId: c.workspaceId, ideaId: c.ideaId } }),
+    status: 204,
+  },
+  {
+    id: 'followIdea',
+    spec: (c) => ({ params: { workspaceId: c.workspaceId, ideaId: c.ideaId } }),
+    status: 204,
+  },
+  {
+    id: 'markIdeaSeen',
+    spec: (c) => ({ params: { workspaceId: c.workspaceId, ideaId: c.ideaId } }),
+    status: 204,
+  },
+  {
+    id: 'addIdeaNote',
+    spec: (c) => ({
+      params: { workspaceId: c.workspaceId, ideaId: c.ideaId },
+      json: { id: anId(), body: 'Bence önemli' },
+    }),
+    status: 201,
+  },
+  {
+    id: 'getIdea',
+    spec: (c) => ({ params: { workspaceId: c.workspaceId, ideaId: 'F-1' } }),
+    status: 200,
+  },
+  {
+    id: 'unvoteIdea',
+    spec: (c) => ({ params: { workspaceId: c.workspaceId, ideaId: c.ideaId } }),
+    status: 204,
+  },
+  {
+    id: 'unfollowIdea',
+    spec: (c) => ({ params: { workspaceId: c.workspaceId, ideaId: c.ideaId } }),
     status: 204,
   },
   {
@@ -904,6 +961,7 @@ const world = async (): Promise<Context> => {
     itemId: '',
     projectId: '',
     groupId: crypto.randomUUID(),
+    ideaId: '',
   };
 };
 

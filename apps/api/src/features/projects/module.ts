@@ -171,6 +171,8 @@ export const projectsModule = {
       '/api/workspaces/:workspaceId/project-events',
       '/api/workspaces/:workspaceId/my-work',
       '/api/workspaces/:workspaceId/my-work/**',
+      '/api/workspaces/:workspaceId/ideas',
+      '/api/workspaces/:workspaceId/ideas/**',
     ],
     jobs: [],
     permissions: [

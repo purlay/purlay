@@ -29,6 +29,15 @@ import {
 } from './dashboard';
 import { getProjectEvents } from './events';
 import {
+  getIdea,
+  getIdeaSummary,
+  listIdeas,
+  postIdea,
+  postIdeaNote,
+  putIdeaMark,
+  putIdeaSeen,
+} from './ideas';
+import {
   listMyWork,
   putMyWorkPlacement,
   putMyWorkPlacements,
@@ -416,5 +425,67 @@ export const projectsRoutes = (context: ModuleRouteDependencies<ProjectsDb>): An
         await removeMyWorkPlacement(context, request, params.workspaceId, params.itemId);
         set.status = 204;
         return null;
+      },
+    )
+    // Fikirler, a place of projects (D-450): a page of a view, the rail's count, one idea by its id or its key, a capture.
+    .get(
+      '/api/workspaces/:workspaceId/ideas',
+      async ({ request, params }) => await listIdeas(context, request, params.workspaceId),
+    )
+    .post('/api/workspaces/:workspaceId/ideas', async ({ request, params, body, set }) => {
+      const { idea, made } = await postIdea(context, request, params.workspaceId, body);
+      set.status = made ? 201 : 200;
+      return idea;
+    })
+    .get(
+      '/api/workspaces/:workspaceId/ideas/summary',
+      async ({ request, params }) => await getIdeaSummary(context, request, params.workspaceId),
+    )
+    .get(
+      '/api/workspaces/:workspaceId/ideas/:ideaId',
+      async ({ request, params }) =>
+        await getIdea(context, request, params.workspaceId, params.ideaId),
+    )
+    // A person's own marks on an idea: `204` whether or not the mark was there.
+    .put('/api/workspaces/:workspaceId/ideas/:ideaId/vote', async ({ request, params, set }) => {
+      await putIdeaMark(context, request, params.workspaceId, params.ideaId, 'vote', true);
+      set.status = 204;
+      return null;
+    })
+    .delete('/api/workspaces/:workspaceId/ideas/:ideaId/vote', async ({ request, params, set }) => {
+      await putIdeaMark(context, request, params.workspaceId, params.ideaId, 'vote', false);
+      set.status = 204;
+      return null;
+    })
+    .put('/api/workspaces/:workspaceId/ideas/:ideaId/follow', async ({ request, params, set }) => {
+      await putIdeaMark(context, request, params.workspaceId, params.ideaId, 'follow', true);
+      set.status = 204;
+      return null;
+    })
+    .delete(
+      '/api/workspaces/:workspaceId/ideas/:ideaId/follow',
+      async ({ request, params, set }) => {
+        await putIdeaMark(context, request, params.workspaceId, params.ideaId, 'follow', false);
+        set.status = 204;
+        return null;
+      },
+    )
+    .put('/api/workspaces/:workspaceId/ideas/:ideaId/seen', async ({ request, params, set }) => {
+      await putIdeaSeen(context, request, params.workspaceId, params.ideaId);
+      set.status = 204;
+      return null;
+    })
+    .post(
+      '/api/workspaces/:workspaceId/ideas/:ideaId/notes',
+      async ({ request, params, body, set }) => {
+        const { note, made } = await postIdeaNote(
+          context,
+          request,
+          params.workspaceId,
+          params.ideaId,
+          body,
+        );
+        set.status = made ? 201 : 200;
+        return note;
       },
     );

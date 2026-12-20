@@ -1037,6 +1037,18 @@ describe('integration: the values an item holds (D-457)', () => {
           field: 'fieldValues',
         });
       }
+      // An option of another field written in the same change is still not this field's.
+      const crossed = await world.call('PATCH', path, world.mel, {
+        fieldValues: {
+          [one(kinds, 'select').id]: optionIds(one(kinds, 'multi'))[0],
+          [one(kinds, 'multi').id]: [optionIds(one(kinds, 'multi'))[0]],
+        },
+      });
+      expect({ ...outcome(crossed), field: fieldOf(crossed) }).toEqual({
+        status: 400,
+        code: 'VALIDATION_FAILED',
+        field: 'fieldValues',
+      });
       const read = (await world.call('GET', path, world.mel)).body as LabelledWorkItem;
       expect([read.fieldValues, read.updatedAt]).toEqual([before.fieldValues, before.updatedAt]);
       // Edge values are taken: the bounds, four decimals, 29 February of a leap year, 200 characters.

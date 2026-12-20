@@ -69,6 +69,9 @@ export const peopleNamedIn = async (
   context: WorkspaceContext,
   given: GivenFieldValues | undefined,
 ): Promise<readonly string[]> => {
+  // Too many values are refused before any field is read or any person checked (each check takes an advisory lock).
+  if (Object.keys(given ?? {}).length > FIELDS_PER_PROJECT_MAX)
+    throw invalid('fieldValues', `Give at most ${String(FIELDS_PER_PROJECT_MAX)} values at once.`);
   const ids = Object.keys(given ?? {}).filter((id) => Value.Check(Uuid, id));
   if (given === undefined || ids.length === 0) return [];
   const persons = await transaction

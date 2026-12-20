@@ -177,9 +177,9 @@ const Harness = ({
   readonly guest: boolean;
   /**
    * An add line open in the view: a field being typed in outside the panel, or the List's draft row, whose form is marked
-   * `data-draft-row` while it is open.
+   * `data-draft-row` while it is open; or a List cell's title field, focused as it appears, as the panel arrives.
    */
-  readonly draft: 'typing' | 'row' | null;
+  readonly draft: 'typing' | 'row' | 'cell' | null;
   readonly items: readonly SnapshotItem[];
   readonly openId: string;
   /** The rows the view draws, which take focus when asked; one folded away is not among them. */
@@ -252,6 +252,11 @@ const Harness = ({
             <input aria-label="New item title" />
           </form>
         )}
+        {draft === 'cell' && (
+          <span data-cell-editor="">
+            <input aria-label="Title of OM-12" autoFocus />
+          </span>
+        )}
       </div>
       {open && (
         <ItemPanel
@@ -282,7 +287,7 @@ const draw = async ({
   storage,
   draft = null,
 }: {
-  readonly draft?: 'typing' | 'row' | null;
+  readonly draft?: 'typing' | 'row' | 'cell' | null;
   /** The browser's storage, when a test draws the page again over the same one (as after a reload). */
   readonly storage?: ClientStorage;
   readonly onOpen?: (itemId: string) => void;
@@ -841,6 +846,16 @@ describe('focus', () => {
     expect(document.activeElement?.tagName).toBe('INPUT');
     await person().keyboard('{Escape}');
     expectFocusOn(add);
+  });
+
+  test('the panel takes the focus as it opens, to its heading', async () => {
+    const { view } = await draw();
+    expectFocusOn(panelOf(view).querySelector<HTMLElement>(`#panel-${ROW.id}`));
+  });
+
+  test('a List cell’s field being typed in as the panel arrives keeps the focus: the arrival is not a place the person went (#2014)', async () => {
+    const { view } = await draw({ draft: 'cell' });
+    expectFocusOn(view.getByRole('textbox', { name: 'Title of OM-12' }));
   });
 });
 

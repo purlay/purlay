@@ -198,10 +198,10 @@ test.describe('the projects screens, photographed', () => {
     const dialog = page.getByRole('dialog', { name: 'New project' });
     await expect(dialog.getByRole('radio', { name: /^Staged delivery/ })).toBeChecked();
     await still(page);
-    // A date field draws its empty format in the machine's own language, not the page's.
+    // The start and the due date are today and four months on, which move with the day the test runs.
     await snap(dialog, 'new-project.png', STILL, [
-      dialog.getByRole('textbox', { name: 'Start' }),
-      dialog.getByRole('textbox', { name: 'Due' }),
+      dialog.getByRole('button', { name: /^Start: / }),
+      dialog.getByRole('button', { name: /^Due: / }),
     ]);
   });
 });

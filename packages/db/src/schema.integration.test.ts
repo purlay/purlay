@@ -130,8 +130,9 @@ describe('integration: the migrated schema', () => {
         (each) => each.redundant === row.redundant && each.coveredBy === row.covered_by,
       );
     expect(rows.filter((row) => !excepted(row))).toEqual([]);
-    // A database without the module that owns the table (the suites that run with it off) has neither index, and
-    // an entry for them is not stale there; one whose partial index exists and is no longer covered is.
+    // A database without the module that owns an index (the suites that run with it off: `notifications` is the
+    // core's, its feed index chat's) lacks one of the pair, and the entry is not stale there; one whose two
+    // indexes both exist and no longer match is.
     const { rows: present } = await sql<{ name: string }>`
       select indexname as name from pg_indexes where schemaname = 'public'`.execute(
       integrationDatabase(),
@@ -139,6 +140,7 @@ describe('integration: the migrated schema', () => {
     const unmatched = PARTIAL_BEATS_THE_WHOLE.filter(
       (each) =>
         present.some((index) => index.name === each.redundant) &&
+        present.some((index) => index.name === each.coveredBy) &&
         !rows.some((row) => row.redundant === each.redundant && row.covered_by === each.coveredBy),
     ).map((each) => `${each.redundant} / ${each.coveredBy}`);
     expect(unmatched).toEqual([]);

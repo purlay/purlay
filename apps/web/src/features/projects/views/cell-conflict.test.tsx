@@ -263,7 +263,9 @@ describe('a choice another person’s write of the same field refused, the perso
     });
     await settle();
     expect(dialog()).toBeNull();
-    expect(focused()?.closest('[role="treegrid"]')).not.toBeNull();
+    const now = must(focused());
+    expect(now).not.toBe(document.body);
+    expect(now.closest('[role="treegrid"]')).not.toBeNull();
     expect(world.updated).toHaveLength(1);
     await leave(world);
   });
@@ -338,6 +340,9 @@ describe('a choice refused that way after the person moved on', () => {
         toast.textContent.includes('while you were editing'),
       ),
     ).toBe(false);
+    // Closing it is keeping theirs, and named so, as the dialog's button is; not a bare Close.
+    expect(within(line).getByRole('button', { name: 'Keep theirs' })).toBeDefined();
+    expect(within(line).queryByRole('button', { name: 'Close' })).toBeNull();
     const useMine = within(line).getByRole('button', { name: 'Use mine' });
     act(() => {
       useMine.focus();

@@ -35,6 +35,7 @@ const WORK: ProjectWork = {
   blocks: new Map(),
   links: [],
   linkedItems: [],
+  labels: [],
 };
 
 /** Draws a cell's menu with a button beside it, as the List draws the cell the menu opened from. */

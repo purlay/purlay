@@ -1,5 +1,7 @@
 # D-89. Every foreign key has an index, and a test reads the catalogue to keep it so
 
+*Amended by D-450: a partial index that is a prefix of a whole one is excepted, by name in the test and with a measurement, when its predicate keeps few rows and the whole index would read and discard the rest; `idx_notifications_unread` is the first.*
+
 `SCHEMA.md` §1 said every workspace-scoped table has an indexed `workspace_id`, and `messages` did not (#241). On
 1,000,000 messages (10 workspaces, 200 channels, 200 users) the cost of that was measured: **deleting 100
 messages took 4,756 ms**, and deleting one channel of 5,000 messages did not finish in 60 s, because enforcing

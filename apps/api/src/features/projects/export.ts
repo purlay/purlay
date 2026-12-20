@@ -170,6 +170,71 @@ const tables = [
     },
     (scope) => ({ ...inWorkspace(scope), order: 'work_item_id, position' }),
   ),
+  // A project's fields, their options and the values its items hold (D-457): the work's, as its items are. The fields before
+  // their options, both before the values that name them.
+  tableExport(
+    'project_fields',
+    {
+      id: 'export',
+      workspace_id: 'export',
+      project_id: 'export',
+      name: 'export',
+      name_key: 'export',
+      kind: 'export',
+      number_format: 'export',
+      currency: 'export',
+      decimals: 'export',
+      position: 'export',
+      created_by: 'export',
+      created_at: 'export',
+      updated_at: 'export',
+    },
+    inWorkspace,
+  ),
+  tableExport(
+    'project_field_options',
+    {
+      id: 'export',
+      workspace_id: 'export',
+      field_id: 'export',
+      kind: 'export',
+      name: 'export',
+      name_key: 'export',
+      tone: 'export',
+      position: 'export',
+      created_at: 'export',
+      updated_at: 'export',
+    },
+    inWorkspace,
+  ),
+  tableExport(
+    'work_item_field_values',
+    {
+      workspace_id: 'export',
+      project_id: 'export',
+      work_item_id: 'export',
+      field_id: 'export',
+      kind: 'export',
+      text_value: 'export',
+      number_value: 'export',
+      date_value: 'export',
+      user_id: 'export',
+    },
+    (scope) => ({ ...inWorkspace(scope), order: 'work_item_id, field_id' }),
+  ),
+  tableExport(
+    'work_item_field_choices',
+    {
+      workspace_id: 'export',
+      project_id: 'export',
+      work_item_id: 'export',
+      field_id: 'export',
+      kind: 'export',
+      option_id: 'export',
+      position: 'export',
+    },
+    (scope) => ({ ...inWorkspace(scope), order: 'work_item_id, field_id, position' }),
+  ),
   tableExport(
     'project_events',
     {
@@ -320,6 +385,14 @@ const tables = [
   ),
 ] as const;
 
+/** The tables of a project's fields (`projects/0031`): a database before them exports the rest and leaves them, and their people, out. */
+const FIELD_TABLES = [
+  'project_fields',
+  'project_field_options',
+  'work_item_field_values',
+  'work_item_field_choices',
+] as const;
+
 /** The tables of Fikirler (`projects/0030`): a database before them exports the rest and leaves them, and their people, out. */
 const IDEA_TABLES = [
   'idea_counters',
@@ -344,8 +417,8 @@ const OWN_SET = [
 export const projectsExport = {
   id: 'projects',
   tables,
-  // The log (`projects/0019`), the saved views (`projects/0023`), the links (`projects/0024`) and the labels (`projects/0029`) are
-  // asked after too, so a database before them exports the rest and leaves them out.
+  // The log (`projects/0019`), the saved views (`projects/0023`), the links (`projects/0024`), the labels (`projects/0029`) and
+  // the fields (`projects/0031`) are asked after too, so a database before them exports the rest and leaves them out.
   ownSet: [
     ...OWN_SET,
     'project_events',
@@ -354,6 +427,7 @@ export const projectsExport = {
     'project_labels',
     'work_item_labels',
     ...IDEA_TABLES,
+    ...FIELD_TABLES,
   ],
   people: (scope: Scope): RawBuilder<unknown>[] =>
     OWN_SET.some((table) => scope.absent?.includes(table) === true)
@@ -385,6 +459,13 @@ export const projectsExport = {
           ...(scope.absent?.includes('project_labels') === true
             ? []
             : [namedInWorkspace('project_labels', 'created_by', scope)]),
+          // Who made a field, and the people a person field names (D-457).
+          ...(scope.absent?.includes('project_fields') === true
+            ? []
+            : [
+                namedInWorkspace('project_fields', 'created_by', scope),
+                namedInWorkspace('work_item_field_values', 'user_id', scope),
+              ]),
           ...(scope.absent?.includes('ideas') === true
             ? []
             : [

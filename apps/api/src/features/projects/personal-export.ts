@@ -233,6 +233,13 @@ const excluded = {
   project_labels: 'a project’s labels are its own words, in the workspace’s export, not a person’s',
   work_item_labels:
     'the labels an item wears are the work’s, in the workspace’s export, not a person’s',
+  project_fields: 'a project’s fields are its own shape, in the workspace’s export, not a person’s',
+  project_field_options:
+    'a field’s options are its project’s words, in the workspace’s export, not a person’s',
+  work_item_field_values:
+    'an item’s values are the work’s, a person field’s too, in the workspace’s export, not a person’s',
+  work_item_field_choices:
+    'the options an item ticks are the work’s, in the workspace’s export, not a person’s',
 } as const satisfies Readonly<Record<string, string>>;
 
 export const projectsPersonalExport = {

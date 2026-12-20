@@ -2663,6 +2663,13 @@ describe('integration: a project’s labels and the labels an item wears (projec
         // The way back the header gives: both tables and the projects' key go, every label with them; every item stays.
         await sql`insert into users (id, email, username, display_name)
             values (${AYSE}, 'ayse-0029b@example.test', 'ayse0029b', 'Ayşe Yılmaz')`.execute(db);
+        // A later file's keys lean on the projects' key (`0031`'s fields): undone first, newest first, as a rollback would be.
+        const fields = readFileSync(
+          join(import.meta.dir, '../migrations/projects', '0031_projects_fields.sql'),
+          'utf8',
+        );
+        for (const statement of splitStatements(downOf(fields)))
+          await sql.raw(statement).execute(db);
         for (const statement of splitStatements(downOf(fileText())))
           await sql.raw(statement).execute(db);
         expect(await tables(db)).toEqual([]);
@@ -3357,8 +3364,643 @@ describe('integration: ideas and bugs, their decisions and the work they became 
   );
 });
 
+describe('integration: a project’s fields and the values its items hold in them (projects/0031, D-457)', () => {
+  const WORKSPACE = '00000000-0000-7000-8000-00000000b311';
+  const OTHER_WORKSPACE = '00000000-0000-7000-8000-00000000b312';
+  const AYSE = '00000000-0000-7000-8000-00000000a311';
+  const PROJECT = '00000000-0000-7000-8000-00000000c311';
+  const SECOND_PROJECT = '00000000-0000-7000-8000-00000000c312';
+  const FOREIGN_PROJECT = '00000000-0000-7000-8000-00000000c313';
+  const A = '00000000-0000-7000-8000-00000000d311';
+  const B = '00000000-0000-7000-8000-00000000d312';
+  const C = '00000000-0000-7000-8000-00000000d313';
+  const FOREIGN = '00000000-0000-7000-8000-00000000d314';
+  const TEXT = '00000000-0000-7000-8000-00000000e311';
+  const AMOUNT = '00000000-0000-7000-8000-00000000e312';
+  const STAGE = '00000000-0000-7000-8000-00000000e313';
+  const TAGS = '00000000-0000-7000-8000-00000000e314';
+  const OWNER = '00000000-0000-7000-8000-00000000e315';
+  const DONE = '00000000-0000-7000-8000-00000000e316';
+  const SECOND_TEXT = '00000000-0000-7000-8000-00000000e317';
+  const FOREIGN_TEXT = '00000000-0000-7000-8000-00000000e318';
+  const STAGE_OPEN = '00000000-0000-7000-8000-00000000f311';
+  const STAGE_SHUT = '00000000-0000-7000-8000-00000000f312';
+  const TAG_RED = '00000000-0000-7000-8000-00000000f313';
+  const TAG_BLUE = '00000000-0000-7000-8000-00000000f314';
+  const NEW_TABLES = [
+    'project_field_options',
+    'project_fields',
+    'work_item_field_choices',
+    'work_item_field_values',
+  ];
+  const made: string[] = [];
+  afterAll(() => {
+    for (const directory of made.splice(0)) rmSync(directory, { recursive: true, force: true });
+  });
+
+  /** The projects set as Fikirler left it: its files up to `0030`, under the set's own id. */
+  const atIdeas = (): MigrationSet => {
+    const directory = mkdtempSync(join(tmpdir(), 'projects-0030-'));
+    const source = join(import.meta.dir, '../migrations/projects');
+    for (const file of readdirSync(source).filter((name) => /^00([0-2]\d|30)_/.test(name)))
+      copyFileSync(join(source, file), join(directory, file));
+    made.push(directory);
+    return { id: 'projects', directory };
+  };
+
+  const fileText = (): string =>
+    readFileSync(
+      join(import.meta.dir, '../migrations/projects', '0031_projects_fields.sql'),
+      'utf8',
+    );
+
+  /** The header's way back, as written in the file: the statements indented under its "Undone by" paragraph. */
+  const downOf = (text: string): string =>
+    text
+      .slice(text.indexOf('Undone by'))
+      .split('\n')
+      .filter((line) => /^-- {3}/.test(line))
+      .map((line) => line.replace(/^-- {3}/, ''))
+      .join('\n');
+
+  const refusal = async (attempt: Promise<unknown>): Promise<string> => {
+    try {
+      await attempt;
+      return 'none';
+    } catch (error) {
+      return (error as { code?: string }).code ?? 'unknown';
+    }
+  };
+
+  interface FieldRow {
+    readonly id: string;
+    readonly name: string;
+    readonly kind: string;
+    readonly position: number;
+    readonly project?: string;
+    readonly workspace?: string;
+    readonly key?: string;
+    readonly format?: string | null;
+    readonly currency?: string | null;
+    readonly decimals?: number | null;
+  }
+
+  const field = (db: Kysely<unknown>, row: FieldRow): Promise<unknown> =>
+    sql`insert into project_fields (id, workspace_id, project_id, name, name_key, kind, number_format, currency,
+                                    decimals, position, created_by)
+        values (${row.id}, ${row.workspace ?? WORKSPACE}, ${row.project ?? PROJECT}, ${row.name},
+                ${row.key ?? row.name.toLowerCase()}, ${row.kind}, ${row.format ?? null}, ${row.currency ?? null},
+                ${row.decimals ?? null}, ${row.position}, ${AYSE})`.execute(db);
+
+  const option = (
+    db: Kysely<unknown>,
+    row: {
+      id: string;
+      field: string;
+      name: string;
+      position: number;
+      tone?: string;
+      workspace?: string;
+      kind?: string;
+    },
+  ): Promise<unknown> =>
+    sql`insert into project_field_options (id, workspace_id, field_id, kind, name, name_key, tone, position)
+        values (${row.id}, ${row.workspace ?? WORKSPACE}, ${row.field},
+                ${row.kind ?? (row.field === TAGS ? 'multi_select' : 'select')}, ${row.name},
+                ${row.name.toLowerCase()}, ${row.tone ?? 'teal'}, ${row.position})`.execute(db);
+
+  interface ValueRow {
+    readonly item: string;
+    readonly field: string;
+    readonly kind: string;
+    readonly text?: string | null;
+    readonly number?: string | null;
+    readonly date?: string | null;
+    readonly user?: string | null;
+    readonly project?: string;
+    readonly workspace?: string;
+  }
+
+  const value = (db: Kysely<unknown>, row: ValueRow): Promise<unknown> =>
+    sql`insert into work_item_field_values (workspace_id, project_id, work_item_id, field_id, kind, text_value,
+                                            number_value, date_value, user_id)
+        values (${row.workspace ?? WORKSPACE}, ${row.project ?? PROJECT}, ${row.item}, ${row.field}, ${row.kind},
+                ${row.text ?? null}, ${row.number ?? null}::numeric, ${row.date ?? null}::date,
+                ${row.user ?? null})`.execute(db);
+
+  const tick = (
+    db: Kysely<unknown>,
+    row: {
+      item: string;
+      field: string;
+      kind: string;
+      option: string;
+      position: number;
+      project?: string;
+      workspace?: string;
+    },
+  ): Promise<unknown> =>
+    sql`insert into work_item_field_choices (workspace_id, project_id, work_item_id, field_id, kind, option_id,
+                                             position)
+        values (${row.workspace ?? WORKSPACE}, ${row.project ?? PROJECT}, ${row.item}, ${row.field}, ${row.kind},
+                ${row.option}, ${row.position})`.execute(db);
+
+  const values = async (db: Kysely<unknown>): Promise<readonly string[]> =>
+    (
+      await sql<{ line: string }>`
+        select right(work_item_id::text, 1) || ':' || right(field_id::text, 1) || ':' ||
+               coalesce(text_value, number_value::text, date_value::text, right(user_id::text, 1), 'ticked') as line
+          from work_item_field_values order by 1`.execute(db)
+    ).rows.map((row) => row.line);
+
+  const ticks = async (db: Kysely<unknown>): Promise<readonly string[]> =>
+    (
+      await sql<{ line: string }>`
+        select right(work_item_id::text, 1) || ':' || right(field_id::text, 1) || ':' || position || ':' ||
+               right(option_id::text, 1) as line
+          from work_item_field_choices order by 1`.execute(db)
+    ).rows.map((row) => row.line);
+
+  const fields = async (db: Kysely<unknown>): Promise<readonly string[]> =>
+    (
+      await sql<{ line: string }>`
+        select right(project_id::text, 1) || ':' || name as line from project_fields order by 1`.execute(
+        db,
+      )
+    ).rows.map((row) => row.line);
+
+  const tables = async (db: Kysely<unknown>): Promise<readonly string[]> =>
+    (
+      await sql<{ name: string }>`
+        select table_name as name from information_schema.tables
+         where table_schema = current_schema() and table_name = any(${NEW_TABLES})
+         order by 1`.execute(db)
+    ).rows.map((row) => row.name);
+
+  const indexes = async (db: Kysely<unknown>): Promise<readonly string[]> =>
+    (
+      await sql<{ name: string }>`
+        select indexname as name from pg_indexes
+         where schemaname = current_schema() and tablename = any(${NEW_TABLES})
+         order by 1`.execute(db)
+    ).rows.map((row) => row.name);
+
+  /** Two projects of the workspace and one of another, each with a type and a status; two items in the first, one in the others. */
+  const seed = async (db: Kysely<unknown>): Promise<void> => {
+    await sql`insert into users (id, email, username, display_name)
+        values (${AYSE}, 'ayse-0031@example.test', 'ayse0031', 'Ayşe Yılmaz')`.execute(db);
+    await sql`insert into workspaces (id, name, slug) values
+        (${WORKSPACE}, 'Acme', 'acme-0031'), (${OTHER_WORKSPACE}, 'Öteki', 'oteki-0031')`.execute(
+      db,
+    );
+    await sql`insert into projects (id, workspace_id, name, key, last_item_number) values
+        (${PROJECT}, ${WORKSPACE}, 'İzmir', 'IZM', 2), (${SECOND_PROJECT}, ${WORKSPACE}, 'Iğdır', 'IGD', 1),
+        (${FOREIGN_PROJECT}, ${OTHER_WORKSPACE}, 'Başka', 'BSK', 1)`.execute(db);
+    for (const [project, workspace] of [
+      [PROJECT, WORKSPACE],
+      [SECOND_PROJECT, WORKSPACE],
+      [FOREIGN_PROJECT, OTHER_WORKSPACE],
+    ] as const) {
+      const type = crypto.randomUUID();
+      const status = crypto.randomUUID();
+      await sql`insert into project_types (id, workspace_id, project_id, name, position, glyph)
+          values (${type}, ${workspace}, ${project}, 'Görev', 0, 'task')`.execute(db);
+      await sql`insert into project_statuses (id, workspace_id, project_id, name, position, category)
+          values (${status}, ${workspace}, ${project}, 'Yapılacak', 0, 'open')`.execute(db);
+      const items = project === PROJECT ? [A, B] : project === SECOND_PROJECT ? [C] : [FOREIGN];
+      for (const [index, id] of items.entries())
+        await sql`insert into work_items (id, workspace_id, title, project_id, type_id, status_id, number, rank)
+            values (${id}, ${workspace}, 'İş', ${project}, ${type}, ${status}, ${index + 1},
+                    ${index === 0 ? 'V' : 'W'})`.execute(db);
+    }
+  };
+
+  /** The fields every case below stands on: one of each kind in the first project, a text in the second and another workspace's. */
+  const define = async (db: Kysely<unknown>): Promise<void> => {
+    for (const row of [
+      { id: TEXT, name: 'Müşteri', kind: 'text', position: 0 },
+      {
+        id: AMOUNT,
+        name: 'Tutar',
+        kind: 'number',
+        position: 1,
+        format: 'currency',
+        currency: 'TRY',
+        decimals: 2,
+      },
+      { id: STAGE, name: 'Aşama', kind: 'select', position: 2 },
+      { id: TAGS, name: 'Etiketler', kind: 'multi_select', position: 3 },
+      { id: OWNER, name: 'Sorumlu', kind: 'person', position: 4 },
+      { id: DONE, name: 'Onaylandı', kind: 'checkbox', position: 5 },
+      { id: SECOND_TEXT, name: 'Müşteri', kind: 'text', position: 0, project: SECOND_PROJECT },
+      {
+        id: FOREIGN_TEXT,
+        name: 'Müşteri',
+        kind: 'text',
+        position: 0,
+        project: FOREIGN_PROJECT,
+        workspace: OTHER_WORKSPACE,
+      },
+    ] satisfies FieldRow[])
+      expect(await refusal(field(db, row))).toBe('none');
+    for (const row of [
+      { id: STAGE_OPEN, field: STAGE, name: 'Açık', position: 0 },
+      { id: STAGE_SHUT, field: STAGE, name: 'Kapalı', position: 1 },
+      { id: TAG_RED, field: TAGS, name: 'Kırmızı', position: 0, tone: 'red' },
+      { id: TAG_BLUE, field: TAGS, name: 'Mavi', position: 1, tone: 'blue' },
+    ])
+      expect(await refusal(option(db, row))).toBe('none');
+  };
+
+  test(
+    'no project or item changes; the database holds a field’s name, kind and number format, an option to its field, and a value to its item’s project and workspace and to the column its field’s kind fills; a move out of the project is refused while values stay; deletes cascade as the header says; and the way back rehearses',
+    async () => {
+      const db = await scratch();
+      try {
+        await migrated(db, [...setsNamedBy('chat'), atIdeas()]);
+        await seed(db);
+        const before = await sql<{ line: string }>`
+          select to_jsonb(w)::text as line from work_items w
+          union all select to_jsonb(p)::text from projects p order by 1`.execute(db);
+
+        await migrated(db, setsNamedBy('chat,projects'));
+        const after = await sql<{ line: string }>`
+          select to_jsonb(w)::text as line from work_items w
+          union all select to_jsonb(p)::text from projects p order by 1`.execute(db);
+        expect(after.rows).toEqual(before.rows);
+        expect(await tables(db)).toEqual(NEW_TABLES);
+        expect(await indexes(db)).toEqual([
+          'idx_project_field_options_workspace',
+          'idx_project_fields_created_by',
+          'idx_work_item_field_choices_field',
+          'idx_work_item_field_choices_option',
+          'idx_work_item_field_choices_workspace',
+          'idx_work_item_field_values_field',
+          'idx_work_item_field_values_user',
+          'idx_work_item_field_values_workspace',
+          'project_field_options_field_option',
+          'project_field_options_name_key',
+          'project_field_options_pkey',
+          'project_field_options_position',
+          'project_fields_name_key',
+          'project_fields_pkey',
+          'project_fields_position',
+          'project_fields_project_field_kind',
+          'project_fields_workspace_field_kind',
+          'work_item_field_choices_pkey',
+          'work_item_field_choices_position',
+          'work_item_field_values_pkey',
+        ]);
+
+        await define(db);
+        // One name a project, by its key; another project holds its own.
+        expect(
+          await refusal(
+            field(db, {
+              id: crypto.randomUUID(),
+              name: 'MÜŞTERİ',
+              key: 'müşteri',
+              kind: 'date',
+              position: 6,
+            }),
+          ),
+        ).toBe(UNIQUE_VIOLATION_CODE);
+        // One field a place.
+        expect(
+          await refusal(
+            field(db, { id: crypto.randomUUID(), name: 'Aynı yer', kind: 'date', position: 1 }),
+          ),
+        ).toBe(UNIQUE_VIOLATION_CODE);
+        // A name of one to forty characters, a kind of the nine, a place not below zero, and a number's format with it alone.
+        for (const wrong of [
+          { name: '', kind: 'date' },
+          { name: 'ş'.repeat(41), kind: 'date' },
+          { name: 'Formül', kind: 'formula' },
+          { name: 'Eksi', kind: 'date', position: -1 },
+          { name: 'Biçimsiz', kind: 'number' },
+          { name: 'Ondalıksız', kind: 'number', format: 'plain' },
+          { name: 'Biçimli tarih', kind: 'date', format: 'plain', decimals: 0 },
+          { name: 'Kurusuz', kind: 'number', format: 'currency', decimals: 2 },
+          { name: 'Kurlu yüzde', kind: 'number', format: 'percent', currency: 'EUR', decimals: 0 },
+          { name: 'Küçük kur', kind: 'number', format: 'currency', currency: 'try', decimals: 2 },
+          { name: 'Beş ondalık', kind: 'number', format: 'plain', decimals: 5 },
+          { name: 'Bilimsel', kind: 'number', format: 'scientific', decimals: 2 },
+        ])
+          expect(
+            await refusal(
+              field(db, { id: crypto.randomUUID(), position: 7, ...wrong } satisfies FieldRow),
+            ),
+          ).toBe(CHECK_VIOLATION_CODE);
+        // A field of another workspace's project is never made under this one, nor this one's under another.
+        for (const wrong of [
+          { project: FOREIGN_PROJECT },
+          { project: PROJECT, workspace: OTHER_WORKSPACE },
+        ])
+          expect(
+            await refusal(
+              field(db, {
+                id: crypto.randomUUID(),
+                name: 'Sızma',
+                kind: 'date',
+                position: 8,
+                ...wrong,
+              }),
+            ),
+          ).toBe(FOREIGN_KEY_VIOLATION_CODE);
+
+        // An option: one name and one place a field, a tone of the eight, under its field's workspace only.
+        expect(
+          await refusal(
+            option(db, { id: crypto.randomUUID(), field: STAGE, name: 'AÇIK', position: 2 }),
+          ),
+        ).toBe('none');
+        expect(
+          await refusal(
+            option(db, { id: crypto.randomUUID(), field: STAGE, name: 'Açık', position: 3 }),
+          ),
+        ).toBe(UNIQUE_VIOLATION_CODE);
+        expect(
+          await refusal(
+            option(db, { id: crypto.randomUUID(), field: STAGE, name: 'Yarım', position: 0 }),
+          ),
+        ).toBe(UNIQUE_VIOLATION_CODE);
+        expect(
+          await refusal(
+            option(db, {
+              id: crypto.randomUUID(),
+              field: STAGE,
+              name: 'Turuncu',
+              position: 4,
+              tone: 'orange',
+            }),
+          ),
+        ).toBe(CHECK_VIOLATION_CODE);
+        expect(
+          await refusal(
+            option(db, {
+              id: crypto.randomUUID(),
+              field: STAGE,
+              name: 'Sızma',
+              position: 5,
+              workspace: OTHER_WORKSPACE,
+            }),
+          ),
+        ).toBe(FOREIGN_KEY_VIOLATION_CODE);
+        // Only a select or a multi-select has options, each of its own field's kind: not a text, nor a select's under another kind.
+        expect(
+          await refusal(
+            option(db, {
+              id: crypto.randomUUID(),
+              field: TEXT,
+              name: 'Metin seçeneği',
+              position: 0,
+              kind: 'text',
+            }),
+          ),
+        ).toBe(CHECK_VIOLATION_CODE);
+        for (const [field, kind] of [
+          [TEXT, 'select'],
+          [STAGE, 'multi_select'],
+        ] as const)
+          expect(
+            await refusal(
+              option(db, { id: crypto.randomUUID(), field, name: 'Yanlış tür', position: 6, kind }),
+            ),
+          ).toBe(FOREIGN_KEY_VIOLATION_CODE);
+
+        // A value of each kind with one value, in the column its kind fills.
+        for (const row of [
+          { item: A, field: TEXT, kind: 'text', text: 'Ege Lojistik' },
+          { item: A, field: AMOUNT, kind: 'number', number: '-99999999999.9999' },
+          { item: B, field: AMOUNT, kind: 'number', number: '1250.5' },
+          { item: A, field: OWNER, kind: 'person', user: AYSE },
+          { item: A, field: DONE, kind: 'checkbox' },
+          { item: C, field: SECOND_TEXT, kind: 'text', text: 'İç', project: SECOND_PROJECT },
+        ] satisfies ValueRow[])
+          expect(await refusal(value(db, row))).toBe('none');
+        // One value an item and a field.
+        expect(
+          await refusal(value(db, { item: A, field: TEXT, kind: 'text', text: 'İkinci' })),
+        ).toBe(UNIQUE_VIOLATION_CODE);
+        // The kind's column and no other, within the kind's length; a checkbox's row fills none.
+        for (const wrong of [
+          { field: TEXT, kind: 'text', text: '' },
+          { field: TEXT, kind: 'text', text: 'ş'.repeat(201) },
+          { field: TEXT, kind: 'text' },
+          { field: TEXT, kind: 'text', text: 'Ege', number: '1' },
+          { field: AMOUNT, kind: 'number' },
+          { field: AMOUNT, kind: 'number', number: '1', text: '1' },
+          { field: OWNER, kind: 'person', user: null },
+          { field: OWNER, kind: 'person', user: AYSE, date: '2026-12-20' },
+          { field: DONE, kind: 'checkbox', text: 'evet' },
+          { field: DONE, kind: 'checkbox', number: '1' },
+        ])
+          expect(await refusal(value(db, { item: B, ...wrong }))).toBe(CHECK_VIOLATION_CODE);
+        // Eleven digits before the point: twelve do not fit the column.
+        expect(
+          await refusal(
+            value(db, { item: B, field: AMOUNT, kind: 'number', number: '100000000000' }),
+          ),
+        ).toBe(NUMERIC_OUT_OF_RANGE_CODE);
+        // A select's options are not a value of their own, and a kind of no value-row is no row.
+        expect(await refusal(value(db, { item: B, field: STAGE, kind: 'select' }))).toBe(
+          CHECK_VIOLATION_CODE,
+        );
+        // Every mix of another kind, field, project or workspace is unrepresentable.
+        for (const wrong of [
+          // A value naming its field by another kind than the field's.
+          { item: B, field: TEXT, kind: 'url', text: 'https://purlay.test' },
+          // Another project's field on this project's item, named under either project.
+          { item: B, field: SECOND_TEXT, kind: 'text', text: 'Sızma' },
+          { item: B, field: SECOND_TEXT, kind: 'text', text: 'Sızma', project: SECOND_PROJECT },
+          // This project's field on another project's item.
+          { item: C, field: TEXT, kind: 'text', text: 'Sızma' },
+          // Another workspace's item or field, named under either workspace.
+          { item: FOREIGN, field: TEXT, kind: 'text', text: 'Sızma' },
+          {
+            item: B,
+            field: FOREIGN_TEXT,
+            kind: 'text',
+            text: 'Sızma',
+            project: FOREIGN_PROJECT,
+          },
+          { item: B, field: TEXT, kind: 'text', text: 'Sızma', workspace: OTHER_WORKSPACE },
+        ] satisfies ValueRow[])
+          expect(await refusal(value(db, wrong))).toBe(FOREIGN_KEY_VIOLATION_CODE);
+        expect(
+          await refusal(
+            value(db, {
+              item: FOREIGN,
+              field: FOREIGN_TEXT,
+              kind: 'text',
+              text: 'Öteki',
+              project: FOREIGN_PROJECT,
+              workspace: OTHER_WORKSPACE,
+            }),
+          ),
+        ).toBe('none');
+
+        // Ticks: a select's one option at the first place, a multi-select's in order, each once and one a place.
+        expect(
+          await refusal(
+            tick(db, { item: A, field: STAGE, kind: 'select', option: STAGE_OPEN, position: 0 }),
+          ),
+        ).toBe('none');
+        expect(
+          await refusal(
+            tick(db, { item: A, field: STAGE, kind: 'select', option: STAGE_SHUT, position: 1 }),
+          ),
+        ).toBe(CHECK_VIOLATION_CODE);
+        expect(
+          await refusal(
+            tick(db, { item: A, field: STAGE, kind: 'select', option: STAGE_SHUT, position: 0 }),
+          ),
+        ).toBe(UNIQUE_VIOLATION_CODE);
+        for (const [position, chosen] of [TAG_BLUE, TAG_RED].entries())
+          expect(
+            await refusal(
+              tick(db, { item: A, field: TAGS, kind: 'multi_select', option: chosen, position }),
+            ),
+          ).toBe('none');
+        expect(
+          await refusal(
+            tick(db, { item: A, field: TAGS, kind: 'multi_select', option: TAG_RED, position: 2 }),
+          ),
+        ).toBe(UNIQUE_VIOLATION_CODE);
+        expect(
+          await refusal(
+            tick(db, {
+              item: B,
+              field: TAGS,
+              kind: 'multi_select',
+              option: TAG_RED,
+              position: 50,
+            }),
+          ),
+        ).toBe(CHECK_VIOLATION_CODE);
+        for (const wrong of [
+          // Another field's option.
+          { item: B, field: TAGS, kind: 'multi_select', option: STAGE_OPEN, position: 0 },
+          // The field by another kind than its own: a multi-select read as a select.
+          { item: B, field: TAGS, kind: 'select', option: TAG_RED, position: 0 },
+          // This project's field on another project's item, and on another workspace's.
+          { item: C, field: STAGE, kind: 'select', option: STAGE_OPEN, position: 0 },
+          { item: FOREIGN, field: STAGE, kind: 'select', option: STAGE_OPEN, position: 0 },
+          {
+            item: B,
+            field: STAGE,
+            kind: 'select',
+            option: STAGE_OPEN,
+            position: 0,
+            workspace: OTHER_WORKSPACE,
+          },
+        ])
+          expect(await refusal(tick(db, wrong))).toBe(FOREIGN_KEY_VIOLATION_CODE);
+        expect(await values(db)).toEqual([
+          '1:1:Ege Lojistik',
+          '1:2:-99999999999.9999',
+          '1:5:1',
+          '1:6:ticked',
+          '2:2:1250.5000',
+          '3:7:İç',
+          '4:8:Öteki',
+        ]);
+        expect(await ticks(db)).toEqual(['1:3:0:1', '1:4:0:4', '1:4:1:3']);
+        const unvalidated = await sql<{ name: string }>`
+          select conname as name from pg_constraint
+           where conrelid = any(${NEW_TABLES}::regclass[]) and not convalidated`.execute(db);
+        expect(unvalidated.rows).toEqual([]);
+
+        // An item does not leave its project holding its values or ticks: the move takes them off first.
+        const leave = sql`update work_items set project_id = null, type_id = null, status_id = null, number = null,
+                                 rank = null where id = ${A}`;
+        expect(await refusal(leave.execute(db))).toBe(FOREIGN_KEY_VIOLATION_CODE);
+        await sql`delete from work_item_field_values where work_item_id = ${A}`.execute(db);
+        expect(await refusal(leave.execute(db))).toBe(FOREIGN_KEY_VIOLATION_CODE);
+        await sql`delete from work_item_field_choices where work_item_id = ${A}`.execute(db);
+        expect(await refusal(leave.execute(db))).toBe('none');
+
+        // An option's delete takes its ticks; a field's, its values, ticks and options; an item's, its own.
+        await tick(db, {
+          item: B,
+          field: TAGS,
+          kind: 'multi_select',
+          option: TAG_RED,
+          position: 0,
+        });
+        await tick(db, {
+          item: B,
+          field: TAGS,
+          kind: 'multi_select',
+          option: TAG_BLUE,
+          position: 1,
+        });
+        await tick(db, { item: B, field: STAGE, kind: 'select', option: STAGE_SHUT, position: 0 });
+        await value(db, { item: B, field: OWNER, kind: 'person', user: AYSE });
+        await sql`delete from project_field_options where id = ${TAG_RED}`.execute(db);
+        expect(await ticks(db)).toEqual(['2:3:0:2', '2:4:1:4']);
+        await sql`delete from project_fields where id = ${STAGE}`.execute(db);
+        expect(await ticks(db)).toEqual(['2:4:1:4']);
+        const options = await sql<{ n: string }>`
+          select count(*)::text as n from project_field_options where field_id = ${STAGE}`.execute(
+          db,
+        );
+        expect(options.rows[0]?.n).toBe('0');
+        // A person's row goes if the account's row ever does; its field's maker is then nobody. (An erasure soft-deletes the
+        // account, so the value keeps naming it: D-457 point 10.)
+        await sql`delete from users where id = ${AYSE}`.execute(db);
+        expect(await values(db)).toEqual(['2:2:1250.5000', '3:7:İç', '4:8:Öteki']);
+        const makers = await sql<{ created_by: string | null }>`
+          select distinct created_by from project_fields`.execute(db);
+        expect(makers.rows).toEqual([{ created_by: null }]);
+        await sql`delete from work_items where id = ${B}`.execute(db);
+        expect(await values(db)).toEqual(['3:7:İç', '4:8:Öteki']);
+        expect(await ticks(db)).toEqual([]);
+        // A project's delete takes its fields and values; the workspace's delete, the purge's last step, takes the rest.
+        await sql`delete from projects where id = ${SECOND_PROJECT}`.execute(db);
+        expect(await values(db)).toEqual(['4:8:Öteki']);
+        await sql`delete from workspaces where id = ${OTHER_WORKSPACE}`.execute(db);
+        expect(await values(db)).toEqual([]);
+        expect(await fields(db)).toEqual([
+          '1:Etiketler',
+          '1:Müşteri',
+          '1:Onaylandı',
+          '1:Sorumlu',
+          '1:Tutar',
+        ]);
+
+        // Run again, nothing is pending and nothing changes.
+        await migrated(db, setsNamedBy('chat,projects'));
+        expect(await tables(db)).toEqual(NEW_TABLES);
+
+        // The way back the header gives: the four tables go, every field and value with them; every item stays.
+        await sql`insert into users (id, email, username, display_name)
+            values (${AYSE}, 'ayse-0031b@example.test', 'ayse0031b', 'Ayşe Yılmaz')`.execute(db);
+        for (const statement of splitStatements(downOf(fileText())))
+          await sql.raw(statement).execute(db);
+        expect(await tables(db)).toEqual([]);
+        const items = await sql<{ id: string }>`select id from work_items order by id`.execute(db);
+        expect(items.rows).toEqual([{ id: A }]);
+        // And forward again, in a transaction as the migrator runs it.
+        await db.transaction().execute(async (transaction) => {
+          for (const statement of splitStatements(fileText()))
+            await sql.raw(statement).execute(transaction);
+        });
+        expect(await tables(db)).toEqual(NEW_TABLES);
+        expect(
+          await refusal(field(db, { id: TEXT, name: 'Müşteri', kind: 'text', position: 0 })),
+        ).toBe('none');
+      } finally {
+        await db.destroy();
+      }
+    },
+    MIGRATING_MS,
+  );
+});
+
 const CHECK_VIOLATION_CODE = '23514';
 const FOREIGN_KEY_VIOLATION_CODE = '23503';
 const UNIQUE_VIOLATION_CODE = '23505';
 const NOT_NULL_VIOLATION_CODE = '23502';
 const INVALID_TEXT_CODE = '22P02';
+const NUMERIC_OUT_OF_RANGE_CODE = '22003';

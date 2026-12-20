@@ -321,6 +321,25 @@ export const TABLE_LIFECYCLE: Readonly<Record<keyof DB, TableLifecycle>> = {
     { nobody: 'an item’s labels, by the item’s and the label’s ids; no column names a person' },
     'with-parent',
   ),
+  // A project's fields are its own shape, not their maker's: they stay under an erased maker, naming the anonymised account,
+  // until the project's lead or an admin deletes them, or the project goes (D-457, `projects/0031`).
+  project_fields: decided('anonymised', 'until-removed'),
+  // A field's options: no column names a person; they go with their field, or when the lead or an admin deletes them.
+  project_field_options: decided(
+    { nobody: 'a field’s options, by name, tone and place; no column names a person' },
+    'with-parent',
+  ),
+  // An item's value in a field. A person field's value names a person as a record of the work, as `created_by` does: it stays
+  // under an erased account, naming the anonymised one (D-457 point 10); the rows go with the item, the field, or a move.
+  work_item_field_values: decided('anonymised', 'with-parent'),
+  // The options an item ticks: no column names a person; they go with the item, the field, the option, or a move.
+  work_item_field_choices: decided(
+    {
+      nobody:
+        'an item’s ticked options, by the item’s, field’s and option’s ids; no column names a person',
+    },
+    'with-parent',
+  ),
   // A person's own section of My work for an item assigned to them: theirs, so it goes with them, and with the item; given to
   // somebody else, or left by its person, the item's placement goes too (D-386, `projects/0026`).
   my_work_placements: decided('deleted', 'with-parent'),

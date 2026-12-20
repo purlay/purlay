@@ -27,20 +27,27 @@ const placeOf = (track: HTMLElement): { readonly left: number; readonly width: n
   return { left: chosen.offsetLeft, width: chosen.offsetWidth };
 };
 
+/** The key's own look: a raised button's surface and soft edge. */
+const KEY_LOOK = 'bg-table-surface inset-ring-button-edge';
+
 export const SegmentTrack = ({
   chosen,
   className,
+  keyLook = KEY_LOOK,
   children,
   ...rest
 }: {
   /** What is chosen now: the key moves when it changes. */
   readonly chosen: string;
   readonly className?: string;
+  /** The key's fill and edge, when a track's choices wear a tone of their own (an idea's evaluation). */
+  readonly keyLook?: string;
   readonly children: React.ReactNode;
 } & Pick<React.HTMLAttributes<HTMLDivElement>, 'role' | 'aria-label'>): React.JSX.Element => {
   const track = useRef<HTMLDivElement>(null);
   const key = useRef<HTMLSpanElement>(null);
   const placed = useRef(false);
+  const drawn = useRef(false);
   useLayoutEffect(() => {
     const box = track.current;
     const mark = key.current;
@@ -48,20 +55,39 @@ export const SegmentTrack = ({
     const place = placeOf(box);
     if (place === null) {
       mark.style.opacity = '0';
+      drawn.current = true;
+      placed.current = false;
       return;
     }
     const was = placed.current ? mark.getBoundingClientRect() : null;
+    // A first choice made on a track drawn with none (an idea not yet scored): the key rises in place rather than appearing.
+    const rises = !placed.current && drawn.current;
+    drawn.current = true;
     const boxLeft = box.getBoundingClientRect().left;
     freeze([mark], false);
     mark.style.width = `${String(place.width)}px`;
     mark.style.transform = `translateX(${String(place.left)}px)`;
     mark.style.opacity = '1';
     placed.current = true;
-    if (was === null || prefersReducedMotion() || typeof mark.animate !== 'function') return;
+    if (prefersReducedMotion() || typeof mark.animate !== 'function') return;
+    const css = getComputedStyle(document.documentElement);
+    if (rises) {
+      mark.animate(
+        [
+          { opacity: 0, transform: `translateX(${String(place.left)}px) scale(0.92)` },
+          { opacity: 1, transform: `translateX(${String(place.left)}px) scale(1)` },
+        ],
+        {
+          duration: parseDuration(css.getPropertyValue('--duration-view-line')),
+          easing: css.getPropertyValue('--easing-standard').trim() || 'ease',
+        },
+      );
+      return;
+    }
+    if (was === null) return;
     // From where it is drawn now (its presentation value, mid-slide too), at the width it had.
     const fromLeft = was.left - boxLeft;
     if (Math.abs(fromLeft - place.left) < 1 && Math.abs(was.width - place.width) < 1) return;
-    const css = getComputedStyle(document.documentElement);
     mark.animate(
       [
         {
@@ -96,7 +122,10 @@ export const SegmentTrack = ({
       <span
         ref={key}
         aria-hidden="true"
-        className="pointer-events-none absolute top-0-5 bottom-0-5 left-0 -z-10 origin-left rounded-segment bg-table-surface opacity-0 shadow-work-segment inset-ring inset-ring-button-edge"
+        className={cn(
+          'pointer-events-none absolute top-0-5 bottom-0-5 left-0 -z-10 origin-left rounded-segment opacity-0 shadow-work-segment inset-ring transition-colors duration-hover ease-standard',
+          keyLook,
+        )}
       />
       {children}
     </div>

@@ -862,7 +862,7 @@ export const lengthPx = {
   'size-list-prio': 100,
   'size-list-prio-narrow': 92,
   'size-list-item': 360,
-  'size-list-estimate': 80,
+  'size-list-estimate': 88,
   'size-list-labels': 120,
   'size-list-head': 36,
   'size-list-grip': 8,

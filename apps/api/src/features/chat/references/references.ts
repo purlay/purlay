@@ -53,12 +53,13 @@ export const requireReferencesSeen = async (
   const scope = await requireWorkspaceMembership(db, author.userId, author.workspaceId);
   // Asked on the write's own transaction: the send already holds its connection.
   const here = ports.on(db);
-  for (const id of fresh) {
-    // At most `ITEM_REFERENCES_PER_TEXT_MAX` lookups by key, each the port's one statement.
-    const resolved = await here.resolveRef({ ...WORK_ITEM_RECORD, id }, scope);
-    if (resolved.status !== 'available')
-      throw refused('This message refers to an item you cannot see.');
-  }
+  // One question for all the items, however many the body names: the port's one statement for the kind.
+  const resolved = await here.resolveRefs(
+    fresh.map((id) => ({ ...WORK_ITEM_RECORD, id })),
+    scope,
+  );
+  if (resolved.some((answer) => answer.status !== 'available'))
+    throw refused('This message refers to an item you cannot see.');
 };
 
 /** The items a message refers to now, from its rows. */

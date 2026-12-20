@@ -13,11 +13,13 @@ const WORKSPACE = 'w1';
 const everything: WorkspaceScope = { workspaceId: WORKSPACE, modules: null };
 
 const widgets: RecordResolver = {
-  resolve: ({ scope, type, id }) =>
+  resolveMany: ({ scope, type, ids }) =>
     Promise.resolve(
-      type === 'widget' && id === 'w-1' && scope.workspaceId === WORKSPACE
-        ? { label: 'A widget' }
-        : undefined,
+      new Map(
+        ids
+          .filter((id) => type === 'widget' && id === 'w-1' && scope.workspaceId === WORKSPACE)
+          .map((id) => [id, { label: 'A widget' }]),
+      ),
     ),
 };
 
@@ -107,7 +109,9 @@ describe('resolveRef', () => {
   });
 
   test('does not hide a failure of the provider’s database as an absent record', async () => {
-    const broken: RecordResolver = { resolve: () => Promise.reject(new Error('connection lost')) };
+    const broken: RecordResolver = {
+      resolveMany: () => Promise.reject(new Error('connection lost')),
+    };
     const view = modulePorts(
       sourcesOf({ running: () => ({ 'tickets.records': broken }) }),
       database,
@@ -120,13 +124,60 @@ describe('resolveRef', () => {
   });
 });
 
+describe('resolveRefs', () => {
+  test('answers in the order of the refs, each as resolveRef would, and asks the provider once for a kind of record', async () => {
+    const asked: (readonly string[])[] = [];
+    const counting: RecordResolver = {
+      resolveMany: async (input) => {
+        asked.push(input.ids);
+        return await widgets.resolveMany(input);
+      },
+    };
+    const view = modulePorts(
+      sourcesOf({ running: () => ({ 'tickets.records': counting }) }),
+      database,
+    );
+    const refs = [
+      { ...ticketRef, id: 'gone' },
+      ticketRef,
+      { ...ticketRef, type: 'unknown' },
+      { module: 'wiki', type: 'page', id: 'p-1' },
+      ticketRef,
+      ...Array.from({ length: 50 }, (_, index) => ({
+        ...ticketRef,
+        id: `missing-${String(index)}`,
+      })),
+    ];
+    const answers = await view.resolveRefs(refs, everything);
+    expect(answers.map((answer) => answer.status)).toEqual(
+      refs.map((ref) =>
+        ref.module === 'tickets' && ref.id === 'w-1' && ref.type === 'widget'
+          ? 'available'
+          : 'unavailable',
+      ),
+    );
+    expect(answers[1]).toEqual({ status: 'available', ref: ticketRef, label: 'A widget' });
+    // `widget` and `unknown` are two kinds, `wiki` has no port: two questions however many refs.
+    expect(asked).toHaveLength(2);
+    expect(await view.resolveRefs([], everything)).toEqual([]);
+  });
+
+  test('answers unavailable for every ref where the workspace is not granted the provider', async () => {
+    const answers = await modulePorts(sourcesOf(), database).resolveRefs([ticketRef, ticketRef], {
+      workspaceId: WORKSPACE,
+      modules: new Set(['tasks']),
+    });
+    expect(answers).toEqual([{ status: 'unavailable' }, { status: 'unavailable' }]);
+  });
+});
+
 describe('the ports bound to another executor', () => {
   test('ask the provider through it, so a question asked inside a transaction is asked on that transaction (D-391)', async () => {
     const asked: Executor[] = [];
     const recording: RecordResolver = {
-      resolve: ({ database: through }) => {
+      resolveMany: ({ database: through, ids }) => {
         asked.push(through);
-        return Promise.resolve({ label: 'A widget' });
+        return Promise.resolve(new Map(ids.map((id) => [id, { label: 'A widget' }])));
       },
     };
     const transaction = {} as Executor;

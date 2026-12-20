@@ -4,7 +4,7 @@
  * asks `resolveRef` of its ports whether the record can be shown now; the answer for anything it cannot is one value.
  *
  * Types and one constant, as the other ports are: the provider implements `RecordResolver` under the capability
- * `<its id>.records`, and the core's `resolveRef` (`module-ports.ts`) is the only caller.
+ * `<its id>.records`, and the core's `resolveRef` and `resolveRefs` (`module-ports.ts`) are the only callers.
  */
 import type { Executor } from '@purlay/db';
 
@@ -35,13 +35,16 @@ export type ResolvedRef =
 
 export const UNAVAILABLE_REF: ResolvedRef = { status: 'unavailable' };
 
-/** What a provider implements: the record's live label in the workspace, or `undefined` for a record the workspace does not have. */
+/**
+ * What a provider implements: the live label of each record of one `type` in the workspace, asked for all `ids` at once so the
+ * number of statements does not grow with the number of records. An id the workspace does not have is left out of the answer.
+ */
 export interface RecordResolver {
-  readonly resolve: (input: {
+  readonly resolveMany: (input: {
     /** The asker's database, so the question is held to the asker's share of the pool. */
     readonly database: Executor;
     readonly scope: WorkspaceScope;
     readonly type: string;
-    readonly id: string;
-  }) => Promise<{ readonly label: string } | undefined>;
+    readonly ids: readonly string[];
+  }) => Promise<ReadonlyMap<string, { readonly label: string }>>;
 }

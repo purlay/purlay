@@ -18,6 +18,7 @@ import { sendMessage } from '../messages/messages';
 import { reviseMessage } from '../messages/edit';
 import { removeMessage } from '../messages/delete';
 import { anItem, projectsPorts } from '../../../testing/item-references';
+import { countStatements } from '../../../testing/statement-counter';
 
 afterAll(closeIntegrationDatabase);
 const NOW = new Date('2026-12-10T12:00:00Z');
@@ -229,6 +230,53 @@ describe('integration: a message refers to work items', () => {
         );
       expect(await under(['chat'])).toBe('VALIDATION_FAILED');
       expect(await under(['chat', 'projects'])).toBe('taken');
+    });
+  });
+
+  test('a send asks projects once however many items the body names: its statements do not grow with the references', async () => {
+    await withRollback(async (db) => {
+      const room = await aRoom(db, ['ada']);
+      const ada = room.members['ada'];
+      if (ada === undefined) throw new Error('no ada');
+      const statementsOfASendReferring = async (count: number): Promise<number> => {
+        const items: string[] = [];
+        for (let index = 0; index < count; index += 1)
+          items.push(await anItem(db, room.workspaceId, NOW));
+        const meter = countStatements(db);
+        await send(
+          meter.db,
+          ada.context,
+          messageId(NOW),
+          items.map((item) => ref(item, 'K-1')).join(' '),
+          projectsPorts(meter.db),
+        );
+        return meter.count();
+      };
+      const one = await statementsOfASendReferring(1);
+      expect([
+        one,
+        await statementsOfASendReferring(10),
+        await statementsOfASendReferring(ITEM_REFERENCES_PER_TEXT_MAX),
+      ]).toEqual([one, one, one]);
+    });
+  });
+
+  test('one item of another workspace among visible ones refuses the whole body, and nothing is written', async () => {
+    await withRollback(async (db) => {
+      const room = await aRoom(db, ['ada']);
+      const elsewhere = await aRoom(db, ['bob']);
+      const ada = room.members['ada'];
+      if (ada === undefined) throw new Error('no ada');
+      const own = await anItem(db, room.workspaceId, NOW);
+      const foreign = await anItem(db, elsewhere.workspaceId, NOW);
+      const id = messageId(NOW);
+      expect(
+        await attempt(
+          db,
+          async () => await send(db, ada.context, id, `${ref(own, 'A-1')} ${ref(foreign, 'B-1')}`),
+        ),
+      ).toBe('VALIDATION_FAILED');
+      expect(await indexed(db, id)).toEqual([]);
     });
   });
 

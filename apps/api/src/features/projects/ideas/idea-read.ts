@@ -38,18 +38,12 @@ import {
 import type { WorkspaceContext } from '../../../platform/tenancy';
 import { dayOf } from '../dates';
 import type { ProjectsSchema, ProjectsTx } from '../schema';
-import { ideaNotFound, type IdeaName } from './idea-row';
-
-/** The history lines that write a decision. */
-const DECISION_EVENT_KINDS = [
-  'decided',
-  'decision_changed',
-] as const satisfies readonly IdeaEventKind[];
-/** The lines whose undo puts a decision back: a change undone restores the one before it, a "reconsider now" its Sonra. */
-const DECISION_RESTORING_KINDS = [
-  ...DECISION_EVENT_KINDS,
-  'reconsidered',
-] as const satisfies readonly IdeaEventKind[];
+import {
+  DECISION_EVENT_KINDS,
+  DECISION_RESTORING_KINDS,
+  ideaNotFound,
+  type IdeaName,
+} from './idea-row';
 
 type EventsBuilder = ExpressionBuilder<ProjectsSchema, 'idea_events'>;
 

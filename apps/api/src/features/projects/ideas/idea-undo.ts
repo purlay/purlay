@@ -29,17 +29,16 @@ import type { ProjectsTx } from '../schema';
 import { DecisionSnapshot, columnsOf, latestLineOf } from './idea-decisions';
 import { MergeSnapshot } from './idea-merge';
 import { ideaById } from './idea-read';
-import { holdIdeasForChange, ideaNotFound, laterOf, nextLineAt } from './idea-row';
+import {
+  holdIdeasForChange,
+  ideaNotFound,
+  isDecisionRestoringKind,
+  laterOf,
+  nextLineAt,
+} from './idea-row';
 
 const unavailable = (message: string): AppError =>
   new AppError({ code: 'IDEA_UNDO_UNAVAILABLE', message });
-
-/** The lines an undo puts back the decision columns of. */
-const DECISION_LINES: ReadonlySet<string> = new Set([
-  'decided',
-  'decision_changed',
-  'reconsidered',
-]);
 
 /** The key of an undo's line: one undo of a line, whoever asks and however often. */
 const undoKeyOf = (eventId: string): string => `undone:${eventId}`;
@@ -104,7 +103,7 @@ export const undoIdeaLine = async (
     await nextLineAt(transaction, idea.id, clock.now()),
     partner === null ? clock.now() : await nextLineAt(transaction, partner, clock.now()),
   );
-  if (DECISION_LINES.has(line.kind) && Value.Check(DecisionSnapshot, line.undo_state)) {
+  if (isDecisionRestoringKind(line.kind) && Value.Check(DecisionSnapshot, line.undo_state)) {
     await transaction
       .updateTable('ideas')
       .set({ ...columnsOf(line.undo_state), updated_at: now })

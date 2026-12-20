@@ -199,7 +199,8 @@ test.describe('the List’s cells chosen in place (D-448)', () => {
     const statusBefore = (await itemNow()).statusId;
     await ontoCell(page, same, 'priority');
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('menu')).toBeVisible();
+    // Named for its item, not for the bare anchor it opens at.
+    await expect(page.getByRole('menu', { name: /^Priority of [A-Z]+-\d+$/ })).toBeVisible();
     await expectNoAxe(editor(page));
     await page.keyboard.press('2');
     await expect(page.getByRole('menu')).toHaveCount(0);

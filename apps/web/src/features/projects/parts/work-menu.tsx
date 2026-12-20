@@ -23,8 +23,9 @@ import { WorkGlyph, type WorkGlyphName } from './work-glyph';
 const GAP_PX = lengthPx['space-1'];
 const EDGE_PX = lengthPx['space-2'];
 
+// Its edge is clear until forced colours draw it, where the shadow that sets it apart is dropped (#1981), as the day picker's.
 const MENU_CARD =
-  'work-type work-surface min-w-menu rounded-popover bg-table-surface p-1 text-ink shadow-float-edge data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out';
+  'work-type work-surface min-w-menu rounded-popover border-hairline border-transparent bg-table-surface p-1 text-ink shadow-float-edge data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out';
 
 /** The menu's card, for a picker drawn as the menu is (`person-picker.tsx`), over the page. */
 export const workMenuContentClasses = cn('z-popover', MENU_CARD);

@@ -5,7 +5,8 @@
  *   change, the menu's, never the row's too), Escape closes a menu and the cell has the focus back;
  * - the assignee's picker searches first: I is typed into it, never Assign to me; Assign to me, chosen, is the server's and
  *   still the row's after a reload;
- * - D on a row opens the due date's picker in its cell, not the panel; a due date before the start is off, and picked says why;
+ * - D on a row opens the due date's picker in its cell, not the panel; a due date before the start is off, and picked says why
+ *   on that day, the month not moving; under forced colours the off days are GrayText and a menu draws its own edge;
  * - Done on a blocked item from the cell's menu is refused with why, and Finish anyway finishes it; a status at its hard limit
  *   refuses the move with the server's reason;
  * - a guest's cells are read-only, open nothing, and the API refuses their change (403);
@@ -182,11 +183,27 @@ test.describe('the List’s cells chosen in place (D-448)', () => {
       'aria-disabled',
       'true',
     );
+    // Forced colours paint every day alike: a refused one is drawn in GrayText there, apart from one that can be chosen.
+    await page.emulateMedia({ forcedColors: 'active' });
+    const inkOf = (day: string): Promise<string> =>
+      editor(page)
+        .locator(`[data-day="${day}"]`)
+        .evaluate((element) => getComputedStyle(element).color);
+    expect(await inkOf('2030-03-11')).not.toBe(await inkOf('2030-03-13'));
+    await page.emulateMedia({ forcedColors: 'none' });
+    const month = editor(page).getByRole('grid');
+    const monthTop = (await month.boundingBox())?.y;
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('Enter');
     await expect(editor(page)).toContainText('Starts Mar 12: days before it can’t be chosen');
+    // Said on the refused day, over the quick choices: the month stays where it was, and nothing typed is marked (#2024).
+    expect((await month.boundingBox())?.y).toBe(monthTop);
+    await expect(editor(page).getByRole('textbox')).not.toHaveAttribute('aria-invalid', 'true');
+    await expect(editor(page).locator('[data-day="2030-03-11"]')).toHaveAccessibleDescription(
+      'Starts Mar 12: days before it can’t be chosen',
+    );
     expect(patches).toEqual([]);
     // A day on the right side is the server's.
     await page.keyboard.press('ArrowRight');
@@ -202,6 +219,10 @@ test.describe('the List’s cells chosen in place (D-448)', () => {
     // Named for its item, not for the bare anchor it opens at.
     await expect(page.getByRole('menu', { name: /^Priority of [A-Z]+-\d+$/ })).toBeVisible();
     await expectNoAxe(editor(page));
+    // Forced colours drop the shadow that sets the menu apart: its own edge is drawn there instead (#1981).
+    await page.emulateMedia({ forcedColors: 'active' });
+    await expect(page.getByRole('menu')).toHaveCSS('border-top-width', '1px');
+    await page.emulateMedia({ forcedColors: 'none' });
     await page.keyboard.press('2');
     await expect(page.getByRole('menu')).toHaveCount(0);
     await expect(same.locator('[data-cell="priority"]')).toBeFocused();

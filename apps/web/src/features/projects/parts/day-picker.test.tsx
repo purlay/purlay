@@ -165,6 +165,33 @@ describe('the month grid', () => {
     expect(within(picker).getByRole('alert').textContent).not.toBe('');
   });
 
+  test('a day pressed past a bound is said on the day the focus is on, not on the typed field (#2024)', async () => {
+    const { view } = await draw({ first: '2026-12-10', max: '2026-12-10' });
+    const picker = await open(view);
+    await person().click(within(picker).getByRole('button', { name: /December 11, 2026/ }));
+    const reason = within(picker).getByRole('alert');
+    // Nothing was typed: the empty field is not marked invalid, nor described by a reason that is not its own.
+    const field = within(picker).getByRole('textbox', { name: 'Due' });
+    expect(field.getAttribute('aria-invalid')).toBeNull();
+    expect(field.getAttribute('aria-describedby')).toBeNull();
+    // The focus stays where it was, as a disabled control leaves it, and the day it is on carries the reason.
+    const stop = within(picker).getByRole('button', { name: /December 10, 2026/ });
+    expect(stop.getAttribute('tabindex')).toBe('0');
+    expect(stop.getAttribute('aria-describedby')).toBe(reason.id);
+    // Gone with the next move, as it is with the next key typed.
+    await person().keyboard('{ArrowLeft}');
+    expect(within(picker).queryByRole('alert')).toBeNull();
+  });
+
+  test('a refused day leaves the month where it was: the reason is drawn over the quick choices (#2024)', async () => {
+    const { view } = await draw({ first: '2026-12-10', max: '2026-12-10' });
+    const picker = await open(view);
+    const quick = within(picker).getByRole('button', { name: /^Today/ }).parentElement;
+    await person().click(within(picker).getByRole('button', { name: /December 11, 2026/ }));
+    // In the quick choices' own box, which keeps its height, so nothing under it (the month) moves.
+    expect(quick?.contains(within(picker).getByRole('alert'))).toBe(true);
+  });
+
   test('the range from the start to the due date is drawn, its ends named', async () => {
     const { view } = await draw({
       first: '2026-12-10',
@@ -250,7 +277,11 @@ describe('the quick choices and a typed day', () => {
     const field = within(picker).getByRole('textbox', { name: 'Due' });
     // Typed on December 9 without a year, 8.12 is next year's December 8: past the bound, and said as that day.
     await person().type(field, '8.12{Enter}');
-    expect(within(picker).getByRole('alert').textContent).toContain('December 8, 2027');
+    const reason = within(picker).getByRole('alert');
+    expect(reason.textContent).toContain('December 8, 2027');
+    // What was typed is what was refused: the field is the invalid one, and the reason is its description.
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect(field.getAttribute('aria-describedby')).toBe(reason.id);
     await person().click(document.body);
     await waitFor(() => {
       expect(view.queryByRole('dialog')).toBeNull();

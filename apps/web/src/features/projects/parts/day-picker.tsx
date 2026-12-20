@@ -63,11 +63,6 @@ export interface DayPickerProps {
   readonly inCell?: { readonly onEnd: (how: EditEnd) => void };
   /** While a change it made still runs (the bar's, on the chosen rows): it does not open, its button keeping the focus. */
   readonly waiting?: boolean;
-  /**
-   * Opened from a form's field or the bar, which may sit anywhere in a phone's window: it is never taller than the room the
-   * window leaves it, scrolling inside past that (D-401), as a List cell's is.
-   */
-  readonly withinWindow?: boolean;
   /** What No date is called where it means something else: a filter's day cleared, beside the filter for no due date. */
   readonly noneWords?: string;
 }
@@ -125,7 +120,6 @@ export const DayPicker = ({
   note,
   inCell,
   waiting = false,
-  withinWindow = false,
   noneWords,
 }: DayPickerProps): React.JSX.Element => {
   const { t, locale } = useI18n();
@@ -137,7 +131,11 @@ export const DayPicker = ({
   // Which way the month last turned: the grid slides in from that side.
   const [turned, setTurned] = useState<'next' | 'previous' | null>(null);
   const [typed, setTyped] = useState('');
-  const [problem, setProblem] = useState<string | null>(null);
+  // What was refused, and whether it was the typed day (the field is then the invalid one) or a day pressed on the grid.
+  const [problem, setProblem] = useState<{
+    readonly words: string;
+    readonly typed: boolean;
+  } | null>(null);
   const grid = useRef<HTMLDivElement>(null);
   // Set when the keyboard moved the day: only then does focus follow it into the grid.
   const followFocus = useRef(false);
@@ -210,8 +208,8 @@ export const DayPicker = ({
   const refused = refusal ?? t('projects.day.refused');
   const choose = (day: string | null): void => {
     if (day !== null && !allowed(day)) {
-      // Said, not silent: a press on a day past a bound tells why nothing happened.
-      setProblem(refused);
+      // Said, not silent: a press on a day past a bound tells why nothing happened, on the day that keeps the focus.
+      setProblem({ words: refused, typed: false });
       return;
     }
     ended.current = 'enter';
@@ -223,8 +221,11 @@ export const DayPicker = ({
     if (monthOf(day) !== monthOf(focused)) setTurned(day > focused ? 'next' : 'previous');
     followFocus.current = true;
     setFocused(day);
+    // A reason for a day pressed goes with the next move: it lies over the quick choices, which come back.
+    setProblem((was) => (was?.typed === false ? null : was));
   };
   const turn = (by: 1 | -1): void => {
+    setProblem((was) => (was?.typed === false ? null : was));
     setTurned(by === 1 ? 'next' : 'previous');
     setFocused(addMonths(focused, by));
   };
@@ -244,13 +245,16 @@ export const DayPicker = ({
   const readTyped = (): void => {
     const read = readTypedDay(typed, today, locale);
     if (read === 'unreadable') {
-      setProblem(t('projects.day.unreadable'));
+      setProblem({ words: t('projects.day.unreadable'), typed: true });
       return;
     }
     const { day } = read;
     if (day !== null && !allowed(day)) {
       // The day as read is named: without a year it is the next such day, which may be next year's.
-      setProblem(t('projects.day.readAs', { day: dayName.format(asUtc(day)), reason: refused }));
+      setProblem({
+        words: t('projects.day.readAs', { day: dayName.format(asUtc(day)), reason: refused }),
+        typed: true,
+      });
       return;
     }
     choose(day);
@@ -327,9 +331,9 @@ export const DayPicker = ({
           className={cn(
             layer,
             'work-type work-surface rounded-popover border-hairline border-transparent bg-table-surface p-2 text-ink shadow-float-edge data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out',
-            // Over a List cell in the middle of the window neither side may hold it whole, a reason said growing it: it scrolls
-            // inside, never past the window's edge.
-            (inCell !== undefined || withinWindow) && 'max-h-popover-room overflow-y-auto',
+            // Never taller than the room the window leaves it (a List cell mid-window, a phone's panel, a form's field): past
+            // that it scrolls inside, never past the window's edge (D-401, #2024).
+            'max-h-popover-room overflow-y-auto',
           )}
         >
           {/* Escape is the picker's: Radix closes it, and nothing under it (the item panel) must close too. */}
@@ -357,8 +361,8 @@ export const DayPicker = ({
                     ? 'projects.day.typeEnterPlaceholder'
                     : 'projects.day.typePlaceholder',
                 )}
-                aria-invalid={problem === null ? undefined : true}
-                aria-describedby={problem === null ? undefined : problemId}
+                aria-invalid={problem?.typed === true ? true : undefined}
+                aria-describedby={problem?.typed === true ? problemId : undefined}
                 onChange={(event) => {
                   setTyped(event.target.value);
                   setProblem(null);
@@ -371,13 +375,14 @@ export const DayPicker = ({
                 className={cn(compactFieldClasses, 'tabular-nums max-narrow:h-touch')}
               />
             </label>
-            {/* As wide as the month, never wider: a long message wraps instead of widening the picker. */}
-            {problem !== null && (
-              <div className="w-0 min-w-full">
-                <FieldError id={problemId}>{problem}</FieldError>
-              </div>
-            )}
-            <div className="flex flex-col py-1">
+            {/* The reason lies over the quick choices, under the field, as wide as the month: nothing under it moves, so the
+                day pressed stays under the pointer (#2024). It goes with the next key typed or the next move. */}
+            <div className="relative flex flex-col py-1">
+              {problem !== null && (
+                <div className="absolute inset-x-0 top-0 bg-table-surface pt-1 pb-2">
+                  <FieldError id={problemId}>{problem.words}</FieldError>
+                </div>
+              )}
               {quickChoices.map((choice) => (
                 <button
                   key={choice.glyph}
@@ -500,6 +505,10 @@ export const DayPicker = ({
                               : null
                           }
                           chosenWords={t('projects.day.chosen')}
+                          // A day pressed and refused is said on the day the focus is on, not on the typed field.
+                          {...(day === focused && problem?.typed === false
+                            ? { describedBy: problemId }
+                            : {})}
                           onPick={() => {
                             choose(day);
                           }}
@@ -529,6 +538,7 @@ const DayCell = ({
   part,
   partWords,
   chosenWords,
+  describedBy,
   onPick,
 }: {
   readonly day: string;
@@ -541,6 +551,8 @@ const DayCell = ({
   readonly part: 'start' | 'end' | 'between' | null;
   readonly partWords: string | null;
   readonly chosenWords: string;
+  /** The reason a press on a refused day gave, on the day the focus is on. */
+  readonly describedBy?: string;
   readonly onPick: () => void;
 }): React.JSX.Element => (
   <span
@@ -570,6 +582,7 @@ const DayCell = ({
         .filter((part) => part !== null)
         .join(', ')}
       aria-current={today ? 'date' : undefined}
+      aria-describedby={describedBy}
       onClick={onPick}
       // A refused day does not take the focus from the pointer: the day the keyboard is on stays the grid's.
       onMouseDown={(event) => {
@@ -581,7 +594,7 @@ const DayCell = ({
         selected
           ? 'border-hairline border-transparent bg-accent font-medium text-on-accent'
           : cn(
-              allowed ? 'hover:bg-table-hover' : 'cursor-not-allowed text-ink-faint',
+              allowed ? 'hover:bg-table-hover' : 'cursor-not-allowed text-ink-faint day-off-forced',
               allowed && (outside ? 'text-ink-tertiary' : 'text-ink'),
               (part === 'start' || part === 'end') &&
                 allowed &&

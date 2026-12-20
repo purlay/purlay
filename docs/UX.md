@@ -2129,7 +2129,9 @@ click on the view's empty space closes it (a row or a card opens its item instea
 A day (Due, Start) is picked from a month grid with Today, Tomorrow, Next week and No date, typed as 24.12, today marked,
 the days from start to due drawn, and a start after the due date refused in place. The same picker is every day of
 Projects: a project's start and due date in New project and Edit (shown with the year), the bar's Due date for chosen rows
-and More filters' Before… and Between…, whose first day after the last is refused the same way. A field saves where it is changed; a change someone else made while it was being edited is
+and More filters' Before… and Between…, whose first day after the last is refused the same way. The bar's picker shows no
+day chosen and takes a typed day by Enter only; a filter's No date is Clear day, and a Between… with one day says to pick both
+(D-456). A field saves where it is changed; a change someone else made while it was being edited is
 shown with **Use mine**. **J** and **K** walk the view's order. A comment mentions people (at most twenty), may be edited by its
 author and is deleted for good; a follower is told of comments and of the item being finished or reopened. The item's
 **Discuss** thread is not in this release.

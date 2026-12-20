@@ -285,6 +285,7 @@ export const MoreFiltersPanel = ({
                 size="small"
                 label={t('projects.filter.dueBefore')}
                 empty={t('projects.filter.pickDay')}
+                none={t('projects.filter.clearDay')}
                 value={due?.kind === 'before' ? due.day : null}
                 onChange={(day) => {
                   // Kept open as asked for: a day cleared leaves the field, and the focus on it, where they were.
@@ -303,6 +304,7 @@ export const MoreFiltersPanel = ({
                   size="small"
                   label={t('projects.filter.dueFrom')}
                   empty={t('projects.filter.firstDay')}
+                  none={t('projects.filter.clearDay')}
                   value={from}
                   max={to ?? undefined}
                   range={{ from, to }}
@@ -318,6 +320,7 @@ export const MoreFiltersPanel = ({
                   size="small"
                   label={t('projects.filter.dueTo')}
                   empty={t('projects.filter.lastDay')}
+                  none={t('projects.filter.clearDay')}
                   value={to}
                   min={from ?? undefined}
                   range={{ from, to }}
@@ -330,6 +333,12 @@ export const MoreFiltersPanel = ({
               </div>
             </div>
           ) : null}
+          {/* One day of the two filters nothing: said where the days are, so a field showing a day is not read as in use. */}
+          <p role="status" className="px-3 pb-2 text-fine-loose text-ink-tertiary empty:hidden">
+            {dayOpen === 'between' && (from === null) !== (to === null)
+              ? t('projects.filter.pickBoth')
+              : ''}
+          </p>
           <Check
             checked={due?.kind === 'none'}
             onToggle={() => {

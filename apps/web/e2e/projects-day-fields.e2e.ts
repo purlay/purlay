@@ -5,7 +5,7 @@
  * and Today is the workspace's day, past its midnight while the browser's is not. The bar's Due date for chosen rows is driven by
  * `projects-item-actions.e2e.ts`.
  */
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import type { ProjectDetail } from '@purlay/types';
 import { expect, test } from './fixtures';
 import { addItem, itemRow, makeProject, projectReady } from './projects-world';
@@ -16,7 +16,7 @@ const dayAfter = (day: string, days: number): string =>
   new Date(Date.parse(`${day}T00:00:00.000Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
 /** The field named `label` opened by the keyboard, `typed` written in its picker and taken with Enter; the picker returned. */
-const typeDay = async (page: Page, label: string, typed: string) => {
+const typeDay = async (page: Page, label: string, typed: string): Promise<Locator> => {
   const field = page.getByRole('button', { name: new RegExp(`^${label}: `) });
   await field.focus();
   await page.keyboard.press('Enter');
@@ -101,7 +101,7 @@ test.describe('a project’s days and a filter’s, picked with the item’s day
     // A project with no item draws no row to wait for.
     await addItem(person.api, workspace.id, made.detail.id, 'Rafları sök');
     const page = await person.page();
-    const openEdit = async () => {
+    const openEdit = async (): Promise<Locator> => {
       await page.getByRole('button', { name: 'Project actions' }).click();
       await page.getByRole('menuitem', { name: /^Edit/ }).click();
       const dialog = page.getByRole('dialog', { name: 'Edit project' });
@@ -181,5 +181,43 @@ test.describe('a project’s days and a filter’s, picked with the item’s day
         .getByRole('dialog', { name: 'More filters' })
         .getByRole('button', { name: /^Due before: / }),
     ).toHaveText('Feb 1, 2027');
+  });
+
+  test('on a phone the picker stays inside the window, wherever its field sits, and scrolls inside to its first row (D-401)', async ({
+    newcomer,
+  }) => {
+    const person = await newcomer('day-fields-phone');
+    const workspace = await person.api.post<{ id: string; slug: string }>('/api/workspaces', {
+      name: 'Doğu Depo',
+      slug: `dogu-${crypto.randomUUID().slice(0, 8)}`,
+      timeZone: 'UTC',
+    });
+    const page = await person.page();
+    await page.setViewportSize({ width: 390, height: 640 });
+    await page.goto(`/w/${workspace.slug}/projects/new`);
+    const dialog = page.getByRole('dialog', { name: 'New project' });
+    await expect(dialog).toBeVisible();
+    for (const label of ['Start', 'Due']) {
+      const field = dialog.getByRole('button', { name: new RegExp(`^${label}: `) });
+      await field.focus();
+      await page.keyboard.press('Enter');
+      const picker = page.getByRole('dialog', { name: label, exact: true });
+      await expect(picker).toBeVisible();
+      await expect
+        .poll(
+          async () => {
+            const box = await picker.boundingBox();
+            return box !== null && box.y >= 0 && box.y + box.height <= 640;
+          },
+          { message: `${label}: the picker within the window` },
+        )
+        .toBe(true);
+      const typed = picker.getByRole('textbox', { name: label, exact: true });
+      await typed.scrollIntoViewIfNeeded();
+      await expect(typed).toBeInViewport();
+      await page.keyboard.press('Escape');
+      await expect(picker).toHaveCount(0);
+      await expect(field).toBeFocused();
+    }
   });
 });

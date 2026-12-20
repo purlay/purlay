@@ -538,7 +538,10 @@ describe('the bar, items that already have what is asked', () => {
     due.focus();
     await person().keyboard('{Enter}');
     const picker = await world.view.findByRole('dialog', { name: 'Due date' });
-    within(picker).getByRole('textbox', { name: 'Due date' }).focus();
+    const typed = within(picker).getByRole('textbox', { name: 'Due date' });
+    // Its hint says what takes the day, the bar having no Set of its own.
+    expect(typed.getAttribute('placeholder')).toBe('Type a date, then press Enter');
+    typed.focus();
     await person().keyboard('3.12.2026');
     await person().click(world.main());
     await settle();

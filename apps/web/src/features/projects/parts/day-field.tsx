@@ -17,7 +17,7 @@ import { WorkGlyph } from './work-glyph';
 const SIZE = {
   dialog: fieldClasses,
   small:
-    'h-small w-full min-w-0 rounded-md border-hairline border-field-edge border-b-field-edge-bottom bg-field px-2 text-control font-normal text-ink outline-none hover:border-field-edge-hover hover:border-b-field-edge-bottom focus:border-accent focus:bg-table-surface focus:shadow-input-focus',
+    'h-small max-narrow:h-touch w-full min-w-0 rounded-md border-hairline border-field-edge border-b-field-edge-bottom bg-field px-2 text-control font-normal text-ink outline-none hover:border-field-edge-hover hover:border-b-field-edge-bottom focus:border-accent focus:bg-table-surface focus:shadow-input-focus',
 } as const;
 
 export const DayField = ({
@@ -33,6 +33,7 @@ export const DayField = ({
   describedBy,
   empty,
   size = 'dialog',
+  none,
 }: {
   /** For the visible label's `htmlFor`: a press on the label opens the picker, as it focused the browser's field. */
   readonly id?: string;
@@ -50,6 +51,8 @@ export const DayField = ({
   /** What the field says with no day; No date when left out. */
   readonly empty?: string;
   readonly size?: keyof typeof SIZE;
+  /** The picker's No date where it means something else (`DayPicker`'s `noneWords`). */
+  readonly none?: string;
 }): React.JSX.Element => {
   const { t, locale } = useI18n();
   const today = useToday();
@@ -63,7 +66,9 @@ export const DayField = ({
       {...(max === undefined ? {} : { max })}
       {...(range === undefined ? {} : { range })}
       {...(refusal === undefined ? {} : { refusal })}
+      {...(none === undefined ? {} : { noneWords: none })}
       onChange={onChange}
+      withinWindow
       trigger={
         <button
           type="button"

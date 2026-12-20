@@ -63,6 +63,13 @@ export interface DayPickerProps {
   readonly inCell?: { readonly onEnd: (how: EditEnd) => void };
   /** While a change it made still runs (the bar's, on the chosen rows): it does not open, its button keeping the focus. */
   readonly waiting?: boolean;
+  /**
+   * Opened from a form's field or the bar, which may sit anywhere in a phone's window: it is never taller than the room the
+   * window leaves it, scrolling inside past that (D-401), as a List cell's is.
+   */
+  readonly withinWindow?: boolean;
+  /** What No date is called where it means something else: a filter's day cleared, beside the filter for no due date. */
+  readonly noneWords?: string;
 }
 
 /** A quick choice: a quiet row with its glyph, its words and the weekday it lands on. */
@@ -118,6 +125,8 @@ export const DayPicker = ({
   note,
   inCell,
   waiting = false,
+  withinWindow = false,
+  noneWords,
 }: DayPickerProps): React.JSX.Element => {
   const { t, locale } = useI18n();
   const layer = useWorkPopoverLayer();
@@ -320,7 +329,7 @@ export const DayPicker = ({
             'work-type work-surface rounded-popover border-hairline border-transparent bg-table-surface p-2 text-ink shadow-float-edge data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out',
             // Over a List cell in the middle of the window neither side may hold it whole, a reason said growing it: it scrolls
             // inside, never past the window's edge.
-            inCell !== undefined && 'max-h-popover-room overflow-y-auto',
+            (inCell !== undefined || withinWindow) && 'max-h-popover-room overflow-y-auto',
           )}
         >
           {/* Escape is the picker's: Radix closes it, and nothing under it (the item panel) must close too. */}
@@ -342,7 +351,12 @@ export const DayPicker = ({
                 value={typed}
                 autoComplete="off"
                 spellCheck={false}
-                placeholder={t('projects.day.typePlaceholder')}
+                // With no one day (the bar's) only Enter takes a typed day, so the hint says so.
+                placeholder={t(
+                  value === undefined
+                    ? 'projects.day.typeEnterPlaceholder'
+                    : 'projects.day.typePlaceholder',
+                )}
                 aria-invalid={problem === null ? undefined : true}
                 aria-describedby={problem === null ? undefined : problemId}
                 onChange={(event) => {
@@ -398,7 +412,9 @@ export const DayPicker = ({
                   size="sm"
                   className="text-ink-tertiary transition-colors duration-hover ease-standard group-enabled:group-hover:text-pill-red-ink"
                 />
-                <span className="min-w-0 flex-1 truncate">{t('projects.day.none')}</span>
+                <span className="min-w-0 flex-1 truncate">
+                  {noneWords ?? t('projects.day.none')}
+                </span>
               </button>
             </div>
             <div className="border-t-hairline border-table-divider pt-2">

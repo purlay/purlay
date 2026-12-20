@@ -1092,7 +1092,9 @@ test.describe('projects focus', () => {
         .poll(
           async () => {
             const { border, shadow } = await drawn();
-            return shadow.includes('inset') && shadow.includes(border) && !/^rgba/.test(border);
+            return (
+              shadow.includes('inset') && shadow.includes(border) && !border.startsWith('rgba')
+            );
           },
           {
             message: say(

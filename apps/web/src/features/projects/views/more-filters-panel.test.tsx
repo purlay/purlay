@@ -128,7 +128,7 @@ describe('More filters… (addendum A2)', () => {
     await leave(world);
   });
 
-  test('the day picker over the panel keeps its keys: arrows walk its month, Escape closes it alone, No date lets Before go', async () => {
+  test('the day picker over the panel keeps its keys: arrows walk its month, Escape closes it alone, Clear day lets Before go', async () => {
     const world = await open({ path: '?due=before%3A2026-11-22' });
     const panel = await moreFilters(world);
     const field = within(panel).getByRole('button', { name: 'Due before: Nov 22, 2026' });
@@ -145,7 +145,8 @@ describe('More filters… (addendum A2)', () => {
     expect(world.here()).toContain('due=before%3A2026-11-22');
     await person().keyboard('{Enter}');
     const again = await world.view.findByRole('dialog', { name: 'Due before' });
-    within(again).getByRole('button', { name: 'No date' }).focus();
+    // Named for what it does here, beside the filter for items with no due date.
+    within(again).getByRole('button', { name: 'Clear day' }).focus();
     await person().keyboard('{Enter}');
     await settle();
     expect(world.here()).not.toContain('due=');
@@ -282,9 +283,14 @@ describe('More filters… beyond its first choices', () => {
     await typeDay(within(panel), 'Due until', '5.12.2026');
     await settle();
     expect(world.here()).not.toContain('due=');
+    // One day of the two filters nothing, and the panel says so.
+    expect(within(panel).getByText('Pick both days to filter by them.').getAttribute('role')).toBe(
+      'status',
+    );
     await typeDay(within(panel), 'Due from', '30.11.2026');
     await settle();
     expect(world.here()).toContain('due=between%3A2026-11-30..2026-12-05');
+    expect(within(panel).queryByText('Pick both days to filter by them.')).toBeNull();
     const row = within(panel).getByRole('button', { name: /–/, expanded: true });
     expect(row.textContent).toContain('30');
     expect(row.textContent).toContain('5');

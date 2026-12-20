@@ -648,11 +648,14 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     for (const [itemId, note] of work.notes) {
       if (!note.refused || toldRefusals.current.has(itemId)) continue;
       const { conflict } = note;
-      if (conflict !== undefined && inner.current.has(itemId)) continue;
       toldRefusals.current.add(itemId);
+      // A conflict on a drawn row is said by its line, and counts as told: scrolled away later, it is not said again.
+      if (conflict !== undefined && inner.current.has(itemId)) continue;
       // Away from its row, a conflict's words name the item they are about.
       const about =
-        conflict === undefined ? undefined : work.items.find((each) => each.id === itemId);
+        conflict === undefined
+          ? undefined
+          : (work.allItems ?? work.items).find((each) => each.id === itemId);
       show({
         tone: 'error',
         message:
@@ -670,7 +673,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     }
     for (const itemId of toldRefusals.current)
       if (work.notes.get(itemId)?.refused !== true) toldRefusals.current.delete(itemId);
-  }, [work.notes, work.items, work.project.key, show, t, actions]);
+  }, [work.notes, work.items, work.allItems, work.project.key, show, t, actions]);
 
   // The rows' inner boxes, by item, for FLIP: measured before a change that moves them, played once the rows drawn change — a
   // render in between that draws the same rows (a focus, a toast) keeps them, as the item store's change is drawn a task later.
@@ -1061,6 +1064,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   const itemNow = (itemId: string): SnapshotItem | undefined =>
     (latest.current.work.allItems ?? latest.current.work.items).find((each) => each.id === itemId);
   const moveAssignee = useAssigneeMove(work, actions);
+  // The List's own box: its rows, measured and dragged, and the tab stop a gone conflict hands the focus to.
+  const listBox = useRef<HTMLDivElement>(null);
   // A same-field conflict asked under its cell (spec §7.4): one at a time, the latest in place of an earlier one.
   const [conflict, setConflict] = useState<ShownConflict | null>(null);
   // A conflict whose row left what is drawn is over: their value stands, as Keep theirs leaves it.
@@ -1071,7 +1076,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     // never left on the page's body. Theirs stands, as the row it was about is not here to say otherwise.
     const inDialog = (document.activeElement?.closest('[role="alertdialog"]') ?? null) !== null;
     setConflict(null);
-    if (inDialog) document.querySelector<HTMLElement>('[role="treegrid"] [tabindex="0"]')?.focus();
+    if (inDialog) listBox.current?.querySelector<HTMLElement>('[tabindex="0"]')?.focus();
   }, [conflictGone]);
   /**
    * What the List says itself of a cell's save (D-448, spec §7): a same-field conflict under the cell, its dialog taking the focus
@@ -1441,7 +1446,6 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   });
 
   // A row dragged among its siblings (addendum A4): offered as the Sort menu says, one change and one Undo for a drop.
-  const listBox = useRef<HTMLDivElement>(null);
   // Measured on a resize alone, never on a scroll; the rows read the result from CSS, so none is drawn again for it (D-369).
   useLayoutEffect((): (() => void) | undefined => {
     const box = listBox.current;

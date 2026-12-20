@@ -118,6 +118,33 @@ describe('the status chosen in its cell', () => {
     await leave(world);
   });
 
+  test('opened again after a choice, it ticks the status chosen, not the one it was left on', async () => {
+    const world = await open({ path: EVERY_FIELD });
+    await ontoCell(rowOf(world, 'Raf montajı'), 'status');
+    await press('{Enter}');
+    await press('2');
+    await press('{Enter}');
+    const ticked = within(menuNamed('Status'))
+      .getAllByRole('menuitemradio')
+      .filter((choice) => choice.getAttribute('aria-checked') === 'true')
+      .map((choice) => choice.textContent);
+    expect(ticked).toHaveLength(1);
+    expect(ticked[0]).toContain('In progress');
+    await press('{Escape}');
+    await leave(world);
+  });
+
+  test('a letter in it stays in it: C opens no add line, and the menu keeps the focus', async () => {
+    const world = await open({ path: EVERY_FIELD });
+    await ontoCell(rowOf(world, 'Raf montajı'), 'status');
+    await press('{Enter}');
+    await press('c');
+    expect(document.querySelector('[placeholder="Add an item and press Enter"]')).toBeNull();
+    expect(menuNamed('Status').contains(focused())).toBe(true);
+    await press('{Escape}');
+    await leave(world);
+  });
+
   test('a digit on the cell itself, its menu closed, is still the row’s status by place', async () => {
     const world = await open({ path: EVERY_FIELD });
     await ontoCell(rowOf(world, 'Raf montajı'), 'status');
@@ -286,6 +313,31 @@ describe('Tab from a typed editor', () => {
     await press('{Enter}');
     menuNamed('Status');
     await press('{Escape}');
+    await leave(world);
+  });
+});
+
+describe('Tab from a menu or the person picker', () => {
+  test('closes it, sends nothing, and walks to the next cell or back to the one before, unopened', async () => {
+    const world = await open({ path: EVERY_FIELD });
+    await ontoCell(rowOf(world, 'Raf montajı'), 'assignee');
+    await press('{Enter}');
+    expect(editorOpen()).not.toBeNull();
+    await press('{Tab}');
+    expect(editorOpen()).toBeNull();
+    expect(focused()).toBe(cellOf(rowOf(world, 'Raf montajı'), 'start'));
+    await ontoCell(rowOf(world, 'Raf montajı'), 'assignee');
+    await press('{Enter}');
+    await press('{Shift>}{Tab}{/Shift}');
+    expect(editorOpen()).toBeNull();
+    expect(focused()).toBe(cellOf(rowOf(world, 'Raf montajı'), 'status'));
+    await ontoCell(rowOf(world, 'Raf montajı'), 'priority');
+    await press('{Enter}');
+    menuNamed('Priority of IZM-6');
+    await press('{Shift>}{Tab}{/Shift}');
+    expect(editorOpen()).toBeNull();
+    expect(focused()).toBe(cellOf(rowOf(world, 'Raf montajı'), 'due'));
+    expect(world.updated).toEqual([]);
     await leave(world);
   });
 });

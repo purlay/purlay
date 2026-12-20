@@ -1,4 +1,4 @@
-# D-458. The List's premium pass: the title reads first, a row wears one capsule, an empty cell is blank — amends D-390, D-439 and D-445
+# D-458. The List's premium pass: the title reads first, a row wears one capsule, an empty cell is blank — amends D-390, D-439, D-445 and D-448
 
 **Decided (the owner, 2026-12-20, choosing direction A "Rafine defter" of two drawn and reviewed the same day).** The owner
 found the List's table "simple, not premium", with Notion's database table as the reference, and could not say why. Measured
@@ -37,6 +37,15 @@ head and column rules with soft tags, brought back the column lines the owner re
    now 16 px apart, say it is a heading; the copy held under the heads is the same opaque row. A phone's headings are as
    they were.
 9. **The totals speak as the cells do** (L2): 13/400 in `ink-secondary`, the estimate no longer 500 in `ink`; late stays red.
+10. **Under the pointer, one well, and the quick actions inline** (L3, #2075). A cell that edits in place shows one rounded
+    well (`radius-sm`, 4px in from the row's edges, 2px from the cell's sides) under its words instead of D-448's 1px
+    frame; in forced colours, which drop fills, a 1px line in the system's text colour. The well is the table's own surface
+    cut into the row's hover or chosen fill, not the design's 8% ink tint: on that tint an empty cell's hint fell to 4.40:1
+    in dark and 3.8–3.9:1 on a chosen row, under AA; on the surface it holds 5.93 (light) and 6.16 (dark) on every row. The
+    quick actions stand at the title cell's end, 4px from it and as tall as their buttons, over the title faded out in 24px
+    into the row's own fill (`--row-fill`, one value the row paints and the fade ends in, so a chosen row's fade is its
+    blue): no card, edge or shadow. They show, stay pointer-only and keep their names as before (D-446); the keyboard reaches
+    the same actions in the row's menu. A chosen row keeps `table-selected`, `table-selected-hover` under the pointer.
 
 The pass continues in the pull requests the plan names (head and group head, hover and quick actions, the cell menus, the
 conflict note, the phone's card, the docs); each adds its line here.
@@ -53,4 +62,5 @@ conflict note, the phone's card, the docs); each adds its line here.
 
 **Cost of reversing.** Each point is a class or a small component in `tree-row.tsx`, `pill.tsx`, `label-chip.tsx` and
 `blocked-chip.tsx`, and one token value; L2's in `list-columns.ts`, `sort-head.tsx`, `group-head.tsx` and `list-totals.tsx`
-and the heading's height in `tree-view.tsx`. Putting them back is an hour, with the tests and the List's visual baselines.
+and the heading's height in `tree-view.tsx`; L3's in `index.css` (the well, `row-fill-*`, `row-quick-fade`) and the row's
+classes in `tree-row.tsx`. Putting them back is an hour, with the tests and the List's visual baselines.

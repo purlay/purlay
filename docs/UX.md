@@ -1347,6 +1347,11 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   person may fill it, its hint ("Pick a date", "Assign", "Set priority", "Add a label", "Add") shows under the pointer and
   on the cell's keyboard focus; a screen reader hears what it lacks ("No due date", "Nobody", "No priority"…). A late day
   wears the clock beside its red.
+- **Under the pointer a List row is calm** (D-457): a cell that edits in place shows one rounded well in the table's surface
+  under its words (no outline; a 1px system line in forced colours), and the row's quick actions stand inline at the end of
+  its title cell, over the title faded into the row's own fill (its blue when chosen), with no card or shadow. They stay
+  pointer-only; the keyboard reaches the same actions in the row's menu. A chosen row is `table-selected`,
+  `table-selected-hover` under the pointer.
 - **On a phone a held List row is chosen** (D-415): half a second (a finger, or a mouse's main button) chooses it without opening it. A drift (a scroll), an early
   lift (a tap, which opens the item) or a press on the row's own control does not. While any row is chosen, a tap chooses
   another or lets it go, the boxes are drawn before the key, and the bar is the sheet along the foot, its Clear
@@ -1395,7 +1400,7 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   finished) hands the focus to the line beside it in the same column, and says politely that it no longer matches the filters.
   An item row draws its ring on a layer above its cells and the pinned columns, 2px inward (#1944). A phone's rows have no cells.
 - **The Title and the Estimate are edited in place** (D-448, for whoever may edit; a reader's cells are read-only and open the
-  panel). F2 or Enter on the cell, a click on the estimate (which shows a frame under the pointer) or a double-click on the
+  panel). F2 or Enter on the cell, a click on the estimate (which shows a well under the pointer, D-457) or a double-click on the
   title (whose single click still opens the panel, so the panel opens beside the edit) starts it; there is no type-to-edit. The
   title's field lies over the title from where it starts, its glyph and key left in sight, on the editing fill with keycaps
   under it (Enter saves · Esc cancels · Tab saves and moves on); trimmed, 1–200 characters, its reason said beside it as it is typed, and

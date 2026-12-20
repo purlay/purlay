@@ -40,6 +40,12 @@ export const IDEA_SIMILAR_WORDS_MAX = 8;
 export const IDEA_SIMILAR_WORD_MIN = 3;
 /** The most sub-items an epic made from an idea is given at once (D-450 §11): more are added in the project. */
 export const IDEA_CONVERT_CHILDREN_MAX = 20;
+/**
+ * The most ideas a workspace holds (D-450 §3), as `WORK_ITEMS_PER_WORKSPACE_MAX` bounds its items: a capture past it is `409
+ * IDEAS_LIMIT`, and room comes back by deleting an idea. Every list, the rail and "similar" read the workspace's ideas whole
+ * (a sort over the view), so the count is what their cost is held to (`ideas-volume.integration.test.ts`).
+ */
+export const IDEAS_PER_WORKSPACE_MAX = 10_000;
 /** The largest number an idea has: nine digits, as an item's (`WORK_ITEM_KEY_PATTERN`). */
 const IDEA_NUMBER_MAX = 999_999_999;
 /** The key the contract and the web read: `F-59`. Never `F-0`, never a leading zero, upper case only. */

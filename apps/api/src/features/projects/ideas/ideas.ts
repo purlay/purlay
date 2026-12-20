@@ -6,13 +6,16 @@
  *   the idea as it is now; any other holder of the id — other content, another person, another workspace — is one refusal,
  *   `409 IDEA_ID_REUSED`, which says nothing of what holds it. Another workspace's row is never read: the insert meets it on the
  *   key, and the refusal rolls the capture back, number included.
+ * - **At most `IDEAS_PER_WORKSPACE_MAX` ideas** a workspace: the capture after the last is `409 IDEAS_LIMIT`, counted under the
+ *   counter's row, after a repeat is answered.
  * - **Content compared as kept**: a name's edges are trimmed before it is stored, so a faithful repeat compares trimmed too.
  * - **From a chat message** (`source: 'chat'`) is not taken yet: whether the caller may read the message is chat's to say, and
  *   until chat offers that, no message id is stored unasked (`400` on `source`).
  */
 import type { CaptureIdeaRequest, Idea } from '@purlay/types';
-import { messageId as newId } from '@purlay/types';
+import { IDEAS_PER_WORKSPACE_MAX, messageId as newId } from '@purlay/types';
 import type { Clock } from '../../../platform/clock';
+import { AppError } from '../../../platform/errors';
 import type { WorkspaceContext } from '../../../platform/tenancy';
 import { invalid } from '../item-row';
 import type { ProjectsTx } from '../schema';
@@ -111,6 +114,24 @@ export interface CapturedIdea {
   readonly made: boolean;
 }
 
+/**
+ * Whether the workspace may hold one more idea, counted under the counter's row that `captureIdea` holds: only a capture adds an
+ * idea, so two captures at the limit take turns there and cannot both be the last. A capture repeated after its answer was lost
+ * is answered before this, so it is never refused for room.
+ */
+const requireRoomForIdea = async (transaction: ProjectsTx, workspaceId: string): Promise<void> => {
+  const held = await transaction
+    .selectFrom('ideas')
+    .select((builder) => builder.fn.countAll<string>().as('count'))
+    .where('workspace_id', '=', workspaceId)
+    .executeTakeFirstOrThrow();
+  if (Number(held.count) >= IDEAS_PER_WORKSPACE_MAX)
+    throw new AppError({
+      code: 'IDEAS_LIMIT',
+      message: `A workspace holds at most ${String(IDEAS_PER_WORKSPACE_MAX)} ideas; delete some first.`,
+    });
+};
+
 export const captureIdea = async (
   transaction: ProjectsTx,
   clock: Clock,
@@ -126,6 +147,7 @@ export const captureIdea = async (
   const last = await holdIdeaCounter(transaction, context.workspaceId);
   if (await capturedBefore(transaction, context, input.id, content))
     return { idea: await ideaById(transaction, context, input.id), made: false };
+  await requireRoomForIdea(transaction, context.workspaceId);
   const number = last + 1;
   const now = clock.now();
   const made = await transaction

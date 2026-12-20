@@ -357,6 +357,7 @@ const uploadRefusal = (
     case 'IDEA_STATE_CONFLICT':
     case 'IDEA_UNDO_UNAVAILABLE':
     case 'IDEA_ALREADY_CONVERTED':
+    case 'IDEAS_LIMIT':
     case 'LINK_NOT_FOUND':
     case 'LINK_EXISTS':
     case 'LINK_CYCLE':

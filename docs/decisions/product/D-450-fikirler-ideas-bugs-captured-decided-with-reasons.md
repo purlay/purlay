@@ -14,7 +14,13 @@ reason, and handed on as work in a project, with its life after the decision rea
 2. **Who may do what.** Every full member captures, votes, follows, scores and writes notes; the author edits an idea while it is
    still new. **Owners and admins decide, change a decision, reconsider, merge, convert to work and open GitHub issues.** There is
    no setting for it: admins already convert work, so they decide. A member sees "Decisions are made by owners and admins" where
-   the decision bar would be. Authority is checked on the server.
+   the decision bar would be. Authority is checked on the server. *Pinned by the API (2026-12-20, convert):* a deciding
+   person edits any idea that is not merged; the author deletes their own while it is new and nobody else has voted for it or
+   followed it (a capture's own undo), a deciding person any idea until it becomes work. An idea with work is never deleted
+   (`409 IDEA_ALREADY_CONVERTED`), so a delete never closes or orphans work; nor is a merged idea, or one others were merged
+   into. A bug edited into an idea loses a bug's fields. Similar ideas, offered while a title is typed, are those awaiting a
+   decision (only they can be merged into) sharing the most words of three letters or more with it, compared as the
+   workspace's find compares (Turkish I and İ folded), three at most; no AI.
 3. **The key.** Each idea has `F-n`, a number counted per workspace, given by the API, never given twice (a deleted idea's
    number included). A project key is two to ten characters (`^[A-Z][A-Z0-9]{1,9}$`), so `F-n` cannot collide with `P-n`: no
    rule and no migration for it.
@@ -40,7 +46,11 @@ reason, and handed on as work in a project, with its life after the decision rea
    is done and a milestone above it is not. Work with no milestone above it ships when it is done. The target version of
    the owner's sketch is the work's ancestor milestone, which is the product's existing type; there is no release entity.
    *This reading of "shipped" is the one point the owner is asked to look at once.* Stopped has no producer in the first
-   release: it comes from a GitHub "not planned" close (W1).
+   release: it comes from a GitHub "not planned" close (W1). *Pinned by the API (2026-12-20, convert):* the moment an idea
+   decided Yap ships is heard from projects' own status fact; it writes one `shipped` line, with no actor, and tells its
+   people once, ever. A reopened item takes the stage back to in progress by itself (derived), with no line and no second
+   notice when it is done again. Work that ships with no finish (its last open item deleted, moved out from under an open
+   milestone) shows shipped and is told at the next finish that reaches the idea, if any.
 9. **The rail's count.** Only owners and admins see it: ideas they have not opened and did not write, plus ideas returned from
    Sonra that they have not opened since. A member sees no count. Opening is one row per person and idea; a return counts again.
 10. **Merge.** A deciding person merges an idea that is still awaiting a decision into another: votes and followers are
@@ -49,12 +59,19 @@ reason, and handed on as work in a project, with its life after the decision rea
     follows the merge added. The design's "from the history for 30 days" is not built: after the toast a merge stays.
 11. **Convert.** Only on an idea decided Yap with no work, by a deciding person: one work item, or an epic with at least one
     named sub-item, in a project. The work is made first and only then GitHub (D-454). One idea is converted once.
+    *Pinned by the API (2026-12-20):* the project is the workspace's and the status one of its open ones (its first when not
+    named: work made done would ship unannounced); an epic is the project's epic type, so a project with none takes a single
+    item. The work is made by the make of items, in one transaction with the idea's links and its `converted` line: titled
+    as the idea, its plain description the idea's key, the Yap and its reason, the note and a bug's fields in the converter's
+    language, cut at the item's limit; a bug is the project's bug type and its severity the priority. The request's own
+    UUIDv7 is the line's: the same request again answers `200` with what it made. The items' ids are the server's.
 12. **Idempotent capture.** The client makes the idea's UUIDv7, as labels and views do: a repeated request with the same id
     answers 200 with the same idea (201 when it made it); with other content, by another person or in another workspace it
     is `409 IDEA_ID_REUSED`, one answer wherever the id is held, so it tells nothing of another workspace (amended
     2026-12-20 by the API). There is no `Idempotency-Key` header.
 13. **Lock order.** Ideas sit after the workspace row and before projects in `lock-order.ts`: a convert locks the idea, then the
-    project, then its items. Written into that file's comment by the change that first takes the lock.
+    project, then its items. Written into that file's comment by the change that first takes the lock. *As built
+    (2026-12-20):* the workspace's row first, as every make takes it, then the idea, then the make's own order.
 14. **Notifications.** `idea_decided` (author, voters and followers), `idea_returned` (author), `idea_shipped` (author, voters
     and followers), through the existing notification channel; Sonra's return has no setting of its own.
 15. **First release, left out on purpose** (the next wave, each its own decision): GitHub's two-way state and `not planned`

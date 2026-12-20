@@ -108,6 +108,7 @@ import {
 import { timeWords } from './estimate';
 import { SubItems, statusLook } from './item-sub-items';
 import { useCloseOnEmptySpace } from './panel-outside';
+import { CELL_EDITOR } from './views/cell-edit';
 
 const ItemComments = lazy(() => import('./item-comments'));
 
@@ -131,6 +132,10 @@ const VIEW_TAB_STOP =
 /** Focus fell to the page, or is still in the panel that is closing: nothing that stays holds it. */
 const focusLost = (): boolean =>
   focusFell() || document.activeElement?.closest('[data-item-panel]') !== null;
+
+/** The focus is in a List cell's editor (`cell-editor.tsx`): a person typing there. */
+const inCellEditorNow = (): boolean =>
+  (document.activeElement?.closest(`[${CELL_EDITOR}]`) ?? null) !== null;
 
 /** The ancestors of an item, top first. */
 const ancestorsOf = (items: readonly SnapshotItem[], item: SnapshotItem): SnapshotItem[] => {
@@ -277,7 +282,9 @@ const ItemPanel = ({
     [work.members, work.project.people],
   );
   useEffect(() => {
-    heading.current?.focus({ preventScroll: true });
+    // A List cell's field holds it when the panel's code came after a double-click's second press opened that field (#2014):
+    // taken, the field would save the words typed so far and the rest would fall to the panel's keys.
+    if (!inCellEditorNow()) heading.current?.focus({ preventScroll: true });
     setConflict(null);
     setRefusal(null);
   }, [itemId]);

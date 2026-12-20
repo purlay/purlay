@@ -179,6 +179,71 @@ test.describe('the List’s cells edited in place (D-448)', () => {
     expect(await unreadCount()).toBe(1);
   });
 
+  test('the panel a double-click opens, arriving while the title is typed, leaves the field its focus and its words (#2014)', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    const owner = api('dogancan');
+    const name = uniqueName('Geç panel deposu');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name, {
+      leadId: tenant.userIds.dogancan,
+    });
+    await populate(owner, tenant.workspaceId, made, tenant.userIds.dogancan);
+    // The panel's code held back, as a slow network or a page opened a moment ago has it: it comes while the person types.
+    let release = (): void => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route('**/assets/item-panel-*.js', async (route) => {
+      await held;
+      await route.continue();
+    });
+    await signIn();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(made.path);
+    await projectReady(page, name);
+    const row = itemRow(page, 'Kira sözleşmesi');
+    const itemId = await row.getAttribute('data-item-id');
+    if (itemId === null) throw new Error('no item row');
+    const same = page.locator(`[data-item-id="${itemId}"]`);
+    const key = (await row.locator('[data-cell="title"]').innerText()).split('\n')[0] ?? '';
+    const patches: string[] = [];
+    page.on('request', (request) => {
+      if (request.method() === 'PATCH' && request.url().includes('/work-items/'))
+        patches.push(request.postData() ?? '');
+    });
+
+    await same.getByText('Kira sözleşmesi').dblclick();
+    await expect(page).toHaveURL(/[?&]item=/);
+    const field = page.getByRole('textbox', { name: `Title of ${key}` });
+    await expect(field).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type('Kira sözleşmesi — A');
+    await expect(field).toHaveValue('Kira sözleşmesi — A');
+    release();
+    await expect(page.locator('[data-item-panel]')).toBeVisible();
+    // The panel's arrival is not a place the person went: the field keeps the focus and nothing is sent.
+    await expect(field).toBeFocused();
+    expect(patches).toEqual([]);
+    // The rest of the words are the field's, never the panel's or the row's keys (an assignee, a due day).
+    await page.keyboard.type('rşivde');
+    await page.keyboard.press('Enter');
+    await expect(same.locator('[data-cell="title"]')).toContainText('Kira sözleşmesi — Arşivde');
+    await expect
+      .poll(async () => {
+        const item = await owner.get<WorkItem>(
+          `/api/workspaces/${tenant.workspaceId}/work-items/${itemId}`,
+        );
+        return item.title;
+      })
+      .toBe('Kira sözleşmesi — Arşivde');
+    expect(patches.map((body) => Object.keys(JSON.parse(body) as Record<string, unknown>))).toEqual(
+      [['title', 'expectedUpdatedAt']],
+    );
+  });
+
   test('Alt+↓ while a title is edited goes to the next unread place, and the words typed are saved on the way', async ({
     page,
     signIn,

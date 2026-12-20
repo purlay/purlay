@@ -220,6 +220,74 @@ const fill = async (
       position: 0,
     })
     .execute();
+  // An idea the author captured and the other decided, with its number, a vote, a follow, a note, its history and the item it
+  // became; and the other's seen mark, which is theirs alone and so in their own export, not here (D-450).
+  const idea = messageId(next());
+  await db
+    .insertInto('idea_counters')
+    .values({ ...inWorkspace, last_number: 1 })
+    .execute();
+  await db
+    .insertInto('ideas')
+    .values({
+      id: idea,
+      ...inWorkspace,
+      number: 1,
+      kind: 'bug',
+      title: 'Yeniden başlatma iki kez',
+      severity: 'high',
+      steps: ['Aç', 'Yeniden başlat'],
+      source: 'web',
+      status: 'decided',
+      decision: 'do',
+      decided_by: member(room, other).userId,
+      decided_at: NOW,
+      impact: 3,
+      effort: 1,
+      confidence: 2,
+      scored_by: member(room, other).userId,
+      scored_at: NOW,
+      author_id: author.userId,
+    })
+    .execute();
+  await db
+    .insertInto('idea_votes')
+    .values({ ...inWorkspace, idea_id: idea, user_id: member(room, other).userId })
+    .execute();
+  await db
+    .insertInto('idea_followers')
+    .values({ ...inWorkspace, idea_id: idea, user_id: author.userId })
+    .execute();
+  await db
+    .insertInto('idea_views')
+    .values({ ...inWorkspace, idea_id: idea, user_id: member(room, other).userId, seen_at: NOW })
+    .execute();
+  await db
+    .insertInto('idea_notes')
+    .values({
+      id: messageId(next()),
+      ...inWorkspace,
+      idea_id: idea,
+      author_id: member(room, other).userId,
+      body: 'Önemli',
+    })
+    .execute();
+  await db
+    .insertInto('idea_events')
+    .values({
+      id: messageId(next()),
+      ...inWorkspace,
+      idea_id: idea,
+      kind: 'decided',
+      actor_id: member(room, other).userId,
+      to_value: 'do',
+      occurred_at: NOW,
+    })
+    .execute();
+  await db
+    .insertInto('idea_work_items')
+    .values({ ...inWorkspace, idea_id: idea, work_item_id: item, created_by: author.userId })
+    .execute();
   // A recorded change of the project, by the author (D-375).
   await db
     .insertInto('project_events')
@@ -973,6 +1041,73 @@ describe('integration: the shape of an export', () => {
 // D-377 (projects/0023) adds a project's shared views and the view it opens on; a person's own views and default views are
 // their own state and stay out, in their own export.
 // Plan G2 (projects/0024) adds the links between items, blocking or related: the work's, exported whole as the items are.
+// D-450 (projects/0030) adds Fikirler from the API that first writes it: the ideas, their numbers, votes, follows, notes,
+// history and the work they became, the same for an operator and an owner; each person's seen marks stay in their own export.
+const IDEA_TABLE_SHAPES = {
+  idea_counters: { rows: 1, columns: ['last_number', 'workspace_id'] },
+  idea_events: {
+    rows: 1,
+    columns: [
+      'actor_id',
+      'dedupe_key',
+      'from_value',
+      'id',
+      'idea_id',
+      'kind',
+      'occurred_at',
+      'other_idea_id',
+      'reason',
+      'to_value',
+      'undo_state',
+      'work_item_id',
+      'workspace_id',
+    ],
+  },
+  idea_followers: { rows: 1, columns: ['created_at', 'idea_id', 'user_id', 'workspace_id'] },
+  idea_notes: {
+    rows: 1,
+    columns: ['author_id', 'body', 'created_at', 'edited_at', 'id', 'idea_id', 'workspace_id'],
+  },
+  idea_votes: { rows: 1, columns: ['created_at', 'idea_id', 'user_id', 'workspace_id'] },
+  idea_work_items: {
+    rows: 1,
+    columns: ['created_at', 'created_by', 'idea_id', 'work_item_id', 'workspace_id'],
+  },
+  ideas: {
+    rows: 1,
+    columns: [
+      'actual',
+      'author_id',
+      'confidence',
+      'created_at',
+      'decided_at',
+      'decided_by',
+      'decision',
+      'decision_reason',
+      'effort',
+      'environment',
+      'expected',
+      'id',
+      'impact',
+      'kind',
+      'merged_into_id',
+      'note',
+      'number',
+      'returned_at',
+      'revisit_on',
+      'scored_at',
+      'scored_by',
+      'severity',
+      'source',
+      'source_message_id',
+      'status',
+      'steps',
+      'title',
+      'updated_at',
+      'workspace_id',
+    ],
+  },
+};
 const FROZEN_SHAPES: Record<string, unknown> = {
   all: {
     files: [
@@ -984,6 +1119,13 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       'channels.ndjson',
       'github_links.ndjson',
       'github_repo_feeds.ndjson',
+      'idea_counters.ndjson',
+      'idea_events.ndjson',
+      'idea_followers.ndjson',
+      'idea_notes.ndjson',
+      'idea_votes.ndjson',
+      'idea_work_items.ndjson',
+      'ideas.ndjson',
       'incident_responders.ndjson',
       'incident_updates.ndjson',
       'incidents.ndjson',
@@ -1192,6 +1334,7 @@ const FROZEN_SHAPES: Record<string, unknown> = {
         rows: 1,
         columns: ['actor_id', 'at', 'from_value', 'id', 'incident_id', 'kind', 'to_value'],
       },
+      ...IDEA_TABLE_SHAPES,
       incident_responders: {
         rows: 1,
         columns: ['added_at', 'added_by', 'channel_id', 'incident_id', 'user_id'],
@@ -1440,6 +1583,13 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       'channels.ndjson',
       'github_links.ndjson',
       'github_repo_feeds.ndjson',
+      'idea_counters.ndjson',
+      'idea_events.ndjson',
+      'idea_followers.ndjson',
+      'idea_notes.ndjson',
+      'idea_votes.ndjson',
+      'idea_work_items.ndjson',
+      'ideas.ndjson',
       'incident_responders.ndjson',
       'incident_updates.ndjson',
       'incidents.ndjson',
@@ -1648,6 +1798,7 @@ const FROZEN_SHAPES: Record<string, unknown> = {
         rows: 1,
         columns: ['actor_id', 'at', 'from_value', 'id', 'incident_id', 'kind', 'to_value'],
       },
+      ...IDEA_TABLE_SHAPES,
       incident_responders: {
         rows: 1,
         columns: ['added_at', 'added_by', 'channel_id', 'incident_id', 'user_id'],

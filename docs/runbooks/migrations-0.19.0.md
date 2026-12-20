@@ -123,7 +123,7 @@ reversing SQL is run by the migration's test (`projects-migration.integration.te
 ## Kept in this release
 
 - No migration of an earlier release was edited.
-- No table of Fikirler is in the workspace's export or a person's own yet, because nothing writes one before the API of
-  Fikirler, which adds them in the same change (`IDEAS_NOT_YET_EXPORTED` in `apps/api/src/features/projects/export.ts`). The
-  account's erasure deletes a person's votes, follows and seen marks and leaves what they wrote or decided under the
+- The tables of Fikirler are in the workspace's export from the API that first writes them (`apps/api/src/features/projects/
+  export.ts`), each person's seen marks excepted; a person's own export holds the ideas and notes they wrote and their votes,
+  follows and seen marks (`personal-export.ts`). The account's erasure deletes a person's votes, follows and seen marks and leaves what they wrote or decided under the
   anonymised account (`TABLE_LIFECYCLE`); the workspace purge empties every table by name.

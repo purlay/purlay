@@ -60,7 +60,6 @@ p95 16–20 ms in the same runs, against 14 ms here before: this machine reads s
 - *A frame under the pointer on the title too*: its click opens the panel; the frame would say it edits.
 - *Every key stopped, the page's chords too* (plan): Alt+↓ to the next unread would be lost while a title is being typed; it
   goes on, and the words are saved on the way.
-- *The 1.2 s fade on a saved cell*: it needs a duration token of its own, a token pull request.
 
 **The choice editors (plan PR 9a, issue #1996; the same decision, extended).** The Status, Priority, Assignee, Start and Due
 cells join (`EDITS_IN_PLACE`, chosen columns in `cell-edit.ts`); item 1's "other columns keep D-446's Enter" now holds only for
@@ -125,6 +124,25 @@ pill's press began the cell's edit, its frame was p50 31–33 ms: that is why th
 **Budget of the dialog.** Opening it is one line of D-369's: ≤ 100 ms at 4× CPU, from the item's answer read again after
 the refusal to the dialog's frame (`conflictOpen`), on the 5 000-item List. Measured p50 37 ms, p95 41.7 ms locally. `budget:browser` holds its median against the runs before it
 ("projects cell conflict dialog at 4× CPU, to the frame, median"), as it holds the cell's menu.
+
+**The save's fade (issue #2085, its token #2083; the same decision, extended).** It was left out above for want of a token.
+
+16. **A cell the server took fades.** Once a cell's save is accepted, the cell fades from the accent's soft fill (its
+    editing fill) back to the row's ground over `duration-save-fade`, 1.2 s (the table spec §7, step 2). This covers a title,
+    estimate, start, due, priority or labels saved in place, a status from its pill's menu, and an assignee. The value is
+    drawn at once and the fill only fades behind it, so the token gate counts it among the motions that delay nothing.
+    - A refused or unsent save does not fade.
+    - Under reduced motion the token is 0 ms, so no fill shows.
+    - In forced colours the system paints the cell's ground, so no fill shows there either.
+    - The toast still says the save.
+17. **Off the save's paint.** The List marks the cell (`data-saved`, `saved-fade.ts`) when the change ends accepted, and a CSS
+    animation draws the rest. No row is drawn again for it.
+    - The mark goes when the animation ends, so a row drawn again later does not replay it.
+    - A second save while it fades starts it over.
+    - The text on the fill at its start reads at 16.2 / 8.7 / 5.4:1 in light (ink, secondary, tertiary) and 14.9 / 9.0 /
+      5.8:1 in dark.
+    - The save's own line (`cellSaved` at 4× CPU, three runs each, on one machine) is unchanged. Without the fade:
+      p50 19.9–22.6 ms, p95 22.5–27.8 ms. With it: p50 20.3–24.5 ms, p95 22.3–28.9 ms.
 
 **Cost of reversing.** One pull request in the web: drop the editors from `tree-row.tsx`, the edit state from `tree-view.tsx`
 and the grip test from the row's `onPointerDown`; nothing is stored and the API is unchanged.

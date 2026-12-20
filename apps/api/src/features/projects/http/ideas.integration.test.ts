@@ -784,23 +784,79 @@ describe('integration: reading ideas', () => {
         sorts.map(async (sort) => await counted(`?view=lifecycle&sort=${sort}&limit=100`)),
       );
       const detailForOne = await counted(`/${first.id}`);
-      for (let at = 0; at < 49; at += 1) {
-        const idea = await captured(
-          world,
-          `Fikir ${String(at)}`,
-          at % 2 === 0 ? world.mel : world.may,
-        );
-        await world.call('PUT', `${world.ideas}/${idea.id}/vote`, world.ada);
-        await world.call('POST', `${world.ideas}/${idea.id}/notes`, world.oz, {
-          id: anId(),
-          body: 'Not',
-        });
-        if (at % 5 === 0) await decide(world, idea.id, 'no');
-      }
-      await world.call('POST', `${world.ideas}/${first.id}/notes`, world.oz, {
+      // Forty-nine more, written as the API writes them but in a few statements, so the test spends its time on what it counts:
+      // each voted and noted, every fifth decided with its history line, the bugs scored.
+      const inWorkspace = { workspace_id: world.workspace };
+      const more = Array.from({ length: 49 }, (_, at) => ({
         id: anId(),
-        body: 'Not',
-      });
+        number: at + 2,
+        bug: at % 3 === 0,
+        decided: at % 5 === 0,
+      }));
+      await db
+        .insertInto('ideas')
+        .values(
+          more.map((idea) => ({
+            ...inWorkspace,
+            id: idea.id,
+            number: idea.number,
+            kind: idea.bug ? 'bug' : 'idea',
+            title: `Fikir ${String(idea.number)}`,
+            severity: idea.bug ? 'medium' : null,
+            source: 'web',
+            author_id: idea.number % 2 === 0 ? world.mel.userId : world.may.userId,
+            ...(idea.bug
+              ? { impact: 2, effort: 1, confidence: 3, scored_by: world.oz.userId, scored_at: NOW }
+              : {}),
+            ...(idea.decided
+              ? {
+                  status: 'decided',
+                  decision: 'no',
+                  decision_reason: 'Şimdilik değil',
+                  decided_by: world.oz.userId,
+                  decided_at: NOW,
+                }
+              : {}),
+          })),
+        )
+        .execute();
+      await db
+        .updateTable('idea_counters')
+        .set({ last_number: 50 })
+        .where('workspace_id', '=', world.workspace)
+        .execute();
+      await db
+        .insertInto('idea_votes')
+        .values(more.map((idea) => ({ ...inWorkspace, idea_id: idea.id, user_id: world.ada.userId })))
+        .execute();
+      await db
+        .insertInto('idea_notes')
+        .values(
+          [first, ...more].map((idea) => ({
+            ...inWorkspace,
+            id: anId(),
+            idea_id: idea.id,
+            author_id: world.oz.userId,
+            body: 'Not',
+          })),
+        )
+        .execute();
+      await db
+        .insertInto('idea_events')
+        .values(
+          more
+            .filter((idea) => idea.decided)
+            .map((idea) => ({
+              ...inWorkspace,
+              id: anId(),
+              idea_id: idea.id,
+              kind: 'decided',
+              actor_id: world.oz.userId,
+              to_value: 'no',
+              occurred_at: NOW,
+            })),
+        )
+        .execute();
       expect((await page(world, 'view=lifecycle&limit=100')).data).toHaveLength(50);
       const forFifty = await Promise.all(
         sorts.map(async (sort) => await counted(`?view=lifecycle&sort=${sort}&limit=100`)),

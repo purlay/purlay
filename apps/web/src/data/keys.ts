@@ -199,6 +199,15 @@ export const keys = {
   myWorkDone: (workspaceId: string, since: string) =>
     ['work-items', workspaceId, 'my-work-done', since] as const,
   /**
+   * Fikirler (D-450), a family of its own beside the items': a list (a view, its order and filters), one idea with its notes and
+   * history, and what the rail counts. A decision reads every list again; the rail's count is read again when an idea is opened.
+   */
+  ideas: (workspaceId: string) => ['ideas', workspaceId] as const,
+  ideaList: (workspaceId: string, view: string, sort: string, kind: string, source: string) =>
+    ['ideas', workspaceId, 'list', view, sort, kind, source] as const,
+  idea: (workspaceId: string, ideaId: string) => ['ideas', workspaceId, 'idea', ideaId] as const,
+  ideaSummary: (workspaceId: string) => ['ideas', workspaceId, 'summary'] as const,
+  /**
    * What one id a text refers to is for this reader (D-391), under the workspace's items: a change to an item that refreshes
    * them refreshes the chips, and an access change that forgets them forgets these. `null` is an id the reader may not see.
    */

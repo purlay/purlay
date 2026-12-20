@@ -33,6 +33,7 @@ import { createIncidentsApi, type IncidentsApi } from './endpoints/incidents';
 import { createSearchApi, type SearchApi } from './endpoints/search';
 import { createRemindersApi, type RemindersApi } from './endpoints/reminders';
 import type { ProjectsApi } from './endpoints/projects';
+import type { IdeasApi } from './endpoints/ideas';
 import { createNotificationsApi, type NotificationsApi } from './endpoints/notifications';
 import { createGitHubApi, type GitHubApi } from './endpoints/github';
 import { createAccountApi, type AccountApi } from './endpoints/account';
@@ -65,7 +66,7 @@ export interface ShellApi
     ItemReferencesApi {}
 
 /** The shell's endpoints and the modules' clients together: what a test hands the provider, faked by hand. */
-export interface Api extends ShellApi, ProjectsApi {}
+export interface Api extends ShellApi, ProjectsApi, IdeasApi {}
 
 export const createApi = (http: Http): ShellApi => ({
   ...createServerApi(http),

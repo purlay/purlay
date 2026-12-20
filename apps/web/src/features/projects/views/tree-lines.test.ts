@@ -17,6 +17,7 @@ import {
   blockOf,
   withAddUnder,
   carriedLines,
+  drawnOrderOf,
   inPlanOrder,
   keyOfLine,
   LOOSE_FOLD,
@@ -295,6 +296,42 @@ describe('the List after a change that moves nothing', () => {
         { was, now: moved },
       ]),
     ).toBeNull();
+  });
+
+  test('the order drawn is kept while the rows’ index is: a title saved walks no row for it', () => {
+    const tree = buildTree(items, BY_CREATED, compare);
+    const lines = linesOf(
+      workOf(items),
+      ungrouped,
+      tree,
+      new Set(['stage-a']),
+      compare,
+      words,
+      true,
+      'me',
+    );
+    const index = new Map(
+      lines.flatMap((line, at) =>
+        line.kind === 'item' || line.kind === 'stage' ? [[line.item.id, at] as const] : [],
+      ),
+    );
+    const idsOf = (drawn: readonly Line[]): string[] =>
+      drawn.flatMap((line) =>
+        line.kind === 'item' || line.kind === 'stage' ? [line.item.id] : [],
+      );
+    const order = drawnOrderOf(lines, index);
+    expect(order).toEqual([idsOf(lines)]);
+    // The same index with lines patched in place (a title): the same order, the lines never read.
+    const unread = new Proxy([] as Line[], {
+      get: (): never => {
+        throw new Error('the lines were walked');
+      },
+    });
+    expect(drawnOrderOf(unread, index)).toBe(order);
+    // A new index (a row added, moved or folded): the order is drawn again.
+    const again = drawnOrderOf(lines.slice(1), new Map(index));
+    expect(again).not.toBe(order);
+    expect(again).toEqual([idsOf(lines.slice(1))]);
   });
 });
 

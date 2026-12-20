@@ -1,19 +1,61 @@
 /**
  * What edits in place in the List's cells (D-448, spec §7), as pure steps: which columns a person may edit there, where Tab goes
- * from an editor, and what a typed title or estimate reads as. The editors (`cell-editor.tsx`) and the List (`tree-view.tsx`)
- * ask these; a column whose editor comes later (status, people, days: plan PR 9) joins `EDITS_IN_PLACE` and nothing else moves.
+ * from an editor, and what a typed title or estimate reads as. The editors (`cell-editor.tsx`, `cell-choice-editors.tsx`) and the
+ * List (`tree-view.tsx`) ask these.
  */
+import type { SnapshotItem, WorkItemPriority } from '@purlay/types';
 import { readEstimate } from '../estimate';
 import { titleProblem } from '../work-item-text';
 import type { Line } from './tree-lines';
 
-/** The columns whose cells edit in place in this release, in no order of their own (the view's columns order them). */
-const EDITS_IN_PLACE = ['title', 'estimate'] as const;
+/** The attribute that marks an editor (a field, a popover, a cell's menu): a key or a press inside one is the editor's alone. */
+export const CELL_EDITOR = 'data-cell-editor';
 
-export type EditableColumn = (typeof EDITS_IN_PLACE)[number];
+/** The columns typed into: a field over the title, a popover's field under the estimate. */
+const TYPED = ['title', 'estimate'] as const;
+/** The columns chosen from: a menu (status, priority), the person picker, the day picker (spec §7, plan PR 9). */
+const CHOSEN = ['status', 'assignee', 'start', 'due', 'priority'] as const;
+
+/** The columns whose cells edit in place, in no order of their own (the view's columns order them). */
+const EDITS_IN_PLACE: readonly string[] = [...TYPED, ...CHOSEN];
+
+type TypedColumn = (typeof TYPED)[number];
+export type ChosenColumn = (typeof CHOSEN)[number];
+export type EditableColumn = TypedColumn | ChosenColumn;
 
 export const isEditableColumn = (column: string | null): column is EditableColumn =>
-  column !== null && (EDITS_IN_PLACE as readonly string[]).includes(column);
+  column !== null && EDITS_IN_PLACE.includes(column);
+
+/** Whether a column's editor is chosen from, not typed into: Tab lands on its cell, and Enter opens it there. */
+export const isChosenColumn = (column: EditableColumn): column is ChosenColumn =>
+  (CHOSEN as readonly string[]).includes(column);
+
+/** How an editor closed: by a key (the List puts the focus back on the cell, or moves on), or by leaving it. */
+export type EditEnd = 'enter' | 'escape' | 'tab' | 'shift-tab' | 'away';
+
+/**
+ * What an editor saves: one field of the item, by its column. A status is moved by its pill's menu, as every status is
+ * (`status-moves.ts`).
+ */
+export type CellSave =
+  | { readonly column: 'title'; readonly title: string }
+  | { readonly column: 'estimate'; readonly minutes: number | null }
+  | { readonly column: 'assignee'; readonly assigneeId: string | null }
+  | { readonly column: 'start' | 'due'; readonly day: string | null }
+  | { readonly column: 'priority'; readonly priority: WorkItemPriority };
+
+/**
+ * The days a day picker of the start or the due date may pick: the start no later than the due date, the due date no earlier
+ * than the start (the server's rule); the other day of the pair is the bound, and says why the days past it are off.
+ */
+export const dayBoundsOf = (
+  item: Pick<SnapshotItem, 'startsOn' | 'dueOn'>,
+  column: 'start' | 'due',
+): { readonly kind: 'none' } | { readonly kind: 'min' | 'max'; readonly day: string } => {
+  const other = column === 'start' ? item.dueOn : item.startsOn;
+  if (other === null) return { kind: 'none' };
+  return { kind: column === 'start' ? 'max' : 'min', day: other };
+};
 
 /**
  * Whether a plain click edits the cell, and so shows it under the pointer: every column but Item, whose click opens the item in

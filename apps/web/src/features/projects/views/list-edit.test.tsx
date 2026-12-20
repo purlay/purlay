@@ -273,8 +273,9 @@ describe('an estimate edited in place', () => {
 });
 
 describe('Tab from an editor', () => {
-  test('saves and opens the next cell edited in place, on the next item’s row past the row’s end; Shift+Tab comes back', async () => {
-    const world = await open({ path: WITH_ESTIMATE });
+  test('saves and opens the next cell typed into, on the next item’s row past the row’s end; Shift+Tab comes back', async () => {
+    // Only the typed columns shown: a cell chosen from between them takes the focus unopened (`list-choice-edit.test.tsx`).
+    const world = await open({ path: '?cols=estimate' });
     await ontoTitle(rowOf(world, 'Kira sözleşmesi'));
     await press('{F2}');
     await typeOver('Kira');

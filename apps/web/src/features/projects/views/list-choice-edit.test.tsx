@@ -1,0 +1,279 @@
+/**
+ * The List's cells chosen in place (D-448, plan PR 9) on the project's screen, by the keys alone: Enter on a cell opens its menu
+ * or picker, a digit chooses a status or a priority by its place, the assignee's picker searches first (I is typed there, never
+ * Assign to me), D opens the due date's picker from the row; a choice is sent against the item as the editor opened, Escape
+ * sends nothing, and the focus comes back to the cell either way. A person who may not change items opens none.
+ */
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { act, within } from '@testing-library/react';
+import { IDS } from '../../../testing/fixtures';
+import { installDom } from '../../../testing/dom';
+import { person } from '../../../testing/user';
+import {
+  ITEMS,
+  PROJECT_ID,
+  clearToasts,
+  id,
+  leave,
+  must,
+  open,
+  rowOf,
+  settle,
+  tallViewports,
+} from '../testing/project-world';
+
+installDom();
+tallViewports();
+
+beforeEach(() => {
+  localStorage.removeItem(`purlay.projects.expanded.${PROJECT_ID}`);
+});
+
+afterEach(async () => {
+  await clearToasts();
+});
+
+const EVERY_FIELD = '?cols=status,assignee,start,due,priority,estimate';
+const OPENED_AT = must(ITEMS.find((each) => each.id === id(6))).updatedAt;
+
+const cellOf = (row: HTMLElement, column: string): HTMLElement =>
+  must(row.querySelector<HTMLElement>(`[data-cell="${column}"]`));
+const focused = (): HTMLElement | null =>
+  document.activeElement instanceof HTMLElement ? document.activeElement : null;
+const press = async (keys: string): Promise<void> => {
+  await person().keyboard(keys);
+  await settle();
+};
+/** Onto a row's cell by the keys, as a person comes to it: the row, then → until the cell (D-446). */
+const ontoCell = async (row: HTMLElement, column: string): Promise<void> => {
+  act(() => {
+    row.focus();
+  });
+  for (let step = 0; step < 8 && focused()?.getAttribute('data-cell') !== column; step += 1)
+    await press('{ArrowRight}');
+  expect(focused()?.getAttribute('data-cell')).toBe(column);
+};
+const editorOpen = (): HTMLElement | null => document.querySelector('[data-cell-editor]');
+const menuNamed = (name: string): HTMLElement => {
+  const menu = must(document.querySelector<HTMLElement>('[role="menu"]'));
+  expect(menu.getAttribute('aria-label')).toBe(name);
+  expect(menu.hasAttribute('data-cell-editor')).toBe(true);
+  return menu;
+};
+
+describe('the status chosen in its cell', () => {
+  test('Enter opens its menu; a digit chooses by place, sent against the item as the menu opened; the focus is back on the cell', async () => {
+    const world = await open({ path: EVERY_FIELD });
+    await ontoCell(rowOf(world, 'Raf montajı'), 'status');
+    await press('{Enter}');
+    menuNamed('Status');
+    expect(world.here()).not.toContain('item=');
+    await press('2');
+    expect(world.updated.at(-1)).toEqual({
+      itemId: id(6),
+      request: { status: expect.any(String), expectedUpdatedAt: OPENED_AT },
+    });
+    expect(world.updated).toHaveLength(1);
+    expect(editorOpen()).toBeNull();
+    expect(focused()).toBe(cellOf(rowOf(world, 'Raf montajı'), 'status'));
+    expect(
+      within(cellOf(rowOf(world, 'Raf montajı'), 'status')).getByText('In progress'),
+    ).toBeDefined();
+    await leave(world);
+  });
+
+  test('Escape closes it, sends nothing, and gives the cell its focus back', async () => {
+    const world = await open({ path: EVERY_FIELD });
+    await ontoCell(rowOf(world, 'Raf montajı'), 'status');
+    await press('{F2}');
+    menuNamed('Status');
+    await press('{Escape}');
+    expect(editorOpen()).toBeNull();
+    expect(world.updated).toEqual([]);
+    expect(focused()).toBe(cellOf(rowOf(world, 'Raf montajı'), 'status'));
+    await leave(world);
+  });
+
+  test('a digit on the cell itself, its menu closed, is still the row’s status by place', async () => {
+    const world = await open({ path: EVERY_FIELD });
+    await ontoCell(rowOf(world, 'Raf montajı'), 'status');
+    await press('3');
+    expect(world.updated.at(-1)).toMatchObject({ itemId: id(6) });
+    expect(editorOpen()).toBeNull();
+    await leave(world);
+  });
+});
+
+describe('the priority chosen in its cell', () => {
+  test('Enter opens its menu; 1 is Urgent, said with Undo; the focus is back on the cell', async () => {
+    const world = await open({ path: EVERY_FIELD });
+    await ontoCell(rowOf(world, 'Raf montajı'), 'priority');
+    await press('{Enter}');
+    menuNamed('Priority of IZM-6');
+    await press('1');
+    expect(world.updated).toEqual([
+      { itemId: id(6), request: { priority: 'urgent', expectedUpdatedAt: OPENED_AT } },
+    ]);
+    expect(focused()).toBe(cellOf(rowOf(world, 'Raf montajı'), 'priority'));
+    expect(await world.view.findByText('Priority of IZM-6 set to Urgent')).toBeDefined();
+    await leave(world);
+  });
+
+  test('a write that lands while it is open refuses the choice: it is sent against the item as the menu opened (#1980)', async () => {
+    const world = await open({ path: EVERY_FIELD });
+    await ontoCell(rowOf(world, 'Raf montajı'), 'priority');
+    await press('{Enter}');
+    // Their write lands over the live channel while the menu is open.
+    await world.elsewhere((items) =>
+      items.map((each) =>
+        each.id === id(6) ? { ...each, updatedAt: '2026-12-01T08:00:00.000Z' } : each,
+      ),
+    );
+    await press('4');
+    expect(world.updated).toEqual([
+      { itemId: id(6), request: { priority: 'low', expectedUpdatedAt: OPENED_AT } },
+    ]);
+    await leave(world);
+  });
+});
+
+describe('the assignee chosen in its cell', () => {
+  test('its search has the focus: I is typed there, never Assign to me; Assign to me is first and Nobody last', async () => {
+    const world = await open({ path: EVERY_FIELD });
+    await ontoCell(rowOf(world, 'Raf montajı'), 'assignee');
+    await press('{Enter}');
+    const search = must(focused());
+    expect(search.getAttribute('role')).toBe('combobox');
+    expect(search.getAttribute('aria-label')).toBe('Assignee of IZM-6');
+    const options = within(must(document.querySelector<HTMLElement>('[role="listbox"]')))
+      .getAllByRole('option')
+      .map((option) => option.textContent);
+    expect(options[0]).toBe('Assign to me');
+    expect(options.at(-1)).toBe('Nobody');
+    await press('i');
+    expect((search as HTMLInputElement).value).toBe('i');
+    expect(world.updated).toEqual([]);
+    await press('{Escape}');
+    expect(editorOpen()).toBeNull();
+    expect(focused()).toBe(cellOf(rowOf(world, 'Raf montajı'), 'assignee'));
+    await press('{Enter}');
+    await press('{Enter}');
+    expect(world.updated).toEqual([
+      { itemId: id(6), request: { assigneeId: IDS.me, expectedUpdatedAt: OPENED_AT } },
+    ]);
+    expect(focused()).toBe(cellOf(rowOf(world, 'Raf montajı'), 'assignee'));
+    await leave(world);
+  });
+
+  test('one who left still holding it is named, a former member, and is no choice', async () => {
+    const items = ITEMS.map((each) =>
+      each.id === id(6) ? { ...each, assigneeId: 'gone-user' } : each,
+    );
+    const world = await open({ path: EVERY_FIELD, items });
+    await ontoCell(rowOf(world, 'Raf montajı'), 'assignee');
+    await press('{Enter}');
+    const options = within(
+      must(document.querySelector<HTMLElement>('[role="listbox"]')),
+    ).getAllByRole('option');
+    expect(options.at(-1)?.textContent).toBe('Nobody');
+    await press('{Escape}');
+    await leave(world);
+  });
+});
+
+describe('a day chosen in its cell', () => {
+  test('D on the row opens the due date’s picker in its cell, not the panel; Escape sends nothing and the cell has the focus', async () => {
+    const world = await open({ path: EVERY_FIELD });
+    act(() => {
+      rowOf(world, 'Raf montajı').focus();
+    });
+    await press('d');
+    expect(world.here()).not.toContain('item=');
+    const picker = must(editorOpen());
+    expect(picker.getAttribute('aria-label')).toBe('Due date of IZM-6');
+    expect(focused()?.getAttribute('data-day')).toBe('2026-11-20');
+    await press('{Escape}');
+    expect(editorOpen()).toBeNull();
+    expect(world.updated).toEqual([]);
+    expect(focused()).toBe(cellOf(rowOf(world, 'Raf montajı'), 'due'));
+    await leave(world);
+  });
+
+  test('a day picked with the keys is sent against the item as the picker opened, and said', async () => {
+    const world = await open({ path: EVERY_FIELD });
+    await ontoCell(rowOf(world, 'Raf montajı'), 'due');
+    await press('{Enter}');
+    await press('{ArrowRight}');
+    await press('{Enter}');
+    expect(world.updated).toEqual([
+      { itemId: id(6), request: { dueOn: '2026-11-21', expectedUpdatedAt: OPENED_AT } },
+    ]);
+    expect(focused()).toBe(cellOf(rowOf(world, 'Raf montajı'), 'due'));
+    expect(await world.view.findByText(/^Due date of IZM-6 set to /)).toBeDefined();
+    await leave(world);
+  });
+
+  test('a due date before the start is off: picked, it is refused with its reason, and nothing is sent', async () => {
+    const items = ITEMS.map((each) =>
+      each.id === id(6) ? { ...each, startsOn: '2026-11-18' } : each,
+    );
+    const world = await open({ path: EVERY_FIELD, items });
+    await ontoCell(rowOf(world, 'Raf montajı'), 'due');
+    await press('{Enter}');
+    expect(
+      must(document.querySelector('[data-day="2026-11-17"]')).getAttribute('aria-disabled'),
+    ).toBe('true');
+    await press('{ArrowLeft}{ArrowLeft}{ArrowLeft}');
+    await press('{Enter}');
+    expect(world.updated).toEqual([]);
+    expect(must(editorOpen()).textContent).toContain(
+      'Starts Nov 18: days before it can’t be chosen',
+    );
+    await press('{Escape}');
+    await leave(world);
+  });
+
+  test('the start’s picker keeps it no later than the due date', async () => {
+    const world = await open({ path: EVERY_FIELD });
+    await ontoCell(rowOf(world, 'Raf montajı'), 'start');
+    await press('{Enter}');
+    expect(must(editorOpen()).getAttribute('aria-label')).toBe('Start of IZM-6');
+    expect(
+      must(document.querySelector('[data-day="2026-11-21"]')).getAttribute('aria-disabled'),
+    ).toBe('true');
+    expect(document.querySelector('[data-day="2026-11-20"]')?.hasAttribute('aria-disabled')).toBe(
+      false,
+    );
+    await press('{Escape}');
+    await leave(world);
+  });
+});
+
+describe('Tab from a typed editor', () => {
+  test('lands on the next cell chosen from without opening it; Enter there opens it', async () => {
+    const world = await open({ path: EVERY_FIELD });
+    await ontoCell(rowOf(world, 'Raf montajı'), 'title');
+    await press('{F2}');
+    await press('{Tab}');
+    expect(editorOpen()).toBeNull();
+    expect(focused()).toBe(cellOf(rowOf(world, 'Raf montajı'), 'status'));
+    await press('{Enter}');
+    menuNamed('Status');
+    await press('{Escape}');
+    await leave(world);
+  });
+});
+
+describe('a person who may not change items', () => {
+  test('opens no cell’s menu or picker: the cells say they are read-only, and Enter opens the item', async () => {
+    const world = await open({ path: EVERY_FIELD, guest: true });
+    const row = rowOf(world, 'Raf montajı');
+    for (const column of ['status', 'assignee', 'start', 'due', 'priority'])
+      expect(cellOf(row, column).getAttribute('aria-readonly')).toBe('true');
+    await ontoCell(row, 'priority');
+    await press('{Enter}');
+    expect(editorOpen()).toBeNull();
+    expect(world.here()).toContain(`item=${id(6)}`);
+    await leave(world);
+  });
+});

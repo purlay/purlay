@@ -1,0 +1,215 @@
+/**
+ * The List's cells chosen in place (D-448, spec §7, plan PR 9): Priority's menu, the assignee's person picker, and the day picker
+ * of the start and the due date, each opened over its cell from the parts the item panel draws (`parts/work-menu.tsx`,
+ * `parts/person-picker.tsx`, `parts/day-picker.tsx`), which keep their look there. The status's menu is its pill's own
+ * (`row-parts.tsx`, `StatusMenu` with `cell`).
+ *
+ * Each is drawn only while its cell is edited, opens as it is drawn, and holds the item as it was then: what is chosen is sent
+ * guarded against it (#1980), so a write that landed meanwhile refuses it instead of being overwritten. How it ended goes to the
+ * List, which puts the focus back on the cell (a choice, Escape) or walks on (Tab).
+ */
+import { startTransition, useMemo, useRef, useState } from 'react';
+import type { SnapshotItem, WorkItemPriority } from '@purlay/types';
+import { useI18n } from '../../../i18n/i18n-provider';
+import { shortDay } from '../health-words';
+import { DayPicker } from '../parts/day-picker';
+import { PersonPicker } from '../parts/person-picker';
+import { PRIORITIES_MOST_FIRST, PriorityGlyph, priorityKey, priorityOfKey } from '../parts/pill';
+import { WorkMenu, WorkMenuChoice, WorkMenuLabel, WorkMenuSeparator } from '../parts/work-menu';
+import { knownPeople } from '../projects-api';
+import { dayBoundsOf, type CellSave, type EditEnd } from './cell-edit';
+import { EditorScope } from './cell-editor';
+import type { ProjectWork } from './project-views';
+
+export interface ChoiceEditorProps {
+  readonly item: SnapshotItem;
+  /** The item's key (OM-12): the editor's name says whose field it is. */
+  readonly itemKey: string;
+  /** Saves a choice that differs from the item's, guarded against `seen`, the item as it was when the editor opened. */
+  readonly onSave: (save: CellSave, seen: SnapshotItem) => void;
+  readonly onEnd: (how: EditEnd) => void;
+}
+
+/** What an editor opens at: the whole cell (positioned), under nothing a pointer reaches, and nothing a screen reader reads. */
+const cellAnchor = (): React.JSX.Element => (
+  <span aria-hidden="true" className="pointer-events-none absolute inset-0" />
+);
+
+export const PriorityEditor = ({
+  item,
+  itemKey,
+  onSave,
+  onEnd,
+}: ChoiceEditorProps): React.JSX.Element => {
+  const { t } = useI18n();
+  const [seen] = useState(item);
+  // A press outside unless a key or a choice says otherwise.
+  const ended = useRef<EditEnd>('away');
+  const choose = (priority: WorkItemPriority): void => {
+    ended.current = 'enter';
+    if (priority !== item.priority) onSave({ column: 'priority', priority }, seen);
+  };
+  // The List's end of it in a transition: the change it carries is drawn first, as the status menu's is (D-369).
+  const end = (): void => {
+    const how = ended.current;
+    startTransition(() => {
+      onEnd(how);
+    });
+  };
+  return (
+    <EditorScope>
+      <WorkMenu
+        open
+        modal={false}
+        cellEditor
+        label={t('projects.list.edit.priority', { key: itemKey })}
+        trigger={cellAnchor()}
+        onOpenChange={(next) => {
+          if (!next) end();
+        }}
+        onEscapeKeyDown={() => {
+          ended.current = 'escape';
+        }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'Tab') ended.current = event.shiftKey ? 'shift-tab' : 'tab';
+          // A priority's key chooses it, as the menu shows beside each: 1 urgent to 4 low, 0 none.
+          const priority = priorityOfKey(event.key);
+          if (priority === undefined) return;
+          event.preventDefault();
+          choose(priority);
+          end();
+        }}
+      >
+        <WorkMenuLabel>{t('projects.panel.priority')}</WorkMenuLabel>
+        {PRIORITIES_MOST_FIRST.map((priority) => (
+          <PriorityChoice
+            key={priority}
+            priority={priority}
+            checked={priority === item.priority}
+            onChoose={choose}
+          />
+        ))}
+      </WorkMenu>
+    </EditorScope>
+  );
+};
+
+/** One priority of the menu, as the bulk bar's draws it: its mark, its name, its key; None after a line. */
+const PriorityChoice = ({
+  priority,
+  checked,
+  onChoose,
+}: {
+  readonly priority: WorkItemPriority;
+  readonly checked: boolean;
+  readonly onChoose: (priority: WorkItemPriority) => void;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  return (
+    <>
+      {priority === 'none' ? <WorkMenuSeparator /> : null}
+      <WorkMenuChoice
+        checked={checked}
+        shortcut={priorityKey(priority)}
+        mark={
+          <span className="inline-grid w-4 shrink-0 place-items-center">
+            <PriorityGlyph priority={priority} />
+          </span>
+        }
+        onSelect={() => {
+          onChoose(priority);
+        }}
+      >
+        {t(`projects.priority.${priority}`)}
+      </WorkMenuChoice>
+    </>
+  );
+};
+
+export const AssigneeEditor = ({
+  item,
+  itemKey,
+  work,
+  me,
+  onSave,
+  onEnd,
+}: ChoiceEditorProps & {
+  readonly work: Pick<ProjectWork, 'members' | 'project'>;
+  readonly me: string;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const [seen] = useState(item);
+  // Everyone the cell may name, the project's people a guest's members lack among them (a former holder).
+  const people = useMemo(
+    () => knownPeople(work.members, work.project.people) ?? [],
+    [work.members, work.project.people],
+  );
+  return (
+    <EditorScope>
+      <PersonPicker
+        label={t('projects.list.edit.assignee', { key: itemKey })}
+        members={work.members}
+        meId={me}
+        leadId={work.project.leadId}
+        value={item.assigneeId}
+        people={people}
+        onChange={(assigneeId) => {
+          if (assigneeId !== item.assigneeId) onSave({ column: 'assignee', assigneeId }, seen);
+        }}
+        trigger={cellAnchor()}
+        inCell={{ onEnd }}
+      />
+    </EditorScope>
+  );
+};
+
+export const DayEditor = ({
+  item,
+  itemKey,
+  column,
+  today,
+  onSave,
+  onEnd,
+}: ChoiceEditorProps & {
+  readonly column: 'start' | 'due';
+  /** The workspace's day: what Today picks and the grid marks. */
+  readonly today: string;
+}): React.JSX.Element => {
+  const { t, locale } = useI18n();
+  const [seen] = useState(item);
+  const bound = dayBoundsOf(item, column);
+  const value = column === 'start' ? item.startsOn : item.dueOn;
+  return (
+    <EditorScope>
+      <DayPicker
+        label={t(column === 'start' ? 'projects.list.edit.start' : 'projects.list.edit.due', {
+          key: itemKey,
+        })}
+        value={value}
+        today={today}
+        {...(bound.kind === 'min' ? { min: bound.day } : {})}
+        {...(bound.kind === 'max' ? { max: bound.day } : {})}
+        range={{ from: item.startsOn, to: item.dueOn }}
+        // A day past the other of the pair is off, and a press on it says why (spec §7, §12).
+        {...(bound.kind === 'none'
+          ? {}
+          : {
+              refusal: t(
+                bound.kind === 'min'
+                  ? 'projects.list.edit.afterStart'
+                  : 'projects.list.edit.beforeDue',
+                { day: shortDay(locale, bound.day) },
+              ),
+            })}
+        onChange={(day) => {
+          if (day !== value) onSave({ column, day }, seen);
+        }}
+        trigger={cellAnchor()}
+        inCell={{ onEnd }}
+      />
+    </EditorScope>
+  );
+};

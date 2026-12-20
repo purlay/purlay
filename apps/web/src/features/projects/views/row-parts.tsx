@@ -2,7 +2,7 @@
  * What a project's views draw alike (D-366): a type's glyph, the status pill whose menu moves an item between statuses, the
  * assignee's face, and a row's height read from its token, since a window's arithmetic needs it in pixels.
  */
-import { startTransition, useMemo, useRef, useState } from 'react';
+import { startTransition, useEffect, useMemo, useRef, useState } from 'react';
 import type { ProjectStatus, SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
@@ -14,6 +14,7 @@ import { useNarrow } from '../../shell/narrow';
 import { statusOfKey } from '../project-work';
 import { WorkButton, WorkIconButton } from '../parts/work-button';
 import type { Translate } from '../../../i18n/types';
+import type { EditEnd } from './cell-edit';
 import type { BlockedRefusal, Note, ProjectWork, WorkActions } from './project-views';
 
 /** A pixel length from a token on the root (`--size-row`): the windows are arithmetic on it, so it is read, not written. */
@@ -50,8 +51,21 @@ export const lookOf = (
 };
 
 /**
+ * The status menu as a List cell's editor (D-448, spec §7): the List keeps whether it is open (Enter, F2 or a click on the cell
+ * opens it as a click on the pill does), a move is guarded against the item as it was when the menu opened, and how the menu
+ * closed is told, the List putting the focus back on the cell.
+ */
+export interface StatusCell {
+  readonly open: boolean;
+  /** The pill pressed: the List opens the cell's editor. */
+  readonly onAsk: () => void;
+  readonly onEnd: (how: EditEnd) => void;
+}
+
+/**
  * The status pill of a row or a card (approved design): its tone and shape with its name; its menu the keyboard's and the
- * pointer's way to move the item between statuses, each status its number key; a plain pill for one who may not change it.
+ * pointer's way to move the item between statuses, each of the first nine its number key; a plain pill for one who may not
+ * change it.
  */
 export const StatusMenu = ({
   work,
@@ -59,23 +73,39 @@ export const StatusMenu = ({
   item,
   tabIndex,
   onBeforeChange,
+  cell,
 }: {
   readonly work: ProjectWork;
-  /** Sets the item's status, said as every status change is (`status-moves.ts`). */
-  readonly move: (item: SnapshotItem, to: ProjectStatus) => void;
+  /** Sets the item's status, said as every status change is (`status-moves.ts`); `seen` guards a cell's move (#1980). */
+  readonly move: (item: SnapshotItem, to: ProjectStatus, seen?: SnapshotItem) => void;
   readonly item: SnapshotItem;
   readonly tabIndex: 0 | -1;
   /** Told before the change is shown, so a view can measure what will move. */
   readonly onBeforeChange?: () => void;
+  /** Drawn in a List cell that edits in place: the List's editor (D-448). */
+  readonly cell?: StatusCell;
 }): React.JSX.Element => {
   const { t } = useI18n();
-  const [open, setOpen] = useState(false);
+  const [openHere, setOpenHere] = useState(false);
+  const open = cell === undefined ? openHere : cell.open;
+  // How a cell's menu ended, told as it closes: a press outside unless a key or a choice said otherwise.
+  const ended = useRef<EditEnd>('away');
+  // The item as it was when a cell's menu opened, which its move is guarded against.
+  const seen = useRef(item);
+  useEffect(() => {
+    if (!open) return;
+    seen.current = item;
+    ended.current = 'away';
+    // Only an opening takes the item as it is then.
+  }, [open]);
   // The menu closes as a transition: the change it carries is drawn first, in the key's own task, and the menu's leaving (its
   // presence, its focus going back to the pill, its floating position let go) follows in the next, so at 5 000 rows the
   // status is in the document before the menu's work is done (D-369's budget, polish v5.2's performance pass).
   const close = (): void => {
+    const how = ended.current;
     startTransition(() => {
-      setOpen(false);
+      if (cell === undefined) setOpenHere(false);
+      else cell.onEnd(how);
     });
   };
   // The status the menu was left on, held while it closes: the row draws the chosen status at once, and the menu's choices,
@@ -83,11 +113,12 @@ export const StatusMenu = ({
   const [leaving, setLeaving] = useState<string | null>(null);
   const look = lookOf(work, item.statusId);
   const choose = (statusId: string): void => {
+    ended.current = 'enter';
     const chosen = work.project.statuses.find((each) => each.id === statusId);
     if (chosen === undefined || chosen.id === item.statusId) return;
     setLeaving(item.statusId);
     onBeforeChange?.();
-    move(item, chosen);
+    move(item, chosen, cell === undefined ? undefined : seen.current);
   };
   const chooseNow = useRef(choose);
   chooseNow.current = choose;
@@ -101,7 +132,8 @@ export const StatusMenu = ({
           <WorkMenuChoice
             key={each.id}
             checked={each.id === checkedId}
-            shortcut={String(at + 1)}
+            // Past nine no digit: the keys are 1–9 (`statusOfKey`), as the panel's menu draws them.
+            {...(at < 9 ? { shortcut: String(at + 1) } : {})}
             mark={
               <span className={DOT_TEXT[hueOfTone(each.tone)]}>
                 <StatusGlyph shape={each.glyph} size="sm" />
@@ -133,15 +165,29 @@ export const StatusMenu = ({
       onOpenChange={(next) => {
         if (next) {
           setLeaving(null);
-          setOpen(true);
+          if (cell === undefined) setOpenHere(true);
+          else cell.onAsk();
         } else close();
       }}
       // Not modal: a modal menu locks the page's scroll and pointer on the body, and lifting that as it closes restyles the
       // whole page in the same task as the change it carries (measured at 5 000 items, D-366's budget). The menu still
-      // closes on Escape and on a press outside, and gives focus back to its pill.
+      // closes on Escape and on a press outside, and gives focus back to its pill (in a cell, the List to the cell).
       modal={false}
       label={t('projects.work.status')}
+      cellEditor={cell !== undefined}
+      {...(cell === undefined
+        ? {}
+        : {
+            onCloseAutoFocus: (event: Event): void => {
+              event.preventDefault();
+            },
+            // Heard before the menu closes on it (the document's capture), so the List knows it was Escape.
+            onEscapeKeyDown: (): void => {
+              ended.current = 'escape';
+            },
+          })}
       onKeyDown={(event) => {
+        if (event.key === 'Tab') ended.current = event.shiftKey ? 'shift-tab' : 'tab';
         // A status's number chooses it, as the menu shows beside each.
         const status = statusOfKey(work.project.statuses, event.key);
         if (status === undefined) return;

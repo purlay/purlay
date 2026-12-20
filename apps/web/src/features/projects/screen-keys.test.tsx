@@ -34,12 +34,25 @@ const focusRow = (world: World, title: string): void => {
 };
 
 describe('a single key on a project’s screen', () => {
-  test('I assigns the focused row’s item to me; D opens it with its day picker open', async () => {
+  test('I assigns the focused row’s item to me; D opens its due date’s day picker in its cell (D-448)', async () => {
     const world = await open();
     focusRow(world, 'Raf montajı');
     await person().keyboard('i');
     await settle();
     expect(world.updated.at(-1)).toMatchObject({ itemId: id(6), request: { assigneeId: IDS.me } });
+    focusRow(world, 'Raf montajı');
+    await person().keyboard('d');
+    await settle();
+    expect(world.here()).not.toContain('item=');
+    // The day picker opens over the cell, the focus on the grid's day.
+    expect(document.activeElement?.closest('[data-cell-editor] [role="grid"]')).not.toBeNull();
+    await person().keyboard('{Escape}');
+    await settle();
+    await leave(world);
+  });
+
+  test('D on a row of a List with no Due column opens the item with its day picker open', async () => {
+    const world = await open({ path: '?cols=status,assignee,priority' });
     focusRow(world, 'Raf montajı');
     await person().keyboard('d');
     await settle();

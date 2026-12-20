@@ -220,7 +220,7 @@ describe('a row’s keys from one of its cells', () => {
     await leave(world);
   });
 
-  test('Shift+F10 opens the item’s menu; D, Enter on Due and F2 open the item in the panel', async () => {
+  test('Shift+F10 opens the item’s menu; D and Enter on Due open its day picker in the cell, F2 on Status its menu (D-448)', async () => {
     const world = await open();
     focusOn(rowOf(world, 'Raf montajı'));
     await press('{ArrowRight}');
@@ -229,29 +229,33 @@ describe('a row’s keys from one of its cells', () => {
     await press('{Escape}');
     focusOn(cellOf(rowOf(world, 'Raf montajı'), 'title'));
     await press('d');
-    expect(world.here()).toContain(`item=${id(6)}`);
-    await leave(world);
-
-    const again = await open();
-    focusOn(rowOf(again, 'Raf montajı'));
-    await press('{ArrowRight}');
-    while (columnFocused() !== 'due' && columnFocused() !== null) await press('{ArrowRight}');
-    expect(columnFocused()).toBe('due');
+    expect(world.here()).not.toContain('item=');
+    // The day picker opens over the Due cell, the focus on the grid's day.
+    expect(document.activeElement?.closest('[data-cell-editor] [role="grid"]')).not.toBeNull();
+    await press('{Escape}');
+    expect(focused()).toBe(cellOf(rowOf(world, 'Raf montajı'), 'due'));
     await press('{Enter}');
-    expect(again.here()).toContain(`item=${id(6)}`);
-    // The day picker opens over the panel, the focus on the grid's day: Due's own field.
-    expect(document.activeElement?.closest('[role="grid"]')).not.toBeNull();
-    await leave(again);
-
-    const third = await open();
-    focusOn(rowOf(third, 'Kira sözleşmesi'));
-    await press('{ArrowRight}{ArrowRight}');
-    expect(columnFocused()).toBe('status');
+    expect(document.activeElement?.closest('[data-cell-editor] [role="grid"]')).not.toBeNull();
+    await press('{Escape}');
+    while (columnFocused() !== 'status' && columnFocused() !== null) await press('{ArrowLeft}');
     await press('{F2}');
-    expect(third.here()).toContain(`item=${id(3)}`);
-    // Not Due: the panel opens with no field of its own open.
+    expect(document.querySelector('[role="menu"][data-cell-editor]')).not.toBeNull();
+    expect(world.here()).not.toContain('item=');
+    await press('{Escape}');
+    await leave(world);
+  });
+
+  test('Enter or F2 on a cell nobody edits in place opens the item in the panel, with no field of its own open', async () => {
+    const world = await open({ path: '?cols=status,createdBy' });
+    focusOn(rowOf(world, 'Kira sözleşmesi'));
+    await press('{ArrowRight}');
+    while (columnFocused() !== 'createdBy' && columnFocused() !== null)
+      await press('{ArrowRight}');
+    expect(columnFocused()).toBe('createdBy');
+    await press('{F2}');
+    expect(world.here()).toContain(`item=${id(3)}`);
     expect(document.activeElement?.closest('[role="grid"]')).toBeNull();
-    await leave(third);
+    await leave(world);
   });
 });
 

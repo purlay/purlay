@@ -23,17 +23,17 @@ import { titleReason } from '../item-change';
 import { popoverFieldClasses } from '../parts/work-field';
 import { WorkGlyph } from '../parts/work-glyph';
 import { workMenuContentClasses } from '../parts/work-menu';
-import { readEstimateDraft, readTitle } from './cell-edit';
+import {
+  CELL_EDITOR,
+  readEstimateDraft,
+  readTitle,
+  type CellSave,
+  type EditEnd,
+} from './cell-edit';
 
-/** The attribute that marks an editor: a key or a press inside one is the editor's alone. */
-const CELL_EDITOR = 'data-cell-editor';
-
-/** Whether an event's target is inside a cell's editor (the title's field, the estimate's popover). */
+/** Whether an event's target is inside a cell's editor (the title's field, a popover, a cell's menu). */
 export const inCellEditor = (target: EventTarget | null): boolean =>
   target instanceof Element && target.closest(`[${CELL_EDITOR}]`) !== null;
-
-/** How an editor closed: by a key (the List puts the focus back on the cell, or moves on), or by leaving it. */
-export type EditEnd = 'enter' | 'escape' | 'tab' | 'shift-tab' | 'away';
 
 export interface CellEditorProps {
   readonly item: SnapshotItem;
@@ -43,7 +43,7 @@ export interface CellEditorProps {
    * Saves a value the server would take; called only when it differs from the item's. `seen` is the item as it was when the
    * editor opened, which the save is guarded against: a write that landed while the person typed is not overwritten (#1980).
    */
-  readonly onSave: (value: string | number | null, seen: SnapshotItem) => void;
+  readonly onSave: (save: CellSave, seen: SnapshotItem) => void;
   readonly onEnd: (how: EditEnd) => void;
   /** Unmounted with an edit the server would refuse: the List says it was not saved. */
   readonly onDropped: () => void;
@@ -91,6 +91,26 @@ const keepPress = {
     event.stopPropagation();
   },
 } as const;
+
+/**
+ * Where a key or a press in an editor drawn elsewhere in the page (a cell's menu or picker, in a portal) stops: React carries it
+ * up to the row otherwise, which would choose, open or move it. Only the page's own chords go on.
+ */
+export const EditorScope = ({
+  children,
+}: {
+  readonly children: React.ReactNode;
+}): React.JSX.Element => (
+  <span
+    className="contents"
+    {...keepPress}
+    onKeyDown={(event) => {
+      if (!leftToPage(event)) event.stopPropagation();
+    }}
+  >
+    {children}
+  </span>
+);
 
 /**
  * Saves or says an edit an editor leaves behind when it is taken away unsettled (its row scrolled out of the window, another
@@ -176,7 +196,7 @@ export const TitleEditor = ({
       return;
     }
     settled.current = true;
-    if (read.title !== original) onSave(read.title, seen);
+    if (read.title !== original) onSave({ column: 'title', title: read.title }, seen);
     onEnd(how === 'blur' ? 'away' : how);
   };
 
@@ -185,7 +205,7 @@ export const TitleEditor = ({
     settled.current = true;
     const read = readTitle(typed);
     if (read.kind === 'invalid') onDropped();
-    else if (read.title !== original) onSave(read.title, seen);
+    else if (read.title !== original) onSave({ column: 'title', title: read.title }, seen);
   });
 
   return (
@@ -314,7 +334,8 @@ export const EstimateEditor = ({
       return;
     }
     settled.current = true;
-    if (read.minutes !== item.estimateMinutes) onSave(read.minutes, seen);
+    if (read.minutes !== item.estimateMinutes)
+      onSave({ column: 'estimate', minutes: read.minutes }, seen);
     onEnd(how);
   };
 
@@ -323,7 +344,8 @@ export const EstimateEditor = ({
     if (settled.current || typed === original) return;
     settled.current = true;
     if (read.kind === 'invalid') onDropped();
-    else if (read.minutes !== item.estimateMinutes) onSave(read.minutes, seen);
+    else if (read.minutes !== item.estimateMinutes)
+      onSave({ column: 'estimate', minutes: read.minutes }, seen);
   };
 
   useExitOnUnmount(leave);

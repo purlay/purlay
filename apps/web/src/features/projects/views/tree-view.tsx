@@ -137,16 +137,20 @@ import {
 } from './tree-row';
 import { usePhone } from '../../shell/narrow';
 import { codeOf, failureKey } from '../../../data/failure';
-import { timeWords } from '../estimate';
 import {
   editableColumnsOf,
   editsOnClick,
+  isChosenColumn,
   isEditableColumn,
   itemLineFrom,
   tabStep,
+  type CellSave,
   type EditableColumn,
+  type EditEnd,
 } from './cell-edit';
-import { inCellEditor, type EditEnd } from './cell-editor';
+import { inCellEditor } from './cell-editor';
+import { fieldSave } from './cell-saves';
+import { useAssigneeMove } from './assignee-move';
 
 /** How many changes of a stage's close go at once, and how often a batch may start: the server's ten writes a second. */
 const WRITES_PER_BATCH = 10;
@@ -1035,46 +1039,42 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   /** The item as the project holds it now, for a toast's action that runs later. */
   const itemNow = (itemId: string): SnapshotItem | undefined =>
     (latest.current.work.allItems ?? latest.current.work.items).find((each) => each.id === itemId);
+  const moveAssignee = useAssigneeMove(work, actions);
   /**
    * Saves an edit, shown at once and sent guarded by the item as the editor saw it when it opened (`expectedUpdatedAt`, D-366,
-   * #1980: a write that landed while the person typed refuses it, and is theirs): taken, it is said with its Undo; one that never
-   * reached the server puts the cell back and is said with Try again (spec §7); any other refusal is said beside the row.
+   * #1980: a write that landed while the person typed or chose refuses it, and is theirs). An assignee goes as every assignment
+   * does (`assignee-move.ts`; a status, as every move does, from its pill's menu: `status-moves.ts`); any other field
+   * taken is said with its Undo, one that never reached the server puts the cell back and is said with Try again (spec §7), and
+   * any other refusal is said beside the row.
    */
-  const saveCell = (
-    item: SnapshotItem,
-    column: EditableColumn,
-    value: string | number | null,
-    seen: SnapshotItem,
-  ): void => {
+  const saveCell = (item: SnapshotItem, save: CellSave, seen: SnapshotItem): void => {
     const now = rowNow(item);
+    if (save.column === 'assignee') {
+      if (save.assigneeId === now.assigneeId) return;
+      const name =
+        save.assigneeId === null
+          ? t('projects.items.nobody')
+          : (work.members.find((member) => member.user.id === save.assigneeId)?.user.displayName ??
+            t('projects.work.former'));
+      moveAssignee(now, { assigneeId: save.assigneeId, name }, undefined, seen);
+      return;
+    }
+    const field = fieldSave(t, locale, now, save);
+    if (field === null) return;
     const key = itemKeyOf(work.project.key, now.number);
-    const change =
-      column === 'title'
-        ? typeof value === 'string' && value !== now.title
-          ? { shown: { title: value }, back: { title: now.title } }
-          : null
-        : typeof value !== 'string' && value !== now.estimateMinutes
-          ? { shown: { estimateMinutes: value }, back: { estimateMinutes: now.estimateMinutes } }
-          : null;
-    if (change === null) return;
     actions.change(
       now,
-      change.shown,
-      change.shown,
+      field.shown,
+      field.shown,
       (end, failure) => {
         if (end === 'accepted') {
           show({
             glyph: 'check',
-            message:
-              column === 'title'
-                ? t('projects.list.edit.titleSet', { key, value: String(value) })
-                : typeof value === 'number'
-                  ? t('projects.list.edit.estimateSet', { key, value: timeWords(t, value) })
-                  : t('projects.list.edit.estimateCleared', { key }),
+            message: field.said(key),
             actionLabel: t('projects.board.undo'),
             onAction: (): void => {
               const moved = itemNow(now.id);
-              if (moved !== undefined) actions.change(moved, change.back, change.back);
+              if (moved !== undefined) actions.change(moved, field.back, field.back);
             },
           });
           return;
@@ -1082,16 +1082,11 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
         if (failureKey(codeOf(failure)) !== 'failure.network') return;
         show({
           tone: 'error',
-          message: t(
-            column === 'title'
-              ? 'projects.list.edit.titleUnsent'
-              : 'projects.list.edit.estimateUnsent',
-            { key },
-          ),
+          message: field.unsent(key),
           actionLabel: t('projects.action.retry'),
           onAction: (): void => {
             const again = itemNow(now.id);
-            if (again !== undefined) latest.current.saveCell(again, column, value, seen);
+            if (again !== undefined) latest.current.saveCell(again, save, seen);
           },
         });
       },
@@ -1137,11 +1132,17 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       afterEdit.current = { itemId: item.id, column, then: 'focus' };
       return;
     }
+    // A cell chosen from takes the focus, and Enter opens it there (spec §5): a menu is never opened by passing it.
+    if (isChosenColumn(step.column)) {
+      afterEdit.current = { itemId: line.item.id, column: step.column, then: 'focus' };
+      return;
+    }
     setEditing({ itemId: line.item.id, column: step.column });
     afterEdit.current = { itemId: line.item.id, column: step.column, then: 'show' };
   };
-  /** An editor taken away with an edit the server would refuse: said, as nothing was saved. */
+  /** An editor taken away with an edit the server would refuse (only a typed one may be): said, as nothing was saved. */
   const droppedCell = (item: SnapshotItem, column: EditableColumn): void => {
+    if (column !== 'title' && column !== 'estimate') return;
     show({
       tone: 'error',
       message: t(
@@ -1162,6 +1163,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     moveStatus,
     addUnder,
     addTarget,
+    startEdit,
     saveCell,
     endEdit,
     droppedCell,
@@ -1176,6 +1178,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     moveStatus,
     addUnder,
     addTarget,
+    startEdit,
     saveCell,
     endEdit,
     droppedCell,
@@ -1183,8 +1186,11 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   // The List's side of a cell's editor: one object, so a row redraws only when its own edit changes (D-448).
   const cellEdit = useMemo(
     (): CellEdits => ({
-      save: (item, column, value, seen): void => {
-        latest.current.saveCell(item, column, value, seen);
+      start: (item, column): void => {
+        latest.current.startEdit(item.id, column);
+      },
+      save: (item, save, seen): void => {
+        latest.current.saveCell(item, save, seen);
       },
       end: (item, column, how): void => {
         latest.current.endEdit(item, column, how);
@@ -1253,8 +1259,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       moveUnder: (item, parent): void => {
         latest.current.moveUnder(item, parent);
       },
-      moveStatus: (item, to): void => {
-        latest.current.moveStatus(item, to);
+      moveStatus: (item, to, seen): void => {
+        latest.current.moveStatus(item, to, undefined, seen);
       },
       addUnder: (item): void => {
         latest.current.addUnder(item);
@@ -2164,14 +2170,20 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                     !event.ctrlKey &&
                     !event.metaKey
                   ) {
-                    // A cell this person edits in place opens its editor (D-448); any other opens the item in the panel, on
-                    // the field of the cell asked where the panel opens one (Due), until its editor comes (plan PR 9).
+                    // A cell this person edits in place opens its editor (D-448); any other opens the item in the panel.
                     event.preventDefault();
                     const column = cellColumnOf(event.target);
                     if (isEditableColumn(column) && editable.includes(column))
                       startEdit(item.id, column);
-                    else if (column === 'due') actions.open(item.id, 'due');
                     else actions.open(item.id);
+                  } else if (
+                    editable.includes('due') &&
+                    itemKeyFrom(pressOf(event), 'row')?.kind === 'due'
+                  ) {
+                    // D opens the due date's day picker in its cell, from the row or any of its cells (spec §5); where the
+                    // column is not edited here, the screen's D opens it in the panel, as it did.
+                    event.preventDefault();
+                    startEdit(item.id, 'due');
                   } else if (isMenuKey(event)) {
                     event.preventDefault();
                     menu.openUnder(event.currentTarget, chosenSubject(item.id, selected));

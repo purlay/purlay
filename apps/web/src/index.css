@@ -630,16 +630,17 @@
 }
 
 /*
- * A cell whose save the server took (the table spec §7, D-448): the editing fill fades from behind its new value back to the
- * row's own ground, over `duration-save-fade`, which is 0ms under reduced motion, so no fill shows there. Forced colours
- * draw no fill, so nothing shows there either; the toast says it. `saved-fade.ts` sets the attribute and takes it away.
+ * A cell whose save the server took (the table spec §7, D-448): the whole cell fades from the accent's soft fill, the editing
+ * fill's colour, from behind its new value back to the row's own ground, over `duration-save-fade`, which is 0ms under
+ * reduced motion, so no fill shows there. Forced colours draw no fill, so nothing shows there either; the toast says it.
+ * `saved-fade.ts` sets the attribute and takes it away, and under reduced motion does not set it at all.
  */
 @keyframes cell-saved {
   from {
     background-color: var(--accent-soft);
   }
 }
-.work-type [data-saved] {
+.work-type [data-cell][data-saved] {
   animation: cell-saved var(--duration-save-fade) var(--easing-standard);
 }
 

@@ -172,6 +172,29 @@ describe('the priority chosen in its cell', () => {
     await leave(world);
   });
 
+  test('↓ and Enter choose as a digit does; Escape closes it, sends nothing, and gives the cell its focus back', async () => {
+    const world = await open({ path: EVERY_FIELD });
+    const cell = (): HTMLElement => cellOf(rowOf(world, 'Raf montajı'), 'priority');
+    await ontoCell(rowOf(world, 'Raf montajı'), 'priority');
+    await press('{Enter}');
+    menuNamed('Priority of IZM-6');
+    await press('{Escape}');
+    expect(editorOpen()).toBeNull();
+    expect(world.updated).toEqual([]);
+    expect(focused()).toBe(cell());
+    await press('{Enter}');
+    await press('{ArrowDown}');
+    await press('{Enter}');
+    expect(editorOpen()).toBeNull();
+    expect(world.updated).toHaveLength(1);
+    expect(Object.keys(world.updated[0]?.request ?? {}).sort()).toEqual([
+      'expectedUpdatedAt',
+      'priority',
+    ]);
+    expect(focused()).toBe(cell());
+    await leave(world);
+  });
+
   test('a write that lands while it is open refuses the choice: it is sent against the item as the menu opened (#1980)', async () => {
     const world = await open({ path: EVERY_FIELD });
     await ontoCell(rowOf(world, 'Raf montajı'), 'priority');

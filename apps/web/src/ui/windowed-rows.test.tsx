@@ -5,6 +5,7 @@
  */
 import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import { act, fireEvent, render, within } from '@testing-library/react';
+import { useLayoutEffect, useState } from 'react';
 import { installDom } from '../testing/dom';
 import { expectFocusOn } from '../testing/focus';
 import {
@@ -321,6 +322,73 @@ describe('the window of a long list', () => {
     fireEvent.keyDown(document.activeElement ?? grid, { key: 'ArrowLeft' });
     expect(document.activeElement?.textContent).toBe('Row 1');
     expect(grid.scrollTop).toBe(0);
+  });
+
+  test('a cell asked for again in the commit that focused it is still focused when it is asked for later (#2018)', () => {
+    observeResizes();
+    const handle: { current: WindowedRowsHandle | null } = { current: null };
+    // The List's way (D-448): a cell is asked for by a layout effect after the commit that ends an editor, and the menu the
+    // focus leaves ends once more as the cell takes it, asking for the same cell again in that same commit.
+    const asked: { current: number | null } = { current: null };
+    let askedAgain = false;
+    const Caller = (): React.JSX.Element => {
+      const [, setFocused] = useState(0);
+      useLayoutEffect(() => {
+        const at = asked.current;
+        if (at === null) return;
+        asked.current = null;
+        handle.current?.focusCell(at, 'status');
+        setFocused((times) => times + 1);
+      });
+      return (
+        <WindowedRows
+          label="Items"
+          rows={rowsOf(50)}
+          rowHeight={ROW}
+          rowKey={(row) => row}
+          handle={handle}
+          cellsOf={() => ['title', 'status']}
+          renderRow={(row, attributes, _index, stopCell) => (
+            <div {...attributes} role="row">
+              {['title', 'status'].map((column) => (
+                <div
+                  key={column}
+                  role="gridcell"
+                  data-cell={column}
+                  tabIndex={stopCell === column ? 0 : -1}
+                  onFocus={() => {
+                    if (askedAgain) return;
+                    askedAgain = true;
+                    asked.current = 2;
+                  }}
+                >
+                  {`${row} ${column}`}
+                </div>
+              ))}
+            </div>
+          )}
+        />
+      );
+    };
+    const view = render(<Caller />);
+    const grid = view.getByRole('grid');
+    Object.defineProperty(grid, 'clientHeight', { configurable: true, value: 320 });
+    act(() => {
+      resized?.();
+    });
+    const cell = view.getByText('Row 3 status');
+    asked.current = 2;
+    view.rerender(<Caller />);
+    expectFocusOn(cell);
+    expect(askedAgain).toBe(true);
+    // The focus goes elsewhere (a dialog under the cell) and comes back to the same cell by the keys.
+    act(() => {
+      cell.blur();
+    });
+    act(() => {
+      handle.current?.focusCell(2, 'status');
+    });
+    expectFocusOn(cell);
   });
 
   test('an arrow held with Alt or Ctrl is not the list’s: it is left to the screen (a row moved among its siblings)', () => {

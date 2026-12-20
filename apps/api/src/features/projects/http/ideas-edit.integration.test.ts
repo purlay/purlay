@@ -391,6 +391,22 @@ describe('integration: what an edit changes (D-450 §3)', () => {
       );
       expect(again.detail).toMatchObject({ kind: 'bug', severity: 'low', steps: ['Bir'] });
       expect(await editedLinesOf(world, bug.id)).toBe(2);
+      // The same steps again, padded: kept trimmed, so nothing changed and no line is written; another step is a change.
+      const padded = await edited(
+        world,
+        bug.id,
+        { detail: { kind: 'bug', severity: 'low', steps: ['  Bir  '] } },
+        world.mel,
+      );
+      expect(padded.detail).toMatchObject({ steps: ['Bir'] });
+      expect(await editedLinesOf(world, bug.id)).toBe(2);
+      await edited(
+        world,
+        bug.id,
+        { detail: { kind: 'bug', severity: 'low', steps: ['İki'] } },
+        world.mel,
+      );
+      expect(await editedLinesOf(world, bug.id)).toBe(3);
     });
   });
 

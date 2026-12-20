@@ -27,6 +27,7 @@ import {
   itemKeyOf,
   type ItemFilter,
   type ProjectDetail,
+  type ProjectLabel,
   type ProjectStatus,
   type ProjectSnapshot,
   type SnapshotItem,
@@ -161,6 +162,7 @@ const ITEM_PARAM = 'item';
 /** No members yet, one array for every render, so what is memoised over them is not drawn again for nothing. */
 const NO_MEMBERS: readonly WorkspaceMember[] = [];
 const NO_ITEMS: readonly SnapshotItem[] = [];
+const NO_LABELS: readonly ProjectLabel[] = [];
 
 /** The filter with Blocked only chosen, or without it: left out rather than `false`, so a plain view's state stays plain. */
 const withBlocked = (filter: ItemFilter, blocked: boolean): ItemFilter =>
@@ -697,6 +699,9 @@ const WorkScreen = ({
   const rights = useWorkRights(shape);
   const member = useCanEditProjects();
   const leads = useLeadsProject(shape);
+  // The project's labels (D-439): the same list while the snapshot's are, so the rows and the groups that read them stay drawn.
+  const labels = snapshot.data?.labels ?? NO_LABELS;
+  const labelsRead = snapshot.data !== undefined;
   // What the project holds now, which a view's filter is read against (design §6.34).
   const known = useMemo(
     (): KnownValues | null =>
@@ -707,8 +712,9 @@ const WorkScreen = ({
             types: new Set(shape.types.map((type) => type.id)),
             // The members and the people the project names: a guest's members list holds only their conversations' people.
             people: idsOf(knownPeople(members, shape.people)),
+            labels: labelsRead ? new Set(labels.map((label) => label.id)) : null,
           },
-    [shape, members],
+    [shape, members, labels, labelsRead],
   );
   const nameOfPerson = useCallback(
     (userId: string): string | null =>
@@ -775,8 +781,10 @@ const WorkScreen = ({
             keyOf: (item) => itemKeyOf(shape.key, item.number),
             isWork: (item) => isWork(shape, item),
             blocked: blockedBy,
+            labels,
           }),
-    // The blocked set narrows only while Blocked only is chosen: a status change does not filter again for it otherwise.
+    // The blocked set narrows only while Blocked only is chosen, and the labels only while a labels clause is: a status change
+    // or a label made does not filter again for them otherwise.
     [
       allItems,
       shape,
@@ -786,6 +794,7 @@ const WorkScreen = ({
       user.id,
       today,
       filter.blocked === true ? blockedBy : null,
+      filter.labels === undefined ? null : labels,
     ],
   );
   // Blocked only's count: the chips of the work in this project (G2 design §3.3), counted when what is blocked changes.
@@ -982,6 +991,7 @@ const WorkScreen = ({
             blocks,
             links,
             linkedItems,
+            labels,
           },
     [
       shape,
@@ -999,6 +1009,7 @@ const WorkScreen = ({
       blocks,
       links,
       linkedItems,
+      labels,
     ],
   );
   // The fields the view hides, by their canonical list, so the set is the same object while the choice is the same.
@@ -1211,14 +1222,15 @@ const WorkScreen = ({
   const containerWord = shape === undefined ? '' : containerLabel(t, shape);
   const empty = allItems?.length === 0;
   // What More filters offers (addendum A2): the statuses, the types of work (a container is never what a filter finds) and the
-  // people an item can be given to.
+  // people an item can be given to, and the project's labels (D-439).
   const filterChoices = useMemo(
     (): FilterChoices => ({
       statuses: shape?.statuses ?? [],
       types: shape?.types.filter((type) => !type.contains) ?? [],
       people: knownPeople(members, shape?.people) ?? [],
+      labels,
     }),
-    [shape, members],
+    [shape, members, labels],
   );
   // How many items the filters leave: counted only while something narrows the List.
   const shownCount = useMemo(

@@ -420,7 +420,9 @@
         "raw-value sideOffset={look === 'slip' ? (side === 'right' ? 8 : 6) : 4} in Tooltip",
         "raw-value collisionPadding={8} in Tooltip",
         "raw-value sideOffset={4} in FieldsPopover",
-        "raw-value collisionPadding={8} in FieldsPopover"
+        "raw-value collisionPadding={8} in FieldsPopover",
+        "raw-value sideOffset={4} in LabelPicker",
+        "raw-value collisionPadding={8} in LabelPicker"
       ],
       "value": "4, 6, 8 px off the trigger; 8 or 16 px from the viewport edge",
       "reason": "Radix places a menu, a popover and a tooltip by a number of px and takes no custom property. Found by the scanner’s new reach (any numeric attribute is judged now); reading them from lengthPx is the follow-up.",
@@ -568,11 +570,12 @@
       "id": "list-column-bounds",
       "gate": "constant",
       "sites": [
-        "COLUMNS holds 44 64 80 96 140 160 180 240 280 720 in columnTemplate",
-        "ITEM_PINNED_SHARE = 0.4 in columnTemplate"
+        "COLUMNS holds 44 64 80 96 140 160 180 240 280 360 720 in columnTemplate",
+        "ITEM_PINNED_SHARE = 0.4 in columnTemplate",
+        "ITEM_WIDTH_BESIDE_LABELS = 328 in columnTemplate"
       ],
-      "value": "each column's least and most width in px; Item's 40 % of the frame",
-      "reason": "The List table spec's resize bounds per column (its defaults are the size-list-* tokens) and the pinned Item's cap: limits a width is clamped to, not drawn lengths.",
+      "value": "each column's least and most width in px; Item's 40 % of the frame; Item's 328 px beside Labels",
+      "reason": "The List table spec's resize bounds per column (its defaults are the size-list-* tokens) and the pinned Item's cap: limits a width is clamped to, not drawn lengths. Item's standard width while Labels is shown (D-439) is the spec's figure that keeps the launch set and Labels inside a 1440 window's frame.",
       "decision": "D-433"
     },
     {

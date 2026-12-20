@@ -33,6 +33,7 @@ import {
   placedAmongShown,
   shownOrder,
   shownPlace,
+  standardWidthOf,
   widthOf,
   withWidth,
   type ListColumnsState,
@@ -139,8 +140,10 @@ export const FieldsPopover = ({
   const item = LIST_COLUMNS.get(ITEM_COLUMN);
   const widthText = (key: string): React.JSX.Element => {
     const column = columnOf(key);
-    const width = widthOf(widths, key);
-    if (column === undefined || width === column.width)
+    const shown = shownOrder(order, hiddenSet);
+    const width = widthOf(widths, key, shown);
+    const standard = standardWidthOf(key, shown);
+    if (column === undefined || width === standard)
       return (
         <span className="ml-auto text-fine-loose text-ink-tertiary tabular-nums">
           {t('projects.toolbar.fieldsWidth', { width })}
@@ -152,12 +155,12 @@ export const FieldsPopover = ({
         aria-label={t('projects.toolbar.fieldsWidthReset', {
           name: nameOf(key),
           width,
-          standard: column.width,
+          standard,
         })}
         onClick={() => {
           change(
             { widths: withWidth(widths, key, null) },
-            t('projects.toolbar.fieldsWidthBack', { name: nameOf(key), width: column.width }),
+            t('projects.toolbar.fieldsWidthBack', { name: nameOf(key), width: standard }),
             key,
           );
         }}

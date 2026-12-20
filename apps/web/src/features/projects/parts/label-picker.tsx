@@ -1,0 +1,387 @@
+/**
+ * The labels an item wears, chosen in place (D-439, spec §7): the menu's card with a field to find a label by a few letters or
+ * to make one, and the project's labels as a list of boxes to tick, several at once.
+ *
+ * - **Found as names are compared**: by the one folding of a project's names (`savedViewNameKey`), so `ist` finds "İstanbul"
+ *   and "ISTANBUL" is the label "İstanbul" already, never a second one.
+ * - **In order**: the project's order; what is ticked keeps the item's order and a new tick goes last, the first one being the
+ *   label the item is grouped under (marked).
+ * - **At most `LABELS_PER_ITEM_MAX`**: past it the boxes not ticked are off, and the card says why.
+ * - **Create label "…"**: where nothing has the typed name. It is made at once (a label is the project's, not the item's), then
+ *   ticked; the item's labels are saved with the rest.
+ * - **Keys**: the field holds the focus; the arrows walk the list, Enter ticks or makes one, Mod+Enter and Done save, Tab saves
+ *   and walks on, Escape leaves the item as it was. A press outside saves. A combobox over a multi-select listbox.
+ */
+import * as Popover from '@radix-ui/react-popover';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import {
+  LABEL_NAME_MAX,
+  LABELS_PER_ITEM_MAX,
+  LABELS_PER_PROJECT_MAX,
+  savedViewName,
+  savedViewNameKey,
+  type ProjectLabel,
+} from '@purlay/types';
+import { useI18n } from '../../../i18n/i18n-provider';
+import { cn } from '../../../ui/cn';
+import { Kbd } from '../../../ui/kbd';
+import { sameValue } from '../same-value';
+import { CELL_EDITOR, type EditEnd } from '../views/cell-edit';
+import { LabelDot } from './label-chip';
+import { hueOfTone } from './pill';
+import { WorkButton } from './work-button';
+import { WorkGlyph } from './work-glyph';
+import { useWorkMenuContentClasses, workMenuItemClasses } from './work-menu';
+
+/** One row of the list: a label of the project's, or the typed name to make one of. */
+type Choice =
+  | { readonly kind: 'label'; readonly label: ProjectLabel }
+  | { readonly kind: 'create'; readonly name: string };
+
+/** What making a label came to, said under the list. */
+export type MakeFailure = 'taken' | 'projectFull' | 'unsent' | 'refused';
+
+/** What the picker asks to make: the label, or why it was not made. */
+export type MakeLabel = (
+  name: string,
+) => Promise<{ readonly made: ProjectLabel } | { readonly failed: MakeFailure }>;
+
+interface LabelPickerProps {
+  /** What is chosen, the editor's name: "Labels of OM-12". */
+  readonly label: string;
+  readonly trigger: React.ReactElement;
+  /** The project's labels, in its order, as they are now: one just made among them. */
+  readonly labels: readonly ProjectLabel[];
+  /** The labels the item wears when the picker opens, in its order. */
+  readonly worn: readonly string[];
+  /** Makes a label; none where this person may not. */
+  readonly make?: MakeLabel;
+  /** The picker closed: the labels ticked, in order, unless Escape left them as they were (`escape`), and how it ended. */
+  readonly onEnd: (chosen: readonly string[], how: EditEnd) => void;
+}
+
+/** A tick in a box, as the List's boxes draw one: the accent filled once ticked. */
+const Tick = ({ ticked }: { readonly ticked: boolean }): React.JSX.Element => (
+  <span
+    aria-hidden="true"
+    className={cn(
+      'inline-grid size-check shrink-0 place-items-center rounded-check border-check text-on-accent',
+      ticked ? 'border-check-fill bg-check-fill' : 'border-check-edge bg-table-surface',
+    )}
+  >
+    {ticked ? <WorkGlyph name="check" size="xs" /> : null}
+  </span>
+);
+
+export const LabelPicker = ({
+  label,
+  trigger,
+  labels,
+  worn,
+  make,
+  onEnd,
+}: LabelPickerProps): React.JSX.Element => {
+  const { t } = useI18n();
+  const menuCard = useWorkMenuContentClasses();
+  const listId = useId();
+  const sayId = useId();
+  const alertId = useId();
+  const [open, setOpen] = useState(true);
+  const [typed, setTyped] = useState('');
+  const [active, setActive] = useState(0);
+  const [chosen, setChosen] = useState<readonly string[]>(worn);
+  const [making, setMaking] = useState<string | null>(null);
+  const [said, setSaid] = useState<{ readonly words: string; readonly alert: boolean } | null>(
+    null,
+  );
+  // How it ended, told once it has closed: a press outside unless a key or Done said otherwise.
+  const ended = useRef<EditEnd>('away');
+  const chosenNow = useRef(chosen);
+  chosenNow.current = chosen;
+  const onEndNow = useRef(onEnd);
+  onEndNow.current = onEnd;
+  // Told once: by its closing, or by its being taken away open with a tick changed (its row scrolled out of the window, another
+  // screen opened), which saves what is ticked as a press outside would.
+  const told = useRef(false);
+  const tell = (how: EditEnd): void => {
+    if (told.current) return;
+    told.current = true;
+    onEndNow.current(chosenNow.current, how);
+  };
+  // A make answered after the picker went is not ticked: the item's labels were saved without it.
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return (): void => {
+      mounted.current = false;
+      if (!sameValue(chosenNow.current, worn)) tell('away');
+    };
+  }, []);
+
+  const name = savedViewName(typed);
+  const key = savedViewNameKey(name);
+  const choices = useMemo((): readonly Choice[] => {
+    const found = labels
+      .filter((each) => key === '' || savedViewNameKey(each.name).includes(key))
+      .map((each) => ({ kind: 'label', label: each }) as const);
+    const named = key !== '' && labels.some((each) => savedViewNameKey(each.name) === key);
+    return make === undefined || name === '' || named
+      ? found
+      : [...found, { kind: 'create', name }];
+  }, [labels, key, name, make]);
+
+  const full = chosen.length >= LABELS_PER_ITEM_MAX;
+  /** Why a choice is off, or null where it may be taken. */
+  const offWhy = (choice: Choice): string | null => {
+    if (choice.kind === 'label') {
+      return full && !chosen.includes(choice.label.id)
+        ? t('projects.labels.full', { count: LABELS_PER_ITEM_MAX })
+        : null;
+    }
+    if (making !== null) return t('projects.labels.making', { name: making });
+    if (choice.name.length > LABEL_NAME_MAX)
+      return t('projects.labels.tooLong', { count: LABEL_NAME_MAX });
+    if (labels.length >= LABELS_PER_PROJECT_MAX)
+      return t('projects.labels.projectFull', { count: LABELS_PER_PROJECT_MAX });
+    if (full) return t('projects.labels.full', { count: LABELS_PER_ITEM_MAX });
+    return null;
+  };
+
+  /** Closes it; while a label is being made only Escape does, so the item's labels are never saved without the one asked for. */
+  const close = (how: EditEnd): void => {
+    if (making !== null && how !== 'escape') return;
+    ended.current = how;
+    setOpen(false);
+  };
+  const tick = (id: string): void => {
+    setChosen((was) => {
+      if (was.includes(id)) return was.filter((each) => each !== id);
+      return was.length >= LABELS_PER_ITEM_MAX ? was : [...was, id];
+    });
+  };
+  const create = async (made: string): Promise<void> => {
+    if (make === undefined) return;
+    setMaking(made);
+    setSaid({ words: t('projects.labels.making', { name: made }), alert: false });
+    const answer = await make(made);
+    if (!mounted.current) return;
+    setMaking(null);
+    if ('failed' in answer) {
+      setSaid({
+        words:
+          answer.failed === 'taken'
+            ? t('projects.labels.taken', { name: made })
+            : answer.failed === 'projectFull'
+              ? t('projects.labels.projectFull', { count: LABELS_PER_PROJECT_MAX })
+              : answer.failed === 'unsent'
+                ? t('projects.labels.unsent')
+                : t('projects.labels.refused'),
+        alert: true,
+      });
+      return;
+    }
+    setTyped('');
+    setActive(0);
+    setChosen((was) =>
+      was.includes(answer.made.id) || was.length >= LABELS_PER_ITEM_MAX
+        ? was
+        : [...was, answer.made.id],
+    );
+    setSaid({ words: t('projects.labels.made', { name: answer.made.name }), alert: false });
+  };
+  const take = (choice: Choice): void => {
+    if (offWhy(choice) !== null) return;
+    if (choice.kind === 'label') tick(choice.label.id);
+    else void create(choice.name);
+  };
+  const optionId = (at: number): string => `${listId}-${String(at)}`;
+  const shown = Math.min(active, Math.max(choices.length - 1, 0));
+
+  const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>): void => {
+    const last = choices.length - 1;
+    if (event.key === 'ArrowDown') setActive(shown >= last ? 0 : shown + 1);
+    else if (event.key === 'ArrowUp') setActive(shown <= 0 ? last : shown - 1);
+    else if (event.key === 'Home') setActive(0);
+    else if (event.key === 'End') setActive(last);
+    else if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) close('enter');
+    else if (event.key === 'Enter') {
+      const choice = choices[shown];
+      if (choice !== undefined) take(choice);
+    } else if (event.key === 'Tab') {
+      // A cell's picker has one place for the focus: Tab saves and leaves it, to the cell the List walks to next (spec §5).
+      close(event.shiftKey ? 'shift-tab' : 'tab');
+    } else return;
+    event.preventDefault();
+  };
+  useEffect(() => {
+    if (!open) tell(ended.current);
+  }, [open]);
+  // The active choice stays in sight as the arrows walk a long list (jsdom draws no layout, so it may lack the call).
+  useEffect(() => {
+    const option = document.getElementById(optionId(shown));
+    if (typeof option?.scrollIntoView === 'function') option.scrollIntoView({ block: 'nearest' });
+  }, [shown]);
+
+  const firstId = chosen[0];
+  const activeChoice = choices[shown];
+  const failed = said?.alert === true ? said.words : '';
+  const noted =
+    said !== null && !said.alert
+      ? said.words
+      : ((activeChoice === undefined ? null : offWhy(activeChoice)) ??
+        (full ? t('projects.labels.full', { count: LABELS_PER_ITEM_MAX }) : ''));
+  return (
+    <Popover.Root
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) close(ended.current);
+      }}
+    >
+      <Popover.Trigger asChild>{trigger}</Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content
+          align="start"
+          side="bottom"
+          sideOffset={4}
+          collisionPadding={8}
+          aria-label={label}
+          {...{ [CELL_EDITOR]: '' }}
+          onEscapeKeyDown={() => {
+            ended.current = 'escape';
+          }}
+          onInteractOutside={(event) => {
+            if (making !== null) event.preventDefault();
+          }}
+          // The List puts the focus back on the cell (or where the person pressed), never on the anchor.
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+          }}
+          className={cn(menuCard, 'flex w-tip flex-col')}
+        >
+          <input
+            type="text"
+            role="combobox"
+            aria-label={label}
+            aria-expanded="true"
+            aria-controls={listId}
+            aria-autocomplete="list"
+            aria-describedby={`${sayId} ${alertId}`}
+            aria-activedescendant={choices.length === 0 ? undefined : optionId(shown)}
+            placeholder={t('projects.labels.find')}
+            value={typed}
+            autoComplete="off"
+            spellCheck={false}
+            onChange={(event) => {
+              setTyped(event.target.value);
+              setActive(0);
+              // What was said of the last name stands until another is typed; a make under way keeps its words.
+              if (making === null) setSaid(null);
+            }}
+            onKeyDown={onKeyDown}
+            className="mb-1 h-control w-full rounded-md bg-transparent px-3 text-control text-ink outline-none placeholder:text-ink-tertiary"
+          />
+          <div className="mx-2 mb-1 h-hair bg-table-divider" />
+          <ul
+            id={listId}
+            role="listbox"
+            aria-label={label}
+            aria-multiselectable="true"
+            className="m-0 max-h-palette-list list-none overflow-y-auto p-0"
+          >
+            {choices.map((choice, at) => {
+              const why = offWhy(choice);
+              const ticked = choice.kind === 'label' && chosen.includes(choice.label.id);
+              return (
+                <li
+                  key={choice.kind === 'label' ? choice.label.id : 'create'}
+                  id={optionId(at)}
+                  role="option"
+                  aria-selected={choice.kind === 'label' ? ticked : undefined}
+                  aria-disabled={why === null ? undefined : true}
+                  data-disabled={why === null ? undefined : ''}
+                  data-highlighted={at === shown ? '' : undefined}
+                  {...(why === null ? {} : { title: why })}
+                  onPointerMove={() => {
+                    if (at !== shown) setActive(at);
+                  }}
+                  // The field keeps the focus: a press ticks without taking it.
+                  onPointerDown={(event) => {
+                    event.preventDefault();
+                  }}
+                  onClick={() => {
+                    take(choice);
+                  }}
+                  className={cn(workMenuItemClasses, why === null && 'text-ink')}
+                >
+                  {choice.kind === 'label' ? (
+                    <>
+                      <Tick ticked={ticked} />
+                      <LabelDot hue={hueOfTone(choice.label.tone)} />
+                      <span className="min-w-0 flex-1 truncate">{choice.label.name}</span>
+                      {choice.label.id === firstId && chosen.length > 1 ? (
+                        <span className="shrink-0 text-pill-small text-ink-tertiary">
+                          {t('projects.labels.first')}
+                        </span>
+                      ) : null}
+                    </>
+                  ) : (
+                    <>
+                      <WorkGlyph name="plus" className="text-ink-tertiary" />
+                      <span className="min-w-0 flex-1 truncate">
+                        {t('projects.labels.create', { name: choice.name })}
+                      </span>
+                    </>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          {choices.length === 0 ? (
+            <p className="m-0 px-3 py-2 text-control text-ink-tertiary">
+              {t(labels.length === 0 ? 'projects.labels.none' : 'projects.picker.none')}
+            </p>
+          ) : null}
+          {/*
+            Two lines kept in the page, read with the field: a role that changes on a node already there is not reliably said.
+            The status says what making a label came to, else why the active choice is off, else that the item wears the most.
+            Empty, each stays rendered with no height, so a line put in it is said.
+          */}
+          <p
+            id={sayId}
+            role="status"
+            className="m-0 px-3 py-1 text-fine text-ink-tertiary empty:py-0"
+          >
+            {noted}
+          </p>
+          <p
+            id={alertId}
+            role="alert"
+            className="m-0 px-3 py-1 text-fine text-danger-text empty:py-0"
+          >
+            {failed}
+          </p>
+          <div className="mt-1 flex items-center justify-between gap-2 border-t-hairline border-table-divider px-2 pt-1">
+            <span className="text-fine text-ink-tertiary tabular-nums">
+              {t('projects.labels.chosen', { count: chosen.length })}
+            </span>
+            <WorkButton
+              height="small"
+              press="grown"
+              disabled={making !== null}
+              // The field keeps the focus until Done ends it: a press here is the end, not a stop on the way.
+              onPointerDown={(event) => {
+                event.preventDefault();
+              }}
+              onClick={() => {
+                close('enter');
+              }}
+            >
+              {t('projects.labels.done')}
+              <Kbd>Mod+Enter</Kbd>
+            </WorkButton>
+          </div>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+};

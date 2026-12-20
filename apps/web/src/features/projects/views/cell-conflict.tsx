@@ -7,7 +7,7 @@
 import * as Popover from '@radix-ui/react-popover';
 import { useId, useRef } from 'react';
 import { lengthPx } from '@purlay/tokens';
-import type { SnapshotItem } from '@purlay/types';
+import { labelsWorn, type SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import type { Locale, Translate } from '../../../i18n/types';
 import { cn } from '../../../ui/cn';
@@ -29,7 +29,7 @@ export interface ConflictWords {
 const valueOf = (
   t: Translate,
   locale: Locale,
-  work: Pick<ProjectWork, 'project' | 'members'>,
+  work: Pick<ProjectWork, 'project' | 'members' | 'labels'>,
   column: EditableColumn,
   item: SnapshotItem,
 ): string | null => {
@@ -51,6 +51,10 @@ const valueOf = (
       return item.priority === 'none' ? null : t(`projects.priority.${item.priority}`);
     case 'estimate':
       return item.estimateMinutes === null ? null : timeWords(t, item.estimateMinutes);
+    case 'labels': {
+      const names = labelsWorn(item, work.labels).map((label) => label.name);
+      return names.length === 0 ? null : names.join(', ');
+    }
   }
 };
 
@@ -61,7 +65,7 @@ const valueOf = (
 export const conflictWords = (
   t: Translate,
   locale: Locale,
-  work: Pick<ProjectWork, 'project' | 'members'>,
+  work: Pick<ProjectWork, 'project' | 'members' | 'labels'>,
   column: EditableColumn,
   by: { readonly displayName: string } | null,
   current: SnapshotItem,

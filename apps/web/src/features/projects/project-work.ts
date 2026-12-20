@@ -9,10 +9,13 @@ import {
   WORK_ITEM_DEPTH_MAX,
   filterClauses,
   itemKeyOf,
+  labelPlacesOf,
   matchesFilter,
+  wearsAnyOf,
   type ItemFilter,
   type LinkedItem,
   type ProjectDetail,
+  type ProjectLabel,
   type SnapshotItem,
   type WorkItemLink,
 } from '@purlay/types';
@@ -820,16 +823,24 @@ export const itemsShown = (
     readonly isWork: (item: SnapshotItem) => boolean;
     /** The blocked items (`blocking.ts`), which Blocked only keeps (`filter.blocked`). */
     readonly blocked?: { readonly has: (id: string) => boolean };
+    /** The project's labels in its order, which the items' `labelRefs` count into: what a labels clause is read against. */
+    readonly labels?: readonly Pick<ProjectLabel, 'id'>[];
   },
 ): readonly SnapshotItem[] => {
   const words = searchFold(asked.query.trim());
   const filter = asked.filter ?? {};
   const filtering = asked.only !== null || filterClauses(filter) > 0;
   if (words === '' && !filtering) return items;
+  // The asked labels' places, read once for the pass: a row says its labels by place (D-439).
+  const labelPlaces =
+    filter.labels === undefined || filter.labels.length === 0
+      ? null
+      : labelPlacesOf(filter.labels, asked.labels ?? []);
   const passes = (item: SnapshotItem): boolean => {
     if (filtering && !asked.isWork(item)) return false;
     if (!matchesFilter(item, filter)) return false;
     if (filter.blocked === true && asked.blocked?.has(item.id) !== true) return false;
+    if (labelPlaces !== null && !wearsAnyOf(item, labelPlaces)) return false;
     if (asked.only === 'mine' && item.assigneeId !== asked.me) return false;
     if (asked.only === 'overdue' && !isOverdue(item, asked.today)) return false;
     if (words === '') return true;

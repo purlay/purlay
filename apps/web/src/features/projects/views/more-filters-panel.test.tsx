@@ -4,6 +4,7 @@
  */
 import { afterEach, describe, expect, test } from 'bun:test';
 import { within } from '@testing-library/react';
+import type { ProjectSnapshot } from '@purlay/types';
 import { typeDay } from '../../../testing/date';
 import { installDom } from '../../../testing/dom';
 import { IDS, NO_PROFILE, aUser } from '../../../testing/fixtures';
@@ -221,6 +222,67 @@ describe('More filters… beyond its first choices', () => {
     ).toBe('true');
     expect(within(panel).getByRole('button', { name: '1 more person' })).toBeDefined();
     await leave(world);
+  });
+
+  describe('Labels (D-439)', () => {
+    const EIGHT = Array.from({ length: 8 }, (_, at) => ({
+      id: id(950 + at),
+      name: `Etiket ${String(at + 1)}`,
+      tone: 'neutral' as const,
+    }));
+    // Raf montajı wears the eighth label only: the one past the six listed first.
+    const worn = ITEMS.map((each) => (each.id === id(6) ? { ...each, labelRefs: [7] } : each));
+    const withEight = {
+      projectSnapshot: (): Promise<ProjectSnapshot> =>
+        Promise.resolve({ projectId: PROJECT.id, items: [...worn], labels: [...EIGHT] }),
+    };
+    const labelsOf = (panel: HTMLElement): string[] =>
+      within(
+        panel.querySelector<HTMLElement>('[data-filter-section][aria-label="Labels"]') ??
+          document.body,
+      )
+        .getAllByRole('checkbox')
+        .map((each) => each.textContent);
+
+    test('six are listed with “2 more labels”, which lists the rest; one ticked keeps the items wearing it, and ticked again lets them all back', async () => {
+      const world = await open({ over: withEight });
+      const panel = await moreFilters(world);
+      expect(labelsOf(panel)).toEqual(EIGHT.slice(0, 6).map((label) => label.name));
+      await person().click(within(panel).getByRole('button', { name: '2 more labels' }));
+      expect(labelsOf(panel)).toHaveLength(8);
+      await person().click(within(panel).getByRole('checkbox', { name: 'Etiket 8' }));
+      await settle();
+      expect(world.here()).toContain(`label=${EIGHT[7]?.id ?? ''}`);
+      expect(shownRows(world)).toEqual([
+        expect.stringContaining('Raf montajı') as unknown as string,
+      ]);
+      await person().click(within(panel).getByRole('checkbox', { name: 'Etiket 8' }));
+      await settle();
+      expect(world.here()).not.toContain('label=');
+      expect(shownRows(world).length).toBeGreaterThan(1);
+      await leave(world);
+    });
+
+    test('a label beyond the first six that is already chosen is listed from the start', async () => {
+      const world = await open({ over: withEight, path: `?label=${EIGHT[7]?.id ?? ''}` });
+      const panel = await moreFilters(world);
+      expect(labelsOf(panel)).toEqual([
+        ...EIGHT.slice(0, 6).map((label) => label.name),
+        'Etiket 8',
+      ]);
+      expect(
+        within(panel).getByRole('checkbox', { name: 'Etiket 8' }).getAttribute('aria-checked'),
+      ).toBe('true');
+      expect(within(panel).getByRole('button', { name: '1 more label' })).toBeDefined();
+      await leave(world);
+    });
+
+    test('a project with no labels has no Labels section', async () => {
+      const world = await open();
+      const panel = await moreFilters(world);
+      expect(panel.querySelector('[data-filter-section][aria-label="Labels"]')).toBeNull();
+      await leave(world);
+    });
   });
 
   test('a priority is a choice of its own, kept in the address and taken back by choosing it again', async () => {

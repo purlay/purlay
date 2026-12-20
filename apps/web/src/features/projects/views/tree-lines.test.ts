@@ -82,6 +82,7 @@ const words: GroupWords = {
   noStage: 'Aşamasız',
   noPriority: 'Öncelik yok',
   noDue: 'Son tarihi yok',
+  noLabel: 'Etiketsiz',
   priority: { urgent: 'Acil', high: 'Yüksek', medium: 'Orta', low: 'Düşük' },
   due: {
     overdue: 'Gecikmiş',
@@ -98,6 +99,7 @@ const workOf = (items: readonly SnapshotItem[], over: Partial<ProjectWork> = {})
     project,
     items,
     members: [],
+    labels: [],
     rights: { edit: true, containers: true },
     today: '2026-12-03',
     notes: new Map(),
@@ -413,6 +415,50 @@ describe('the List grouped by priority and by due, and folded (D-445)', () => {
       ['next_week', 'neutral'],
       ['earlier', 'neutral'],
       ['none', 'neutral'],
+    ]);
+  });
+
+  test('by label: under the first label, in the project’s order, its tone’s dot; no label last', () => {
+    const labels = [
+      { id: 'label-site', name: 'Şantiye', tone: 'teal' },
+      { id: 'label-istanbul', name: 'İstanbul', tone: 'blue' },
+    ] as const;
+    const worn: Readonly<Record<string, number[]>> = {
+      'high-today': [1, 0],
+      'none-done': [0],
+      'low-next': [1],
+    };
+    const labelled = work.map((each) => {
+      const labelRefs = worn[each.id];
+      return labelRefs === undefined ? each : { ...each, labelRefs };
+    });
+    const lines = linesOf(
+      workOf(labelled, { labels }),
+      { ...ungrouped, grouping: 'label' },
+      buildTree(labelled, BY_CREATED, compare),
+      new Set(),
+      compare,
+      words,
+      true,
+      'me',
+      new Set(),
+    );
+    expect(shapeOf(lines)).toEqual([
+      'group:Şantiye:1',
+      'item:none-done:1:last',
+      'group:İstanbul:2',
+      'item:high-today:1',
+      'item:low-next:1:last',
+      'group:Etiketsiz:2',
+      'item:urgent-late:1',
+      'item:urgent-undated:1:last',
+    ]);
+    expect(
+      lines.flatMap((line) => (line.kind === 'group' ? [[line.fold, line.hue, line.mark]] : [])),
+    ).toEqual([
+      ['label-site', 'teal', { kind: 'dot' }],
+      ['label-istanbul', 'blue', { kind: 'dot' }],
+      ['none', 'neutral', null],
     ]);
   });
 

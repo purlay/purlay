@@ -28,7 +28,8 @@ export const BOARD_FIELDS: readonly ViewField[] = [
 ];
 
 /**
- * What a view hides when it says nothing: the List's columns its model does not show (Start and the who-and-when columns, D-433),
+ * What a view hides when it says nothing: the List's columns its model does not show (Start, Labels and the who-and-when columns,
+ * D-433, D-439),
  * sorted as an address writes a list. No Board card line is among them, so a Board shows every line until one is hidden.
  */
 export const DEFAULT_HIDDEN: readonly string[] = [...LIST_COLUMNS.values()]

@@ -67,8 +67,8 @@ const DUE_SOON = view(1, {
   definition: { v: 1, sort: 'due', only: 'overdue' },
 });
 const MINE = view(2, { name: 'Benim işlerim', definition: { v: 1, only: 'mine' } });
-/** The default hidden set of a List view saved before the column model: Start and Estimate kept out of it (D-433). */
-const OLD_LIST_HIDDEN = ['createdBy', 'edited', 'editedBy', 'estimate', 'start'];
+/** The default hidden set of a List view saved before the column model: Start, Estimate and Labels kept out of it (D-433, D-439). */
+const OLD_LIST_HIDDEN = ['createdBy', 'edited', 'editedBy', 'estimate', 'labels', 'start'];
 /** What this build writes for a List view's columns at their standard order: always written (D-433). */
 const STANDARD_COLUMNS = { order: [...STANDARD_ORDER] };
 
@@ -308,14 +308,15 @@ describe('the views bar (G1.V)', () => {
           { key: 'due', dir: 'desc' },
           { key: 'title', dir: 'asc' },
         ],
-        columns: { order: ['title', 'due'], widths: { title: 440 } },
+        columns: { order: ['title', 'due', 'stickers'], widths: { title: 440 } },
       },
     });
     const world = await open({
       path: `?view=${later.id}&sort=title`,
       over: { projectViews: () => Promise.resolve(answer([later])) },
     });
-    // What this build draws of it: its chain of sorts (D-432); the columns and the grouping stay stored, unsaved over.
+    // What this build draws of it: its chain of sorts (D-432) and the grouping by labels (D-439); the column it has none for
+    // stays stored, unsaved over.
     expect(currentOf(world)).toBe('Triage, Modified');
     const main = within(world.main());
     expect(main.queryByRole('button', { name: 'Save view' })).toBeNull();
@@ -391,7 +392,7 @@ describe('the views bar (G1.V)', () => {
       updatedAt: '2026-12-18T09:00:00.000Z',
       definition: {
         v: 1,
-        fields: { hidden: ['createdBy', 'edited', 'editedBy'] },
+        fields: { hidden: ['createdBy', 'edited', 'editedBy', 'labels'] },
         columns: {
           order: [
             'title',
@@ -401,6 +402,7 @@ describe('the views bar (G1.V)', () => {
             'start',
             'priority',
             'estimate',
+            'labels',
             'createdBy',
             'editedBy',
             'edited',
@@ -448,6 +450,7 @@ describe('the views bar (G1.V)', () => {
             'start',
             'priority',
             'estimate',
+            'labels',
             'createdBy',
             'editedBy',
             'edited',

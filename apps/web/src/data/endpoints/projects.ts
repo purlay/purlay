@@ -5,6 +5,7 @@ import {
   ProjectDashboard,
   ProjectEventPageReceived,
   ProjectDetail,
+  ProjectLabel,
   ProjectOverview,
   ProjectPage,
   ProjectSnapshot,
@@ -20,6 +21,7 @@ import {
   MyWorkPage,
   PlacedMyWork,
   PlacedMyWorkBulk,
+  type CreateProjectLabelRequest,
   type CreateProjectRequest,
   type MyWorkQuery,
   type PlaceMyWorkBulkRequest,
@@ -148,6 +150,15 @@ export interface ProjectsApi {
     projectId: string,
     signal?: AbortSignal,
   ) => Promise<ProjectViewsReceived>;
+  /**
+   * A new label of the project, last in its order (D-439); the same id again answers the label it made, so a make sent twice
+   * makes one.
+   */
+  readonly createLabel: (
+    workspaceId: string,
+    projectId: string,
+    input: CreateProjectLabelRequest,
+  ) => Promise<ProjectLabel>;
   /** A new view, last in its part; the same id again answers the view it made (an undone delete makes it again). */
   readonly createSavedView: (
     workspaceId: string,
@@ -404,6 +415,13 @@ export const createProjectsApi = (http: Http): ProjectsApi => ({
       viewsPath(workspaceId, projectId),
       ProjectViewsReceived,
       options({}, signal),
+    ),
+  createLabel: (workspaceId, projectId, input) =>
+    http.request(
+      'POST',
+      `${projectPath(workspaceId, projectId)}/labels`,
+      ProjectLabel,
+      options({ body: input }),
     ),
   createSavedView: (workspaceId, projectId, input) =>
     http.request(

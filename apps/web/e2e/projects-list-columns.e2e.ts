@@ -59,7 +59,7 @@ test.describe('the List’s columns (D-433)', () => {
       'Estimate',
     ]);
 
-    const button = page.getByRole('main').getByRole('button', { name: 'Fields 5 of 9 shown' });
+    const button = page.getByRole('main').getByRole('button', { name: 'Fields 5 of 10 shown' });
     await button.click();
     const fields = fieldsOf(page);
     await fields.getByRole('checkbox', { name: 'Start' }).click();
@@ -132,6 +132,7 @@ test.describe('the List’s columns (D-433)', () => {
         'status',
         'priority',
         'estimate',
+        'labels',
         'createdBy',
         'editedBy',
         'edited',

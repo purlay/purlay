@@ -179,6 +179,7 @@ test.describe('the List’s sorts (D-432)', () => {
           'due',
           'priority',
           'estimate',
+          'labels',
           'createdBy',
           'editedBy',
           'edited',

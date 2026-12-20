@@ -15,6 +15,7 @@ import {
 import type { ProjectSnapshot, SnapshotItem, WorkItem } from '@purlay/types';
 import { keys } from '../../data/keys';
 import {
+  addLabelToSnapshot,
   patchSnapshot,
   projectSnapshotKey,
   removeFromSnapshot,
@@ -192,6 +193,50 @@ describe('a project’s snapshot in the cache', () => {
     const client = seeded();
     patchSnapshot(client, WORKSPACE, OTHER_PROJECT, row(9));
     expect(titles(client)).toEqual(['Item 1', 'Item 2', 'Item 4']);
+    expect(client.getQueryData(projectSnapshotKey(WORKSPACE, OTHER_PROJECT))).toBeUndefined();
+  });
+});
+
+describe('a label made, in the held snapshot (D-439)', () => {
+  const acil = { id: id(500), name: 'Acil', tone: 'red' } as const;
+  const izmir = { id: id(501), name: 'İzmir', tone: 'teal' } as const;
+  const labelsOf = (client: QueryClient): readonly string[] =>
+    client
+      .getQueryData<ProjectSnapshot>(projectSnapshotKey(WORKSPACE, PROJECT))
+      ?.labels?.map((label) => label.name) ?? [];
+
+  test('goes last, so every place an item counts stays; made again, it is there once', () => {
+    const client = seeded();
+    addLabelToSnapshot(client, WORKSPACE, PROJECT, acil);
+    addLabelToSnapshot(client, WORKSPACE, PROJECT, izmir);
+    addLabelToSnapshot(client, WORKSPACE, PROJECT, acil);
+    expect(labelsOf(client)).toEqual(['Acil', 'İzmir']);
+    expect(titles(client)).toEqual(['Item 1', 'Item 2', 'Item 4']);
+  });
+
+  test('a read of the snapshot under way is cancelled, so its older answer cannot take the label back out', async () => {
+    const client = seeded();
+    const key = projectSnapshotKey(WORKSPACE, PROJECT);
+    let answerOld: (snapshot: ProjectSnapshot) => void = () => undefined;
+    const reading = client
+      .query({
+        queryKey: key,
+        queryFn: () =>
+          new Promise<ProjectSnapshot>((resolve) => {
+            answerOld = resolve;
+          }),
+        staleTime: 0,
+      })
+      .catch(() => undefined);
+    addLabelToSnapshot(client, WORKSPACE, PROJECT, izmir);
+    answerOld({ projectId: PROJECT, items: [row(1)], labels: [] });
+    await reading;
+    expect(labelsOf(client)).toEqual(['İzmir']);
+  });
+
+  test('nothing is held for a project never read', () => {
+    const client = seeded();
+    addLabelToSnapshot(client, WORKSPACE, OTHER_PROJECT, acil);
     expect(client.getQueryData(projectSnapshotKey(WORKSPACE, OTHER_PROJECT))).toBeUndefined();
   });
 });

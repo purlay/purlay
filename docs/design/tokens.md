@@ -248,7 +248,7 @@ record that allows it and names it.
 | `overscan-rows` | constant | 4, 6 rows | How many rows a window draws past its edge: a count, which places rows at their token heights. | D-401 | 7 |
 | `new-row-tint` | constant | 1200ms | The new row’s tint fades over 1.2s; no step holds it. Its motion moves onto the tokens in polish round 2’s motion PR. | D-401 | 1 |
 | `lifted-row-opacity` | constant | 0.96 | A dragged row’s opacity, kept in a constant; it moves into the opacity family (`cssVar`) in a follow-up. | D-401 | 1 |
-| `popover-placement` | raw-value | 4, 6, 8 px off the trigger; 8 or 16 px from the viewport edge | Radix places a menu, a popover and a tooltip by a number of px and takes no custom property. Found by the scanner’s new reach (any numeric attribute is judged now); reading them from lengthPx is the follow-up. | D-401 | 32 |
+| `popover-placement` | raw-value | 4, 6, 8 px off the trigger; 8 or 16 px from the viewport edge | Radix places a menu, a popover and a tooltip by a number of px and takes no custom property. Found by the scanner’s new reach (any numeric attribute is judged now); reading them from lengthPx is the follow-up. | D-401 | 34 |
 | `feed-motion-class` | not-understood | `animate-feed-${movement}` | The chat feed’s arrival motion picks its animation class by name at runtime, through classList, which no gate read before. Found by the scanner’s new reach; a table of whole class names replaces it in a follow-up. | D-401 | 1 |
 | `burn-up-label-offsets` | raw-value | 4, 8 and 16 off a point or the plot | The burn-up chart’s labels sit a few px off the point or the plot they name, in the chart’s own SVG space. | D-401 | 10 |
 | `burn-up-margins` | constant | margins 10, 26, 34; right 64 or 140; the tip 70 above | The burn-up chart’s plot margins and its tip’s offset, in the chart’s own SVG space. | D-401 | 4 |
@@ -259,7 +259,7 @@ record that allows it and names it.
 | `soft-control-edge` | contrast | 1.67–1.89:1 in light (3:1 and over in dark and midnight) | A control’s resting edge in the light theme is soft by design (D-247): the field’s fill and its label say it is a control, which WCAG 1.4.11 accepts when the boundary is not the only cue. It was held to 1.6 in pairs.ts; the floor is 3:1 now, so the soft edge is a decision the owner sees here instead of a lower number in a table. | D-401 | 6 |
 | `composer-focus-edge` | contrast | 1.65–2.77:1 | The focused composer’s edge is a neutral grey a step firmer than at rest; the caret is the other focus cue. It was held to 1.6 in pairs.ts; under the 3:1 floor it is a named exception until the composer’s focus is reviewed. | D-401 | 12 |
 | `calendar-week-columns` | calc-factor | one seventh of a week's width | A Calendar week has seven days (D-406): the divisor is a count of columns, not a length. A chip placed across the week counts its days in this width, so its place follows the week's width without a measurement. | D-406 | 1 |
-| `list-column-bounds` | constant | each column's least and most width in px; Item's 40 % of the frame | The List table spec's resize bounds per column (its defaults are the size-list-* tokens) and the pinned Item's cap: limits a width is clamped to, not drawn lengths. | D-433 | 2 |
+| `list-column-bounds` | constant | each column's least and most width in px; Item's 40 % of the frame; Item's 328 px beside Labels | The List table spec's resize bounds per column (its defaults are the size-list-* tokens) and the pinned Item's cap: limits a width is clamped to, not drawn lengths. Item's standard width while Labels is shown (D-439) is the spec's figure that keeps the launch set and Labels inside a 1440 window's frame. | D-433 | 3 |
 | `list-column-width-step-large` | constant | 32 px, a bigger step of a column's width | Shift+← → in Width… and the column menu's Narrower and Wider change a width by eight of the 4 px steps a width snaps to: an amount a width is changed by, not a drawn length. | D-440 | 1 |
 | `fields-word-below-desk` | raw-value | the word Fields out of sight below a desk | Below 1360 px the Fields button draws its glyph and count alone; its word stays its accessible name's start (WCAG 2.5.3), so it is clipped, not removed. | D-433 | 1 |
 
@@ -503,6 +503,8 @@ record that allows it and names it.
 - `raw-value collisionPadding={8} in Tooltip`
 - `raw-value sideOffset={4} in FieldsPopover`
 - `raw-value collisionPadding={8} in FieldsPopover`
+- `raw-value sideOffset={4} in LabelPicker`
+- `raw-value collisionPadding={8} in LabelPicker`
 
 ### `feed-motion-class`
 
@@ -588,8 +590,9 @@ record that allows it and names it.
 
 ### `list-column-bounds`
 
-- `COLUMNS holds 44 64 80 96 140 160 180 240 280 720 in columnTemplate`
+- `COLUMNS holds 44 64 80 96 140 160 180 240 280 360 720 in columnTemplate`
 - `ITEM_PINNED_SHARE = 0.4 in columnTemplate`
+- `ITEM_WIDTH_BESIDE_LABELS = 328 in columnTemplate`
 
 ### `list-column-width-step-large`
 

@@ -21,6 +21,7 @@ import type {
   LinkedItem,
   WorkItemLink,
   ProjectDetail,
+  ProjectLabel,
   SnapshotItem,
   UpdateWorkItemRequest,
   WorkspaceMember,
@@ -87,6 +88,7 @@ export type ItemChange = (
       | 'startsOn'
       | 'dueOn'
       | 'estimateMinutes'
+      | 'labelRefs'
       | 'parentId'
       | 'rank'
     >
@@ -169,6 +171,11 @@ export interface ProjectWork {
   /** The snapshot's links and the items at their far ends, which a block's refusal names its items from (D-378). */
   readonly links: readonly WorkItemLink[];
   readonly linkedItems: readonly LinkedItem[];
+  /**
+   * The project's labels in its order (D-439), which the items' `labelRefs` count into; none for a project with none, and for
+   * No project, whose items wear none. The same list until a label is made, renamed or taken away.
+   */
+  readonly labels: readonly ProjectLabel[];
 }
 
 /** How the address asks a view to show the items: grouped, sorted, and the item open in the panel. */
@@ -311,6 +318,7 @@ export const GROUPINGS: readonly TreeGrouping[] = [
   'stage',
   'priority',
   'due',
+  'label',
 ];
 /** The grouping an address names (`?group=`), none for anything else. */
 export const groupingIn = (search: string): TreeGrouping | null => {

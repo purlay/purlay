@@ -14,7 +14,7 @@ import {
   type TreeRow,
   type WorkItemPriority,
 } from '@purlay/types';
-import { priorityHue, type Hue } from '../parts/pill';
+import { hueOfTone, priorityHue, type Hue } from '../parts/pill';
 import { isContainer, isOverdue, isWork, type StageProgress } from '../project-work';
 import type { BlockedRefusal, Note, ProjectWork, WorkView } from './project-views';
 import { lookOf } from './row-parts';
@@ -56,13 +56,14 @@ export type Line =
     };
 
 /**
- * What a group's pill draws before its words: its status's glyph, a person or a stage's flag, a priority's mark; none for a
- * due group and the heading of items in no stage.
+ * What a group's pill draws before its words: its status's glyph, a person or a stage's flag, a priority's mark, a label's dot
+ * in its tone (the pill's hue); none for a due group, the heading of items in no stage and of items with no label.
  */
 type GroupMark =
   | { readonly kind: 'status'; readonly statusId: string }
   | { readonly kind: 'glyph'; readonly glyph: 'user' | 'flag' }
   | { readonly kind: 'priority'; readonly priority: WorkItemPriority }
+  | { readonly kind: 'dot' }
   | null;
 
 /** A group's heading (D-445): its pill, what its work comes to, and whether its items are shown. */
@@ -210,6 +211,7 @@ export interface GroupWords {
   readonly noStage: string;
   readonly noPriority: string;
   readonly noDue: string;
+  readonly noLabel: string;
   readonly priority: Readonly<Record<Exclude<WorkItemPriority, 'none'>, string>>;
   readonly due: Readonly<Record<DueBucket, string>>;
 }
@@ -427,7 +429,7 @@ export interface DrawnGroup {
  * group of a List of 5 000 sorts nothing again.
  */
 export const groupsOf = (
-  work: Pick<ProjectWork, 'project' | 'items' | 'members' | 'today'>,
+  work: Pick<ProjectWork, 'project' | 'items' | 'members' | 'today' | 'labels'>,
   grouping: TreeGrouping,
   sort: WorkView['sort'],
   tree: ItemTree,
@@ -453,7 +455,9 @@ export const groupsOf = (
           ? PRIORITY_GROUPS
           : grouping === 'due'
             ? DUE_BUCKETS
-            : tree.roots.map((root) => root.id);
+            : grouping === 'label'
+              ? work.labels.map((label) => label.id)
+              : tree.roots.map((root) => root.id);
   // Grouped across levels, a group holds work only: a stage is never a row, nor counted, under a status or a person (G0 M2).
   // (Grouped by stage, a stage heads its group and is no row there either; its items are found under it through the stages.)
   const workItems =
@@ -464,6 +468,7 @@ export const groupsOf = (
     order,
     isStage: (item) => isContainer(work.project, item),
     today: work.today,
+    labels: work.labels,
   });
   return groups.map((group) => ({
     line: {
@@ -483,7 +488,7 @@ export const groupsOf = (
 
 /** A group heading's title, hue and mark, by its grouping and key (`null`: the group of none). */
 const headingOf = (
-  work: Pick<ProjectWork, 'project' | 'members'>,
+  work: Pick<ProjectWork, 'project' | 'members' | 'labels'>,
   grouping: TreeGrouping,
   key: string | null,
   tree: ItemTree,
@@ -525,6 +530,12 @@ const headingOf = (
         hue: bucket === 'overdue' ? 'red' : bucket === 'today' ? 'amber' : 'neutral',
         mark: null,
       };
+    }
+    case 'label': {
+      const label = key === null ? undefined : work.labels.find((each) => each.id === key);
+      return label === undefined
+        ? { title: words.noLabel, hue: 'neutral', mark: null }
+        : { title: label.name, hue: hueOfTone(label.tone), mark: { kind: 'dot' } };
     }
     case 'stage':
       return {

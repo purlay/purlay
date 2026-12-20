@@ -5,11 +5,14 @@ const STATUS = '0199155c-8100-7b7f-8c11-2a4d3f9e1b01';
 const GONE_STATUS = '0199155c-8100-7b7f-8c11-2a4d3f9e1b02';
 const TYPE = '0199155c-8100-7b7f-8c11-2a4d3f9e1b03';
 const ADA = '0199155c-8100-7b7f-8c11-2a4d3f9e1b04';
+const LABEL = '0199155c-8100-7b7f-8c11-2a4d3f9e1b05';
+const GONE_LABEL = '0199155c-8100-7b7f-8c11-2a4d3f9e1b06';
 
 const KNOWN: KnownValues = {
   statuses: new Set([STATUS]),
   types: new Set([TYPE]),
   people: new Set([ADA]),
+  labels: new Set([LABEL]),
 };
 
 describe('More filters in the address (design §6.34)', () => {
@@ -19,13 +22,14 @@ describe('More filters in the address (design §6.34)', () => {
   });
 
   test('every clause read from the address, and written back the same', () => {
-    const search = `?status=${STATUS},${GONE_STATUS}&assignee=${ADA},none&priority=urgent,high&type=${TYPE}&due=between:2026-12-01..2026-12-20&done=hide&blocked=1`;
+    const search = `?status=${STATUS},${GONE_STATUS}&assignee=${ADA},none&priority=urgent,high&type=${TYPE}&label=${LABEL},${GONE_LABEL}&due=between:2026-12-01..2026-12-20&done=hide&blocked=1`;
     const filter = filterIn(search);
     expect(filter).toEqual({
       statuses: [STATUS, GONE_STATUS],
       assignees: [ADA, null],
       priorities: ['urgent', 'high'],
       types: [TYPE],
+      labels: [LABEL, GONE_LABEL],
       due: { kind: 'between', from: '2026-12-01', to: '2026-12-20' },
       hideFinished: true,
       blocked: true,
@@ -48,6 +52,8 @@ describe('More filters in the address (design §6.34)', () => {
     expect(filterIn('?priority=critical,high')).toEqual({ priorities: ['high'] });
     expect(filterIn('?done=show')).toEqual({});
     expect(filterIn('?status=not-an-id')).toEqual({});
+    // A label has no "none": an item wearing no label is found by not filtering on labels.
+    expect(filterIn('?label=none')).toEqual({});
   });
 
   test('an empty filter clears every parameter it owns', () => {
@@ -56,6 +62,7 @@ describe('More filters in the address (design §6.34)', () => {
       assignee: null,
       priority: null,
       type: null,
+      label: null,
       due: null,
       done: null,
       blocked: null,
@@ -71,12 +78,19 @@ describe('More filters in the address (design §6.34)', () => {
     expect(gone).toEqual({ filter: { types: [TYPE] }, dropped: true });
     const nobody = knownFilter(filterIn('?assignee=0199155c-8100-7b7f-8c11-2a4d3f9e1b99'), KNOWN);
     expect(nobody).toEqual({ filter: {}, dropped: true });
+    const label = knownFilter(filterIn(`?label=${LABEL},${GONE_LABEL}&priority=high`), KNOWN);
+    expect(label).toEqual({ filter: { priorities: ['high'], labels: [LABEL] }, dropped: true });
   });
 
-  test('the people are not judged before they are read', () => {
+  test('the people and the labels are not judged before they are read', () => {
     const asked = filterIn('?assignee=0199155c-8100-7b7f-8c11-2a4d3f9e1b99');
     expect(knownFilter(asked, { ...KNOWN, people: null })).toEqual({
       filter: asked,
+      dropped: false,
+    });
+    const labelled = filterIn(`?label=${GONE_LABEL}`);
+    expect(knownFilter(labelled, { ...KNOWN, labels: null })).toEqual({
+      filter: labelled,
       dropped: false,
     });
   });

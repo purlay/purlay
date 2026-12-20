@@ -1,17 +1,25 @@
 /**
  * More filters… (addendum A2): a popover anchored on Filter, in the menu's look — Status, Assignee (Nobody first, four people then
- * "N more"), Priority, Type and Due — each choice applied at once and kept in the address (`more-filters.ts`); its footer clears
- * the choices and says how many items are shown. A section with one choice or none is left out. Not a side sheet: the right side
- * is the item panel's.
+ * "N more"), Priority, Type, Labels (six then "N more", D-439) and Due — each choice applied at once and kept in the address
+ * (`more-filters.ts`); its footer clears the choices and says how many items are shown. A section with one choice or none is left
+ * out. Not a side sheet: the right side is the item panel's.
  */
 import * as Popover from '@radix-ui/react-popover';
 import { useState } from 'react';
-import type { DueClause, ItemFilter, ProjectDetail, User, WorkItemPriority } from '@purlay/types';
+import type {
+  DueClause,
+  ItemFilter,
+  ProjectDetail,
+  ProjectLabel,
+  User,
+  WorkItemPriority,
+} from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { shortDay } from '../health-words';
 import { DayField } from '../parts/day-field';
 import { Face } from '../parts/face';
+import { LabelDot } from '../parts/label-chip';
 import { PRIORITIES_MOST_FIRST, PriorityMark, hueOfTone, pillLook } from '../parts/pill';
 import { StatusGlyph } from '../../../ui/status-glyph';
 import { WorkButton } from '../parts/work-button';
@@ -29,10 +37,14 @@ export interface FilterChoices {
   /** The types of work, not the containers: a stage is only ever kept above what a filter finds. */
   readonly types: ProjectDetail['types'];
   readonly people: readonly User[];
+  /** The project's labels, in its order (D-439). */
+  readonly labels: readonly ProjectLabel[];
 }
 
 /** People shown before "N more" (addendum A2). */
 const PEOPLE_AT_FIRST = 4;
+/** Labels shown before "N more": a project holds up to a hundred. */
+const LABELS_AT_FIRST = 6;
 /** An item with no priority is found by not filtering on priority: the four the design draws. */
 const PRIORITIES: readonly WorkItemPriority[] = PRIORITIES_MOST_FIRST.filter(
   (priority) => priority !== 'none',
@@ -115,6 +127,7 @@ export const MoreFiltersPanel = ({
 }): React.JSX.Element => {
   const { t, locale } = useI18n();
   const [allPeople, setAllPeople] = useState(false);
+  const [allLabels, setAllLabels] = useState(false);
   // Which day field is open: the one asked for, or the clause the address holds.
   const [asking, setAsking] = useState<'before' | 'between' | null>(null);
   const due = filter.due;
@@ -139,6 +152,11 @@ export const MoreFiltersPanel = ({
   // Nobody and the people: a section of one choice or none is left out.
   const showPeople = choices.people.length > 0;
   const showTypes = choices.types.length > 1;
+  const chosenLabels = new Set(filter.labels ?? []);
+  const labels = allLabels
+    ? choices.labels
+    : choices.labels.filter((label, at) => at < LABELS_AT_FIRST || chosenLabels.has(label.id));
+  const moreLabels = choices.labels.length - labels.length;
   const filtering = shown !== total;
   const dayWords = (kind: 'before' | 'between'): string => {
     if (due?.kind === 'before' && kind === 'before')
@@ -275,6 +293,36 @@ export const MoreFiltersPanel = ({
                 <span className="min-w-0 flex-1 truncate">{type.name}</span>
               </Check>
             ))}
+          </Section>
+        ) : null}
+        {/* An item wearing any label ticked (D-439); a project with none has no section. */}
+        {choices.labels.length > 0 ? (
+          <Section label={t('projects.list.column.labels')} first={false}>
+            {labels.map((label) => (
+              <Check
+                key={label.id}
+                checked={chosenLabels.has(label.id)}
+                onToggle={() => {
+                  onFilter(withClause(filter, 'labels', toggled(filter.labels, label.id)));
+                }}
+              >
+                <LabelDot hue={hueOfTone(label.tone)} />
+                <span className="min-w-0 flex-1 truncate">{label.name}</span>
+              </Check>
+            ))}
+            {moreLabels > 0 ? (
+              <button
+                type="button"
+                data-filter-choice=""
+                onClick={() => {
+                  setAllLabels(true);
+                }}
+                className={cn(rowClasses, 'text-ink-tertiary')}
+              >
+                <WorkGlyph name="plus" size="sm" />
+                {t('projects.filter.moreLabels', { count: moreLabels })}
+              </button>
+            ) : null}
           </Section>
         ) : null}
         <Section label={t('projects.list.column.due')} first={false}>

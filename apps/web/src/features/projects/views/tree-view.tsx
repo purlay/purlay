@@ -92,6 +92,8 @@ import {
   columnTemplate,
   drawnColumns,
   ITEM_COLUMN,
+  LABELS_COLUMN,
+  labelChipsFit,
   widthOf,
   NO_WIDTHS,
   PERSON_COLUMNS,
@@ -237,6 +239,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       new Set(PERSON_COLUMNS.filter((column) => widthOf(widths, column) <= FACES_ONLY_WIDTH)),
     [widths],
   );
+  // How many label chips a row's Labels cell draws before "+n": known from the column's width, as the faces are.
+  const labelsFit = labelChipsFit(widthOf(widths, LABELS_COLUMN));
   // The List's frame, as wide as it is drawn: the columns are pinned and capped against it (`columnTemplate`).
   const [frame, setFrame] = useState(0);
   const layout = useMemo(
@@ -301,6 +305,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       noStage: noContainerWords(t, locale, stageType(work.project)),
       noPriority: t('projects.priority.none'),
       noDue: t('projects.list.due.none'),
+      noLabel: t('projects.work.group.noLabel'),
       priority: {
         urgent: t('projects.priority.urgent'),
         high: t('projects.priority.high'),
@@ -330,6 +335,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
               items: work.items,
               members: work.members,
               today: work.today,
+              labels: work.labels,
             },
             view.grouping,
             view.sort,
@@ -345,6 +351,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       work.items,
       work.members,
       work.today,
+      work.labels,
       tree,
       sortContext,
       groupWords,
@@ -1152,13 +1159,13 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       );
       return;
     }
-    const field = fieldSave(t, locale, retry ? seen : now, save);
+    const field = fieldSave(t, locale, retry ? seen : now, save, work.labels);
     if (field === null) return;
     const key = itemKeyOf(work.project.key, now.number);
     actions.change(
       now,
       field.shown,
-      field.shown,
+      field.sent,
       (end, failure) => {
         if (end === 'accepted') {
           show({
@@ -1167,7 +1174,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
             actionLabel: t('projects.board.undo'),
             onAction: (): void => {
               const moved = itemNow(now.id);
-              if (moved !== undefined) actions.change(moved, field.back, field.back);
+              if (moved !== undefined) actions.change(moved, field.back, field.sentBack);
             },
           });
           return;
@@ -1332,10 +1339,10 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     }),
     [],
   );
-  // What a row reads of the work, and nothing else, draws the rows again.
+  // What a row reads of the work, and nothing else, draws the rows again: its labels' names and tones among it (D-439).
   const rowWork = useMemo(
     (): ProjectWork => latest.current.work,
-    [work.project, work.members, work.today, work.rights],
+    [work.project, work.members, work.today, work.rights, work.labels],
   );
   const rowContext = useMemo(
     (): RowContext => ({
@@ -1384,6 +1391,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       hidden,
       columns,
       facesOnly,
+      labelsFit,
       dayOf,
       editable,
       cellEdit,
@@ -1399,6 +1407,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       hidden,
       columns,
       facesOnly,
+      labelsFit,
       dayOf,
       editable,
       cellEdit,

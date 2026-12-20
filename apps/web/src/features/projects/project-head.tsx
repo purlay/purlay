@@ -583,6 +583,7 @@ const GROUP_GLYPH: Readonly<Record<Exclude<TreeGrouping, 'stage'>, WorkGlyphName
   assignee: 'user',
   priority: 'signal',
   due: 'calendar',
+  label: 'tag',
 };
 
 /** The group menu's choices: the stages' tree (no grouping) first, then the product's groupings across levels. */
@@ -772,6 +773,10 @@ export const ViewRow = memo(function ViewRow({
           key={choice.value ?? 'stage'}
           checked={(toolbar.grouping ?? null) === choice.value}
           mark={<WorkGlyph name={choice.glyph} className="text-ink-tertiary" />}
+          // Grouped by label, an item stands once, under its first (spec §4.4): said where the choice is made.
+          {...(choice.value === 'label'
+            ? { description: t('projects.toolbar.groupLabelFirst') }
+            : {})}
           onSelect={() => {
             toolbar.onGrouping(choice.value);
           }}

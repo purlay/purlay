@@ -9,6 +9,7 @@ import type { Translate } from '../../../i18n/types';
 import { cn } from '../../../ui/cn';
 import { StatusGlyph } from '../../../ui/status-glyph';
 import { timeWords } from '../estimate';
+import { LabelDot } from '../parts/label-chip';
 import { PriorityGlyph, pillLook, priorityGroupLook } from '../parts/pill';
 import { WorkGlyph } from '../parts/work-glyph';
 import { lookOf } from './row-parts';
@@ -98,6 +99,7 @@ const Mark = ({
   if (mark === null) return null;
   if (mark.kind === 'status') return <StatusGlyph shape={lookOf(work, mark.statusId).shape} />;
   if (mark.kind === 'glyph') return <WorkGlyph name={mark.glyph} size="xs" />;
+  if (mark.kind === 'dot') return <LabelDot hue={line.hue} />;
   if (mark.priority === 'urgent') return <span aria-hidden="true">!</span>;
   return mark.priority === 'none' ? null : (
     <PriorityGlyph priority={mark.priority} hue={line.hue} />

@@ -45,6 +45,13 @@ export const ITEM_COLUMN = 'title';
 /** The box that chooses a row: always first, 36 px, no key a view keeps. */
 const BOX_COLUMN = 'check';
 const BOX_WIDTH = lengthPx['space-9'];
+/** The item's labels (D-439): hidden until a view shows it. */
+export const LABELS_COLUMN = 'labels';
+/**
+ * Item's standard width while Labels is drawn (spec §3.2): the launch set and Labels then come to 1 036 px, within the 1 040 px
+ * frame a 1440 window gives the List, so showing Labels never scrolls the grid sideways on its own. On the 4 px step.
+ */
+const ITEM_WIDTH_BESIDE_LABELS = 328;
 
 const COLUMNS: readonly ListColumn[] = [
   {
@@ -112,6 +119,16 @@ const COLUMNS: readonly ListColumn[] = [
     shown: true,
     sortKey: 'estimate',
     end: true,
+    sinceModel: true,
+  },
+  {
+    key: LABELS_COLUMN,
+    label: 'projects.list.column.labels',
+    width: lengthPx['size-list-labels'],
+    min: 96,
+    max: 360,
+    shown: false,
+    // Hidden by default (spec §3.2): beside it Item measures 330 at 1440 and most titles truncate, so showing it is a choice.
     sinceModel: true,
   },
   {
@@ -319,9 +336,18 @@ const keptWidths = (pairs: Iterable<readonly [string, number]>): ColumnWidths =>
 export const widthsOf = (record: Readonly<Record<string, number>> | undefined): ColumnWidths =>
   record === undefined ? [] : keptWidths(Object.entries(record));
 
-/** A column's width: the view's, else its default. */
-export const widthOf = (widths: ColumnWidths, key: string): number =>
-  widths.find(([each]) => each === key)?.[1] ?? columnOf(key)?.width ?? 0;
+/**
+ * A column's standard width among the columns `drawn`: its token's, but Item's narrower while Labels is drawn beside it
+ * (`ITEM_WIDTH_BESIDE_LABELS`). 0 for a key no column has.
+ */
+export const standardWidthOf = (key: string, drawn: readonly string[] = []): number =>
+  key === ITEM_COLUMN && drawn.includes(LABELS_COLUMN)
+    ? ITEM_WIDTH_BESIDE_LABELS
+    : (columnOf(key)?.width ?? 0);
+
+/** A column's width among the columns `drawn`: the view's, else its standard one there. */
+export const widthOf = (widths: ColumnWidths, key: string, drawn?: readonly string[]): number =>
+  widths.find(([each]) => each === key)?.[1] ?? standardWidthOf(key, drawn);
 
 /** The widths with one column's changed, or back to its default (`null`). */
 export const withWidth = (widths: ColumnWidths, key: string, px: number | null): ColumnWidths => {
@@ -375,9 +401,9 @@ export const columnTemplate = (
   /** How wide the pinned box and Item are, 0 when nothing is pinned. */
   readonly pinnedWidth: number;
 } => {
-  const item = widthOf(widths, ITEM_COLUMN);
+  const item = widthOf(widths, ITEM_COLUMN, drawn);
   const total = drawn.reduce(
-    (sum, key) => sum + (key === BOX_COLUMN ? BOX_WIDTH : widthOf(widths, key)),
+    (sum, key) => sum + (key === BOX_COLUMN ? BOX_WIDTH : widthOf(widths, key, drawn)),
     0,
   );
   const capped = Math.min(item, pinnedItemCap(frame));
@@ -388,7 +414,7 @@ export const columnTemplate = (
         ? `${String(BOX_WIDTH)}px`
         : key === ITEM_COLUMN
           ? `minmax(${String(pinned ? capped : item)}px, 1fr)`
-          : `${String(widthOf(widths, key))}px`,
+          : `${String(widthOf(widths, key, drawn))}px`,
     )
     .join(' ');
   return {
@@ -433,7 +459,7 @@ export const gripOf = (
   const column = columnOf(key);
   if (column === undefined || !drawn.includes(key)) return null;
   const { width: total, pinned } = columnTemplate(drawn, widths, frame);
-  const set = widthOf(widths, key);
+  const set = widthOf(widths, key, drawn);
   if (frame > total) {
     if (key === ITEM_COLUMN) return null;
     return {
@@ -461,6 +487,15 @@ export const draggedWidth = (grip: ColumnGrip, dx: number): number => {
   return Math.min(Math.max(snap(asked), grip.least), grip.most);
 };
 
+/**
+ * How many label chips a Labels cell of `width` draws before "+n" (spec §3.2): at least one, then one for each 84 px a chip and
+ * its gap take once the cell's 16 px of padding and the 8 px "+n" needs are set aside; known from the width, never measured.
+ */
+const LABEL_CHIP_ROOM = 84;
+const LABELS_CELL_ROOM = 24;
+export const labelChipsFit = (width: number): number =>
+  Math.max(1, Math.floor((width - LABELS_CELL_ROOM) / LABEL_CHIP_ROOM));
+
 /** One step of Width… from the keyboard (D-440): 4 px, or 32 with Shift, within the column's bounds. */
 export const WIDTH_STEP = STEP;
 export const WIDTH_STEP_LARGE = 32;
@@ -471,6 +506,23 @@ export const WIDTH_STEP_LARGE = 32;
  */
 export const hiddenInLegacy = (hidden: readonly string[]): readonly string[] =>
   [...new Set([...hidden, ...LEGACY_ADDED])].toSorted();
+
+/**
+ * Hidden fields a List view kept with its columns, read with every column hidden by default that its order does not name hidden
+ * too, sorted. Its order names every column the build that saved it had (`savedColumnsOf` writes the whole order), so such a
+ * column came after the view was saved, and the view, which never showed it, keeps it out (Labels, D-439). Structural, as
+ * `hiddenInLegacy`: a column a view's order names keeps whatever the view says of it.
+ */
+export const hiddenSinceSaved = (
+  hidden: readonly string[],
+  order: readonly string[],
+): readonly string[] => {
+  const named = new Set(order);
+  const later = COLUMNS.filter((column) => !column.shown && !named.has(column.key)).map(
+    (column) => column.key,
+  );
+  return [...new Set([...hidden, ...later])].toSorted();
+};
 
 /** Whether kept columns name a key this build has no column for: a later build's, which Save here would drop (D-431). */
 export const keepsUnknownColumns = (

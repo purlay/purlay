@@ -180,6 +180,7 @@ const draw = async (over: Partial<ProjectWork> = {}, viewId?: string): Promise<D
     links: [],
     linkedItems: [],
     blocks: new Map(),
+    labels: [],
     ...over,
   };
   const actions: WorkActions = {

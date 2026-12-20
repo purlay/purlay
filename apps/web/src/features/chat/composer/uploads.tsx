@@ -350,6 +350,8 @@ const uploadRefusal = (
     case 'LABELS_LIMIT':
     case 'LABEL_NAME_TAKEN':
     case 'LABELS_CHANGED':
+    case 'IDEA_NOT_FOUND':
+    case 'IDEA_ID_REUSED':
     case 'LINK_NOT_FOUND':
     case 'LINK_EXISTS':
     case 'LINK_CYCLE':

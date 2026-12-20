@@ -160,6 +160,7 @@ export const failureKey = (code: FailureCode): FailureKey => {
     case 'SAVED_VIEW_NOT_FOUND':
     case 'LINK_NOT_FOUND':
     case 'LABEL_NOT_FOUND':
+    case 'IDEA_NOT_FOUND':
     case 'PROJECT_NOT_FOUND':
     case 'TEMPLATE_NOT_FOUND':
     case 'USER_NOT_FOUND':
@@ -271,6 +272,8 @@ export const failureKey = (code: FailureCode): FailureKey => {
     case 'LABELS_LIMIT':
     case 'LABEL_NAME_TAKEN':
     case 'LABELS_CHANGED':
+    // Fikirler (D-450): the capture that says it in words of its own is built with the ideas' screens.
+    case 'IDEA_ID_REUSED':
       return 'failure.refused';
     case 'VALIDATION_FAILED':
     case 'INVALID_MESSAGE_ID':

@@ -1210,7 +1210,9 @@ keeps every seam issues exercised. **Requires** nothing, **optional** nothing, *
   workspace's open work items, each on the trail as `work_item.assigned` with no actor, unless they may be given an item again by the time
   it is delivered; a finished item keeps its assignee. Its `outbox:consume` worker delivers it. It publishes `projects.item-status-changed`
   (`PROJECTS_FACTS`) in the transaction of a change of an item's state, or of its status within one project: the item, its project, the
-  actor, the two status names and the two states, `absent: 'drop'`. Nothing consumes it yet; chat will (design §6.9).
+  actor, the two status names and the two states, `absent: 'drop'`. Projects consumes it itself (`ideas/idea-shipped.ts`, D-450 §8): a
+  finish that leaves all the work an idea became done, and every milestone above it, ships the idea once; any other change is
+  skipped. Chat will consume it too (design §6.9).
 - **Search.** Two sources for the workspace-wide find (D-285): `projects`, a project's name that holds the words, and `work_items`, an
   item's title or body that does, with the name of its project (`within`), so a project is never pushed out by newer items that name
   it and each source says on its own whether it had more; three queries on the trigram indexes of

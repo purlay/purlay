@@ -104,6 +104,9 @@ export interface Ids extends Partial<CompanyCatalogueIds> {
   readonly linkId?: string;
   /** An idea of the workspace: what reading, marking and noting one act on (D-450). */
   readonly ideaId?: string;
+  /** An idea of the workspace on Sonra, and the line of that decision: what a merge, a reconsider and an undo act on (D-450). */
+  readonly laterIdeaId?: string;
+  readonly laterEventId?: string;
   /** An incoming webhook of the channel: what revoking one acts on (D-245). */
   readonly webhookId: string;
   readonly outgoingWebhookId: string;
@@ -196,6 +199,9 @@ type Visibility =
  * the body was read is told from one that came after.
  */
 export interface OwnerIds extends Partial<CompanyCatalogueIds> {
+  /** The workspace's idea on Sonra and its decision's line: what a merge goes into, and an undo names (D-450). */
+  readonly laterIdeaId?: string;
+  readonly laterEventId?: string;
   readonly viewId?: string;
   readonly labelId?: string;
   readonly placedItemId?: string;
@@ -251,6 +257,8 @@ export interface CrossTenantCase {
    * control's request names one, scheduled just before it, so the refusals before it had nothing to find.
    */
   readonly scheduled?: true;
+  /** It acts on an idea on Sonra (D-450): the crossing names the workspace's Sonra idea in place of its first one. */
+  readonly laterIdea?: true;
   readonly visibility: Visibility;
 }
 
@@ -1270,6 +1278,32 @@ export const CROSS_TENANT: Readonly<Record<string, CrossTenantCase>> = {
     refusal: 'WORKSPACE_NOT_FOUND',
     body: (now) => ({ id: messageId(now), body: 'Crossing' }),
     visibility: { kind: 'none', reason: 'a note under an idea names no channel' },
+  },
+  'PUT /api/workspaces/:workspaceId/ideas/:ideaId/score': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    body: () => ({ impact: 3, effort: 1, confidence: 2 }),
+    visibility: { kind: 'none', reason: 'an idea’s score names no channel' },
+  },
+  'POST /api/workspaces/:workspaceId/ideas/:ideaId/decision': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    body: () => ({ value: 'do', basedOn: null }),
+    visibility: { kind: 'none', reason: 'a decision on an idea names no channel' },
+  },
+  'POST /api/workspaces/:workspaceId/ideas/:ideaId/reconsider': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    laterIdea: true,
+    visibility: { kind: 'none', reason: 'a Sonra brought back names no channel' },
+  },
+  'POST /api/workspaces/:workspaceId/ideas/:ideaId/merge': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    body: (now, owner) => ({ into: owner.laterIdeaId ?? messageId(now) }),
+    visibility: { kind: 'none', reason: 'a merge of two ideas names no channel' },
+  },
+  'POST /api/workspaces/:workspaceId/ideas/:ideaId/undo': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    laterIdea: true,
+    body: (now, owner) => ({ eventId: owner.laterEventId ?? messageId(now) }),
+    visibility: { kind: 'none', reason: 'an undo of an idea’s line names no channel' },
   },
   'GET /api/workspaces/:workspaceId/project-events': {
     refusal: 'WORKSPACE_NOT_FOUND',

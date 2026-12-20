@@ -122,6 +122,8 @@ interface Context {
   projectId: string;
   groupId: string;
   ideaId: string;
+  otherIdeaId: string;
+  ideaEventId: string;
 }
 
 const ids = new Set<string>();
@@ -360,6 +362,59 @@ const STEPS: readonly Step[] = [
     id: 'unfollowIdea',
     spec: (c) => ({ params: { workspaceId: c.workspaceId, ideaId: c.ideaId } }),
     status: 204,
+  },
+  // Fikirler's decisions (D-450, plan PR 4): a second idea merged into the first and the merge undone, then a score, a Sonra and
+  // "reconsider now".
+  {
+    id: 'captureIdea',
+    spec: (c) => ({
+      params: { workspaceId: c.workspaceId },
+      json: { id: anId(), title: 'Gece modu', detail: { kind: 'idea' }, source: 'web' },
+    }),
+    status: 201,
+    then: (c, body): void => {
+      c.otherIdeaId = String(asRecord(body)['id']);
+    },
+  },
+  {
+    id: 'mergeIdea',
+    spec: (c) => ({
+      params: { workspaceId: c.workspaceId, ideaId: c.otherIdeaId },
+      json: { into: c.ideaId },
+    }),
+    status: 200,
+    then: (c, body): void => {
+      c.ideaEventId = String(asRecord(body)['eventId']);
+    },
+  },
+  {
+    id: 'undoIdea',
+    spec: (c) => ({
+      params: { workspaceId: c.workspaceId, ideaId: c.ideaId },
+      json: { eventId: c.ideaEventId },
+    }),
+    status: 200,
+  },
+  {
+    id: 'scoreIdea',
+    spec: (c) => ({
+      params: { workspaceId: c.workspaceId, ideaId: c.ideaId },
+      json: { impact: 3, effort: 1, confidence: 2 },
+    }),
+    status: 200,
+  },
+  {
+    id: 'decideIdea',
+    spec: (c) => ({
+      params: { workspaceId: c.workspaceId, ideaId: c.ideaId },
+      json: { value: 'later', reason: 'Önce ödeme', revisitIn: '1m', basedOn: null },
+    }),
+    status: 200,
+  },
+  {
+    id: 'reconsiderIdea',
+    spec: (c) => ({ params: { workspaceId: c.workspaceId, ideaId: c.ideaId } }),
+    status: 200,
   },
   {
     id: 'updateWorkItem',
@@ -962,6 +1017,8 @@ const world = async (): Promise<Context> => {
     projectId: '',
     groupId: crypto.randomUUID(),
     ideaId: '',
+    otherIdeaId: '',
+    ideaEventId: '',
   };
 };
 

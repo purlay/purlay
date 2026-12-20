@@ -33,8 +33,13 @@ import {
   getIdeaSummary,
   listIdeas,
   postIdea,
+  postIdeaDecision,
+  postIdeaMerge,
   postIdeaNote,
+  postIdeaReconsider,
+  postIdeaUndo,
   putIdeaMark,
+  putIdeaScore,
   putIdeaSeen,
 } from './ideas';
 import {
@@ -488,4 +493,30 @@ export const projectsRoutes = (context: ModuleRouteDependencies<ProjectsDb>): An
         set.status = made ? 201 : 200;
         return note;
       },
+    )
+    // The shared score (any member), and what owners and admins do: decide, bring a Sonra back, merge, undo (D-450).
+    .put(
+      '/api/workspaces/:workspaceId/ideas/:ideaId/score',
+      async ({ request, params, body }) =>
+        await putIdeaScore(context, request, params.workspaceId, params.ideaId, body),
+    )
+    .post(
+      '/api/workspaces/:workspaceId/ideas/:ideaId/decision',
+      async ({ request, params, body }) =>
+        await postIdeaDecision(context, request, params.workspaceId, params.ideaId, body),
+    )
+    .post(
+      '/api/workspaces/:workspaceId/ideas/:ideaId/reconsider',
+      async ({ request, params }) =>
+        await postIdeaReconsider(context, request, params.workspaceId, params.ideaId),
+    )
+    .post(
+      '/api/workspaces/:workspaceId/ideas/:ideaId/merge',
+      async ({ request, params, body }) =>
+        await postIdeaMerge(context, request, params.workspaceId, params.ideaId, body),
+    )
+    .post(
+      '/api/workspaces/:workspaceId/ideas/:ideaId/undo',
+      async ({ request, params, body }) =>
+        await postIdeaUndo(context, request, params.workspaceId, params.ideaId, body),
     );

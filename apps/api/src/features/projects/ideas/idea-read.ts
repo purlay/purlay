@@ -40,11 +40,50 @@ import { dayOf } from '../dates';
 import type { ProjectsSchema, ProjectsTx } from '../schema';
 import { ideaNotFound, type IdeaName } from './idea-row';
 
-/** The history lines that write a decision: the one a client names as `basedOn` is the latest of them. */
+/** The history lines that write a decision. */
 const DECISION_EVENT_KINDS = [
   'decided',
   'decision_changed',
 ] as const satisfies readonly IdeaEventKind[];
+/** The lines whose undo puts a decision back: a change undone restores the one before it, a "reconsider now" its Sonra. */
+const DECISION_RESTORING_KINDS = [
+  ...DECISION_EVENT_KINDS,
+  'reconsidered',
+] as const satisfies readonly IdeaEventKind[];
+
+type EventsBuilder = ExpressionBuilder<ProjectsSchema, 'idea_events'>;
+
+/**
+ * Whether a history line wrote the decision an idea holds when it is the latest such line: a decision, a change, or an undo that
+ * put one back. The decision's `eventId`, which a client sends as `basedOn`, is that line, so an undo that restores an earlier
+ * decision moves it, and a client that saw the decision undone is refused rather than changing the one put back unseen.
+ */
+const isDecisionLine = (eb: EventsBuilder): Expression<SqlBool> =>
+  eb.or([
+    eb('idea_events.kind', 'in', DECISION_EVENT_KINDS),
+    eb.and([
+      eb('idea_events.kind', '=', 'undone'),
+      eb('idea_events.from_value', 'in', DECISION_RESTORING_KINDS),
+    ]),
+  ]);
+
+/** The line that wrote the decision a decided idea holds (`isDecisionLine`), or `null` when it holds none. */
+export const decisionLineOf = async (
+  transaction: ProjectsTx,
+  idea: { readonly id: string; readonly status: string },
+): Promise<string | null> => {
+  if (idea.status !== 'decided') return null;
+  const line = await transaction
+    .selectFrom('idea_events')
+    .select('idea_events.id')
+    .where('idea_events.idea_id', '=', idea.id)
+    .where(isDecisionLine)
+    .orderBy('idea_events.occurred_at', 'desc')
+    .orderBy('idea_events.id', 'desc')
+    .limit(1)
+    .executeTakeFirst();
+  return line?.id ?? null;
+};
 
 /** The statuses each view holds; the path from idea to product holds every idea, merged ones included. */
 const VIEW_STATUSES: Readonly<Record<IdeaView, readonly string[] | null>> = {
@@ -228,7 +267,7 @@ const ideaRows = async (
         .selectFrom('idea_events')
         .select('idea_events.id')
         .whereRef('idea_events.idea_id', '=', 'ideas.id')
-        .where('idea_events.kind', 'in', DECISION_EVENT_KINDS)
+        .where(isDecisionLine)
         .orderBy('idea_events.occurred_at', 'desc')
         .orderBy('idea_events.id', 'desc')
         .limit(1)

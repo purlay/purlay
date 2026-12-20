@@ -68,12 +68,44 @@ docker run --rm --network <stack>_default --env-file production.env \
 # … applied chat/0024_notification_feed_index
 ```
 
+The image is the release's (`…-api:<release>`, as `PURLAY_IMAGE` names it), the `--network` the stack's (`docker network ls`),
+and `production.env` the file in the stack's directory on the server that holds the `DATABASE_URL` the API uses (run the
+command from that directory, or give the file's full path).
+
 The old image keeps serving while it runs. **Once `chat/0024` is recorded, an older container that restarts does not start**
 (`previously applied migration chat/0024_notification_feed_index is missing`, as for every release): move to the new image
 now, by changing `PURLAY_IMAGE` and `up -d --wait`, which finds nothing to apply.
 
 Interrupted (the command killed, the connection lost): nothing is recorded and an invalid index may remain. Run the command
 again; the file drops it and builds it anew.
+
+## While the build waits
+
+The migrator takes a lock of its own for the whole run (`migrator.ts`, a session advisory lock), and a build that waits behind
+a long transaction holds it while it waits. **Any `api` or `scheduler` container that starts meanwhile** (a restart, a
+Dockhand update, `up -d`) waits for that lock 120 s, then fails (`another process held the migration lock for 120 s`) and
+restarts, and goes on failing until the build ends. So:
+
+- Run the migrator by hand as above, **before** moving the image, and leave the old containers alone until it has finished;
+  do not restart them while it waits. A container that is already running is not affected.
+- Find and end the long transaction first (step 2 above), so the build does not wait at all.
+- If the build is waiting, watch it and, if it waits too long, find what it waits for:
+
+  ```bash
+  docker exec <stack>-postgres-1 psql -U purlay -c "select phase, current_locker_pid, lockers_done, lockers_total
+    from pg_stat_progress_create_index;"
+  docker exec <stack>-postgres-1 psql -U purlay -c "select pid, state, wait_event_type, wait_event, now() - xact_start as age, left(query, 60)
+    from pg_stat_activity where xact_start is not null and datname = current_database() order by xact_start;"
+  docker exec <stack>-postgres-1 psql -U purlay -c "select l.pid, l.mode, l.granted, a.application_name, left(a.query, 60)
+    from pg_locks l join pg_stat_activity a using (pid) where l.locktype = 'advisory' or not l.granted;"
+  # the advisory row is the migrator holding its lock; a started container only polls it, so it shows no row
+  ```
+
+  `phase` reads `waiting for writers before build` (or `… old snapshots`) with `lockers_done` below `lockers_total` while it
+  waits, then `building index: scanning table` with `blocks_done` rising. The oldest `xact_start` is what it waits for; end
+  it with `select pg_terminate_backend(<pid>);` if it is yours to end.
+- If containers are already looping on the lock, nothing is damaged: end the long transaction, the build finishes, the next
+  restart finds it applied. If the migrator was killed, run it again (see above).
 
 ## After the update
 

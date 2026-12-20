@@ -1010,7 +1010,7 @@ export const WEB_FEATURES: readonly Mutation[] = [
     id: 'panel-closes-over-a-draft-row',
     why: 'A click on the view’s space closes the panel while the List’s draft row is open, so one click does both.',
     file: 'apps/web/src/features/projects/panel-outside.ts',
-    find: "  if (document.querySelector('[data-draft-row]') !== null) return true;",
+    find: '  if (document.querySelector(`[${DRAFT_ROW}]`) !== null) return true;',
     replace: '',
     tests: ['apps/web/src/features/projects/item-panel.test.tsx'],
   },

@@ -104,6 +104,51 @@ describe('a choice another person’s write of the same field refused, the perso
     await leave(world);
   });
 
+  test('Keep theirs pressed keeps theirs and gives the cell back; a press elsewhere keeps theirs and leaves the focus there', async () => {
+    // Each send meets a newer write of theirs: Urgent, High, then Medium, each choice of Low asked about.
+    let reads = 0;
+    const writes = [
+      theirs(),
+      theirs({ priority: 'high', updatedAt: '2026-12-01T08:40:00.000Z' }),
+      theirs({ priority: 'medium', updatedAt: '2026-12-01T08:50:00.000Z' }),
+    ];
+    const world = await open({
+      path: EVERY_FIELD,
+      refuse: () => STALE,
+      over: { workItem: () => Promise.resolve(must(writes[Math.min(reads++, 2)])) },
+    });
+    await chooseLow(rowOf(world, 'Raf montajı'));
+    await press('{Enter}');
+    expect(dialog()).toBeNull();
+    expect(focused()).toBe(cellOf(rowOf(world, 'Raf montajı'), 'priority'));
+    expect(world.updated).toHaveLength(1);
+
+    await press('{Enter}');
+    await press('4');
+    expect(dialog()).not.toBeNull();
+    await person().pointer({ keys: '[MouseLeft]', target: document.body });
+    await settle();
+    expect(dialog()).toBeNull();
+    expect(focused()).not.toBe(cellOf(rowOf(world, 'Raf montajı'), 'priority'));
+    expect(world.updated).toHaveLength(2);
+    expect(within(cellOf(rowOf(world, 'Raf montajı'), 'priority')).getByText('High')).toBeDefined();
+
+    // The focus taken elsewhere (by a shortcut, a screen reader's move) is an answer too: theirs stays, the focus where it went.
+    await ontoCell(rowOf(world, 'Raf montajı'), 'priority');
+    await press('{Enter}');
+    await press('4');
+    expect(dialog()).not.toBeNull();
+    const elsewhere = rowOf(world, 'Kira sözleşmesi');
+    act(() => {
+      elsewhere.focus();
+    });
+    await settle();
+    expect(dialog()).toBeNull();
+    expect(focused()).toBe(elsewhere);
+    expect(world.updated).toHaveLength(3);
+    await leave(world);
+  });
+
   test('Tab keeps the focus between its two buttons; Use mine sends the choice again against their write', async () => {
     let sends = 0;
     const world = await open({

@@ -80,7 +80,7 @@ test.describe('dependencies', () => {
     );
     expect(links.blockedBy.map((entry) => entry.item.id)).toEqual([blocker.id]);
 
-    // The List: Blocked on the dependant, Blocks on its blocker, at a desk their glyphs beside the title (D-457), each said in
+    // The List: Blocked on the dependant, Blocks on its blocker, at a desk their glyphs beside the title (D-458), each said in
     // words to a screen reader.
     await page.goto(made.path);
     await projectReady(page, name);

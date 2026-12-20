@@ -228,7 +228,7 @@ export const PriorityGlyph = ({
   readonly hue?: Hue;
   /** In the List's priority column, which narrows below the desk width: the bars give way there to the word. */
   readonly compact?: boolean;
-  /** The bars' own ink (`bg-current` follows it), where no badge gives it: the List's cell (D-457). */
+  /** The bars' own ink (`bg-current` follows it), where no badge gives it: the List's cell (D-458). */
   readonly className?: string;
 }): React.JSX.Element => {
   if (priority === 'none') {
@@ -286,7 +286,7 @@ const PRIORITY_HUE: Readonly<Record<Exclude<WorkItemPriority, 'none' | 'urgent'>
 };
 
 /**
- * A priority as the List's cell says it (D-457): its bars in its hue's dot colour and its word in the cell's secondary ink, no
+ * A priority as the List's cell says it (D-458): its bars in its hue's dot colour and its word in the cell's secondary ink, no
  * badge, so a row holds one capsule (its status); urgent the red square with "!" and its word in the red ink. None is no mark:
  * the cell says it to a screen reader. The Board, My work and the panel keep the badge (`PriorityMark`).
  */

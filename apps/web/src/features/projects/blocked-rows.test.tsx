@@ -43,7 +43,7 @@ const far: LinkedItem = {
 };
 const keyOf = (n: number): string => itemKeyOf(PROJECT.key, n);
 /**
- * What a row's marks of one kind read: the desk's beside the title first (its glyph and count alone, D-457), then the phone's
+ * What a row's marks of one kind read: the desk's beside the title first (its glyph and count alone, D-458), then the phone's
  * line under the title, which keeps the word.
  */
 const marksOf = (row: HTMLElement, kind: 'blocked' | 'blocks'): (string | null)[] =>

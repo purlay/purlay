@@ -14,7 +14,7 @@ import { WorkGlyph } from './work-glyph';
 
 const CHIP =
   'inline-flex h-pill-sm shrink-0 cursor-default items-center gap-1 rounded-chip pr-1-75 pl-2 text-fine font-medium whitespace-nowrap';
-/** The List's quiet look (D-457): the glyph and its words in their ink, no tint and no edge, so a row's one capsule is its status. */
+/** The List's quiet look (D-458): the glyph and its words in their ink, no tint and no edge, so a row's one capsule is its status. */
 const PLAIN =
   'inline-flex h-pill-sm shrink-0 cursor-default items-center gap-1 text-fine font-medium whitespace-nowrap';
 
@@ -33,7 +33,7 @@ export const BlockedChip = ({
   readonly count: number;
   /** Its lock and its count alone, where a compact card has no room for the word (Board design v1). */
   readonly short?: boolean;
-  /** The List's quiet look: no tint and no edge (D-457). */
+  /** The List's quiet look: no tint and no edge (D-458). */
   readonly plain?: boolean;
   readonly className?: string;
 }): React.JSX.Element => {
@@ -73,7 +73,7 @@ export const BlocksChip = ({
   readonly count: number;
   /** Its glyph and its count alone, on a compact card. */
   readonly short?: boolean;
-  /** The List's quiet look: no edge, the tertiary ink (D-457). */
+  /** The List's quiet look: no edge, the tertiary ink (D-458). */
   readonly plain?: boolean;
   readonly className?: string;
 }): React.JSX.Element => {

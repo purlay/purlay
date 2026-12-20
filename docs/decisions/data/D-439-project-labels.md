@@ -1,6 +1,6 @@
 # D-439. Project labels — amends D-431
 
-*Amended by D-457: the List's Labels cell draws a label as its dot and its name, with no hairline, then "+n"; its phone line does too. The hairlined chip, which only the List drew, is gone.*
+*Amended by D-458: the List's Labels cell draws a label as its dot and its name, with no hairline, then "+n"; its phone line does too. The hairlined chip, which only the List drew, is gone.*
 
 **Decided (the owner, 2026-12-18: the List table design and its plan, pull request 11; built now, merged only after v0.15.0
 is published and released alone as v0.16.0, the owner applying the migration first).** A project's items had a status, a

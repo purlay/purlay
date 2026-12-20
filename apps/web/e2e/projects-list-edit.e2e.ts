@@ -357,7 +357,7 @@ test.describe('the List’s cells edited in place (D-448)', () => {
     const itemId = await row.getAttribute('data-item-id');
     if (itemId === null) throw new Error('no item row');
     const same = page.locator(`[data-item-id="${itemId}"]`);
-    // Its words as the document holds them: an empty cell's hint and its spoken name are two runs (D-457).
+    // Its words as the document holds them: an empty cell's hint and its spoken name are two runs (D-458).
     const was = (await same.locator('[data-cell="estimate"]').textContent()) ?? '';
     const cut = `**/work-items/${itemId}`;
     await page.route(cut, (route) =>

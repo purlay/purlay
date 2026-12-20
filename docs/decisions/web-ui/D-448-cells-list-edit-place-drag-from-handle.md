@@ -127,17 +127,22 @@ the refusal to the dialog's frame (`conflictOpen`), on the 5 000-item List. Meas
 
 **The save's fade (issue #2085, its token #2083; the same decision, extended).** It was left out above for want of a token.
 
-16. **A cell the server took fades.** Once a cell's save is accepted, the cell fades from the accent's soft fill (its
-    editing fill) back to the row's ground over `duration-save-fade`, 1.2 s (the table spec §7, step 2). This covers a title,
-    estimate, start, due, priority or labels saved in place, a status from its pill's menu, and an assignee. The value is
-    drawn at once and the fill only fades behind it, so the token gate counts it among the motions that delay nothing.
+16. **A cell the server took fades.** Once a cell's save is accepted, the whole cell fades from the accent's soft fill
+    (the colour of its editing fill) back to the row's ground over `duration-save-fade`, 1.2 s (the table spec §7, step 2).
+    This covers a title, estimate, start, due, priority or labels saved in place, a status from its pill's menu, and an
+    assignee. The value is drawn at once and the fill only fades behind it, so the token gate counts it among the motions
+    that delay nothing.
     - A refused or unsent save does not fade.
-    - Under reduced motion the token is 0 ms, so no fill shows.
+    - A status set by a digit on the row, its menu closed, is the row's shortcut rather than the cell's edit, and does not
+      fade.
+    - Under reduced motion no cell is marked (`prefers-reduced-motion`, read by `ui/reduced-motion.ts`), and the token is 0 ms
+      as well. A fade of no length was seen in Chromium to end without its event at times, which would have left the mark on.
     - In forced colours the system paints the cell's ground, so no fill shows there either.
     - The toast still says the save.
 17. **Off the save's paint.** The List marks the cell (`data-saved`, `saved-fade.ts`) when the change ends accepted, and a CSS
     animation draws the rest. No row is drawn again for it.
-    - The mark goes when the animation ends, so a row drawn again later does not replay it.
+    - The mark goes when the animation ends, or is cut off (its row hidden), so a row drawn or shown again later does not
+      replay it.
     - A second save while it fades starts it over.
     - The text on the fill at its start reads at 16.2 / 8.7 / 5.4:1 in light (ink, secondary, tertiary) and 14.9 / 9.0 /
       5.8:1 in dark.

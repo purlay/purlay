@@ -210,14 +210,15 @@ test.describe('the projects screens', () => {
     await page.goto(made.path);
     await projectReady(page, name);
     await expect(itemRow(page, 'Yangın tüpü denetimi')).toBeVisible();
-    await expectNoAxe();
+    // Every part of the List inside a landmark, too (axe's `region`, a best practice the WCAG tags leave out).
+    await expectNoAxe(undefined, ['region']);
     const row = itemRow(page, 'Kira sözleşmesi');
     await row.hover();
     await row.getByRole('checkbox', { name: 'Select Kira sözleşmesi' }).click();
     await expect(
       page.getByRole('main').getByRole('toolbar', { name: 'Selected items' }),
     ).toBeVisible();
-    await expectNoAxe();
+    await expectNoAxe(undefined, ['region']);
   });
 
   test('a project’s List grouped by status, a tree grid with its head row, sorted by due', async ({

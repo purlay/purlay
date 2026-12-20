@@ -89,9 +89,8 @@ test.describe('the List’s cells edited in place (D-448)', () => {
     await ontoTitle(page, same);
     await page.keyboard.press('F2');
     expect(await fieldOfFocus(page)).toBe(`Title of ${key}`);
-    await expectNoAxe(page.getByRole('main'));
-    // Its keys' hint is put outside main: audited on its own.
-    await expectNoAxe(page.locator('[data-radix-popper-content-wrapper]'));
+    // The whole page, its keys' hint with it: nothing drawn outside a landmark (axe's `region`).
+    await expectNoAxe(undefined, ['region']);
     await page.keyboard.type('Bir şey');
     await page.keyboard.press('Shift+Escape');
     await expect(page.locator('[data-cell-editor]')).toHaveCount(0);

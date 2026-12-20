@@ -199,8 +199,12 @@ interface Fixtures {
   readonly sourceEditor: boolean;
   /** Carries the genuine session cookie of one of the seeded people; returns where it signed in. */
   readonly signIn: (persona?: Persona) => Promise<void>;
-  /** Fails with every violation, named, if axe finds any on the page as it is now — the scope’s page, when one is given. */
-  readonly expectNoAxe: (scope?: Locator) => Promise<void>;
+  /**
+   * Fails with every violation, named, if axe finds any on the page as it is now — the scope’s page, when one is given. `also`
+   * names rules of axe's best practices to run beside WCAG's on this audit (`region`: everything the page draws inside a
+   * landmark), for a screen that has met them.
+   */
+  readonly expectNoAxe: (scope?: Locator, also?: readonly string[]) => Promise<void>;
   /** The workspace as the API clients see it. */
   readonly tenant: Tenant;
   /** Speaks to the API as one of the seeded people, with their genuine session. */
@@ -484,15 +488,15 @@ export const test = base.extend<Fixtures>({
   },
 
   expectNoAxe: async ({ page }, use) => {
-    await use(async (scope) => {
+    await use(async (scope, also = []) => {
       // The page the scope is on: another person's browser (`newcomer`) is audited as their own.
       const audited = scope?.page() ?? page;
-      let builder = new AxeBuilder({ page: audited }).withTags([
-        'wcag2a',
-        'wcag2aa',
-        'wcag21a',
-        'wcag21aa',
-      ]);
+      // A rule enabled by name runs beside the tags run only (axe's `runOnly` with `rules`); set before the tags, which add to it.
+      let builder = new AxeBuilder({ page: audited })
+        .options({
+          rules: Object.fromEntries(also.map((rule) => [rule, { enabled: true }])),
+        })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']);
       if (scope !== undefined) builder = builder.include(await scope.evaluate(selectorOf));
       await audited.evaluate(fadesOver, FADE_WAIT_MS);
       const { violations: found } = await builder.analyze();

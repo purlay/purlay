@@ -246,7 +246,9 @@
     .border-hairline:is(input:not([type='checkbox'], [type='radio']), textarea, select):is(
       :focus,
       :focus-within
-    ) {
+    ),
+  /* A day field is a button drawn as a field (`day-field.tsx`): focused or open on its month, it is the field being changed. */
+  .work-type [data-day-field].border-hairline:is(:focus, [data-state='open']) {
     box-shadow: inset 0 0 0 var(--stroke-hairline) var(--focus-ring);
   }
 
@@ -1349,7 +1351,8 @@
     select,
     [contenteditable]:not([contenteditable='false'])
   ).border-hairline:is(:focus, :focus-within),
-.work-type .border-hairline:has(> :is(textarea, input, [contenteditable]):focus) {
+.work-type .border-hairline:has(> :is(textarea, input, [contenteditable]):focus),
+.work-type [data-day-field].border-hairline:is(:focus, [data-state='open']) {
   border-color: var(--focus-ring);
 }
 /*

@@ -1204,9 +1204,9 @@ the List's first key; the Board's Sort menu and a phone's options choose one key
 chosen key its direction and each kept key's are drawn with their arrows and said with it, and Group by, Sort and Show only are
 labelled groups. Filter
 offers Assigned to me, Overdue and **Hide finished** (`done=hide`, also said in the summary line as "18 finished hidden · Show");
-**More filters…** opens a popover on Filter (status, assignee with Nobody, priority, types of work, due before / between / none;
+**More filters…** opens a popover on Filter (status, assignee with Nobody, priority, types of work, labels, due before / between / none;
 each choice applied at once, Clear and the live count in its footer). Its clauses live in the address (`status=`, `assignee=`,
-`priority=`, `type=`, `due=`), counted on the Filter button, and one naming what the project no longer holds is dropped and said.
+`priority=`, `type=`, `label=`, `due=`), counted on the Filter button, and one naming what the project no longer holds is dropped and said.
 A search or a filter shows what it finds inside folded stages and parents. In Manual order, ungrouped and unfiltered, a row is
 **dragged** among its siblings of its kind — an item row from its grip, the task glyph that turns into one under the pointer
 (`cursor: grab`), since a press on its cells edits or opens them (D-448); a stage's heading from anywhere on it: the rows part as it is carried — it and its open branch leave the List, its place (the
@@ -1422,6 +1422,18 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   themselves elsewhere is never said as someone else's: their change is sent again. **Try again** after a change the network
   never answered reads the item first: one that already holds the value (the answer was lost, not the change) counts as
   saved and nothing is sent twice.
+- **Labels** (D-439, plan PR 12). A Labels column, hidden until shown from Fields, 120 px (96–360); shown, Item's default
+  minimum is 328 px. Its cell draws the chips its width holds (the label's tone as a dot, its name), then "+N" ("and N more
+  labels" to a screen reader), every name in its title; none is a dash. Enter, F2 or a click opens the labels editor over
+  the cell, for whoever may edit: a search focused, the project's labels ticked many at once in the order ticked (the first
+  marked "Sets the group" when more are ticked), and, for a name it does not find, **Create label “…”**, made and ticked at
+  once. Names are matched as the server compares them ("IZMIR" finds İzmir). At ten ticked the rest are off, said under the
+  list; a taken name, a full project (100) and a name over 40 are said there too. **Done** (Mod+Enter) or Tab saves the whole
+  list once, nothing sent when it is unchanged; Escape sends nothing. The change is said in a toast with Undo ("Labels of
+  OM-12 set to İzmir, Acil") and meets another's write as the other cells do. Group: **Label** puts each item under its first
+  label, the project's order, No label last. More filters lists the labels (six, then "N more labels"); an item is kept if it
+  wears any chosen (`label=`). A view saved before Labels keeps it hidden. A phone's second line shows the first label while
+  the view shows Labels.
 - The List's tree and the Overview's table sit in one soft frame (`table-border`, a card's corners) on the page's ground. The
   List's frame and My work's are as tall as what they hold, never taller than the room under the toolbar (D-449): a few rows,
   or none to show, end the frame under the totals; only a longer list fills the room and scrolls inside it. In a short List the

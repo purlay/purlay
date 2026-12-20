@@ -46,6 +46,42 @@ web's label interface is the next pull request.
 11. **Lock order**: a label's write holds the project's row for no key update, then the label; an item's change holds the
     item, then the labels it names for key share. A label's delete waits for a change that holds it, or is done before it reads.
 
+**The web (plan pull request 12, 2026-12-20).** The List draws labels; the API and schema above are unchanged.
+
+1. **A Labels column**, hidden by default (`shown: false` in `list-columns.ts`), 120 px (96–360). Shown, it moves Item's
+   default minimum from its own to 328 px, so a title keeps room beside a row of chips. Its cell draws as many chips as its width holds (one per
+   84 px after the cell's padding, at least one), then "+N" with "and N more labels" said to a screen reader; the cell's
+   title names them all, and an item with none shows a dash. The phone's second line shows the first label while the view
+   shows Labels.
+2. **The cell's editor** is a list of the project's labels with a search, ticked many at once, in the order ticked (the first
+   is marked "Sets the group" when more than one is ticked). A name the search does not find is offered as "Create label
+   “…”" to whoever may edit the project's items: made by `POST …/labels` with an id of the client's (so a lost answer made
+   again makes one label), put into the held snapshot, then ticked. The search and "Create" fold names as the server does
+   (`savedViewNameKey`), so "IZMIR" finds İzmir and offers no second one; a name taken meanwhile is said and the labels
+   read again. At ten ticked the rest are off and the list says why; a project's hundred, and a name over 40, are said
+   too. Done (or Mod+Enter) saves the whole list once, a list equal to what the item wears sends nothing, Escape sends
+   nothing. Its change goes through the cell's conflict and refusal (D-448): "… changed the labels to Acil while you were
+   editing", Turkish "… etiketleri … olarak değiştirdi".
+3. **Grouped by label**: each item under its first label, in the project's order of labels, with "No label" last;
+   the group's mark is the label's tone as a dot. **Filtered**: More filters lists the project's labels (six, then "N more
+   labels"); an item is kept if it wears any chosen, and the address carries them as `label=<id>`. A label id the project
+   no longer has is dropped from the address, as an unknown person's is.
+4. **Saved views made before Labels keep it hidden**: one without `columns` reads as it did, and one whose `columns.order`
+   does not name `labels` keeps every hidden-by-default column it does not name hidden (`hiddenSinceSaved`). A build that
+   draws the label grouping and filter no longer counts them as more than it draws (`keepsMoreThanDrawn`).
+5. **Colours** are the eight status tones' tokens; no token is new. A label made in the List is `neutral`; its tone, name,
+   order and deletion are the lead's, from a place not yet built.
+6. **Budget** (`projects-performance-plan.e2e.ts`, the third measuring shard; `budget:browser`): the 5 000-item world with
+   every item wearing three of a hundred labels, Labels shown, at 4× CPU: the scroll under the frame lines, a labels editor opened ≤ 100 ms to its frame,
+   and the List grouped by label no more than a quarter slower than grouped by priority, the two measured turn about on the
+   same List (a hundred and one groups to five). Measured beside each other because the List test's 150 ms line is for its
+   sorted List: on this unsorted one, grouping by priority itself measured 175–200 ms on a laptop, and Labels shown changed
+   nothing (grouped by label and back, 170 ms with the column shown and without it).
+
+Left out: the Board's lane by label (a card dropped in another label's lane has no single meaning: replace the first,
+add, or move), the phone's item sheet row (its sheet is not on main), and the label management place (rename, recolour,
+reorder, delete), each for a decision or a pull request of its own.
+
 **Rejected.**
 
 - **Labels shared by the workspace.** One list for every project would let one project's lead rename another's label, and its

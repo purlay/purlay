@@ -43,6 +43,7 @@ import { expect, test } from './fixtures';
 import {
   aLargeWorld,
   arm,
+  EDITOR_MS,
   EXPANDED_KEY,
   FIRST_OPEN_MS,
   fling,
@@ -90,8 +91,6 @@ const PANEL_MS = 100;
 const GROUPING_MS = 150;
 /** A group folded and opened from its heading, its rows drawn again from the groups already made, to its frame (D-445). */
 const FOLD_MS = 100;
-/** A cell's editor opened by F2, its field drawn and focused, to its frame (D-448, spec §8). */
-const EDITOR_MS = 100;
 /**
  * The List with every column shown at its widest (D-433): about 2 560 px of columns, wider than any desk's frame, so the rows
  * scroll sideways with the box and Item pinned. Flung across `SIDEWAYS_TURNS` times, each as far as the columns reach.

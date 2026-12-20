@@ -33,21 +33,21 @@ import { jumped, optionOf, REGRESSION_FACTOR } from './budget-latency';
 /**
  * The measuring files run on up to three runners a project (#1713): one pass of them all took 10 to 11.6 minutes, and a
  * regression measured again made it twice that against a 20-minute job. The second shard is the projects' 5 000-item
- * world's List, saved views and Board (`projects-performance.e2e.ts`), the third its Timeline, Calendar, full Board column
- * and New item split (`projects-performance-plan.e2e.ts`: the world's one file was the longest leg, so it is two); the
- * first is every other file that writes a measurement. The split is by file, not by Playwright's `--shard`, which counts
- * tests: adding one must not move a measurement to another runner unseen. `apps/web/playwright.config.ts` holds the same
- * three sets of files (`MEASURING_SHARDS`), and a test lists both.
+ * world's List, saved views and Board (`projects-performance.e2e.ts`), the third its Timeline, Calendar, full Board column,
+ * New item split and List with Labels shown (`projects-performance-plan.e2e.ts`: the world's one file was the longest leg,
+ * so it is two); the first is every other file that writes a measurement. The split is by file, not by Playwright's
+ * `--shard`, which counts tests: adding one must not move a measurement to another runner unseen.
+ * `apps/web/playwright.config.ts` holds the same three sets of files (`MEASURING_SHARDS`), and a test lists both.
  */
 export type Shard = 1 | 2 | 3;
 const SHARDS: readonly Shard[] = [1, 2, 3];
 
 /**
  * The shard a measure's file belongs to. A name is checked against the third shard's views first: `projects-board-column-`
- * also begins `projects-board-`, which is the second's.
+ * also begins `projects-board-`, and `projects-list-labels-` `projects-list-`, which are the second's.
  */
 const shardOf = (file: string): Shard => {
-  if (/^projects-(timeline|calendar|board-column|buttons)-/.test(file)) return 3;
+  if (/^projects-(timeline|calendar|board-column|buttons|list-labels)-/.test(file)) return 3;
   return file.startsWith('projects-') ? 2 : 1;
 };
 
@@ -168,6 +168,20 @@ export const MEASURES = [
     name: 'projects panel at 4× CPU, to the frame, median',
     file: 'projects-list-cpu4',
     at: ['panel', 'toFrame', 'p50'],
+  },
+  // The List with Labels shown, every item wearing three of a hundred (D-439, plan PR 12), at 4× CPU.
+  ...frameTimes('projects List scroll with Labels at 4× CPU', 'projects-list-labels-cpu4', [
+    'scroll',
+  ]),
+  {
+    name: 'projects labels editor at 4× CPU, to the frame, median',
+    file: 'projects-list-labels-cpu4',
+    at: ['editorOpen', 'toFrame', 'p50'],
+  },
+  {
+    name: 'projects grouping by label at 4× CPU, to the frame, median',
+    file: 'projects-list-labels-cpu4',
+    at: ['byLabel', 'toFrame', 'p50'],
   },
   {
     name: 'projects first panel at 1× CPU',

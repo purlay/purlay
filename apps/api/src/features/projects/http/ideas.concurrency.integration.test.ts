@@ -1,7 +1,8 @@
 /**
  * Ideas captured at the same moment (D-450 §3): a capture holds its workspace's counter from before it looks for an earlier
  * capture of its id until it commits, so captures take turns there. Two of other ids are numbered one after the other with no
- * gap; two of one id make one idea, the second finding the first's, and take one number. On a cloned database, because commit
+ * gap; two of one id make one idea, the second finding the first's, and take one number. A note sent twice at once is one note,
+ * the second meeting the first on its key and answered with it. On a cloned database, because commit
  * order is the behaviour under test and the harness's one rolled-back transaction has none (D-46).
  */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
@@ -18,6 +19,7 @@ import { requireWorkspaceMembership } from '../../../platform/tenancy';
 import { atomicallyOn } from '../../../platform/transactions';
 import { NOW } from '../../../testing/doubles';
 import { aUniqueSlug, aUserRow } from '../../../testing/users';
+import { addIdeaNote } from '../ideas/idea-notes';
 import { captureIdea } from '../ideas/ideas';
 
 const clock = fixedClock(NOW);
@@ -124,6 +126,35 @@ describe('integration: ideas captured at the same moment', () => {
     expect(await numbersOf(place)).toEqual([1]);
     expect(await counterOf(place)).toBe(1);
     expect(await capture(place, aCapture(anId(), 'Sonraki'))).toBe('2 made');
+  });
+
+  test('one note sent twice at once: one note, the second answered with the first’s', async () => {
+    const place = await aPlace('note-twice');
+    const ideaId = anId();
+    expect(await capture(place, aCapture(ideaId, 'Not alan'))).toBe('1 made');
+    const input = { id: anId(), body: 'Aynı not' };
+    const answers = await Promise.all(
+      [0, 1].map(
+        async () =>
+          await atomicallyOn(cloned.db)(async (transaction) => {
+            const context = await requireWorkspaceMembership(
+              transaction,
+              place.userId,
+              place.workspaceId,
+            );
+            const { note, made } = await addIdeaNote(transaction, clock, context, ideaId, input);
+            await new Promise((resolve) => setTimeout(resolve, HOLD_MS));
+            return `${note.id === input.id ? 'same' : 'other'} ${made ? 'made' : 'found'}`;
+          }),
+      ),
+    );
+    expect(answers.sort()).toEqual(['same found', 'same made']);
+    const notes = await cloned.db
+      .selectFrom('idea_notes')
+      .select('id')
+      .where('idea_id', '=', ideaId)
+      .execute();
+    expect(notes).toEqual([{ id: input.id }]);
   });
 
   test('one id captured at once in two workspaces: one made, the other refused, and its counter left as it was', async () => {

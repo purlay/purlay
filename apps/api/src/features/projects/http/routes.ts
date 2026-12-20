@@ -1,7 +1,7 @@
 /**
  * The routes of projects (D-364, D-280): the plugin `createApp` uses for this module, at the paths its manifest lists. The
- * statuses are the handlers' own, set here as the application sets any: `201` for a made item, project, view, link or label (`200` for a
- * view or a label the same id made before), `204` for a deleted one.
+ * statuses are the handlers' own, set here as the application sets any: `201` for a made item, project, view, link, label, field or
+ * option (`200` for a view, a label, a field or an option the same id made before), `204` for a deleted one.
  */
 import { Elysia, type AnyElysia } from 'elysia';
 import { strictJsonBody } from '../../../ingress/http/validate';
@@ -52,6 +52,16 @@ import {
   putMyWorkPlacements,
   removeMyWorkPlacement,
 } from './my-work';
+import {
+  patchField,
+  patchFieldOption,
+  postField,
+  postFieldOption,
+  putFieldOptionOrder,
+  putFieldOrder,
+  removeField,
+  removeFieldOption,
+} from './fields';
 import { patchLabel, postLabel, putLabelOrder, removeLabel } from './labels';
 import { getWorkItemLinks, postWorkItemLink, removeWorkItemLink } from './links';
 import { getItemMentions, getReferenceCandidates, getReferencedItems } from './references';
@@ -363,6 +373,101 @@ export const projectsRoutes = (context: ModuleRouteDependencies<ProjectsDb>): An
       async ({ request, params, set }) => {
         await removeLabel(context, request, params.workspaceId, params.projectId, params.labelId);
         set.status = 204;
+      },
+    )
+    // A project's own fields and their options (D-457): its lead's, an owner's or an admin's.
+    .post(
+      '/api/workspaces/:workspaceId/projects/:projectId/fields',
+      async ({ request, params, body, set }) => {
+        const { value, made } = await postField(
+          context,
+          request,
+          params.workspaceId,
+          params.projectId,
+          body,
+        );
+        set.status = made ? 201 : 200;
+        return value;
+      },
+    )
+    .put(
+      '/api/workspaces/:workspaceId/projects/:projectId/fields/order',
+      async ({ request, params, body }) =>
+        await putFieldOrder(context, request, params.workspaceId, params.projectId, body),
+    )
+    .patch(
+      '/api/workspaces/:workspaceId/projects/:projectId/fields/:fieldId',
+      async ({ request, params, body }) =>
+        await patchField(
+          context,
+          request,
+          params.workspaceId,
+          params.projectId,
+          params.fieldId,
+          body,
+        ),
+    )
+    .delete(
+      '/api/workspaces/:workspaceId/projects/:projectId/fields/:fieldId',
+      async ({ request, params, set }) => {
+        await removeField(context, request, params.workspaceId, params.projectId, params.fieldId);
+        set.status = 204;
+        return null;
+      },
+    )
+    .post(
+      '/api/workspaces/:workspaceId/projects/:projectId/fields/:fieldId/options',
+      async ({ request, params, body, set }) => {
+        const { value, made } = await postFieldOption(
+          context,
+          request,
+          params.workspaceId,
+          params.projectId,
+          params.fieldId,
+          body,
+        );
+        set.status = made ? 201 : 200;
+        return value;
+      },
+    )
+    .put(
+      '/api/workspaces/:workspaceId/projects/:projectId/fields/:fieldId/options/order',
+      async ({ request, params, body }) =>
+        await putFieldOptionOrder(
+          context,
+          request,
+          params.workspaceId,
+          params.projectId,
+          params.fieldId,
+          body,
+        ),
+    )
+    .patch(
+      '/api/workspaces/:workspaceId/projects/:projectId/fields/:fieldId/options/:optionId',
+      async ({ request, params, body }) =>
+        await patchFieldOption(
+          context,
+          request,
+          params.workspaceId,
+          params.projectId,
+          params.fieldId,
+          params.optionId,
+          body,
+        ),
+    )
+    .delete(
+      '/api/workspaces/:workspaceId/projects/:projectId/fields/:fieldId/options/:optionId',
+      async ({ request, params, set }) => {
+        await removeFieldOption(
+          context,
+          request,
+          params.workspaceId,
+          params.projectId,
+          params.fieldId,
+          params.optionId,
+        );
+        set.status = 204;
+        return null;
       },
     )
     .patch(

@@ -334,17 +334,17 @@ describe('integration: work items over HTTP', () => {
       ).body as WorkItem;
       const read = await call('GET', `${w.path}/${made.id}`, bob);
       expect(read.status).toBe(200);
-      // A read and a change carry the labels it wears (D-439); the list, every item, does not.
+      // A read and a change carry the labels it wears (D-439) and the values it holds (D-457); the list, every item, does not.
       expect(Value.Check(LabelledWorkItem, read.body)).toBe(true);
-      expect(read.body).toEqual({ ...made, labelIds: [] });
+      expect(read.body).toEqual({ ...made, labelIds: [], fieldValues: {} });
       // A change answers the item and who changed it before (`ChangedWorkItem`); a read answers the item alone.
       const { previousUpdatedBy, ...changed } = (
         await call('PATCH', `${w.path}/${made.id}`, bob, { state: 'done' })
       ).body as ChangedWorkItem;
       expect(previousUpdatedBy).toBe(ada.userId);
       expect((await call('GET', `${w.path}/${made.id}`, ada)).body).toEqual(changed);
-      const { labelIds, ...listed } = changed;
-      expect(labelIds).toEqual([]);
+      const { labelIds, fieldValues, ...listed } = changed;
+      expect([labelIds, fieldValues]).toEqual([[], {}]);
       expect(((await call('GET', w.path, ada)).body as WorkItemPage).data).toEqual([listed]);
       expect((await call('DELETE', `${w.path}/${made.id}`, ada)).status).toBe(204);
       const gone = await call('GET', `${w.path}/${made.id}`, ada);
@@ -887,7 +887,7 @@ describe('integration: how a title and a body are measured and refused', () => {
         expect({ change, status: answer.status, body: answer.body }).toEqual({
           change,
           status: 200,
-          body: { ...made, labelIds: [], previousUpdatedBy: ada.userId },
+          body: { ...made, labelIds: [], fieldValues: {}, previousUpdatedBy: ada.userId },
         });
       }
       expect(await trail()).toBe(before);

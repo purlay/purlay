@@ -285,3 +285,104 @@ export const aLabelSet = async (
     cross join generate_series(0, ${sql.lit(perItem - 1)}) as j
     join palette on palette.position = (placed.at + j * 7) % ${sql.lit(labels)}`.execute(executor);
 };
+
+/** The options of each select and multi-select field at volume; a multi-select item ticks `MULTI_TICKED` of them. */
+const FIELD_OPTIONS_AT_VOLUME = 8;
+const MULTI_TICKED = 3;
+/** The words a text value is made of, Turkish and English, dotted and dotless, so its size and its compression are real. */
+const VALUE_WORDS = [
+  'müşteri',
+  'sözleşme',
+  'teklif',
+  'İstanbul',
+  'Iğdır',
+  'ödeme',
+  'onay',
+  'review',
+  'contract',
+  'renewal',
+  'quarterly',
+  'bütçe',
+  'şube',
+  'çağrı',
+  'görüşme',
+  'invoice',
+  'delivery',
+  'kapsam',
+  'ılık',
+  'İzmir',
+  'notes',
+  'yenileme',
+  'hukuk',
+  'pricing',
+];
+
+/**
+ * A project's own fields at volume (D-457): one field of each kind in `kinds`, in that order, each select and multi-select with
+ * its options, and every item holding a value in every field: a text and a link of up to `textLength` characters made of words,
+ * an address, a currency amount, a day, the owner, a tick, one option or three. Four statements, whatever the world's size.
+ */
+export const aFieldSet = async (
+  executor: Executor,
+  world: ProjectWorld,
+  kinds: readonly string[],
+  textLength: number,
+): Promise<void> => {
+  await sql`
+    insert into project_fields (id, workspace_id, project_id, name, name_key, kind, number_format, currency, decimals, position,
+                                created_by)
+    select gen_random_uuid(), ${world.workspaceId}, ${world.projectId}, 'Alan ' || place, 'alan ' || place, kind,
+           case when kind = 'number' then 'currency' end, case when kind = 'number' then 'TRY' end,
+           case when kind = 'number' then 2 end, place - 1, ${world.ownerId}
+    from unnest(${kinds}::text[]) with ordinality as given (kind, place)`.execute(executor);
+  await sql`
+    insert into project_field_options (id, workspace_id, field_id, kind, name, name_key, tone, position)
+    select gen_random_uuid(), ${world.workspaceId}, field.id, field.kind, 'Seçenek ' || o, 'seçenek ' || o,
+           (array['neutral', 'blue', 'violet', 'teal', 'green', 'amber', 'red', 'pink'])[o % 8 + 1], o
+    from project_fields as field
+    cross join generate_series(0, ${sql.lit(FIELD_OPTIONS_AT_VOLUME - 1)}) as o
+    where field.project_id = ${world.projectId} and field.kind in ('select', 'multi_select')`.execute(
+    executor,
+  );
+  await sql`
+    with placed as (
+      select id, row_number() over (order by number) - 1 as at from work_items where project_id = ${world.projectId}
+    ), words as (
+      select ${VALUE_WORDS}::text[] as w
+    ), said as (
+      select placed.id, placed.at, field.id as field_id, field.kind, field.position,
+             (select string_agg(w[(placed.at * 31 + field.position * 17 + k * 7) % cardinality(w) + 1], ' ')
+              from generate_series(0, 60) as k) as sentence
+      from placed
+      cross join project_fields as field
+      cross join words
+      where field.project_id = ${world.projectId} and field.kind not in ('select', 'multi_select')
+    )
+    insert into work_item_field_values (workspace_id, project_id, work_item_id, field_id, kind, text_value, number_value,
+                                        date_value, user_id)
+    select ${world.workspaceId}, ${world.projectId}, id, field_id, kind,
+           case kind
+             when 'text' then rtrim(left(sentence, ${sql.lit(textLength)}))
+             when 'url' then 'https://ornek.com.tr/' || replace(rtrim(left(sentence, ${sql.lit(textLength - 21)})), ' ', '-')
+             when 'email' then 'kisi.' || at || '@ornek.com.tr'
+           end,
+           case when kind = 'number' then ((at * 7919 + position * 104729) % 10000000) / 100.0 end,
+           case when kind = 'date' then ${VOLUME_DAY_ZERO}::date + ((at + position) % 365)::int end,
+           case when kind = 'person' then ${world.ownerId}::uuid end
+    from said`.execute(executor);
+  await sql`
+    with placed as (
+      select id, row_number() over (order by number) - 1 as at from work_items where project_id = ${world.projectId}
+    )
+    insert into work_item_field_choices (workspace_id, project_id, work_item_id, field_id, kind, option_id, position)
+    select ${world.workspaceId}, ${world.projectId}, placed.id, field.id, field.kind, option.id, j
+    from placed
+    cross join project_fields as field
+    cross join generate_series(0, case when field.kind = 'select' then 0 else ${sql.lit(MULTI_TICKED - 1)} end) as j
+    join project_field_options as option
+      on option.field_id = field.id
+     and option.position = (placed.at + j * 3 + field.position) % ${sql.lit(FIELD_OPTIONS_AT_VOLUME)}
+    where field.project_id = ${world.projectId} and field.kind in ('select', 'multi_select')`.execute(
+    executor,
+  );
+};

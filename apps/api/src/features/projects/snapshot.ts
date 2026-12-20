@@ -17,20 +17,30 @@
  * that list, read in one statement for every item (never one an item). Both are hashed into the validator in the items' own
  * statement, the labels by their name, tone and place, the items' by label and place: a label renamed, recoloured, reordered or
  * deleted changes what an item's refs say without changing the item, and so changes the validator.
+ *
+ * **Fields** (D-457): the project's own fields once, in its order with their options, and on each item that holds a value its
+ * `values`, keyed by the field's place, read in one statement for the single values and one for the options ticked (never one an
+ * item). The fields, their options, the values and the options ticked are hashed into the validator in the items' own statement,
+ * so the unchanged answer stays three statements: a field or an option renamed, reordered or deleted, or a value set or cleared,
+ * changes it.
  */
 import { createHash } from 'node:crypto';
 import { Value } from '@sinclair/typebox/value';
 import {
   Uuid,
   type LinkedItem,
+  type ProjectField,
   type ProjectLabel,
   type ProjectSnapshot,
+  type SnapshotFieldValue,
   type SnapshotItem,
   type WorkItemLink,
 } from '@purlay/types';
 import { AppError } from '../../platform/errors';
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { dayOf } from './dates';
+import { fieldsOfProject } from './fields';
+import { storedValue } from './item-fields';
 import { labelsOfProject } from './labels';
 import { linkedItemsOf } from './links';
 import { rowHash } from './row-hash';
@@ -157,13 +167,95 @@ export const projectSnapshot = async (
         )
         .where('label.project_id', '=', projectId)
         .as('worn'),
+      // The project's fields (D-457), by what the snapshot says of each: its name, kind, look and place, each seeded by its id.
+      builder
+        .selectFrom('project_fields as field')
+        .select((inner) =>
+          inner.fn
+            .sum<string | null>(
+              rowHash(inner, inner.ref('field.id'), [
+                inner.ref('field.name'),
+                inner.ref('field.kind'),
+                inner.ref('field.number_format'),
+                inner.ref('field.currency'),
+                inner.ref('field.decimals'),
+                inner.ref('field.position'),
+              ]),
+            )
+            .as('fields'),
+        )
+        .where('field.project_id', '=', projectId)
+        .as('fields'),
+      // Their options, read through the project's fields by their key: name, tone and place, each seeded by its id.
+      builder
+        .selectFrom('project_fields as field')
+        .innerJoin('project_field_options as option', 'option.field_id', 'field.id')
+        .select((inner) =>
+          inner.fn
+            .sum<string | null>(
+              rowHash(inner, inner.ref('option.id'), [
+                inner.ref('option.name'),
+                inner.ref('option.tone'),
+                inner.ref('option.position'),
+              ]),
+            )
+            .as('options'),
+        )
+        .where('field.project_id', '=', projectId)
+        .as('options'),
+      // The values its items hold, through the fields: a value row has no id of its own, so its hash is seeded by its item and
+      // its field, and two items that trade a value, or one value that moves to another field, change the sum.
+      builder
+        .selectFrom('project_fields as field')
+        .innerJoin('work_item_field_values as held', 'held.field_id', 'field.id')
+        .select((inner) =>
+          inner.fn
+            .sum<string | null>(
+              inner.fn('hash_record_extended', [
+                inner.fn('row', [
+                  inner.ref('held.text_value'),
+                  inner.ref('held.number_value'),
+                  inner.ref('held.date_value'),
+                  inner.ref('held.user_id'),
+                ]),
+                inner.fn('uuid_hash_extended', [
+                  inner.ref('held.field_id'),
+                  inner.fn('uuid_hash_extended', [inner.ref('held.work_item_id'), inner.lit(0)]),
+                ]),
+              ]),
+            )
+            .as('held'),
+        )
+        .where('field.project_id', '=', projectId)
+        .as('held'),
+      // The options its items tick, as the labels they wear are: each option's hash seeded by its item and place (an option is
+      // one field's, so the field is in it).
+      builder
+        .selectFrom('project_fields as field')
+        .innerJoin('work_item_field_choices as ticked', 'ticked.field_id', 'field.id')
+        .select((inner) =>
+          inner.fn
+            .sum<string | null>(
+              inner.fn('uuid_hash_extended', [
+                inner.ref('ticked.option_id'),
+                inner.fn('uuid_hash_extended', [
+                  inner.ref('ticked.work_item_id'),
+                  inner.ref('ticked.position'),
+                ]),
+              ]),
+            )
+            .as('ticked'),
+        )
+        .where('field.project_id', '=', projectId)
+        .as('ticked'),
     ])
     .where('project_id', '=', projectId)
     .executeTakeFirstOrThrow();
   const linked = await hashOfLinks(transaction, projectId);
   const validator = createHash('sha256')
     .update(
-      `${hashed.rows}:${hashed.sum ?? '0'}:${linked}:${hashed.labels ?? '0'}:${hashed.worn ?? '0'}`,
+      `${hashed.rows}:${hashed.sum ?? '0'}:${linked}:${hashed.labels ?? '0'}:${hashed.worn ?? '0'}:` +
+        `${hashed.fields ?? '0'}:${hashed.options ?? '0'}:${hashed.held ?? '0'}:${hashed.ticked ?? '0'}`,
     )
     .digest('hex')
     .slice(0, 32);
@@ -176,6 +268,8 @@ export const projectSnapshot = async (
     .execute();
   const labels = await labelsOfProject(transaction, projectId);
   const refsOf = await labelRefsOf(transaction, projectId, labels);
+  const fields = await fieldsOfProject(transaction, projectId);
+  const valuesOf = await snapshotValuesOf(transaction, projectId, fields);
   const items = rows.map((row): SnapshotItem => ({
     id: row.id,
     // An item in a project has a number (`work_items_number_in_project`).
@@ -201,6 +295,7 @@ export const projectSnapshot = async (
     createdBy: row.created_by,
     commentCount: row.comment_count,
     ...refsOf(row.id),
+    ...valuesOf(row.id),
   }));
   const links = await linksOf(transaction, projectId);
   const own = new Set(items.map((item) => item.id));
@@ -219,7 +314,78 @@ export const projectSnapshot = async (
       links: [...links],
       linkedItems: [...linkedItems],
       labels: [...labels],
+      fields: [...fields],
     },
+  };
+};
+
+/**
+ * The values every item of the project holds (D-457), in two statements read through the project's fields by their key, never
+ * one an item: the single values, and the options ticked aggregated a field of an item in their order. Answered as each item's
+ * `values`, keyed by the field's place in `fields`, each compact (`SnapshotFieldValue`): an option by its place among its
+ * field's, a number as a JSON number, a day as its text. An item that holds none has no `values`.
+ */
+const snapshotValuesOf = async (
+  transaction: ProjectsTx,
+  projectId: string,
+  fields: readonly ProjectField[],
+): Promise<(itemId: string) => { readonly values?: Record<string, SnapshotFieldValue> }> => {
+  if (fields.length === 0) return () => ({});
+  const placeOfField = new Map(fields.map((field, at) => [field.id, String(at)] as const));
+  const placeOfOption = new Map(
+    fields.flatMap((field) =>
+      'options' in field ? field.options.map((option, at) => [option.id, at] as const) : [],
+    ),
+  );
+  const byItem = new Map<string, Record<string, SnapshotFieldValue>>();
+  const put = (itemId: string, fieldId: string, value: SnapshotFieldValue | null): void => {
+    const place = placeOfField.get(fieldId);
+    if (place === undefined || value === null) return;
+    const values = byItem.get(itemId) ?? {};
+    values[place] = value;
+    byItem.set(itemId, values);
+  };
+  const held = await transaction
+    .selectFrom('project_fields as field')
+    .innerJoin('work_item_field_values as held', 'held.field_id', 'field.id')
+    .select([
+      'held.work_item_id',
+      'held.field_id',
+      'held.kind',
+      'held.text_value',
+      'held.number_value',
+      'held.date_value',
+      'held.user_id',
+    ])
+    .where('field.project_id', '=', projectId)
+    .execute();
+  for (const row of held) put(row.work_item_id, row.field_id, storedValue(row));
+  const ticked = await transaction
+    .selectFrom('project_fields as field')
+    .innerJoin('work_item_field_choices as ticked', 'ticked.field_id', 'field.id')
+    .select((builder) => [
+      'ticked.work_item_id',
+      'ticked.field_id',
+      'ticked.kind',
+      builder.fn
+        .agg<string[]>('array_agg', ['ticked.option_id'])
+        .orderBy('ticked.position')
+        .as('option_ids'),
+    ])
+    .where('field.project_id', '=', projectId)
+    .groupBy(['ticked.work_item_id', 'ticked.field_id', 'ticked.kind'])
+    .execute();
+  for (const row of ticked) {
+    // Every option an item of the project ticks is one of its field's (`projects/0031`), so each has a place.
+    const places = row.option_ids.flatMap((optionId) => {
+      const place = placeOfOption.get(optionId);
+      return place === undefined ? [] : [place];
+    });
+    put(row.work_item_id, row.field_id, row.kind === 'select' ? (places[0] ?? null) : places);
+  }
+  return (itemId) => {
+    const values = byItem.get(itemId);
+    return values === undefined ? {} : { values };
   };
 };
 

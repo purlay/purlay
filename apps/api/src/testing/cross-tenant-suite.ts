@@ -397,6 +397,22 @@ const aTenant = async (
   );
   expect(label.status).toBe(201);
   const { id: labelId } = (await label.json()) as { id: string };
+  // A select field of the project with one option (D-457), which changing, ordering and deleting them act on.
+  const fieldId = messageId(new Date(NOW.getTime() + 2));
+  const optionId = messageId(new Date(NOW.getTime() + 3));
+  const field = await call(
+    db,
+    'POST',
+    `/api/workspaces/${workspaceId}/projects/${projectId}/fields`,
+    cookie,
+    {
+      id: fieldId,
+      name: 'Crossing',
+      kind: 'select',
+      options: [{ id: optionId, name: 'Crossing' }],
+    },
+  );
+  expect(field.status).toBe(201);
   // A due date for it, then moved, so the project's recorded week holds a line (D-375): a first date is set, not moved, and
   // writes none.
   for (const dueOn of ['2026-12-30', '2026-12-31']) {
@@ -596,6 +612,8 @@ const aTenant = async (
     commentId,
     viewId,
     labelId,
+    fieldId,
+    optionId,
     placedItemId,
     linkId,
     ideaId,

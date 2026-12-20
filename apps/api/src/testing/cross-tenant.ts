@@ -98,6 +98,9 @@ export interface Ids extends Partial<CompanyCatalogueIds> {
   readonly viewId?: string;
   /** A label of the project: what renaming, ordering and deleting one act on (D-439). */
   readonly labelId?: string;
+  /** A select field of the project and one of its options: what changing, ordering and deleting them act on (D-457). */
+  readonly fieldId?: string;
+  readonly optionId?: string;
   /** An item in the project, which the work item is not yet linked to: what a link's make names (plan G2). */
   readonly placedItemId?: string;
   /** A link from the work item to another: what removing one acts on (plan G2). */
@@ -154,6 +157,9 @@ export const pathFor = (path: string, ids: Ids): string =>
     if (name === 'viewId') return ids.viewId ?? crypto.randomUUID();
     // A label of the project (D-439); a crossing made of ids that never existed names a fresh one.
     if (name === 'labelId') return ids.labelId ?? crypto.randomUUID();
+    // A field of the project and an option of it (D-457); a crossing made of ids that never existed names fresh ones.
+    if (name === 'fieldId') return ids.fieldId ?? crypto.randomUUID();
+    if (name === 'optionId') return ids.optionId ?? crypto.randomUUID();
     // A link between two items (plan G2); a crossing made of ids that never existed names a fresh one.
     if (name === 'linkId') return ids.linkId ?? crypto.randomUUID();
     // An idea of the workspace (D-450); a crossing made of ids that never existed names a fresh one.
@@ -210,6 +216,8 @@ export interface OwnerIds extends Partial<CompanyCatalogueIds> {
   readonly projectId?: string;
   readonly viewId?: string;
   readonly labelId?: string;
+  readonly fieldId?: string;
+  readonly optionId?: string;
   readonly placedItemId?: string;
   readonly itemId?: string;
   readonly projectTypeId?: string;
@@ -1183,6 +1191,69 @@ export const CROSS_TENANT: Readonly<Record<string, CrossTenantCase>> = {
     visibility: {
       kind: 'none',
       reason: 'the workspace’s own project’s labels; no channel is named or listed',
+    },
+  },
+  // A project's own fields and their options (D-457): a stranger is refused before the project or the field is read.
+  'POST /api/workspaces/:workspaceId/projects/:projectId/fields': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    body: () => ({ id: crypto.randomUUID(), name: 'Crossing field', kind: 'text' }),
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own project’s fields; no channel is named or listed',
+    },
+  },
+  'PATCH /api/workspaces/:workspaceId/projects/:projectId/fields/:fieldId': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    body: () => ({ name: 'Crossed' }),
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own project’s fields; no channel is named or listed',
+    },
+  },
+  'DELETE /api/workspaces/:workspaceId/projects/:projectId/fields/:fieldId': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own project’s fields; no channel is named or listed',
+    },
+  },
+  'PUT /api/workspaces/:workspaceId/projects/:projectId/fields/order': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    body: (_now, owner) => ({ ids: owner.fieldId === undefined ? [] : [owner.fieldId] }),
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own project’s fields; no channel is named or listed',
+    },
+  },
+  'POST /api/workspaces/:workspaceId/projects/:projectId/fields/:fieldId/options': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    body: () => ({ id: crypto.randomUUID(), name: 'Crossing option' }),
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own project’s fields; no channel is named or listed',
+    },
+  },
+  'PATCH /api/workspaces/:workspaceId/projects/:projectId/fields/:fieldId/options/:optionId': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    body: () => ({ tone: 'red' }),
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own project’s fields; no channel is named or listed',
+    },
+  },
+  'DELETE /api/workspaces/:workspaceId/projects/:projectId/fields/:fieldId/options/:optionId': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own project’s fields; no channel is named or listed',
+    },
+  },
+  'PUT /api/workspaces/:workspaceId/projects/:projectId/fields/:fieldId/options/order': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    body: (_now, owner) => ({ ids: owner.optionId === undefined ? [] : [owner.optionId] }),
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own project’s fields; no channel is named or listed',
     },
   },
   // The viewer's today is held to a day of the server's: the day of `NOW` in `doubles.ts`, the clock every crossing runs on.

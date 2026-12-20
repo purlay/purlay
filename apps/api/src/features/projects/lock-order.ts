@@ -36,6 +36,13 @@
  * named held for key share, so a label's delete waits for the change, or is done before it reads and the change is refused;
  * then the item's rows, taken off before the item's own row moves to another project and put on after it.
  *
+ * A project's own fields and their options (`fields.ts`, D-457) are written as its labels are: the project's row held for no key
+ * update, at level 2, then the field's row, then an option's; a delete takes the values off every item by the database's keys,
+ * after it, without locking the items. An item's values (`item-fields.ts`) are changed with the item: a person a value names is
+ * checked at level 0 with the assignee, every person by id, from a lockless read of the named fields' kinds; after the item, the
+ * fields and the options named are held for key share (level 4), then the item's value rows, taken off before the item's own row
+ * moves to another project and put on after it.
+ *
  * A person's My work placements (`my-work.ts`, D-386) are written under the person's own My work lock first, a
  * transaction-level advisory lock of its own key that no other writer takes, so it never waits on anything a writer of the
  * levels above holds; then the items placed, for share, deepest first and by id (level 3), so a change that gives an item away

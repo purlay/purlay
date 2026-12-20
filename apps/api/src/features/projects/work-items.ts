@@ -34,6 +34,7 @@ import {
   WORK_ITEMS_PER_WORKSPACE_MAX,
   messageId as newId,
   type CreateWorkItemRequest,
+  type ItemFieldValues,
   type UpdateWorkItemRequest,
   type WorkItem,
   type WorkItemBodyFormat,
@@ -74,6 +75,15 @@ import {
 import { requireNoCycle } from './links';
 import { labelIdsOf, putLabelsOn, requireLabelsOf, sameLabels, takeLabelsOff } from './item-labels';
 import {
+  changedValues,
+  fieldValuesOf,
+  peopleNamedIn,
+  putValuesOn,
+  requireFieldValues,
+  takeValuesOff,
+  valuesAfter,
+} from './item-fields';
+import {
   holdProjects,
   lockItems,
   lockWorkspace,
@@ -101,6 +111,8 @@ export interface WorkItemWrite {
 export interface WorkItemChange extends WorkItemWrite {
   readonly previousUpdatedBy: string | null;
   readonly labelIds: readonly string[];
+  /** The values it holds in its project's fields after the change, by field id (D-457). */
+  readonly fieldValues: ItemFieldValues;
 }
 
 /** The kind of notice an assignment writes: a `type` of the manifest's `notifications` (`PROJECTS_NOTIFICATION_KINDS`). */
@@ -170,6 +182,29 @@ const requireAssignable = async (
 ): Promise<void> => {
   if (!(await isAssignable(transaction, context.workspaceId, assigneeId)))
     throw invalid('assigneeId', 'Choose a current member of this workspace.');
+};
+
+/**
+ * A change's assignee and the people its person fields name (D-457), each checked once at level 0 (`lock-order.ts`), in the
+ * order of their ids, so two changes naming the same two people take their locks in one order. A refusal names the assignee
+ * where it is one, else `fieldValues`. Answers the people checked.
+ */
+const requirePeople = async (
+  transaction: ProjectsTx,
+  context: WorkspaceContext,
+  assigneeId: string | null | undefined,
+  named: readonly string[],
+): Promise<ReadonlySet<string>> => {
+  // An assignee cleared (`null`) is nobody to check.
+  const assignee = assigneeId !== undefined && assigneeId !== null ? [assigneeId] : [];
+  const people = [...new Set([...assignee, ...named])].toSorted();
+  for (const person of people)
+    if (!(await isAssignable(transaction, context.workspaceId, person)))
+      throw invalid(
+        person === assigneeId ? 'assigneeId' : 'fieldValues',
+        'Choose a current member of this workspace.',
+      );
+  return new Set(named);
 };
 
 /** What the trail says of an item: who, what, which one, and for a change from what to what — never its words. */
@@ -538,9 +573,13 @@ export const updateWorkItem = async (
     ...(input.startsOn === undefined ? {} : { starts_on: input.startsOn }),
     ...(input.estimateMinutes === undefined ? {} : { estimate_minutes: input.estimateMinutes }),
   };
-  if (input.assigneeId !== undefined && input.assigneeId !== null) {
-    await requireAssignable(transaction, context, input.assigneeId);
-  }
+  // The assignee, and the people its person fields name, read by their fields' kinds without a lock (a kind never changes).
+  const checkedPeople = await requirePeople(
+    transaction,
+    context,
+    input.assigneeId,
+    await peopleNamedIn(transaction, context, input.fieldValues),
+  );
   // A reorder holds the project's row while it reads its neighbours (design §6.28, as built), taken before any item as a make
   // takes it: so where the item is, and so the project it lands in, is read first without a lock, and checked again once the
   // item is locked. A change that may pass a gate or a block reads its projects' leads under their rows held from before the
@@ -646,17 +685,32 @@ export const updateWorkItem = async (
   const labelIds =
     input.labelIds ?? (place.project_id === before.project_id ? wearing : ([] as const));
   const relabels = !sameLabels(labelIds, wearing);
+  // The values it holds in its project's fields, and those it will (D-457): those given, checked against the fields of the
+  // project it will be in and held for key share; none of its own once it leaves its project, whose fields its rows may then no
+  // longer name (`projects/0031`). Only a value that differs from the one held is a change.
+  const holding = await fieldValuesOf(transaction, before.id);
+  const moves = place.project_id !== before.project_id;
+  const kept = moves ? {} : holding;
+  const valueChanges = changedValues(
+    kept,
+    input.fieldValues === undefined
+      ? []
+      : await requireFieldValues(transaction, place.project_id, input.fieldValues, checkedPeople),
+  );
+  const leavesValues = moves && Object.keys(holding).length > 0;
+  const fieldValues = valuesAfter(kept, valueChanges);
   // Last before the write: the status's row, when its hard limit is to be counted (`lock-order.ts`).
   await requireWipRoom(transaction, before, place);
   // A save of what is already there is answered with the item as it is: its time and author of change stay, and the trail has
   // nothing.
-  if (!relabels && changesNothing(before, changes, place)) {
+  if (!relabels && valueChanges.length === 0 && changesNothing(before, changes, place)) {
     if (rank === before.rank)
       return {
         item: toWorkItem(before),
         told: [],
         previousUpdatedBy: before.updated_by,
         labelIds: wearing,
+        fieldValues: holding,
       };
     // A reorder alone is the item's place, not its content: its time and author of change, the trail and notices stay.
     const reordered = await transaction
@@ -670,6 +724,7 @@ export const updateWorkItem = async (
       told: [],
       previousUpdatedBy: before.updated_by,
       labelIds: wearing,
+      fieldValues: holding,
     };
   }
   // What the change may move of a project's health, read before it: the project it leaves and the one it lands in.
@@ -689,8 +744,15 @@ export const updateWorkItem = async (
       : place.project_id === null
         ? null
         : await nextItemNumber(transaction, place.project_id);
-  // Off before the row leaves its project: a label of it names the item by the project it is in.
+  // Off before the row leaves its project: a label of it names the item by the project it is in, and so does a value.
   if (relabels) await takeLabelsOff(transaction, before.id);
+  if (leavesValues) await takeValuesOff(transaction, before.id);
+  else
+    await takeValuesOff(
+      transaction,
+      before.id,
+      valueChanges.map((write) => write.fieldId),
+    );
   const row = await transaction
     .updateTable('work_items')
     .set({
@@ -711,6 +773,7 @@ export const updateWorkItem = async (
     .executeTakeFirst();
   if (row === undefined) throw itemNotFound();
   if (relabels) await putLabelsOn(transaction, context, row, labelIds);
+  await putValuesOn(transaction, context, row, valueChanges);
   if (references !== undefined)
     await replaceReferences(transaction, source, references, context.userId, now);
   await moveBranchBelow(transaction, itemId, branch, row.depth - before.depth);
@@ -790,6 +853,7 @@ export const updateWorkItem = async (
     told: [...assigned, ...categoryTold, ...unblocked],
     previousUpdatedBy: before.updated_by,
     labelIds,
+    fieldValues,
   };
 };
 

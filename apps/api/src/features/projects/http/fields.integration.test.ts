@@ -1,0 +1,1398 @@
+/**
+ * A project's own fields through HTTP (D-457): who makes, renames, re-formats, orders and deletes them and their options, the
+ * limits, the one folding of a name, the values an item holds (each kind's own, its project's fields alone), that a change of
+ * them is a change of the item and an equal one is none, that a move takes them off, that a field's or an option's delete takes
+ * them off every item without changing it, and the snapshot that names the fields once and each value compactly. Every request
+ * is the real application's, on the harness's rolled-back transaction.
+ *
+ * @needs-modules projects
+ */
+import { afterAll, describe, expect, test } from 'bun:test';
+import { closeIntegrationDatabase, withRollback, type Executor } from '@purlay/db';
+import {
+  FIELD_OPTIONS_MAX,
+  FIELDS_PER_PROJECT_MAX,
+  messageId,
+  type ChangedWorkItem,
+  type ItemFieldValues,
+  type LabelledWorkItem,
+  type ProjectDetail,
+  type ProjectField,
+  type ProjectFieldOption,
+  type ProjectFields,
+  type ProjectSnapshot,
+  type WorkItem,
+} from '@purlay/types';
+import { composition } from '../../../composition';
+import { createApp } from '../../../ingress/http/app';
+import { fixedClock } from '../../../platform/clock';
+import { requireWorkspaceMembership } from '../../../platform/tenancy';
+import { snapshotOn } from '../../../platform/transactions';
+import { NOW, testDependencies } from '../../../testing/doubles';
+import { aSignedInUser, type SignedInUser } from '../../../testing/signed-in';
+import { countStatements } from '../../../testing/statement-counter';
+import { aUniqueSlug } from '../../../testing/users';
+import { projectSnapshot } from '../snapshot';
+
+afterAll(async () => {
+  await closeIntegrationDatabase();
+});
+
+const ORIGIN = 'https://purlay.test';
+let tick = 0;
+const nextClock = (): ReturnType<typeof fixedClock> =>
+  fixedClock(new Date(NOW.getTime() + (tick += 5)));
+const anId = (): string => messageId(new Date(NOW.getTime() + (tick += 1)));
+
+interface Answer {
+  readonly status: number;
+  readonly body: unknown;
+  readonly etag: string | null;
+}
+
+const caller =
+  (db: Executor) =>
+  async (
+    method: string,
+    path: string,
+    who: SignedInUser,
+    body?: unknown,
+    headers: Record<string, string> = {},
+  ): Promise<Answer> => {
+    const app = createApp(testDependencies({ database: db, clock: nextClock(), composition }));
+    const sent: Record<string, string> = { cookie: who.cookie, ...headers };
+    if (body !== undefined) sent['content-type'] = 'application/json';
+    const response = await app.handle(
+      new Request(`${ORIGIN}${path}`, {
+        method,
+        headers: sent,
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      }),
+    );
+    const text = await response.text();
+    return {
+      status: response.status,
+      body: text === '' ? null : (JSON.parse(text) as unknown),
+      etag: response.headers.get('etag'),
+    };
+  };
+
+const outcome = (answer: Answer): { status: number; code: unknown } => ({
+  status: answer.status,
+  code: (answer.body as { error?: { code?: string } } | null)?.error?.code,
+});
+
+/** The field a `400` names: its first, without the place in a record or a list (`fieldValues/…` is `fieldValues`). */
+const fieldOf = (answer: Answer): unknown =>
+  Object.keys(
+    (answer.body as { error?: { details?: { fields?: Record<string, string> } } } | null)?.error
+      ?.details?.fields ?? {},
+  ).map((field) => field.split('/')[0])[0];
+
+interface World {
+  readonly db: Executor;
+  readonly call: ReturnType<typeof caller>;
+  /** The owner, who holds `projects.delete-any`. */
+  readonly oz: SignedInUser;
+  /** An admin, who holds it too. */
+  readonly ada: SignedInUser;
+  /** A member who leads the project. */
+  readonly lea: SignedInUser;
+  /** A member. */
+  readonly mel: SignedInUser;
+  /** A guest let into projects. */
+  readonly gul: SignedInUser;
+  /** Somebody of another workspace, who owns it. */
+  readonly stranger: SignedInUser;
+  readonly workspace: string;
+  readonly project: ProjectDetail;
+  readonly second: ProjectDetail;
+  readonly elsewhere: { readonly workspace: string; readonly project: ProjectDetail };
+  /** The project's fields path. */
+  readonly fields: string;
+}
+
+const aWorld = async (db: Executor): Promise<World> => {
+  const call = caller(db);
+  const { id: workspace } = await db
+    .insertInto('workspaces')
+    .values({ name: 'Alan', slug: aUniqueSlug('fl') })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  const people = await Promise.all(
+    ['oz', 'ada', 'lea', 'mel', 'gul', 'stranger'].map(
+      async (name) => await aSignedInUser(db, nextClock(), name),
+    ),
+  );
+  const [oz, ada, lea, mel, gul, stranger] = people;
+  if (
+    oz === undefined ||
+    ada === undefined ||
+    lea === undefined ||
+    mel === undefined ||
+    gul === undefined ||
+    stranger === undefined
+  )
+    throw new Error('six people');
+  await db
+    .insertInto('workspace_members')
+    .values([
+      { workspace_id: workspace, user_id: oz.userId, role: 'owner' },
+      { workspace_id: workspace, user_id: ada.userId, role: 'admin' },
+      { workspace_id: workspace, user_id: lea.userId, role: 'member' },
+      { workspace_id: workspace, user_id: mel.userId, role: 'member' },
+      {
+        workspace_id: workspace,
+        user_id: gul.userId,
+        role: 'member',
+        access_kind: 'guest',
+        guest_since: new Date(0),
+        guest_expires_at: null,
+        guest_modules: ['projects'],
+      },
+    ])
+    .execute();
+  const project = (
+    await call('POST', `/api/workspaces/${workspace}/projects`, oz, {
+      templateId: 'simple-list',
+      name: 'İzmir',
+      leadId: lea.userId,
+    })
+  ).body as ProjectDetail;
+  const second = (
+    await call('POST', `/api/workspaces/${workspace}/projects`, oz, {
+      templateId: 'simple-list',
+      name: 'Iğdır',
+      leadId: lea.userId,
+    })
+  ).body as ProjectDetail;
+  const { id: otherWorkspace } = await db
+    .insertInto('workspaces')
+    .values({ name: 'Başka', slug: aUniqueSlug('fl2') })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  await db
+    .insertInto('workspace_members')
+    .values({ workspace_id: otherWorkspace, user_id: stranger.userId, role: 'owner' })
+    .execute();
+  const otherProject = (
+    await call('POST', `/api/workspaces/${otherWorkspace}/projects`, stranger, {
+      templateId: 'simple-list',
+      name: 'Öteki',
+    })
+  ).body as ProjectDetail;
+  return {
+    db,
+    call,
+    oz,
+    ada,
+    lea,
+    mel,
+    gul,
+    stranger,
+    workspace,
+    project,
+    second,
+    elsewhere: { workspace: otherWorkspace, project: otherProject },
+    fields: `/api/workspaces/${workspace}/projects/${project.id}/fields`,
+  };
+};
+
+const fieldsOf = (world: World, project: ProjectDetail, workspace = world.workspace): string =>
+  `/api/workspaces/${workspace}/projects/${project.id}/fields`;
+
+/** Makes a field and answers it; the make must succeed. */
+const made = async (
+  world: World,
+  body: Record<string, unknown>,
+  who: SignedInUser = world.lea,
+  path: string = world.fields,
+): Promise<ProjectField> => {
+  const answer = await world.call('POST', path, who, { id: anId(), ...body });
+  expect({ body, ...outcome(answer) }).toEqual({ body, status: 201, code: undefined });
+  return answer.body as ProjectField;
+};
+
+/** The options a select or multi-select field was made with. */
+const optionsOf = (field: ProjectField): readonly ProjectFieldOption[] =>
+  'options' in field ? field.options : [];
+
+/** One field of each kind, in the project's order: what the values' tests write into. */
+const everyKind = async (
+  world: World,
+  path: string = world.fields,
+): Promise<Readonly<Record<string, ProjectField>>> => ({
+  text: await made(world, { name: 'Müşteri', kind: 'text' }, world.lea, path),
+  number: await made(
+    world,
+    { name: 'Tutar', kind: 'number', number: { style: 'currency', currency: 'TRY', decimals: 2 } },
+    world.lea,
+    path,
+  ),
+  date: await made(world, { name: 'Gözden geçirme', kind: 'date' }, world.lea, path),
+  select: await made(
+    world,
+    {
+      name: 'Aşama',
+      kind: 'select',
+      options: [
+        { id: anId(), name: 'Teklif', tone: 'blue' },
+        { id: anId(), name: 'Sözleşme' },
+      ],
+    },
+    world.lea,
+    path,
+  ),
+  multi: await made(
+    world,
+    {
+      name: 'Ekipler',
+      kind: 'multi_select',
+      options: [
+        { id: anId(), name: 'Hukuk' },
+        { id: anId(), name: 'Satış' },
+        { id: anId(), name: 'İK' },
+      ],
+    },
+    world.lea,
+    path,
+  ),
+  person: await made(world, { name: 'İsteyen', kind: 'person' }, world.lea, path),
+  checkbox: await made(world, { name: 'Hukuk onayı', kind: 'checkbox' }, world.lea, path),
+  url: await made(world, { name: 'Sözleşme bağlantısı', kind: 'url' }, world.lea, path),
+  email: await made(world, { name: 'İletişim', kind: 'email' }, world.lea, path),
+});
+
+/** The field of `kinds` by its key: every key is made by `everyKind`. */
+const one = (kinds: Readonly<Record<string, ProjectField>>, key: string): ProjectField => {
+  const field = kinds[key];
+  if (field === undefined) throw new Error(`no ${key} field`);
+  return field;
+};
+
+const optionIds = (field: ProjectField): string[] => optionsOf(field).map((option) => option.id);
+
+/** The id of a field's option at a place: the field must have been made with it. */
+const optionAt = (field: ProjectField, at: number): string => {
+  const id = optionIds(field)[at];
+  if (id === undefined) throw new Error(`no option at ${String(at)}`);
+  return id;
+};
+
+/** Makes an item in a project and answers it. */
+const anItem = async (
+  world: World,
+  title: string,
+  project: ProjectDetail = world.project,
+): Promise<WorkItem> => {
+  const answer = await world.call(
+    'POST',
+    `/api/workspaces/${world.workspace}/work-items`,
+    world.mel,
+    { title, projectId: project.id },
+  );
+  expect(answer.status).toBe(201);
+  return answer.body as WorkItem;
+};
+
+const itemPath = (world: World, itemId: string): string =>
+  `/api/workspaces/${world.workspace}/work-items/${itemId}`;
+
+const snapshotOf = async (
+  world: World,
+  project: ProjectDetail = world.project,
+  who: SignedInUser = world.mel,
+): Promise<ProjectSnapshot> =>
+  (await world.call('GET', `/api/workspaces/${world.workspace}/projects/${project.id}/items`, who))
+    .body as ProjectSnapshot;
+
+const names = (snapshot: ProjectSnapshot): readonly string[] =>
+  (snapshot.fields ?? []).map((field) => field.name);
+
+const recorded = async (world: World): Promise<readonly Readonly<Record<string, unknown>>[]> =>
+  (
+    await world.db
+      .selectFrom('audit_log')
+      .select(['metadata', 'target_id'])
+      .where('workspace_id', '=', world.workspace)
+      .where('action', '=', 'project.fields_changed')
+      .orderBy('id')
+      .execute()
+  ).map((row) => {
+    expect(row.target_id).toBe(world.project.id);
+    const metadata = row.metadata as Record<string, unknown>;
+    return {
+      from: metadata['from'],
+      to: metadata['to'],
+      option: metadata['option'] !== undefined,
+    };
+  });
+
+describe('integration: a project’s fields (D-457)', () => {
+  test('its lead makes a field, last in the project’s order, its name trimmed; the same id again answers it; a number keeps its look and a select its first options', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const id = anId();
+      const first = await world.call('POST', world.fields, world.lea, {
+        id,
+        name: '  Müşteri  ',
+        kind: 'text',
+      });
+      expect(first.status).toBe(201);
+      expect(first.body).toEqual({ id, name: 'Müşteri', kind: 'text' });
+      const again = await world.call('POST', world.fields, world.lea, {
+        id,
+        name: 'Başka',
+        kind: 'date',
+      });
+      expect(again.status).toBe(200);
+      expect(again.body).toEqual(first.body);
+      // The id of another project's field is never answered, nor is it a 500.
+      expect(
+        outcome(
+          await world.call('POST', fieldsOf(world, world.second), world.lea, {
+            id,
+            name: 'X',
+            kind: 'text',
+          }),
+        ),
+      ).toEqual({ status: 400, code: 'VALIDATION_FAILED' });
+      const amount = await made(world, {
+        name: 'Tutar',
+        kind: 'number',
+        number: { style: 'currency', currency: 'EUR', decimals: 2 },
+      });
+      expect(amount).toEqual({
+        id: amount.id,
+        name: 'Tutar',
+        kind: 'number',
+        number: { style: 'currency', currency: 'EUR', decimals: 2 },
+      });
+      const [a, b] = [anId(), anId()];
+      const stage = await made(world, {
+        name: 'Aşama',
+        kind: 'select',
+        options: [
+          { id: a, name: ' Teklif ', tone: 'amber' },
+          { id: b, name: 'Sözleşme' },
+        ],
+      });
+      expect(stage).toEqual({
+        id: stage.id,
+        name: 'Aşama',
+        kind: 'select',
+        options: [
+          { id: a, name: 'Teklif', tone: 'amber' },
+          { id: b, name: 'Sözleşme', tone: 'neutral' },
+        ],
+      });
+      const snapshot = await snapshotOf(world);
+      expect(snapshot.fields).toEqual([first.body as ProjectField, amount, stage]);
+      // A name of more than forty characters, or none; a kind no field is; a look on a text; a currency with no code.
+      for (const body of [
+        { name: '', kind: 'text' },
+        { name: 'ş'.repeat(41), kind: 'text' },
+        { name: '   ', kind: 'text' },
+        { name: 'Renk', kind: 'colour' },
+        { name: 'Metin', kind: 'text', number: { style: 'plain', decimals: 0 } },
+        { name: 'Para', kind: 'number', number: { style: 'currency', decimals: 2 } },
+        { name: 'Para', kind: 'number', number: { style: 'plain', decimals: 5 } },
+        { name: 'Para', kind: 'number' },
+        { name: 'Seçenekli', kind: 'text', options: [] },
+      ]) {
+        const refused = await world.call('POST', world.fields, world.lea, { id: anId(), ...body });
+        expect({ body, ...outcome(refused) }).toEqual({
+          body,
+          status: 400,
+          code: 'VALIDATION_FAILED',
+        });
+      }
+      // Two first options with one id, or one name in two spellings, make nothing.
+      const twice = anId();
+      expect(
+        outcome(
+          await world.call('POST', world.fields, world.lea, {
+            id: anId(),
+            name: 'İkiz',
+            kind: 'multi_select',
+            options: [
+              { id: twice, name: 'Bir' },
+              { id: twice, name: 'İki' },
+            ],
+          }),
+        ),
+      ).toEqual({ status: 400, code: 'VALIDATION_FAILED' });
+      expect(
+        outcome(
+          await world.call('POST', world.fields, world.lea, {
+            id: anId(),
+            name: 'İkiz',
+            kind: 'multi_select',
+            options: [
+              { id: anId(), name: 'İzmir' },
+              { id: anId(), name: 'IZMIR' },
+            ],
+          }),
+        ),
+      ).toEqual({ status: 409, code: 'FIELD_OPTION_NAME_TAKEN' });
+      expect(names(await snapshotOf(world))).toEqual(['Müşteri', 'Tutar', 'Aşama']);
+      expect(await recorded(world)).toEqual([
+        { from: '', to: 'Müşteri', option: false },
+        { from: '', to: 'Tutar', option: false },
+        { from: '', to: 'Aşama', option: false },
+      ]);
+    });
+  });
+
+  test('an id another workspace made is answered as an id another project made: the same refusal, naming nothing of the field', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const theirs = await made(world, { name: 'Gizli', kind: 'text' });
+      const sameWorkspace = await world.call('POST', fieldsOf(world, world.second), world.lea, {
+        id: theirs.id,
+        name: 'Gizli',
+        kind: 'text',
+      });
+      const otherWorkspace = await world.call(
+        'POST',
+        fieldsOf(world, world.elsewhere.project, world.elsewhere.workspace),
+        world.stranger,
+        { id: theirs.id, name: 'Gizli', kind: 'text' },
+      );
+      expect(outcome(otherWorkspace)).toEqual({ status: 400, code: 'VALIDATION_FAILED' });
+      expect(otherWorkspace.body).toEqual(sameWorkspace.body);
+      expect(JSON.stringify(otherWorkspace.body)).not.toContain('Gizli');
+      const theirSnapshot = await world.call(
+        'GET',
+        `/api/workspaces/${world.elsewhere.workspace}/projects/${world.elsewhere.project.id}/items`,
+        world.stranger,
+      );
+      expect((theirSnapshot.body as ProjectSnapshot).fields ?? []).toEqual([]);
+    });
+  });
+
+  test('a name is one a project, whatever its case, its Turkish dotted or dotless i, or its spaces; an option’s one a field; another project or field may hold it', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      await made(world, { name: 'İzmir şubesi', kind: 'text' });
+      for (const name of [
+        'IZMIR ŞUBESI',
+        'izmir şubesi',
+        'ızmir şubesi',
+        'İzmir  şubesi',
+        'İZMİR ŞUBESİ',
+      ]) {
+        const refused = await world.call('POST', world.fields, world.lea, {
+          id: anId(),
+          name,
+          kind: 'date',
+        });
+        expect({ name, ...outcome(refused) }).toEqual({
+          name,
+          status: 409,
+          code: 'FIELD_NAME_TAKEN',
+        });
+      }
+      await made(
+        world,
+        { name: 'İzmir şubesi', kind: 'text' },
+        world.lea,
+        fieldsOf(world, world.second),
+      );
+      const renamed = await made(world, { name: 'Yeni', kind: 'text' });
+      expect(
+        outcome(
+          await world.call('PATCH', `${world.fields}/${renamed.id}`, world.lea, {
+            name: 'izmir Şubesi',
+          }),
+        ),
+      ).toEqual({ status: 409, code: 'FIELD_NAME_TAKEN' });
+      // Its own name in other letters is no clash with itself.
+      const recased = await world.call('PATCH', `${world.fields}/${renamed.id}`, world.lea, {
+        name: 'YENİ',
+      });
+      expect(recased.body).toEqual({ id: renamed.id, name: 'YENİ', kind: 'text' });
+      const stage = await made(world, {
+        name: 'Aşama',
+        kind: 'select',
+        options: [{ id: anId(), name: 'İş' }],
+      });
+      const options = `${world.fields}/${stage.id}/options`;
+      expect(
+        outcome(await world.call('POST', options, world.lea, { id: anId(), name: 'IŞ' })),
+      ).toEqual({ status: 409, code: 'FIELD_OPTION_NAME_TAKEN' });
+      const other = await made(world, { name: 'Tür', kind: 'multi_select' });
+      expect(
+        (
+          await world.call('POST', `${world.fields}/${other.id}/options`, world.lea, {
+            id: anId(),
+            name: 'IŞ',
+          })
+        ).status,
+      ).toBe(201);
+    });
+  });
+
+  test(`a project holds ${String(FIELDS_PER_PROJECT_MAX)} fields and a field ${String(FIELD_OPTIONS_MAX)} options; one more is refused until one is deleted`, async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      await db
+        .insertInto('project_fields')
+        .values(
+          Array.from({ length: FIELDS_PER_PROJECT_MAX - 1 }, (_, at) => ({
+            id: anId(),
+            workspace_id: world.workspace,
+            project_id: world.project.id,
+            name: `Alan ${String(at)}`,
+            name_key: `alan ${String(at)}`,
+            kind: 'text',
+            position: at,
+          })),
+        )
+        .execute();
+      const options = Array.from({ length: FIELD_OPTIONS_MAX }, (_, at) => ({
+        id: anId(),
+        name: `Seçenek ${String(at)}`,
+      }));
+      const full = await made(world, { name: 'Dolu', kind: 'multi_select', options });
+      expect(optionsOf(full)).toHaveLength(FIELD_OPTIONS_MAX);
+      expect(
+        outcome(
+          await world.call('POST', world.fields, world.lea, {
+            id: anId(),
+            name: 'Fazla',
+            kind: 'text',
+          }),
+        ),
+      ).toEqual({ status: 409, code: 'FIELDS_LIMIT' });
+      const optionsPath = `${world.fields}/${full.id}/options`;
+      expect(
+        outcome(await world.call('POST', optionsPath, world.lea, { id: anId(), name: 'Fazla' })),
+      ).toEqual({ status: 409, code: 'FIELD_OPTIONS_LIMIT' });
+      // More than fifty at a make is the contract's.
+      expect(
+        outcome(
+          await world.call('POST', fieldsOf(world, world.second), world.lea, {
+            id: anId(),
+            name: 'Taşkın',
+            kind: 'select',
+            options: [
+              ...options.map((option) => ({ ...option, id: anId() })),
+              { id: anId(), name: 'Bir fazla' },
+            ],
+          }),
+        ),
+      ).toEqual({ status: 400, code: 'VALIDATION_FAILED' });
+      const gone = optionsOf(full)[0]?.id ?? '';
+      expect((await world.call('DELETE', `${optionsPath}/${gone}`, world.lea)).status).toBe(204);
+      expect(
+        (await world.call('POST', optionsPath, world.lea, { id: anId(), name: 'Son' })).status,
+      ).toBe(201);
+      const first = (await snapshotOf(world)).fields?.[0]?.id ?? '';
+      expect((await world.call('DELETE', `${world.fields}/${first}`, world.lea)).status).toBe(204);
+      const last = await made(world, { name: 'Fazla', kind: 'text' });
+      const after = await snapshotOf(world);
+      expect(after.fields).toHaveLength(FIELDS_PER_PROJECT_MAX);
+      expect(after.fields?.at(-1)).toEqual(last);
+    });
+  });
+
+  test('who may do what: the project’s lead, an owner or an admin; a member and a guest nothing; another workspace finds nothing', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const people = [
+        ['owner', world.oz],
+        ['admin', world.ada],
+        ['lead', world.lea],
+        ['member', world.mel],
+        ['guest', world.gul],
+        ['stranger', world.stranger],
+      ] as const;
+      const matrix: Record<string, Record<string, number>> = {};
+      for (const [role, who] of people) {
+        const field = await made(world, {
+          name: `Ortak ${role}`,
+          kind: 'select',
+          options: [{ id: anId(), name: 'İlk' }],
+        });
+        const path = `${world.fields}/${field.id}`;
+        const option = `${path}/options/${optionIds(field)[0] ?? ''}`;
+        const create = (
+          await world.call('POST', world.fields, who, {
+            id: anId(),
+            name: `Yeni ${role}`,
+            kind: 'text',
+          })
+        ).status;
+        const all = (await snapshotOf(world)).fields ?? [];
+        matrix[role] = {
+          create,
+          rename: (await world.call('PATCH', path, who, { name: `Adı ${role}` })).status,
+          reorder: (
+            await world.call('PUT', `${world.fields}/order`, who, {
+              ids: [...all.map((each) => each.id)].reverse(),
+            })
+          ).status,
+          optionReorder: (
+            await world.call('PUT', `${path}/options/order`, who, { ids: optionIds(field) })
+          ).status,
+          optionCreate: (
+            await world.call('POST', `${path}/options`, who, { id: anId(), name: 'İkinci' })
+          ).status,
+          optionRename: (await world.call('PATCH', option, who, { tone: 'green' })).status,
+          optionDelete: (await world.call('DELETE', option, who)).status,
+          delete: (await world.call('DELETE', path, who)).status,
+        };
+      }
+      const steers = {
+        create: 201,
+        rename: 200,
+        reorder: 200,
+        optionCreate: 201,
+        optionRename: 200,
+        optionReorder: 200,
+        optionDelete: 204,
+        delete: 204,
+      };
+      const refused = (status: number): Record<string, number> =>
+        Object.fromEntries(Object.keys(steers).map((act) => [act, status]));
+      expect(matrix).toEqual({
+        owner: steers,
+        admin: steers,
+        lead: steers,
+        member: refused(403),
+        guest: refused(403),
+        stranger: refused(404),
+      });
+      // A guest reads the fields with the project.
+      expect(names(await snapshotOf(world, world.project, world.gul))).toContain('Ortak member');
+    });
+  });
+
+  test('another project’s or workspace’s field or option is not there; options are a select’s; a kind never changes; an archived project’s fields are read and never changed', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const mine = await made(world, {
+        name: 'Benim',
+        kind: 'select',
+        options: [{ id: anId(), name: 'A' }],
+      });
+      const text = await made(world, { name: 'Metin', kind: 'text' });
+      const theirs = await made(
+        world,
+        { name: 'Onların', kind: 'select', options: [{ id: anId(), name: 'B' }] },
+        world.stranger,
+        fieldsOf(world, world.elsewhere.project, world.elsewhere.workspace),
+      );
+      const seconds = await made(
+        world,
+        { name: 'İkinci', kind: 'select' },
+        world.lea,
+        fieldsOf(world, world.second),
+      );
+      for (const id of [theirs.id, seconds.id, 'not-an-id']) {
+        expect(
+          outcome(await world.call('PATCH', `${world.fields}/${id}`, world.oz, { name: 'X' })),
+        ).toEqual({
+          status: 404,
+          code: 'FIELD_NOT_FOUND',
+        });
+        expect(outcome(await world.call('DELETE', `${world.fields}/${id}`, world.oz))).toEqual({
+          status: 404,
+          code: 'FIELD_NOT_FOUND',
+        });
+        expect(
+          outcome(
+            await world.call('POST', `${world.fields}/${id}/options`, world.oz, {
+              id: anId(),
+              name: 'X',
+            }),
+          ),
+        ).toEqual({ status: 404, code: 'FIELD_NOT_FOUND' });
+      }
+      // An option of another field, of another workspace, or none, is not this field's.
+      for (const id of [optionIds(theirs)[0] ?? '', anId(), 'not-an-id'])
+        expect(
+          outcome(
+            await world.call('PATCH', `${world.fields}/${mine.id}/options/${id}`, world.oz, {
+              tone: 'red',
+            }),
+          ),
+        ).toEqual({ status: 404, code: 'FIELD_OPTION_NOT_FOUND' });
+      // A text has no options, and no look; a kind is never changed.
+      const textOptions = await world.call('POST', `${world.fields}/${text.id}/options`, world.oz, {
+        id: anId(),
+        name: 'X',
+      });
+      expect([outcome(textOptions), fieldOf(textOptions)]).toEqual([
+        { status: 400, code: 'VALIDATION_FAILED' },
+        'fieldId',
+      ]);
+      const look = await world.call('PATCH', `${world.fields}/${text.id}`, world.oz, {
+        number: { style: 'plain', decimals: 0 },
+      });
+      expect([outcome(look), fieldOf(look)]).toEqual([
+        { status: 400, code: 'VALIDATION_FAILED' },
+        'number',
+      ]);
+      expect(
+        outcome(
+          await world.call('PATCH', `${world.fields}/${text.id}`, world.oz, { kind: 'number' }),
+        ),
+      ).toEqual({ status: 400, code: 'VALIDATION_FAILED' });
+      // Another workspace's project, named under this workspace, is no project of it.
+      expect(
+        outcome(
+          await world.call('POST', fieldsOf(world, world.elsewhere.project), world.oz, {
+            id: anId(),
+            name: 'Sızma',
+            kind: 'text',
+          }),
+        ),
+      ).toEqual({ status: 404, code: 'PROJECT_NOT_FOUND' });
+      const project = `/api/workspaces/${world.workspace}/projects/${world.project.id}`;
+      expect((await world.call('PATCH', project, world.oz, { archived: true })).status).toBe(200);
+      const option = optionIds(mine)[0] ?? '';
+      for (const [method, path, body] of [
+        ['POST', world.fields, { id: anId(), name: 'Arşiv', kind: 'text' }],
+        ['PATCH', `${world.fields}/${mine.id}`, { name: 'Arşiv' }],
+        ['DELETE', `${world.fields}/${mine.id}`, undefined],
+        ['PUT', `${world.fields}/order`, { ids: [mine.id, text.id] }],
+        ['POST', `${world.fields}/${mine.id}/options`, { id: anId(), name: 'Arşiv' }],
+        ['PATCH', `${world.fields}/${mine.id}/options/${option}`, { name: 'Arşiv' }],
+        ['DELETE', `${world.fields}/${mine.id}/options/${option}`, undefined],
+        ['PUT', `${world.fields}/${mine.id}/options/order`, { ids: [option] }],
+      ] as const)
+        expect({
+          method,
+          path,
+          ...outcome(await world.call(method, path, world.oz, body)),
+        }).toEqual({
+          method,
+          path,
+          status: 409,
+          code: 'PROJECT_ARCHIVED',
+        });
+      expect(names(await snapshotOf(world))).toEqual(['Benim', 'Metin']);
+    });
+  });
+
+  test('an order names every field, or every option, once; one made or deleted since is refused, nothing moved; renames are recorded, looks and orders are not', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const [a, b] = [
+        await made(world, { name: 'A', kind: 'text' }),
+        await made(world, { name: 'B', kind: 'date' }),
+      ];
+      const c = await made(world, {
+        name: 'C',
+        kind: 'number',
+        number: { style: 'plain', decimals: 0 },
+      });
+      const order = `${world.fields}/order`;
+      const answer = await world.call('PUT', order, world.lea, { ids: [c.id, a.id, b.id] });
+      expect(answer.status).toBe(200);
+      expect((answer.body as ProjectFields).fields.map((field) => field.name)).toEqual([
+        'C',
+        'A',
+        'B',
+      ]);
+      for (const ids of [[c.id, a.id], [c.id, a.id, b.id, anId()], []])
+        expect(outcome(await world.call('PUT', order, world.lea, { ids }))).toEqual({
+          status: 409,
+          code: 'FIELDS_CHANGED',
+        });
+      expect(names(await snapshotOf(world))).toEqual(['C', 'A', 'B']);
+      const stage = await made(world, {
+        name: 'Aşama',
+        kind: 'select',
+        options: [
+          { id: anId(), name: 'Bir' },
+          { id: anId(), name: 'İki' },
+        ],
+      });
+      const [one, two] = optionIds(stage);
+      const optionsOrder = `${world.fields}/${stage.id}/options/order`;
+      const reordered = await world.call('PUT', optionsOrder, world.lea, { ids: [two, one] });
+      expect(optionsOf(reordered.body as ProjectField).map((option) => option.name)).toEqual([
+        'İki',
+        'Bir',
+      ]);
+      for (const ids of [[two], [two, one, anId()]])
+        expect(outcome(await world.call('PUT', optionsOrder, world.lea, { ids }))).toEqual({
+          status: 409,
+          code: 'FIELD_OPTIONS_CHANGED',
+        });
+      // A number's new look changes nothing of its values and is not recorded; nor is a tone.
+      const relooked = await world.call('PATCH', `${world.fields}/${c.id}`, world.lea, {
+        number: { style: 'percent', decimals: 1 },
+      });
+      expect(relooked.body).toEqual({
+        id: c.id,
+        name: 'C',
+        kind: 'number',
+        number: { style: 'percent', decimals: 1 },
+      });
+      await world.call('PATCH', `${world.fields}/${stage.id}/options/${one ?? ''}`, world.lea, {
+        tone: 'pink',
+      });
+      await world.call('PATCH', `${world.fields}/${a.id}`, world.lea, { name: 'Ä' });
+      await world.call('PATCH', `${world.fields}/${stage.id}/options/${one ?? ''}`, world.lea, {
+        name: 'Birinci',
+      });
+      await world.call('DELETE', `${world.fields}/${stage.id}/options/${two ?? ''}`, world.lea);
+      await world.call('DELETE', `${world.fields}/${b.id}`, world.lea);
+      expect((await recorded(world)).slice(4)).toEqual([
+        { from: 'A', to: 'Ä', option: false },
+        { from: 'Bir', to: 'Birinci', option: true },
+        { from: 'İki', to: '', option: true },
+        { from: 'B', to: '', option: false },
+      ]);
+    });
+  });
+});
+
+describe('integration: the values an item holds (D-457)', () => {
+  test('each kind is set, read back by id and in the snapshot by place, and is a change of the item; the same again, a number in other digits, changes nothing', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const kinds = await everyKind(world);
+      const item = await anItem(world, 'Sözleşme');
+      const path = itemPath(world, item.id);
+      const teklif = optionAt(one(kinds, 'select'), 0);
+      const multi = one(kinds, 'multi');
+      const [hukuk, satis, ik] = [optionAt(multi, 0), optionAt(multi, 1), optionAt(multi, 2)];
+      const given: ItemFieldValues = {
+        [one(kinds, 'text').id]: '  Acme A.Ş.  ',
+        [one(kinds, 'number').id]: 1250.5,
+        [one(kinds, 'date').id]: '2027-01-04',
+        [one(kinds, 'select').id]: teklif,
+        [one(kinds, 'multi').id]: [ik, hukuk],
+        [one(kinds, 'person').id]: world.mel.userId,
+        [one(kinds, 'checkbox').id]: true,
+        [one(kinds, 'url').id]: 'https://örnek.com.tr/sözleşme?id=7',
+        [one(kinds, 'email').id]: 'hukuk@acme.com.tr',
+      };
+      const first = await world.call('PATCH', path, world.lea, {
+        fieldValues: given,
+        expectedUpdatedAt: item.updatedAt,
+      });
+      expect(first.status).toBe(200);
+      const changed = first.body as ChangedWorkItem;
+      const stored = { ...given, [one(kinds, 'text').id]: 'Acme A.Ş.' };
+      expect(changed.fieldValues).toEqual(stored);
+      expect(changed.updatedBy).toBe(world.lea.userId);
+      expect(changed.updatedAt).not.toBe(item.updatedAt);
+      expect(changed.previousUpdatedBy).toBe(world.mel.userId);
+      const read = (await world.call('GET', path, world.gul)).body as LabelledWorkItem;
+      expect(read.fieldValues).toEqual(stored);
+      expect(read.updatedAt).toBe(changed.updatedAt);
+      // The snapshot keys each by its field's place and names an option by its place among its field's.
+      const snapshot = await snapshotOf(world);
+      expect(snapshot.items.find((each) => each.id === item.id)?.values).toEqual({
+        '0': 'Acme A.Ş.',
+        '1': 1250.5,
+        '2': '2027-01-04',
+        '3': 0,
+        '4': [2, 0],
+        '5': world.mel.userId,
+        '6': true,
+        '7': 'https://örnek.com.tr/sözleşme?id=7',
+        '8': 'hukuk@acme.com.tr',
+      });
+      // The same values, the number in other digits and the text with its spaces again: nothing changes, not even the time.
+      const same = (
+        await world.call('PATCH', path, world.mel, {
+          fieldValues: { ...given, [one(kinds, 'number').id]: 1250.5 },
+        })
+      ).body as ChangedWorkItem;
+      expect([same.updatedAt, same.updatedBy]).toEqual([changed.updatedAt, world.lea.userId]);
+      expect(same.fieldValues).toEqual(stored);
+      // A reading from before the values changed is stale: a conflict sees a change of values.
+      expect(
+        outcome(
+          await world.call('PATCH', path, world.mel, {
+            title: 'Eski okuma',
+            expectedUpdatedAt: item.updatedAt,
+          }),
+        ),
+      ).toEqual({ status: 409, code: 'WORK_ITEM_CHANGED' });
+      // A new order of a multi-select's options is a change; only the fields named are touched.
+      const reordered = (
+        await world.call('PATCH', path, world.mel, {
+          fieldValues: { [one(kinds, 'multi').id]: [hukuk, ik, satis] },
+        })
+      ).body as ChangedWorkItem;
+      expect(reordered.updatedAt).not.toBe(changed.updatedAt);
+      expect(reordered.fieldValues).toEqual({
+        ...stored,
+        [one(kinds, 'multi').id]: [hukuk, ik, satis],
+      });
+      // Each clears its own way: null, a checkbox false, a multi-select none.
+      const cleared = (
+        await world.call('PATCH', path, world.mel, {
+          fieldValues: {
+            [one(kinds, 'text').id]: null,
+            [one(kinds, 'checkbox').id]: false,
+            [one(kinds, 'multi').id]: [],
+            [one(kinds, 'select').id]: null,
+          },
+        })
+      ).body as ChangedWorkItem;
+      expect(Object.keys(cleared.fieldValues ?? {}).toSorted()).toEqual(
+        [
+          one(kinds, 'number').id,
+          one(kinds, 'date').id,
+          one(kinds, 'person').id,
+          one(kinds, 'url').id,
+          one(kinds, 'email').id,
+        ].toSorted(),
+      );
+      // A clear of what holds nothing is nothing to do.
+      const nothing = (
+        await world.call('PATCH', path, world.mel, {
+          fieldValues: { [one(kinds, 'text').id]: null },
+        })
+      ).body as ChangedWorkItem;
+      expect(nothing.updatedAt).toBe(cleared.updatedAt);
+      const rows = await db
+        .selectFrom('work_item_field_values')
+        .select(['kind', 'number_value'])
+        .where('work_item_id', '=', item.id)
+        .where('kind', '=', 'number')
+        .executeTakeFirstOrThrow();
+      expect(rows.number_value).toBe('1250.5000');
+      // Every other answer of a change says the values too.
+      const titled = (await world.call('PATCH', path, world.mel, { title: 'Yeni ad' }))
+        .body as ChangedWorkItem;
+      expect(titled.fieldValues).toEqual(cleared.fieldValues);
+    });
+  });
+
+  test('a value its field does not take is refused on fieldValues, whatever the kind, and nothing is written', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const kinds = await everyKind(world);
+      const other = await made(world, {
+        name: 'Başka seçim',
+        kind: 'select',
+        options: [{ id: anId(), name: 'Öteki' }],
+      });
+      // A field written with each refused value: the refusal of one value writes none of the others.
+      const aside = await made(world, { name: 'Yan not', kind: 'text' });
+      const [doomed, kept] = optionIds(one(kinds, 'select'));
+      await world.call(
+        'DELETE',
+        `${world.fields}/${one(kinds, 'select').id}/options/${doomed ?? ''}`,
+        world.lea,
+      );
+      const item = await anItem(world, 'Sınır');
+      const path = itemPath(world, item.id);
+      const before = (
+        await world.call('PATCH', path, world.mel, {
+          fieldValues: { [aside.id]: 'Önce', [one(kinds, 'select').id]: kept },
+        })
+      ).body as ChangedWorkItem;
+      const refusals: readonly (readonly [string, unknown])[] = [
+        ['text', ''],
+        ['text', 'iki\nsatır'],
+        ['text', 'x'.repeat(201)],
+        ['text', 12],
+        ['number', 1.23456],
+        ['number', 100_000_000_000],
+        ['number', -100_000_000_000],
+        ['number', '12'],
+        ['date', '2027-02-29'],
+        ['date', '2027-13-01'],
+        ['date', '04.01.2027'],
+        ['select', optionIds(other)[0]],
+        ['select', doomed],
+        ['select', anId()],
+        ['select', [kept]],
+        ['multi', [optionIds(other)[0]]],
+        ['multi', [doomed]],
+        ['multi', optionIds(one(kinds, 'multi'))[0]],
+        ['person', world.stranger.userId],
+        ['person', anId()],
+        ['person', 'not-an-id'],
+        ['checkbox', 'yes'],
+        ['url', 'javascript:alert(1)'],
+        ['url', 'ftp://example.com/file'],
+        ['url', 'http://'],
+        ['url', 'https:///path'],
+        ['url', 'example.com'],
+        ['email', 'not-an-address'],
+        ['email', 'hukuk@'],
+        ['email', true],
+      ];
+      for (const [kind, value] of refusals) {
+        const refused = await world.call('PATCH', path, world.mel, {
+          fieldValues: { [one(kinds, kind).id]: value, [aside.id]: 'Sonra' },
+        });
+        expect({ kind, value, ...outcome(refused), field: fieldOf(refused) }).toEqual({
+          kind,
+          value,
+          status: 400,
+          code: 'VALIDATION_FAILED',
+          field: 'fieldValues',
+        });
+      }
+      const read = (await world.call('GET', path, world.mel)).body as LabelledWorkItem;
+      expect([read.fieldValues, read.updatedAt]).toEqual([before.fieldValues, before.updatedAt]);
+      // Edge values are taken: the bounds, four decimals, 29 February of a leap year, 200 characters.
+      const edges = await world.call('PATCH', path, world.mel, {
+        fieldValues: {
+          [one(kinds, 'number').id]: -99_999_999_999.9999,
+          [one(kinds, 'date').id]: '2028-02-29',
+          [one(kinds, 'text').id]: 'ş'.repeat(200),
+          [one(kinds, 'url').id]: `https://e.com/${'a'.repeat(486)}`,
+        },
+      });
+      expect(edges.status).toBe(200);
+      expect((edges.body as ChangedWorkItem).fieldValues?.[one(kinds, 'number').id]).toBe(
+        -99_999_999_999.9999,
+      );
+    });
+  });
+
+  test('a field of another project or workspace, an item of another workspace, a guest, and an item in no project: refused, nothing written', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const mine = await made(world, { name: 'Benim', kind: 'text' });
+      const seconds = await made(
+        world,
+        { name: 'İkinci', kind: 'text' },
+        world.lea,
+        fieldsOf(world, world.second),
+      );
+      const theirs = await made(
+        world,
+        { name: 'Onların', kind: 'text' },
+        world.stranger,
+        fieldsOf(world, world.elsewhere.project, world.elsewhere.workspace),
+      );
+      const item = await anItem(world, 'Sınır');
+      const path = itemPath(world, item.id);
+      for (const id of [seconds.id, theirs.id, anId()]) {
+        const refused = await world.call('PATCH', path, world.mel, {
+          fieldValues: { [id]: 'x', [mine.id]: 'Yazılmaz' },
+        });
+        expect([outcome(refused), fieldOf(refused)]).toEqual([
+          { status: 400, code: 'VALIDATION_FAILED' },
+          'fieldValues',
+        ]);
+        // A clear of another workspace's field is no clear either: it is refused, and names nothing of it.
+        const clear = await world.call('PATCH', path, world.mel, { fieldValues: { [id]: null } });
+        expect(outcome(clear)).toEqual({ status: 400, code: 'VALIDATION_FAILED' });
+        expect(JSON.stringify(clear.body)).not.toContain('Onların');
+      }
+      const theirValues = await db
+        .selectFrom('work_item_field_values')
+        .select('work_item_id')
+        .where('field_id', 'in', [mine.id, seconds.id, theirs.id])
+        .execute();
+      expect(theirValues).toEqual([]);
+      // A key that is not a field's id is the contract's.
+      expect(
+        outcome(await world.call('PATCH', path, world.mel, { fieldValues: { müşteri: 'x' } })),
+      ).toEqual({ status: 400, code: 'VALIDATION_FAILED' });
+      // A guest changes none of them; another workspace's item is not there.
+      expect(
+        outcome(await world.call('PATCH', path, world.gul, { fieldValues: { [mine.id]: 'x' } })),
+      ).toEqual({
+        status: 403,
+        code: 'FORBIDDEN',
+      });
+      expect(
+        outcome(
+          await world.call(
+            'PATCH',
+            `/api/workspaces/${world.elsewhere.workspace}/work-items/${item.id}`,
+            world.stranger,
+            { fieldValues: { [theirs.id]: 'x' } },
+          ),
+        ),
+      ).toEqual({ status: 404, code: 'WORK_ITEM_NOT_FOUND' });
+      // An item in no project holds none: a value is refused, none is nothing to do.
+      const loose = (
+        await world.call('POST', `/api/workspaces/${world.workspace}/work-items`, world.mel, {
+          title: 'Serbest',
+        })
+      ).body as WorkItem;
+      const refused = await world.call('PATCH', itemPath(world, loose.id), world.mel, {
+        fieldValues: { [mine.id]: 'x' },
+      });
+      expect([outcome(refused), fieldOf(refused)]).toEqual([
+        { status: 400, code: 'VALIDATION_FAILED' },
+        'fieldValues',
+      ]);
+      const none = await world.call('PATCH', itemPath(world, loose.id), world.mel, {
+        fieldValues: {},
+      });
+      expect(none.status).toBe(200);
+      expect((none.body as ChangedWorkItem).updatedAt).toBe(loose.updatedAt);
+      expect((none.body as ChangedWorkItem).fieldValues).toEqual({});
+    });
+  });
+
+  test('a move to another project, or out of every one, takes its values off in the move; values given with the move are the destination’s', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const here = await made(world, { name: 'Burada', kind: 'text' });
+      const tick = await made(world, { name: 'Onay', kind: 'checkbox' });
+      const there = await made(
+        world,
+        { name: 'Orada', kind: 'text' },
+        world.lea,
+        fieldsOf(world, world.second),
+      );
+      const item = await anItem(world, 'Gezgin');
+      const path = itemPath(world, item.id);
+      await world.call('PATCH', path, world.mel, {
+        fieldValues: { [here.id]: 'Bir', [tick.id]: true },
+      });
+      const moved = await world.call('PATCH', path, world.mel, { projectId: world.second.id });
+      expect(moved.status).toBe(200);
+      expect((moved.body as ChangedWorkItem).fieldValues).toEqual({});
+      for (const table of ['work_item_field_values', 'work_item_field_choices'] as const)
+        expect(
+          await db
+            .selectFrom(table)
+            .select('field_id')
+            .where('work_item_id', '=', item.id)
+            .execute(),
+        ).toEqual([]);
+      expect(
+        (await snapshotOf(world, world.second)).items.find((each) => each.id === item.id),
+      ).not.toHaveProperty('values');
+      // Back, with the second project's field: refused, and the move with it; with the first's: its own.
+      const refused = await world.call('PATCH', path, world.mel, {
+        projectId: world.project.id,
+        fieldValues: { [there.id]: 'İki' },
+      });
+      expect([outcome(refused), fieldOf(refused)]).toEqual([
+        { status: 400, code: 'VALIDATION_FAILED' },
+        'fieldValues',
+      ]);
+      const back = (
+        await world.call('PATCH', path, world.mel, {
+          projectId: world.project.id,
+          fieldValues: { [here.id]: 'Üç' },
+        })
+      ).body as ChangedWorkItem;
+      expect([back.projectId, back.fieldValues]).toEqual([world.project.id, { [here.id]: 'Üç' }]);
+      const out = await world.call('PATCH', path, world.mel, { projectId: null });
+      expect(out.status).toBe(200);
+      expect((out.body as ChangedWorkItem).fieldValues).toEqual({});
+    });
+  });
+
+  test('a field’s or an option’s delete takes it off every item, leaving their times; a person’s value outlives their leaving', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const note = await made(world, { name: 'Not', kind: 'text' });
+      const teams = await made(world, {
+        name: 'Ekipler',
+        kind: 'multi_select',
+        options: [
+          { id: anId(), name: 'Hukuk' },
+          { id: anId(), name: 'Satış' },
+        ],
+      });
+      const asker = await made(world, { name: 'İsteyen', kind: 'person' });
+      const [hukuk, satis] = [optionAt(teams, 0), optionAt(teams, 1)];
+      const item = await anItem(world, 'Silinecek');
+      const path = itemPath(world, item.id);
+      const set = (
+        await world.call('PATCH', path, world.mel, {
+          fieldValues: {
+            [note.id]: 'Kalmaz',
+            [teams.id]: [hukuk, satis],
+            [asker.id]: world.lea.userId,
+          },
+        })
+      ).body as ChangedWorkItem;
+      expect(
+        (await world.call('DELETE', `${world.fields}/${teams.id}/options/${hukuk}`, world.lea))
+          .status,
+      ).toBe(204);
+      expect((await world.call('DELETE', `${world.fields}/${note.id}`, world.lea)).status).toBe(
+        204,
+      );
+      await db
+        .deleteFrom('workspace_members')
+        .where('workspace_id', '=', world.workspace)
+        .where('user_id', '=', world.lea.userId)
+        .execute();
+      const read = (await world.call('GET', path, world.mel)).body as LabelledWorkItem;
+      expect(read.fieldValues).toEqual({ [teams.id]: [satis], [asker.id]: world.lea.userId });
+      expect([read.updatedAt, read.updatedBy]).toEqual([set.updatedAt, set.updatedBy]);
+      expect((await snapshotOf(world)).items.find((each) => each.id === item.id)?.values).toEqual({
+        '0': [0],
+        '1': world.lea.userId,
+      });
+      // Set again as it is, the person who left is not taken: a person's value is checked when it is written.
+      const again = await world.call('PATCH', path, world.mel, {
+        fieldValues: { [asker.id]: world.lea.userId },
+      });
+      expect([outcome(again), fieldOf(again)]).toEqual([
+        { status: 400, code: 'VALIDATION_FAILED' },
+        'fieldValues',
+      ]);
+    });
+  });
+
+  test('the snapshot names the fields once and moves its validator with every change of a field, an option or a value, and with nothing else; its statements do not grow with the items', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const read = async (etag?: string | null): Promise<Answer> =>
+        await world.call(
+          'GET',
+          `/api/workspaces/${world.workspace}/projects/${world.project.id}/items`,
+          world.mel,
+          undefined,
+          etag === undefined || etag === null ? {} : { 'if-none-match': etag },
+        );
+      expect(((await read()).body as ProjectSnapshot).fields).toEqual([]);
+      const text = await made(world, { name: 'Metin', kind: 'text' });
+      const stage = await made(world, {
+        name: 'Aşama',
+        kind: 'multi_select',
+        options: [
+          { id: anId(), name: 'A' },
+          { id: anId(), name: 'B' },
+        ],
+      });
+      const [a, b] = optionIds(stage);
+      const first = await anItem(world, 'Bir');
+      const second = await anItem(world, 'İki');
+      let etag = (await read()).etag;
+      const fields = world.fields;
+      const steps: readonly (readonly [string, () => Promise<Answer>])[] = [
+        [
+          'value',
+          (): Promise<Answer> =>
+            world.call('PATCH', itemPath(world, first.id), world.mel, {
+              fieldValues: { [text.id]: 'x' },
+            }),
+        ],
+        [
+          'tick',
+          (): Promise<Answer> =>
+            world.call('PATCH', itemPath(world, first.id), world.mel, {
+              fieldValues: { [stage.id]: [a, b] },
+            }),
+        ],
+        [
+          'rename',
+          (): Promise<Answer> =>
+            world.call('PATCH', `${fields}/${text.id}`, world.lea, { name: 'Yazı' }),
+        ],
+        [
+          'option rename',
+          (): Promise<Answer> =>
+            world.call('PATCH', `${fields}/${stage.id}/options/${a ?? ''}`, world.lea, {
+              name: 'Ä',
+            }),
+        ],
+        [
+          'option tone',
+          (): Promise<Answer> =>
+            world.call('PATCH', `${fields}/${stage.id}/options/${a ?? ''}`, world.lea, {
+              tone: 'red',
+            }),
+        ],
+        [
+          'make',
+          (): Promise<Answer> =>
+            world.call('POST', fields, world.lea, { id: anId(), name: 'Gün', kind: 'date' }),
+        ],
+        [
+          'clear',
+          (): Promise<Answer> =>
+            world.call('PATCH', itemPath(world, first.id), world.mel, {
+              fieldValues: { [text.id]: null },
+            }),
+        ],
+      ];
+      for (const [step, change] of steps) {
+        expect({ step, status: (await read(etag)).status }).toEqual({ step, status: 304 });
+        const done = await change();
+        expect({ step, done: done.status < 300, code: outcome(done).code }).toEqual({
+          step,
+          done: true,
+          code: undefined,
+        });
+        const answer = await read(etag);
+        expect({ step, status: answer.status }).toEqual({ step, status: 200 });
+        etag = answer.etag;
+      }
+      // Swaps move only places or which item holds what: each round must answer 200.
+      for (let round = 0; round < 6; round += 1) {
+        const [mine, yours] = round % 2 === 0 ? ['x', 'y'] : ['y', 'x'];
+        const swaps: readonly (readonly [string, () => Promise<Answer>])[] = [
+          [
+            'two items trade a value',
+            async (): Promise<Answer> => {
+              await world.call('PATCH', itemPath(world, first.id), world.mel, {
+                fieldValues: { [text.id]: mine },
+              });
+              return await world.call('PATCH', itemPath(world, second.id), world.mel, {
+                fieldValues: { [text.id]: yours },
+              });
+            },
+          ],
+          [
+            'two options trade places',
+            (): Promise<Answer> =>
+              world.call('PUT', `${fields}/${stage.id}/options/order`, world.lea, {
+                ids: round % 2 === 0 ? [b, a] : [a, b],
+              }),
+          ],
+          [
+            'an item’s options trade places',
+            (): Promise<Answer> =>
+              world.call('PATCH', itemPath(world, first.id), world.mel, {
+                fieldValues: { [stage.id]: round % 2 === 0 ? [b, a] : [a, b] },
+              }),
+          ],
+        ];
+        for (const [step, change] of swaps) {
+          expect({ step, ...outcome(await change()) }).toEqual({
+            step,
+            status: 200,
+            code: undefined,
+          });
+          const answer = await read(etag);
+          expect({ step, round, status: answer.status }).toEqual({ step, round, status: 200 });
+          etag = answer.etag;
+        }
+      }
+      // A field's delete takes its values off without moving the items' times, and answers 200.
+      await world.call('DELETE', `${fields}/${text.id}`, world.lea);
+      const after = await read(etag);
+      expect(after.status).toBe(200);
+      const snapshot = after.body as ProjectSnapshot;
+      expect(names(snapshot)).toEqual(['Aşama', 'Gün']);
+      expect(snapshot.items.find((each) => each.id === first.id)?.values).toEqual({ '0': [0, 1] });
+      expect(snapshot.items.find((each) => each.id === second.id)).not.toHaveProperty('values');
+      // The full read is as many statements for two items holding values as for twelve.
+      const context = await requireWorkspaceMembership(db, world.mel.userId, world.workspace);
+      const statementsOfFullRead = async (): Promise<number> => {
+        const { db: counted, count } = countStatements(db);
+        await snapshotOn(counted)((transaction) =>
+          projectSnapshot(transaction, context, world.project.id, () => false),
+        );
+        return count();
+      };
+      const few = await statementsOfFullRead();
+      for (let at = 0; at < 10; at += 1) {
+        const more = await anItem(world, `Daha ${String(at)}`);
+        await world.call('PATCH', itemPath(world, more.id), world.mel, {
+          fieldValues: { [stage.id]: [b], [snapshot.fields?.[1]?.id ?? '']: '2027-01-04' },
+        });
+      }
+      expect(await statementsOfFullRead()).toBe(few);
+    });
+  });
+});

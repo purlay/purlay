@@ -188,6 +188,23 @@ export const ErrorCode = Type.Union([
    * answer for each, so the id tells nothing of what holds it (D-450).
    */
   Type.Literal('IDEA_ID_REUSED'),
+  /** Deciding, changing a decision, reconsidering, merging and undoing those are an owner's or an admin's (D-450 §2). */
+  Type.Literal('IDEA_DECIDERS_ONLY'),
+  /**
+   * A decision sent over one the client did not see: somebody decided, changed or undid meanwhile (`basedOn` is not the
+   * decision's line now). `details.eventId` is that line (D-450 §6).
+   */
+  Type.Literal('IDEA_DECISION_CHANGED'),
+  /**
+   * The idea is not where this asks it to be: a merged idea decided or scored, an idea that is not awaiting a decision merged or
+   * merged into a merged one, a "reconsider now" of an idea that is not on Sonra (D-450 §6, §7, §10).
+   */
+  Type.Literal('IDEA_STATE_CONFLICT'),
+  /**
+   * An undo of a line that cannot be undone now: not the idea's latest line, another person's, past the window, or one no undo
+   * belongs to (D-450 §6, §10).
+   */
+  Type.Literal('IDEA_UNDO_UNAVAILABLE'),
   /** A link between items that is not there, or not in this workspace (plan G2). */
   Type.Literal('LINK_NOT_FOUND'),
   /** The two items are already linked, in either direction and of either kind; `details.link` is that link (plan G2). */
@@ -485,6 +502,10 @@ export const ERROR_STATUS: Record<ErrorCode, HttpStatus> = {
   LABELS_CHANGED: 409,
   IDEA_NOT_FOUND: 404,
   IDEA_ID_REUSED: 409,
+  IDEA_DECIDERS_ONLY: 403,
+  IDEA_DECISION_CHANGED: 409,
+  IDEA_STATE_CONFLICT: 409,
+  IDEA_UNDO_UNAVAILABLE: 409,
   LINK_NOT_FOUND: 404,
   LINK_EXISTS: 409,
   LINK_CYCLE: 409,
@@ -766,6 +787,14 @@ export const BlockingLeadRequiredDetails = Type.Object({
 });
 export type BlockingLeadRequiredDetails = Static<typeof BlockingLeadRequiredDetails>;
 
+/**
+ * A decision sent over one the client never saw (`409 IDEA_DECISION_CHANGED`, D-450 §6): the line of the decision the idea holds
+ * now (`null` when it holds none), which a new decision names as `basedOn` once the person has read the idea again. The idea
+ * itself is not carried: `ideas.ts` reads this file's neighbours, so a schema of it here would be a cycle.
+ */
+export const IdeaDecisionChangedDetails = Type.Object({ eventId: Type.Union([Uuid, Type.Null()]) });
+export type IdeaDecisionChangedDetails = Static<typeof IdeaDecisionChangedDetails>;
+
 export const AppErrorBody = Type.Union([
   Type.Object({
     code: Type.Literal('WORKSPACE_ACCESS_REQUIRED'),
@@ -854,6 +883,11 @@ export const AppErrorBody = Type.Union([
     details: BlockingLeadRequiredDetails,
   }),
   Type.Object({
+    code: Type.Literal('IDEA_DECISION_CHANGED'),
+    message: Type.String(),
+    details: IdeaDecisionChangedDetails,
+  }),
+  Type.Object({
     // Derived, so the codes are listed once. A new code lands here automatically
     // rather than in a second list somebody has to remember to update.
     code: Type.Exclude(
@@ -876,6 +910,7 @@ export const AppErrorBody = Type.Union([
         Type.Literal('LINK_CYCLE'),
         Type.Literal('BLOCKED_BY_OPEN_ITEM'),
         Type.Literal('BLOCKING_LEAD_REQUIRED'),
+        Type.Literal('IDEA_DECISION_CHANGED'),
       ]),
     ),
     message: Type.String(),

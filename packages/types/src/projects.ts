@@ -92,6 +92,9 @@ export const PROJECTS_NOTIFICATION_KINDS = [
   { type: 'project_due_changed', needsYou: false, pushed: false, mailed: false },
   // Plan G2, design §6.21: an item's assignee and followers are told when its last open blocker finished or went.
   { type: 'work_item_unblocked', needsYou: false, pushed: false, mailed: false },
+  // D-450 §14: an idea's author, voters and followers are told of its decision; its author when it comes back from Sonra.
+  { type: 'idea_decided', needsYou: false, pushed: false, mailed: false },
+  { type: 'idea_returned', needsYou: false, pushed: false, mailed: false },
 ] as const;
 
 /** Open or done: what every derived rule reads. A status in a project has one of the two as its category. */

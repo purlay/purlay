@@ -396,8 +396,13 @@ export const WindowedRows = <Row,>({
     () => (stuckAt === null || renderStuck === undefined ? null : renderStuck(stuckAt)),
     [renderStuck, stuckAt],
   );
-  // A row the keys moved to, focused once it is drawn.
-  const [toFocus, setToFocus] = useState<number | null>(null);
+  // A row the keys moved to, focused once it is drawn. Each ask is its own object: asked again for the same row in the commit
+  // that focused it (an editor ending once more as the focus leaves it), the ask outlives the clearing after the focus, and
+  // a row's number alone would then stay asked, so the next ask for it would change nothing and focus nothing (#2018).
+  const [toFocus, setToFocus] = useState<{ readonly index: number } | null>(null);
+  const focusOnceDrawn = useCallback((index: number): void => {
+    setToFocus({ index });
+  }, []);
 
   // How tall a sideways scrollbar is (none where scrollbars overlay the content): a list that fits keeps room for it, so the
   // bar never takes the last row's place and makes the list scroll.
@@ -433,7 +438,7 @@ export const WindowedRows = <Row,>({
 
   useLayoutEffect(() => {
     if (toFocus === null) return;
-    const line = elements.current.get(toFocus); // The column's cell where the row has one, else the row itself, the column kept for the next row that does.
+    const line = elements.current.get(toFocus.index); // The column's cell where the row has one, else the row itself, the column kept for the next row that does.
     const cell =
       cellColumn === null
         ? null
@@ -565,9 +570,9 @@ export const WindowedRows = <Row,>({
       setActive(next);
       setHeadStop(null);
       setFootStop(null);
-      setToFocus(next);
+      focusOnceDrawn(next);
     },
-    [show, setActive],
+    [show, setActive, focusOnceDrawn],
   );
 
   useImperativeHandle(
@@ -668,14 +673,14 @@ export const WindowedRows = <Row,>({
       if (event.defaultPrevented) return true;
       event.preventDefault();
       setCellColumn(null);
-      setToFocus(current);
+      focusOnceDrawn(current);
       return true;
     }
     const step = cellStep(gridKeyOf(event), cells.indexOf(column), cells.length, true);
     if (step === null) return false;
     event.preventDefault();
     setCellColumn(step === 'row' ? null : (cells[step] ?? null));
-    setToFocus(current);
+    focusOnceDrawn(current);
     return true;
   };
 
@@ -747,7 +752,7 @@ export const WindowedRows = <Row,>({
     if (next === null && column === null && event.key === 'ArrowRight' && firstCell !== undefined) {
       event.preventDefault();
       setCellColumn(firstCell);
-      setToFocus(current);
+      focusOnceDrawn(current);
       return;
     }
     if (next === null || next < 0 || next >= count) return;

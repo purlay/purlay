@@ -117,7 +117,8 @@ pill's press began the cell's edit, its frame was p50 31–33 ms: that is why th
     and the panel's Use mine decides, as for any field. The panel looks as it did.
 
 **Budget of the dialog.** Opening it is one line of D-369's: ≤ 100 ms at 4× CPU, from the item's answer read again after
-the refusal to the dialog's frame (`conflictOpen`), on the 5 000-item List. Measured p50 37 ms, p95 41.7 ms locally.
+the refusal to the dialog's frame (`conflictOpen`), on the 5 000-item List. Measured p50 37 ms, p95 41.7 ms locally. `budget:browser` holds its median against the runs before it
+("projects cell conflict dialog at 4× CPU, to the frame, median"), as it holds the cell's menu.
 
 **Cost of reversing.** One pull request in the web: drop the editors from `tree-row.tsx`, the edit state from `tree-view.tsx`
 and the grip test from the row's `onPointerDown`; nothing is stored and the API is unchanged.

@@ -143,6 +143,12 @@ export const MEASURES = [
     file: 'projects-list-cpu4',
     at: ['choicePainted', 'toDocument', 'p50'],
   },
+  // A same-field conflict's dialog at 4× CPU (D-448, plan PR 9b): from the item's answer read after the refusal, to its frame.
+  {
+    name: 'projects cell conflict dialog at 4× CPU, to the frame, median',
+    file: 'projects-list-cpu4',
+    at: ['conflictOpen', 'toFrame', 'p50'],
+  },
   {
     name: 'projects sort of three keys at 4× CPU, to the frame, median',
     file: 'projects-list-cpu4',

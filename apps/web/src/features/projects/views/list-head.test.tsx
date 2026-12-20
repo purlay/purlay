@@ -82,7 +82,7 @@ describe('the head row', () => {
     expect(stageOf(world, 'Plan').getAttribute('aria-rowindex')).toBe('2');
   });
 
-  test('each head draws its column’s type before its word, out of a screen reader’s hearing: its name is the column’s (D-457)', async () => {
+  test('each head draws its column’s type before its word, out of a screen reader’s hearing: its name is the column’s (D-458)', async () => {
     // Labels and Last edited by sort nothing: their heads are no sort's, and draw their type as the others do.
     const world = await open({ path: '?cols=labels,status,editedBy,estimate' });
     const named = heads(world).slice(1);

@@ -1372,7 +1372,7 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
 - **Grouping, folds and totals** (D-445). Group: Stage (the plan), Status, Assignee, Priority (Urgent, High, Medium, Low, No
   priority) and Due date (Overdue, Today, This week, Next week, Later, Earlier, No due date — by the workspace's day, a week
   Monday to Sunday; finished work whose day has passed is Earlier, never Overdue). At a desk every stage and group heading is a
-  white row 48 px tall at every density (D-457; the grey `table-group` shelf and the `edge-strong` rule over it are gone),
+  white row 48 px tall at every density (D-458; the grey `table-group` shelf and the `edge-strong` rule over it are gone),
   parted from the rows by their hairline and holding a chevron and the group's pill (28 px, its hue, its count inside); then,
   16 px apart in the tertiary ink, in a stage heading's order, a 48 px bar of the share done (64 px under a stage; full is
   green), the late count in red and the estimate — none of the share under Status, only the pill under Due. A click on a heading, Enter, or
@@ -1382,7 +1382,7 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   plan's stages and its loose items too). Grouping is said politely with its count of groups; a fold too. While a group's rows
   scroll under the column heads, a copy of its heading is held there (hidden from a screen reader, out of the tab order, its
   chevron folding by pointer); the real heading row stays in its place for the keys. Under the rows, sticky at the frame's foot,
-  a row of **totals** of the work shown, folded or not, in the cells' voice (13/400, the secondary ink; D-457): items shown,
+  a row of **totals** of the work shown, folded or not, in the cells' voice (13/400, the secondary ink; D-458): items shown,
   the share done, people, late (in red), the estimate; the chosen
   rows' bar stands above it. ↓ from the last line reaches the totals as ↑ from the first reaches the head (D-446); Home, End
   and the jumps stay among the rows. A phone keeps its headings as they were and draws no totals.
@@ -1449,7 +1449,7 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   chosen rows' bar floats in a room of its own between the rows and the totals.
 - **The List's head is a row of the grid** (D-429): its column names sit inside the scroller, sticky at its top, a shadow under
   them once rows run beneath; each is a column header, and the one the sort follows says it (`aria-sort`). Each draws its
-  column's type before its name (D-457), 14 px in the tertiary ink and hidden from a screen reader, so a head's name stays
+  column's type before its name (D-458), 14 px in the tertiary ink and hidden from a screen reader, so a head's name stays
   its column's: Item a "T", Status a dashed ring, the person columns a person, Start and Due a calendar, Priority bars, Labels
   a tag, Estimate a clock, Last edited a pencil; a person's column narrowed to its faces keeps the icon alone. A click, Shift+click, Enter or
   Space on a head sorts (D-432, above). ↑ on the first line

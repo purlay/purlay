@@ -490,7 +490,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       compact: tokenPixels('--size-row-compact'),
       // Two lines of title at most, then its date and face (G0c UX-H2): a longer title is cut, never drawn over the next row.
       phoneRow: tokenPixels('--size-row-phone'),
-      // At a desk every heading is a white row 48 tall at every density, a step over the standard row (D-445, D-457).
+      // At a desk every heading is a white row 48 tall at every density, a step over the standard row (D-445, D-458).
       heading: tokenPixels('--size-row-comfortable'),
       // On a phone a heading's progress and date wrap under its pill (G0c UX-H2): a windowed List gives it that line.
       stagePhone: tokenPixels('--size-stage-head-phone'),

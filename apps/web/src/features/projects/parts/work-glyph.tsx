@@ -269,7 +269,7 @@ const GLYPHS = {
   home: <path d="M4 11 12 4.5l8 6.5v8a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1v-8Z" />,
   hash: <path d="M5 9h14M5 15h14M10 4 8 20M16 4l-2 16" />,
   signal: <path d="M6 19v-4M12 19V10M18 19V5" />,
-  // The List's column heads (D-457): Item's text, Status's ring around its state.
+  // The List's column heads (D-458): Item's text, Status's ring around its state.
   text: <path d="M5 7V5h14v2M12 5v14M9 19h6" />,
   status: (
     <>
@@ -297,7 +297,7 @@ const SIZE = {
   sm: 'size-icon-compact work-icon-stroke',
   md: 'size-icon-md work-icon-stroke',
   lg: 'size-icon-lg work-icon-stroke',
-  /** A List column head's type, beside its 12 px word: the approved 14, under the 16 the rest of the scale folds it to (D-457). */
+  /** A List column head's type, beside its 12 px word: the approved 14, under the 16 the rest of the scale folds it to (D-458). */
   head: 'size-3-5 work-icon-stroke',
   /** The art of an empty or failed state: 24px, a lighter line. */
   xl: 'size-6 glyph-light',

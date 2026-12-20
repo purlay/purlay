@@ -1,6 +1,6 @@
 /**
  * The List's column heads past the box (D-440, amends D-433; spec §4.1, §5, §11): each draws its column's type before its word
- * (D-457, `HeadGlyph`), sorts as before (D-432), and now
+ * (D-458, `HeadGlyph`), sorts as before (D-432), and now
  *
  * - **resizes** from a grip on the edge that moves (`gripOf`): 8 px, 24 px for a coarse pointer, 4 px steps within the column's
  *   bounds, a double click back to the standard width, said once let go;
@@ -485,7 +485,7 @@ export const ColumnHeads = ({
     const sortKey = SORT_KEY_OF_COLUMN.get(key);
     const item = key === ITEM_COLUMN;
     const end = column.end === true;
-    // Where the words sit: Item's type icon over the rows' key (D-457), a number's at the end edge.
+    // Where the words sit: Item's type icon over the rows' key (D-458), a number's at the end edge.
     const words = item ? 'pl-8 pr-2' : cn('px-2', end && cn('justify-end pr-4', YIELDS));
     const shared = {
       ...cell(key),

@@ -22,7 +22,7 @@ export interface StageActions {
 
 /**
  * A stage's heading (memoised): its chevron, its pill with the count, its progress, due date, lateness and estimate, and Close,
- * Reopen and Add on hover; at a desk a white row, as every heading of the List is (D-445, D-457). Given its own values and stable
+ * Reopen and Add on hover; at a desk a white row, as every heading of the List is (D-445, D-458). Given its own values and stable
  * functions, so a status change elsewhere does not draw it, its tips and its buttons again (D-369). `held` draws the copy held
  * under the column heads (`sticky-group.tsx`): no cell of the grid, no actions, the chevron for the pointer alone.
  */

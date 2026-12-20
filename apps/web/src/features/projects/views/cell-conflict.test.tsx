@@ -216,6 +216,33 @@ describe('a choice another person’s write of the same field refused, the perso
     await leave(world);
   });
 
+  test('Use mine refused in its turn by a newer write asks again, naming that write; nothing is sent on its own', async () => {
+    let reads = 0;
+    const writes = [theirs(), theirs({ priority: 'high', updatedAt: '2026-12-01T08:40:00.000Z' })];
+    const world = await open({
+      path: EVERY_FIELD,
+      // The choice, then Use mine: both meet a write of theirs.
+      refuse: () => STALE,
+      over: { workItem: () => Promise.resolve(must(writes[Math.min(reads++, 1)])) },
+    });
+    await chooseLow(rowOf(world, 'Raf montajı'));
+    await press('{Tab}');
+    await press('{Enter}');
+    const again = must(dialog());
+    expect(said(again, 'aria-labelledby')).toBe(
+      'Ayşe Yılmaz changed the priority to High while you were editing',
+    );
+    expect(focused()?.textContent).toBe('Keep theirs');
+    expect(world.updated).toHaveLength(2);
+    await settle();
+    expect(world.updated).toHaveLength(2);
+    await press('{Escape}');
+    expect(dialog()).toBeNull();
+    expect(world.updated).toHaveLength(2);
+    expect(within(cellOf(rowOf(world, 'Raf montajı'), 'priority')).getByText('High')).toBeDefined();
+    await leave(world);
+  });
+
   test('its row gone while it is open (filtered out by their write): the focus goes to the List, never the page’s body', async () => {
     let sends = 0;
     const world = await open({
@@ -366,6 +393,26 @@ describe('a choice refused that way after its row was folded away', () => {
       itemId: id(6),
       request: { priority: 'low', expectedUpdatedAt: THEIR_TIME },
     });
+    await leave(world);
+  });
+});
+
+describe('a person who may not change items', () => {
+  test('meets no conflict: the cell opens no editor, nothing is sent, and no dialog is asked', async () => {
+    const world = await open({
+      path: EVERY_FIELD,
+      guest: true,
+      refuse: () => STALE,
+      over: { workItem: () => Promise.resolve(theirs()) },
+    });
+    const row = rowOf(world, 'Raf montajı');
+    await ontoCell(row, 'priority');
+    expect(cellOf(row, 'priority').getAttribute('aria-readonly')).toBe('true');
+    await press('{F2}');
+    await press('4');
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+    expect(dialog()).toBeNull();
+    expect(world.updated).toHaveLength(0);
     await leave(world);
   });
 });

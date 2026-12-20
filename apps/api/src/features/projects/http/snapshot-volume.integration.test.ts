@@ -179,30 +179,36 @@ describe('integration: a project’s snapshot at volume', () => {
     expect([read.unchanged, statements()]).toEqual([true, 3]);
   }, 60_000);
 
-  test(`measured, not held: ${String(WORK_ITEMS_PER_PROJECT_MAX)} items holding a value in each of ${String(FIELDS_PER_PROJECT_MAX)} fields, texts of ${String(FIELD_TEXT_MAX)} characters`, async () => {
-    const world = await aProjectWorld(cloned.db, PROJECT_WORLDS.large);
-    const kinds = Array.from(
+  // Two shapes of the most a project holds: every kind in turn (the texts and links at their longest), and every field a text of
+  // its longest, the heaviest answer twenty fields can make. Neither has labels or links: the fields' own share, measured alone.
+  const twentyFields = {
+    'every kind in turn': Array.from(
       { length: FIELDS_PER_PROJECT_MAX },
       (_, at) => FIELD_KINDS[at % FIELD_KINDS.length] ?? 'text',
-    );
-    await aFieldSet(cloned.db, world, kinds, FIELD_TEXT_MAX);
-    await analyzed(cloned.db, ['work_items', ...FIELD_TABLES]);
-    const context = await requireWorkspaceMembership(cloned.db, world.ownerId, world.workspaceId);
-    const { db: counted, count: statements } = countStatements(cloned.db);
-    const started = performance.now();
-    const read = await snapshotOn(counted)((transaction) =>
-      projectSnapshot(transaction, context, world.projectId, () => false),
-    );
-    const took = performance.now() - started;
-    if (read.unchanged) throw new Error('a full read was asked for');
-    const text = JSON.stringify(read.snapshot);
-    expect(
-      read.snapshot.items.every((item) => Object.keys(item.values ?? {}).length === kinds.length),
-    ).toBe(true);
-    process.stdout.write(
-      `snapshot of ${String(WORK_ITEMS_PER_PROJECT_MAX)} items × ${String(kinds.length)} fields, texts of ${String(FIELD_TEXT_MAX)}: ` +
-        `${(Buffer.byteLength(text) / 1024).toFixed(0)} KB raw, ${(gzipSync(text).length / 1024).toFixed(0)} KB gzipped, ` +
-        `${String(statements())} statements, ${took.toFixed(0)} ms\n`,
-    );
-  }, 60_000);
+    ),
+    'every one a text': Array.from({ length: FIELDS_PER_PROJECT_MAX }, () => 'text'),
+  };
+  for (const [shape, kinds] of Object.entries(twentyFields))
+    test(`measured, not held: ${String(WORK_ITEMS_PER_PROJECT_MAX)} items holding a value in each of ${String(FIELDS_PER_PROJECT_MAX)} fields, ${shape}, texts of ${String(FIELD_TEXT_MAX)} characters`, async () => {
+      const world = await aProjectWorld(cloned.db, PROJECT_WORLDS.large);
+      await aFieldSet(cloned.db, world, kinds, FIELD_TEXT_MAX);
+      await analyzed(cloned.db, ['work_items', ...FIELD_TABLES]);
+      const context = await requireWorkspaceMembership(cloned.db, world.ownerId, world.workspaceId);
+      const { db: counted, count: statements } = countStatements(cloned.db);
+      const started = performance.now();
+      const read = await snapshotOn(counted)((transaction) =>
+        projectSnapshot(transaction, context, world.projectId, () => false),
+      );
+      const took = performance.now() - started;
+      if (read.unchanged) throw new Error('a full read was asked for');
+      const text = JSON.stringify(read.snapshot);
+      expect(
+        read.snapshot.items.every((item) => Object.keys(item.values ?? {}).length === kinds.length),
+      ).toBe(true);
+      process.stdout.write(
+        `snapshot of ${String(WORK_ITEMS_PER_PROJECT_MAX)} items × ${String(kinds.length)} fields (${shape}), texts of ${String(FIELD_TEXT_MAX)}: ` +
+          `${(Buffer.byteLength(text) / 1024).toFixed(0)} KB raw, ${(gzipSync(text).length / 1024).toFixed(0)} KB gzipped, ` +
+          `${String(statements())} statements, ${took.toFixed(0)} ms\n`,
+      );
+    }, 60_000);
 });

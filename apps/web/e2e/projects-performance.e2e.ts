@@ -100,6 +100,31 @@ const EVERY_COLUMN_WIDEST =
   'cols=status,assignee,start,due,priority,estimate,createdBy,editedBy,edited' +
   '&w=title.720,status.240,assignee.280,start.160,due.160,priority.180,estimate.140,createdBy.240,editedBy.240,edited.160';
 const SIDEWAYS_TURNS = 4;
+/** A time before any item's: a change sent against it is refused as stale by the server itself (409 `WORK_ITEM_CHANGED`). */
+const STALE_AT = '2000-01-01T00:00:00.000Z';
+/** Somebody who is not the viewer, as the item read again after a refusal names its writer. */
+const SOMEONE_ELSE = '0199155c-ffff-7b7f-8c11-2a4d3f9e1b70';
+/** The same-field conflict's dialog, from the item's answer to its frame (D-448, plan PR 9b): a line of D-369's. */
+const CONFLICT_MS = 100;
+
+/** The moment the page last had an item's own answer (`GET …/work-items/:id`), on the page's clock. */
+const watchItemAnswers = async (page: Page): Promise<void> => {
+  await page.addInitScript(() => {
+    const held = window as unknown as { __answered: number };
+    held.__answered = 0;
+    const sent = window.fetch.bind(window);
+    const noting = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const answer = await sent(input, init);
+      const url = input instanceof Request ? input.url : String(input);
+      const method = init?.method ?? (input instanceof Request ? input.method : 'GET');
+      if (method === 'GET' && /\/work-items\/[^/?]+$/.test(url))
+        held.__answered = performance.now();
+      return answer;
+    };
+    // Put in its place as a property: the page calls `fetch` by name, and reaches this one.
+    Object.defineProperty(window, 'fetch', { value: noting, configurable: true, writable: true });
+  });
+};
 /** A column resize (D-440): Status's grip carried this many 4 px steps narrower and back, this many times. */
 const RESIZE_STEPS = 36;
 const RESIZE_STEP_PX = 4;
@@ -154,6 +179,7 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
       const parents = new Set(items.map((item) => item.parentId).filter((id) => id !== null));
       await watchInputs(page);
       await watchShifts(page);
+      await watchItemAnswers(page);
       // Every branch open, as a person who opened them all left it on this device: the List is 5 000 rows.
       await page.addInitScript(
         ({ key, open }) => {
@@ -315,6 +341,60 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
         await page.keyboard.press('ArrowDown');
         await page.waitForTimeout(100);
       }
+      // The same-field conflict's dialog (D-448, plan PR 9b), ten times down the column, from the item's answer read again
+      // to the dialog's frame. The world has one person, so the other's write is the page's own network: each choice is sent
+      // as stale (the server's own 409) and the item read again comes back as another's Urgent, or High where it was Urgent.
+      const conflictOpen: number[] = [];
+      await page.route('**/api/workspaces/*/work-items/*', async (route) => {
+        const request = route.request();
+        if (request.method() === 'PATCH') {
+          const sent = JSON.parse(request.postData() ?? '{}') as Record<string, unknown>;
+          await route.continue({
+            postData: JSON.stringify({ ...sent, expectedUpdatedAt: STALE_AT }),
+          });
+          return;
+        }
+        if (request.method() !== 'GET') {
+          await route.fallback();
+          return;
+        }
+        const answer = await route.fetch();
+        const item = (await answer.json()) as { priority: string };
+        // Its time is the server's own, so the item kept as theirs is still the one a later change is guarded by.
+        await route.fulfill({
+          response: answer,
+          json: {
+            ...item,
+            priority: item.priority === 'urgent' ? 'high' : 'urgent',
+            updatedBy: SOMEONE_ELSE,
+          },
+        });
+      });
+      for (let turn = 0; turn < 10; turn++) {
+        const row = `[role="row"][aria-rowindex="${String(firstIndex + 30 + turn)}"]`;
+        const cell = page.locator(`${row} [data-cell="priority"]`);
+        await expect(cell).toBeFocused();
+        // Low, or Medium where it is Low: a choice that is neither what the row holds nor what comes back.
+        const isLow = ((await cell.textContent()) ?? '').includes('Low');
+        await page.keyboard.press('Enter');
+        await expect(page.getByRole('menu')).toBeVisible();
+        await arm(page, '[role="alertdialog"]');
+        await page.keyboard.press(isLow ? '3' : '4');
+        const opened = await taken(page);
+        conflictOpen.push(
+          await page.evaluate((toFrame) => {
+            const held = window as unknown as { __input: number; __answered: number };
+            return held.__input + toFrame - held.__answered;
+          }, opened.toFrame),
+        );
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('alertdialog')).toHaveCount(0);
+        await expect(cell).toBeFocused();
+        await page.waitForTimeout(150);
+        await page.keyboard.press('ArrowDown');
+        await page.waitForTimeout(100);
+      }
+      await page.unroute('**/api/workspaces/*/work-items/*');
       // The focus back on the first row, as the drags below found it: the focused row stays drawn wherever the List scrolls,
       // so it would come first among the rows they pick in the page's order, and carry a row from deeper in the List.
       await page.keyboard.press('Escape');
@@ -523,6 +603,7 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
           toDocument: summary(choicePainted.map((one) => one.toDocument)),
           toFrame: summary(choicePainted.map((one) => one.toFrame)),
         },
+        conflictOpen: { toFrame: summary(conflictOpen) },
         drag: framesOf(dragFrames, dragLong),
         sort: {
           toDocument: summary(sort.map((one) => one.toDocument)),
@@ -585,6 +666,11 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
         numbers.choicePainted.toDocument.p95,
         NEXT_FRAME_WORK_MS,
         'a choice in a cell’s menu: in the document',
+      );
+      underTheLine(
+        numbers.conflictOpen.toFrame.p95,
+        CONFLICT_MS,
+        'a same-field conflict’s dialog: from the item’s answer to its frame',
       );
     });
 

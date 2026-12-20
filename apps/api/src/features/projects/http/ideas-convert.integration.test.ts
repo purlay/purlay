@@ -389,7 +389,72 @@ describe('integration: a single item is the idea as work', () => {
       });
       const other = await aYap(world, 'Başka');
       expect(outcome(await convert(world, other.id, body)).code).toBe('IDEA_ID_REUSED');
+      // The same id asking for something else (another project, another shape) is not the request that made the work.
+      expect(
+        outcome(await convert(world, idea.id, { ...body, projectId: world.software.id })),
+      ).toEqual({
+        status: 409,
+        code: 'IDEA_ID_REUSED',
+      });
+      expect(
+        outcome(
+          await convert(world, idea.id, {
+            ...body,
+            shape: 'epic',
+            children: [{ title: 'Alt' }],
+          }),
+        ).code,
+      ).toBe('IDEA_ID_REUSED');
       expect(await itemCount(world)).toBe(1);
+    });
+  });
+
+  test('a request id spent on work since deleted is refused, and nothing is made', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const idea = await aYap(world, 'Yeniden');
+      const first = single(world);
+      const [made] = (await converted(world, idea.id, first)).items;
+      const deleted = await world.call(
+        'DELETE',
+        `/api/workspaces/${world.workspaceId}/work-items/${made?.id ?? ''}`,
+        world.oz,
+      );
+      expect(deleted.status).toBe(204);
+      // The idea is a Yap with no work again, and is converted anew; the first request's id answers for neither.
+      const second = await converted(world, idea.id, single(world));
+      expect(outcome(await convert(world, idea.id, first))).toEqual({
+        status: 409,
+        code: 'IDEA_ID_REUSED',
+      });
+      expect(await itemCount(world)).toBe(1);
+      expect(second.items).toHaveLength(1);
+    });
+  });
+
+  test('an idea that became work is never merged into another, even back from a Sonra', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const idea = await aYap(world, 'Birleşmeyen');
+      await converted(world, idea.id, single(world));
+      const yap = idea.state.status === 'decided' ? idea.state.decision.eventId : null;
+      const later = await world.call('POST', `${world.ideas}/${idea.id}/decision`, world.oz, {
+        value: 'later',
+        reason: 'Önce ödeme',
+        revisitIn: '1m',
+        basedOn: yap,
+      });
+      expect(later.status).toBe(200);
+      expect(
+        (await world.call('POST', `${world.ideas}/${idea.id}/reconsider`, world.oz)).status,
+      ).toBe(200);
+      const kept = await aYap(world, 'Kalan', { decide: false });
+      expect(
+        outcome(
+          await world.call('POST', `${world.ideas}/${idea.id}/merge`, world.oz, { into: kept.id }),
+        ),
+      ).toEqual({ status: 409, code: 'IDEA_ALREADY_CONVERTED' });
+      expect((await detailOf(world, idea.id)).idea.state.status).toBe('evaluating');
     });
   });
 

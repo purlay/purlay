@@ -209,8 +209,8 @@ export const ErrorCode = Type.Union([
    */
   Type.Literal('IDEA_UNDO_UNAVAILABLE'),
   /**
-   * A convert of an idea that already became work, or a delete of one: an idea is converted once, and what it became keeps it
-   * (D-450 §11). The idea's `works` names the items.
+   * A convert of an idea that already became work, or a delete or a merge of one: an idea is converted once, and what it
+   * became keeps it (D-450 §11). The idea's `works` names the items.
    */
   Type.Literal('IDEA_ALREADY_CONVERTED'),
   /** A link between items that is not there, or not in this workspace (plan G2). */

@@ -277,6 +277,36 @@ describe('integration: an idea ships when its work has, once', () => {
     expect(await toldOf(made.idea.id)).toEqual(sorted([world.mel, world.may, world.ada]));
   });
 
+  test('work two levels under a milestone, a sub-task of its task, ships when the milestone is done', async () => {
+    const world = await aWorld('ship5');
+    const milestoneType = world.software.types.find((type) => type.glyph === 'milestone');
+    const milestone = (await ok('POST', world.items, world.oz, {
+      title: 'Sürüm 2.0',
+      projectId: world.software.id,
+      typeId: milestoneType?.id,
+    })) as WorkItem;
+    const task = (await ok('POST', world.items, world.oz, {
+      title: 'Takvim',
+      projectId: world.software.id,
+      parentId: milestone.id,
+    })) as WorkItem;
+    const made = await aConverted(world, 'Saat dilimi düzeltmesi');
+    const [item] = made.items;
+    await ok('PATCH', `${world.items}/${item?.id ?? ''}`, world.oz, { parentId: task.id });
+
+    await moved(world, item, 'done');
+    await moved(world, task, 'done');
+    expect(await stageOf(world, made.idea.id)).not.toBe('shipped');
+    expect(await toldOf(made.idea.id)).toEqual([]);
+
+    await moved(world, milestone, 'done');
+    expect(await stageOf(world, made.idea.id)).toBe('shipped');
+    expect(await shippedLines(world, made.idea.id)).toEqual([
+      { actorId: null, workItemId: milestone.id },
+    ]);
+    expect(await toldOf(made.idea.id)).toHaveLength(3);
+  });
+
   test('an idea changed to Hayır over its work never ships, its work done or not', async () => {
     const world = await aWorld('ship4');
     const made = await aConverted(world, 'Vazgeçilen');

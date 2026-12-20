@@ -109,6 +109,8 @@ export interface Ids extends Partial<CompanyCatalogueIds> {
   readonly laterEventId?: string;
   /** An idea of the workspace decided Yap: what a convert acts on (plan PR 5). */
   readonly doIdeaId?: string;
+  /** An idea of the workspace just captured, with no work: what a merge takes away (plan PR 5). */
+  readonly freshIdeaId?: string;
   /** An incoming webhook of the channel: what revoking one acts on (D-245). */
   readonly webhookId: string;
   readonly outgoingWebhookId: string;
@@ -265,6 +267,8 @@ export interface CrossTenantCase {
   readonly laterIdea?: true;
   /** It acts on an idea decided Yap (plan PR 5): the crossing names that idea in place of the first one. */
   readonly doIdea?: true;
+  /** It acts on an idea just captured, with no work (plan PR 5): the crossing names that idea in place of the first one. */
+  readonly freshIdea?: true;
   readonly visibility: Visibility;
 }
 
@@ -1258,7 +1262,8 @@ export const CROSS_TENANT: Readonly<Record<string, CrossTenantCase>> = {
   },
   'GET /api/workspaces/:workspaceId/ideas/similar': {
     refusal: 'WORKSPACE_NOT_FOUND',
-    query: 'title=Crossing%20ideas',
+    // The words of the seeded idea's title, so the owner's own answer holds a row.
+    query: 'title=seeded%20lifecycle',
     visibility: { kind: 'none', reason: 'the workspace’s ideas like a title; no channel is named' },
   },
   'GET /api/workspaces/:workspaceId/ideas/:ideaId': {
@@ -1272,6 +1277,8 @@ export const CROSS_TENANT: Readonly<Record<string, CrossTenantCase>> = {
   },
   'DELETE /api/workspaces/:workspaceId/ideas/:ideaId': {
     refusal: 'WORKSPACE_NOT_FOUND',
+    // The seeded idea became work, which is never deleted; the Yap with none is.
+    doIdea: true,
     visibility: { kind: 'none', reason: 'a delete of an idea names no channel' },
   },
   'POST /api/workspaces/:workspaceId/ideas/:ideaId/convert': {
@@ -1329,6 +1336,8 @@ export const CROSS_TENANT: Readonly<Record<string, CrossTenantCase>> = {
   },
   'POST /api/workspaces/:workspaceId/ideas/:ideaId/merge': {
     refusal: 'WORKSPACE_NOT_FOUND',
+    // The seeded idea became work, which is never merged (plan PR 5); the one just captured is.
+    freshIdea: true,
     body: (now, owner) => ({ into: owner.laterIdeaId ?? messageId(now) }),
     visibility: { kind: 'none', reason: 'a merge of two ideas names no channel' },
   },

@@ -10,12 +10,13 @@
  *   bug's fields, in the converter's language, cut at the item's limit so the key and the decision always survive. A bug's
  *   severity is the item's priority (spec §4), and a bug becomes the project's bug type when it has one. Plain, not Markdown: the
  *   idea's text is not read for references to items.
- * - **Once.** The request's `id` is the `converted` line's: the same id again, by the same person, is answered `200` with what it
- *   made; any other convert of an idea with work is `409 IDEA_ALREADY_CONVERTED`; the id held by any other line, here or in
- *   another workspace, is `409 IDEA_ID_REUSED`, and the whole make is rolled back with it.
+ * - **Once.** The request's `id` is the `converted` line's: the same id again, by the same person, of the same shape into the
+ *   same project, is answered `200` with the work it made while that work stands; any other convert of an idea with work is
+ *   `409 IDEA_ALREADY_CONVERTED`; the id held by any other line, here or in another workspace, is `409 IDEA_ID_REUSED`, and
+ *   the whole make is rolled back with it (another workspace's line is never read: the insert meets it).
  * - **Locks** (`lock-order.ts`): the workspace's row, as every make takes it first; then the idea, held for update, so a second
- *   convert, a decision or an undo of it waits and then sees the work; then the project and the items, by the make. The line goes
- *   after the idea's latest (`nextLineAt`), so the Yap before it is no longer undone from its toast.
+ *   convert, a decision or an undo of it waits and then sees the work; then the project and the items, by the make. The links
+ *   and the line go last, after the idea's latest (`nextLineAt`), so the Yap before it is no longer undone from its toast.
  */
 import {
   IDEA_SEVERITY_PRIORITY,
@@ -76,31 +77,39 @@ const workOf = async (transaction: ProjectsTx, ideaId: string): Promise<WorkItem
 };
 
 /**
- * The same convert again, its answer lost: the idea's own `converted` line under this id, by this person, answered with what it
- * made. Any other line of this workspace under the id is a refusal; `null` when none holds it here.
+ * The same convert again, its answer lost: the idea's own `converted` line under this id, by this person, of the same shape into
+ * the same project, whose first item is still the idea's, answered with the work the idea has. Any other line of this workspace
+ * under the id, a request that asks for something else, or a line whose work was deleted since (the idea a Yap with no work
+ * again, perhaps converted anew) is a refusal; `null` when no line holds the id here.
  */
 const convertedBefore = async (
   transaction: ProjectsTx,
   context: Pick<WorkspaceContext, 'workspaceId' | 'userId'>,
   ideaId: string,
-  lineId: string,
+  input: ConvertIdeaRequest,
 ): Promise<ConvertedIdea | null> => {
+  // Another workspace's line is never read, as a capture never reads one: the insert meets it, and the make is rolled back.
   const line = await transaction
     .selectFrom('idea_events')
-    .select(['idea_id', 'kind', 'actor_id'])
-    .where('id', '=', lineId)
+    .select(['idea_id', 'kind', 'actor_id', 'to_value', 'work_item_id'])
+    .where('id', '=', input.id)
     .where('workspace_id', '=', context.workspaceId)
     .executeTakeFirst();
   if (line === undefined) return null;
-  if (line.idea_id !== ideaId || line.kind !== 'converted' || line.actor_id !== context.userId)
+  if (
+    line.idea_id !== ideaId ||
+    line.kind !== 'converted' ||
+    line.actor_id !== context.userId ||
+    line.to_value !== input.shape ||
+    line.work_item_id === null
+  )
     throw ideaIdReused();
   const items = await workOf(transaction, ideaId);
   const [first, ...rest] = items;
-  // The work it made was deleted since: the idea is a Yap with no work again, and the id is spent.
-  if (first === undefined) throw ideaIdReused();
+  if (first?.id !== line.work_item_id || first.projectId !== input.projectId) throw ideaIdReused();
   return {
     idea: await ideaById(transaction, context, ideaId),
-    eventId: lineId,
+    eventId: input.id,
     items: [first, ...rest],
   };
 };
@@ -300,7 +309,7 @@ export const convertIdea = async (
   // The workspace's row before the idea, as every make takes it first (`lock-order.ts`).
   await lockWorkspace(transaction, context);
   const held = await holdIdeaForChange(transaction, context, ideaId);
-  const before = await convertedBefore(transaction, context, held.id, input.id);
+  const before = await convertedBefore(transaction, context, held.id, input);
   if (before !== null) return { converted: before, made: false, told: [] };
   if (await hasWork(transaction, held.id)) throw alreadyConverted();
   if (held.status !== 'decided' || held.decision !== 'do')
@@ -341,7 +350,7 @@ export const convertIdea = async (
       to_value: input.shape,
       work_item_id: made[0].item.id,
     })
-    // The id held by another workspace's line: refused below, and the transaction with it.
+    // The id held by another workspace's line: refused below, and the transaction, the make with it, rolled back.
     .onConflict((conflict) => conflict.column('id').doNothing())
     .returning('id')
     .executeTakeFirst();

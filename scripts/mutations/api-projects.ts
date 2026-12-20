@@ -714,6 +714,22 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/ideas-edit.integration.test.ts'],
   },
   {
+    id: 'projects-idea-merged-with-its-work',
+    why: 'an idea back from a Sonra over the work it became is merged away, and its work ships no idea (D-450 §10, §11)',
+    file: 'apps/api/src/features/projects/ideas/idea-merge.ts',
+    find: '  if (await hasWork(transaction, merged.id)) throw alreadyConverted();\n',
+    replace: '',
+    tests: ['apps/api/src/features/projects/http/ideas-convert.integration.test.ts'],
+  },
+  {
+    id: 'projects-idea-replay-ignores-the-request',
+    why: 'the same convert id asking for another project or shape is answered 200 with work it never asked for (D-450 §11)',
+    file: 'apps/api/src/features/projects/ideas/idea-convert.ts',
+    find: '    line.to_value !== input.shape ||\n',
+    replace: '',
+    tests: ['apps/api/src/features/projects/http/ideas-convert.integration.test.ts'],
+  },
+  {
     id: 'projects-idea-shipped-told-again',
     why: 'a reopen and a second finish, or a fact delivered twice, tell an idea’s people it shipped again (D-450 §8)',
     file: 'apps/api/src/features/projects/ideas/idea-shipped.ts',

@@ -17,9 +17,11 @@ import { requestDetail, useWorkToast } from '../parts/work-toast';
 import { outermostChosen, usePacedRun } from './bulk-changes';
 import type { ProjectWork } from './project-views';
 
-/** Whether any chosen item holds sub-items, which its delete takes with it. */
-// Nothing chosen holds nothing: the List draws the dialog closed on every change, and 5 000 items are not walked for it.
-const holdsSubItems = (all: readonly SnapshotItem[], chosen: ReadonlySet<string>): boolean =>
+/**
+ * Whether any chosen item holds sub-items, which its delete takes with it. Nothing chosen holds nothing: the List draws the
+ * dialog closed on every change, and 5 000 items are not walked for it (D-448).
+ */
+export const holdsSubItems = (all: readonly SnapshotItem[], chosen: ReadonlySet<string>): boolean =>
   chosen.size > 0 && all.some((item) => item.parentId !== null && chosen.has(item.parentId));
 
 /** Deletes the chosen items, resolving once the items are read again; a failure is said, the rest still deleted. */

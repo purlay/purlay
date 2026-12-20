@@ -93,7 +93,7 @@ describe('the sizes the List’s table owns (programme #1858)', () => {
 
   test('the new columns have their default widths, the head row its height and a resize grip its pointer and touch widths', () => {
     expect(size('size-list-item')).toBe('360px');
-    expect(size('size-list-estimate')).toBe('80px');
+    expect(size('size-list-estimate')).toBe('88px');
     expect(size('size-list-labels')).toBe('120px');
     expect(size('size-list-head')).toBe('36px');
     expect(size('size-list-grip')).toBe('8px');

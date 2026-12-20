@@ -757,7 +757,7 @@ describe('the measurements in shards (#1713)', () => {
   const planFiles = {
     'projects-board-column-cpu4-chromium-light.json': {
       pickup: { toFrame: { p50: 30 } },
-      cancel: { toFrame: { p50: 20 } },
+      cancel: { toPainted: { p50: 60 } },
       move: { frames: { mean: 30, p50: 16.7 } },
     },
     'projects-timeline-cpu4-chromium-light.json': {
@@ -796,7 +796,7 @@ describe('the measurements in shards (#1713)', () => {
     ]);
     expect(Object.keys(await measured(folder, 'chromium-light', 3))).toEqual([
       'projects card picked up from a full column at 4× CPU, to the frame, median',
-      'projects card put back with Escape on a full column at 4× CPU, to the frame, median',
+      'projects card put back with Escape on a full column at 4× CPU, to the frame painted, median',
       'projects card carried over a full column at 4× CPU, frame mean',
       'projects card carried over a full column at 4× CPU, frame median',
       'projects Timeline scroll at 4× CPU, frame mean',

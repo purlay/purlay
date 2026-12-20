@@ -535,4 +535,62 @@ describe('integration: a member who leaves is taken off their open work items (D
       .execute();
     expect(prefs).toEqual([{ project_id: there }]);
   });
+
+  test('leaving takes their own votes, follows and seen marks on the workspace’s ideas; the idea they captured, their marks elsewhere and another person’s stay (D-450)', async () => {
+    const w = await aWorkspace(cloned.db, { ada: 'owner', bob: 'member' });
+    const elsewhere = await aWorkspace(cloned.db, { bob: 'owner' }, w.people);
+    const bob = who(w, 'bob').userId;
+    const ada = who(w, 'ada').userId;
+    const anIdea = async (workspaceId: string, number: number): Promise<string> => {
+      const id = messageId(new Date(NOW.getTime() + number));
+      await cloned.db
+        .insertInto('ideas')
+        .values({
+          id,
+          workspace_id: workspaceId,
+          number,
+          kind: 'idea',
+          title: 'Bir fikir',
+          source: 'web',
+          author_id: bob,
+        })
+        .execute();
+      return id;
+    };
+    const here = await anIdea(w.id, 1);
+    const there = await anIdea(elsewhere.id, 1);
+    const marks = [
+      { workspace_id: w.id, idea_id: here, user_id: bob },
+      { workspace_id: w.id, idea_id: here, user_id: ada },
+      { workspace_id: elsewhere.id, idea_id: there, user_id: bob },
+    ];
+    await cloned.db.insertInto('idea_votes').values(marks).execute();
+    await cloned.db.insertInto('idea_followers').values(marks).execute();
+    await cloned.db
+      .insertInto('idea_views')
+      .values(marks.map((mark) => ({ ...mark, seen_at: NOW })))
+      .execute();
+    await leave(w, 'bob');
+    clock.advance(1_000);
+    await deliverPending(cloned.db, composition, { clock });
+    const kept = [
+      { idea_id: here, user_id: ada },
+      { idea_id: there, user_id: bob },
+    ].sort((a, b) => a.idea_id.localeCompare(b.idea_id));
+    for (const table of ['idea_votes', 'idea_followers', 'idea_views'] as const)
+      expect(
+        await cloned.db
+          .selectFrom(table)
+          .select(['idea_id', 'user_id'])
+          .where('idea_id', 'in', [here, there])
+          .orderBy('idea_id')
+          .execute(),
+      ).toEqual(kept);
+    const captured = await cloned.db
+      .selectFrom('ideas')
+      .select('author_id')
+      .where('id', '=', here)
+      .executeTakeFirstOrThrow();
+    expect(captured.author_id).toBe(bob);
+  });
 });

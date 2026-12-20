@@ -3,7 +3,7 @@
  * is taken off its open work items, since an item assigned to somebody who can no longer open it is stuck and nobody is told. A
  * finished item keeps its assignee, as the record of who did it. They are taken off as the lead of its projects too, open or
  * archived: a lead who left is a lead nobody can ask (design §6.8). Their follows, personal views and default views go: a person's
- * own wishes and working state (D-366, D-377).
+ * own wishes and working state (D-366, D-377); so do their votes, follows and seen marks on ideas (D-450).
  *
  * Delivered at least once and late (D-288): the person's membership is read now, and one who may be given an item again (they
  * came back) keeps what they hold; a second delivery finds nothing assigned and changes nothing.
@@ -92,6 +92,14 @@ export const projectsFactConsumers: FactConsumers = {
       .where('workspace_id', '=', workspaceId)
       .where('user_id', '=', payload.userId)
       .execute();
+    // And their votes, follows and seen marks on its ideas, as their follows of items go; what they captured or wrote under an
+    // idea stays (D-450).
+    for (const table of ['idea_votes', 'idea_followers', 'idea_views'] as const)
+      await transaction
+        .deleteFrom(table)
+        .where('workspace_id', '=', workspaceId)
+        .where('user_id', '=', payload.userId)
+        .execute();
     return 'done';
   }),
 };

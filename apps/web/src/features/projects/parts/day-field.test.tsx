@@ -22,12 +22,18 @@ afterEach(() => {
   setSystemTime();
 });
 
-const Form = ({ first }: { readonly first: string | null }): React.JSX.Element => {
+const Form = ({
+  first,
+  size,
+}: {
+  readonly first: string | null;
+  readonly size: 'dialog' | 'small';
+}): React.JSX.Element => {
   const [day, setDay] = useState(first);
   return (
     <>
       <label htmlFor="start">Start</label>
-      <DayField id="start" label="Start" value={day} onChange={setDay} />
+      <DayField id="start" label="Start" value={day} onChange={setDay} size={size} />
       <output>{day ?? 'none'}</output>
     </>
   );
@@ -35,7 +41,11 @@ const Form = ({ first }: { readonly first: string | null }): React.JSX.Element =
 
 const draw = async (
   first: string | null,
-  options: { readonly zone?: string; readonly locale?: 'en' | 'tr' } = {},
+  options: {
+    readonly zone?: string;
+    readonly locale?: 'en' | 'tr';
+    readonly size?: 'dialog' | 'small';
+  } = {},
 ): Promise<Awaited<ReturnType<typeof renderApp>>> => {
   const session = aSession();
   const me: MeResponse = {
@@ -49,7 +59,7 @@ const draw = async (
   const view = await renderApp(
     <SessionGate>
       <WorkspaceScopeProvider slug="acme" notFound={<p>missing</p>}>
-        <Form first={first} />
+        <Form first={first} size={options.size ?? 'dialog'} />
       </WorkspaceScopeProvider>
     </SessionGate>,
     {
@@ -76,6 +86,13 @@ describe('a form’s day field', () => {
     expect(picker.isConnected).toBe(false);
     expectFocusOn(field);
     expect(view.getByRole('status', { hidden: true }).textContent).toBe('2027-04-20');
+  });
+
+  test('the small field (More filters’) is a finger’s height on a narrow window, as the panel’s other rows are', async () => {
+    // happy-dom lays nothing out: the narrow window's touch height is read from the class that sets it (the e2e measures it).
+    const view = await draw(null, { size: 'small' });
+    const field = view.getByRole('button', { name: /^Start: / });
+    expect(field.className.split(' ')).toContain('max-narrow:h-touch');
   });
 
   test('arrows and Enter in the month pick a day; No date empties the field, which says so', async () => {

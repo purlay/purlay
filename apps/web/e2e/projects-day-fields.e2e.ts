@@ -27,6 +27,27 @@ const typeDay = async (page: Page, label: string, typed: string): Promise<Locato
   return picker;
 };
 
+/** The picker wholly inside a window `height` tall, its text box at the top reached by scrolling inside it. */
+const expectWithinWindow = async (
+  picker: Locator,
+  label: string,
+  height: number,
+): Promise<void> => {
+  await expect(picker).toBeVisible();
+  await expect
+    .poll(
+      async () => {
+        const box = await picker.boundingBox();
+        return box !== null && box.y >= 0 && box.y + box.height <= height;
+      },
+      { message: `${label}: the picker within the window` },
+    )
+    .toBe(true);
+  const typed = picker.getByRole('textbox', { name: label, exact: true });
+  await typed.scrollIntoViewIfNeeded();
+  await expect(typed).toBeInViewport();
+};
+
 test.describe('a project’s days and a filter’s, picked with the item’s day picker', () => {
   test('in Turkish, past the workspace’s midnight: the start is the workspace’s day, a day typed is kept by the server and read back', async ({
     newcomer,
@@ -202,22 +223,86 @@ test.describe('a project’s days and a filter’s, picked with the item’s day
       await field.focus();
       await page.keyboard.press('Enter');
       const picker = page.getByRole('dialog', { name: label, exact: true });
-      await expect(picker).toBeVisible();
-      await expect
-        .poll(
-          async () => {
-            const box = await picker.boundingBox();
-            return box !== null && box.y >= 0 && box.y + box.height <= 640;
-          },
-          { message: `${label}: the picker within the window` },
-        )
-        .toBe(true);
-      const typed = picker.getByRole('textbox', { name: label, exact: true });
-      await typed.scrollIntoViewIfNeeded();
-      await expect(typed).toBeInViewport();
+      await expectWithinWindow(picker, label, 640);
       await page.keyboard.press('Escape');
       await expect(picker).toHaveCount(0);
       await expect(field).toBeFocused();
     }
+  });
+
+  test('on a phone More filters’ Between… days are a finger’s height, and their pickers stay inside the window (D-401)', async ({
+    newcomer,
+  }) => {
+    const person = await newcomer('day-fields-phone-filter');
+    const workspace = await person.api.post<{ id: string; slug: string }>('/api/workspaces', {
+      name: 'Batı Depo',
+      slug: `bati-${crypto.randomUUID().slice(0, 8)}`,
+      timeZone: 'UTC',
+    });
+    const name = 'Raf sayımı';
+    const made = await makeProject(person.api, workspace, name, {
+      templateId: 'blank',
+      leadId: person.userId,
+    });
+    await addItem(person.api, workspace.id, made.detail.id, 'Sayım listesi');
+    const page = await person.page();
+    await page.setViewportSize({ width: 390, height: 640 });
+    await page.goto(made.path);
+    await projectReady(page, name);
+    // A phone's Filter is in Display options.
+    await page
+      .getByRole('button', { name: /Display options/ })
+      .first()
+      .click();
+    await page.getByRole('menuitem', { name: 'More filters…' }).click();
+    const panel = page.getByRole('dialog', { name: 'More filters' });
+    await panel.getByRole('button', { name: 'Between…' }).click();
+    for (const label of ['Due from', 'Due until']) {
+      const field = panel.getByRole('button', { name: new RegExp(`^${label}: `) });
+      expect(
+        (await field.boundingBox())?.height ?? 0,
+        `${label}: a finger’s height`,
+      ).toBeGreaterThanOrEqual(44);
+      await field.focus();
+      await page.keyboard.press('Enter');
+      const picker = page.getByRole('dialog', { name: label, exact: true });
+      await expectWithinWindow(picker, label, 640);
+      await page.keyboard.press('Escape');
+      await expect(picker).toHaveCount(0);
+      await expect(panel).toBeVisible();
+    }
+  });
+
+  test('in a short window the bar’s Due date picker for chosen rows stays inside it (D-401)', async ({
+    newcomer,
+  }) => {
+    const person = await newcomer('day-fields-short-bar');
+    const workspace = await person.api.post<{ id: string; slug: string }>('/api/workspaces', {
+      name: 'Kuzey Atölye',
+      slug: `atolye-${crypto.randomUUID().slice(0, 8)}`,
+      timeZone: 'UTC',
+    });
+    const name = 'Tezgâh yenileme';
+    const made = await makeProject(person.api, workspace, name, {
+      templateId: 'blank',
+      leadId: person.userId,
+    });
+    await addItem(person.api, workspace.id, made.detail.id, 'Birinci tezgâh');
+    await addItem(person.api, workspace.id, made.detail.id, 'İkinci tezgâh');
+    const page = await person.page();
+    // The bar's Due date is not on a phone: a narrow window short enough that the whole picker does not fit above the bar.
+    await page.setViewportSize({ width: 800, height: 520 });
+    await page.goto(made.path);
+    await projectReady(page, name);
+    for (const title of ['Birinci tezgâh', 'İkinci tezgâh']) {
+      await itemRow(page, title).hover();
+      await itemRow(page, title).getByRole('checkbox').click();
+    }
+    const bar = page.getByRole('toolbar', { name: 'Selected items' });
+    await bar.getByRole('button', { name: 'Due date' }).click();
+    const picker = page.getByRole('dialog', { name: 'Due date', exact: true });
+    await expectWithinWindow(picker, 'Due date', 520);
+    await page.keyboard.press('Escape');
+    await expect(picker).toHaveCount(0);
   });
 });

@@ -218,5 +218,11 @@ export const projects = defineModule({
       titled: 'projects.ideas.notice.returnedTitled',
       path: ideaPath,
     },
+    // D-450 §8: the work an idea became has shipped, told once to its author, voters and followers.
+    idea_shipped: {
+      words: 'projects.ideas.notice.shipped',
+      titled: 'projects.ideas.notice.shippedTitled',
+      path: ideaPath,
+    },
   },
 });

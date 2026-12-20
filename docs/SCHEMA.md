@@ -3766,6 +3766,116 @@ CREATE TABLE idea_work_items (               -- the work an idea became; a work 
 );
 CREATE INDEX idx_idea_work_items_workspace ON idea_work_items (workspace_id);
 CREATE INDEX idx_idea_work_items_created_by ON idea_work_items (created_by) WHERE created_by IS NOT NULL;
+
+-- projects/0031 (D-457): a project's own typed fields, their options, and the values its items hold. A field is the project's, at
+-- most 20 (the API's, counted under the project's row), named once by the folded key of `savedViewNameKey`, of one of nine kinds
+-- fixed at making; a number's look is three columns held to the number kind. A value is a row: the scalar kinds in
+-- `work_item_field_values`, whose `kind` is its field's (the key says so) and whose CHECK holds which column that kind fills; the
+-- options an item ticks in `work_item_field_choices`, a select's at the one place 0. Every value names its item by the item's
+-- workspace and project and its field by that project, so a field of another project or workspace cannot hold it, and a move
+-- to another project must take them off first (the API does, in the move's transaction). No row is no value.
+CREATE TABLE project_fields (
+    id            UUID PRIMARY KEY,                     -- UUIDv7 made by the client: a repeated make answers the field
+    workspace_id  UUID NOT NULL,
+    project_id    UUID NOT NULL,
+    name          TEXT NOT NULL CHECK (char_length(name) BETWEEN 1 AND 40),
+    name_key      TEXT NOT NULL CHECK (char_length(name_key) BETWEEN 1 AND 160),
+    kind          TEXT NOT NULL CHECK (kind IN ('text', 'number', 'date', 'select', 'multi_select', 'person', 'checkbox',
+                      'url', 'email')),
+    number_format TEXT CHECK (number_format IN ('plain', 'percent', 'currency')),  -- a number's, and only a number's
+    currency      TEXT CHECK (currency ~ '^[A-Z]{3}$'),                              -- with the currency format alone
+    decimals      SMALLINT CHECK (decimals BETWEEN 0 AND 4),                         -- a number's, shown
+    position      INTEGER NOT NULL CHECK (position >= 0),
+    created_by    UUID REFERENCES users(id) ON DELETE SET NULL,  -- an erased account stays, anonymised
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT project_fields_number_format CHECK ((kind = 'number') = (number_format IS NOT NULL)
+        AND (kind = 'number') = (decimals IS NOT NULL)),
+    CONSTRAINT project_fields_currency CHECK ((number_format IS NOT DISTINCT FROM 'currency') = (currency IS NOT NULL)),
+    CONSTRAINT project_fields_project_fkey
+        FOREIGN KEY (project_id, workspace_id) REFERENCES projects(id, workspace_id) ON DELETE CASCADE,  -- led by name_key's
+    CONSTRAINT project_fields_name_key          UNIQUE (project_id, name_key),  -- one name a project; the snapshot's read
+    CONSTRAINT project_fields_workspace_field_kind UNIQUE (workspace_id, id, kind),  -- what an option names
+    CONSTRAINT project_fields_project_field_kind UNIQUE (id, project_id, kind), -- what a value names
+    CONSTRAINT project_fields_position UNIQUE (project_id, position) DEFERRABLE INITIALLY DEFERRED  -- a reorder swaps
+);
+CREATE INDEX idx_project_fields_created_by ON project_fields (created_by) WHERE created_by IS NOT NULL;
+
+CREATE TABLE project_field_options (
+    id           UUID PRIMARY KEY,                      -- UUIDv7 made by the client
+    workspace_id UUID NOT NULL,
+    field_id     UUID NOT NULL,
+    kind         TEXT NOT NULL CHECK (kind IN ('select', 'multi_select')),  -- its field's: no other kind has options
+    name         TEXT NOT NULL CHECK (char_length(name) BETWEEN 1 AND 40),
+    name_key     TEXT NOT NULL CHECK (char_length(name_key) BETWEEN 1 AND 160),
+    tone         TEXT NOT NULL
+                 CHECK (tone IN ('neutral', 'blue', 'violet', 'teal', 'green', 'amber', 'red', 'pink')),
+    position     INTEGER NOT NULL CHECK (position >= 0),
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT project_field_options_field_fkey
+        FOREIGN KEY (field_id, workspace_id, kind) REFERENCES project_fields(id, workspace_id, kind) ON DELETE CASCADE,
+    CONSTRAINT project_field_options_name_key     UNIQUE (field_id, name_key),  -- one name a field; led by field_id
+    CONSTRAINT project_field_options_field_option UNIQUE (id, field_id),        -- what a choice names
+    CONSTRAINT project_field_options_position UNIQUE (field_id, position) DEFERRABLE INITIALLY DEFERRED
+);
+CREATE INDEX idx_project_field_options_workspace ON project_field_options (workspace_id);  -- the export, the purge
+
+CREATE TABLE work_item_field_values (
+    workspace_id UUID NOT NULL,
+    project_id   UUID NOT NULL,
+    work_item_id UUID NOT NULL,
+    field_id     UUID NOT NULL,
+    kind         TEXT NOT NULL CHECK (kind IN ('text', 'number', 'date', 'person', 'checkbox', 'url', 'email')),
+    text_value   TEXT,                                  -- text (200), url (500), e-mail (254)
+    number_value NUMERIC(15, 4),                        -- what a JSON number carries back unchanged
+    date_value   DATE,
+    user_id      UUID REFERENCES users(id) ON DELETE CASCADE,  -- erasure soft-deletes: the value names the anonymised account
+    PRIMARY KEY (work_item_id, field_id),               -- one value an item and a field
+    CONSTRAINT work_item_field_values_by_kind CHECK (   -- the kind's column, and no other; a checkbox's row is the tick
+        (CASE kind
+            WHEN 'text' THEN char_length(text_value) BETWEEN 1 AND 200
+            WHEN 'url' THEN char_length(text_value) BETWEEN 1 AND 500
+            WHEN 'email' THEN char_length(text_value) BETWEEN 1 AND 254
+            ELSE text_value IS NULL
+        END) IS TRUE
+        AND (kind = 'number') = (number_value IS NOT NULL)
+        AND (kind = 'date') = (date_value IS NOT NULL)
+        AND (kind = 'person') = (user_id IS NOT NULL)),
+    CONSTRAINT work_item_field_values_item_fkey
+        FOREIGN KEY (work_item_id, workspace_id) REFERENCES work_items(id, workspace_id) ON DELETE CASCADE,
+    CONSTRAINT work_item_field_values_item_project_fkey
+        FOREIGN KEY (work_item_id, project_id) REFERENCES work_items(id, project_id) ON DELETE CASCADE,
+    CONSTRAINT work_item_field_values_field_fkey
+        FOREIGN KEY (field_id, project_id, kind) REFERENCES project_fields(id, project_id, kind) ON DELETE CASCADE
+);
+CREATE INDEX idx_work_item_field_values_field     ON work_item_field_values (field_id);      -- a field's delete, the snapshot
+CREATE INDEX idx_work_item_field_values_workspace ON work_item_field_values (workspace_id);  -- the export, the purge
+CREATE INDEX idx_work_item_field_values_user      ON work_item_field_values (user_id) WHERE user_id IS NOT NULL;
+
+CREATE TABLE work_item_field_choices (
+    workspace_id UUID NOT NULL,
+    project_id   UUID NOT NULL,
+    work_item_id UUID NOT NULL,
+    field_id     UUID NOT NULL,
+    kind         TEXT NOT NULL CHECK (kind IN ('select', 'multi_select')),
+    option_id    UUID NOT NULL,
+    position     SMALLINT NOT NULL CHECK (position BETWEEN 0 AND 49),
+    PRIMARY KEY (work_item_id, field_id, option_id),                            -- an option once an item
+    CONSTRAINT work_item_field_choices_select_one CHECK (kind = 'multi_select' OR position = 0),
+    CONSTRAINT work_item_field_choices_position UNIQUE (work_item_id, field_id, position),  -- one option a place
+    CONSTRAINT work_item_field_choices_item_fkey
+        FOREIGN KEY (work_item_id, workspace_id) REFERENCES work_items(id, workspace_id) ON DELETE CASCADE,
+    CONSTRAINT work_item_field_choices_item_project_fkey
+        FOREIGN KEY (work_item_id, project_id) REFERENCES work_items(id, project_id) ON DELETE CASCADE,
+    CONSTRAINT work_item_field_choices_field_fkey
+        FOREIGN KEY (field_id, project_id, kind) REFERENCES project_fields(id, project_id, kind) ON DELETE CASCADE,
+    CONSTRAINT work_item_field_choices_option_fkey
+        FOREIGN KEY (option_id, field_id) REFERENCES project_field_options(id, field_id) ON DELETE CASCADE
+);
+CREATE INDEX idx_work_item_field_choices_field     ON work_item_field_choices (field_id);
+CREATE INDEX idx_work_item_field_choices_option    ON work_item_field_choices (option_id);     -- an option's delete
+CREATE INDEX idx_work_item_field_choices_workspace ON work_item_field_choices (workspace_id);  -- the export, the purge
 ```
 
 ## 8. GitHub Integration
@@ -5364,6 +5474,7 @@ projects/0027_projects_item_references.sql work_item_references, its keys and in
 projects/0028_projects_status_wip.sql      project_statuses' wip_limit and wip_mode, and teal and pink tones; expand only, no backfill; the way back in its header and docs/runbooks/migrations-0.10.3.md  (D-396)
 projects/0029_projects_labels.sql          project_labels and work_item_labels, their keys and indexes, and projects' unique (workspace_id, id); new tables, no backfill; the way back (which deletes every label) in its header and docs/runbooks/migrations-0.16.0.md  (D-439)
 projects/0030_projects_ideas.sql           idea_counters, ideas, idea_votes, idea_followers, idea_views, idea_notes, idea_events and idea_work_items, their composite workspace keys and indexes, and the function that holds a bug's steps to 1 to 500 characters each; new tables, no existing table changed, no backfill; the way back (which deletes every idea) in its header and docs/runbooks/migrations-0.19.0.md  (D-450)
+projects/0031_projects_fields.sql          project_fields, project_field_options, work_item_field_values and work_item_field_choices, their composite keys (a value's kind held by its field's key) and indexes; new tables, no existing table changed, no backfill; the way back (which deletes every field and value) in its header and docs/runbooks/migrations-0.19.0.md  (D-457)
 ```
 
 Unapplied numbers have moved several times: up by one when the administration migration was inserted,

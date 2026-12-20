@@ -664,6 +664,26 @@ export const patchedLines = (
   return lines;
 };
 
+const DRAWN_ORDERS = new WeakMap<ReadonlyMap<string, number>, readonly (readonly string[])[]>();
+
+/**
+ * The ids of the items and stages drawn, in their order (`useKeptPlace`'s), kept for as long as the rows' index is: a change
+ * that moves nothing (a title saved, a status) keeps the index and every row where it was (D-369, `patchedLines`), so the
+ * 5 000 rows are not walked again for one cell, nor the two sets `useKeptPlace` makes of them (D-448).
+ */
+export const drawnOrderOf = (
+  lines: readonly Line[],
+  index: ReadonlyMap<string, number>,
+): readonly (readonly string[])[] => {
+  const kept = DRAWN_ORDERS.get(index);
+  if (kept !== undefined) return kept;
+  const order = [
+    lines.flatMap((line) => (line.kind === 'item' || line.kind === 'stage' ? [line.item.id] : [])),
+  ];
+  DRAWN_ORDERS.set(index, order);
+  return order;
+};
+
 /** A stage's numbers from the tree the List draws: every item below it, how many are done, its share done, its estimate. */
 export const stageCount = (tree: ItemTree, stageId: string): StageProgress => {
   let total = 0;

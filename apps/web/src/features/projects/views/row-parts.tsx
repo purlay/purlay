@@ -91,6 +91,9 @@ export const StatusMenu = ({
   const open = openHere || byCell;
   // How a cell's menu ended, told as it closes: a press outside unless a key or a choice said otherwise.
   const ended = useRef<EditEnd>('away');
+  // A cell's edit ends once: a number key ends it at once, and the menu then closes as the List gives the cell its focus back.
+  // A second end would give the cell the focus again later, over whatever holds it by then, as a conflict's dialog (#2035).
+  const cellEnded = useRef(false);
   // The item as it was when the menu opened, which its move is guarded against (#1980).
   const seen = useRef(item);
   // Who opened it, kept until it has closed: the cell lets it go before its focus goes back.
@@ -103,6 +106,7 @@ export const StatusMenu = ({
     if (!open) return;
     seen.current = item;
     ended.current = 'away';
+    cellEnded.current = false;
     openedByCell.current = byCell;
     // Every opening, the pill's or the cell's, ticks the status as it is now.
     setLeaving(null);
@@ -113,6 +117,9 @@ export const StatusMenu = ({
   // status is in the document before the menu's work is done (D-369's budget, polish v5.2's performance pass).
   const close = (): void => {
     const how = ended.current;
+    const byCellEnd = !openHere && cell !== undefined;
+    if (byCellEnd && cellEnded.current) return;
+    if (byCellEnd) cellEnded.current = true;
     startTransition(() => {
       if (openHere || cell === undefined) setOpenHere(false);
       else cell.onEnd(how);

@@ -61,8 +61,13 @@ export const PriorityEditor = ({
     ended.current = 'enter';
     if (priority !== item.priority) onSave({ column: 'priority', priority }, seen);
   };
+  // Ended once: a number key ends it at once, and the menu then closes as the List gives the cell its focus back. A second end
+  // would give the cell the focus again later, over whatever holds it by then, as a conflict's dialog under the cell (#2035).
+  const over = useRef(false);
   // The List's end of it in a transition: the change it carries is drawn first, as the status menu's is (D-369).
   const end = (): void => {
+    if (over.current) return;
+    over.current = true;
     const how = ended.current;
     startTransition(() => {
       onEnd(how);

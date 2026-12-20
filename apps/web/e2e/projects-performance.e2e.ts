@@ -392,9 +392,12 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
         await page.keyboard.press('Escape');
         await expect(page.getByRole('alertdialog')).toHaveCount(0);
         await expect(cell).toBeFocused();
-        await page.waitForTimeout(150);
         await page.keyboard.press('ArrowDown');
-        await page.waitForTimeout(100);
+        await expect(
+          page.locator(
+            `[role="row"][aria-rowindex="${String(firstIndex + 41 + turn)}"] [data-cell="priority"]`,
+          ),
+        ).toBeFocused();
       }
       await page.unroute('**/api/workspaces/*/work-items/*');
       // The focus back on the first row, as the drags below found it: the focused row stays drawn wherever the List scrolls,

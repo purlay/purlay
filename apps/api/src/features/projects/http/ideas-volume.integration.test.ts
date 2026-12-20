@@ -167,6 +167,9 @@ const decideEveryIdea = async (): Promise<void> => {
 
 beforeAll(async () => {
   cloned = await cloneIntegrationDatabase();
+}, CLONE_HOOK_MS);
+
+beforeAll(async () => {
   const db = cloned.db;
   const clock = fixedClock(NOW);
   const workspace = await db
@@ -195,7 +198,7 @@ beforeAll(async () => {
   await seedIdeas(IDEAS_PER_WORKSPACE_MAX - 2);
   await analyzed(db, ['ideas', 'idea_events']);
   app = createApp(testDependencies({ database: db, clock, composition }));
-}, BUILD_HOOK_MS + CLONE_HOOK_MS);
+}, BUILD_HOOK_MS);
 
 afterAll(async () => {
   await cloned.drop();

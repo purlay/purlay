@@ -2306,6 +2306,10 @@ export const en = {
   'projects.ideas.notice.decidedTitled': '{name} decided on “{title}”',
   'projects.ideas.notice.returned': '{name} brought an idea you wrote back for a decision',
   'projects.ideas.notice.returnedTitled': '{name} brought “{title}” back for a decision',
+  'projects.ideas.notice.shipped':
+    '{name} finished the last work of an idea you follow: it has shipped',
+  'projects.ideas.notice.shippedTitled':
+    '{name} finished the last work of “{title}”: it has shipped',
   'projects.items.assignedFormer': 'Assigned to a former member',
   'projects.items.save': 'Save',
   'projects.items.deleteTitle': 'Delete this item?',

@@ -8,14 +8,17 @@
  * Delivered at least once and late (D-288): the person's membership is read now, and one who may be given an item again (they
  * came back) keeps what they hold; a second delivery finds nothing assigned and changes nothing.
  */
-import { CORE_MEMBER_LEFT } from '@purlay/types';
+import { CORE_MEMBER_LEFT, PROJECTS_ITEM_STATUS_CHANGED } from '@purlay/types';
 import { recordAudits } from '../../modules/audit/audit';
 import { fixedClock } from '../../platform/clock';
 import { consumerOf, type FactConsumers } from '../../platform/fact-consumers';
+import { shipIdeas } from './ideas/idea-shipped';
 import { lockItems, lockProjectsLedBy } from './lock-order';
 import { isAssignable } from './work-items';
 
 export const projectsFactConsumers: FactConsumers = {
+  // An item finished may ship the idea it was made from (D-450 §8): its own fact, heard after the change committed.
+  ...consumerOf(PROJECTS_ITEM_STATUS_CHANGED, shipIdeas),
   ...consumerOf(CORE_MEMBER_LEFT, async (fact, transaction) => {
     const { workspaceId, payload, deliveredAt } = fact;
     if (await isAssignable(transaction, workspaceId, payload.userId)) return 'skipped';

@@ -74,8 +74,12 @@
  * note or mark does not conflict with. A score, a decision, a "reconsider now", a merge and an undo hold their ideas for update
  * (`holdIdeasForChange`), two of them in the order of their ids (a merge and its undo), and take nothing else but the rows they
  * write: their votes, follows, seen marks and lines, and the core's inbox. Sonra's return (`return:later`) holds the ideas it
- * returns for update, skipping any a change holds. A convert (later) takes the idea,
- * then its project, then its items.
+ * returns for update, skipping any a change holds. An edit and a delete hold their idea for update and take nothing else. A
+ * convert (`idea-convert.ts`) takes the workspace's row, then its idea for update, then makes its work as a make of items does
+ * (`createWorkItems`: the project, the parent, the status's row, the project's log last), and only then writes its links and
+ * its line, rows of the idea it already holds. A shipping (`idea-shipped.ts`, projects' own status fact) holds the ideas the
+ * finished item reaches for update in the order of their ids, after the change that finished it has committed, and takes no
+ * item.
  *
  * A writer may skip a level, never go back up one. A single item's write (`updateWorkItem`) takes its item and then asks for its
  * project and its parent only under a key-share lock, which none of these locks conflicts with but a delete's own `FOR UPDATE`;

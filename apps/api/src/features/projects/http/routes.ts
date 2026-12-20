@@ -31,8 +31,11 @@ import { getProjectEvents } from './events';
 import {
   getIdea,
   getIdeaSummary,
+  getSimilarIdeas,
   listIdeas,
+  patchIdea,
   postIdea,
+  postIdeaConvert,
   postIdeaDecision,
   postIdeaMerge,
   postIdeaNote,
@@ -41,6 +44,7 @@ import {
   putIdeaMark,
   putIdeaScore,
   putIdeaSeen,
+  removeIdea,
 } from './ideas';
 import {
   listMyWork,
@@ -447,10 +451,25 @@ export const projectsRoutes = (context: ModuleRouteDependencies<ProjectsDb>): An
       async ({ request, params }) => await getIdeaSummary(context, request, params.workspaceId),
     )
     .get(
+      '/api/workspaces/:workspaceId/ideas/similar',
+      async ({ request, params }) => await getSimilarIdeas(context, request, params.workspaceId),
+    )
+    .get(
       '/api/workspaces/:workspaceId/ideas/:ideaId',
       async ({ request, params }) =>
         await getIdea(context, request, params.workspaceId, params.ideaId),
     )
+    // Its author while it is new, or an owner or an admin: an edit, and a delete for real (D-450 §2).
+    .patch(
+      '/api/workspaces/:workspaceId/ideas/:ideaId',
+      async ({ request, params, body }) =>
+        await patchIdea(context, request, params.workspaceId, params.ideaId, body),
+    )
+    .delete('/api/workspaces/:workspaceId/ideas/:ideaId', async ({ request, params, set }) => {
+      await removeIdea(context, request, params.workspaceId, params.ideaId);
+      set.status = 204;
+      return null;
+    })
     // A person's own marks on an idea: `204` whether or not the mark was there.
     .put('/api/workspaces/:workspaceId/ideas/:ideaId/vote', async ({ request, params, set }) => {
       await putIdeaMark(context, request, params.workspaceId, params.ideaId, 'vote', true);
@@ -519,4 +538,19 @@ export const projectsRoutes = (context: ModuleRouteDependencies<ProjectsDb>): An
       '/api/workspaces/:workspaceId/ideas/:ideaId/undo',
       async ({ request, params, body }) =>
         await postIdeaUndo(context, request, params.workspaceId, params.ideaId, body),
+    )
+    // An idea decided Yap becomes work, once (D-450 §11): `201` made, `200` the same request made it before.
+    .post(
+      '/api/workspaces/:workspaceId/ideas/:ideaId/convert',
+      async ({ request, params, body, set }) => {
+        const { converted, made } = await postIdeaConvert(
+          context,
+          request,
+          params.workspaceId,
+          params.ideaId,
+          body,
+        );
+        set.status = made ? 201 : 200;
+        return converted;
+      },
     );

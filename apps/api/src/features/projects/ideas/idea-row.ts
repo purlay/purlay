@@ -22,6 +22,13 @@ export const ideaIdReused = (): AppError =>
     message: 'This id is already taken: send the content again under a new id.',
   });
 
+/** An idea that became work is converted once, and is not deleted from under its work (D-450 §11). */
+export const alreadyConverted = (): AppError =>
+  new AppError({
+    code: 'IDEA_ALREADY_CONVERTED',
+    message: 'This idea already became work: open the work it became.',
+  });
+
 /** The idea is not where the request asks it to be (merged, not awaiting, not on Sonra): `409`, saying where it is. */
 export const ideaStateConflict = (message: string): AppError =>
   new AppError({ code: 'IDEA_STATE_CONFLICT', message });
@@ -133,6 +140,15 @@ export const nextLineAt = async (
 
 /** The later of two instants: a change of two ideas writes both its lines after each idea's latest. */
 export const laterOf = (left: Date, right: Date): Date => (left < right ? right : left);
+
+/** Whether the idea became work: a convert's links to it (`idea_work_items`). */
+export const hasWork = async (transaction: ProjectsTx, ideaId: string): Promise<boolean> =>
+  (await transaction
+    .selectFrom('idea_work_items')
+    .select('work_item_id')
+    .where('idea_id', '=', ideaId)
+    .limit(1)
+    .executeTakeFirst()) !== undefined;
 
 /** Whether the idea still awaits a decision: new or evaluating, the only ideas that are decided from scratch or merged. */
 export const isAwaiting = (idea: Pick<HeldIdea, 'status'>): boolean =>

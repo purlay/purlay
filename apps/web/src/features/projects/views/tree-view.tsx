@@ -2060,6 +2060,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                     <AddItem
                       target={{ parent: line.stage, projectId: work.project.id }}
                       depth={line.depth}
+                      glyph={false}
                       onSaid={saidFor(line.key)}
                       onClose={(how) => {
                         const from =
@@ -2100,6 +2101,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                       <AddItem
                         target={{ parent: line.stage, projectId: work.project.id }}
                         depth={1}
+                        glyph={false}
                         onSaid={saidFor(line.key)}
                         onClose={(how) => {
                           closeStageLine(line.stage.id);

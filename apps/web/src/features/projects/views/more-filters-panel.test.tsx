@@ -150,6 +150,8 @@ describe('More filters… (addendum A2)', () => {
     await settle();
     expect(world.here()).not.toContain('due=');
     expect(panel.isConnected).toBe(true);
+    // The field stays, empty, the focus back on it.
+    expectFocusOn(within(panel).getByRole('button', { name: 'Due before: Pick a day' }));
     await leave(world);
   });
 

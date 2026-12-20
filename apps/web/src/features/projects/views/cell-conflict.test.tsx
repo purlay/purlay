@@ -1,0 +1,245 @@
+/**
+ * Another person's write of the field a List cell saves (spec §7.4, #2006), by the keys alone: the dialog under the cell, Keep
+ * theirs focused and Escape keeping theirs, Use mine sent again against their write; a person who moved on is told on the
+ * row's line, the focus left where it is; a choice the item already holds is saved; the viewer's own write is nobody else's;
+ * and Try again reads the item first, so a save whose answer was lost is said as saved, once.
+ */
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { act, within } from '@testing-library/react';
+import type { SnapshotItem, WorkItem } from '@purlay/types';
+import { ApiError } from '../../../data/errors';
+import { IDS } from '../../../testing/fixtures';
+import { installDom } from '../../../testing/dom';
+import { person } from '../../../testing/user';
+import {
+  ITEMS,
+  PROJECT_ID,
+  clearToasts,
+  id,
+  leave,
+  must,
+  open,
+  recordOf,
+  rowOf,
+  settle,
+  tallViewports,
+} from '../testing/project-world';
+
+installDom();
+tallViewports();
+
+beforeEach(() => {
+  localStorage.removeItem(`purlay.projects.expanded.${PROJECT_ID}`);
+});
+
+afterEach(async () => {
+  await clearToasts();
+});
+
+const EVERY_FIELD = '?cols=status,assignee,start,due,priority,estimate';
+const RAF = must(ITEMS.find((each) => each.id === id(6)));
+const STALE = new ApiError(409, 'WORK_ITEM_CHANGED', 'changed');
+const THEIR_TIME = '2026-12-01T08:30:00.000Z';
+/** Raf montajı as Ayşe left it: Urgent. */
+const theirs = (over: Partial<SnapshotItem> = {}): WorkItem =>
+  recordOf({ ...RAF, priority: 'urgent', updatedAt: THEIR_TIME, updatedBy: IDS.alice, ...over });
+
+const cellOf = (row: HTMLElement, column: string): HTMLElement =>
+  must(row.querySelector<HTMLElement>(`[data-cell="${column}"]`));
+const focused = (): HTMLElement | null =>
+  document.activeElement instanceof HTMLElement ? document.activeElement : null;
+const press = async (keys: string): Promise<void> => {
+  await person().keyboard(keys);
+  await settle();
+};
+const ontoCell = async (row: HTMLElement, column: string): Promise<void> => {
+  act(() => {
+    row.focus();
+  });
+  for (let step = 0; step < 8 && focused()?.getAttribute('data-cell') !== column; step += 1)
+    await press('{ArrowRight}');
+  expect(focused()?.getAttribute('data-cell')).toBe(column);
+};
+const dialog = (): HTMLElement | null => document.querySelector('[role="alertdialog"]');
+/** An element's name or description, from the element its `aria-*` names. */
+const said = (element: HTMLElement, by: 'aria-labelledby' | 'aria-describedby'): string =>
+  document.getElementById(element.getAttribute(by) ?? '')?.textContent ?? '';
+/** Chooses Low in Raf montajı's priority cell, as a person does: onto the cell, Enter, 4. */
+const chooseLow = async (row: HTMLElement): Promise<void> => {
+  await ontoCell(row, 'priority');
+  await press('{Enter}');
+  await press('4');
+};
+
+describe('a choice another person’s write of the same field refused, the person still on the cell', () => {
+  test('the dialog under it says who chose what, Keep theirs has the focus, and Escape keeps theirs and gives the cell back', async () => {
+    let sends = 0;
+    const world = await open({
+      path: EVERY_FIELD,
+      refuse: () => (sends++ === 0 ? STALE : false),
+      over: { workItem: () => Promise.resolve(theirs()) },
+    });
+    await chooseLow(rowOf(world, 'Raf montajı'));
+    const shown = must(dialog());
+    expect(said(shown, 'aria-labelledby')).toBe(
+      'Ayşe Yılmaz changed the priority to Urgent while you were editing',
+    );
+    expect(said(shown, 'aria-describedby')).toBe('Your change to Low wasn’t saved.');
+    expect(focused()?.textContent).toBe('Keep theirs');
+    // The cell shows their value meanwhile, and nothing says it as saved.
+    expect(
+      within(cellOf(rowOf(world, 'Raf montajı'), 'priority')).getByText('Urgent'),
+    ).toBeDefined();
+    expect(world.view.queryByText('Priority of IZM-6 set to Low')).toBeNull();
+    // One announcement: the dialog's name, not a toast or a line as well.
+    expect(document.querySelector('[role="alert"]')).toBeNull();
+    await press('{Escape}');
+    expect(dialog()).toBeNull();
+    expect(world.updated).toHaveLength(1);
+    expect(focused()).toBe(cellOf(rowOf(world, 'Raf montajı'), 'priority'));
+    expect(
+      within(cellOf(rowOf(world, 'Raf montajı'), 'priority')).getByText('Urgent'),
+    ).toBeDefined();
+    await leave(world);
+  });
+
+  test('Tab keeps the focus between its two buttons; Use mine sends the choice again against their write', async () => {
+    let sends = 0;
+    const world = await open({
+      path: EVERY_FIELD,
+      refuse: () => (sends++ === 0 ? STALE : false),
+      over: { workItem: () => Promise.resolve(theirs()) },
+    });
+    await chooseLow(rowOf(world, 'Raf montajı'));
+    await press('{Tab}');
+    expect(focused()?.textContent).toBe('Use mine');
+    await press('{Tab}');
+    expect(focused()?.textContent).toBe('Keep theirs');
+    await press('{Shift>}{Tab}{/Shift}');
+    expect(focused()?.textContent).toBe('Use mine');
+    await press('{Enter}');
+    expect(dialog()).toBeNull();
+    expect(world.updated.at(-1)).toEqual({
+      itemId: id(6),
+      request: { priority: 'low', expectedUpdatedAt: THEIR_TIME },
+    });
+    expect(focused()).toBe(cellOf(rowOf(world, 'Raf montajı'), 'priority'));
+    expect(await world.view.findByText('Priority of IZM-6 set to Low')).toBeDefined();
+    await leave(world);
+  });
+
+  test('a choice the item already holds, another person having made the same, is saved: no dialog', async () => {
+    let sends = 0;
+    const world = await open({
+      path: EVERY_FIELD,
+      refuse: () => (sends++ === 0 ? STALE : false),
+      over: { workItem: () => Promise.resolve(theirs({ priority: 'low' })) },
+    });
+    await chooseLow(rowOf(world, 'Raf montajı'));
+    expect(dialog()).toBeNull();
+    expect(world.updated).toHaveLength(1);
+    expect(await world.view.findByText('Priority of IZM-6 set to Low')).toBeDefined();
+    await leave(world);
+  });
+
+  test('a write that was the viewer’s own names nobody: the choice is sent again', async () => {
+    let sends = 0;
+    const world = await open({
+      path: EVERY_FIELD,
+      refuse: () => (sends++ === 0 ? STALE : false),
+      over: { workItem: () => Promise.resolve(theirs({ updatedBy: IDS.me })) },
+    });
+    await chooseLow(rowOf(world, 'Raf montajı'));
+    expect(dialog()).toBeNull();
+    expect(world.updated.at(-1)).toEqual({
+      itemId: id(6),
+      request: { priority: 'low', expectedUpdatedAt: THEIR_TIME },
+    });
+    expect(world.main().textContent).not.toContain('while you were editing');
+    expect(world.main().textContent).not.toContain('Dogancan changed');
+    await leave(world);
+  });
+});
+
+describe('a choice refused that way after the person moved on', () => {
+  test('is said on the row’s line with Use mine, the focus left where it is, and no toast as well', async () => {
+    let sends = 0;
+    let answer: (item: WorkItem) => void = () => undefined;
+    const world = await open({
+      path: EVERY_FIELD,
+      refuse: () => (sends++ === 0 ? STALE : false),
+      over: {
+        workItem: () =>
+          new Promise<WorkItem>((resolve) => {
+            answer = resolve;
+          }),
+      },
+    });
+    await chooseLow(rowOf(world, 'Raf montajı'));
+    // On to the next row before the item is read again.
+    await press('{ArrowDown}');
+    const there = focused();
+    await act(async () => {
+      answer(theirs());
+      await Promise.resolve();
+    });
+    await settle();
+    expect(dialog()).toBeNull();
+    expect(focused()).toBe(there);
+    const line = must(document.querySelector<HTMLElement>('[role="alert"]'));
+    expect(line.textContent).toContain(
+      'Ayşe Yılmaz changed the priority to Urgent while you were editing',
+    );
+    expect(line.textContent).toContain('Your change to Low wasn’t saved.');
+    // Said once: by the line, not by an error toast too.
+    expect(document.querySelectorAll('[role="alert"]')).toHaveLength(1);
+    expect(
+      [...document.querySelectorAll('[aria-live="polite"]')].some((toast) =>
+        toast.textContent.includes('while you were editing'),
+      ),
+    ).toBe(false);
+    const useMine = within(line).getByRole('button', { name: 'Use mine' });
+    act(() => {
+      useMine.focus();
+    });
+    await press('{Enter}');
+    expect(world.updated.at(-1)).toEqual({
+      itemId: id(6),
+      request: { priority: 'low', expectedUpdatedAt: THEIR_TIME },
+    });
+    expect(document.querySelector('[role="alert"]')).toBeNull();
+    await leave(world);
+  });
+});
+
+describe('Try again after an answer lost on the way', () => {
+  test('reads the item first: one that already holds the choice is said as saved, sent once, with no dialog', async () => {
+    const offline = new ApiError(0, 'NETWORK', 'The request did not reach the server.');
+    let stored: WorkItem = recordOf(RAF);
+    const world = await open({
+      path: EVERY_FIELD,
+      // The server takes the first send, and its answer never comes back.
+      refuse: (_itemId, request) => {
+        stored = recordOf({
+          ...RAF,
+          priority: request.priority ?? RAF.priority,
+          updatedAt: '2026-12-01T08:45:00.000Z',
+          updatedBy: IDS.me,
+        });
+        return offline;
+      },
+      over: { workItem: () => Promise.resolve(stored) },
+    });
+    await chooseLow(rowOf(world, 'Raf montajı'));
+    const tryAgain = await world.view.findByRole('button', { name: 'Try again' });
+    act(() => {
+      tryAgain.focus();
+    });
+    await press('{Enter}');
+    expect(world.updated).toHaveLength(1);
+    expect(dialog()).toBeNull();
+    expect(await world.view.findByText('Priority of IZM-6 set to Low')).toBeDefined();
+    expect(within(cellOf(rowOf(world, 'Raf montajı'), 'priority')).getByText('Low')).toBeDefined();
+    await leave(world);
+  });
+});

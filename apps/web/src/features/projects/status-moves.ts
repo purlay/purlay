@@ -8,7 +8,13 @@ import { useRef } from 'react';
 import { itemKeyOf, type ProjectStatus, type SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../i18n/i18n-provider';
 import { useWorkToast } from './parts/work-toast';
-import type { ChangeEnd, ItemChange, ProjectWork, WorkActions } from './views/project-views';
+import type {
+  ChangeEnd,
+  ItemChange,
+  ProjectWork,
+  SaidByView,
+  WorkActions,
+} from './views/project-views';
 
 export type StatusMove = (
   item: SnapshotItem,
@@ -16,6 +22,8 @@ export type StatusMove = (
   then?: (end: ChangeEnd) => void,
   /** The item as it was when the person opened the menu (a List cell's, #1980): the move is guarded against it. */
   seen?: SnapshotItem,
+  /** What the view that asked says itself: the List's conflict under the cell (spec §7.4). */
+  byView?: SaidByView,
 ) => void;
 
 /**
@@ -32,7 +40,7 @@ export const useStatusMove = (
   // The items as they are now, for an Undo pressed after later changes: it puts back the item as it is then.
   const latest = useRef(work);
   latest.current = work;
-  return (item, to, then, seen) => {
+  return (item, to, then, seen, byView) => {
     const statuses = latest.current.project.statuses;
     const was = statuses.find((status) => status.id === item.statusId);
     const key = itemKeyOf(latest.current.project.key, item.number);
@@ -61,6 +69,6 @@ export const useStatusMove = (
             }),
       });
     };
-    change(item, { statusId: to.id, state: to.category }, { status: to.id }, said, undefined, seen);
+    change(item, { statusId: to.id, state: to.category }, { status: to.id }, said, byView, seen);
   };
 };

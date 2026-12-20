@@ -28,21 +28,51 @@ import type {
 import type { ItemView } from './item-views';
 import type { ColumnWidths, ListColumnsState } from './list-columns';
 import type { BlockedEntry } from '../blocking';
+import type { ConflictField } from '../conflict';
 
 /** How a change ended for the view that asked: taken by the server, or not (refused, or another person's write kept). */
 export type ChangeEnd = 'accepted' | 'refused';
 
 /**
- * How a change that never reached the server (the connection's failure) is said: beside its row, as every refusal is, or by
- * the view that asked, which offers Try again in its own toast (a cell edited in place, D-448).
+ * Another person's write, since the person began, of a field the person's change sets too (spec §7.4): their value stands,
+ * and the person decides whether it stays.
  */
-type UnsentSaid = 'beside-row' | 'by-view';
+interface FieldConflict {
+  /** The item as it now is, their value in it. */
+  readonly current: SnapshotItem;
+  /** The fields both changed. */
+  readonly fields: readonly ConflictField[];
+  /** Who wrote it, where the project knows them. */
+  readonly by: { readonly displayName: string; readonly username: string } | null;
+  /** Use mine: the person's change sent again, against the item as it now is. */
+  readonly useMine: () => void;
+}
+
+/**
+ * How the view said a conflict: in its dialog under the cell, the person still there; or not, the person having moved on, so
+ * the screen says these words on the row's refusal line (`role="alert"`) with Use mine, and takes no focus.
+ */
+export type ConflictSaid =
+  | { readonly in: 'dialog' }
+  | { readonly in: 'line'; readonly words: string; readonly more: string };
+
+/**
+ * What the view that asked for a change says itself, instead of the screen beside its row (a cell edited in place, D-448):
+ * `unsent`, a change that never reached the server, in its own toast with Try again; `conflict`, a field another person changed
+ * meanwhile, which `conflict` says and reports how. `reread` is Try again's: the item is read first, and a change it already
+ * holds is saved as it is (spec §7.8).
+ */
+export interface SaidByView {
+  readonly unsent?: boolean;
+  readonly conflict?: (conflict: FieldConflict) => ConflictSaid;
+  readonly reread?: boolean;
+}
 
 /**
  * A change a view asks for: what the row shows at once, and what is sent; `then` hears how it ended, so what says a change
  * was made (a toast with Undo) waits for the server to take it, and a refusal is never first told as a success. A refusal
- * comes with its failure, for the view that says it itself (`unsent`). `seen` is the item as the person saw it when they began an
- * edit (an editor opened), which the change is guarded against; without it, against the item as it is as the change leaves.
+ * comes with its failure, for the view that says it itself (`byView`). `seen` is the item as the person saw it when they began
+ * an edit (an editor opened), which the change is guarded against; without it, against the item as it is as the change leaves.
  */
 export type ItemChange = (
   item: SnapshotItem,
@@ -63,7 +93,7 @@ export type ItemChange = (
   >,
   request: UpdateWorkItemRequest,
   then?: (end: ChangeEnd, failure?: unknown) => void,
-  unsent?: UnsentSaid,
+  byView?: SaidByView,
   seen?: SnapshotItem,
 ) => void;
 
@@ -86,6 +116,11 @@ export interface Note {
   readonly refused: boolean;
   /** A refused finish over open blockers: kept until dismissed or the row's next change, with its line under the row. */
   readonly blocked?: BlockedRefusal | undefined;
+  /**
+   * A same-field conflict the List could not ask in its dialog (the person moved on, spec §7.4): kept until dismissed, Use mine
+   * pressed or the row's next change, said by its line under the row alone (`role="alert"`), never by a toast as well.
+   */
+  readonly conflict?: { readonly useMine: () => void } | undefined;
 }
 
 /** The project's items and what is drawn around them, from the screen: what every view of a project draws from. */

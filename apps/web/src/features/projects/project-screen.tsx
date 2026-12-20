@@ -48,7 +48,7 @@ import { VisuallyHidden } from '../../ui/visually-hidden';
 import { useSession } from '../session/session';
 import { useTabPlace } from '../shell/tab-title';
 import { useWorkspace } from '../shell/workspace';
-import { conflictOf } from './conflict';
+import { conflictOf, courseOf } from './conflict';
 import { useOptimisticChanges, type ChangeGuard } from './optimistic-change';
 import { useScreenKeys } from './screen-keys';
 import { WorkGlyph } from './parts/work-glyph';
@@ -642,6 +642,7 @@ const WorkScreen = ({
       refused = false,
       more?: string,
       blocked?: BlockedRefusal,
+      conflict?: Note['conflict'],
     ): void => {
       offlineNotes.current.delete(itemId);
       const held = timers.current.get(itemId);
@@ -652,14 +653,15 @@ const WorkScreen = ({
         if (words === null && !was.has(itemId)) return was;
         const next = new Map(was);
         if (words === null) next.delete(itemId);
-        else next.set(itemId, { words, more, refused, blocked });
+        else next.set(itemId, { words, more, refused, blocked, conflict });
         return next;
       });
       if (words === null) return;
       // A refusal is said by its error toast, which the List and the Board raise from this note: said here too, it was heard twice.
       if (!refused) setSaid(more === undefined ? words : `${words} ${more}`);
-      // A refused finish over a blocker stays until it is dismissed or its row changes again (G2 design §3.1).
-      if (blocked !== undefined) return;
+      // A refused finish over a blocker, and a conflict that waits on the person's Use mine, stay until dismissed or the row
+      // changes again (G2 design §3.1, spec §7.4).
+      if (blocked !== undefined || conflict !== undefined) return;
       timers.current.set(
         itemId,
         setTimeout(() => {
@@ -812,7 +814,7 @@ const WorkScreen = ({
     return overdueKept.current.count;
   }, [shape, allItems, today]);
   const change: ItemChange = useCallback(
-    (item, shown, request: UpdateWorkItemRequest, then, unsent = 'beside-row', seen) => {
+    (item, shown, request: UpdateWorkItemRequest, then, byView, seen) => {
       if (shape === undefined) return;
       note(item.id, null);
       const fieldWords = (fields: readonly string[]): string =>
@@ -822,7 +824,10 @@ const WorkScreen = ({
       // A reorder alone is the item's place, not its content (design §6.28): no write of its words makes it stale.
       const reorder = request.after !== undefined && Object.keys(request).length === 1;
       const guard: ChangeGuard = reorder ? 'none' : seen === undefined ? 'now' : { seen };
-      void changes.change(item.id, shown, request, guard).then((outcome) => {
+      // Sent again after a conflict, a change is not Try again: the item was just read.
+      const again = byView === undefined ? undefined : { ...byView, reread: false };
+      const options = byView?.reread === true ? { reread: true } : undefined;
+      void changes.change(item.id, shown, request, guard, options).then((outcome) => {
         if (outcome.kind === 'settled') then?.('accepted');
         // The server's key differs from the one shown when it renumbered the siblings to make room: they are read again.
         if (
@@ -836,7 +841,7 @@ const WorkScreen = ({
           outcome.kind === 'refused' && failureKey(codeOf(outcome.failure)) === 'failure.network';
         if (outcome.kind === 'refused') then?.('refused', outcome.failure);
         // The view that asked says a change that never left in its own toast, with Try again: not twice (D-448).
-        if (outcome.kind === 'refused' && !(unsentNow && unsent === 'by-view')) {
+        if (outcome.kind === 'refused' && !(unsentNow && byView?.unsent === true)) {
           const { words, more } = refusalLines(
             t,
             describe,
@@ -854,22 +859,38 @@ const WorkScreen = ({
           if (unsentNow) offlineNotes.current.add(item.id);
         } else if (outcome.kind === 'conflict') {
           // Somebody else's write is never overwritten unseen: a change that touched none of their fields is sent again;
-          // one that did is left as theirs, and said beside the row.
-          const { theirs, both } = conflictOf(outcome.shown, outcome.current, request);
+          // one that did is left as theirs, and said beside the row — or asked under its cell by the view that offers to
+          // (spec §7.4). An item that already holds the change took it; the viewer's own write is nobody else's (review S4).
+          const { current } = outcome;
+          const { theirs, both } = conflictOf(outcome.shown, current, request);
+          const course = courseOf(current, shown, both, user.id);
+          const by = members?.find((member) => member.user.id === current.updatedBy)?.user;
+          // Use mine: sent again against the item as it now is, their write included. Its first act clears the note.
+          const useMine = (): void => {
+            change(current, shown, request, then, again);
+          };
+          if (course === 'held') then?.('accepted');
           // Sent again, its end is the second send's; kept as theirs, it was not taken.
-          if (both.length === 0) change(outcome.current, shown, request, then, unsent);
+          else if (course === 'resend') useMine();
           else then?.('refused');
-          if (theirs.length > 0) {
-            const by = members?.find(
-              (member) => member.user.id === outcome.current.updatedBy,
-            )?.user;
+          const said =
+            course === 'ask'
+              ? byView?.conflict?.({ current, fields: both, by: by ?? null, useMine })
+              : undefined;
+          // What another person changed that is not what the person asked for, said beside the row: a field both set to
+          // the same value is no news.
+          const named =
+            course === 'held' ? theirs.filter((field) => !both.includes(field)) : theirs;
+          if (said?.in === 'line') {
+            note(item.id, said.words, true, said.more, undefined, { useMine });
+          } else if (said === undefined && named.length > 0 && current.updatedBy !== user.id) {
             note(
               item.id,
               by === undefined
-                ? t('projects.work.changedElsewhere', { fields: fieldWords(theirs) })
+                ? t('projects.work.changedElsewhere', { fields: fieldWords(named) })
                 : t('projects.panel.conflict', {
                     name: by.displayName,
-                    fields: fieldWords(theirs),
+                    fields: fieldWords(named),
                   }),
             );
           }
@@ -901,6 +922,7 @@ const WorkScreen = ({
       note,
       shape,
       t,
+      user.id,
       workspace.id,
       projectId,
     ],

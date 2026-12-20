@@ -25,6 +25,7 @@ import {
   type EditableColumn,
   type EditEnd,
 } from './cell-edit';
+import { CellConflict, type ShownConflict } from './cell-conflict';
 import { EstimateEditor, TitleEditor } from './cell-editor';
 import {
   AssigneeEditor,
@@ -153,6 +154,8 @@ interface RowBodyProps {
   readonly stopCell: string | null;
   /** The column whose cell is being edited in place (D-448): only ever on the row edited, else none. */
   readonly editing: EditableColumn | null;
+  /** A same-field conflict asked under one of its cells (spec §7.4): only ever on the row it is about, else none. */
+  readonly conflict: ShownConflict | null;
   /** How many open items block it (0: not blocked), and the first of them as a line names it (plan G2.6). */
   readonly blockedCount: number;
   readonly firstBlocker: string;
@@ -178,6 +181,7 @@ const sameRow = (a: RowBodyProps, b: RowBodyProps): boolean =>
   a.stop === b.stop &&
   a.stopCell === b.stopCell &&
   a.editing === b.editing &&
+  a.conflict === b.conflict &&
   a.blockedCount === b.blockedCount &&
   a.firstBlocker === b.firstBlocker &&
   a.blocksCount === b.blocksCount &&
@@ -208,6 +212,7 @@ export const RowBody = memo(function RowBody({
   stop,
   stopCell,
   editing,
+  conflict,
   blockedCount,
   firstBlocker,
   blocksCount,
@@ -269,6 +274,20 @@ export const RowBody = memo(function RowBody({
       ctx.cellEdit.dropped(item, column);
     },
   });
+  /**
+   * A same-field conflict in this column's cell (spec §7.4): their value, which the cell shows, underlined in the danger ink, and
+   * the dialog under it.
+   */
+  const conflictIn = (column: EditableColumn): React.JSX.Element | null =>
+    conflict?.column === column ? (
+      <>
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-2 bottom-1-5 h-0-5 rounded-pill bg-danger-text"
+        />
+        <CellConflict words={conflict.words} onKeep={conflict.keep} onUseMine={conflict.useMine} />
+      </>
+    ) : null;
   /** Whether this person edits the column's cells in place here (a desk's row, with the right to). */
   const editsHere = (column: EditableColumn): boolean => ctx.editable.includes(column);
   // Where the List shows its manual order at a desk, a row is carried from its glyph, which turns into a grip under the
@@ -471,7 +490,9 @@ export const RowBody = memo(function RowBody({
                       >
                         {noted.words}
                       </span>
-                    ) : noted?.refused === true && noted.blocked === undefined ? (
+                    ) : noted?.refused === true &&
+                      noted.blocked === undefined &&
+                      noted.conflict === undefined ? (
                       <span
                         className="min-w-0 truncate text-fine-loose text-pill-red-ink"
                         title={noted.words}
@@ -598,6 +619,7 @@ export const RowBody = memo(function RowBody({
                 />
               </div>
             )}
+            {conflictIn('title')}
           </div>
         );
       case 'status':
@@ -623,6 +645,7 @@ export const RowBody = memo(function RowBody({
                 ? { cell: { open: editing === 'status', onEnd: choiceOf('status').onEnd } }
                 : {})}
             />
+            {conflictIn('status')}
           </div>
         );
       case 'assignee':
@@ -638,6 +661,7 @@ export const RowBody = memo(function RowBody({
             {editing === 'assignee' ? (
               <AssigneeEditor {...choiceOf('assignee')} work={work} me={ctx.me} />
             ) : null}
+            {conflictIn('assignee')}
           </div>
         );
       case 'start':
@@ -660,6 +684,7 @@ export const RowBody = memo(function RowBody({
             {editing === 'start' ? (
               <DayEditor {...choiceOf('start')} column="start" today={work.today} />
             ) : null}
+            {conflictIn('start')}
           </div>
         );
       case 'due':
@@ -690,6 +715,7 @@ export const RowBody = memo(function RowBody({
             {editing === 'due' ? (
               <DayEditor {...choiceOf('due')} column="due" today={work.today} />
             ) : null}
+            {conflictIn('due')}
           </div>
         );
       case 'priority':
@@ -706,6 +732,7 @@ export const RowBody = memo(function RowBody({
               label={t(`projects.priority.${item.priority}`)}
             />
             {editing === 'priority' ? <PriorityEditor {...choiceOf('priority')} /> : null}
+            {conflictIn('priority')}
           </div>
         );
       case 'estimate':
@@ -726,6 +753,7 @@ export const RowBody = memo(function RowBody({
               <span className="text-ink-secondary">{timeWords(t, item.estimateMinutes)}</span>
             )}
             {editing === 'estimate' ? <EstimateEditor {...editorOf('estimate')} /> : null}
+            {conflictIn('estimate')}
           </div>
         );
       case 'createdBy':

@@ -2,7 +2,8 @@
  * A refusal said in a toast, once (as the List and the Board say it): from the screen's note of an item, whether or not the view
  * draws a row that slides back, since with less motion the screen plays no move back at all (`useOptimisticChanges`). A blocked
  * finish standing when the view is drawn (it stays until dismissed) was said already: a switch of view does not say it again.
- * The Calendar has no row to put the note beside, so the toast is all of it; it also clears the move-back the screen holds.
+ * The Calendar has no row to put the note beside, so the toast is all of it; it also clears the move-back the screen holds. A
+ * same-field conflict's note is the List's line alone, never a toast as well.
  */
 import { useEffect, useRef } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
@@ -20,7 +21,8 @@ export const useRefusalToasts = (work: ProjectWork, actions: WorkActions): void 
   );
   useEffect(() => {
     for (const [itemId, note] of work.notes) {
-      if (!note.refused || told.current.has(itemId)) continue;
+      // A conflict the person moved on from is said by its own line under the row (`role="alert"`), once (spec §7.4).
+      if (!note.refused || note.conflict !== undefined || told.current.has(itemId)) continue;
       told.current.add(itemId);
       show({
         tone: 'error',

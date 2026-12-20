@@ -15,6 +15,7 @@ import * as RadixMenu from '@radix-ui/react-dropdown-menu';
 import { createContext, use, useContext, useId, useState } from 'react';
 import { cn } from '../../../ui/cn';
 import { useSubMenu } from '../../../ui/menu';
+import { CELL_EDITOR } from '../views/cell-edit';
 import { InWorkDialog } from './work-button';
 import { WorkGlyph, type WorkGlyphName } from './work-glyph';
 
@@ -127,6 +128,10 @@ interface WorkMenuContentProps {
   readonly onClose: () => void;
   readonly onKeyDown?: (event: React.KeyboardEvent<HTMLDivElement>) => void;
   readonly onCloseAutoFocus?: (event: Event) => void;
+  /** Escape, heard before the menu closes on it. */
+  readonly onEscapeKeyDown?: (event: KeyboardEvent) => void;
+  /** Opened as a List cell's editor (D-448): marked so, a key or a press in it is the editor's alone. */
+  readonly cellEditor?: boolean;
   readonly children: React.ReactNode;
 }
 
@@ -144,9 +149,12 @@ export const WorkMenuContent = ({
   onClose,
   onKeyDown,
   onCloseAutoFocus,
+  onEscapeKeyDown,
+  cellEditor = false,
   children,
 }: WorkMenuContentProps): React.JSX.Element => (
   <RadixMenu.Content
+    {...(cellEditor ? { [CELL_EDITOR]: '' } : {})}
     className={cn(useWorkMenuContentClasses(), ROOM, className)}
     align={align}
     side={side}
@@ -164,6 +172,7 @@ export const WorkMenuContent = ({
       onClose();
     }}
     {...(onCloseAutoFocus === undefined ? {} : { onCloseAutoFocus })}
+    {...(onEscapeKeyDown === undefined ? {} : { onEscapeKeyDown })}
   >
     <CloseMenu value={onClose}>{children}</CloseMenu>
   </RadixMenu.Content>
@@ -185,6 +194,10 @@ interface WorkMenuProps {
    * something else (a picker) needs, to open it then and keep the focus there (`event.preventDefault()`).
    */
   readonly onCloseAutoFocus?: (event: Event) => void;
+  /** Escape, heard before the menu closes on it: how a List cell's menu ended. */
+  readonly onEscapeKeyDown?: (event: KeyboardEvent) => void;
+  /** Opened as a List cell's editor (D-448): its card is marked so. */
+  readonly cellEditor?: boolean;
 }
 
 export const WorkMenu = ({
@@ -198,6 +211,8 @@ export const WorkMenu = ({
   modal,
   onKeyDown,
   onCloseAutoFocus,
+  onEscapeKeyDown,
+  cellEditor = false,
 }: WorkMenuProps): React.JSX.Element => {
   // Its own state unless its owner keeps it, so that Tab can close it either way.
   const [openHere, setOpenHere] = useState(false);
@@ -222,6 +237,8 @@ export const WorkMenu = ({
           }}
           {...(onKeyDown === undefined ? {} : { onKeyDown })}
           {...(onCloseAutoFocus === undefined ? {} : { onCloseAutoFocus })}
+          {...(onEscapeKeyDown === undefined ? {} : { onEscapeKeyDown })}
+          cellEditor={cellEditor}
         >
           {children}
         </WorkMenuContent>

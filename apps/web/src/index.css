@@ -573,11 +573,15 @@
 
 /*
  * A List cell that edits in place (D-448, spec §4.5): under the pointer a 1px line 4px inside it, the field's lower edge in
- * light and the box's edge in dark (each over 3:1 on the row's hover); the pointer's text cursor. While its editor is open the
- * cell holds the focus colour's 2px inward edge on the editing fill, as the field over a title does.
+ * light and the box's edge in dark (each over 3:1 on the row's hover); the pointer's text cursor where it is typed into, its hand
+ * where it is chosen from (a menu, a picker). While its editor is open the cell holds the focus colour's 2px inward edge on the
+ * editing fill, as the field over a title does (the title's own field draws it there).
  */
 .work-type [data-edits] {
   cursor: text;
+}
+.work-type [data-edits='chosen'] {
+  cursor: pointer;
 }
 .work-type [data-edits]:hover:not([data-editing])::after {
   content: '';
@@ -590,7 +594,7 @@
 :root[data-theme='light'] .work-type [data-edits]:hover:not([data-editing])::after {
   border-color: var(--field-edge-bottom);
 }
-.work-type [data-editing='estimate'] {
+.work-type [data-editing]:not([data-editing='title']) {
   background-color: var(--accent-soft);
   box-shadow: var(--shadow-title-focus-inset);
   @media (forced-colors: active) {

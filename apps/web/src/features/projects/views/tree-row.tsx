@@ -18,8 +18,20 @@ import type { Note, ProjectWork, WorkActions, WorkView } from './project-views';
 import { Assignee, Person, StatusMenu } from './row-parts';
 import type { Line } from './tree-lines';
 import { timeWords } from '../estimate';
-import { editsOnClick, type EditableColumn } from './cell-edit';
-import { EstimateEditor, TitleEditor, type EditEnd } from './cell-editor';
+import {
+  editsOnClick,
+  isChosenColumn,
+  type CellSave,
+  type EditableColumn,
+  type EditEnd,
+} from './cell-edit';
+import { EstimateEditor, TitleEditor } from './cell-editor';
+import {
+  AssigneeEditor,
+  DayEditor,
+  PriorityEditor,
+  type ChoiceEditorProps,
+} from './cell-choice-editors';
 
 /** The box's column and a status pill's, as a carried row and a phone's row draw them: the desk's grid sizes its own. */
 const COL = {
@@ -88,8 +100,8 @@ export interface RowContext {
   readonly addUnder: (item: SnapshotItem) => void;
   /** Whether a row's quick add has a place to add: none under a closed stage, nor on No project's List. */
   readonly canAddUnder: (item: SnapshotItem) => boolean;
-  /** Sets an item's status, said with its Undo (`status-moves.ts`). */
-  readonly moveStatus: (item: SnapshotItem, to: ProjectStatus) => void;
+  /** Sets an item's status, said with its Undo (`status-moves.ts`); `seen` guards a cell menu's move (#1980). */
+  readonly moveStatus: (item: SnapshotItem, to: ProjectStatus, seen?: SnapshotItem) => void;
   /** The project's items as they are now: the row's `work` changes only with what every row draws alike. */
   readonly itemsNow: () => readonly SnapshotItem[];
   /** Whether the List shows the manual order a step changes (`listDrag`). */
@@ -113,10 +125,11 @@ export interface RowContext {
 
 /** The List's side of a cell's editor (`tree-view.tsx`): stable across draws, so a row redraws only when its own edit changes. */
 export interface CellEdits {
+  /** Opens a cell's editor: a press on what opens it in the cell itself (the status's pill). */
+  readonly start: (item: SnapshotItem, column: EditableColumn) => void;
   readonly save: (
     item: SnapshotItem,
-    column: EditableColumn,
-    value: string | number | null,
+    save: CellSave,
     /** The item as the editor saw it when it opened: what the save is guarded against (#1980). */
     seen: SnapshotItem,
   ) => void;
@@ -218,22 +231,22 @@ export const RowBody = memo(function RowBody({
     column: string,
   ): {
     readonly 'data-cell'?: string;
-    readonly 'data-edits'?: '';
+    readonly 'data-edits'?: 'typed' | 'chosen';
     readonly 'data-editing'?: string;
     readonly 'aria-readonly'?: true;
     readonly tabIndex?: 0;
-  } =>
-    columns === null
-      ? {}
-      : {
-          'data-cell': column,
-          ...(ctx.editable.some((each) => each === column && editsOnClick(each))
-            ? { 'data-edits': '' }
-            : {}),
-          ...(editing === column ? { 'data-editing': column } : {}),
-          ...(!work.rights.edit || NEVER_EDITED.has(column) ? { 'aria-readonly': true } : {}),
-          ...(stopCell === column ? { tabIndex: 0 as const } : {}),
-        };
+  } => {
+    if (columns === null) return {};
+    const edits = ctx.editable.find((each) => each === column && editsOnClick(each));
+    return {
+      'data-cell': column,
+      // A cell chosen from takes the pointer's hand, one typed into its text cursor (spec §4.5).
+      ...(edits === undefined ? {} : { 'data-edits': isChosenColumn(edits) ? 'chosen' : 'typed' }),
+      ...(editing === column ? { 'data-editing': column } : {}),
+      ...(!work.rights.edit || NEVER_EDITED.has(column) ? { 'aria-readonly': true } : {}),
+      ...(stopCell === column ? { tabIndex: 0 as const } : {}),
+    };
+  };
   // The row's own item as the held snapshot has it now: a change of it is drawn here in the change's own task (D-369).
   const item = useSnapshotRow(ctx.workspaceId, work.project.id, line.item);
   const due = item.dueOn;
@@ -242,19 +255,24 @@ export const RowBody = memo(function RowBody({
   const key = keyOf(item);
   const childrenDone = children.filter((child) => child.state === 'done').length;
   /** An editor of this row's cell: its item, its key, and the List's side of it for the column it edits. */
-  const editorOf = (column: EditableColumn): React.ComponentProps<typeof TitleEditor> => ({
+  const choiceOf = (column: EditableColumn): ChoiceEditorProps => ({
     item,
     itemKey: key,
-    onSave: (value, seen): void => {
-      ctx.cellEdit.save(item, column, value, seen);
+    onSave: (save, seen): void => {
+      ctx.cellEdit.save(item, save, seen);
     },
     onEnd: (how): void => {
       ctx.cellEdit.end(item, column, how);
     },
+  });
+  const editorOf = (column: EditableColumn): React.ComponentProps<typeof TitleEditor> => ({
+    ...choiceOf(column),
     onDropped: (): void => {
       ctx.cellEdit.dropped(item, column);
     },
   });
+  /** Whether this person edits the column's cells in place here (a desk's row, with the right to). */
+  const editsHere = (column: EditableColumn): boolean => ctx.editable.includes(column);
   // Where the List shows its manual order at a desk, a row is carried from its glyph, which turns into a grip under the
   // pointer: a press anywhere else on the row is a click (a cell edits, the title opens), never the start of a drag (D-448).
   const handled = ctx.order === 'ready' && columns !== null;
@@ -591,7 +609,7 @@ export const RowBody = memo(function RowBody({
             role="gridcell"
             aria-colindex={at('status')}
             {...walked('status')}
-            className={cn(cellClasses, 'max-phone:w-auto max-phone:pr-2')}
+            className={cn(cellClasses, 'relative max-phone:w-auto max-phone:pr-2')}
           >
             <StatusMenu
               work={work}
@@ -601,6 +619,18 @@ export const RowBody = memo(function RowBody({
               // A status moves a row only where the List is grouped by status: measuring every row for a move that cannot
               // happen forces the page's layout in the change's own task (D-366's budget).
               {...(ctx.grouping === 'status' ? { onBeforeChange: measure } : {})}
+              // At a desk the pill's menu is the cell's editor (D-448): opened by the cell's keys and a click on it too.
+              {...(editsHere('status')
+                ? {
+                    cell: {
+                      open: editing === 'status',
+                      onAsk: (): void => {
+                        ctx.cellEdit.start(item, 'status');
+                      },
+                      onEnd: choiceOf('status').onEnd,
+                    },
+                  }
+                : {})}
             />
           </div>
         );
@@ -611,9 +641,12 @@ export const RowBody = memo(function RowBody({
             role="gridcell"
             aria-colindex={at('assignee')}
             {...walked('assignee')}
-            className={cellClasses}
+            className={cn(cellClasses, 'relative')}
           >
             <Assignee work={work} item={item} named={!ctx.facesOnly.has('assignee')} />
+            {editing === 'assignee' ? (
+              <AssigneeEditor {...choiceOf('assignee')} work={work} me={ctx.me} />
+            ) : null}
           </div>
         );
       case 'start':
@@ -623,13 +656,19 @@ export const RowBody = memo(function RowBody({
             role="gridcell"
             aria-colindex={at('start')}
             {...walked('start')}
-            className={cn(cellClasses, 'text-control font-normal tabular-nums whitespace-nowrap')}
+            className={cn(
+              cellClasses,
+              'relative text-control font-normal tabular-nums whitespace-nowrap',
+            )}
           >
             {item.startsOn === null ? (
               <span className="text-ink-faint">—</span>
             ) : (
               <span className="text-ink-secondary">{shortDay(locale, item.startsOn)}</span>
             )}
+            {editing === 'start' ? (
+              <DayEditor {...choiceOf('start')} column="start" today={work.today} />
+            ) : null}
           </div>
         );
       case 'due':
@@ -639,7 +678,10 @@ export const RowBody = memo(function RowBody({
             role="gridcell"
             aria-colindex={at('due')}
             {...walked('due')}
-            className={cn(cellClasses, 'text-control font-normal tabular-nums whitespace-nowrap')}
+            className={cn(
+              cellClasses,
+              'relative text-control font-normal tabular-nums whitespace-nowrap',
+            )}
           >
             {due === null ? (
               <span className="text-ink-tertiary">—</span>
@@ -654,6 +696,9 @@ export const RowBody = memo(function RowBody({
             ) : (
               <span className="text-ink-secondary">{shortDay(locale, due)}</span>
             )}
+            {editing === 'due' ? (
+              <DayEditor {...choiceOf('due')} column="due" today={work.today} />
+            ) : null}
           </div>
         );
       case 'priority':
@@ -663,12 +708,13 @@ export const RowBody = memo(function RowBody({
             role="gridcell"
             aria-colindex={at('priority')}
             {...walked('priority')}
-            className={cellClasses}
+            className={cn(cellClasses, 'relative')}
           >
             <PriorityMark
               priority={item.priority}
               label={t(`projects.priority.${item.priority}`)}
             />
+            {editing === 'priority' ? <PriorityEditor {...choiceOf('priority')} /> : null}
           </div>
         );
       case 'estimate':

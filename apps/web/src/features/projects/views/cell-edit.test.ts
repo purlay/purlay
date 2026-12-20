@@ -2,7 +2,9 @@
 import { describe, expect, test } from 'bun:test';
 import { ESTIMATE_MAX_MINUTES, WORK_ITEM_TITLE_MAX } from '@purlay/types';
 import {
+  dayBoundsOf,
   editableColumnsOf,
+  isChosenColumn,
   isEditableColumn,
   itemLineFrom,
   readEstimateDraft,
@@ -13,10 +15,22 @@ import {
 const DRAWN = ['check', 'title', 'status', 'assignee', 'due', 'priority', 'estimate', 'edited'];
 
 describe('the columns edited in place', () => {
-  test('are the title and the estimate, in the order the view draws them', () => {
-    expect(editableColumnsOf(DRAWN, true)).toEqual(['title', 'estimate']);
-    expect(editableColumnsOf(['check', 'estimate', 'title'], true)).toEqual(['estimate', 'title']);
-    expect(isEditableColumn('status')).toBe(false);
+  test('are every field but who made and changed it and when, in the order the view draws them', () => {
+    expect(editableColumnsOf(DRAWN, true)).toEqual([
+      'title',
+      'status',
+      'assignee',
+      'due',
+      'priority',
+      'estimate',
+    ]);
+    expect(editableColumnsOf(['check', 'estimate', 'start', 'title'], true)).toEqual([
+      'estimate',
+      'start',
+      'title',
+    ]);
+    expect(isEditableColumn('edited')).toBe(false);
+    expect(isEditableColumn('createdBy')).toBe(false);
     expect(isEditableColumn(null)).toBe(false);
   });
 
@@ -26,16 +40,42 @@ describe('the columns edited in place', () => {
   });
 
   test('leave out a hidden column', () => {
-    expect(editableColumnsOf(['check', 'title', 'status'], true)).toEqual(['title']);
+    expect(editableColumnsOf(['check', 'title', 'edited'], true)).toEqual(['title']);
+  });
+
+  test('are typed into (the title, the estimate) or chosen from (a menu, a picker)', () => {
+    expect(isChosenColumn('title')).toBe(false);
+    expect(isChosenColumn('estimate')).toBe(false);
+    for (const column of ['status', 'assignee', 'start', 'due', 'priority'] as const)
+      expect(isChosenColumn(column)).toBe(true);
+  });
+});
+
+describe('the days a start or a due date may pick', () => {
+  test('a start no later than the due date, a due date no earlier than the start', () => {
+    const item = { startsOn: '2026-12-10', dueOn: '2026-12-23' };
+    expect(dayBoundsOf(item, 'start')).toEqual({ kind: 'max', day: '2026-12-23' });
+    expect(dayBoundsOf(item, 'due')).toEqual({ kind: 'min', day: '2026-12-10' });
+  });
+
+  test('without the other day of the pair, any day', () => {
+    expect(dayBoundsOf({ startsOn: null, dueOn: '2026-12-23' }, 'due')).toEqual({ kind: 'none' });
+    expect(dayBoundsOf({ startsOn: '2026-12-10', dueOn: null }, 'start')).toEqual({
+      kind: 'none',
+    });
   });
 });
 
 describe('Tab from an editor', () => {
-  const editable = editableColumnsOf(DRAWN, true);
+  const editable = editableColumnsOf(['check', 'title', 'edited', 'estimate'], true);
 
   test('moves to the next cell edited in place, over the read-only ones between', () => {
     expect(tabStep(editable, 'title', false)).toEqual({ row: 'same', column: 'estimate' });
     expect(tabStep(editable, 'estimate', true)).toEqual({ row: 'same', column: 'title' });
+    expect(tabStep(editableColumnsOf(DRAWN, true), 'title', false)).toEqual({
+      row: 'same',
+      column: 'status',
+    });
   });
 
   test('past the row’s last goes to the next row’s first, and Shift+Tab before its first to the previous row’s last', () => {

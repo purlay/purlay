@@ -12,6 +12,8 @@ export type AssigneeMove = (
   item: SnapshotItem,
   to: { readonly assigneeId: string | null; readonly name: string },
   then?: (end: ChangeEnd) => void,
+  /** The item as it was when the person opened the picker (a List cell's, #1980): the change is guarded against it. */
+  seen?: SnapshotItem,
 ) => void;
 
 export const useAssigneeMove = (work: ProjectWork, actions: WorkActions): AssigneeMove => {
@@ -20,10 +22,10 @@ export const useAssigneeMove = (work: ProjectWork, actions: WorkActions): Assign
   // The items as they are now, for an Undo pressed after later changes.
   const latest = useRef(work);
   latest.current = work;
-  return (item, to, then) => {
+  return (item, to, then, seen) => {
     const was = item.assigneeId;
     const key = itemKeyOf(latest.current.project.key, item.number);
-    actions.change(item, { assigneeId: to.assigneeId }, { assigneeId: to.assigneeId }, (end) => {
+    const said = (end: ChangeEnd): void => {
       then?.(end);
       if (end !== 'accepted') return;
       const message =
@@ -56,6 +58,14 @@ export const useAssigneeMove = (work: ProjectWork, actions: WorkActions): Assign
           actions.change(now, { assigneeId: was }, { assigneeId: was });
         },
       });
-    });
+    };
+    actions.change(
+      item,
+      { assigneeId: to.assigneeId },
+      { assigneeId: to.assigneeId },
+      said,
+      undefined,
+      seen,
+    );
   };
 };

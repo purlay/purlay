@@ -14,6 +14,8 @@ export type StatusMove = (
   item: SnapshotItem,
   to: ProjectStatus,
   then?: (end: ChangeEnd) => void,
+  /** The item as it was when the person opened the menu (a List cell's, #1980): the move is guarded against it. */
+  seen?: SnapshotItem,
 ) => void;
 
 /**
@@ -30,11 +32,11 @@ export const useStatusMove = (
   // The items as they are now, for an Undo pressed after later changes: it puts back the item as it is then.
   const latest = useRef(work);
   latest.current = work;
-  return (item, to, then) => {
+  return (item, to, then, seen) => {
     const statuses = latest.current.project.statuses;
     const was = statuses.find((status) => status.id === item.statusId);
     const key = itemKeyOf(latest.current.project.key, item.number);
-    change(item, { statusId: to.id, state: to.category }, { status: to.id }, (end) => {
+    const said = (end: ChangeEnd): void => {
       then?.(end);
       if (end !== 'accepted') return;
       show({
@@ -58,6 +60,7 @@ export const useStatusMove = (
               },
             }),
       });
-    });
+    };
+    change(item, { statusId: to.id, state: to.category }, { status: to.id }, said, undefined, seen);
   };
 };

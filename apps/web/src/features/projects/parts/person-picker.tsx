@@ -9,12 +9,13 @@
  *   A combobox over a listbox, the active choice named by `aria-activedescendant`.
  */
 import * as Popover from '@radix-ui/react-popover';
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { User, WorkspaceMember } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { compareText } from '../../../lib/collation';
 import { cn } from '../../../ui/cn';
 import { peopleMatching } from '../person-match';
+import { CELL_EDITOR, type EditEnd } from '../views/cell-edit';
 import { Face } from './face';
 import { WorkGlyph } from './work-glyph';
 import { useWorkMenuContentClasses, workMenuItemClasses } from './work-menu';
@@ -34,11 +35,32 @@ export const assignableMembers = (
           : compareText(a.user.displayName, b.user.displayName),
     );
 
-/** One row of the list: No one, the person holding it who is not a choice, or a member. */
+/** One row of the list: No one, the person holding it who is not a choice, a member, or Assign to me (a List cell's first). */
 type Choice =
   | { readonly kind: 'nobody' }
   | { readonly kind: 'holder'; readonly user: User; readonly guest: boolean }
-  | { readonly kind: 'member'; readonly user: User };
+  | { readonly kind: 'member'; readonly user: User }
+  | { readonly kind: 'me'; readonly user: User };
+
+/**
+ * The list as a List cell's picker orders it (spec §7): Assign to me first, everyone else by name, the one holding it who is no
+ * longer a choice (a former member), and Nobody last. A search lists only who it finds, the person themself among them.
+ */
+const cellChoicesOf = (
+  assignable: readonly WorkspaceMember[],
+  meId: string,
+  holder: Choice | null,
+): readonly Choice[] => {
+  const me = assignable.find((member) => member.user.id === meId);
+  return [
+    ...(me === undefined ? [] : [{ kind: 'me', user: me.user } as const]),
+    ...assignable
+      .filter((member) => member.user.id !== meId)
+      .map((member) => ({ kind: 'member', user: member.user }) as const),
+    ...(holder === null ? [] : [holder]),
+    { kind: 'nobody' } as const,
+  ];
+};
 
 interface PersonPickerProps {
   /** What is chosen: the menu's name and the field's. */
@@ -56,6 +78,12 @@ interface PersonPickerProps {
   /** The list is closed, after any choice. */
   readonly onClose?: () => void;
   readonly onChange: (userId: string | null) => void;
+  /**
+   * Opened as a List cell's editor (D-448, spec §7): open as it is drawn, at `trigger` (an anchor over the cell), its list in
+   * the cell's order (`cellChoicesOf`); Tab ends it as Escape does, and how it ended is told: the List puts the focus back on
+   * the cell, not on `trigger`.
+   */
+  readonly inCell?: { readonly onEnd: (how: EditEnd) => void };
 }
 
 export const PersonPicker = ({
@@ -69,13 +97,18 @@ export const PersonPicker = ({
   onOpen,
   onClose,
   onChange,
+  inCell,
 }: PersonPickerProps): React.JSX.Element => {
   const { t } = useI18n();
   const menuCard = useWorkMenuContentClasses();
   const listId = useId();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(inCell !== undefined);
   const [typed, setTyped] = useState('');
   const [active, setActive] = useState(0);
+  // How a cell's picker ended, told once it has closed: a press outside unless a key or a choice said otherwise.
+  const ended = useRef<EditEnd>('away');
+  const inCellNow = useRef(inCell);
+  inCellNow.current = inCell;
 
   // Worked out only while the list is open: sorting every member by name is the costliest part of drawing a closed picker,
   // which a panel and the New item dialog draw on every opening.
@@ -87,25 +120,25 @@ export const PersonPicker = ({
     const listed: Choice[] = found.map((member) => ({ kind: 'member', user: member.user }));
     const holderIsChoice = value === null || assignable.some((m) => m.user.id === value);
     if (query !== '') return listed;
-    const head: Choice[] = [{ kind: 'nobody' }];
-    if (!holderIsChoice) {
-      const holder = people.find((person) => person.id === value);
-      if (holder !== undefined)
-        head.push({
-          kind: 'holder',
-          user: holder,
-          guest: members.some((m) => m.user.id === value && m.accessKind === 'guest'),
-        });
-    }
-    return [...head, ...listed];
+    const holderPerson = holderIsChoice ? undefined : people.find((person) => person.id === value);
+    const holder: Choice | null =
+      holderPerson === undefined
+        ? null
+        : {
+            kind: 'holder',
+            user: holderPerson,
+            guest: members.some((m) => m.user.id === value && m.accessKind === 'guest'),
+          };
+    if (inCellNow.current !== undefined) return cellChoicesOf(assignable, meId, holder);
+    return [{ kind: 'nobody' }, ...(holder === null ? [] : [holder]), ...listed];
   }, [open, members, meId, typed, value, people]);
 
   const close = (): void => {
     setOpen(false);
   };
   const take = (choice: Choice): void => {
-    if (choice.kind === 'nobody') onChange(null);
-    else if (choice.kind === 'member') onChange(choice.user.id);
+    ended.current = 'enter';
+    if (choice.kind !== 'holder') onChange(choice.kind === 'nobody' ? null : choice.user.id);
     close();
   };
   const optionId = (at: number): string => `${listId}-${String(at)}`;
@@ -120,13 +153,19 @@ export const PersonPicker = ({
     else if (event.key === 'Enter') {
       const choice = choices[shown];
       if (choice !== undefined) take(choice);
+    } else if (event.key === 'Tab' && inCell !== undefined) {
+      // A cell's picker has one place for the focus: Tab leaves it, to the cell the List walks to next (spec §5).
+      ended.current = event.shiftKey ? 'shift-tab' : 'tab';
+      close();
     } else return;
     event.preventDefault();
   };
   // The active choice stays in sight as the arrows walk a long list (jsdom draws no layout, so it may lack the call).
   // A choice closes the list after it makes its change: told once that is done.
   useEffect(() => {
-    if (!open) onClose?.();
+    if (open) return;
+    onClose?.();
+    inCellNow.current?.onEnd(ended.current);
   }, [open]);
   useEffect(() => {
     if (!open) return;
@@ -156,6 +195,18 @@ export const PersonPicker = ({
           collisionPadding={8}
           aria-label={label}
           className={cn(menuCard, 'flex flex-col')}
+          {...(inCell === undefined
+            ? {}
+            : {
+                [CELL_EDITOR]: '',
+                onEscapeKeyDown: (): void => {
+                  ended.current = 'escape';
+                },
+                // The List puts the focus back on the cell (or where the person pressed), never on the anchor.
+                onCloseAutoFocus: (event: Event): void => {
+                  event.preventDefault();
+                },
+              })}
         >
           <input
             type="text"
@@ -209,8 +260,15 @@ export const PersonPicker = ({
                     choice.kind === 'holder' && 'cursor-default',
                   )}
                 >
-                  {choice.kind === 'nobody' ? (
+                  {choice.kind === 'me' ? (
                     <WorkGlyph name="user" className="text-ink-tertiary" />
+                  ) : choice.kind === 'nobody' ? (
+                    // Last in a cell's list, under Assign to me's glyph: its words in the names' column, no second glyph.
+                    inCell === undefined ? (
+                      <WorkGlyph name="user" className="text-ink-tertiary" />
+                    ) : (
+                      <WorkGlyph name="user" className="invisible" />
+                    )
                   ) : (
                     <Face
                       name={choice.user.displayName}
@@ -221,8 +279,11 @@ export const PersonPicker = ({
                   <span className="min-w-0 flex-1 truncate">
                     {choice.kind === 'nobody'
                       ? t('projects.items.nobody')
-                      : choice.user.displayName}
-                    {choice.kind !== 'nobody' && choice.user.id === meId ? (
+                      : choice.kind === 'me'
+                        ? t('projects.list.assignMe')
+                        : choice.user.displayName}
+                    {(choice.kind === 'member' || choice.kind === 'holder') &&
+                    choice.user.id === meId ? (
                       <span className="text-ink-tertiary"> {t('sidebar.you')}</span>
                     ) : null}
                   </span>

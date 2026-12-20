@@ -23,6 +23,7 @@ import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { dayAfterKey, quickDays, rangePart, readTypedDay } from './day-picker-model';
 import { useWorkPopoverLayer } from './work-menu';
 import { shortDay } from '../health-words';
+import { CELL_EDITOR, type EditEnd } from '../views/cell-edit';
 import { compactFieldClasses, FieldError } from './work-field';
 import { WorkGlyph, type WorkGlyphName } from './work-glyph';
 
@@ -50,6 +51,11 @@ export interface DayPickerProps {
   readonly onClose?: () => void;
   /** A line over the field saying what a change reaches (My work's: the due date changes for everyone on the project). */
   readonly note?: string;
+  /**
+   * Opened as a List cell's editor (D-448, spec §7): open as it is drawn, at `trigger` (an anchor over the cell), and how it
+   * ended told once it has closed (a pick is `enter`); the List puts the focus back on the cell, not on `trigger`.
+   */
+  readonly inCell?: { readonly onEnd: (how: EditEnd) => void };
 }
 
 /** A quick choice: a quiet row with its glyph, its words and the weekday it lands on. */
@@ -103,6 +109,7 @@ export const DayPicker = ({
   onOpen,
   onClose,
   note,
+  inCell,
 }: DayPickerProps): React.JSX.Element => {
   const { t, locale } = useI18n();
   const layer = useWorkPopoverLayer();
@@ -124,8 +131,15 @@ export const DayPicker = ({
    */
   // Closing from within (a pick, Escape): the focus it gives back is not a person leaving with a typed day.
   const closing = useRef(false);
+  // A cell's picker: how it ended (a press outside unless a key or a pick said otherwise), and whether it has opened yet.
+  const ended = useRef<EditEnd>('away');
+  const hasOpened = useRef(false);
+  const inCellNow = useRef(inCell);
+  inCellNow.current = inCell;
   const giveFocusBack = (): void => {
     closing.current = true;
+    // A cell's picker gives the focus back to its cell, which the List does.
+    if (inCellNow.current !== undefined) return;
     const own = content.current;
     if (!own?.contains(document.activeElement)) return;
     document.querySelector<HTMLElement>(`[aria-controls="${CSS.escape(own.id)}"]`)?.focus();
@@ -146,16 +160,21 @@ export const DayPicker = ({
     setProblem(null);
   };
   useEffect(() => {
-    if (asked === undefined) return;
+    if (asked === undefined && inCellNow.current === undefined) return;
     begin();
     followFocus.current = true;
     setOpen(true);
-    // Only a new ask opens it: `begin` reads the value as it is then.
+    // Only a new ask opens it (a cell's opens as it is drawn): `begin` reads the value as it is then.
   }, [asked]);
 
   // A pick closes the picker and then makes its change, in one event: told once the event is over.
   useEffect(() => {
-    if (!open) onClose?.();
+    if (open) {
+      hasOpened.current = true;
+      return;
+    }
+    onClose?.();
+    if (hasOpened.current) inCellNow.current?.onEnd(ended.current);
   }, [open]);
 
   useEffect(() => {
@@ -174,6 +193,7 @@ export const DayPicker = ({
       setProblem(refused);
       return;
     }
+    ended.current = 'enter';
     giveFocusBack();
     setOpen(false);
     if (day !== value) onChange(day);
@@ -254,7 +274,18 @@ export const DayPicker = ({
           // A day typed and left by a click elsewhere is picked, as a field saves on leaving; what is no day changes nothing.
           // Escape is not this: it puts the day back.
           ref={content}
-          onEscapeKeyDown={giveFocusBack}
+          onEscapeKeyDown={() => {
+            ended.current = 'escape';
+            giveFocusBack();
+          }}
+          {...(inCell === undefined
+            ? {}
+            : {
+                [CELL_EDITOR]: '',
+                onCloseAutoFocus: (event: Event): void => {
+                  event.preventDefault();
+                },
+              })}
           onInteractOutside={() => {
             if (closing.current) return;
             const read = readTypedDay(typed, today, locale);

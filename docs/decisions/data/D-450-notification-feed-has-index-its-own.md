@@ -1,6 +1,8 @@
 # D-450. The notification feed has an index of its own — amends D-89
 
-**Decided (the owner, 2026-12-20; the owner applies the migration on the server).** The notification feed (`inboxOf`) reads one
+**Decided (the owner approved the index migration, 2026-12-20, and applies it on the server; keeping
+`idx_notifications_unread` and the exception to D-89 are the coordinator's decision, under the full authority the owner gave
+it, on the measurement below).** The notification feed (`inboxOf`) reads one
 person's notifications in one workspace newest first, ordered by `created_at DESC, message_id DESC, id DESC` and paged by the
 row-value cursor `(created_at, message_id, id) < cursor`. No index carried that order: `idx_notifications_unread` has only
 `created_at` and only the unread rows, so a page read every notification the person has through the

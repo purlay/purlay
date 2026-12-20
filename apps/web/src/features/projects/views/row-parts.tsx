@@ -95,11 +95,16 @@ export const StatusMenu = ({
   const seen = useRef(item);
   // Who opened it, kept until it has closed: the cell lets it go before its focus goes back.
   const openedByCell = useRef(false);
+  // The status the menu was left on, held while it closes: the row draws the chosen status at once, and the menu's choices,
+  // which are leaving, are not drawn again with it (D-369's budget).
+  const [leaving, setLeaving] = useState<string | null>(null);
   useEffect(() => {
     if (!open) return;
     seen.current = item;
     ended.current = 'away';
     openedByCell.current = byCell;
+    // Every opening, the pill's or the cell's, ticks the status as it is now.
+    setLeaving(null);
     // Only an opening takes the item as it is then.
   }, [open]);
   // The menu closes as a transition: the change it carries is drawn first, in the key's own task, and the menu's leaving (its
@@ -112,9 +117,6 @@ export const StatusMenu = ({
       else cell.onEnd(how);
     });
   };
-  // The status the menu was left on, held while it closes: the row draws the chosen status at once, and the menu's choices,
-  // which are leaving, are not drawn again with it (D-369's budget).
-  const [leaving, setLeaving] = useState<string | null>(null);
   const look = lookOf(work, item.statusId);
   const choose = (statusId: string): void => {
     ended.current = 'enter';
@@ -167,10 +169,8 @@ export const StatusMenu = ({
       align="start"
       open={open}
       onOpenChange={(next) => {
-        if (next) {
-          setLeaving(null);
-          setOpenHere(true);
-        } else close();
+        if (next) setOpenHere(true);
+        else close();
       }}
       // Not modal: a modal menu locks the page's scroll and pointer on the body, and lifting that as it closes restyles the
       // whole page in the same task as the change it carries (measured at 5 000 items, D-366's budget). The menu still

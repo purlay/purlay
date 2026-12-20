@@ -55,15 +55,16 @@ reason, and handed on as work in a project, with its life after the decision rea
     CLI and an MCP tool, similar-idea suggestions beyond a plain title match, and a note under a converted message that every
     member sees.
 
-**Pending the owner's approval (not decided here).** These four change screens that are already live beyond what was asked, and
-each waits for its own before-and-after review; none is built or specified as final until the owner answers. The code that adds
-them is its own commit in its own change.
+**Four additions to live chat screens, approved by the owner on 2026-12-20.** Each is its own commit in the change that builds
+it, so any can be dropped alone.
 
-- **Message to idea in one step:** "Convert to idea" in a chat message's menu saving at once (two taps, with Edit and Undo in
-  the toast) instead of the approved sheet with a Save button (three taps). The menu item itself is within the ask.
-- **The note under the message** ("added to ideas as F-59") on the converting person's screen.
+- **Message to idea in one step:** "Convert to idea" in a chat message's menu (full members only) saves at once, in two taps,
+  with Edit and Undo in the toast, instead of a sheet with a Save button (three taps). One idea per message: a message already
+  converted shows "Open idea F-59" in its menu.
+- **The note under the message** ("added to ideas as F-59"), drawn only on the converting person's screen in the first release;
+  a note every member sees needs chat to carry a per-message mark (next wave).
 - **A filled `+` ("New idea") in chat's phone header.**
-- **A "New idea" button at the head of the phone drawers.**
+- **A "New idea" button at the head of the phone drawers** (Chat and Projects).
 
 **Rejected.**
 

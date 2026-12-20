@@ -45,11 +45,11 @@ not see it.
 | Edit | any idea until converted | their own, while it is new | no |
 | Decide, change, merge, convert, open GitHub | yes | no, and says who may | no |
 
-## Waiting for the owner
+## From chat and from the phone
 
-These touch screens that are already live, beyond what was asked, and are not final until approved (D-450): saving a chat message
-as an idea in one step with Edit and Undo (two taps), the note under that message, a `+` in chat's phone header and a "New idea"
-button in the phone drawers. "Convert to idea" in the message menu is within the ask.
+"Convert to idea" in a chat message's menu (full members) saves at once, in two taps, with Edit and Undo in the toast; a message
+becomes one idea, and its menu then says "Open idea F-59". The converting person sees a note under the message. On a phone, a
+filled `+` in chat's header and a "New idea" button at the head of the drawers open the capture sheet (D-450).
 
 ## Next wave (not in the first release)
 

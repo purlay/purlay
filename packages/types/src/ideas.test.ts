@@ -401,14 +401,37 @@ describe('changing an idea, scoring it, noting it', () => {
 describe('asking for ideas', () => {
   test('a list names its view; a lookup names a message and nothing more', () => {
     expect(Value.Check(IdeaQuery, { view: 'awaiting' })).toBe(true);
-    expect(Value.Check(IdeaQuery, { view: 'lifecycle', cursor: 59, limit: 50 })).toBe(true);
+    expect(Value.Check(IdeaQuery, { view: 'lifecycle', cursor: '0:59', limit: 50 })).toBe(true);
+    expect(
+      Value.Check(IdeaQuery, {
+        view: 'awaiting',
+        sort: 'score',
+        kind: 'bug',
+        source: 'phone',
+        cursor: '454:12',
+      }),
+    ).toBe(true);
     expect(Value.Check(IdeaQuery, { messageId: ID })).toBe(true);
     expect(Value.Check(IdeaQuery, { view: 'awaiting', messageId: ID })).toBe(false);
-    expect(Value.Check(IdeaQuery, { messageId: ID, cursor: 5 })).toBe(false);
+    expect(Value.Check(IdeaQuery, { messageId: ID, cursor: '0:5' })).toBe(false);
+    expect(Value.Check(IdeaQuery, { messageId: ID, sort: 'votes' })).toBe(false);
     expect(Value.Check(IdeaQuery, {})).toBe(false);
     expect(Value.Check(IdeaQuery, { view: 'all' })).toBe(false);
-    expect(Value.Check(IdeaQuery, { view: 'awaiting', cursor: 0 })).toBe(false);
+    expect(Value.Check(IdeaQuery, { view: 'awaiting', sort: 'stage' })).toBe(false);
     expect(Value.Check(IdeaQuery, { view: 'awaiting', limit: 101 })).toBe(false);
+  });
+
+  test('a cursor is the server’s key and number, never a bare number, a zero number or a padded one', () => {
+    const at = (cursor: unknown): boolean => Value.Check(IdeaQuery, { view: 'awaiting', cursor });
+    expect(at('0:1')).toBe(true);
+    expect(at('9999999999:999999999')).toBe(true);
+    expect(at(59)).toBe(false);
+    expect(at('59')).toBe(false);
+    expect(at('0:0')).toBe(false);
+    expect(at('01:5')).toBe(false);
+    expect(at('1:05')).toBe(false);
+    expect(at('-1:5')).toBe(false);
+    expect(at('1:5:6')).toBe(false);
   });
 });
 

@@ -181,6 +181,13 @@ export const ErrorCode = Type.Union([
   Type.Literal('LABEL_NAME_TAKEN'),
   /** An order of the project's labels that is not every one of them as they stand: one was made or deleted since (D-439). */
   Type.Literal('LABELS_CHANGED'),
+  /** An idea that is not there, not of this workspace, or named by an id or a key that names none (D-450). */
+  Type.Literal('IDEA_NOT_FOUND'),
+  /**
+   * A capture or a note under an id that is already taken by other content, another person's, or another workspace's: the same
+   * answer for each, so the id tells nothing of what holds it (D-450).
+   */
+  Type.Literal('IDEA_ID_REUSED'),
   /** A link between items that is not there, or not in this workspace (plan G2). */
   Type.Literal('LINK_NOT_FOUND'),
   /** The two items are already linked, in either direction and of either kind; `details.link` is that link (plan G2). */
@@ -476,6 +483,8 @@ export const ERROR_STATUS: Record<ErrorCode, HttpStatus> = {
   LABELS_LIMIT: 409,
   LABEL_NAME_TAKEN: 409,
   LABELS_CHANGED: 409,
+  IDEA_NOT_FOUND: 404,
+  IDEA_ID_REUSED: 409,
   LINK_NOT_FOUND: 404,
   LINK_EXISTS: 409,
   LINK_CYCLE: 409,

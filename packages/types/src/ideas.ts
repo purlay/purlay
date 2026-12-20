@@ -344,13 +344,36 @@ export const IdeaView = /* @__PURE__ */ Type.Union(
 export type IdeaView = Static<typeof IdeaView>;
 
 /**
- * `GET /api/workspaces/:workspaceId/ideas` — a keyset page, newest number first. `messageId` asks which idea a chat message
- * became (the message menu's "open the idea"), and is a lookup, not a list: it takes no view and no cursor.
+ * The orders a list is read in (spec §4): by score (a tie by severity), by severity, by votes, or newest first. Every order ends
+ * with the newest number, so no two ideas tie and a page never repeats or skips one. An idea with no score, or a bug of no
+ * severity, comes after every one that has it.
+ */
+export const IDEA_SORTS = ['newest', 'score', 'severity', 'votes'] as const;
+export const IdeaSort = /* @__PURE__ */ Type.Union(
+  IDEA_SORTS.map((sort) => /* @__PURE__ */ Type.Literal(sort)),
+);
+export type IdeaSort = Static<typeof IdeaSort>;
+
+/**
+ * Where a page starts, as the previous page's `nextCursor` named it: the server's order key of the last idea read and its number
+ * (`<key>:<number>`). It is the server's to make and the client's only to send back, with the same view, order and filters.
+ */
+export const IDEA_CURSOR_PATTERN = '^(0|[1-9][0-9]{0,9}):[1-9][0-9]{0,8}$';
+const IdeaCursor = /* @__PURE__ */ Type.String({ pattern: IDEA_CURSOR_PATTERN });
+
+/**
+ * `GET /api/workspaces/:workspaceId/ideas` — a keyset page of a view, in an order (`newest` when none is named), narrowed by
+ * kind and source when they are named. The stage is derived from the work (`ideaStage`) and is narrowed by the client. `messageId`
+ * asks which idea a chat message became (the message menu's "open the idea"), and is a lookup, not a list: it takes no view, no
+ * order and no cursor.
  */
 export const IdeaQuery = /* @__PURE__ */ Type.Union([
   /* @__PURE__ */ FromClient({
     view: IdeaView,
-    cursor: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.Integer({ minimum: 1 })),
+    sort: /* @__PURE__ */ Type.Optional(IdeaSort),
+    kind: /* @__PURE__ */ Type.Optional(IdeaKind),
+    source: /* @__PURE__ */ Type.Optional(IdeaSource),
+    cursor: /* @__PURE__ */ Type.Optional(IdeaCursor),
     limit: /* @__PURE__ */ Type.Optional(
       /* @__PURE__ */ Type.Integer({ minimum: 1, maximum: PAGE_LIMIT.max }),
     ),
@@ -361,11 +384,8 @@ export type IdeaQuery = Static<typeof IdeaQuery>;
 
 export const IdeaPage = /* @__PURE__ */ Type.Object({
   data: /* @__PURE__ */ Type.Array(Idea),
-  /** The number the next page starts below, or `null` at the end. */
-  nextCursor: /* @__PURE__ */ Type.Union([
-    /* @__PURE__ */ Type.Integer({ minimum: 1 }),
-    /* @__PURE__ */ Type.Null(),
-  ]),
+  /** Where the next page starts, or `null` at the end. */
+  nextCursor: /* @__PURE__ */ Type.Union([IdeaCursor, /* @__PURE__ */ Type.Null()]),
 });
 export type IdeaPage = Static<typeof IdeaPage>;
 
@@ -425,6 +445,12 @@ export const CaptureIdeaRequest = /* @__PURE__ */ Type.Union([
   }),
 ]);
 export type CaptureIdeaRequest = Static<typeof CaptureIdeaRequest>;
+/**
+ * A capture from a desk or a phone alone: the union's first shape, which the server checks a body against when it does not say
+ * chat, so a refusal names the field that broke it (`title`, `note`, `source`) rather than the body as a whole.
+ */
+export const CaptureIdeaFromDevice = /* @__PURE__ */ CaptureIdeaRequest.anyOf[0];
+export type CaptureIdeaFromDevice = Static<typeof CaptureIdeaFromDevice>;
 
 /** `PATCH /api/workspaces/:workspaceId/ideas/:ideaId` — the author while it is new, or whoever decides. */
 export const UpdateIdeaRequest = /* @__PURE__ */ FromClient(

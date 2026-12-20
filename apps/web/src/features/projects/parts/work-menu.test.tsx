@@ -270,6 +270,29 @@ describe('a List cell’s menu (D-458, #2025)', () => {
     await expectNoAxeViolations(menu);
   });
 
+  test('a choice with no key (a tenth status) keeps the check’s room and says no key', async () => {
+    const view = await renderApp(
+      <WorkMenu label="Status" inCell trigger={<button type="button">Status of Raf: Tenth</button>}>
+        <WorkMenuChoice checked={false} shortcut="9" onSelect={nothing}>
+          Ninth
+        </WorkMenuChoice>
+        <WorkMenuChoice checked onSelect={nothing}>
+          Tenth
+        </WorkMenuChoice>
+      </WorkMenu>,
+    );
+    view.getByRole('button', { name: 'Status of Raf: Tenth' }).focus();
+    await person().keyboard('{Enter}');
+    await view.findByRole('menu', { name: 'Status' });
+    const [ninth, tenth] = view.getAllByRole('menuitemradio');
+    expect(ninth?.getAttribute('aria-keyshortcuts')).toBe('9');
+    expect(tenth?.hasAttribute('aria-keyshortcuts')).toBe(false);
+    expect(ninth?.querySelector('svg.invisible')).not.toBeNull();
+    expect(tenth?.querySelector('svg:not(.invisible)')).not.toBeNull();
+    expect(tenth === undefined ? null : keyOf(tenth)).toBeNull();
+    expectFocusOn(view.getByRole('menuitemradio', { name: 'Tenth' }));
+  });
+
   test('with nothing chosen it opens as any menu does, on its first choice from the keyboard', async () => {
     const view = await drawChoices(true, null);
     await openIt(view);

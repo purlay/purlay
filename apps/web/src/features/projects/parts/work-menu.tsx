@@ -421,14 +421,15 @@ export const WorkMenuChoice = ({
     >
       {mark}
       {words}
-      {inCell && shortcut !== undefined ? (
-        // The check's room is kept on every choice, so the keys stand in one column (D-458).
+      {inCell ? (
+        // The check's room is kept on every choice, so the checks and keys stand in one column (D-458); a status past the
+        // ninth has no key.
         <>
           <WorkGlyph
             name="check"
             className={cn('ml-auto text-accent-text', checked ? null : 'invisible')}
           />
-          <CellKey>{shortcut}</CellKey>
+          {shortcut === undefined ? null : <CellKey>{shortcut}</CellKey>}
         </>
       ) : checked ? (
         <WorkGlyph name="check" className="ml-auto text-accent-text" />

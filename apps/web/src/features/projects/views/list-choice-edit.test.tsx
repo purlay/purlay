@@ -5,7 +5,7 @@
  * sends nothing, and the focus comes back to the cell either way. A person who may not change items opens none.
  */
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { act, fireEvent, within } from '@testing-library/react';
+import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import type { ProjectLabel } from '@purlay/types';
 import { ApiError } from '../../../data/errors';
 import type { Api } from '../../../data/api';
@@ -82,6 +82,10 @@ describe('the status chosen in its cell', () => {
     expect(
       within(cellOf(rowOf(world, 'Raf montajı'), 'status')).getByText('In progress'),
     ).toBeDefined();
+    // Taken: the cell fades from the editing fill (spec §7).
+    await waitFor(() => {
+      expect(cellOf(rowOf(world, 'Raf montajı'), 'status').hasAttribute('data-saved')).toBe(true);
+    });
     await leave(world);
   });
 
@@ -241,6 +245,9 @@ describe('the assignee chosen in its cell', () => {
       { itemId: id(6), request: { assigneeId: IDS.me, expectedUpdatedAt: OPENED_AT } },
     ]);
     expect(focused()).toBe(cellOf(rowOf(world, 'Raf montajı'), 'assignee'));
+    await waitFor(() => {
+      expect(cellOf(rowOf(world, 'Raf montajı'), 'assignee').hasAttribute('data-saved')).toBe(true);
+    });
     await leave(world);
   });
 

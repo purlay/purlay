@@ -629,6 +629,20 @@
   }
 }
 
+/*
+ * A cell whose save the server took (the table spec §7, D-448): the editing fill fades from behind its new value back to the
+ * row's own ground, over `duration-save-fade`, which is 0ms under reduced motion, so no fill shows there. Forced colours
+ * draw no fill, so nothing shows there either; the toast says it. `saved-fade.ts` sets the attribute and takes it away.
+ */
+@keyframes cell-saved {
+  from {
+    background-color: var(--accent-soft);
+  }
+}
+.work-type [data-saved] {
+  animation: cell-saved var(--duration-save-fade) var(--easing-standard);
+}
+
 /* A mark that is not there yet: shrunk and clear, so it springs in when its choice is made (a template's tick). */
 @utility mark-hidden {
   opacity: 0;

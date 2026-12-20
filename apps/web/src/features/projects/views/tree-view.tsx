@@ -64,6 +64,7 @@ import { rowChangesBetween } from '../project-store';
 import { blockedProps } from '../blocking';
 import { BlockedTip } from '../parts/blocked-chip';
 import type {
+  ChangeEnd,
   ConflictSaid,
   ItemChange,
   ProjectViewProps,
@@ -160,6 +161,7 @@ import {
 } from './cell-edit';
 import { inCellEditor, isOnCell } from './cell-editor';
 import { fieldSave } from './cell-saves';
+import { fadeSaved } from './saved-fade';
 import { useAssigneeMove } from './assignee-move';
 
 /** How many changes of a stage's close go at once, and how often a batch may start: the server's ten writes a second. */
@@ -1086,6 +1088,15 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     setConflict(null);
     if (inDialog) listBox.current?.querySelector<HTMLElement>('[tabindex="0"]')?.focus();
   }, [conflictGone]);
+  /** Once the server takes a cell's save, the cell fades from the accent's soft fill (spec §7), where its row is drawn. */
+  const fadeWhenTaken = useCallback(
+    (itemId: string, column: EditableColumn) =>
+      (end: ChangeEnd): void => {
+        if (end === 'accepted')
+          fadeSaved(inner.current.get(itemId)?.querySelector(`[data-cell="${column}"]`));
+      },
+    [],
+  );
   /**
    * What the List says itself of a cell's save (D-448, spec §7): a same-field conflict under the cell, its dialog taking the focus
    * from the cell where the person still is; else the row's refusal line says it, and takes nothing. `shown` is what the save
@@ -1154,7 +1165,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       moveAssignee(
         now,
         { assigneeId: save.assigneeId, name },
-        undefined,
+        fadeWhenTaken(now.id, 'assignee'),
         seen,
         saidHere(now.id, 'assignee', { assigneeId: save.assigneeId }),
       );
@@ -1169,6 +1180,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       field.sent,
       (end, failure) => {
         if (end === 'accepted') {
+          fadeWhenTaken(now.id, save.column)(end);
           show({
             glyph: 'check',
             message: field.said(key),
@@ -1378,7 +1390,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
         latest.current.moveStatus(
           item,
           to,
-          undefined,
+          fadeWhenTaken(item.id, 'status'),
           seen,
           latest.current.saidHere(item.id, 'status', { statusId: to.id, state: to.category }),
         );
@@ -1412,6 +1424,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       dayOf,
       editable,
       cellEdit,
+      fadeWhenTaken,
     ],
   );
 

@@ -1,4 +1,4 @@
-# D-457. The List's premium pass: the title reads first, a row wears one capsule, an empty cell is blank — amends D-390 and D-439
+# D-458. The List's premium pass: the title reads first, a row wears one capsule, an empty cell is blank — amends D-390 and D-439
 
 **Decided (the owner, 2026-12-20, choosing direction A "Rafine defter" of two drawn and reviewed the same day).** The owner
 found the List's table "simple, not premium", with Notion's database table as the reference, and could not say why. Measured
@@ -24,7 +24,7 @@ head and column rules with soft tags, brought back the column lines the owner re
    "Öncelik seç", "Etiket ekle", "Ekle") shows under the pointer and on the cell's keyboard focus, in the tertiary ink; a
    screen reader hears what it lacks ("Son tarih yok", "Kimse", "Öncelik yok"…), so no cell has an empty name.
 5. **A late day wears the clock** beside its red, so it is not told by colour alone.
-6. **The Estimate column is 88 px** (`size-list-estimate`, was 80), so "1 sa 30 dk" keeps clear of its neighbour.
+6. **The Estimate column is 96 px** (`size-list-estimate`, was 80), so "1 sa 30 dk" keeps clear of its neighbour and the head's type icon and the word "Estimate" fit.
 
 The pass continues in the pull requests the plan names (head and group head, hover and quick actions, the cell menus, the
 conflict note, the phone's card, the docs); each adds its line here.

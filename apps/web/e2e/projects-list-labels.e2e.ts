@@ -113,7 +113,7 @@ test.describe('an item’s labels in the List (D-439)', () => {
     expect(await heads(page)).toEqual(['', 'Item', 'Status', 'Assignee', 'Due', 'Labels']);
     const row = page.locator(`[data-item-id="${bare.id}"]`);
     const cell = row.locator('[data-cell="labels"]');
-    // Blank at rest (D-457): its hint shows under the pointer, and a screen reader hears it has none.
+    // Blank at rest (D-458): its hint shows under the pointer, and a screen reader hears it has none.
     await expect(cell).toContainText('No labels');
     await expect(cell.getByText('Add a label')).toHaveCSS('opacity', '0');
     const creates: string[] = [];

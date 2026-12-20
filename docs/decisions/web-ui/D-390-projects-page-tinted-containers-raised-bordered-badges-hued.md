@@ -4,7 +4,7 @@
 
 *Amended by D-437: the left menu takes chat's navigation family in Projects too; `work-nav-surface`, `work-nav-selected`, `work-nav-hover` and `work-nav-border` are retired and the rail's hover is `nav-rail-hover`.*
 
-*Amended by D-457: in the List a priority is its bars and its word, urgent the red square and its word, with no badge; the status keeps its pill, the only capsule of a row. The Board, My work and the panel keep the badges.*
+*Amended by D-458: in the List a priority is its bars and its word, urgent the red square and its word, with no badge; the status keeps its pill, the only capsule of a row. The Board, My work and the panel keep the badges.*
 
 **Decided (the owner, 2026-12-11, choosing direction A; drawn and proposed 2026-12-10).** The owner judged the
 Projects screens in light and called them too white: there was no contrast between areas, containers had no edge you could

@@ -277,7 +277,7 @@ describe('a row that leaves what is shown', () => {
   });
 });
 
-describe('an empty cell (D-457)', () => {
+describe('an empty cell (D-458)', () => {
   /** What a cell draws for the eye (its hint, shown under the pointer) and what a screen reader is given. */
   const emptyOf = (cell: HTMLElement): { readonly hint: string | null; readonly said: string } => ({
     hint: cell.querySelector('[aria-hidden="true"]')?.textContent ?? null,

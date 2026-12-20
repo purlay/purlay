@@ -67,7 +67,7 @@ export const AddItem = ({
   readonly insetStart?: string;
   readonly placeholder?: string;
   /**
-   * The task glyph before the title, where the rows it joins wear one (My work, the calendar); the List's rows do not (D-457),
+   * The task glyph before the title, where the rows it joins wear one (My work, the calendar); the List's rows do not (D-458),
    * so its line's title starts where their key does.
    */
   readonly glyph?: boolean;

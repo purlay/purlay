@@ -48,7 +48,7 @@ const COL = {
   status: 'w-list-status shrink-0',
 } as const;
 /**
- * A field's cell: its words a step under the title's, 13 px in the secondary ink (D-457), so the title is the row's first read
+ * A field's cell: its words a step under the title's, 13 px in the secondary ink (D-458), so the title is the row's first read
  * and every other column the same quieter voice.
  */
 const cellClasses = 'flex h-full min-w-0 items-center px-2 text-control font-normal';
@@ -57,7 +57,7 @@ const endCellClasses =
   'flex h-full min-w-0 items-center justify-end pr-4 pl-2 text-control font-normal';
 
 /**
- * A cell with nothing in it (D-457, #2025): blank at rest, as every empty cell of the List is; where this person may fill it,
+ * A cell with nothing in it (D-458, #2025): blank at rest, as every empty cell of the List is; where this person may fill it,
  * its hint shows under the pointer and on the cell's keyboard focus; a screen reader, which reads no blank, hears what it lacks.
  */
 const Empty = ({
@@ -335,7 +335,7 @@ export const RowBody = memo(function RowBody({
   /** Whether this person edits the column's cells in place here (a desk's row, with the right to). */
   const editsHere = (column: EditableColumn): boolean => ctx.editable.includes(column);
   // Where the List shows its manual order at a desk, a row is carried from its grip, at its box's start edge under the pointer
-  // (D-457): a press anywhere else on the row is a click (a cell edits, the title opens), never the start of a drag (D-448).
+  // (D-458): a press anywhere else on the row is a click (a cell edits, the title opens), never the start of a drag (D-448).
   const handled = ctx.order === 'ready' && columns !== null;
   // A phone's row is the box, the title with its line under it, and the status pill: no table of columns (D-429).
   const phoneColumns = hidden.has('status') ? PHONE_COLUMNS : PHONE_COLUMNS_STATUS;
@@ -356,7 +356,7 @@ export const RowBody = memo(function RowBody({
             )}
           >
             {/* Where the List shows its manual order at a desk, a row is carried from its grip, at the box's start edge under
-            the pointer: the title no longer wears a glyph every row repeats (D-457), and a press anywhere else is a click (D-448).
+            the pointer: the title no longer wears a glyph every row repeats (D-458), and a press anywhere else is a click (D-448).
             Raised over the box's own wider press, which would otherwise take a press on the grip as a choice. */}
             {handled ? (
               <span
@@ -470,14 +470,14 @@ export const RowBody = memo(function RowBody({
                       className={cn(
                         // On a phone a title wraps; in a windowed List, whose rows are one height, at two lines at most (G0c UX-H2).
                         'min-w-0 truncate max-phone:flex-1 max-phone:basis-0 max-phone:whitespace-normal max-phone:[[data-windowed]_&]:line-clamp-2',
-                        // The row's first read (D-457): an open item's title the one 500 on the row; a done one steps back.
+                        // The row's first read (D-458): an open item's title the one 500 on the row; a done one steps back.
                         done ? 'text-ink-tertiary' : 'font-medium text-ink',
                       )}
                       title={item.title}
                     >
                       {item.title}
                     </span>
-                    {/* At a desk the lock alone, in the red ink, beside the title (D-457): the word is the screen reader's
+                    {/* At a desk the lock alone, in the red ink, beside the title (D-458): the word is the screen reader's
                     sentence and the tooltip's; the phone's line under the title keeps it. */}
                     {blockedCount > 0 ? (
                       <BlockedChip

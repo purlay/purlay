@@ -1205,6 +1205,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     const pending = afterEdit.current;
     if (pending === null) return;
     afterEdit.current = null;
+    console.info(`[2035] ${performance.now().toFixed(1)} afterEdit ${pending.then}`);
     const at = lineIndex.get(pending.itemId);
     if (at === undefined) return;
     if (pending.then === 'row') handle.current?.focusRow(at);
@@ -1223,6 +1224,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
    * previous cell this person edits, on the next or the previous item's row past the row's ends; leaving it moves nothing.
    */
   const endEdit = (item: SnapshotItem, column: EditableColumn, how: EditEnd): void => {
+    console.info(`[2035] ${performance.now().toFixed(1)} endEdit ${column} ${how}`);
     setEditing((was) => (was?.itemId === item.id && was.column === column ? null : was));
     const at = lineIndex.get(item.id);
     if (how === 'away' || at === undefined) return;

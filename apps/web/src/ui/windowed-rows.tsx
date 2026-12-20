@@ -438,6 +438,7 @@ export const WindowedRows = <Row,>({
       cellColumn === null
         ? null
         : (line?.querySelector<HTMLElement>(`[data-cell="${cellColumn}"]`) ?? null);
+    console.info(`[2035] ${performance.now().toFixed(1)} toFocus ${String(toFocus)} ${cellColumn ?? 'row'}`);
     if (cell === null) line?.focus({ preventScroll: true });
     else {
       cell.focus({ preventScroll: true });

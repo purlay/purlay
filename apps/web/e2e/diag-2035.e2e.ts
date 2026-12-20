@@ -89,6 +89,7 @@ test('diagnosis #2035: the same-field dialog, met again and again', async ({
     const dialog = page.getByRole('alertdialog');
     try {
       await expect(dialog).toBeVisible({ timeout: 4000 });
+      if (round < 2) console.log(`[2035] seen round ${String(round)}:\n${log.join('\n')}`);
       await page.keyboard.press('Escape');
       await expect(dialog).toHaveCount(0);
     } catch {

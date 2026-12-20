@@ -182,11 +182,12 @@ test.describe('acting on items', () => {
     const bar = page.getByRole('toolbar', { name: 'Selected items' });
     await expect(bar.getByText('2 selected', { exact: true }).first()).toBeVisible();
     await bar.getByRole('button', { name: 'Due date' }).click();
-    await page
+    // The item's own day picker: the day typed with the day first, taken with Enter.
+    const typed = page
       .getByRole('dialog', { name: 'Due date' })
-      .locator('input[type="date"]')
-      .fill('2026-12-24');
-    await page.getByRole('button', { name: 'Set', exact: true }).click();
+      .getByRole('textbox', { name: 'Due date' });
+    await typed.fill('24.12.2026');
+    await typed.press('Enter');
     const dues = async (): Promise<(string | null)[]> =>
       (await snapshotOf(owner, tenant.workspaceId, made.detail.id))
         .filter((item) => item.id === one.id || item.id === two.id)
@@ -427,11 +428,11 @@ test.describe('round 3: the bar and a move’s Undo', () => {
     await itemRow(page, 'İkinci').getByRole('checkbox').click();
     const bar = page.getByRole('toolbar', { name: 'Selected items' });
     await bar.getByRole('button', { name: 'Due date' }).click();
-    await page
+    const typed = page
       .getByRole('dialog', { name: 'Due date' })
-      .locator('input[type="date"]')
-      .fill('2026-12-24');
-    await page.getByRole('button', { name: 'Set', exact: true }).click();
+      .getByRole('textbox', { name: 'Due date' });
+    await typed.fill('24.12.2026');
+    await typed.press('Enter');
     await expect(toasts(page).getByText('Due date set to Dec 24 on 2 items')).toBeVisible();
     // Every control of the bar is what a press at its centre reaches.
     for (const button of await bar.getByRole('button').all()) {

@@ -1,0 +1,185 @@
+/**
+ * One day picker for every day of Projects (F9, UX §13), in the browser: New project's and Edit project's start and due date
+ * and More filters' Before… are the item panel's picker, typed as a person types a day, kept by the server and read back after
+ * a reload; a start after the due date is refused in the picker with the reason; in Turkish the day reads as Turkish writes it;
+ * and Today is the workspace's day, past its midnight while the browser's is not. The bar's Due date for chosen rows is driven by
+ * `projects-item-actions.e2e.ts`.
+ */
+import type { Page } from '@playwright/test';
+import type { ProjectDetail } from '@purlay/types';
+import { expect, test } from './fixtures';
+import { addItem, itemRow, makeProject, projectReady } from './projects-world';
+import { wallClock } from './support';
+
+/** A day `days` after `day`. */
+const dayAfter = (day: string, days: number): string =>
+  new Date(Date.parse(`${day}T00:00:00.000Z`) + days * 86_400_000).toISOString().slice(0, 10);
+
+/** The field named `label` opened by the keyboard, `typed` written in its picker and taken with Enter; the picker returned. */
+const typeDay = async (page: Page, label: string, typed: string) => {
+  const field = page.getByRole('button', { name: new RegExp(`^${label}: `) });
+  await field.focus();
+  await page.keyboard.press('Enter');
+  const picker = page.getByRole('dialog', { name: label, exact: true });
+  const text = picker.getByRole('textbox', { name: label, exact: true });
+  await text.fill(typed);
+  await text.press('Enter');
+  return picker;
+};
+
+test.describe('a project’s days and a filter’s, picked with the item’s day picker', () => {
+  test('in Turkish, past the workspace’s midnight: the start is the workspace’s day, a day typed is kept by the server and read back', async ({
+    newcomer,
+  }) => {
+    test.setTimeout(90_000);
+    const person = await newcomer('day-fields-tr');
+    // 21:30 UTC is 00:30 the next day in Istanbul: the browser (UTC, `playwright.config.ts`) is still on the run's day.
+    const today = wallClock().toISOString().slice(0, 10);
+    const tomorrow = dayAfter(today, 1);
+    const workspace = await person.api.post<{ id: string; slug: string }>('/api/workspaces', {
+      name: 'Gece Atölyesi',
+      slug: `gece-${crypto.randomUUID().slice(0, 8)}`,
+      timeZone: 'Europe/Istanbul',
+    });
+    const page = await person.page();
+    await page.clock.setFixedTime(new Date(`${today}T21:30:00.000Z`));
+    await page.goto(`/w/${workspace.slug}/projects`);
+    await page.evaluate(() => {
+      localStorage.setItem('purlay.locale', 'tr');
+    });
+    await page.goto(`/w/${workspace.slug}/projects/new`);
+    const dialog = page.getByRole('dialog', { name: 'Yeni proje' });
+    await expect(dialog).toBeVisible();
+    const shown = (day: string): string =>
+      new Intl.DateTimeFormat('tr', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        timeZone: 'UTC',
+      }).format(new Date(`${day}T00:00:00.000Z`));
+    // The workspace's day, not the browser's.
+    await expect(dialog.getByRole('button', { name: /^Başlangıç: / })).toHaveText(shown(tomorrow));
+    await dialog.getByRole('textbox', { name: 'Ad' }).fill('Gece vardiyası');
+    const year = Number(tomorrow.slice(0, 4)) + 1;
+    await typeDay(page, 'Son tarih', `15 haziran ${String(year)}`);
+    await expect(dialog.getByRole('button', { name: /^Son tarih: / })).toHaveText(
+      shown(`${String(year)}-06-15`),
+    );
+    const made = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        response.url().endsWith(`/api/workspaces/${workspace.id}/projects`),
+    );
+    await dialog.getByRole('button', { name: 'Projeyi oluştur' }).click();
+    const project = (await (await made).json()) as ProjectDetail;
+    const kept = await person.api.get<ProjectDetail>(
+      `/api/workspaces/${workspace.id}/projects/${project.id}`,
+    );
+    expect({ startsOn: kept.startsOn, dueOn: kept.dueOn }).toEqual({
+      startsOn: tomorrow,
+      dueOn: `${String(year)}-06-15`,
+    });
+  });
+
+  test('Edit refuses a start after the due date with the reason, saves days typed, and shows them again after a reload', async ({
+    newcomer,
+  }) => {
+    test.setTimeout(90_000);
+    const person = await newcomer('day-fields-edit');
+    const workspace = await person.api.post<{ id: string; slug: string }>('/api/workspaces', {
+      name: 'Kuzey Depo',
+      slug: `kuzey-${crypto.randomUUID().slice(0, 8)}`,
+      timeZone: 'UTC',
+    });
+    const name = 'Depo taşıma';
+    const made = await makeProject(person.api, workspace, name, {
+      templateId: 'blank',
+      leadId: person.userId,
+      startsOn: '2027-03-01',
+      dueOn: '2027-06-30',
+    });
+    // A project with no item draws no row to wait for.
+    await addItem(person.api, workspace.id, made.detail.id, 'Rafları sök');
+    const page = await person.page();
+    const openEdit = async () => {
+      await page.getByRole('button', { name: 'Project actions' }).click();
+      await page.getByRole('menuitem', { name: /^Edit/ }).click();
+      const dialog = page.getByRole('dialog', { name: 'Edit project' });
+      await expect(dialog).toBeVisible();
+      return dialog;
+    };
+    await page.goto(made.path);
+    await projectReady(page, name);
+    let dialog = await openEdit();
+    await expect(dialog.getByRole('button', { name: /^Start: / })).toHaveText('Mar 1, 2027');
+    const refused = await typeDay(page, 'Start', '1.7.2027');
+    await expect(refused.getByRole('alert')).toHaveText(
+      'Read as Thursday, July 1, 2027. The start can’t be after the due date.',
+    );
+    await page.keyboard.press('Escape');
+    await expect(refused).toHaveCount(0);
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('button', { name: /^Start: / })).toBeFocused();
+    await typeDay(page, 'Due', 'Sep 30, 2027');
+    await typeDay(page, 'Start', '1.7.2027');
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect
+      .poll(async () => {
+        const kept = await person.api.get<ProjectDetail>(
+          `/api/workspaces/${workspace.id}/projects/${made.detail.id}`,
+        );
+        return [kept.startsOn, kept.dueOn];
+      })
+      .toEqual(['2027-07-01', '2027-09-30']);
+    await page.reload();
+    await projectReady(page, name);
+    dialog = await openEdit();
+    await expect(dialog.getByRole('button', { name: /^Start: / })).toHaveText('Jul 1, 2027');
+    await expect(dialog.getByRole('button', { name: /^Due: / })).toHaveText('Sep 30, 2027');
+  });
+
+  test('More filters’ Before… takes a day typed in the picker, keeps it in the address and shows it again after a reload', async ({
+    newcomer,
+  }) => {
+    test.setTimeout(90_000);
+    const person = await newcomer('day-fields-filter');
+    const workspace = await person.api.post<{ id: string; slug: string }>('/api/workspaces', {
+      name: 'Güney Depo',
+      slug: `guney-${crypto.randomUUID().slice(0, 8)}`,
+      timeZone: 'UTC',
+    });
+    const name = 'Raf düzeni';
+    const made = await makeProject(person.api, workspace, name, {
+      templateId: 'blank',
+      leadId: person.userId,
+    });
+    await addItem(person.api, workspace.id, made.detail.id, 'Erken iş', { dueOn: '2027-01-10' });
+    await addItem(person.api, workspace.id, made.detail.id, 'Geç iş', { dueOn: '2027-02-20' });
+    const page = await person.page();
+    await page.goto(made.path);
+    await projectReady(page, name);
+    // The view's own Filter, not the account button whose name holds the newcomer's.
+    const filter = page.getByRole('main').getByRole('button', { name: /^Filter/ });
+    await filter.click();
+    await page.getByRole('menuitem', { name: 'More filters…' }).click();
+    const panel = page.getByRole('dialog', { name: 'More filters' });
+    await panel.getByRole('button', { name: 'Before…' }).click();
+    await typeDay(page, 'Due before', '1.2.2027');
+    await expect(page).toHaveURL(/due=before%3A2027-02-01/);
+    // The picker closed, the panel under it still open.
+    await expect(panel).toBeVisible();
+    await expect(itemRow(page, 'Erken iş')).toBeVisible();
+    await expect(itemRow(page, 'Geç iş')).toHaveCount(0);
+    await page.reload();
+    await projectReady(page, name);
+    await expect(itemRow(page, 'Geç iş')).toHaveCount(0);
+    await filter.click();
+    await page.getByRole('menuitem', { name: 'More filters…' }).click();
+    await expect(
+      page
+        .getByRole('dialog', { name: 'More filters' })
+        .getByRole('button', { name: /^Due before: / }),
+    ).toHaveText('Feb 1, 2027');
+  });
+});

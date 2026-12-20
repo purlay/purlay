@@ -2050,7 +2050,7 @@ stand Overview, My work with the person's open items (a neutral chip, none at 0,
 issue of an earlier release now is an item.
 
 **Fikirler** (ideas, D-450; the product page is `docs/product/ideas.md`). A place of Projects with three
-tabs: **Pending** (the ideas awaiting a decision, in groups New and Evaluating, a returned Sonra marked "returned from Sonra"),
+tabs: **Awaiting** (the ideas awaiting a decision, in groups New and Evaluating, a returned Sonra marked "returned from Sonra"),
 **Decisions** (Yap, Sonra and Hayır in their groups, each row carrying the first line of its reason) and **From idea to product**
 (each idea's six-step trace and the shipped ones by milestone). A row opens the idea's panel (title, author and source, stage,
 vote, follow, note, the Impact, Effort and Confidence of its score, notes and history); owners and admins find a decision bar at

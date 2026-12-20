@@ -121,7 +121,14 @@ describe('the rail', () => {
   describe('the product doors (design §6.10)', () => {
     const serving = (
       modules: MeResponse['modules'],
-      counts: { readonly myOpenCount: number; readonly noProjectCount: number } = {
+      {
+        unseenIdeas = 0,
+        ...counts
+      }: {
+        readonly myOpenCount: number;
+        readonly noProjectCount: number;
+        readonly unseenIdeas?: number;
+      } = {
         myOpenCount: 0,
         noProjectCount: 0,
       },
@@ -130,6 +137,7 @@ describe('the rail', () => {
         me: () => Promise.resolve({ ...aSession(), modules: [...modules] }),
         workItems: () => Promise.resolve({ data: [], nextCursor: null }),
         projectOverview: () => Promise.resolve({ rows: [], ...counts }),
+        ideaSummary: () => Promise.resolve({ unseen: unseenIdeas }),
         inbox: () => Promise.resolve({ data: [], nextCursor: null, unreadCount: 0 }),
       });
     const railOf = async (view: View): Promise<HTMLElement> =>
@@ -162,20 +170,22 @@ describe('the rail', () => {
       expect(projects.textContent.trim()).toBe('Projects');
     });
 
-    test('on a Projects screen its places stand under the hairline, Overview, My work, No project and Search, and nothing of chat’s (D-438)', async () => {
+    test('on a Projects screen its places stand under the hairline, Overview, My work, No project, Ideas and Search, and nothing of chat’s (D-438, D-451)', async () => {
       const view = await renderApp(<Outlet />, {
         path: '/w/acme/projects',
-        api: serving(['chat', 'projects'], { myOpenCount: 4, noProjectCount: 12 }),
+        api: serving(['chat', 'projects'], { myOpenCount: 4, noProjectCount: 12, unseenIdeas: 3 }),
       });
       const rail = await railOf(view);
       // The count is heard in words after the name; the chip itself is not read.
       await within(rail).findByRole('link', { name: /^My work ?, 4 open items$/ });
+      await within(rail).findByRole('link', { name: /^Ideas ?, 3 new ideas$/ });
       expect(linksOf(rail)).toEqual([
         'Chat',
         'Projects',
         'Overview',
         'My work4, 4 open items',
         'No project12, 12 items',
+        'Ideas3, 3 new ideas',
       ]);
       expect(
         within(rail)
@@ -289,7 +299,14 @@ describe('the rail', () => {
         api: serving(['projects']),
       });
       const rail = await railOf(view);
-      expect(linksOf(rail)).toEqual(['Projects', 'Overview', 'My work', 'No project', 'Updates']);
+      expect(linksOf(rail)).toEqual([
+        'Projects',
+        'Overview',
+        'My work',
+        'No project',
+        'Ideas',
+        'Updates',
+      ]);
       expect(within(rail).getByRole('separator')).toBeDefined();
     });
 

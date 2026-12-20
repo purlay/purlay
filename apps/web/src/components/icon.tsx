@@ -80,6 +80,7 @@ import {
   FolderKanban,
   Flag,
   Layers,
+  Lightbulb,
   Forward,
   GitMerge,
   GitPullRequest,
@@ -213,6 +214,8 @@ const glyphs = {
   channels: MessagesSquare,
   /** The projects product's door: a folder of work on a board, apart from chat's bubbles and the item's dot. */
   projects: FolderKanban,
+  /** Fikirler, the place of ideas in Projects (D-450): the rail's bulb. */
+  idea: Lightbulb,
   inbox: Inbox,
   'private-channel': Lock,
   search: Search,

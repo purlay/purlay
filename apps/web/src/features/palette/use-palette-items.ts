@@ -32,7 +32,8 @@ import type { PaletteItem } from './rank';
 
 export const usePaletteItems = (): readonly PaletteItem[] => {
   const { t, setLocale } = useI18n();
-  const { workspace } = useWorkspace();
+  const { workspace, access } = useWorkspace();
+  const guest = access.kind === 'guest';
   const { user } = useSession();
   const modules = useModules();
   // Channels, conversations and what is read are chat's: a server without it offers only the core's.
@@ -60,6 +61,8 @@ export const usePaletteItems = (): readonly PaletteItem[] => {
     // The places each module the server runs offers, by name (`PRD.md` §4.6): the palette is the product's search over where to go.
     for (const module of running(modules)) {
       for (const place of module.palette) {
+        // A place kept to full members is not offered to a guest (Fikirler, D-450).
+        if (guest && 'fullMembers' in place) continue;
         items.push({
           id: `view:${place.route}`,
           group: 'views',
@@ -259,5 +262,6 @@ export const usePaletteItems = (): readonly PaletteItem[] => {
     channelCapabilities,
     chat,
     modules,
+    guest,
   ]);
 };

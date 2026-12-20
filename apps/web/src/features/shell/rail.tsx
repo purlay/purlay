@@ -333,13 +333,13 @@ interface RailProps {
 
 export const Rail = ({ overlay = false }: RailProps): React.JSX.Element => {
   const { t } = useI18n();
-  const { workspace } = useWorkspace();
+  const { workspace, access } = useWorkspace();
   const modules = useModules();
   const { match, search } = useRoute();
   // The core's own place, Updates, where chat is not there to hold them (`UpdatesLink`).
   const core = !modules.includes('chat') && Object.keys(noticesOf(modules)).length > 0;
   const run = running(modules);
-  const model = railOf(run, { route: match.name, search });
+  const model = railOf(run, { route: match.name, search }, { guest: access.kind === 'guest' });
   const { counts, source } = useRailCounts(run.find((module) => module.id === model.open));
   const railBox = useRef<HTMLElement | null>(null);
   const doorBox = useRef<HTMLDivElement | null>(null);

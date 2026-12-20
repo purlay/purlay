@@ -19,8 +19,8 @@ import { useProjectReadAhead } from './project-read-ahead';
 import { SkeletonRows } from './parts/work-states';
 import { WorkPage } from './parts/work-page';
 
-// A project's screen, the items in no project drawn as one, an item's own address, the new project's dialog and My work:
-// each a chunk of its own.
+// A project's screen, the items in no project drawn as one, an item's own address, the new project's dialog, My work and
+// Fikirler: each a chunk of its own.
 const ProjectScreen = lazy(() => import('./project-screen'));
 const NoProjectWork = lazy(async () => ({
   default: (await import('./project-screen')).NoProjectWork,
@@ -28,6 +28,8 @@ const NoProjectWork = lazy(async () => ({
 const ItemRoute = lazy(() => import('./item-route'));
 const NewProjectDialog = lazy(() => import('./new-project-dialog'));
 const MyWorkScreen = lazy(() => import('./my-work/my-work-screen'));
+// Fikirler (D-451): a chunk of its own, as My work.
+const IdeasScreen = lazy(() => import('./ideas/ideas-screen'));
 
 /** What `budget:web` looks for in the initial chunks: this screen's code must never be among them. */
 export const PROJECTS_SCREEN = 'screen-of-the-projects-module';
@@ -97,6 +99,13 @@ export const screens: ProjectsScreens = {
     <div data-screen={PROJECTS_SCREEN} className="flex min-h-0 flex-1 flex-col">
       <Suspense fallback={<Waiting />}>
         <MyWorkScreen />
+      </Suspense>
+    </div>
+  ),
+  projectsIdeas: () => (
+    <div data-screen={PROJECTS_SCREEN} className="flex min-h-0 flex-1 flex-col">
+      <Suspense fallback={<Waiting />}>
+        <IdeasScreen />
       </Suspense>
     </div>
   ),

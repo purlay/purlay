@@ -325,7 +325,7 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
       }
       for (let turn = 0; turn < 10; turn++) {
         const row = `[role="row"][aria-rowindex="${String(firstIndex + 20 + turn)}"]`;
-        const urgent = `${row} [data-cell="priority"] .bg-solid-red-bg`;
+        const urgent = `${row} [data-cell="priority"] [data-priority="urgent"]`;
         await expect(page.locator(`${row} [data-cell="priority"]`)).toBeFocused();
         // The menu is put outside the row, beside the page's other layers: found by itself.
         await arm(page, '[data-cell-editor][role="menu"]');

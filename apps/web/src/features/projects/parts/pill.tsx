@@ -298,12 +298,18 @@ export const PriorityWord = ({
   readonly label: string;
 }): React.JSX.Element =>
   priority === 'urgent' ? (
-    <span className="inline-flex min-w-0 items-center gap-1-5 font-medium text-pill-red-ink">
+    <span
+      data-priority={priority}
+      className="inline-flex min-w-0 items-center gap-1-5 font-medium text-pill-red-ink"
+    >
       <PriorityGlyph priority="urgent" />
       <span className="truncate">{label}</span>
     </span>
   ) : (
-    <span className="inline-flex min-w-0 items-center gap-1-5 text-ink-secondary">
+    <span
+      data-priority={priority}
+      className="inline-flex min-w-0 items-center gap-1-5 text-ink-secondary"
+    >
       <PriorityGlyph
         priority={priority}
         hue={PRIORITY_HUE[priority]}

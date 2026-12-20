@@ -332,6 +332,18 @@ describe('the validator refuses', () => {
     expect(problemsOf(other).join('\n')).toContain('longer than the 300ms');
   });
 
+  test('a saved cell’s fading fill may run 1.2s, and that name alone (the table spec §7, D-448)', () => {
+    // The one that exists is over the interface's 300ms and is fine.
+    expect(problemsOf(copy()).join('\n')).not.toContain('"duration-save-fade"');
+    const long = copy();
+    damage(long, 'duration', 'duration-save-fade', { value: '1300ms' });
+    expect(problemsOf(long).join('\n')).toContain('longer than the 1200ms');
+    // A name beside it gets no allowance.
+    const other = copy();
+    damage(other, 'duration', 'duration-save-fade', { name: 'duration-save-fadeout' });
+    expect(problemsOf(other).join('\n')).toContain('longer than the 300ms');
+  });
+
   test('a colour that is missing from one theme', () => {
     const file = copy();
     damage(file, 'color', 'ink', { value: { dark: '#e6e8eb' } });

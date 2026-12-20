@@ -597,6 +597,7 @@ export const durationTokens = [
   'duration-panel',
   'duration-layout',
   'duration-celebrate',
+  'duration-save-fade',
   'duration-nudge',
   'duration-shimmer',
   'duration-reveal-draw',

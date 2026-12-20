@@ -1196,6 +1196,7 @@
   --duration-panel: 250ms;
   --duration-layout: 250ms;
   --duration-celebrate: 3600ms;
+  --duration-save-fade: 1200ms;
   --duration-nudge: 200ms;
   --duration-shimmer: 1400ms;
   --duration-reveal-draw: 900ms;
@@ -1452,6 +1453,7 @@
     --duration-panel: 0ms;
     --duration-layout: 0ms;
     --duration-celebrate: 0ms;
+    --duration-save-fade: 0ms;
     --duration-nudge: 0ms;
     --duration-shimmer: 0ms;
     --duration-reveal-draw: 0ms;

@@ -438,6 +438,7 @@
   --transition-duration-panel: var(--duration-panel);
   --transition-duration-layout: var(--duration-layout);
   --transition-duration-celebrate: var(--duration-celebrate);
+  --transition-duration-save-fade: var(--duration-save-fade);
   --transition-duration-nudge: var(--duration-nudge);
   --transition-duration-shimmer: var(--duration-shimmer);
   --transition-duration-reveal-draw: var(--duration-reveal-draw);

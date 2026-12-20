@@ -1290,6 +1290,14 @@ export const tr = {
     '{actor} bir projenin etiketinin adını {from} yerine {to} yaptı',
   'audit.action.project.labelAdded': '{actor} bir projeye {name} etiketini ekledi',
   'audit.action.project.labelDeleted': '{actor} bir projenin {name} etiketini sildi',
+  'audit.action.project.fields_changed':
+    '{actor} bir projenin alanının adını {from} yerine {to} yaptı',
+  'audit.action.project.fieldAdded': '{actor} bir projeye {name} alanını ekledi',
+  'audit.action.project.fieldDeleted': '{actor} bir projenin {name} alanını sildi',
+  'audit.action.project.fieldOptionRenamed':
+    '{actor} bir proje alanının seçeneğinin adını {from} yerine {to} yaptı',
+  'audit.action.project.fieldOptionAdded': '{actor} bir proje alanına {name} seçeneğini ekledi',
+  'audit.action.project.fieldOptionDeleted': '{actor} bir proje alanının {name} seçeneğini sildi',
   'audit.action.project.types_changed':
     '{actor} bir projenin türlerini değiştirdi: {from} yerine {to}',
   'audit.action.project.lead_changed': '{actor} bir projenin sorumlusunu değiştirdi',
@@ -1323,6 +1331,7 @@ export const tr = {
   'audit.kind.project.key_changed': 'Projenin anahtarı değişti',
   'audit.kind.project.statuses_changed': 'Projenin durumları değişti',
   'audit.kind.project.labels_changed': 'Projenin etiketleri değişti',
+  'audit.kind.project.fields_changed': 'Projenin alanları değişti',
   'audit.kind.project.types_changed': 'Projenin türleri değişti',
   'audit.kind.project.lead_changed': 'Projenin sorumlusu değişti',
   'audit.kind.saved_view.created': 'Paylaşılan görünüm oluşturuldu',

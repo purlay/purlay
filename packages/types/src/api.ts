@@ -1030,6 +1030,12 @@ export const AUDIT_ACTIONS = [
    */
   'project.labels_changed',
   /**
+   * A project's field, or an option of one, made, renamed or deleted (D-457): `field` the field's id, and for an option `option`
+   * its id; `from` and `to` the name before and after, empty for none. A field's new look, an option's new tone and any new order
+   * are not their words, and are not recorded; nor is an item's value.
+   */
+  'project.fields_changed',
+  /**
    * A project's shared view made, saved again or renamed, shared or made personal (`to`: `true` or `false`), or deleted
    * (D-377): `view` its id and `name` its name, the project's words. A personal view is nobody else's and is never recorded.
    */
@@ -1168,6 +1174,7 @@ export const PROJECTS_AUDIT_ACTIONS = [
   'project.statuses_changed',
   'project.types_changed',
   'project.labels_changed',
+  'project.fields_changed',
   'saved_view.created',
   'saved_view.updated',
   'saved_view.shared',

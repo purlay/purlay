@@ -160,6 +160,8 @@ export const failureKey = (code: FailureCode): FailureKey => {
     case 'SAVED_VIEW_NOT_FOUND':
     case 'LINK_NOT_FOUND':
     case 'LABEL_NOT_FOUND':
+    case 'FIELD_NOT_FOUND':
+    case 'FIELD_OPTION_NOT_FOUND':
     case 'IDEA_NOT_FOUND':
     case 'PROJECT_NOT_FOUND':
     case 'TEMPLATE_NOT_FOUND':
@@ -272,6 +274,13 @@ export const failureKey = (code: FailureCode): FailureKey => {
     case 'LABELS_LIMIT':
     case 'LABEL_NAME_TAKEN':
     case 'LABELS_CHANGED':
+    // A project's own fields (D-457): the screens that say them in words of their own come with the fields' web.
+    case 'FIELDS_LIMIT':
+    case 'FIELD_OPTIONS_LIMIT':
+    case 'FIELD_NAME_TAKEN':
+    case 'FIELD_OPTION_NAME_TAKEN':
+    case 'FIELDS_CHANGED':
+    case 'FIELD_OPTIONS_CHANGED':
     // Fikirler (D-450): the capture, the decision bar and the toast that say them in words of their own are built with the
     // ideas' screens.
     case 'IDEA_ID_REUSED':

@@ -181,6 +181,22 @@ export const ErrorCode = Type.Union([
   Type.Literal('LABEL_NAME_TAKEN'),
   /** An order of the project's labels that is not every one of them as they stand: one was made or deleted since (D-439). */
   Type.Literal('LABELS_CHANGED'),
+  /** A field that is not there, or not of this project (D-457). */
+  Type.Literal('FIELD_NOT_FOUND'),
+  /** An option that is not there, or not of this field (D-457). */
+  Type.Literal('FIELD_OPTION_NOT_FOUND'),
+  /** A project already holds `FIELDS_PER_PROJECT_MAX` fields (D-457). */
+  Type.Literal('FIELDS_LIMIT'),
+  /** A field already holds `FIELD_OPTIONS_MAX` options (D-457). */
+  Type.Literal('FIELD_OPTIONS_LIMIT'),
+  /** Another field of the project is already called that, compared by the one folding of a project's names (D-457). */
+  Type.Literal('FIELD_NAME_TAKEN'),
+  /** Another option of the field is already called that, compared by the same folding (D-457). */
+  Type.Literal('FIELD_OPTION_NAME_TAKEN'),
+  /** An order of the project's fields that is not every one of them as they stand: one was made or deleted since (D-457). */
+  Type.Literal('FIELDS_CHANGED'),
+  /** An order of a field's options that is not every one of them as they stand (D-457). */
+  Type.Literal('FIELD_OPTIONS_CHANGED'),
   /** An idea that is not there, not of this workspace, or named by an id or a key that names none (D-450). */
   Type.Literal('IDEA_NOT_FOUND'),
   /**
@@ -510,6 +526,14 @@ export const ERROR_STATUS: Record<ErrorCode, HttpStatus> = {
   LABELS_LIMIT: 409,
   LABEL_NAME_TAKEN: 409,
   LABELS_CHANGED: 409,
+  FIELD_NOT_FOUND: 404,
+  FIELD_OPTION_NOT_FOUND: 404,
+  FIELDS_LIMIT: 409,
+  FIELD_OPTIONS_LIMIT: 409,
+  FIELD_NAME_TAKEN: 409,
+  FIELD_OPTION_NAME_TAKEN: 409,
+  FIELDS_CHANGED: 409,
+  FIELD_OPTIONS_CHANGED: 409,
   IDEA_NOT_FOUND: 404,
   IDEA_ID_REUSED: 409,
   IDEA_DECIDERS_ONLY: 403,

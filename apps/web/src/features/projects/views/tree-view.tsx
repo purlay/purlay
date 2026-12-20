@@ -1187,21 +1187,34 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       seen,
     );
   };
-  // Where an edit's end sends the focus, settled once the save is drawn: the item's row as it stands now.
-  const afterEdit = useRef<{
-    readonly itemId: string;
-    readonly column: EditableColumn;
-    readonly then: 'focus' | 'show';
-  } | null>(null);
+  // Where an edit's end sends the focus, settled once the save is drawn: the item's row as it stands now. A row's refusal line
+  // answered from its own buttons sends it to the row itself, the line it was on being gone.
+  const afterEdit = useRef<
+    | {
+        readonly itemId: string;
+        readonly column: EditableColumn;
+        readonly then: 'focus' | 'show';
+      }
+    | { readonly itemId: string; readonly then: 'row' }
+    | null
+  >(null);
   useLayoutEffect(() => {
     const pending = afterEdit.current;
     if (pending === null) return;
     afterEdit.current = null;
     const at = lineIndex.get(pending.itemId);
     if (at === undefined) return;
-    if (pending.then === 'focus') handle.current?.focusCell(at, pending.column);
+    if (pending.then === 'row') handle.current?.focusRow(at);
+    else if (pending.then === 'focus') handle.current?.focusCell(at, pending.column);
     else handle.current?.showRow(at);
   });
+  /** A row's refusal line answered from one of its buttons: the focus goes to the item's row, never the page's body. */
+  const answerLine =
+    (itemId: string, answer: () => void): (() => void) =>
+    (): void => {
+      afterEdit.current = { itemId, then: 'row' };
+      answer();
+    };
   /**
    * An editor closed: by Enter or Escape the focus goes back to its cell; Tab and Shift+Tab save and open the next or the
    * previous cell this person edits, on the next or the previous item's row past the row's ends; leaving it moves nothing.
@@ -1967,7 +1980,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                           height="small"
                           press="grown"
                           className="shrink-0 max-phone:order-last max-phone:h-touch"
-                          onClick={line.conflict.useMine}
+                          onClick={answerLine(line.stage.id, line.conflict.useMine)}
                         >
                           {t('projects.panel.useMine')}
                         </WorkButton>
@@ -1982,9 +1995,9 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                             : t('projects.list.conflict.keepTheirs')
                         }
                         className="text-pill-red-ink hover:bg-refusal-hover hover:text-pill-red-ink"
-                        onClick={() => {
+                        onClick={answerLine(line.stage.id, () => {
                           actions.dismissNote(line.stage.id);
-                        }}
+                        })}
                       />
                     </div>
                   </div>

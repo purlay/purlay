@@ -96,7 +96,7 @@ test.describe('the density of a project’s List and Board', () => {
 
     const rowHeight = async (): Promise<number> =>
       (await itemRow(page, 'Birinci iş').boundingBox())?.height ?? 0;
-    // A stage's heading: a white row 48 tall in every density, with no space above it (D-445, D-457).
+    // A stage's heading: a white row 48 tall in every density, with no space above it (D-445, D-458).
     const heading = async (): Promise<{ height: number; above: number }> =>
       await stageRow(page, 'Prepare').evaluate((row) => ({
         height: Math.round(row.getBoundingClientRect().height),

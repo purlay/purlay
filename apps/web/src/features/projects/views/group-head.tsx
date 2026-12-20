@@ -1,6 +1,6 @@
 /**
  * A group's heading in the List (D-445): the product's group pill with its count, then what its work comes to — how many are
- * late, its estimate, the share done — on its white row (D-457). The same heading is drawn in its row and, held under the column heads
+ * late, its estimate, the share done — on its white row (D-458). The same heading is drawn in its row and, held under the column heads
  * while its rows scroll, in the List's held copy (`sticky-group.tsx`).
  */
 import { memo } from 'react';
@@ -18,12 +18,12 @@ import type { GroupLine } from './tree-lines';
 import { SPANNING } from './tree-row';
 
 /**
- * The row every group and stage heading is at a desk (D-457, was a grey shelf on `table-group`): white as the rows, parted from
+ * The row every group and stage heading is at a desk (D-458, was a grey shelf on `table-group`): white as the rows, parted from
  * them by the same hairline, its pill and its quiet numbers saying it is a heading. Opaque, as the copy held under the column
  * heads (`sticky-group.tsx`) is drawn over the rows scrolling beneath it.
  */
 export const HEAD_BAND = 'border-b-hairline border-table-divider bg-table-surface';
-/** A heading's numbers at a desk stand 16 apart (D-457); a phone's keep their 12 (plan PR 10). */
+/** A heading's numbers at a desk stand 16 apart (D-458); a phone's keep their 12 (plan PR 10). */
 export const HEAD_META_GAP = 'gap-4 max-phone:gap-3';
 
 /**

@@ -79,7 +79,7 @@ export const ListTotalsRow = memo(function ListTotalsRow({
       data-list-totals=""
       style={ROW_GRID}
       className={cn(
-        // In the cells' voice (D-457): 13/400 in the secondary ink, the late ones red.
+        // In the cells' voice (D-458): 13/400 in the secondary ink, the late ones red.
         'grid h-full items-stretch text-control font-normal text-ink-secondary tabular-nums',
         TABLE_HEAD_ABOVE,
       )}
@@ -98,7 +98,7 @@ export const ListTotalsRow = memo(function ListTotalsRow({
               column === 'check'
                 ? PINNED_BOX
                 : column === ITEM_COLUMN
-                  ? // Under Item's head, at the rows' key (D-457).
+                  ? // Under Item's head, at the rows' key (D-458).
                     cn(PINNED_ITEM, 'gap-1 pr-2 pl-8')
                   : end
                     ? 'justify-end pr-4 pl-2'

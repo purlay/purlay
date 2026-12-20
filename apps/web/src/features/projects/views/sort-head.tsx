@@ -25,7 +25,7 @@ const SORT_HEAD =
 const SORT_ZONE = 'flex h-full min-w-0 flex-1 items-center gap-1';
 
 /**
- * A head's column type (D-457): 14 px in the tertiary ink whether the head is sorted or hovered, 6 px from its words. Hidden
+ * A head's column type (D-458): 14 px in the tertiary ink whether the head is sorted or hovered, 6 px from its words. Hidden
  * from a screen reader: the head's name is its column's.
  */
 export const HeadGlyph = ({ name }: { readonly name: WorkGlyphName }): React.JSX.Element => (
@@ -34,7 +34,7 @@ export const HeadGlyph = ({ name }: { readonly name: WorkGlyphName }): React.JSX
 
 export interface SortHeadProps extends Omit<React.ComponentPropsWithoutRef<'div'>, 'onClick'> {
   readonly label: string;
-  /** The column's type before its words (D-457): hidden from a screen reader, which hears the label alone. */
+  /** The column's type before its words (D-458): hidden from a screen reader, which hears the label alone. */
   readonly glyph: WorkGlyphName;
   readonly sortKey: SortKey;
   readonly chain: TreeSort;

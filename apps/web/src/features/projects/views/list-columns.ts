@@ -22,7 +22,7 @@ import type { WorkGlyphName } from '../parts/work-glyph';
 export interface ListColumn {
   readonly key: string;
   readonly label: PlainKey;
-  /** What its head draws before its word, out of a screen reader's hearing (D-457): the kind of value the column holds. */
+  /** What its head draws before its word, out of a screen reader's hearing (D-458): the kind of value the column holds. */
   readonly glyph: WorkGlyphName;
   /**
    * The standard width (its `size-list-*` token, D-387: one number for the stylesheet and the code), and the narrowest and widest

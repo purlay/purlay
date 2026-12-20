@@ -237,7 +237,7 @@ describe('a group’s heading cell', () => {
     expect(compact.getByRole('gridcell').className).toContain('pt-7');
   });
 
-  test('at a desk it is a white row parted by the rows’ hairline, no grey shelf and no firmer rule, held or not (D-457)', async () => {
+  test('at a desk it is a white row parted by the rows’ hairline, no grey shelf and no firmer rule, held or not (D-458)', async () => {
     const after = await drawn(aGroup());
     const first = await drawn(aGroup({ title: 'First' }), { first: true });
     const held = await drawn(aGroup({ title: 'Held' }), { held: true });

@@ -1,7 +1,7 @@
 -- purlay: no-transaction
 -- chat/0024_notification_feed_index
 --
--- The notification feed (`inboxOf`, D-450) reads one person's notifications in one workspace newest first, ordered by
+-- The notification feed (`inboxOf`, D-455) reads one person's notifications in one workspace newest first, ordered by
 -- `created_at DESC, message_id DESC, id DESC` and paged by the row-value cursor `(created_at, message_id, id) < cursor`. No
 -- index carried that order: `idx_notifications_unread` has only `created_at`, and only for unread rows, so a page sorted every
 -- notification the person has. This one is the order itself, so a page reads its rows from the index in sequence and stops
@@ -14,7 +14,7 @@
 -- invalid. Waiting blocks no writer; a start that waits too long is ended and run again.
 --
 -- Nothing else is changed. `idx_notifications_unread` stays though this one starts with its columns: the feed's unread filter
--- reads from it only the unread rows, where this one would read and discard every read one (D-450).
+-- reads from it only the unread rows, where this one would read and discard every read one (D-455).
 --
 -- Undone by a later migration, never by editing this one: `DROP INDEX CONCURRENTLY IF EXISTS idx_notifications_feed`. The
 -- feed then sorts again; nothing is lost.

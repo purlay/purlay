@@ -111,7 +111,7 @@ describe('integration: the inbox', () => {
     });
   });
 
-  test('a page after a cursor is read from the feed index in its own order, with no sort (D-450)', async () => {
+  test('a page after a cursor is read from the feed index in its own order, with no sort (D-455)', async () => {
     await withRollback(async (db) => {
       const room = await aRoom(db, ['alice', 'bob']);
       await mentions(db, room, ['one', 'two', 'three']);

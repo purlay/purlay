@@ -1283,6 +1283,14 @@ export const en = {
   'audit.action.project.labels_changed': '{actor} renamed a project’s label from {from} to {to}',
   'audit.action.project.labelAdded': '{actor} added the label {name} to a project',
   'audit.action.project.labelDeleted': '{actor} deleted a project’s label {name}',
+  'audit.action.project.fields_changed': '{actor} renamed a project’s field from {from} to {to}',
+  'audit.action.project.fieldAdded': '{actor} added the field {name} to a project',
+  'audit.action.project.fieldDeleted': '{actor} deleted a project’s field {name}',
+  'audit.action.project.fieldOptionRenamed':
+    '{actor} renamed an option of a project’s field from {from} to {to}',
+  'audit.action.project.fieldOptionAdded': '{actor} added the option {name} to a project’s field',
+  'audit.action.project.fieldOptionDeleted':
+    '{actor} deleted the option {name} of a project’s field',
   'audit.action.project.types_changed': '{actor} changed a project’s types from {from} to {to}',
   'audit.action.project.lead_changed': '{actor} changed a project’s lead',
   'audit.action.saved_view.created': '{actor} shared a new view with a project: “{name}”',
@@ -1313,6 +1321,7 @@ export const en = {
   'audit.kind.project.key_changed': 'Project key changed',
   'audit.kind.project.statuses_changed': 'Project statuses changed',
   'audit.kind.project.labels_changed': 'Project labels changed',
+  'audit.kind.project.fields_changed': 'Project fields changed',
   'audit.kind.project.types_changed': 'Project types changed',
   'audit.kind.project.lead_changed': 'Project lead changed',
   'audit.kind.saved_view.created': 'Shared view made',

@@ -96,7 +96,7 @@ const keptKey = (key: SortKey): SavedViewSortKey | undefined =>
 export const definitionSort = (
   chain: TreeSort,
 ):
-  Record<string, never> | { readonly sort: SavedViewSortKey } | { readonly sorts: SavedSort[] } => {
+  Record<string, never> | { readonly sort: SavedSort['key'] } | { readonly sorts: SavedSort[] } => {
   const links = chain.flatMap((link): SavedSort[] => {
     const key = keptKey(link.key);
     return key === undefined ? [] : [{ key, dir: link.dir }];
@@ -125,9 +125,19 @@ export const chainOfDefinition = (definition: SavedViewDefinition): TreeSort => 
   return chain;
 };
 
-/** Whether a saved view's sort is drawn exactly: false only for a chain the List cuts short (`chainOfDefinition`). */
-export const drawsWholeSort = (definition: SavedViewDefinition): boolean =>
-  !('sorts' in definition) || chainOfDefinition(definition).length === definition.sorts.length;
+/**
+ * Whether a saved view's sort is drawn exactly: false for a chain the List cuts short (`chainOfDefinition`), and for a lone key it
+ * does not sort by, a project's own field (`f:` and its id, D-457) until the List sorts by fields.
+ */
+export const drawsWholeSort = (definition: SavedViewDefinition): boolean => {
+  if ('sorts' in definition)
+    return chainOfDefinition(definition).length === definition.sorts.length;
+  return (
+    definition.sort === undefined ||
+    definition.sort === 'manual' ||
+    chainOfDefinition(definition).length === 1
+  );
+};
 
 /** What a click on a head asks: the chain it makes, or that the chain is full and nothing was added. */
 export type HeadSort = { readonly chain: TreeSort } | { readonly full: true };

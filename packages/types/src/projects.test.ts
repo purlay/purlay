@@ -918,3 +918,97 @@ describe('a project’s labels (D-439)', () => {
     ).toBe(true);
   });
 });
+
+describe('a project’s own fields on an item and in its snapshot (D-457)', () => {
+  const OTHER = '01890a5d-ac96-774b-bcce-b302099a8058';
+
+  test('an item’s change names values by field id, each a value a field may take or null; nothing else', () => {
+    expect(
+      Value.Check(UpdateWorkItemRequest, {
+        fieldValues: { [ID]: 'Acme', [OTHER]: null },
+      }),
+    ).toBe(true);
+    for (const value of [12.5, true, false, [ID], [], '2027-02-28'])
+      expect({
+        value,
+        valid: Value.Check(UpdateWorkItemRequest, { fieldValues: { [ID]: value } }),
+      }).toEqual({
+        value,
+        valid: true,
+      });
+    for (const fieldValues of [
+      { acme: 'x' },
+      { [ID.toUpperCase()]: 'x' },
+      { [ID]: { nested: true } },
+      { [ID]: [ID, ID] },
+      { [ID]: 'x'.repeat(501) },
+      null,
+    ])
+      expect({ fieldValues, valid: Value.Check(UpdateWorkItemRequest, { fieldValues }) }).toEqual({
+        fieldValues,
+        valid: false,
+      });
+  });
+
+  test('a snapshot names the fields once and an item’s values by their places; the answers name them by id', () => {
+    const item = {
+      id: ID,
+      number: 1,
+      parentId: null,
+      depth: 1,
+      rank: 'V',
+      typeId: ID,
+      title: 'İş',
+      state: 'open',
+      priority: 'none',
+      statusId: ID,
+      assigneeId: null,
+      startsOn: null,
+      dueOn: null,
+      estimateMinutes: null,
+      remainingMinutes: null,
+      completedAt: null,
+      updatedAt: '2026-12-18T09:00:00.000Z',
+      updatedBy: null,
+      createdBy: null,
+      commentCount: 0,
+    };
+    const values = { '0': 'Acme', '1': 1250.5, '2': [1, 0], '3': true, '19': '2027-01-04' };
+    expect(Value.Check(SnapshotItem, { ...item, values })).toBe(true);
+    for (const key of ['-1', '01', '20x', 'a', '100'])
+      expect({
+        key,
+        valid: Value.Check(SnapshotItem, { ...item, values: { [key]: 'x' } }),
+      }).toEqual({
+        key,
+        valid: false,
+      });
+    expect(Value.Check(SnapshotItem, { ...item, values: { '0': false } })).toBe(false);
+    expect(
+      Value.Check(ProjectSnapshot, {
+        projectId: ID,
+        items: [{ ...item, values: { '0': [0] } }],
+        fields: [
+          {
+            id: ID,
+            name: 'Aşama',
+            kind: 'multi_select',
+            options: [{ id: OTHER, name: 'İlk', tone: 'blue' }],
+          },
+        ],
+      }),
+    ).toBe(true);
+    const answer = {
+      ...item,
+      body: '',
+      bodyFormat: 'plain',
+      createdAt: '2026-12-18T09:00:00.000Z',
+      projectId: ID,
+      labelIds: [],
+      fieldValues: { [ID]: 'Acme', [OTHER]: [ID] },
+    };
+    expect(Value.Check(LabelledWorkItem, answer)).toBe(true);
+    expect(Value.Check(ChangedWorkItem, { ...answer, previousUpdatedBy: null })).toBe(true);
+    expect(Value.Check(LabelledWorkItem, { ...answer, fieldValues: { [ID]: null } })).toBe(false);
+  });
+});

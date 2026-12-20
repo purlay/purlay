@@ -18,6 +18,21 @@ import {
   TYPES_PER_PROJECT_MAX,
   WorkItemPriority,
 } from './projects';
+import { FIELD_ID_TEXT, FIELD_OPTIONS_MAX, FIELDS_PER_PROJECT_MAX } from './projects-fields';
+
+/**
+ * A project's own field as a view names it (D-457 point 11): `f:` and the field's id, in a column, a hidden field, a sort key or a
+ * grouping. Additive: the built-in keys stay as they were. The server does not check that the field exists; a view naming one
+ * since deleted reads without it.
+ */
+export type FieldRef = `f:${string}`;
+export const FIELD_REF_PATTERN = `^f:${FIELD_ID_TEXT}$`;
+const FieldRefKey = /* @__PURE__ */ Type.Unsafe<FieldRef>(
+  /* @__PURE__ */ Type.String({ pattern: FIELD_REF_PATTERN }),
+);
+const FIELD_REF = /* @__PURE__ */ new RegExp(FIELD_REF_PATTERN);
+/** Whether a key a view keeps names a project's own field (`f:` and its id). */
+export const isFieldRef = (key: string): key is FieldRef => FIELD_REF.test(key);
 
 /** The shared views of one project: `409 SAVED_VIEWS_LIMIT` past it, as Asana's tabs are bounded. */
 export const SHARED_VIEWS_PER_PROJECT_MAX = 50;
@@ -124,6 +139,31 @@ const SavedDue = /* @__PURE__ */ Type.Union([
   /* @__PURE__ */ FromClient({ kind: /* @__PURE__ */ Type.Literal('none') }),
 ]);
 
+/**
+ * A clause on one of the project's own fields (D-457): the items whose select or multi-select ticks any of `options`, whose person
+ * is any of `people`, whose checkbox is ticked or not (`ticked`), or that hold a value of it or none (`empty`), for any kind.
+ */
+const SavedFieldClause = /* @__PURE__ */ Type.Union([
+  /* @__PURE__ */ FromClient({
+    field: Uuid,
+    options: /* @__PURE__ */ Type.Array(Uuid, {
+      minItems: 1,
+      maxItems: FIELD_OPTIONS_MAX,
+      uniqueItems: true,
+    }),
+  }),
+  /* @__PURE__ */ FromClient({
+    field: Uuid,
+    people: /* @__PURE__ */ Type.Array(Uuid, {
+      minItems: 1,
+      maxItems: SAVED_VIEW_ASSIGNEES_MAX,
+      uniqueItems: true,
+    }),
+  }),
+  /* @__PURE__ */ FromClient({ field: Uuid, ticked: /* @__PURE__ */ Type.Boolean() }),
+  /* @__PURE__ */ FromClient({ field: Uuid, empty: /* @__PURE__ */ Type.Boolean() }),
+]);
+
 /** The filter a view keeps, clause for clause More filters' (`ItemFilter`); `null` among the assignees is nobody. */
 const SavedFilter = /* @__PURE__ */ FromClient({
   statuses: /* @__PURE__ */ Type.Optional(
@@ -149,14 +189,32 @@ const SavedFilter = /* @__PURE__ */ FromClient({
   labels: /* @__PURE__ */ Type.Optional(
     /* @__PURE__ */ Type.Array(Uuid, { maxItems: LABELS_PER_PROJECT_MAX, uniqueItems: true }),
   ),
+  /**
+   * Clauses on the project's own fields (D-457), each narrowing the last, a field at most once: additive, as `blocked`. A clause
+   * naming a field since deleted reads as no clause.
+   */
+  fields: /* @__PURE__ */ Type.Optional(
+    /* @__PURE__ */ Type.Array(SavedFieldClause, {
+      minItems: 1,
+      maxItems: FIELDS_PER_PROJECT_MAX,
+      description: 'Each field at most once; a field twice is 400 VALIDATION_FAILED on definition.',
+    }),
+  ),
 });
 
-/** A field a view hides, orders or sizes, by the key the web gives its column or card field. */
-const FieldKey = /* @__PURE__ */ Type.String({ pattern: '^[a-z][A-Za-z]{0,31}$' });
+/**
+ * A field a view hides, orders or sizes, by the key the web gives its column or card field, or a project's own field by `f:` and
+ * its id (D-457).
+ */
+const FieldKey = /* @__PURE__ */ Type.String({
+  pattern: `^(?:[a-z][A-Za-z]{0,31}|f:${FIELD_ID_TEXT})$`,
+});
 
-const SavedSortKey = /* @__PURE__ */ Type.Union(
-  SAVED_VIEW_SORTS.map((sort) => /* @__PURE__ */ Type.Literal(sort)),
-);
+/** A sort key: one of the List's own, or a project's own field (D-457). */
+const SavedSortKey = /* @__PURE__ */ Type.Union([
+  ...SAVED_VIEW_SORTS.map((sort) => /* @__PURE__ */ Type.Literal(sort)),
+  FieldRefKey,
+]);
 
 /** One link of a chain of sorts: a key and its direction. */
 const SavedSort = /* @__PURE__ */ FromClient({
@@ -212,9 +270,10 @@ const DEFINITION_CLAUSES = {
   ),
   filter: /* @__PURE__ */ Type.Optional(SavedFilter),
   group: /* @__PURE__ */ Type.Optional(
-    /* @__PURE__ */ Type.Union(
-      SAVED_VIEW_GROUPS.map((group) => /* @__PURE__ */ Type.Literal(group)),
-    ),
+    /* @__PURE__ */ Type.Union([
+      ...SAVED_VIEW_GROUPS.map((group) => /* @__PURE__ */ Type.Literal(group)),
+      FieldRefKey,
+    ]),
   ),
   fields: /* @__PURE__ */ Type.Optional(
     /* @__PURE__ */ FromClient({
@@ -265,7 +324,8 @@ export type SavedViewDefinition = Static<typeof SavedViewDefinition>;
  * is generated from, whose vocabulary has no `multipleOf` or `maxProperties` (`apps/api/src/contract/bundle.ts`), and
  * `uniqueItems` compares whole objects, so `due asc` beside `due desc` passes it.
  */
-export type SavedViewDefinitionFault = 'sort-repeated' | 'width-off-step' | 'too-many-widths';
+export type SavedViewDefinitionFault =
+  'sort-repeated' | 'width-off-step' | 'too-many-widths' | 'field-clause-repeated';
 
 export const savedViewDefinitionFault = (
   definition: SavedViewDefinition,
@@ -278,6 +338,10 @@ export const savedViewDefinitionFault = (
   const widths = Object.values(definition.columns?.widths ?? {});
   if (widths.some((width) => width % SAVED_VIEW_COLUMN_WIDTH_STEP !== 0)) return 'width-off-step';
   if (widths.length > SAVED_VIEW_COLUMNS_MAX) return 'too-many-widths';
+  // One clause a field (D-457): two would say two filters of one field, which the shape's `uniqueItems` (whole objects) passes.
+  const clauses = definition.filter?.fields ?? [];
+  if (new Set(clauses.map((clause) => clause.field)).size !== clauses.length)
+    return 'field-clause-repeated';
   return null;
 };
 

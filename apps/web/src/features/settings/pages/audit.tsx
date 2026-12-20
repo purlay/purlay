@@ -507,6 +507,23 @@ export const AuditPage = (): React.JSX.Element => {
         if (to === '') return t('audit.action.project.labelDeleted', { actor, name: from });
         return t('audit.action.project.labels_changed', { actor, from, to });
       }
+      // A project's field, or an option of one, made, renamed or deleted (D-457): an option names its option's id beside its field's.
+      case 'project.fields_changed': {
+        const from = entry.metadata['from'] ?? '';
+        const to = entry.metadata['to'] ?? '';
+        const ofOption = (entry.metadata['option'] ?? '') !== '';
+        if (from === '')
+          return ofOption
+            ? t('audit.action.project.fieldOptionAdded', { actor, name: to })
+            : t('audit.action.project.fieldAdded', { actor, name: to });
+        if (to === '')
+          return ofOption
+            ? t('audit.action.project.fieldOptionDeleted', { actor, name: from })
+            : t('audit.action.project.fieldDeleted', { actor, name: from });
+        return ofOption
+          ? t('audit.action.project.fieldOptionRenamed', { actor, from, to })
+          : t('audit.action.project.fields_changed', { actor, from, to });
+      }
       // A project's shared view (D-377), named by the project's own words; a personal view is never recorded.
       case 'saved_view.created':
       case 'saved_view.deleted':

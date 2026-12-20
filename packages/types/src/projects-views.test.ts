@@ -16,6 +16,7 @@ import {
   SHARED_VIEWS_PER_PROJECT_MAX,
   SavedViewDefinition,
   UpdateSavedViewRequest,
+  isFieldRef,
   isStandardViewName,
   savedViewDefinitionBytes,
   savedViewName,
@@ -279,6 +280,63 @@ describe('a saved view’s definition (version 1)', () => {
         fault,
       });
     }
+  });
+
+  test('names a project’s own field as f: and its id in a column, a hidden field, a sort and a grouping, and filters by fields, still version 1 (D-457)', () => {
+    const field = `f:${ID}` as const;
+    expect(isFieldRef(field)).toBe(true);
+    for (const named of [`F:${ID}`, `f:${ID.toUpperCase()}`, 'f:', `f:${ID}x`, `x${field}`, 'due'])
+      expect({ named, ref: isFieldRef(named) }).toEqual({ named, ref: false });
+    const kept: SavedViewDefinition = {
+      v: 1,
+      sorts: [
+        { key: field, dir: 'desc' },
+        { key: 'due', dir: 'asc' },
+      ],
+      group: field,
+      fields: { hidden: [field, 'estimate'] },
+      columns: { order: ['title', field], widths: { [field]: 200 } },
+      filter: {
+        hideFinished: true,
+        fields: [
+          { field: ID, options: [ID] },
+          { field: '01890a5d-ac96-774b-bcce-b302099a8058', people: [ID] },
+          { field: '01890a5d-ac96-774b-bcce-b302099a8059', ticked: false },
+          { field: '01890a5d-ac96-774b-bcce-b302099a805a', empty: true },
+        ],
+      },
+    };
+    expect(Value.Check(SavedViewDefinition, kept)).toBe(true);
+    expect(savedViewDefinitionFault(kept)).toBeNull();
+    expect(Value.Check(SavedViewDefinition, { v: 1, sort: field })).toBe(true);
+    // Anything else that looks like a field, or a clause that says two things or nothing, is not a definition.
+    for (const definition of [
+      { v: 1, sort: `f:${ID.toUpperCase()}` },
+      { v: 1, group: 'f:status' },
+      { v: 1, fields: { hidden: ['f:not-an-id'] } },
+      { v: 1, columns: { order: [`g:${ID}`] } },
+      { v: 1, filter: { fields: [] } },
+      { v: 1, filter: { fields: [{ field: ID }] } },
+      { v: 1, filter: { fields: [{ field: ID, options: [] }] } },
+      { v: 1, filter: { fields: [{ field: ID, ticked: true, empty: false }] } },
+      { v: 1, filter: { fields: [{ field: ID, people: [null] }] } },
+    ])
+      expect({ definition, valid: Value.Check(SavedViewDefinition, definition) }).toEqual({
+        definition,
+        valid: false,
+      });
+    // One clause a field: the shape passes two (they are different objects), the fault refuses them.
+    const twice: SavedViewDefinition = {
+      v: 1,
+      filter: {
+        fields: [
+          { field: ID, ticked: true },
+          { field: ID, empty: false },
+        ],
+      },
+    };
+    expect(Value.Check(SavedViewDefinition, twice)).toBe(true);
+    expect(savedViewDefinitionFault(twice)).toBe('field-clause-repeated');
   });
 
   test('its size is the octets of its compact JSON, Turkish letters counted as two', () => {

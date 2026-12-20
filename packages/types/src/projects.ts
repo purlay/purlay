@@ -9,6 +9,14 @@ import { FromClient, Timestamp, User, Uuid } from './models';
 import { PROJECT_KEY_PATTERN, WORK_ITEM_KEY_PATTERN } from './projects-keys';
 import { RANK_PATTERN } from './projects-rank';
 import { StatusTone } from './projects-tones';
+import {
+  FIELD_ID_TEXT,
+  FIELDS_PER_PROJECT_MAX,
+  FieldValue,
+  FieldValueInput,
+  ProjectField,
+  SnapshotFieldValue,
+} from './projects-fields';
 
 /**
  * The limits of projects (D-364), one constant each and the one home of each number. Counts, not bytes, for D-254 §5's
@@ -267,6 +275,19 @@ export const WorkItem = /* @__PURE__ */ Type.Object({
 });
 export type WorkItem = Static<typeof WorkItem>;
 
+/** A field of the item's project, as an item's values are keyed: its id (D-457). */
+const FieldIdKey = /* @__PURE__ */ Type.String({ pattern: `^${FIELD_ID_TEXT}$` });
+
+/**
+ * The values an item holds, by field id (D-457): each `FieldValue` by its field's kind; a field with no value is absent, so an
+ * item with none holds `{}`. At most one a field of its project, `FIELDS_PER_PROJECT_MAX` in all.
+ */
+export const ItemFieldValues = /* @__PURE__ */ Type.Record(FieldIdKey, FieldValue, {
+  additionalProperties: false,
+  description: `At most ${String(FIELDS_PER_PROJECT_MAX)} values, one a field of the item's project.`,
+});
+export type ItemFieldValues = Static<typeof ItemFieldValues>;
+
 /**
  * `PATCH …/work-items/:itemId`'s answer: the item as it is now, and who had last changed it before this change
  * (`previousUpdatedBy`, `null` for nobody known). A change's own `updatedBy` is the caller, so it alone cannot say whose write
@@ -282,6 +303,8 @@ export const ChangedWorkItem = /* @__PURE__ */ Type.Object({
   labelIds: /* @__PURE__ */ Type.Optional(
     /* @__PURE__ */ Type.Array(Uuid, { maxItems: LABELS_PER_ITEM_MAX }),
   ),
+  /** As `LabelledWorkItem`'s: the item's values after the change (D-457). Sent and optional as `labelIds`. */
+  fieldValues: /* @__PURE__ */ Type.Optional(ItemFieldValues),
   previousUpdatedBy: /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
 });
 export type ChangedWorkItem = Static<typeof ChangedWorkItem>;
@@ -293,6 +316,11 @@ export type ChangedWorkItem = Static<typeof ChangedWorkItem>;
 export const LabelledWorkItem = /* @__PURE__ */ Type.Object({
   ...WorkItem.properties,
   labelIds: /* @__PURE__ */ Type.Array(Uuid, { maxItems: LABELS_PER_ITEM_MAX }),
+  /**
+   * The values it holds in its project's fields, by field id (D-457); `{}` for none, and in no project. Always sent by the
+   * server; optional so an answer of a server from before fields reads as one with none.
+   */
+  fieldValues: /* @__PURE__ */ Type.Optional(ItemFieldValues),
 });
 export type LabelledWorkItem = Static<typeof LabelledWorkItem>;
 
@@ -303,6 +331,9 @@ export type LabelledWorkItem = Static<typeof LabelledWorkItem>;
 export const WORK_ITEM_DUE_CURSOR_PATTERN =
   '^(?:[0-9]{4}-[0-9]{2}-[0-9]{2}|none)\\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
 const WorkItemDueCursor = /* @__PURE__ */ Type.String({ pattern: WORK_ITEM_DUE_CURSOR_PATTERN });
+
+/** A field's place in a snapshot's `fields`, as an item's `values` are keyed: `0` to `FIELDS_PER_PROJECT_MAX - 1`, no leading 0. */
+const FieldPlaceKey = /* @__PURE__ */ Type.String({ pattern: '^(?:0|[1-9][0-9]?)$' });
 
 /**
  * One item as a project's snapshot carries it (D-366, design §6.20, §6.25): what a view of the project draws and derives its
@@ -349,6 +380,16 @@ export const SnapshotItem = /* @__PURE__ */ Type.Object({
   labelRefs: /* @__PURE__ */ Type.Optional(
     /* @__PURE__ */ Type.Array(/* @__PURE__ */ Type.Integer({ minimum: 0 }), {
       maxItems: LABELS_PER_ITEM_MAX,
+    }),
+  ),
+  /**
+   * The values it holds, keyed by its field's place in the snapshot's `fields` (`"0"` the first), each compact
+   * (`SnapshotFieldValue`, D-457 point 7): read by its field's kind, never by its shape. Sent only for an item that holds one;
+   * none is no values.
+   */
+  values: /* @__PURE__ */ Type.Optional(
+    /* @__PURE__ */ Type.Record(FieldPlaceKey, SnapshotFieldValue, {
+      additionalProperties: false,
     }),
   ),
 });
@@ -464,6 +505,13 @@ export const ProjectSnapshot = /* @__PURE__ */ Type.Object({
    * with none; optional as `links`.
    */
   labels: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.Array(ProjectLabel)),
+  /**
+   * The project's own fields in its order, each with its options in theirs (D-457), which an item's `values` are keyed into by
+   * place. Sent by the server, empty for a project with none; optional as `links`.
+   */
+  fields: /* @__PURE__ */ Type.Optional(
+    /* @__PURE__ */ Type.Array(ProjectField, { maxItems: FIELDS_PER_PROJECT_MAX }),
+  ),
 });
 export type ProjectSnapshot = Static<typeof ProjectSnapshot>;
 
@@ -638,6 +686,18 @@ export const UpdateWorkItemRequest = /* @__PURE__ */ FromClient(
      */
     labelIds: /* @__PURE__ */ Type.Optional(
       /* @__PURE__ */ Type.Array(Uuid, { maxItems: LABELS_PER_ITEM_MAX, uniqueItems: true }),
+    ),
+    /**
+     * Values of the item's project's fields, by field id, only the fields named (D-457): a value as its field's kind takes it
+     * (`fieldValueFits`), and `null` clears any field (`false` a checkbox, `[]` a multi-select). Each a field of the project the
+     * item is in after the change, and each value one of its kind, else `400` on `fieldValues`; an item in no project holds none.
+     * A change of a value is a change of the item; a value given as it is changes nothing.
+     */
+    fieldValues: /* @__PURE__ */ Type.Optional(
+      /* @__PURE__ */ Type.Record(FieldIdKey, FieldValueInput, {
+        additionalProperties: false,
+        description: `At most ${String(FIELDS_PER_PROJECT_MAX)} fields; more is 400 VALIDATION_FAILED on fieldValues.`,
+      }),
     ),
     /**
      * The item's `updatedAt` as the caller read it: when it was changed since, the change is `409 WORK_ITEM_CHANGED` and lands

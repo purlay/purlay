@@ -13,6 +13,13 @@ import { Value } from '@sinclair/typebox/value';
 import { FromClient, Uuid } from './models';
 import { StatusTone } from './projects-tones';
 
+/**
+ * A field's id as text a pattern holds, as the `uuid` format reads it (lower case, PostgreSQL's text form): what an item's values
+ * are keyed by, and what a saved view's field reference (`f:` and the id) names. A pattern, not the format, as a record's keys and
+ * a reference's text take one.
+ */
+export const FIELD_ID_TEXT = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+
 /** The kinds a field is of, fixed when it is made (D-457 point 2). */
 export const FIELD_KINDS = [
   'text',

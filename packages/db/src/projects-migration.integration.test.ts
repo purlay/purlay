@@ -2902,6 +2902,7 @@ describe('integration: ideas and bugs, their decisions and the work they became 
           'idx_ideas_author',
           'idx_ideas_decided_by',
           'idx_ideas_later',
+          'idx_ideas_merged_into',
           'idx_ideas_scored_by',
           'uq_ideas_source_message',
         ]);
@@ -2953,7 +2954,7 @@ describe('integration: ideas and bugs, their decisions and the work they became 
             (_, row) => idea(db, row),
           ),
         ).toEqual([]);
-        expect(await refusal(bug(db, { number: 7 }))).toBe('none');
+        expect(await refusal(bug(db, { number: 7, steps: ['ş'.repeat(500)] }))).toBe('none');
         expect(
           await refusal(
             bug(db, {
@@ -2987,6 +2988,9 @@ describe('integration: ideas and bugs, their decisions and the work they became 
           ['an unknown severity on a bug', { kind: 'bug', severity: 'urgent' }],
           ['a bug with no steps listed', { kind: 'bug', steps: [] }],
           ['a bug with 21 steps', { kind: 'bug', steps: Array.from({ length: 21 }, () => 'Adım') }],
+          ['an empty step', { kind: 'bug', steps: ['Aç', ''] }],
+          ['a step that is NULL', { kind: 'bug', steps: ['Aç', null] }],
+          ['a step of 501 characters', { kind: 'bug', steps: ['ş'.repeat(501)] }],
           ['a chat idea without its message', { source: 'chat' }],
           ['a message on an idea not from chat', { source_message_id: MESSAGE }],
           ['an impact of 4', { ...scored, impact: 4 }],
@@ -3067,6 +3071,8 @@ describe('integration: ideas and bugs, their decisions and the work they became 
               ['a to-value of 41 characters', event({ to_value: 'ş'.repeat(41) })],
               ['an empty reason', event({ reason: '' })],
               ['a reason of 501 characters', event({ reason: 'ş'.repeat(501) })],
+              ['an undo state on a capture', event({ undo_state: { votes: [] } })],
+              ['an undo state on a merge into', event({ kind: 'merged_into', undo_state: {} })],
             ],
             (_, row) => insert(db, 'idea_events', row),
           ),
@@ -3113,6 +3119,62 @@ describe('integration: ideas and bugs, their decisions and the work they became 
         expect(await next()).toBe(1);
         expect(await next()).toBe(2);
         expect(await next()).toBe(3);
+      } finally {
+        await db.destroy();
+      }
+    },
+    MIGRATING_MS,
+  );
+
+  test(
+    'deleting an idea, or a workspace’s ideas, finds the ideas merged into it by an index, not by reading the table',
+    async () => {
+      const db = await scratch();
+      try {
+        await migrated(db, setsNamedBy('chat,projects'));
+        const workspaces = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+        for (const [index, id] of workspaces.entries())
+          await sql`insert into workspaces (id, name, slug)
+              values (${id}, ${`Ölçüm ${String(index)}`}, ${`olcum-0030-${String(index)}`})`.execute(
+            db,
+          );
+        // Three thousand ideas in each, a third of them merged into the one before: a table large enough that reading it
+        // costs more than looking its key up.
+        await sql`insert into ideas (id, workspace_id, number, kind, title, source)
+            select gen_random_uuid(), w.id, n, 'idea', 'Fikir ' || n, 'web'
+              from unnest(${workspaces}::uuid[]) as w(id) cross join generate_series(1, 3000) as n`.execute(
+          db,
+        );
+        await sql`update ideas as merged set status = 'merged', merged_into_id = kept.id
+              from ideas as kept
+             where kept.workspace_id = merged.workspace_id and kept.number = merged.number - 1
+               and merged.number % 3 = 0`.execute(db);
+        await sql`analyze ideas`.execute(db);
+
+        const scansOfIdeas = async (): Promise<number> => {
+          await sql`select pg_stat_force_next_flush()`.execute(db);
+          const { rows } = await sql<{ scans: string }>`
+            select seq_scan::text as scans from pg_stat_user_tables
+             where schemaname = current_schema() and relname = 'ideas'`.execute(db);
+          return Number(rows[0]?.scans);
+        };
+
+        // One idea nothing was merged into: the key's check looks for its merged ones.
+        const alone = await sql<{ id: string }>`
+          select id from ideas where workspace_id = ${workspaces[0]} and number = 3000`.execute(db);
+        const before = await scansOfIdeas();
+        await sql`delete from ideas where id = ${alone.rows[0]?.id}`.execute(db);
+        expect(await scansOfIdeas()).toBe(before);
+
+        // A workspace's whole set goes by the cascade, the purge's last step, and each row's check is a lookup too.
+        const beforeCascade = await scansOfIdeas();
+        await sql`delete from workspaces where id = ${workspaces[1]}`.execute(db);
+        // The cascade reads the third of the table it removes once; without `idx_ideas_merged_into` each of the 3,000 rows
+        // it removes would read the whole table (3,002 scans measured), so what is held is that scans do not follow the rows.
+        expect((await scansOfIdeas()) - beforeCascade).toBeLessThan(10);
+        const left = await sql<{ n: string }>`
+          select count(*)::text as n from ideas where workspace_id = ${workspaces[1]}`.execute(db);
+        expect(left.rows[0]?.n).toBe('0');
       } finally {
         await db.destroy();
       }

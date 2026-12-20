@@ -19,7 +19,11 @@
 --   * `idea_work_items`: the work an idea became; a work item belongs to at most one idea.
 --   * Every row names its idea with the idea's workspace (`(workspace_id, id)` below) and a work item with its own
 --     (`(workspace_id, id)` of `0007`), so a row of another workspace is unrepresentable. Every key leads with a column an index
---     leads with (the `0009` rule), so a cascade or a key's check never scans the table.
+--     leads with (the `0009` rule), so a cascade or a key's check never scans the table: that includes `ideas`' own merge key,
+--     read from the side of the idea merged into (`idx_ideas_merged_into`), which a delete of an idea or a workspace's ideas
+--     looks up for every row it removes. `projects-migration.integration.test.ts` holds it by counting scans.
+--   * A bug's steps are held to the array's size and to each step (1 to 500 characters, never NULL) by one IMMUTABLE function,
+--     `idea_steps_are_lines`, since a CHECK cannot read the elements of an array itself.
 --
 -- Locks: every table is new, so only the keys that point at an existing table touch it: `SHARE ROW EXCLUSIVE` on `workspaces`,
 -- `users` and `work_items` until the file commits. A make, change or delete of a workspace, an account or an item waits for the
@@ -36,8 +40,15 @@
 --   DROP TABLE IF EXISTS idea_votes;
 --   DROP TABLE IF EXISTS ideas;
 --   DROP TABLE IF EXISTS idea_counters;
+--   DROP FUNCTION IF EXISTS idea_steps_are_lines(TEXT[]);
 
 SET LOCAL lock_timeout = '10s';
+
+-- A CHECK cannot read the elements of an array, so the steps' rule is a function of the array alone: each step is 1 to 500
+-- characters, as `IDEA_STEP_MAX` says, and none is NULL. IMMUTABLE, so a constraint may use it.
+CREATE FUNCTION idea_steps_are_lines(steps TEXT[]) RETURNS BOOLEAN
+    LANGUAGE sql IMMUTABLE PARALLEL SAFE
+    RETURN NOT EXISTS (SELECT 1 FROM unnest(steps) AS step WHERE step IS NULL OR char_length(step) NOT BETWEEN 1 AND 500);
 
 CREATE TABLE idea_counters (
     workspace_id UUID PRIMARY KEY REFERENCES workspaces(id) ON DELETE CASCADE,
@@ -53,7 +64,7 @@ CREATE TABLE ideas (
     note              TEXT CHECK (note IS NULL OR char_length(note) BETWEEN 1 AND 10000),
     severity          TEXT CHECK (severity IN ('low', 'medium', 'high', 'critical')),   -- NULL: Belirtilmedi
     environment       TEXT CHECK (environment IS NULL OR char_length(environment) BETWEEN 1 AND 200),
-    steps             TEXT[] CHECK (steps IS NULL OR cardinality(steps) BETWEEN 1 AND 20),
+    steps             TEXT[] CHECK (steps IS NULL OR (cardinality(steps) BETWEEN 1 AND 20 AND idea_steps_are_lines(steps))),
     expected          TEXT CHECK (expected IS NULL OR char_length(expected) BETWEEN 1 AND 1000),
     actual            TEXT CHECK (actual IS NULL OR char_length(actual) BETWEEN 1 AND 1000),
     source            TEXT NOT NULL CHECK (source IN ('web', 'phone', 'chat', 'share', 'cli', 'agent')),
@@ -96,8 +107,10 @@ CREATE TABLE ideas (
 CREATE INDEX idx_ideas_author ON ideas(author_id) WHERE author_id IS NOT NULL;
 CREATE INDEX idx_ideas_scored_by ON ideas(scored_by) WHERE scored_by IS NOT NULL;
 CREATE INDEX idx_ideas_decided_by ON ideas(decided_by) WHERE decided_by IS NOT NULL;
--- What `return:later` reads every quarter hour.
-CREATE INDEX idx_ideas_later ON ideas(revisit_on) WHERE decision = 'later';
+-- What `return:later` reads every quarter hour, a workspace at a time.
+CREATE INDEX idx_ideas_later ON ideas(workspace_id, revisit_on) WHERE decision = 'later';
+-- The merge key's own side: deleting an idea, or a workspace's ideas, looks for the ideas merged into it by this index.
+CREATE INDEX idx_ideas_merged_into ON ideas(workspace_id, merged_into_id) WHERE merged_into_id IS NOT NULL;
 -- One idea a message: a second "Fikre dönüştür" on it finds this one (the API answers 200 with it).
 CREATE UNIQUE INDEX uq_ideas_source_message ON ideas(workspace_id, source_message_id) WHERE source_message_id IS NOT NULL;
 
@@ -165,6 +178,8 @@ CREATE TABLE idea_events (
     -- it added to the kept idea. Only on decided, decision_changed, reconsidered and merged_from.
     undo_state    JSONB,
     dedupe_key    TEXT UNIQUE,                                -- 'returned:<idea>:<day>', 'shipped:<idea>'
+    CONSTRAINT idea_events_undo_state_kinds CHECK (undo_state IS NULL
+        OR kind IN ('decided', 'decision_changed', 'reconsidered', 'merged_from')),
     CONSTRAINT idea_events_idea_fkey FOREIGN KEY (workspace_id, idea_id) REFERENCES ideas(workspace_id, id) ON DELETE CASCADE
 );
 CREATE INDEX idx_idea_events_idea ON idea_events(idea_id, occurred_at);

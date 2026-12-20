@@ -14,6 +14,9 @@ import { WorkGlyph } from './work-glyph';
 
 const CHIP =
   'inline-flex h-pill-sm shrink-0 cursor-default items-center gap-1 rounded-chip pr-1-75 pl-2 text-fine font-medium whitespace-nowrap';
+/** The List's quiet look (D-457): the glyph and its words in their ink, no tint and no edge, so a row's one capsule is its status. */
+const PLAIN =
+  'inline-flex h-pill-sm shrink-0 cursor-default items-center gap-1 text-fine font-medium whitespace-nowrap';
 
 /** The data attribute a Blocked chip carries its item's id in, which the one tooltip reads. */
 const TIP_ATTRIBUTE = 'data-blocked-tip';
@@ -23,12 +26,15 @@ export const BlockedChip = ({
   itemId,
   count,
   short = false,
+  plain = false,
   className,
 }: {
   readonly itemId: string;
   readonly count: number;
   /** Its lock and its count alone, where a compact card has no room for the word (Board design v1). */
   readonly short?: boolean;
+  /** The List's quiet look: no tint and no edge (D-457). */
+  readonly plain?: boolean;
   readonly className?: string;
 }): React.JSX.Element => {
   const { t, format } = useI18n();
@@ -38,9 +44,13 @@ export const BlockedChip = ({
       {...{ [TIP_ATTRIBUTE]: itemId }}
       data-chip="blocked"
       className={cn(
-        CHIP,
-        'bg-pill-red-bg text-pill-red-ink inset-ring inset-ring-pill-red-edge',
-        short && 'px-1',
+        plain
+          ? cn(PLAIN, 'text-pill-red-ink')
+          : cn(
+              CHIP,
+              'bg-pill-red-bg text-pill-red-ink inset-ring inset-ring-pill-red-edge',
+              short && 'px-1',
+            ),
         className,
       )}
     >
@@ -57,11 +67,14 @@ export const BlockedChip = ({
 export const BlocksChip = ({
   count,
   short = false,
+  plain = false,
   className,
 }: {
   readonly count: number;
   /** Its glyph and its count alone, on a compact card. */
   readonly short?: boolean;
+  /** The List's quiet look: no edge, the tertiary ink (D-457). */
+  readonly plain?: boolean;
   readonly className?: string;
 }): React.JSX.Element => {
   const { t, format } = useI18n();
@@ -70,15 +83,17 @@ export const BlocksChip = ({
       aria-hidden="true"
       data-chip="blocks"
       className={cn(
-        CHIP,
-        'text-ink-secondary inset-ring inset-ring-pill-neutral-edge',
-        short && 'px-1',
+        plain
+          ? cn(PLAIN, 'font-normal text-ink-tertiary')
+          : cn(CHIP, 'text-ink-secondary inset-ring inset-ring-pill-neutral-edge', short && 'px-1'),
         className,
       )}
     >
       <WorkGlyph name="blocks" size="xs" />
       {short ? null : t('projects.chip.blocks')}
-      <span className="pl-0-5 font-semibold tabular-nums">{format.number(count)}</span>
+      <span className={cn('pl-0-5 tabular-nums', !plain && 'font-semibold')}>
+        {format.number(count)}
+      </span>
     </span>
   );
 };

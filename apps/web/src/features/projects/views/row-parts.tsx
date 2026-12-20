@@ -263,7 +263,7 @@ export const Person = ({
   if (person === undefined)
     return <span className="truncate text-ink-tertiary">{t('projects.work.former')}</span>;
   return (
-    <span className="flex min-w-0 items-center gap-2 text-ink">
+    <span className="flex min-w-0 items-center gap-2 text-control font-normal text-ink-secondary">
       <Face
         name={person.displayName}
         username={person.username}

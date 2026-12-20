@@ -277,6 +277,38 @@ describe('a row that leaves what is shown', () => {
   });
 });
 
+describe('an empty cell (D-457)', () => {
+  /** What a cell draws for the eye (its hint, shown under the pointer) and what a screen reader is given. */
+  const emptyOf = (cell: HTMLElement): { readonly hint: string | null; readonly said: string } => ({
+    hint: cell.querySelector('[aria-hidden="true"]')?.textContent ?? null,
+    said: [...cell.childNodes]
+      .filter(
+        (node) => !(node instanceof HTMLElement && node.getAttribute('aria-hidden') === 'true'),
+      )
+      .map((node) => node.textContent)
+      .join(''),
+  });
+
+  test('draws no dash: who may fill it gets a hint, and a screen reader hears what it lacks', async () => {
+    const world = await open({ path: '?cols=assignee,start,priority,estimate' });
+    const row = rowOf(world, 'Raf montajı');
+    expect(row.textContent).not.toContain('—');
+    expect(emptyOf(cellOf(row, 'assignee'))).toEqual({ hint: 'Assign', said: 'Nobody' });
+    expect(emptyOf(cellOf(row, 'start'))).toEqual({ hint: 'Pick a date', said: 'No start date' });
+    expect(emptyOf(cellOf(row, 'priority'))).toEqual({ hint: 'Set priority', said: 'No priority' });
+    expect(emptyOf(cellOf(row, 'estimate'))).toEqual({ hint: 'Add', said: 'No estimate' });
+    await leave(world);
+  });
+
+  test('offers a guest, who changes nothing, no hint, and still names the blank', async () => {
+    const world = await open({ path: '?cols=assignee,start,priority,estimate', guest: true });
+    const row = rowOf(world, 'Raf montajı');
+    expect(emptyOf(cellOf(row, 'start'))).toEqual({ hint: null, said: 'No start date' });
+    expect(emptyOf(cellOf(row, 'priority'))).toEqual({ hint: null, said: 'No priority' });
+    await leave(world);
+  });
+});
+
 describe('the focus on a cell', () => {
   const MANY = 3_000;
   const many = [

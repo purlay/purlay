@@ -278,6 +278,32 @@ const PRIORITY_HUE: Readonly<Record<Exclude<WorkItemPriority, 'none' | 'urgent'>
   low: 'neutral',
 };
 
+/**
+ * A priority as the List's cell says it (D-457): its bars in its hue's dot colour and its word in the cell's secondary ink, no
+ * badge, so a row holds one capsule (its status); urgent the red square with "!" and its word in the red ink. None is no mark:
+ * the cell says it to a screen reader. The Board, My work and the panel keep the badge (`PriorityMark`).
+ */
+export const PriorityWord = ({
+  priority,
+  label,
+}: {
+  readonly priority: Exclude<WorkItemPriority, 'none'>;
+  readonly label: string;
+}): React.JSX.Element =>
+  priority === 'urgent' ? (
+    <span className="inline-flex min-w-0 items-center gap-1-5 font-medium text-pill-red-ink">
+      <PriorityGlyph priority="urgent" />
+      <span className="truncate">{label}</span>
+    </span>
+  ) : (
+    <span className="inline-flex min-w-0 items-center gap-1-5 text-ink-secondary">
+      <span className={cn('inline-flex shrink-0', DOT_TEXT[PRIORITY_HUE[priority]])}>
+        <PriorityGlyph priority={priority} hue={PRIORITY_HUE[priority]} />
+      </span>
+      <span className="truncate">{label}</span>
+    </span>
+  );
+
 /** A priority's hue: its badge's, and red for urgent, whose badge is solid. */
 export const priorityHue = (priority: Exclude<WorkItemPriority, 'none'>): Hue =>
   priority === 'urgent' ? 'red' : PRIORITY_HUE[priority];

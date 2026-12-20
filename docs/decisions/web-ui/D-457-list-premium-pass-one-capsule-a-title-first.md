@@ -34,8 +34,8 @@ conflict note, the phone's card, the docs); each adds its line here.
 - **B, a white head with column rules and soft tags:** the column lines are the look the owner refused as a default in D-390,
   and its tags dropped the pills' edge D-418 relies on.
 - **A box shown only under the pointer, as Notion does:** the owner asked for it always visible (D-383).
-- **Restyling the shared marks in place:** `PriorityMark`, `LabelChip` and the Blocked chips are the Board's, My work's and
-  the panel's too; the List takes its own quieter variants.
+- **Restyling the shared marks in place:** `PriorityMark` and the Blocked chips are the Board's, My work's and the panel's
+  too; the List takes its own quieter variants. The label chip was the List's alone, so it is gone, not kept beside its mark.
 - **"—" in every empty cell (#2025's first idea):** a column of dashes is noise the eye reads; blank with a hint and a spoken
   name says the same with nothing to read.
 

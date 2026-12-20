@@ -20,6 +20,9 @@ export const ITEMS = 5_000;
 export const WORLD_ITEMS = { large: ITEMS, typical: 300 } as const;
 /** The Calendar's month (D-406): this many items, each dated inside one month, which is what the Calendar opens on. */
 export const CALENDAR_ITEMS = 1_000;
+/** The labelled world (D-439): as the snapshot's volume test, a project's full palette with every item wearing three. */
+const LABELS = 100;
+const LABELS_EACH = 3;
 
 /** The two speeds and the frame lines at each (D-369). */
 export const PROFILES = [
@@ -42,6 +45,8 @@ export const FIRST_OPEN_MS = 500;
 /** How long after the first rows are drawn the first opening is clicked. */
 export const LOOK_BEFORE_ACTING_MS = 1_000;
 export const SWITCH_CACHED_MS = 150;
+/** A cell's editor opened by F2 or Enter, its field drawn and focused, to its frame (D-448, spec §8). */
+export const EDITOR_MS = 100;
 /** Where the List keeps the branches a person left open (`project-work.ts`). */
 export const EXPANDED_KEY = 'purlay.projects.expanded.';
 
@@ -89,11 +94,12 @@ const seedLargeProject = (
   spread = 1,
   inMonth = false,
   shape: keyof typeof WORLD_ITEMS = 'large',
+  labelled = false,
 ): string => {
   const script = `
     const { createDatabase, sql } = await import('./packages/db/src/index.ts');
-    const { aProjectWorld, PROJECT_WORLDS } = await import('./apps/api/src/testing/projects-volume.ts');
-    const [workspaceId, ownerId, links, dated, spread, shape, ...people] = process.argv.slice(1);
+    const { aLabelSet, aProjectWorld, PROJECT_WORLDS } = await import('./apps/api/src/testing/projects-volume.ts');
+    const [workspaceId, ownerId, links, dated, spread, shape, labelled, ...people] = process.argv.slice(1);
     const calendarItems = ${String(CALENDAR_ITEMS)};
     const database = createDatabase({ connectionString: process.env.DATABASE_URL, poolSize: 1 });
     try {
@@ -136,6 +142,8 @@ const seedLargeProject = (
                 else date_trunc('month', current_date)::date + (ranked.at % 28)::int - (ranked.at % 4)::int end
             from ranked where item.id = ranked.id and ranked.at <= \${sql.lit(calendarItems)}\`.execute(tx);
         }
+        // The labelled run (D-439): the volume test's palette, a hundred labels, every item wearing three.
+        if (labelled === 'labelled') await aLabelSet(tx, made, ${String(LABELS)}, ${String(LABELS_EACH)});
         return made;
       });
       console.log(JSON.stringify({ projectId: world.projectId, items: world.items }));
@@ -155,6 +163,7 @@ const seedLargeProject = (
       dated ? (inMonth ? 'month' : 'dated') : 'due-only',
       String(spread),
       shape,
+      labelled ? 'labelled' : 'bare',
       personId,
     ],
     {
@@ -380,6 +389,7 @@ export const aLargeWorld = async (
   spread = 1,
   inMonth = false,
   shape: keyof typeof WORLD_ITEMS = 'large',
+  labelled = false,
 ): Promise<{
   page: Page;
   slug: string;
@@ -401,6 +411,7 @@ export const aLargeWorld = async (
     spread,
     inMonth,
     shape,
+    labelled,
   );
   return {
     page: await person.page(),

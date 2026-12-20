@@ -822,6 +822,7 @@ describe('the measurements in shards (#1713)', () => {
       'projects-timeline-cpu4',
       'projects-timeline-links-cpu4',
       'projects-calendar-cpu4',
+      'projects-list-labels-cpu4',
     ])
       expect(shardOfFile(file), file).toBe(3);
     for (const measure of SHARDED_MEASURES)

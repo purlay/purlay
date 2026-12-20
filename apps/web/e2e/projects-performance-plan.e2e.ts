@@ -1,18 +1,24 @@
 /**
  * The projects' browser budgets that are not the List's or the Board's (`projects-performance.e2e.ts` has those, and says what
  * a figure is and how it is held): the Timeline and the Calendar on the project of 5 000 items, a full Board column of the
- * typical project of 300 items, and the New item split. A file of its own so that it is a measuring shard of its own
- * (`MEASURING_SHARDS`, `playwright.config.ts`); every measurement is written under the name it always was.
+ * typical project of 300 items, the New item split, and the List with Labels shown. A file of its own so that it is a
+ * measuring shard of its own (`MEASURING_SHARDS`, `playwright.config.ts`); every measurement is written under the name it
+ * always was.
  *
  * - On the typical project of 300 items, whose To do column of over a hundred cards is drawn whole (not windowed), **a card
  *   hovered, pressed, picked up, carried over the next column and put back with Escape**: no long task over the line of
  *   each speed, and the carry's frames under it.
+ * - At 4×, the List with **Labels shown** on a world whose every item wears three of a hundred labels (D-439): its scroll held
+ *   to the List's frame lines, a labels editor opened ≤ 100 ms to its frame, and the List grouped by label no more than a
+ *   quarter slower to its frame than grouped by priority, the two measured turn about on the same List. Here rather than
+ *   beside the List's own runs: the second shard's pass, measured again and then against main, is near its job's limit.
  */
 import { expect, test } from './fixtures';
 import {
   aLargeWorld,
   arm,
   CALENDAR_ITEMS,
+  EDITOR_MS,
   EXPANDED_KEY,
   FIRST_OPEN_MS,
   fling,
@@ -503,4 +509,154 @@ test.describe('the New item split on a project of 5 000 items (buttons v1 §9)',
       framesUnderTheLine(numbers.split, profile, 'New item split');
     });
   }
+});
+
+/** The labelled List (D-439): Labels shown first after Item, at its own width, so the cell the keys reach first is it. */
+const LABELS_SHOWN = 'cols=labels,status,assignee,due,priority';
+/**
+ * Grouped by label, against grouped by priority on the same List in the same run: a hundred and one groups to five, so up to
+ * a quarter slower. Held side by side rather than to the List test's grouping line, measured on its sorted List.
+ */
+const LABEL_GROUPING_FACTOR = 1.25;
+/** The one speed the labelled List is measured at: 4×, where the lines are. */
+const LABELS_PROFILE = PROFILES.find((profile) => profile.cpu === 4);
+
+test.describe('the List with Labels shown on a project of 5 000 items (D-439)', () => {
+  test.use({ reducedMotion: 'no-preference' });
+
+  test.beforeEach(({ page }, info) => {
+    test.skip(
+      onEngine(info, 'webkit', 'firefox'),
+      'the CPU is slowed through a CDP session, which only Chromium has',
+    );
+    test.skip(isNarrow(page), 'the budgets do not depend on the width; measured at the wide one');
+  });
+
+  test('at 4× CPU, every item wearing three of a hundred labels: scrolling every branch open, a labels editor opened, grouped by label beside priority', async ({
+    newcomer,
+    world,
+  }, info) => {
+    test.setTimeout(240_000);
+    if (LABELS_PROFILE === undefined) throw new Error('PROFILES has no 4× speed');
+    const profile = LABELS_PROFILE;
+    const { page, slug, projectId, client, workspaceId } = await aLargeWorld(
+      newcomer,
+      world.database,
+      0,
+      false,
+      1,
+      false,
+      'large',
+      true,
+    );
+    const items = await snapshotOf(client, workspaceId, projectId);
+    const parents = new Set(items.map((item) => item.parentId).filter((id) => id !== null));
+    await watchInputs(page);
+    await page.addInitScript(
+      ({ key, open }) => {
+        localStorage.setItem(key, JSON.stringify(open));
+      },
+      { key: EXPANDED_KEY + projectId, open: [...parents] },
+    );
+    const cdp = await page.context().newCDPSession(page);
+    await slowed(cdp, profile.cpu);
+    await page.goto(`/w/${slug}/projects/p/${projectId}?${LABELS_SHOWN}`);
+    const grid = page.getByRole('main').getByRole('treegrid');
+    await expect(grid.locator('[data-item-row] [data-cell="labels"]').first()).toBeVisible({
+      timeout: 30_000,
+    });
+    await page.waitForTimeout(LOOK_BEFORE_ACTING_MS);
+    const refresh = await refreshInterval(page);
+
+    const scrolled = await framesWhile(page, async () => {
+      await fling(page, '[role="treegrid"]');
+    });
+
+    // A labels editor opened by Enter from its cell, ten rows down the column, closed by Escape between; each turn waits for
+    // the focus on its row's cell, and the List is let settle after a close, as the List's own editor turns are.
+    await grid.evaluate((element) => {
+      element.scrollTop = 0;
+    });
+    const firstRow = grid.locator('[data-item-row]').first();
+    await firstRow.focus();
+    const firstIndex = Number(await firstRow.getAttribute('aria-rowindex'));
+    for (let step = 0; step < 4; step++) {
+      const at = await page.evaluate(() => document.activeElement?.getAttribute('data-cell'));
+      if (at === 'labels') break;
+      await page.keyboard.press('ArrowRight');
+    }
+    const editorOpen: Latency[] = [];
+    for (let turn = 0; turn < 10; turn++) {
+      const cell = page.locator(
+        `[role="row"][aria-rowindex="${String(firstIndex + turn)}"] [data-cell="labels"]`,
+      );
+      await expect(cell).toBeFocused();
+      await arm(page, '[data-cell-editor] [role="listbox"]');
+      await page.keyboard.press('Enter');
+      editorOpen.push(await taken(page));
+      await page.keyboard.press('Escape');
+      await expect(page.locator('[data-cell-editor]')).toHaveCount(0);
+      await expect(cell).toBeFocused();
+      await page.waitForTimeout(150);
+      await page.keyboard.press('ArrowDown');
+    }
+
+    // Grouped by label (each item under its first: a hundred groups and No label) and, turn about on the same List, by
+    // priority, each from status, five times each. Measured side by side, a busy machine slows both alike.
+    await page.keyboard.press('Escape');
+    const byLabel: Latency[] = [];
+    const byPriority: Latency[] = [];
+    const groupButton = page.getByRole('main').getByRole('button', { name: /^Group\b/ });
+    const groupBy = async (name: RegExp, into: Latency[] | null): Promise<void> => {
+      const was = await grid.locator('[data-group-row]').first().getAttribute('data-group-row');
+      await groupButton.click();
+      const choice = page.getByRole('menuitemradio', { name });
+      await expect(choice).toBeVisible();
+      await arm(page, `[data-group-row="${String(was)}"]`, null, '', true);
+      await choice.click();
+      const latency = await taken(page);
+      into?.push(latency);
+      await expect(page.getByRole('menu')).toBeHidden();
+      // Settled between measures, as the List's grouping turns are.
+      await page.waitForTimeout(250);
+    };
+    await groupButton.click();
+    await page.getByRole('menuitemradio', { name: 'Status' }).click();
+    await expect(grid.locator('[data-group-row]').first()).toBeVisible();
+    for (let turn = 0; turn < 5; turn++) {
+      await groupBy(/^Label/, byLabel);
+      await groupBy(/^Status/, null);
+      await groupBy(/^Priority/, byPriority);
+      await groupBy(/^Status/, null);
+    }
+    await slowed(cdp, 1);
+
+    const numbers = {
+      items: ITEMS,
+      rows: items.length,
+      cpuSlowdown: profile.cpu,
+      refreshIntervalMs: refresh,
+      scroll: framesOf(scrolled.frames, scrolled.long),
+      editorOpen: {
+        toDocument: summary(editorOpen.map((one) => one.toDocument)),
+        toFrame: summary(editorOpen.map((one) => one.toFrame)),
+      },
+      byLabel: {
+        toDocument: summary(byLabel.map((one) => one.toDocument)),
+        toFrame: summary(byLabel.map((one) => one.toFrame)),
+      },
+      byPriority: {
+        toDocument: summary(byPriority.map((one) => one.toDocument)),
+        toFrame: summary(byPriority.map((one) => one.toFrame)),
+      },
+    };
+    say(runName('list-labels', 0, profile), info.project.name, numbers);
+    framesUnderTheLine(numbers.scroll, profile, 'List scroll, Labels shown');
+    underTheLine(numbers.editorOpen.toFrame.p95, EDITOR_MS, 'a labels editor: to its frame');
+    underTheLine(
+      numbers.byLabel.toFrame.p50,
+      numbers.byPriority.toFrame.p50 * LABEL_GROUPING_FACTOR,
+      'grouped by label: to its frame, against grouped by priority on the same List',
+    );
+  });
 });

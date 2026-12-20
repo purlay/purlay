@@ -696,6 +696,8 @@ export const UpdateWorkItemRequest = /* @__PURE__ */ FromClient(
     fieldValues: /* @__PURE__ */ Type.Optional(
       /* @__PURE__ */ Type.Record(FieldIdKey, FieldValueInput, {
         additionalProperties: false,
+        // Bounded at the boundary, before any field, option or person named is read or locked.
+        maxProperties: FIELDS_PER_PROJECT_MAX,
         description: `At most ${String(FIELDS_PER_PROJECT_MAX)} fields; more is 400 VALIDATION_FAILED on fieldValues.`,
       }),
     ),

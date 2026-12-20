@@ -221,6 +221,12 @@ const requireOptionsOf = async (
       'in',
       named.map((each) => each.optionId),
     )
+    // Only the written fields' options are held: an id of another field, project or workspace is refused below, never locked.
+    .where(
+      'field_id',
+      'in',
+      writes.map((write) => write.fieldId),
+    )
     .forKeyShare()
     .execute();
   const fieldOfOption = new Map(found.map((row) => [row.id, row.field_id] as const));

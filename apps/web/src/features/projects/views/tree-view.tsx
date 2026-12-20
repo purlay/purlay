@@ -1097,6 +1097,9 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
         ...shown,
       });
       const cell = inner.current.get(itemId)?.querySelector(`[data-cell="${column}"]`);
+      console.info(
+        `[2035] conflict at ${performance.now().toFixed(1)} active=${document.activeElement?.tagName ?? 'null'}[${document.activeElement?.getAttribute('role') ?? ''}]{${document.activeElement?.getAttribute('data-cell') ?? ''}} onCell=${String(cell !== undefined && cell !== null && isOnCell(cell, column))}`,
+      );
       // On the cell or its pill: one whose editor is open again is being typed in, and is not taken from.
       if (cell === undefined || cell === null || !isOnCell(cell, column))
         return { in: 'line', words: said.theirs, more: said.mine };

@@ -151,6 +151,9 @@ export const CellConflict = ({
             // Keep theirs takes the focus only from the cell it is about: the person is still there (spec §7.4).
             onOpenAutoFocus={(event) => {
               event.preventDefault();
+              console.info(
+                `[2035] open at ${performance.now().toFixed(1)} active=${document.activeElement?.tagName ?? 'null'}[${document.activeElement?.getAttribute('role') ?? ''}]{${document.activeElement?.getAttribute('data-cell') ?? ''}}`,
+              );
               const cell = anchor.current?.parentElement;
               if (cell !== undefined && cell !== null && isOnCell(cell, column))
                 keep.current?.focus({ preventScroll: true });
@@ -165,11 +168,16 @@ export const CellConflict = ({
               });
             }}
             onPointerDownOutside={() => {
+              console.info(`[2035] pointer outside at ${performance.now().toFixed(1)}`);
               end(() => {
                 onKeep('away');
               });
             }}
-            onFocusOutside={() => {
+            onFocusOutside={(event) => {
+              const to = event.detail.originalEvent.target;
+              console.info(
+                `[2035] focus outside at ${performance.now().toFixed(1)} to=${to instanceof Element ? `${to.tagName}[${to.getAttribute('role') ?? ''}]{${to.getAttribute('data-cell') ?? ''}}` : String(to)}`,
+              );
               end(() => {
                 onKeep('away');
               });

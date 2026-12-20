@@ -864,6 +864,9 @@ const WorkScreen = ({
           const { current } = outcome;
           const { theirs, both } = conflictOf(outcome.shown, current, request);
           const course = courseOf(current, shown, both, user.id);
+          console.info(
+            `[2035] course=${course} theirs=${theirs.join(',')} both=${both.join(',')} byView=${String(byView?.conflict !== undefined)}`,
+          );
           const by = members?.find((member) => member.user.id === current.updatedBy)?.user;
           // Use mine: sent again against the item as it was read here, their write included, and no later one: a write
           // that lands while the person decides refuses it in turn, never laid over unseen. Its first act clears the note.

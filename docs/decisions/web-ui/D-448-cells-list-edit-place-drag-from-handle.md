@@ -44,9 +44,13 @@ carried from a grip.
    universal subject after a structural pseudo-class.
 
 **Budgets** (`projects-performance.e2e.ts`, `budget:browser`, 5 000 items, 4× CPU). A cell's editor opened by F2, to its
-frame: ≤ 100 ms (p95 27 ms locally). A save, the new title in the document: the spec's line is 16 ms; measured p95 23 ms
-locally (from 57 ms before item 8), so it is not met yet: the field's teardown and the focus handed back to the cell cost
-more than the optimistic change itself (status change p95 14 ms in the same run). The line stays in the test.
+frame: ≤ 100 ms (p95 27 ms locally). A save, the new title in the document: the spec's line is 16 ms; measured p95
+20.5–22.2 ms locally (p50 18–20, to the frame p50 20–23; three runs), from p95 28–33 ms before #2073 in the same runs' way
+(and 57 ms before item 8), so it is not met yet. The save, the field's teardown and the focus handed back to the cell are
+drawn in one pass with the screen; #2073 took two walks of every item out of it (the List's drawn order made again, and two
+sets of its 5 000 ids in `useKeptPlace`; the closed bulk delete's words). What is left is the pass itself: the List and the
+screen drawn again, the rows' second pass that hands the focus back, and the layout the held heading reads (status change
+p95 16–20 ms in the same runs, against 14 ms here before: this machine reads slower now). The line stays in the test.
 
 **Rejected.**
 - *Blur cancels the title*: the spec saves on blur; a title typed and left is a title meant.
@@ -84,8 +88,9 @@ Created by, Edited by and Last edited.
     below.
 
 **Budgets of the choice editors** (the same run's way). A cell's menu opened by Enter, to its frame: ≤ 100 ms (p95 34–35 ms
-locally). A choice in it, the new priority in the document: the spec's 16 ms line, measured p95 29–35 ms locally, about a
-title's save above (p95 32–34 ms in the same runs), so not met yet either; the line stays in the test. The status pill's own
+locally). A choice in it, the new priority in the document: the spec's 16 ms line, measured p95 24–27 ms locally since
+#2073 (p50 21–22; from p95 33–36 ms before it), about a title's save above, so not met yet either; the line stays in the
+test. The status pill's own
 change is as on main: p50 to the document 7.4 ms, to the frame 25.4 ms, against main's 7.5–8.2 and 25.1–27.2 ms. (While the
 pill's press began the cell's edit, its frame was p50 31–33 ms: that is why the pill keeps its own menu.)
 

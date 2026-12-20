@@ -8,7 +8,11 @@ import {
   dueBucketOf,
   PRIORITY_GROUPS,
   filterClauses,
+  firstLabelId,
+  labelsWorn,
   flattenTree,
+  labelPlacesOf,
+  wearsAnyOf,
   matchesFilter,
   groupItems,
   overdueBelow,
@@ -564,6 +568,67 @@ describe('groups across the levels', () => {
       ['earlier', [3]],
       [null, [7]],
     ]);
+  });
+
+  test('by label, under its first, in the project’s order; a place the list lacks and no label last (D-439)', () => {
+    const labels = [{ id: 'label-legal' }, { id: 'label-budget' }, { id: 'label-it' }];
+    const items = [
+      item(1, { labelRefs: [1, 0] }),
+      item(2),
+      item(3, { labelRefs: [0], parentId: id(1), depth: 2 }),
+      item(4, { labelRefs: [2, 1] }),
+      item(5, { labelRefs: [7] }),
+      item(6, { labelRefs: [1] }),
+    ];
+    expect(
+      groupItems(items, 'label', {
+        ...options,
+        order: labels.map((label) => label.id),
+        labels,
+      }).map((group) => [group.key, group.items.map((one) => one.number)]),
+    ).toEqual([
+      ['label-legal', [3]],
+      ['label-budget', [1, 6]],
+      ['label-it', [4]],
+      [null, [2, 5]],
+    ]);
+  });
+});
+
+describe('an item’s labels, read by their places (D-439)', () => {
+  const labels = [{ id: 'label-legal' }, { id: 'label-budget' }, { id: 'label-it' }];
+
+  test('the first label is the first place’s, none without one or past the list', () => {
+    expect(firstLabelId(item(1, { labelRefs: [2, 0] }), labels)).toBe('label-it');
+    expect(firstLabelId(item(1), labels)).toBeNull();
+    expect(firstLabelId(item(1, { labelRefs: [] }), labels)).toBeNull();
+    expect(firstLabelId(item(1, { labelRefs: [9] }), labels)).toBeNull();
+  });
+
+  test('the labels worn are the item’s, in its order; a place past the list is left out', () => {
+    expect(labelsWorn(item(1, { labelRefs: [2, 0] }), labels)).toEqual([
+      { id: 'label-it' },
+      { id: 'label-legal' },
+    ]);
+    expect(labelsWorn(item(1, { labelRefs: [9, 1] }), labels)).toEqual([{ id: 'label-budget' }]);
+    expect(labelsWorn(item(1), labels)).toEqual([]);
+  });
+
+  test('a filter’s ids are places once, an id the project no longer holds none; an item matches any of them', () => {
+    const places = labelPlacesOf(['label-it', 'label-gone', 'label-legal'], labels);
+    expect([...places].toSorted()).toEqual([0, 2]);
+    expect(wearsAnyOf(item(1, { labelRefs: [1, 2] }), places)).toBe(true);
+    expect(wearsAnyOf(item(1, { labelRefs: [1] }), places)).toBe(false);
+    expect(wearsAnyOf(item(1), places)).toBe(false);
+    expect(wearsAnyOf(item(1, { labelRefs: [0] }), labelPlacesOf(['label-gone'], labels))).toBe(
+      false,
+    );
+  });
+
+  test('a labels clause counts as one, an empty one as none', () => {
+    expect(filterClauses({ labels: ['label-it', 'label-legal'] })).toBe(1);
+    expect(filterClauses({ labels: [] })).toBe(0);
+    expect(filterClauses({ labels: ['label-it'], blocked: true })).toBe(2);
   });
 });
 

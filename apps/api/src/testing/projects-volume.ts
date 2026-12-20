@@ -289,7 +289,11 @@ export const aLabelSet = async (
 /** The options of each select and multi-select field at volume; a multi-select item ticks `MULTI_TICKED` of them. */
 const FIELD_OPTIONS_AT_VOLUME = 8;
 const MULTI_TICKED = 3;
-/** The words a text value is made of, Turkish and English, dotted and dotless, so its size and its compression are real. */
+/**
+ * The words a text value is made of, Turkish and English, dotted and dotless. Each word of a value is drawn by a hash of its item,
+ * its field and its place, and every value carries its item's number, so no two values are one slice of a cycle and gzip finds
+ * only the repeats real notes have: the size measured is a real one's.
+ */
 const VALUE_WORDS = [
   'müşteri',
   'sözleşme',
@@ -315,6 +319,46 @@ const VALUE_WORDS = [
   'yenileme',
   'hukuk',
   'pricing',
+  'tedarikçi',
+  'fatura',
+  'kargo',
+  'iade',
+  'garanti',
+  'Ankara',
+  'Eskişehir',
+  'Diyarbakır',
+  'Çanakkale',
+  'Muğla',
+  'vendor',
+  'shipment',
+  'refund',
+  'warranty',
+  'deadline',
+  'milestone',
+  'approval',
+  'budget',
+  'forecast',
+  'onboarding',
+  'eğitim',
+  'toplantı',
+  'sunum',
+  'rapor',
+  'özet',
+  'ılımlı',
+  'şartname',
+  'ihale',
+  'denetim',
+  'uyum',
+  'risk',
+  'escalation',
+  'handover',
+  'backlog',
+  'sprint',
+  'release',
+  'müşteri-temsilcisi',
+  'satın-alma',
+  'yönetim-kurulu',
+  'call',
 ];
 
 /**
@@ -351,7 +395,9 @@ export const aFieldSet = async (
       select ${VALUE_WORDS}::text[] as w
     ), said as (
       select placed.id, placed.at, field.id as field_id, field.kind, field.position,
-             (select string_agg(w[(placed.at * 31 + field.position * 17 + k * 7) % cardinality(w) + 1], ' ')
+             (select string_agg(
+                       w[(hashint8extended(placed.at * 10000 + field.position * 100 + k, 0) & 2147483647) % cardinality(w) + 1],
+                       ' ')
               from generate_series(0, 60) as k) as sentence
       from placed
       cross join project_fields as field
@@ -362,8 +408,9 @@ export const aFieldSet = async (
                                         date_value, user_id)
     select ${world.workspaceId}, ${world.projectId}, id, field_id, kind,
            case kind
-             when 'text' then rtrim(left(sentence, ${sql.lit(textLength)}))
-             when 'url' then 'https://ornek.com.tr/' || replace(rtrim(left(sentence, ${sql.lit(textLength - 21)})), ' ', '-')
+             when 'text' then rtrim(left('#' || at || ' ' || sentence, ${sql.lit(textLength)}))
+             when 'url' then
+               rtrim(left('https://ornek.com.tr/is/' || at || '/' || replace(sentence, ' ', '-'), ${sql.lit(textLength)}), '-')
              when 'email' then 'kisi.' || at || '@ornek.com.tr'
            end,
            case when kind = 'number' then ((at * 7919 + position * 104729) % 10000000) / 100.0 end,

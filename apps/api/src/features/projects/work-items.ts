@@ -223,6 +223,128 @@ export const requireRoom = async (
   }
 };
 
+/** One item of a make: what it is sent, and the id it is made under. */
+export interface ItemToMake {
+  readonly id: string;
+  readonly input: CreateWorkItemRequest;
+}
+
+/**
+ * Makes items in one project (or in none), in the order given, so a later one may name an earlier one as its parent: what a make
+ * of one item does, with the lock order held across them (`lock-order.ts`). Every assignee is checked first (level 0), the
+ * workspace's room for all of them is counted once under its row (level 1), each item is then placed, numbered, ranked and
+ * written as a make of one is, and the project's log is written once, last of all (level 5), with the first item as its cause:
+ * written after each item, it would be taken before the next item's status row.
+ */
+export const createWorkItems = async (
+  transaction: ProjectsTx,
+  clock: Clock,
+  context: WorkspaceContext,
+  permissions: PermissionTable,
+  items: readonly [ItemToMake, ...ItemToMake[]],
+  inbox: NotificationSink,
+): Promise<readonly [WorkItemWrite, ...WorkItemWrite[]]> => {
+  requireWriter(context);
+  for (const { input } of items) {
+    requireStartNotAfterDue(input.startsOn ?? null, input.dueOn ?? null, true);
+    const assigneeId = input.assigneeId ?? null;
+    if (assigneeId !== null) await requireAssignable(transaction, context, assigneeId);
+  }
+  await requireRoom(transaction, context, items.length);
+  let watch: ProjectWatch | null | undefined;
+  const made: { readonly row: ItemRow; readonly told: readonly WrittenNotice[] }[] = [];
+  for (const { id, input } of items) {
+    // The items its description refers to, each of this workspace (D-391).
+    const references = descriptionReferences(input.body ?? '', input.bodyFormat ?? 'plain');
+    await requireReferable(transaction, context.workspaceId, references);
+    const place = await placeOfNew(transaction, context, permissions, input);
+    if (made.length > 0 && place.project_id !== made[0]?.row.project_id)
+      throw new Error('the items of one make are of one project');
+    const number =
+      place.project_id === null ? null : await nextItemNumber(transaction, place.project_id);
+    // The project's health before the make's first write, which its log is judged against.
+    watch ??=
+      place.project_id === null
+        ? null
+        : await watchProject(transaction, clock, context.workspaceId, place.project_id);
+    const now = clock.now();
+    // Last among its siblings (design §6.28).
+    const rank =
+      place.project_id === null
+        ? null
+        : await rankLast(
+            transaction,
+            { projectId: place.project_id, parentId: place.parent_id },
+            id,
+          );
+    // Last before the write: the status's row, when its hard limit is to be counted (`lock-order.ts`).
+    await requireWipRoom(transaction, null, place);
+    const row = await transaction
+      .insertInto('work_items')
+      .values({
+        id,
+        workspace_id: context.workspaceId,
+        number,
+        rank,
+        title: titleOf(input.title),
+        body: input.body ?? '',
+        body_format: input.bodyFormat ?? 'plain',
+        priority: input.priority ?? 'none',
+        assignee_id: input.assigneeId ?? null,
+        created_by: context.userId,
+        created_at: now,
+        updated_at: now,
+        updated_by: context.userId,
+        ...placeColumns(place),
+        // Made done, it was finished as it was made.
+        completed_at: place.state === 'done' ? now : null,
+        starts_on: input.startsOn ?? null,
+        due_on: input.dueOn ?? null,
+      })
+      .returning(ITEM_COLUMNS)
+      .executeTakeFirstOrThrow();
+    await replaceReferences(
+      transaction,
+      { workspaceId: context.workspaceId, itemId: row.id, commentId: null },
+      references,
+      context.userId,
+      now,
+    );
+    await recordAudit(transaction, clock, audit(context, 'work_item.created', row.id));
+    // Its maker and its assignee follow it (design §6.16), in the lock order: the new row is this transaction's own.
+    await followAutomatically(
+      transaction,
+      context,
+      row.id,
+      row.assignee_id === null ? [context.userId] : [context.userId, row.assignee_id],
+    );
+    made.push({ row, told: await tellAssignee(transaction, inbox, context, row) });
+  }
+  const [first, ...rest] = made;
+  if (first === undefined) throw new Error('a make makes at least one item');
+  // Last, after every row the make holds (`events.ts`).
+  await recordProjectChange(
+    transaction,
+    clock,
+    context.userId,
+    context.workspaceId,
+    watch ?? null,
+    {
+      kind: 'item',
+      itemId: first.row.id,
+      number: first.row.number,
+      container: await isContainerType(transaction, first.row.type_id),
+      from: null,
+      to: first.row.state,
+    },
+  );
+  const written = ({ row, told }: (typeof made)[number]): WorkItemWrite => ({
+    item: toWorkItem(row),
+    told,
+  });
+  return [written(first), ...rest.map(written)];
+};
+
 export const createWorkItem = async (
   transaction: ProjectsTx,
   clock: Clock,
@@ -231,81 +353,15 @@ export const createWorkItem = async (
   input: CreateWorkItemRequest,
   inbox: NotificationSink,
 ): Promise<WorkItemWrite> => {
-  requireWriter(context);
-  const title = titleOf(input.title);
-  requireStartNotAfterDue(input.startsOn ?? null, input.dueOn ?? null, true);
-  const assigneeId = input.assigneeId ?? null;
-  if (assigneeId !== null) await requireAssignable(transaction, context, assigneeId);
-  await requireRoom(transaction, context);
-  // The items its description refers to, each of this workspace (D-391).
-  const references = descriptionReferences(input.body ?? '', input.bodyFormat ?? 'plain');
-  await requireReferable(transaction, context.workspaceId, references);
-  const place = await placeOfNew(transaction, context, permissions, input);
-  const number =
-    place.project_id === null ? null : await nextItemNumber(transaction, place.project_id);
-  const watch =
-    place.project_id === null
-      ? null
-      : await watchProject(transaction, clock, context.workspaceId, place.project_id);
-  const now = clock.now();
-  const id = newId(now);
-  // Last among its siblings (design §6.28).
-  const rank =
-    place.project_id === null
-      ? null
-      : await rankLast(transaction, { projectId: place.project_id, parentId: place.parent_id }, id);
-  // Last before the write: the status's row, when its hard limit is to be counted (`lock-order.ts`).
-  await requireWipRoom(transaction, null, place);
-  const row = await transaction
-    .insertInto('work_items')
-    .values({
-      id,
-      workspace_id: context.workspaceId,
-      number,
-      rank,
-      title,
-      body: input.body ?? '',
-      body_format: input.bodyFormat ?? 'plain',
-      priority: input.priority ?? 'none',
-      assignee_id: assigneeId,
-      created_by: context.userId,
-      created_at: now,
-      updated_at: now,
-      updated_by: context.userId,
-      ...placeColumns(place),
-      // Made done, it was finished as it was made.
-      completed_at: place.state === 'done' ? now : null,
-      starts_on: input.startsOn ?? null,
-      due_on: input.dueOn ?? null,
-    })
-    .returning(ITEM_COLUMNS)
-    .executeTakeFirstOrThrow();
-  await replaceReferences(
+  const [made] = await createWorkItems(
     transaction,
-    { workspaceId: context.workspaceId, itemId: row.id, commentId: null },
-    references,
-    context.userId,
-    now,
-  );
-  await recordAudit(transaction, clock, audit(context, 'work_item.created', row.id));
-  // Its maker and its assignee follow it (design §6.16), in the lock order: the new row is this transaction's own.
-  await followAutomatically(
-    transaction,
+    clock,
     context,
-    row.id,
-    row.assignee_id === null ? [context.userId] : [context.userId, row.assignee_id],
+    permissions,
+    [{ id: newId(clock.now()), input }],
+    inbox,
   );
-  const told = await tellAssignee(transaction, inbox, context, row);
-  // Last, after every row the make holds (`events.ts`).
-  await recordProjectChange(transaction, clock, context.userId, context.workspaceId, watch, {
-    kind: 'item',
-    itemId: row.id,
-    number: row.number,
-    container: await isContainerType(transaction, row.type_id),
-    from: null,
-    to: row.state,
-  });
-  return { item: toWorkItem(row), told };
+  return made;
 };
 
 const statusNameOf = async (

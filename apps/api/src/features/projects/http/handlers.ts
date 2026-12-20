@@ -142,7 +142,7 @@ const RENUMBER_ATTEMPTS = 2;
  * set that is still full after that, as other writes keep filling the same gap, is answered as a change made meanwhile: the
  * person reads the order again.
  */
-const withRoomToPlace = async <Write>(
+export const withRoomToPlace = async <Write>(
   database: ModuleRouteDependencies<ProjectsDb>['database'],
   context: WorkspaceContext,
   change: () => Promise<Write>,

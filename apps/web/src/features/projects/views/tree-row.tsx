@@ -619,17 +619,10 @@ export const RowBody = memo(function RowBody({
               // A status moves a row only where the List is grouped by status: measuring every row for a move that cannot
               // happen forces the page's layout in the change's own task (D-366's budget).
               {...(ctx.grouping === 'status' ? { onBeforeChange: measure } : {})}
-              // At a desk the pill's menu is the cell's editor (D-448): opened by the cell's keys and a click on it too.
+              // At a desk the pill's menu is the cell's editor too (D-448): opened by the cell's keys and a click beside the
+              // pill; the pill's own press opens it as it always has.
               {...(editsHere('status')
-                ? {
-                    cell: {
-                      open: editing === 'status',
-                      onAsk: (): void => {
-                        ctx.cellEdit.start(item, 'status');
-                      },
-                      onEnd: choiceOf('status').onEnd,
-                    },
-                  }
+                ? { cell: { open: editing === 'status', onEnd: choiceOf('status').onEnd } }
                 : {})}
             />
           </div>

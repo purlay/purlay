@@ -5,7 +5,7 @@
  * sends nothing, and the focus comes back to the cell either way. A person who may not change items opens none.
  */
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { act, within } from '@testing-library/react';
+import { act, fireEvent, within } from '@testing-library/react';
 import { IDS } from '../../../testing/fixtures';
 import { installDom } from '../../../testing/dom';
 import { person } from '../../../testing/user';
@@ -69,11 +69,11 @@ describe('the status chosen in its cell', () => {
     menuNamed('Status');
     expect(world.here()).not.toContain('item=');
     await press('2');
-    expect(world.updated.at(-1)).toEqual({
-      itemId: id(6),
-      request: { status: expect.any(String), expectedUpdatedAt: OPENED_AT },
-    });
     expect(world.updated).toHaveLength(1);
+    const [sent] = world.updated;
+    expect(sent?.itemId).toBe(id(6));
+    expect(Object.keys(sent?.request ?? {}).sort()).toEqual(['expectedUpdatedAt', 'status']);
+    expect(sent?.request.expectedUpdatedAt).toBe(OPENED_AT);
     expect(editorOpen()).toBeNull();
     expect(focused()).toBe(cellOf(rowOf(world, 'Raf montajı'), 'status'));
     expect(
@@ -94,6 +94,30 @@ describe('the status chosen in its cell', () => {
     await leave(world);
   });
 
+  test('a click beside the pill opens it as the cell’s; the pill’s own press opens it as before, the focus back on the pill', async () => {
+    const world = await open({ path: EVERY_FIELD });
+    const cell = cellOf(rowOf(world, 'Raf montajı'), 'status');
+    fireEvent.click(cell);
+    await settle();
+    expect(must(document.querySelector('[role="menu"]')).hasAttribute('data-cell-editor')).toBe(
+      true,
+    );
+    await press('{Escape}');
+    expect(focused()).toBe(cellOf(rowOf(world, 'Raf montajı'), 'status'));
+    const pill = within(cellOf(rowOf(world, 'Raf montajı'), 'status')).getByRole('button');
+    await person().click(pill);
+    await settle();
+    expect(must(document.querySelector('[role="menu"]')).hasAttribute('data-cell-editor')).toBe(
+      false,
+    );
+    await press('{Escape}');
+    expect(focused()).toBe(
+      within(cellOf(rowOf(world, 'Raf montajı'), 'status')).getByRole('button'),
+    );
+    expect(world.updated).toEqual([]);
+    await leave(world);
+  });
+
   test('a digit on the cell itself, its menu closed, is still the row’s status by place', async () => {
     const world = await open({ path: EVERY_FIELD });
     await ontoCell(rowOf(world, 'Raf montajı'), 'status');
@@ -105,17 +129,19 @@ describe('the status chosen in its cell', () => {
 });
 
 describe('the priority chosen in its cell', () => {
-  test('Enter opens its menu; 1 is Urgent, said with Undo; the focus is back on the cell', async () => {
+  test('Enter opens its menu; 2 is High, never the row’s second status; said with Undo; the focus is back on the cell', async () => {
     const world = await open({ path: EVERY_FIELD });
     await ontoCell(rowOf(world, 'Raf montajı'), 'priority');
     await press('{Enter}');
     menuNamed('Priority of IZM-6');
-    await press('1');
+    await press('2');
+    // One change, the priority alone: the row's 2 (In progress) is not sent with it.
     expect(world.updated).toEqual([
-      { itemId: id(6), request: { priority: 'urgent', expectedUpdatedAt: OPENED_AT } },
+      { itemId: id(6), request: { priority: 'high', expectedUpdatedAt: OPENED_AT } },
     ]);
+    expect(within(cellOf(rowOf(world, 'Raf montajı'), 'status')).getByText('To do')).toBeDefined();
     expect(focused()).toBe(cellOf(rowOf(world, 'Raf montajı'), 'priority'));
-    expect(await world.view.findByText('Priority of IZM-6 set to Urgent')).toBeDefined();
+    expect(await world.view.findByText('Priority of IZM-6 set to High')).toBeDefined();
     await leave(world);
   });
 

@@ -643,6 +643,29 @@ describe('integration: reading ideas', () => {
     });
   });
 
+  test('a cursor whose key is past what the order key can hold is refused as a request that did not match, not read as a server fault', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      for (const sort of ['newest', 'severity', 'score', 'votes'])
+        for (const cursor of ['2147483648:7', '9999999999:7'])
+          expect([
+            `${sort} ${cursor}`,
+            outcome(
+              await world.call(
+                'GET',
+                `${world.ideas}?view=awaiting&sort=${sort}&cursor=${cursor}`,
+                world.mel,
+              ),
+            ),
+          ]).toEqual([`${sort} ${cursor}`, { status: 400, code: 'VALIDATION_FAILED' }]);
+      // The longest key the pattern lets through is read, as an empty page past every idea.
+      for (const sort of ['newest', 'severity', 'score', 'votes'])
+        expect(
+          (await page(world, `view=awaiting&sort=${sort}&cursor=99999999:999999999`)).data,
+        ).toEqual([]);
+    });
+  });
+
   test('every order pages through the cursor with nothing repeated or skipped, in the order its rule gives', async () => {
     await withRollback(async (db) => {
       const world = await aWorld(db);

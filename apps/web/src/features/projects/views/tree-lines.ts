@@ -16,7 +16,7 @@ import {
 } from '@purlay/types';
 import { priorityHue, type Hue } from '../parts/pill';
 import { isContainer, isOverdue, isWork, type StageProgress } from '../project-work';
-import type { BlockedRefusal, ProjectWork, WorkView } from './project-views';
+import type { BlockedRefusal, Note, ProjectWork, WorkView } from './project-views';
 import { lookOf } from './row-parts';
 
 /** A line that holds an item: a stage's heading or an item's row. */
@@ -51,6 +51,8 @@ export type Line =
       readonly words: string;
       readonly more: string | undefined;
       readonly blocked?: BlockedRefusal | undefined;
+      /** A same-field conflict the person moved on from: the line offers Use mine (spec §7.4). */
+      readonly conflict?: Note['conflict'];
     };
 
 /**
@@ -309,14 +311,17 @@ const itemsBelow = (tree: ItemTree, id: string): number => {
   return count;
 };
 
-/** The line under an item whose finish was refused over open blockers, while its note stands (G2 design §3.1). */
-const pushBlockedRefusal = (
+/**
+ * The line under an item whose finish was refused over open blockers (G2 design §3.1), or whose cell's save another person's
+ * write beat while the person had moved on (spec §7.4), while its note stands.
+ */
+const pushRefusalLine = (
   lines: Line[],
   work: Pick<ProjectWork, 'notes'>,
   item: SnapshotItem,
 ): void => {
   const refused = work.notes.get(item.id);
-  if (refused?.blocked === undefined) return;
+  if (refused?.blocked === undefined && refused?.conflict === undefined) return;
   lines.push({
     kind: 'refusal',
     key: `refusal:${item.id}`,
@@ -324,6 +329,7 @@ const pushBlockedRefusal = (
     words: refused.words,
     more: refused.more,
     blocked: refused.blocked,
+    conflict: refused.conflict,
   });
 };
 
@@ -401,7 +407,7 @@ const planLines = (
       last: next === undefined || next.level < row.level,
       ...row,
     });
-    pushBlockedRefusal(lines, work, row.item);
+    pushRefusalLine(lines, work, row.item);
   });
   closeStage();
   // The design's Add stage, after the last stage, for one who may add one.
@@ -551,7 +557,7 @@ export const groupedLines = (
         expanded: false,
         overdueBelow: 0,
       });
-      pushBlockedRefusal(lines, work, item);
+      pushRefusalLine(lines, work, item);
     });
   }
   return lines;

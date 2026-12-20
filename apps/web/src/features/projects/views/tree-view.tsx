@@ -49,7 +49,7 @@ import { cellColumnOf, ownRowOf } from '../../../ui/grid-focus';
 import { useSession } from '../../session/session';
 import { useWorkspace } from '../../shell/workspace';
 import { useRowChoice } from '../parts/row-choice';
-import { WorkIconButton } from '../parts/work-button';
+import { WorkButton, WorkIconButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
 import {
   addContainerWords,
@@ -63,7 +63,14 @@ import {
 import { rowChangesBetween } from '../project-store';
 import { blockedProps } from '../blocking';
 import { BlockedTip } from '../parts/blocked-chip';
-import type { ItemChange, ProjectViewProps, ProjectWork } from './project-views';
+import type {
+  ConflictSaid,
+  ItemChange,
+  ProjectViewProps,
+  ProjectWork,
+  SaidByView,
+} from './project-views';
+import { conflictWords, type ShownConflict } from './cell-conflict';
 import { RefusalActions, refusalToastAction, textLinePixels, tokenPixels } from './row-parts';
 import { CloseStageDialog } from './close-stage-dialog';
 import { BulkBar } from './bulk-bar';
@@ -630,7 +637,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
 
   // A refusal is said in a toast as well as beside its row (design §6.34), once: the row may be far down the List, or folded.
   // A blocked finish standing when the view is drawn (it stays until dismissed) was said already: a switch of view does not
-  // say it again.
+  // say it again. A same-field conflict's line under its row says it alone (`role="alert"`, spec §7.4): never a toast as well.
   const toldRefusals = useRef(
     new Set(
       [...work.notes].flatMap(([itemId, note]) => (note.blocked === undefined ? [] : [itemId])),
@@ -638,7 +645,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   );
   useEffect(() => {
     for (const [itemId, note] of work.notes) {
-      if (!note.refused || toldRefusals.current.has(itemId)) continue;
+      if (!note.refused || note.conflict !== undefined || toldRefusals.current.has(itemId))
+        continue;
       toldRefusals.current.add(itemId);
       show({
         tone: 'error',
@@ -1040,14 +1048,69 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   const itemNow = (itemId: string): SnapshotItem | undefined =>
     (latest.current.work.allItems ?? latest.current.work.items).find((each) => each.id === itemId);
   const moveAssignee = useAssigneeMove(work, actions);
+  // A same-field conflict asked under its cell (spec §7.4): one at a time, the latest in place of an earlier one.
+  const [conflict, setConflict] = useState<ShownConflict | null>(null);
+  // A conflict whose row left what is drawn is over: their value stands, as Keep theirs leaves it.
+  const conflictGone = conflict !== null && !lineIndex.has(conflict.itemId);
+  useEffect(() => {
+    if (conflictGone) setConflict(null);
+  }, [conflictGone]);
+  /**
+   * What the List says itself of a cell's save (D-448, spec §7): a same-field conflict under the cell, its dialog taking the focus
+   * from the cell where the person still is; else the row's refusal line says it, and takes nothing. `shown` is what the save
+   * shows, the person's value.
+   */
+  const saidHere = (
+    itemId: string,
+    column: EditableColumn,
+    shown: Partial<SnapshotItem>,
+    more: Pick<SaidByView, 'unsent' | 'reread'> = {},
+  ): SaidByView => ({
+    ...more,
+    conflict: (asked): ConflictSaid => {
+      const { work: now, t: words, locale: language } = latest.current;
+      const said = conflictWords(words, language, now, column, asked.by, asked.current, {
+        ...asked.current,
+        ...shown,
+      });
+      const cell = inner.current.get(itemId)?.querySelector(`[data-cell="${column}"]`);
+      if (cell?.contains(document.activeElement) !== true)
+        return { in: 'line', words: said.theirs, more: said.mine };
+      const back = (): void => {
+        setConflict(null);
+        afterEdit.current = { itemId, column, then: 'focus' };
+      };
+      setConflict({
+        itemId,
+        column,
+        words: said,
+        keep: (how): void => {
+          if (how === 'key') back();
+          else setConflict(null);
+        },
+        useMine: (): void => {
+          back();
+          asked.useMine();
+        },
+      });
+      return { in: 'dialog' };
+    },
+  });
   /**
    * Saves an edit, shown at once and sent guarded by the item as the editor saw it when it opened (`expectedUpdatedAt`, D-366,
    * #1980: a write that landed while the person typed or chose refuses it, and is theirs). An assignee goes as every assignment
    * does (`assignee-move.ts`; a status, as every move does, from its pill's menu: `status-moves.ts`); any other field
    * taken is said with its Undo, one that never reached the server puts the cell back and is said with Try again (spec §7), and
-   * any other refusal is said beside the row.
+   * any other refusal is said beside the row. Another person's write of the same field is asked under the cell (spec §7.4).
+   * `retry` is Try again's: the item is read first, so a save whose answer was lost and that was taken is said as saved, once
+   * (spec §7.8); measured against the item the editor saw, as the snapshot read again since may hold the value already.
    */
-  const saveCell = (item: SnapshotItem, save: CellSave, seen: SnapshotItem): void => {
+  const saveCell = (
+    item: SnapshotItem,
+    save: CellSave,
+    seen: SnapshotItem,
+    retry = false,
+  ): void => {
     const now = rowNow(item);
     if (save.column === 'assignee') {
       if (save.assigneeId === now.assigneeId) return;
@@ -1056,10 +1119,16 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
           ? t('projects.items.nobody')
           : (work.members.find((member) => member.user.id === save.assigneeId)?.user.displayName ??
             t('projects.work.former'));
-      moveAssignee(now, { assigneeId: save.assigneeId, name }, undefined, seen);
+      moveAssignee(
+        now,
+        { assigneeId: save.assigneeId, name },
+        undefined,
+        seen,
+        saidHere(now.id, 'assignee', { assigneeId: save.assigneeId }),
+      );
       return;
     }
-    const field = fieldSave(t, locale, now, save);
+    const field = fieldSave(t, locale, retry ? seen : now, save);
     if (field === null) return;
     const key = itemKeyOf(work.project.key, now.number);
     actions.change(
@@ -1086,11 +1155,11 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
           actionLabel: t('projects.action.retry'),
           onAction: (): void => {
             const again = itemNow(now.id);
-            if (again !== undefined) latest.current.saveCell(again, save, seen);
+            if (again !== undefined) latest.current.saveCell(again, save, seen, true);
           },
         });
       },
-      'by-view',
+      saidHere(now.id, save.column, field.shown, { unsent: true, reread: retry }),
       seen,
     );
   };
@@ -1166,6 +1235,9 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     saveCell,
     endEdit,
     droppedCell,
+    saidHere,
+    t,
+    locale,
   });
   latest.current = {
     choose,
@@ -1180,6 +1252,9 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     saveCell,
     endEdit,
     droppedCell,
+    saidHere,
+    t,
+    locale,
   };
   // The List's side of a cell's editor: one object, so a row redraws only when its own edit changes (D-448).
   const cellEdit = useMemo(
@@ -1255,7 +1330,13 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
         latest.current.moveUnder(item, parent);
       },
       moveStatus: (item, to, seen): void => {
-        latest.current.moveStatus(item, to, undefined, seen);
+        latest.current.moveStatus(
+          item,
+          to,
+          undefined,
+          seen,
+          latest.current.saidHere(item.id, 'status', { statusId: to.id, state: to.category }),
+        );
       },
       addUnder: (item): void => {
         latest.current.addUnder(item);
@@ -1840,7 +1921,10 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                         : { 'data-refusal-line': line.stage.id })}
                       className="flex items-start gap-2 rounded-row bg-pill-red-bg px-3 py-2 text-note text-pill-red-ink max-phone:flex-wrap"
                     >
-                      <WorkGlyph name="lock" className="mt-hair" />
+                      <WorkGlyph
+                        name={line.conflict === undefined ? 'lock' : 'alert'}
+                        className="mt-hair"
+                      />
                       <div className="min-w-0 flex-1">
                         <b className="font-semibold">{line.words}</b>
                         {line.more === undefined ? null : (
@@ -1853,6 +1937,17 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                           refusal={line.blocked}
                           actions={actions}
                         />
+                      )}
+                      {line.conflict === undefined ? null : (
+                        <WorkButton
+                          tier="secondary"
+                          height="small"
+                          press="grown"
+                          className="shrink-0 max-phone:order-last max-phone:h-touch"
+                          onClick={line.conflict.useMine}
+                        >
+                          {t('projects.panel.useMine')}
+                        </WorkButton>
                       )}
                       <WorkIconButton
                         glyph="close"
@@ -2230,6 +2325,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                   stop={stop}
                   stopCell={stopCell}
                   editing={editing?.itemId === item.id ? editing.column : null}
+                  conflict={conflict?.itemId === item.id ? conflict : null}
                   {...blockedProps(work, item.id)}
                   ctx={rowContext}
                 />

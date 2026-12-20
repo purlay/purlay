@@ -6,7 +6,7 @@ import { useRef } from 'react';
 import { itemKeyOf, type SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { useWorkToast } from '../parts/work-toast';
-import type { ChangeEnd, ProjectWork, WorkActions } from './project-views';
+import type { ChangeEnd, ProjectWork, SaidByView, WorkActions } from './project-views';
 
 export type AssigneeMove = (
   item: SnapshotItem,
@@ -14,6 +14,8 @@ export type AssigneeMove = (
   then?: (end: ChangeEnd) => void,
   /** The item as it was when the person opened the picker (a List cell's, #1980): the change is guarded against it. */
   seen?: SnapshotItem,
+  /** What the view that asked says itself: the List's conflict under the cell (spec §7.4). */
+  byView?: SaidByView,
 ) => void;
 
 export const useAssigneeMove = (work: ProjectWork, actions: WorkActions): AssigneeMove => {
@@ -22,7 +24,7 @@ export const useAssigneeMove = (work: ProjectWork, actions: WorkActions): Assign
   // The items as they are now, for an Undo pressed after later changes.
   const latest = useRef(work);
   latest.current = work;
-  return (item, to, then, seen) => {
+  return (item, to, then, seen, byView) => {
     const was = item.assigneeId;
     const key = itemKeyOf(latest.current.project.key, item.number);
     const said = (end: ChangeEnd): void => {
@@ -64,7 +66,7 @@ export const useAssigneeMove = (work: ProjectWork, actions: WorkActions): Assign
       { assigneeId: to.assigneeId },
       { assigneeId: to.assigneeId },
       said,
-      undefined,
+      byView,
       seen,
     );
   };

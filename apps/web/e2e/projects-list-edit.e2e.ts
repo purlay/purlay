@@ -413,7 +413,21 @@ test.describe('the List’s cells edited in place (D-448)', () => {
       await page.keyboard.press('Enter');
       await expect(page.getByText(new RegExp(`set to “${title}”$`))).toBeVisible();
     };
-    /** The fade as it starts: held at its first frame, the cell's fill then, the accent's soft fill, and its length. */
+    /**
+     * Holds every saved cell's fade at its first frame from the moment it starts, so a slow runner cannot see it over before
+     * it is read; `false` lets it run again.
+     */
+    const holdFades = (held: boolean): Promise<void> =>
+      page.evaluate((on) => {
+        const id = 'hold-saved-fades';
+        document.getElementById(id)?.remove();
+        if (!on) return;
+        const hold = document.createElement('style');
+        hold.id = id;
+        hold.textContent = '[data-cell][data-saved] { animation-play-state: paused !important; }';
+        document.head.append(hold);
+      }, held);
+    /** The held fade: the cell's fill at its first frame, the accent's soft fill, and its length. */
     const fadeAtStart = (): Promise<{
       readonly length: number | null;
       readonly fill: string;
@@ -423,14 +437,14 @@ test.describe('the List’s cells edited in place (D-448)', () => {
         const fade = element
           .getAnimations()
           .find((each) => each instanceof CSSAnimation && each.animationName === 'cell-saved');
-        fade?.pause();
-        if (fade !== undefined) fade.currentTime = 0;
+        if (fade === undefined) throw new Error('no fade on the saved cell');
+        fade.currentTime = 0;
         const probe = document.createElement('span');
         probe.style.backgroundColor = 'var(--accent-soft)';
         element.append(probe);
         const soft = getComputedStyle(probe).backgroundColor;
         probe.remove();
-        const length = fade?.effect?.getComputedTiming().duration;
+        const length = fade.effect?.getComputedTiming().duration;
         return {
           length: typeof length === 'number' ? length : null,
           fill: getComputedStyle(element).backgroundColor,
@@ -440,29 +454,40 @@ test.describe('the List’s cells edited in place (D-448)', () => {
 
     // Taken: the cell starts from the accent's soft fill and fades over 1.2s; the mark goes when it ends. The suite runs under
     // reduced motion; motion is let back for this part.
+    const finishFades = (): Promise<void> =>
+      cell.evaluate((element) => {
+        for (const each of element.getAnimations()) each.finish();
+      });
     await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await holdFades(true);
     await rename('Kira sözleşmesi — imzalı');
     await expect(cell).toHaveAttribute('data-saved', '');
     const fade = await fadeAtStart();
     expect(fade.length).toBe(1200);
     expect(fade.fill).toBe(fade.soft);
-    await cell.evaluate((element) => {
-      for (const each of element.getAnimations()) each.finish();
-    });
+    await finishFades();
     await expect(cell).not.toHaveAttribute('data-saved');
 
-    // Reduced motion: the fade has no length, so no fill shows, and the mark is gone at once.
+    // Reduced motion: the cell is not marked at all, and a mark would have no length, so no fill shows either way.
+    await holdFades(false);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await rename('Kira sözleşmesi — arşiv');
     await expect(cell).not.toHaveAttribute('data-saved');
-    expect(await cell.evaluate((element) => getComputedStyle(element).animationDuration)).toBe(
-      '0s',
-    );
+    expect(
+      await cell.evaluate((element) => {
+        element.setAttribute('data-saved', '');
+        const length = getComputedStyle(element).animationDuration;
+        element.removeAttribute('data-saved');
+        return length;
+      }),
+    ).toBe('0s');
 
     // Forced colours paint every ground the system's: the fade's first frame is the row's own ground under it, no fill seen.
     await page.emulateMedia({ reducedMotion: 'no-preference', forcedColors: 'active' });
+    await holdFades(true);
     await rename('Kira sözleşmesi — son');
     const forced = await fadeAtStart();
+    expect(forced.length).toBe(1200);
     const ground = await cell.evaluate((element) => {
       for (let up = element.parentElement; up !== null; up = up.parentElement) {
         const fill = getComputedStyle(up).backgroundColor;
@@ -471,6 +496,8 @@ test.describe('the List’s cells edited in place (D-448)', () => {
       return null;
     });
     expect(forced.fill).toBe(ground);
+    await finishFades();
+    await holdFades(false);
     await page.emulateMedia({ forcedColors: 'none' });
   });
 

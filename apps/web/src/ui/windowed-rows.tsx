@@ -438,6 +438,9 @@ export const WindowedRows = <Row,>({
       cellColumn === null
         ? null
         : (line?.querySelector<HTMLElement>(`[data-cell="${cellColumn}"]`) ?? null);
+    (window as unknown as { __diag?: { log: string[] } }).__diag?.log.push(
+      `${performance.now().toFixed(1)} APP rows toFocus=${String(toFocus)} line=${line === undefined ? 'none' : (line.getAttribute('aria-rowindex') ?? '?')} connected=${String(line?.isConnected)} cell=${cell === null ? 'none' : 'yes'}`,
+    );
     if (cell === null) line?.focus({ preventScroll: true });
     else {
       cell.focus({ preventScroll: true });
@@ -577,6 +580,9 @@ export const WindowedRows = <Row,>({
         if (index >= 0 && index < count) goTo(index);
       },
       focusCell: (index, column): void => {
+        (window as unknown as { __diag?: { log: string[] } }).__diag?.log.push(
+          `${performance.now().toFixed(1)} APP rows focusCell(${String(index)}, ${column}) count=${String(count)}`,
+        );
         if (index < 0 || index >= count) return;
         setCellColumn(column);
         goTo(index);

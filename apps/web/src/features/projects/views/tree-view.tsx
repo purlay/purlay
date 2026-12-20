@@ -191,6 +191,13 @@ const EDGE_CUE_UNDER_LINE = 'absolute inset-y-0 right-full w-6 shadow-float';
 /** The width at or under which a person's column draws the face alone (spec §3.2). */
 const FACES_ONLY_WIDTH = 64;
 
+// DIAGNOSTIC (#2018, do not merge).
+const diagLog = (line: string): void => {
+  (window as unknown as { __diag?: { log: string[] } }).__diag?.log.push(
+    `${performance.now().toFixed(1)} APP ${line}`,
+  );
+};
+
 const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.Element => {
   const { t, locale, format } = useI18n();
   const { workspace } = useWorkspace();
@@ -1097,10 +1104,12 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
         ...shown,
       });
       const cell = inner.current.get(itemId)?.querySelector(`[data-cell="${column}"]`);
+      diagLog(`conflict asked ${itemId} onCell=${String(cell === document.activeElement)}`);
       // On the cell itself: one whose editor is open again is being typed in, and is not taken from.
       if (cell === undefined || cell === null || cell !== document.activeElement)
         return { in: 'line', words: said.theirs, more: said.mine };
       const back = (): void => {
+        diagLog(`back() ${itemId} ${column}`);
         setConflict(null);
         afterEdit.current = { itemId, column, then: 'focus' };
       };
@@ -1109,6 +1118,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
         column,
         words: said,
         keep: (how): void => {
+          diagLog(`keep(${how}) ${itemId}`);
           if (how === 'key') back();
           else setConflict(null);
         },
@@ -1195,9 +1205,11 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   } | null>(null);
   useLayoutEffect(() => {
     const pending = afterEdit.current;
+    diagLog(`TreeView commit conflict=${conflict?.itemId ?? 'null'} editing=${editing?.column ?? 'null'} afterEdit=${pending === null ? 'null' : `${pending.itemId} ${pending.then}`}`);
     if (pending === null) return;
     afterEdit.current = null;
     const at = lineIndex.get(pending.itemId);
+    diagLog(`afterEdit consumed at=${String(at)}`);
     if (at === undefined) return;
     if (pending.then === 'focus') handle.current?.focusCell(at, pending.column);
     else handle.current?.showRow(at);
@@ -1207,6 +1219,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
    * previous cell this person edits, on the next or the previous item's row past the row's ends; leaving it moves nothing.
    */
   const endEdit = (item: SnapshotItem, column: EditableColumn, how: EditEnd): void => {
+    diagLog(`endEdit ${item.id} ${column} ${how}`);
     setEditing((was) => (was?.itemId === item.id && was.column === column ? null : was));
     const at = lineIndex.get(item.id);
     if (how === 'away' || at === undefined) return;

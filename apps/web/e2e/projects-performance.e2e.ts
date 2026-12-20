@@ -407,6 +407,12 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
           target.addEventListener(type, listener, true);
           listeners.push([target, type, listener]);
         };
+        const nativeFocus = HTMLElement.prototype.focus;
+        HTMLElement.prototype.focus = function focusTraced(this: HTMLElement, options?: FocusOptions) {
+          const stack = (new Error().stack ?? '').split('\n').slice(2, 6).map((line) => line.trim()).join(' < ');
+          log.push(`${at()} focus() ${name(this)} from ${stack}`);
+          nativeFocus.call(this, options);
+        };
         for (const type of ['focusin', 'focusout', 'keydown', 'keyup']) listen(document, type);
         listen(window, 'blur');
         listen(window, 'focus');
@@ -452,6 +458,13 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
           ].join('\n');
         }, selector);
       const lost: string[] = [];
+      page.on('console', (message) => {
+        if (message.type() === 'error' || message.type() === 'warning')
+          console.log(`DIAG console ${message.type()}: ${message.text().slice(0, 300)}`);
+      });
+      page.on('pageerror', (error) => {
+        console.log(`DIAG pageerror: ${error.message}`);
+      });
       for (let turn = 0; turn < 30; turn++) {
         await page.evaluate(() => {
           (window as unknown as { __diag: { log: string[] } }).__diag.log.length = 0;
@@ -477,6 +490,7 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
         await expect(page.getByRole('alertdialog')).toHaveCount(0);
         try {
           await expect(cell).toBeFocused({ timeout: 3000 });
+          if (turn === 0) console.log(`DIAG #2018 a good turn\n${await diagState(`${row} [data-cell="priority"]`)}`);
         } catch {
           const later = await diagState(`${row} [data-cell="priority"]`);
           const report = `turn ${String(turn)} row ${row}\n--- right after Escape\n${rightAfter}\n--- 3 s later\n${later}`;

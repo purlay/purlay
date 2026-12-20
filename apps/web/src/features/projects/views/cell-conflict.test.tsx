@@ -6,8 +6,9 @@
  */
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { act, within } from '@testing-library/react';
-import type { SnapshotItem, WorkItem } from '@purlay/types';
+import type { ProjectSnapshot, SnapshotItem, WorkItem } from '@purlay/types';
 import { ApiError } from '../../../data/errors';
+import { projectSnapshotKey } from '../project-store';
 import { IDS } from '../../../testing/fixtures';
 import { installDom } from '../../../testing/dom';
 import { person } from '../../../testing/user';
@@ -128,6 +129,48 @@ describe('a choice another person’s write of the same field refused, the perso
     await leave(world);
   });
 
+  test('Use mine is sent against the write the dialog named: one that landed while it was open is not overwritten unseen', async () => {
+    let sends = 0;
+    const world = await open({
+      path: EVERY_FIELD,
+      refuse: () => (sends++ === 0 ? STALE : false),
+      over: { workItem: () => Promise.resolve(theirs()) },
+    });
+    await chooseLow(rowOf(world, 'Raf montajı'));
+    expect(dialog()).not.toBeNull();
+    // A third write, High, reaches the snapshot while the dialog still says Urgent.
+    act(() => {
+      world.view.world.client.setQueryData<ProjectSnapshot>(
+        projectSnapshotKey(IDS.workspace, PROJECT_ID),
+        (was) =>
+          was === undefined
+            ? was
+            : {
+                ...was,
+                items: was.items.map((each) =>
+                  each.id === RAF.id
+                    ? {
+                        ...each,
+                        priority: 'high',
+                        updatedAt: '2026-12-01T08:40:00.000Z',
+                        updatedBy: IDS.alice,
+                      }
+                    : each,
+                ),
+              },
+      );
+    });
+    await press('{Tab}');
+    await press('{Enter}');
+    // Guarded by the item the dialog was about, so the server refuses it as stale rather than laying it over High.
+    expect(world.updated.at(-1)).toEqual({
+      itemId: id(6),
+      request: { priority: 'low', expectedUpdatedAt: THEIR_TIME },
+    });
+    expect(await world.view.findByText('Priority of IZM-6 set to Low')).toBeDefined();
+    await leave(world);
+  });
+
   test('a choice the item already holds, another person having made the same, is saved: no dialog', async () => {
     let sends = 0;
     const world = await open({
@@ -208,6 +251,50 @@ describe('a choice refused that way after the person moved on', () => {
       request: { priority: 'low', expectedUpdatedAt: THEIR_TIME },
     });
     expect(document.querySelector('[role="alert"]')).toBeNull();
+    await leave(world);
+  });
+});
+
+describe('a choice refused that way after its row was folded away', () => {
+  test('is said in a toast with Use mine, as no line under the row is drawn', async () => {
+    let sends = 0;
+    let answer: (item: WorkItem) => void = () => undefined;
+    const world = await open({
+      path: EVERY_FIELD,
+      refuse: () => (sends++ === 0 ? STALE : false),
+      over: {
+        workItem: () =>
+          new Promise<WorkItem>((resolve) => {
+            answer = resolve;
+          }),
+      },
+    });
+    await chooseLow(rowOf(world, 'Raf montajı'));
+    // Its stage folded before the item is read again: the row is not drawn.
+    const fold = must(
+      world.view
+        .getAllByRole('button', { expanded: true })
+        .find((button) => button.closest('[data-stage-row]')?.textContent.includes('Hazırlık')),
+    );
+    await person().click(fold);
+    await settle();
+    expect(world.main().textContent).not.toContain('Raf montajı');
+    await act(async () => {
+      answer(theirs());
+      await Promise.resolve();
+    });
+    await settle();
+    expect(dialog()).toBeNull();
+    const told = await world.view.findByText(
+      'Ayşe Yılmaz changed the priority to Urgent while you were editing',
+    );
+    const toast = must(told.closest<HTMLElement>('[role="alert"]'));
+    await person().click(within(toast).getByRole('button', { name: 'Use mine' }));
+    await settle();
+    expect(world.updated.at(-1)).toEqual({
+      itemId: id(6),
+      request: { priority: 'low', expectedUpdatedAt: THEIR_TIME },
+    });
     await leave(world);
   });
 });

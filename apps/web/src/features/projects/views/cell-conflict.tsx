@@ -147,7 +147,7 @@ export const CellConflict = ({
             onOpenAutoFocus={(event) => {
               event.preventDefault();
               const cell = anchor.current?.parentElement;
-              if (cell?.contains(document.activeElement) === true)
+              if (cell !== undefined && cell !== null && cell === document.activeElement)
                 keep.current?.focus({ preventScroll: true });
             }}
             onCloseAutoFocus={(event) => {

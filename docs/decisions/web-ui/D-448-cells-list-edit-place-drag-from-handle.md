@@ -45,8 +45,9 @@ carried from a grip.
 
 **Budgets** (`projects-performance.e2e.ts`, `budget:browser`, 5 000 items, 4× CPU). A cell's editor opened by F2, to its
 frame: ≤ 100 ms (p95 27 ms locally). A save, the new title in the document: the spec's line is 16 ms; measured p95
-20.5–22.2 ms locally (p50 18–20, to the frame p50 20–23; three runs), from p95 28–33 ms before #2073 in the same runs' way
-(and 57 ms before item 8), so it is not met yet. The save, the field's teardown and the focus handed back to the cell are
+20.5–22.2 ms locally (p50 18–20, to the frame p50 20–23), from p95 28–33 ms before #2073, so it is not met yet. Both
+ranges are three runs each of the test alone (`PURLAY_E2E_PERFORMANCE=only`, chromium-dark), main's and #2073's back to back
+on one machine on 2026-12-20; the p95 23 ms first written here was one run on another day (57 ms before item 8). The save, the field's teardown and the focus handed back to the cell are
 drawn in one pass with the screen; #2073 took two walks of every item out of it (the List's drawn order made again, and two
 sets of its 5 000 ids in `useKeptPlace`; the closed bulk delete's words). What is left is the pass itself: the List and the
 screen drawn again, the rows' second pass that hands the focus back, and the layout the held heading reads (status change

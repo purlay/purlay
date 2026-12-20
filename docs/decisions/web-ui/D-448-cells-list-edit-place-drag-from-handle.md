@@ -57,5 +57,27 @@ more than the optimistic change itself (status change p95 14 ms in the same run)
   goes on, and the words are saved on the way.
 - *The 1.2 s fade on a saved cell*: it needs a duration token of its own, a token pull request.
 
+**The choice editors (plan PR 9a, issue #1996; the same decision, extended).** The Status, Priority, Assignee, Start and Due
+cells join (`EDITS_IN_PLACE`, chosen columns in `cell-edit.ts`); item 1's "other columns keep D-446's Enter" now holds only for
+Created by, Edited by and Last edited.
+
+9. **Opened over the cell, drawn as the panel draws them.** Enter, F2 or a click on the cell (a frame and the pointer's hand
+   under it, `data-edits="chosen"`); D on a row or a cell opens the due date's (the panel and the Board keep their D). The
+   Status is its pill's own menu, now kept open by the List (`StatusMenu`'s `cell`); Priority a menu as the bulk bar's; the
+   Assignee the person picker; Start and Due the day picker (`cell-choice-editors.tsx`). The pickers take an `inCell` prop: open
+   as drawn, at an anchor over the cell, how they ended told to the List, the focus never handed to the anchor. The person
+   picker in a cell lists Assign to me first and Nobody last (the panel keeps Nobody first). Panels, cards and My work draw
+   them as before.
+10. **Keys.** A digit in the Status menu is the status at that place (the first nine have one; past nine none, as the panel's
+    menu draws them), in the Priority menu 1–4 and 0; never the row's. The picker's search has the focus, so I is typed there.
+    Tab from a typed editor lands on a chosen cell unopened (a menu is never opened by passing it); Tab in a menu or the
+    person picker leaves for the next editable cell; Escape closes, sends nothing and gives the cell its focus. A menu's or
+    picker's keys and presses stop at its cell (`EditorScope`), and its card is `[data-cell-editor]`.
+11. **Saving.** A choice is guarded by the item as it was when its editor opened (#1980's `ChangeGuard { seen }`, closing its
+    gap for the List's menus; a row's digit and the Board's menus still guard as the change leaves). A status goes through
+    `status-moves.ts` (D-378, D-396), an assignee through `assignee-move.ts`, the others through the List's save as item 6
+    says, each with its own words ("Due date of OM-12 set to Dec 23"). Start ≤ due is kept by the picker: the days past the
+    other of the pair are off and say why when picked. The same-field conflict dialog and Retry's re-read are plan PR 9b.
+
 **Cost of reversing.** One pull request in the web: drop the editors from `tree-row.tsx`, the edit state from `tree-view.tsx`
 and the grip test from the row's `onPointerDown`; nothing is stored and the API is unchanged.

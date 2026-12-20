@@ -1167,7 +1167,7 @@ it off they do nothing, no key badge is drawn, and the shortcuts sheet says so.
 | Key | Where | What |
 |---|---|---|
 | `I` | A focused row or card, the open panel | Assign the item to me (a Turkish layout's `ı` too) |
-| `D` | A focused row or card, the open panel | Open the item in the panel with its due date's field open |
+| `D` | A focused row or card, the open panel | Open the item in the panel with its due date's field open; on a List row or cell at a desk, for whoever may edit, the due date's day picker in its cell (D-448) |
 | `C` | In Fikirler | New idea: the capture dialog (D-452) |
 | `C` | Anywhere else in Projects | New item: the current stage's add line on a project's screen, No project's own there, and the **New item dialog** over the Overview anywhere else (Title, Project — No project to begin with —, Type, Create; ⌘/Ctrl Enter makes it and keeps the dialog open; a title closed unmade is back, with its project and type, when the dialog opens again; an item made in no project is said so in its toast). A pasted text of more than one line is refused with a reason under the field; one item per line is bulk create's (G8b) |
 | `1`…`9` | A focused row or card of a project | Set the status at that place in the project's order, said with Undo |
@@ -1179,8 +1179,11 @@ it off they do nothing, no key badge is drawn, and the shortcuts sheet says so.
 | `Shift+F10` · `ContextMenu` · `Alt+↓` (`⌥` on macOS) | A focused List column head | The column's menu, under the head: Sort ascending / descending, Add to or Flip in the sort, Remove from the sort, Move left / right, Hide column, Narrower / Wider (32px a press, the menu staying open), Reset width, Width…; Escape gives the focus back to the head. Alt+↓ there is the menu's, never chat's next unread channel (D-440) |
 | `←` `→`, `Shift+←` `Shift+→`; `Enter`, `Esc` | A List column head after **Width…** | Narrow or widen the column 4px a step, 32px with Shift, within its bounds, its width shown beside its name and said; Enter keeps it (the focus leaving keeps it too), Escape puts it back (D-440) |
 | `→`, `←` `→` `Home` `End`, `←` · `Esc` | A List item's row at a desk | Enter its cells at Item (→ on a leaf or an open branch; on a closed one → opens it first); walk them; give the focus back to the row (← on Item; Esc after the chosen rows are let go). ↑ ↓ and the page keys keep the column, a heading or an add line taking the focus itself on the way; the cell is the grid's one Tab stop, and the row's keys (I, D, 1…9, Space, Shift+↓, ⌘/Ctrl A, Shift+F10) work from it as from the row (D-446) |
-| `Enter` · `F2` | A List item's cell | Edit the Title or the Estimate in place, for whoever may edit (D-448); on another cell, open the item in the panel; on Due, with its due date's field open (D-446) |
-| `Enter`; `Tab` `Shift+Tab`; `Esc` `Shift+Esc` | A List cell's editor | Save, the focus back on the cell; save and edit the next or the previous editable cell, across rows; put the value back, sending nothing and marking no channel read. Every other key is the field's (Space chooses no row, Alt+↑/↓ moves none); only the page's chords go on — Alt+↑/↓ to the next unread (the words typed are saved on the way), ⌘/Ctrl K, ⌘/Ctrl /, ⌘/Ctrl , (D-448) |
+| `Enter` · `F2` | A List item's cell | Edit it in place, for whoever may edit (D-448): the Title and the Estimate in a field; the Status and the Priority in a menu, the Assignee in the person picker, the Start and the Due date in the day picker, each opened over its cell; on a cell nobody edits here (Created by, Last edited), and for a reader, open the item in the panel |
+| `Enter`; `Tab` `Shift+Tab`; `Esc` `Shift+Esc` | A List cell's field | Save, the focus back on the cell; save and edit the next or the previous editable cell, across rows (a cell chosen from takes the focus unopened, and Enter opens it); put the value back, sending nothing and marking no channel read. Every other key is the field's (Space chooses no row, Alt+↑/↓ moves none); only the page's chords go on — Alt+↑/↓ to the next unread (the words typed are saved on the way), ⌘/Ctrl K, ⌘/Ctrl /, ⌘/Ctrl , (D-448) |
+| `↑` `↓` `Enter`, `1`…`9` · `1`…`4` `0`; `Tab`; `Esc` | A List cell's menu (Status · Priority) | Choose, or choose by the place its key shows (a status's place, the first nine only; Urgent to Low, None 0), the focus back on the cell; leave it for the next editable cell; close it, sending nothing, the focus back on the cell. A digit is the menu's, never the row's status (D-448) |
+| typed, `↑` `↓` `Enter`; `Tab`; `Esc` | A List cell's person picker | Search (`I` is typed there, never Assign to me), walk, take the active choice (Assign to me first, Nobody last); leave it for the next editable cell; close it, sending nothing, the focus back on the cell (D-448) |
+| the day picker's keys; `Esc` | A List cell's day picker (Start · Due) | As the panel's (a day, a week, a month; Enter picks); a day past the other of the pair is off and says why when picked; Escape closes it, the focus back on the cell (D-448) |
 | `Ctrl/⌘ Home` `Ctrl/⌘ End`, `⌘↑` `⌘↓` | A List, Board column or My work row; the List's head or totals | The first or the last row, keeping a List cell's column (D-446) |
 | `↓` · `↑` `Esc` | The List's last line · its totals | Into the row of totals, at the column walked (else Item); ← → Home End walk it; back to the last line, Esc letting the column go (D-446) |
 | `↑` `↓`; `Alt+↑` `Alt+↓` (`⌥` on macOS) | A column's box in the List's **Fields** | Walk the columns; move the focused column a place, the focus staying on it, said politely ("Status moved to place 3"); Item stays first (D-433) |
@@ -1377,7 +1380,7 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   (on a closed branch it opens it first, as before), ← → Home End walk the row's cells (not the box: Space chooses from any
   cell), ← on Item and Escape give the focus back to the row. ↑ ↓ and the page keys keep the column; a heading or an add line on
   the way takes the focus itself and the column waits for the next item. The focused cell is the grid's one Tab stop; a click
-  still focuses the row. The row's keys work from its cells; Enter or F2 opens the item (on Due, with its date open). The row's
+  still focuses the row. The row's keys work from its cells; Enter or F2 edits the cell (below), else opens the item. The row's
   quick actions show on the row's own focus, not a cell's. A row the keys stand on that leaves the view (a filter, Hide
   finished) hands the focus to the line beside it in the same column, and says politely that it no longer matches the filters.
   An item row draws its ring on a layer above its cells and the pinned columns, 2px inward (#1944). A phone's rows have no cells.
@@ -1392,6 +1395,19 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   it and the palette's Escape gives the focus back to the cell. A save
   is painted at once and said in a toast with Undo ("Title of OM-12 set to “…”"); one the network never carried puts the cell
   back and says so once, in a toast with **Try again**.
+- **The Status, the Priority, the Assignee, the Start and the Due date are chosen in place** (D-448, plan PR 9a, for whoever
+  may edit; a stage's heading is not edited here, the panel edits it). Enter, F2 or a click on the cell (a frame and the
+  pointer's hand under it) opens its editor over the cell, drawn as the panel draws it: the Status pill's own menu (the first
+  nine statuses with their digit), Priority's menu (1 Urgent to 4 Low, 0 None), the person picker with its search focused
+  (Assign to me first, everyone else by name, a former holder named and no choice, Nobody last), the day picker (Today,
+  Tomorrow, Next week, No date, the month; a start no later than the due date, the days past the other of the pair off, and a
+  press on one says why: "Starts Nov 18: days before it can't be chosen"). D on a row or a cell opens the due date's picker
+  in its cell; the panel keeps its own D. The cell holds the editing fill and edge while it is open. A choice is painted at
+  once and sent against the item as it was when the editor opened (#1980), so a write that landed meanwhile refuses it rather
+  than being overwritten; a status goes as every move does (D-378's refusal and Finish anyway, D-396's limit), an assignee as
+  every assignment, the others said in a toast with Undo ("Priority of OM-12 set to Urgent") or, unsent, with **Try again**.
+  Escape sends nothing, nor does a press outside (but for a day typed into the day picker's field, picked as the panel's is);
+  the focus goes back to the cell after a choice or Escape.
 - The List's tree and the Overview's table sit in one soft frame (`table-border`, a card's corners) on the page's ground. The
   List's frame and My work's are as tall as what they hold, never taller than the room under the toolbar (D-449): a few rows,
   or none to show, end the frame under the totals; only a longer list fills the room and scrolls inside it. In a short List the
@@ -2071,7 +2087,8 @@ a project's head read the same health, without the chains. The recorded week rec
 progress (by items done), the people, Share (copy the project's link), and Edit. Under it the views bar (§2) chooses the
 **List**, the **Board** or a saved view, and above the tasks sits **Project in numbers**. The List is a tree: stages and
 items to the depth the project's types allow, each row with its status, assignee, priority and due day, folded or opened,
-its title and estimate edited in place (D-448),
+its title and estimate edited in place, its status, priority, assignee and days chosen in place from the panel's own menus
+and pickers (D-448, §7),
 in **Manual order** by default (dragging an item by its grip, **Alt+↑** and **Alt+↓**, Move up and Move down), or sorted, filtered and grouped
 as §7 lists. Sorted, filtered or grouped, none of those changes the manual order the List no longer shows: Move up and Move
 down are off with the reason under them, and Alt+↑ or Alt+↓ moves nothing and says the same reason aloud (the Board's cards

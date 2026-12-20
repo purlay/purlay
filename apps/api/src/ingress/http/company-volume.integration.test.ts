@@ -12,6 +12,7 @@ import { withoutRequest } from '../../platform/logging';
 import { CLIENT_ADDRESS_HEADER } from '../../modules/auth/better-auth';
 import { createCompanyConnection } from '../../modules/workspaces/identity/connections';
 import { aTestAuth } from '../../testing/signed-in';
+import { countStatements } from '../../testing/statement-counter';
 import { aUserRow } from '../../testing/users';
 import { testDependencies } from '../../testing/doubles';
 import { signInCompanyNative, enableCompanyNative } from '../../testing/company-native-auth';
@@ -80,14 +81,7 @@ const growCompany = async (world: World, clientAddress: string): Promise<void> =
 describe('integration: company identity volume', () => {
   test('1→10 companies, 1→10 tested providers and 2→20 employees per company add no per-row request queries', async () => {
     const first = await withoutRequest(async () => await signInCompanyNative(clone.db));
-    let queries = 0;
-    const database = clone.db.withPlugin({
-      transformQuery: ({ node }) => {
-        queries++;
-        return node;
-      },
-      transformResult: ({ result }) => Promise.resolve(result),
-    });
+    const { db: database, count: queries } = countStatements(clone.db);
     const auth = aTestAuth(database, {
       companyIdentity: { cipher: first.fixture.dependencies.cipher, fetch: first.idp.fetch },
     });
@@ -111,11 +105,11 @@ describe('integration: company identity volume', () => {
     const measure = async (): Promise<readonly number[]> => {
       const counts: number[] = [];
       for (const path of paths) {
-        queries = 0;
+        const before = queries();
         const response = await request(path);
         expect(response.status, path).toBe(200);
         await response.arrayBuffer();
-        counts.push(queries);
+        counts.push(queries() - before);
       }
       return counts;
     };

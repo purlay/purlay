@@ -2,6 +2,7 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { closeIntegrationDatabase, withRollback } from '@purlay/db';
 import { attempt } from '../../../testing/attempt';
+import { countStatements } from '../../../testing/statement-counter';
 import { codeAt, keyOf } from '../../../testing/totp';
 import { companyWorkspaceMfaActor } from './mfa.testing';
 import { startWorkspaceMfaChallenge, startWorkspaceMfaEnrollment, verifyWorkspaceMfa } from './mfa';
@@ -267,16 +268,7 @@ describe('integration: policy state edges', () => {
           password: 'opaque-existing-native-credential',
         })
         .execute();
-      const queries = { count: 0 };
-      const counted = db.withPlugin({
-        transformQuery(args) {
-          queries.count += 1;
-          return args.node;
-        },
-        transformResult(args) {
-          return Promise.resolve(args.result);
-        },
-      });
+      const { db: counted, count: queries } = countStatements(db);
       const dependencies = {
         ...f.dependencies,
         signInMethods: (): ReturnType<typeof f.dependencies.signInMethods> => ({
@@ -291,13 +283,12 @@ describe('integration: policy state edges', () => {
       expect(
         await workspaceRecoveryReadiness(counted, dependencies, f.actor.context.workspaceId),
       ).toEqual({ ready: true, ownerId: last.id, revision: last.revision });
-      expect(queries.count).toBe(4);
+      expect(queries()).toBe(4);
       await db.deleteFrom('accounts').where('user_id', '=', last.id).execute();
-      queries.count = 0;
       expect(
         await workspaceRecoveryReadiness(counted, dependencies, f.actor.context.workspaceId),
       ).toMatchObject({ ready: false, ownerId: null });
-      expect(queries.count).toBe(4);
+      expect(queries()).toBe(4 + 4);
     });
   });
 });

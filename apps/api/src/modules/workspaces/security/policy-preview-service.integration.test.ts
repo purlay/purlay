@@ -1,6 +1,7 @@
 /** Complete per-person impact counts stream batched session facts; tenfold growth adds pages, never per-user queries. */
 import { afterAll, describe, expect, test } from 'bun:test';
 import { closeIntegrationDatabase, withRollback } from '@purlay/db';
+import { countStatements } from '../../../testing/statement-counter';
 import { companyWorkspaceMfaActor } from './mfa.testing';
 import { createWorkspacePolicyRecovery, previewWorkspacePolicy } from './policy';
 import { enforcedPolicy, workspacePolicyFixture } from './policy.testing';
@@ -74,16 +75,7 @@ describe('integration: bounded policy impact preview', () => {
             })),
           )
           .execute();
-        const queries = { count: 0 };
-        const counted = db.withPlugin({
-          transformQuery(args) {
-            queries.count += 1;
-            return args.node;
-          },
-          transformResult(args) {
-            return Promise.resolve(args.result);
-          },
-        });
+        const { db: counted, count: queries } = countStatements(db);
         const settings = enforcedPolicy({
           signIn: 'company',
           allowedConnectionIds: [company.connectionId],
@@ -95,7 +87,7 @@ describe('integration: bounded policy impact preview', () => {
           { revision: null, policy: settings, limit: 2 },
         );
         const elapsed = performance.now() - started;
-        const queryCount = queries.count;
+        const queryCount = queries();
         expect(preview.memberCount).toBe(size + 3);
         expect(preview.guestCount).toBe(2);
         expect(preview.affectedMemberCount).toBe(size + 3);

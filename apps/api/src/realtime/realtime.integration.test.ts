@@ -30,6 +30,7 @@ import { chatFrameHandlers } from '../features/chat/frames';
 import { admitSocket } from './upgrade';
 import { inProcessRateLimiter, SOCKET_FRAME_BUDGET, type RateLimiter } from './rate-limiter';
 import { aTestAuth, aSignedInUser, type SignedInUser } from '../testing/signed-in';
+import { countStatements } from '../testing/statement-counter';
 import { aUniqueSlug } from '../testing/users';
 import { NO_SESSION_LIFETIME, type SessionLifetime } from '../modules/auth/session-lifetime';
 
@@ -649,17 +650,10 @@ describe('integration: the frame router', () => {
         const cursor = messageId(new Date(NOW.getTime() - 1));
 
         const queriesFor = async (channelIds: readonly string[]): Promise<number> => {
-          let queries = 0;
-          const counted = db.withPlugin({
-            transformQuery: (args) => {
-              queries += 1;
-              return args.node;
-            },
-            transformResult: async (args) => await Promise.resolve(args.result),
-          });
+          const { db: counted, count } = countStatements(db);
           const replies = await route(counted, alice, subscribeTo(channelIds, cursor));
           expect(replies[0]?.event).toBe('ACK');
-          return queries;
+          return count();
         };
 
         const one = await queriesFor(channels.slice(0, 1));

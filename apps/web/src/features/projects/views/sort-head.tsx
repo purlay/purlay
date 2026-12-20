@@ -14,7 +14,7 @@
 import type { SortKey, TreeSort } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
-import { WorkGlyph } from '../parts/work-glyph';
+import { WorkGlyph, type WorkGlyphName } from '../parts/work-glyph';
 import { placeInChain } from './sort-chain';
 import { headName } from './sort-words';
 
@@ -24,8 +24,18 @@ const SORT_HEAD =
 /** The head's words and arrow: all of the head but what stands beside it. */
 const SORT_ZONE = 'flex h-full min-w-0 flex-1 items-center gap-1';
 
+/**
+ * A head's column type (D-457): 14 px in the tertiary ink whether the head is sorted or hovered, 6 px from its words. Hidden
+ * from a screen reader: the head's name is its column's.
+ */
+export const HeadGlyph = ({ name }: { readonly name: WorkGlyphName }): React.JSX.Element => (
+  <WorkGlyph name={name} size="head" className="mr-0-5 text-ink-tertiary" />
+);
+
 export interface SortHeadProps extends Omit<React.ComponentPropsWithoutRef<'div'>, 'onClick'> {
   readonly label: string;
+  /** The column's type before its words (D-457): hidden from a screen reader, which hears the label alone. */
+  readonly glyph?: WorkGlyphName;
   readonly sortKey: SortKey;
   readonly chain: TreeSort;
   readonly colIndex: number;
@@ -41,6 +51,7 @@ export interface SortHeadProps extends Omit<React.ComponentPropsWithoutRef<'div'
 
 export const SortHead = ({
   label,
+  glyph,
   sortKey,
   chain,
   colIndex,
@@ -85,6 +96,7 @@ export const SortHead = ({
       className={cn(SORT_HEAD, at !== null && 'text-ink', className)}
     >
       <div data-sort-zone="" className={cn(SORT_ZONE, zoneClassName)}>
+        {glyph === undefined ? null : <HeadGlyph name={glyph} />}
         <span className={cn('truncate', labelClassName)}>{label}</span>
         {at === null ? null : (
           <span aria-hidden="true" className="inline-flex shrink-0 items-center text-ink">

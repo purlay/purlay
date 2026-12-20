@@ -1,6 +1,6 @@
 /**
  * A group's heading in the List (D-445): the product's group pill with its count, then what its work comes to — how many are
- * late, its estimate, the share done — on the group band. The same heading is drawn in its row and, held under the column heads
+ * late, its estimate, the share done — on its white row (D-457). The same heading is drawn in its row and, held under the column heads
  * while its rows scroll, in the List's held copy (`sticky-group.tsx`).
  */
 import { memo } from 'react';
@@ -17,9 +17,14 @@ import type { ProjectWork } from './project-views';
 import type { GroupLine } from './tree-lines';
 import { SPANNING } from './tree-row';
 
-/** The band every group and stage heading sits on at a desk, with a firmer rule above it where it follows rows (spec §6). */
-export const HEAD_BAND = 'border-b-hairline border-table-divider bg-table-group';
-export const HEAD_BAND_AFTER_ROWS = 'border-t-hairline border-t-edge-strong';
+/**
+ * The row every group and stage heading is at a desk (D-457, was a grey shelf on `table-group`): white as the rows, parted from
+ * them by the same hairline, its pill and its quiet numbers saying it is a heading. Opaque, as the copy held under the column
+ * heads (`sticky-group.tsx`) is drawn over the rows scrolling beneath it.
+ */
+export const HEAD_BAND = 'border-b-hairline border-table-divider bg-table-surface';
+/** A heading's numbers at a desk stand 16 apart (D-457); a phone's keep their 12 (plan PR 10). */
+export const HEAD_META_GAP = 'gap-4 max-phone:gap-3';
 
 /**
  * A share done as the product's small bar in tables and cards (spec §6, `board-card.tsx`): grey while partly done, green once
@@ -157,7 +162,7 @@ export const GroupCell = memo(function GroupCell({
         // from its chevron and pill alone.
         !held && 'group/band cursor-pointer',
         band
-          ? cn('items-center', HEAD_BAND, !first && !held && HEAD_BAND_AFTER_ROWS)
+          ? cn('items-center', HEAD_BAND)
           : cn(
               'items-end border-b-hairline border-table-divider pb-2',
               first ? 'pt-3' : airy ? 'pt-8' : 'pt-7',
@@ -203,7 +208,8 @@ export const GroupCell = memo(function GroupCell({
         // estimate.
         <span
           className={cn(
-            'flex min-w-0 items-center gap-3 text-fine-loose whitespace-nowrap text-ink-tertiary tabular-nums',
+            'flex min-w-0 items-center text-fine-loose whitespace-nowrap text-ink-tertiary tabular-nums',
+            HEAD_META_GAP,
             !band && 'mb-1',
           )}
         >

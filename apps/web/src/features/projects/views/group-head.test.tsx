@@ -237,11 +237,19 @@ describe('a group’s heading cell', () => {
     expect(compact.getByRole('gridcell').className).toContain('pt-7');
   });
 
-  test('at a desk a heading after rows has a firmer rule above it, the first one none', async () => {
+  test('at a desk it is a white row parted by the rows’ hairline, no grey shelf and no firmer rule, held or not (D-457)', async () => {
     const after = await drawn(aGroup());
     const first = await drawn(aGroup({ title: 'First' }), { first: true });
-    expect(after.getByRole('gridcell').className).toContain('border-t-edge-strong');
-    expect(first.getByRole('gridcell').className).not.toContain('border-t-edge-strong');
+    const held = await drawn(aGroup({ title: 'Held' }), { held: true });
+    for (const view of [after, first]) {
+      const classes = view.getByRole('gridcell').className.split(' ');
+      for (const part of ['bg-table-surface', 'border-b-hairline', 'border-table-divider'])
+        expect(classes).toContain(part);
+      expect(classes).not.toContain('bg-table-group');
+      expect(classes.some((each) => each.startsWith('border-t-'))).toBe(false);
+    }
+    // The held copy is drawn over the rows scrolling under it: as opaque as the heading it holds.
+    expect(held.container.firstElementChild?.className).toContain('bg-table-surface');
   });
 });
 

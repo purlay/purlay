@@ -17,10 +17,13 @@ import {
 import type { SortKey } from '@purlay/types';
 import { lengthPx } from '@purlay/tokens';
 import type { PlainKey } from '../../../i18n/types';
+import type { WorkGlyphName } from '../parts/work-glyph';
 
 export interface ListColumn {
   readonly key: string;
   readonly label: PlainKey;
+  /** What its head draws before its word, out of a screen reader's hearing (D-457): the kind of value the column holds. */
+  readonly glyph: WorkGlyphName;
   /**
    * The standard width (its `size-list-*` token, D-387: one number for the stylesheet and the code), and the narrowest and widest
    * it may be, in px on the 4 px step.
@@ -58,6 +61,7 @@ const COLUMNS: readonly ListColumn[] = [
   {
     key: ITEM_COLUMN,
     label: 'projects.list.column.item',
+    glyph: 'text',
     width: lengthPx['size-list-item'],
     min: 240,
     max: 720,
@@ -67,6 +71,7 @@ const COLUMNS: readonly ListColumn[] = [
   {
     key: 'status',
     label: 'projects.list.column.status',
+    glyph: 'status',
     width: lengthPx['size-list-status'],
     min: 96,
     max: 240,
@@ -76,6 +81,7 @@ const COLUMNS: readonly ListColumn[] = [
   {
     key: 'assignee',
     label: 'projects.list.column.assignee',
+    glyph: 'user',
     width: lengthPx['size-list-who'],
     min: 44,
     max: 280,
@@ -86,6 +92,7 @@ const COLUMNS: readonly ListColumn[] = [
   {
     key: 'start',
     label: 'projects.list.column.start',
+    glyph: 'calendar',
     width: lengthPx['size-list-due'],
     min: 80,
     max: 160,
@@ -96,6 +103,7 @@ const COLUMNS: readonly ListColumn[] = [
   {
     key: 'due',
     label: 'projects.list.column.due',
+    glyph: 'calendar',
     width: lengthPx['size-list-due'],
     min: 80,
     max: 160,
@@ -105,6 +113,7 @@ const COLUMNS: readonly ListColumn[] = [
   {
     key: 'priority',
     label: 'projects.list.column.priority',
+    glyph: 'signal',
     width: lengthPx['size-list-prio'],
     min: 44,
     max: 180,
@@ -114,6 +123,7 @@ const COLUMNS: readonly ListColumn[] = [
   {
     key: 'estimate',
     label: 'projects.list.column.estimate',
+    glyph: 'clock',
     width: lengthPx['size-list-estimate'],
     min: 64,
     max: 140,
@@ -125,6 +135,7 @@ const COLUMNS: readonly ListColumn[] = [
   {
     key: LABELS_COLUMN,
     label: 'projects.list.column.labels',
+    glyph: 'tag',
     width: lengthPx['size-list-labels'],
     min: 96,
     max: 360,
@@ -135,6 +146,7 @@ const COLUMNS: readonly ListColumn[] = [
   {
     key: 'createdBy',
     label: 'projects.list.column.createdBy',
+    glyph: 'user',
     width: lengthPx['size-list-who'],
     min: 44,
     max: 240,
@@ -145,6 +157,7 @@ const COLUMNS: readonly ListColumn[] = [
   {
     key: 'editedBy',
     label: 'projects.list.column.editedBy',
+    glyph: 'user',
     width: lengthPx['size-list-who'],
     min: 44,
     max: 240,
@@ -154,6 +167,7 @@ const COLUMNS: readonly ListColumn[] = [
   {
     key: 'edited',
     label: 'projects.list.column.edited',
+    glyph: 'edit',
     width: lengthPx['size-list-due'],
     min: 80,
     max: 160,

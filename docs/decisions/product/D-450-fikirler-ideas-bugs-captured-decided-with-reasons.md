@@ -71,7 +71,12 @@ reason, and handed on as work in a project, with its life after the decision rea
 12. **Idempotent capture.** The client makes the idea's UUIDv7, as labels and views do: a repeated request with the same id
     answers 200 with the same idea (201 when it made it); with other content, by another person or in another workspace it
     is `409 IDEA_ID_REUSED`, one answer wherever the id is held, so it tells nothing of another workspace (amended
-    2026-12-20 by the API). There is no `Idempotency-Key` header.
+    2026-12-20 by the API). There is no `Idempotency-Key` header. *Limit (amended 2026-12-20, #2068):* a workspace holds at most
+    `IDEAS_PER_WORKSPACE_MAX` = 10 000 ideas, as it holds at most 50 000 items; the capture after the last is `409
+    IDEAS_LIMIT`, and a delete gives room back. Every list reads the workspace's ideas whole, so the count is what their cost
+    is held to: at the limit a page took 6 to 62 ms (the votes order, deep, the slowest) and "similar" 460 ms with every
+    title sharing its eight words (`ideas-volume.integration.test.ts`; #2061, #2062 track the two). There is no operator
+    override (no quota kind) until someone needs one.
 13. **Lock order.** Ideas sit after the workspace row and before projects in `lock-order.ts`: a convert locks the idea, then the
     project, then its items. Written into that file's comment by the change that first takes the lock. *As built
     (2026-12-20):* the workspace's row first, as every make takes it, then the idea, then the make's own order.

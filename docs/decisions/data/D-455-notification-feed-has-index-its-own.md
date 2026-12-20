@@ -1,4 +1,4 @@
-# D-450. The notification feed has an index of its own — amends D-89
+# D-455. The notification feed has an index of its own — amends D-89
 
 **Decided (the owner approved the index migration, 2026-12-20, and applies it on the server; keeping
 `idx_notifications_unread` and the exception to D-89 are the coordinator's decision, under the full authority the owner gave

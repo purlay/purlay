@@ -1,7 +1,7 @@
 # Runbook: the notification feed's index (`chat/0024`)
 
 What the one migration `chat/0024_notification_feed_index` does to a server's database, what to do before it, how to see that
-it worked, and how to go back (D-450). The general procedure stays in [ARCHITECTURE.md](../ARCHITECTURE.md#11-deployment)
+it worked, and how to go back (D-455). The general procedure stays in [ARCHITECTURE.md](../ARCHITECTURE.md#11-deployment)
 ("Upgrading and rolling back") and, for a Dockhand server, in [DEPLOY.md](../DEPLOY.md#on-a-server-managed-with-dockhand);
 this page adds what is particular to this file. It ships in the first release after v0.18.0; the owner applies it.
 
@@ -20,7 +20,7 @@ The file is outside the migrator's transaction (`-- purlay: no-transaction`, D-8
 `lock_timeout`**. A `CONCURRENTLY` build does not block a writer, but it waits for every transaction that began before it to
 end, readers included, so a transaction open for minutes makes the build take minutes. On the rehearsal a build with a 10 s
 timeout was cancelled behind a read-only transaction that stayed open, leaving an invalid index; without the timeout it waited
-28 s for the transaction and finished valid (D-450). The API applies the file as it starts (`MIGRATE_ON_START=true` in the
+28 s for the transaction and finished valid (D-455). The API applies the file as it starts (`MIGRATE_ON_START=true` in the
 Dockhand stack), the start waiting for it.
 
 ## Measured
@@ -141,5 +141,5 @@ CONCURRENTLY IF EXISTS` is the file's own first statement and ran in the rehears
 
 ## Kept in this release
 
-- No migration of an earlier release was edited; `idx_notifications_unread` and the other indexes stay (D-450).
+- No migration of an earlier release was edited; `idx_notifications_unread` and the other indexes stay (D-455).
 - One more index is written for each notification made or read; the table's writers are otherwise unchanged.

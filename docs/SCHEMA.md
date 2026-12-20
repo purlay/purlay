@@ -2789,7 +2789,7 @@ CREATE INDEX idx_notifications_unread
     ON notifications (user_id, workspace_id, created_at DESC)
     WHERE read_at IS NULL;
 
--- The feed's order and keyset cursor, read or unread (D-450; built by chat/0024).
+-- The feed's order and keyset cursor, read or unread (D-455; built by chat/0024).
 CREATE INDEX idx_notifications_feed
     ON notifications (user_id, workspace_id, created_at DESC, message_id DESC, id DESC);
 
@@ -5178,7 +5178,7 @@ chat/0020_webhook_retention_indexes.sql  indexes by attempt and completion age (
 chat/0021_channel_level_timers.sql channel_level_timers: a notification level for a while, its end and the level it gives way to (D-329)
 chat/0022_urgent_message_repeats.sql urgent_message_repeats: the next slot for an original Urgent notification (D-358)
 chat/0023_message_record_references.sql message_record_references: which messages refer to another module's record; a new table, no backfill; the way back in its header (D-391)
-chat/0024_notification_feed_index.sql idx_notifications_feed: the notification feed's order and cursor, built CONCURRENTLY; no backfill; the way back in its header and docs/runbooks/migrations-notification-feed.md (D-450)
+chat/0024_notification_feed_index.sql idx_notifications_feed: the notification feed's order and cursor, built CONCURRENTLY; no backfill; the way back in its header and docs/runbooks/migrations-notification-feed.md (D-455)
 projects/0001_projects.sql         work_items: the projects module's set; renames the retired issues set's `issues` in place, or makes it  (D-364)
 projects/0002_projects_search.sql  work_items: the trigram indexes of the folded title and body, for the workspace-wide find  (D-285, D-364)
 projects/0003_projects_tables.sql  projects, project_types, project_statuses, project_templates; work_items gains its place and the shape check, NOT VALID  (D-364)

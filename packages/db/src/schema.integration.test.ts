@@ -101,7 +101,7 @@ describe('integration: the migrated schema', () => {
     {
       redundant: 'idx_notifications_unread',
       coveredBy: 'idx_notifications_feed',
-      why: 'the unread list of a person whose notifications are all read: 0.06 ms from it, 8.7 ms (every one of 50 000 read and filtered) from idx_notifications_feed (D-450)',
+      why: 'the unread list of a person whose notifications are all read: 0.06 ms from it, 8.7 ms (every one of 50 000 read and filtered) from idx_notifications_feed (D-455)',
     },
   ];
   test('no index is a prefix of another whole index on its table', async () => {

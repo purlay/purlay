@@ -21,7 +21,7 @@ import {
   tallViewports,
   type World,
 } from '../testing/project-world';
-import { textLinePixels } from './row-parts';
+import { textLinePixels, underCell } from './row-parts';
 
 installDom();
 tallViewports();
@@ -128,5 +128,17 @@ describe('a text style’s line in pixels, which a window’s arithmetic reads (
 
   test('is the windows’ 32 when no stylesheet is loaded, as every other length they read', () => {
     expect(textLinePixels('note')).toBe(32);
+  });
+});
+
+describe('where a List cell’s pill opens its menu (D-458, #2025)', () => {
+  test('under the whole cell by the menus’ 4px, its edge on the cell’s, never over the cell’s ring', () => {
+    // A 24px pill in the middle of a 48px row, 8px in from the cell's edge.
+    const pill = { bottom: 136, left: 708 };
+    const cell = { bottom: 148, left: 700 };
+    const offsets = underCell(pill, cell);
+    expect(offsets).toEqual({ side: 16, align: -8 });
+    expect(pill.bottom + offsets.side).toBe(cell.bottom + 4);
+    expect(pill.left + offsets.align).toBe(cell.left);
   });
 });

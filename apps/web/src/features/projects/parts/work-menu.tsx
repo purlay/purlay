@@ -12,7 +12,7 @@
  */
 import { lengthPx } from '@purlay/tokens';
 import * as RadixMenu from '@radix-ui/react-dropdown-menu';
-import { createContext, use, useContext, useId, useState } from 'react';
+import { createContext, use, useContext, useId, useRef, useState } from 'react';
 import { cn } from '../../../ui/cn';
 import { useSubMenu } from '../../../ui/menu';
 import { CELL_EDITOR } from '../../../ui/grid-focus';
@@ -20,7 +20,7 @@ import { InWorkDialog } from './work-button';
 import { WorkGlyph, type WorkGlyphName } from './work-glyph';
 
 /** How far a menu opens from its button, and how far it stays from the window's edge. */
-const GAP_PX = lengthPx['space-1'];
+export const MENU_GAP_PX = lengthPx['space-1'];
 const EDGE_PX = lengthPx['space-2'];
 
 // Forced colours drop the shadow that sets it apart: its edge is drawn there instead, and nowhere else (#1981).
@@ -70,6 +70,22 @@ const MenuKey = ({ children }: { readonly children: React.ReactNode }): React.JS
   <span
     aria-hidden="true"
     className="ml-auto inline-grid h-kbd min-w-kbd place-items-center rounded-check bg-surface-well px-1 text-door text-ink-tertiary"
+  >
+    {children}
+  </span>
+);
+
+/**
+ * A List cell's menu (D-458, #2025): named by its column, opened on the choice the item has, and each choice's key kept beside
+ * its check as a keycap, said to a screen reader as the item's `aria-keyshortcuts`. Every other menu draws its keys as it did.
+ */
+const InCell = createContext(false);
+
+/** A List cell's key: a keycap, its hairline edge on the card and no fill, the edge forced colours keep (D-458). */
+const CellKey = ({ children }: { readonly children: string }): React.JSX.Element => (
+  <span
+    aria-hidden="true"
+    className="inline-grid h-kbd min-w-kbd place-items-center rounded-check border-hairline border-table-divider px-1 text-door text-ink-tertiary"
   >
     {children}
   </span>
@@ -133,8 +149,21 @@ interface WorkMenuContentProps {
   readonly onEscapeKeyDown?: (event: KeyboardEvent) => void;
   /** Opened as a List cell's editor (D-448): marked so, a key or a press in it is the editor's alone. */
   readonly cellEditor?: boolean;
+  /** A List cell's menu, however it opened (D-458): see `InCell`. */
+  readonly inCell?: boolean;
   readonly children: React.ReactNode;
 }
+
+/**
+ * A List cell's menu opens on the choice the item has, so ↓ and ↑ step from it (#2025): Radix would put the focus on the card,
+ * or on its first item when a key opened it. A menu with nothing chosen keeps Radix's.
+ */
+const focusChosen = (card: HTMLElement | null, event: Event): void => {
+  const chosen = card?.querySelector<HTMLElement>('[role^="menuitem"][aria-checked="true"]');
+  if (chosen === null || chosen === undefined) return;
+  event.preventDefault();
+  chosen.focus({ preventScroll: true });
+};
 
 /** What closes the whole menu, for a submenu inside it: Tab there leaves the menu as it does from the menu itself. */
 const CloseMenu = createContext<() => void>(() => undefined);
@@ -145,39 +174,56 @@ export const WorkMenuContent = ({
   align = 'start',
   side = 'bottom',
   alignOffset = 0,
-  sideOffset = GAP_PX,
+  sideOffset = MENU_GAP_PX,
   className,
   onClose,
   onKeyDown,
   onCloseAutoFocus,
   onEscapeKeyDown,
   cellEditor = false,
+  inCell = false,
   children,
-}: WorkMenuContentProps): React.JSX.Element => (
-  <RadixMenu.Content
-    {...(cellEditor ? { [CELL_EDITOR]: '' } : {})}
-    className={cn(useWorkMenuContentClasses(), ROOM, className)}
-    align={align}
-    side={side}
-    alignOffset={alignOffset}
-    sideOffset={sideOffset}
-    collisionPadding={EDGE_PX}
-    loop
-    {...(label === undefined ? {} : { 'aria-label': label })}
-    onKeyDown={(event) => {
-      onKeyDown?.(event);
-      // Radix keeps Tab inside; a menu button's menu closes on it, and the focus goes back to the button (or where the
-      // menu's `onCloseAutoFocus` puts it).
-      if (event.key !== 'Tab' || event.defaultPrevented) return;
-      event.preventDefault();
-      onClose();
-    }}
-    {...(onCloseAutoFocus === undefined ? {} : { onCloseAutoFocus })}
-    {...(onEscapeKeyDown === undefined ? {} : { onEscapeKeyDown })}
-  >
-    <CloseMenu value={onClose}>{children}</CloseMenu>
-  </RadixMenu.Content>
-);
+}: WorkMenuContentProps): React.JSX.Element => {
+  const card = useRef<HTMLDivElement>(null);
+  return (
+    <RadixMenu.Content
+      ref={card}
+      {...(cellEditor ? { [CELL_EDITOR]: '' } : {})}
+      className={cn(useWorkMenuContentClasses(), ROOM, className)}
+      align={align}
+      side={side}
+      alignOffset={alignOffset}
+      sideOffset={sideOffset}
+      collisionPadding={EDGE_PX}
+      loop
+      {...(label === undefined ? {} : { 'aria-label': label })}
+      // Radix names a menu by its button, over its own label: a List cell's menu is named by its column alone, not by the
+      // pill's "Status of {title}: {status}" (#2025).
+      {...(inCell ? { 'aria-labelledby': undefined } : {})}
+      {...(inCell
+        ? {
+            onOpenAutoFocus: (event: Event): void => {
+              focusChosen(card.current, event);
+            },
+          }
+        : {})}
+      onKeyDown={(event) => {
+        onKeyDown?.(event);
+        // Radix keeps Tab inside; a menu button's menu closes on it, and the focus goes back to the button (or where the
+        // menu's `onCloseAutoFocus` puts it).
+        if (event.key !== 'Tab' || event.defaultPrevented) return;
+        event.preventDefault();
+        onClose();
+      }}
+      {...(onCloseAutoFocus === undefined ? {} : { onCloseAutoFocus })}
+      {...(onEscapeKeyDown === undefined ? {} : { onEscapeKeyDown })}
+    >
+      <InCell value={inCell}>
+        <CloseMenu value={onClose}>{children}</CloseMenu>
+      </InCell>
+    </RadixMenu.Content>
+  );
+};
 
 interface WorkMenuProps {
   readonly trigger: React.ReactElement;
@@ -199,6 +245,11 @@ interface WorkMenuProps {
   readonly onEscapeKeyDown?: (event: KeyboardEvent) => void;
   /** Opened as a List cell's editor (D-448): its card is marked so. */
   readonly cellEditor?: boolean;
+  /** A List cell's menu, however it opened (D-458): see `InCell`. */
+  readonly inCell?: boolean;
+  /** How far from its button's edges it opens, when that is not the gap: the status pill's menu opens under its cell. */
+  readonly sideOffset?: number;
+  readonly alignOffset?: number;
 }
 
 export const WorkMenu = ({
@@ -214,6 +265,9 @@ export const WorkMenu = ({
   onCloseAutoFocus,
   onEscapeKeyDown,
   cellEditor = false,
+  inCell = false,
+  sideOffset,
+  alignOffset,
 }: WorkMenuProps): React.JSX.Element => {
   // Its own state unless its owner keeps it, so that Tab can close it either way.
   const [openHere, setOpenHere] = useState(false);
@@ -239,7 +293,10 @@ export const WorkMenu = ({
           {...(onKeyDown === undefined ? {} : { onKeyDown })}
           {...(onCloseAutoFocus === undefined ? {} : { onCloseAutoFocus })}
           {...(onEscapeKeyDown === undefined ? {} : { onEscapeKeyDown })}
+          {...(sideOffset === undefined ? {} : { sideOffset })}
+          {...(alignOffset === undefined ? {} : { alignOffset })}
           cellEditor={cellEditor}
+          inCell={inCell}
         >
           {children}
         </WorkMenuContent>
@@ -319,7 +376,8 @@ export const WorkMenuItem = ({
 };
 
 /**
- * One choice of several (a status): the chosen one checked, the others their number key. `toggle` is a thing on or off by itself
+ * One choice of several (a status): the chosen one checked, the others their number key; in a List cell's menu every one keeps
+ * its key, the chosen one its check beside it (D-458). `toggle` is a thing on or off by itself
  * (Hide finished), said as a check box of the menu rather than one of a set.
  */
 export const WorkMenuChoice = ({
@@ -346,10 +404,12 @@ export const WorkMenuChoice = ({
   readonly children: React.ReactNode;
 }): React.JSX.Element => {
   const { aria, height, words } = useWords(children, description);
+  const inCell = use(InCell);
   return (
     <RadixMenu.CheckboxItem
       {...aria}
       {...(typeof children === 'string' ? { textValue: children } : {})}
+      {...(inCell && shortcut !== undefined ? { 'aria-keyshortcuts': shortcut } : {})}
       checked={checked}
       onSelect={(event) => {
         if (keepOpen) event.preventDefault();
@@ -361,7 +421,16 @@ export const WorkMenuChoice = ({
     >
       {mark}
       {words}
-      {checked ? (
+      {inCell && shortcut !== undefined ? (
+        // The check's room is kept on every choice, so the keys stand in one column (D-458).
+        <>
+          <WorkGlyph
+            name="check"
+            className={cn('ml-auto text-accent-text', checked ? null : 'invisible')}
+          />
+          <CellKey>{shortcut}</CellKey>
+        </>
+      ) : checked ? (
         <WorkGlyph name="check" className="ml-auto text-accent-text" />
       ) : shortcut === undefined ? null : (
         <MenuKey>{shortcut}</MenuKey>

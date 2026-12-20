@@ -2693,7 +2693,6 @@ export const en = {
   'projects.list.edit.assignee': 'Assignee of {key}',
   'projects.list.edit.start': 'Start of {key}',
   'projects.list.edit.due': 'Due date of {key}',
-  'projects.list.edit.priority': 'Priority of {key}',
   'projects.list.edit.afterStart': 'Starts {day}: days before it can’t be chosen',
   'projects.list.edit.beforeDue': 'Due {day}: days after it can’t be chosen',
   'projects.list.edit.startSet': 'Start of {key} set to {value}',

@@ -19,7 +19,6 @@ import { admitGuest } from './guest-fixture';
 import {
   addItem,
   itemRow,
-  keyOf,
   makeProject,
   populate,
   projectReady,
@@ -51,6 +50,16 @@ const patchesOf = (page: Page): string[] => {
 };
 
 const editor = (page: Page): Locator => page.locator('[data-cell-editor]');
+
+/** How far the open menu stands under its cell, in whole pixels: 4 for every List cell's menu (D-458, #2025). */
+const gapUnder = async (page: Page, cell: Locator): Promise<number> => {
+  const [cellBox, menuBox] = await Promise.all([
+    cell.boundingBox(),
+    page.getByRole('menu').boundingBox(),
+  ]);
+  if (cellBox === null || menuBox === null) return Number.NaN;
+  return Math.round(menuBox.y - (cellBox.y + cellBox.height));
+};
 
 test.describe('the List’s cells chosen in place (D-448)', () => {
   test.beforeEach(({ page }) => {
@@ -95,7 +104,9 @@ test.describe('the List’s cells chosen in place (D-448)', () => {
 
     // Enter opens the menu; Escape closes it, sends nothing, and the cell has the focus back.
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('menu')).toBeVisible();
+    await expect(page.getByRole('menu', { name: 'Status', exact: true })).toBeVisible();
+    // Under the whole cell, not the pill inside it, so the cell's ring stays whole (#2025).
+    await expect.poll(() => gapUnder(page, same.locator('[data-cell="status"]'))).toBe(4);
     await expectNoAxe(page.getByRole('main'));
     await expectNoAxe(editor(page));
     await page.keyboard.press('Escape');
@@ -217,12 +228,25 @@ test.describe('the List’s cells chosen in place (D-448)', () => {
     const statusBefore = (await itemNow()).statusId;
     await ontoCell(page, same, 'priority');
     await page.keyboard.press('Enter');
-    // Named for its item, not for the bare anchor it opens at: by its whole key, whose project part may hold a digit (TDM2-6,
-    // where the tenant already holds a project whose name has the same initials), never by a pattern of letters (#2043).
-    if (item.number === null) throw new Error('an item in a project has a number');
+    // Named by its column, as every List cell's menu is (D-458, #2025); it opens on the priority the item has, each choice
+    // saying its key, 4px under its cell.
+    const priorityMenu = page.getByRole('menu', { name: 'Priority', exact: true });
+    await expect(priorityMenu).toBeVisible();
+    const words = {
+      urgent: 'Urgent',
+      high: 'High',
+      medium: 'Medium',
+      low: 'Low',
+      none: 'No priority',
+    };
     await expect(
-      page.getByRole('menu', { name: `Priority of ${keyOf(made.detail, item)}`, exact: true }),
-    ).toBeVisible();
+      priorityMenu.getByRole('menuitemradio', { name: words[(await itemNow()).priority] }),
+    ).toBeFocused();
+    await expect(priorityMenu.getByRole('menuitemradio', { name: 'High' })).toHaveAttribute(
+      'aria-keyshortcuts',
+      '2',
+    );
+    await expect.poll(() => gapUnder(page, same.locator('[data-cell="priority"]'))).toBe(4);
     await expectNoAxe(editor(page));
     // Forced colours drop the shadow that sets the menu apart: its own edge is drawn there instead (#1981).
     await page.emulateMedia({ forcedColors: 'active' });

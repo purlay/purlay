@@ -221,7 +221,8 @@ test.describe('work inside a project', () => {
     await expect(status).toHaveAccessibleName('Status of Raf montajı: Not started');
     await watch(page, '[data-item-row] button[aria-label^="Status of Raf montajı"]', 'aria-label');
     await status.click();
-    const menu = page.getByRole('menu', { name: /^Status of Raf montajı/ });
+    // A List cell's menu is named by its column (D-458), the pill by its item.
+    const menu = page.getByRole('menu', { name: 'Status', exact: true });
     const done = menu.getByRole('menuitemradio', { name: /^Done/ });
     const doneKey = ((await done.textContent()) ?? '').trim().slice(-1);
     expect(doneKey).toMatch(/^[1-9]$/);

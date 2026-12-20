@@ -57,12 +57,25 @@ const ontoCell = async (row: HTMLElement, column: string): Promise<void> => {
   expect(focused()?.getAttribute('data-cell')).toBe(column);
 };
 const editorOpen = (): HTMLElement | null => document.querySelector('[data-cell-editor]');
-const menuNamed = (name: string): HTMLElement => {
+/** The open menu, named by its column alone (D-458): its label, never its button's name over it. */
+const menuNamed = (name: string, cellEditor = true): HTMLElement => {
   const menu = must(document.querySelector<HTMLElement>('[role="menu"]'));
   expect(menu.getAttribute('aria-label')).toBe(name);
-  expect(menu.hasAttribute('data-cell-editor')).toBe(true);
+  expect(menu.hasAttribute('aria-labelledby')).toBe(false);
+  expect(menu.hasAttribute('data-cell-editor')).toBe(cellEditor);
   return menu;
 };
+/** Each choice of the open menu: its words, whether it is chosen, the key said for it. */
+const choicesOf = (
+  menu: HTMLElement,
+): readonly (readonly [string, string | null, string | null])[] =>
+  within(menu)
+    .getAllByRole('menuitemradio')
+    .map((choice) => [
+      must(choice.querySelector('[id$="-name"]')).textContent,
+      choice.getAttribute('aria-checked'),
+      choice.getAttribute('aria-keyshortcuts'),
+    ]);
 
 describe('the status chosen in its cell', () => {
   test('Enter opens its menu; a digit chooses by place, sent against the item as the menu opened; the focus is back on the cell', async () => {
@@ -114,9 +127,8 @@ describe('the status chosen in its cell', () => {
     const pill = within(cellOf(rowOf(world, 'Raf montajı'), 'status')).getByRole('button');
     await person().click(pill);
     await settle();
-    expect(must(document.querySelector('[role="menu"]')).hasAttribute('data-cell-editor')).toBe(
-      false,
-    );
+    // The pill's own is a cell's menu too: named by the column, not by the pill (#2025).
+    menuNamed('Status', false);
     await press('{Escape}');
     expect(focused()).toBe(
       within(cellOf(rowOf(world, 'Raf montajı'), 'status')).getByRole('button'),
@@ -138,6 +150,24 @@ describe('the status chosen in its cell', () => {
     expect(ticked).toHaveLength(1);
     expect(ticked[0]).toContain('In progress');
     await press('{Escape}');
+    await leave(world);
+  });
+
+  test('it opens on the status the item has, each choice saying its key; ↓ steps on from there (#2025)', async () => {
+    const world = await open({ path: EVERY_FIELD });
+    await ontoCell(rowOf(world, 'Raf montajı'), 'status');
+    await press('{Enter}');
+    const menu = menuNamed('Status');
+    const choices = choicesOf(menu);
+    expect(choices.map(([, , key]) => key)).toEqual(choices.map((_, at) => String(at + 1)));
+    const chosen = choices.findIndex(([, checked]) => checked === 'true');
+    expect(choices[chosen]?.[0]).toBe('To do');
+    expect(focused()?.getAttribute('aria-checked')).toBe('true');
+    expect(focused()?.textContent).toContain('To do');
+    await press('{ArrowDown}');
+    expect(focused()?.textContent).toContain(must(choices[chosen + 1])[0]);
+    await press('{Escape}');
+    expect(world.updated).toEqual([]);
     await leave(world);
   });
 
@@ -188,7 +218,7 @@ describe('the priority chosen in its cell', () => {
     const world = await open({ path: EVERY_FIELD });
     await ontoCell(rowOf(world, 'Raf montajı'), 'priority');
     await press('{Enter}');
-    menuNamed('Priority of IZM-6');
+    menuNamed('Priority');
     await press('2');
     // One change, the priority alone: the row's 2 (In progress) is not sent with it.
     expect(world.updated).toEqual([
@@ -205,7 +235,13 @@ describe('the priority chosen in its cell', () => {
     const cell = (): HTMLElement => cellOf(rowOf(world, 'Raf montajı'), 'priority');
     await ontoCell(rowOf(world, 'Raf montajı'), 'priority');
     await press('{Enter}');
-    menuNamed('Priority of IZM-6');
+    const menu = menuNamed('Priority');
+    // It opens on the priority the item has, not on its card (#2025), each choice saying its key.
+    const choices = choicesOf(menu);
+    expect(choices.map(([, , key]) => key)).toEqual(['1', '2', '3', '4', '0']);
+    const chosen = must(choices.find(([, checked]) => checked === 'true'));
+    expect(focused()?.getAttribute('aria-checked')).toBe('true');
+    expect(focused()?.textContent).toContain(chosen[0]);
     await press('{Escape}');
     expect(editorOpen()).toBeNull();
     expect(world.updated).toEqual([]);
@@ -387,7 +423,7 @@ describe('Tab from a menu or the person picker', () => {
     expect(focused()).toBe(cellOf(rowOf(world, 'Raf montajı'), 'status'));
     await ontoCell(rowOf(world, 'Raf montajı'), 'priority');
     await press('{Enter}');
-    menuNamed('Priority of IZM-6');
+    menuNamed('Priority');
     await press('{Shift>}{Tab}{/Shift}');
     expect(editorOpen()).toBeNull();
     expect(focused()).toBe(cellOf(rowOf(world, 'Raf montajı'), 'due'));

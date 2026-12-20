@@ -12,6 +12,7 @@ import { renderApp } from '../../../testing/render';
 import { person } from '../../../testing/user';
 import {
   WorkMenu,
+  WorkMenuChoice,
   WorkMenuItem,
   WorkMenuLabel,
   WorkMenuNote,
@@ -206,5 +207,86 @@ describe('the Projects menu', () => {
     await person().keyboard('{ArrowDown}');
     expectFocusOn(view.getByRole('menuitem', { name: 'Copy link' }));
     await expectNoAxeViolations(view.getByRole('menu', { name: 'Options' }));
+  });
+});
+
+describe('a List cell’s menu (D-458, #2025)', () => {
+  const drawChoices = async (
+    inCell: boolean,
+    chosen: string | null,
+  ): ReturnType<typeof renderApp> =>
+    await renderApp(
+      <WorkMenu
+        label="Priority"
+        inCell={inCell}
+        trigger={<button type="button">Priority of OM-12: High</button>}
+      >
+        {['Urgent', 'High', 'Low'].map((name, at) => (
+          <WorkMenuChoice
+            key={name}
+            checked={name === chosen}
+            shortcut={String(at + 1)}
+            onSelect={nothing}
+          >
+            {name}
+          </WorkMenuChoice>
+        ))}
+      </WorkMenu>,
+    );
+  const openIt = async (view: Awaited<ReturnType<typeof renderApp>>): Promise<HTMLElement> => {
+    view.getByRole('button', { name: 'Priority of OM-12: High' }).focus();
+    await person().keyboard('{Enter}');
+    return await view.findByRole('menu');
+  };
+  /** The digits a choice draws at its end, whatever draws them. */
+  const keyOf = (choice: HTMLElement): string | null =>
+    [...choice.querySelectorAll('[aria-hidden="true"]')]
+      .map((each) => each.textContent)
+      .find((words) => /^\d$/.test(words)) ?? null;
+
+  test('is named by its label, not its button; opens on the chosen choice; every choice keeps its key and says it', async () => {
+    const view = await drawChoices(true, 'High');
+    const menu = await openIt(view);
+    expect(menu.getAttribute('aria-label')).toBe('Priority');
+    expect(menu.hasAttribute('aria-labelledby')).toBe(false);
+    expect(view.getByRole('menu', { name: 'Priority' })).toBe(menu);
+    expectFocusOn(view.getByRole('menuitemradio', { name: 'High' }));
+    const choices = view.getAllByRole('menuitemradio');
+    expect(choices.map((choice) => choice.getAttribute('aria-keyshortcuts'))).toEqual([
+      '1',
+      '2',
+      '3',
+    ]);
+    // The chosen one keeps its key beside its check, which the others keep room for, unseen.
+    expect(choices.map(keyOf)).toEqual(['1', '2', '3']);
+    expect(choices.map((choice) => choice.querySelectorAll('svg').length)).toEqual([1, 1, 1]);
+    expect(choices.map((choice) => choice.querySelector('svg.invisible') !== null)).toEqual([
+      true,
+      false,
+      true,
+    ]);
+    await person().keyboard('{ArrowDown}');
+    expectFocusOn(view.getByRole('menuitemradio', { name: 'Low' }));
+    await expectNoAxeViolations(menu);
+  });
+
+  test('with nothing chosen it opens as any menu does, on its first choice from the keyboard', async () => {
+    const view = await drawChoices(true, null);
+    await openIt(view);
+    expectFocusOn(view.getByRole('menuitemradio', { name: 'Urgent' }));
+  });
+
+  test('any other menu is as it was: named by its button, the chosen one its check alone, no keys said', async () => {
+    const view = await drawChoices(false, 'High');
+    const menu = await openIt(view);
+    expect(view.getByRole('menu', { name: 'Priority of OM-12: High' })).toBe(menu);
+    expectFocusOn(view.getByRole('menuitemradio', { name: 'Urgent' }));
+    const choices = view.getAllByRole('menuitemradio');
+    expect(choices.map((choice) => choice.getAttribute('aria-keyshortcuts'))).toEqual([
+      null,
+      null,
+      null,
+    ]);
+    expect(choices.map(keyOf)).toEqual(['1', null, '3']);
   });
 });

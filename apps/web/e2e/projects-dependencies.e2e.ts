@@ -14,13 +14,13 @@ import { isNarrow, uniqueName } from './support';
 
 const panelOf = (page: Page): Locator => page.locator('[data-item-panel]');
 
-/** Done from a row's status menu, as a person does. */
+/** Done from a row's status menu, as a person does: the menu is named by its column (D-458). */
 const finishFromRow = async (page: Page, title: string): Promise<void> => {
   await itemRow(page, title)
     .getByRole('button', { name: new RegExp(`^Status of ${title}`) })
     .click();
   await page
-    .getByRole('menu', { name: new RegExp(`^Status of ${title}`) })
+    .getByRole('menu', { name: 'Status', exact: true })
     .getByRole('menuitemradio', { name: /^Done/ })
     .click();
 };

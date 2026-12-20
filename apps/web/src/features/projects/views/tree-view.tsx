@@ -1419,14 +1419,23 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   // One context menu for the whole List, opened for the row asked (D-417).
   const menu = useItemContextMenu<ChosenSubject>();
   // An item gone from under its open menu, the bar's or a picker's: the focus to the row beside it, never to the page (#1812).
-  const drawnIds = useMemo(
-    () => [
+  // The order drawn is kept while the lines' index is: a change that moves nothing (a title saved, a status) keeps the index
+  // and every row where it was (D-369), so 5 000 rows are not walked here, nor twice in `useKeptPlace`, for one cell (D-448).
+  const drawnKept = useRef<{
+    readonly index: ReadonlyMap<string, number>;
+    readonly ids: readonly (readonly string[])[];
+  } | null>(null);
+  const drawnIds = useMemo(() => {
+    const kept = drawnKept.current;
+    if (kept?.index === lineIndex) return kept.ids;
+    const ids = [
       lines.flatMap((line) =>
         line.kind === 'item' || line.kind === 'stage' ? [line.item.id] : [],
       ),
-    ],
-    [lines],
-  );
+    ];
+    drawnKept.current = { index: lineIndex, ids };
+    return ids;
+  }, [lines, lineIndex]);
   useKeptPlace({
     drawn: drawnIds,
     chosen: selected,

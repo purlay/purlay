@@ -165,6 +165,7 @@ documents.
 | [`docs/MODULE-GUIDE.md`](docs/MODULE-GUIDE.md) | What to run and write to add a module |
 | [`docs/SCHEMA.md`](docs/SCHEMA.md) | Tables, indexes, invariants, migration order |
 | [`docs/UX.md`](docs/UX.md) | Layout, thread interaction, keyboard model, required states |
+| [`docs/product/ideas.md`](docs/product/ideas.md) | Fikirler: how an idea is captured, decided and handed on as work |
 | [`docs/API.md`](docs/API.md) | HTTP endpoint contract |
 | [`docs/CONFIG.md`](docs/CONFIG.md) | Environment variables |
 | [`docs/DEPLOY.md`](docs/DEPLOY.md) | Installing and updating a server |

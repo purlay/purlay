@@ -7,7 +7,7 @@
  *   IDEA_NOT_FOUND`: never a 500 for an id the database would refuse, and never a hint that another workspace holds it.
  */
 import { Value } from '@sinclair/typebox/value';
-import { Uuid, canDecideIdeas, parseIdeaKey } from '@purlay/types';
+import { Uuid, canDecideIdeas, parseIdeaKey, type IdeaEventKind } from '@purlay/types';
 import { AppError } from '../../../platform/errors';
 import { requireFullMembership, type WorkspaceContext } from '../../../platform/tenancy';
 import type { ProjectsTx } from '../schema';
@@ -32,6 +32,26 @@ export const alreadyConverted = (): AppError =>
 /** The idea is not where the request asks it to be (merged, not awaiting, not on Sonra): `409`, saying where it is. */
 export const ideaStateConflict = (message: string): AppError =>
   new AppError({ code: 'IDEA_STATE_CONFLICT', message });
+
+/** The history lines that write a decision. */
+export const DECISION_EVENT_KINDS = [
+  'decided',
+  'decision_changed',
+] as const satisfies readonly IdeaEventKind[];
+
+/**
+ * The lines whose undo puts a decision back: a change undone restores the one before it, a "reconsider now" its Sonra. The read of
+ * a decision's `eventId` (`idea-read.ts`) and the undo of these lines (`idea-undo.ts`) both follow this one list, so they cannot
+ * drift apart.
+ */
+export const DECISION_RESTORING_KINDS = [
+  ...DECISION_EVENT_KINDS,
+  'reconsidered',
+] as const satisfies readonly IdeaEventKind[];
+
+/** Whether a stored line kind is one an undo puts a decision back from. */
+export const isDecisionRestoringKind = (kind: string): boolean =>
+  DECISION_RESTORING_KINDS.some((restoring) => restoring === kind);
 
 /** A guest never reaches Fikirler: not its lists, not an idea, not a write (D-450). */
 export const requireIdeasMember = (context: Pick<WorkspaceContext, 'guest'>): void => {

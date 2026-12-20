@@ -61,7 +61,7 @@ export const FinishAnywayDialog = ({
       item.id,
       refusal.shown,
       { ...refusal.request, override: { reason: trimmed } },
-      true,
+      'now',
     );
     if (outcome.kind === 'settled') {
       onDone();

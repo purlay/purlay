@@ -812,8 +812,9 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   const rename = useRename(work, actions);
   const changeDue = useDueChange(work, actions);
   const dueWords = useDueWords();
-  // The card whose title is being changed in place (F2, a double click): one at a time.
-  const [renaming, setRenaming] = useState<string | null>(null);
+  // The card whose title is being changed in place (F2, a double click), as it was when the field opened: one at a time. The
+  // rename is guarded against that card, so a write that landed while the person typed is not overwritten.
+  const [renaming, setRenaming] = useState<SnapshotItem | null>(null);
   // Everyone a card's assignee may be named from: the members, and the people the project names, whom a guest's list lacks.
   const people = useMemo(
     () => knownPeople(work.members, work.project.people) ?? [],
@@ -1192,7 +1193,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     // F2 changes its title in place, for whoever may (D-394).
     if (event.key === 'F2' && work.rights.edit) {
       event.preventDefault();
-      setRenaming(item.id);
+      setRenaming(item);
       return;
     }
     if (isMenuKey(event)) {
@@ -1443,7 +1444,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
         event.target.closest('button, textarea, [data-card-toolbar]') !== null
       )
         return;
-      if (renaming === card.id) return;
+      if (renaming?.id === card.id) return;
       // ⌘ or Ctrl, Shift, a phone's tap while cards are chosen, and the click that ends a hold choose: they do not open it.
       if (choice.click(event, card.id)) return;
       actions.open(card.id);
@@ -1455,7 +1456,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
       if (event.metaKey || event.ctrlKey || event.shiftKey || (phone && choice.choosing)) return;
       if (event.target instanceof Element && event.target.closest('button, textarea') !== null)
         return;
-      setRenaming(card.id);
+      setRenaming(card);
     },
     keyDown: (card: SnapshotItem, event: React.KeyboardEvent<HTMLElement>): void => {
       if (event.target === event.currentTarget && choice.key(event, card.id, focusCard)) return;
@@ -1481,7 +1482,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     },
     renamed: (card: SnapshotItem, title: string | null, byKeys: boolean): void => {
       setRenaming(null);
-      if (title !== null) rename(card, title);
+      if (title !== null) rename(card, title, renaming?.id === card.id ? renaming : undefined);
       // Ended by the keys, the focus goes back to the card, so they carry on from it; a blur leaves it where it went.
       if (byKeys)
         requestAnimationFrame(() => {
@@ -1528,7 +1529,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
         pickDue={edit && live ? pickDueOf(card) : undefined}
         pickAssignee={edit && live ? pickAssigneeOf(card) : undefined}
         rename={
-          renaming === card.id
+          renaming?.id === card.id
             ? (title: string | null, byKeys: boolean): void => {
                 on.current.renamed(card, title, byKeys);
               }
@@ -1664,7 +1665,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
       carried={drag !== null && (carriedIds?.has(card.id) ?? drag.itemId === card.id)}
       stop={card.id === tabStop}
       menuFor={menu.target?.open === true && menu.target.subject.itemId === card.id}
-      renaming={renaming === card.id}
+      renaming={renaming?.id === card.id}
       settles={settling === card.id && drag === null}
     />
   );

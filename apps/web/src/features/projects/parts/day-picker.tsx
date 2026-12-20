@@ -44,6 +44,10 @@ export interface DayPickerProps {
   readonly refusal?: string;
   /** When the picker was asked for from elsewhere (the item menu's Change due date, D): it opens then, once each time. */
   readonly asked?: number;
+  /** The picker opened, by the person or asked for: what the day is then is what a pick is made against. */
+  readonly onOpen?: () => void;
+  /** The picker is closed, after any pick: it is not called while a pick's change is still to be made. */
+  readonly onClose?: () => void;
   /** A line over the field saying what a change reaches (My work's: the due date changes for everyone on the project). */
   readonly note?: string;
 }
@@ -96,6 +100,8 @@ export const DayPicker = ({
   trigger,
   refusal,
   asked,
+  onOpen,
+  onClose,
   note,
 }: DayPickerProps): React.JSX.Element => {
   const { t, locale } = useI18n();
@@ -130,6 +136,7 @@ export const DayPicker = ({
   const quick = quickDays(today);
 
   const begin = (): void => {
+    onOpen?.();
     closing.current = false;
     setFocused(
       value !== null && isDay(value) ? value : allowed(today) ? today : (min ?? max ?? today),
@@ -145,6 +152,11 @@ export const DayPicker = ({
     setOpen(true);
     // Only a new ask opens it: `begin` reads the value as it is then.
   }, [asked]);
+
+  // A pick closes the picker and then makes its change, in one event: told once the event is over.
+  useEffect(() => {
+    if (!open) onClose?.();
+  }, [open]);
 
   useEffect(() => {
     if (!open || !followFocus.current) return;

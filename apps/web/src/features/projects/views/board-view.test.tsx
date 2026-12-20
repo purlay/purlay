@@ -1473,6 +1473,34 @@ describe('a card’s densities, quick actions and changes in place (D-394)', () 
     ]);
   });
 
+  test('a rename is sent against the card as the field opened, though somebody’s write landed while it was typed (#1980)', async () => {
+    const seen: (SnapshotItem | undefined)[] = [];
+    const { view, elsewhere } = await draw(
+      {},
+      {},
+      {
+        change: (_item, _shown, _request, _then, _unsent, was) => {
+          seen.push(was);
+        },
+      },
+    );
+    act(() => {
+      card(view, 'IZM-19').focus();
+    });
+    await person().keyboard('{F2}');
+    const opened = ITEMS.find((each) => each.number === 19);
+    elsewhere((work) => {
+      const items = work.items.map((each) =>
+        each.number === 19
+          ? { ...each, title: 'Onun başlığı', updatedAt: '2026-12-01T08:00:00.000Z' }
+          : each,
+      );
+      return { ...work, items, allItems: items };
+    });
+    await person().keyboard('{Control>}a{/Control}Benim başlığım{Enter}');
+    expect(seen).toEqual([opened]);
+  });
+
   test('a double click on its title changes it in place too; Escape leaves it as it was', async () => {
     const { view, changes } = await draw();
     await person().dblClick(within(card(view, 'IZM-19')).getByText('Elektrik projesi'));

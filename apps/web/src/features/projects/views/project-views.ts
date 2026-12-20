@@ -41,7 +41,8 @@ type UnsentSaid = 'beside-row' | 'by-view';
 /**
  * A change a view asks for: what the row shows at once, and what is sent; `then` hears how it ended, so what says a change
  * was made (a toast with Undo) waits for the server to take it, and a refusal is never first told as a success. A refusal
- * comes with its failure, for the view that says it itself (`unsent`).
+ * comes with its failure, for the view that says it itself (`unsent`). `seen` is the item as the person saw it when they began an
+ * edit (an editor opened), which the change is guarded against; without it, against the item as it is as the change leaves.
  */
 export type ItemChange = (
   item: SnapshotItem,
@@ -63,6 +64,7 @@ export type ItemChange = (
   request: UpdateWorkItemRequest,
   then?: (end: ChangeEnd, failure?: unknown) => void,
   unsent?: UnsentSaid,
+  seen?: SnapshotItem,
 ) => void;
 
 /**

@@ -51,6 +51,10 @@ interface PersonPickerProps {
   readonly value: string | null;
   /** Everyone the screen can name, so one holding it who is no longer a choice is still named. */
   readonly people: readonly User[];
+  /** The list opened: who holds it then is what a choice is made against. */
+  readonly onOpen?: () => void;
+  /** The list is closed, after any choice. */
+  readonly onClose?: () => void;
   readonly onChange: (userId: string | null) => void;
 }
 
@@ -62,6 +66,8 @@ export const PersonPicker = ({
   leadId,
   value,
   people,
+  onOpen,
+  onClose,
   onChange,
 }: PersonPickerProps): React.JSX.Element => {
   const { t } = useI18n();
@@ -118,6 +124,10 @@ export const PersonPicker = ({
     event.preventDefault();
   };
   // The active choice stays in sight as the arrows walk a long list (jsdom draws no layout, so it may lack the call).
+  // A choice closes the list after it makes its change: told once that is done.
+  useEffect(() => {
+    if (!open) onClose?.();
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const option = document.getElementById(optionId(shown));
@@ -131,6 +141,7 @@ export const PersonPicker = ({
     <Popover.Root
       open={open}
       onOpenChange={(next) => {
+        if (next) onOpen?.();
         setOpen(next);
         setTyped('');
         setActive(0);

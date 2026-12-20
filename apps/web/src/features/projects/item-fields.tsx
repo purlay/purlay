@@ -76,9 +76,15 @@ export const ChangedChip = ({
 /** The title, changed in place: Enter or leaving the field saves it, Escape puts it back. */
 export const TitleField = ({
   item,
+  onBegin,
+  onEnd,
   onChange,
 }: {
   readonly item: SnapshotItem;
+  /** The field took focus: the item as it is now is what the person's edit is made against. */
+  readonly onBegin: () => void;
+  /** The field lost it, after it saved what it holds. */
+  readonly onEnd: () => void;
   readonly onChange: (title: string) => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
@@ -104,7 +110,11 @@ export const TitleField = ({
         onChange={(event) => {
           setTitle(event.target.value.replace(/[\r\n]+/g, ' '));
         }}
-        onBlur={save}
+        onFocus={onBegin}
+        onBlur={() => {
+          save();
+          onEnd();
+        }}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing) return;
           if (event.key === 'Enter') {
@@ -169,12 +179,18 @@ export const DayField = ({
   range,
   refusal,
   asked,
+  onBegin,
+  onEnd,
 }: {
   readonly label: string;
   readonly day: string | null;
   readonly readOnly: boolean;
   readonly late: boolean;
   readonly after: React.ReactNode;
+  /** The picker opened: the item as it is now is what the person's pick is made against. */
+  readonly onBegin: () => void;
+  /** The picker closed, after any pick. */
+  readonly onEnd: () => void;
   readonly onChange: (day: string | null) => void;
   /** The workspace's day, which the picker marks and its Today picks. */
   readonly today: string;
@@ -207,6 +223,8 @@ export const DayField = ({
       {...(range === undefined ? {} : { range })}
       {...(refusal === undefined ? {} : { refusal })}
       {...(asked === undefined ? {} : { asked })}
+      onOpen={onBegin}
+      onClose={onEnd}
       onChange={onChange}
       trigger={
         <button
@@ -227,16 +245,26 @@ export const EstimateField = ({
   minutes,
   readOnly,
   after,
+  onBegin,
+  onEnd,
   onChange,
 }: {
   readonly minutes: number | null;
   readonly readOnly: boolean;
   readonly after: React.ReactNode;
+  /** The field was opened: the item as it is now is what the person's edit is made against. */
+  readonly onBegin: () => void;
+  /** The field was closed, after any save. */
+  readonly onEnd: () => void;
   readonly onChange: (minutes: number | null) => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
   const id = useId();
   const editor = usePropEditor();
+  // Closed by a save, Escape or a blur alike: the edit is over once the change a save made has been sent.
+  useEffect(() => {
+    if (!editor.editing) onEnd();
+  }, [editor.editing]);
   const words = minutes === null ? '—' : timeWords(t, minutes);
   const [typed, setTyped] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
@@ -318,6 +346,7 @@ export const EstimateField = ({
         setTyped(minutes === null ? '' : timeWords(t, minutes));
         setProblem(null);
         settled.current = false;
+        onBegin();
         editor.open();
       }}
       className={propButtonClasses}

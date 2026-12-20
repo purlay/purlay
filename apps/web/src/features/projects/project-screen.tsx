@@ -49,7 +49,7 @@ import { useSession } from '../session/session';
 import { useTabPlace } from '../shell/tab-title';
 import { useWorkspace } from '../shell/workspace';
 import { conflictOf } from './conflict';
-import { useOptimisticChanges } from './optimistic-change';
+import { useOptimisticChanges, type ChangeGuard } from './optimistic-change';
 import { useScreenKeys } from './screen-keys';
 import { WorkGlyph } from './parts/work-glyph';
 import {
@@ -812,7 +812,7 @@ const WorkScreen = ({
     return overdueKept.current.count;
   }, [shape, allItems, today]);
   const change: ItemChange = useCallback(
-    (item, shown, request: UpdateWorkItemRequest, then, unsent = 'beside-row') => {
+    (item, shown, request: UpdateWorkItemRequest, then, unsent = 'beside-row', seen) => {
       if (shape === undefined) return;
       note(item.id, null);
       const fieldWords = (fields: readonly string[]): string =>
@@ -821,7 +821,8 @@ const WorkScreen = ({
         ].join(', ');
       // A reorder alone is the item's place, not its content (design §6.28): no write of its words makes it stale.
       const reorder = request.after !== undefined && Object.keys(request).length === 1;
-      void changes.change(item.id, shown, request, !reorder).then((outcome) => {
+      const guard: ChangeGuard = reorder ? 'none' : seen === undefined ? 'now' : { seen };
+      void changes.change(item.id, shown, request, guard).then((outcome) => {
         if (outcome.kind === 'settled') then?.('accepted');
         // The server's key differs from the one shown when it renumbered the siblings to make room: they are read again.
         if (
@@ -1020,8 +1021,8 @@ const WorkScreen = ({
         setAsk(what === undefined ? null : { what, at: asks.current });
         latestActions.current.go({ [ITEM_PARAM]: itemId });
       },
-      change: (item, shownFields, request, then, unsent): void => {
-        latestActions.current.change(item, shownFields, request, then, unsent);
+      change: (item, shownFields, request, then, unsent, seen): void => {
+        latestActions.current.change(item, shownFields, request, then, unsent, seen);
       },
       openLinked: (itemId, linkedProjectId): void => {
         if (linkedProjectId === projectId) {

@@ -117,6 +117,8 @@ export interface CellEdits {
     item: SnapshotItem,
     column: EditableColumn,
     value: string | number | null,
+    /** The item as the editor saw it when it opened: what the save is guarded against (#1980). */
+    seen: SnapshotItem,
   ) => void;
   readonly end: (item: SnapshotItem, column: EditableColumn, how: EditEnd) => void;
   readonly dropped: (item: SnapshotItem, column: EditableColumn) => void;
@@ -243,8 +245,8 @@ export const RowBody = memo(function RowBody({
   const editorOf = (column: EditableColumn): React.ComponentProps<typeof TitleEditor> => ({
     item,
     itemKey: key,
-    onSave: (value): void => {
-      ctx.cellEdit.save(item, column, value);
+    onSave: (value, seen): void => {
+      ctx.cellEdit.save(item, column, value, seen);
     },
     onEnd: (how): void => {
       ctx.cellEdit.end(item, column, how);

@@ -321,6 +321,38 @@ describe('an edit that never reached the server', () => {
   });
 });
 
+describe('an edit made while somebody else’s write to the same item landed (#1980)', () => {
+  const THEIR_TIME = '2026-12-01T08:00:00.000Z';
+
+  test('is sent against the item as the editor opened, refused as stale, and theirs is kept, not overwritten', async () => {
+    let serverTime: string | null = null;
+    const world = await open({
+      refuse: (_itemId, request) =>
+        serverTime !== null && request.expectedUpdatedAt !== serverTime
+          ? new ApiError(409, 'WORK_ITEM_CHANGED', 'changed')
+          : false,
+    });
+    const openedAt = must(ITEMS.find((each) => each.id === id(6))).updatedAt;
+    await ontoTitle(rowOf(world, 'Raf montajı'));
+    await press('{F2}');
+    await typeOver('Benim başlığım');
+    // Their write lands over the live channel while the field is open.
+    serverTime = THEIR_TIME;
+    await world.elsewhere((items) =>
+      items.map((each) =>
+        each.id === id(6) ? { ...each, title: 'Onun başlığı', updatedAt: THEIR_TIME } : each,
+      ),
+    );
+    await press('{Enter}');
+    expect(world.updated).toEqual([
+      { itemId: id(6), request: { title: 'Benim başlığım', expectedUpdatedAt: openedAt } },
+    ]);
+    expect(rowOf(world, 'Onun başlığı')).toBeDefined();
+    expect(within(world.main()).queryByText('Benim başlığım')).toBeNull();
+    await leave(world);
+  });
+});
+
 describe('a person who may not change items', () => {
   test('edits no cell: they say they are read-only, F2 opens the item, a click on the estimate too', async () => {
     const world = await open({ path: WITH_ESTIMATE, guest: true });

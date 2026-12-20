@@ -68,17 +68,25 @@ export type ChangeOutcome =
    */
   | { readonly kind: 'conflict'; readonly shown: SnapshotItem; readonly current: SnapshotItem };
 
+/**
+ * What a change is sent against: `none`, the last write wins (a reorder, which is the item's place, not its words); `now`, the
+ * row as the snapshot has it as the change leaves (a change made in one gesture: a click, a drop); or the row the person
+ * `seen` when they began (an editor or a menu opened, #1980), so a write that landed while they were typing or choosing is
+ * refused instead of overwritten.
+ */
+export type ChangeGuard = 'none' | 'now' | { readonly seen: SnapshotItem };
+
 export interface OptimisticChanges {
   /**
    * Shows `optimistic` on the item's row now, sends `request` after any change to the item still in flight, and settles.
-   * `guarded` sends it with the `updatedAt` the person saw, so a write they did not see refuses it instead of being
-   * overwritten (a `conflict` outcome).
+   * `guard` sends it with the `updatedAt` the person saw, so a write they did not see refuses it instead of being
+   * overwritten (a `conflict` outcome, whose `shown` is the row they saw).
    */
   readonly change: (
     itemId: string,
     optimistic: OptimisticFields,
     request: UpdateWorkItemRequest,
-    guarded?: boolean,
+    guard?: ChangeGuard,
   ) => Promise<ChangeOutcome>;
 }
 
@@ -143,9 +151,11 @@ export const optimisticChanges = ({
     else inFlight.set(itemId, left);
   };
 
-  const change: OptimisticChanges['change'] = (itemId, optimistic, request, guarded = false) => {
+  const change: OptimisticChanges['change'] = (itemId, optimistic, request, guard = 'none') => {
     const before = rowOf(itemId);
-    const seen = guarded ? before?.updatedAt : undefined;
+    // The row the person's change is measured against: what they saw, which a conflict names as the row they changed.
+    const seenRow = typeof guard === 'object' ? guard.seen : guard === 'now' ? before : undefined;
+    const seen = seenRow?.updatedAt;
     const pending: Pending = { fields: optimistic };
     inFlight.set(itemId, [...(inFlight.get(itemId) ?? []), pending]);
     // A read of the snapshot already in flight would overwrite the change with what was there before it: it is let go.
@@ -190,7 +200,12 @@ export const optimisticChanges = ({
         return { kind: 'settled', item, changedElsewhere, changedBy };
       } catch (failure) {
         settle(itemId, pending);
-        if (before !== undefined && isApiError(failure) && failure.code === 'WORK_ITEM_CHANGED') {
+        if (
+          before !== undefined &&
+          seenRow !== undefined &&
+          isApiError(failure) &&
+          failure.code === 'WORK_ITEM_CHANGED'
+        ) {
           const reread = await read(itemId).then(
             (item) => answeredRowOf(client, workspaceId, projectId, item, before),
             () => null,
@@ -199,7 +214,7 @@ export const optimisticChanges = ({
           if (fresh !== null) {
             patchSnapshot(client, workspaceId, projectId, withPending(fresh, itemId));
             if (reread?.unknownLabels === true) relearn();
-            return { kind: 'conflict', shown: before, current: fresh };
+            return { kind: 'conflict', shown: seenRow, current: fresh };
           }
         }
         const current = rowOf(itemId);

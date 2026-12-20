@@ -162,6 +162,27 @@ describe('the status chosen in its cell', () => {
   });
 });
 
+describe('a choice the server refuses', () => {
+  test('neither a status nor an assignee fades: the toast says it was refused, and the cell keeps no saved mark', async () => {
+    const world = await open({ path: EVERY_FIELD, refuse: () => true });
+    await ontoCell(rowOf(world, 'Raf montajı'), 'status');
+    await press('{Enter}');
+    await press('2');
+    expect((await world.view.findAllByText(/That was refused/)).length).toBeGreaterThan(0);
+    await settle();
+    expect(cellOf(rowOf(world, 'Raf montajı'), 'status').hasAttribute('data-saved')).toBe(false);
+    await clearToasts();
+    await ontoCell(rowOf(world, 'Raf montajı'), 'assignee');
+    await press('{Enter}');
+    await press('{Enter}');
+    expect(world.updated).toHaveLength(2);
+    expect((await world.view.findAllByText(/That was refused/)).length).toBeGreaterThan(0);
+    await settle();
+    expect(cellOf(rowOf(world, 'Raf montajı'), 'assignee').hasAttribute('data-saved')).toBe(false);
+    await leave(world);
+  });
+});
+
 describe('the priority chosen in its cell', () => {
   test('Enter opens its menu; 2 is High, never the row’s second status; said with Undo; the focus is back on the cell', async () => {
     const world = await open({ path: EVERY_FIELD });

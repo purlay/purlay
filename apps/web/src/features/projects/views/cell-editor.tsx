@@ -35,6 +35,15 @@ import {
 export const inCellEditor = (target: EventTarget | null): boolean =>
   target instanceof Element && target.closest(`[${CELL_EDITOR}]`) !== null;
 
+/**
+ * Whether the person is on a cell: the focus on it or on what it holds (the status's pill, which its own menu gives the focus
+ * back to), but not in an editor of it open again, which is being typed in.
+ */
+export const onCell = (cell: Element): boolean => {
+  const focused = document.activeElement;
+  return focused !== null && cell.contains(focused) && !inCellEditor(focused);
+};
+
 export interface CellEditorProps {
   readonly item: SnapshotItem;
   /** The item's key (OM-12): the editor's name says whose field it is. */

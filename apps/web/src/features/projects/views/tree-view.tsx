@@ -155,7 +155,7 @@ import {
   type EditableColumn,
   type EditEnd,
 } from './cell-edit';
-import { inCellEditor } from './cell-editor';
+import { inCellEditor, onCell } from './cell-editor';
 import { fieldSave } from './cell-saves';
 import { useAssigneeMove } from './assignee-move';
 
@@ -1097,8 +1097,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
         ...shown,
       });
       const cell = inner.current.get(itemId)?.querySelector(`[data-cell="${column}"]`);
-      // On the cell itself: one whose editor is open again is being typed in, and is not taken from.
-      if (cell === undefined || cell === null || cell !== document.activeElement)
+      // On the cell or its pill: one whose editor is open again is being typed in, and is not taken from.
+      if (cell === undefined || cell === null || !onCell(cell))
         return { in: 'line', words: said.theirs, more: said.mine };
       const back = (): void => {
         setConflict(null);

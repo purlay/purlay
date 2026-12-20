@@ -6,6 +6,7 @@
  */
 import { expect } from 'bun:test';
 import { fireEvent, waitFor, within, type RenderResult } from '@testing-library/react';
+import { person } from './user';
 
 type Scope = Pick<RenderResult, 'getByRole'>;
 
@@ -50,6 +51,21 @@ export const clearDay = async (scope: Scope, label: string): Promise<void> => {
   await waitFor(() => {
     expect(within(document.body).queryByRole('grid')).toBeNull();
   });
+};
+
+/**
+ * Projects' day picker (`features/projects/parts/day-picker.tsx`), by the keyboard: the field named `label` opened with Enter,
+ * the day typed as a person types it (`24.12.2026`, `Dec 24`) and taken with Enter. Returns the picker, still open when the
+ * day was refused (it says why), closed otherwise.
+ */
+export const typeDay = async (scope: Scope, label: string, typed: string): Promise<HTMLElement> => {
+  // A field's button is named with its day ("Due: Dec 24, 2026"), the bar's for chosen rows by its label alone.
+  scope.getByRole('button', { name: new RegExp(`^${label}(: |$)`) }).focus();
+  await person().keyboard('{Enter}');
+  const picker = await waitFor(() => within(document.body).getByRole('dialog', { name: label }));
+  within(picker).getByRole('textbox', { name: label }).focus();
+  await person().keyboard(`${typed}{Enter}`);
+  return picker;
 };
 
 /** What the field says its day is, in English long form, or its placeholder when empty. */

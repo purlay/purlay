@@ -21,6 +21,7 @@ import { useSession } from '../session/session';
 import { useWorkspaceRole } from '../settings/role';
 import { useWorkspace } from '../shell/workspace';
 import { LeadPicker, nameReason } from './new-project-dialog';
+import { DayField } from './parts/day-field';
 import { FieldError, WorkInput, fieldClasses, fieldLabelClasses } from './parts/work-field';
 import { WorkDialog } from './parts/work-dialog';
 import { ActionButton, saveLabels } from './parts/action-button';
@@ -273,8 +274,8 @@ const EditProjectDialog = ({
   const [name, setName] = useState(project.name);
   const [description, setDescription] = useState(project.description);
   const [lead, setLead] = useState(project.leadId ?? '');
-  const [start, setStart] = useState(project.startsOn ?? '');
-  const [due, setDue] = useState(project.dueOn ?? '');
+  const [start, setStart] = useState(project.startsOn);
+  const [due, setDue] = useState(project.dueOn);
   const cycle = useActionCycle();
   const [refused, setRefused] = useState<string | null>(null);
   const mayLead = role === 'owner' || role === 'admin' || project.leadId === user.id;
@@ -328,8 +329,8 @@ const EditProjectDialog = ({
       .updateProject(workspace.id, project.id, {
         name: name.trim(),
         description,
-        startsOn: start === '' ? null : start,
-        dueOn: due === '' ? null : due,
+        startsOn: start,
+        dueOn: due,
         ...(mayLead && lead !== (project.leadId ?? '')
           ? { leadId: lead === '' ? null : lead }
           : {}),
@@ -418,26 +419,29 @@ const EditProjectDialog = ({
             <label className={fieldLabelClasses} htmlFor={startId}>
               {t('projects.newProject.start')}
             </label>
-            <WorkInput
+            {/* A start after the due date is refused in the picker with the reason, as an item's is in its panel. */}
+            <DayField
               id={startId}
-              type="date"
+              label={t('projects.newProject.start')}
               value={start}
-              onChange={(event) => {
-                setStart(event.target.value);
-              }}
+              max={due ?? undefined}
+              range={{ from: start, to: due }}
+              refusal={t('projects.panel.startAfterDue')}
+              onChange={setStart}
             />
           </div>
           <div>
             <label className={fieldLabelClasses} htmlFor={dueId}>
               {t('projects.newProject.due')}
             </label>
-            <WorkInput
+            <DayField
               id={dueId}
-              type="date"
+              label={t('projects.newProject.due')}
               value={due}
-              onChange={(event) => {
-                setDue(event.target.value);
-              }}
+              min={start ?? undefined}
+              range={{ from: start, to: due }}
+              refusal={t('projects.panel.startAfterDue')}
+              onChange={setDue}
             />
           </div>
         </div>

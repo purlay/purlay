@@ -9,8 +9,8 @@ import { useState } from 'react';
 import type { DueClause, ItemFilter, ProjectDetail, User, WorkItemPriority } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
-import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { shortDay } from '../health-words';
+import { DayField } from '../parts/day-field';
 import { Face } from '../parts/face';
 import { PRIORITIES_MOST_FIRST, PriorityMark, hueOfTone, pillLook } from '../parts/pill';
 import { StatusGlyph } from '../../../ui/status-glyph';
@@ -98,37 +98,6 @@ const Section = ({
   </div>
 );
 
-/**
- * The day field a Before… or Between… opens, the panel's own: a day is taken on Enter or when the field is left, as the panel
- * takes it, never while it is typed (a browser's date field says a half-typed day as it pleases).
- */
-const DayInput = ({
-  label,
-  day,
-  onDay,
-}: {
-  readonly label: string;
-  readonly day: string;
-  readonly onDay: (day: string) => void;
-}): React.JSX.Element => (
-  <label className="flex min-w-0 flex-1">
-    <VisuallyHidden>{label}</VisuallyHidden>
-    <input
-      type="date"
-      defaultValue={day}
-      onBlur={(event) => {
-        if (event.currentTarget.value !== day) onDay(event.currentTarget.value);
-      }}
-      onKeyDown={(event) => {
-        if (event.key !== 'Enter') return;
-        event.preventDefault();
-        if (event.currentTarget.value !== day) onDay(event.currentTarget.value);
-      }}
-      className="h-small w-full min-w-0 rounded-md border-hairline border-field-edge border-b-field-edge-bottom bg-field px-2 text-control font-normal text-ink outline-none hover:border-field-edge-hover hover:border-b-field-edge-bottom focus:border-accent focus:bg-table-surface focus:shadow-input-focus"
-    />
-  </label>
-);
-
 export const MoreFiltersPanel = ({
   choices,
   filter,
@@ -150,10 +119,15 @@ export const MoreFiltersPanel = ({
   const [asking, setAsking] = useState<'before' | 'between' | null>(null);
   const due = filter.due;
   const dayOpen = asking ?? (due === undefined || due.kind === 'none' ? null : due.kind);
-  const [from, setFrom] = useState(due?.kind === 'between' ? due.from : '');
-  const [to, setTo] = useState(due?.kind === 'between' ? due.to : '');
+  const [from, setFrom] = useState(due?.kind === 'between' ? due.from : null);
+  const [to, setTo] = useState(due?.kind === 'between' ? due.to : null);
   const setDue = (next: DueClause | undefined): void => {
     onFilter(withClause(filter, 'due', next));
+  };
+  /** Between… narrows once it has both days; a day of it taken off lets the range go, and no other clause. */
+  const setBetween = (first: string | null, last: string | null): void => {
+    if (first !== null && last !== null) setDue({ kind: 'between', from: first, to: last });
+    else if (due?.kind === 'between') setDue(undefined);
   };
   const chosenPeople = new Set(filter.assignees ?? []);
   const people = allPeople
@@ -305,36 +279,51 @@ export const MoreFiltersPanel = ({
           {dayRow('before')}
           {dayOpen === 'before' ? (
             <div className="flex px-3 pt-0-5 pb-2">
-              <DayInput
+              <DayField
+                size="small"
                 label={t('projects.filter.dueBefore')}
-                day={due?.kind === 'before' ? due.day : ''}
-                onDay={(day) => {
-                  setDue(day === '' ? undefined : { kind: 'before', day });
+                empty={t('projects.filter.pickDay')}
+                value={due?.kind === 'before' ? due.day : null}
+                onChange={(day) => {
+                  setDue(day === null ? undefined : { kind: 'before', day });
                 }}
               />
             </div>
           ) : null}
           {dayRow('between')}
           {dayOpen === 'between' ? (
+            // Each day bounds the other, a first day after the last refused in the picker with the reason.
             <div className="flex gap-2 px-3 pt-0-5 pb-2">
-              <DayInput
-                label={t('projects.filter.dueFrom')}
-                day={from}
-                onDay={(day) => {
-                  setFrom(day);
-                  if (day !== '' && to !== '' && day <= to)
-                    setDue({ kind: 'between', from: day, to });
-                }}
-              />
-              <DayInput
-                label={t('projects.filter.dueTo')}
-                day={to}
-                onDay={(day) => {
-                  setTo(day);
-                  if (from !== '' && day !== '' && from <= day)
-                    setDue({ kind: 'between', from, to: day });
-                }}
-              />
+              <div className="flex min-w-0 flex-1">
+                <DayField
+                  size="small"
+                  label={t('projects.filter.dueFrom')}
+                  empty={t('projects.filter.firstDay')}
+                  value={from}
+                  max={to ?? undefined}
+                  range={{ from, to }}
+                  refusal={t('projects.filter.firstAfterLast')}
+                  onChange={(day) => {
+                    setFrom(day);
+                    setBetween(day, to);
+                  }}
+                />
+              </div>
+              <div className="flex min-w-0 flex-1">
+                <DayField
+                  size="small"
+                  label={t('projects.filter.dueTo')}
+                  empty={t('projects.filter.lastDay')}
+                  value={to}
+                  min={from ?? undefined}
+                  range={{ from, to }}
+                  refusal={t('projects.filter.firstAfterLast')}
+                  onChange={(day) => {
+                    setTo(day);
+                    setBetween(from, day);
+                  }}
+                />
+              </div>
             </div>
           ) : null}
           <Check
@@ -356,8 +345,8 @@ export const MoreFiltersPanel = ({
             press="grown"
             onClick={() => {
               setAsking(null);
-              setFrom('');
-              setTo('');
+              setFrom(null);
+              setTo(null);
               onFilter(filter.hideFinished === true ? { hideFinished: true } : {});
             }}
           >

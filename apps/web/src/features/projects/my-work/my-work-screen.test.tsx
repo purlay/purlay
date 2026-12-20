@@ -26,6 +26,7 @@ import type { Api } from '../../../data/api';
 import { ApiError } from '../../../data/errors';
 import { expectNoAxeViolations } from '../../../testing/axe';
 import { expectFocusOn } from '../../../testing/focus';
+import { typeDay } from '../../../testing/date';
 import { installDom } from '../../../testing/dom';
 import { holdDay } from '../../../testing/hold-day';
 import { IDS, WHEN, aSession, aSignedInApi } from '../../../testing/fixtures';
@@ -1357,13 +1358,10 @@ describe('My work’s bar for chosen rows (G1.5b)', () => {
       placements: { ...PLACEMENTS, [id(5)]: null },
     });
     await choose(view, 'Sözleşme', 'Starts later');
-    fireEvent.click(within(bar(view)).getByRole('button', { name: 'Due date' }));
-    const picker = await view.findByRole('dialog', { name: 'Due date' });
+    const picker = await typeDay(within(bar(view)), 'Due date', day);
     expect(picker.textContent).toContain(
       'Changes the due date for everyone on these items’ projects',
     );
-    fireEvent.change(must(picker.querySelector('input')), { target: { value: day } });
-    fireEvent.click(within(picker).getByRole('button', { name: 'Set' }));
     await settle();
     expect(sent.updated).toEqual([
       { itemId: id(1), request: { dueOn: day, expectedUpdatedAt: WHEN } },
@@ -1622,12 +1620,14 @@ describe('My work’s bar for chosen rows (G1.5b)', () => {
     view.unmount();
   });
 
-  test('No due date takes the date off the chosen items; one without a date already is not sent', async () => {
+  test('No date takes the date off the chosen items; one without a date already is not sent', async () => {
     const { view, sent } = await visit();
     await choose(view, 'release notes', 'Kişisel not');
-    fireEvent.click(within(bar(view)).getByRole('button', { name: 'Due date' }));
+    within(bar(view)).getByRole('button', { name: 'Due date' }).focus();
+    await person().keyboard('{Enter}');
     const picker = await view.findByRole('dialog', { name: 'Due date' });
-    fireEvent.click(within(picker).getByRole('button', { name: 'No due date' }));
+    within(picker).getByRole('button', { name: 'No date' }).focus();
+    await person().keyboard('{Enter}');
     await settle();
     expect(sent.updated).toEqual([
       { itemId: id(2), request: { dueOn: null, expectedUpdatedAt: WHEN } },
@@ -1757,12 +1757,12 @@ describe('My work’s bar for chosen rows (G1.5b)', () => {
       expect(within(bar(view)).getByRole('status').textContent).toBe('2 selected');
       for (const button of within(bar(view)).getAllByRole('button'))
         expect(button.className, button.textContent).toMatch(/max-phone:(h|size)-touch/);
-      // The due picker's field and its two buttons are a finger's 44 too.
+      // The due picker's field, its quick choices, its month's buttons and its days are a finger's 44 too.
       fireEvent.click(within(bar(view)).getByRole('button', { name: 'Due date' }));
       const picker = await view.findByRole('dialog', { name: 'Due date' });
-      expect(must(picker.querySelector('input')).className).toContain('max-phone:h-touch');
+      expect(must(picker.querySelector('input')).className).toContain('max-narrow:h-touch');
       for (const button of within(picker).getAllByRole('button'))
-        expect(button.className, button.textContent).toContain('max-phone:h-touch');
+        expect(button.className, button.textContent).toMatch(/max-narrow:(h|size)-touch/);
       view.unmount();
     });
   });

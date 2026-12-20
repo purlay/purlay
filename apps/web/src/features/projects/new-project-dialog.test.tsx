@@ -20,6 +20,8 @@ import { installDom } from '../../testing/dom';
 import { expectFocusOn } from '../../testing/focus';
 import { aSession, aSignedInApi } from '../../testing/fixtures';
 import { renderApp } from '../../testing/render';
+import { typeDay } from '../../testing/date';
+import { dayWithYear } from './health-words';
 import { monthsAfter } from './new-project-dialog';
 import { settleHold } from './testing/settle-hold';
 import { person } from '../../testing/user';
@@ -193,29 +195,53 @@ describe('the New project dialog', () => {
     expect(create.hasAttribute('disabled')).toBe(true);
     await person().clear(key);
     await person().type(key, 'IZM');
-    await person().clear(dialog.getByLabelText('Start'));
-    await person().type(dialog.getByLabelText('Start'), '2026-12-10');
-    await person().clear(dialog.getByLabelText('Due'));
-    await person().type(dialog.getByLabelText('Due'), '2026-12-01');
-    expect(dialog.getByText('Due must be on or after the start date.')).toBeDefined();
-    expect(create.hasAttribute('disabled')).toBe(true);
+    expect(create.hasAttribute('disabled')).toBe(false);
+  });
+
+  test('a due date before the start is refused in its picker with the reason, typed day first; the dates stay as they were', async () => {
+    const asked: CreateProjectRequest[] = [];
+    const view = await open(asked);
+    const dialog = within(dialogOf(view));
+    await person().type(dialog.getByLabelText('Name'), 'Yeni şube açılışı');
+    await typeDay(dialog, 'Start', '10.12.2026');
+    expect(dialog.getByRole('button', { name: /^Start: / }).textContent).toBe('Dec 10, 2026');
+    const picker = await typeDay(dialog, 'Due', '1.12.2026');
+    expect(within(picker).getByRole('alert').textContent).toBe(
+      'Read as Tuesday, December 1, 2026. The start can’t be after the due date.',
+    );
+    expect(within(picker).getByRole('textbox', { name: 'Due' }).getAttribute('aria-invalid')).toBe(
+      'true',
+    );
+    await expectNoAxeViolations(picker);
+    await person().keyboard('{Escape}');
+    await person().click(dialog.getByRole('button', { name: 'Create project' }));
+    await settle();
+    expect(asked[0]).toMatchObject({ startsOn: '2026-12-10' });
+    expect(asked[0]?.dueOn).not.toBe('2026-12-01');
+  });
+
+  test('in Turkish a day is typed with its month named and shown as Turkish writes it, with its year', async () => {
+    const asked: CreateProjectRequest[] = [];
+    const view = await open(asked, new Error('stop here'), 'tr');
+    const dialog = within(view.getByRole('dialog'));
+    await typeDay(dialog, 'Başlangıç', '3 şubat 2027');
+    expect(dialog.getByRole('button', { name: /^Başlangıç: / }).textContent).toBe('3 Şub 2027');
+    await typeDay(dialog, 'Son tarih', '24.12.2027');
+    expect(dialog.getByRole('button', { name: /^Son tarih: / }).textContent).toBe('24 Ara 2027');
   });
 
   test('says when Staged delivery’s stages would fall after the due date, and how many (G0c UX-H3)', async () => {
     const view = await open();
     const dialog = within(dialogOf(view));
-    await person().clear(dialog.getByLabelText('Start'));
-    await person().type(dialog.getByLabelText('Start'), '2026-12-02');
-    await person().clear(dialog.getByLabelText('Due'));
-    await person().type(dialog.getByLabelText('Due'), '2027-02-15');
+    await typeDay(dialog, 'Start', '2.12.2026');
+    await typeDay(dialog, 'Due', '15.2.2027');
     // Stages fall due 14, 42, 70, 84 and 98 days from the start: Feb 24 and Mar 10 pass Feb 15.
     expect(
       dialog.getByText(
         '2 stages would be due after the project’s due date, the last on Mar 10. Move the due date, or the stages’ dates once it is made.',
       ),
     ).toBeDefined();
-    await person().clear(dialog.getByLabelText('Due'));
-    await person().type(dialog.getByLabelText('Due'), '2027-03-10');
+    await typeDay(dialog, 'Due', '10.3.2027');
     expect(dialog.queryByText(/would be due after the project’s due date/)).toBeNull();
   });
 
@@ -262,15 +288,19 @@ describe('the New project dialog', () => {
     const asked: CreateProjectRequest[] = [];
     const view = await open(asked);
     const dialog = within(dialogOf(view));
-    const start = dialog.getByLabelText<HTMLInputElement>('Start').value;
-    expect(start).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect(dialog.getByLabelText<HTMLInputElement>('Due').value).toBe(monthsAfter(start, 4));
+    const dueShown = dialog.getByRole('button', { name: /^Due: / }).textContent;
     await person().type(dialog.getByLabelText('Name'), 'Ofis taşıma');
-    await person().clear(dialog.getByLabelText('Due'));
-    await person().type(dialog.getByLabelText('Due'), '2027-06-30');
+    await typeDay(dialog, 'Due', '30.6.2027');
     await person().click(dialog.getByRole('button', { name: 'Create project' }));
     await settle();
-    expect(asked[0]).toMatchObject({ startsOn: start, dueOn: '2027-06-30' });
+    const start = asked[0]?.startsOn ?? '';
+    expect(start).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(asked[0]).toMatchObject({ dueOn: '2027-06-30' });
+    // Each shown with its year, the due date first four months after the start.
+    expect(dialog.getByRole('button', { name: /^Start: / }).textContent).toBe(
+      dayWithYear('en', start),
+    );
+    expect(dueShown).toBe(dayWithYear('en', monthsAfter(start, 4)));
   });
 
   test('a key another project holds is said under the key, in the words of the screen’s language', async () => {
@@ -377,8 +407,7 @@ describe('a project made', () => {
     const view = await open(asked, made);
     const dialog = within(dialogOf(view));
     await person().type(dialog.getByLabelText('Name'), 'Ofis');
-    await person().clear(dialog.getByLabelText('Start'));
-    await person().type(dialog.getByLabelText('Start'), '2026-12-01');
+    await typeDay(dialog, 'Start', '1.12.2026');
     await person().click(dialog.getByRole('button', { name: 'Create project' }));
     await settle();
     // Heard once: the toast says Created Ofis, and the button's polite line does not say Created besides.

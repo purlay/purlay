@@ -6,6 +6,7 @@
  */
 import {
   WORK_ITEM_PRIORITIES,
+  type ProjectLabel,
   type SnapshotItem,
   type WorkItemLink,
   type WorkItemPriority,
@@ -60,10 +61,32 @@ export const naturalDirection = (key: SortKey): SortDirection =>
   key === 'priority' || key === 'edited' ? 'desc' : 'asc';
 
 /**
- * What is grouped by: its status, its assignee, the item at the top of its branch (a stage), its priority, or when it is due
- * (`dueBucketOf`).
+ * What is grouped by: its status, its assignee, the item at the top of its branch (a stage), its priority, when it is due
+ * (`dueBucketOf`), or its first label (D-439).
  */
-export type TreeGrouping = 'status' | 'assignee' | 'stage' | 'priority' | 'due';
+export type TreeGrouping = 'status' | 'assignee' | 'stage' | 'priority' | 'due' | 'label';
+
+/**
+ * The id of the label an item wears first (D-439), which a List grouped by label puts it under: its first `labelRefs` place
+ * read in the project's `labels`; none for an item that wears none, or a place the list does not hold.
+ */
+export const firstLabelId = (
+  item: Pick<SnapshotItem, 'labelRefs'>,
+  labels: readonly Pick<ProjectLabel, 'id'>[],
+): string | null => {
+  const first = item.labelRefs?.[0];
+  return first === undefined ? null : (labels[first]?.id ?? null);
+};
+
+/** The labels an item wears, in its order, read from the project's (`labelRefs`); a place the project's list lacks is left out. */
+export const labelsWorn = <Label>(
+  item: { readonly labelRefs?: readonly number[] | undefined },
+  labels: readonly Label[],
+): Label[] =>
+  (item.labelRefs ?? []).flatMap((ref) => {
+    const label = labels[ref];
+    return label === undefined ? [] : [label];
+  });
 
 /** The priorities' groups, the most urgent first; an item with no priority is in the group of none, last. */
 export const PRIORITY_GROUPS: readonly Exclude<WorkItemPriority, 'none'>[] = [
@@ -508,10 +531,11 @@ export const itemOrder = (
 
 /**
  * The items grouped across every level: by status, by assignee, by priority (none: no priority), by when they are due on
- * `today` (`dueBucketOf`; none: no due date), or by the stage at the top of their branch (an item at the top that is no stage,
- * and everything under it, is in the group of none). `isStage` says which items at the top are stages, by their type; `order`
- * is the groups' order (the statuses' positions, the people as the list shows them, `PRIORITY_GROUPS`, `DUE_BUCKETS`), with
- * any key it does not name after those it does and the group of none last. A stage itself is not in its own group.
+ * `today` (`dueBucketOf`; none: no due date), by their first label (`firstLabelId` in `labels`; none: no label), or by the
+ * stage at the top of their branch (an item at the top that is no stage, and everything under it, is in the group of none).
+ * `isStage` says which items at the top are stages, by their type; `order` is the groups' order (the statuses' positions, the
+ * people as the list shows them, `PRIORITY_GROUPS`, `DUE_BUCKETS`, the labels' ids in the project's order), with any key it
+ * does not name after those it does and the group of none last. A stage itself is not in its own group.
  */
 export const groupItems = (
   items: readonly SnapshotItem[],
@@ -522,6 +546,8 @@ export const groupItems = (
     readonly isStage: (item: SnapshotItem) => boolean;
     /** The workspace's day, which the due groups are read on. */
     readonly today: string;
+    /** The project's labels in its order, which the items' `labelRefs` count into: what the label groups are read from. */
+    readonly labels?: readonly Pick<ProjectLabel, 'id'>[];
   },
 ): ItemGroup[] => {
   const byId = new Map(items.map((item) => [item.id, item]));
@@ -532,6 +558,7 @@ export const groupItems = (
     else if (grouping === 'assignee') key = item.assigneeId;
     else if (grouping === 'priority') key = item.priority === 'none' ? null : item.priority;
     else if (grouping === 'due') key = dueBucketOf(item, options.today);
+    else if (grouping === 'label') key = firstLabelId(item, options.labels ?? []);
     else {
       if (item.parentId === null && options.isStage(item)) continue;
       const top = topOf(item, byId);
@@ -572,7 +599,35 @@ export interface ItemFilter {
    * the blocked set (`blockedIds`); it is counted as a clause like the rest.
    */
   readonly blocked?: boolean;
+  /**
+   * The items that wear any of these labels of the project (D-439), by id. An item says its labels by their places in the
+   * project's list (`labelRefs`), so `matchesFilter` leaves it to the caller, which holds that list (`wearsAnyOf`); it is counted
+   * as a clause like the rest.
+   */
+  readonly labels?: readonly string[];
 }
+
+/**
+ * The places in a project's `labels` of the ids a filter asks for, read once for a whole pass: an id the list no longer holds
+ * has no place, and matches nothing.
+ */
+export const labelPlacesOf = (
+  ids: readonly string[],
+  labels: readonly Pick<ProjectLabel, 'id'>[],
+): ReadonlySet<number> => {
+  const asked = new Set(ids);
+  const places = new Set<number>();
+  labels.forEach((label, at) => {
+    if (asked.has(label.id)) places.add(at);
+  });
+  return places;
+};
+
+/** Whether an item wears any label at these places (`labelPlacesOf`). */
+export const wearsAnyOf = (
+  item: Pick<SnapshotItem, 'labelRefs'>,
+  places: ReadonlySet<number>,
+): boolean => item.labelRefs?.some((place) => places.has(place)) === true;
 
 const asked = <Value>(values: readonly Value[] | undefined): values is readonly Value[] =>
   values !== undefined && values.length > 0;
@@ -602,6 +657,7 @@ export const filterClauses = (filter: ItemFilter): number =>
     asked(filter.types),
     filter.due !== undefined,
     filter.blocked === true,
+    asked(filter.labels),
   ].filter(Boolean).length;
 
 /** An item as blocking reads it: whether it is open. */

@@ -107,6 +107,8 @@ export interface Ids extends Partial<CompanyCatalogueIds> {
   /** An idea of the workspace on Sonra, and the line of that decision: what a merge, a reconsider and an undo act on (D-450). */
   readonly laterIdeaId?: string;
   readonly laterEventId?: string;
+  /** An idea of the workspace decided Yap: what a convert acts on (plan PR 5). */
+  readonly doIdeaId?: string;
   /** An incoming webhook of the channel: what revoking one acts on (D-245). */
   readonly webhookId: string;
   readonly outgoingWebhookId: string;
@@ -202,6 +204,8 @@ export interface OwnerIds extends Partial<CompanyCatalogueIds> {
   /** The workspace's idea on Sonra and its decision's line: what a merge goes into, and an undo names (D-450). */
   readonly laterIdeaId?: string;
   readonly laterEventId?: string;
+  /** The workspace's project: what a convert makes work in (plan PR 5). */
+  readonly projectId?: string;
   readonly viewId?: string;
   readonly labelId?: string;
   readonly placedItemId?: string;
@@ -259,6 +263,8 @@ export interface CrossTenantCase {
   readonly scheduled?: true;
   /** It acts on an idea on Sonra (D-450): the crossing names the workspace's Sonra idea in place of its first one. */
   readonly laterIdea?: true;
+  /** It acts on an idea decided Yap (plan PR 5): the crossing names that idea in place of the first one. */
+  readonly doIdea?: true;
   readonly visibility: Visibility;
 }
 
@@ -1250,9 +1256,36 @@ export const CROSS_TENANT: Readonly<Record<string, CrossTenantCase>> = {
     refusal: 'WORKSPACE_NOT_FOUND',
     visibility: { kind: 'none', reason: 'a count of the workspace’s ideas; no channel is named' },
   },
+  'GET /api/workspaces/:workspaceId/ideas/similar': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    query: 'title=Crossing%20ideas',
+    visibility: { kind: 'none', reason: 'the workspace’s ideas like a title; no channel is named' },
+  },
   'GET /api/workspaces/:workspaceId/ideas/:ideaId': {
     refusal: 'WORKSPACE_NOT_FOUND',
     visibility: { kind: 'none', reason: 'one idea of the workspace; no channel is named' },
+  },
+  'PATCH /api/workspaces/:workspaceId/ideas/:ideaId': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    body: () => ({ title: 'Crossing, edited' }),
+    visibility: { kind: 'none', reason: 'an edit of an idea names no channel' },
+  },
+  'DELETE /api/workspaces/:workspaceId/ideas/:ideaId': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: { kind: 'none', reason: 'a delete of an idea names no channel' },
+  },
+  'POST /api/workspaces/:workspaceId/ideas/:ideaId/convert': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    doIdea: true,
+    body: (now, owner) => ({
+      id: messageId(now),
+      projectId: owner.projectId ?? messageId(now),
+      shape: 'single',
+    }),
+    visibility: {
+      kind: 'none',
+      reason: 'a convert makes an item of a project; no channel is named',
+    },
   },
   'PUT /api/workspaces/:workspaceId/ideas/:ideaId/vote': {
     refusal: 'WORKSPACE_NOT_FOUND',

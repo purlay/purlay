@@ -1,7 +1,8 @@
 /**
  * Who is told what of an idea (D-450 §14), through the core's inbox in the change's own transaction: `idea_decided` to its
  * author, its voters and its followers when it is decided or its decision changes; `idea_returned` to its author when it comes
- * back from Sonra, on its day (the worker, with no actor) or by "reconsider now". The one acting is never told (the sink's rule),
+ * back from Sonra, on its day (the worker, with no actor) or by "reconsider now"; `idea_shipped` to its author, voters and
+ * followers the first time its work ships (the fact's consumer, with no actor). The one acting is never told (the sink's rule),
  * and only a full member who still reaches projects is: a guest never sees Fikirler, so a guest is told nothing of it.
  *
  * A notice is not taken back: a decision undone from its toast leaves the `idea_decided` it sent, and the idea it opens shows
@@ -112,6 +113,30 @@ export const tellReturned = async (
     params: { title: idea.title },
   });
   return written === undefined ? [] : [written];
+};
+
+/**
+ * `idea_shipped` to the author, voters and followers of an idea whose work has shipped: the fact's consumer's, with no actor, so
+ * nobody is left out as the one acting. Who may still read ideas is one read; the seam writes a notice at a time.
+ */
+export const tellShipped = async (
+  transaction: ProjectsTx,
+  seam: WorkspaceSeam,
+  workspaceId: string,
+  idea: { readonly id: string; readonly title: string; readonly author_id: string | null },
+): Promise<void> => {
+  const recipients = await whoMayReadIdeas(
+    transaction,
+    workspaceId,
+    await peopleOf(transaction, idea),
+  );
+  for (const recipientId of recipients)
+    await seam.notify({
+      kind: 'idea_shipped',
+      recipientId,
+      subject: subjectOf(idea.id),
+      params: { title: idea.title },
+    });
 };
 
 /**

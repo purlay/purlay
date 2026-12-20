@@ -345,7 +345,7 @@ const scoreOf = (row: IdeaRow): Idea['score'] =>
       };
 
 /** The work an idea became, and the states of the milestones above that work. */
-interface WorkOf {
+export interface WorkOf {
   readonly works: IdeaWork[];
   readonly milestones: WorkItemState[];
 }
@@ -378,7 +378,7 @@ const MILESTONE_GLYPH = 'milestone';
  * The work every idea named became, in one statement: each item with whether it is under way, and the one or two items above
  * it with whether each is a milestone. A milestone above two works of one idea is counted once.
  */
-const worksOf = async (
+export const worksOf = async (
   transaction: ProjectsTx,
   workspaceId: string,
   ideaIds: readonly string[],
@@ -538,6 +538,23 @@ const oneIdea = async (
   const [idea] = await ideasOf(transaction, context.workspaceId, [row]);
   if (idea === undefined) throw ideaNotFound();
   return idea;
+};
+
+/** The workspace's ideas of these ids, for the caller, in the order of the ids: two statements, whatever their number. */
+export const ideasByIds = async (
+  transaction: ProjectsTx,
+  context: Pick<WorkspaceContext, 'workspaceId' | 'userId'>,
+  ids: readonly string[],
+): Promise<Idea[]> => {
+  if (ids.length === 0) return [];
+  const rows = await ideaRows(transaction, context, 'newest', (eb) => eb('ideas.id', 'in', ids));
+  const ideas = new Map(
+    (await ideasOf(transaction, context.workspaceId, rows)).map((idea) => [idea.id, idea]),
+  );
+  return ids.flatMap((id) => {
+    const idea = ideas.get(id);
+    return idea === undefined ? [] : [idea];
+  });
 };
 
 /** One idea by its id, for the caller: what a capture answers. */

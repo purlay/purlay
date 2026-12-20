@@ -4,22 +4,27 @@
  * Every route, reads included, settles who asks before it reads anything sent: a session, then the membership (a stranger
  * `404 WORKSPACE_NOT_FOUND`), then that the member is no guest (`403 FORBIDDEN`). Only then are the body and the query read
  * against their contract, so a guest's answer never depends on what they sent. A decider's route (decision, reconsider, merge,
- * undo) refuses a member who is not an owner or an admin there too, before the body. Nothing here tells a socket: projects has no
+ * undo, convert) refuses a member who is not an owner or an admin there too, before the body; an edit and a delete are judged
+ * on the idea held, its author's while it is new. Nothing here tells a socket: projects has no
  * frame, and a client reads again (`MODULES.md` §11).
  */
 import {
   AddIdeaNoteRequest,
   CaptureIdeaFromDevice,
   CaptureIdeaRequest,
+  ConvertIdeaRequest,
   DecideIdeaRequest,
   IdeaQuery,
+  IdeaSimilarQuery,
   MergeIdeaRequest,
   ScoreIdeaRequest,
   UndoIdeaRequest,
+  UpdateIdeaRequest,
   type Idea,
   type IdeaChange,
   type IdeaDetailAnswer,
   type IdeaPage,
+  type IdeaSimilarAnswer,
   type IdeaSummary,
 } from '@purlay/types';
 import { requireLiveSession } from '../../../modules/auth/sessions';
@@ -30,7 +35,12 @@ import type { ModuleRouteDependencies } from '../../../ingress/http/module-route
 import { requireSession } from '../../../ingress/http/session';
 import { IN_CHARACTERS, queryOf, validated } from '../../../ingress/http/validate';
 import type { ProjectsDb, ProjectsTx } from '../schema';
+import { idIn, requireProjectInUse } from '../write-rule';
+import { withRoomToPlace } from './handlers';
 import { captureIdea, type CapturedIdea } from '../ideas/ideas';
+import { convertIdea, type ConvertAnswer } from '../ideas/idea-convert';
+import { deleteIdea, editIdea } from '../ideas/idea-edit';
+import { similarIdeas } from '../ideas/idea-similar';
 import { markIdeaSeen, setIdeaMark, type IdeaMark } from '../ideas/idea-marks';
 import { addIdeaNote, type WrittenNote } from '../ideas/idea-notes';
 import { decideIdea, reconsiderIdea } from '../ideas/idea-decisions';
@@ -110,6 +120,42 @@ export const getIdeaSummary = async (
     workspaceId,
     async (transaction, context) => await ideaSummary(transaction, context),
   );
+
+/** `GET …/ideas/similar?title=&except=` — the awaiting ideas whose titles share the most words with `title`. */
+export const getSimilarIdeas = async (
+  dependencies: Dependencies,
+  request: Request,
+  workspaceId: string,
+): Promise<IdeaSimilarAnswer> =>
+  await readIdeas(dependencies, request, workspaceId, async (transaction, context) => {
+    const query = validated(IdeaSimilarQuery, queryOf(new URL(request.url)), IN_CHARACTERS);
+    return await similarIdeas(transaction, context, query);
+  });
+
+/** `PATCH …/ideas/:ideaId` — its author while it is new, or a decider: `200` with the idea edited. */
+export const patchIdea = async (
+  dependencies: Dependencies,
+  request: Request,
+  workspaceId: string,
+  ideaId: string,
+  body: unknown,
+): Promise<Idea> =>
+  await writeIdeas(dependencies, request, workspaceId, async (transaction, context) => {
+    const input = validated(UpdateIdeaRequest, body, IN_CHARACTERS);
+    return await editIdea(transaction, dependencies.clock, context, ideaId, input);
+  });
+
+/** `DELETE …/ideas/:ideaId` — its author while it is new and unmarked by others, or a decider until it becomes work: `204`. */
+export const removeIdea = async (
+  dependencies: Dependencies,
+  request: Request,
+  workspaceId: string,
+  ideaId: string,
+): Promise<void> => {
+  await writeIdeas(dependencies, request, workspaceId, async (transaction, context) => {
+    await deleteIdea(transaction, context, ideaId);
+  });
+};
 
 /** A field of a body not yet checked, when it names one. */
 const fieldOf = (body: unknown, field: string): unknown =>
@@ -274,6 +320,43 @@ export const postIdeaUndo = async (
       told: [],
     };
   });
+
+/** A single item's and an epic's shapes, each its own. */
+const CONVERT_SHAPES = ConvertIdeaRequest.anyOf;
+
+/**
+ * `POST …/ideas/:ideaId/convert` — a decider's: `201` with the idea, its line and the work it became, `200` with what the same
+ * request made before. A project named that is archived is refused before the rest of the body is read, as a make's is; the make
+ * runs again once when its siblings' order had no room (`withRoomToPlace`), and what it told is announced after it commits.
+ */
+export const postIdeaConvert = async (
+  dependencies: Dependencies,
+  request: Request,
+  workspaceId: string,
+  ideaId: string,
+  body: unknown,
+): Promise<ConvertAnswer> => {
+  const { auth, database, clock, inbox, permissions } = dependencies;
+  const { userId, sessionId } = await requireSession(auth, request);
+  const context = await requireWorkspaceMembership(database, userId, workspaceId);
+  requireIdeasMember(context);
+  requireIdeaDecider(context);
+  const convert = async (): Promise<ConvertAnswer> =>
+    await atomicallyOn(database)(async (transaction) => {
+      await requireLiveSession(transaction, clock, sessionId);
+      await requireProjectInUse(transaction, context, idIn(body, 'projectId'));
+      // A body that names its shape is checked against that shape alone, so a refusal names the field that broke it.
+      const shape = fieldOf(body, 'shape');
+      const variant =
+        CONVERT_SHAPES.find((candidate) => candidate.properties.shape.const === shape) ??
+        ConvertIdeaRequest;
+      const input: ConvertIdeaRequest = validated(variant, body, IN_CHARACTERS);
+      return await convertIdea(transaction, clock, context, permissions, ideaId, input, inbox);
+    });
+  const answer = await withRoomToPlace(database, context, convert);
+  await inbox.announce(answer.told);
+  return answer;
+};
 
 /** `POST …/ideas/:ideaId/notes` — `201` with the note written, `200` with the one the same request wrote before. */
 export const postIdeaNote = async (

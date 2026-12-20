@@ -905,6 +905,7 @@ describe('what a process that does not run a module offers of it', () => {
       'work_item_unblocked',
       'idea_decided',
       'idea_returned',
+      'idea_shipped',
     ]);
     expect(compositionFor('chat').notificationKinds.map((kind) => kind.type)).not.toContain(
       'work_item_assigned',

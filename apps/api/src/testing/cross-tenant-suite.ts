@@ -442,6 +442,23 @@ const aTenant = async (
   );
   expect(sonra.status).toBe(200);
   const { eventId: laterEventId } = (await sonra.json()) as { eventId: string };
+  // A third, decided Yap: what a convert makes work of, in the workspace's project (plan PR 5).
+  const doIdeaId = messageId(new Date(NOW.getTime() + 3));
+  const doIdea = await call(db, 'POST', `/api/workspaces/${workspaceId}/ideas`, cookie, {
+    id: doIdeaId,
+    title: 'Crossing to work',
+    detail: { kind: 'idea' },
+    source: 'web',
+  });
+  expect(doIdea.status).toBe(201);
+  const yap = await call(
+    db,
+    'POST',
+    `/api/workspaces/${workspaceId}/ideas/${doIdeaId}/decision`,
+    cookie,
+    { value: 'do', basedOn: null },
+  );
+  expect(yap.status).toBe(200);
   // An incoming webhook to revoke (D-245).
   const hook = await call(db, 'POST', `/api/channels/${channelId}/incoming-webhooks`, cookie, {
     name: 'CI',
@@ -575,6 +592,7 @@ const aTenant = async (
     ideaId,
     laterIdeaId,
     laterEventId,
+    doIdeaId,
     webhookId,
     outgoingWebhookId,
     deliveryId,
@@ -744,11 +762,13 @@ export const crossTenantPart = (
       const [method = '', path = ''] = key.split(' ');
 
       // A discard names an upload nobody has sent; everything else, the one the root carries.
-      // A change of a Sonra (D-450) names the idea on Sonra.
+      // A change of a Sonra (D-450) names the idea on Sonra; a convert, the idea decided Yap.
       const aimed = (ids: Ids): Ids => {
         if (crossing.unsent === true) return { ...ids, attachmentId: ids.unsentAttachmentId };
         if (crossing.laterIdea === true && ids.laterIdeaId !== undefined)
           return { ...ids, ideaId: ids.laterIdeaId };
+        if (crossing.doIdea === true && ids.doIdeaId !== undefined)
+          return { ...ids, ideaId: ids.doIdeaId };
         return ids;
       };
 

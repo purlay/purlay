@@ -416,6 +416,28 @@ const STEPS: readonly Step[] = [
     spec: (c) => ({ params: { workspaceId: c.workspaceId, ideaId: c.ideaId } }),
     status: 200,
   },
+  // Plan PR 5: the ideas a title is like (the other one, back from its merge, shares "modu"), an edit, and the other deleted.
+  {
+    id: 'findSimilarIdeas',
+    spec: (c) => ({
+      params: { workspaceId: c.workspaceId },
+      query: { title: 'Karanlık modu', except: c.ideaId },
+    }),
+    status: 200,
+  },
+  {
+    id: 'updateIdea',
+    spec: (c) => ({
+      params: { workspaceId: c.workspaceId, ideaId: c.ideaId },
+      json: { note: 'Gece çalışanlar için' },
+    }),
+    status: 200,
+  },
+  {
+    id: 'deleteIdea',
+    spec: (c) => ({ params: { workspaceId: c.workspaceId, ideaId: c.otherIdeaId } }),
+    status: 204,
+  },
   {
     id: 'updateWorkItem',
     spec: (c) => ({
@@ -439,6 +461,33 @@ const STEPS: readonly Step[] = [
     then: (c, body): void => {
       c.projectId = String(asRecord(body)['id']);
     },
+  },
+  // The idea back from Sonra decided Yap, then made a work item of the project (plan PR 5).
+  {
+    id: 'decideIdea',
+    spec: (c) => ({
+      params: { workspaceId: c.workspaceId, ideaId: c.ideaId },
+      json: { value: 'do', basedOn: null },
+    }),
+    status: 200,
+  },
+  {
+    id: 'convertIdea',
+    spec: (c) => ({
+      params: { workspaceId: c.workspaceId, ideaId: c.ideaId },
+      json: { id: anId(), projectId: c.projectId, shape: 'single' },
+    }),
+    status: 201,
+    then: (c, body): void => {
+      const [item] = asRecord(body)['items'] as readonly { readonly id: string }[];
+      c.itemId = item?.id ?? '';
+    },
+  },
+  // The work deleted again, so the project's types and statuses below are changed on a project with no items.
+  {
+    id: 'deleteWorkItem',
+    spec: (c) => ({ params: { workspaceId: c.workspaceId, itemId: c.itemId } }),
+    status: 204,
   },
   { id: 'listProjects', spec: (c) => ({ params: { workspaceId: c.workspaceId } }), status: 200 },
   {

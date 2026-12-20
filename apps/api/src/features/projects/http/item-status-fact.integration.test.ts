@@ -119,6 +119,8 @@ const outboxOf = async (
     .select(['consumer', 'state'])
     .where('workspace_id', '=', workspaceId)
     .where('type', '=', PROJECTS_ITEM_STATUS_CHANGED.type)
+    // A fact's rows for its consumers share a millisecond, so their ids do not order them: by consumer, then by fact.
+    .orderBy('consumer')
     .orderBy('id')
     .execute();
 
@@ -139,10 +141,17 @@ describe('integration: a status change tells the build, once for each granted co
     expect(await outboxOf(workspaceId)).toEqual([]);
 
     expect((await call('PATCH', path, ada, { status: done.id })).status).toBe(200);
-    expect(await outboxOf(workspaceId)).toEqual([{ consumer: 'chat', state: 'pending' }]);
+    // Projects hears its own fact too: a finish may ship an idea (D-450 §8). This item was made from none, so it skips it.
+    expect(await outboxOf(workspaceId)).toEqual([
+      { consumer: 'chat', state: 'pending' },
+      { consumer: 'projects', state: 'pending' },
+    ]);
     clock.advance(1_000);
     await deliverPending(cloned.db, build, { clock });
-    expect(await outboxOf(workspaceId)).toEqual([{ consumer: 'chat', state: 'delivered' }]);
+    expect(await outboxOf(workspaceId)).toEqual([
+      { consumer: 'chat', state: 'delivered' },
+      { consumer: 'projects', state: 'skipped' },
+    ]);
     expect(chat.told.map((fact) => fact.payload)).toEqual([
       {
         itemId: item.id,
@@ -172,7 +181,7 @@ describe('integration: a status change tells the build, once for each granted co
       fromState: 'open',
       toState: 'done',
     });
-    expect(await outboxOf(workspaceId)).toHaveLength(2);
+    expect(await outboxOf(workspaceId)).toHaveLength(4);
   });
 
   test('a status named with 40 emoji, a name the project takes, is carried by the fact and delivered whole', async () => {
@@ -200,7 +209,10 @@ describe('integration: a status change tells the build, once for each granted co
     expect((await call('PATCH', `${items}/${item.id}`, cem, { status: done.id })).status).toBe(200);
     clock.advance(1_000);
     await deliverPending(cloned.db, build, { clock });
-    expect(await outboxOf(workspaceId)).toEqual([{ consumer: 'chat', state: 'delivered' }]);
+    expect(await outboxOf(workspaceId)).toEqual([
+      { consumer: 'chat', state: 'delivered' },
+      { consumer: 'projects', state: 'skipped' },
+    ]);
     expect(chat.told.map((fact) => fact.payload).at(-1)).toMatchObject({
       itemId: item.id,
       toStatus: longName,
@@ -218,6 +230,7 @@ describe('integration: a status change tells the build, once for each granted co
     const changed = await call('PATCH', `${items}/${item.id}`, bob, { state: 'done' });
     expect(changed.status).toBe(200);
     expect(changed.body).toMatchObject({ state: 'done' });
-    expect(await outboxOf(workspaceId)).toEqual([]);
+    // Chat is written nothing; projects, which the workspace has, hears its own fact.
+    expect(await outboxOf(workspaceId)).toEqual([{ consumer: 'projects', state: 'pending' }]);
   });
 });

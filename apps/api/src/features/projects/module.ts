@@ -193,8 +193,9 @@ export const projectsModule = {
     searchSources: ['projects', 'work_items'],
     // An assignment tells the assignee, in the core's inbox and in the assignment's transaction (D-286).
     notifications: PROJECTS_NOTIFICATION_KINDS,
-    // A person who stops being a member is taken off the workspace's open items and its projects' leads (D-355, `facts.ts`).
-    consumes: [CORE_MEMBER_LEFT.type],
+    // A person who stops being a member is taken off the workspace's open items and its projects' leads (D-355, `facts.ts`);
+    // an item finished may ship the idea it was made from (D-450 §8, `ideas/idea-shipped.ts`).
+    consumes: [CORE_MEMBER_LEFT.type, PROJECTS_ITEM_STATUS_CHANGED.type],
     // A change of an item's status, for a module that shows it where the item is discussed (design §6.9).
     publishes: [PROJECTS_ITEM_STATUS_CHANGED.type],
   },

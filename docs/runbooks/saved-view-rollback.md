@@ -23,6 +23,11 @@ moves both together. The order is therefore by release, not by process:
    (no `columns`) are read and saved there as before. Going back to any image from the D-431 release on is safe for the
    clauses D-431 added. The floor repeats at every extension of the contract: labels add a grouping (`label`) and a filter
    clause (`labels`), and once a web writes those, the floor is the release that let the API accept them.
+4. A project's own fields (D-457) extend it again: a field is named `f:<field id>` in `columns`, `hidden`, a sort or the
+   grouping, and filtered by the `fields` clause. The release whose API accepts them comes first, and its web writes none.
+   **Once a web writes field references, the floor is the release whose API accepts them**: an older API leaves every view
+   that names a field out of the list, with the effects below. A view keeps a reference to a field deleted since, as it
+   keeps one to a label: it is stored as written and names nothing.
 
 ## What a rollback below the D-431 release does, once views hold the new clauses
 
@@ -55,6 +60,16 @@ WHERE definition ? 'sorts'
    OR definition ? 'columns'
    OR definition ->> 'group' IN ('priority', 'due')
    OR definition ->> 'sort' IN ('status', 'assignee', 'estimate', 'edited', 'createdBy')
+GROUP BY visibility;
+```
+
+Before choosing a target older than the release whose API accepts a project's own fields (D-457), the views that name one:
+
+```sql
+SELECT visibility, count(*)
+FROM project_saved_views
+WHERE definition::text LIKE '%"f:%'
+   OR definition -> 'filter' ? 'fields'
 GROUP BY visibility;
 ```
 

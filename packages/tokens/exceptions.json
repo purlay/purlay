@@ -395,8 +395,6 @@
         "raw-value collisionPadding={8} in WhoCanRemove",
         "raw-value sideOffset={4} in AddLink",
         "raw-value collisionPadding={8} in AddLink",
-        "raw-value sideOffset={4} in BulkDuePicker",
-        "raw-value collisionPadding={8} in BulkDuePicker",
         "raw-value sideOffset={4} in DayPicker",
         "raw-value collisionPadding={8} in DayPicker",
         "raw-value sideOffset={4} in PersonPicker",

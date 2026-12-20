@@ -2640,6 +2640,10 @@ export const en = {
   'projects.filter.dueBefore': 'Due before',
   'projects.filter.dueFrom': 'Due from',
   'projects.filter.dueTo': 'Due until',
+  'projects.filter.pickDay': 'Pick a day',
+  'projects.filter.firstDay': 'From',
+  'projects.filter.lastDay': 'Until',
+  'projects.filter.firstAfterLast': 'The first day can’t be after the last.',
   'projects.filter.noDue': 'No due date',
   'projects.filter.clear': 'Clear',
   'projects.filter.shown': {
@@ -3035,8 +3039,6 @@ export const en = {
   'projects.bulk.tooDeep': 'it would be too deep there',
   'projects.bulk.due': 'Due date',
   'projects.bulk.move': 'Move',
-  'projects.bulk.noDue': 'No due date',
-  'projects.bulk.setDue': 'Set',
   'projects.menu.changeDue': 'Change due date',
   'projects.menu.moveToStage': 'Move to stage…',
   'projects.menu.moveUp': 'Move up',
@@ -3364,7 +3366,6 @@ export const en = {
   'projects.newProject.name.invalid':
     'The name holds a character that cannot be saved, or nothing that can be seen. Write it again.',
   'projects.newProject.name.tooLong': 'A name is at most {max} characters; this one has {count}.',
-  'projects.newProject.dueBeforeStart': 'Due must be on or after the start date.',
   'projects.template.simple-list': 'Simple list',
   'projects.template.simple-list.about': 'One list of things to do, open or done.',
   'projects.template.blank': 'Blank',

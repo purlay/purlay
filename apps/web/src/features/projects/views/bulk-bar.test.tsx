@@ -4,6 +4,7 @@
  */
 import { afterEach, describe, expect, test } from 'bun:test';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
+import { typeDay } from '../../../testing/date';
 import { installDom } from '../../../testing/dom';
 import { expectFocusOn } from '../../../testing/focus';
 import { person } from '../../../testing/user';
@@ -181,10 +182,7 @@ describe('the bar', () => {
     await person().keyboard('{Control>}a{/Control}');
     await settle();
     expect(chosenCount(world)).toBe('12 selected');
-    await person().click(within(bar(world)).getByRole('button', { name: 'Due date' }));
-    const field = await world.view.findByLabelText('Due date', { selector: 'input' });
-    fireEvent.change(field, { target: { value: '2026-12-15' } });
-    await person().click(world.view.getByRole('button', { name: 'Set' }));
+    await typeDay(within(bar(world)), 'Due date', '15.12.2026');
     await waitFor(
       () => {
         expect(world.updated.filter((each) => each.request.dueOn === '2026-12-15')).toHaveLength(
@@ -532,22 +530,26 @@ describe('the bar, items that already have what is asked', () => {
     await leave(world);
   });
 
-  test('a due day typed and sent with Enter skips the item that has it already; No due date takes it off the rest', async () => {
+  test('a due day typed and taken with Enter skips the item that has it already; No date takes it off the rest', async () => {
     const world = await open();
     // Raf montajı is due Nov 20 already; Tadilat firması seçimi is due Nov 25.
     await person().click(box(world, 'Raf montajı'));
     await person().click(box(world, 'Tadilat firması seçimi'));
-    await person().click(within(bar(world)).getByRole('button', { name: 'Due date' }));
-    const field = await world.view.findByLabelText('Due date', { selector: 'input' });
-    fireEvent.change(field, { target: { value: '2026-11-20' } });
-    await person().keyboard('{Enter}');
+    await typeDay(within(bar(world)), 'Due date', '20.11.2026');
     await settle();
     expect(world.updated).toMatchObject([{ itemId: id(4), request: { dueOn: '2026-11-20' } }]);
     expect(await world.view.findByText('Due date set to Nov 20 on 1 item')).toBeDefined();
     await clearToasts();
-    await person().click(within(bar(world)).getByRole('button', { name: 'Due date' }));
-    await person().click(await world.view.findByRole('button', { name: 'No due date' }));
+    // The rows' days differ: none is shown chosen, and No date is offered though no one day is set.
+    const due = within(bar(world)).getByRole('button', { name: 'Due date' });
+    due.focus();
+    await person().keyboard('{Enter}');
+    const picker = await world.view.findByRole('dialog', { name: 'Due date' });
+    expect(within(picker).queryByRole('gridcell', { selected: true })).toBeNull();
+    within(picker).getByRole('button', { name: 'No date' }).focus();
+    await person().keyboard('{Enter}');
     await settle();
+    expectFocusOn(due);
     expect(world.updated.filter((each) => each.request.dueOn === null)).toHaveLength(2);
     expect(await world.view.findByText('Due date taken off 2 items')).toBeDefined();
     await leave(world);

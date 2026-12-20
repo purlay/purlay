@@ -3,7 +3,8 @@
  * menu's look, whose choices apply at once and are kept in the address; its footer clears them and says how many items are shown.
  */
 import { afterEach, describe, expect, test } from 'bun:test';
-import { fireEvent, within } from '@testing-library/react';
+import { within } from '@testing-library/react';
+import { typeDay } from '../../../testing/date';
 import { installDom } from '../../../testing/dom';
 import { IDS, NO_PROFILE, aUser } from '../../../testing/fixtures';
 import { expectFocusOn } from '../../../testing/focus';
@@ -106,20 +107,49 @@ describe('More filters… (addendum A2)', () => {
     await leave(world);
   });
 
-  test('Before… opens the date field; a day set narrows to the items due before it; No due date is a choice of its own', async () => {
+  test('Before… opens the day field; a day typed in its picker narrows to the items due before it; No due date is a choice of its own', async () => {
     const world = await open();
     const panel = await moreFilters(world);
-    await person().click(within(panel).getByRole('button', { name: 'Before…' }));
-    const field = await within(panel).findByLabelText('Due before', { selector: 'input' });
-    fireEvent.change(field, { target: { value: '2026-11-22' } });
-    // Taken when the field is left, as the panel's own date field takes it.
-    fireEvent.blur(field);
+    within(panel).getByRole('button', { name: 'Before…' }).focus();
+    await person().keyboard('{Enter}');
+    const field = await within(panel).findByRole('button', { name: 'Due before: Pick a day' });
+    await typeDay(within(panel), 'Due before', '22.11.2026');
     await settle();
     expect(world.here()).toContain('due=before%3A2026-11-22');
     expect(shownRows(world)).toEqual([expect.stringContaining('Raf montajı') as unknown as string]);
+    // The picker closed on its own, the panel under it still open and the focus back on the field.
+    expect(world.view.queryByRole('dialog', { name: 'Due before' })).toBeNull();
+    expect(panel.isConnected).toBe(true);
+    expectFocusOn(field);
+    expect(field.textContent).toBe('Nov 22, 2026');
     await person().click(within(panel).getByRole('checkbox', { name: 'No due date' }));
     await settle();
     expect(world.here()).toContain('due=none');
+    await leave(world);
+  });
+
+  test('the day picker over the panel keeps its keys: arrows walk its month, Escape closes it alone, No date lets Before go', async () => {
+    const world = await open({ path: '?due=before%3A2026-11-22' });
+    const panel = await moreFilters(world);
+    const field = within(panel).getByRole('button', { name: 'Due before: Nov 22, 2026' });
+    field.focus();
+    await person().keyboard('{Enter}');
+    const picker = await world.view.findByRole('dialog', { name: 'Due before' });
+    await person().keyboard('{ArrowDown}');
+    // The month's next week, not the panel's next choice.
+    expect(document.activeElement?.getAttribute('data-day')).toBe('2026-11-29');
+    await person().keyboard('{Escape}');
+    expect(picker.isConnected).toBe(false);
+    expect(panel.isConnected).toBe(true);
+    expectFocusOn(field);
+    expect(world.here()).toContain('due=before%3A2026-11-22');
+    await person().keyboard('{Enter}');
+    const again = await world.view.findByRole('dialog', { name: 'Due before' });
+    within(again).getByRole('button', { name: 'No date' }).focus();
+    await person().keyboard('{Enter}');
+    await settle();
+    expect(world.here()).not.toContain('due=');
+    expect(panel.isConnected).toBe(true);
     await leave(world);
   });
 
@@ -221,41 +251,37 @@ describe('More filters… beyond its first choices', () => {
     await leave(world);
   });
 
-  const betweenDays = async (): Promise<{
-    readonly world: World;
-    readonly panel: HTMLElement;
-    readonly setDay: (label: string, day: string, how: 'blur' | 'enter') => Promise<void>;
-  }> => {
+  const betweenDays = async (): Promise<{ readonly world: World; readonly panel: HTMLElement }> => {
     const world = await open();
     const panel = await moreFilters(world);
-    await person().click(within(panel).getByRole('button', { name: 'Between…' }));
-    await within(panel).findByLabelText('Due from', { selector: 'input' });
-    const setDay = async (label: string, day: string, how: 'blur' | 'enter'): Promise<void> => {
-      const field = world.view.getByLabelText(label, { selector: 'input' });
-      fireEvent.change(field, { target: { value: day } });
-      if (how === 'blur') fireEvent.blur(field);
-      else {
-        field.focus();
-        await person().keyboard('{Enter}');
-      }
-      await settle();
-    };
-    return { world, panel, setDay };
+    within(panel).getByRole('button', { name: 'Between…' }).focus();
+    await person().keyboard('{Enter}');
+    await within(panel).findByRole('button', { name: 'Due from: From' });
+    expect(within(panel).getByRole('button', { name: 'Due until: Until' })).toBeDefined();
+    return { world, panel };
   };
 
-  test('Between… with a start after the end narrows nothing', async () => {
-    const { world, setDay } = await betweenDays();
-    await setDay('Due from', '2026-11-30', 'blur');
-    await setDay('Due until', '2026-11-10', 'blur');
+  test('Between… refuses a last day before the first in its picker, saying why, and narrows nothing', async () => {
+    const { world, panel } = await betweenDays();
+    await typeDay(within(panel), 'Due from', '30.11.2026');
+    await settle();
+    const picker = await typeDay(within(panel), 'Due until', '10.11.2026');
+    expect(within(picker).getByRole('alert').textContent).toBe(
+      'Read as Tuesday, November 10, 2026. The first day can’t be after the last.',
+    );
+    await person().keyboard('{Escape}');
+    await settle();
     expect(world.here()).not.toContain('due=');
     await leave(world);
   });
 
-  test('Between… takes both days, Enter taking one as the field’s own key, and says the range in its row', async () => {
-    const { world, panel, setDay } = await betweenDays();
-    await setDay('Due until', '2026-12-05', 'blur');
+  test('Between… takes both days, typed in their pickers, and says the range in its row', async () => {
+    const { world, panel } = await betweenDays();
+    await typeDay(within(panel), 'Due until', '5.12.2026');
+    await settle();
     expect(world.here()).not.toContain('due=');
-    await setDay('Due from', '2026-11-30', 'enter');
+    await typeDay(within(panel), 'Due from', '30.11.2026');
+    await settle();
     expect(world.here()).toContain('due=between%3A2026-11-30..2026-12-05');
     const row = within(panel).getByRole('button', { name: /–/, expanded: true });
     expect(row.textContent).toContain('30');

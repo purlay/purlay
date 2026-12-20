@@ -26,6 +26,7 @@ import { cn } from '../../ui/cn';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { useSession } from '../session/session';
 import { useWorkspace } from '../shell/workspace';
+import { DayField } from './parts/day-field';
 import { Face } from './parts/face';
 import { FieldError, WorkInput, fieldClasses, fieldLabelClasses } from './parts/work-field';
 import { WorkDialog } from './parts/work-dialog';
@@ -265,6 +266,7 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
   const keyId = useId();
   const startId = useId();
   const dueId = useId();
+  const startErrorId = useId();
   const dueErrorId = useId();
   const nameErrorId = useId();
   const keyErrorId = useId();
@@ -275,8 +277,8 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
   const [ownKey, setOwnKey] = useState<string | null>(null);
   const [lead, setLead] = useState(user.id);
   // Opened with today and a due date some months on, as the design draws it; both stay the person's to change or clear.
-  const [start, setStart] = useState(today);
-  const [due, setDue] = useState(() => monthsAfter(today, FIRST_DUE_MONTHS));
+  const [start, setStart] = useState<string | null>(today);
+  const [due, setDue] = useState<string | null>(() => monthsAfter(today, FIRST_DUE_MONTHS));
   const [tried, setTried] = useState(false);
   const cycle = useActionCycle();
   const [refused, setRefused] = useState<{ field: FieldName | null; words: string } | null>(null);
@@ -293,14 +295,12 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
         : refused?.field === 'key'
           ? refused.words
           : null;
-  const datesSaid =
-    start !== '' && due !== '' && due < start ? t('projects.newProject.dueBeforeStart') : null;
-  const ready = nameReason(t, name, true) === null && keySaid === null && datesSaid === null;
+  const ready = nameReason(t, name, true) === null && keySaid === null;
   const chosen = TEMPLATES.find((each) => each.id === template) ?? TEMPLATES[0];
   // Staged delivery's stages fall due at fixed days from the start: said before the project is made when some would fall after
   // its due date, silently past it otherwise, the project green while its plan cannot be met (G0c UX-H3).
   const lateStages =
-    template !== 'staged-delivery' || start === '' || due === '' || datesSaid !== null
+    template !== 'staged-delivery' || start === null || due === null
       ? []
       : STAGED_DELIVERY_STAGE_DUE_DAYS.map((days) => dayAfter(start, days)).filter(
           (stageDue) => stageDue > due,
@@ -323,8 +323,8 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
         // other project of the workspace holds.
         ...(ownKey === null || ownKey === '' ? {} : { key: ownKey }),
         leadId: lead === '' ? null : lead,
-        startsOn: start === '' ? null : start,
-        dueOn: due === '' ? null : due,
+        startsOn: start,
+        dueOn: due,
       })
       .then(async (project) => {
         await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
@@ -334,7 +334,7 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
         show({
           glyph: 'check',
           message: t('projects.newProject.created', { name: name.trim() }),
-          ...(stages === 0 || start === ''
+          ...(stages === 0 || start === null
             ? {}
             : {
                 detail: t('projects.newProject.createdStages', {
@@ -484,35 +484,39 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
             <label className={fieldLabelClasses} htmlFor={startId}>
               {t('projects.newProject.start')}
             </label>
-            <WorkInput
+            {/* A start after the due date is refused in the picker with the reason, as an item's is in its panel. */}
+            <DayField
               id={startId}
-              type="date"
+              label={t('projects.newProject.start')}
               value={start}
+              max={due ?? undefined}
+              range={{ from: start, to: due }}
+              refusal={t('projects.panel.startAfterDue')}
               invalid={refused?.field === 'startsOn'}
-              onChange={(event) => {
-                setStart(event.target.value);
-              }}
+              describedBy={refused?.field === 'startsOn' ? startErrorId : undefined}
+              onChange={setStart}
             />
-            {refused?.field === 'startsOn' ? <FieldError>{refused.words}</FieldError> : null}
+            {refused?.field === 'startsOn' ? (
+              <FieldError id={startErrorId}>{refused.words}</FieldError>
+            ) : null}
           </div>
           <div>
             <label className={fieldLabelClasses} htmlFor={dueId}>
               {t('projects.newProject.due')}
             </label>
-            <WorkInput
+            <DayField
               id={dueId}
-              type="date"
+              label={t('projects.newProject.due')}
               value={due}
-              invalid={datesSaid !== null || refused?.field === 'dueOn'}
-              {...(datesSaid === null ? {} : { 'aria-describedby': dueErrorId })}
-              onChange={(event) => {
-                setDue(event.target.value);
-              }}
+              min={start ?? undefined}
+              range={{ from: start, to: due }}
+              refusal={t('projects.panel.startAfterDue')}
+              invalid={refused?.field === 'dueOn'}
+              describedBy={refused?.field === 'dueOn' ? dueErrorId : undefined}
+              onChange={setDue}
             />
-            {datesSaid !== null ? (
-              <FieldError id={dueErrorId}>{datesSaid}</FieldError>
-            ) : refused?.field === 'dueOn' ? (
-              <FieldError>{refused.words}</FieldError>
+            {refused?.field === 'dueOn' ? (
+              <FieldError id={dueErrorId}>{refused.words}</FieldError>
             ) : null}
           </div>
         </div>

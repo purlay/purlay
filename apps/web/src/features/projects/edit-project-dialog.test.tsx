@@ -14,6 +14,7 @@ import type {
   UpdateProjectRequest,
 } from '@purlay/types';
 import { ApiError } from '../../data/errors';
+import { typeDay } from '../../testing/date';
 import { installDom } from '../../testing/dom';
 import { expectFocusOn } from '../../testing/focus';
 import { ALICE, IDS, aSession, aSignedInApi } from '../../testing/fixtures';
@@ -174,10 +175,9 @@ describe('Edit project', () => {
     await person().type(name, ' — Alsancak');
     await person().clear(panel.getByLabelText('Description'));
     await person().type(panel.getByLabelText('Description'), 'Kira, tadilat, açılış');
-    await person().clear(panel.getByLabelText('Start'));
-    await person().type(panel.getByLabelText('Start'), '2026-11-02');
-    await person().clear(panel.getByLabelText('Due'));
-    await person().type(panel.getByLabelText('Due'), '2027-01-15');
+    expect(panel.getByRole('button', { name: /^Start: / }).textContent).toBe('Nov 1, 2026');
+    await typeDay(panel, 'Start', '2.11.2026');
+    await typeDay(panel, 'Due', '15.1.2027');
     await person().click(panel.getByRole('button', { name: /^Lead:/ }));
     await person().click(view.getByRole('menuitemradio', { name: ALICE.displayName }));
     await person().click(panel.getByRole('button', { name: 'Save' }));
@@ -195,6 +195,31 @@ describe('Edit project', () => {
     await settleHold();
     expect(view.queryByRole('dialog')).toBeNull();
     expectFocusOn(view.getByRole('button', { name: 'Edit' }));
+  });
+
+  test('a start after the due date is refused in its picker with the reason; No date takes the due date off', async () => {
+    const { asked, dialog } = await draw();
+    const panel = within(dialog);
+    const picker = await typeDay(panel, 'Start', '27.12.2026');
+    expect(within(picker).getByRole('alert').textContent).toBe(
+      'Read as Sunday, December 27, 2026. The start can’t be after the due date.',
+    );
+    // Escape leaves the picker alone: the dialog under it stays, its start as it was, the focus back on the field.
+    await person().keyboard('{Escape}');
+    expect(dialog.isConnected).toBe(true);
+    expectFocusOn(panel.getByRole('button', { name: 'Start: Nov 1, 2026' }));
+    panel.getByRole('button', { name: /^Due: / }).focus();
+    await person().keyboard('{Enter}');
+    const due = within(document.body).getByRole('dialog', { name: 'Due' });
+    within(due).getByRole('button', { name: 'No date' }).focus();
+    await person().keyboard('{Enter}');
+    expectFocusOn(panel.getByRole('button', { name: 'Due: No date' }));
+    // With no due date the start has no bound: the day refused before is taken.
+    await typeDay(panel, 'Start', '27.12.2026');
+    panel.getByRole('button', { name: 'Save' }).focus();
+    await person().keyboard('{Enter}');
+    await settle();
+    expect(asked.project[0]).toMatchObject({ startsOn: '2026-12-27', dueOn: null });
   });
 
   test('a name with nothing in it is said, and Save waits for one', async () => {

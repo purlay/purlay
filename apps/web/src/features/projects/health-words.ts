@@ -8,23 +8,38 @@ import { timeWords } from './estimate';
 import { HEALTH_WORD } from './health';
 
 /**
- * One formatter per locale, made once: making an `Intl.DateTimeFormat` costs far more than formatting with one, and every
+ * One formatter per locale, with the year and without, made once: making an `Intl.DateTimeFormat` costs far more than formatting with one, and every
  * drawn row of a List or a Board asks for its due day each time it is drawn.
  */
-const shortDayFormats = new Map<Locale, Intl.DateTimeFormat>();
-const shortDayFormat = (locale: Locale): Intl.DateTimeFormat => {
-  const known = shortDayFormats.get(locale);
+const dayFormats = new Map<string, Intl.DateTimeFormat>();
+const dayFormat = (locale: Locale, withYear: boolean): Intl.DateTimeFormat => {
+  const key = `${locale}${withYear ? ' year' : ''}`;
+  const known = dayFormats.get(key);
   if (known !== undefined) return known;
-  const made = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', timeZone: 'UTC' });
-  shortDayFormats.set(locale, made);
+  const made = new Intl.DateTimeFormat(locale, {
+    month: 'short',
+    day: 'numeric',
+    ...(withYear ? { year: 'numeric' } : {}),
+    timeZone: 'UTC',
+  });
+  dayFormats.set(key, made);
   return made;
+};
+const asUtcDay = (day: string): number => {
+  const [year = 1970, month = 1, date = 1] = day.split('-').map(Number);
+  return Date.UTC(year, month - 1, date);
 };
 
 /** A due date as the calendar day it names, short ("Nov 21", "21 Kas"): read as UTC both ways, so no zone moves it. */
-export const shortDay = (locale: Locale, day: string): string => {
-  const [year = 1970, month = 1, date = 1] = day.split('-').map(Number);
-  return shortDayFormat(locale).format(Date.UTC(year, month - 1, date));
-};
+export const shortDay = (locale: Locale, day: string): string =>
+  dayFormat(locale, false).format(asUtcDay(day));
+
+/**
+ * A day with its year ("Apr 20, 2027", "20 Nis 2027"), as a form's day field shows it: a project's dates are often months
+ * away and may be next year's, which the short day leaves to guessing.
+ */
+export const dayWithYear = (locale: Locale, day: string): string =>
+  dayFormat(locale, true).format(asUtcDay(day));
 
 /** Whose date the days count from: the current stage's or the project's own, which the Due column shows. */
 const countsFrom = (row: OverviewRow): 'stage' | 'project' => {

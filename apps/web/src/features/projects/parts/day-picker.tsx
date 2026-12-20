@@ -1,6 +1,8 @@
 /**
- * A day of an item, picked from a month (the item panel's due and start, the New item dialog's due): opened from the value's
- * own button, a field to type a day in, quick choices (Today, Tomorrow, Next week, No date), then the month as a keyboard grid.
+ * A day, picked from a month, the one way Projects picks one (UX §13): an item's due and start (the panel, a List cell, the
+ * New item dialog), a project's (New project, Edit; `day-field.tsx`), the chosen rows' due date and a filter's days. Opened
+ * from the value's own button, a field to type a day in, quick choices (Today, Tomorrow, Next week, No date), then the month as
+ * a keyboard grid.
  *
  * - **The grid is a real widget**: arrows move a day or a week, PageUp/PageDown a month (with Shift a year), Home/End the
  *   week's Monday and Sunday, Enter or Space picks, Escape closes and changes nothing, focus going back to the button.
@@ -30,8 +32,11 @@ import { WorkGlyph, type WorkGlyphName } from './work-glyph';
 export interface DayPickerProps {
   /** The field's name: the picker's and its typed field's label. */
   readonly label: string;
-  /** `YYYY-MM-DD`, or `null` for no day. */
-  readonly value: string | null;
+  /**
+   * `YYYY-MM-DD`, or `null` for no day. Left out where there is no one day (the bar's Due date for the chosen rows): no day is
+   * marked chosen, and every pick, No date too, is a change.
+   */
+  readonly value?: string | null;
   /** The workspace's day (`useToday`): what Today picks and what the grid marks. */
   readonly today: string;
   readonly min?: string;
@@ -56,6 +61,8 @@ export interface DayPickerProps {
    * ended told once it has closed (a pick is `enter`); the List puts the focus back on the cell, not on `trigger`.
    */
   readonly inCell?: { readonly onEnd: (how: EditEnd) => void };
+  /** While a change it made still runs (the bar's, on the chosen rows): it does not open, its button keeping the focus. */
+  readonly waiting?: boolean;
 }
 
 /** A quick choice: a quiet row with its glyph, its words and the weekday it lands on. */
@@ -110,6 +117,7 @@ export const DayPicker = ({
   onClose,
   note,
   inCell,
+  waiting = false,
 }: DayPickerProps): React.JSX.Element => {
   const { t, locale } = useI18n();
   const layer = useWorkPopoverLayer();
@@ -153,7 +161,11 @@ export const DayPicker = ({
     onOpen?.();
     closing.current = false;
     setFocused(
-      value !== null && isDay(value) ? value : allowed(today) ? today : (min ?? max ?? today),
+      value !== undefined && value !== null && isDay(value)
+        ? value
+        : allowed(today)
+          ? today
+          : (min ?? max ?? today),
     );
     setTurned(null);
     setTyped('');
@@ -257,6 +269,7 @@ export const DayPicker = ({
     <Popover.Root
       open={open}
       onOpenChange={(next) => {
+        if (next && waiting) return;
         if (next) {
           begin();
           followFocus.current = true;

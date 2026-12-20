@@ -1,16 +1,14 @@
 /**
- * The Due date of the bar for chosen rows (`selection-bar.tsx`), the List's and My work's: the product's menu card holding the
- * date field the panel uses, Set and No due date (built from drawn parts; the design draws the button, not what it opens —
- * owner question Q3). A note may say first whom the change reaches (My work: everyone on the items' projects).
+ * The Due date of the bar for chosen rows (`selection-bar.tsx`), the List's and My work's: the product's day picker
+ * (`day-picker.tsx`, UX §13), as an item's own due date is picked, a pick or No date sent at once to every chosen row. The rows'
+ * days differ, so none is shown chosen. A note may say first whom the change reaches (My work: everyone on the items' projects).
  */
-import * as Popover from '@radix-ui/react-popover';
-import { useRef, useState } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
-import { VisuallyHidden } from '../../../ui/visually-hidden';
+import { useToday } from '../today';
+import { DayPicker } from './day-picker';
 import { BAR_ACTION, OPEN_PRESSED } from './selection-bar';
 import { WorkButton } from './work-button';
-import { workMenuContentClasses } from './work-menu';
 
 export const BulkDuePicker = ({
   onDue,
@@ -25,22 +23,15 @@ export const BulkDuePicker = ({
   readonly className?: string;
 }): React.JSX.Element => {
   const { t } = useI18n();
-  const [open, setOpen] = useState(false);
-  // Read when it is taken: a browser's date field says its value as it pleases while it is typed in.
-  const field = useRef<HTMLInputElement>(null);
-  const take = (chosen: string | null): void => {
-    if (chosen === '') return;
-    onDue(chosen);
-    setOpen(false);
-  };
+  const today = useToday();
   return (
-    <Popover.Root
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next && !waiting);
-      }}
-    >
-      <Popover.Trigger asChild>
+    <DayPicker
+      label={t('projects.bulk.due')}
+      today={today}
+      onChange={onDue}
+      waiting={waiting}
+      {...(note === undefined ? {} : { note })}
+      trigger={
         <WorkButton
           tier="ghost"
           glyph="calendar"
@@ -50,61 +41,7 @@ export const BulkDuePicker = ({
         >
           {t('projects.bulk.due')}
         </WorkButton>
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content
-          side="top"
-          sideOffset={4}
-          collisionPadding={8}
-          aria-label={t('projects.bulk.due')}
-          className={cn(workMenuContentClasses, 'flex flex-col gap-1 p-2')}
-        >
-          {note === undefined ? null : (
-            <p className="m-0 max-w-menu px-1 pb-1 text-control font-normal whitespace-normal text-ink-tertiary">
-              {note}
-            </p>
-          )}
-          <label className="flex flex-col gap-1">
-            <VisuallyHidden>{t('projects.bulk.due')}</VisuallyHidden>
-            <input
-              ref={field}
-              type="date"
-              // The field is what the button asked for: it takes focus when it opens.
-              autoFocus
-              onKeyDown={(event) => {
-                if (event.key !== 'Enter') return;
-                event.preventDefault();
-                take(event.currentTarget.value);
-              }}
-              className="h-small rounded-md border-hairline border-table-border bg-table-surface px-2 text-control font-normal text-ink outline-none focus:border-accent focus:shadow-input-focus max-phone:h-touch"
-            />
-          </label>
-          <div className="flex items-center justify-end gap-1">
-            <WorkButton
-              tier="ghost"
-              height="small"
-              press="grown"
-              phone="touch"
-              onClick={() => {
-                take(null);
-              }}
-            >
-              {t('projects.bulk.noDue')}
-            </WorkButton>
-            <WorkButton
-              tier="primary"
-              height="small"
-              press="grown"
-              phone="touch"
-              onClick={() => {
-                take(field.current?.value ?? '');
-              }}
-            >
-              {t('projects.bulk.setDue')}
-            </WorkButton>
-          </div>
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+      }
+    />
   );
 };

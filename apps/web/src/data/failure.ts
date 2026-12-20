@@ -279,6 +279,7 @@ export const failureKey = (code: FailureCode): FailureKey => {
     case 'IDEA_DECISION_CHANGED':
     case 'IDEA_STATE_CONFLICT':
     case 'IDEA_UNDO_UNAVAILABLE':
+    case 'IDEA_ALREADY_CONVERTED':
       return 'failure.refused';
     case 'VALIDATION_FAILED':
     case 'INVALID_MESSAGE_ID':

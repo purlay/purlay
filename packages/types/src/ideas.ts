@@ -15,7 +15,7 @@
 import { Type, type Static, type TObject, type TProperties } from '@sinclair/typebox';
 import { PAGE_LIMIT } from './api';
 import { FromClient, Timestamp, Uuid, type UserRole } from './models';
-import { WorkItemState } from './projects';
+import { WorkItem, WorkItemState, type WorkItemPriority } from './projects';
 import { dayInZone } from './time-zone';
 
 /** The longest title, in characters (code points, as the table's `char_length` counts): one line in a row. */
@@ -34,6 +34,12 @@ export const IDEA_OUTCOME_MAX = 1000;
 export const IDEA_REASON_MAX = 500;
 /** The ideas "similar" offers beside a title being typed: the closest three. */
 export const IDEA_SIMILAR_MAX = 3;
+/** The words of a title "similar" matches on: the first eight, so a long title is a bounded query. */
+export const IDEA_SIMILAR_WORDS_MAX = 8;
+/** The shortest word "similar" matches on, in characters: shorter ones ("ve", "bu", "de") are in every title. */
+export const IDEA_SIMILAR_WORD_MIN = 3;
+/** The most sub-items an epic made from an idea is given at once (D-450 §11): more are added in the project. */
+export const IDEA_CONVERT_CHILDREN_MAX = 20;
 /** The largest number an idea has: nine digits, as an item's (`WORK_ITEM_KEY_PATTERN`). */
 const IDEA_NUMBER_MAX = 999_999_999;
 /** The key the contract and the web read: `F-59`. Never `F-0`, never a leading zero, upper case only. */
@@ -394,8 +400,15 @@ export type IdeaPage = Static<typeof IdeaPage>;
 export const IdeaSummary = /* @__PURE__ */ Type.Object({ unseen: Count });
 export type IdeaSummary = Static<typeof IdeaSummary>;
 
-/** `GET /api/workspaces/:workspaceId/ideas/similar?title=` — the open ideas whose titles share words, the closest few. */
-export const IdeaSimilarQuery = /* @__PURE__ */ FromClient({ title: IdeaTitle });
+/**
+ * `GET /api/workspaces/:workspaceId/ideas/similar?title=&except=` — the ideas awaiting a decision whose titles share words with
+ * `title` (D-450 §3: no AI, only an awaiting idea is merged), those sharing the most first, at most `IDEA_SIMILAR_MAX`. `except`
+ * leaves out the idea being edited, which is never similar to itself (spec S3c).
+ */
+export const IdeaSimilarQuery = /* @__PURE__ */ FromClient({
+  title: IdeaTitle,
+  except: /* @__PURE__ */ Type.Optional(Uuid),
+});
 export type IdeaSimilarQuery = Static<typeof IdeaSimilarQuery>;
 export const IdeaSimilarAnswer = /* @__PURE__ */ Type.Object({
   data: /* @__PURE__ */ Type.Array(Idea, { maxItems: IDEA_SIMILAR_MAX }),
@@ -524,6 +537,51 @@ export const IDEA_UNDO_WINDOW_MS = 60_000;
 export const IdeaChange = /* @__PURE__ */ Type.Object({ idea: Idea, eventId: Uuid });
 export type IdeaChange = Static<typeof IdeaChange>;
 
+/** A sub-item an epic made from an idea is given: its title, a line as an item's is. */
+const IdeaChildTitle = /* @__PURE__ */ Type.String({
+  minLength: 1,
+  maxLength: IDEA_TITLE_MAX,
+  format: 'name',
+});
+
+/** What every convert names: the request's id (UUIDv7), the project, and the open status the work starts in. */
+const ConvertTo = {
+  /** The client's id of this convert, the history line it writes: the same id again is the same convert (`200`). */
+  id: Uuid,
+  projectId: Uuid,
+  /** An open status of the project; its first open one when none is named. */
+  statusId: /* @__PURE__ */ Type.Optional(Uuid),
+};
+
+/**
+ * `POST /api/workspaces/:workspaceId/ideas/:ideaId/convert` — an idea decided Yap with no work becomes one work item, or an epic
+ * with its named sub-items, in a project of the workspace (D-450 §11), by an owner or an admin. `201` made it; `200` the same
+ * `id` made it before; any other convert of a converted idea is `409 IDEA_ALREADY_CONVERTED`.
+ */
+export const ConvertIdeaRequest = /* @__PURE__ */ Type.Union([
+  /* @__PURE__ */ FromClient({ ...ConvertTo, shape: /* @__PURE__ */ Type.Literal('single') }),
+  /* @__PURE__ */ FromClient({
+    ...ConvertTo,
+    shape: /* @__PURE__ */ Type.Literal('epic'),
+    children: /* @__PURE__ */ Type.Array(/* @__PURE__ */ FromClient({ title: IdeaChildTitle }), {
+      minItems: 1,
+      maxItems: IDEA_CONVERT_CHILDREN_MAX,
+    }),
+  }),
+]);
+export type ConvertIdeaRequest = Static<typeof ConvertIdeaRequest>;
+
+/**
+ * What a convert answers: the idea as it is now (planned), its `converted` line, and the work it became — the item, or the epic
+ * first and then its sub-items in the order they were named.
+ */
+export const ConvertedIdea = /* @__PURE__ */ Type.Object({
+  idea: Idea,
+  eventId: Uuid,
+  items: /* @__PURE__ */ Type.Array(WorkItem, { minItems: 1 }),
+});
+export type ConvertedIdea = Static<typeof ConvertedIdea>;
+
 /** `POST /api/workspaces/:workspaceId/ideas/:ideaId/notes` — the client makes the id, as for an idea. */
 export const AddIdeaNoteRequest = /* @__PURE__ */ FromClient({ id: Uuid, body: IdeaNoteText });
 export type AddIdeaNoteRequest = Static<typeof AddIdeaNoteRequest>;
@@ -558,7 +616,25 @@ export const ideaScore = (impact: IdeaLevel, effort: IdeaLevel, confidence: Idea
 /** Whether this role may decide, change a decision, reconsider, merge, convert and open GitHub issues for ideas (D-450). */
 export const canDecideIdeas = (role: UserRole): boolean => role === 'owner' || role === 'admin';
 
+/** The priority a bug's work is made with, from its severity (spec §4); an idea, or a bug of no severity, has none. */
+export const IDEA_SEVERITY_PRIORITY: Readonly<Record<IdeaSeverity, WorkItemPriority>> = {
+  critical: 'urgent',
+  high: 'high',
+  medium: 'medium',
+  low: 'low',
+};
+
 const isDone = (state: WorkItemState): boolean => state === 'done';
+
+/**
+ * Whether the work an idea became is shipped (D-450 §8): there is some, all of it is done, and so is every milestone above it.
+ * Work under no milestone ships when it is done. What `ideaStage` calls `shipped` of a Yap, and what tells its people.
+ */
+export const ideaWorkShipped = (
+  works: readonly Pick<IdeaWork, 'state'>[],
+  milestones: readonly WorkItemState[],
+): boolean =>
+  works.length > 0 && works.every((work) => isDone(work.state)) && milestones.every(isDone);
 
 /** The work is made, all of it is done, and a milestone above it is not: the idea waits for its release. */
 export const ideaAwaitsRelease = (
@@ -583,7 +659,7 @@ export const ideaStage = (
   if (state.status !== 'decided') return state.status;
   if (state.decision.value !== 'do') return 'stopped';
   if (works.length === 0) return 'decided';
-  if (works.every((work) => isDone(work.state)) && milestones.every(isDone)) return 'shipped';
+  if (ideaWorkShipped(works, milestones)) return 'shipped';
   return works.some((work) => work.started || isDone(work.state)) ? 'progress' : 'planned';
 };
 

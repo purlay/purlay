@@ -356,12 +356,13 @@ export const RowBody = memo(function RowBody({
             )}
           >
             {/* Where the List shows its manual order at a desk, a row is carried from its grip, at the box's start edge under
-            the pointer: the title no longer wears a glyph every row repeats (D-457), and a press anywhere else is a click (D-448). */}
+            the pointer: the title no longer wears a glyph every row repeats (D-457), and a press anywhere else is a click (D-448).
+            Raised over the box's own wider press, which would otherwise take a press on the grip as a choice. */}
             {handled ? (
               <span
                 data-drag-handle=""
                 aria-hidden="true"
-                className="absolute inset-y-0 -left-0-5 grid w-2-5 cursor-grab place-items-center text-ink-tertiary opacity-0 transition-opacity duration-hover ease-standard group-hover:opacity-100 active:cursor-grabbing"
+                className="absolute inset-y-0 -left-0-5 z-raised grid w-2-5 cursor-grab place-items-center text-ink-tertiary opacity-0 transition-opacity duration-hover ease-standard group-hover:opacity-100 active:cursor-grabbing"
               >
                 <WorkGlyph name="grip" size="sm" />
               </span>

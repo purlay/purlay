@@ -442,6 +442,27 @@ describe('a notice that says one of two things', () => {
     expect(within(main).getByText('Alice finished or reopened “Afiş”')).toBeDefined();
   });
 
+  test('a decision on an idea is said as the decision made; an older server’s, without it, as before', async () => {
+    const view = await visit({
+      inbox: () =>
+        Promise.resolve(
+          page([
+            entry(1, { kind: 'idea_decided', params: { title: 'Şablon', decision: 'do' } }),
+            entry(2, { kind: 'idea_decided', params: { title: 'Takvim', decision: 'later' } }),
+            entry(3, { kind: 'idea_decided', params: { title: 'Emoji', decision: 'no' } }),
+            entry(4, { kind: 'idea_decided', params: { decision: 'no' } }),
+            entry(5, { kind: 'idea_decided', params: { title: 'Arama' } }),
+          ]),
+        ),
+    });
+    const main = await openUpdates(view);
+    expect(within(main).getByText('Alice chose Do for “Şablon”')).toBeDefined();
+    expect(within(main).getByText('Alice chose Later for “Takvim”')).toBeDefined();
+    expect(within(main).getByText('Alice chose No for “Emoji”')).toBeDefined();
+    expect(within(main).getByText('Alice chose No for an idea you follow')).toBeDefined();
+    expect(within(main).getByText('Alice decided on “Arama”')).toBeDefined();
+  });
+
   test('an idea back from a Later its author gave is a reminder naming nobody, with no face; any other return as before', async () => {
     const view = await visit({
       inbox: () =>
@@ -466,7 +487,7 @@ describe('a notice that says one of two things', () => {
     expect(other.querySelector('[data-avatar]')).not.toBeNull();
   });
 
-  test('in Turkish, the reminder of one’s own Later names nobody either', async () => {
+  test('in Turkish, the reminder of one’s own Later names nobody either, and a decision is said by its name', async () => {
     const view = await renderApp(
       <>
         <Outlet />
@@ -487,6 +508,11 @@ describe('a notice that says one of two things', () => {
                   kind: 'idea_returned',
                   params: { title: 'Karanlık mod', reminder: 'own' },
                 }),
+                entry(2, {
+                  kind: 'idea_decided',
+                  params: { title: 'Takvim', decision: 'later' },
+                }),
+                entry(3, { kind: 'idea_decided', params: { decision: 'do' } }),
               ]),
             ),
         }),
@@ -499,5 +525,7 @@ describe('a notice that says one of two things', () => {
     });
     expect(own.textContent).not.toContain('Alice');
     expect(own.querySelector('[data-avatar]')).toBeNull();
+    expect(view.getByText('Alice, “Takvim” fikri için Sonra kararı verdi')).toBeDefined();
+    expect(view.getByText('Alice, takip ettiğiniz bir fikir için Yap kararı verdi')).toBeDefined();
   });
 });

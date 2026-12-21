@@ -455,6 +455,14 @@ describe('the window of a long list', () => {
     expectFocusOn(view.getByText('Row 3 title'));
     expect(view.getByText('Row 3 title').tabIndex).toBe(0);
     expect(drawnRows).toBeGreaterThan(0);
+    // Another row asked first in the same turn, the cell asked last is still where the focus ends, as each ask is answered
+    // in its order.
+    act(() => {
+      handle.current?.focusRow(5);
+      handle.current?.focusCell(2, 'title');
+    });
+    expectFocusOn(view.getByText('Row 3 title'));
+    expect(view.getByText('Row 3 title').tabIndex).toBe(0);
   });
 
   test('an arrow held with Alt or Ctrl is not the list’s: it is left to the screen (a row moved among its siblings)', () => {

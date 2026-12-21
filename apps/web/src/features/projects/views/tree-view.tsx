@@ -1093,7 +1093,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     (itemId: string, column: EditableColumn) =>
       (end: ChangeEnd): void => {
         if (end === 'accepted')
-          fadeSaved(inner.current.get(itemId)?.querySelector(`[data-cell="${column}"]`));
+          fadeSaved(inner.current.get(itemId)?.querySelector(`[${CELL_ATTRIBUTE}="${column}"]`));
       },
     [],
   );

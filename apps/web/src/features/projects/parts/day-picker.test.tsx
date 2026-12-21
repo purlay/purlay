@@ -56,6 +56,7 @@ const Harness = ({
 
 const draw = async (
   props: Partial<Omit<React.ComponentProps<typeof Harness>, 'onChange' | 'onOuterKey'>> = {},
+  locale: 'en' | 'tr' = 'en',
 ): Promise<{
   view: Awaited<ReturnType<typeof renderApp>>;
   chosen: (string | null)[];
@@ -70,6 +71,7 @@ const draw = async (
       onChange={(day) => chosen.push(day)}
       onOuterKey={(key) => outer.push(key)}
     />,
+    { locale },
   );
   return { view, chosen, outer };
 };
@@ -90,7 +92,7 @@ describe('the month grid', () => {
     const heads = within(grid)
       .getAllByRole('columnheader')
       .map((head) => head.textContent);
-    expect(heads).toEqual(['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']);
+    expect(heads).toEqual(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
     await waitFor(() => {
       expect(focusedDay()).toBe('2026-12-24');
     });
@@ -102,6 +104,33 @@ describe('the month grid', () => {
     expect(within(chosen).getByRole('button').getAttribute('aria-label')).toBe(
       'Thursday, December 24, 2026, selected',
     );
+  });
+
+  test('in Turkish the heads are the language’s own short names, so Monday is never read as Sunday (Pz)', async () => {
+    const { view } = await draw({ first: '2026-12-24' }, 'tr');
+    const picker = await open(view);
+    const heads = within(within(picker).getByRole('grid', { name: 'Due' })).getAllByRole(
+      'columnheader',
+    );
+    expect(heads.map((head) => head.textContent)).toEqual([
+      'Pzt',
+      'Sal',
+      'Çar',
+      'Per',
+      'Cum',
+      'Cmt',
+      'Paz',
+    ]);
+    // The accessible name stays the whole day.
+    expect(heads.map((head) => head.getAttribute('aria-label'))).toEqual([
+      'Pazartesi',
+      'Salı',
+      'Çarşamba',
+      'Perşembe',
+      'Cuma',
+      'Cumartesi',
+      'Pazar',
+    ]);
   });
 
   test('with no day chosen, opens on today', async () => {

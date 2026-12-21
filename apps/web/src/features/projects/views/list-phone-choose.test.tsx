@@ -397,6 +397,10 @@ describe('a phone’s card (D-458)', () => {
       const title = within(row).getByTitle(TADILAT);
       // 15/20 on its line, two lines at most; one in a windowed List.
       expect(title.parentElement?.className).toContain('max-phone:text-row-phone');
+      // One edge 16 in; where a row opens, past the chevron's 44 px press, so the pill below never covers it.
+      const column = title.parentElement?.parentElement?.className;
+      expect(column).toContain('max-phone:ml-3');
+      expect(column).toContain('max-phone:[[data-nested]_&]:ml-4');
       expect(title.className).toContain('max-phone:line-clamp-2');
       expect(title.className).toContain('max-phone:[[data-windowed]_&]:line-clamp-1');
       const line = within(row).getByRole('button', { name: /^Status of / }).parentElement;

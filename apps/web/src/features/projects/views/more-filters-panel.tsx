@@ -46,8 +46,8 @@ const PEOPLE_AT_FIRST = 4;
 /** Labels shown before "N more": a project holds up to a hundred. */
 const LABELS_AT_FIRST = 6;
 /** An item with no priority is found by not filtering on priority: the four the design draws. */
-const PRIORITIES: readonly WorkItemPriority[] = PRIORITIES_MOST_FIRST.filter(
-  (priority) => priority !== 'none',
+const PRIORITIES: readonly Exclude<WorkItemPriority, 'none'>[] = PRIORITIES_MOST_FIRST.filter(
+  (priority): priority is Exclude<WorkItemPriority, 'none'> => priority !== 'none',
 );
 
 /** A row of the popover: the menu's 32px item, its focus drawn inside it. */

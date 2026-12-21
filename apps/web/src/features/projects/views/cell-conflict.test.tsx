@@ -6,8 +6,12 @@
  */
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { act, within } from '@testing-library/react';
+import { useState } from 'react';
 import type { ProjectSnapshot, SnapshotItem, WorkItem } from '@purlay/types';
 import { ApiError } from '../../../data/errors';
+import { renderApp } from '../../../testing/render';
+import { NoteLine, type ConflictEnd } from './cell-conflict';
+import type { ConflictWords } from './project-views';
 import { projectSnapshotKey } from '../project-store';
 import { IDS } from '../../../testing/fixtures';
 import { installDom } from '../../../testing/dom';
@@ -562,5 +566,87 @@ describe('Try again after an answer lost on the way', () => {
     expect(await world.view.findByText('Priority of IZM-6 set to Low')).toBeDefined();
     expect(within(cellOf(rowOf(world, 'Raf montajı'), 'priority')).getByText('Low')).toBeDefined();
     await leave(world);
+  });
+});
+
+describe('the note line, drawn alone', () => {
+  const wordsOf = (value: string): ConflictWords => ({
+    theirs: [
+      { text: 'Ayşe Yılmaz', mark: 'name' },
+      { text: ' changed the priority to ', mark: 'plain' },
+      { text: value, mark: 'value' },
+      { text: ' while you were editing.', mark: 'plain' },
+    ],
+    mine: [{ text: 'Your change to Low wasn’t saved.', mark: 'plain' }],
+  });
+
+  /** A conflict's line with a button beside it, as the List draws the rows under it; `say` gives it a new conflict. */
+  const drawLine = async (
+    asking: boolean,
+  ): Promise<{
+    readonly kept: ConflictEnd[];
+    readonly say: (words: ConflictWords) => void;
+    readonly elsewhere: () => HTMLElement;
+  }> => {
+    const kept: ConflictEnd[] = [];
+    let say: (words: ConflictWords) => void = () => undefined;
+    const Line = (): React.JSX.Element => {
+      const [words, setWords] = useState(wordsOf('Urgent'));
+      say = setWords;
+      return (
+        <>
+          <NoteLine
+            kind="conflict"
+            words={words}
+            asking={asking}
+            onHeight={() => undefined}
+            onKeep={(how) => {
+              kept.push(how);
+            }}
+            onUseMine={() => undefined}
+          />
+          <button type="button">A cell below</button>
+        </>
+      );
+    };
+    const view = await renderApp(<Line />);
+    await settle();
+    return {
+      kept,
+      say: (words: ConflictWords): void => {
+        act(() => {
+          say(words);
+        });
+      },
+      elsewhere: () => view.getByRole('button', { name: 'A cell below' }),
+    };
+  };
+
+  test('asked, a press outside keeps theirs once it is done, not as it goes down: the rows under it stay put under the pointer', async () => {
+    const { kept, elsewhere } = await drawLine(true);
+    expect(focused()?.textContent).toBe('Keep theirs');
+    // Pressed and held on a cell below: the focus goes there, and the line is still drawn, still asking.
+    const hand = person();
+    await hand.pointer({ keys: '[MouseLeft>]', target: elsewhere() });
+    await settle();
+    expect(focused()).toBe(elsewhere());
+    expect(dialog()).not.toBeNull();
+    expect(kept).toEqual([]);
+    // Let go: the press is the cell's click, and then theirs is kept, once.
+    await hand.pointer({ keys: '[/MouseLeft]', target: elsewhere() });
+    await settle();
+    expect(kept).toEqual(['away']);
+  });
+
+  test('asked, a press the page takes before its release (a context menu) keeps theirs too, once', async () => {
+    const { kept, elsewhere } = await drawLine(true);
+    await person().pointer({ keys: '[MouseLeft>]', target: elsewhere() });
+    await settle();
+    expect(kept).toEqual([]);
+    act(() => {
+      elsewhere().dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }));
+    });
+    await settle();
+    expect(kept).toEqual(['away']);
   });
 });

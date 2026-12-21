@@ -121,6 +121,60 @@ test.describe('a List cell’s change meeting another’s write (D-448, plan PR 
     expect(patches).toHaveLength(3);
   });
 
+  test('a press on a cell under the asked line lands on that cell: the line closes once the press is done, not under it', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(60_000);
+    const owner = api('dogancan');
+    const other = api('alice');
+    const name = uniqueName('Basılan depo');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name, {
+      leadId: tenant.userIds.dogancan,
+    });
+    const stage = made.stages[0]?.id;
+    const item = await addItem(owner, tenant.workspaceId, made.detail.id, 'Raf montajı', {
+      parentId: stage,
+    });
+    await addItem(owner, tenant.workspaceId, made.detail.id, 'Kira sözleşmesi', {
+      parentId: stage,
+    });
+    const target = await addItem(owner, tenant.workspaceId, made.detail.id, 'Boya seçimi', {
+      parentId: stage,
+    });
+    await addItem(owner, tenant.workspaceId, made.detail.id, 'Kablo döşeme', { parentId: stage });
+    const itemUrl = `/api/workspaces/${tenant.workspaceId}/work-items/${item.id}`;
+    await signIn();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`${made.path}${EVERY_FIELD}`);
+    await projectReady(page, name);
+    const row = page.locator(`[data-item-id="${item.id}"]`);
+    await ontoCell(page, row, 'priority');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('menu')).toBeVisible();
+    await other.patch(itemUrl, { priority: 'urgent', expectedUpdatedAt: item.updatedAt });
+    await page.keyboard.press('4');
+    const dialog = page.getByRole('alertdialog');
+    await expect(dialog).toBeVisible();
+
+    // A real press, down and up, on Boya seçimi's priority, two rows under the line: the rows move up only once it is done.
+    const cell = page.locator(`[data-item-id="${target.id}"] [data-cell="priority"]`);
+    const box = await cell.boundingBox();
+    if (box === null) throw new Error('the priority cell under the line is not drawn');
+    await page.mouse.move(box.x + box.width - 8, box.y + box.height / 2);
+    await page.mouse.down();
+    await expect(dialog).toBeVisible();
+    await page.mouse.up();
+    await expect(dialog).toHaveCount(0);
+    // The press opened that cell's menu, and Escape gives the focus back to that cell: never a row the rows moved under it.
+    await expect(page.getByRole('menu')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(cell).toBeFocused();
+    expect((await owner.get<WorkItem>(itemUrl)).priority).toBe('urgent');
+  });
+
   test('another field: the choice is sent again at once and theirs kept; a lost answer and Try again count as saved; my own write is never someone else’s', async ({
     page,
     signIn,

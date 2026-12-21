@@ -180,6 +180,12 @@ const CARD =
   'flex items-start gap-2-5 rounded-row border-hairline border-table-divider bg-table-head px-3 py-2 text-note text-ink-secondary max-phone:flex-wrap';
 const ACTIONS = 'flex shrink-0 items-center gap-1-5 max-phone:w-full max-phone:justify-end';
 
+/**
+ * How a press outside the asked line ends: its release, or the page taking it (a touch scroll, a context menu, which may never
+ * send its release), so the focus it moved is never left unanswered.
+ */
+const PRESS_ENDS = ['pointerup', 'pointercancel', 'contextmenu'] as const;
+
 export const NoteLine = (props: NoteLineProps): React.JSX.Element => {
   const { t } = useI18n();
   const { onHeight } = props;
@@ -220,16 +226,34 @@ export const NoteLine = (props: NoteLineProps): React.JSX.Element => {
   };
   const keepWithNow = useRef(keepWith);
   keepWithNow.current = keepWith;
-  // A press anywhere outside the asked line keeps theirs, as a dialog's outside press closes it.
+  // A press anywhere outside the asked line keeps theirs, as a dialog's outside press closes it: once the press is done, after
+  // its click. Kept as it went down, the line would leave under the pointer and the rows below move up before it is let go,
+  // its click landing on another row or none. Meanwhile the focus the press moves is no answer of its own.
+  const pressedOutside = useRef(false);
   useLayoutEffect(() => {
     if (!asking) return;
+    let later: number | undefined;
+    const done = (): void => {
+      for (const end of PRESS_ENDS) document.removeEventListener(end, done, true);
+      // The click is sent in the same task as the pointer's release: the next task comes after it. A second end (another
+      // finger) waits for the same task, once.
+      window.clearTimeout(later);
+      later = window.setTimeout(() => {
+        pressedOutside.current = false;
+        keepWithNow.current('away');
+      }, 0);
+    };
     const outside = (event: PointerEvent): void => {
       if (event.target instanceof Node && dialog.current?.contains(event.target) === true) return;
-      keepWithNow.current('away');
+      pressedOutside.current = true;
+      for (const end of PRESS_ENDS) document.addEventListener(end, done, true);
     };
     document.addEventListener('pointerdown', outside, true);
     return (): void => {
       document.removeEventListener('pointerdown', outside, true);
+      for (const end of PRESS_ENDS) document.removeEventListener(end, done, true);
+      window.clearTimeout(later);
+      pressedOutside.current = false;
     };
   }, [asking]);
 
@@ -291,6 +315,8 @@ export const NoteLine = (props: NoteLineProps): React.JSX.Element => {
                 onBlur: (event: React.FocusEvent<HTMLDivElement>): void => {
                   const to = event.relatedTarget;
                   if (to === null || dialog.current?.contains(to) === true) return;
+                  // A press outside moved it: kept once the press is done (above).
+                  if (pressedOutside.current) return;
                   keepWith('away');
                 },
               }

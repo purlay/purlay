@@ -424,7 +424,11 @@ export const WindowedRows = <Row,>({
   // that focused it (an editor ending once more as the focus leaves it), the ask outlives the clearing after the focus, and
   // a row's number alone would then stay asked, so the next ask for it would change nothing and focus nothing (#2018).
   const [toFocus, setToFocus] = useState<{ readonly index: number } | null>(null);
+  // Whether a row was asked of a render not drawn yet: what this render holds is then not where the focus is going, so a
+  // later ask in the same turn is asked of the render too, answered after it in its order.
+  const asked = useRef(false);
   const focusOnceDrawn = useCallback((index: number): void => {
+    asked.current = true;
     setToFocus({ index });
   }, []);
 
@@ -462,6 +466,7 @@ export const WindowedRows = <Row,>({
 
   useLayoutEffect(() => {
     if (toFocus === null) return;
+    asked.current = false;
     // The column's cell where the row has one, else the row itself, the column kept for the next row that does.
     const line = elements.current.get(toFocus.index);
     if (line !== undefined) focusLine(line, cellColumn);
@@ -594,7 +599,7 @@ export const WindowedRows = <Row,>({
         heldStop === null &&
         heldFootStop === null &&
         cellColumn === column;
-      if (drawnThere !== undefined && holdsStop && toFocus === null) {
+      if (drawnThere !== undefined && holdsStop && toFocus === null && !asked.current) {
         focusLine(drawnThere, column);
         return;
       }

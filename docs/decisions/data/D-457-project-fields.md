@@ -28,10 +28,12 @@ after it.
    - `checkbox`: ticked or not.
    - `url`: an absolute `http` or `https` address of at most 500 characters, with nothing a name may not hold.
    - `email`: an address of at most 254 characters (RFC 5321's bound), of the shape the contract's `email` format checks.
-3. **Limits.** At most **20 fields a project** (`FIELDS_PER_PROJECT_MAX`), counted under the project's row. Twenty because a
-   saved view orders, sizes and hides at most 32 columns (D-431's `SAVED_VIEW_COLUMNS_MAX`) and the List has eleven of its own
-   with Labels, so every field fits a view; and because the snapshot carries every value (point 7). 50 options a field
-   (`FIELD_OPTIONS_MAX`); a multi-select item may tick every one.
+3. **Limits.** At most **8 fields a project** (`FIELDS_PER_PROJECT_MAX`, the owner's answer of 2026-12-21), counted under
+   the project's row. Eight because the snapshot carries every value of every item (point 7): measured on the volume project of
+   5 000 items, eight fields stay within its 600 KB gzipped ceiling and twenty do not (about 1.5 MB with mixed kinds, 4.3 MB
+   with every field a 200-character text). Loading the values of only the fields a view shows, when it shows them, comes later
+   and raises the limit with it. Eight also fits every saved view (32 columns, D-431's `SAVED_VIEW_COLUMNS_MAX`, the List
+   having eleven of its own with Labels). 50 options a field (`FIELD_OPTIONS_MAX`); a multi-select item may tick every one.
 4. **The data model: a definition table, an option table, and a value a row** (option B of the road map; A and C rejected
    below). `projects/0031`:
    - `project_fields` (`name`, `name_key`, `kind`, the number's `number_format`, `currency`, `decimals` as columns of their
@@ -65,8 +67,8 @@ after it.
    the field's place in that list, each value compact: an option by its place among its field's options, a person by id, a day
    as text, a tick as `true`. Read in one statement each for values and choices (never one an item) and hashed into the
    validator in the items' own statement, so a field or option renamed, reordered or deleted answers `200`. Budget: the
-   volume project of 5 000 items with labels, every item holding a value in each of eight fields, stays within the snapshot's
-   600 KB gzipped ceiling (measured in the API's pull request; a synthetic count gave about 120 KB for the eight).
+   volume project of 5 000 items with labels, every item holding a value in each of the eight fields a project may have, stays
+   within the snapshot's 600 KB gzipped ceiling (measured in the API's pull request: about 390 KB).
 8. **A move to another project, or out of every one, takes the item's values off in the move's transaction**, as its labels
    (D-439): a field is its project's, and the database would refuse the move otherwise. The same change may give the
    destination's values.
@@ -82,8 +84,12 @@ after it.
     `project.labels_changed`); a new format, tone or order is not recorded, nor an item's values (as its other fields are not).
 13. **Exports and erasure.** The workspace's export holds all four tables; a person's own export holds none (the work's, not a
     person's, as labels). The workspace purge empties them by name.
-14. **Not in this wave**: project templates do not carry fields (labels are not carried either; a decision of its own), the
-    workspace find does not read values, and My work and the Overview do not show them. Chat is not touched.
+14. **Templates** (the owner, 2026-12-21): a project template carries its fields' definitions and their options, in order; a
+    project made from it starts with them. Values are never carried: they are the items', and a template's items are new.
+15. **Release** (the owner, 2026-12-21): `projects/0031` and this API ship in v0.20, with the web's screens, not in v0.19.0
+    (`docs/runbooks/migrations-0.20.0.md`).
+16. **Not in this wave**: the workspace find does not read values, and My work and the Overview do not show them. Chat is not
+    touched.
 
 **Rejected.**
 
@@ -103,8 +109,11 @@ after it.
 - **Values kept across a move by a field of the same name**: silent and surprising, as with labels; the move clears them.
 - **A person's value taken off when they leave, as an assignment is**: the product does not know what a field means; a
   "Requested by" outlives the requester.
-- **Eight fields** (§6.22's bound): too few for a team that replaces a spreadsheet; **150** (Asana) or **500** (Notion): a
-  List of that many columns is not one a person reads, and the snapshot carries every value.
+- **Twenty fields** (this record's first answer, 2026-12-20): the snapshot of a full project went over its ceiling three to
+  seven times; it waits for values loaded by the fields a view shows. **150** (Asana) or **500** (Notion): a List of that many
+  columns is not one a person reads.
+- **Templates that carry values, or no fields**: a template's items are new, so values have nothing to belong to; a template
+  without its fields would make a project that is not the one saved.
 - **Any member defines a field**: one person's change would reshape every colleague's items.
 
 **Cost of reversing.** A later migration drops the four tables (the reversing SQL is in `0031`'s header) and **deletes every

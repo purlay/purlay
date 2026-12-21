@@ -18,6 +18,7 @@ import { Button } from '../../ui/button';
 import { celebrate, endCelebration } from '../../ui/celebrate';
 import { cn } from '../../ui/cn';
 import { Dialog } from '../../ui/dialog';
+import { VisuallyHidden } from '../../ui/visually-hidden';
 import { renderContent } from '../content/render-content';
 
 /**
@@ -38,7 +39,8 @@ type ReleaseNotesItem = ReleaseNotesGroup['items'][number];
 /**
  * A category's bullets with the ones of one area together, in the order the areas first appear, and each area named once, on
  * the first of its bullets (`heading`): a release with three bullets about Projects says Projects once, not three times. A
- * bullet with no area stands where it is, its words alone.
+ * bullet with no area has none to name: its words alone, and the bullets with no area follow one another where the first of them
+ * stood. An area is the author's exact bold word, so two spellings are two areas.
  */
 export const areaRuns = (
   items: readonly ReleaseNotesItem[],
@@ -119,7 +121,7 @@ export const ReleaseNotesDialog = ({
             </h3>
             <ul className="flex flex-col gap-4">
               {areaRuns(featured.items).map(({ item, heading }, index) => (
-                // A release's notes are read whole and never reordered, so a position is the identity. A bullet under an area
+                // A release's notes are read whole and their order is fixed by `areaRuns`, so a position is the identity. A bullet under an area
                 // already named follows it closely.
                 <li
                   key={index}
@@ -131,6 +133,9 @@ export const ReleaseNotesDialog = ({
                   {heading !== null && (
                     <p className="text-heading font-semibold text-ink">{heading}</p>
                   )}
+                  {item.area !== null && heading === null ? (
+                    <VisuallyHidden>{item.area}</VisuallyHidden>
+                  ) : null}
                   <div className="text-body text-ink">{renderContent(readableNote(item.body))}</div>
                 </li>
               ))}
@@ -155,6 +160,9 @@ export const ReleaseNotesDialog = ({
                   {heading !== null && (
                     <span className="text-caption font-medium text-ink-muted">{heading}</span>
                   )}
+                  {item.area !== null && heading === null ? (
+                    <VisuallyHidden>{item.area}</VisuallyHidden>
+                  ) : null}
                   <div className="min-w-0 text-body text-ink">
                     {renderContent(readableNote(item.body))}
                   </div>

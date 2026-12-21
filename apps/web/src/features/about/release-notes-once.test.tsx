@@ -141,7 +141,12 @@ describe('the release notes after an update', () => {
       );
     const view = await visit({ notes: source });
     const dialog = await view.findByRole('dialog', DIALOG);
-    expect(within(dialog).getAllByText('Projects')).toHaveLength(2);
+    // Drawn once a list; a bullet under it still says its area to a screen reader.
+    const drawn = within(dialog)
+      .getAllByText('Projects')
+      .filter((each) => each.getAttribute('style') === null);
+    expect(drawn).toHaveLength(2);
+    expect(within(dialog).getAllByText('Projects')).toHaveLength(4);
     expect(within(dialog).getAllByText('Chat')).toHaveLength(1);
     expect(within(dialog).getByText('The second big thing')).toBeDefined();
     view.unmount();

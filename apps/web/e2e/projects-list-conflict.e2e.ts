@@ -2,8 +2,9 @@
  * A List cell's change meeting another's write (D-448, plan PR 9b), end to end against the real API. Every other write is
  * made through the API while the cell's menu is open, so it lands between what the menu read and what it sends:
  *
- * - the same field: the dialog under the cell, Keep theirs focused; Escape keeps theirs, Use mine writes the person's choice;
- * - another field: the person's choice is sent again at once, theirs kept, and said beside the row; no dialog;
+ * - the same field: the note line under the row asks as a dialog (D-458), Keep theirs focused; Escape keeps theirs, Use mine
+ *   writes the person's choice;
+ * - another field: the person's choice is sent again at once, theirs kept, and said on the note line under the row; no dialog;
  * - the answer lost on the way back, then Try again: the item is read first, holds the choice already, and counts as saved —
  *   nothing sent twice, no dialog;
  * - the person's own write from elsewhere: never said as someone else's, the choice sent again;
@@ -90,7 +91,7 @@ test.describe('a List cell’s change meeting another’s write (D-448, plan PR 
 
     const dialog = await meet('urgent');
     await expect(dialog).toContainText(
-      `${theirName} changed the priority to Urgent while you were editing`,
+      `${theirName} changed the priority to Urgent while you were editing.`,
     );
     await expect(dialog).toContainText('Your change to Low wasn’t saved.');
     await expect(dialog.getByRole('button', { name: 'Keep theirs' })).toBeFocused();
@@ -111,7 +112,7 @@ test.describe('a List cell’s change meeting another’s write (D-448, plan PR 
     // Met again, their High this time, and Use mine: the person's Low is the server's, sent against their write.
     const again = await meet('high');
     await expect(again).toContainText(
-      `${theirName} changed the priority to High while you were editing`,
+      `${theirName} changed the priority to High while you were editing.`,
     );
     await again.getByRole('button', { name: 'Use mine' }).click();
     await expect(again).toHaveCount(0);
@@ -157,9 +158,13 @@ test.describe('a List cell’s change meeting another’s write (D-448, plan PR 
     await expect(page.getByRole('alertdialog')).toHaveCount(0);
     const theirName = (await other.get<{ user: { displayName: string } }>('/api/me')).user
       .displayName;
-    await expect(row).toContainText(
+    // Said whole on the note line under the row, not cut beside its title (D-458, #2026).
+    const note = page.locator('[data-note-line]');
+    await expect(note).toContainText(
       `${theirName} changed the due date while you were editing. Showing theirs.`,
     );
+    await expect(note.getByRole('button', { name: 'OK' })).toBeVisible();
+    await expect(row).not.toContainText('Showing theirs.');
 
     // The answer lost on its way back (the server saved it): Try again reads the item first, finds Medium, and is done.
     let lost = false;

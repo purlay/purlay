@@ -122,6 +122,7 @@ import { listDrag } from './views/manual-order';
 import { NEW_PARAM, asksNewItem } from './new-item';
 import {
   PROJECT_VIEWS,
+  plainOf,
   standardView,
   type BlockedRefusal,
   type ItemChange,
@@ -623,6 +624,9 @@ const WorkScreen = ({
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   // The notes that say a change was lost to the connection: when it comes back they are no longer true, and go (G0a B6).
   const offlineNotes = useRef(new Set<string>());
+  // Whether the List is the view shown, and the notes it keeps until answered (D-458), which go when another view is chosen.
+  const onList = useRef(false);
+  const listNotes = useRef(new Set<string>());
   useEffect(() => {
     const held = timers.current;
     return (): void => {
@@ -647,6 +651,7 @@ const WorkScreen = ({
       conflict?: Note['conflict'],
     ): void => {
       offlineNotes.current.delete(itemId);
+      listNotes.current.delete(itemId);
       const held = timers.current.get(itemId);
       if (held !== undefined) clearTimeout(held);
       setNotes((was) => {
@@ -664,6 +669,12 @@ const WorkScreen = ({
       // A refused finish over a blocker, and a conflict that waits on the person's Use mine, stay until dismissed or the row
       // changes again (G2 design §3.1, spec §7.4).
       if (blocked !== undefined || conflict !== undefined) return;
+      // On the List, another person's change said meanwhile is a line under its row (D-458): it stays until its OK or the
+      // row's next change, so the rows under it never move by themselves. Elsewhere it is a few words beside the item, which go.
+      if (!refused && onList.current) {
+        listNotes.current.add(itemId);
+        return;
+      }
       timers.current.set(
         itemId,
         setTimeout(() => {
@@ -741,6 +752,13 @@ const WorkScreen = ({
   });
   useViewArrival(motion, views.currentId);
   const view = standardView(views.kind);
+  const listShown = view.id === 'list';
+  useEffect(() => {
+    onList.current = listShown;
+    if (listShown) return;
+    // Another view chosen: what the List kept on its lines has been read there, and is not carried beside a card.
+    for (const itemId of [...listNotes.current]) note(itemId, null);
+  }, [listShown, note]);
   const { filter, only, sort } = views.state;
   // The List groups by any of its groupings; the Board by person or, for anything else a view holds, by status (views gap V2).
   // The Timeline groups by nothing: its rows are the List's tree (D-398).
@@ -891,9 +909,12 @@ const WorkScreen = ({
           // the same value is no news.
           const named =
             course === 'held' ? theirs.filter((field) => !both.includes(field)) : theirs;
-          if (said?.in === 'line') {
-            note(item.id, said.words, true, said.more, undefined, { useMine });
-          } else if (said === undefined && named.length > 0 && current.updatedBy !== user.id) {
+          if (said !== undefined) {
+            note(item.id, plainOf(said.words.theirs), true, plainOf(said.words.mine), undefined, {
+              useMine,
+              words: said.words,
+            });
+          } else if (named.length > 0 && current.updatedBy !== user.id) {
             note(
               item.id,
               by === undefined

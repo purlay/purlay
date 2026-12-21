@@ -49,7 +49,7 @@ import { CELL_ATTRIBUTE, cellColumnOf, ownRowOf } from '../../../ui/grid-focus';
 import { useSession } from '../../session/session';
 import { useWorkspace } from '../../shell/workspace';
 import { useRowChoice } from '../parts/row-choice';
-import { WorkButton, WorkIconButton } from '../parts/work-button';
+import { WorkIconButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
 import {
   addContainerWords,
@@ -71,7 +71,7 @@ import type {
   ProjectWork,
   SaidByView,
 } from './project-views';
-import { conflictWords, type ShownConflict } from './cell-conflict';
+import { conflictWords, NoteLine, type ConflictEnd } from './cell-conflict';
 import { RefusalActions, refusalToastAction, textLinePixels, tokenPixels } from './row-parts';
 import { CloseStageDialog } from './close-stage-dialog';
 import { BulkBar } from './bulk-bar';
@@ -515,7 +515,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     density
   ];
   const rowHeight = phone ? sizes.phoneRow : deskRow;
-  // The stages whose add line is open, and how tall the reason under each open line is, by its key (G0a B2).
+  // The stages whose add line is open, and how tall the reason under each open line is, by its key (G0a B2); a note line's
+  // height as drawn, by its key, too (D-458).
   const [addingTo, setAddingTo] = useState<ReadonlySet<string>>(new Set());
   const [addReason, setAddReason] = useState<ReadonlyMap<string, number>>(new Map());
   // One stable callback per line, so a line's reason is measured again only when it changes.
@@ -558,6 +559,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
           ? sizes.refusal +
               (line.blocked === undefined ? sizes.phoneRefusalMore : sizes.phoneBlockedMore)
           : sizes.refusal;
+      // A note's words wrap as the window narrows: it is as tall as it was drawn, a refusal's height until it is (D-458).
+      if (line.kind === 'note') return addReason.get(line.key) ?? sizes.refusal;
       if (line.kind === 'add' || line.kind === 'add-stage')
         return deskRow + (line.kind === 'add' ? (addReason.get(line.key) ?? 0) : 0);
       return rowHeight;
@@ -1076,18 +1079,22 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   const moveAssignee = useAssigneeMove(work, actions);
   // The List's own box: its rows, measured and dragged, and the tab stop a gone conflict hands the focus to.
   const listBox = useRef<HTMLDivElement>(null);
-  // A same-field conflict asked under its cell (spec §7.4): one at a time, the latest in place of an earlier one.
-  const [conflict, setConflict] = useState<ShownConflict | null>(null);
-  // A conflict whose row left what is drawn is over: their value stands, as Keep theirs leaves it.
-  const conflictGone = conflict !== null && !lineIndex.has(conflict.itemId);
+  // The same-field conflict whose note line asks as a dialog (spec §7.4, D-458): the person was on its cell when it came. One
+  // at a time, the latest in place of an earlier one; its words and its Use mine are the item's note.
+  const [asking, setAsking] = useState<{
+    readonly itemId: string;
+    readonly column: EditableColumn;
+  } | null>(null);
+  const askingNow = asking !== null && work.notes.get(asking.itemId)?.conflict !== undefined;
+  // Its note answered (or the row changed again) or its row no longer drawn (deleted, filtered out): it asks no longer. With
+  // the focus left on the page's body as its line went, the focus goes to the List's row with the tab stop.
+  const askingGone = asking !== null && (!askingNow || !lineIndex.has(asking.itemId));
   useEffect(() => {
-    if (!conflictGone) return;
-    // Its row gone (deleted, filtered out) with the focus in the dialog: the focus goes to the List's row with the tab stop,
-    // never left on the page's body. Theirs stands, as the row it was about is not here to say otherwise.
-    const inDialog = (document.activeElement?.closest('[role="alertdialog"]') ?? null) !== null;
-    setConflict(null);
-    if (inDialog) listBox.current?.querySelector<HTMLElement>('[tabindex="0"]')?.focus();
-  }, [conflictGone]);
+    if (!askingGone) return;
+    setAsking(null);
+    if (document.activeElement === document.body)
+      listBox.current?.querySelector<HTMLElement>('[tabindex="0"]')?.focus();
+  }, [askingGone]);
   /** Once the server takes a cell's save, the cell fades from the accent's soft fill (spec §7), where its row is drawn. */
   const fadeWhenTaken = useCallback(
     (itemId: string, column: EditableColumn) =>
@@ -1097,10 +1104,19 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       },
     [],
   );
+  /** A conflict's note answered from its line: the focus goes back to its cell when it asked and was answered by a key. */
+  const answerNote = (itemId: string, how: ConflictEnd, answer: () => void): void => {
+    const asked = asking?.itemId === itemId ? asking : null;
+    setAsking(null);
+    if (asked !== null && how === 'key')
+      afterEdit.current = { itemId, column: asked.column, then: 'focus' };
+    else if (asked === null) afterEdit.current = { itemId, then: 'row' };
+    answer();
+  };
   /**
-   * What the List says itself of a cell's save (D-448, spec §7): a same-field conflict under the cell, its dialog taking the focus
-   * from the cell where the person still is; else the row's refusal line says it, and takes nothing. `shown` is what the save
-   * shows, the person's value.
+   * What the List says itself of a cell's save (D-448, spec §7): a same-field conflict on the note line under its row (D-458),
+   * which asks as a dialog, taking the focus, where the person is still on the cell; else it is said there and takes nothing.
+   * `shown` is what the save shows, the person's value.
    */
   const saidHere = (
     itemId: string,
@@ -1117,26 +1133,10 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       });
       const cell = inner.current.get(itemId)?.querySelector(`[${CELL_ATTRIBUTE}="${column}"]`);
       // On the cell or its pill: one whose editor is open again is being typed in, and is not taken from.
-      if (cell === undefined || cell === null || !isOnCell(cell, column))
-        return { in: 'line', words: said.theirs, more: said.mine };
-      const back = (): void => {
-        setConflict(null);
-        afterEdit.current = { itemId, column, then: 'focus' };
-      };
-      setConflict({
-        itemId,
-        column,
-        words: said,
-        keep: (how): void => {
-          if (how === 'key') back();
-          else setConflict(null);
-        },
-        useMine: (): void => {
-          back();
-          asked.useMine();
-        },
-      });
-      return { in: 'dialog' };
+      const onCell = cell !== undefined && cell !== null && isOnCell(cell, column);
+      if (onCell) setAsking({ itemId, column });
+      else setAsking((was) => (was?.itemId === itemId ? null : was));
+      return { words: said };
     },
   });
   /**
@@ -1952,6 +1952,50 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                 </div>
               );
             }
+            if (line.kind === 'note') {
+              const itemId = line.item.id;
+              const { conflict: asked } = line;
+              return (
+                <div
+                  {...attributes}
+                  role="row"
+                  className={cn(attributes.className, 'focus-visible:-outline-offset-focus')}
+                >
+                  <div
+                    ref={innerBox(line.key)}
+                    role="gridcell"
+                    aria-colspan={columns?.length}
+                    style={columns === null ? undefined : SPANNING}
+                  >
+                    {asked === undefined ? (
+                      <NoteLine
+                        kind="changed"
+                        words={line.words}
+                        onHeight={saidFor(line.key)}
+                        onDone={answerLine(itemId, () => {
+                          actions.dismissNote(itemId);
+                        })}
+                      />
+                    ) : (
+                      <NoteLine
+                        kind="conflict"
+                        words={asked.words}
+                        asking={asking?.itemId === itemId && askingNow}
+                        onHeight={saidFor(line.key)}
+                        onKeep={(how) => {
+                          answerNote(itemId, how, () => {
+                            actions.dismissNote(itemId);
+                          });
+                        }}
+                        onUseMine={() => {
+                          answerNote(itemId, 'key', asked.useMine);
+                        }}
+                      />
+                    )}
+                  </div>
+                </div>
+              );
+            }
             if (line.kind === 'refusal') {
               return (
                 <div
@@ -1972,10 +2016,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                         : { 'data-refusal-line': line.stage.id })}
                       className="flex items-start gap-2 rounded-row bg-pill-red-bg px-3 py-2 text-note text-pill-red-ink max-phone:flex-wrap"
                     >
-                      <WorkGlyph
-                        name={line.conflict === undefined ? 'lock' : 'alert'}
-                        className="mt-hair"
-                      />
+                      <WorkGlyph name="lock" className="mt-hair" />
                       <div className="min-w-0 flex-1">
                         <b className="font-semibold">{line.words}</b>
                         {line.more === undefined ? null : (
@@ -1989,26 +2030,10 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                           actions={actions}
                         />
                       )}
-                      {line.conflict === undefined ? null : (
-                        <WorkButton
-                          tier="secondary"
-                          height="small"
-                          press="grown"
-                          className="shrink-0 max-phone:order-last max-phone:h-touch"
-                          onClick={answerLine(line.stage.id, line.conflict.useMine)}
-                        >
-                          {t('projects.panel.useMine')}
-                        </WorkButton>
-                      )}
                       <WorkIconButton
                         glyph="close"
                         size="sm"
-                        // On a conflict's line, closing it is keeping theirs: named so, as the dialog's button is.
-                        label={
-                          line.conflict === undefined
-                            ? t('common.close')
-                            : t('projects.list.conflict.keepTheirs')
-                        }
+                        label={t('common.close')}
                         className="text-pill-red-ink hover:bg-refusal-hover hover:text-pill-red-ink"
                         onClick={answerLine(line.stage.id, () => {
                           actions.dismissNote(line.stage.id);
@@ -2385,7 +2410,6 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                   stop={stop}
                   stopCell={stopCell}
                   editing={editing?.itemId === item.id ? editing.column : null}
-                  conflict={conflict?.itemId === item.id ? conflict : null}
                   {...blockedProps(work, item.id)}
                   ctx={rowContext}
                 />

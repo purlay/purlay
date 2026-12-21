@@ -51,7 +51,16 @@ export type Line =
       readonly words: string;
       readonly more: string | undefined;
       readonly blocked?: BlockedRefusal | undefined;
-      /** A same-field conflict the person moved on from: the line offers Use mine (spec §7.4). */
+    }
+  /**
+   * The note line under an item (D-458): a same-field conflict of a cell's save (spec §7.4), or another person's change to
+   * other fields said meanwhile, which the List says here instead of beside the title (#2026).
+   */
+  | {
+      readonly kind: 'note';
+      readonly key: string;
+      readonly item: SnapshotItem;
+      readonly words: string;
       readonly conflict?: Note['conflict'];
     };
 
@@ -251,7 +260,8 @@ export const blockOf = (lines: readonly Line[], from: number): Block => {
     const under =
       line !== undefined &&
       (((line.kind === 'item' || line.kind === 'stage') && line.level > head.level) ||
-        ((line.kind === 'add' || line.kind === 'refusal') && held.has(line.stage.id)));
+        ((line.kind === 'add' || line.kind === 'refusal') && held.has(line.stage.id)) ||
+        (line.kind === 'note' && held.has(line.item.id)));
     if (!under) break;
     if (line.kind === 'item' || line.kind === 'stage') held.add(line.item.id);
   }
@@ -314,24 +324,35 @@ const itemsBelow = (tree: ItemTree, id: string): number => {
 };
 
 /**
- * The line under an item whose finish was refused over open blockers (G2 design §3.1), or whose cell's save another person's
- * write beat while the person had moved on (spec §7.4), while its note stands.
+ * The line under an item, while its note stands: a finish refused over open blockers (G2 design §3.1); else a cell's save
+ * another person's write of the same field beat (spec §7.4), or another person's change said meanwhile (D-458). A refusal of
+ * any other kind is said beside the title.
  */
-const pushRefusalLine = (
+const pushNoteLine = (
   lines: Line[],
   work: Pick<ProjectWork, 'notes'>,
   item: SnapshotItem,
 ): void => {
-  const refused = work.notes.get(item.id);
-  if (refused?.blocked === undefined && refused?.conflict === undefined) return;
+  const note = work.notes.get(item.id);
+  if (note === undefined) return;
+  if (note.blocked !== undefined) {
+    lines.push({
+      kind: 'refusal',
+      key: `refusal:${item.id}`,
+      stage: item,
+      words: note.words,
+      more: note.more,
+      blocked: note.blocked,
+    });
+    return;
+  }
+  if (note.refused && note.conflict === undefined) return;
   lines.push({
-    kind: 'refusal',
-    key: `refusal:${item.id}`,
-    stage: item,
-    words: refused.words,
-    more: refused.more,
-    blocked: refused.blocked,
-    conflict: refused.conflict,
+    kind: 'note',
+    key: `note:${item.id}`,
+    item,
+    words: note.words,
+    conflict: note.conflict,
   });
 };
 
@@ -409,7 +430,7 @@ const planLines = (
       last: next === undefined || next.level < row.level,
       ...row,
     });
-    pushRefusalLine(lines, work, row.item);
+    pushNoteLine(lines, work, row.item);
   });
   closeStage();
   // The design's Add stage, after the last stage, for one who may add one.
@@ -568,7 +589,7 @@ export const groupedLines = (
         expanded: false,
         overdueBelow: 0,
       });
-      pushRefusalLine(lines, work, item);
+      pushNoteLine(lines, work, item);
     });
   }
   return lines;

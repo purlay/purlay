@@ -235,7 +235,7 @@ test.describe('an item’s labels in the List (D-439)', () => {
     const dialog = page.getByRole('alertdialog');
     await expect(dialog).toBeVisible();
     await expect(dialog).toContainText(
-      `${theirName} changed the labels to Acil while you were editing`,
+      `${theirName} changed the labels to Acil while you were editing.`,
     );
     await expect(dialog).toContainText('Your change to Depo wasn’t saved.');
     await expect(dialog.getByRole('button', { name: 'Keep theirs' })).toBeFocused();

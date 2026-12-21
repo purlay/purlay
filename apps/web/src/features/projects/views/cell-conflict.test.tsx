@@ -87,8 +87,16 @@ describe('a choice another person’s write of the same field refused, the perso
     await chooseLow(rowOf(world, 'Raf montajı'));
     const shown = must(dialog());
     expect(said(shown, 'aria-labelledby')).toBe(
-      'Ayşe Yılmaz changed the priority to Urgent while you were editing',
+      'Ayşe Yılmaz changed the priority to Urgent while you were editing.',
     );
+    // A full-width line under the row, its name and the values marked; Keep theirs a ghost, Use mine a secondary (#2025).
+    expect(shown.closest('[data-note-line]')).not.toBeNull();
+    expect([...shown.querySelectorAll('b')].map((mark) => mark.textContent)).toEqual([
+      'Ayşe Yılmaz',
+      'Urgent',
+      'Low',
+    ]);
+    expect(within(shown).queryByRole('button', { name: 'Close' })).toBeNull();
     expect(said(shown, 'aria-describedby')).toBe('Your change to Low wasn’t saved.');
     expect(focused()?.textContent).toBe('Keep theirs');
     // The cell shows their value meanwhile, and nothing says it as saved.
@@ -167,6 +175,10 @@ describe('a choice another person’s write of the same field refused, the perso
     expect(focused()?.textContent).toBe('Keep theirs');
     await press('{Shift>}{Tab}{/Shift}');
     expect(focused()?.textContent).toBe('Use mine');
+    await press('{Shift>}{Tab}{/Shift}');
+    expect(focused()?.textContent).toBe('Keep theirs');
+    await press('{Tab}');
+    expect(focused()?.textContent).toBe('Use mine');
     await press('{Enter}');
     expect(dialog()).toBeNull();
     expect(world.updated.at(-1)).toEqual({
@@ -234,7 +246,7 @@ describe('a choice another person’s write of the same field refused, the perso
     await press('{Enter}');
     const again = must(dialog());
     expect(said(again, 'aria-labelledby')).toBe(
-      'Ayşe Yılmaz changed the priority to High while you were editing',
+      'Ayşe Yılmaz changed the priority to High while you were editing.',
     );
     expect(focused()?.textContent).toBe('Keep theirs');
     expect(world.updated).toHaveLength(2);
@@ -289,7 +301,7 @@ describe('a choice another person’s write of the same field refused, the perso
     await settle();
     const shown = must(dialog());
     expect(said(shown, 'aria-labelledby')).toBe(
-      'Ayşe Yılmaz changed the status to In progress while you were editing',
+      'Ayşe Yılmaz changed the status to In progress while you were editing.',
     );
     expect(focused()?.textContent).toBe('Keep theirs');
     expect(document.querySelector('[role="alert"]')).toBeNull();
@@ -395,7 +407,7 @@ describe('a choice refused that way after the person moved on', () => {
     expect(focused()).toBe(there);
     const line = must(document.querySelector<HTMLElement>('[role="alert"]'));
     expect(line.textContent).toContain(
-      'Ayşe Yılmaz changed the priority to Urgent while you were editing',
+      'Ayşe Yılmaz changed the priority to Urgent while you were editing.',
     );
     expect(line.textContent).toContain('Your change to Low wasn’t saved.');
     // Said once: by the line, not by an error toast too.
@@ -488,7 +500,7 @@ describe('a choice refused that way after its row was folded away', () => {
     expect(dialog()).toBeNull();
     // Away from its row, it names the item it is about.
     const told = await world.view.findByText(
-      'IZM-6: Ayşe Yılmaz changed the priority to Urgent while you were editing',
+      'IZM-6: Ayşe Yılmaz changed the priority to Urgent while you were editing.',
     );
     const toast = must(told.closest<HTMLElement>('[role="alert"]'));
     await person().click(within(toast).getByRole('button', { name: 'Use mine' }));

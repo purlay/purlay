@@ -1039,6 +1039,17 @@ describe('the board, its order and its hand-offs to the screen', () => {
     localStorage.clear();
   });
 
+  test('the screen asking the focus for an item with no card (a stage) leaves the tab stop on a card (#1948)', async () => {
+    const focusItem: WorkActions['focusItem'] = { current: null };
+    const { view } = await draw({}, {}, { focusItem });
+    // A panel closed on a task gives the focus to its row, else to its stage: on the Board the stage has no card to take it.
+    act(() => {
+      focusItem.current?.(id(1));
+    });
+    expect(card(view, 'IZM-14').tabIndex).toBe(0);
+    view.unmount();
+  });
+
   test('with less motion a card asked back is back at once: the screen is told, with no slide to wait for', async () => {
     const real = Object.getOwnPropertyDescriptor(window, 'matchMedia');
     Object.defineProperty(window, 'matchMedia', {

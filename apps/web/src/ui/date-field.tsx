@@ -62,7 +62,7 @@ export const DateField = ({
 
   // Built once per language: constructing a formatter is the costly part of formatting, and this is drawn on every
   // arrow key through the grid.
-  const { dayName, monthName, weekday } = useMemo(
+  const { dayName, monthName, weekday, weekdayLong } = useMemo(
     () => ({
       dayName: new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }),
       monthName: new Intl.DateTimeFormat(locale, {
@@ -71,6 +71,7 @@ export const DateField = ({
         timeZone: 'UTC',
       }),
       weekday: new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' }),
+      weekdayLong: new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' }),
     }),
     [locale],
   );
@@ -193,9 +194,10 @@ export const DateField = ({
                   <span
                     key={day}
                     role="columnheader"
+                    aria-label={weekdayLong.format(asUtc(day))}
                     className="flex size-control items-center justify-center text-caption text-ink-muted max-narrow:size-touch"
                   >
-                    {weekday.format(asUtc(day)).slice(0, 2)}
+                    {weekday.format(asUtc(day))}
                   </span>
                 ))}
               </div>

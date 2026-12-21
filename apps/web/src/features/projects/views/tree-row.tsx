@@ -582,8 +582,9 @@ export const RowBody = memo(function RowBody({
               {columns === null ? (
                 // What leads keeps its width. The last fact takes only the room left (a zero basis, no wider than its words),
                 // cut with an ellipsis; where Blocked's and Blocks' words leave too little even for the rest, the priority's
-                // word is cut too.
-                <span className="flex items-center gap-3 overflow-hidden text-control text-ink-secondary tabular-nums *:shrink-0 *:data-priority:min-w-0 *:data-priority:shrink *:last:min-w-0 *:last:max-w-fit *:last:grow *:last:basis-0">
+                // word is cut too. Clipped across only, 4 px out each side: the status pill's 44 px press reaches above and
+                // below the line, and its focus ring past the line's start.
+                <span className="-mx-1 flex items-center gap-3 overflow-x-clip px-1 text-control text-ink-secondary tabular-nums *:shrink-0 *:data-priority:min-w-0 *:data-priority:shrink *:last:min-w-0 *:last:max-w-fit *:last:grow *:last:basis-0">
                   {hidden.has('status') ? null : (
                     <StatusMenu
                       work={work}
@@ -613,7 +614,10 @@ export const RowBody = memo(function RowBody({
                   )}
                   {/* The first label, the one the item is grouped under, where the view shows Labels. */}
                   {hidden.has('labels') || worn[0] === undefined ? null : (
-                    <LabelMark label={worn[0]} />
+                    // Clipped by its own edge: with no room left its dot is not drawn past the line's end.
+                    <span className="flex overflow-hidden">
+                      <LabelMark label={worn[0]} />
+                    </span>
                   )}
                 </span>
               ) : null}

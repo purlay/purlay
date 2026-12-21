@@ -1144,10 +1144,10 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   const firstCard = open
     .map((lane) => columns.get(lane.id)?.[0])
     .find((card) => card !== undefined);
-  // A focused card in a column folded since is not drawn: the stop goes back to the first card shown.
+  // Only a drawn card holds it: one in a column folded since, or an item with no card (a stage the panel's close asked the focus
+  // for, #1948), leaves it on the first card shown, so the Board is never without a stop.
   const tabStop =
-    focused !== null &&
-    work.items.some((item) => item.id === focused && !collapsed.has(laneOf(item)))
+    focused !== null && drawnIds.some((ids) => ids.includes(focused))
       ? focused
       : (firstCard?.id ?? null);
 

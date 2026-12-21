@@ -18,6 +18,8 @@ import {
   withAddUnder,
   carriedLines,
   drawnOrderOf,
+  goneNoteKeys,
+  noteLineKey,
   inPlanOrder,
   keyOfLine,
   LOOSE_FOLD,
@@ -842,5 +844,19 @@ describe('a row carried in the List (addendum A4, g1c triage §3)', () => {
     expect(nearestGap(gaps, tops, 95)?.after).toBe('a');
     expect(nearestGap(gaps, tops, 400)?.after).toBe('b');
     expect(nearestGap([], tops, 10)).toBeNull();
+  });
+});
+
+describe('the heights a List keeps of its note lines', () => {
+  test('a note line’s height goes with its note; a standing note’s and every other line’s stay', () => {
+    const standing = noteLineKey('item-1');
+    const answered = noteLineKey('item-2');
+    const notes: ProjectWork['notes'] = new Map([
+      ['item-1', { words: 'Ayşe Yılmaz changed the due date.', refused: false }],
+    ]);
+    expect(goneNoteKeys([standing, answered, 'add:stage-1', 'item-2'], notes)).toEqual([answered]);
+    // Nothing gone, nothing to let go: the List keeps the heights it has.
+    expect(goneNoteKeys([standing, 'add:stage-1'], notes)).toEqual([]);
+    expect(goneNoteKeys([], new Map())).toEqual([]);
   });
 });

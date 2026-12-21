@@ -106,6 +106,7 @@ import {
   LOOSE_FOLD,
   carriedLines,
   drawnOrderOf,
+  goneNoteKeys,
   groupedLines,
   groupsOf,
   inPlanOrder,
@@ -536,6 +537,18 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     saidCallbacks.current.set(key, made);
     return made;
   }, []);
+  // A note line reports no height as it goes (a row scrolled out of the window goes too, and keeps its height): its height and
+  // its callback are let go with its note instead (D-458).
+  useEffect(() => {
+    const gone = goneNoteKeys(saidCallbacks.current.keys(), work.notes);
+    if (gone.length === 0) return;
+    for (const key of gone) saidCallbacks.current.delete(key);
+    setAddReason((was) => {
+      const next = new Map(was);
+      for (const key of gone) next.delete(key);
+      return next.size === was.size ? was : next;
+    });
+  }, [work.notes]);
   const openStageLine = (stageId: string): void => {
     setAddingTo((was) => (was.has(stageId) ? was : new Set(was).add(stageId)));
   };

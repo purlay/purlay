@@ -29,10 +29,12 @@ after it.
    - `url`: an absolute `http` or `https` address of at most 500 characters, with nothing a name may not hold.
    - `email`: an address of at most 254 characters (RFC 5321's bound), of the shape the contract's `email` format checks.
 3. **Limits.** At most **8 fields a project** (`FIELDS_PER_PROJECT_MAX`, the owner's answer of 2026-12-21), counted under
-   the project's row. Eight because the snapshot carries every value of every item (point 7): measured on the volume project of
-   5 000 items, eight fields stay within its 600 KB gzipped ceiling and twenty do not (about 1.5 MB with mixed kinds, 4.3 MB
-   with every field a 200-character text). Loading the values of only the fields a view shows, when it shows them, comes later
-   and raises the limit with it. Eight also fits every saved view (32 columns, D-431's `SAVED_VIEW_COLUMNS_MAX`, the List
+   the project's row. Eight because the snapshot carries every value of every item (point 7). On the volume project of 5 000
+   items, every item holding a value in each field: eight fields of mixed kinds with texts of about forty characters stay
+   within its 600 KB gzipped ceiling (about 390 KB, with labels and links); with every text at its 200 characters, eight mixed
+   fields are about 670 KB and eight texts about 1.9 MB, where twenty mixed fields were about 1.5 MB and twenty texts 4.3 MB.
+   The ceiling is held for the expected project, not for every item filling every text to its end. Loading the values of only
+   the fields a view shows, when it shows them, comes later and raises the limit with it. Eight also fits every saved view (32 columns, D-431's `SAVED_VIEW_COLUMNS_MAX`, the List
    having eleven of its own with Labels). 50 options a field (`FIELD_OPTIONS_MAX`); a multi-select item may tick every one.
 4. **The data model: a definition table, an option table, and a value a row** (option B of the road map; A and C rejected
    below). `projects/0031`:
@@ -68,7 +70,8 @@ after it.
    as text, a tick as `true`. Read in one statement each for values and choices (never one an item) and hashed into the
    validator in the items' own statement, so a field or option renamed, reordered or deleted answers `200`. Budget: the
    volume project of 5 000 items with labels, every item holding a value in each of the eight fields a project may have, stays
-   within the snapshot's 600 KB gzipped ceiling (measured in the API's pull request: about 390 KB).
+   within the snapshot's 600 KB gzipped ceiling with texts of about forty characters (measured in the API's pull request:
+   about 390 KB); the longest texts in every item pass it (point 3).
 8. **A move to another project, or out of every one, takes the item's values off in the move's transaction**, as its labels
    (D-439): a field is its project's, and the database would refuse the move otherwise. The same change may give the
    destination's values.
@@ -109,8 +112,8 @@ after it.
 - **Values kept across a move by a field of the same name**: silent and surprising, as with labels; the move clears them.
 - **A person's value taken off when they leave, as an assignment is**: the product does not know what a field means; a
   "Requested by" outlives the requester.
-- **Twenty fields** (this record's first answer, 2026-12-20): the snapshot of a full project went over its ceiling three to
-  seven times; it waits for values loaded by the fields a view shows. **150** (Asana) or **500** (Notion): a List of that many
+- **Twenty fields** (this record's first answer, 2026-12-20): with the longest texts the snapshot of a full project is
+  2.5 to 7 times its ceiling, more than twice eight fields' share; it waits for values loaded by the fields a view shows. **150** (Asana) or **500** (Notion): a List of that many
   columns is not one a person reads.
 - **Templates that carry values, or no fields**: a template's items are new, so values have nothing to belong to; a template
   without its fields would make a project that is not the one saved.

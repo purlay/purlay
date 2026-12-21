@@ -41,10 +41,12 @@ export const isOptionFieldKind = (kind: FieldKind): kind is OptionFieldKind =>
   kind === 'select' || kind === 'multi_select';
 
 /**
- * The most fields a project holds (D-457 point 3): a saved view orders and sizes at most `SAVED_VIEW_COLUMNS_MAX` (32) columns
- * and the List has eleven of its own, so every field fits a view. `409 FIELDS_LIMIT` past it, counted under the project's row.
+ * The most fields a project holds (D-457 point 3): the snapshot carries every value of every item, and a full project stays
+ * within its gzipped ceiling at eight; loading only the fields a view shows comes later and raises it. Eight also fit a saved
+ * view's `SAVED_VIEW_COLUMNS_MAX` (32) beside the List's eleven columns. `409 FIELDS_LIMIT` past it, counted under the
+ * project's row.
  */
-export const FIELDS_PER_PROJECT_MAX = 20;
+export const FIELDS_PER_PROJECT_MAX = 8;
 /** The most options a select or multi-select field holds; a multi-select item may tick every one. */
 export const FIELD_OPTIONS_MAX = 50;
 /** The longest name of a field or an option, in characters: a column's head, a chip's words. */

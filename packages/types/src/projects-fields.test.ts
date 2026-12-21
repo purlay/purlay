@@ -35,7 +35,7 @@ const ID = '0192d7a8-0000-7000-8000-000000000001';
 const OTHER_ID = '0192d7a8-0000-7000-8000-000000000002';
 
 describe('a project’s fields on the wire (D-457)', () => {
-  test('nine kinds; twenty fields fit a saved view beside the List’s eleven columns of its own', () => {
+  test('nine kinds; eight fields a project, which fit a saved view beside the List’s eleven columns of its own', () => {
     expect([...FIELD_KINDS]).toEqual([
       'text',
       'number',
@@ -47,6 +47,7 @@ describe('a project’s fields on the wire (D-457)', () => {
       'url',
       'email',
     ]);
+    expect(FIELDS_PER_PROJECT_MAX).toBe(8);
     expect(FIELDS_PER_PROJECT_MAX + 11).toBeLessThanOrEqual(SAVED_VIEW_COLUMNS_MAX);
     expect(FIELD_TEXT_MAX).toBe(WORK_ITEM_TITLE_MAX);
     expect(FIELD_KINDS.filter(isOptionFieldKind)).toEqual(['select', 'multi_select']);

@@ -17,6 +17,7 @@ import { person } from '../../../testing/user';
 import {
   clearToasts,
   id,
+  leave,
   must,
   open,
   rowOf,
@@ -589,5 +590,15 @@ describe('axe', () => {
       await expectNoAxeViolations(grid(world));
       world.view.unmount();
     }
+  });
+});
+
+describe('the room the grid’s scrollbars take', () => {
+  test('is on the frame, so the right-edge cue stops short of a scrollbar (none in this DOM: 0)', async () => {
+    const world = await open();
+    const frame = must(grid(world).closest<HTMLElement>('[data-list-frame]'));
+    expect(frame.style.getPropertyValue('--list-bar-x')).toBe('0px');
+    expect(frame.style.getPropertyValue('--list-bar-y')).toBe('0px');
+    await leave(world);
   });
 });

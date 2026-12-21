@@ -65,7 +65,8 @@ describe('the scale', () => {
     ['size', 'size-planted', '18px'],
     ['borderWidth', 'stroke-planted', '1.75px'],
     ['duration', 'duration-planted', '120ms'],
-    ['fontSize', 'text-planted', '15px'],
+    // 15 is the second strand's half step over 14 (the phone List's title, #2092): 17 is on neither strand.
+    ['fontSize', 'text-planted', '17px'],
     ['leading', 'leading-planted', '18px'],
     ['tracking', 'tracking-planted', '-0.008em'],
   ])('finds a %s value off its ladder (%s: %s)', (family, name, value) => {

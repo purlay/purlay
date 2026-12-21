@@ -86,6 +86,12 @@ describe('the sizes the List’s table owns (programme #1858)', () => {
     expect(size('size-row-comfortable')).toBe('48px');
   });
 
+  test('a phone row’s title is 15 on 20, a step over the desk’s 14 on 20, on the scale (D-387)', () => {
+    expect(style('row-phone')).toEqual({ size: '15px', leading: 1.3334 });
+    expect(style('row')).toEqual({ size: '14px', leading: 1.4286 });
+    expect(offScale(model).filter((one) => one.name === 'text-row-phone')).toEqual([]);
+  });
+
   test('a phone card is 72 on its own token; My work’s and the Timeline tray’s phone row stays 64', () => {
     expect(size('size-row-card-phone')).toBe('72px');
     expect(size('size-row-phone')).toBe('64px');

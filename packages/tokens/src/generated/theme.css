@@ -617,6 +617,14 @@
   letter-spacing: var(--text-row-tracking);
 }
 
+@utility text-row-phone {
+  font-family: var(--text-row-phone-family);
+  font-size: var(--text-row-phone-size);
+  line-height: var(--text-row-phone-leading);
+  font-weight: var(--text-row-phone-weight);
+  letter-spacing: var(--text-row-phone-tracking);
+}
+
 @utility text-prose {
   font-family: var(--text-prose-family);
   font-size: var(--text-prose-size);

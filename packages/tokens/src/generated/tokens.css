@@ -894,6 +894,7 @@
   --text-sm: 12px;
   --text-ui: 13px;
   --text-md: 14px;
+  --text-md-plus: 15px;
   --text-lg: 16px;
   --text-xl: 18px;
   --text-2xl: 20px;
@@ -1321,6 +1322,11 @@
   --text-row-leading: 1.4286;
   --text-row-weight: var(--weight-normal);
   --text-row-tracking: 0em;
+  --text-row-phone-family: var(--font-work);
+  --text-row-phone-size: var(--text-md-plus);
+  --text-row-phone-leading: 1.3334;
+  --text-row-phone-weight: var(--weight-normal);
+  --text-row-phone-tracking: 0em;
   --text-prose-family: var(--font-work);
   --text-prose-size: var(--text-md);
   --text-prose-leading: 1.7143;

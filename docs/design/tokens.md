@@ -16,6 +16,7 @@ power of the ratio, rounded; the second strand (half powers) gives two steps. Li
 | `text-sm` | 12 | ^-1 | 16 / 20 | 0 | caption, fine, nav-count, pill, pill-small, initials-md, fine-loose |
 | `text-ui` | 13 | ^-0.5 | 16 / 20 | 0 | label, code, control, note, meta, group-pill, initials-lg, meta-loose, card-line |
 | `text-md` | 14 | ^0 | 20 / 24 | 0 | body, row, prose, comment, counter, lede |
+| `text-md-plus` | 15 | ^0.5 | 20 | 0 | row-phone |
 | `text-lg` | 16 | ^1 | 24 | -0.011 | title, heading, workspace, empty-title, summary-figure, card-title-spacious |
 | `text-xl` | 18 | ^2 | 24 / 28 | -0.015 | dialog-title |
 | `text-2xl` | 20 | ^3 | 28 | -0.015 | page-title-narrow, panel-title |
@@ -98,6 +99,7 @@ A role is re-valued by pointing it at another primitive; nothing is renumbered.
 | `text-control` | text style size | `text-ui` | 13px |
 | `text-fine` | text style size | `text-sm` | 12px |
 | `text-row` | text style size | `text-md` | 14px |
+| `text-row-phone` | text style size | `text-md-plus` | 15px |
 | `text-prose` | text style size | `text-md` | 14px |
 | `text-comment` | text style size | `text-md` | 14px |
 | `text-counter` | text style size | `text-md` | 14px |
@@ -141,6 +143,7 @@ A role is re-valued by pointing it at another primitive; nothing is renumbered.
 | `text-control` | 13px | 1.5385 | 500 | 0em | yes |
 | `text-fine` | 12px | 1.3334 | 400 | 0em | yes |
 | `text-row` | 14px | 1.4286 | 400 | 0em | yes |
+| `text-row-phone` | 15px | 1.3334 | 400 | 0em | yes |
 | `text-prose` | 14px | 1.7143 | 400 | 0em | yes |
 | `text-comment` | 14px | 1.4286 | 400 | 0em | yes |
 | `text-counter` | 14px | 1.4286 | 500 | 0em | yes |

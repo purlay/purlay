@@ -217,53 +217,66 @@ const made = async (
 const optionsOf = (field: ProjectField): readonly ProjectFieldOption[] =>
   'options' in field ? field.options : [];
 
-/** One field of each kind, in the project's order: what the values' tests write into. */
-const everyKind = async (
-  world: World,
-  path: string = world.fields,
-): Promise<Readonly<Record<string, ProjectField>>> => ({
-  text: await made(world, { name: 'Müşteri', kind: 'text' }, world.lea, path),
-  number: await made(
-    world,
-    { name: 'Tutar', kind: 'number', number: { style: 'currency', currency: 'TRY', decimals: 2 } },
-    world.lea,
-    path,
-  ),
-  date: await made(world, { name: 'Gözden geçirme', kind: 'date' }, world.lea, path),
-  select: await made(
-    world,
-    {
-      name: 'Aşama',
-      kind: 'select',
-      options: [
-        { id: anId(), name: 'Teklif', tone: 'blue' },
-        { id: anId(), name: 'Sözleşme' },
-      ],
-    },
-    world.lea,
-    path,
-  ),
-  multi: await made(
-    world,
-    {
-      name: 'Ekipler',
-      kind: 'multi_select',
-      options: [
-        { id: anId(), name: 'Hukuk' },
-        { id: anId(), name: 'Satış' },
-        { id: anId(), name: 'İK' },
-      ],
-    },
-    world.lea,
-    path,
-  ),
-  person: await made(world, { name: 'İsteyen', kind: 'person' }, world.lea, path),
-  checkbox: await made(world, { name: 'Hukuk onayı', kind: 'checkbox' }, world.lea, path),
-  url: await made(world, { name: 'Sözleşme bağlantısı', kind: 'url' }, world.lea, path),
-  email: await made(world, { name: 'İletişim', kind: 'email' }, world.lea, path),
-});
+/** The key the values' tests name a field of each kind by. */
+type KindKey =
+  'text' | 'number' | 'date' | 'select' | 'multi' | 'person' | 'checkbox' | 'url' | 'email';
 
-/** The field of `kinds` by its key: every key is made by `everyKind`. */
+/** What a field of each kind is made with; a select's and a multi-select's options under new ids each time. */
+const FIELD_OF_KIND: Readonly<Record<KindKey, () => Record<string, unknown>>> = {
+  text: () => ({ name: 'Müşteri', kind: 'text' }),
+  number: () => ({
+    name: 'Tutar',
+    kind: 'number',
+    number: { style: 'currency', currency: 'TRY', decimals: 2 },
+  }),
+  date: () => ({ name: 'Gözden geçirme', kind: 'date' }),
+  select: () => ({
+    name: 'Aşama',
+    kind: 'select',
+    options: [
+      { id: anId(), name: 'Teklif', tone: 'blue' },
+      { id: anId(), name: 'Sözleşme' },
+    ],
+  }),
+  multi: () => ({
+    name: 'Ekipler',
+    kind: 'multi_select',
+    options: [
+      { id: anId(), name: 'Hukuk' },
+      { id: anId(), name: 'Satış' },
+      { id: anId(), name: 'İK' },
+    ],
+  }),
+  person: () => ({ name: 'İsteyen', kind: 'person' }),
+  checkbox: () => ({ name: 'Hukuk onayı', kind: 'checkbox' }),
+  url: () => ({ name: 'Sözleşme bağlantısı', kind: 'url' }),
+  email: () => ({ name: 'İletişim', kind: 'email' }),
+};
+
+/** Every kind but e-mail: the eight fields a project holds (`FIELDS_PER_PROJECT_MAX`), so nine kinds never share one. */
+const EIGHT_KINDS: readonly KindKey[] = [
+  'text',
+  'number',
+  'date',
+  'select',
+  'multi',
+  'person',
+  'checkbox',
+  'url',
+];
+
+/** A field of each kind named, made in that order in the project at `path`: what the values' tests write into. */
+const fieldsOfKinds = async (
+  world: World,
+  keys: readonly KindKey[] = EIGHT_KINDS,
+  path: string = world.fields,
+): Promise<Readonly<Record<string, ProjectField>>> => {
+  const fields: Record<string, ProjectField> = {};
+  for (const key of keys) fields[key] = await made(world, FIELD_OF_KIND[key](), world.lea, path);
+  return fields;
+};
+
+/** The field of `kinds` by its key: every key named is made by `fieldsOfKinds`. */
 const one = (kinds: Readonly<Record<string, ProjectField>>, key: string): ProjectField => {
   const field = kinds[key];
   if (field === undefined) throw new Error(`no ${key} field`);
@@ -856,7 +869,7 @@ describe('integration: the values an item holds (D-457)', () => {
   test('each kind is set, read back by id and in the snapshot by place, and is a change of the item; the same again, a number in other digits, changes nothing', async () => {
     await withRollback(async (db) => {
       const world = await aWorld(db);
-      const kinds = await everyKind(world);
+      const kinds = await fieldsOfKinds(world);
       const item = await anItem(world, 'Sözleşme');
       const path = itemPath(world, item.id);
       const teklif = optionAt(one(kinds, 'select'), 0);
@@ -871,7 +884,6 @@ describe('integration: the values an item holds (D-457)', () => {
         [one(kinds, 'person').id]: world.mel.userId,
         [one(kinds, 'checkbox').id]: true,
         [one(kinds, 'url').id]: 'https://örnek.com.tr/sözleşme?id=7',
-        [one(kinds, 'email').id]: 'hukuk@acme.com.tr',
       };
       const first = await world.call('PATCH', path, world.lea, {
         fieldValues: given,
@@ -898,7 +910,6 @@ describe('integration: the values an item holds (D-457)', () => {
         '5': world.mel.userId,
         '6': true,
         '7': 'https://örnek.com.tr/sözleşme?id=7',
-        '8': 'hukuk@acme.com.tr',
       });
       // The same values, the number in other digits and the text with its spaces again: nothing changes, not even the time.
       const same = (
@@ -945,7 +956,6 @@ describe('integration: the values an item holds (D-457)', () => {
           one(kinds, 'date').id,
           one(kinds, 'person').id,
           one(kinds, 'url').id,
-          one(kinds, 'email').id,
         ].toSorted(),
       );
       // A clear of what holds nothing is nothing to do.
@@ -972,7 +982,14 @@ describe('integration: the values an item holds (D-457)', () => {
   test('a value its field does not take is refused on fieldValues, whatever the kind, and nothing is written', async () => {
     await withRollback(async (db) => {
       const world = await aWorld(db);
-      const kinds = await everyKind(world);
+      // The nine kinds in two projects, as one holds eight; another select of the first, whose option is not the first's.
+      const kinds = await fieldsOfKinds(world, ['text', 'number', 'date', 'select', 'multi']);
+      const secondFields = fieldsOf(world, world.second);
+      const elsewhere = await fieldsOfKinds(
+        world,
+        ['person', 'checkbox', 'url', 'email'],
+        secondFields,
+      );
       const other = await made(world, {
         name: 'Başka seçim',
         kind: 'select',
@@ -980,6 +997,12 @@ describe('integration: the values an item holds (D-457)', () => {
       });
       // A field written with each refused value: the refusal of one value writes none of the others.
       const aside = await made(world, { name: 'Yan not', kind: 'text' });
+      const secondAside = await made(
+        world,
+        { name: 'Yan not', kind: 'text' },
+        world.lea,
+        secondFields,
+      );
       const [doomed, kept] = optionIds(one(kinds, 'select'));
       await world.call(
         'DELETE',
@@ -988,11 +1011,25 @@ describe('integration: the values an item holds (D-457)', () => {
       );
       const item = await anItem(world, 'Sınır');
       const path = itemPath(world, item.id);
+      const secondItem = await anItem(world, 'Sınır', world.second);
+      const secondPath = itemPath(world, secondItem.id);
       const before = (
         await world.call('PATCH', path, world.mel, {
           fieldValues: { [aside.id]: 'Önce', [one(kinds, 'select').id]: kept },
         })
       ).body as ChangedWorkItem;
+      const secondBefore = (
+        await world.call('PATCH', secondPath, world.mel, {
+          fieldValues: { [secondAside.id]: 'Önce' },
+        })
+      ).body as ChangedWorkItem;
+      /** Where a kind's field is: its project's item, and the text field written beside it. */
+      const placeOf = (
+        kind: string,
+      ): { readonly field: ProjectField; readonly path: string; readonly aside: ProjectField } =>
+        kind in kinds
+          ? { field: one(kinds, kind), path, aside }
+          : { field: one(elsewhere, kind), path: secondPath, aside: secondAside };
       const refusals: readonly (readonly [string, unknown])[] = [
         ['text', ''],
         ['text', 'iki\nsatır'],
@@ -1026,8 +1063,9 @@ describe('integration: the values an item holds (D-457)', () => {
         ['email', true],
       ];
       for (const [kind, value] of refusals) {
-        const refused = await world.call('PATCH', path, world.mel, {
-          fieldValues: { [one(kinds, kind).id]: value, [aside.id]: 'Sonra' },
+        const place = placeOf(kind);
+        const refused = await world.call('PATCH', place.path, world.mel, {
+          fieldValues: { [place.field.id]: value, [place.aside.id]: 'Sonra' },
         });
         expect({ kind, value, ...outcome(refused), field: fieldOf(refused) }).toEqual({
           kind,
@@ -1051,19 +1089,66 @@ describe('integration: the values an item holds (D-457)', () => {
       });
       const read = (await world.call('GET', path, world.mel)).body as LabelledWorkItem;
       expect([read.fieldValues, read.updatedAt]).toEqual([before.fieldValues, before.updatedAt]);
-      // Edge values are taken: the bounds, four decimals, 29 February of a leap year, 200 characters.
+      const secondRead = (await world.call('GET', secondPath, world.mel)).body as LabelledWorkItem;
+      expect([secondRead.fieldValues, secondRead.updatedAt]).toEqual([
+        secondBefore.fieldValues,
+        secondBefore.updatedAt,
+      ]);
+      // Edge values are taken: the bounds, four decimals, 29 February of a leap year, 200 characters, a 500-character address.
       const edges = await world.call('PATCH', path, world.mel, {
         fieldValues: {
           [one(kinds, 'number').id]: -99_999_999_999.9999,
           [one(kinds, 'date').id]: '2028-02-29',
           [one(kinds, 'text').id]: 'ş'.repeat(200),
-          [one(kinds, 'url').id]: `https://e.com/${'a'.repeat(486)}`,
         },
       });
       expect(edges.status).toBe(200);
       expect((edges.body as ChangedWorkItem).fieldValues?.[one(kinds, 'number').id]).toBe(
         -99_999_999_999.9999,
       );
+      const longest = `https://e.com/${'a'.repeat(486)}`;
+      const secondEdges = await world.call('PATCH', secondPath, world.mel, {
+        fieldValues: { [one(elsewhere, 'url').id]: longest },
+      });
+      expect(secondEdges.status).toBe(200);
+      expect((secondEdges.body as ChangedWorkItem).fieldValues?.[one(elsewhere, 'url').id]).toBe(
+        longest,
+      );
+    });
+  });
+
+  test('an e-mail field, the ninth kind, beside the other eight’s: set, read back, in the snapshot, the same again nothing, and cleared', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const { email } = await fieldsOfKinds(world, ['email']);
+      if (email === undefined) throw new Error('no e-mail field');
+      const item = await anItem(world, 'İletişim');
+      const path = itemPath(world, item.id);
+      const set = (
+        await world.call('PATCH', path, world.lea, {
+          fieldValues: { [email.id]: 'hukuk@acme.com.tr' },
+          expectedUpdatedAt: item.updatedAt,
+        })
+      ).body as ChangedWorkItem;
+      expect(set.fieldValues).toEqual({ [email.id]: 'hukuk@acme.com.tr' });
+      expect(set.updatedAt).not.toBe(item.updatedAt);
+      const read = (await world.call('GET', path, world.gul)).body as LabelledWorkItem;
+      expect(read.fieldValues).toEqual({ [email.id]: 'hukuk@acme.com.tr' });
+      const snapshot = await snapshotOf(world);
+      expect(snapshot.items.find((each) => each.id === item.id)?.values).toEqual({
+        '0': 'hukuk@acme.com.tr',
+      });
+      const same = (
+        await world.call('PATCH', path, world.mel, {
+          fieldValues: { [email.id]: 'hukuk@acme.com.tr' },
+        })
+      ).body as ChangedWorkItem;
+      expect(same.updatedAt).toBe(set.updatedAt);
+      const cleared = (
+        await world.call('PATCH', path, world.mel, { fieldValues: { [email.id]: null } })
+      ).body as ChangedWorkItem;
+      expect(cleared.fieldValues ?? {}).toEqual({});
+      expect(cleared.updatedAt).not.toBe(set.updatedAt);
     });
   });
 

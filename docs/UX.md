@@ -1348,8 +1348,9 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   on the cell's keyboard focus; a screen reader hears what it lacks ("No due date", "Nobody", "No priority"…). A late day
   wears the clock beside its red.
 - **Under the pointer a List row is calm** (D-458): a cell that edits in place shows one rounded well in the table's surface
-  under its words (no outline; a 1px system line in forced colours), and the row's quick actions stand inline at the end of
-  its title cell, over the title faded into the row's own fill (its blue when chosen), with no card or shadow. They stay
+  under its words (no outline; a 1px system line in forced colours), and the row's quick actions stand inline just past its
+  title's words where the cell has room, else at the end of its title cell over the title faded into the row's own fill (its
+  blue when chosen), with no card or shadow. They stay
   pointer-only; the keyboard reaches the same actions in the row's menu. A chosen row is `table-selected`,
   `table-selected-hover` under the pointer.
 - **On a phone a held List row is chosen** (D-415): half a second (a finger, or a mouse's main button) chooses it without opening it. A drift (a scroll), an early

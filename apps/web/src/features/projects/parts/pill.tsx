@@ -13,8 +13,11 @@ export type StatusTone = (typeof STATUS_TONES)[number];
 /** A status's tone is a pill's hue; "neutral" is the grey of To do. */
 export const hueOfTone = (tone: StatusTone): Hue => tone;
 
-/** A hue's tint, its words and its 1px inner edge, each the hue's own (D-390): the pill reads as a shape on any ground. */
-const PILL_HUE: Readonly<Record<Hue, string>> = {
+/**
+ * A hue's tint, its words and its 1px inner edge, each the hue's own (D-390): the pill reads as a shape on any ground. Alone, for
+ * a control that takes a hue while it is chosen and keeps its own size (Fikirler's decision bar).
+ */
+export const PILL_HUE: Readonly<Record<Hue, string>> = {
   red: 'bg-pill-red-bg text-pill-red-ink inset-ring inset-ring-pill-red-edge',
   amber: 'bg-pill-amber-bg text-pill-amber-ink inset-ring inset-ring-pill-amber-edge',
   green: 'bg-pill-green-bg text-pill-green-ink inset-ring inset-ring-pill-green-edge',

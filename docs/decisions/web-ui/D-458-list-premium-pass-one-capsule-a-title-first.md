@@ -85,6 +85,20 @@ head and column rules with soft tags, brought back the column lines the owner re
     List's tab stop and its window follow the dialog's focus as a transition, its scroll clear of the head and the foot made
     at once, so the List is not drawn a third time before the dialog's frame; DOM per row at rest unchanged (60–84, mean
     68).
+13. **A phone's row is a card on one edge** (L6, #2094). Below the phone line the title is 15/20 (`text-row-phone`, its own
+    token, #2093), 500 when open and 400 in `ink-tertiary` when done as at a desk, at two lines at most with an ellipsis; in
+    a windowed List (200 lines or more), whose rows stay one 64 px height, at one. The key is out of sight but still first
+    in the row's spoken name (clipped, not removed: the design gate's named exception `list-key-on-phone`). Title and line start 16 px in from the frame, with no chevron's room before them, unless some
+    row of the List opens (`data-nested` on the List): then every row keeps it, so the titles still share one edge. The
+    line under the title holds, in the cells' 13/400 `ink-secondary`: the status pill (moved from the row's end, still the
+    status menu with its 44 px press), Blocked's and Blocks' words (point 2), the due day (late: the clock and the red, said
+    with its days to a screen reader, as the cell), the face (its name to a screen reader), the priority's word and the
+    first label. It is one line: the last fact takes only the room left, cut with an ellipsis, and where Blocked's and Blocks'
+    words leave too little, the priority's word is cut too. The box keeps its place out of sight (D-415). Measured (390,
+    light/dark): title 17.72/15.78 (done 5.93/6.16), line words 9.5/9.5, late day 6.47/9.48, pill words 5.02–7.91 /
+    7.46–8.46; a row 65 px with one line of title, 85 with two (was 59/79); DOM per row on a phone 34–57 → 39–62 (the
+    priority, the clock), at a desk 61–85 → 57–72 (the line under the title is no longer drawn hidden there). A desk's List
+    is unchanged to the pixel.
 
 **Corrections (L5, #2090).**
 
@@ -113,4 +127,5 @@ conflict note, the phone's card, the docs); each adds its line here.
 `blocked-chip.tsx`, and one token value; L2's in `list-columns.ts`, `sort-head.tsx`, `group-head.tsx` and `list-totals.tsx`
 and the heading's height in `tree-view.tsx`; L3's in `index.css` (the well, `row-fill-*`, `row-quick-fade`) and the row's
 classes in `tree-row.tsx`; L4's in `work-menu.tsx` (`inCell`, `CellKey`, `focusChosen`), `row-parts.tsx` (`underCell`) and
-`cell-choice-editors.tsx`. Putting them back is an hour, with the tests and the List's visual baselines.
+`cell-choice-editors.tsx`; L6's the phone classes and the line under the title in `tree-row.tsx`, `data-nested` in
+`tree-view.tsx` and the `row-phone` text style (#2093). Putting them back is an hour, with the tests and the List's visual baselines.

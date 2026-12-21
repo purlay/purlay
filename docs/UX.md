@@ -1348,6 +1348,10 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   person may fill it, its hint ("Pick a date", "Assign", "Set priority", "Add a label", "Add") shows under the pointer and
   on the cell's keyboard focus; a screen reader hears what it lacks ("No due date", "Nobody", "No priority"…). A late day
   wears the clock beside its red.
+- **On a phone a List row is a card on one edge** (D-458): the title 15/20, at two lines at most (one in a windowed List),
+  and under it one line of the status pill, Blocked's and Blocks' words, the due day, the face, the priority and the first
+  label, the last cut with an ellipsis. No key is shown (a screen reader still hears it first), and title and line start
+  16 in from the frame, unless some row of the List opens, when every row keeps the chevron's room.
 - **Under the pointer a List row is calm** (D-458): a cell that edits in place shows one rounded well in the table's surface
   under its words (no outline; a 1px system line in forced colours), and the row's quick actions stand inline just past its
   title's words where the cell has room, else at the end of its title cell over the title faded into the row's own fill (its
@@ -1356,7 +1360,7 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   `table-selected-hover` under the pointer.
 - **On a phone a held List row is chosen** (D-415): half a second (a finger, or a mouse's main button) chooses it without opening it. A drift (a scroll), an early
   lift (a tap, which opens the item) or a press on the row's own control does not. While any row is chosen, a tap chooses
-  another or lets it go, the boxes are drawn before the key, and the bar is the sheet along the foot, its Clear
+  another or lets it go, the boxes are drawn before the title, and the bar is the sheet along the foot, its Clear
   ending it. At rest the boxes stay out of sight but a screen reader still reaches them.
 - **The List's rows follow the view's density** (D-436, amends D-394): compact 32, **comfortable 40, the default**, spacious
   48 (a phone's are 64 at every density); three keys in the toolbar and in Fields' Rows line, drawn as four, three and two

@@ -48,6 +48,22 @@ const OVERSCAN = 5;
 /** The room a focused row keeps from sticky chrome over the rows, so its ring shows whole beside it (UX §7, room for the ring). */
 const RING_ROOM = 8;
 
+/**
+ * Focuses a drawn row: its cell of `column` where it has one, brought whole into sight sideways as a head is (one pinned at the
+ * left edge is always in sight), else the row itself.
+ */
+const focusLine = (line: HTMLElement, column: string | null): void => {
+  const cell =
+    column === null ? null : line.querySelector<HTMLElement>(`[${CELL_ATTRIBUTE}="${column}"]`);
+  if (cell === null) {
+    line.focus({ preventScroll: true });
+    return;
+  }
+  cell.focus({ preventScroll: true });
+  if (getComputedStyle(cell).position !== 'sticky')
+    cell.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+};
+
 export interface WindowQuery {
   readonly scrollTop: number;
   readonly height: number;
@@ -446,18 +462,9 @@ export const WindowedRows = <Row,>({
 
   useLayoutEffect(() => {
     if (toFocus === null) return;
-    const line = elements.current.get(toFocus.index); // The column's cell where the row has one, else the row itself, the column kept for the next row that does.
-    const cell =
-      cellColumn === null
-        ? null
-        : (line?.querySelector<HTMLElement>(`[${CELL_ATTRIBUTE}="${cellColumn}"]`) ?? null);
-    if (cell === null) line?.focus({ preventScroll: true });
-    else {
-      cell.focus({ preventScroll: true });
-      // Brought whole into sight sideways, as a head is; one pinned at the left edge is always in sight.
-      if (getComputedStyle(cell).position !== 'sticky')
-        cell.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    }
+    // The column's cell where the row has one, else the row itself, the column kept for the next row that does.
+    const line = elements.current.get(toFocus.index);
+    if (line !== undefined) focusLine(line, cellColumn);
     setToFocus(null);
   }, [toFocus, cellColumn]);
 
@@ -573,14 +580,41 @@ export const WindowedRows = <Row,>({
    * not when the row takes the focus: the walked cell is focusable only while it holds the stop (D-446).
    */
   const goTo = useCallback(
-    (next: number): void => {
+    (next: number, column: string | null = cellColumn): void => {
       show(next);
+      // A row drawn that holds the stop already, in this column, with no other row asked: a cell's editor closing on it
+      // (D-448). Nothing it draws changes, so it is focused now rather than asked of a render, and then of one more to clear
+      // the ask: two renders of every drawn row in the frame of the save.
+      const drawnThere = elements.current.get(next);
+      const rowThere = rows[next];
+      const holdsStop =
+        rowThere !== undefined &&
+        active.index === next &&
+        active.key === rowKey(rowThere) &&
+        heldStop === null &&
+        heldFootStop === null &&
+        cellColumn === column;
+      if (drawnThere !== undefined && holdsStop && toFocus === null) {
+        focusLine(drawnThere, column);
+        return;
+      }
       setActive(next);
       setHeadStop(null);
       setFootStop(null);
       focusOnceDrawn(next);
     },
-    [show, setActive, focusOnceDrawn],
+    [
+      show,
+      setActive,
+      focusOnceDrawn,
+      rows,
+      rowKey,
+      active,
+      heldStop,
+      heldFootStop,
+      cellColumn,
+      toFocus,
+    ],
   );
 
   useImperativeHandle(
@@ -592,7 +626,7 @@ export const WindowedRows = <Row,>({
       focusCell: (index, column): void => {
         if (index < 0 || index >= count) return;
         setCellColumn(column);
-        goTo(index);
+        goTo(index, column);
       },
       showRow: (index): void => {
         if (index < 0 || index >= count) return;

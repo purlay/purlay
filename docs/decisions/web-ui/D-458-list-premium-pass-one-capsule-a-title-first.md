@@ -81,7 +81,9 @@ head and column rules with soft tags, brought back the column lines the owner re
     a desk (one line of words), the line 55px with its inset and hairline, and 108px on a phone (two), measured into the
     rows' heights, kept while its note stands (a line scrolled out of the window keeps its height) and let go with the note;
     the List places a new line at a desk's 55 before it is measured, so a line of one line of words is drawn once, and a
-    note puts its line in under its row alone, the 5 000 rows not drawn anew (the conflict's dialog to its frame, D-369); DOM per row at rest unchanged (60–84, mean
+    note puts its line in under its row alone, the 5 000 rows not drawn anew (the conflict's dialog to its frame, D-369); the
+    List's tab stop and its window follow the dialog's focus as a transition, its scroll clear of the head and the foot made
+    at once, so the List is not drawn a third time before the dialog's frame; DOM per row at rest unchanged (60–84, mean
     68).
 
 **Corrections (L5, #2090).**

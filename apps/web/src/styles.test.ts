@@ -13,6 +13,7 @@ import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { defaultTheme } from '@purlay/tokens';
+import { contrastRatio } from '@purlay/tokens/contrast';
 import { checkVocabulary, rawValueIn, resolveStylesheet } from '@purlay/tokens/vocabulary';
 
 const root = new URL('.', import.meta.url).pathname;
@@ -84,6 +85,68 @@ describe('the stylesheet', () => {
     for (const [, property = '', value = ''] of declarations) {
       expect([property, rawValueIn(property, value.trim())]).toEqual([property, undefined]);
     }
+  });
+});
+
+describe('the List’s hover well (D-458)', () => {
+  const css = readFileSync(join(root, 'index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const tokens = readFileSync(resolveStylesheet('@purlay/tokens/tokens.css'), 'utf8');
+  const AT_REST = /\[data-edits\]:hover:not\(\[data-editing\]\)::after \{[^}]*\}/;
+  const LIGHT_TINT = new RegExp(
+    String.raw`:root\[data-theme='light'\]\s+\.work-type\s+\[role='row'\]:not\(\[aria-selected='true'\], \[aria-current='true'\]\)\s+` +
+      AT_REST.source,
+  );
+  /** The 4.5:1 floor of text (WCAG 1.4.3): an empty cell's hint is text. */
+  const TEXT = 4.5;
+
+  const tokenIn = (theme: string, name: string): string => {
+    const block = tokens.split(`[data-theme='${theme}'] {`)[1]?.split('\n}')[0] ?? '';
+    const value = new RegExp(String.raw`^\s*--${name}: ([^;]+);`, 'm').exec(block)?.[1];
+    if (value === undefined) throw new Error(`no --${name} in the ${theme} theme`);
+    return value;
+  };
+  const channels = (hex: string): number[] =>
+    [1, 3, 5].map((start) => Number.parseInt(hex.slice(start, start + 2), 16));
+  /** The translucent `rgba(r, g, b, a)` laid over an opaque `#rrggbb`, as the browser paints it. */
+  const over = (tint: string, ground: string): string => {
+    const [r = 0, g = 0, b = 0, alpha = 0] = [...tint.matchAll(/[\d.]+/g)].map((found) =>
+      Number(found[0]),
+    );
+    const mixed = channels(ground).map((channel, index) =>
+      Math.round([r, g, b][index]! * alpha + channel * (1 - alpha)),
+    );
+    return `#${mixed.map((channel) => channel.toString(16).padStart(2, '0')).join('')}`;
+  };
+
+  test('is the table’s surface at rest, in forced colours a line, and under the pointer in light the hover tint', () => {
+    expect(AT_REST.exec(css)?.[0]).toContain('background-color: var(--table-surface)');
+    expect(LIGHT_TINT.exec(css)?.[0]).toContain('background-color: var(--tint-hover)');
+  });
+
+  test('is not the tint on a chosen row or the open one, nor in dark: they keep the surface', () => {
+    const rules = [...css.matchAll(/[^{}]*\[data-edits\][^{}]*\{[^}]*\}/g)].map((rule) => rule[0]);
+    const tinted = rules.filter((rule) => rule.includes('var(--tint-hover)'));
+    expect(tinted).toHaveLength(1);
+    expect(tinted[0]).toContain(":root[data-theme='light']");
+    expect(tinted[0]).toContain("[aria-selected='true']");
+    expect(tinted[0]).toContain("[aria-current='true']");
+  });
+
+  test('keeps an empty cell’s hint over 4.5:1 on the tint over the hovered row in light, and on the surface in both themes', () => {
+    const hint = tokenIn('light', 'ink-tertiary');
+    const tinted = over(tokenIn('light', 'tint-hover'), tokenIn('light', 'table-hover'));
+    expect(tinted).toBe('#e1e3e7');
+    expect(contrastRatio(hint, tinted)).toBeGreaterThanOrEqual(TEXT);
+    for (const theme of ['light', 'dark']) {
+      expect(
+        contrastRatio(tokenIn(theme, 'ink-tertiary'), tokenIn(theme, 'table-surface')),
+      ).toBeGreaterThanOrEqual(TEXT);
+    }
+  });
+
+  test('is why a chosen row keeps the surface: the tint there would take the hint under 4.5:1', () => {
+    const tinted = over(tokenIn('light', 'tint-hover'), tokenIn('light', 'table-selected-hover'));
+    expect(contrastRatio(tokenIn('light', 'ink-tertiary'), tinted)).toBeLessThan(TEXT);
   });
 });
 

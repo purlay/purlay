@@ -33,6 +33,7 @@ import { WorkButton, WorkIconButton } from '../parts/work-button';
 import { fieldClasses } from '../parts/work-field';
 import { WorkGlyph } from '../parts/work-glyph';
 import { WorkError, WorkState } from '../parts/work-states';
+import { useToastsAbove } from '../parts/work-toast';
 import { DecisionBar, DecisionRecord, type DecisionValue } from './idea-decision';
 import { KindGlyph, SeverityMark, SourceMark, TraceBar } from './idea-marks';
 import { IdeaScore } from './idea-score';
@@ -66,6 +67,20 @@ export interface IdeaPanelProps {
   readonly askedDecision: DecisionValue | null;
   readonly onAskedDone: () => void;
 }
+
+/** The panel's foot, its decision bar or a member's note: the toasts stand above it while it is shown, so none covers it. */
+const PanelFoot = ({ children }: { readonly children: React.ReactNode }): React.JSX.Element => {
+  const foot = useRef<HTMLDivElement>(null);
+  useToastsAbove(foot);
+  return (
+    <div
+      ref={foot}
+      className="shrink-0 border-t-hairline border-table-divider bg-table-surface px-6 py-3 max-phone:px-4"
+    >
+      {children}
+    </div>
+  );
+};
 
 const personOf = (
   members: readonly WorkspaceMember[] | undefined,
@@ -228,7 +243,7 @@ export const IdeaPanel = ({
       </div>
       <div className={PANEL_BODY}>{body}</div>
       {idea === undefined || merged ? null : (
-        <div className="shrink-0 border-t-hairline border-table-divider bg-table-surface px-6 py-3 max-phone:px-4">
+        <PanelFoot>
           {decides ? (
             <DecisionBar
               key={`${idea.id}-${decision?.eventId ?? 'awaiting'}`}
@@ -252,7 +267,7 @@ export const IdeaPanel = ({
               )}
             </p>
           )}
-        </div>
+        </PanelFoot>
       )}
     </aside>
   );

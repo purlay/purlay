@@ -10,13 +10,13 @@
  * - **Escape** lets the chosen rows go from anywhere on the bar but an open menu or picker, which keeps its own.
  * - **What could not be changed** stays chosen: the bar says how many, and Retry sends the same change for them again.
  */
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { tokenPixels } from '../views/row-parts';
 import { WorkButton, WorkIconButton } from './work-button';
-import { useToastsAboveBar } from './work-toast';
+import { useToastsAbove } from './work-toast';
 
 /** A bar's button while what it opens is open: the pressed fill, the keyboard's ring left for focus (addendum Q1). */
 export const OPEN_PRESSED = 'data-[state=open]:bg-button-press data-[state=open]:text-ink';
@@ -44,47 +44,6 @@ export interface BarFailure {
   readonly onRetry: () => void;
 }
 
-/**
- * How far a desk's bar's top stands above the page's foot, in px, measured: it floats at the foot of the list it belongs to,
- * which ends above the page's foot when the list is short (D-449), and moves as that list grows or the window changes. 0 for a
- * phone's sheet, under which the toasts do not stand.
- */
-const useTopAboveFoot = (bar: React.RefObject<HTMLDivElement | null>): number => {
-  const [top, setTop] = useState(0);
-  useLayoutEffect(() => {
-    const element = bar.current;
-    if (element === null) return;
-    // The list the bar floats in changes its height (rows chosen, added, folded), or the window its size.
-    const observer =
-      typeof ResizeObserver === 'undefined'
-        ? null
-        : new ResizeObserver(() => {
-            read();
-          });
-    const read = (): void => {
-      // The box the bar is placed in: the list's box at a desk, none for a phone's sheet (fixed). Read each time, as a
-      // window made narrower or wider turns the bar into a sheet or back; a box already observed is not observed twice.
-      // Where nothing is laid out (a test's document) there is no box either.
-      const box = element.offsetParent;
-      if (!(box instanceof Element)) {
-        setTop(0);
-        return;
-      }
-      observer?.observe(box);
-      // By its place in its box, not its drawn box: it rises in from a little lower as it shows.
-      const top = box.getBoundingClientRect().top + element.offsetTop;
-      setTop(Math.max(0, Math.round(window.innerHeight - top)));
-    };
-    read();
-    window.addEventListener('resize', read);
-    return (): void => {
-      observer?.disconnect();
-      window.removeEventListener('resize', read);
-    };
-  }, [bar]);
-  return top;
-};
-
 export const SelectionBar = ({
   count,
   label,
@@ -104,7 +63,7 @@ export const SelectionBar = ({
 }): React.JSX.Element => {
   const { t } = useI18n();
   const bar = useRef<HTMLDivElement>(null);
-  useToastsAboveBar(useTopAboveFoot(bar));
+  useToastsAbove(bar);
   const counted = t('projects.list.selected', { count });
   // The status region is drawn empty and filled after: a region that arrives with its words is often not read out.
   const [spoken, setSpoken] = useState('');

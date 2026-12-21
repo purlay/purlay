@@ -1423,7 +1423,7 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   never answered reads the item first: one that already holds the value (the answer was lost, not the change) counts as
   saved and nothing is sent twice.
 - **Labels** (D-439, plan PR 12). A Labels column, hidden until shown from Fields, 120 px (96–360); shown, Item's default
-  minimum is 328 px. Its cell draws the chips its width holds (the label's tone as a dot, its name), then "+N" ("and N more
+  minimum is 312 px. Its cell draws the chips its width holds (the label's tone as a dot, its name), then "+N" ("and N more
   labels" to a screen reader), every name in its title; none is a dash. Enter, F2 or a click opens the labels editor over
   the cell, for whoever may edit: a search focused, the project's labels ticked many at once in the order ticked (the first
   marked "Sets the group" when more are ticked), and, for a name it does not find, **Create label “…”**, made and ticked at

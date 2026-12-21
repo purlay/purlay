@@ -572,9 +572,9 @@
       "sites": [
         "COLUMNS holds 44 64 80 96 140 160 180 240 280 360 720 in columnTemplate",
         "ITEM_PINNED_SHARE = 0.4 in columnTemplate",
-        "ITEM_WIDTH_BESIDE_LABELS = 328 in columnTemplate"
+        "ITEM_WIDTH_BESIDE_LABELS = 312 in columnTemplate"
       ],
-      "value": "each column's least and most width in px; Item's 40 % of the frame; Item's 328 px beside Labels",
+      "value": "each column's least and most width in px; Item's 40 % of the frame; Item's 312 px beside Labels",
       "reason": "The List table spec's resize bounds per column (its defaults are the size-list-* tokens) and the pinned Item's cap: limits a width is clamped to, not drawn lengths. Item's standard width while Labels is shown (D-439) is the spec's figure that keeps the launch set and Labels inside a 1440 window's frame.",
       "decision": "D-433"
     },

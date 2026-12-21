@@ -91,7 +91,8 @@ head and column rules with soft tags, brought back the column lines the owner re
     in the row's spoken name (clipped, not removed: the design gate's named exception `list-key-on-phone`). Title and line start 16 px in from the frame, with no chevron's room before them, unless some
     row of the List opens (`data-nested` on the List): then every row keeps it, so the titles still share one edge. The
     line under the title holds, in the cells' 13/400 `ink-secondary`: the status pill (moved from the row's end, still the
-    status menu with its 44 px press), Blocked's and Blocks' words (point 2), the due day (late: the clock and the red, said
+    status menu with its 44 px press, which reaches 6 px into the foot of the title's last line; the line is clipped
+    across only, so the press is not cut), Blocked's and Blocks' words (point 2), the due day (late: the clock and the red, said
     with its days to a screen reader, as the cell), the face (its name to a screen reader), the priority's word and the
     first label. It is one line: the last fact takes only the room left, cut with an ellipsis, and where Blocked's and Blocks'
     words leave too little, the priority's word is cut too. The box keeps its place out of sight (D-415). Measured (390,

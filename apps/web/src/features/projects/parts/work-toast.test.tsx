@@ -269,4 +269,42 @@ describe('the Projects toast', () => {
       expect(shownNow(container, 'MovedUndo')).toBe(false);
     });
   });
+
+  test('is the same toast on every render, so what a screen memoises on it is not made again for an item’s change (D-369)', () => {
+    const seen: WorkToast[] = [];
+    const Grab = ({ count }: { readonly count: number }): React.JSX.Element => {
+      seen.push(useWorkToast());
+      return <span>{count}</span>;
+    };
+    const { container, rerender } = render(
+      <ToastProvider>
+        <Grab count={1} />
+        <Toaster dismissLabel="Dismiss" />
+        <WorkToaster />
+      </ToastProvider>,
+    );
+    rerender(
+      <ToastProvider>
+        <Grab count={2} />
+        <Toaster dismissLabel="Dismiss" />
+        <WorkToaster />
+      </ToastProvider>,
+    );
+    expect(seen.length).toBe(2);
+    expect(seen[1]).toBe(seen[0]);
+    // The same object still says things and takes them away: a toast going is drawn going out.
+    const standing = (): boolean =>
+      stack(container).some(
+        (each) => each.textContent === 'Saved once' && !each.className.includes('-out'),
+      );
+    let id = 0;
+    act(() => {
+      id = seen[1]?.show({ message: 'Saved once' }) ?? 0;
+    });
+    expect(standing()).toBe(true);
+    act(() => {
+      seen[1]?.dismiss(id);
+    });
+    expect(standing()).toBe(false);
+  });
 });

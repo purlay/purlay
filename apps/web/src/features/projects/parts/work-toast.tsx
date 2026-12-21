@@ -88,29 +88,35 @@ export const requestDetail = (t: Translate, failure: unknown): { readonly detail
   return id === null ? {} : { detail: t('projects.requestId', { id: shortRequestId(id) }) };
 };
 
-export const useWorkToast = (): WorkToast => {
-  const { show, dismiss } = workStore.getState();
-  return {
-    dismiss,
-    whenGone,
-    show: ({ face, glyph, tone, ...input }): number => {
-      const lead =
-        face !== undefined ? (
-          <Face name={face.name} username={face.username} size="sm" />
-        ) : tone === 'error' ? (
-          <WorkGlyph name="alert" />
-        ) : glyph === undefined ? undefined : (
-          <WorkGlyph name={glyph} />
-        );
-      return show({
-        ...(input.actionLabel === undefined ? {} : { durationMs: ACTION_TOAST_MS }),
-        ...(lead === undefined ? {} : { lead }),
-        ...(tone === undefined ? {} : { tone }),
-        ...input,
-      });
-    },
-  };
+/**
+ * The one toast every Projects screen says things through. The same object on every render: a callback or a memo that names
+ * it is not made again when its screen draws again, so the views' bar and the List's rows stay as drawn for an item's change
+ * (D-369, D-448). It reads the store when it is called.
+ */
+const workToast: WorkToast = {
+  dismiss: (id): void => {
+    workStore.getState().dismiss(id);
+  },
+  whenGone,
+  show: ({ face, glyph, tone, ...input }): number => {
+    const lead =
+      face !== undefined ? (
+        <Face name={face.name} username={face.username} size="sm" />
+      ) : tone === 'error' ? (
+        <WorkGlyph name="alert" />
+      ) : glyph === undefined ? undefined : (
+        <WorkGlyph name={glyph} />
+      );
+    return workStore.getState().show({
+      ...(input.actionLabel === undefined ? {} : { durationMs: ACTION_TOAST_MS }),
+      ...(lead === undefined ? {} : { lead }),
+      ...(tone === undefined ? {} : { tone }),
+      ...input,
+    });
+  },
 };
+
+export const useWorkToast = (): WorkToast => workToast;
 
 /**
  * Puts text on the clipboard and says so in the Projects toast, as every other thing done in Projects is said (G0a audit B1):

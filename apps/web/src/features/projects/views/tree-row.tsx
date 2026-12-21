@@ -475,10 +475,12 @@ export const RowBody = memo(function RowBody({
               />
             )}
             {/* At a desk as wide as its words, so the quick actions after it stand just past them; on a phone, or with its field
-            open, to the cell's end. A phone's card starts 12 past the box's room, on the chevron's edge where a row opens. */}
+            open, to the cell's end. A phone's card starts 12 past the box's room; where a row opens, 16 past the chevron's
+            room, where the chevron's 44 px press ends, so the status pill under the title does not cover that press, nor its
+            press the pill's. */}
             <span
               className={cn(
-                'flex min-w-0 flex-col gap-0-5 max-phone:ml-3 max-phone:gap-1 max-phone:[[data-nested]_&]:ml-0',
+                'flex min-w-0 flex-col gap-0-5 max-phone:ml-3 max-phone:gap-1 max-phone:[[data-nested]_&]:ml-4',
                 editing === 'title' ? 'flex-1' : 'flex-initial max-phone:flex-1',
               )}
             >

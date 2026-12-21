@@ -89,7 +89,9 @@ head and column rules with soft tags, brought back the column lines the owner re
     token, #2093), 500 when open and 400 in `ink-tertiary` when done as at a desk, at two lines at most with an ellipsis; in
     a windowed List (200 lines or more), whose rows stay one 64 px height, at one. The key is out of sight but still first
     in the row's spoken name (clipped, not removed: the design gate's named exception `list-key-on-phone`). Title and line start 16 px in from the frame, with no chevron's room before them, unless some
-    row of the List opens (`data-nested` on the List): then every row keeps it, so the titles still share one edge. The
+    row of the List opens (`data-nested` on the List): then every row keeps it and starts 16 past it, where the chevron's
+    44 px press ends, so the status pill under the title neither covers that press nor loses its own; the titles still
+    share one edge. The
     line under the title holds, in the cells' 13/400 `ink-secondary`: the status pill (moved from the row's end, still the
     status menu with its 44 px press, which reaches 6 px into the foot of the title's last line; the line is clipped
     across only, so the press is not cut), Blocked's and Blocks' words (point 2), the due day (late: the clock and the red, said

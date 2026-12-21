@@ -19,7 +19,9 @@ head and column rules with soft tags, brought back the column lines the owner re
    Blocked is the lock in the red ink beside the title, its word the screen reader's sentence and the tooltip's; Blocks is
    its glyph and count in the tertiary ink. The phone's line under the title keeps Blocked's word.
 3. **No glyph every row repeats.** The task glyph before the key is gone; where the List shows its manual order at a desk, the
-   row's grip shows under the pointer at the box's start edge and is the only place a row is carried from (D-448).
+   row's grip shows under the pointer and is the only place a row is carried from (D-448). It stands in the 12 px between
+   the box and Item, clear of the box: the approved drawing put it in the gutter outside the frame, which clips at its edge,
+   and the 8 px before the box put it on the box's edge.
 4. **An empty cell is blank**, in every column. Where the person may fill it, its hint ("Tarih seç", "Kişi ata",
    "Öncelik seç", "Etiket ekle", "Ekle") shows under the pointer and on the cell's keyboard focus, in the tertiary ink; a
    screen reader hears what it lacks ("Son tarih yok", "Kimse", "Öncelik yok"…), so no cell has an empty name.

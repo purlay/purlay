@@ -60,8 +60,8 @@ describe('the assignee of a row', () => {
         each.id === RAF ? item(6, { ...each, assigneeId: id(997) }) : each,
       ),
     });
-    // The row draws the assignee in its narrow line and in its own column.
-    expect(within(rowOf(world, 'Raf montajı')).getAllByText('A former member').length).toBe(2);
+    // At a desk the row draws the assignee in its own column (a phone's line under the title is a phone's alone).
+    expect(within(rowOf(world, 'Raf montajı')).getAllByText('A former member').length).toBe(1);
     await leave(world);
   });
 });

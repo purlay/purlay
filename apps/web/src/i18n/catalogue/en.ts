@@ -2848,7 +2848,6 @@ export const en = {
   'projects.work.collapse': 'Hide what is under {title}',
   'projects.work.statusOf': 'Status of {title}: {status}',
   'projects.work.status': 'Status',
-  'projects.work.dueLate': '{date}, overdue',
   'projects.list.column.item': 'Item',
   'projects.list.column.status': 'Status',
   'projects.list.column.start': 'Start',

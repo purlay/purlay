@@ -498,6 +498,12 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       cancelAnimationFrame(frame);
     };
   }, [view.grouping]);
+  // Whether a phone's List holds a row that opens: only then do its rows keep a chevron's room, so a flat List's cards start
+  // on one edge (D-458). Not read at a desk, whose rows always keep it.
+  const nested = useMemo(
+    () => phone && treeLines.some((line) => line.kind === 'item' && line.hasChildren),
+    [phone, treeLines],
+  );
   // The List's first line, by key: its heading sits closer to the head row (a string, so the window's heights are not reworked on
   // every change of the lines).
   const firstKey = lines[0] === undefined ? null : keyOfLine(lines[0]);
@@ -1848,6 +1854,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
         ref={listBox}
         data-list-frame=""
         data-choosing={choosing ? '' : undefined}
+        // Where some row of a phone's List opens, every row keeps a chevron's room before its title (`tree-row.tsx`, D-458).
+        data-nested={nested ? '' : undefined}
         // The columns as one CSS value and the frame's width (D-433): a width changed is drawn by CSS, no row drawn again.
         data-pinned={layout?.pinned === true ? '' : undefined}
         style={

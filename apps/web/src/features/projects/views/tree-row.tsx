@@ -80,6 +80,31 @@ const Empty = ({
 );
 
 /**
+ * An item's due day as its cell and a phone's line say it (D-458): a late one in the red beside the clock, so it is not told by
+ * colour alone, and to a screen reader with how many days late it is.
+ */
+const DueDay = ({
+  due,
+  late,
+  today,
+}: {
+  readonly due: string;
+  readonly late: boolean;
+  readonly today: string;
+}): React.JSX.Element => {
+  const { t, locale } = useI18n();
+  if (!late) return <span className="text-ink-secondary">{shortDay(locale, due)}</span>;
+  const days = t('projects.list.daysOverdue', { count: daysFrom(due, today) });
+  return (
+    <span className="inline-flex items-center gap-1 font-medium text-pill-red-ink" title={days}>
+      <WorkGlyph name="clock" size="xs" />
+      {shortDay(locale, due)}
+      <VisuallyHidden>{`, ${days}`}</VisuallyHidden>
+    </span>
+  );
+};
+
+/**
  * The desk's row is a grid on the frame's columns (`--cols`, `list-columns.ts`), so a width a view keeps is one CSS value and
  * draws no row again (D-433). While the columns are wider than the frame (`data-pinned` on it), the box and Item stay at its left
  * edge, on the row's own surface, Item's edge firming once the rows are scrolled sideways.
@@ -99,8 +124,8 @@ export const PINNED_BOX =
 export const PINNED_ITEM =
   '[[data-pinned]_&]:sticky [[data-pinned]_&]:left-9 [[data-pinned]_&]:z-raised [[data-pinned]_&]:bg-inherit [[data-pinned]_&]:border-r-hairline [[data-pinned]_&]:border-table-divider [[data-scrolled-x]_&]:border-edge-strong';
 const phoneOff = 'max-phone:hidden';
+/** A phone's row is the box and the title's cell, whose line under the title holds the status and the fields (D-458). */
 const PHONE_COLUMNS: readonly string[] = ['check', 'title'];
-const PHONE_COLUMNS_STATUS: readonly string[] = ['check', 'title', 'status'];
 /**
  * On a phone the box's column costs a title's room (D-383), so it is drawn only while rows are chosen (`data-choosing` on the
  * List, set once a held row or Space chose one, D-415); at rest it stays out of the flow, unseen and untouched, for a screen
@@ -326,8 +351,6 @@ export const RowBody = memo(function RowBody({
   const handled = ctx.order === 'ready' && columns !== null;
   // The row's quick add, as a stage's heading has one: in the tree only, never under a closed stage.
   const addsUnder = work.rights.edit && ctx.grouping === null && ctx.canAddUnder(item);
-  // A phone's row is the box, the title with its line under it, and the status pill: no table of columns (D-429).
-  const phoneColumns = hidden.has('status') ? PHONE_COLUMNS : PHONE_COLUMNS_STATUS;
   /** A cell by its column's key: the box, Item, then the fields (`list-columns.ts`). */
   const cellOf = (column: string): React.JSX.Element | null => {
     switch (column) {
@@ -444,19 +467,26 @@ export const RowBody = memo(function RowBody({
                 />
               </button>
             ) : (
-              <span aria-hidden="true" className="w-5 shrink-0" />
+              // A phone's card keeps a chevron's room only where some row of the List opens (`data-nested`): elsewhere its
+              // title, its line and the key's place start on one edge, 16 in from the frame (D-458).
+              <span
+                aria-hidden="true"
+                className="w-5 shrink-0 max-phone:hidden max-phone:[[data-nested]_&]:block"
+              />
             )}
             {/* At a desk as wide as its words, so the quick actions after it stand just past them; on a phone, or with its field
-            open, to the cell's end. */}
+            open, to the cell's end. A phone's card starts 12 past the box's room, on the chevron's edge where a row opens. */}
             <span
               className={cn(
-                'flex min-w-0 flex-col gap-0-5',
+                'flex min-w-0 flex-col gap-0-5 max-phone:ml-3 max-phone:gap-1 max-phone:[[data-nested]_&]:ml-0',
                 editing === 'title' ? 'flex-1' : 'flex-initial max-phone:flex-1',
               )}
             >
-              <span className="flex min-w-0 items-center gap-2 max-phone:flex-wrap">
+              {/* On a phone the title is 15/20 (`text-row-phone`); the marks beside it keep their own sizes. */}
+              <span className="flex min-w-0 items-center gap-2 max-phone:flex-wrap max-phone:text-row-phone">
                 {key === '' ? null : (
-                  <span className="min-w-key shrink-0 text-fine-loose text-ink-tertiary tabular-nums">
+                  // A phone's card shows no key, as drawn (D-458); a screen reader still hears it first in the row's name.
+                  <span className="min-w-key shrink-0 text-fine-loose text-ink-tertiary tabular-nums max-phone:sr-only">
                     {key}
                   </span>
                 )}
@@ -467,8 +497,9 @@ export const RowBody = memo(function RowBody({
                   <>
                     <span
                       className={cn(
-                        // On a phone a title wraps; in a windowed List, whose rows are one height, at two lines at most (G0c UX-H2).
-                        'min-w-0 truncate max-phone:flex-1 max-phone:basis-0 max-phone:whitespace-normal max-phone:[[data-windowed]_&]:line-clamp-2',
+                        // On a phone a title wraps, at two lines at most (D-458); in a windowed List, whose rows are one 64 height
+                        // with the line under the title, at one (G0c UX-H2).
+                        'min-w-0 truncate max-phone:flex-1 max-phone:basis-0 max-phone:whitespace-normal max-phone:line-clamp-2 max-phone:[[data-windowed]_&]:line-clamp-1',
                         // The row's first read (D-458): an open item's title the one 500 on the row; a done one steps back.
                         done ? 'text-ink-tertiary' : 'font-medium text-ink',
                       )}
@@ -545,30 +576,47 @@ export const RowBody = memo(function RowBody({
                   </>
                 )}
               </span>
-              <span className="hidden items-center gap-2 text-fine text-ink-tertiary tabular-nums max-phone:flex">
-                {blockedCount > 0 ? (
-                  <BlockedChip itemId={item.id} count={blockedCount} plain />
-                ) : null}
-                {blocksCount > 0 ? <BlocksChip count={blocksCount} plain /> : null}
-                {noted === undefined && !line.expanded && line.overdueBelow > 0 ? (
-                  <span className={cn(pillLook('red', 'sm'), 'shrink-0')}>
-                    {t('projects.work.overdueBelow', { count: line.overdueBelow })}
-                  </span>
-                ) : null}
-                {due === null ? null : (
-                  <span className={overdue ? 'font-medium text-pill-red-ink' : ''}>
-                    {overdue
-                      ? t('projects.work.dueLate', { date: shortDay(locale, due) })
-                      : shortDay(locale, due)}
-                  </span>
-                )}
-                <Assignee work={work} item={item} named={false} />
-                {/* The first label, the one the item is grouped under, where the view shows Labels (a phone's line holds the
-                view's fields, plan PR 10). */}
-                {hidden.has('labels') || worn[0] === undefined ? null : (
-                  <LabelMark label={worn[0]} />
-                )}
-              </span>
+              {/* A phone's line under the title (D-458): the status, then Blocked's and Blocks' words, the due day, the face,
+              the priority and the first label, in the cells' 13/400 secondary voice, on one line, the label cut last. Drawn
+              on a phone alone, where the row has no cells. */}
+              {columns === null ? (
+                // What leads keeps its width. The last fact takes only the room left (a zero basis, no wider than its words),
+                // cut with an ellipsis; where Blocked's and Blocks' words leave too little even for the rest, the priority's
+                // word is cut too.
+                <span className="flex items-center gap-3 overflow-hidden text-control text-ink-secondary tabular-nums *:shrink-0 *:data-priority:min-w-0 *:data-priority:shrink *:last:min-w-0 *:last:max-w-fit *:last:grow *:last:basis-0">
+                  {hidden.has('status') ? null : (
+                    <StatusMenu
+                      work={work}
+                      move={ctx.moveStatus}
+                      item={item}
+                      tabIndex={stop}
+                      // A status moves a row only where the List is grouped by status (D-366's budget, as the cell's).
+                      {...(ctx.grouping === 'status' ? { onBeforeChange: measure } : {})}
+                    />
+                  )}
+                  {blockedCount > 0 ? (
+                    <BlockedChip itemId={item.id} count={blockedCount} plain />
+                  ) : null}
+                  {blocksCount > 0 ? <BlocksChip count={blocksCount} plain /> : null}
+                  {noted === undefined && !line.expanded && line.overdueBelow > 0 ? (
+                    <span className={pillLook('red', 'sm')}>
+                      {t('projects.work.overdueBelow', { count: line.overdueBelow })}
+                    </span>
+                  ) : null}
+                  {due === null ? null : <DueDay due={due} late={overdue} today={work.today} />}
+                  <Assignee work={work} item={item} named={false} />
+                  {hidden.has('priority') || item.priority === 'none' ? null : (
+                    <PriorityWord
+                      priority={item.priority}
+                      label={t(`projects.priority.${item.priority}`)}
+                    />
+                  )}
+                  {/* The first label, the one the item is grouped under, where the view shows Labels. */}
+                  {hidden.has('labels') || worn[0] === undefined ? null : (
+                    <LabelMark label={worn[0]} />
+                  )}
+                </span>
+              ) : null}
             </span>
             {/* A refusal beside the title has the room the quick actions would cover (G0 minor 11), and so has its field. */}
             {opened || noted?.refused === true ? null : (
@@ -673,7 +721,7 @@ export const RowBody = memo(function RowBody({
             role="gridcell"
             aria-colindex={at('status')}
             {...walked('status')}
-            className={cn(cellClasses, 'relative max-phone:w-auto max-phone:pr-2')}
+            className={cn(cellClasses, 'relative')}
           >
             <StatusMenu
               work={work}
@@ -749,18 +797,8 @@ export const RowBody = memo(function RowBody({
                 hint={editsHere('due') ? t('projects.list.emptyDay') : null}
                 said={t('projects.list.noDue')}
               />
-            ) : overdue ? (
-              <span
-                className="inline-flex items-center gap-1 font-medium text-pill-red-ink"
-                title={t('projects.list.daysOverdue', { count: daysFrom(due, work.today) })}
-              >
-                {/* A shape beside the red, so a late day is not told by colour alone. */}
-                <WorkGlyph name="clock" size="xs" />
-                {shortDay(locale, due)}
-                <VisuallyHidden>{`, ${t('projects.list.daysOverdue', { count: daysFrom(due, work.today) })}`}</VisuallyHidden>
-              </span>
             ) : (
-              <span className="text-ink-secondary">{shortDay(locale, due)}</span>
+              <DueDay due={due} late={overdue} today={work.today} />
             )}
             {editing === 'due' ? (
               <DayEditor {...choiceOf('due')} column="due" today={work.today} />
@@ -932,7 +970,7 @@ export const RowBody = memo(function RowBody({
         movingBack && movementClass('move-back', reduced),
       )}
     >
-      {(columns ?? phoneColumns).map(cellOf)}
+      {(columns ?? PHONE_COLUMNS).map(cellOf)}
     </div>
   );
 }, sameRow);

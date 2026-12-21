@@ -2732,13 +2732,26 @@ describe('the List’s other shapes', () => {
     };
     try {
       const world = await open();
+      // A desk's rows always keep the chevron's room: the List is not marked for it.
+      expect(world.main().querySelector('[data-list-frame]')?.hasAttribute('data-nested')).toBe(
+        false,
+      );
       narrow = true;
       act(() => {
         for (const listener of told) listener();
       });
       await settle();
-      // On a phone a row is two lines: its due date and face move under the title.
-      expect(rowOf(world, 'Tadilat firması seçimi').textContent).toContain('Nov 25, overdue');
+      // On a phone a row is the box and the title's cell (D-458): under the title, the status pill, the due day (a late one
+      // said with its days to a screen reader) and the face.
+      const row = rowOf(world, 'Tadilat firması seçimi');
+      const cells = within(row).getAllByRole('gridcell');
+      expect(cells).toHaveLength(2);
+      within(must(cells[1])).getByRole('button', { name: /^Status of Tadilat firması seçimi: / });
+      expect(row.textContent).toMatch(/Nov 25, \d+ days? overdue/);
+      // Its key is out of sight but first in what a screen reader hears.
+      expect(within(row).getByText(/^[A-Z]+-4$/).className).toContain('max-phone:sr-only');
+      // An item here has items under it, so every row keeps a chevron's room before its title.
+      expect(row.closest('[data-list-frame]')?.hasAttribute('data-nested')).toBe(true);
       await leave(world);
     } finally {
       window.matchMedia = real;

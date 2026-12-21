@@ -581,10 +581,13 @@ export const RowBody = memo(function RowBody({
               on a phone alone, where the row has no cells. */}
               {columns === null ? (
                 // What leads keeps its width. The last fact takes only the room left (a zero basis, no wider than its words),
-                // cut with an ellipsis; where Blocked's and Blocks' words leave too little even for the rest, the priority's
-                // word is cut too. Clipped across only, 4 px out each side: the status pill's 44 px press reaches above and
-                // below the line, and its focus ring past the line's start.
-                <span className="-mx-1 flex items-center gap-3 overflow-x-clip px-1 text-control text-ink-secondary tabular-nums *:shrink-0 *:data-priority:min-w-0 *:data-priority:shrink *:last:min-w-0 *:last:max-w-fit *:last:grow *:last:basis-0">
+                // cut with an ellipsis. Where Blocked's and Blocks' words leave too little even for the rest, the priority
+                // keeps its mark and drops its word whole: the word wraps under the mark when it does not fit beside it, a
+                // line's height down (the bars are 12 tall, the clock 16), and the one-line box hides it there; an empty
+                // 20 px lead (no width, its gap taken back) keeps the mark's own line 20 tall, so the mark stays centred (still in the row's name), so it is never cut to a letter. Clipped across
+                // only, 4 px out each side: the status pill's 44 px press reaches above and below the line, and its focus
+                // ring past the line's start.
+                <span className="-mx-1 flex items-center gap-3 overflow-x-clip px-1 text-control text-ink-secondary tabular-nums *:shrink-0 *:data-priority:h-5 *:data-priority:min-w-4 *:data-priority:shrink *:data-priority:flex-wrap *:data-priority:gap-y-5 *:data-priority:overflow-hidden *:data-priority:before:h-5 *:data-priority:before:-mr-1-5 *:last:max-w-fit *:last:grow *:last:basis-0 *:last:not-data-priority:min-w-0">
                   {hidden.has('status') ? null : (
                     <StatusMenu
                       work={work}

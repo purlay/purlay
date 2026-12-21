@@ -1350,7 +1350,7 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   wears the clock beside its red.
 - **On a phone a List row is a card on one edge** (D-458): the title 15/20, at two lines at most (one in a windowed List),
   and under it one line of the status pill, Blocked's and Blocks' words, the due day, the face, the priority and the first
-  label, the last cut with an ellipsis. No key is shown (a screen reader still hears it first), and title and line start
+  label, the last cut with an ellipsis; where the line is crowded the priority shows its mark alone. No key is shown (a screen reader still hears it first), and title and line start
   16 in from the frame, unless some row of the List opens, when every row keeps the chevron's room.
 - **Under the pointer a List row is calm** (D-458): a cell that edits in place shows one rounded well in the table's surface
   under its words (no outline; a 1px system line in forced colours), and the row's quick actions stand inline just past its

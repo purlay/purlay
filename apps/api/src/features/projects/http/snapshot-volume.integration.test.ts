@@ -4,8 +4,8 @@
  * world (#1710): on the shared one the world is never committed, so autovacuum, analysing a table while this or another file's
  * rows are in flight, can record it as pages with no row; planned on that, each link joins every item of the project once a row,
  * and the answer ran past the module's deadline (`504`). Each time is printed beside its line. Every item also wears labels and
- * holds a value in each of eight fields of the project's own (D-439, D-457); twenty fields of the longest texts are measured and
- * printed, not held.
+ * holds a value in each of the eight fields a project may have (D-439, D-457); the same eight with the longest texts are
+ * measured and printed, not held.
  *
  * @needs-modules projects
  */
@@ -180,15 +180,16 @@ describe('integration: a project’s snapshot at volume', () => {
   }, 60_000);
 
   // Two shapes of the most a project holds: every kind in turn (the texts and links at their longest), and every field a text of
-  // its longest, the heaviest answer twenty fields can make. Neither has labels or links: the fields' own share, measured alone.
-  const twentyFields = {
+  // its longest, the heaviest answer a project's fields can make. Neither has labels or links: the fields' own share, measured
+  // alone.
+  const fieldsAtTheLimit = {
     'every kind in turn': Array.from(
       { length: FIELDS_PER_PROJECT_MAX },
       (_, at) => FIELD_KINDS[at % FIELD_KINDS.length] ?? 'text',
     ),
     'every one a text': Array.from({ length: FIELDS_PER_PROJECT_MAX }, () => 'text'),
   };
-  for (const [shape, kinds] of Object.entries(twentyFields))
+  for (const [shape, kinds] of Object.entries(fieldsAtTheLimit))
     test(`measured, not held: ${String(WORK_ITEMS_PER_PROJECT_MAX)} items holding a value in each of ${String(FIELDS_PER_PROJECT_MAX)} fields, ${shape}, texts of ${String(FIELD_TEXT_MAX)} characters`, async () => {
       const world = await aProjectWorld(cloned.db, PROJECT_WORLDS.large);
       await aFieldSet(cloned.db, world, kinds, FIELD_TEXT_MAX);

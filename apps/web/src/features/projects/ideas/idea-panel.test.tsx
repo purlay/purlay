@@ -587,6 +587,53 @@ describe('walking the list from the panel', () => {
     await leave({ view });
   });
 
+  test('the toasts stand over the panel’s foot, its decision bar left free, on a phone too, and go back down as it closes', async () => {
+    const descriptors = [
+      [HTMLElement.prototype, 'offsetParent'],
+      [HTMLElement.prototype, 'offsetTop'],
+      [Element.prototype, 'getBoundingClientRect'],
+      [window, 'innerHeight'],
+    ] as const;
+    const real = descriptors.map(
+      ([target, name]) => [target, name, Object.getOwnPropertyDescriptor(target, name)] as const,
+    );
+    // The panel fills a phone's 844: its foot's top is 790 down it, 54 above the window's foot.
+    Object.defineProperty(HTMLElement.prototype, 'offsetParent', {
+      configurable: true,
+      get(this: HTMLElement): Element | null {
+        return this.closest('[data-idea-panel]');
+      },
+    });
+    Object.defineProperty(HTMLElement.prototype, 'offsetTop', {
+      configurable: true,
+      get: (): number => 790,
+    });
+    Object.defineProperty(Element.prototype, 'getBoundingClientRect', {
+      configurable: true,
+      value: (): DOMRect => DOMRect.fromRect({ x: 0, y: 0, width: 390, height: 844 }),
+    });
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 844 });
+    try {
+      await onPhone(async () => {
+        const idea = anIdea({ title: 'Telefon' });
+        const { view } = await openIdeas([idea], {}, `?idea=${idea.id}`);
+        const toasts = must(document.querySelector<HTMLElement>('[data-work-toasts]'));
+        expect(toasts.style.bottom).toBe('calc(var(--space-2) + 54px)');
+        // Over the bar, not at the top of the screen, where the panel's head and its Close are.
+        expect(toasts.className).not.toContain('top-4');
+        fireEvent.keyDown(panelOf(), { key: 'Escape' });
+        await settle();
+        expect(toasts.style.bottom).toBe('');
+        expect(toasts.className).toContain('bottom-6');
+        await leave({ view });
+      });
+    } finally {
+      for (const [target, name, descriptor] of real)
+        if (descriptor === undefined) Reflect.deleteProperty(target, name);
+        else Object.defineProperty(target, name, descriptor);
+    }
+  });
+
   test('on a phone the panel is a dialog of its own, and Escape closes it', async () => {
     await onPhone(async () => {
       const idea = anIdea({ title: 'Telefon' });

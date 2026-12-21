@@ -63,11 +63,11 @@ p95 16–20 ms in the same runs, against 14 ms here before: this machine reads s
 given at once, not asked of two more renders of every drawn row (`windowed-rows.tsx`). The Projects toast is one object, so
 the views' bar, memoised on it, is no longer drawn again for an item's change (D-369). A parent's row is drawn again only
 when its children's count or done count changes, not when a child's title does. Measured p95 15.9–16.5 ms in four of five
-runs and 21.9 ms in the fifth (a busy machine: the row steps were slow in that run too); 50 saves pooled, p50 13.9 and p95
-16.5 ms. #2073's code, measured between them in the same session on 2026-12-21, gave p95 22.2–25.3 ms (pooled p50 18.2,
-p95 24.5). So the line is met at the median and stands at its edge at p95. The first save of a page is the slowest
-(16.1–17.8 ms: its code runs for the first time); the nine after it take 11.4–16.0 ms. A trace of the key's task (10 saves,
-medians, the trace's own cost included) gives 20.7 → 15.0 ms:
+runs, under the line in one of them, and 21.9 ms in the fifth (a busy machine: its cell steps were slow too, p95 24.6); 50
+saves pooled, p50 13.9 and p95 16.5 ms. #2073's code, measured between them in the same session on 2026-12-21, gave p95
+22.2–25.3 ms (pooled p50 18.2, p95 24.5). So the save is under the line at the median and at its edge at p95, which the test
+holds it to: not met yet. The first save of a page is the slowest in four runs (15.9–17.8 ms: its code runs for the first
+time). A trace of the key's task (10 saves, medians, the trace's own cost included) gives 20.7 → 15.0 ms:
 
 | Part | Before | After |
 |---|---|---|

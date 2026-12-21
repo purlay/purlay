@@ -33,6 +33,27 @@ export const readableNote = (body: string): string => {
   return plain.charAt(0).toLocaleUpperCase('en') + plain.slice(1);
 };
 
+type ReleaseNotesItem = ReleaseNotesGroup['items'][number];
+
+/**
+ * A category's bullets with the ones of one area together, in the order the areas first appear, and each area named once, on
+ * the first of its bullets (`heading`): a release with three bullets about Projects says Projects once, not three times. A
+ * bullet with no area stands where it is, its words alone.
+ */
+export const areaRuns = (
+  items: readonly ReleaseNotesItem[],
+): { readonly item: ReleaseNotesItem; readonly heading: string | null }[] => {
+  const areas = [...new Set(items.map((item) => item.area))];
+  return areas.flatMap((area) =>
+    items
+      .filter((item) => (area === null ? item.area === null : item.area === area))
+      .map((item, index) => ({
+        item,
+        heading: area !== null && index === 0 ? area : null,
+      })),
+  );
+};
+
 /** The colour of each category's dot: a second voice beside its word, never the only one. */
 const DOT: Readonly<Record<ReleaseNotesGroup['category'], string>> = {
   Featured: 'bg-accent',
@@ -97,11 +118,18 @@ export const ReleaseNotesDialog = ({
               {t('releaseNotes.category.Featured')}
             </h3>
             <ul className="flex flex-col gap-4">
-              {featured.items.map((item, index) => (
-                // A release's notes are read whole and never reordered, so a position is the identity.
-                <li key={index} className="flex flex-col gap-1">
-                  {item.area !== null && (
-                    <p className="text-heading font-semibold text-ink">{item.area}</p>
+              {areaRuns(featured.items).map(({ item, heading }, index) => (
+                // A release's notes are read whole and never reordered, so a position is the identity. A bullet under an area
+                // already named follows it closely.
+                <li
+                  key={index}
+                  className={cn(
+                    'flex flex-col gap-1',
+                    item.area !== null && heading === null && '-mt-2',
+                  )}
+                >
+                  {heading !== null && (
+                    <p className="text-heading font-semibold text-ink">{heading}</p>
                   )}
                   <div className="text-body text-ink">{renderContent(readableNote(item.body))}</div>
                 </li>
@@ -119,13 +147,13 @@ export const ReleaseNotesDialog = ({
               {t(`releaseNotes.category.${group.category}`)}
             </h3>
             <ul className="flex flex-col">
-              {group.items.map((item, index) => (
+              {areaRuns(group.items).map(({ item, heading }, index) => (
                 <li
                   key={index}
                   className="flex flex-col gap-1 border-t-hairline border-border-subtle py-3"
                 >
-                  {item.area !== null && (
-                    <span className="text-caption font-medium text-ink-muted">{item.area}</span>
+                  {heading !== null && (
+                    <span className="text-caption font-medium text-ink-muted">{heading}</span>
                   )}
                   <div className="min-w-0 text-body text-ink">
                     {renderContent(readableNote(item.body))}

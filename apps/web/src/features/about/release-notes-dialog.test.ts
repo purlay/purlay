@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { readableNote } from './release-notes-dialog';
+import { areaRuns, readableNote } from './release-notes-dialog';
 
 describe('a release note bullet, as the window shows it', () => {
   test('starts with a capital, since it stands alone under its area', () => {
@@ -21,5 +21,38 @@ describe('a release note bullet, as the window shows it', () => {
     expect(readableNote('an operator can keep a ledger (D-317, D-318)')).toBe(
       'An operator can keep a ledger',
     );
+  });
+});
+
+describe('the bullets of a category, as the window groups them by area', () => {
+  const item = (
+    area: string | null,
+    body: string,
+  ): { area: string | null; body: string; markdown: string } => ({
+    area,
+    body,
+    markdown: body,
+  });
+
+  test('a bullet names its area once, under the first of its run, and a later one of that area follows it', () => {
+    const runs = areaRuns([
+      item('Projects', 'one'),
+      item('Chat', 'two'),
+      item('Projects', 'three'),
+      item(null, 'four'),
+      item('Projects', 'five'),
+    ]);
+    expect(runs.map((each) => [each.item.body, each.heading])).toEqual([
+      ['one', 'Projects'],
+      ['three', null],
+      ['five', null],
+      ['two', 'Chat'],
+      ['four', null],
+    ]);
+  });
+
+  test('a bullet with no area stays its words alone, and none of them is headed', () => {
+    const runs = areaRuns([item(null, 'one'), item(null, 'two')]);
+    expect(runs.map((each) => each.heading)).toEqual([null, null]);
   });
 });

@@ -120,6 +120,33 @@ describe('the release notes after an update', () => {
     view.unmount();
   });
 
+  test('a release with several bullets about one area names the area once', async () => {
+    const source: ReleaseNotesSource = () =>
+      Promise.resolve(
+        [
+          '# Purlay v1.0.0 — 2026-10-26',
+          '',
+          '### Featured',
+          '',
+          '- **Projects** — The first big thing',
+          '- **Projects** — The second big thing',
+          '- **Chat** — The third big thing',
+          '',
+          '### Fixed',
+          '',
+          '- **Projects** — A fix',
+          '- **Projects** — Another fix',
+          '',
+        ].join('\n'),
+      );
+    const view = await visit({ notes: source });
+    const dialog = await view.findByRole('dialog', DIALOG);
+    expect(within(dialog).getAllByText('Projects')).toHaveLength(2);
+    expect(within(dialog).getAllByText('Chat')).toHaveLength(1);
+    expect(within(dialog).getByText('The second big thing')).toBeDefined();
+    view.unmount();
+  });
+
   test('opens with confetti over it, for a release, and none for a person who asked for less motion', async () => {
     const view = await visit({ storage: memoryStorage() });
     await view.findByRole('dialog', DIALOG);

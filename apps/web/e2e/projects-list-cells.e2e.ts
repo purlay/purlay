@@ -437,6 +437,35 @@ test.describe('the List’s cells and keyboard grid (D-446)', () => {
     await expect(quick).toHaveCSS('opacity', '1');
     await expect(quick).toHaveCSS('box-shadow', 'none');
     await expect.poll(fadeEndsInRowFill, { message: 'the fade on the hovered row' }).toBe(true);
+    // They follow the title: just past its words where the cell has room, else at the cell's end; never past it.
+    const place = await row.evaluate((element) => {
+      const cellBox = element.querySelector('[data-cell="title"]');
+      // The title's line: its key, its words and the marks after them.
+      const line = cellBox?.querySelector('span[title]')?.parentElement;
+      const buttons = [...element.querySelectorAll('[role="group"] button')];
+      if (cellBox === null || line === null || line === undefined || buttons.length === 0)
+        return null;
+      const end = line.getBoundingClientRect().right;
+      const first = buttons[0]?.getBoundingClientRect();
+      const last = buttons.at(-1)?.getBoundingClientRect();
+      const box = cellBox.getBoundingClientRect();
+      return first === undefined || last === undefined
+        ? null
+        : {
+            past: first.left - end,
+            width: last.right - first.left,
+            room: box.right - end,
+            end: box.right - last.right,
+          };
+    });
+    expect(place, 'the title, its cell and the quick actions').not.toBeNull();
+    if (place !== null) {
+      // 24 px of fade, the buttons, and 4 px from the cell's end, where they stick.
+      if (place.room >= 24 + place.width + 4)
+        expect(Math.round(place.past), 'just past the title').toBe(24);
+      else expect(Math.round(place.end), 'at the cell’s end').toBe(4);
+      expect(place.end, 'inside the cell').toBeGreaterThanOrEqual(4);
+    }
 
     await row.getByRole('checkbox').click();
     await cell.hover();

@@ -42,8 +42,9 @@ head and column rules with soft tags, brought back the column lines the owner re
     frame; in forced colours, which drop fills, a 1px line in the system's text colour. The well is the table's own surface
     cut into the row's hover or chosen fill, not the design's 8% ink tint: on that tint an empty cell's hint fell to 4.40:1
     in dark and 3.8–3.9:1 on a chosen row, under AA; on the surface it holds 5.93 (light) and 6.16 (dark) on every row. The
-    quick actions stand at the title cell's end, 4px from it and as tall as their buttons, over the title faded out in 24px
-    into the row's own fill (`--row-fill`, one value the row paints and the fade ends in, so a chosen row's fade is its
+    quick actions follow the title, 24px past its words where the cell has room for them, taking none of its room at rest;
+    only where the title reaches them do they stop at the cell's end, 4px from it and as tall as their buttons, over the
+    title faded out in 24px into the row's own fill (`--row-fill`, one value the row paints and the fade ends in, so a chosen row's fade is its
     blue): no card, edge or shadow. They show, stay pointer-only and keep their names as before (D-446); the keyboard reaches
     the same actions in the row's menu. A chosen row keeps `table-selected`, `table-selected-hover` under the pointer.
 

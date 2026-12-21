@@ -110,6 +110,18 @@ const PHONE_COLUMNS_STATUS: readonly string[] = ['check', 'title', 'status'];
 const phoneChooseCellClasses =
   'max-phone:pointer-events-none max-phone:absolute max-phone:opacity-0 max-phone:[[data-choosing]_&]:pointer-events-auto max-phone:[[data-choosing]_&]:static max-phone:[[data-choosing]_&]:opacity-100';
 
+/**
+ * What a row's quick actions take back from the title cell's flow (D-458): the gap before them, their fade, and their buttons of
+ * 28 set 2px apart — open, copy link and more, and the quick add where the row has one. In the flow after the title they stand
+ * just past its words and take none of its room, so a title is never cut sooner for actions shown only under the pointer.
+ */
+const quickTakesNoRoom = (addsUnder: boolean): React.CSSProperties => ({
+  marginInlineStart: 'calc(var(--space-2) * -1)',
+  marginInlineEnd: addsUnder
+    ? 'calc((var(--size-small) * 4 + var(--space-0-5) * 3 + var(--space-6)) * -1)'
+    : 'calc((var(--size-small) * 3 + var(--space-0-5) * 2 + var(--space-6)) * -1)',
+});
+
 /** What every row of the List shares, stable across scrolls so a row redraws only when its own item or state changes. */
 export interface RowContext {
   /** The work as every row reads it alike: its shape, people, day and rights. */
@@ -336,6 +348,8 @@ export const RowBody = memo(function RowBody({
   const editsHere = (column: EditableColumn): boolean => ctx.editable.includes(column);
   // Where the List shows its manual order at a desk, a row is carried from its grip, beside its box under the pointer (D-458): a press anywhere else on the row is a click (a cell edits, the title opens), never the start of a drag (D-448).
   const handled = ctx.order === 'ready' && columns !== null;
+  // The row's quick add, as a stage's heading has one: in the tree only, never under a closed stage.
+  const addsUnder = work.rights.edit && ctx.grouping === null && ctx.canAddUnder(item);
   // A phone's row is the box, the title with its line under it, and the status pill: no table of columns (D-429).
   const phoneColumns = hidden.has('status') ? PHONE_COLUMNS : PHONE_COLUMNS_STATUS;
   /** A cell by its column's key: the box, Item, then the fields (`list-columns.ts`). */
@@ -402,7 +416,9 @@ export const RowBody = memo(function RowBody({
             aria-colindex={at('title')}
             {...walked('title')}
             className={cn(
-              'relative flex h-full min-w-0 flex-1 items-center gap-2 pr-2',
+              // At a desk it clips, so it is what its sticky quick actions stop at: its own end, not the List's. A phone's has
+              // none, and its expand's 44 px press runs past it.
+              'relative flex h-full min-w-0 flex-1 items-center gap-2 overflow-hidden pr-2 max-phone:overflow-visible',
               PINNED_ITEM,
             )}
             style={{
@@ -454,7 +470,8 @@ export const RowBody = memo(function RowBody({
             ) : (
               <span aria-hidden="true" className="w-5 shrink-0" />
             )}
-            <span className="flex min-w-0 flex-1 flex-col gap-0-5">
+            {/* At a desk as wide as its words, so the quick actions after it stand just past them; on a phone the row's width. */}
+            <span className="flex min-w-0 flex-initial flex-col gap-0-5 max-phone:flex-1">
               <span className="flex min-w-0 items-center gap-2 max-phone:flex-wrap">
                 {key === '' ? null : (
                   <span className="min-w-key shrink-0 text-fine-loose text-ink-tertiary tabular-nums">
@@ -585,18 +602,21 @@ export const RowBody = memo(function RowBody({
                 // Only the buttons take a click (G0 minor 8): the space around them is the row's, which opens the item.
                 // Shown under the pointer, on the row's own focus and on a focus in them (a menu's button the focus came back
                 // to), never on a cell's focus, where they would cover the cell's ring (D-446, review visual S9). Under the
-                // title's field they are hidden, not taken out: putting them back cost the save its frame (D-448). Inline at
-                // the cell's end, over the title's words faded into the row's fill, not a floating card (D-458); as tall as
-                // the buttons and 4px from the cell's end, clear of the cell's inward ring.
+                // title's field they are hidden, not taken out: putting them back cost the save its frame (D-448). Inline, not
+                // a floating card (D-458): just past the title's words where the cell has room for them, taking none of the
+                // title's (`quickTakesNoRoom`); where it has not, stuck 4px from the cell's end (clear of its inward ring) over
+                // the title's words faded into the row's fill (a sticky box stops at its scroller's content edge: -4 there is
+                // 4px from the cell's own). As tall as the buttons.
                 className={cn(
-                  'pointer-events-none absolute top-1/2 right-1 z-sticky flex -translate-y-1/2 items-center gap-0-5 pl-6 opacity-0 row-quick-fade transition-opacity duration-hover ease-standard group-hover:opacity-100 group-hover:*:pointer-events-auto group-focus:opacity-100 group-focus:*:pointer-events-auto focus-within:opacity-100 focus-within:*:pointer-events-auto max-phone:hidden',
+                  'pointer-events-none sticky -right-1 z-sticky flex shrink-0 items-center gap-0-5 pl-6 opacity-0 row-quick-fade transition-opacity duration-hover ease-standard group-hover:opacity-100 group-hover:*:pointer-events-auto group-focus:opacity-100 group-focus:*:pointer-events-auto focus-within:opacity-100 focus-within:*:pointer-events-auto max-phone:hidden',
                   editing === 'title' && 'hidden',
                 )}
+                style={quickTakesNoRoom(addsUnder)}
               >
                 {/* The quick add, as a stage's heading has one (owner, after v0.10.0): under the row where something can go
                 under it, beside it at the deepest level. In the tree only: a grouped List has no place under a row; and
                 never under a closed stage. */}
-                {work.rights.edit && ctx.grouping === null && ctx.canAddUnder(item) ? (
+                {addsUnder ? (
                   <WorkIconButton
                     glyph="plus"
                     size="sm"

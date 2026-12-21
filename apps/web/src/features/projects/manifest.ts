@@ -244,6 +244,24 @@ export const projects = defineModule({
       words: 'projects.ideas.notice.decided',
       titled: 'projects.ideas.notice.decidedTitled',
       path: ideaPath,
+      // The server says which decision (`params.decision`); an older one does not, and is said as a decision alone.
+      byParam: {
+        param: 'decision',
+        values: {
+          do: {
+            words: 'projects.ideas.notice.decidedDo',
+            titled: 'projects.ideas.notice.decidedDoTitled',
+          },
+          later: {
+            words: 'projects.ideas.notice.decidedLater',
+            titled: 'projects.ideas.notice.decidedLaterTitled',
+          },
+          no: {
+            words: 'projects.ideas.notice.decidedNo',
+            titled: 'projects.ideas.notice.decidedNoTitled',
+          },
+        },
+      },
     },
     idea_returned: {
       words: 'projects.ideas.notice.returned',

@@ -1417,6 +1417,14 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     (): ProjectWork => latest.current.work,
     [work.project, work.members, work.today, work.rights, work.labels],
   );
+  // The longest key's figures, from every item of the project (a filtered row's number counts), so a filter leaves the column as it was.
+  const keyDigits = useMemo(
+    () =>
+      String(
+        (work.allItems ?? work.items).reduce((highest, item) => Math.max(highest, item.number), 0),
+      ).length,
+    [work.allItems, work.items],
+  );
   const rowContext = useMemo(
     (): RowContext => ({
       work: rowWork,
@@ -1439,6 +1447,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
         latest.current.copyLink(item.id);
       },
       keyOf: (item) => itemKeyOf(rowWork.project.key, item.number),
+      keyDigits,
       askDelete: (id): void => {
         chooseOnly([id]);
         setDeleting(true);
@@ -1481,6 +1490,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       columns,
       facesOnly,
       labelsFit,
+      keyDigits,
       dayOf,
       editable,
       cellEdit,

@@ -46,6 +46,7 @@ export * from './projects-fields';
 export * from './projects-health';
 export * from './projects-keys';
 export * from './projects-my-work';
+export * from './projects-names';
 export * from './projects-rank';
 export * from './projects-tree';
 export * from './projects-views';

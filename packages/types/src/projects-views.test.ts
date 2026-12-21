@@ -19,11 +19,10 @@ import {
   isFieldRef,
   isStandardViewName,
   savedViewDefinitionBytes,
-  savedViewName,
-  savedViewNameKey,
   savedViewDefinitionFault,
   type SavedViewDefinitionFault,
 } from './projects-views';
+import { savedViewName, savedViewNameKey } from './projects-names';
 
 const ID = '01890a5d-ac96-774b-bcce-b302099a8057';
 

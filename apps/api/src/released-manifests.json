@@ -70,6 +70,8 @@
         "projects.records"
       ],
       "routes": [
+        "/api/workspaces/:workspaceId/ideas",
+        "/api/workspaces/:workspaceId/ideas/**",
         "/api/workspaces/:workspaceId/my-work",
         "/api/workspaces/:workspaceId/my-work/**",
         "/api/workspaces/:workspaceId/project-dashboard",
@@ -91,7 +93,8 @@
         "projects.item-status-changed"
       ],
       "consumes": [
-        "core.member-left"
+        "core.member-left",
+        "projects.item-status-changed"
       ],
       "entitlement": "grant",
       "retention": []

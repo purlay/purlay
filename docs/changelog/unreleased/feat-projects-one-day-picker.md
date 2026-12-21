@@ -1,3 +1,0 @@
-### Changed
-
-- **Projects** — every day in Projects is picked with the same picker. New project's and Edit project's start and due date, the Due date of the bar for chosen rows (the List's and My work's) and More filters' Before… and Between… now open the month grid the item panel uses. It offers Today, Tomorrow, Next week and No date, takes a day typed as 24.12 or Dec 24, and marks the workspace's day. A start after the due date, or a first day after the last, is refused in place with the reason. A form's day is shown with its year. The bar takes a typed day by Enter only, so a stray click changes no rows (D-456)

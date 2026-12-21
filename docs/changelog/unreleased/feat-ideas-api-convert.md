@@ -1,3 +1,0 @@
-### Added
-
-- **Projects** — the API of Fikirler hands an idea on as work: an owner or an admin converts an idea decided Yap, once, into one item or an epic with named sub-items in a project of the workspace, its description the idea's key, decision, note and a bug's fields; when that work (and any milestone above it) is done the idea is shipped and its author, voters and followers are told once. An idea is edited by a decider or by its author while it is new, and deleted until it becomes work, never closing work; ideas awaiting a decision with words in common are offered as similar, with no AI. No screen uses it yet (D-450)
